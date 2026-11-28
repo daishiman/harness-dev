@@ -134,6 +134,8 @@ CI_RUN_EVIDENCE: dict[str, tuple[str, ...]] = {
     "tests": ("pytest tests/",),
     # 機構B: discover_repo_tests SSOT を使う extracted runner が plugin pytest を実行
     "plugins": ("python3 scripts/validate-plugin-test-roots.py", "--workers 4"),
+    # 機構C: mcp-route-catalog job が runtime pack の runtime.py の test を pytest で実行
+    "services/plugin-mcp/test/runtime": ("pytest services/plugin-mcp/test/runtime",),
 }
 
 CI_WORKFLOW_REL = ".github/workflows/harness-creator-kit-ci.yml"
@@ -211,11 +213,11 @@ def check_orphans(
     for rel in real_orphans:
         errors.append(
             f"{rel}: CI のテスト実行で到達しない位置に test がある "
-            f"(到達 top-level = {list(drt.CI_REACHABLE_TOP_LEVEL)})。"
+            f"(到達 root = {list(drt.CI_REACHABLE_TOP_LEVEL)}。path の成分の並びで前方一致)。"
             "修正方法: (1) この test を tests/ または plugins/<plugin>/ 配下へ移す "
             "(CI 機構A/Bが拾う)、(2) CI 到達 root を増やすなら "
-            "discover_repo_tests.CI_REACHABLE_TOP_LEVEL と harness-creator-kit-ci.yml の実行 step を "
-            "連動更新する、(3) 意図的に CI 非実行なら ALLOWLIST に理由付きで宣言する"
+            "discover_repo_tests.CI_REACHABLE_TOP_LEVEL と harness-creator-kit-ci.yml の実行 step と "
+            "CI_RUN_EVIDENCE を連動更新する、(3) 意図的に CI 非実行なら ALLOWLIST に理由付きで宣言する"
         )
 
     reachable = len(all_tests) - len(orphans)

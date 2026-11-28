@@ -240,20 +240,65 @@ jobs:
           python3 plugins/skill-governance-automation/scripts/re-evaluate-on-rubric-bump.py \
             --eval-log-dir eval-log
 
+  # 認証付き MCP (services/plugin-mcp) の目録を CI の checkout から作り直し、plugin の手元と一致するかを
+  # validate-mcp-route.py (Python の写し) で照合し、規則の正本 (mcp-route.ts) の試験を回す。
+  # 目録 (build/bundles/) は .gitignore の対象で PR の diff に出ないため、作り直しの忘れと TS・Python の写しのずれをここで止める。
+  # secret は使わない (vitest の binding は vitest.config.ts の試験用の値)。
+  mcp-route-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.19.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: services/plugin-mcp/pnpm-lock.yaml
+
+      - name: Install plugin-mcp dependencies
+        run: pnpm -C services/plugin-mcp install --frozen-lockfile
+
+      - name: Build the MCP catalog from plugins/
+        run: pnpm -C services/plugin-mcp bundles
+
+      - name: Check every plugin against the catalog (MR-001〜MR-008)
+        run: python3 -I plugins/harness-creator/scripts/validate-mcp-route.py --repo-root . --all --check-catalog
+
+      - name: Run plugin-mcp tests (vitest)
+        run: pnpm -C services/plugin-mcp exec vitest run
+
+      # runtime pack の runtime.py は Python なので、vitest (workers の中で python を起動できない) とは別に回す。
+      # 名前の規則を mcp-route-cases.json の names と src/api/slug.ts に当て、TS の規則とのずれもここで止める。
+      - name: Run plugin-mcp runtime tests (pytest)
+        run: |
+          python3 -m pip install --quiet -r requirements-dev.txt
+          python3 -I -m pytest services/plugin-mcp/test/runtime -p no:cacheprovider -q
+
   # Branch protection が参照する従来の check 名 `verify` は維持し、
-  # 並列な2 jobのどちらかが失敗・cancelなら fail-closed で赤にする。
+  # 並列な 3 job のどれかが失敗・cancel なら fail-closed で赤にする。
   verify:
     if: always()
     needs:
       - governance
       - plugin-tests
+      - mcp-route-catalog
     runs-on: ubuntu-latest
     steps:
       - name: Require governance and plugin test success
         env:
           GOVERNANCE_RESULT: ${{ needs.governance.result }}
           PLUGIN_TESTS_RESULT: ${{ needs.plugin-tests.result }}
+          MCP_ROUTE_CATALOG_RESULT: ${{ needs.mcp-route-catalog.result }}
         run: |
-          echo "governance=$GOVERNANCE_RESULT plugin-tests=$PLUGIN_TESTS_RESULT"
+          echo "governance=$GOVERNANCE_RESULT plugin-tests=$PLUGIN_TESTS_RESULT mcp-route-catalog=$MCP_ROUTE_CATALOG_RESULT"
           test "$GOVERNANCE_RESULT" = success
           test "$PLUGIN_TESTS_RESULT" = success
+          test "$MCP_ROUTE_CATALOG_RESULT" = success

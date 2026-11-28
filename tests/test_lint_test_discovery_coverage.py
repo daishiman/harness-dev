@@ -9,7 +9,8 @@ elegant-review finding (2026-06-30, 3 analyst 収束 LS-F1 / SS-02 / SS-05):
 
 検証する不変条件:
   - discover_test_files: test_*.py / *_test.py を収集し除外 dir (.git/vendor 等) を剪定
-  - is_ci_reachable / orphan_test_files: 先頭成分が tests/・plugins/ 以外 = orphan
+  - is_ci_reachable / orphan_test_files: path の成分の並びが到達 root のどれでも始まらない = orphan
+    (1 成分の root は先頭成分の一致と同じ結論。services/plugin-mcp/test/runtime は成分の境界で切る)
   - group_plugin_tests: 機構B の per-plugin グルーピング (tests/ 配下/colocate 双方)
   - lint check_orphans: orphan で fail / clean で ok / allowlist 空理由・stale で fail
   - lint check_ci_runs_roots: 実行証跡欠落で fail / 揃えば ok / CI yml 不在で skip
@@ -56,13 +57,18 @@ def make_repo(tmp_path: Path, files: list[str], ci_yml: str | None = None) -> Pa
     return root
 
 
-# harness-creator-kit-ci.yml の到達 root 実行証跡 (機構A + 機構B) を満たす最小 yml。
+# harness-creator-kit-ci.yml の到達 root 実行証跡 (機構A + 機構B + 機構C) を満たす最小 yml。
 GOOD_CI = """jobs:
   verify:
     steps:
       - run: python3 -m pytest tests/ plugins/skill-governance-lint/tests/ -q
       - run: python3 scripts/validate-plugin-test-roots.py --workers 4
+  mcp-route-catalog:
+    steps:
+      - run: python3 -I -m pytest services/plugin-mcp/test/runtime -p no:cacheprovider -q
 """
+
+RUNTIME_ROOT = "services/plugin-mcp/test/runtime"
 
 
 class TestDiscovery:
@@ -94,6 +100,105 @@ class TestDiscovery:
         assert DRT.is_ci_reachable(PurePosixPath("plugins/foo/tests/test_b.py"))
         assert not DRT.is_ci_reachable(PurePosixPath("scripts/test_c.py"))
         assert not DRT.is_ci_reachable(PurePosixPath("test_root_level.py"))
+        assert not DRT.is_ci_reachable(PurePosixPath("testsX/test_d.py"))
+        assert not DRT.is_ci_reachable(PurePosixPath("a/tests/test_e.py"))
+
+    # 1 成分の root の結論と、機構C の root の境界を確かめる path。
+    SAMPLE_PATHS = [
+        "tests/test_a.py",
+        "tests/sub/test_b.py",
+        "plugins/foo/tests/test_c.py",
+        "testsX/test_d.py",
+        "tests-old/test_e.py",
+        "plugin/test_f.py",
+        "scripts/test_g.py",
+        "test_root_level.py",
+        "doc/tests/test_h.py",
+        "a/plugins/test_i.py",
+        "",
+        f"{RUNTIME_ROOT}/test_runtime.py",
+        f"{RUNTIME_ROOT}/sub/test_j.py",
+        f"{RUNTIME_ROOT}X/test_k.py",
+        f"{RUNTIME_ROOT}-old/test_l.py",
+        "services/plugin-mcp/test/test_m.py",
+        "services/plugin-mcp/test/other/test_n.py",
+        "services/plugin-mcp/test_runtime.py",
+        "services/test_o.py",
+        f"x/{RUNTIME_ROOT}/test_p.py",
+    ]
+
+    @staticmethod
+    def _first_component_rule(rel: PurePosixPath, roots=("tests", "plugins")) -> bool:
+        # 広げる前の is_ci_reachable (先頭成分が集合に属する)。
+        return bool(rel.parts) and rel.parts[0] in roots
+
+    def _samples(self) -> list[PurePosixPath]:
+        # 手で選んだ境界の path と、実 repo の全 test file。
+        return [PurePosixPath(p) for p in self.SAMPLE_PATHS] + DRT.discover_test_files(ROOT)
+
+    def test_single_component_roots_keep_their_verdict(self, monkeypatch):
+        # 1 成分の値だけなら、広げた判定は広げる前の判定 (先頭成分の一致) と全く同じ結論になる。
+        samples = self._samples()
+        with monkeypatch.context() as m:
+            m.setattr(DRT, "CI_REACHABLE_TOP_LEVEL", ("tests", "plugins"))
+            differ = [str(p) for p in samples if DRT.is_ci_reachable(p) != self._first_component_rule(p)]
+        assert differ == []
+        # 実の値でも、結論が変わるのは機構C の root の下の path だけ。
+        runtime = PurePosixPath(RUNTIME_ROOT).parts
+        changed = {p for p in samples if DRT.is_ci_reachable(p) != self._first_component_rule(p)}
+        assert changed == {p for p in samples if p.parts[: len(runtime)] == runtime}
+        assert PurePosixPath(f"{RUNTIME_ROOT}/test_runtime.py") in changed
+
+    def test_runtime_root_matches_at_component_boundary(self):
+        reachable = [f"{RUNTIME_ROOT}/test_runtime.py", f"{RUNTIME_ROOT}/sub/test_j.py"]
+        # 文字列の前方一致なら通ってしまう dir (runtimeX・runtime-old) と、services/ の下のほかの場所。
+        not_reachable = [
+            f"{RUNTIME_ROOT}X/test_k.py",
+            f"{RUNTIME_ROOT}-old/test_l.py",
+            "services/plugin-mcp/test/test_m.py",
+            "services/plugin-mcp/test/other/test_n.py",
+            "services/plugin-mcp/test_runtime.py",
+            "services/test_o.py",
+            f"x/{RUNTIME_ROOT}/test_p.py",
+        ]
+        assert [p for p in reachable if not DRT.is_ci_reachable(PurePosixPath(p))] == []
+        assert [p for p in not_reachable if DRT.is_ci_reachable(PurePosixPath(p))] == []
+
+    def test_orphan_detection_under_services(self, tmp_path):
+        root = make_repo(
+            tmp_path,
+            [
+                f"{RUNTIME_ROOT}/test_runtime.py",
+                f"{RUNTIME_ROOT}X/test_a.py",
+                f"{RUNTIME_ROOT}-old/test_b.py",
+                "services/other/test_c.py",
+            ],
+        )
+        orphans = {str(p) for p in DRT.orphan_test_files(root)}
+        assert orphans == {
+            f"{RUNTIME_ROOT}X/test_a.py",
+            f"{RUNTIME_ROOT}-old/test_b.py",
+            "services/other/test_c.py",
+        }
+
+    def test_reachable_roots_are_plain_relative_dirs(self):
+        # 値は成分の並びで比べるので、"./x"・"x/"・"/x"・"x/../y"・"" のような書き方を置かない。
+        bad = [
+            r
+            for r in DRT.CI_REACHABLE_TOP_LEVEL
+            if not PurePosixPath(r).parts
+            or PurePosixPath(r).as_posix() != r
+            or PurePosixPath(r).is_absolute()
+            or ".." in PurePosixPath(r).parts
+        ]
+        assert bad == []
+        assert RUNTIME_ROOT in DRT.CI_REACHABLE_TOP_LEVEL
+
+    def test_empty_root_matches_nothing(self, monkeypatch):
+        # 成分の無い値は、すべての path の前方に一致してしまう。判定は数えない側に倒す。
+        monkeypatch.setattr(DRT, "CI_REACHABLE_TOP_LEVEL", ("", "."))
+        assert not DRT.is_ci_reachable(PurePosixPath("scripts/test_a.py"))
+        assert not DRT.is_ci_reachable(PurePosixPath(""))
 
     def test_orphan_detection(self, tmp_path):
         root = make_repo(
@@ -247,6 +352,7 @@ class TestLintCiRunsRoots:
         assert errors == []
         assert any("CI runs 'tests/'" in line for line in report)
         assert any("CI runs 'plugins/'" in line for line in report)
+        assert any(f"CI runs '{RUNTIME_ROOT}/'" in line for line in report)
 
     def test_missing_mechanism_fails(self, tmp_path):
         # 機構B (plugins walk) を欠いた CI yml
@@ -272,6 +378,7 @@ class TestLintCiRunsRoots:
           # python3 -m pytest tests/ -q
           echo skipped  # pytest tests/
       - run: python3 scripts/validate-plugin-test-roots.py --workers 4
+      - run: python3 -I -m pytest services/plugin-mcp/test/runtime -q
 """
 
     def test_comment_only_evidence_is_not_counted(self, tmp_path):
@@ -305,6 +412,26 @@ class TestLintCiRunsRoots:
         errors, _ = LINTMOD.check_ci_runs_roots(root)
         assert len(errors) == 1 and "'tests/'" in errors[0]
         intact = make_repo(tmp_path / "intact", ["tests/test_a.py"], ci_yml="".join(lines))
+        assert LINTMOD.check_ci_runs_roots(intact)[0] == []
+
+    def test_real_workflow_runtime_evidence_is_the_mcp_route_catalog_step(self, tmp_path):
+        # 機構C の証跡の文字列は、実 workflow の中で mcp-route-catalog job の step の run: にだけある。
+        # その行を消すと機構C だけが NG になり (コメントなどほかの場所では満たされない)、消さなければ OK。
+        import yaml
+
+        (evidence,) = LINTMOD.CI_RUN_EVIDENCE[RUNTIME_ROOT]
+        text = (ROOT / LINTMOD.CI_WORKFLOW_REL).read_text(encoding="utf-8")
+        steps = yaml.safe_load(text)["jobs"]["mcp-route-catalog"]["steps"]
+        assert [s["name"] for s in steps if evidence in s.get("run", "")] == ["Run plugin-mcp runtime tests (pytest)"]
+        lines = text.splitlines(keepends=True)
+        hits = [i for i, line in enumerate(lines) if evidence in line]
+        assert len(hits) == 1
+        assert lines[hits[0]].strip() == f"python3 -I -m pytest {RUNTIME_ROOT} -p no:cacheprovider -q"
+        root = make_repo(tmp_path, ["tests/test_a.py"], ci_yml="".join(lines[: hits[0]] + lines[hits[0] + 1 :]))
+        errors, report = LINTMOD.check_ci_runs_roots(root)
+        assert len(errors) == 1 and f"'{RUNTIME_ROOT}/'" in errors[0]
+        assert any("CI runs 'tests/'" in line for line in report)
+        intact = make_repo(tmp_path / "intact", ["tests/test_a.py"], ci_yml=text)
         assert LINTMOD.check_ci_runs_roots(intact)[0] == []
 
     def test_unparsable_workflow_fails_closed(self, tmp_path):

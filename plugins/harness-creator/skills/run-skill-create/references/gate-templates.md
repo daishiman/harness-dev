@@ -24,18 +24,23 @@ options:
 
 確認する成果物:
 - Step 3 の command (`build-manifest-registration-plan.py --plugin plugins/<plugin>`) が stdout に出した JSON。生成先の plugin を読んだ結果で、新形式 plugin (`.claude-plugin/plugin.json`) は読んだ `plugin_manifest`・`name`・`version` と空の `proposals` が出る。未登録ファイルの追加提案が `proposals` に並ぶのは legacy `manifest.json` を持つ plugin だけ
+- MCP の経路: 生成先 plugin の `references/package-contract.json` の `mcp_distribution` を、`ref-pkg-contract` の「MCP の経路」(値の決め方の正本) に照らして承認する。形と規則は Step 3.58 (`validate-mcp-route.py`) が機械で確かめるので、ゲートで人が見るのは値の意図だけ:
+  - 載せるか外すか: 書いていなければ `included` (認証付き MCP の目録に載る)。`excluded` なら `reason` の 1 行が、外す理由として利用者に分かる文か (`g4-excluded.md` にそのまま載る)
+  - 使い方 (`included` のとき): `guide` の `summary` が何ができるかの 1 文か、`examples` が利用者が Claude Code にそのまま打てる頼み方で、最後の例が何ができるかを聞く頼み方か。`guide` が無ければ、skill の説明から作った例が出ることを承認するか
+  - 手元で動かす部品 (`included` のとき): `local_runtime` が pack なら、権限のある利用者が `prepare_runtime` から hook と手元の script を受け取ることと、取り消した後に止まるものと手元に残るもの (`ref-pkg-contract` の「MCP の経路」の「取り消した後の効き方」) を承認するか。off なら、配らない理由が利用者に分かる文か。`commands/*.md` は MCP の prompt に、`agents/*.md` は `get_agent` になることを承認するか
 - 承認したあとに動く書き込み (manifest の phases 順):
   - legacy の `--apply` (対象 plugin の `manifest.json` へ `proposals` を追記)
   - Step 3.5 の `validate-plugin-completeness.py --fix` (`marketplace.json` / `bundles.json` への append-only 登録)
   - Step 3.55 の `sync-plugin-platforms.py --apply` (`plugins/<plugin>/.codex-plugin/plugin.json` と `.agents/plugins/marketplace.json` の upsert)
+  - Step 3.57 の `pnpm -C services/plugin-mcp bundles` (`services/plugin-mcp/build/bundles/` の目録と skill 本文の束を作り直す。生成物で `.gitignore` の対象なので diff には出ない。`services/plugin-mcp` が無い repo では動かない。続く Step 3.58 の `validate-mcp-route.py --check-catalog` は読むだけ)
   - Step 3.6 の `build-local-marketplace.py` (`marketplaces/local/.claude-plugin/marketplace.json` の再生成)
   - Step 3.7 の `build-plugin-release.py --only <plugin>` (内容 hash の記録と version の採番。version を上げるときは `plugin.json` の version 行と、それに追従する公開 `marketplace.json`・`.codex-plugin/plugin.json` の既存行を書き換え、`config-version-lock.json` を作り直す。SKILL.md の Key Rule 6)
 
 ```
-question: "登録 plan を確認しました。この内容で plugin / marketplace への登録と release 記録へ進めてよろしいですか？"
+question: "登録 plan と MCP の経路・使い方 (guide) を確認しました。この内容で plugin / marketplace / MCP の目録への登録と release 記録へ進めてよろしいですか？"
 options:
   - "承認 (Step3.5へ)": legacy なら --apply してから、bundle-register から plugin-release-record までを順に通す
-  - "差戻し": 直す点を書き添える。plugin.json / manifest.json 側の誤りならそれを直して Step 3 から登録 plan を作り直し、Gate 2.5 を出し直す。skill 本体の誤りなら run-build-skill --mode update (build) からやり直す
+  - "差戻し": 直す点を書き添える。plugin.json / manifest.json / package-contract.json (`mcp_distribution`・`mcp_distribution.guide`) 側の誤りならそれを直して Step 3 から登録 plan を作り直し、Gate 2.5 を出し直す。skill 本体の誤りなら run-build-skill --mode update (build) からやり直す
 ```
 
 ## Gate 2: diff確認

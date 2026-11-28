@@ -23,6 +23,10 @@ jobs:
         run: python3 -m pip install --quiet -r requirements-dev.txt
       - name: guard change category (P0/P1 proposal gate)
         run: python3 scripts/guard-change-category.py --base origin/main
+      # 60 行目から先の行に policy の change_log.required_fields が揃っているか。1〜59 行目は欠けを WARN で出すだけ。
+      # 前の行の削除・書き換え・並べ替えも止める。境目の理由は script の LEGACY_ROWS に書いてある。
+      - name: validate governance-log (33章 change_log required_fields・追記だけ)
+        run: python3 scripts/validate-governance-log.py --base origin/main
       - name: lint script naming (28章 §4)
         run: python3 scripts/lint-script-naming.py
       - name: lint skill description (03章 R1-R5)

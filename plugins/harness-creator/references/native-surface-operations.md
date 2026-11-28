@@ -205,7 +205,7 @@ plugins/harness-creator/scripts/hook-router.py
 | Claude 専用 event | `TaskCompleted` / `PostToolUseFailure` / `FileChanged` | 無し |
 | Codex 専用 event | 無し | `PermissionRequest` / `SubagentStart` |
 
-tool 名の対応表の正本は `build-hook-registry.py` の `TOOL_MAP`。
+tool 名の対応表の正本は `references/codex-hook-map.json` (`build-hook-registry.py` と services/plugin-mcp の build が同じ表を読む)。
 対応 tool が無い hook は**黙って落とさず** `codex_unreachable` として毎回報告する。
 
 skill 起動 guard (`PreToolUse` + `Skill`/`Task` matcher) だけは、Codex 側で

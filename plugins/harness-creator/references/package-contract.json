@@ -80,6 +80,36 @@
       "github-ref"
     ]
   },
+  "mcp_distribution": {
+    "route": "included",
+    "guide": {
+      "summary": "Claude Code の skill とプラグインを、品質の検査を通しながら作り、直し、出荷前に検査する。",
+      "examples": [
+        {
+          "prompt": "harness-creator の run-skill-create で、会議メモから議事録を作る skill を新しく作って。",
+          "skill": "run-skill-create"
+        },
+        {
+          "prompt": "作りたい skill の要望を、run-skill-elicit で聞き取りながら brief.json にまとめて。",
+          "skill": "run-skill-elicit"
+        },
+        {
+          "prompt": "plugins/ の中の自分のプラグインを run-plugin-package-check で出荷前に検査して、落ちた項目と直し方を教えて。",
+          "skill": "run-plugin-package-check"
+        },
+        {
+          "prompt": "既存の skill を run-skill-iter-improve で実際に動かしながら改善して。",
+          "skill": "run-skill-iter-improve"
+        },
+        {
+          "prompt": "harness-creator でできることを一覧にして、いまの作業に合うものを教えて。"
+        }
+      ]
+    },
+    "local_runtime": {
+      "mode": "pack"
+    }
+  },
   "depends_on": [
     "skill-governance-adapters"
   ],

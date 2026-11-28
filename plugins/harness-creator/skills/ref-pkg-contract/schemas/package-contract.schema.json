@@ -93,6 +93,74 @@
       },
       "additionalProperties": false
     },
+    "mcp_distribution": {
+      "description": "認証付き MCP (services/plugin-mcp) の経路に載せるかの契約。省略は included と同じ。excluded は理由を必須とし、guide と local_runtime を書けず、目録 (catalog) にこの plugin を載せない。included は guide で利用者の画面に出す使い方を、local_runtime で手元で動かす部品 (hook・手元の script) を配るかどうかを書ける。package-contract の形はこの schema、判定の規則は services/plugin-mcp/scripts/mcp-route.ts の実装、services/plugin-mcp/scripts/mcp-route-cases.json は TS と Python が共有する例の表、scripts/validate-mcp-route.py は同じ表に従う写し (考え方の説明の正本は skills/ref-pkg-contract/SKILL.md の「MCP の経路」)。",
+      "type": "object",
+      "required": ["route"],
+      "properties": {
+        "route": { "enum": ["included", "excluded"] },
+        "reason": {
+          "description": "1〜200 字の 1 行 ($defs/oneLineText)。",
+          "$ref": "#/$defs/oneLineText",
+          "maxLength": 200
+        },
+        "guide": {
+          "description": "MCP の利用者の画面に出す使い方。route が included のときだけ書ける。summary は何ができるかの 1 文、examples は利用者が Claude Code にそのまま打てる頼み方 (1〜6 件。3〜5 件を勧め、最後の例は何ができるかを聞く頼み方にする)。書かなければ、目録は skill の説明から例を作る (source: derived)。判定の規則は services/plugin-mcp/scripts/mcp-route.ts の readGuide の実装で、scripts/validate-mcp-route.py は同じ表 (mcp-route-cases.json) に従う写し (形は MR-001、例が指す skill は MR-007、目録との照合は MR-006)。",
+          "type": "object",
+          "required": ["examples"],
+          "properties": {
+            "summary": {
+              "description": "1〜200 字の 1 行 ($defs/oneLineText)。省略すると plugin.json の description の最初の文 (最初の「。」まで。無ければ全体) を使う。",
+              "$ref": "#/$defs/oneLineText",
+              "maxLength": 200
+            },
+            "examples": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "required": ["prompt"],
+                "properties": {
+                  "prompt": {
+                    "description": "1〜300 字の 1 行 ($defs/oneLineText)。利用者が打つ頼み方の文。",
+                    "$ref": "#/$defs/oneLineText",
+                    "maxLength": 300
+                  },
+                  "skill": {
+                    "description": "例が使う skill のフォルダ名 (skills/<id>/)。このプラグインの、利用者が呼べる skill (頭書きの user-invocable が false でない) だけを書ける (MR-007)。mcp-route.ts の SKILL_ID_RE と同じ形で、末尾の (?!\\n) は Python の re の $ が末尾の改行の前でも合うのを止める (JS の $ はもともと合わない)。",
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]*$(?!\\n)"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "local_runtime": {
+          "description": "手元で動かす部品 (hooks/hooks.json の hook と手元の script) を runtime pack (1 つの tar.gz) に入れて配るかどうか。route が included のときだけ書ける。省略は {\"mode\": \"pack\"} と同じ。pack は、権限のある利用者に MCP の prepare_runtime から 10 分だけ使える URL を渡し、~/.cache/plugin-mcp/<slug>/<version>-<sha12>/ に展開して PLUGIN_ROOT・CLAUDE_PLUGIN_ROOT をそこにして動かす (hook は同意のあとに project の .claude/settings.local.json か .codex/hooks.json へ書く。Codex に写せない hook は目録の codexUnreachable に出る)。off は配らない理由 (reason) が要る。取り消した後に何が止まり、何が手元に残るか (配った pack と書き込んだ hook・subagent は残る) は、ref-pkg-contract の「MCP の経路」の「取り消した後の効き方」が正本 (ここには写さない)。判定の規則は services/plugin-mcp/scripts/mcp-route.ts の readLocalRuntime の実装で、scripts/validate-mcp-route.py は同じ表 (mcp-route-cases.json) に従う写し (形は MR-001、部品の形は MR-008、目録との照合は MR-006)。",
+          "type": "object",
+          "required": ["mode"],
+          "properties": {
+            "mode": { "enum": ["pack", "off"] },
+            "reason": {
+              "description": "mode が off のときだけ書け、off なら必須。1〜200 字の 1 行 ($defs/oneLineText)。手元で動かす部品を配らない理由を書く (G4 の一覧と利用者の画面に出す)。",
+              "$ref": "#/$defs/oneLineText",
+              "maxLength": 200
+            }
+          },
+          "additionalProperties": false,
+          "if": { "properties": { "mode": { "const": "off" } } },
+          "then": { "required": ["reason"] },
+          "else": { "not": { "required": ["reason"] } }
+        }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "route": { "const": "excluded" } } },
+      "then": { "required": ["reason"], "not": { "anyOf": [{ "required": ["guide"] }, { "required": ["local_runtime"] }] } }
+    },
     "depends_on": {
       "description": "harness 用の plugin 間依存台帳。公式 plugin manifest には混在させない。",
       "type": "array",
@@ -256,6 +324,12 @@
     }
   },
   "$defs": {
+    "oneLineText": {
+      "description": "mcp_distribution の 1 行の文 (reason・guide.summary・guide.examples[].prompt・local_runtime.reason)。空白以外の字を含み、制御文字 (U+0000〜U+001F・U+007F〜U+009F)・U+2028・U+2029・U+FEFF を含まない (G4 の一覧で 1 行に収めるため。JS と Python で空白の範囲がずれる字も、ここで入れないことにして結論をそろえる)。字数は code point で数え、上限 (maxLength) は使う側が書く。",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ufeff])[\\s\\S]*\\S"
+    },
     "semanticRoute": {
       "type": "object",
       "required": ["relation", "purpose", "arguments", "effect", "discovery", "owner_route"],

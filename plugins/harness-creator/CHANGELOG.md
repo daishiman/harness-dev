@@ -2,6 +2,48 @@
 
 本ファイルは [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に準拠し、`harness-creator` plugin (旧名 `skill-creator`) の変更履歴を記録する。設計書 33 章 `change-governance` に紐付き、SemVer に従う。
 
+## [Unreleased]
+
+### Changed (2026-11-27 MCP の経路の事実を 1 か所にまとめる)
+
+- **`skills/ref-pkg-contract/SKILL.md` の「MCP の経路」**: MCP の経路について文書が書く事実の正本にした。pack の中身、`CLAUDE_SKILL_DIR`、部品ごとの MCP の入口と Claude Code・Codex での書き先の表、取り消した後の効き方（接続の取消と権限の取消の違い）をここに書く。`README.md`・`run-skill-create`・`services/plugin-mcp` の文書は、事実を写さずにここを指す。
+- 1.4.54 の下に残っていた古い `## [Unreleased]` の見出しに「(旧・版未定)」を付け、この節と見分けられるようにした。どの版のものかは利用者が決める。
+
+### Changed (2026-11-27 MCP の経路の規則と文を、1 つの正本から作る)
+
+- **`services/plugin-mcp/src/mcp/prep-text.ts` の `PREP_TEXT`**: `revokeConnection`・`revokePermission`・`cleanup` を足した。`revoke` は、前の 2 つをつないだ文にした（接続の取消は MCP を止めるが、受け取った download の URL は 10 分の期限まで使える。権限の取消は download も止める）。`cleanup` は、取り消した後も手元に残るものと片付け方の文で、`skills/ref-pkg-contract/SKILL.md` の片付けの手順もこれに合わせた。
+- **slug の形と、要るコマンドの一覧**: MCP の URL（`MCP_PATH_RE`）と runtime pack の URL の slug の形を、`services/plugin-mcp/src/api/slug.ts` の `SLUG_PATTERN` 1 つから作るようにした。手元の準備に要るコマンドの一覧は `src/mcp/local.ts` の `needsList` にまとめ、instructions と `prepare_runtime` の応答がどちらもこれを出す。
+- **目録と plugin-spec**: 目録に `skippedPlugins`（経路から外したプラグインの slug と reason）を足した。plugin-spec（`src/api/plugin-spec.ts`）の `excluded` の各項に、外した理由の一覧 `reasons` を足した。
+- **`services/plugin-mcp/src/route-table.ts`**: 部品の種類ごとの届け方の表の正本にした。build は規則を `build/bundles/route-rules.json` に書き出し、`scripts/validate-mcp-route.py --check-catalog` はそれを読んで自分の写しと照らす（違えば exit 3）。
+- **build を止める条件**: 入口の本文が指す path のうち解けないものを `scripts/refs-ratchet.ts` で数え、プラグインごとの基準（`scripts/unresolved-refs-baseline.json`。今は合わせて 79 件）より増えたら止める。減ったら止めずに、基準を下げるよう言う。.md の頭書きを読めないときも止める（`scripts/frontmatter.ts`）。
+- **Codex の hook の写し方**: Python の側は `scripts/validate-mcp-route.py` の `codex_hook_of` 1 つにし、`scripts/build-hook-registry.py` はそれを import して使う。これで、matcher の Claude の名前（`Bash`・`Edit`・`Write`・`Agent`）を `references/codex-hook-map.json` の `matcherAliases` のとおり残すようになった。repo の `.codex/hooks.json` と `.codex/hooks/registry.json` を作り直し、`tests/test_hook_router.py` の期待値をこの規則に合わせた（Codex に届く hook は 29 → 30）。
+- **`skills/ref-pkg-contract/schemas/package-contract.schema.json`**: `$defs/oneLineText`（`mcp_distribution` の 1 行の文の形）を足した。
+
+### Added (2026-11-27 governance-log の行を機械で確かめる)
+
+- repo 直下に `scripts/validate-governance-log.py` と `tests/test_validate_governance_log.py` を足し、`.github/workflows/governance-check.yml` から呼ぶようにした。60 行目から先の行が policy の `change_log.required_fields` を欠くか、前の行が追記以外の形で変わると止まる。1〜59 行目の欠けは WARN だけにする。
+
+### Added (2026-11-26〜27 認証付き MCP の経路 (G4) を、plugin を作る流れに組み込む)
+
+repo の `services/plugin-mcp`（Cloudflare Worker 1 つ）は、ログインした人だけに plugin を MCP で配る。skill の本文を読ませ、commands を MCP の prompt と `get_command` に、agents を `get_agent(name)` に出し、plugin の木全体（tests と dot file を除く）を 1 つの tar.gz（runtime pack）にまとめて、権限のある利用者にだけ `prepare_runtime` から渡す。これまでは plugin を作ったあとに目録を手で作り直していた。Harness Creator が plugin を作るたびに、MCP の経路も同じ流れで作り直して検査するようにした。経路の事実は `skills/ref-pkg-contract/SKILL.md` の「MCP の経路」を読む。
+
+- **`mcp_distribution`（package-contract の新しいキー）**: `references/package-contract.json` に書く。書かなければ `{"route": "included"}` と読む。`route`・`reason`・`guide`・`local_runtime` の形は `skills/ref-pkg-contract/schemas/package-contract.schema.json` が正本。required は足していないので、既存の contract はそのまま通る。harness-creator 自身の contract には `included` と `{"mode": "pack"}` を明記した。
+- **`scripts/validate-mcp-route.py`**: 目録を作る build（`services/plugin-mcp/scripts/build-bundles.ts`）と同じ規則で、載せる前提を確かめる。`services/plugin-mcp` が無い repo では、目録の照合を n/a にする。excluded の plugin は MR-004 の slug と「目録に無い」ことだけを見る。
+  - MR-001 contract の `mcp_distribution` の形（guide・local_runtime を含む）。
+  - MR-002 manifest の name・description・version。
+  - MR-003 SKILL.md の頭書きの name と description。
+  - MR-004 名前と置き場所（64 字まで、予約名 `_plugin`・`_agents`・`_commands`、plugin 直下の dir、`_plugin-mcp`、plugin の外を指す symlink）。
+  - MR-005 本文になるファイル・agents と commands の .md・`hooks/hooks.json` が UTF-8 で読める。
+  - MR-006（`--check-catalog`）生成済みの目録・経路の一覧・runtime pack が、手元から build が作るものと一致する。一致しなければ、目録の作り直しを忘れている。
+  - MR-007 guide の例が指す skill が実在し、利用者が呼べる。
+  - MR-008 手元で動かす部品（agents・commands・hooks.json）が build の規則で読める。hooks.json は local_runtime が off でも確かめる。
+  - warnings に出すもの: guide が無い（skill の説明から作った例が出る）、agent・command の description が無い、Codex に写せない hook がある、local_runtime が off で hook を配らない、MCP の上では動かない script・TS 版を run_script で出す script の件数。
+- **写しを同じ表で照合する**: 判定の規則は `services/plugin-mcp/scripts/mcp-route.ts` の実装が正本で、`validate-mcp-route.py` はその写し。両者が共有する例の表 `services/plugin-mcp/scripts/mcp-route-cases.json` を、TS の試験と `tests/test_validate_mcp_route.py` の両方で回す。定数と予約名は Python の試験が TS の字面と突き合わせる。JS と Python で `\s` の範囲が違う字は、すべて禁じた。
+- **`references/codex-hook-map.json`（新設）**: Claude Code の hook を Codex の `.codex/hooks.json` へ写す対応表の正本。`build-hook-registry.py` と目録の build がここから読み、Codex で動かない event・tool・field は `codexUnreachable` に出す。
+- **run-skill-create の Step 3.57・3.58**: 3.56 の後ろに `mcp-route-sync`（目録を作り直す）と `mcp-route-check`（`validate-mcp-route.py --check-catalog`）を足した。`local-marketplace-register` は 3.58 の後に動く。`services/plugin-mcp` が無い repo では、3.57 は N/A になる。
+- **Gate 2.5 と CL-4e**: Gate 2.5 で `mcp_distribution` の値（excluded の理由、guide、local_runtime）を確かめる。目録は `.gitignore` の対象で diff に出ないため、承認するのは contract の値だけになる。完了の checklist の CL-4e は、目録を作り直してから照合が exit 0 になり、WARN を完了レポートに転記すること。
+- **composition と CI**: `plugin-composition.yaml` に MCP の経路の invariant・`validate-mcp-route.py` の capability・`run-skill-create` からの依存を足した。`.github/workflows/harness-creator-kit-ci.yml` に、目録を作って照合し TS の試験を回す job `mcp-route-catalog` を足した。
+
 ## 1.4.71 — 2026-11-23
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
@@ -108,7 +150,7 @@
 - JSON形式のplugin-composition.yamlを既存の構造検査へ接続し、破損・型不正を拒否する。最上位の版だけを変更し、整形と入れ子の値を保持する。
 - manifest集合に基づく監査とplatform同期の動的照合を保持し、feedback非搭載pluginの免除条件を検証する。
 
-## [Unreleased]
+## [Unreleased] (旧・版未定)
 
 ### Changed (2026-10-09 rubric 1.5.0 と、cooldown・承認の照合の修正, ubm-goal-setting の elegant-review 継続 run)
 

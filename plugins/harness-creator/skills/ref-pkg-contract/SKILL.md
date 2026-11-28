@@ -91,6 +91,103 @@ Claude 側を true へ強制的に引き上げない。Codex projection は
 `run-codex-plugin-package` / `sync-plugin-platforms.py` が生成・検査する。
 根拠は `schemas/package-contract.schema.json` の `codex_distribution`（36 章の埋め込み schema は骨格だけで、この key を載せていない）。
 
+## MCP の経路（`mcp_distribution`）
+
+認証付き MCP（repo の `services/plugin-mcp`。ログインした人だけが skill 本文を読める配り方）は
+`mcp_distribution` で宣言する。この節は、MCP の経路について文書が書く事実の正本で、ほかの文書は事実を写さずにここを指す。
+規則と文の正本は次のように分ける。package-contract の形は schema
+（`schemas/package-contract.schema.json` の `mcp_distribution`）、判定の規則は `services/plugin-mcp/scripts/mcp-route.ts` の実装
+（歩き方と振り分けは `build-bundles.ts`、pack に入れるファイルは `runtime-tar.ts` の `packIncludes`）、`services/plugin-mcp/scripts/mcp-route-cases.json` は
+TS と Python が共有する例の表、`scripts/validate-mcp-route.py` は同じ表に従う写し。利用者に見せる手元の準備と取消の文は
+`services/plugin-mcp/src/mcp/prep-text.ts` の `PREP_TEXT`、pack の説明の文は `src/catalog.ts` の `RUNTIME_PACK_TEXT` が正本。
+Worker の起動・設定・deploy・接続のしかたは `services/plugin-mcp/README.md` に書く。
+
+書かなければ `{"route": "included"}` と読み、MCP の目録に載る。
+外すときは `{"route": "excluded", "reason": "<1 行の理由>"}` と書き、理由は `g4-excluded.md` にそのまま載る。
+`reason` は 1〜200 字（code point で数える）で、空白だけの文と制御文字・U+2028・U+2029・U+FEFF を入れない。
+included の plugin は、MCP の利用者の画面に出す使い方を `guide` に、手元で動かす部品の配り方を `local_runtime` に書く（どちらも excluded には書けない）。
+
+```json
+"mcp_distribution": {
+  "route": "included",
+  "guide": {
+    "summary": "<何ができるかの 1 文>",
+    "examples": [
+      { "prompt": "<利用者が Claude Code にそのまま打てる頼み方>", "skill": "<skills/ のフォルダ名>" },
+      { "prompt": "<plugin> でできることを一覧にして、いまの作業に合うものを教えて。" }
+    ]
+  }
+}
+```
+
+`guide` に書ける key は `summary` と `examples` だけで、`examples` は必須。`summary` は省略でき、省くと plugin.json の
+`description` の最初の文（「。」まで）が出る。`summary` は 1〜200 字、`examples` は 1〜6 件（作るときは 3〜5 件）、
+各例に書ける key は `prompt`（必須、1〜300 字）と `skill`（任意、`^[a-z0-9][a-z0-9-]*$`）だけ。字数と 1 行の決まりは `reason` と同じ。
+skill を指す例は、`skills/<skill>/SKILL.md` があり頭書きの `user-invocable` が false でない skill だけを指す
+（`scripts/validate-mcp-route.py` の MR-007。目録を作る `services/plugin-mcp` も同じ理由で止まる）。最後の例は skill を指さず、
+何ができるかを聞く頼み方にする。`guide` を書かなければ、目録は skill の説明から例を作る（目録の `guide.source` が `derived`）。
+目録の作り直しと照合は `run-skill-create` の Step 3.57・3.58 が受け持つ。
+
+included の plugin の、手元で動かす部品（`hooks/hooks.json` の hook・subagent・手元で動かす script）は
+`local_runtime` で配るかどうかを決める。書かなければ `{"mode": "pack"}` と同じ。runtime pack は、plugin の木全体
+（tests と dot file を除く）を 1 つの tar.gz にまとめたもの。除く名前と残す雛形の細かい規則は `packIncludes` が決める。
+MCP の `prepare_runtime` は、権限のある利用者にだけ、pack の URL と 10 分だけ使える token を渡す
+（期限は `services/plugin-mcp/src/runtime/token.ts` の `RUNTIME_TOKEN_TTL_MS`）。pack は
+`${XDG_CACHE_HOME:-~/.cache}/plugin-mcp/<slug>/<version>-<sha12>/` に展開される。script は `CLAUDE_PLUGIN_ROOT`・`PLUGIN_ROOT` を
+その dir にして動き、skill の本文から呼ぶときは `CLAUDE_SKILL_DIR` もその skill の dir にする（`src/mcp/local.ts` の `envExport`）。
+hook と subagent は、利用者が同意したあとに `_plugin-mcp/runtime.py` の `hooks install`・`agents install` が project の中へ書く
+（書き先は下の表）。hook は Codex へ `plugins/harness-creator/references/codex-hook-map.json` の表で写し、
+Codex に無い event・tool・field の hook は黙って落とさず目録の `codexUnreachable` に出す（MR-008 は warnings に書く）。
+配らないときは `{"mode": "off", "reason": "<1 行の理由>"}` と書く。`reason` は off のときだけ書け（off なら必須、pack には書けない）、
+規則は `mcp_distribution.reason` と同じ。`local_runtime` に書ける key は `mode` と `reason` だけで、`mode` は `pack` か `off` だけ。
+excluded の plugin には書けない（MCP に載らないので、pack を渡す入口が無い）。
+
+```json
+"mcp_distribution": { "route": "included", "local_runtime": { "mode": "off", "reason": "<配らない理由の 1 文>" } }
+```
+
+`commands/<name>.md` は MCP の prompt `<name>` と `get_command` に、`agents/<name>.md` と `skills/<id>/agents/<name>.md` は
+`get_agent(name)` が返す頭書きと本文になる（`local_runtime` に関係なく出る）。どの command も任意の引数を 1 つ受ける。
+本文に `$ARGUMENTS` があれば置き換え、無ければ Claude Code と同じく本文の末尾に `ARGUMENTS: <引数>` を足す。
+`get_agent` の定義を汎用の subagent の頭に付けて使うときと Codex では、頭書きの tools・model の制限は効かない。
+
+部品ごとの MCP の入口と、手元での呼び方・書き先は次のとおり。tool は plugin が持つ部品の分だけ出る（`src/mcp/server.ts` の
+`toolNamesFor`）。
+
+| 部品 | MCP の入口 | Claude Code | Codex |
+| --- | --- | --- | --- |
+| skill | `get_skill`・`get_reference`。`user-invocable` が false でない skill は prompt `<id>` にもなる | `/mcp__<slug>__<id>` か、ふだんの言葉で頼む | ふだんの言葉で頼む（MCP の prompt を Codex が出すかは未確認） |
+| command | prompt `<name>` と `get_command` | `/mcp__<slug>__<name>` | `get_command` で本文を読む（prompt は skill と同じく未確認） |
+| agent | `get_agent`。pack なら `agents install` で subagent にもする | `<project>/.claude/agents/<name>.md` | `<project>/.codex/agents/<name>.toml`（name の `-` は `_`。project を trusted にしておく） |
+| hook | pack の `hooks install` | `<project>/.claude/settings.local.json` | `<project>/.codex/hooks.json`。`/hooks` で中身を確かめて信頼（trust）するまで動かない |
+| script | TS に移したものは `run_script`。ほかは pack の dir で動かす | 同じ | 同じ |
+
+`<project>` は `--project` で渡せる。渡さなければ、Claude Code は `CLAUDE_PROJECT_DIR` か今の dir、Codex は今の dir から上の
+git の根（無ければ今の dir）。project の外と `~/.claude`・`~/.codex` の中には書かない（`runtime.py` の頭書きの「書き先の守り」）。
+
+手元で動かす部品の形は、`scripts/validate-mcp-route.py` の MR-008 が build と同じ規則で確かめる（build が止まる形は MR-008 も止める）。
+
+- `agents/`・`skills/<id>/agents/`・`commands/` には `.md` だけを置く。名前（= ファイル名の stem）は `^[a-z0-9][a-z0-9-]*$` で
+  64 字まで。頭書きに `name` を書くならファイル名の stem と同じにし、`description` も書く（無ければ warnings）。
+- agent の名前は plugin の中で 1 か所だけ（`agents/` と `skills/*/agents/` を合わせて数える）。
+- command の名前は、どの skill の id（`skills/<id>/`）とも重ねない。`user-invocable` が false の skill も比べる
+  （MCP の prompt の名前がぶつかり、目録の build が止まる）。skill の id は `_plugin`・`_agents`・`_commands`（束の名前）にしない。
+- command の本文は、引数の分を残して MCP の prompt の応答の予算に収める。
+- `hooks/hooks.json` は `local_runtime` が off でも build が読むので、off でも形（event の名前・handler の key・正の秒数の
+  `timeout`）が崩れていれば止まる。off なら hook を配らないことを warnings に書く。
+- pack なら、`dependencies` を持つ `package.json` の隣に lockfile を置く。
+
+目録の `localRuntime`・`agents`・`commands`・`hooks` との照合は MR-006（`--check-catalog`）が受け持つ。
+
+取り消した後の効き方（`src/runtime/route.ts` の判定の順と、`src/domain/check-and-audit.ts` の 3 点確認）:
+
+- 接続の取消で MCP の呼び出しは止まるが、出した runtime token は期限（10 分）まで pack を download できる。
+- 権限の取消は download も止める（token の期限内でも 403）。利用者の停止と、plugin の公開の取りやめも、同じく両方を止める。
+- どちらでも、手元に置いた pack と入れた hook・agent は残る。片付けるには、hook・agent を入れた project ごとに、
+  Claude Code の分も Codex の分も `runtime.py hooks uninstall`・`agents uninstall` で外す（Codex の分は `--client codex` を付ける）。
+  その後で、pack の置き場を `<slug>` の dir ごと消す（前の版の分も消える）。利用者に出す文の正本は `src/mcp/prep-text.ts` の `PREP_TEXT.cleanup`。
+- 手元に残って困る部品を持つ plugin は、`local_runtime` を off にするか、excluded にする。
+
 ## plugin root の外への参照（PKG-009）
 
 SKILL.md が plugin root の外を名指ししてよいのは、`package-contract.json` で宣言したものと、lint の既定の許可 prefix だけ。

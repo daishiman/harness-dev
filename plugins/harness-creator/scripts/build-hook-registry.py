@@ -4,8 +4,10 @@
 # purpose: plugins/*/hooks/hooks.json (Claude 側の正本) を唯一の入力として、hook-router が読む .codex/hooks/registry.json と、その router を呼ぶ .codex/hooks.json の managed entry を決定論生成する。Codex は plugin_hooks が removed のため plugin 配下 hooks.json を読めず、この投影が Codex 側の唯一の配達経路になる。
 # inputs:
 #   - argv: --repo-root PATH [--apply|--check|--dry-run(既定 check)] [--json]
+#   - file: references/codex-hook-map.json (Claude と Codex の event・tool の対応表の正本)
+#   - file: scripts/validate-mcp-route.py (import して使う。hooks.json の読み方と Codex への写し方の規則)
 # outputs:
-#   - stdout: 状態文字列 (既定) / JSON report (--json)。drift path・Codex 到達不能 entry・非対応 event。
+#   - stdout: 状態文字列 (既定) / JSON report (--json)。drift path・Codex で動かない (一部だけ動く) handler。
 #   - write: .codex/hooks/registry.json 全体 と .codex/hooks.json の managed entry のみ (atomic replace)。foreign handler (bd 等) は温存。
 #   - exit: 0=synced/noop / 1=drift / 3=contract invalid
 # contexts: [C, E]
@@ -24,9 +26,9 @@ claim with an actual delivery path and reports every handler it cannot reach.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
-import re
 import tempfile
 from pathlib import Path
 
@@ -35,130 +37,149 @@ REGISTRY_REL = ".codex/hooks/registry.json"
 CODEX_HOOKS_REL = ".codex/hooks.json"
 MARKER = "# harness-managed:hook-router"
 
-# Codex 0.148.0 の HookEventsToml が受け付ける event (実測)。ここに無い event を
-# 投影すると Codex 側で沈黙するので、生成せず「Claude 専用」として報告する。
-CODEX_EVENTS = {
-    "PreToolUse", "PermissionRequest", "PostToolUse", "PreCompact", "PostCompact",
-    "SessionStart", "SessionEnd", "UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop",
-}
+# Claude と Codex の event・tool の対応表の正本は references/codex-hook-map.json。写し方の規則 (matcher の訳・
+# Codex に無い event と field の除外・event ごとの timeout の上限) は自分で持たず、validate-mcp-route.py の
+# codex_hook_of を使う。これは services/plugin-mcp の build (scripts/mcp-route.ts の codexHookSettings) の写しで、
+# tests/test_validate_mcp_route.py と tests/test_build_hook_registry.py が mcp-route-cases.json の codexHooks の表で照らす。
+# この script が足すのは、repo の hook-router が読む registry の形だけ:
+#   - entry の id と products (どのホストの router が実行するか)。
+#   - Codex で timeout が Claude と違う (上限で切り詰めた) hook は、Codex 用の entry を別に作る (id の末尾 :codex-timeout)。
+#   - PreToolUse の skill 起動 guard は、Codex で UserPromptSubmit の entry として作る (id の末尾 :codex-skill-invocation)。
+CODEX_HOOK_MAP_PATH = Path(__file__).resolve().parents[1] / "references" / "codex-hook-map.json"
+RULES_PATH = Path(__file__).resolve().parent / "validate-mcp-route.py"
 
-# matcher が tool 名に対して効く event。これ以外 (SessionStart 等) の matcher は
-# tool 名ではなく trigger 種別なので、翻訳せずそのまま通す。
-TOOL_SCOPED_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest"}
-
-# ホスト間の tool 名語彙。Claude の matcher をそのまま Codex へ渡すと 1 件も
-# 一致しない (Codex に Bash / Edit / Write という tool 名は存在しない)。
-TOOL_MAP: dict[str, tuple[str, ...]] = {
-    "Bash": ("shell_command", "exec_command"),
-    "Edit": ("apply_patch",),
-    "Write": ("apply_patch",),
-    "MultiEdit": ("apply_patch",),
-    "NotebookEdit": ("apply_patch",),
-    "Read": ("read_file",),
-    # 対応 tool が存在しないもの。空タプルは「Codex では到達不能」を意味し、
-    # 黙って落とさず report に出す。
-    "Skill": (),
-    "Task": (),
-    "WebFetch": (),
-    "WebSearch": (),
-    "Glob": (),
-    "Grep": (),
+# codex_unreachable の reason (registry の語)。キーは codex_hook_of の reason。
+UNREACHABLE_REASONS = {
+    "event": "event-unsupported-on-codex",
+    "field": "handler-field-unsupported-on-codex",
+    "tool": "no-codex-tool-equivalent",
 }
-CODEX_TOOL_NAMES = {name for names in TOOL_MAP.values() for name in names}
 
 
 class ContractError(Exception):
     pass
 
 
+def _load_rules():
+    spec = importlib.util.spec_from_file_location("validate_mcp_route", RULES_PATH)
+    if spec is None or spec.loader is None:
+        raise ContractError(f"cannot load {RULES_PATH}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+RULES = _load_rules()
+
+
+def load_codex_hook_map(path: Path = CODEX_HOOK_MAP_PATH) -> dict:
+    """対応表を読み、形を確かめる (validate-mcp-route.py と同じ確かめ方)。読めなければ ContractError。"""
+    try:
+        return RULES.load_codex_hook_map(path)
+    except RULES.InputError as exc:
+        raise ContractError(str(exc)) from exc
+
+
+try:
+    CODEX_MAP = load_codex_hook_map()
+except ContractError as _exc:  # import 時に落とさず、run() で exit 3 にする
+    CODEX_MAP: dict = {}
+    _MAP_ERROR: ContractError | None = _exc
+else:
+    _MAP_ERROR = None
+
+
 def translate_matcher(matcher: str) -> tuple[str, list[str]]:
-    """Claude の tool matcher を Codex の tool 名へ翻訳する。
+    """Claude の tool matcher を Codex の tool 名へ翻訳する (validate-mcp-route.py の translate_codex_matcher)。
 
     戻り値は (Codex matcher, 到達不能だった Claude tool 名)。すべての選択肢が
-    到達不能なら matcher は空文字になり、その entry は Codex へ投影されない。
+    到達不能なら matcher は空文字になる。collect_entries は使わず (codex_hook_of が訳す)、試験が訳だけを見るのに使う。
     """
-    if not matcher or matcher == ".*":
-        return matcher or "", []
-    alternatives = [token for token in re.split(r"\|", matcher) if token]
-    translated: list[str] = []
-    unreachable: list[str] = []
-    for token in alternatives:
-        if token in CODEX_TOOL_NAMES:
-            translated.append(token)  # 既に Codex 名 (手書き union) はそのまま
-        elif token in TOOL_MAP:
-            mapped = TOOL_MAP[token]
-            translated.extend(mapped)
-            if not mapped:
-                unreachable.append(token)
-        else:
-            # 未知の tool 名を推測で写すと嘘になる。到達不能として報告する。
-            unreachable.append(token)
-    seen: list[str] = []
-    for name in translated:
-        if name not in seen:
-            seen.append(name)
-    return "|".join(seen), unreachable
+    t = RULES.translate_codex_matcher(matcher, CODEX_MAP)
+    return t["matcher"] or "", t["unreachable"]
+
+
+def _router_matcher(matcher: str) -> str:
+    """hook-router は空の matcher を「このホストでは動かない」と読むので、どれにも当たる matcher は .* と書く。"""
+    return ".*" if matcher in RULES.MATCH_ALL else matcher
 
 
 def collect_entries(repo: Path) -> tuple[list[dict], list[dict]]:
-    """plugins/*/hooks/hooks.json を registry entry 群へ正規化する。"""
+    """plugins/*/hooks/hooks.json を registry entry 群へ正規化する。
+
+    hooks.json の形は build と同じ規則 (validate-mcp-route.py の normalize_hooks) で確かめる。どの handler も、
+    Codex の router に載る (自身・:codex-timeout・:codex-skill-invocation のどれか) か、codex_unreachable に
+    出るかのどちらかになる。一部の tool だけ Codex に無いときは両方 (codex_unreachable の projected が true)。
+    """
     entries: list[dict] = []
     unreachable: list[dict] = []
     for hooks_path in sorted((repo / "plugins").glob("*/hooks/hooks.json")):
         plugin = hooks_path.parents[1].name
         try:
-            doc = json.loads(hooks_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+            text = hooks_path.read_text(encoding="utf-8")
+            hooks = RULES.normalize_hooks(text, plugin)
+        except (OSError, UnicodeDecodeError) as exc:
             raise ContractError(f"cannot read {hooks_path}: {exc}") from exc
-        events = doc.get("hooks", doc)
-        if not isinstance(events, dict):
-            raise ContractError(f"{hooks_path}: hooks must be an object")
-        for event in sorted(events):
-            groups = events[event]
-            if not isinstance(groups, list):
-                raise ContractError(f"{hooks_path}: {event} must be an array")
-            for group_index, group in enumerate(groups):
-                matcher = group.get("matcher", "")
-                tool_scoped = event in TOOL_SCOPED_EVENTS
-                if tool_scoped:
-                    codex_matcher, dead = translate_matcher(matcher)
-                else:
-                    codex_matcher, dead = matcher, []
-                for handler_index, handler in enumerate(group.get("hooks", [])):
-                    command = handler.get("command")
-                    if handler.get("type") != "command" or not isinstance(command, str):
-                        raise ContractError(f"{hooks_path}: only type=command handlers are projected")
-                    products = ["claude"]
-                    if event in CODEX_EVENTS and (codex_matcher or not tool_scoped):
-                        products.append("codex")
+        except RULES.McpRouteError as exc:
+            raise ContractError(str(exc)) from exc
+        groups_of = json.loads(text)["hooks"]
+        by_event: dict[str, list[dict]] = {}
+        for hook in hooks:
+            by_event.setdefault(hook["event"], []).append(hook)
+        for event in sorted(by_event):
+            written = iter(by_event[event])  # normalize_hooks は group・handler を書いた順に並べる
+            for group_index, group in enumerate(groups_of[event]):
+                for handler_index in range(len(group["hooks"])):
+                    hook = next(written)
                     entry = {
                         "id": f"{plugin}:{event}:{group_index}:{handler_index}",
                         "plugin": plugin,
                         "event": event,
-                        "tool_scoped": tool_scoped,
-                        "matcher": {
-                            "claude": matcher or (".*" if not tool_scoped else ""),
-                            "codex": codex_matcher or (".*" if not tool_scoped else ""),
-                        },
+                        "tool_scoped": event in CODEX_MAP["toolScopedEvents"],
+                        "matcher": {"claude": _router_matcher(hook["matcher"]), "codex": ""},
                         "scope": {},
-                        "command": command,
-                        "timeout": handler.get("timeout"),
-                        "async": bool(handler.get("async")),
-                        "products": products,
+                        "command": hook["command"],
+                        "timeout": hook.get("timeout"),
+                        "async": bool(hook.get("async")),
+                        "products": ["claude"],
                     }
                     entries.append(entry)
+                    projected, missed = RULES.codex_hook_of(hook, CODEX_MAP)
+                    if projected is not None:
+                        codex_matcher, handler = projected
+                        if handler.get("timeout") == entry["timeout"]:
+                            entry["matcher"]["codex"] = _router_matcher(codex_matcher)
+                            entry["products"].append("codex")
+                        else:
+                            entries.append(codex_timeout_entry(entry, _router_matcher(codex_matcher), handler["timeout"]))
+                    dead = missed["tools"] if missed is not None and missed["reason"] == "tool" else []
                     companion = skill_invocation_companion(entry, dead)
                     if companion is not None:
                         entries.append(companion)
                         continue
-                    if "codex" not in products:
-                        unreachable.append({
-                            "id": entry["id"],
-                            "reason": ("event-unsupported-on-codex" if event not in CODEX_EVENTS
-                                       else "no-codex-tool-equivalent"),
-                            "tools": dead,
-                        })
+                    if missed is not None:
+                        item = {"id": entry["id"], "reason": UNREACHABLE_REASONS[missed["reason"]], "tools": dead}
+                        if "fields" in missed:
+                            item["fields"] = missed["fields"]
+                        item["projected"] = missed["projected"]
+                        unreachable.append(item)
     return entries, unreachable
+
+
+def codex_timeout_entry(entry: dict, codex_matcher: str, timeout: float) -> dict:
+    """Codex で timeout の上限がある event (codex-hook-map.json の eventTimeoutMaxSeconds) の、Codex 用の entry。
+
+    hook-router は entry の timeout をホストに関係なく使うので、Claude の timeout を変えないよう entry を分ける。
+    """
+    derived = json.loads(json.dumps(entry))
+    derived.update({
+        "id": entry["id"] + ":codex-timeout",
+        "matcher": {"claude": "", "codex": codex_matcher},
+        "timeout": timeout,
+        "products": ["codex"],
+        "derived_from": entry["id"],
+    })
+    return derived
 
 
 # Codex に skill/subagent の tool は存在せず、skill はプロンプト内の `$skill-name`
@@ -253,6 +274,8 @@ def atomic_write(path: Path, text: str) -> None:
 
 
 def run(repo: Path, mode: str) -> tuple[dict, int]:
+    if _MAP_ERROR is not None:
+        raise _MAP_ERROR
     if not (repo / ROUTER_REL).is_file():
         raise ContractError(f"router missing: {ROUTER_REL}")
     entries, unreachable = collect_entries(repo)
@@ -309,8 +332,10 @@ def main(argv=None) -> int:
               f"codex_reachable={report['codex_reachable']} "
               f"codex_unreachable={len(report['codex_unreachable'])}")
         for item in report["codex_unreachable"]:
+            names = item["tools"] or item.get("fields", [])
             print(f"  - {item['id']}: {item['reason']}"
-                  + (f" ({'|'.join(item['tools'])})" if item["tools"] else ""))
+                  + (f" ({'|'.join(names)})" if names else "")
+                  + (" ※残りは Codex に写した" if item["projected"] else ""))
         for path in report["paths"]:
             print(f"  drift: {path}")
     return code

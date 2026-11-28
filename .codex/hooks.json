@@ -20,7 +20,7 @@
             "type": "command"
           }
         ],
-        "matcher": "apply_patch|exec_command|shell_command"
+        "matcher": "Agent|Bash|Edit|Write|apply_patch|exec_command|shell_command"
       }
     ],
     "PreCompact": [
@@ -43,7 +43,7 @@
             "type": "command"
           }
         ],
-        "matcher": "apply_patch|exec_command|shell_command"
+        "matcher": "Bash|Edit|Write|apply_patch|exec_command|shell_command"
       }
     ],
     "SessionEnd": [

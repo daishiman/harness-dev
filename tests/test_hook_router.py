@@ -166,8 +166,10 @@ def test_payload_reaches_handler_verbatim(tmp_path):
 # --- builder -------------------------------------------------------------------
 
 def test_matcher_translation_maps_claude_tools_to_codex():
+    """Claude 名は Codex 名に置き換え、codex-hook-map.json の matcherAliases にある名前は残す
+    (今の Codex は別名として当てる。規則の正本は codex-hook-map.json の rules)。"""
     matcher, dead = BUILDER.translate_matcher("Bash|Edit|Write")
-    assert matcher == "shell_command|exec_command|apply_patch" and dead == []
+    assert matcher == "shell_command|exec_command|Bash|apply_patch|Edit|Write" and dead == []
 
 
 def test_matcher_translation_reports_unreachable_tools():
@@ -177,8 +179,9 @@ def test_matcher_translation_reports_unreachable_tools():
 
 
 def test_matcher_translation_passes_through_codex_names():
+    """Codex 名はそのまま通し、重ねて出さない。Bash は別名として残る。"""
     matcher, _ = BUILDER.translate_matcher("Bash|shell_command|apply_patch")
-    assert matcher.split("|") == ["shell_command", "exec_command", "apply_patch"]
+    assert matcher.split("|") == ["shell_command", "exec_command", "Bash", "apply_patch"]
 
 
 def test_codex_skill_guard_reaches_codex_via_prompt():

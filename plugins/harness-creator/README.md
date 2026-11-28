@@ -124,6 +124,32 @@ python3 "$HARNESS_REPO_ROOT/plugins/harness-creator/scripts/audit-capability-par
 package依存は選択pluginだけでなく推移閉包を導入する。実在する`dev-graph`と
 `system-dev-planner`の相互依存は同一SCCとして共同導入し、receiptにも記録する。
 
+### 生成した plugin を認証付き MCP にも載せる
+
+repo の `services/plugin-mcp` は、ログインした人だけに plugin を MCP で配る Worker である。
+載せ方は各 plugin の `references/package-contract.json` の `mcp_distribution` で決める（手本は harness-creator 自身のもの）。
+`mcp_distribution` の書き方、部品ごとの届け方と手元の書き先、取り消した後に残るものを確かめるときは、
+`skills/ref-pkg-contract/SKILL.md` の「MCP の経路」を読む。Worker を起動・deploy するときは `services/plugin-mcp/README.md` を読む。
+
+`run-skill-create` は Step 3.57 で目録を作り直し、Step 3.58 で contract と目録を照合する。
+目録（`services/plugin-mcp/build/bundles/`）は `.gitignore` の対象なので、diff には出ない。手で流すときは次の 2 つ。
+
+```bash
+HARNESS_REPO_ROOT="/absolute/path/to/harness"
+pnpm -C "$HARNESS_REPO_ROOT/services/plugin-mcp" bundles
+python3 "$HARNESS_REPO_ROOT/plugins/harness-creator/scripts/validate-mcp-route.py" \
+  --repo-root "$HARNESS_REPO_ROOT" --all --check-catalog
+```
+
+exit 1 の読み方:
+
+- MR-006 が fail: 目録の作り直しを忘れている（contract・本文・部品を変えたのに目録が古い）。上の `bundles` を流し直す。
+- MR-007 が fail: guide の例が、無い skill か利用者が呼べない skill を指している。
+- MR-001〜MR-005・MR-008 が fail: contract・manifest・頭書き・名前と置き場所・commands・agents・`hooks/hooks.json` のどれかが build の規則に合わない。判定 JSON の `detail` を読んで直し、`bundles` から流し直す。
+- WARN（exit 0 のまま）: guide が無い、agent・command の description が無い、Codex に写せない hook がある、local_runtime が off で hook を配らない、MCP の上では動かない script・TS 版を run_script で出す script の件数。完了レポートに転記する。
+
+`services/plugin-mcp` が無い repo では、目録の照合を n/a にする。
+
 ## ハーネスとは / なぜ skill-creator から改名したか
 
 本 plugin は 2026-07-02 に `skill-creator` から `harness-creator` へ改名した。理由: このプラグインが構築しているのは単体のスキルではなく、スキル・エージェント・フック・コマンド・評価・統治を束ねた**ハーネス全体**だから。
