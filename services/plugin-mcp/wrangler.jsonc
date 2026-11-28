@@ -30,16 +30,20 @@
     {
       "binding": "DB",
       "database_name": "plugin-mcp",
-      // 本番では `wrangler d1 create plugin-mcp --location=apac` の id に差し替える。
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // `wrangler d1 create plugin-mcp --location=apac` で作った D1 (id は秘密ではない)。
+      "database_id": "f7512cfc-8086-477f-ac98-e2dcf0f59335",
+      // 手元の開発 (vite dev) の保存先の名前。本番の D1 と分けておくと、手元のデータが残り、`wrangler dev --remote` も本番を書かない。
+      "preview_database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "OAUTH_KV",
-      // 本番では `wrangler kv namespace create OAUTH_KV` の id に差し替える。
-      "id": "00000000000000000000000000000000"
+      // `wrangler kv namespace create OAUTH_KV` で作った KV (id は秘密ではない)。
+      "id": "74a07e611c9342b792621ee704e911c0",
+      // 手元の開発の保存先の名前 (D1 の preview_database_id と同じ理由)。
+      "preview_id": "00000000000000000000000000000000"
     }
   ],
   // 利用者の内部 ID ごとに MCP の呼び出しを制限する (T8 無料枠の消尽)。
