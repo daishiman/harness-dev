@@ -59,7 +59,7 @@
   "triggers": { "crons": ["5 0 * * *"] },
   "vars": {
     // 本番の origin。ローカルは .dev.vars の PUBLIC_ORIGIN=http://localhost:5173 で上書きする。
-    "PUBLIC_ORIGIN": "https://plugin-mcp.example.workers.dev",
+    "PUBLIC_ORIGIN": "https://plugin-mcp.hiragaunsou.workers.dev",
     "ALLOW_PASSWORD_LOGIN": "false"
   }
 }
