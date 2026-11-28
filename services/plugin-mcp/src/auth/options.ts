@@ -68,7 +68,13 @@ export function authOptions(d: AuthDeps) {
       storage: "database" as const,
       customRules: { "/two-factor/verify-totp": { window: 300, max: 5 } },
     },
-    advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
+    advanced: {
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      // 実行時の schema 検査を切る。有効だと isolate ごとに最初の認証の要求が D1 を introspect して待つ
+      // (往復が増え、CPU も Free の上限を超える)。migration と schema が合うことは、
+      // test/api/auth-cost.test.ts が同じ設定のまま explicitSchemaCheck で確かめる。
+      database: { validateSchema: false },
+    },
     plugins: [
       twoFactor({
         issuer: "Plugin MCP",

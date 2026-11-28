@@ -1,5 +1,6 @@
 // Better Auth の instance と、管理 UI・consent 画面が使う「いま誰か」の判定 (T07)。
 import { betterAuth } from "better-auth";
+import { getSessionCookie } from "better-auth/cookies";
 import { type AppEnv, originOf, passwordLoginAllowed } from "../env.ts";
 import { authOptions } from "./options.ts";
 
@@ -64,6 +65,11 @@ export interface Viewer {
  * session があっても、許可リストから外された・停止された人は null (ログインしていない扱い)。
  */
 export async function getViewer(env: AppEnv, headers: Headers): Promise<Viewer | null> {
+  // session cookie の無い要求 (ログイン前の画面・初めての /authorize) は、Better Auth を組み立てずに null にする。
+  // 組み立てと最初の getSession は isolate ごとに数十 ms の CPU を使い、Free の上限 (10 ms) を超えるため。
+  // ここは cookie の有無を見るだけで、本物かどうかは getSession が確かめる。cookie の名前と https の
+  // __Secure- 接頭辞は Better Auth 自身の関数に任せる (名前を自前で書かない)。
+  if (!getSessionCookie(headers)) return null;
   const s = await createAuth(env).api.getSession({ headers });
   if (!s) return null;
   const row = await env.DB.prepare(VIEWER_SQL)
