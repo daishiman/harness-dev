@@ -1,0 +1,48 @@
+{
+  "name": "plugin-mcp",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "bundles": "tsx scripts/build-bundles.ts",
+    "dev": "pnpm bundles && vite dev --port 5173 --strictPort",
+    "build": "pnpm bundles && vite build",
+    "typecheck": "pnpm bundles && pnpm typecheck:tsc",
+    "typecheck:tsc": "tsc -p tsconfig.json && tsc -p tsconfig.web.json && tsc -p tsconfig.node.json",
+    "test": "pnpm bundles && vitest run",
+    "deploy": "pnpm bundles && pnpm typecheck:tsc && vitest run && vite build && pnpm db:migrate:remote && wrangler deploy",
+    "parity:fixtures": "tsx scripts/gen-parity-fixtures.ts",
+    "parity:fuzz": "tsx scripts/parity-fuzz.ts",
+    "auth:schema": "tsx scripts/gen-auth-schema.ts",
+    "db:migrate": "wrangler d1 migrations apply plugin-mcp --local",
+    "db:migrate:remote": "wrangler d1 migrations apply plugin-mcp --remote",
+    "db:seed": "tsx seed/seed.ts",
+    "totp": "tsx seed/totp.ts",
+    "setup:local": "tsx scripts/setup-dev-vars.ts && pnpm bundles && pnpm db:migrate && pnpm db:seed"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.2.4",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.33.0",
+    "better-auth": "1.7.20",
+    "hono": "4.13.17",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.68.0",
+    "@cloudflare/vitest-plugin": "1.8.1",
+    "@cloudflare/workers-types": "5.20261110.1",
+    "@types/node": "22.20.7",
+    "@types/react": "19.1.10",
+    "@types/react-dom": "19.1.10",
+    "@vitejs/plugin-react": "6.3.0",
+    "tsx": "4.22.3",
+    "typescript": "6.0.3",
+    "vite": "8.3.7",
+    "vitest": "4.1.12",
+    "wrangler": "4.160.0",
+    "yaml": "2.9.1"
+  }
+}

@@ -1,0 +1,1874 @@
+{
+  "description": "package-contract.json の mcp_distribution (route・reason・guide・local_runtime) を読む規則の表 (cases) と、build-bundles が使う規則の表。cases の text は contract の文 (null は contract が無い)、expect は included / excluded / error。どの試験がどの表を回すか: cases は services/plugin-mcp/test/scripts/mcp-route.test.ts (TS の scripts/mcp-route.ts) と plugins/harness-creator/tests/test_validate_mcp_route.py (Python の plugins/harness-creator/scripts/validate-mcp-route.py と package-contract.schema.json) が回し、3 つが同じ結論になることを確かめる。hooks (hooks/hooks.json の正規化。error は throw の文に含まれる文。text の行は JSON の文をそのまま渡す)・names (名前の規則)・promptCollisions・codexHooks (plugins/harness-creator/references/codex-hook-map.json で Codex へ写す)・hookEnv・localRoot・pack (runtime pack に入れるか。規則は scripts/runtime-tar.ts) は、services/plugin-mcp/test/scripts/mcp-route-rules.test.ts (TS) と test_validate_mcp_route.py (Python の写し) の両方が回す。frontmatter (.md の頭書き。text の頭書きを skill の id sample-skill・場所 sample として読み、skill は目録の name・description・userInvocable、error は throw の文に含まれる文) は services/plugin-mcp/test/scripts/frontmatter.test.ts (TS の scripts/frontmatter.ts) と test_validate_mcp_route.py (Python の写し) の両方が回す。pathRefs (本文が指す path) は build-bundles だけが数えるので mcp-route-rules.test.ts だけが回し、test_validate_mcp_route.py は表の形だけを見る。names は services/plugin-mcp/test/runtime/test_runtime.py も回す (runtime/runtime.py の name_error)。欄を足したら、test_validate_mcp_route.py の test_every_table_is_run と、その欄を回す試験の両方を直す。",
+  "cases": [
+    {
+      "label": "contract が無い",
+      "text": null,
+      "expect": "included"
+    },
+    {
+      "label": "mcp_distribution を書いていない",
+      "text": "{\"package_mode\": \"plugin\"}",
+      "expect": "included"
+    },
+    {
+      "label": "included",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\"}}",
+      "expect": "included"
+    },
+    {
+      "label": "included に理由を添える",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"reason\": \"全部載せる\"}}",
+      "expect": "included"
+    },
+    {
+      "label": "included に添えた理由が改行を含む",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"reason\": \"a\\nb\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "excluded と理由",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"手元の git を書き換える\"}}",
+      "expect": "excluded"
+    },
+    {
+      "label": "excluded で理由が無い",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由が空",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由が空白だけ (全角を含む)",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \" 　 \"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由に改行",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"一行目\\n二行目\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由にタブ",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"a\\tb\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由に DEL",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"a\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由がちょうど上限",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ\"}}",
+      "expect": "excluded"
+    },
+    {
+      "label": "理由が上限を 1 字超える",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"あああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "サロゲートペアは 1 字と数える",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷\"}}",
+      "expect": "excluded"
+    },
+    {
+      "label": "サロゲートペアで上限を超える",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由が文字列でない",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": 1}}",
+      "expect": "error"
+    },
+    {
+      "label": "route の値が違う",
+      "text": "{\"mcp_distribution\": {\"route\": \"skip\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "route が無い",
+      "text": "{\"mcp_distribution\": {\"reason\": \"x\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "知らないキー",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"only\": [\"a\"]}}",
+      "expect": "error"
+    },
+    {
+      "label": "mcp_distribution が配列",
+      "text": "{\"mcp_distribution\": [\"excluded\"]}",
+      "expect": "error"
+    },
+    {
+      "label": "mcp_distribution が null",
+      "text": "{\"mcp_distribution\": null}",
+      "expect": "error"
+    },
+    {
+      "label": "JSON が壊れている",
+      "text": "{\"mcp_distribution\":",
+      "expect": "error"
+    },
+    {
+      "label": "最上位が配列",
+      "text": "[]",
+      "expect": "error"
+    },
+    {
+      "label": "理由の末尾に改行 (Python の $ の落とし穴)",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"外す理由\\n\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由が NEL だけ (Python だけが空白と見る)",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由が BOM だけ (JS だけが空白と見る)",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"﻿\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由に行区切り U+2028",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"a b\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "理由にノーブレークスペースを含む",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"外す 理由\"}}",
+      "expect": "excluded"
+    },
+    {
+      "label": "guide に例を 1 件",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"新しい skill を作りたい\"}]}}}",
+      "expect": "included"
+    },
+    {
+      "label": "guide に summary と skill 付きの例",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"summary\": \"skill を作って直す\", \"examples\": [{\"prompt\": \"新しい skill を作りたい\", \"skill\": \"run-skill-create\"}]}}}",
+      "expect": "included"
+    },
+    {
+      "label": "guide の例がちょうど上限 (6 件)",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方 0\"}, {\"prompt\": \"頼み方 1\"}, {\"prompt\": \"頼み方 2\"}, {\"prompt\": \"頼み方 3\"}, {\"prompt\": \"頼み方 4\"}, {\"prompt\": \"頼み方 5\"}]}}}",
+      "expect": "included"
+    },
+    {
+      "label": "guide の例が上限を超える (7 件)",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方 0\"}, {\"prompt\": \"頼み方 1\"}, {\"prompt\": \"頼み方 2\"}, {\"prompt\": \"頼み方 3\"}, {\"prompt\": \"頼み方 4\"}, {\"prompt\": \"頼み方 5\"}, {\"prompt\": \"頼み方 6\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の例が 0 件",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": []}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide に examples が無い",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"summary\": \"skill を作る\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide が配列",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": [{\"prompt\": \"頼み方\"}]}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide が null",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": null}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide に知らないキー",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方\"}], \"title\": \"x\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の例に知らないキー",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方\", \"note\": \"x\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の例が文字列",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [\"頼み方\"]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の例に prompt が無い",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"skill\": \"run-skill-create\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の prompt が空白だけ",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \" 　\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の prompt に改行",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方\\n続き\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の prompt がちょうど上限 (300 字)",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ\"}]}}}",
+      "expect": "included"
+    },
+    {
+      "label": "guide の prompt が上限を 1 字超える",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"あああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の summary が上限を 1 字超える",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"summary\": \"あああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ\", \"examples\": [{\"prompt\": \"頼み方\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の summary に行区切り U+2028",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"summary\": \"a b\", \"examples\": [{\"prompt\": \"頼み方\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の summary が BOM だけ",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"summary\": \"﻿\", \"examples\": [{\"prompt\": \"頼み方\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の skill に大文字",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方\", \"skill\": \"Run-Skill\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の skill に / (path に見える)",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方\", \"skill\": \"run/skill\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の skill が数値",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方\", \"skill\": 1}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "guide の skill が空",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方\", \"skill\": \"\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "excluded に guide を書く",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"手元の git を書き換える\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方\"}]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime が pack",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"pack\"}}}",
+      "expect": "included"
+    },
+    {
+      "label": "local_runtime が off で理由あり",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"off\", \"reason\": \"手元の部品は社内の端末でだけ動かす\"}}}",
+      "expect": "included"
+    },
+    {
+      "label": "local_runtime を route なしで書く",
+      "text": "{\"mcp_distribution\": {\"local_runtime\": {\"mode\": \"pack\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime と guide を両方書く",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"prompt\": \"頼み方\"}]}, \"local_runtime\": {\"mode\": \"pack\"}}}",
+      "expect": "included"
+    },
+    {
+      "label": "local_runtime が off で理由なし",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"off\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime が off で理由が空白だけ",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"off\", \"reason\": \"  \"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime が off で理由が長すぎる",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"off\", \"reason\": \"あああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime が off で理由に改行",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"off\", \"reason\": \"一行目\\n二行目\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime が off で理由が数値",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"off\", \"reason\": 1}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime が pack で理由を書く",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"pack\", \"reason\": \"全部配る\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime の mode が無い",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime の mode が知らない値",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"inline\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime の mode が大文字",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"PACK\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime に知らないキー",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"pack\", \"files\": [\"hooks\"]}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime が文字列",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": \"pack\"}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime が null",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": null}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime が配列",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": [{\"mode\": \"pack\"}]}}",
+      "expect": "error"
+    },
+    {
+      "label": "excluded に local_runtime を書く",
+      "text": "{\"mcp_distribution\": {\"route\": \"excluded\", \"reason\": \"手元の git を書き換える\", \"local_runtime\": {\"mode\": \"off\", \"reason\": \"配らない\"}}}",
+      "expect": "error"
+    },
+    {
+      "label": "local_runtime の理由が 200 字ちょうど",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"local_runtime\": {\"mode\": \"off\", \"reason\": \"ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ\"}}}",
+      "expect": "included"
+    }
+  ],
+  "hooks": [
+    {
+      "label": "JSON でない",
+      "text": "{",
+      "error": "hooks/hooks.json の中身を JSON として読めません"
+    },
+    {
+      "label": "最上位に hooks が無い",
+      "doc": {
+        "description": "hook だけ"
+      },
+      "error": "最上位に hooks の object が要ります"
+    },
+    {
+      "label": "最上位に知らないキー",
+      "doc": {
+        "hooks": {},
+        "version": 1
+      },
+      "error": "最上位に知らないキーがあります: version"
+    },
+    {
+      "label": "最上位の description が数",
+      "doc": {
+        "description": 1,
+        "hooks": {}
+      },
+      "error": "description は文字列にしてください"
+    },
+    {
+      "label": "event の綴りが違う",
+      "doc": {
+        "hooks": {
+          "PreToolUSe": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "event PreToolUSe は Claude Code の hook の event ではありません"
+    },
+    {
+      "label": "event が空の配列",
+      "doc": {
+        "hooks": {
+          "Stop": []
+        }
+      },
+      "error": "Stop は 1 件以上の配列にしてください"
+    },
+    {
+      "label": "group が文字列",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            "echo"
+          ]
+        }
+      },
+      "error": "Stop[0] は object にしてください"
+    },
+    {
+      "label": "group に description",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "description": "d",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0] に知らないキーがあります: description (書けるのは matcher と hooks)"
+    },
+    {
+      "label": "matcher が数",
+      "doc": {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": 1,
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "PreToolUse[0].matcher は文字列にしてください"
+    },
+    {
+      "label": "group の hooks が空",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": []
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks は 1 件以上の配列にしてください"
+    },
+    {
+      "label": "args を書いた",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "args": [
+                    "-n"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "args (sh を通さない形)"
+    },
+    {
+      "label": "shell を書いた",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "shell": "bash"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "shell は、runtime.py が sh で包むので使えません"
+    },
+    {
+      "label": "once を書いた",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "once": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "once は skill の frontmatter の hook だけの field です"
+    },
+    {
+      "label": "handler に知らないキー",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "foo": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0] に知らないキーがあります: foo"
+    },
+    {
+      "label": "handler に constructor (Object.prototype にある名前を、拒む理由の表から拾わない)",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "constructor": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0] に知らないキーがあります: constructor"
+    },
+    {
+      "label": "handler に toString (Object.prototype にある名前を、拒む理由の表から拾わない)",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "toString": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0] に知らないキーがあります: toString"
+    },
+    {
+      "label": "handler に __proto__ (JSON の文のまま渡す。object で書くと読み込みで prototype に化けうる)",
+      "text": "{\"hooks\": {\"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"echo\", \"__proto__\": 1}]}]}}",
+      "error": "Stop[0].hooks[0] に知らないキーがあります: __proto__"
+    },
+    {
+      "label": "type が http",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "http",
+                  "command": "echo"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0].type は \"command\" にしてください"
+    },
+    {
+      "label": "type が無い",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "command": "echo"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0].type は \"command\" にしてください"
+    },
+    {
+      "label": "command が空白だけ",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": " "
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0].command に実行する command を書いてください"
+    },
+    {
+      "label": "timeout が 0",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "timeout": 0
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0].timeout は正の秒数"
+    },
+    {
+      "label": "timeout が文字列",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "timeout": "5"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0].timeout は正の秒数"
+    },
+    {
+      "label": "async が文字列",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "async": "yes"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0].async は true か false にしてください"
+    },
+    {
+      "label": "if が数",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "if": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0].if は文字列にしてください"
+    },
+    {
+      "label": "onFailure が知らない値",
+      "doc": {
+        "hooks": {
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo",
+                  "onFailure": "ignore"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "error": "Stop[0].hooks[0].onFailure は \"continue\" か \"block\" にしてください"
+    },
+    {
+      "label": "hooks が空の object",
+      "doc": {
+        "hooks": {}
+      },
+      "hooks": []
+    },
+    {
+      "label": "書いてよい field をすべて写し、matcher を書かなければ空にする",
+      "doc": {
+        "description": "見本の hook",
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/a.py",
+                  "timeout": 5,
+                  "async": false,
+                  "asyncRewake": true,
+                  "statusMessage": "確かめる",
+                  "if": "Bash(git *)",
+                  "onFailure": "block"
+                }
+              ]
+            }
+          ],
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "echo"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "hooks": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Bash",
+          "command": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/a.py",
+          "timeout": 5,
+          "async": false,
+          "asyncRewake": true,
+          "statusMessage": "確かめる",
+          "if": "Bash(git *)",
+          "onFailure": "block"
+        },
+        {
+          "event": "Stop",
+          "matcher": "",
+          "command": "echo"
+        }
+      ]
+    },
+    {
+      "label": "書いた順 (event・group・hook の順) を保つ",
+      "doc": {
+        "hooks": {
+          "SessionEnd": [
+            {
+              "matcher": ".*",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "a"
+                }
+              ]
+            }
+          ],
+          "PostToolUse": [
+            {
+              "matcher": "Edit",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "b"
+                },
+                {
+                  "type": "command",
+                  "command": "c"
+                }
+              ]
+            },
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "hooks": [
+        {
+          "event": "SessionEnd",
+          "matcher": ".*",
+          "command": "a"
+        },
+        {
+          "event": "PostToolUse",
+          "matcher": "Edit",
+          "command": "b"
+        },
+        {
+          "event": "PostToolUse",
+          "matcher": "Edit",
+          "command": "c"
+        },
+        {
+          "event": "PostToolUse",
+          "matcher": "Bash",
+          "command": "d"
+        }
+      ]
+    }
+  ],
+  "names": [
+    {
+      "kind": "skill",
+      "name": "run-skill-create",
+      "ok": true
+    },
+    {
+      "kind": "skill",
+      "name": "_plugin",
+      "ok": false,
+      "error": "予約済みです"
+    },
+    {
+      "kind": "skill",
+      "name": "_agents",
+      "ok": false,
+      "error": "予約済みです"
+    },
+    {
+      "kind": "skill",
+      "name": "_commands",
+      "ok": false,
+      "error": "予約済みです"
+    },
+    {
+      "kind": "skill",
+      "name": "Run-Skill",
+      "ok": false,
+      "error": "英小文字・数字・- にしてください"
+    },
+    {
+      "kind": "command",
+      "name": "sample_do",
+      "ok": false,
+      "error": "英小文字・数字・- にしてください"
+    },
+    {
+      "kind": "agent",
+      "name": "-helper",
+      "ok": false,
+      "error": "英小文字・数字・- にしてください"
+    },
+    {
+      "kind": "agent",
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ok": true
+    },
+    {
+      "kind": "agent",
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ok": false,
+      "error": "64 字までにしてください"
+    },
+    {
+      "kind": "plugin",
+      "name": "harness-creator",
+      "ok": true
+    },
+    {
+      "kind": "plugin",
+      "name": "9-lives",
+      "ok": true
+    }
+  ],
+  "promptCollisions": [
+    {
+      "label": "重ならない",
+      "skills": [
+        "run-a",
+        "run-b"
+      ],
+      "commands": [
+        "do-a"
+      ],
+      "expect": []
+    },
+    {
+      "label": "重なる名前を名前順に 1 つずつ返す",
+      "skills": [
+        "run-b",
+        "run-a"
+      ],
+      "commands": [
+        "run-b",
+        "run-a",
+        "run-b",
+        "do-c"
+      ],
+      "expect": [
+        "run-a",
+        "run-b"
+      ]
+    },
+    {
+      "label": "user-invocable が false の skill とも重なる (skill の id だけで比べる)",
+      "skills": [
+        "ref-guide"
+      ],
+      "commands": [
+        "ref-guide"
+      ],
+      "expect": [
+        "ref-guide"
+      ]
+    }
+  ],
+  "codexHooks": [
+    {
+      "label": "Claude の書き換えの tool を Codex の名前に置き換え、別名の名前は残す",
+      "hooks": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit",
+          "command": "guard",
+          "timeout": 10
+        }
+      ],
+      "settings": {
+        "PreToolUse": [
+          {
+            "matcher": "shell_command|exec_command|Bash|apply_patch|Write|Edit",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "guard",
+                "timeout": 10
+              }
+            ]
+          }
+        ]
+      },
+      "unreachable": []
+    },
+    {
+      "label": "Codex の tool 名はそのまま残す (重なりは 1 つ)",
+      "hooks": [
+        {
+          "event": "PostToolUse",
+          "matcher": "Skill|shell_command|exec_command|apply_patch",
+          "command": "log"
+        }
+      ],
+      "settings": {
+        "PostToolUse": [
+          {
+            "matcher": "shell_command|exec_command|apply_patch",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "log"
+              }
+            ]
+          }
+        ]
+      },
+      "unreachable": [
+        {
+          "event": "PostToolUse",
+          "matcher": "Skill|shell_command|exec_command|apply_patch",
+          "command": "log",
+          "reason": "tool",
+          "tools": [
+            "Skill"
+          ],
+          "projected": true
+        }
+      ]
+    },
+    {
+      "label": "一部の tool が Codex に無いときは、残りで写して unreachable にも出す",
+      "hooks": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Bash|WebFetch",
+          "command": "net"
+        }
+      ],
+      "settings": {
+        "PreToolUse": [
+          {
+            "matcher": "shell_command|exec_command|Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "net"
+              }
+            ]
+          }
+        ]
+      },
+      "unreachable": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Bash|WebFetch",
+          "command": "net",
+          "reason": "tool",
+          "tools": [
+            "WebFetch"
+          ],
+          "projected": true
+        }
+      ]
+    },
+    {
+      "label": "全部の tool が Codex に無ければ写さない",
+      "hooks": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Skill|Task",
+          "command": "route"
+        }
+      ],
+      "settings": {},
+      "unreachable": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Skill|Task",
+          "command": "route",
+          "reason": "tool",
+          "tools": [
+            "Skill",
+            "Task"
+          ],
+          "projected": false
+        }
+      ]
+    },
+    {
+      "label": "表に無い Agent は、別名として残す",
+      "hooks": [
+        {
+          "event": "PostToolUse",
+          "matcher": "Task|Agent",
+          "command": "after"
+        }
+      ],
+      "settings": {
+        "PostToolUse": [
+          {
+            "matcher": "Agent",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "after"
+              }
+            ]
+          }
+        ]
+      },
+      "unreachable": [
+        {
+          "event": "PostToolUse",
+          "matcher": "Task|Agent",
+          "command": "after",
+          "reason": "tool",
+          "tools": [
+            "Task"
+          ],
+          "projected": true
+        }
+      ]
+    },
+    {
+      "label": "Codex に無い event は写さない",
+      "hooks": [
+        {
+          "event": "TaskCompleted",
+          "matcher": "",
+          "command": "done",
+          "timeout": 30
+        },
+        {
+          "event": "PostToolUseFailure",
+          "matcher": "Bash",
+          "command": "fail"
+        }
+      ],
+      "settings": {},
+      "unreachable": [
+        {
+          "event": "TaskCompleted",
+          "matcher": "",
+          "command": "done",
+          "reason": "event",
+          "projected": false
+        },
+        {
+          "event": "PostToolUseFailure",
+          "matcher": "Bash",
+          "command": "fail",
+          "reason": "event",
+          "projected": false
+        }
+      ]
+    },
+    {
+      "label": "Codex に無い field (if・asyncRewake・onFailure) を使う hook は写さない",
+      "hooks": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Bash",
+          "command": "a",
+          "if": "Bash(git *)"
+        },
+        {
+          "event": "Stop",
+          "matcher": "",
+          "command": "b",
+          "asyncRewake": true,
+          "onFailure": "block"
+        }
+      ],
+      "settings": {},
+      "unreachable": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Bash",
+          "command": "a",
+          "reason": "field",
+          "fields": [
+            "if"
+          ],
+          "projected": false
+        },
+        {
+          "event": "Stop",
+          "matcher": "",
+          "command": "b",
+          "reason": "field",
+          "fields": [
+            "asyncRewake",
+            "onFailure"
+          ],
+          "projected": false
+        }
+      ]
+    },
+    {
+      "label": "SessionEnd は timeout を 3 秒までにし、書いていなくても 3 を入れる",
+      "hooks": [
+        {
+          "event": "SessionEnd",
+          "matcher": ".*",
+          "command": "a",
+          "timeout": 10
+        },
+        {
+          "event": "SessionEnd",
+          "matcher": ".*",
+          "command": "b"
+        },
+        {
+          "event": "SessionEnd",
+          "matcher": ".*",
+          "command": "c",
+          "timeout": 2
+        }
+      ],
+      "settings": {
+        "SessionEnd": [
+          {
+            "matcher": ".*",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "a",
+                "timeout": 3
+              },
+              {
+                "type": "command",
+                "command": "b",
+                "timeout": 3
+              },
+              {
+                "type": "command",
+                "command": "c",
+                "timeout": 2
+              }
+            ]
+          }
+        ]
+      },
+      "unreachable": []
+    },
+    {
+      "label": "tool の event でない matcher と、どれにも当たる matcher はそのまま写す",
+      "hooks": [
+        {
+          "event": "SessionStart",
+          "matcher": "startup|resume",
+          "command": "boot",
+          "timeout": 5
+        },
+        {
+          "event": "PreToolUse",
+          "matcher": ".*",
+          "command": "any"
+        },
+        {
+          "event": "UserPromptSubmit",
+          "matcher": "",
+          "command": "ask",
+          "statusMessage": "読む",
+          "async": true
+        }
+      ],
+      "settings": {
+        "SessionStart": [
+          {
+            "matcher": "startup|resume",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "boot",
+                "timeout": 5
+              }
+            ]
+          }
+        ],
+        "PreToolUse": [
+          {
+            "matcher": ".*",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "any"
+              }
+            ]
+          }
+        ],
+        "UserPromptSubmit": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "ask",
+                "async": true,
+                "statusMessage": "読む"
+              }
+            ]
+          }
+        ]
+      },
+      "unreachable": []
+    },
+    {
+      "label": "続く同じ event と matcher は 1 つの group にまとめる (間に別の matcher があれば分ける)",
+      "hooks": [
+        {
+          "event": "PostToolUse",
+          "matcher": "Edit",
+          "command": "a"
+        },
+        {
+          "event": "PostToolUse",
+          "matcher": "Edit",
+          "command": "b"
+        },
+        {
+          "event": "PostToolUse",
+          "matcher": "Edit|Write",
+          "command": "c"
+        },
+        {
+          "event": "PostToolUse",
+          "matcher": "Edit",
+          "command": "d"
+        }
+      ],
+      "settings": {
+        "PostToolUse": [
+          {
+            "matcher": "apply_patch|Edit",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "a"
+              },
+              {
+                "type": "command",
+                "command": "b"
+              }
+            ]
+          },
+          {
+            "matcher": "apply_patch|Edit|Write",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "c"
+              }
+            ]
+          },
+          {
+            "matcher": "apply_patch|Edit",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "d"
+              }
+            ]
+          }
+        ]
+      },
+      "unreachable": []
+    }
+  ],
+  "hookEnv": [
+    {
+      "label": "変数の名前を名前順に 1 つずつ",
+      "commands": [
+        "python3 ${CLAUDE_PLUGIN_ROOT}/a.py \"$CLAUDE_PROJECT_DIR\"",
+        "sh $PLUGIN_ROOT/b.sh ${CLAUDE_PLUGIN_ROOT}"
+      ],
+      "env": [
+        "CLAUDE_PLUGIN_ROOT",
+        "CLAUDE_PROJECT_DIR",
+        "PLUGIN_ROOT"
+      ]
+    },
+    {
+      "label": "変数を使わない",
+      "commands": [
+        "echo done"
+      ],
+      "env": []
+    }
+  ],
+  "localRoot": [
+    {
+      "text": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/a.py を動かす",
+      "uses": true
+    },
+    {
+      "text": "$CLAUDE_SKILL_DIR/references/a.md",
+      "uses": true
+    },
+    {
+      "text": "cd $PLUGIN_ROOT",
+      "uses": true
+    },
+    {
+      "text": "CLAUDE_PLUGIN_ROOT という変数 ($ が無い)",
+      "uses": false
+    },
+    {
+      "text": "${CLAUDE_PLUGIN_ROOTS}/a",
+      "uses": false
+    },
+    {
+      "text": "$CLAUDE_PROJECT_DIR/a",
+      "uses": false
+    }
+  ],
+  "pathRefs": [
+    {
+      "label": "変数の後の path",
+      "text": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/a.py --x を動かす",
+      "refs": [
+        {
+          "ref": "scripts/a.py",
+          "base": "plugin"
+        }
+      ]
+    },
+    {
+      "label": "日本語の文が続く",
+      "text": "$PLUGIN_ROOT/references/x.mdを読む",
+      "refs": [
+        {
+          "ref": "references/x.md",
+          "base": "plugin"
+        }
+      ]
+    },
+    {
+      "label": "skill の dir と、無いときの代わり",
+      "text": "${CLAUDE_SKILL_DIR}/references/a.md と ${CLAUDE_SKILL_DIR:-${CLAUDE_PLUGIN_ROOT}}/scripts/b.py",
+      "refs": [
+        {
+          "ref": "references/a.md",
+          "base": "skill"
+        },
+        {
+          "ref": "scripts/b.py",
+          "base": "skill"
+        }
+      ]
+    },
+    {
+      "label": "`` で囲んだ相対 path",
+      "text": "`references/guide.md` を読む",
+      "refs": [
+        {
+          "ref": "references/guide.md",
+          "base": "relative"
+        }
+      ]
+    },
+    {
+      "label": "先頭の dir が表に無い相対 path は拾わない",
+      "text": "`foo/bar.md` と `README.md`",
+      "refs": []
+    },
+    {
+      "label": "雛形の字を含む path は拾わない",
+      "text": "`references/<name>.md`・`scripts/*.py`・$PLUGIN_ROOT/scripts/…・`references/{a}.md`・`templates/...`",
+      "refs": []
+    },
+    {
+      "label": ".. を含む path は拾わない",
+      "text": "`references/../secret.md`",
+      "refs": []
+    },
+    {
+      "label": "行番号と中の名前を落とす",
+      "text": "`scripts/a.py:12-20` と `scripts/b.py:HEADERS` と `scripts/c.py:7`",
+      "refs": [
+        {
+          "ref": "scripts/a.py",
+          "base": "relative"
+        },
+        {
+          "ref": "scripts/b.py",
+          "base": "relative"
+        },
+        {
+          "ref": "scripts/c.py",
+          "base": "relative"
+        }
+      ]
+    },
+    {
+      "label": "呼び出しの括弧・見出しの # ・句読点を落とす",
+      "text": "`scripts/a.py(x)` と `references/b.md#節` と `references/c.md（説明）` と ${CLAUDE_PLUGIN_ROOT}/scripts/d.py。",
+      "refs": [
+        {
+          "ref": "scripts/a.py",
+          "base": "relative"
+        },
+        {
+          "ref": "references/b.md",
+          "base": "relative"
+        },
+        {
+          "ref": "references/c.md",
+          "base": "relative"
+        },
+        {
+          "ref": "scripts/d.py",
+          "base": "plugin"
+        }
+      ]
+    },
+    {
+      "label": "書いた順で、同じものは 1 つ",
+      "text": "`references/a.md` の後に ${CLAUDE_PLUGIN_ROOT}/scripts/b.py、また `references/a.md`",
+      "refs": [
+        {
+          "ref": "references/a.md",
+          "base": "relative"
+        },
+        {
+          "ref": "scripts/b.py",
+          "base": "plugin"
+        }
+      ]
+    },
+    {
+      "label": "dir を指す",
+      "text": "${CLAUDE_PLUGIN_ROOT}/references/ の下",
+      "refs": [
+        {
+          "ref": "references/",
+          "base": "plugin"
+        }
+      ]
+    }
+  ],
+  "pack": [
+    {
+      "path": "skills/a/SKILL.md",
+      "pack": true
+    },
+    {
+      "path": "skills/a/references/x.md",
+      "pack": true
+    },
+    {
+      "path": "fixtures/sample.json",
+      "pack": true
+    },
+    {
+      "path": "skills/a/fixtures/sample.json",
+      "pack": true
+    },
+    {
+      "path": "tests/test_a.py",
+      "pack": false
+    },
+    {
+      "path": "skills/a/tests/test_a.py",
+      "pack": false
+    },
+    {
+      "path": ".claude-plugin/plugin.json",
+      "pack": true
+    },
+    {
+      "path": ".codex-plugin/plugin.json",
+      "pack": true
+    },
+    {
+      "path": "skills/a/.claude-plugin/plugin.json",
+      "pack": false
+    },
+    {
+      "path": ".gitignore",
+      "pack": false
+    },
+    {
+      "path": "skills/a/.gitkeep",
+      "pack": false
+    },
+    {
+      "path": ".claude/handoff/x.md",
+      "pack": false
+    },
+    {
+      "path": ".notion-config.example.json",
+      "pack": true
+    },
+    {
+      "path": "skills/a/.env.example",
+      "pack": true
+    },
+    {
+      "path": ".mcp.json",
+      "pack": false
+    },
+    {
+      "path": ".lsp.json",
+      "pack": false
+    },
+    {
+      "path": "settings.json",
+      "pack": false
+    },
+    {
+      "path": "bin/tool",
+      "pack": false
+    },
+    {
+      "path": "output-styles/a.md",
+      "pack": false
+    },
+    {
+      "path": "skills/a/settings.json",
+      "pack": true
+    },
+    {
+      "path": "node_modules/x/index.js",
+      "pack": false
+    },
+    {
+      "path": "scripts/__pycache__/a.cpython-312.pyc",
+      "pack": false
+    },
+    {
+      "path": "skills/a/.DS_Store",
+      "pack": false
+    },
+    {
+      "path": "scripts/../x",
+      "pack": false
+    }
+  ],
+  "frontmatter": [
+    {
+      "label": "頭書きが無いなら id と空の説明で、呼べる",
+      "text": "本文だけ\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "空の頭書きは何も書かないのと同じ",
+      "text": "---\n\n---\n本文\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "注釈だけの頭書きも何も書かないのと同じ",
+      "text": "---\n# 注釈\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "name と description を読む",
+      "text": "---\nname: sample-skill\ndescription: 見本の skill。\n---\n本文\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "見本の skill。",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "> の折り返しは 1 行につなぐ",
+      "text": "---\nname: sample-skill\ndescription: >-\n  折り返した\n  説明\nallowed-tools: Read\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "折り返した 説明",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "| の改行は残し、両端の空白は落とす",
+      "text": "---\ndescription: |\n  一行目\n  二行目\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "一行目\n二行目",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "引用符の中の「: 」は値の一部",
+      "text": "---\ndescription: \"使い方: 見本\"\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "使い方: 見本",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "引用符の中の両端の空白も落とす",
+      "text": "---\ndescription: '  見本  '\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "見本",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "行末の # からは注釈",
+      "text": "---\ndescription: 見本 # 注釈\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "見本",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "name が文字列でなければ id",
+      "text": "---\nname: 12\ndescription: 見本\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "見本",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "description が入れ子なら空",
+      "text": "---\ndescription:\n  a: 1\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "同じキーが 2 度あれば後の値",
+      "text": "---\nname: other\nname: sample-skill\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "CRLF の頭書きも読む",
+      "text": "---\r\nname: sample-skill\r\ndescription: 見本\r\n---\r\n本文\r\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "見本",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "user-invocable: false なら呼べない",
+      "text": "---\nname: sample-skill\ndescription: 見本\nuser-invocable: false\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "見本",
+        "userInvocable": false
+      }
+    },
+    {
+      "label": "False も YAML の core schema では false",
+      "text": "---\nname: sample-skill\ndescription: 見本\nuser-invocable: False\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "見本",
+        "userInvocable": false
+      }
+    },
+    {
+      "label": "false の後ろの注釈は値に入らない",
+      "text": "---\nname: sample-skill\ndescription: 見本\nuser-invocable: false  # 裏で使う\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "見本",
+        "userInvocable": false
+      }
+    },
+    {
+      "label": "user-invocable: true は呼べる",
+      "text": "---\nname: sample-skill\ndescription: 見本\nuser-invocable: true\n---\n",
+      "skill": {
+        "name": "sample-skill",
+        "description": "見本",
+        "userInvocable": true
+      }
+    },
+    {
+      "label": "引用符で囲んだ false は文字列なので止める",
+      "text": "---\nname: sample-skill\ndescription: 見本\nuser-invocable: \"false\"\n---\n",
+      "error": "sample: 頭書きの user-invocable は true か false にしてください"
+    },
+    {
+      "label": "no は文字列なので止める",
+      "text": "---\nname: sample-skill\ndescription: 見本\nuser-invocable: no\n---\n",
+      "error": "sample: 頭書きの user-invocable は true か false にしてください"
+    },
+    {
+      "label": "値の無い user-invocable は止める",
+      "text": "---\nname: sample-skill\ndescription: 見本\nuser-invocable:\n---\n",
+      "error": "sample: 頭書きの user-invocable は true か false にしてください"
+    },
+    {
+      "label": "# の前に空白が無い false#c は文字列なので止める",
+      "text": "---\nname: sample-skill\ndescription: 見本\nuser-invocable: false#c\n---\n",
+      "error": "sample: 頭書きの user-invocable は true か false にしてください"
+    },
+    {
+      "label": "綴りの違う user_invocable は止める",
+      "text": "---\nname: sample-skill\ndescription: 見本\nuser_invocable: false\n---\n",
+      "error": "sample: 頭書きの user_invocable は綴りが違います。user-invocable と書いてください"
+    },
+    {
+      "label": "大文字の User-Invocable も綴りの違いとして止める",
+      "text": "---\nname: sample-skill\ndescription: 見本\nUser-Invocable: false\n---\n",
+      "error": "sample: 頭書きの User-Invocable は綴りが違います。user-invocable と書いてください"
+    },
+    {
+      "label": "値の中の「: 」は YAML として読めない",
+      "text": "---\ndescription: 使い方: 見本\n---\n",
+      "error": "sample: 頭書き (先頭の --- の間) を YAML として読めません"
+    },
+    {
+      "label": "` で始まる値は YAML として読めない",
+      "text": "---\ndescription: `x` を使う\n---\n",
+      "error": "sample: 頭書き (先頭の --- の間) を YAML として読めません"
+    },
+    {
+      "label": "閉じない引用符は YAML として読めない",
+      "text": "---\ndescription: \"見本\n---\n",
+      "error": "sample: 頭書き (先頭の --- の間) を YAML として読めません"
+    },
+    {
+      "label": "行頭のタブは YAML として読めない",
+      "text": "---\nname: sample-skill\n\tdescription: 見本\n---\n",
+      "error": "sample: 頭書き (先頭の --- の間) を YAML として読めません"
+    },
+    {
+      "label": "「key: 値」の無い行が混じると YAML として読めない",
+      "text": "---\nname: sample-skill\nただの文\n---\n",
+      "error": "sample: 頭書き (先頭の --- の間) を YAML として読めません"
+    },
+    {
+      "label": "頭書きが一覧なら止める",
+      "text": "---\n- a\n- b\n---\n",
+      "error": "sample: 頭書き (先頭の --- の間) は「key: 値」の行で書いてください"
+    },
+    {
+      "label": "頭書きが 1 つの文なら止める",
+      "text": "---\nただの文\n---\n",
+      "error": "sample: 頭書き (先頭の --- の間) は「key: 値」の行で書いてください"
+    }
+  ]
+}

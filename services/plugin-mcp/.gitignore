@@ -1,0 +1,13 @@
+node_modules
+.wrangler
+dist
+.dev.vars
+# pnpm bundles が plugins/ から作る生成物
+build/bundles/
+build/public/
+test/parity/fixtures/
+# このフォルダでセッションを開くと、hook が handoff と external-mutation guard の状態
+# (署名の鍵 .guard-key-local を含む) をここに作る。正本は repo 直下だけで、ここのものは載せない
+# (repo 直下の .gitignore の plugins/*/.artifact-delivery/ と同じ理由)。
+.claude/handoff/
+.artifact-delivery/

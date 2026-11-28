@@ -1,0 +1,27 @@
+{
+  "description": "入口の本文 (SKILL.md・agent・command) が指す path のうち、解けないもの (build/bundles/routes.json の unresolvedRefs) の、プラグインごとの数の基準。build-bundles が今の数と比べ、増えたら止める。減ったら、ここの数を下げてください (scripts/refs-ratchet.ts)。書いていないプラグインは 0。",
+  "counts": {
+    "contract-generator": 6,
+    "dev-graph": 2,
+    "extract-system-blueprint": 3,
+    "guide-doc-generator": 1,
+    "harness-creator": 30,
+    "plugin-dev-planner": 4,
+    "prompt-creator": 3,
+    "skill-governance-adapters": 2,
+    "skill-governance-automation": 1,
+    "skill-governance-config": 1,
+    "skill-governance-hooks": 1,
+    "skill-governance-lint": 1,
+    "skill-governance-migration": 1,
+    "skill-governance-secrets": 1,
+    "skill-intake": 2,
+    "slide-report-generator": 3,
+    "spec-drift-guardian": 1,
+    "system-briefing-book": 7,
+    "system-dev-planner": 1,
+    "system-spec-harness": 2,
+    "ubm-goal-setting": 5,
+    "x-longpost-creator": 1
+  }
+}
