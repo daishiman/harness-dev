@@ -13,7 +13,7 @@
 import { api } from "./api/app.ts";
 import { SLUG_PATTERN } from "./api/slug.ts";
 import { onScheduled } from "./cron/daily.ts";
-import type { AppEnv } from "./env.ts";
+import { type AppEnv, weakSecrets } from "./env.ts";
 import { handleAuthorize } from "./oauth/authorize.ts";
 import { handleRegister } from "./oauth/register.ts";
 import { oauthFor } from "./oauth/server.ts";
@@ -30,6 +30,17 @@ function notFound(): Response {
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const path = new URL(request.url).pathname;
+
+    // secret が無い・短い・ライブラリの既定値のままなら、どの経路も動かさない (静的な画面は assets が配る)。
+    const weak = weakSecrets(env);
+    if (weak.length > 0) {
+      // 値は出さず、足りない secret の名前だけを残す (wrangler tail で見える)。
+      console.error(`署名の鍵が足りません: ${weak.join(", ")}`);
+      return new Response("サービスの設定が終わっていないため、いまは使えません。", {
+        status: 503,
+        headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
 
     if (path === "/api" || path.startsWith("/api/")) return api.fetch(request, env, ctx);
     if (path === "/authorize") return handleAuthorize(request, env);
