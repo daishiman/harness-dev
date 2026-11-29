@@ -1,0 +1,428 @@
+{
+  "schema": "role-reading/1",
+  "about": "役ごとに読むもの（skills/run-x-longpost-create/references/fast-path-roles.md §6「役ごとに読むもの」）の正本。ボルト版 3.28.0 で §6 の表をここへ移した（表は消し、§6 からここを指す）。読む中身の正本は各ファイルの節で、ここは『どの節か』だけを持つ。scripts/role-pack.js が読む。§5 の依頼文の雛形はここに写さず、fast-path-roles.md から見出しで切り出す（ここには穴の並びと埋め方だけを持つ）",
+  "rules": {
+    "section": "見出し行から、同じ深さかより浅い次の見出しの直前まで（末尾の空行・区切り線も含む）。コードフェンスの中の # 行と YAML フロントマターは見出しに数えない",
+    "heading": "見出しは # の数まで含めて全文で書く。1つのファイル（under があればその節の中）でちょうど1回見つからなければ rc=2",
+    "chars": "改行を含むコードポイント数（[...s].length）。ボルト版の changelog（references/vault-history/changelog.md）3.27.0 の行と同じ数え方。role-pack が足す区切り行は数えない",
+    "overlap": "同じ行が2つの指定に当たるときは、先の指定に入れて1回だけ出す（後の指定は skipped に記録する）",
+    "limit": "役ごとの上限は、measured_at に測った字数に10%を足して切り上げた値。超えても rc は 0 のまま、結果 JSON に WARN を書くだけ",
+    "work_files": "作業フォルダのファイル（実行中にできるもの）は pack に入れない。役が読む作業ファイルだけを持ち、雛形の本文にそのパスが無いときだけ brief が雛形の外に1行足す。要素には任意で \"must_exist\": true（brief のときにそのファイルが無ければ rc=2 で止める）と \"fresh_check\": true（apply-review.js target の控え〔パス〕.src.json があれば、控えの file と transcript を今読んで sha256 を比べ、違えば rc=2 で止める。控えが無ければ止めず warn に出す）を付けられ、付けるのは見直し役が読む切り出しだけ（書き手の置き先はまだ無いので付けない）"
+  },
+  "measured_at": "2026-11-29T12:31:24+09:00",
+  "fast_path": {
+    "file": "skills/run-x-longpost-create/references/fast-path-roles.md",
+    "review_heading": "## 2. 見直し",
+    "viewpoint_header": "| 記号 | 見ること | 照らすもの |",
+    "viewpoint_assignment": {
+      "rv-match": { "rows": ["a", "b", "f", "g", "h"], "source_phrase": "照らし合わせ役は (a)(b)(f)(g)(h)" },
+      "rv-reader": { "rows": ["c", "d", "e"], "source_phrase": "読み手役は (c)(d)(e)" }
+    },
+    "kakikata_prefix": "- **指摘の書き方**: ",
+    "kakikata_lead": "書き方: ",
+    "shinaikoto_template": "5.3",
+    "shinaikoto_prefix": "しないこと: ",
+    "templates_heading": "## 5. 依頼文の雛形",
+    "reading_heading": "## 6. 役ごとに読むもの"
+  },
+  "vars": {
+    "work": { "what": "作業フォルダの絶対パス" },
+    "transcript": { "what": "文字起こし transcript.txt", "default": "{work}/transcript.txt" },
+    "memo": { "what": "構造化メモ（§5.6 の memo.txt）", "default": "{work}/memo.txt" },
+    "hikae4": { "what": "構造化メモの控え4本（§5.6 の置き先）", "default": "{work}/phrases.txt・{work}/scenes.txt・{work}/steps.txt・{work}/notspoken.txt" },
+    "materials": { "what": "段2の【書き手へ渡す材料】と brief の3節のパス" },
+    "voice_long": { "what": "今回守る本人の書き方（長文用）のパス（§5.7 の書くもの）", "default": "{work}/voice-long.txt" },
+    "voice_short": { "what": "今回守る本人の書き方（短文用）のパス（§5.7 の書くもの）", "default": "{work}/voice-short.txt" },
+    "themes": { "what": "テーマ割りの控えのパス（§5.8 の置き先）", "default": "{work}/themes.txt" },
+    "N": { "what": "投稿の書き手の担当の最初の番号（例 1）" },
+    "M": { "what": "投稿の書き手の担当の最後の番号（例 4）" },
+    "formats": { "what": "投稿の書き手の担当の型。short-post-formats.md の番号か型名をカンマ区切り（例 1,3,5,7）。--formats でも渡せる" },
+    "xl_values": { "what": "xl-check の値を1行で（見直し1回目・2回目・新しい目。assemble が brief-vars-rv.json に書き、apply が直した後の値に書き換える）" },
+    "rv1": { "what": "1回目の指摘の .txt（見直し2回目）", "default": "{work}/rv1-照らし合わせ役.txt・{work}/rv1-読み手役.txt" },
+    "long_a": { "what": "長文A（タイトル・キャッチコピーも入る §5.1 の置き先）", "default": "{work}/long-a.txt" },
+    "short_posts": { "what": "短文（投稿1〜8）", "default": "{work}/posts-1-4.txt・{work}/posts-5-8.txt" }
+  },
+  "templates": {
+    "5.1": {
+      "heading": "### 5.1 長文Aの書き手",
+      "trailer_pack": true,
+      "holes": [
+        { "label": "pack のパス", "pack": true, "what": "この役の pack（--pack か {work}/pack-<id>.txt）" },
+        { "label": "構造化メモのパス", "var": "memo" },
+        { "label": "文字起こしのパス", "var": "transcript" },
+        { "label": "控え4本のパス", "var": "hikae4" },
+        { "label": "材料のパス", "var": "materials" },
+        { "label": "本人の書き方（長文用）のパス", "var": "voice_long" },
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "長文Aの置き先", "path": "{work}/long-a.txt", "what": "assemble.js が読む名前" },
+        { "label": "長文Aの学びの置き先", "path": "{work}/learn-long-a.txt", "what": "fast-path §3 の学びの置き先。place.js --learn-dir が読む名前" },
+        { "label": "長文Aの置き先", "path": "{work}/long-a.txt", "what": "返答の行。置き先と同じパス", "reply": true }
+      ]
+    },
+    "5.2": {
+      "heading": "### 5.2 投稿の書き手",
+      "trailer_pack": true,
+      "holes": [
+        { "label": "N", "var": "N" },
+        { "label": "M", "var": "M" },
+        { "label": "pack のパス", "pack": true, "what": "この役の pack（--pack か {work}/pack-<id>.txt）" },
+        { "label": "テーマ割りのパス", "var": "themes" },
+        { "label": "N", "var": "N" },
+        { "label": "M", "var": "M" },
+        { "label": "構造化メモのパス", "var": "memo" },
+        { "label": "文字起こしのパス", "var": "transcript" },
+        { "label": "控え4本のパス", "var": "hikae4" },
+        { "label": "材料のパス", "var": "materials" },
+        { "label": "本人の書き方（短文用）のパス", "var": "voice_short" },
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "投稿の置き先", "path": "{work}/posts-{N}-{M}.txt", "what": "assemble.js が読む名前" },
+        { "label": "投稿の学びの置き先", "path": "{work}/learn-posts-{N}-{M}.txt", "what": "fast-path §3 の学びの置き先。place.js --learn-dir が読む名前" },
+        { "label": "投稿の置き先", "path": "{work}/posts-{N}-{M}.txt", "what": "返答の行。置き先と同じパス", "reply": true }
+      ]
+    },
+    "5.3": {
+      "heading": "### 5.3 見直し1回目（照らし合わせ役・読み手役）",
+      "trailer_pack": false,
+      "holes": [
+        { "label": "照らし合わせ役|読み手役", "by_role": { "rv-match": "照らし合わせ役", "rv-reader": "読み手役" } },
+        { "label": "照らし合わせ役は3本|読み手役は2本", "by_role": { "rv-match": "3本", "rv-reader": "2本" }, "what": "「読むのは下の3本だけです」と読めるように、役の名前を外した数だけを入れる" },
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "文字起こしのパス", "var": "transcript" },
+        { "label": "読み手役なら「(d) で補う言葉を探すときだけ開く」と添える", "by_role": { "rv-match": "", "rv-reader": "（(d) で補う言葉を探すときだけ開く）" } },
+        { "label": "照らし合わせ役だけ", "by_role": { "rv-match": "", "rv-reader": { "drop_line": true } }, "what": "読み手役ではこの行ごと落とす" },
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "fast-path §2 の表から、この役の観点の行を貼る", "paste": "viewpoints", "rows_from": "viewpoint_assignment" },
+        { "label": "この役の決まりの抜粋を貼る", "paste": "excerpt" },
+        { "label": "xl-check の値", "var": "xl_values" },
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "役", "role_name": true },
+        { "label": "fast-path §2「指摘の書き方」の行を貼る", "paste": "kakikata" },
+        { "label": "1回目の置き先", "path": "{work}/rv1-{role_name}.txt", "what": "返答の行。書くものと同じパス", "reply": true }
+      ]
+    },
+    "5.4": {
+      "heading": "### 5.4 見直し2回目",
+      "trailer_pack": false,
+      "holes": [
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "1回目の指摘のパス", "var": "rv1" },
+        { "label": "fast-path §2 の表の8行を貼る", "paste": "viewpoints", "rows": "all", "expect_count": 8 },
+        { "label": "この役の決まりの抜粋を貼る", "paste": "excerpt" },
+        { "label": "xl-check の値", "var": "xl_values" },
+        { "label": "5.3 の「しないこと」と「書き方」を貼る", "paste": "shinaikoto_kakikata" },
+        { "label": "2回目の置き先", "path": "{work}/rv2.txt" },
+        { "label": "2回目の置き先", "path": "{work}/rv2.txt", "what": "返答の行。書くものと同じパス", "reply": true }
+      ]
+    },
+    "5.5": {
+      "heading": "### 5.5 新しい目",
+      "trailer_pack": false,
+      "holes": [
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "文字起こしのパス", "var": "transcript" },
+        { "label": "採った指摘の一覧のパス", "path": "{work}/adopted.txt", "what": "apply-review の adopted.txt（前の回の分に足していく）" },
+        { "label": "fast-path §2 の表の (g)(h) の行を貼る", "paste": "viewpoints", "rows": ["g", "h"] },
+        { "label": "この役の決まりの抜粋を貼る", "paste": "excerpt" },
+        { "label": "xl-check の値", "var": "xl_values" },
+        { "label": "5.3 の「しないこと」と「書き方」を貼る", "paste": "shinaikoto_kakikata" },
+        { "label": "新しい目の置き先", "path": "{work}/rv3.txt" },
+        { "label": "新しい目の置き先", "path": "{work}/rv3.txt", "what": "返答の行。書くものと同じパス", "reply": true }
+      ]
+    },
+    "5.6": {
+      "heading": "### 5.6 構造化メモ",
+      "trailer_pack": false,
+      "trailer_pack_note": "雛形の「読むもの」が prompts/x-longpost-structure-transcript.md を名指ししていて、pack はその全文と同じ中身なので、pack のパスは足さない",
+      "holes": [
+        { "label": "文字起こしのパス", "var": "transcript" },
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "作業フォルダ", "var": "work", "what": "返答の行", "reply": true }
+      ]
+    },
+    "5.7": {
+      "heading": "### 5.7 書き方の担当",
+      "trailer_pack": true,
+      "holes": [
+        { "label": "pack のパス", "pack": true, "what": "この役の pack（--pack か {work}/pack-<id>.txt）" },
+        { "label": "材料のパス", "var": "materials" },
+        { "label": "本人の書き方（長文用）のパス", "var": "voice_long" },
+        { "label": "本人の書き方（短文用）のパス", "var": "voice_short" },
+        { "label": "本人の書き方（長文用）のパス", "var": "voice_long", "what": "返答の行", "reply": true }
+      ]
+    },
+    "5.8": {
+      "heading": "### 5.8 テーマ割り",
+      "trailer_pack": true,
+      "holes": [
+        { "label": "pack のパス", "pack": true, "what": "この役の pack（--pack か {work}/pack-<id>.txt）" },
+        { "label": "文字起こしのパス", "var": "transcript" },
+        { "label": "構造化メモのパス", "var": "memo" },
+        { "label": "テーマ割りのパス", "var": "themes" },
+        { "label": "テーマ割りのパス", "var": "themes", "what": "返答の行", "reply": true }
+      ]
+    },
+    "5.9": {
+      "heading": "### 5.9 投稿9",
+      "trailer_pack": true,
+      "holes": [
+        { "label": "pack のパス", "pack": true, "what": "この役の pack（--pack か {work}/pack-<id>.txt）" },
+        { "label": "長文Aのパス", "var": "long_a" },
+        { "label": "材料のパス", "var": "materials" },
+        { "label": "投稿9の置き先", "path": "{work}/post9.txt", "what": "assemble.js が読む名前" },
+        { "label": "投稿9の学びの置き先", "path": "{work}/learn-post9.txt", "what": "fast-path §3 の学びの置き先。place.js --learn-dir が読む名前" },
+        { "label": "投稿9の置き先", "path": "{work}/post9.txt", "what": "返答の行。置き先と同じパス", "reply": true }
+      ]
+    },
+    "5.10": {
+      "heading": "### 5.10 アイデアコンパスとハッシュタグ",
+      "trailer_pack": true,
+      "note": "ボルト版 3.31.0 でハッシュタグ（もとの 5.11）をここにまとめた。置き先の名前（ic.txt・tags.txt）はもとの 5.10・5.11 のまま。reply は1個までなので、返答の行のハッシュタグの置き先は reply を付けない path の穴",
+      "holes": [
+        { "label": "pack のパス", "pack": true, "what": "この役の pack（--pack か {work}/pack-<id>.txt）" },
+        { "label": "長文Aのパス", "var": "long_a" },
+        { "label": "投稿1〜8のパス", "var": "short_posts" },
+        { "label": "アイデアコンパスの置き先", "path": "{work}/ic.txt", "what": "assemble.js が読む名前" },
+        { "label": "ハッシュタグの置き先", "path": "{work}/tags.txt", "what": "assemble.js が読む名前" },
+        { "label": "アイデアコンパスの置き先", "path": "{work}/ic.txt", "what": "返答の行。置き先と同じパス", "reply": true },
+        { "label": "ハッシュタグの置き先", "path": "{work}/tags.txt", "what": "返答の行。置き先と同じパス" }
+      ]
+    }
+  },
+  "roles": [
+    {
+      "id": "style",
+      "label": "段2 書き方の担当",
+      "aliases": ["書き方の担当"],
+      "as_written": "段2の【書き手へ渡す材料】、[prompts/x-longpost-apply-style-genome.md](../../../prompts/x-longpost-apply-style-genome.md)「5.1 思考プロセス」、[short-post-voice.md](../../../references/short-post-voice.md)「7. 書く前・書いた後」、[style-genome.md](../../../references/style-genome.md)「語尾と言い回しの正本」",
+      "template": "5.7",
+      "sections": [
+        { "file": "prompts/x-longpost-apply-style-genome.md", "heading": "### 5.1 思考プロセス", "as_written": "[prompts/x-longpost-apply-style-genome.md](../../../prompts/x-longpost-apply-style-genome.md)「5.1 思考プロセス」" },
+        { "file": "references/short-post-voice.md", "heading": "## 7. 書く前・書いた後", "as_written": "[short-post-voice.md](../../../references/short-post-voice.md)「7. 書く前・書いた後」" },
+        { "file": "references/style-genome.md", "heading": "## 語尾と言い回しの正本", "as_written": "[style-genome.md](../../../references/style-genome.md)「語尾と言い回しの正本」" }
+      ],
+      "work_files": [
+        { "as_written": "段2の【書き手へ渡す材料】", "var": "materials" }
+      ],
+      "measured": 9145,
+      "limit": 10060
+    },
+    {
+      "id": "memo",
+      "label": "構造化メモ",
+      "as_written": "[prompts/x-longpost-structure-transcript.md](../../../prompts/x-longpost-structure-transcript.md) の全文、transcript.txt（控え4本の決まりは §5.6 の雛形に書いてある）",
+      "template": "5.6",
+      "sections": [
+        { "file": "prompts/x-longpost-structure-transcript.md", "whole": true, "as_written": "[prompts/x-longpost-structure-transcript.md](../../../prompts/x-longpost-structure-transcript.md) の全文" }
+      ],
+      "work_files": [
+        { "as_written": "transcript.txt", "var": "transcript" }
+      ],
+      "measured": 4106,
+      "limit": 4517
+    },
+    {
+      "id": "long-a",
+      "label": "長文Aの書き手",
+      "as_written": "SKILL.md「絶対遵守ルール（最優先）」「Step 2-3: 入力解析（Phase 1・LLM）」〜「Step 6: 文字数・見出し構造検証（スクリプト）」「禁止表現リスト（見出し・本文）」「見出し作成のガイドライン」／prompts/ の x-longpost-parse-input.md・x-longpost-resolve-contradictions.md・x-longpost-create-title.md・x-longpost-optimize-length.md の全文／x-longpost-apply-style-genome.md「4. スタイルゲノム 8レベル詳細」〜「5. 実行仕様」の終わり／[heading-structure-rules.md](heading-structure-rules.md)「1. 3つの絶対ルール」「2. タイトルの4箇所一致」「4. パターンAの見出し配置の実例」「6. 見出しの目的と点検（認知を広げる）」／[title-guidelines.md](../../../references/title-guidelines.md)「0. 最上位原則: 入口はホリゾンタル、中身はバーティカル」〜「3. タイトル作成テクニック」の終わり（構文パターンは §1「推奨構文パターン（8パターン）」、字数配分は §3.4「タイトルの長さと字数配分」）／[horizontal-vertical-guide.md](../../../references/horizontal-vertical-guide.md)・[heading-title-guide.md](heading-title-guide.md)・[optimize-length-details.md](optimize-length-details.md) の全文／style-genome.md「語尾と言い回しの正本」／[writing-guidelines.md](writing-guidelines.md)「7. 読みやすさの確保」（「検証と整形の手順」は除く）／[anti-ai-writing-guide.md](../../../references/anti-ai-writing-guide.md)「AI臭6パターンの統合チェックリスト」／[fast-path.md](fast-path.md)「3. 書き手に渡す資料」",
+      "template": "5.1",
+      "sections": [
+        { "file": "skills/run-x-longpost-create/SKILL.md", "heading": "## 絶対遵守ルール（最優先）", "as_written": "SKILL.md「絶対遵守ルール（最優先）」" },
+        { "file": "skills/run-x-longpost-create/references/steps.md", "from": "### Step 2-3: 入力解析（Phase 1・LLM）", "to": "### Step 6: 文字数・見出し構造検証（スクリプト）", "as_written": "「Step 2-3: 入力解析（Phase 1・LLM）」〜「Step 6: 文字数・見出し構造検証（スクリプト）」", "note": "Step 6 の節の終わり（Step 7 の直前）まで" },
+        { "file": "skills/run-x-longpost-create/references/steps.md", "heading": "### 禁止表現リスト（見出し・本文）", "as_written": "「禁止表現リスト（見出し・本文）」" },
+        { "file": "skills/run-x-longpost-create/references/steps.md", "heading": "### 見出し作成のガイドライン", "as_written": "「見出し作成のガイドライン」" },
+        { "file": "prompts/x-longpost-parse-input.md", "whole": true, "as_written": "prompts/ の x-longpost-parse-input.md・x-longpost-resolve-contradictions.md・x-longpost-create-title.md・x-longpost-optimize-length.md の全文" },
+        { "file": "prompts/x-longpost-resolve-contradictions.md", "whole": true, "as_written": "prompts/ の x-longpost-parse-input.md・x-longpost-resolve-contradictions.md・x-longpost-create-title.md・x-longpost-optimize-length.md の全文" },
+        { "file": "prompts/x-longpost-create-title.md", "whole": true, "as_written": "prompts/ の x-longpost-parse-input.md・x-longpost-resolve-contradictions.md・x-longpost-create-title.md・x-longpost-optimize-length.md の全文" },
+        { "file": "prompts/x-longpost-optimize-length.md", "whole": true, "as_written": "prompts/ の x-longpost-parse-input.md・x-longpost-resolve-contradictions.md・x-longpost-create-title.md・x-longpost-optimize-length.md の全文" },
+        { "file": "prompts/x-longpost-apply-style-genome.md", "from": "## 4. スタイルゲノム 8レベル詳細", "to": "## 5. 実行仕様", "as_written": "x-longpost-apply-style-genome.md「4. スタイルゲノム 8レベル詳細」〜「5. 実行仕様」の終わり" },
+        { "file": "skills/run-x-longpost-create/references/heading-structure-rules.md", "heading": "## 1. 3つの絶対ルール", "as_written": "「1. 3つの絶対ルール」" },
+        { "file": "skills/run-x-longpost-create/references/heading-structure-rules.md", "heading": "## 2. タイトルの4箇所一致", "as_written": "「2. タイトルの4箇所一致」" },
+        { "file": "skills/run-x-longpost-create/references/heading-structure-rules.md", "heading": "## 4. パターンAの見出し配置の実例", "as_written": "「4. パターンAの見出し配置の実例」" },
+        { "file": "skills/run-x-longpost-create/references/heading-structure-rules.md", "heading": "## 6. 見出しの目的と点検（認知を広げる）", "as_written": "「6. 見出しの目的と点検（認知を広げる）」" },
+        { "file": "references/title-guidelines.md", "from": "## 0. 最上位原則: 入口はホリゾンタル、中身はバーティカル", "to": "## 3. タイトル作成テクニック", "as_written": "「0. 最上位原則: 入口はホリゾンタル、中身はバーティカル」〜「3. タイトル作成テクニック」の終わり" },
+        { "file": "references/title-guidelines.md", "heading": "### 推奨構文パターン（8パターン）", "as_written": "構文パターンは §1「推奨構文パターン（8パターン）」", "note": "as_written の括弧書き。上の範囲に含まれるので skipped になる" },
+        { "file": "references/title-guidelines.md", "heading": "### 3.4 タイトルの長さと字数配分", "as_written": "字数配分は §3.4「タイトルの長さと字数配分」", "note": "as_written の括弧書き。上の範囲に含まれるので skipped になる" },
+        { "file": "references/horizontal-vertical-guide.md", "whole": true, "as_written": "[horizontal-vertical-guide.md](../../../references/horizontal-vertical-guide.md)・[heading-title-guide.md](heading-title-guide.md)・[optimize-length-details.md](optimize-length-details.md) の全文" },
+        { "file": "skills/run-x-longpost-create/references/heading-title-guide.md", "whole": true, "as_written": "[horizontal-vertical-guide.md](../../../references/horizontal-vertical-guide.md)・[heading-title-guide.md](heading-title-guide.md)・[optimize-length-details.md](optimize-length-details.md) の全文" },
+        { "file": "skills/run-x-longpost-create/references/optimize-length-details.md", "whole": true, "as_written": "[horizontal-vertical-guide.md](../../../references/horizontal-vertical-guide.md)・[heading-title-guide.md](heading-title-guide.md)・[optimize-length-details.md](optimize-length-details.md) の全文" },
+        { "file": "references/style-genome.md", "heading": "## 語尾と言い回しの正本", "as_written": "style-genome.md「語尾と言い回しの正本」" },
+        { "file": "skills/run-x-longpost-create/references/writing-guidelines.md", "heading": "## 7. 読みやすさの確保", "exclude": ["### 検証と整形の手順"], "as_written": "[writing-guidelines.md](writing-guidelines.md)「7. 読みやすさの確保」（「検証と整形の手順」は除く）" },
+        { "file": "references/anti-ai-writing-guide.md", "heading": "## AI臭6パターンの統合チェックリスト", "as_written": "[anti-ai-writing-guide.md](../../../references/anti-ai-writing-guide.md)「AI臭6パターンの統合チェックリスト」" },
+        { "file": "skills/run-x-longpost-create/references/fast-path-roles.md", "heading": "## 3. 書き手に渡す資料", "as_written": "[fast-path.md](fast-path.md)「3. 書き手に渡す資料」", "note": "直し方・控え・学びの書き方。§5.1 の雛形が「pack の中の fast-path §3」と指す" }
+      ],
+      "work_files": [],
+      "work_files_note": "この役は作業フォルダのファイルを work_files に持たない。構造化メモ・transcript.txt・控え4本・材料・本人の書き方は §5.1 の雛形の穴で渡す",
+      "measured": 76806,
+      "limit": 84487
+    },
+    {
+      "id": "themes",
+      "label": "テーマ割り",
+      "as_written": "x-longpost-create-multi-posts.md「3. 制約（最重要）」「5.1 Phase 1: コンテンツ分析・テーマ抽出」／short-post-voice.md「0. 最優先（型にはめない）」「4. 組み立て（5段の流れで語る）」／[short-post-formats.md](../../../references/short-post-formats.md)「概要」「フォーマット選定ガイド」／transcript.txt・構造化メモ",
+      "template": "5.8",
+      "sections": [
+        { "file": "prompts/x-longpost-create-multi-posts.md", "heading": "## 3. 制約（最重要）", "as_written": "x-longpost-create-multi-posts.md「3. 制約（最重要）」" },
+        { "file": "prompts/x-longpost-create-multi-posts.md", "heading": "### 5.1 Phase 1: コンテンツ分析・テーマ抽出", "as_written": "「5.1 Phase 1: コンテンツ分析・テーマ抽出」" },
+        { "file": "references/short-post-voice.md", "heading": "## 0. 最優先（型にはめない）", "as_written": "short-post-voice.md「0. 最優先（型にはめない）」" },
+        { "file": "references/short-post-voice.md", "heading": "## 4. 組み立て（5段の流れで語る）", "as_written": "「4. 組み立て（5段の流れで語る）」" },
+        { "file": "references/short-post-formats.md", "heading": "## 概要", "as_written": "[short-post-formats.md](../../../references/short-post-formats.md)「概要」" },
+        { "file": "references/short-post-formats.md", "heading": "## フォーマット選定ガイド", "as_written": "「フォーマット選定ガイド」" }
+      ],
+      "work_files": [
+        { "as_written": "transcript.txt", "var": "transcript" },
+        { "as_written": "構造化メモ", "var": "memo" }
+      ],
+      "measured": 5922,
+      "limit": 6515
+    },
+    {
+      "id": "posts",
+      "label": "投稿の書き手",
+      "as_written": "SKILL.md「絶対遵守ルール（最優先）」／x-longpost-create-multi-posts.md「3. 制約（最重要）」「5.2 Phase 2: 8投稿の作成」「5.3 スタイルゲノム適用基準」「5.4 AI臭チェック（各投稿）」「6. 出力フォーマット」〜「8. 実行チェックリスト」の終わり（「5.3.5」は段4の担当が読む）／[natural-voice-principles.md](../../../references/natural-voice-principles.md)・short-post-voice.md の全文／short-post-formats.md「概要」「フォーマット選定ガイド」「改行ルール詳細」と、テーマ割りで決めた型の「特徴」／style-genome.md「語尾と言い回しの正本」／anti-ai-writing-guide.md「AI臭6パターンの統合チェックリスト」／horizontal-vertical-guide.md「1. 用語定義（全ファイル共通の統一用語）」〜「4. TAMチェック（属性の重ね掛け検出）」の終わり／[fast-path.md](fast-path.md)「3. 書き手に渡す資料」",
+      "template": "5.2",
+      "limit_formats": 4,
+      "limit_formats_note": "上限は、型の「特徴」のうち字数の多い4型を入れた字数で決める（書き手1人の担当は4本）",
+      "sections": [
+        { "file": "skills/run-x-longpost-create/SKILL.md", "heading": "## 絶対遵守ルール（最優先）", "as_written": "SKILL.md「絶対遵守ルール（最優先）」" },
+        { "file": "prompts/x-longpost-create-multi-posts.md", "heading": "## 3. 制約（最重要）", "as_written": "x-longpost-create-multi-posts.md「3. 制約（最重要）」" },
+        { "file": "prompts/x-longpost-create-multi-posts.md", "heading": "### 5.2 Phase 2: 8投稿の作成", "as_written": "「5.2 Phase 2: 8投稿の作成」" },
+        { "file": "prompts/x-longpost-create-multi-posts.md", "heading": "### 5.3 スタイルゲノム適用基準", "as_written": "「5.3 スタイルゲノム適用基準」", "note": "「### 5.3.5」は同じ深さの次の見出しなので、節の外になる" },
+        { "file": "prompts/x-longpost-create-multi-posts.md", "heading": "### 5.4 AI臭チェック（各投稿）", "as_written": "「5.4 AI臭チェック（各投稿）」" },
+        { "file": "prompts/x-longpost-create-multi-posts.md", "from": "## 6. 出力フォーマット", "to": "## 8. 実行チェックリスト", "as_written": "「6. 出力フォーマット」〜「8. 実行チェックリスト」の終わり", "note": "「## 投稿 1｜[フォーマット名]」などがフェンスの外の本物の見出しなので、範囲で取る" },
+        { "file": "references/natural-voice-principles.md", "whole": true, "as_written": "[natural-voice-principles.md](../../../references/natural-voice-principles.md)・short-post-voice.md の全文" },
+        { "file": "references/short-post-voice.md", "whole": true, "as_written": "[natural-voice-principles.md](../../../references/natural-voice-principles.md)・short-post-voice.md の全文" },
+        { "file": "references/short-post-formats.md", "heading": "## 概要", "as_written": "short-post-formats.md「概要」" },
+        { "file": "references/short-post-formats.md", "heading": "## フォーマット選定ガイド", "as_written": "「フォーマット選定ガイド」" },
+        { "file": "references/short-post-formats.md", "heading": "## 改行ルール詳細", "as_written": "「改行ルール詳細」" },
+        { "file": "references/short-post-formats.md", "per_format": { "parent_depth": 2, "parent_re": "^パターン(\\d+): (.+)$", "heading": "### 特徴" }, "as_written": "テーマ割りで決めた型の「特徴」", "note": "どの型かは実行ごとに変わるので --formats（または vars の formats）で渡す。無ければ rc=2" },
+        { "file": "references/style-genome.md", "heading": "## 語尾と言い回しの正本", "as_written": "style-genome.md「語尾と言い回しの正本」" },
+        { "file": "references/anti-ai-writing-guide.md", "heading": "## AI臭6パターンの統合チェックリスト", "as_written": "anti-ai-writing-guide.md「AI臭6パターンの統合チェックリスト」" },
+        { "file": "references/horizontal-vertical-guide.md", "from": "## 1. 用語定義（全ファイル共通の統一用語）", "to": "## 4. TAMチェック（属性の重ね掛け検出）", "as_written": "horizontal-vertical-guide.md「1. 用語定義（全ファイル共通の統一用語）」〜「4. TAMチェック（属性の重ね掛け検出）」の終わり" },
+        { "file": "skills/run-x-longpost-create/references/fast-path-roles.md", "heading": "## 3. 書き手に渡す資料", "as_written": "[fast-path.md](fast-path.md)「3. 書き手に渡す資料」", "note": "直し方・控え・学びの書き方。§5.2 の雛形が「pack の中の fast-path §3」と指す" }
+      ],
+      "work_files": [],
+      "work_files_note": "この役は作業フォルダのファイルを work_files に持たない。テーマ割りの控え・構造化メモ・transcript.txt・控え4本・材料・本人の書き方は §5.2 の雛形の穴で渡す",
+      "measured": 40060,
+      "limit": 44066
+    },
+    {
+      "id": "post9",
+      "label": "段4 投稿9",
+      "aliases": ["投稿9"],
+      "as_written": "x-longpost-create-multi-posts.md「5.3.5 投稿9｜要約型（長文投稿と同時作成時のみ）」「各投稿の品質基準」／[expression-variations.md](../../../references/expression-variations.md) の全文／style-genome.md「語尾と言い回しの正本」／writing-guidelines.md「1行の文字数」／anti-ai-writing-guide.md「AI臭6パターンの統合チェックリスト」／長文A／【書き手へ渡す材料】と brief の3節",
+      "template": "5.9",
+      "sections": [
+        { "file": "prompts/x-longpost-create-multi-posts.md", "heading": "### 5.3.5 投稿9｜要約型（長文投稿と同時作成時のみ）", "as_written": "x-longpost-create-multi-posts.md「5.3.5 投稿9｜要約型（長文投稿と同時作成時のみ）」" },
+        { "file": "prompts/x-longpost-create-multi-posts.md", "heading": "### 各投稿の品質基準", "as_written": "「各投稿の品質基準」" },
+        { "file": "references/expression-variations.md", "whole": true, "as_written": "[expression-variations.md](../../../references/expression-variations.md) の全文" },
+        { "file": "references/style-genome.md", "heading": "## 語尾と言い回しの正本", "as_written": "style-genome.md「語尾と言い回しの正本」" },
+        { "file": "skills/run-x-longpost-create/references/writing-guidelines.md", "heading": "### 1行の文字数", "as_written": "writing-guidelines.md「1行の文字数」" },
+        { "file": "references/anti-ai-writing-guide.md", "heading": "## AI臭6パターンの統合チェックリスト", "as_written": "anti-ai-writing-guide.md「AI臭6パターンの統合チェックリスト」" }
+      ],
+      "work_files": [
+        { "as_written": "長文A", "var": "long_a" },
+        { "as_written": "【書き手へ渡す材料】と brief の3節", "var": "materials", "note": "学びの ID（「自分の表現」「当てる」）を読むため。§5.9 の雛形の穴で渡す" }
+      ],
+      "measured": 12363,
+      "limit": 13600
+    },
+    {
+      "id": "compass",
+      "label": "段4 アイデアコンパスとハッシュタグ",
+      "aliases": ["アイデアコンパス"],
+      "aliases_note": "ボルト版 3.31.0 でハッシュタグの役（もとの id hashtags）をここにまとめた。「ハッシュタグ」は別名に足さない（古い手順の --role ハッシュタグ で、同じ役が2回立たないように rc 2 で止める）",
+      "as_written": "[prompts/x-longpost-generate-idea-compass.md](../../../prompts/x-longpost-generate-idea-compass.md) の全文、[prompts/x-longpost-output-file.md](../../../prompts/x-longpost-output-file.md)「4.4 コンテンツ配置ルール（最重要）」の表の下の「ハッシュタグの作り方」の段落／タイトル・長文A・短文",
+      "template": "5.10",
+      "sections": [
+        { "file": "prompts/x-longpost-generate-idea-compass.md", "whole": true, "as_written": "[prompts/x-longpost-generate-idea-compass.md](../../../prompts/x-longpost-generate-idea-compass.md) の全文" },
+        { "file": "prompts/x-longpost-output-file.md", "paragraph": { "in": "### 4.4 コンテンツ配置ルール（最重要）", "prefix": "**ハッシュタグの作り方（正本はここ1か所）**:" }, "as_written": "[prompts/x-longpost-output-file.md](../../../prompts/x-longpost-output-file.md)「4.4 コンテンツ配置ルール（最重要）」の表の下の「ハッシュタグの作り方」の段落", "note": "段落は、その行から次の空行の直前まで（ボルト版 3.30.0 まではハッシュタグの役 hashtags の節）" }
+      ],
+      "work_files": [
+        { "as_written": "タイトル・長文A", "var": "long_a", "note": "タイトルは §5.1 の置き先 long-a.txt に長文Aと一緒に入る" },
+        { "as_written": "短文", "var": "short_posts", "note": "投稿1〜8（fast-path §1 の段4。投稿9は待たない）" }
+      ],
+      "measured": 11141,
+      "limit": 12256
+    },
+    {
+      "id": "rv-match",
+      "label": "照らし合わせ役",
+      "aliases": ["見直し1回目の照らし合わせ役"],
+      "short_name": "照らし合わせ役",
+      "as_written": "照らし合わせ役: short-post-voice.md「0. 最優先（型にはめない）」、x-longpost-create-multi-posts.md「5.3.5」の表の「内容」の行、SKILL.md「ベストプラクティス」の「同じ表現の繰り返し」の行、style-genome.md「強調手法」の「繰り返し」の行",
+      "template": "5.3",
+      "opens_files": false,
+      "note": "見直し役はファイルを開かない（読むのは fast-path §2 の .txt と transcript.txt、照らし合わせ役は notspoken.txt も）。sections は brief が依頼文の「決まりの抜粋」に貼る",
+      "sections": [
+        { "file": "references/short-post-voice.md", "heading": "## 0. 最優先（型にはめない）", "as_written": "short-post-voice.md「0. 最優先（型にはめない）」" },
+        { "file": "prompts/x-longpost-create-multi-posts.md", "row": { "in": "### 5.3.5 投稿9｜要約型（長文投稿と同時作成時のみ）", "cell": "内容", "with_header": true }, "as_written": "x-longpost-create-multi-posts.md「5.3.5」の表の「内容」の行", "note": "表の見出し行と区切り行も添える（どの列が何かを読み取れるように）" },
+        { "file": "skills/run-x-longpost-create/references/steps.md", "row": { "in": "## ベストプラクティス", "cell": "同じ表現の繰り返し", "with_header": true }, "as_written": "SKILL.md「ベストプラクティス」の「同じ表現の繰り返し」の行", "note": "この行の左の欄は「スクリプトで決定論的処理」で、(g) とは関係がない。表の見出し行（すべきこと｜避けるべきこと）を添えないと、どちらが避けることか読めない" },
+        { "file": "references/style-genome.md", "row": { "in": "### 強調手法", "cell": "繰り返し", "with_header": true }, "as_written": "style-genome.md「強調手法」の「繰り返し」の行" }
+      ],
+      "work_files": [
+        { "as_written": "§2 の .txt（長文A・投稿1〜9）", "path": "{work}/rv-target.txt", "must_exist": true, "fresh_check": true, "note": "apply-review.js target が書く（fast-path §1 段7）。控えは rv-target.txt.src.json" },
+        { "as_written": "transcript.txt", "var": "transcript" },
+        { "as_written": "notspoken.txt", "path": "{work}/notspoken.txt" }
+      ],
+      "measured": 654,
+      "limit": 720
+    },
+    {
+      "id": "rv-reader",
+      "label": "読み手役",
+      "aliases": ["見直し1回目の読み手役"],
+      "short_name": "読み手役",
+      "as_written": "読み手役: short-post-voice.md「0. 最優先（型にはめない）」、heading-structure-rules.md「6.2 点検の4項目」",
+      "template": "5.3",
+      "opens_files": false,
+      "note": "見直し役はファイルを開かない（読むのは fast-path §2 の .txt と transcript.txt だけ）。sections は brief が依頼文の「決まりの抜粋」に貼る",
+      "sections": [
+        { "file": "references/short-post-voice.md", "heading": "## 0. 最優先（型にはめない）", "as_written": "short-post-voice.md「0. 最優先（型にはめない）」" },
+        { "file": "skills/run-x-longpost-create/references/heading-structure-rules.md", "heading": "### 6.2 点検の4項目", "as_written": "heading-structure-rules.md「6.2 点検の4項目」" }
+      ],
+      "work_files": [
+        { "as_written": "§2 の .txt（長文A・投稿1〜9）", "path": "{work}/rv-target.txt", "must_exist": true, "fresh_check": true, "note": "apply-review.js target が書く（fast-path §1 段7）。控えは rv-target.txt.src.json" },
+        { "as_written": "transcript.txt", "var": "transcript" }
+      ],
+      "measured": 1272,
+      "limit": 1400
+    },
+    {
+      "id": "rv2",
+      "label": "見直し2回目",
+      "aliases": ["2回目"],
+      "as_written": "2回目: 両方の役の抜粋",
+      "template": "5.4",
+      "opens_files": false,
+      "sections": [
+        { "include_role": "rv-match", "as_written": "照らし合わせ役の抜粋" },
+        { "include_role": "rv-reader", "as_written": "読み手役の抜粋", "note": "short-post-voice.md「0. 最優先」は照らし合わせ役の側に入るので、ここでは skipped になる" }
+      ],
+      "work_files": [
+        { "as_written": "直した節と前後数行（§2「2回目に渡すもの」）", "path": "{work}/rv2-target.txt", "must_exist": true, "note": "apply が書く。1回目が0件で apply を回していない回は apply-review.js target --zero-round が書く。apply の後に主がタイトルを手で直すことがある（fast-path §2「直し方」）ので fresh_check は付けない" },
+        { "as_written": "その節に当たる transcript.txt の部分（時刻付き）", "path": "{work}/rv2-transcript.txt", "note": "rv2-target.txt と同じスクリプトが書く" },
+        { "as_written": "1回目の指摘の .txt", "var": "rv1" }
+      ],
+      "measured": 1495,
+      "limit": 1645
+    },
+    {
+      "id": "rv3",
+      "label": "新しい目",
+      "as_written": "新しい目: 照らし合わせ役の抜粋",
+      "template": "5.5",
+      "opens_files": false,
+      "sections": [
+        { "include_role": "rv-match", "as_written": "照らし合わせ役の抜粋" }
+      ],
+      "work_files": [
+        { "as_written": "仕上がった長文A・投稿1〜9（§2「新しい目」）", "path": "{work}/rv3-target.txt", "must_exist": true, "fresh_check": true, "note": "最後の apply の後に apply-review.js target が書く。控えは rv3-target.txt.src.json" },
+        { "as_written": "transcript.txt", "var": "transcript" },
+        { "as_written": "採った指摘の一覧（adopted.txt）", "path": "{work}/adopted.txt" }
+      ],
+      "measured": 654,
+      "limit": 720
+    }
+  ]
+}
