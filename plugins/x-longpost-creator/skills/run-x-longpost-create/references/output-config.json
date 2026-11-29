@@ -18,6 +18,7 @@
     "XLP_OUTPUT_DIR を設定した場合は outputDir のみそちらが優先される。netaFile など vault 内の他パスは XLP_VAULT_ROOT が必要。",
     "画像の最終添付先は XLP_ATTACHMENT_DIR が優先され、未設定時だけ obsidianAttachmentDir を XLP_VAULT_ROOT で解決する。どちらも未解決なら画像の最終差し込みは行わない。",
     "outputDir は毎時の自動コミット対象であるため、検証未了のファイルを直接置かない。一時パスで validate-headings.js を PASS させてから配置する（prompts/x-longpost-output-file.md §4.5.1）。",
-    "filenameFormat のタイトル部は 50 文字以内。超過時は generate-filename.js が終了コード 1 で fail-closed する（切り詰めは禁止）。"
+    "filenameFormat のタイトル部は 50 文字以内。超過時は generate-filename.js が終了コード 1 で fail-closed する（切り詰めは禁止）。",
+    "style-rules-confirmed.json（確定した文体の規則）は、<出力先>/_style/style-rules-confirmed.json があればそれを読み、無ければ同梱の ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/assets/style-rules-confirmed.json を読む（lib/xlp-paths.js の styleRulesPath。--rules を渡した回はそれが優先）。規則を足すときは <出力先>/_style/ の側に置き、同梱の写しは書き換えない（プラグインの更新で上書きされるため）。"
   ]
 }

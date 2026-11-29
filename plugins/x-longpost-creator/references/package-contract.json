@@ -51,8 +51,8 @@
   },
   "notes": [
     "distributable: false — 特定の書き手のスタイルゲノムと個人 vault の運用前提 (00ネタファイル・Obsidian テンプレート) に依存するため、公開 marketplace への配布対象にしない (層A-internal)。",
-    "plugin 内に環境固有の実パスは持たない。出力先は XLP_OUTPUT_DIR → XLP_VAULT_ROOT の順でのみ解決し、既定値へのフォールバックは無い。どちらも未設定なら generate-filename.js が終了コード 1 で停止する (fail-closed)。00ネタファイルは XLP_NETA_FILE で指定する。",
-    "共有 references 6 本 (style-genome.md / short-post-formats.md / expression-variations.md / anti-ai-writing-guide.md / horizontal-vertical-guide.md / title-guidelines.md) は plugin ルートの references/ に置く。skill 固有の references と output-config.json は skills/run-x-longpost-create/references/ に置く。",
+    "plugin 内に環境固有の実パスは持たない。置き場は scripts/lib/xlp-paths.js の1か所で解く。出力先は 引数 → XLP_OUTPUT_DIR → XLP_VAULT_ROOT/05_Project/X の順でのみ解決し、既定値へのフォールバックは無い。どちらも未設定なら generate-filename.js は終了コード 1、出力先を読むほかの script は終了コード 2 で停止する (fail-closed)。手直しの台帳は <出力先>/_style/、届け方の学びは <出力先>/_reach/ に置き、どちらも .md にしない。00ネタファイルは 引数 → XLP_NETA_FILE → output-config.json の paths.netaFile の順で解く。本人の指示は <出力先>/_style/style-rules-confirmed.json があればそれを、無ければ同梱の assets/style-rules-confirmed.json を使う。",
+    "共有 references 10 本 (style-genome.md / short-post-formats.md / short-post-voice.md / natural-voice-principles.md / expression-variations.md / anti-ai-writing-guide.md / horizontal-vertical-guide.md / title-guidelines.md / reach-learnings-guide.md / reach-variety-guide.md) は plugin ルートの references/ に置く。references/vault-history/ (changelog.md・LOGS.md) は 1.4.0 で vault 側のスキルから中身を移したときの経緯の写しで、規定の正本ではない。skill 固有の references と output-config.json は skills/run-x-longpost-create/references/ に置く。",
     "prompts/ は entry_points に載せない。frontmatter を持たず Task で起動される sub-agent ではなく、各 skill が Read で読み込む phase 別のプロンプト文書だからである (plugin-composition.yaml では kind: prompt として宣言する)。",
     "entry_points.agents は空である。prompts/ は各 skill が Read で読み込む参照文書であり、agent の公開 surface を作らない。",
     "画像成果物の kind・生成/納品寸法・比率は skills/run-x-visual-generate/references/visual-spec.json が正本。投稿固有の作業先は XLP_IMAGE_DIR で明示し、最終添付先は XLP_ATTACHMENT_DIR → XLP_VAULT_ROOT/02_Configs/Extra の順で解決する。未解決なら run-x-visual-generate は最終差し込み前に停止する (fail-closed)。",
