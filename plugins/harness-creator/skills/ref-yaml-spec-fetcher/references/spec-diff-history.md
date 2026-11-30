@@ -1,6 +1,94 @@
 # Spec Diff History
 
 このファイルは `.github/workflows/update-yaml-spec.yml` が週次自動更新する。最新が上。
+## 2026-11-30T06:05:44Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -574,13 +574,19 @@
+ runs the personal one
+ Any of those locations and a
+ bundled skill
++with a name other than
++ship
++,
++ship-local
++, or
++steward
+ Your skill replaces the bundled command, but not its aliases. A project
+ code-review
+ skill replaces
+ /code-review
+ , and the bundled alias
+ /review
+-never runs your skill
++doesn’t run your skill
+ Any of those locations and a
+ built-in command
+ In a local terminal session, your skill replaces the built-in command, but not its aliases. A project
+@@ -593,6 +599,20 @@
+ A skill and a file in
+ .claude/commands/
+ The skill
++A skill or command of yours named
++ship
++,
++ship-local
++, or
++steward
++Where
++/ship
++is available, the bundled
++/ship
++or
++/steward
++. Claude Code
++doesn’t load yours
+ A project-root skill and a nested skill
+ Both load. See
+ monorepos and subdirectories
+@@ -680,29 +700,43 @@
+ . Before v2.1.273, terminal sessions downloaded them only in a
+ -p
+ run with this variable set.
+-Claude Code syncs only in a session that signs in with your claude.ai account and
+-fetches feature flags from Anthropic
+-. It doesn’t sync in these sessions:
+-A session that doesn’t use a sign-in stored by
++To sync without
++CLAUDE_CODE_SYNC_SKILLS
++, a terminal session must
++fetch feature flags
++and have a claude.ai
+ /login
+-, such as one that authenticates with an API key, or one where
++. That automatic sync is off when a
++profile or federation credential
++ranks above your login or you set
+ ANTHROPIC_AUTH_TOKEN
+ ,
+ CLAUDE_CODE_OAUTH_TOKEN
+-, or an
++, or
+ apiKeyHelper
+-script supplies the credential
+-A session that doesn’t fetch feature flags, such as one on Amazon Bedrock or one where you set
++. With or without
++CLAUDE_CODE_SYNC_SKILLS
++, terminal sessions that don’t sync include:
++A session with only
++CLAUDE_CODE_OAUTH_TOKEN
++and no account in
++~/.claude.json
++, or with no claude.ai credential, such as one with only an API key
++A
++Claude apps gateway
+... (2201 more lines)
+```
+
 ## 2026-11-23T05:42:41Z
 
 実仕様ページに変更を検知。
