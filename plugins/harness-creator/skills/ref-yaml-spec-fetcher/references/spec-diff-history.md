@@ -1,6 +1,94 @@
 # Spec Diff History
 
 このファイルは `.github/workflows/update-yaml-spec.yml` が週次自動更新する。最新が上。
+## 2026-12-07T06:08:20Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -198,17 +198,11 @@
+ simplify
+ in place, Claude Code’s commit instructions tell Claude to run it right before each commit, except for changes to docs or tests. This requires Claude Code v2.1.286 or later. Claude gets that instruction when these conditions hold at the start of the session:
+ Location
+-: the skill loads from the enterprise, personal, project, or additional-directory
++: the skill, or a
++.claude/commands/
++file with the same name, loads from the enterprise, personal, or project
+ location
+-, or from a
+-.claude/commands/
+-file with that name. The recipe that
+-/verify
+-records at your repo root is a project skill, so it counts. The bundled
+-/verify
+-and
+-/simplify
+-, plugin skills, and skills from your claude.ai account don’t count.
++. Bundled skills, plugin skills, and skills from your claude.ai account don’t count.
+ Invocation
+ : Claude can invoke the skill. If you’ve
+ stopped Claude from invoking it
+@@ -274,6 +268,9 @@
+ prompt-audit
+ Flag instructions written for older models in your prompts, skills, and tool descriptions and propose fixes as a diff
+ v2.1.221 or later
++harness-audit
++Flag agent harness code written for older models, such as loop limits, subagents, or context management, and propose fixes as a diff
++v2.1.335 or later
+ cost-optimize
+ Profile where your project’s Claude API spend goes and propose savings from options such as prompt caching, trimming unneeded input and output tokens, batch processing, effort, and model choice, one change at a time
+ v2.1.247 or later
+@@ -474,6 +471,11 @@
+ with the subdirectory’s path, which requires Claude Code v2.1.257 or later. For a worktree session that you start from the desktop app, see
+ What worktrees share with the main checkout
+ .
++While the
++sandbox
++is on, and until you restart after turning it off, nested skills don’t load when Claude works on files in their subdirectory. To use them, start Claude Code in the subdirectory or run
++/cd
++with its path.
+ When a nested skill’s directory name matches another skill’s name, both stay available. With a
+ deploy
+ skill at the repository root and another in
+@@ -574,19 +576,15 @@
+ runs the personal one
+ Any of those locations and a
+ bundled skill
+-with a name other than
+-ship
+-,
+-ship-local
+-, or
+-steward
+-Your skill replaces the bundled command, but not its aliases. A project
+-code-review
++Your skill, unless Claude Code reserves the name. A project
++doctor
+ skill replaces
+-/code-review
+-, and the bundled alias
+-/review
+-doesn’t run your skill
++/doctor
++, and the alias
++/checkup
++still runs the bundled skill. To confirm yours loaded in a local terminal session, look for it in
++/skills
++, which omits bundled skills
+ Any of those locations and a
+ built-in command
+ In a local terminal session, your skill replaces the built-in command, but not its aliases. A project
+@@ -651,7 +649,7 @@
+ ~/.claude/skills/
+ on your machine, Claude Code reports that the skill was not found when a
+ cloud scheduled task
+-invokes it. This happens because each run starts as a fresh cloud session. To make a personal skill available in these sessions:
++invokes it. This happens because each run starts as a fresh cloud session. You can make a personal skill available in these sessions through your claude.ai account or the repository:
+... (4961 more lines)
+```
+
 ## 2026-11-30T06:05:44Z
 
 実仕様ページに変更を検知。
