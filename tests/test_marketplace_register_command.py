@@ -84,7 +84,9 @@ class MarketplaceRegisterCommandTest(unittest.TestCase):
         self.assertEqual(len(commands), 2)
         for command in commands:
             self.assertIn("/absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py", command)
-            self.assertIn("--all --platform both", command)
+            # 既定 (installed) のまま案内し、片方の CLI しか無い利用者も同じ手順で導入できるようにする
+            self.assertIn("--all", command)
+            self.assertNotIn("--platform", command)
         self.assertNotIn("--check", commands[0])
         self.assertIn("--check", commands[1])
         self.assertNotIn("--scope project", self.text)

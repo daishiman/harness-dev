@@ -17,7 +17,8 @@
 
 ## Claude Code / Codexで全pluginをどのディレクトリからでも使う
 
-clone 内の全23 pluginを、Claude Codeのuser scopeとCodexのuser-global plugin registryへ一括導入する。
+clone 内の全23 pluginを、PATHにCLIがある製品 (Claude Codeのuser scope、Codexのuser-global plugin registry) へ一括導入する。
+片方のCLIしか無ければその製品だけに入れ、入れなかった製品は理由とともにreceiptの`skipped_platforms`に残る。
 スクリプト自身の場所からrepository rootを決めるため、実行時のcwdには依存しない。
 
 ```bash
@@ -190,13 +191,13 @@ python3 scripts/build-local-marketplace.py
 ### 4-2. 全23件をuser scopeへ登録・インストールする
 
 リポジトリ内外のどのcwdからでも、スクリプトの**絶対パス**で実行します。Claude Codeには
-`<repo>/marketplaces/local`、Codexには`<repo>`を自動登録し、両方で全件を検証します。
+`<repo>/marketplaces/local`、Codexには`<repo>`を、PATHにCLIがある製品ごとに自動登録して全件を検証します。
 
 ```bash
 python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py --all
 ```
 
-Claude Codeだけなら `--platform claude`、Codexだけなら `--platform codex` を付けます。
+両方のCLIを必須にするなら `--platform both`、1製品に固定するなら `--platform claude` / `--platform codex` を付けます。
 手動でClaude Codeへ入れる場合のサフィックスは `@skills` ではなく `@harness-local`、
 scopeは全projectから見える `user` を選びます。
 

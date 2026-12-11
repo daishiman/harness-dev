@@ -3,7 +3,7 @@ name: run-codex-plugin-install
 description: Claude Code/Codexへlocal repositoryの全pluginをcwd非依存でuser installしたいとき、またはCodexへmerge済みGit refから単独installしたいときに、marketplace登録・install・receipt検証へ使う。
 disable-model-invocation: true
 user-invocable: true
-argument-hint: "--source <local-root> (--all|--plugin <name>) [--platform claude|codex] | <plugin-name> --source <local-root|owner/repo> [--ref <git-ref>]"
+argument-hint: "--source <local-root> (--all|--plugin <name>) [--platform installed|both|claude|codex] | <plugin-name> --source <local-root|owner/repo> [--ref <git-ref>]"
 allowed-tools:
   - Read
   - Bash(python3 *)
@@ -123,7 +123,7 @@ local全件route (`install-local-plugins.py`):
 
 - `source`: harness repository rootの絶対path。`--repo-root <source>` として渡す
 - 対象の選択: `--all` か `--plugin <name>` (複数指定可) のどちらか1つを必ず指定する
-- `--platform claude|codex`: 片方だけに入れるときに指定する。省略時は両方
+- `--platform installed|both|claude|codex`: 省略時 (`installed`) はPATHにCLIがある製品だけに入れ、入れなかった製品を理由とともに `skipped_platforms` に残す。`both` は両方のCLIを必須にし、`claude`・`codex` は1製品に固定する
 - このrouteは`plugin-name`も`ref`も求めない
 
 単一local/Git route (`install-codex-plugin.py`):
@@ -188,7 +188,7 @@ cd /tmp
 python3 "$PLUGIN_ROOT/scripts/install-local-plugins.py" --all --check --repo-root /absolute/path/to/harness
 ```
 
-1件だけなら`--all`の代わりに`--plugin <name>`、片方だけなら`--platform claude|codex`を付ける。
+1件だけなら`--all`の代わりに`--plugin <name>`、1製品に固定するなら`--platform claude|codex`を付ける (省略時はPATHにCLIがある製品だけ)。
 
 ## Codex単独のlocal / Git実行
 

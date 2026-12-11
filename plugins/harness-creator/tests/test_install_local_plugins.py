@@ -921,6 +921,65 @@ def test_main_requires_explicit_all_or_plugin(tmp_path, capsys):
     assert "--all or --plugin" in payload["error"]
 
 
+def _fake_cli_dir(tmp_path: Path, names: tuple[str, ...]) -> str:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in names:
+        cli = bin_dir / name
+        cli.write_text("#!/bin/sh\n", encoding="utf-8")
+        cli.chmod(0o755)
+    return str(bin_dir)
+
+
+@pytest.mark.parametrize(
+    ("present", "chosen", "skipped"),
+    [
+        (("claude", "codex"), ("claude", "codex"), []),
+        (("claude",), ("claude",), ["codex"]),
+        (("codex",), ("codex",), ["claude"]),
+    ],
+)
+def test_installed_platform_uses_only_clis_on_path(tmp_path, present, chosen, skipped):
+    platforms, skipped_rows = mod.select_platforms("installed", _fake_cli_dir(tmp_path, present))
+
+    assert platforms == chosen
+    assert [row["platform"] for row in skipped_rows] == skipped
+    assert all("not on PATH" in row["reason"] for row in skipped_rows)
+
+
+def test_installed_platform_without_any_cli_points_to_other_products(tmp_path):
+    with pytest.raises(mod.InstallError, match="antigravity-packaging.md"):
+        mod.select_platforms("installed", _fake_cli_dir(tmp_path, ()))
+
+
+def test_explicit_platform_keeps_its_requirement(tmp_path):
+    path = _fake_cli_dir(tmp_path, ())
+
+    assert mod.select_platforms("both", path) == (("claude", "codex"), [])
+    assert mod.select_platforms("codex", path) == (("codex",), [])
+
+
+def test_main_default_installs_only_the_cli_on_path(tmp_path, monkeypatch, capsys):
+    repo = tmp_path / "repo"
+    _write_catalogs(repo, ("alpha",))
+    bin_path = _fake_cli_dir(tmp_path, ("codex",))
+    captured = {}
+
+    def fake_install(**kwargs):
+        captured.update(kwargs)
+        return {"status": "verified"}
+
+    monkeypatch.setattr(mod, "install_local_plugins", fake_install)
+    monkeypatch.setattr(mod, "_preferred_cli_path", lambda home, path: bin_path)
+    code = mod.main(["--repo-root", str(repo), "--all", "--check"])
+
+    assert code == 0
+    assert captured["platforms"] == ("codex",)
+    assert json.loads(capsys.readouterr().out)["skipped_platforms"] == [
+        {"platform": "claude", "reason": "claude CLI is not on PATH"}
+    ]
+
+
 def test_non_utf8_manifest_has_an_invalid_receipt(tmp_path, capsys):
     repo = tmp_path / "repo"
     _write_catalogs(repo)

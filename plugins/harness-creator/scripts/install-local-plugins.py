@@ -3,14 +3,14 @@
 # name: install-local-plugins
 # purpose: harness の全 plugin を Claude Code/Codex の user 領域へ cwd 非依存で導入・検証する。
 # inputs:
-#   - argv: (--plugin NAME ...|--all) [--platform claude|codex|both] [--check]
+#   - argv: (--plugin NAME ...|--all) [--platform installed|claude|codex|both] [--check]
 # outputs:
 #   - stdout: product別install/verification receipt JSON。失敗時は中断点と成功済みの CLI 操作を含む
 #   - exit: 0=verified / 1=verification 未完了（例: user gate、stale runtime） / 3=catalog・CLI・artifact契約違反
 # contexts: [A, E]
 # network: false
 # write-scope: ${CLAUDE_CONFIG_DIR:-~/.claude}, ${CODEX_HOME:-~/.codex} (明示実行時のみ)
-# dependencies: [claude, codex]
+# dependencies: [claude または codex のどちらか (--platform both は両方)]
 # requires-python: ">=3.10"
 # ///
 """Install repository-local plugins for Claude Code and Codex from any cwd."""
@@ -314,6 +314,32 @@ def _cli_identity(name: str, env: dict[str, str]) -> dict[str, str]:
     if not version:
         raise InstallError(f"{name} CLI returned an empty version")
     return {"cli_path": cli_path, "cli_version": version.splitlines()[0]}
+
+
+PLATFORM_CLIS = ("claude", "codex")
+
+
+def select_platforms(choice: str, path: str) -> tuple[tuple[str, ...], list[dict[str, str]]]:
+    """--platform の値から導入先と、飛ばした製品とその理由を返す。
+
+    installed (既定) は PATH にある CLI の製品だけを選ぶ。利用者が入れている製品は人によって違い、
+    片方の CLI が無いだけで全体を止めると、もう片方の利用者も導入できなくなるため。
+    """
+    if choice == "both":
+        return PLATFORM_CLIS, []
+    if choice in PLATFORM_CLIS:
+        return (choice,), []
+    found = tuple(name for name in PLATFORM_CLIS if shutil.which(name, path=path))
+    if not found:
+        raise InstallError(
+            "neither claude nor codex CLI is on PATH; install for Antigravity or Grok with "
+            "plugins/harness-creator/references/antigravity-packaging.md"
+        )
+    skipped = [
+        {"platform": name, "reason": f"{name} CLI is not on PATH"}
+        for name in PLATFORM_CLIS if name not in found
+    ]
+    return found, skipped
 
 
 def _environment(*, claude_config_dir: Path | None, codex_home: Path | None) -> dict[str, str]:
@@ -930,7 +956,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Harness repository root (default: derived from this script, never cwd).",
     )
     parser.add_argument(
-        "--platform", choices=("both", "claude", "codex"), default="both"
+        "--platform", choices=("installed", "both", "claude", "codex"), default="installed",
+        help="installed (default): only the products whose CLI is on PATH. both: require both.",
     )
     parser.add_argument(
         "--plugin", action="append", default=[], help="Install one named plugin; repeatable."
@@ -953,7 +980,9 @@ def main(argv=None) -> int:
             raise InstallError("explicit --all or --plugin selection is required")
         catalog = load_catalog(args.repo_root)
         requested = catalog.plugin_names if args.all else tuple(args.plugin)
-        platforms = ("claude", "codex") if args.platform == "both" else (args.platform,)
+        platforms, skipped_platforms = select_platforms(
+            args.platform, _preferred_cli_path(Path.home(), os.environ.get("PATH", ""))
+        )
         report = install_local_plugins(
             repo_root=args.repo_root,
             platforms=platforms,
@@ -962,6 +991,7 @@ def main(argv=None) -> int:
             claude_config_dir=args.claude_config_dir,
             codex_home=args.codex_home,
         )
+        report["skipped_platforms"] = skipped_platforms
         code = 0 if report.get("verified", True) is not False else 1
     except InstallError as exc:
         report, code = {"status": "invalid", "error": str(exc)}, 3

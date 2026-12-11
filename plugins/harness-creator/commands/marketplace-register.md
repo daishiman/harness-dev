@@ -19,17 +19,18 @@ marketplace 登録・install する手順を提示する。案内だけでは実
 ## ローカル clone: 両製品へ全 plugin を導入する
 
 共通入口は `install-local-plugins.py`。絶対 script path を使えば cwd に依存せず、
-Claude Code の user scope と Codex の user-global registry へ全件を導入できる。
+PATH に CLI がある製品 (Claude Code の user scope、Codex の user-global registry) へ全件を導入できる。
 
 ```bash
-python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py --all --platform both
+python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py --all
 
 # install 状態を変更せず、別 cwd からも receipt を検証する
-python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py --all --platform both --check
+python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py --all --check
 ```
 
-単独指定は `--all` を `--plugin <name>` に置き換える。導入先を限定する場合は
-`--platform claude` / `--platform codex` を使う。manifest と両製品の repository catalog は
+単独指定は `--all` を `--plugin <name>` に置き換える。導入先は既定で PATH にある CLI の製品だけになり、
+入れなかった製品は理由とともに receipt の `skipped_platforms` に残る。両方を必須にする場合は `--platform both`、
+限定する場合は `--platform claude` / `--platform codex` を使う。manifest と両製品の repository catalog は
 維持したまま、実導入する製品だけを選ぶ。hook trust は `/hooks` または Plugins 画面で
 ユーザーが確認し、反映後は新しいセッションで使う。
 
@@ -101,7 +102,7 @@ python3 /absolute/path/to/harness/scripts/build-plugin-release.py --only <name>
 python3 /absolute/path/to/harness/scripts/build-plugin-release.py --check --only <name>
 python3 /absolute/path/to/harness/scripts/build-local-marketplace.py --check
 python3 /absolute/path/to/harness/plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root /absolute/path/to/harness --all --check
-python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py --plugin <name> --platform both
+python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py --plugin <name>
 ```
 
 release は manifest と派生 version/catalog/lock を更新し、installer は user install 状態を

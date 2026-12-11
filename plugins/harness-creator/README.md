@@ -47,7 +47,7 @@ Claude Code／Codex から構築するときは `/capability-build`、`/run-skil
 
 ## Claude Code / Codex への user-global install
 
-local cloneの全pluginを両製品へ入れる標準入口は`install-local-plugins.py`である。
+local cloneの全pluginを、PATHにCLIがある製品 (Claude Code・Codexのどちらか、または両方) へ入れる標準入口は`install-local-plugins.py`である。
 scriptの配置からrepo rootを導出し、cwd相対pathを使わないため、別repositoryや`/tmp`からも
 同じpluginを呼び出せる。
 
@@ -71,7 +71,7 @@ installed / enabled / trust / new-session / runtimeを別statusにし、同名pl
 runtime・hook digestを列挙する。`claude plugin list --json`の`errors`が非空、または同一hookの
 多重activationがある場合は自動disableせず`pending_user_gate`（非verified、exit 1）にする。
 対象は暗黙選択せず、全件は`--all`、1件は`--plugin <name>`を必ず明示する。read-only検証は
-`--check`、片方だけは`--platform claude|codex`を使う。
+`--check`を使う。導入先は既定 (`--platform installed`) ではPATHにあるCLIで決まり、入れなかった製品は理由とともにreceiptの`skipped_platforms`に残る。両方を必須にするなら`--platform both`、1製品に固定するなら`--platform claude|codex`。どちらのCLIも無い環境 (Antigravity・Grokだけを使う場合) は [4 製品向けの配布手順](references/antigravity-packaging.md) で導入する。
 
 ### Codex単独のlocal / Git install
 
