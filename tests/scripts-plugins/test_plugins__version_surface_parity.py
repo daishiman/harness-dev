@@ -99,7 +99,7 @@ def test_release_script_writes_the_changelog_it_also_reads():
 
 # ── 版数を埋めた派生成果物 ─────────────────────────────────────────
 
-# 実測した下限 (2026-10-10 22:40 時点で 2 件: doc/harness-creator-完全解剖.md の
+# 実測した下限 (2026-10-10 22:40 時点で 2 件: installers/doc/harness-creator-完全解剖.md の
 # version/inventory 行と skill 数の行)。宣言テーブルを走る検査は、宣言が 0 件へ
 # 落ちると「全件 OK」の顔で緑になる。下限を置いて空振りを潰す。宣言を意図的に
 # 減らしたときはこの数と測定時刻を一緒に更新する。
@@ -119,7 +119,7 @@ def test_declared_derived_surfaces_hold_the_distributed_facts():
     """宣言された派生成果物が、今配っている版数と実数を書いていること。
 
     CHANGELOG と同じ非対称 (版数を入力にしながら bump の出力ではない) が
-    doc/harness-creator-完全解剖.md にもあり、2026-10-10 22:19 の bump 後に 1.4.45 の
+    installers/doc/harness-creator-完全解剖.md にもあり、2026-10-10 22:19 の bump 後に 1.4.45 の
     まま残って tests/test_harness_creator_dissection_doc.py が落ちた。宣言テーブルを
     走ることで、同じ形の成果物が増えても宣言 1 行で同じ検査に乗る。
     """

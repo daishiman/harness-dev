@@ -298,8 +298,8 @@ Loop B が dogfooding の実体。過去 build で得た知見が次の build �
 | kind | 実体 | 必須追加フィールド |
 |---|---|---|
 | **skill** | `skills/<name>/SKILL.md` + 付帯資産 | （commonCore のみ） |
-| **agent** | `agents/<name>.md` | `tools`, `isolation`（fork / worktree / inherit。`assign-*` は必ず fork） |
-| **hook** | `hooks/hooks.json` の共有定義 + script（Claude=標準自動検出 / Codex=manifest 明示参照） | `event`（schema enum 10 種）, `command`（+ `exit_code_policy`, `side_effect_scope`） |
+| **agent** | `agents/<name>.md` | `tools`, `context_isolation`（fork / inherit。`assign-*` は fork）。公式の `isolation` は `worktree` だけを取り、`context_isolation` と併記できる |
+| **hook** | `hooks/hooks.json` の定義 + script（Claude=標準自動検出 / Codex=そこから生成した `hooks/codex-hooks.json` を manifest で明示参照） | `event`（schema enum 10 種）, `command`（+ `exit_code_policy`, `side_effect_scope`） |
 | **command** | `commands/<name>.md` | `argument-hint`, `allowed-tools`（entrypoint は薄いラッパであること） |
 | **plugin-composition** | `plugin-composition.yaml` | `capabilities` |
 | **prompt** | `prompts/R<n>-<role>.md` | `layers`（minItems=maxItems=7 の 7 層構造） |
@@ -485,10 +485,10 @@ observability:
 
 正本: `plugins/harness-creator/plugin-composition.yaml`（リファレンス実装）
 
-## 3.10 hook 配線（共有 hooks/hooks.json）
+## 3.10 hook 配線（hooks/hooks.json と、そこから作る hooks/codex-hooks.json）
 
 harness-creator の現行の plugin hook は **4 イベント / 6 コマンド**（PreToolUse / PostToolUse /
-PostToolUseFailure / SessionEnd）。共有正本
+PostToolUseFailure / SessionEnd）。正本
 `hooks/hooks.json` が唯一の配線元で、各コマンドは公開面 `hooks/<capability>.py` を起動し、
 実体は対応する `skills/*/scripts/` の実装へ委譲する（`plugin-composition.yaml` の
 `hook:` capability と 1 対 1）。コマンドは dual-root 形
@@ -496,7 +496,9 @@ PostToolUseFailure / SessionEnd）。共有正本
 
 - Claude は標準自動検出で `hooks/hooks.json` を読むため、`.claude-plugin/plugin.json` に
   `hooks` pointer を重ねない（二重発火防止）。
-- Codex manifest は `./hooks/hooks.json` を明示参照し、同じ正本を読む。
+- Codex manifest は `./hooks/codex-hooks.json` を明示参照する。これは `scripts/build-hook-registry.py` が
+  `hooks/hooks.json` と `native-surfaces.toml` の `codex_matcher` から作る生成物で、手で直さない。
+  Codex に無いイベント（PostToolUseFailure）は写さず、shell の観測は `Bash|apply_patch` に発火する。
 - project 設定へ plugin hook を再投影しない。配信カーディナリティは plugin ごとに 1 とする。
 
 ## 3.11 eval-log 証跡群（作られたものの「証明書」）

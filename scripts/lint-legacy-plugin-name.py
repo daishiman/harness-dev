@@ -26,7 +26,7 @@ LEGACY_TOKENS = ["skill-creator", "skill_creator", "スキルクリエイター"
 # 凍結層 prefix (履歴・別実体・エディタ状態): 遡及書換は記録改変のため対象外
 FROZEN_PREFIXES = (
     "eval-log/",                # 過去 run 記録 (runtime 参照層は改名時に新パスへ移行済み)
-    "doc/参考Skill/",           # 同名別物の外部由来参考資産
+    "installers/doc/参考Skill/",           # 同名別物の外部由来参考資産
     ".obsidian/",               # エディタ状態
     ".claude/changelog/",       # append-only governance 履歴
     "installers/harness-creator-kit/migrate-log/",  # 移行履歴
@@ -51,17 +51,17 @@ ALLOWLIST = {
     "plugins/harness-creator/skills/ref-skill-glossary/references/terms.md":
         "ハーネス用語定義での旧名由来の説明",
     "plugins/harness-creator/README.md": "改名の経緯と移行手順",
-    "doc/harness-creator-完全解剖.md":
+    "installers/doc/harness-creator-完全解剖.md":
         "harnessの対象拡大を説明するための旧名→現名の歴史的な一度きりの言及",
     "plugins/harness-creator/skills/ref-yaml-spec-fetcher/references/yaml-spec-cache.md":
         "外部 fetch した YAML spec の cache mirror (ref-yaml-spec-fetcher 自動生成)。"
         "逐語の外部由来内容で能動層でないため凍結層と同等に扱う",
     "plugins/harness-creator/skills/ref-yaml-spec-fetcher/references/yaml-spec-index.json":
         "yaml-spec-cache.md から機械生成する見出し索引。外部 docs の見出しを逐語で持つため cache と同じ扱い",
-    "doc/マルチ企業展開/README.md": "改名経緯 (skill-creator→harness-creator) と旧構成対応表の歴史記述",
-    "doc/マルチ企業展開/構築手順.md": "harness-creator への改名経緯の説明 (旧名→新名対応の意図的言及)",
-    "doc/マルチ企業展開/移管計画.md": "移管元である旧 meta-skill-creator repo 構造の歴史記述",
-    "doc/マルチ企業展開/クリーンアップ計画.md":
+    "installers/doc/マルチ企業展開/README.md": "改名経緯 (skill-creator→harness-creator) と旧構成対応表の歴史記述",
+    "installers/doc/マルチ企業展開/構築手順.md": "harness-creator への改名経緯の説明 (旧名→新名対応の意図的言及)",
+    "installers/doc/マルチ企業展開/移管計画.md": "移管元である旧 meta-skill-creator repo 構造の歴史記述",
+    "installers/doc/マルチ企業展開/クリーンアップ計画.md":
         "実在する凍結層ディレクトリ doc/参考Skill/skill-creator/ への整理対象パス言及と"
         "旧 repo 構造の歴史記述",
 }
