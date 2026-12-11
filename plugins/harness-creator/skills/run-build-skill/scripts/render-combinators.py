@@ -1080,7 +1080,7 @@ def apply_semantic_patch(text: str, patch_name: str) -> str:
             "## Subagent / Agent Team 連携（17章）\n"
             "- spawn prompt は lead history を継承しないため、必要な context を明示する。\n"
             "- file ownership を分け、同一 file を複数 teammate に触らせない。\n"
-            "- cleanup は必ず lead 経由で行う。",
+            "- cleanup は lead が行う（teammate が片付けると、まだ作業中の別 teammate のファイルや状態を消してしまう）。",
         )
     if patch_name == "with-knowledge.patch":
         text = ensure_frontmatter_line(text, KNOWLEDGE_FM_BLOCK, "rubric_refs")
