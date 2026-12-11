@@ -17,6 +17,9 @@ last-audited: 2026-10-10
 audit-trigger: quarterly
 responsibility_refs:
   - prompts/R1-search-summarize.md
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-skill-design-rubric

@@ -28,7 +28,7 @@
 2. `diff-rubric-impact.py` の `would_flip` が 0 である（score を持つレコードが無く exit 2 で止まったときは満たさない）。
 3. 承認者が緩和の根拠を確かめた（今まで合格したものがすべて合格のままである理由。`governance-board.md`「緩和と厳格化」）。
 
-0 日にしたときは、その理由（`would_flip` が 0 であることと、承認者が確かめた緩和の根拠）を governance log の行に書く。猶予期間は、改正で落ちる Skill の作者に直す時間を残すためのもので、落ちる Skill が無ければ置かない（23章「改正の段階」3 の、影響を受ける Skill が 0 なら猶予期間を置かないのと同じ）。
+0 日にしたときは、その理由（`would_flip` が 0 であることと、承認者が確かめた緩和の根拠）を発効の台帳（`log/governance-log.jsonl`）の行の `grace_period` に書く（形は `governance-board.md`「ログ形式」）。猶予期間は、改正で落ちる Skill の作者に直す時間を残すためのもので、落ちる Skill が無ければ置かない（23章「改正の段階」3 の、影響を受ける Skill が 0 なら猶予期間を置かないのと同じ）。
 
 ## patch（文言のみ）
 
@@ -44,7 +44,7 @@
 
 高 severity ルールの **明らかな誤検出** を patch で即時固定可。
 誤検出の固定は判定を変える緩和なので `required_bump` は minor になるが、この例外に限って下回る patch で出してよい。
-governance log に `emergency: true`、48時間内に事後レビュー。
+台帳の行に `emergency: true`、48時間内に事後レビュー。
 
 ## 提案 md の status
 
@@ -60,6 +60,6 @@ governance log に `emergency: true`、48時間内に事後レビュー。
 ## 同期義務
 
 `ref-skill-design-rubric/references/rubric.json` 更新時:
-1. `assign-skill-design-evaluator/references/rubric.json` も同期
-2. 両ファイルの `rubric_version` を一致させる（deep-merge upstream-source-of-truth）
-3. `rubric_hash` は自然に変わるので採点側で再計算される
+1. `compute-rubric-hash.py` で L0 の `rubric_hash` を再計算する（L0 に書き込むので、ファイルの sha256 が変わる）
+2. その後で `assign-skill-design-evaluator/references/rubric.json` を同期する。`rubric_version` を L0 と一致させ（deep-merge upstream-source-of-truth）、`rubric_hash` を L0 のファイルの sha256 にそろえる（先に同期すると、1 の書き込みで RUBRIC_DRIFT になる）
+3. `plugins/skill-governance-lint/scripts/check-rubric-sync.py` が exit 0 であることを確かめる（派生に `rubric_hash` があると、L0 のファイルの sha256 と照合する）

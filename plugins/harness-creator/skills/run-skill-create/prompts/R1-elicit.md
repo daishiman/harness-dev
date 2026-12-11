@@ -52,7 +52,7 @@
 - **CONST_013 (言語既定)**: output_language=ja, parameter_language_exception=true
 - **CONST_014 (E2 routes[] 直接消費)**: `brief_path` が与えられたら R1 ヒアリング (Skill(run-skill-elicit) / 対話) を skip し、射影済み skill-brief.json をそのまま Step1 成果物として採用する
   - **目的**: plan→build 境界 (E2) で上流 handoff の routes[] を再ヒアリングなしに消費するため
-  - **背景**: README は brief_path 経由の自動投入を記述済みだが実装入口に無く drift していた (documented-but-unwired の解消)
+  - **背景**: README が記述する brief_path 経由の自動投入を、この入口で受け付けるため。
 - **CONST_015 (parity preflight)**: `handoff` 併給時は build 開始前に `check-route-component-parity.py <handoff>` を実行し、exit0 (routes↔inventory 一致) でなければ build を停止する
   - **目的**: 仕様書と無関係な build_target / 取りこぼしを build 前に fail-closed で止めるため
 
@@ -106,6 +106,10 @@
 - 秘匿情報をヒアリング応答に書かない
 - topic 引数の shell injection 防止 (argv 直渡し)
 
+### 4.4 反復上限
+
+- 全項目充足までの反復は最大 3 回 (R2-gate-review の CONST_004 と同じ値)。
+
 ## Layer 5: エージェント層 (実行主体定義)
 
 ### 5.1 担当 agent
@@ -138,7 +142,7 @@
 1. 未充足チェックリスト項目を特定
 2. 解消手順を立案 (Notion 指定ありなら publish 完了証跡検証 / Skill(run-skill-elicit) 起動 / 対話再質問 / schema 整形 / 判断が分かれる細部の open_questions(escalate) 退避 のいずれか)
 3. 実行し brief を更新
-4. schema 検証で自己評価、全項目充足まで反復
+4. schema 検証で自己評価、全項目充足まで反復 (上限は 4.4 の 3 回)
 5. 上限到達で構造的必須項目が未充足なら brief を保存せず exit 1。判断が分かれる細部は open_questions(escalate) へ退避しユーザーへ返す (brief は保存継続、代理決定禁止)
 
 ## Layer 6: オーケストレーション層

@@ -140,11 +140,17 @@
           "description": "tools を省いて全ツール(実行時に見つかる MCP ツールを含む)を継承することの明示宣言。ツール名を前もって列挙できない agent 用。tools と併記しない。"
         },
         "model": { "type": "string", "enum": ["sonnet", "opus", "haiku", "inherit"] },
-        "isolation": { "type": "string", "enum": ["fork", "worktree", "inherit"], "description": "context 分離方針。assign-* 評価器は必ず fork。" },
+        "context_isolation": { "type": "string", "enum": ["fork", "inherit"], "description": "repo 独自の context 分離方針。fork は親の会話を持ち込まず独立した context で動かす。assign-* 評価器は必ず fork。Claude Code と Codex はこの key を読まない (repo の検査と生成器だけが読む)。" },
+        "isolation": { "type": "string", "enum": ["fork", "worktree", "inherit"], "description": "Claude Code 公式の key。公式の値は worktree (一時的な git worktree の中で動かす) だけ。fork と inherit は context_isolation へ移る前の旧表記で、移行期間だけ受け付ける。" },
         "phase": { "type": "string", "description": "親オーケストレーション内での担当 phase 名。" },
         "fan-out": { "type": "string", "enum": ["single", "parallel", "sequential"] }
       },
-      "required": ["isolation"],
+      "$comment": "context 分離方針は context_isolation が正本。isolation: fork|inherit は旧表記として移行期間だけ受け付け、context_isolation との併記は拒否する。isolation: worktree は公式の意味なので context_isolation と併記できる。",
+      "anyOf": [
+        { "required": ["context_isolation"] },
+        { "required": ["isolation"], "properties": { "isolation": { "enum": ["fork", "inherit"] } } }
+      ],
+      "not": { "required": ["context_isolation", "isolation"], "properties": { "isolation": { "enum": ["fork", "inherit"] } } },
       "oneOf": [
         { "required": ["tools"] },
         { "required": ["tools-inherit"] }

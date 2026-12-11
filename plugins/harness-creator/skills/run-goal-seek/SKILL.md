@@ -13,12 +13,14 @@ allowed-tools:
   - Skill
   - Agent
 kind: run
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: local-artifact
 goal_seek:
+  max_loops: 5
   activation_state: semantic_evaluator_started
   engine: inline
-  fork: subagent
+  fork: inline
 owner: team-platform
 since: 2026-05-24
 version: 0.1.0
@@ -29,6 +31,7 @@ last-audited: 2026-05-24
 audit-trigger: quarterly
 schema_refs:
   - ../run-goal-elicit/schemas/goal-spec.schema.json
+  - ../run-build-skill/schemas/goal-seek-loop.schema.json
 reference_refs:
   - ../run-build-skill/references/goal-seek-paradigm.md
 completeness_exempt:
@@ -48,7 +51,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       verify_by: script
     - id: OUT1
       loop_scope: outer
-      text: ループ本体を親で直接回さず Agent ツールで SubAgent または Agent Team に fork し親へ返すのは最終成果物パスと handoff-goal-seek.json 要約のみで周回の試行錯誤を漏らさない
+      text: 1 回の起動で扱う goal-spec は 1 つでループ本体は既定で親の inline で回し 独立 context が必要な重い周回またはユーザーの明示指定がある場合だけ Agent ツールで SubAgent に fork し 採った配置(inline か subagent)を progress.fork_context に記録し fork 時に親へ返すのは最終成果物パスと handoff-goal-seek.json 要約のみで周回の試行錯誤を漏らさない
       verify_by: elegant-review
     - id: OUT2
       loop_scope: outer
@@ -72,30 +75,35 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ## Purpose & Output Contract
 
-既存コンテキストから最適ゴールを推定し、そのゴールに対して **手順を固定せず**、完了チェックリストが全て満たされるまで「手順を都度生成 → 実行 → 検証」を反復するゴールシーク実行オーケストレーター。**ループ本体は親セッションを汚さないよう SubAgent（または Agent Team）に fork して実行**し、親には最終成果物とハンドオフ要約のみを返す。達成した成果物を後続 Capability へ受け渡す。
+既存コンテキストから最適ゴールを推定し、そのゴールに対して **手順を固定せず**、完了チェックリストが全て満たされるまで「手順を都度生成 → 実行 → 検証」を反復するゴールシーク実行オーケストレーター。**1 回の起動で扱う goal-spec は 1 つ。ループ本体は既定で親セッション内（inline）で回し、独立 context が必要な周回かユーザーの明示指定がある場合だけ SubAgent に fork する**（判断基準は守ること 6）。fork した場合、親には最終成果物とハンドオフ要約のみを返す。達成した成果物を後続 Capability へ受け渡す。
 
-- **入力**: `goal-spec.json` (`--spec`、既定 `eval-log/goal-spec.json`)。無ければ会話履歴・`topic`・関連ファイルから `run-goal-elicit` 相当の推定を内部実行して生成する。
+- **入力**: `goal-spec.json` 1 つ (`--spec`、既定 `eval-log/goal-spec.json`)。独立したゴールが複数あるときは、呼出元が goal-spec ごとに本 skill を 1 つずつ順に呼び、次を呼ぶ前に前回の `handoff-goal-seek.json` を受け取る。出力先が固定なので、同じ作業ディレクトリで並行に呼ばない。`--spec` で既定と別のパスを渡したときは、「検証」節の第 1 引数もそのパスにする。無ければ会話履歴・`topic`・関連ファイルから `run-goal-elicit` 相当の推定を内部実行して生成する。
 - **出力**:
   - 各タスク固有の成果物（goal で定義された最終状態）
   - `eval-log/goal-seek-progress.json` — 各周回のチェックリスト状態と生成手順の記録
-  - `eval-log/run-goal-seek-intermediate.jsonl` — 各周回末の中間成果物アンカー (`original_goal`/`current_goal_snapshot`/`delta_from_original`/`merged_directive_for_next`/`drift_signal`)。次周回 Step2 への必須入力。集約化ドリフト圧縮機構 (`../run-build-skill/references/goal-seek-paradigm.md`「中間成果物」)。命名規約: `eval-log/<skill>-intermediate.jsonl` の `<skill>` は本スキル名 `run-goal-seek` を採る
+  - `eval-log/run-goal-seek-intermediate.jsonl` — 各周回末の中間成果物アンカー。次周回 Step2 への必須入力 (集約化ドリフト圧縮機構。`../run-build-skill/references/goal-seek-paradigm.md`「中間成果物」)。命名規約 `eval-log/<skill>-intermediate.jsonl` の `<skill>` に本スキル名を採る
   - `eval-log/handoff-goal-seek.json` — 成果物パスと達成チェックリスト（後続 skill が拾う汎用ハンドオフ）
+  - 3 つの記録のキーと書くときは `references/loop-records.md`
 - **完了条件**: `goal-spec.checklist` が全項目 `done:true`。または `max_loops` 到達で残項目を `open_issues` に記録して停止。
 
 ## 境界
 
-ユーザーへの追加ヒアリングはしない。`goal-spec` が無い場合は AI が「仮想ヒアリング済み」としてゴールとチェックリストを推定する。本スキルはそのゴールを**達成するまで回す**ことに専念し、達成手順を事前に固定しない。
+ユーザーへの追加ヒアリングは禁止（「成果物デリバリー不変条件」が定める 2 つの選択確認、つまり成果物を提示したあとの accept-as-is / diagnose の選択と、diagnose のとき診断所見を提示したあとの改善の深さの選択は除く。各 1 回）。`goal-spec` が無い場合は AI が「仮想ヒアリング済み」としてゴールとチェックリストを推定する。本スキルはそのゴールを**達成するまで回す**ことに専念し、達成手順を事前に固定しない。
 
-## 主要ルール
+## 守ること
 
 1. **手順を事前固定しない**: 各周回でチェックリストの未達項目を見てから手順を立てる。
 2. **チェックリストで完了判定**: 自然言語の「できた気がする」ではなく、各項目を観測可能に検証して `done` を更新する。
 3. **決定論検査を優先**: `verify_by` が `script`/`lint`/`test` の項目は機械検証で判定する。
 4. **最大周回数を守る**: `max_loops`（既定 5）超過で停止し `open_issues` に残項目を記録、人間 or 上位 orchestrator に差し戻す。
 5. **ハンドオフ**: 完了後、`handoff_targets` があれば各 skill へ成果物を渡す。無くても汎用 `handoff-goal-seek.json` を必ず出す。
-6. **コンテキスト分離（必須）**: ループは親セッションで直接回さず、`Agent` ツールで専用 SubAgent に fork して実行する。複数ゴールを並列で回すなら Agent Team に分離する。親に返すのは最終成果物パスと `handoff-goal-seek.json` 要約のみで、周回の中間情報（生成手順・試行錯誤）は fork 内に留める。詳細は `../run-build-skill/references/goal-seek-paradigm.md` の「コンテキスト分離」。
-7. **質問しない自走**: 不足情報は最尤仮説で補い、仮定を `goal-spec.constraints` / `goal-seek-progress.json.open_issues` に残す。
-8. **中間成果物アンカー（必須）**: 各周回末 (Anchor Step) に `eval-log/run-goal-seek-intermediate.jsonl` へ `{iteration, original_goal, current_goal_snapshot, delta_from_original, merged_directive_for_next, drift_signal}` を 1 行追記する。`original_goal` は全周回で**不変** (SHA-256 を `progress.original_goal_hash` に固定し毎周回照合)。次周回 Step2（手順生成）は直前の `merged_directive_for_next` と `original_goal` を**必須入力**として読み、AI が単独で再導出してはならない。`drift_signal` は schema 必須 (`initial`/`aligned`/`compressing`/`stagnant`/`widening`/`oscillating`)。これにより固定手順なしの自由度を保ちつつ、確率的最尤の抽象解へ集約化していくドリフトをアンカーで毎周回押し戻す。
+6. **コンテキスト配置（必要性で選択）**: 既定はループを親セッションで `inline` に回す。数回の tool call で終わる軽い単一ゴールは fork しない。周回を始める前に 1 回だけ次の基準で配置を選び、採った配置（`inline` / `subagent`）を `goal-seek-progress.json` の `fork_context` に記録する。基準が重なったら、ユーザーの明示指定を独立 context の判断より優先する。
+   - **ユーザーの明示指定**: `inline` か `subagent` の指定に従う。複数ゴールを並列で回す指定（Agent Team）は呼出元が受け持ち、本 skill は 1 回の起動で 1 つの goal-spec だけを回す（progress・intermediate・handoff の writer を起動ごとに 1 つに保つ。並列にするなら呼出元が作業ディレクトリを分ける）。
+   - **独立 context が必要な周回**（重い中間試行で親 context を汚す周回。呼出元が重い周回として `Skill(run-goal-seek)` に委譲した場合を含む）: `Agent` ツールで専用 SubAgent に fork する。ただし呼出元がすでに独立 context（SubAgent や `fork: subagent` の skill）で動いているなら、二重に fork せず `inline` で回す。
+
+   frontmatter の `goal_seek.fork: inline` は既定配置の宣言で、fork 先は上の基準で実行時に選ぶ。allowed-tools の `Agent` はこの条件つき fork のために残す。fork した場合、親に返すのは最終成果物パスと `handoff-goal-seek.json` 要約のみで、周回の中間情報（生成手順・試行錯誤）は fork 内に留め、親は fork の結果を再導出しない。詳細は `../run-build-skill/references/goal-seek-paradigm.md` の「コンテキスト配置（必要性で選択）」。
+7. **選択確認のほかは質問しない自走**: ユーザーに聞くのは「境界」節の 2 つの選択確認だけ。不足情報は最尤仮説で補い、仮定を `goal-spec.constraints` / `goal-seek-progress.json.open_issues` に残す。
+8. **中間成果物アンカー（必須）**: 各周回末 (Anchor Step) に `eval-log/run-goal-seek-intermediate.jsonl` へ 6 キーの行を 1 行追記する (キーと `drift_signal` の値は `references/loop-records.md`)。`original_goal` は全周回で**不変** (SHA-256 を `progress.original_goal_hash` に固定し毎周回照合)。次周回 Step2（手順生成）は直前の `merged_directive_for_next` と `original_goal` を**必須入力**として読み、AI が単独で再導出してはならない。これにより固定手順なしの自由度を保ちつつ、確率的最尤の抽象解へ集約化していくドリフトをアンカーで毎周回押し戻す。
 
 ## 成果物デリバリー不変条件
 
@@ -125,12 +133,13 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ### ゴールシークループ
 正本 `../run-build-skill/references/goal-seek-paradigm.md` の 6 ステップ（現状評価→手順生成→実行→検証→Anchor Step (中間成果物追記)→反復/差し戻し）に従う。本スキル固有の差分のみ記す:
+- 起動の始め（iteration 0 の前）に、前回の起動が残した progress と intermediate を `eval-log/archive/<UTC 日時>/` へ移す（残すと「検証」節の行数照合が落ちる。`references/loop-records.md`）。
 - 現状評価は `goal-spec.checklist` の `done:false` 項目を対象にする。
 - `goal-spec` 不在時は、会話履歴・`topic`・関連ファイル・直近 diff を根拠に `purpose/background/goal/checklist` を生成してから開始する。
 - 手順生成 (Step 2) は直前周回 intermediate の `merged_directive_for_next` と `original_goal` を**必須入力**として読む (AI 単独再導出禁止)。1 周目は paradigm.md「iteration=0 初期化規定」に従う。
 - 手順生成で必要なら子 Skill を `Skill()` で起動する。
 - 検証で `verify_by` 判定後、周回記録を `goal-seek-progress.json` に追記する。
-- Anchor Step (Step 5) で `eval-log/run-goal-seek-intermediate.jsonl` へ 1 行 append、初回は `progress.original_goal_hash` に SHA-256 を固定し以降全周回で照合する。
+- Anchor Step (Step 5) は守ること 8 のとおり。
 - `max_loops` 超過時、または `drift_signal` が `stagnant`/`widening`/`oscillating` で 2 周連続停滞時は、残項目と差分を `open_issues` に記録して停止する。
 
 ## 検証
@@ -140,6 +149,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 # + 中間成果物アンカー機構 (Anchor Step) の機械検査 (存在/行数/必須キー/不変性)
 # engine 本体 (引数 3: spec/progress/intermediate)。量産スキル inline 版は引数 2 (progress/intermediate) で
 # render-combinators.py GOAL_SEEK_WIRING_SECTION と同型のアンカー検査ロジックを共有する (SSOT は lint-goal-seek --self-test)。
+# engine 本体はこれに加えて drift_signal が固定 enum 6 値に収まることも検査する (量産スキル inline 版には無い追加検査)。
 python3 - "$PWD/eval-log/goal-spec.json" "$PWD/eval-log/goal-seek-progress.json" "$PWD/eval-log/run-goal-seek-intermediate.jsonl" <<'PY'
 import json, sys, os, hashlib
 spec = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -170,7 +180,8 @@ else:
             actual_hash = prog.get("original_goal_hash")
             assert actual_hash == expected_hash, f"original_goal_hash missing/drift: progress={actual_hash} vs sha256(intermediate[0])={expected_hash}"
         assert entry["original_goal"] == first_anchor, f"intermediate[{i}] anchor 不変性違反: {entry['original_goal']!r} != {first_anchor!r}"
-    print(f"intermediate 検査 OK: {len(lines)} 行 / anchor 不変 / hash 一致")
+        assert entry["drift_signal"] in {"initial","aligned","compressing","stagnant","widening","oscillating"}, f"intermediate[{i}] drift_signal が固定 enum 外: {entry['drift_signal']!r}"
+    print(f"intermediate 検査 OK: {len(lines)} 行 / anchor 不変 / hash 一致 / drift_signal enum 内")
 
 if undone:
     assert prog.get("open_issues"), f"未達 {undone} があるが open_issues 未記録"
@@ -180,10 +191,10 @@ else:
 PY
 ```
 
-## 注意点
+## つまずきやすい点
 
 - **手順を SKILL.md に固定で書かない**: このスキルの価値は「都度生成」。Step 1/2/3 を本文にハードコードしない。
-- **無限ループ防止**: 同じ未達項目が 2 周連続で進まない場合は手順アプローチを変える。それでも `max_loops` で必ず止める。
+- **無限ループ防止**: 同じ未達項目が 1 周進まなかったら、次の周は手順のアプローチを変える。`drift_signal` が `stagnant`/`widening`/`oscillating` で 2 周連続停滞したら、「ゴールシークループ」節の停止条件どおり `open_issues` に記録して止める。`max_loops` でも必ず止める。正本 paradigm の配線契約は「`delta_from_original` が 2 周連続で縮まらなければ切り替える」だが、本 skill は 2 周連続の停滞で止めるので、切り替えを 1 周早めて、止める前に別の手順を試す周を残す。
 - **ハンドオフの取り違え**: `handoff_targets` の skill 入力契約を満たしているか渡す前に確認する。
 - **goal-spec 不在**: `--spec` も既定パスも無ければ追加質問せず、AI が `run-goal-elicit` 相当の推定で spec を作ってから本ループへ入る。
 
@@ -192,3 +203,4 @@ PY
 - `../run-goal-elicit/SKILL.md` — 前段のゴール抽出スキル
 - `../run-goal-elicit/schemas/goal-spec.schema.json` — 入力契約の正本
 - `../run-build-skill/references/goal-seek-paradigm.md` — ゴールシークの正本定義
+- `references/loop-records.md` — progress・intermediate・handoff の形と書くとき

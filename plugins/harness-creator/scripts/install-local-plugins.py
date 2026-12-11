@@ -5,8 +5,8 @@
 # inputs:
 #   - argv: (--plugin NAME ...|--all) [--platform claude|codex|both] [--check]
 # outputs:
-#   - stdout: product別install/verification receipt JSON
-#   - exit: 0=verified / 1=pending user gate / 3=catalog・CLI・artifact契約違反
+#   - stdout: product別install/verification receipt JSON。失敗時は中断点と成功済みの CLI 操作を含む
+#   - exit: 0=verified / 1=verification 未完了（例: user gate、stale runtime） / 3=catalog・CLI・artifact契約違反
 # contexts: [A, E]
 # network: false
 # write-scope: ${CLAUDE_CONFIG_DIR:-~/.claude}, ${CODEX_HOME:-~/.codex} (明示実行時のみ)
@@ -27,7 +27,7 @@ from typing import NamedTuple
 
 
 class InstallError(Exception):
-    pass
+    progress: dict | None = None
 
 
 class Catalog(NamedTuple):
@@ -54,7 +54,7 @@ _RUNTIME_MARKERS = {".in_use", ".orphaned_at"}
 def _read_json(path: Path) -> dict:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise InstallError(f"cannot read marketplace JSON {path}: {exc}") from exc
     if not isinstance(payload, dict):
         raise InstallError(f"marketplace JSON root must be an object: {path}")
@@ -283,9 +283,11 @@ def _execute(command: list[str], *, env: dict[str, str], expect_json: bool):
             command,
             check=False,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             env=env,
         )
+    except UnicodeError as exc:
+        raise InstallError(f"{command[0]} CLI output is not UTF-8: {exc}") from exc
     except OSError as exc:
         raise InstallError(f"cannot execute {command[0]} CLI: {exc}") from exc
     if result.returncode != 0:
@@ -384,7 +386,7 @@ def _git_snapshot(root: Path) -> dict:
     def git(*args: str) -> str | None:
         try:
             result = subprocess.run(
-                ["git", "-C", str(root), *args],
+                ["git", "--no-optional-locks", "-C", str(root), *args],
                 check=False,
                 capture_output=True,
                 text=True,
@@ -694,10 +696,14 @@ def _verify_codex(
 
 
 def _install_claude(
-    *, catalog: Catalog, requested: tuple[str, ...], env: dict[str, str], check: bool
+    *, catalog: Catalog, requested: tuple[str, ...], env: dict[str, str], check: bool,
+    progress: dict | None = None,
 ) -> tuple[dict, list[dict]]:
+    progress = {} if progress is None else progress
+    progress.update(phase="cli", completed_plugin_commands=[])
     cli_identity = _cli_identity("claude", env)
     cli_path = cli_identity["cli_path"]
+    progress["phase"] = "validate"
     for name in requested:
         _execute(
             [
@@ -707,6 +713,7 @@ def _install_claude(
             env=env,
             expect_json=False,
         )
+    progress["phase"] = "marketplace-list"
     marketplaces = _execute(
         [cli_path, "plugin", "marketplace", "list", "--json"],
         env=env,
@@ -722,6 +729,7 @@ def _install_claude(
     if check and not exists:
         raise InstallError(f"Claude marketplace is not registered: {catalog.claude_marketplace}")
     if not check:
+        progress["phase"] = "marketplace-update" if exists else "marketplace-add"
         if exists:
             _execute(
                 [cli_path, "plugin", "marketplace", "update", catalog.claude_marketplace],
@@ -737,6 +745,7 @@ def _install_claude(
                 env=env,
                 expect_json=False,
             )
+        progress["phase"] = "plugin-list"
         before = _execute(
             [cli_path, "plugin", "list", "--json"], env=env, expect_json=True
         )
@@ -751,11 +760,15 @@ def _install_claude(
                 for item in before
             )
             verb = "update" if already_user else "install"
+            progress.update(phase=f"plugin-{verb}", plugin_id=plugin_id)
             _execute(
                 [cli_path, "plugin", verb, "--scope", "user", plugin_id],
                 env=env,
                 expect_json=False,
             )
+            progress["completed_plugin_commands"].append(plugin_id)
+    progress["phase"] = "verify"
+    progress.pop("plugin_id", None)
     plugins = _verify_claude(
         catalog=catalog, requested=requested, env=env, cli_path=cli_path
     )
@@ -769,10 +782,14 @@ def _install_claude(
 
 
 def _install_codex(
-    *, catalog: Catalog, requested: tuple[str, ...], env: dict[str, str], check: bool
+    *, catalog: Catalog, requested: tuple[str, ...], env: dict[str, str], check: bool,
+    progress: dict | None = None,
 ) -> tuple[dict, list[dict]]:
+    progress = {} if progress is None else progress
+    progress.update(phase="cli", completed_plugin_commands=[])
     cli_identity = _cli_identity("codex", env)
     cli_path = cli_identity["cli_path"]
+    progress["phase"] = "marketplace-list"
     payload = _execute(
         [cli_path, "plugin", "marketplace", "list", "--json"],
         env=env,
@@ -787,6 +804,7 @@ def _install_codex(
     if check and not exists:
         raise InstallError(f"Codex marketplace is not registered: {catalog.codex_marketplace}")
     if not check:
+        progress["phase"] = "marketplace-add"
         added = _execute(
             [
                 cli_path, "plugin", "marketplace", "add",
@@ -802,11 +820,16 @@ def _install_codex(
                 f"expected={catalog.codex_marketplace}, actual={name}"
             )
         for plugin in requested:
+            plugin_id = f"{plugin}@{catalog.codex_marketplace}"
+            progress.update(phase="plugin-add", plugin_id=plugin_id)
             _execute(
-                [cli_path, "plugin", "add", f"{plugin}@{catalog.codex_marketplace}", "--json"],
+                [cli_path, "plugin", "add", plugin_id, "--json"],
                 env=env,
                 expect_json=True,
             )
+            progress["completed_plugin_commands"].append(plugin_id)
+    progress["phase"] = "verify"
+    progress.pop("plugin_id", None)
     plugins = _verify_codex(
         catalog=catalog, requested=requested, env=env, cli_path=cli_path
     )
@@ -848,14 +871,16 @@ def install_local_plugins(
     platform_reports = {}
     plugin_reports = []
     for platform in platforms:
-        if platform == "claude":
-            report, plugins = _install_claude(
-                catalog=catalog, requested=install_order, env=env, check=check
+        progress = {"platform": platform, "completed_platforms": list(platform_reports)}
+        install = _install_claude if platform == "claude" else _install_codex
+        try:
+            report, plugins = install(
+                catalog=catalog, requested=install_order, env=env, check=check, progress=progress,
             )
-        else:
-            report, plugins = _install_codex(
-                catalog=catalog, requested=install_order, env=env, check=check
-            )
+        except (InstallError, OSError) as exc:
+            error = InstallError(str(exc))
+            error.progress = progress
+            raise error from exc
         platform_reports[platform] = report
         plugin_reports.extend(plugins)
     cycle_members = {
@@ -940,6 +965,8 @@ def main(argv=None) -> int:
         code = 0 if report.get("verified", True) is not False else 1
     except InstallError as exc:
         report, code = {"status": "invalid", "error": str(exc)}, 3
+        if exc.progress is not None:
+            report["progress"] = exc.progress
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return code
 

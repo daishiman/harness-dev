@@ -1,4 +1,17 @@
 #!/usr/bin/env python3
+# /// script
+# name: validate-live-trial-resource-budget
+# purpose: scenario に束縛した live-trial の予算 (poll と wall time) と、transcript の token 使用量 (main と subagent、同一 message の重複を除く) を検査する補助 module。
+# inputs:
+#   - import のみ (CLI ではない)。live-trial-poll.py / live-trial-verdict.py / manage-codex-live-trial.py が読む
+# outputs:
+#   - 戻り値: resource_budget / transcript_token_usage / poll_wall_usage / budget_violations の dict と list
+# requires-python: ">=3.10"
+# dependencies: []
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# ///
 """Validate scenario-bound live-trial budgets and transcript token accounting.
 
 The budget is part of the scenario contract, not an operator-tunable hint.  A

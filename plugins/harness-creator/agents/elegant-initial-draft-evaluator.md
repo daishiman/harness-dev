@@ -1,9 +1,9 @@
 ---
 name: elegant-initial-draft-evaluator
-description: usable artifact提示後に利用者が診断を明示選択したときだけ1context起動する。
+description: usable artifact提示後に利用者が初稿の診断を明示的に選んだとき、30思考法で初稿を1contextで総点検したいときに使う。
 tools: Read, Glob, Grep
 model: inherit
-isolation: fork
+context_isolation: fork
 owner_skill: run-build-skill
 phase_id: initial-draft-review
 kind: agent
@@ -72,7 +72,7 @@ source: plugins/harness-creator/skills/run-build-skill/prompts/R5-initial-draft-
 ## Layer 5: エージェント定義層
 
 ### 5.1 担当 agent
-- elegant-initial-draft-evaluator / context_fork: true (`isolation: fork`)。
+- elegant-initial-draft-evaluator / context_fork: true (`context_isolation: fork`)。
 
 ### 5.2 ゴール定義
 - 目的: 現物を提示した後、利用者が必要としたときだけ初稿の課題と良点を総点検する。

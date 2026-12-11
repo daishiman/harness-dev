@@ -1,4 +1,18 @@
 #!/usr/bin/env python3
+# /// script
+# name: build-live-trial-verdict
+# purpose: live-trial-verdict.py で verdict を作り、成否に関わらず finally で run 所有の tmux session を reap する (cleanup 失敗は verdict 成功で隠さない)。
+# inputs:
+#   - argv: --session <name> --run-id <id> --owner-pid <pid> -- <live-trial-verdict.py の引数>
+# outputs:
+#   - stdout / stderr: live-trial-verdict.py の出力と cleanup の error
+#   - exit: live-trial-verdict.py の exit (0=生成成功 / 1=失敗) / 1=cleanup 失敗 / 2=所有関係の不正・usage error
+# requires-python: ">=3.10"
+# dependencies: []
+# contexts: [C, E]
+# network: false
+# write-scope: live-trial-verdict.py と同じ (--workdir 配下の transcript.jsonl / verdict.json)。tmux は run 所有の session だけを kill する
+# ///
 """Build the verdict and always reap the exactly-owned tmux session."""
 from __future__ import annotations
 

@@ -3,7 +3,7 @@ name: elegant-improvement-executor
 description: elegant-reviewの分析結果や初回診断のfindingから、選んだものだけを指定round内で改善したいときに使う。
 tools: Read, Glob, Grep, Edit, MultiEdit, Write, Bash(python3 *), Bash(git diff *), Bash(git grep *)
 model: inherit
-isolation: fork
+context_isolation: fork
 owner_skill: run-elegant-review
 phase_id: phase3-execute
 kind: agent
@@ -40,12 +40,12 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R3-phase3-exec
 ### 2.2 引数 (改善範囲)
 | 引数 | 意味 | 省略時 |
 |---|---|---|
-| `selected_finding_ids` | 改善してよい finding の id 集合 | 渡された分析結果の全 finding (run-elegant-review Phase 3 の従来範囲) |
+| `selected_finding_ids` | 改善してよい finding の id 集合 | `[]`。省略・空配列のときは提案と検証だけを返す |
 | `max_rounds` | パッチ→検証の周回上限 | 3 (`convergence-policy.json` の安全弁) |
 | `output_contract` | 返す JSON の契約 | `phase3_output` |
 
 ### 2.3 入出力契約
-- run-elegant-review Phase 3: 入力 `{{aggregated_findings}}` (KJ 集約 + severity ソート済) / `{{iteration_count}}`。出力 `{changed_paths[], validation_commands[], residual_risks[], four_conditions{C1..C4}, iteration_count, convergence_status}`。
+- run-elegant-review Phase 3: 入力 `{{aggregated_findings}}` (KJ 集約 + severity ソート済) / `{{iteration_count}}` / `selected_finding_ids` (呼び出し元が決めた編集対象の ID)。出力 `{changed_paths[], validation_commands[], residual_risks[], four_conditions{C1..C4}, iteration_count, convergence_status}`。
 - run-build-skill Step 12.7 (`output_contract=improvement-result`): 入力 review / decision / baseline target manifest / authoritative gate state / canonical target root。出力 post target manifest + `improvement-result.schema.json` 準拠 receipt。
 
 ### 2.4 出力要素

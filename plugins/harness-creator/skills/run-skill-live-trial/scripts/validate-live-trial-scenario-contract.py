@@ -1,4 +1,17 @@
 #!/usr/bin/env python3
+# /// script
+# name: validate-live-trial-scenario-contract
+# purpose: live-trial の scenario 観測契約を、run dir に実在する証拠ファイルへ束縛して検証する補助 module (観測の自己申告だけでは通さない)。
+# inputs:
+#   - import のみ (CLI ではない)。live-trial-verdict.py が読む
+# outputs:
+#   - 戻り値: 解決した scenario、観測の被覆、task と invocation の契約判定、blocker の list
+# requires-python: ">=3.10"
+# dependencies: []
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# ///
 """live-trial の scenario 観測契約を検証する support module。
 
 観測の自己申告だけではなく、run directory 内の実在ファイルへ証拠参照を束縛する。

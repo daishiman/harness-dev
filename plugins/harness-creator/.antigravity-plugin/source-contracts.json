@@ -1,0 +1,39 @@
+{
+  "local_intelligence": true,
+  "required_files": [
+    "assets/antigravity/capability-build/SKILL.md",
+    "assets/antigravity/capability-build/resources/build-harness.md",
+    "hooks/aggregate-evals.py",
+    "hooks/diff-rubric-impact.py",
+    "hooks/external-intelligence-observe.py",
+    "hooks/lint-capability-manifest.py",
+    "hooks/wrap-git-commit-safe.py",
+    "references/antigravity-packaging.md",
+    "references/antigravity-runtime.md",
+    "scripts/antigravity-hooks.py",
+    "scripts/hook_payload.py",
+    "skills/run-build-skill/scripts/auto-record-lesson.py",
+    "skills/run-build-skill/scripts/lint-capability-manifest.py",
+    "skills/run-skill-rubric-governance/scripts/aggregate-evals.py",
+    "skills/run-skill-rubric-governance/scripts/diff-rubric-impact.py",
+    "skills/wrap-git-commit-safe/scripts/preflight-git-commit.py"
+  ],
+  "skills": [
+    "run-build-skill",
+    "run-elegant-review",
+    "run-skill-create",
+    "run-skill-feedback",
+    "run-skill-iter-improve",
+    "run-skill-live-trial",
+    "run-skill-rubric-governance"
+  ],
+  "agents": [
+    "elegant-improvement-executor",
+    "elegant-initial-draft-evaluator",
+    "elegant-logical-structural-analyst",
+    "elegant-meta-divergent-analyst",
+    "elegant-reset-observer",
+    "elegant-system-strategic-analyst",
+    "run-build-skill-subagent"
+  ]
+}

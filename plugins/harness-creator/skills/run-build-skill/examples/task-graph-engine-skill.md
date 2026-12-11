@@ -41,7 +41,7 @@ checklist-graph profile が planner (plugin-dev-planner) の task-graph 機構�
 
 ## ゴールシーク実行
 > 固定手順は書かない。毎周「ゴール・目的/背景・チェックリスト」を読み、その時点で最適な手順を AI が生成・実行する。詳細は run-build-skill `references/goal-seek-paradigm.md`。
-> ループを多周回す／重い試行錯誤を伴う場合は、親セッションを汚さないよう SubAgent（`Agent`）または Agent Team に fork して実行し、親へは最終成果物と要約のみ返す（同 references「コンテキスト分離」）。
+> ループは既定で親の context（inline）で回す。周回の試行錯誤が重く独立 context が必要な場合だけ SubAgent（`Agent`）に、独立な対象を並べて回す場合だけ Agent Team に fork し、親へは最終成果物と要約のみ返す（判断基準は同 references の「frontmatter `goal_seek:`」の項）。
 
 ### ゴール (Goal)
 `eval-log/run-task-graph-demo-progress.json` の全 checklist item が依存順に done 化され `status: completed` になっている。
@@ -65,13 +65,13 @@ checklist-graph profile が planner (plugin-dev-planner) の task-graph 機構�
 - **周回状態**: 各周回で `eval-log/run-task-graph-demo-progress.json`（`run-build-skill/schemas/goal-seek-loop.schema.json` 準拠）に `iteration` / 各 checklist 項目 `{id,text,status}` / `open_issues` を記録する。
 - **コンテキスト配置（fork 軸）**: 本例は独立 context が必要なため SubAgent を明示し、親には最終成果物と `handoff-*.json` 要約のみ返す。
 - **中間成果物アンカー (ドリフト圧縮)**: 各周回末に `eval-log/run-task-graph-demo-intermediate.jsonl` へ `{iteration, original_goal, current_goal_snapshot, delta_from_original, merged_directive_for_next, drift_signal}` を 1 行追記する。`original_goal` は全周回で**不変**。次周回 Step2 (手順生成) は直前の `merged_directive_for_next` と `original_goal` を**必須入力**として読み込み、AI が単独で再導出しない。これにより固定手順なしの自由度を保ちつつ、AI が確率的最尤の抽象解へ集約化していくドリフトをアンカーで毎周回押し戻す (`references/goal-seek-paradigm.md`「中間成果物」)。
-- **drift_signal** (enum 6 値、schema 必須): `initial` (iteration=0 のみ・前周回無し) / `aligned` (差分ゼロ) / `compressing` (縮んでいる・継続) / `stagnant` (2 周連続変化なし・アプローチ転換) / `widening` (広がっている・差し戻し検討) / `oscillating` (正負反転・打ち切り検討)。判定主体はループ実行 SubAgent (fork 内自己評価)、判定タイミングは Step4 検証後・Step5 反復判定前。
+- **drift_signal** (enum 6 値、schema 必須): `initial` (iteration=0 のみ・前周回無し) / `aligned` (差分ゼロ) / `compressing` (縮んでいる・継続) / `stagnant` (2 周連続変化なし・アプローチ転換) / `widening` (広がっている・差し戻し検討) / `oscillating` (正負反転・打ち切り検討)。判定主体はループを回す主体の自己評価 (既定は親の inline、fork 時は SubAgent)、判定タイミングは Step4 検証後・Step5 反復判定前。
 - **打ち切り**: `goal_seek.max_loops`（既定 5）到達でも未達、または `drift_signal: stagnant`/`widening`/`oscillating` が 2 周連続なら、残項目と差分を `open_issues` に記録し人間 or 上位 orchestrator へ差し戻す。
 
 > この配線により、本 Skill は配布先のどの環境でも「ゴールへ向けて自動でループを回す」挙動を同じ機構で再現する。
 
 ### ゴールシーク検証（機械検査）
-ループ完了時、`eval-log/run-task-graph-demo-intermediate.jsonl` の整合を機械検査する。本検査は `run-goal-seek/SKILL.md` と同型 (中間成果物アンカー機構の SSOT、`references/goal-seek-paradigm.md` 「中間成果物」)。量産スキルでも同じ機構で再現性 100% を担保する。
+ループ完了時、`eval-log/run-task-graph-demo-intermediate.jsonl` の整合を機械検査する。本検査は `run-goal-seek/SKILL.md` と同型 (中間成果物アンカー機構の SSOT、`references/goal-seek-paradigm.md` 「中間成果物」)。量産スキルも同じ検査で、周回の記録 (行数・必須キー・周回番号の連続・original_goal の不変と hash 一致) が揃っていることを確かめる。出力の中身が毎回同じになることまでは保証しない。
 
 ```bash
 # NOTE: この汎用アンカー検査は render-combinators.py が with-goal-seek へ注入する機械検査と同型。

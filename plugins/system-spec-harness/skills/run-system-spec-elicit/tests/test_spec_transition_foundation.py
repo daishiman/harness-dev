@@ -729,6 +729,52 @@ def test_set_decision_confirmed_rejects_non_rfc3339_confirmation_time():
         mod.set_decision(state, decision)
 
 
+# decisions[].knowledge_refs は任意 field。書くなら validate-design-knowledge-refs と同じ関数で
+# 実在・重複・C14 位相順を検査し、writer と validator の判定を食い違わせない。
+_CARD_DIR = "plugins/system-spec-harness/skills/ref-system-design-knowledge/references"
+
+
+def _topo_cards() -> tuple[str, str]:
+    order = mod._KNOWLEDGE_REFS.knowledge_topo_files()
+    return f"{_CARD_DIR}/{order[0]}#中核概念", f"{_CARD_DIR}/{order[-1]}#中核概念"
+
+
+def test_set_decision_stores_knowledge_refs_in_topo_order(tmp_path):
+    state = mod.init_state(_taxonomy())
+    _set_confirmed_foundation(state)
+    upper, lower = _topo_cards()
+    decision = _valid_decision()
+    decision["knowledge_refs"] = [upper, lower]
+    mod.set_decision(state, decision, tmp_path)
+    assert state["decisions"][0]["knowledge_refs"] == [upper, lower]
+
+
+@pytest.mark.parametrize(
+    "build,match",
+    [
+        (lambda u, l: [l, u], "位相順"),
+        (lambda u, l: [u, u], "重複"),
+        (lambda u, l: [], "非空の文字列配列必須"),
+        (lambda u, l: [u, f"{_CARD_DIR}/no-such-card.md#中核概念"], "参照先が実在しない"),
+    ],
+)
+def test_set_decision_rejects_invalid_knowledge_refs(tmp_path, build, match):
+    state = mod.init_state(_taxonomy())
+    _set_confirmed_foundation(state)
+    decision = _valid_decision()
+    decision["knowledge_refs"] = build(*_topo_cards())
+    with pytest.raises(mod.TransitionError, match=match):
+        mod.set_decision(state, decision, tmp_path)
+    assert state["decisions"] == []
+
+
+def test_set_decision_without_knowledge_refs_keeps_previous_contract():
+    state = mod.init_state(_taxonomy())
+    _set_confirmed_foundation(state)
+    mod.set_decision(state, _valid_decision())
+    assert "knowledge_refs" not in state["decisions"][0]
+
+
 def test_cli_bootstrap_init_preserves_foundation(tmp_path):
     state_path = tmp_path / "spec-state.json"
     assert mod.main(["bootstrap", "--out", str(state_path)]) == 0

@@ -1,4 +1,18 @@
 #!/usr/bin/env python3
+# /// script
+# name: validate_phase_order
+# purpose: elegant-review の run dir を横断し、Phase1→2→3 成果物の順序・condition_signal 対応・verdict 導出の一致を検査する補助 module。
+# inputs:
+#   - import のみ (CLI ではない)。validate-paradigm-coverage.py --phase-order が check_phase_order_tree を呼ぶ
+# outputs:
+#   - 戻り値: check_phase_order_tree の exit code (0=OK / 1=順序・対応・導出の違反)
+#   - stderr: WARN / error 行
+# requires-python: ">=3.9"
+# dependencies: []
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# ///
 """Elegant-review の Phase 順序・signal・verdict 導出を検査する補助モジュール。
 
 CLI と 30 paradigm の構造検査は validate-paradigm-coverage.py が所有し、本 module は

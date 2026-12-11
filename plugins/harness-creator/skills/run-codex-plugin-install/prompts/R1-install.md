@@ -47,13 +47,13 @@
 
 ### 5.1 担当 agent
 
-- `run-codex-plugin-install` の独立SubAgent
+- `run-codex-plugin-install` (既定は親 context で実行。独立した context が要るときだけ SubAgent)
 
 ### 5.2 ゴール定義
 
 - 目的: 指定pluginとその`dependency_closure`だけを対象sourceからinstallし、実体をreceiptで証明する。
 - 背景: CLI exit 0だけではruntime identityとtrust境界が証明できない。
-- 達成ゴール: 指定pluginとその`dependency_closure`だけがinstalledかつverifiedと確認され、下流が判定可能なrecieptを得た状態になっている。
+- 達成ゴール: 指定pluginとその`dependency_closure`だけがinstalledかつverifiedと確認され、下流が判定可能なreceiptを得た状態になっている。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 
@@ -74,7 +74,7 @@
 ## Layer 6: オーケストレーション層
 
 - `workflow-manifest.json` の `preflight -> register-marketplace -> install -> verify -> handoff` 依存に従う。`register-marketplace` はGit sourceの1段めのguardだけで、local sourceは非該当として通る。preflightはuser-global状態を変えない。
-- ループはforkしたSubAgent内に閉じ、親にはreceipt・検証結果・未解決だけを返す。
+- ループは既定で親 context の中で回し、ユーザー確認は親会話で取る。SubAgent に分けたときは、親にreceipt・検証結果・未解決だけを返す。
 - packageの生成が必要な場合はinstallで代行せず `run-codex-plugin-package`へ差し戻す。
 
 ## Layer 7: ユーザーインタラクション層

@@ -58,7 +58,7 @@
 | `required_info_items` | yes (block item を答える turn) | `references/required-info-catalog.json` の `item_id` 配列。この turn がどの必須情報を回答したかを**機械可読**に結び付ける唯一の手段で、未指定の回答はどの item も接地させない。 |
 | `provenance` / `answered_at` | 任意 | 出所と回答時刻 (RFC3339・未来時刻は拒否)。 |
 | `source` | 任意 (書面入力では必須) | 一次入力の索引。対話は `{"kind":"user-dialogue"}`、書面は `{"kind":"written-requirements","path":"<relative-path>","section":"§<section>","sha256":"<sha256(answer UTF-8 bytes)>"}`。 |
-| `design_applications` | yes (schema 1.1 の `confirm` turn) | 2.2 の qa 単位の設計原則採否。schema 1.0 では付けない。 |
+| `design_applications` | yes (schema 1.1 の `confirm` turn) | 2.2 の qa 単位の設計原則採否。schema 1.0 では付けない (1.0 の writer は保存先を持たない)。確定セルを持つ 1.0 の state で C05 が `unrecorded` を挙げたら、問答を書き換えずに `migrate-schema --to 1.1 --legacy-reason <理由>` で 1.1 へ移し、主根拠 qa ごとに `set-qa-design-applications` で後付けする (経路の正本は `references/spec-state-contract.md` の design_applications 節)。 |
 
 ### 2.4 出力契約
 - 更新後 `spec-state.json` (未収集セルが `確定`/`対象外` へ前進)。

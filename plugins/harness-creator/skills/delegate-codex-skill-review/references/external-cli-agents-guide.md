@@ -161,8 +161,9 @@ aider --message "このバグを修正して" --yes
 # ファイル指定
 aider --message "リファクタリングして" --file src/main.ts --yes
 
-# モデル指定
-aider --message "タスク" --model claude-3-opus --yes
+# モデル指定 (aider の組み込み alias: opus / sonnet / haiku。alias の行き先は aider が保守する)
+aider --message "タスク" --model opus --yes
+# 完全な model 名は aider --list-models anthropic/ で確かめてから渡す
 ```
 
 ---
@@ -297,7 +298,7 @@ harness-creator で新規スキルを生成する際に、外部CLIエージェ�
 gemini "$(cat .tmp/context.md)" -o json > .tmp/analysis.json
 
 # Codex によるレビュー（利用可能な場合）
-codex --prompt "レビューしてください" --context-file .tmp/context.md || echo "Codex unavailable"
+codex exec --sandbox read-only "レビューしてください" < .tmp/context.md || echo "Codex unavailable"
 \`\`\`
 ```
 

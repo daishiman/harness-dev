@@ -30,7 +30,7 @@
 - 入力: 集約された findings.json
 - 出力: patched target + updated findings.json + 4-condition gate結果
 - 完了条件: C1〜C4 すべて PASS、または loop=3 到達でエスカレーション
-- 並列対応: orchestrator が独立パッチを非重複 write scope の複数 executor へ割り当てる。各 executor は再帰起動しない
+- 並列対応: しない。orchestrator は executor を 1 worker だけ起動し、executor は依存 DAG の順に単独直列で適用する（分割・fan-out・再帰起動をしない）
 - 変数化責務: 固有名詞・固定パス・固定URL・固定ownerを、変数・テンプレート・config example へ昇格する
 
 ## 独立性原則

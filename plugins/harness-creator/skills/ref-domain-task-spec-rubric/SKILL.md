@@ -18,6 +18,9 @@ last-audited: 2026-05-19
 audit-trigger: quarterly
 responsibility_refs:
   - prompts/R1-search-summarize.md
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-domain-task-spec-rubric
@@ -49,7 +52,14 @@ Phase 1-13 整合、SRP 分解粒度、ユビキタス言語整合などタス�
 
 ### Step 3: rubric hash の検証
 
-`compute-rubric-hash.py` でハッシュを再生成し、registry に記録された値と一致することを確認する。
+`python3 plugins/skill-governance-automation/scripts/compute-rubric-hash.py --rubric plugins/harness-creator/skills/ref-domain-task-spec-rubric/references/rubric.json --dry-run` で正規化 JSON の hash を出し、版の記録 (`eval-log/rubric-versions.md` の本 rubric_id の節。27章§8.3 のひな形で、発効時に作られる) の `hash:` と一致することを確認する。
+
+## Gotchas
+
+- **registry は hash を持たない**: `rubric-registry.json` の行は path・upstream・merge 方針だけを持つ。hash の照合先は Step 3 の版の記録で、registry ではない。
+- **upstream に書かれるまで採点に効かない**: 現在、本 rubric を `upstream` に持つ L2 evaluator は無い。rule を足しても、L2 evaluator の `references/rubric.json` の `upstream` に本ファイルを書くまでは、どの採点にも入らない。
+- **`--dry-run` を外さない**: 外すと `compute-rubric-hash.py` が本 rubric.json に `rubric_hash` を書き込み、同じ dir に `rubric.normalized.json` を作る。
+- L1 rubric 共通の注意 (L0 ルールの再記述・`threshold_override`・`conflict_policy`) は `ref-domain-rubric-template` の Gotchas を見る。
 
 ## Related
 

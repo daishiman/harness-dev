@@ -43,7 +43,7 @@
       "title": "CHANGELOG 追記",
       "dependsOn": ["verify"],
       "resourceIds": ["ref-changelog-template"],
-      "output_artifact": "CHANGELOG.md"
+      "output_artifact": "$OUT_BASE/$NEW_NAME/references/CHANGELOG.md"
     }
   ],
   "fatal_exit_codes": [2, 3]

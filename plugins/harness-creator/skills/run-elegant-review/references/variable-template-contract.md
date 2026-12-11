@@ -16,7 +16,7 @@
 | `{{KIT_ROOT}}` | creator-kit のルート | `{{PROJECT_ROOT}}/creator-kit` |
 | `{{target_type}}` | 対象種別 | `custom` |
 | `{{target_path}}` | 対象パス | 入力値 |
-| `{{review_workspace}}` | レビュー作業領域 | OS別一時ディレクトリ |
+| `{{review_workspace}}` | run 成果物の置き場所（`log_dir` と同じ） | `eval-log/<plugin>/<skill>/elegant-review/<run-id>/` |
 | `{{owner}}` | 所有者 | 利用プロジェクトで指定 |
 | `{{os_kind}}` | 実行OS | `unknown` |
 | `{{external_executor}}` | 外部実行環境 | `none` |

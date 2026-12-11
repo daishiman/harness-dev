@@ -2,9 +2,9 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-codex-plugin-install",
-    "skill_md_sha256": "d3a5f4851b8f86a5fb57c92fdb0b02e2e1a6c89987038d592b2708a45aacef25",
-    "reviewed_skill_md_sha256": "d3a5f4851b8f86a5fb57c92fdb0b02e2e1a6c89987038d592b2708a45aacef25",
-    "skill_dir_digest": "977a9bbcfe5180d1084e59ce60409db0202cba8a1e37a90d407613d8c0ab9e6b"
+    "skill_md_sha256": "437c8ad0bf32a39bde55ea65240e44cf57fdccf5f87a13430516702b2780d7ae",
+    "reviewed_skill_md_sha256": "437c8ad0bf32a39bde55ea65240e44cf57fdccf5f87a13430516702b2780d7ae",
+    "skill_dir_digest": "4f98d4972e66b4cec39ec324141f607ef448ae30769a8365ef2e8e8238741289"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-15T22:03:13Z",
+  "reviewed_at": "2026-12-11T02:47:54Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -27,9 +27,7 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "同名多重 activation の停止が、helper の出力の実際の形で判定できる。どちらの helper も各 plugin の receipt に `activation_collisions` (候補ごとに plugin_id・marketplace・scope・runtime_path・hook_digest・enabled・selected。候補が 1 件なら空) を載せ、SKILL.md の完了チェックリスト・検証・完了条件、R1 の 5.3、install-routes.md の新しい節、manifest の install の gate と verify の 2 つの assert が、同じ『enabled=true の候補が 2 つ以上無い』で見る。",
-      "Git source の照合が、manifest の install の gate (resolved_revision・rechecked_after_plugin_add・git_head があるときの git_dirty=false) と verify の single-local-or-git の assert (resolved_revision) に入り、正本とする manifest と本文の完了チェックリストが同じ条件になった。local 全件 route には resolved_revision を求めない書き方になっている。",
-      "hook trust を自動承認しない境界が Purpose・完了チェックリスト・完了条件・失敗時・Gotchas・R1・workflow-manifest.json の completion_signals で同じ値 user-review-required にそろっている。"
+      "description の trigger と本文の 2 つの install route が 1 対 1 で対応し、route ごとの検証方法 (local 全件は --check、単一 local/Git は codex plugin list --json) も節ごとに分かれている。"
     ],
     "negative_feedback": [],
     "iteration": 1,

@@ -2,8 +2,8 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-iter-improve",
-    "skill_md_sha256": "7d02a30e50c83ecffd5b7e5a86e8d69260c00d1eb8ba37896df9943f12ae8ef1",
-    "reviewed_skill_md_sha256": "7d02a30e50c83ecffd5b7e5a86e8d69260c00d1eb8ba37896df9943f12ae8ef1",
+    "skill_md_sha256": "e7d2e51705d4ad32bb370816809571bb7668b54272f2fd193d7ac903d670cb71",
+    "reviewed_skill_md_sha256": "e7d2e51705d4ad32bb370816809571bb7668b54272f2fd193d7ac903d670cb71",
     "skill_dir_digest": "694d3b7ef260dc564e7595c0f18cae7dd4aeff5fbfbdf23ac6bc57ca3a36ed22"
   },
   "review_kind": "rubric",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-15T20:46:00Z",
+  "reviewed_at": "2026-12-11T02:50:57Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -29,7 +29,7 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "description の起動条件 2 つと防御目的 3 つが、本文の起動導線・ゴールシーク配線・局面カタログ・INVARIANT 1 / 2 / 8 にそれぞれ当たり、本文に起動条件の無い手順も、手順の無い起動条件も無い。"
+      "description が挙げる 3 つの防御 (PASS 詐欺・context 汚染・評価縮退) が、本文では INVARIANT 番号と局面に 1 対 1 で割り当てられ、どの局面でどの防御が働くかを追える。"
     ],
     "negative_feedback": [],
     "iteration": 1,

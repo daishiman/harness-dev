@@ -1,0 +1,58 @@
+{
+  "plugin": "harness-creator",
+  "skill": "run-skill-create",
+  "scope_mode": "repo",
+  "run_id": "run-20261126-plugin-mcp-route",
+  "aggregated_at": "2026-11-27T00:23:36Z",
+  "verdict": {
+    "矛盾なし": "FAIL",
+    "漏れなし": "FAIL",
+    "整合性あり": "FAIL",
+    "依存関係整合": "FAIL"
+  },
+  "fail_counts": {
+    "contradiction": 2,
+    "omission": 11,
+    "inconsistency": 8,
+    "dependency_break": 9,
+    "smell": 10
+  },
+  "thought_method_coverage": {
+    "used": [
+      "critical",
+      "deduction",
+      "induction",
+      "abduction",
+      "vertical",
+      "decomposition",
+      "mece",
+      "two-axis",
+      "process",
+      "meta",
+      "abstraction",
+      "double-loop",
+      "brainstorming",
+      "lateral",
+      "paradox",
+      "analogy",
+      "if",
+      "naive",
+      "systems",
+      "causal",
+      "causal-loop",
+      "trade-on",
+      "plus-sum",
+      "value-proposition",
+      "strategic",
+      "why",
+      "kaizen",
+      "hypothesis",
+      "issue",
+      "kj"
+    ],
+    "skipped_with_reason": [],
+    "total": 30
+  },
+  "iteration_count": 1,
+  "status": "incomplete"
+}

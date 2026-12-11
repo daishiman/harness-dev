@@ -18,7 +18,6 @@
     },
     "options": {
       "dry_run": "bool (default false)",
-      "max_iterations": "int (default 3)",
       "commit_authorized": "bool (default false)"
     }
   },
@@ -108,16 +107,16 @@
       "parallel": false,
       "prompt": "./prompts/R3-phase3-execute.md",
       "input": {
-        "source": "aggregated findings.json + input_contract.options.dry_run",
+        "source": "aggregated findings.json + input_contract.options.dry_run + selected_finding_ids",
         "schema": "./schemas/phase-output.schema.json#/definitions/phase3_input",
         "precondition": "aggregated findings.json は ./schemas/findings.schema.json にも準拠"
       },
       "steps": [
         "step0: DAG 生成 (findings[].location + depends_on または paradigm_findings[].issues[].location + depends_on から依存グラフ構築、B3)",
         "step1: issues[].severity 優先順位 (critical > high > medium > low)。4条件 signal は condition_signal/fail_counts で別管理",
-        "step2: orchestrator が独立対象を非重複 write scope の executor へ parallel 割当 / 依存あり serial。各 executor は再帰起動しない",
-        "step3: dry_run=false かつ auto_fixable=true のみ pre-phase3.patch 記録後に最小パッチ適用 / それ以外は提案のみ。git commit は commit_authorized=true の明示時だけ許可し、PR は明示依頼時だけ後続で実行",
-        "step4: 4 条件再検証 (max_iter=options.max_iterations, default 3)",
+        "step2: orchestrator が executor を 1 worker だけ起動し、依存 DAG の順に単独直列で適用する (分割・fan-out・再帰起動をしない)",
+        "step3: dry_run=false なら auto_fixable=true の issue の id (旧形式は finding_id) を selected_finding_ids に明示する。dry_run=true なら空配列。選択済み issue のみ pre-phase3.patch 記録後に最小パッチ適用 / それ以外は提案のみ。git commit は commit_authorized=true の明示時だけ許可し、PR は明示依頼時だけ後続で実行",
+        "step4: 4 条件再検証 (上限は references/convergence-policy.json の loop_bounds.content_review_outer_reeval)",
         "step5: orchestrator が executor の convergence_status を findings.json の run_status へ写し (complete→complete / diverging・human_escalate→human_escalate / in_progress・incomplete→incomplete。正本 references/convergence-policy.json halt_conditions)、python3 scripts/build-verdict.py --findings <log_dir>/findings.json --verdict <log_dir>/verdict.json で verdict.json を導出する (手書き禁止。初回は --plugin/--skill/--scope-mode/--run-id を付ける)",
         "step6: emit_observable (always実行) - python3 scripts/emit-observable.py --verdict <log_dir>/verdict.json (PASS/FAIL 双方で観測完全性を確保、safety_valve_fired は verdict 独立で emit を強制)"
       ],
@@ -145,7 +144,6 @@
         "task_graph_trace_rule": "exit 0 required before completed",
         "strict_signal_command": "python3 scripts/validate-paradigm-coverage.py --strict-signal <log_dir>/findings.json",
         "strict_signal_rule": "exit 0 required before completed (smell の便宜値 condition と condition/condition_signal 不一致を error にする)",
-        "max_iterations": 3,
         "convergence_policy": "./references/convergence-policy.json"
       },
       "failure_action": {

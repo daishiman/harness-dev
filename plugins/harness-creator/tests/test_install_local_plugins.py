@@ -4,6 +4,7 @@ import importlib.util
 import json
 import hashlib
 import shutil
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -831,7 +832,7 @@ def test_dependency_cycle_receipt_records_scc_members(monkeypatch, tmp_path):
     repo = tmp_path / "repo"
     _write_catalogs(repo, ("alpha", "beta"), {"alpha": ["beta"], "beta": ["alpha"]})
 
-    def fake_install(*, catalog, requested, env, check):
+    def fake_install(*, catalog, requested, env, check, progress):
         assert requested == ("alpha", "beta")
         return {"plugin_count": 2}, [
             {"plugin": name, "plugin_id": f"{name}@harness"} for name in requested
@@ -918,6 +919,58 @@ def test_main_requires_explicit_all_or_plugin(tmp_path, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "invalid"
     assert "--all or --plugin" in payload["error"]
+
+
+def test_non_utf8_manifest_has_an_invalid_receipt(tmp_path, capsys):
+    repo = tmp_path / "repo"
+    _write_catalogs(repo)
+    (repo / "plugins/alpha/.claude-plugin/plugin.json").write_bytes(b"\xff")
+    assert mod.main(["--repo-root", str(repo), "--all", "--check"]) == 3
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "invalid"
+    assert "cannot read marketplace JSON" in payload["error"]
+
+
+def test_cli_output_decoding_failure_is_an_install_error():
+    with pytest.raises(mod.InstallError, match="CLI output is not UTF-8"):
+        mod._execute(
+            [sys.executable, "-c", "import sys; sys.stdout.buffer.write(bytes([255]))"],
+            env={}, expect_json=True,
+        )
+
+
+@pytest.mark.parametrize(("platform", "marketplace", "operation"), [
+    ("claude", "harness-local", "install"),
+    ("codex", "harness", "add"),
+])
+def test_partial_install_receipt_identifies_completed_cli_calls(
+    monkeypatch, tmp_path, capsys, platform, marketplace, operation,
+):
+    repo = tmp_path / "repo"
+    _write_catalogs(repo)
+    _fake_cli_identities(monkeypatch)
+
+    def fake_execute(command, **kwargs):
+        args = command[1:]
+        if args[:3] == ["plugin", "marketplace", "list"]:
+            return [] if platform == "claude" else {"marketplaces": []}
+        if f"beta@{marketplace}" in args:
+            raise mod.InstallError("second plugin failed")
+        if args[:2] == ["plugin", "list"]:
+            return []
+        return {"marketplaceName": marketplace}
+
+    monkeypatch.setattr(mod, "_execute", fake_execute)
+    assert mod.main(["--repo-root", str(repo), "--platform", platform, "--all"]) == 3
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "invalid"
+    assert payload["progress"] == {
+        "platform": platform,
+        "completed_platforms": [],
+        "phase": f"plugin-{operation}",
+        "plugin_id": f"beta@{marketplace}",
+        "completed_plugin_commands": [f"alpha@{marketplace}"],
+    }
 
 
 def test_main_rejects_all_plus_plugin(tmp_path, capsys):

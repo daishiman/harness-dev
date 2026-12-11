@@ -512,6 +512,14 @@
         }
       }
     },
-    "hook_omissions": {}
+    "hook_omissions": {
+      "PostToolUseFailure": {
+        "reason": "Codex does not expose PostToolUseFailure; the same external-intelligence-observe handler runs on Codex PostToolUse (Bash|apply_patch) and auto-record-lesson.py detects failures from tool_response exit_code/success/is_error.",
+        "replacement_events": [
+          "PostToolUse"
+        ],
+        "replacement_skill": "run-build-skill"
+      }
+    }
   }
 }

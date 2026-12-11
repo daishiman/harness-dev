@@ -275,7 +275,7 @@
       "name": "system-spec-harness",
       "source": "./plugins/system-spec-harness",
       "description": "カテゴリ×プラットフォームの網羅マトリクス、公式出典、独立完成度評価を用いてシステム仕様書を生成するハーネス plugin。",
-      "version": "0.1.31",
+      "version": "0.1.32",
       "category": "productivity",
       "tags": [
         "spec",

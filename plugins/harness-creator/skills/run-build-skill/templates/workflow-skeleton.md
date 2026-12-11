@@ -105,7 +105,7 @@ phase-4-verify
 
 ### phase-4-verify
 - 役割: 適用結果を fork 評価
-- isolation: fork (必須)
+- context_isolation: fork (必須)
 - Gate: evaluator JSON `passed=true`
 
 ## 改善ループ

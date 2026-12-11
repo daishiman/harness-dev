@@ -1,0 +1,33 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "harness-creator",
+  "version": "1.4.71",
+  "description": "スキルやハーネスの作成・改善・評価を支援し、Claude Code、Codex、Google Antigravity 向けにプラグインを配布する。",
+  "author": {
+    "name": "harness maintainers"
+  },
+  "repository": "https://github.com/daishiman/harness-dev",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/codex-hooks.json",
+      "interface": {
+        "displayName": "Harness Creator",
+        "shortDescription": "Build and govern capabilities",
+        "longDescription": "Create, validate, and govern skills, hooks, commands, agents, prompts, workflows, and plugin composition while preserving product-native loading contracts.",
+        "developerName": "harness maintainers",
+        "category": "Development Tools",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "defaultPrompt": [
+          "Build a repository capability from its handoff plan.",
+          "Check Claude and Codex native settings for drift.",
+          "Review this plugin against its capability contracts."
+        ],
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      }
+    }
+  }
+}

@@ -10,7 +10,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-guard-secret.py\"",
@@ -28,7 +28,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/reconcile-task-lifecycle.py\" --event post-tool-use --repo-root \"${CLAUDE_PROJECT_DIR}\"",
@@ -46,7 +46,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/audit-graph-authority-drift.py\" --repo-root \"${CLAUDE_PROJECT_DIR}\"",
@@ -64,7 +64,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash|Write|Edit|MultiEdit|NotebookEdit",
-        "codex": "shell_command|exec_command|Bash|apply_patch|Write|Edit"
+        "codex": "Bash|apply_patch|Write|Edit"
       },
       "scope": {},
       "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-graph-schema.py\" --repo-root \"${CLAUDE_PROJECT_DIR}\"",
@@ -117,7 +117,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash|WebFetch",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/pre-fetch-authz-guard.py\"",
@@ -152,8 +152,8 @@
       "event": "PostToolUse",
       "tool_scoped": true,
       "matcher": {
-        "claude": "Skill|shell_command|exec_command|apply_patch",
-        "codex": "shell_command|exec_command|apply_patch"
+        "claude": "Skill",
+        "codex": "Bash|apply_patch"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/external-intelligence-observe.py\"",
@@ -188,8 +188,8 @@
       "event": "PostToolUse",
       "tool_scoped": true,
       "matcher": {
-        "claude": "Edit",
-        "codex": "apply_patch|Edit"
+        "claude": "Edit|Write",
+        "codex": "apply_patch|Edit|Write"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/diff-rubric-impact.py\"",
@@ -206,7 +206,7 @@
       "event": "PostToolUseFailure",
       "tool_scoped": true,
       "matcher": {
-        "claude": "Bash|shell_command|exec_command|apply_patch|Skill|Edit|Write",
+        "claude": "Bash|Skill|Edit|Write",
         "codex": ""
       },
       "scope": {},
@@ -224,7 +224,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/wrap-git-commit-safe.py\"",
@@ -278,7 +278,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash|Task",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/enforce-provenance-chain.py\"",
@@ -296,7 +296,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/build-external-mutation-guard.py\" pretool",
@@ -367,7 +367,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-guard-skillgen.py\"",
@@ -385,7 +385,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "\"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/pre-publish-secret-scrub.sh\"",
@@ -403,7 +403,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/pre-publish-schema-validate.py\"",
@@ -531,7 +531,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/guard-spec-drift-close.py\"",
@@ -549,7 +549,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Bash|Task",
-        "codex": "shell_command|exec_command|Bash"
+        "codex": "Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/guard-implementation-readiness.py\"",
@@ -585,7 +585,7 @@
       "tool_scoped": true,
       "matcher": {
         "claude": "Write|Edit|MultiEdit|Bash",
-        "codex": "apply_patch|Write|Edit|shell_command|exec_command|Bash"
+        "codex": "apply_patch|Write|Edit|Bash"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/guard-confirmed-chapter-overwrite.py\"",
@@ -645,14 +645,6 @@
       "reason": "no-codex-tool-equivalent",
       "tools": [
         "WebFetch"
-      ],
-      "projected": true
-    },
-    {
-      "id": "harness-creator:PostToolUse:0:0",
-      "reason": "no-codex-tool-equivalent",
-      "tools": [
-        "Skill"
       ],
       "projected": true
     },

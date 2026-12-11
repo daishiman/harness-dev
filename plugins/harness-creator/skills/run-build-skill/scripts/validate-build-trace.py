@@ -1047,10 +1047,18 @@ def _check_kind_agent(data: dict) -> list[str]:
             f.append(f"agent.tools-inherit must be true: {data.get('tools-inherit')!r}")
     elif not (isinstance(tools, str) and tools.strip()) and not (isinstance(tools, list) and tools):
         f.append("agent.tools must be non-empty string or array (or declare tools-inherit: true)")
-    if not data.get("isolation"):
-        f.append("agent.isolation missing (fork|worktree|inherit)")
-    elif data.get("isolation") not in {"fork", "worktree", "inherit"}:
-        f.append(f"agent.isolation invalid: {data.get('isolation')!r}")
+    # context 分離方針は context_isolation (fork|inherit) が正本。Claude Code 公式の isolation は
+    # worktree の意味で、isolation: fork|inherit は移行期間だけ受け付ける旧表記 (併記は不可)。
+    context, isolation = data.get("context_isolation"), data.get("isolation")
+    legacy = isolation in {"fork", "inherit"}
+    if context is not None and context not in {"fork", "inherit"}:
+        f.append(f"agent.context_isolation invalid: {context!r}")
+    if isolation is not None and isolation not in {"fork", "worktree", "inherit"}:
+        f.append(f"agent.isolation invalid: {isolation!r}")
+    if legacy and context is not None:
+        f.append("agent.context_isolation and legacy agent.isolation: fork|inherit are exclusive")
+    elif context is None and not legacy:
+        f.append("agent.context_isolation missing (fork|inherit)")
     model = data.get("model")
     if model and model not in {"sonnet", "opus", "haiku", "inherit"}:
         f.append(f"agent.model invalid: {model!r}")
@@ -1561,10 +1569,10 @@ def _self_test() -> int:
             True,
         ),
         (
-            "agent-missing-isolation",
+            "agent-missing-context-isolation",
             {
                 "name": "agent-sample",
-                "description": "isolation を欠落させた失敗ケース。",
+                "description": "context_isolation を欠落させた失敗ケース。",
                 "kind": "agent",
                 "version": "0.1.0",
                 "owner": "team-test",

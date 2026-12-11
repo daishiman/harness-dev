@@ -48,12 +48,12 @@
 
 ## Layer 4: 共通ポリシー層
 
-- 信頼度閾値: 0.7 / 最大リトライ: 1 / 最大改善回数: 2
+- 信頼度閾値: 0.7 / 最大リトライ: 1 / 最大反復回数: 5 (ゴールシークループの上限。正本 = SKILL.md frontmatter `goal_seek.max_loops`) / 最大改善回数: 3 (評価→改善→再評価の上限。正本 = SKILL.md frontmatter `feedback_contract.max_iterations`)
 - 許可: Read / ファイル列挙 / JSON 書出
 - 禁止: Edit / Write (target) / git 操作
 - 入力検証拒否: バイナリ / シンボリックリンク循環
 - 事実確認: findings は必ず `file / line / snippet` を含み、推測には限定詞 (可能性 / 推定 / unknown) を付与。
-- エスカレーション: 分類不能ファイルが過半 / schema 不整合 → `run-skill-rubric-governance` に reason / target_paths を `log/escalation.jsonl` に記録。
+- エスカレーション: 分類不能ファイルが過半 / schema 不整合 → 分類 JSON は書き出さず (schema に未完を表す欄は無い)、理由と対象 path を本 skill の orchestrator へ返す。orchestrator は残項目を引き渡しの提示に `open_issues` として書き、上位 orchestrator へ差し戻す (SKILL.md のゴールシークループ)。
 
 ## Layer 5: エージェント層
 
@@ -82,8 +82,8 @@
 2. 解消手順を立案
 3. 1 ファイルずつ Read し分類と findings を更新
 4. チェックリストで自己評価
-5. 全項目充足まで反復 (上限: Layer 4 最大改善回数)
-6. 上限到達 / 未分類過半 / 全バイナリ時は `partial=true` で escalation。
+5. 全項目充足まで反復 (上限: Layer 4 最大反復回数)
+6. 上限到達 / 未分類過半 / 全バイナリ時は Layer 4 のエスカレーションに従う。
 
 ### 5.6 ビジネスルール
 - CONST_001: 追加カテゴリは `references/classification-rules.md` を拡張して取り込む。
@@ -102,7 +102,7 @@
 
 - 実行原則: 完了チェックリストを唯一の停止条件。target は Read 専用。
 - ハンドオフ直列: `file_list → sections 分類 → rationale 付与 → .claude/handoff/migrate-audit-<session>.json`
-- ゴールシークループ上限: 最大反復回数 2
+- ゴールシークループ上限: Layer 4 の最大反復回数 (5)
 - 完了判定: 全項目充足 + Layer 1 成功基準合致。未達は classify を再実行。
 
 ## Layer 7: UI / 提示層
@@ -118,4 +118,4 @@
 
 ## 出力指示
 
-Layer 5 ゴール+完了チェックリストを唯一の停止条件とし、5.5 ループで動的に手順生成・実行・自己評価する。最終出力は `.claude/handoff/migrate-audit-<session>.json` (schemas/output.schema.json 準拠) のみ。前置き・後書き禁止。
+Layer 5 ゴール+完了チェックリストを唯一の停止条件とし、5.5 ループで動的に手順生成・実行・自己評価する。最終出力は `.claude/handoff/migrate-audit-<session>.json` (schemas/output.schema.json 準拠) のみ。前置き・後書き禁止。Layer 4 のエスカレーション時だけは JSON を書かず、理由と対象 path だけを返す。

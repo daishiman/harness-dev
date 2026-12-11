@@ -2,53 +2,39 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-rename",
-    "skill_md_sha256": "287080973658030a1ff6bd1af0361352e1ea9ac7bdc40953ee69e371e4fd3446",
-    "reviewed_skill_md_sha256": "fd505bea8a83298a994e72eb227ac645526afb989c0750e35de5d8ce366baaf3"
+    "skill_md_sha256": "96a789be13a7870df3c21a615043fc652b84d33ef31324e1c13b139cada1f4e4",
+    "reviewed_skill_md_sha256": "96a789be13a7870df3c21a615043fc652b84d33ef31324e1c13b139cada1f4e4",
+    "skill_dir_digest": "4d6ac045ab609a3681d8d5d617ab69a879fe5539c237a27b1c1c2b2c22d2cbf1"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "runtime-profile-core-focused-review",
-  "reviewed_at": "2026-08-24T00:45:09Z",
+  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+  "reviewed_at": "2026-12-11T03:20:39Z",
   "iterations": 1,
-  "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1"
-    ],
+    "criteria_evaluated": ["IN1", "IN2", "OUT1"],
     "positive_feedback": [
-      "inline/inline がrename mapに基づく直列更新・検証の単一writer契約に適合し、不要なforkを持たない。"
+      "周回の上限が prompts/R1-rename.md の Layer 4 (:52)・手順 (:89)・Layer 6 (:110) でそろい、frontmatter の goal_seek.max_loops と feedback_contract.max_iterations を取り違える記述が無くなった (C3)。",
+      "git mv・frontmatter.name・aliases を不可分のセットとして扱う規約が、criteria IN2・ゴールシークループ・Gotchas の 3 か所で同じ内容になっている (C1/C3)。",
+      "参照元の検索が Grep で `$OUT_BASE/**/SKILL.md` を files_with_matches で走査するため git 管理外の skill も拾え、旧名を残してよい例外 (新 skill の aliases と CHANGELOG の改名エントリ) が OUT1 と完了チェックリスト (SKILL.md:109) で一致している (C2/C3)。"
     ],
-    "negative_feedback": [],
+    "negative_feedback": [
+      "[low / smell] CHANGELOG の置き場所を SKILL.md:75・:87 は改名後の skill の `references/CHANGELOG.md` とし、根拠に 06章 第6条を挙げるが、06章のツリー図 (installers/doc/ClaudeCodeスキルの設計書/06-classification-and-naming.md:215) は skill 直下に `CHANGELOG.md` を置く。repo の実例 (ref-skill-design-rubric/references/CHANGELOG.md) は本 skill と同じ置き場所なので実行上の分岐は無いが、根拠に挙げた章の図と字面が違う。",
+      "[low / smell] ゴールシークループの検証コマンド (SKILL.md:118) で `validate-frontmatter.py` だけ引数が無い。plugins/skill-governance-lint/scripts/validate-frontmatter.py:603-605 は引数が無いと usage を出して exit 2 を返すので、そのまま実行すると必ず差し戻しになる。Purpose (:79) と完了チェックリスト (:110) が言うとおり `\"$OUT_BASE/$NEW_NAME/SKILL.md\"` を渡す形に書きそろえるとよい。",
+      "[low / smell] prompts/R1-rename.md:57・:89・:108・:111 は失敗時のロールバックを `git restore` とするが、git mv で index に入った改名は `git restore <path>` では戻らず (`--staged` か `--source=HEAD --staged --worktree` 相当が要る)、同じパスにある他の未 commit の変更も消しうる。SKILL.md 本体はロールバックの手順を書いていないので、ゴールシークループにロールバックの具体的な形 (戻す範囲と、未 commit の変更が無いことの事前確認) を一行足すと R1 と本体の距離が縮まる。",
+      "[low / smell] prompts/R1-rename.md:99 は出力の渡し先に `run-skill-rubric-governance` を挙げるが、同じ R1 の 5.8 (:104) の後続と SKILL.md の Purpose & Output Contract には wrap-git-commit-safe しか無く、受け手の prompts/R1-govern.md:13 の入力は proposal_path だけで rename-verify.json を受け取る口が無い。具体的な受け渡しの手順が無いので分岐は生まないが、渡し先を wrap-git-commit-safe だけにそろえるか、governance に渡す場面 (rubric の id を含む skill を改名したときなど) を書くとよい。"
+    ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:runtime-profile-migration",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "runtime-profile migration の incremental focused combined review。current SKILL.md 全文と変更依存を読み、(a)矛盾なし (b)漏れなし (c)規約整合 (d)依存関係整合で今回導入の未解決 medium/high 0、L0 rubric high severity 0 を確認した。既存の変更差分外 medium は focused scope 外。",
-  "sha_rebinds": [
-    {
-      "from_sha": "fd505bea8a83298a994e72eb227ac645526afb989c0750e35de5d8ce366baaf3",
-      "to_sha": "015f60b56458f54bb1a90e048ee54ed75daaaf98b9bd82cb711fbb84c4b05b22",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:47Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "015f60b56458f54bb1a90e048ee54ed75daaaf98b9bd82cb711fbb84c4b05b22",
-      "to_sha": "287080973658030a1ff6bd1af0361352e1ea9ac7bdc40953ee69e371e4fd3446",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:55Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "finding_locations": {
+    "elegance:1": {"sections": ["Key Rules"]},
+    "elegance:2": {"sections": ["ゴールシークループ"]},
+    "elegance:3": {"sections": ["ゴールシークループ"]},
+    "elegance:4": {"sections": ["Purpose & Output Contract"]}
+  },
+  "notes": "incremental の全体再レビューを 1 context で行い、SKILL.md と prompts/・references/・schemas/ の判定に要る範囲を C1〜C4 で読んだ。30 思考法は実施していない。前回の保留理由 (周回上限の取り違え) は R1 の Layer 4・手順・Layer 6 で直っており、直しによる新しい食い違いは見つからなかった。doc/ から installers/doc/ への移動が途中のため、doc/ への参照切れは違反として扱っていない。"
 }

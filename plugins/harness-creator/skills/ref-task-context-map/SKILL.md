@@ -16,6 +16,10 @@ source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
 responsibility_refs: [prompts/R1-search-summarize.md]
+schema_refs:
+  - schemas/query-result.schema.json
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
 ---
 
 # ref-task-context-map
@@ -28,7 +32,7 @@ responsibility_refs: [prompts/R1-search-summarize.md]
 **入力**: タスクキーワード (例: "Progressive Disclosure", "subagent")
 **出力**: `references/task-context-map.yaml` の該当エントリ (章番号リスト)
 
-**禁則**: モデル自動発動なし。Read で静的参照のみ。
+**禁則**: 本 skill は参照資料で、手順を持たない。読んだ内容を根拠に、頼まれていない書き換えや実行を始めない。
 
 ## Key Rules
 

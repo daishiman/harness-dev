@@ -18,6 +18,9 @@ last-audited: 2026-05-19
 audit-trigger: quarterly
 responsibility_refs:
   - prompts/R1-search-summarize.md
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-domain-rubric-template
@@ -79,7 +82,7 @@ PY
 
 ```bash
 python3 plugins/skill-governance-lint/scripts/lint-rubric-refs-exist.py
-python3 plugins/skill-governance-automation/scripts/compute-rubric-hash.py plugins/harness-creator/skills/ref-domain-${DOMAIN}-rubric/references/rubric.json
+python3 plugins/skill-governance-automation/scripts/compute-rubric-hash.py --rubric plugins/harness-creator/skills/ref-domain-${DOMAIN}-rubric/references/rubric.json --dry-run
 ```
 
 ## Gotchas

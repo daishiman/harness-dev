@@ -21,7 +21,7 @@
         └──────────┴──────────┘
                    ▼
         orchestrator single-writer materialize → findings.json 集約
-        scripts/validate-paradigm-coverage.py {{review_workspace}}/findings.json (used=exactly 30 unique / skipped=[])
+        scripts/validate-paradigm-coverage.py <log_dir>/findings.json (used=exactly 30 unique / skipped=[])
                    │
                    ▼
         scripts/build-paradigm-scorecard.py
@@ -32,7 +32,7 @@
 │ Agent 5 elegant-improvement-... │
 │  - findings重大度順              │
 │  - C1〜C4 FAIL 項目にパッチ      │
-│  - orchestratorが非重複scope割当 │
+│  - 1 worker が DAG 順に直列適用  │
 │  - 4条件 PASS or loop<=3 で復帰  │
 └─────────────────────────────────┘
                    │
@@ -58,18 +58,12 @@ Phase 3 完了時、`references/amplified-patterns.json` の各パターンを�
 - frontmatter の `goal_seek.max_loops` は checklist item 消費予算であり、本 `max_iterations` とは別契約
 
 ## ファイル受け渡し
-- Phase1 SubAgent payload → orchestrator が `{{review_workspace}}/raw_observations.json` + `{{review_workspace}}/shared_state.md` へ materialize
-- Phase2 SubAgent payload (9/9/12) → orchestrator が `{{review_workspace}}/findings-phase2-{logical,meta,system}.json` へ materialize
-- 集約: orchestrator が `{{review_workspace}}/findings.json` を生成
-- 改善: orchestrator が独立 finding を非重複 write scope の Agent5 インスタンスへ並列割当し、各 Agent5 は再帰起動しない
-- 最終: 対象ディレクトリ直下に `findings.json` + `review-<type>.md`
+- Phase1 SubAgent payload → orchestrator が `<log_dir>/raw_observations.json` + `<log_dir>/shared_state.md` へ materialize
+- Phase2 SubAgent payload (9/9/12) → orchestrator が `<log_dir>/findings-phase2-{logical,meta,system}.json` へ materialize
+- 集約: orchestrator が `<log_dir>/findings.json` を生成
+- 改善: orchestrator が Agent5 を 1 worker だけ起動し、Agent5 は依存 DAG の順に単独直列で適用する（分割・fan-out・再帰起動をしない）
+- 最終: 同じ `<log_dir>` に `findings.json` 最終版・`verdict.json`（`scripts/build-verdict.py` で導出）・`review-<scope_mode>.md`
 
-## 作業領域
+## 成果物の置き場所
 
-`{{review_workspace}}` は OS 依存の一時領域に作る。固定の `/tmp` を前提にしない。
-
-| `{{os_kind}}` | 既定候補 |
-|---|---|
-| `mac` / `linux` | `${TMPDIR:-/tmp}/elegant-review` |
-| `windows` | `%TEMP%\\elegant-review` |
-| `unknown` | ユーザー確認後に決定 |
+`<log_dir>` は `eval-log/<plugin>/<skill>/elegant-review/<run-id>/` で、`scope_mode=repo` のときは `<skill>` を省く（正本は SKILL.md の「出力」と `workflow-manifest.json` の `log_dir`）。`dry_run=true` でも同じ場所に保存する。R1 と `elegant-reset-observer` の入力 `{{review_workspace}}` は、この `<log_dir>` を指す。OS の一時領域には置かない。CI の `--phase-order eval-log` が、この run ディレクトリにある Phase 1→2→3 の成果物を検査するため。

@@ -181,7 +181,8 @@ def registered_vendored_passage_copies(md_files: list[Path]) -> set[Path]:
 
 def check_passages(md_files: list[Path]) -> list[str]:
     # templates/ 配下は「生成物に焼き込む唯一の実体コピー」= 伝搬例外
-    # (goal-seek-paradigm.md「コンテキスト分離」節の伝搬例外)。テンプレ間の意図的重複は対象外にする。
+    # (テンプレートは生成のたびに同じ本文を焼き込むので、写しが並ぶのは正本の欠如ではない)。
+    # テンプレ間の意図的重複は対象外にする。
     # proposals/ 配下は aggregate-evals.py (SessionEnd hook) が EVALS.json の集計から日付ごとに
     # 吐く自動生成ドラフト。同じ集計からは同じ本文が再出力されるため、パッセージ一致は正本の
     # 欠如ではなく再出力の必然であり、参照先にできる正本がそもそも無い。除外しないと 2 件目の

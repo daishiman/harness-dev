@@ -24,7 +24,7 @@
 | kind | combinator | 補足 |
 |---|---|---|
 | `run` | `with-run.patch` | `## ゴールシーク実行` (Goal+Checklist+Loop) を注入 |
-| `ref` | `with-ref.patch` | `## 参照内容` セクション、`disable-model-invocation: true` を frontmatter に注入 |
+| `ref` | `with-ref.patch` | `## 参照内容` セクション、`disable-model-invocation: true` を frontmatter に注入。Codex はこの key を読まないため、`--output <skill>/SKILL.md` のとき `render-combinators.py` が同じ dir に `agents/openai.yaml` (`policy.allow_implicit_invocation: false`、雛形 `templates/agents-openai.yaml`) も書く |
 | `assign` + `role_suffix: generator` | `with-assign-generator.patch` | `## 生成契約` セクション、`pair:` 必須を注入 |
 | `assign` + `role_suffix: evaluator` | `with-assign-evaluator.patch` | `## Evaluator Contract` + `context: fork` + `user-invocable: false` を注入 |
 | `wrap` | `with-wrap.patch` | `## Wrapped CLI` セクション、`allowed-tools: Bash(...)` テンプレを注入 |

@@ -38,7 +38,7 @@
 
 ### 2.1 責務 (Single Responsibility)
 
-- 担当: phase 0/1/2 別に PKG-001〜015 を順次/並列実行し findings を集約、verdict を出力
+- 担当: phase（0 / 1 / 2 / all）ごとに PKG-001〜015 を manifest の `step` の順に実行し findings を集約、verdict を出力
 - 非担当: 個別 PKG 実装（assign-plugin-package-evaluator）、完了判定 phase ロジック（R2 gate-decide）、契約 schema 改廃（governance）
 
 ### 2.2 ドメインルール
@@ -84,7 +84,7 @@
 - `scripts/smoke-plugin-install.sh` (PKG-010)、`smoke-plugin-uninstall.sh` (PKG-011)、`smoke-plugin-upgrade.sh` (PKG-012)
 - `scripts/lint-pkg-009.py` (PKG-009)
 - `scripts/validate-plugin-permissions.py` (PKG-013a〜d)
-- `scripts/aggregate-pkg-findings.py` (Step 9 集約 + observable emit)
+- `scripts/aggregate-pkg-findings.py` (`aggregate` 局面の集約 + observable emit)
 - 外部 lint: 兄弟 plugin の `skill-governance-lint/scripts/lint-external-refs.py` (PKG-009) と `skill-governance-lint/scripts/lint-rubric-violation.py` (PKG-015)。install 先では `../` で兄弟 plugin に届かないため、root は harness-creator 同梱の resolver `scripts/extract-plugin-root.py` で解決する。解決と起動は skill 内の wrapper `scripts/lint-pkg-009.py` と `scripts/run-pkg-015.py` が持つ
 - delegate: `Skill(assign-plugin-package-evaluator, context=fork)` (PKG-002〜008/014)
 
@@ -115,6 +115,10 @@
 - `plugin` 値の path traversal 防止（`../` 含む値は exit 2）
 - sub-process 起動時の shell injection 防止（argv 直渡し、shell=False）
 
+### 4.4 反復上限
+
+- §5.3 の自己評価の反復の上限は、SKILL.md の「ゴールシークループ」に従う（frontmatter の `goal_seek.max_loops` = 5 周）。本 prompt では回数を決めない。上限で満たせないときは、満たせない項目を出力の末尾に書き、exit code は §4.1 に従って返す。
+
 ## Layer 5: エージェント層 (実行主体定義)
 
 ### 5.1 担当 agent
@@ -124,8 +128,8 @@
 
 ### 5.2 ゴール定義
 
-- **目的**: phase 0/1/2 別に PKG-001〜015 を必要な実行形態（順次 / 並列 / delegate）で動かし findings を集約し verdict を出す
-- **背景**: 各 PKG は workflow-manifest.json で failure_action / 並列性が定義済。手順を固定せずマニフェスト駆動で動的に組む必要がある（PKG 追加時の改修コスト低減・skill-only 対応）
+- **目的**: phase（0 / 1 / 2 / all）ごとに PKG-001〜015 を必要な実行形態（script の実行 / delegate）で動かし findings を集約し verdict を出す
+- **背景**: 各 PKG は workflow-manifest.json で `step`（実行順）/ `phase_gate`（どの phase で回すか）/ failure_action が定義済。手順を固定せずマニフェスト駆動で動的に組む必要がある（PKG 追加時の改修コスト低減・skill-only 対応）
 - **達成ゴール**: `pkg_checks{}` が全対象 PKG ID 分埋まり、`verdict` が集計され、§2.4 schema 準拠 run-report が eval-log に保存、§4.2 markdown サマリが stdout に出力された状態
 
 ### 5.3 完了チェックリスト (ゴール到達の唯一の停止条件)
@@ -141,12 +145,12 @@
 
 ### 5.4 実行方式 (固定手順を持たないゴールシークループ)
 
-- 方針: 固定 Step 列挙を持たない。§5.2 ゴール定義 / §5.3 完了チェックリスト / `workflow-manifest.json` の phase ordering / failure_action / parallel フラグを唯一の指針とし、入力 `phase` / `pkg` / `package_mode` に応じて実行プランを都度組む
+- 方針: 固定 Step 列挙を持たない。§5.2 ゴール定義 / §5.3 完了チェックリスト / `workflow-manifest.json` の `step` の順 / `phase_gate` / failure_action を唯一の指針とし、入力 `phase` / `pkg` / `package_mode` に応じて実行プランを都度組む
 - ループ:
   1. §5.3 の未充足項目を特定する
-  2. 未充足を解消する手順を立案（manifest 読込 / 対象 ID 絞込 / `run-plugin-validate-strict.sh` / `Skill(assign-plugin-package-evaluator, context=fork)` delegate / smoke scripts / `validate-plugin-permissions.py` / 外部 lint / `aggregate-pkg-findings.py` 等から必要なものを選択し、failure_action と parallel フラグに従う）
+  2. 未充足を解消する手順を立案（manifest 読込 / 対象 ID 絞込 / `run-plugin-validate-strict.sh` / `Skill(assign-plugin-package-evaluator, context=fork)` delegate / smoke scripts / `validate-plugin-permissions.py` / 外部 lint / `aggregate-pkg-findings.py` 等から必要なものを選択し、`step` の順と failure_action に従う）
   3. 立案手順を実行し `pkg_checks{}` を更新
-  4. §5.3 で自己評価し全項目充足まで反復（上限: Layer 4 最大反復）
+  4. §5.3 で自己評価し全項目充足まで反復（上限は §4.4）
 - 逸脱時: aggregate 失敗 / structural error は §4.1 に従い exit 3 で停止し Layer 4 エスカレーション
 
 ## Layer 6: オーケストレーション層
@@ -160,7 +164,7 @@
 
 - 同一 plugin への並列実行は eval-log 競合のため禁止（run-id で識別）
 - 異なる plugin への並列実行は可
-- 内部 Step は `phases[].parallel` フラグで個別制御（workflow-manifest.json 参照）
+- 内部 Step は `phases[].step` の昇順に回す。同じ `step` の entry（pkg-011 / pkg-012）は互いの出力に依存しないので、どちらを先に回してもよい。manifest に並列実行の指定は無い
 
 ## Layer 7: UI / 提示層
 
@@ -179,4 +183,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-入力 `{{plugin}}` / `{{phase}}` / `{{pkg}}` / `{{dry_run}}` / `{{output_dir}}` を受け、Layer 5.2 ゴール定義と §5.3 完了チェックリストを停止条件とし、§5.4 ゴールシークループに従い `workflow-manifest.json` の phase ordering / failure_action / parallel フラグを参照しつつ実行プランを動的生成・実行する。最終的に Layer 2.4 の run-report JSON を eval-log に保存し、§4.2 markdown サマリを stdout に出力する。前置き・後書き・思考過程出力は禁止。exit code は §4.1 に従う。
+入力 `{{plugin}}` / `{{phase}}` / `{{pkg}}` / `{{dry_run}}` / `{{output_dir}}` を受け、Layer 5.2 ゴール定義と §5.3 完了チェックリストを停止条件とし、§5.4 ゴールシークループに従い `workflow-manifest.json` の `step` の順 / `phase_gate` / failure_action を参照しつつ実行プランを動的生成・実行する。最終的に Layer 2.4 の run-report JSON を eval-log に保存し、§4.2 markdown サマリを stdout に出力する。前置き・後書き・思考過程出力は禁止。exit code は §4.1 に従う。

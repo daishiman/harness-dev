@@ -1,7 +1,7 @@
 ---
 description: 既存 Capability に対し run-elegant-review を dry-run で起動する。多視点 agent 並列レビュー → 集約 → 4 条件ゲート判定までを analyse-only で実行する薄いラッパ (改善実行はしない)。
 argument-hint: "<target-path> [scope_mode]  例: plugins/harness-creator/skills/run-build-skill skill / plugins/harness-creator plugin"
-allowed-tools: Read, Bash
+allowed-tools: Read, Skill
 name: capability-review
 kind: command
 version: 0.1.0
@@ -12,7 +12,7 @@ entrypoint: run-elegant-review
 
 # /capability-review
 
-`$ARGUMENTS` の `<target-path>` を `run-elegant-review` Skill に `--dry-run` 付きで渡し、Phase 1 (思考リセット) → Phase 2 (並列多角的分析) → Phase 3 (改善実行) を起動する薄いラッパ。`--dry-run` のため Phase 3 は write を行わず、4 条件の verdict 判定のみを返す (analyse only)。
+`$ARGUMENTS` の `<target-path>` を `run-elegant-review` Skill に `--dry-run` 付きで渡す。委譲先で俯瞰、多角的分析、集約を行い、4 条件の判定と所見を返す。
 
 ## 振る舞い
 
@@ -31,7 +31,7 @@ entrypoint: run-elegant-review
 ## 失敗時
 
 - target 不在: パス候補を表示
-- target_type 判定不能: 明示指定 (`--type=skill` 等) を案内
+- target_type 判定不能: この command は種別の引数を持たない（`scope_mode` はレビュー幅で、種別ではない）。種別の候補を示し、`run-elegant-review <target-type> <target-path> --dry-run` を直接使うよう案内する
 - 収束未達 (max 3 iteration 超過): human_review に escalate
 
 ## 注意

@@ -1,4 +1,18 @@
 #!/usr/bin/env python3
+# /// script
+# name: plan-live-trials
+# purpose: behavior digest と既存の証跡から、acceptance tier x 挙動変化 x 予算の方針に沿った live trial 計画を決定論で作る (LLM session は起動しない)。
+# inputs:
+#   - argv: --plugin-dir <dir> [--eval-root eval-log] [--profile incremental|exhaustive|build-only|refresh] [--max-live-trials N] [--max-concurrency N] [--skill <name>]... [--runtime claude|codex] [--out <path>]
+# outputs:
+#   - stdout: 計画の JSON
+#   - exit: 0=計画を出した / 2=入力の読込・形式エラー、または usage error
+# requires-python: ">=3.10"
+# dependencies: []
+# contexts: [C, E]
+# network: false
+# write-scope: --out で指定した file だけ (省略時は書かない)
+# ///
 """Plan bounded live trials from behavior digests and existing evidence.
 
 This script never launches an LLM session.  It turns the documented

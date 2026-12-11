@@ -1,6 +1,6 @@
 ---
 name: run-goal-elicit
-description: タスクの目的・背景・ゴールが曖昧なとき、既存コンテキストからAIが仮想ヒアリング済みとして最適ゴールと完了チェックリストを推定し goal-spec.json に固めたいときに使う。
+description: 目的・背景・ゴールが曖昧なタスクに着手するとき、既存コンテキストからAIが仮想ヒアリング済みとして最適ゴールと完了チェックリストを推定し goal-spec.json に固めたいときに使う。
 disable-model-invocation: false
 user-invocable: true
 argument-hint: "[topic?]"
@@ -8,10 +8,13 @@ arguments: [topic]
 allowed-tools:
   - Read
   - Write
+  - Bash(python3 *)
 kind: run
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: local-artifact
 goal_seek:
+  max_loops: 5
   engine: inline
   fork: inline
 owner: team-platform
@@ -70,9 +73,9 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 手順の実行はしない（それは `run-goal-seek` の責務）。本スキルは「何を達成すれば完了か」を定義するだけ。具体的な達成手順は書かない。
 
-**用途の使い分け（重複回避）**: 本スキルは**汎用タスク**のゴール抽出専用で、出力は `goal-spec.json`（`run-goal-seek` が消費）。**新しい Skill を作る**場合のゴール抽出は `run-goal-elicit` を呼ばず、`run-skill-elicit` の Step 4.4 が `skill-brief.json` 内に `goal`/`purpose_background`/`checklist` を直接埋める（型が異なる: 本スキルの `checklist` は `{id,criterion,done,verify_by}` 構造化オブジェクト、brief の `checklist` は文字列配列）。両者を混用・相互変換しない。
+**用途の使い分け（重複回避）**: 本スキルは**汎用タスク**のゴール抽出専用で、出力は `goal-spec.json`（`run-goal-seek` が消費）。**新しい Skill を作る**場合のゴール抽出は `run-goal-elicit` を呼ばず、`run-skill-elicit` の局面カタログの「ゴール・チェックリスト抽出」局面が `skill-brief.json` 内に `goal`/`purpose_background`/`checklist` を直接埋める（型が異なる: 本スキルの `checklist` は `{id,criterion,done,verify_by}` 構造化オブジェクト、brief の `checklist` は文字列配列）。両者を混用・相互変換しない。
 
-## 主要ルール
+## 守ること
 
 1. **ユーザーに追加質問しない**: AI が「既にヒアリング済み」と仮定し、会話履歴・リポジトリ状態・関連ファイルから最尤の目的/背景/ゴールを推定する。
 2. **ゴールは観測可能な完了形で 1 文**。「頑張る」「改善する」等の判定不能な表現は不可。
@@ -100,7 +103,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 ### ゴールシークループ
 正本 `../run-build-skill/references/goal-seek-paradigm.md` の 6 ステップに従う。ただし Anchor Step (Step 5: 中間成果物スナップショット) は適用除外 (出力が `goal-spec.json` 1 点の単発完結で、周回ドリフトの余地が小さいため)。本スキル固有の差分のみ記す:
 - Step 1 で会話履歴・`topic`・関連ファイル・直近 diff から「仮想ヒアリング結果」を作る。
-- Step 2 で複数の候補ゴールを内部比較し、最も制約充足度が高い 1 件を `goal` に採用する。
+- Step 2 では、制約を最も多く満たすゴール 1 件を `goal` に採る。
 - 推定根拠が弱い項目は `constraints` に仮定として残し、未確定だが実行を止めるべきでない事項だけ `open_questions` に記録する。
 
 ## 検証
@@ -114,7 +117,7 @@ req = schema["required"]  # schema 正本から required を実読 (ハードコ
 missing = [k for k in req if not spec.get(k)]
 assert not missing, f"必須欠落: {missing}"
 assert len(spec["checklist"]) >= 1, "checklist は1件以上必要"
-# checklist 各項目のキー照合: schema items.required + verify_by (主要ルール5: run-goal-seek 決定論検査の前提)
+# checklist 各項目のキー照合: schema items.required + verify_by (守ること 5: run-goal-seek 決定論検査の前提)
 item_req = set(schema["properties"]["checklist"]["items"]["required"]) | {"verify_by"}
 for i, item in enumerate(spec["checklist"]):
     lack = item_req - set(item)
@@ -123,11 +126,11 @@ print(f"goal-spec.json OK (required={req} / checklist {len(spec['checklist'])} �
 PY
 ```
 
-## 注意点
+## つまずきやすい点
 
 - **ユーザー負担の最小化**: 追加質問を前提にしない。曖昧さは AI が最尤仮説として補い、根拠と仮定を spec に残す。
 - **ゴールに手順を混ぜない**: ゴールは「状態」、チェックリストは「受入基準」。手順は `run-goal-seek` が都度生成する。
-- **抽出できない時は止めない**: 合理的な仮定で spec を出し、後段の検証で仮定が破綻した場合だけ `open_issues` に差し戻す。
+- **抽出できない時は止めない**: 合理的な仮定で spec を出す。後段の `run-goal-seek` で仮定が破綻したら、`run-goal-seek` が `goal-seek-progress.json` の `open_issues` に残項目を記録して差し戻す（本スキルの出力に `open_issues` は無い。実行前から分かっている未確定事項は `open_questions` に書く）。
 
 ## 追加リソース
 

@@ -1,0 +1,57 @@
+{
+  "target_id": "cloudflare-python-workers",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/workers/languages/python/",
+      "retrieved_at": "2026-11-24T14:16:53Z",
+      "page_last_updated": "2026-09-17",
+      "points": [
+        "pywrangler で開発とデプロイを行う: uvx --from workers-py pywrangler init / uv run pywrangler dev / uv run pywrangler deploy",
+        "逐語: \"You must add the `python_workers` compatibility flag to your Worker.\"",
+        "ページに beta の表記も Free プランの記載も無い"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/languages/python/how-python-workers-work/",
+      "retrieved_at": "2026-11-24T14:17:06Z",
+      "page_last_updated": "2026-07-09",
+      "points": [
+        "Pyodide (WebAssembly へ compile した CPython) が V8 isolate の中で Python を解釈実行する",
+        "デプロイ時に entrypoint と top-level import を実行して WebAssembly の linear memory を snapshot し、リクエスト時はその snapshot を読み込んで初期化時間を省く",
+        "新しい Pyodide は compatibility flag と compatibility date で切り替わる。各 Python 版の支援期間は 5 年"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/languages/python/packages/",
+      "retrieved_at": "2026-11-24T14:17:07Z",
+      "page_last_updated": "2026-09-18",
+      "points": [
+        "逐語: \"Python Workers support pure and PyEmscripten Python packages on PyPI.\"",
+        "逐語: \"WebAssembly support for Python packages is still in early stages.\""
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/languages/python/stdlib/",
+      "retrieved_at": "2026-11-24T14:17:20Z",
+      "page_last_updated": "2026-06-22",
+      "points": [
+        "使えない module: curses, dbm, ensurepip, fcntl, grp, idlelib, lib2to3, msvcrt, pwd, resource, syslog, termios, tkinter, turtle, venv, winreg, winsound",
+        "threading と multiprocessing は import できるが WebAssembly VM の制約で動かない。pty と tty は import できない",
+        "ファイルシステムはメモリ上にあり、isolate が破棄されると消え、isolate 間で共有されない。永続化には KV・R2・Durable Objects を使うよう案内している",
+        "subprocess・socket・sqlite3 の可否はページに記載が無い"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/languages/python/ffi/",
+      "retrieved_at": "2026-11-24T14:28:28Z",
+      "page_last_updated": "2026-06-22",
+      "points": [
+        "逐語: \"Via Pyodide, Python Workers provide a Foreign Function Interface (FFI) to JavaScript.\" JavaScript の global は `js` module から import できる",
+        "Python Workers が使える binding の一覧に Service Bindings がある。逐語: \"if an API is accessible in JavaScript, you can also access it in a Python Worker.\"",
+        "開発者が書いた JavaScript の module を同じ Python Worker に同梱・import できるかは記載が無い"
+      ]
+    }
+  ],
+  "version_basis": "主 URL (Python Workers の概要) の最終更新日 2026-09-17 を last_updated とする"
+}

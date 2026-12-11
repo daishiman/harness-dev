@@ -220,7 +220,9 @@ def validate_structured_json(path: Path, strict_signal: bool = False) -> tuple[b
             errors.append(f"paradigm {pid}: condition_matrix must cover C1-C4")
         else:
             issue_conditions: set[str] = set()
-            for issue in issues:
+            # issues が配列でない (null など) ときは、下の「issues must be a list」で schema 違反として止める。
+            # ここで回すと TypeError の traceback になり、その error に届かない。
+            for issue in issues if isinstance(issues, list) else []:
                 if isinstance(issue, dict) and issue.get("condition") in valid_conditions:
                     issue_conditions.add(issue["condition"])
             for cond in ("C1", "C2", "C3", "C4"):

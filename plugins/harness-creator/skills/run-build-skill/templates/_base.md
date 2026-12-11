@@ -30,6 +30,7 @@ last-audited: {{last_audited_date}}
 audit-trigger: {{audit_trigger | default("quarterly")}}
 # permissions: 副作用ありスキルは settings.json の permissions.deny に明示禁止を書くこと（設計書04章）
 # PreToolUse hook: 文脈依存の危険検査を hook で追加（二段防御）。
+# effort: 作業の重さが分かっているときだけ low / medium / high / xhigh / max を書く (Claude Code・Grok の skill が読む)。浅い出力を強調語で補わず、ここで深さを上げる。正本: references/harness-calibration-canon.md
 ---
 
 # {{skill_name}}
@@ -54,7 +55,7 @@ audit-trigger: {{audit_trigger | default("quarterly")}}
 
 ## ゴールシーク実行
 > 固定手順は書かない。毎周「ゴール・目的/背景・チェックリスト」を読み、その時点で最適な手順を AI が生成・実行する。詳細は run-build-skill `references/goal-seek-paradigm.md`。
-> ループを多周回す／重い試行錯誤を伴う場合は、親セッションを汚さないよう SubAgent（`Agent`）または Agent Team に fork して実行し、親へは最終成果物と要約のみ返す（同 references「コンテキスト分離」）。
+> ループは既定で親の context（inline）で回す。周回の試行錯誤が重く独立 context が必要な場合だけ SubAgent（`Agent`）に、独立な対象を並べて回す場合だけ Agent Team に fork し、親へは最終成果物と要約のみ返す（判断基準は同 references の「frontmatter `goal_seek:`」の項）。
 
 ### ゴール
 {{goal}}
@@ -70,6 +71,9 @@ audit-trigger: {{audit_trigger | default("quarterly")}}
 
 ## 検証
 {{generated_checks}}
+
+## 資源と停止
+{{resource_policy}}
 
 ## つまずきやすい点
 {{generated_gotchas}}

@@ -152,7 +152,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 3. **確定/対象外の付帯必須**: `confirm` は `qa_ref` (qa_log entry 参照) 必須、`exclude` は `reason` か `approval_ref` (approval_log 参照) 必須。
 4. **集約は導出のみ**: `category_aggregate` は真理値表から再計算する。手書き代入を認めない。
 5. **根拠参照と置き換えの整合**: `add-qa-ref` は `確定` セルにだけ追記でき、`qa_log` に実在する id だけを受ける。`supersede-qa` は旧 entry への write-once の追記で、旧 entry が確定セルの主たる接地根拠 (`qa_ref`) の間は拒否する。置き換え済みの entry を `qa_ref` にした `confirm` も拒否する。
-6. **設計解釈の必須性と形状検証 (schema 1.1)**: `schema_version: "1.1"` を opt-in した state は `design_application_contract_version: "1.0"` を持つ。writer は turn の `design_applications` (具体原則・採否・章固有理由・非空 trade-off) を検証して回答原文とは別 field に保存し、`validate-coverage-matrix.py --require-complete` は確定セルの主根拠 `qa_ref` が指す qa entry で解釈と provenance の存在・形状を再検査する (`add-qa-ref` で結んだ補足 `qa_refs` は対象外)。`legacy_exempt: true` と非空理由を持つ既存 qa に限り、`set-qa-design-applications` が質問・回答を改変せず設計解釈だけを追記して `design_application_provenance.mode=legacy_backfill` を残す (provenance の無い既存解釈は対話経路として保護し、異なる解釈や provenance の上書きは拒否する)。C03 は `unrecorded|dialogue|legacy_backfill` を章へ描画し、C05 は `unrecorded` を未記録 finding とする。schema 1.0 (既定) の state にはこの契約を課さない。
+6. **設計解釈の必須性と形状検証 (schema 1.1)**: `schema_version: "1.1"` を opt-in した state は `design_application_contract_version: "1.0"` を持つ。writer は turn の `design_applications` (具体原則・採否・章固有理由・非空 trade-off) を検証して回答原文とは別 field に保存し、`validate-coverage-matrix.py --require-complete` は確定セルの主根拠 `qa_ref` が指す qa entry で解釈と provenance の存在・形状を再検査する (`add-qa-ref` で結んだ補足 `qa_refs` は対象外)。`legacy_exempt: true` と非空理由を持つ既存 qa に限り、`set-qa-design-applications` が質問・回答を改変せず設計解釈だけを追記して `design_application_provenance.mode=legacy_backfill` を残す (provenance の無い既存解釈は対話経路として保護し、異なる解釈や provenance の上書きは拒否する)。C03 は `unrecorded|dialogue|legacy_backfill` を章へ描画し、C05 は `unrecorded` を未記録 finding とする。schema 1.0 (既定) の state にはこの契約を課さない。確定セルを持つ 1.0 の state を 1.1 へ移す経路は `migrate-schema` だけで (`init` の移行は確定セルがあると拒否する)、envelope を 1.1 にして foundation を `set-foundation` と同じ検証にかけ、設計解釈の無い主根拠 qa にだけ `legacy_exempt` と理由を付ける。問答は書き換えず、検査を全部通るまで書かない。
 
 > 本文・prompt・CLI いずれの経路でも、マトリクスの状態遷移は上記 writer を経由すること。直接 JSON 編集で `確定`→`未収集` を書くのは契約違反。
 
@@ -191,7 +191,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 3. **R1-init**: taxonomy を Readしてmatrixをpopulateする。既存foundation/decisionsを保持する。
 4. **R2/R3/R5**: required-info の `collection_order` で未収集セルをヒアリングし、不明・未決定ならR5で根拠付き候補と推奨を提示する。問は `references/neutral-question-criteria.md` の N1-N4 に従い、推奨は問と別の段に置く。確定セル/decisionはgoalへトレースし、5 loop超でresume保存。
 5. **R4-reopen**: 確定セルの見直しが要るときのみ reopen。
-6. **検証**: 各周回でvalidator、最終で`--require-complete --require-basis --require-foundation`。source・設計解釈・knowledge ref の補完は各専用 writer (`set-qa-source` / `set-qa-design-applications` / `fix-qa-knowledge-ref`) を使う。歴史的な誘導 entry は本文を改変せず Gotchas 6 の `supersede-qa` で置き換えを記録し、置き換え済み entry を確定セルの主根拠や `effective_source_refs` に残さない。`chunk` で turn の全消化が必要なら `--require-all` を付ける。
+6. **検証**: 各周回でvalidator、最終で`--require-complete --require-basis --require-foundation`。source・設計解釈・knowledge ref の補完は各専用 writer (`set-qa-source` / `set-qa-design-applications` / `fix-qa-knowledge-ref`) を使い、解釈の並びだけを C14 位相順へ揃えるときは `sort-qa-design-applications` を使う (要素の集合と内容は変えない)。歴史的な誘導 entry は本文を改変せず Gotchas 6 の `supersede-qa` で置き換えを記録し、置き換え済み entry を確定セルの主根拠や `effective_source_refs` に残さない。`chunk` で turn の全消化が必要なら `--require-all` を付ける。
 
 ## Gotchas
 
@@ -212,7 +212,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - `prompts/R6-audit-hearing.md` — 往復ヒアリング監査 (C06 `system-spec-hearing-auditor`) の判定観点の正本。C06 が読む監査 SSOT で、本 skill の実行責務ではない。
 - `prompts/R7-audit-matrix.md` — 収集マトリクス監査 (`system-spec-matrix-auditor`) の判定観点の正本。R6 と同じく本 skill の実行責務ではない。R6/R7 は本 skill の成果物を対象とする監査なので本文の正本は本 skill が持ち、起動アダプタ (`../../agents/system-spec-{hearing,matrix}-auditor.md`) は `assign-system-spec-completeness-evaluator` の `agent_refs` が所有する。監査対象と判定者を分けるため、本 skill のゴールシークが選ぶ責務の母集合は R0-R5 に限る。
 - `../../scripts/validate-design-knowledge-refs.py` — schema 1.1 の `design_applications[].knowledge_ref` の path と anchor 見出しの実在ゲート。
-- `scripts/apply-spec-transition.py` — 単一 transition writer。matrix 系 (bootstrap/init/add-category/apply/chunk/aggregate) と個別 writer (set-targets/set-foundation/set-decision/set-knowledge-candidate/set-qa-source/set-qa-design-applications/fix-qa-knowledge-ref) を持つ (一覧の正本は `--help`)。
+- `scripts/apply-spec-transition.py` — 単一 transition writer。matrix 系 (bootstrap/init/add-category/apply/chunk/aggregate) と個別 writer (set-targets/set-foundation/set-decision/set-knowledge-candidate/set-qa-source/set-qa-design-applications/fix-qa-knowledge-ref/sort-qa-design-applications/migrate-schema) を持つ (一覧の正本は `--help`)。
 - `../../scripts/validate-coverage-matrix.py` — 網羅性の決定論ゲート (IN1/OUT1)。
 - `references/required-info-catalog.json` — C16 必須情報カタログ (domain 別 block/degrade/warn item・収集順序 depends_on・coverage certificate の正本)。
 - `../../scripts/validate-knowledge-graph.py` — 知識グラフ / required-info の決定論ゲート (`--profile required-info` が domain 被覆・item 形状・blocking_items を (`--state` 併用で block item の確定接地も)、`--profile knowledge --order` が topo_order を検証)。

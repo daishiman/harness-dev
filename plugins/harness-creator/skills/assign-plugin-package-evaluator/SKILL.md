@@ -29,6 +29,7 @@ reference_refs:
   - references/evaluator-contract.md
   - ref-pkg-contract
 completeness_exempt:
+  - "manifest: 評価手順と受入条件は担当プロンプトにまとまっており、独立したフェーズへの委譲がない。"
   - "rubric: 判定は ref-pkg-contract の pkg-id-catalog.yaml (reference_refs) にある PKG ID ごとの pass/fail で、点数を合成する rubric.json を持たない。rubric_refs は compose-rubrics と lint-rubric-refs-exist が rubric.json として読むため、catalog を指さない (harness-aor)。"
 ---
 
@@ -95,7 +96,7 @@ catalog（`ref-pkg-contract` の `pkg-id-catalog.yaml`）が各 PKG ID の対象
 |---|---|---|
 | PKG-002 | `check_pkg_002` | 公式 `plugin.json` の `name`/`version`/`description`、または `references/package-contract.json` の `package_mode`/`entry_points` のいずれか欠落。`package_mode` が `bundle`/`skill-only` 以外（このときは check を飛ばさず `bundle` として全 check を流す）。`skill_dependencies` のキーが `entry_points.skills` に無い・値が plugin slug の配列でない・重複がある・`depends_on` に無い plugin を指す |
 | PKG-003 | `check_pkg_003` | 同じ plugins root の別 plugin と skill 名・agent 名が重なる。symlink で配った skill・agent は数えない。`run-skill-feedback` の配布コピーは中身が一致すれば衝突にしない（一致の判定では `__pycache__`・`.pyc`/`.pyo`・`.pytest_cache`・`.DS_Store` を除く） |
-| PKG-004 | `check_pkg_004` | 自前 skill（symlink でない）の frontmatter が読めない、または `name`/`description`/`kind` が欠落か空値。`responsibility_refs`/`schema_refs`/`manifest` の欠落か空値は P1（`manifest` は理由付きの `completeness_exempt` で代えられる） |
+| PKG-004 | `check_pkg_004` | 自前 skill（symlink でない）の frontmatter が読めない、または `name`/`description`/`kind` が欠落か空値。`responsibility_refs`/`schema_refs`/`manifest` の欠落か空値は P1。該当する資産を持たない場合は `completeness_exempt` に `prompts`/`schemas`/`manifest` の理由をそれぞれ宣言する |
 | PKG-005 | `check_pkg_005` | `agents/*.md` の frontmatter `name` が無いか、ファイル名（拡張子を除く）と違う。自前 skill の `subagent_refs`（block 形式でも flow 形式 `[a, b]` でもよい。`agents/x.md` と書けば `x`）が指す `agents/<name>.md` が無い |
 | PKG-006 | `check_pkg_006` | `hooks/` 直下の `*.py`/`*.sh` がどこにも登録されていない（名前は拡張子まで含めて完全一致で比べる。`guard` の登録は `guard.py` を満たさない。helper とみなした `.py` は数えない。helper 判定の正本は `validate-plugin-package.py` の `is_import_only_support_module`）。逆に、`hooks/hooks.json`（`plugin.json` に `hooks` キーが無くても Claude Code が読む既定の場所）、`plugin.json` の `hooks`（object ならその中身、文字列か文字列の配列なら指す hooks file の中身）、package contract と `plugin.json` の `entry_points.hooks`、`settings/*.json` の hook command のうち `${CLAUDE_PLUGIN_ROOT}/hooks/…` か `./hooks/…` を指すものに実体が無い、または plugin の外を指す。`plugin.json` の `hooks` が指す file が plugin の中に無い。hooks file が JSON の object として読めない |
 | PKG-007 | `check_pkg_007` | catalog が定める対象の実在・配布内への解決・実行属性を検査する。`script_refs` は通常の YAML の文字列 path リスト。実行規則の正本はこの関数 |
@@ -136,7 +137,7 @@ catalog（`ref-pkg-contract` の `pkg-id-catalog.yaml`）が各 PKG ID の対象
           "severity": "P0",
           "location": "/abs/path/to/repo/plugins/harness-creator/hooks/pre-commit.sh",
           "evidence": "hook ファイル実体は存在するが plugin hook 契約に未登録",
-          "suggested_fix": "plugins/harness-creator/settings/hooks.json の hooks 配列に追加"
+          "suggested_fix": "plugins/harness-creator/hooks/hooks.json の該当イベントに登録する"
         }
       ],
       "last_run_at": "2026-05-23T12:00:01Z"

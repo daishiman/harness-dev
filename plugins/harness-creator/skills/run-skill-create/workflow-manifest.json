@@ -179,7 +179,7 @@
       "delegateSkill": null,
       "command": "python3 scripts/build-plugin-release.py --only <plugin>",
       "artifact": ["marketplaces/local/plugin-fingerprints.json"],
-      "comment": "marketplace install は version 単位の copy であり、version を据え置くと install 済み copy へ変更が届かない。新 plugin を内容 hash 対応表へ記録し、既存 plugin の内容変更には patch を採番する。検出層は build-plugin-release.py --check (CI)。install 済み copy への反映は --install。書き込みを伴う実行は Gate 2.5 承認後に限り、--only <plugin> を必須とする (SKILL.md Key Rule 6): write_version() は既存 version 行の in-place 置換で append-only ではなく、--only 無指定は _run() の only=None により全 plugin 走査となって無関係な変更済み plugin まで patch bump するため。",
+      "comment": "marketplace install は version 単位の copy であり、version を据え置くと install 済み copy へ変更が届かない。新 plugin を内容 hash 対応表へ記録し、既存 plugin の内容変更には patch を採番する。検出層は build-plugin-release.py --check (CI)。install 済み copy への反映は --install。書き込みを伴う実行は Gate 2.5 承認後に限り、--only <plugin> を必須とする。理由は SKILL.md Key Rule 6、書き換える先は scripts/build-plugin-release.py 冒頭の write-scope を正本とする。",
       "fatal_exit_codes": [1],
       "transition": {"gate": "Gate 2.5承認済みかつ--only対象のrelease記録が検証済み", "on_pass": "p0-lint", "on_fail": "abort"}
     },
@@ -227,14 +227,33 @@
       "delegateSkill": "run-plugin-package-check",
       "fatal_exit_codes": [1],
       "handoff": "eval-log/handoff-after_pkg_check.json",
-      "transition": {"gate": "条件非該当またはPKG completenessがPASS", "on_pass": "report", "on_fail": "abort"}
+      "transition": {"gate": "条件非該当またはPKG completenessがPASS", "on_pass": "antigravity-platform-package", "on_fail": "abort"}
+    },
+    {
+      "id": "antigravity-platform-package",
+      "step": "4a.7",
+      "gate": null,
+      "title": "検査済みプラグインの 3 製品向け配布を同期・検証",
+      "dependsOn": ["pkg-check"],
+      "entryHook": null,
+      "exitHook": null,
+      "condition": "利用者が --antigravity を指定した",
+      "resourceIds": ["../../references/antigravity-packaging.md"],
+      "delegateSkill": null,
+      "commands": [
+        "python3 \"${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py\" --repo-root . --plugin \"plugins/<plugin>\" --antigravity --apply",
+        "python3 \"${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py\" --repo-root . --plugin \"plugins/<plugin>\" --antigravity --check"
+      ],
+      "comment": "Gate 2 承認と適用対象の PKG 検査を通過してから同期する。check JSON の antigravity.path と native_validation を引き渡す。未指定時はこの任意フェーズを飛ばす。",
+      "fatal_exit_codes": [1, 2, 3],
+      "transition": {"gate": "指定なし、または対象プラグインの apply と check が exit 0", "on_pass": "report", "on_fail": "abort"}
     },
     {
       "id": "report",
       "step": 7,
       "gate": null,
       "title": "完了レポート",
-      "dependsOn": ["pkg-check"],
+      "dependsOn": ["antigravity-platform-package"],
       "entryHook": null,
       "exitHook": null,
       "resourceIds": [

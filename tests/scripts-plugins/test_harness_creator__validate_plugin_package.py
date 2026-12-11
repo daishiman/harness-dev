@@ -584,6 +584,34 @@ def test_pkg_004_empty_values_and_unreasoned_exemption_fail(tmp_path):
     assert any("manifest" in e for e in evid)
 
 
+def test_pkg_004_respects_prompt_and_schema_exemptions_for_their_own_fields(tmp_path):
+    p = _plugin(tmp_path)
+    _write_skill(p, "sk", (
+        "name: demo-skill\n"
+        "description: a demo\n"
+        "kind: ref\n"
+        "completeness_exempt:\n"
+        '  - "prompts: the lookup uses only the body"\n'
+        '  - "schemas: the lookup returns prose"'
+    ))
+    findings = MOD.check_pkg_004(p)
+    assert len(findings) == 1
+    assert "manifest" in findings[0]["evidence"]
+
+
+def test_pkg_004_reports_commented_empty_fields(tmp_path):
+    p = _plugin(tmp_path)
+    _write_skill(p, "sk", (
+        "name: demo-skill\n"
+        'description: "見出し # 1" # メモ\n'
+        "kind: ref\n"
+        "responsibility_refs: [prompts/R1.md]\n"
+        "schema_refs: [] # 値は空\n"
+        "manifest: # 値は空"
+    ))
+    assert len(MOD.check_pkg_004(p)) == 2
+
+
 def test_pkg_004_no_frontmatter(tmp_path):
     p = _plugin(tmp_path)
     _write_skill(p, "sk", None)
@@ -1221,6 +1249,18 @@ def test_pkg_014_feedback_skip_reason_is_explicit_runtime_exemption(tmp_path):
     )
     _write_skill(p, "assign-demo", fm)
     assert MOD.check_pkg_014(p) == []
+
+
+def test_pkg_014_nested_skip_reason_does_not_exempt_the_entire_contract(tmp_path):
+    p = _plugin(tmp_path)
+    fm = _runtime_fm(kind="assign") + (
+        "\nfeedback_contract:\n"
+        "  criteria:\n"
+        "    - id: C1\n"
+        "      skip_reason: individual criterion is not applicable"
+    )
+    _write_skill(p, "assign-demo", fm)
+    assert any("with-feedback-contract" in row["evidence"] for row in MOD.check_pkg_014(p))
 
 
 def test_pkg_014_symlinked_compatibility_skill_is_source_owned(tmp_path):

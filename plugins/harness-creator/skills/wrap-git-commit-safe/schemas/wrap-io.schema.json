@@ -12,8 +12,7 @@
       "additionalProperties": false,
       "properties": {
         "staged_files": {"type": "array", "items": {"type": "string"}},
-        "commit_message": {"type": "string"},
-        "allow_no_verify": {"type": "boolean", "default": false}
+        "commit_message": {"type": "string"}
       }
     },
     "output": {
@@ -21,9 +20,17 @@
       "required": ["status"],
       "additionalProperties": false,
       "properties": {
-        "status": {"type": "string", "enum": ["committed", "aborted-secret", "aborted-hook-bypass", "skipped"]},
+        "status": {
+          "type": "string",
+          "enum": ["committed", "aborted-secret", "aborted-hook-bypass", "aborted-unscanned-args", "aborted-scan-error", "skipped"],
+          "description": "skipped は index に変更が無く (git diff --cached --quiet が exit 0) --allow-empty も無いので commit しなかったとき"
+        },
         "commit_sha": {"type": ["string", "null"]},
-        "scan_findings": {"type": "array", "items": {"type": "object"}}
+        "scan_findings": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "pre-commit-secret-scan.py の exit 2 の stderr JSON の findings をそのまま写す (filename: / content: / forbidden flag: / unscanned arg: で始まる文字列)"
+        }
       }
     }
   }

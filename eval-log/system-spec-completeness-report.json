@@ -1,0 +1,255 @@
+{
+  "evaluator": {"name": "assign-system-spec-completeness-evaluator", "version": "0.1.0", "context": "fork"},
+  "spec_dir": "/Users/dm/orca/workspaces/harness/main-2/system-spec",
+  "verdict": "FAIL",
+  "artifact_snapshot": {"schema_version": "system-spec-artifact-snapshot/v1", "artifacts": {"system-spec/00-requirements-definition.md": "84f8938bae37d5eff5786bf57cc00e44de555ffed1a8cb3e27fcc598b6d189b6", "system-spec/auth.md": "7886f3ee26213dbee42e501aa47c15d1717c455ac7919153dc6c76e564a33131", "system-spec/backend.md": "b0772b4918f6eff3b96c319087dad4c376759bcc6d301d406fd0c8f4df6399de", "system-spec/branch-publication/README.md": "c97413428fe2f25186400ca037934841f31c3fd77319df4f97a0bbed3ee82480", "system-spec/database.md": "be93bfb013502faeae1047f71abf8efba487611daaa96694a2dffb0cd471a7da", "system-spec/fetched-references.json": "54f5f16264c11fb66be6932bae7b5bf201307b7c39c9486c59cbe57671aa41eb", "system-spec/frontend.md": "62fa472073e73a47fe09871f9f9592ab3b6d9975b05fada94afeaf3456646323", "system-spec/guide-doc-generator/README.md": "d63a58df5dc8abb929a8c51fa3759b682d27d2d710546483315f9809900526cc", "system-spec/index.md": "7514686701f27ac958ad97d98bc8b8d17a7e9db9faca19e55b02321feabf6e50", "system-spec/infrastructure.md": "591526eb3ee3cc7b63dd2bdfbe2652e287f9b74e591c5a217b7c461c6096949c", "system-spec/maintenance-ops.md": "879cdc81acf957800498409b480957fe56e71f9efd0cf935b2df3e7a92c5ed12", "system-spec/pkg007-runtime/README.md": "8f75ba0b9ef104be6e4cd03f2ab0e111f3432b8102b19055212e57335d1bd6ed", "system-spec/sdp-readiness-review/README.md": "3eb55c69263e3e7173ebd46031a7c0f18304e2b126c7420b29c2ebc25967d89d", "system-spec/security.md": "48aac68b34082d656bdb20b245a80f25843594e215fa1f88181519d26a62ef90", "system-spec/sources/feature-request.md": "35f8f958448c95c20e50a68d0f3ff697bfb6536fb3e898ea700c297b42eb272d", "system-spec/spec-state.json": "f00a73e2a7d6e74438f12f159f0dfff2ab737a97a5404aa53aa38920dba963ec", "system-spec/ubm-goal-setting/README.md": "0818bf8228b291ad4ff5860c1bde8a70e86e1307c3ea748f5b6f2b3ee4432d25", "system-spec/ui-ux.md": "787e6bbb8d4a4bbfabbddb32193c5567da20cdc74c3170ad93477b5a4bfd6f57"}},
+  "aspects": {
+    "foundation_trace": {
+      "verdict": "PASS",
+      "score": 88,
+      "auditor": "assign-system-spec-completeness-evaluator",
+      "component": "C05",
+      "summary": "U1〜U9 は全て値で確定し (appr-001/appr-002/appr-003)、effective_source_refs は全件 qa_log へ解決する。各章 frontmatter の serves_goals は配下セルの資するゴールの和集合と一致し、concrete_intents と objectives は G1〜G4 へ dangling なく接続する。O1〜O3 が G1〜G4 全部に資する一括の紐づけ (appr-003 で利用者承認済み) と、O2/S2 の『Worker 経由の導入拒否』が当面の配布 (dec-plugin-distribution=opt-c) では測れない点を low の注記に残す。",
+      "evidence": [
+        "system-spec/spec-state.json requirements_foundation (U1〜U9・effective_source_refs・approval_log appr-001/002/003)",
+        "system-spec/00-requirements-definition.md (U1〜U9 要約・O1〜O4・S1〜S3)",
+        "各章 frontmatter serves_goals と spec_cells の資するゴールの突合 (差分 0)"
+      ]
+    },
+    "decision_guidance": {
+      "verdict": "FAIL",
+      "score": 68,
+      "auditor": "assign-system-spec-completeness-evaluator",
+      "component": "C05",
+      "summary": "6 件の decision (dec-mcp-auth / dec-plugin-distribution / dec-worker-topology / dec-permission-store / dec-mcp-capabilities / dec-script-runtime) は形式要件 (2〜3 案・無料案・5 軸比較・公式出典・推奨理由・注意点・信頼度・latest_checked_at・利用者の明示選択) を全て満たし、6 件中 3 件で利用者が AI 推奨と異なる案を選んでいる。しかし dec-script-runtime は question『script を Cloudflare の Worker でどう動かすか』と採択 opt-b の目的適合『G1: Worker 1 つで全 script を動かせる』のまま confirmed で、その後に確定した qa-rh-heavy-script (原則、手元の PC で実行)・qa-ri-local-exec (同梱の手元 server)・qa-ri-mobile-claude (Worker は認可・配布・管理 UI・prompts/resources だけ) と矛盾する。確定済み decision の goal fit が現在の確定要件に対して成り立たないため FAIL とする。",
+      "evidence": [
+        "system-spec/spec-state.json decisions[id=dec-script-runtime] (user_decision.confirmed_at 2026-11-24T14:52:21Z・note の根拠は qa-rc2/rc3/rd のみ)",
+        "system-spec/00-requirements-definition.md:338 (dec-script-runtime の意思決定表)",
+        "system-spec/infrastructure.md:141 (qa-rh-heavy-script の答『原則、手元のpcで実行するに変更しておいて』)",
+        "system-spec/infrastructure.md:263 (qa-ri-mobile-claude a『Worker は認可・配布・管理 UI・prompts/resources だけ』)"
+      ]
+    },
+    "matrix_coverage": {
+      "verdict": "PASS",
+      "score": 95,
+      "auditor": "system-spec-matrix-auditor",
+      "component": "C07",
+      "summary": "C07 (独立 fork) は 8 カテゴリ×6 プラットフォームの 48/48 セルが確定、dangling qa_ref 0、category_aggregate 整合で PASS。G-matrix (--require-complete) も exit 0。C06 sub-input は derive_hearing_verdict (--hearing eval-log/hearing-audit.json --state spec-state.json) で PASS (blocking 0)。注記 3 件 (low) と閉じた検出 1 件 (qa-rg2-threat-model→qa-rl-threat-list) を findings に残す。",
+      "evidence": [
+        "audit_delegations[matrix_coverage/primary] C07 PASS",
+        "audit_delegations[matrix_coverage/sub_input] C06 PASS・derive_hearing_verdict=PASS (blocking=[], errors=[])",
+        "gate_results G-matrix exit_code 0"
+      ]
+    },
+    "design_knowledge_reflection": {
+      "verdict": "FAIL",
+      "score": 55,
+      "auditor": "assign-system-spec-completeness-evaluator",
+      "component": "C05",
+      "summary": "機械層: G-knowledge-graph の 4 profile は全て exit 0。全章に deep knowledge card と『確定判断ごとの原則採否』があり、unrecorded は 0。legacy_backfill 9 件を抽出照合した結果 (auth 1・ui-ux 3) は回答と整合する。意味層では C14 位相順の破れが残る。topo_order (clean-code→ddd→design-patterns→clean-architecture→api-design-patterns→secure-by-design→…→cloud-architecture-patterns) に対し、dec-mcp-capabilities (api-design-patterns・secure-by-design を参照、2026-11-24T14:05:19Z) と dec-script-runtime (cloud-architecture-patterns ほかを参照、2026-11-24T14:52:21Z) は、ドメインモデルの確定 (qa-rg2-domain-model、2026-11-24T23:05:49Z) より前に確定している。Round M/M2 は同種の 4 件 (mcp-auth / worker-topology / permission-store / plugin-distribution) だけをドメインモデル起点で問い直し、この 2 件は問い直していない。dec-script-runtime は、その結果として後続の確定と矛盾したまま 9 章の『本章に効く確定意思決定』へ展開されている (high)。さらに infrastructure.md の『本章での適用』は qa-rh-heavy-script を『10ms に収まらない重い script だけ手元』に狭めて解釈しており、利用者の回答『原則、手元』とも qa-ri-mobile-claude a とも食い違う (medium)。",
+      "evidence": [
+        "validate-knowledge-graph.py --profile knowledge --order の topo_order と depends_on (api-design-patterns/secure-by-design/cloud-architecture-patterns → clean-architecture → ddd)",
+        "system-spec/spec-state.json reopen_log (Round M: 『R5 の3件の技術の決定…ドメインモデルの確定より先に行われ、設計知識の順序が逆になっていた』)",
+        "system-spec/{auth.md:559,backend.md:688,database.md:538,frontend.md:514,infrastructure.md:574,maintenance-ops.md:602,security.md:738,ui-ux.md:466} (dec-script-runtime『G1: Worker 1 つで全 script を動かせる』)",
+        "system-spec/infrastructure.md:584, :711 (『10ms に収まらない重い script は、手元の PC で実行する (qa-rh-heavy-script)』)",
+        "gate_results G-knowledge-graph exit_code 0 (4 subgates)"
+      ]
+    },
+    "doc_freshness": {
+      "verdict": "PASS",
+      "score": 90,
+      "auditor": "system-spec-doc-freshness-auditor",
+      "component": "C08",
+      "summary": "C08 (独立 fork) は 30/30 件の出典で、欠落 0・非公式 host 0・stale 0 と判定した (PASS)。version を持つ 11 件は現行の版と一致し、G-source-citation も exit 0。last_updated だけを持つ 16 件は 2026-11-24/25 に確認済みで、取得証跡の digest も一致する。ただし公式サイトでの独立の再照合はしていない (low)。C08 の要約の件数 (鮮度未確認 20) は列挙 16 件と食い違う (info)。C08 が未確認として残した MCP の版は、C05 が公式の versioning ページで現行 2026-07-28 と記録の一致を確かめた。",
+      "evidence": [
+        "audit_delegations[doc_freshness/primary] C08 PASS",
+        "gate_results G-source-citation exit_code 0",
+        "system-spec/fetched-references.json (30 件・version 付き 11 件・last_updated のみ 16 件)"
+      ]
+    },
+    "prompt_quality": {
+      "verdict": "PASS",
+      "score": 88,
+      "auditor": "assign-system-spec-completeness-evaluator",
+      "component": "C05",
+      "summary": "機械層: prompt-creator の validate-prompt.py と verify-completeness.py が 18 prompt・3 agent の全件で OK。意味層で R5-decision-guide と R2-render を抽出照合した。L5 に成果状態 (5.2 達成ゴール)・原子的な停止条件 (5.3)・動的実行 (5.4『固定手順を持たない』) があり、L7 の提示順は L5 の達成ゴールと L1 の目的へ遡れる。C14 の位相順消費は R5 の Layer 2 の方針文にしか無く、L5.3 の停止条件にも『後続の確定で前提が変わった decision の reopen』にも原子化されていない。この点を、今回の high の再発要因として low で記録する。",
+      "evidence": [
+        "plugins/system-spec-harness/skills/run-system-spec-elicit/prompts/R5-decision-guide.md:30 (C14 は Layer 2 の方針文)",
+        "plugins/system-spec-harness/skills/run-system-spec-elicit/prompts/R5-decision-guide.md:74-95 (L5.3 完了チェックリストに位相順の項目なし)",
+        "plugins/system-spec-harness/skills/run-system-spec-compile/prompts/R2-render.md (L5.2/5.3/5.4・L7 を確認)"
+      ]
+    }
+  },
+  "audit_delegations": [
+    {
+      "aspect": "matrix_coverage",
+      "role": "primary",
+      "auditor": "system-spec-matrix-auditor",
+      "component": "C07",
+      "dispatch": {"tool": "Agent", "subagent_type": "system-spec-matrix-auditor", "session_id": "9f214825-5256-4b13-8eae-e7be34a70a6e", "tool_use_id": "toolu_018CrjYcrYsHGtHUCDjYE5S9", "response_sha256": "206dc82d0bb1fce0f0dc726f9f94cd0a1aa8622a5abb04b13b1c8e10317b05a8"},
+      "verdict": "PASS",
+      "evidence": [
+        "AUDIT_DISPATCH c05r5-c07-matrix-20261125T1019-5172ab3e",
+        "fork 台帳 eval-log/system-spec-harness/audit-fork-ledger.jsonl の dispatch 行 (schema 1.2) と completion 行 (schema 1.3, verdict_state=resolved)",
+        "48/48 セル確定・dangling qa_ref 0・aggregate 整合"
+      ]
+    },
+    {
+      "aspect": "matrix_coverage",
+      "role": "sub_input",
+      "auditor": "system-spec-hearing-auditor",
+      "component": "C06",
+      "dispatch": {"tool": "Agent", "subagent_type": "system-spec-hearing-auditor", "session_id": "9f214825-5256-4b13-8eae-e7be34a70a6e", "tool_use_id": "toolu_01A5SyWJYJyUZsxp3kRcZAap", "response_sha256": "548039293f551e536c599306f0abbf7bffc5a06db29e65451dbb300f31e112fc"},
+      "verdict": "PASS",
+      "evidence": [
+        "AUDIT_DISPATCH c05r5-c06-hearing-20261125T1019-58bac3af",
+        "C06 出力を無改変で保存: /Users/dm/orca/workspaces/harness/main-2/eval-log/hearing-audit.json",
+        "derive_hearing_verdict=PASS (blocking 0・notes 3・closed 1)"
+      ]
+    },
+    {
+      "aspect": "doc_freshness",
+      "role": "primary",
+      "auditor": "system-spec-doc-freshness-auditor",
+      "component": "C08",
+      "dispatch": {"tool": "Agent", "subagent_type": "system-spec-doc-freshness-auditor", "session_id": "9f214825-5256-4b13-8eae-e7be34a70a6e", "tool_use_id": "toolu_01PoA5Hi7ozFJZnw4UbrKHDk", "response_sha256": "8087d53354069a136146786069ceda5f99ad9309998c050ea50b643736a45144"},
+      "verdict": "PASS",
+      "evidence": [
+        "AUDIT_DISPATCH c05r5-c08-freshness-20261125T1019-8f09d1dc",
+        "30/30 件・欠落 0・非公式 host 0・stale 0、C13 exit 0"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "severity": "high",
+      "bucket": "design_knowledge_reflection",
+      "observation": "C14 位相順の破れ (dec-script-runtime)。cloud-architecture-patterns は topo_order で clean-architecture→ddd の下位にある。これを参照する dec-script-runtime が、ドメインモデルの確定 (qa-rg2-domain-model, 2026-11-24T23:05:49Z) より前の 2026-11-24T14:52:21Z に確定し、Round M/M2 の問い直しの対象からも外れている。その後、ドメインモデル確定後の Round H/I で、qa-rh-heavy-script『原則、手元のpcで実行する』・qa-ri-local-exec a (同梱の手元 server が STDIO で実行)・qa-ri-mobile-claude a (Worker は認可・配布・管理 UI・prompts/resources だけで Worker の CPU を使わない) が確定した。それでも decision の question は『Worker でどう動かすか』のままで、採択文も『MCP 本体の Worker 1 つで JavaScript とともに動かす / G1: Worker 1 つで全 script を動かせる』のまま 9 章へ展開されている。下流の plan がこの記述を読むと、Worker で全 script を実行する誤った設計を引き継ぐ。",
+      "suggested_fix": "elicit で dec-script-runtime を reopen する。ドメインモデル (E1〜E14) と Round H/I の確定を起点に、中立な問で問い直す。TS 統一 (qa-rc2-script-language・qa-ri-python-ts a) は維持しつつ、question・options・採択・目的適合を『原則手元実行、Worker は認可・配布・管理 UI・prompts/resources』に合わせて再確定し、compile で 9 章を再生成する。",
+      "evidence": [
+        "system-spec/spec-state.json decisions[id=dec-script-runtime].user_decision.confirmed_at=2026-11-24T14:52:21Z / knowledge_refs に cloud-architecture-patterns",
+        "system-spec/spec-state.json qa_log qa-rg2-domain-model answered 2026-11-24T23:05:49Z / qa-rh-heavy-script 23:37:06Z / qa-ri-local-exec・qa-ri-mobile-claude・qa-ri-python-ts 23:49:17Z",
+        "system-spec/spec-state.json reopen_log (Round M の reopen は qa-r5-* の 3 件と qa-r5-plugin-distribution に限られる)",
+        "system-spec/infrastructure.md:572-574, backend.md:686-688 ほか 7 章の同一記述"
+      ]
+    },
+    {
+      "severity": "medium",
+      "bucket": "design_knowledge_reflection",
+      "observation": "C14 位相順の破れ (dec-mcp-capabilities)。参照する api-design-patterns・secure-by-design は clean-architecture→ddd の下位にある。それなのに dec-mcp-capabilities は 2026-11-24T14:05:19Z、つまりドメインモデルの確定より前に確定し、Round M/M2 で問い直されていない。採択 (tools に加えて prompts/resources) は後続の qa-ri-mobile-claude・qa-rj-codex-content・qa-re-mcp-output と矛盾しない。ただし、MCP の契約 (tools/prompts/resources の切り方) をドメインモデル E1〜E14 から導いた記録が無い。",
+      "suggested_fix": "elicit で dec-mcp-capabilities を、ドメインモデルを起点に中立な問で問い直す。または、採択を維持することとドメインモデルとの整合 (E1〜E14 のどのエンティティを tools/prompts/resources に写すか) を利用者に確認し、qa_log に記録する。",
+      "evidence": [
+        "system-spec/spec-state.json decisions[id=dec-mcp-capabilities].user_decision.confirmed_at=2026-11-24T14:05:19Z / knowledge_refs api-design-patterns・secure-by-design",
+        "system-spec/backend.md:683-685 (本章に効く確定意思決定)"
+      ]
+    },
+    {
+      "severity": "medium",
+      "bucket": "design_knowledge_reflection",
+      "observation": "infrastructure.md の『本章での適用』と、qa-rh-heavy-script の章固有の根拠は、利用者の回答を狭めて解釈している。回答は『原則、手元のpcで実行するに変更しておいて』(全 script が原則手元) で、qa-ri-mobile-claude a も Worker の CPU を使わないことを確定した。にもかかわらず章は『10ms に収まらない重い script は、手元の PC で実行する』と書き、重い処理だけを手元へ出す設計として原則を適用している。",
+      "suggested_fix": "set-qa-design-applications で qa-rh-heavy-script の章固有の根拠を『原則手元実行 (qa-rh-heavy-script)、Worker は認可・配布・管理 UI・prompts/resources だけ (qa-ri-mobile-claude a)』に直し、compile で infrastructure.md を再生成する。",
+      "evidence": [
+        "system-spec/infrastructure.md:584 (本章での適用)",
+        "system-spec/infrastructure.md:711 (章固有の根拠)",
+        "system-spec/infrastructure.md:141 (qa-rh-heavy-script の答)"
+      ]
+    },
+    {
+      "severity": "medium",
+      "bucket": "decision_guidance",
+      "observation": "dec-script-runtime の decision record (question・options・recommendation・goal fit) は、全案が『Worker で script を動かす』前提で比較されている。後続の確定 (手元実行の原則) で比較の前提が崩れたのに、confirmed のまま再評価されていない。user_decision.note の根拠も qa-rc2/rc3/rd だけで、qa-rh-heavy-script・qa-ri-local-exec・qa-ri-python-ts を参照していない。",
+      "suggested_fix": "dec-script-runtime を reopen し、手元実行を前提とした比較 (TS 統一・手元 runtime・Worker 側の責務) に組み直す。user_decision.note に Round H/I の確定を根拠として記す。",
+      "evidence": [
+        "system-spec/spec-state.json decisions[id=dec-script-runtime].user_decision.note",
+        "system-spec/00-requirements-definition.md:338"
+      ]
+    },
+    {
+      "severity": "low",
+      "bucket": "decision_guidance",
+      "observation": "dec-plugin-distribution は opt-c (GitHub の public repository による一時的な公開配布) を採った。しかし、制限付きの配布へ移る時期・方式・きっかけは未決で、recommendation.caveats にしか書かれていない。",
+      "suggested_fix": "移行のきっかけ (例: 利用者数・機密プラグインの追加) と移行先 (qa-rk-archive-store の static assets 配布) を、To-Be/Delta か後続の論点として明示する。",
+      "evidence": ["system-spec/spec-state.json decisions[id=dec-plugin-distribution]", "system-spec/backend.md:674-676"]
+    },
+    {
+      "severity": "info",
+      "bucket": "decision_guidance",
+      "observation": "6 件の decision は全て、2〜3 案・全案が無料枠・5 軸の comparison_basis・caveats・confidence・latest_checked_at・公式出典を持つ (65 件中 62 件が fetched-references の host、残りも公式 host)。6 件中 3 件で、利用者は AI 推奨と異なる案を明示的に選んでいる。",
+      "evidence": ["system-spec/spec-state.json decisions[]"]
+    },
+    {
+      "severity": "low",
+      "bucket": "foundation_trace",
+      "observation": "O1〜O3 の serves は、いずれも G1〜G4 の全部になっている (qa-rm-o1/o2/o3-serves)。利用者が承認した (appr-003) ものの、どの目標がどのゴールの達成を測るかの識別力は弱い。",
+      "suggested_fix": "次の foundation 改訂で、各目標が主に測るゴールを 1〜2 件に絞れるかを利用者に確かめる。",
+      "evidence": ["system-spec/spec-state.json qa_log qa-rm-o1-serves / qa-rm-o2-serves / qa-rm-o3-serves", "system-spec/00-requirements-definition.md (O1〜O4)"]
+    },
+    {
+      "severity": "low",
+      "bucket": "foundation_trace",
+      "observation": "O2/S2 の『Worker 経由のプラグイン導入を成功させない』は、当面の配布 (dec-plugin-distribution=opt-c、public repository) では Worker 経由の導入経路が無いため、拒否テストで測れない。章では一貫して『当面満たさない』と書いており、scope.out も public repository からの導入制限を除外しているため、矛盾ではない。",
+      "suggested_fix": "制限付きの配布へ移るまで、O2 の測り方を MCP 接続の拒否だけに限ることを明記するか、移行時に測り始める条件を書く。",
+      "evidence": ["system-spec/backend.md:675-676", "system-spec/infrastructure.md (To-Be O2)"]
+    },
+    {
+      "severity": "low",
+      "bucket": "matrix_coverage",
+      "observation": "C06 の注記 (leading-question, N4): qa-rg2-domain-model は、E1〜E14 のエンティティと関係の案に『MCP 呼出し時の3点の確認』を含めて 1 問で確定しており、独立した論点を束ねた疑いがある。a/b に利点と不利な点があり、保留と Other の道もある。backend×6 の主たる qa_ref。",
+      "evidence": ["/Users/dm/orca/workspaces/harness/main-2/eval-log/hearing-audit.json"]
+    },
+    {
+      "severity": "low",
+      "bucket": "matrix_coverage",
+      "observation": "C06 の注記 (leading-question, N2): qa-rc-ops-detection の選択肢 b (失敗を自動で通知) だけ不利な点の記載が弱く、対称性に欠ける。保留と Other の道はあり、答えを左右したとは読めない。maintenance-ops×6 の主たる qa_ref。",
+      "evidence": ["/Users/dm/orca/workspaces/harness/main-2/eval-log/hearing-audit.json"]
+    },
+    {
+      "severity": "low",
+      "bucket": "matrix_coverage",
+      "observation": "C06 の注記 (foundation-trace): U9 の effective_source_refs は qa-foundation-u9 (feature-request.md §1) だけである。concrete_intents I2〜I7 は §2〜§9 に由来し、利用者確認も済んでいるが、U ごとの source-index は §1 だけになっている。",
+      "evidence": ["/Users/dm/orca/workspaces/harness/main-2/eval-log/hearing-audit.json"]
+    },
+    {
+      "severity": "info",
+      "bucket": "matrix_coverage",
+      "observation": "閉じた検出 (置き換え先: qa-rl-threat-list)。qa-rg2-threat-model (N4 の束ね) は Round L の 8 問で中立に問い直され、supersession_valid=true、active consumer 0 件になっている。",
+      "evidence": ["/Users/dm/orca/workspaces/harness/main-2/eval-log/hearing-audit.json", "system-spec/spec-state.json reopen_log (security×6, Round L)"]
+    },
+    {
+      "severity": "low",
+      "bucket": "doc_freshness",
+      "observation": "last_updated だけを持つ 16 件は、2026-11-24/25 の確認時刻と取得証跡の digest 一致 (C13) で裏付けられている。ただし公式サイトで独立に版を再照合していない。",
+      "suggested_fix": "次の doc-fetch で、16 件の last_updated を公式ページの表示と突き合わせて記録する。",
+      "evidence": ["system-spec/fetched-references.json"]
+    },
+    {
+      "severity": "info",
+      "bucket": "doc_freshness",
+      "observation": "C08 の要約にある『鮮度未確認 20 (19+1)』は、列挙した 16 件と食い違う (正しくは last_updated だけの 16 件に、未確認だった MCP の版 1 件を足した 17 件)。判定 (PASS) には影響しない。",
+      "evidence": ["audit_delegations[doc_freshness/primary]"]
+    },
+    {
+      "severity": "info",
+      "bucket": "doc_freshness",
+      "observation": "C08 が未確認とした MCP の protocol version は、C05 が公式 versioning ページで現行 2026-07-28 であり、記録と一致することを確かめた。",
+      "evidence": ["https://modelcontextprotocol.io/specification/versioning"]
+    },
+    {
+      "severity": "low",
+      "bucket": "prompt_quality",
+      "observation": "R5-decision-guide では、C14 の位相順消費が Layer 2 の方針文 (line 30) にしか無い。L5.3 の完了チェックリストには『上位概念 (ドメインモデル) の確定後に下位技術を確定する』も『後続の確定で前提が崩れた decision を reopen する』も原子的な停止条件として無いため、今回の high (dec-script-runtime) と medium (dec-mcp-capabilities) を防げなかった。",
+      "suggested_fix": "R5-decision-guide の L5.3 に、knowledge_refs の depends_on 先 (例: ddd→domain-model) が確定済みであること、および後続 qa が前提を変えた decision の reopen 判定を、停止条件として追加する。",
+      "evidence": ["plugins/system-spec-harness/skills/run-system-spec-elicit/prompts/R5-decision-guide.md:30", "plugins/system-spec-harness/skills/run-system-spec-elicit/prompts/R5-decision-guide.md:74-95"]
+    }
+  ],
+  "gaps": [
+    "[elicit→compile] dec-script-runtime を reopen し、ドメインモデル (qa-rg2-domain-model) と Round H/I の確定 (qa-rh-heavy-script・qa-ri-local-exec・qa-ri-mobile-claude・qa-ri-python-ts) を起点に中立な問で問い直す。question・options・採択・目的適合を『原則手元実行・TS 統一・Worker は認可/配布/管理 UI/prompts・resources』に合わせて再確定し、9 章の『本章に効く確定意思決定』を再生成する (C14 位相順・high)。",
+    "[elicit] dec-mcp-capabilities をドメインモデル (E1〜E14) を起点に問い直す。または、採択の維持とエンティティとの対応を利用者に確認して qa_log に記録する (C14 位相順・medium)。",
+    "[compile] infrastructure.md の『本章での適用』と qa-rh-heavy-script の章固有の根拠 (line 584・711) を、利用者の回答『原則、手元の PC で実行』と qa-ri-mobile-claude a に合わせて直す (medium)。"
+  ],
+  "gate_results": [
+    {"id": "G-matrix", "name": "validate-coverage-matrix", "conditions": ["matrix_coverage"], "command": ["/Users/dm/miniconda3/bin/python3", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/scripts/validate-coverage-matrix.py", "--matrix", "/Users/dm/orca/workspaces/harness/main-2/system-spec/spec-state.json", "--require-complete"], "exit_code": 0, "stdout": "OK: 収集マトリクス網羅性 (final(未収集0)) を満たす", "stderr": ""},
+    {"id": "G-source-citation", "name": "validate-source-citation", "conditions": ["doc_freshness"], "command": ["/Users/dm/miniconda3/bin/python3", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/scripts/validate-source-citation.py", "--targets", "/Users/dm/orca/workspaces/harness/main-2/system-spec/spec-state.json", "--references", "/Users/dm/orca/workspaces/harness/main-2/system-spec/fetched-references.json", "--state", "/Users/dm/orca/workspaces/harness/main-2/system-spec/spec-state.json", "--repo-root", "/Users/dm/orca/workspaces/harness/main-2"], "exit_code": 0, "stdout": "OK: 出典記録が全件対応・必須フィールド・公式 host・時刻・取得証跡の一致を満たす", "stderr": ""},
+    {"id": "G-knowledge-graph", "name": "validate-knowledge-graph", "conditions": ["design_knowledge_reflection", "matrix_coverage"], "exit_code": 0, "subgates": [{"profile": "knowledge", "command": ["/Users/dm/miniconda3/bin/python3", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/scripts/validate-knowledge-graph.py", "--profile", "knowledge", "--input", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/skills/ref-system-design-knowledge/references/knowledge-catalog.json"], "exit_code": 0, "stderr": ""}, {"profile": "doctrine", "command": ["/Users/dm/miniconda3/bin/python3", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/scripts/validate-knowledge-graph.py", "--profile", "doctrine", "--input", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/skills/ref-system-design-knowledge/references/doctrine-anchor-registry.json"], "exit_code": 0, "stderr": ""}, {"profile": "required-info", "command": ["/Users/dm/miniconda3/bin/python3", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/scripts/validate-knowledge-graph.py", "--profile", "required-info", "--input", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/skills/run-system-spec-elicit/references/required-info-catalog.json"], "exit_code": 0, "stderr": ""}, {"profile": "cross", "command": ["/Users/dm/miniconda3/bin/python3", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/scripts/validate-knowledge-graph.py", "--profile", "cross", "--taxonomy", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/skills/ref-system-design-knowledge/references/system-category-taxonomy.json", "--doctrine", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/skills/ref-system-design-knowledge/references/doctrine-anchor-registry.json", "--required-info", "/Users/dm/dev/dev/個人開発/harness/plugins/system-spec-harness/skills/run-system-spec-elicit/references/required-info-catalog.json"], "exit_code": 0, "stderr": ""}]}
+  ]
+}

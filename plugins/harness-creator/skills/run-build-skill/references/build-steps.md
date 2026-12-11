@@ -67,13 +67,16 @@ python3 "$SKILL_DIR/scripts/render-frontmatter.py" \
 
 ## Phase E: lint
 
+実行する lint の一覧は SKILL.md の Step 4 の bash ブロックだけを正本にする (`$PLUGIN_ROOT/references/lint-matrix.json` の build-preflight 射影で、`lint-matrix-sync.py` が集合の乖離を CI で検出する)。ここには写さない。
+
+Step 4 の lint が全て exit 0 なら trace の `reproducibility_gates.lint` を PASS にし、検査した skill ディレクトリ全体の digest を `lint_target_sha256` に、`validate-build-plan --check` が読んだ brief ファイルの sha256 を `lint_brief_sha256` に書く。lint-skill-tree や `validate-build-plan --check` は SKILL.md 以外のファイルも見るので、digest も SKILL.md だけでなくディレクトリ全体を覆う (`__pycache__` と `.DS_Store` は除く)。brief 無しのフラグ明示 build では `validate-build-plan --check` を呼ばないので、`lint_brief_sha256` も書かない。
+
 ```bash
-GOV_LINT_DIR="$(python3 "$PLUGIN_ROOT/scripts/extract-plugin-root.py" skill-governance-lint)" || exit $?
-python3 "$GOV_LINT_DIR/scripts/lint-skill-name.py" "$ROOT/SKILL.md"
-python3 "$GOV_LINT_DIR/scripts/lint-skill-tree.py" "$ROOT"
-python3 "$GOV_LINT_DIR/scripts/validate-frontmatter.py" "$ROOT/SKILL.md"
-python3 "$SKILL_DIR/scripts/validate-build-trace.py" eval-log/skill-build-trace.json
+python3 -c 'import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from feedback_contract_ssot import directory_content_sha256; print(directory_content_sha256(Path(sys.argv[2])))' "$PLUGIN_ROOT/scripts" "$OUT_BASE/$SKILL_NAME"  # lint_target_sha256
+python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' eval-log/skill-brief.json  # lint_brief_sha256
 ```
+
+create の p0-lint は、同じコマンドで出した今の digest がこの値と一致するときだけ lint 結果を使い回す。Step 4 の後に prompts や assets を足すなど、SKILL.md 以外だけを変えた場合も一致しなくなり、create 側で lint をやり直す。Step 12 の derive は、2 つの値と build_mode がすべて今と一致する unit だけ `validate-build-plan` をその場で 1 回走らせ、exit 0 なら build-conformance の receipt にする (どちらかが無いか違えば、Step 12 で validate-build-plan がいつもどおり走る)。
 
 ## Phase F: 評価
 
@@ -363,16 +366,20 @@ Skill(run-build-skill) skill_name=run-my-skill kind=run mode=create with_subagen
 Step7 (`--with-subagent` 指定時のみ実行):
 
 ```bash
+# $TARGET_PLUGIN_DIR は対象 plugin の root (例: plugins/<plugin>)。script の既定値 .claude/agents/ は使わない
 python3 "$SKILL_DIR/scripts/build-subagent.py" \
   --skill-name "$SKILL_NAME" \
   --skill-md "$OUT_BASE/$SKILL_NAME/SKILL.md" \
-  --output-dir ".claude/agents/" \
+  --output-dir "$TARGET_PLUGIN_DIR/agents/" \
   --model "${MODEL:-opus}"
-  # 任意: --isolation fork|worktree|inherit (省略時 assign-* は fork / 他は inherit)
+  # 任意: --context-isolation fork|inherit (省略時 assign-* は fork / 他は inherit)
+  # 任意: --worktree (Claude Code 公式の isolation: worktree を足す。一時的な git worktree で動かす)
   # 任意: --tools-inherit (tools を省いて全ツール継承。advisor とは組み合わせられず exit 2)
 ```
 
-生成される `.claude/agents/<skill-name>-subagent.md` の frontmatter (CapabilityManifest `kindAgent` 準拠。tools 宣言の規則は `agent-template.md`「tools 宣言」):
+`.claude/agents/` への反映は SKILL.md「配置先」の C01 (`sync-native-surfaces.py` の `--apply` → `--check`) だけが行う。
+
+生成される `<対象 plugin>/agents/<skill-name>-subagent.md` の frontmatter (CapabilityManifest `kindAgent` 準拠。tools 宣言の規則は `agent-template.md`「tools 宣言」):
 ```yaml
 ---
 name: <skill-name>-subagent
@@ -382,7 +389,8 @@ version: <SKILL.md の version。無ければ省略し lint が欠落を報告>
 owner: <SKILL.md の owner。無ければ省略し lint が欠落を報告>
 tools: <allowed-tools からカンマ区切りで自動抽出。無ければ Read>  # --tools-inherit 指定時だけ tools を省き tools-inherit: true
 model: opus  # PF-F3-001: デフォルト opus
-isolation: <--isolation。省略時 assign-* は fork / 他は inherit>
+context_isolation: <--context-isolation。省略時 assign-* は fork / 他は inherit>
+isolation: worktree  # --worktree 指定時だけ
 ---
 ```
 

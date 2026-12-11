@@ -100,15 +100,19 @@ capabilities:
   # === Native surface orchestration (kind=script) ===
   - { kind: script, ref: scripts/check-native-surface-parity.py, tier: core }
   - { kind: script, ref: scripts/sync-codex-project-settings.py, tier: core }
-  # Codex は plugin_hooks が removed で plugin 配下 hooks.json を読まない。この 2 本が
-  # Codex 側の唯一の hook 配達経路 (registry 生成 + 単一 entry point の dispatch)。
+  # Codex は plugin の hooks も読む (.codex-plugin/plugin.json の hooks)。この 2 本は、Codex で
+  # plugin を有効にしていない repo 利用者へ hook を配る project 層の経路 (registry 生成 + 単一
+  # entry point の dispatch)。有効にしている plugin の hook は router が実行時に飛ばし、二重に動かさない。
+  # build-hook-registry.py は Codex の manifest が指す hooks/codex-hooks.json も同じ関数で作る。
   - { kind: script, ref: scripts/build-hook-registry.py, tier: core }
   - { kind: script, ref: scripts/hook-router.py, tier: core }
   - { kind: script, ref: scripts/sync-plugin-platforms.py, tier: core }
+  - { kind: script, ref: scripts/build-antigravity-plugin.py, tier: core }
   - { kind: script, ref: scripts/install-codex-plugin.py, tier: core }
   - { kind: script, ref: scripts/validate-mcp-route.py, tier: core }
   - { kind: script, ref: scripts/sync-native-surfaces.py,        tier: core }
   - { kind: script, ref: scripts/lint-skill-runtime-profiles.py, tier: core }
+  - { kind: script, ref: scripts/sync-codex-agents.py, tier: core }
   - { kind: script, ref: scripts/record-task-graph-knowledge.py, tier: core }
   - { kind: script, ref: skills/run-build-skill/scripts/build-external-intelligence.py, tier: core }
   - { kind: script, ref: skills/run-build-skill/scripts/build-external-intelligence-runtime.py, tier: core }
@@ -177,6 +181,7 @@ dependencies:
   - { from: skills/run-build-skill/scripts/auto-record-lesson.py, to: skills/run-build-skill/scripts/build-external-intelligence.py, type: calls }
   - { from: scripts/sync-native-surfaces.py, to: scripts/sync-codex-project-settings.py, type: calls }
   - { from: skills/run-codex-plugin-package, to: scripts/sync-plugin-platforms.py, type: calls }
+  - { from: scripts/sync-plugin-platforms.py, to: scripts/build-antigravity-plugin.py, type: calls }
   - { from: skills/run-codex-plugin-install, to: scripts/install-codex-plugin.py, type: calls }
   - { from: scripts/sync-native-surfaces.py, to: scripts/check-native-surface-parity.py, type: calls }
 

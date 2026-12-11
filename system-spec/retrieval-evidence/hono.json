@@ -1,0 +1,54 @@
+{
+  "target_id": "hono",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://api.github.com/repos/honojs/hono/releases/latest",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T03:31:31Z",
+      "purpose": "鮮度再照合 (C05 doc_freshness 所見: v4.13.21 は最新でない)",
+      "points": [
+        "tag_name: v4.13.22",
+        "published_at: 2026-11-25T00:07:00Z",
+        "html_url: https://github.com/honojs/hono/releases/tag/v4.13.22"
+      ]
+    },
+    {
+      "url": "https://github.com/honojs/hono/releases/tag/v4.13.22",
+      "retrieved_at": "2026-11-25T03:31:59Z",
+      "purpose": "v4.13.22 の変更点",
+      "points": [
+        "hardening のための release で、ページは更新を推奨している",
+        "basic-auth: `username` か `password` が文字列でないとエラーを投げる。環境変数を渡すときは値が設定されているか確かめるよう案内している",
+        "mount: build 済みの出力にも不正な path を防ぐガードが残るよう修正",
+        "sse: `retry` の値が改行を含むと拒否する",
+        "utils/body: `parseBody()` が `constructor.prototype` を含むキーを飛ばす",
+        "streaming: 同期の `onError` callback を受け付ける",
+        "utils/mime と jsx の修正を含む。各変更の影響範囲の詳細はページに記載が無い"
+      ]
+    },
+    {
+      "url": "https://hono.dev/docs/getting-started/cloudflare-workers",
+      "retrieved_at": "2026-11-24T13:15:13Z",
+      "points": [
+        "逐語: \"Start your project with \"create-hono\" command.\" 例: `npm create hono@latest my-app`。デプロイは `npm run deploy`",
+        "逐語: \"It will have the types if you pass the \"_type definition_\" for the bindings to the `Hono` as generics.\"",
+        "逐語: \"You can access them in `c.env`.\"",
+        "静的アセットは `wrangler.jsonc` に `\"assets\": { \"directory\": \"public\" }` を書く",
+        "逐語: \"For testing, we recommend using `@cloudflare/vitest-plugin`.\" テストは `app.request('http://localhost/')` で行う"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/honojs/hono/releases/latest",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T13:14:44Z",
+      "points": [
+        "tag_name: v4.13.21",
+        "published_at: 2026-11-23T09:59:17Z",
+        "html_url: https://github.com/honojs/hono/releases/tag/v4.13.21"
+      ]
+    }
+  ],
+  "official_basis": "hono.dev と github.com/honojs は Hono project の公式",
+  "version_basis": "文書ページに版表記が無いため、2026-11-25T03:31:31Z 時点の最新 release v4.13.22 を version とする"
+}

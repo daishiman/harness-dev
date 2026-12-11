@@ -7,6 +7,8 @@ codex_hook_of にあり、この script は registry の形 (entry の id・prod
      tmp の hooks.json にして流し、Codex の router が実行する handler と codex_unreachable が表と同じになる
   2. repo の hooks.json のどの handler も、Codex に届くか codex_unreachable に出るか (黙って落ちない)
   3. registry に足す形と、読めない入力で止まること
+  4. native-surfaces.toml の codex_matcher が registry と hooks/codex-hooks.json の両方に同じ規則で効くこと、
+     .codex/hooks.json の router の command と timeout
 services/plugin-mcp が無い repo では表の試験を skip する。
 """
 from __future__ import annotations
@@ -164,7 +166,7 @@ def test_codex_timeout_entry_keeps_the_claude_timeout(tmp_path: Path) -> None:
 def test_matcher_tokens_are_trimmed_and_aliases_kept(tmp_path: Path) -> None:
     repo, _ = _repo(tmp_path, [{"event": "PreToolUse", "matcher": " Bash | Edit ", "command": "guard"}])
     (entry,), unreachable = mod.collect_entries(repo)
-    assert entry["matcher"]["codex"] == "shell_command|exec_command|Bash|apply_patch|Edit"
+    assert entry["matcher"]["codex"] == "Bash|apply_patch|Edit"
     assert unreachable == []
 
 
@@ -215,4 +217,152 @@ def test_apply_then_check_is_in_sync(tmp_path: Path) -> None:
     assert mod.main(["--repo-root", str(repo), "--apply"]) == 0
     assert mod.main(["--repo-root", str(repo), "--check"]) == 0
     hooks = json.loads((repo / mod.CODEX_HOOKS_REL).read_text(encoding="utf-8"))["hooks"]
-    assert hooks["PreToolUse"][0]["matcher"] == "Bash|exec_command|shell_command"
+    assert hooks["PreToolUse"][0]["matcher"] == "Bash"
+
+
+# --- 4. codex_matcher・hooks/codex-hooks.json・router の handler ------------------------
+
+OBSERVE = 'python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/observe.py"'
+
+
+def _surfaces(repo: Path, codex_matcher: str = "Bash|apply_patch", *, event: str = "PostToolUse",
+              matcher: str = "Skill", command: str = 'python3 "$CLAUDE_PLUGIN_ROOT/hooks/observe.py"',
+              products: str = '["claude", "codex"]') -> None:
+    """plugins/demo/native-surfaces.toml に codex_matcher を持つ plugin 配達の hook を 1 つ書く。
+    command は hooks.json と root 変数の書き方が違っても同じ hook と見る ($CLAUDE_PLUGIN_ROOT と ${PLUGIN_ROOT:-...})。"""
+    (repo / "plugins" / "demo" / "native-surfaces.toml").write_text(
+        "schema_version = 1\n\n[[hooks]]\n"
+        f'id = "demo-observe"\nowner = "demo"\nevent = "{event}"\nmatcher = "{matcher}"\n'
+        f"codex_matcher = {json.dumps(codex_matcher)}\ncommand = {json.dumps(command)}\n"
+        f'delivery = "plugin"\nproducts = {products}\n',
+        encoding="utf-8")
+
+
+def _opt_in(repo: Path) -> None:
+    (repo / "plugins" / "demo" / mod.OVERRIDES_FILE).write_text(
+        json.dumps({"hooks": mod.CODEX_PLUGIN_HOOKS_REF}), encoding="utf-8")
+
+
+def test_codex_matcher_replaces_only_the_codex_side(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path, [{"event": "PostToolUse", "matcher": "Skill", "command": OBSERVE, "timeout": 10}])
+    _surfaces(repo)
+    (entry,), unreachable = mod.collect_entries(repo)
+    assert entry["matcher"] == {"claude": "Skill", "codex": "Bash|apply_patch"}
+    assert entry["products"] == ["claude", "codex"]
+    assert unreachable == [], "Skill が Codex に無いことは codex_matcher で解消している"
+
+
+def test_codex_plugin_hooks_use_the_same_rule_as_the_registry(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path, [
+        {"event": "PostToolUse", "matcher": "Skill", "command": OBSERVE, "timeout": 10, "statusMessage": "rec"},
+        {"event": "PostToolUseFailure", "matcher": "Bash", "command": OBSERVE},
+        {"event": "SessionEnd", "matcher": "", "command": "agg", "timeout": 10},
+    ])
+    _surfaces(repo)
+    _opt_in(repo)
+    scanned = mod.scan_plugins(repo)
+    (rel, text), = mod.desired_codex_plugin_hooks(repo, scanned).items()
+    assert rel == "plugins/demo/hooks/codex-hooks.json"
+    doc = json.loads(text)
+    assert doc["description"] == mod.CODEX_PLUGIN_HOOKS_NOTE
+    assert doc["hooks"] == {
+        "PostToolUse": [{"matcher": "Bash|apply_patch", "hooks": [
+            {"type": "command", "command": OBSERVE, "timeout": 10, "statusMessage": "rec"}]}],
+        "SessionEnd": [{"hooks": [{"type": "command", "command": "agg", "timeout": 3}]}],
+    }
+    # registry の Codex 側と同じ (matcher・command・timeout)。
+    entries, _ = mod.collect_entries(repo, scanned)
+    codex = {(e["event"], e["matcher"]["codex"], e["command"], e["timeout"]) for e in entries if "codex" in e["products"]}
+    assert codex == {("PostToolUse", "Bash|apply_patch", OBSERVE, 10), ("SessionEnd", ".*", "agg", 3)}
+
+
+def test_codex_plugin_hooks_are_opt_in(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path, [{"event": "PreToolUse", "matcher": "Bash", "command": "guard"}])
+    (repo / "plugins" / "demo" / mod.OVERRIDES_FILE).write_text(json.dumps({"hooks": "./hooks/hooks.json"}),
+                                                                 encoding="utf-8")
+    assert mod.desired_codex_plugin_hooks(repo, mod.scan_plugins(repo)) == {}
+
+
+def test_apply_writes_codex_plugin_hooks_and_check_sees_drift(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path, [{"event": "PostToolUse", "matcher": "Skill", "command": OBSERVE}])
+    _surfaces(repo)
+    _opt_in(repo)
+    target = repo / "plugins" / "demo" / "hooks" / "codex-hooks.json"
+    assert mod.main(["--repo-root", str(repo), "--apply"]) == 0
+    assert json.loads(target.read_text(encoding="utf-8"))["hooks"]["PostToolUse"][0]["matcher"] == "Bash|apply_patch"
+    assert mod.main(["--repo-root", str(repo), "--check"]) == 0
+    target.write_text("{}\n", encoding="utf-8")
+    report, code = mod.run(repo, "check")
+    assert (code, report["paths"]) == (1, ["plugins/demo/hooks/codex-hooks.json"])
+
+
+def test_codex_plugin_hooks_root_variable_is_the_one_sync_plugin_platforms_writes(tmp_path: Path) -> None:
+    # sync-plugin-platforms.py --apply は manifest が指す hook file の $CLAUDE_PLUGIN_ROOT を
+    # ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}} に書き直す。同じ形で書かないと、2 つの生成器が同じ file を
+    # 交互に書き換えて、どちらかの --check が必ず drift になる。
+    repo, _ = _repo(tmp_path, [{"event": "PostToolUse", "matcher": "Skill",
+                                "command": 'python3 "$CLAUDE_PLUGIN_ROOT/hooks/observe.py"'}])
+    _surfaces(repo)
+    _opt_in(repo)
+    (text,) = mod.desired_codex_plugin_hooks(repo, mod.scan_plugins(repo)).values()
+    doc = json.loads(text)
+    assert doc["hooks"]["PostToolUse"][0]["hooks"][0]["command"] == OBSERVE
+    assert mod.normalize_root_variables(doc) == doc
+
+
+@pytest.mark.parametrize("kwargs, message", [
+    ({"codex_matcher": "Edit"}, "Codex の tool 名で書いて"),
+    ({"codex_matcher": "Skill"}, "Codex の tool 名で書いて"),
+    ({"codex_matcher": ""}, "空でない文字列"),
+    ({"event": "PostToolUseFailure"}, "Codex に無い"),
+    ({"products": '["claude"]'}, "products に codex"),
+    ({"matcher": "Bash"}, "hooks/hooks.json にありません"),
+])
+def test_codex_matcher_contract(tmp_path: Path, capsys: pytest.CaptureFixture[str], kwargs: dict, message: str) -> None:
+    repo, _ = _repo(tmp_path, [{"event": "PostToolUse", "matcher": "Skill", "command": OBSERVE}])
+    _surfaces(repo, **kwargs)
+    assert mod.main(["--repo-root", str(repo), "--check"]) == 3
+    assert message in capsys.readouterr().out
+
+
+def test_opt_in_without_hooks_json_is_a_contract_error(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path, [])
+    (repo / "plugins" / "other").mkdir()
+    (repo / "plugins" / "other" / mod.OVERRIDES_FILE).write_text(
+        json.dumps({"hooks": mod.CODEX_PLUGIN_HOOKS_REF}), encoding="utf-8")
+    with pytest.raises(mod.ContractError, match="hooks/hooks.json がありません"):
+        mod.run(repo, "check")
+
+
+def test_router_handler_resolves_from_git_root_and_caps_short_events(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path, [
+        {"event": "PreToolUse", "matcher": "Bash", "command": "guard"},
+        {"event": "SessionEnd", "matcher": "", "command": "agg", "timeout": 10},
+    ])
+    entries, _ = mod.collect_entries(repo)
+    hooks = mod.desired_codex_hooks({"hooks": {}}, entries)["hooks"]
+    (pre,) = hooks["PreToolUse"][0]["hooks"]
+    assert pre == {"type": "command", "command":
+                   'python3 "$(git rev-parse --show-toplevel)/plugins/harness-creator/scripts/hook-router.py" '
+                   "--event PreToolUse --host codex # harness-managed:hook-router"}
+    (end,) = hooks["SessionEnd"][0]["hooks"]
+    assert end["timeout"] == 3 == mod.CODEX_MAP["eventTimeoutMaxSeconds"]["SessionEnd"]
+    assert mod.router_handler("Interrupt")["timeout"] == 3
+
+
+def test_old_router_entries_are_replaced_not_duplicated() -> None:
+    """event 付きの古い印 (# harness-managed:hook-router:PreToolUse) も取り除き、foreign handler は残す。"""
+    old = {"hooks": {"PreToolUse": [
+        {"matcher": "Bash", "hooks": [{"type": "command", "command":
+            'python3 "plugins/harness-creator/scripts/hook-router.py" --event PreToolUse --host codex '
+            "# harness-managed:hook-router:PreToolUse"}]},
+        {"hooks": [{"type": "command", "command": "bd prime"}]},
+    ]}}
+    entry = {"event": "PreToolUse", "products": ["codex"], "matcher": {"claude": "", "codex": "Bash"}}
+    groups = mod.desired_codex_hooks(old, [entry])["hooks"]["PreToolUse"]
+    assert [h["command"] for g in groups for h in g["hooks"]] == ["bd prime", mod.router_command("PreToolUse")]
+
+
+def test_repo_codex_matchers_resolve() -> None:
+    """repo の native-surfaces.toml の codex_matcher は、どれも hooks.json の handler に当たる。"""
+    mod.scan_plugins(REPO)

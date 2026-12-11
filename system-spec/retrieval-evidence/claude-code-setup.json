@@ -1,0 +1,60 @@
+{
+  "target_id": "claude-code-setup",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://code.claude.com/docs/en/setup",
+      "retrieved_at": "2026-11-24T14:43:21Z",
+      "points": [
+        "導入方法は native installer・Homebrew・WinGet・apt / dnf / apk・npm。npm 以外は Node.js を要しない",
+        "npm での導入だけが Node.js 22 以上を要する",
+        "逐語: \"The installed `claude` binary does not itself invoke Node\"",
+        "OS 要件: macOS 13 以上、Windows 10 1809 以上、Ubuntu 20.04 以上、Debian 10 以上、Alpine Linux 3.19 以上。RAM 4 GB 以上",
+        "Windows の Git for Windows は任意 (無い場合は PowerShell tool を使う)",
+        "利用には有料プラン (Pro / Max / Team など) が要る"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/anthropics/claude-code/releases/latest",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T14:46:08Z",
+      "points": [
+        "tag_name: v2.1.331",
+        "published_at: 2026-11-23T21:34:41Z"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/anthropics/claude-code/releases?per_page=5",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:39:15Z",
+      "points": [
+        "最新 release v2.1.332 published_at 2026-11-25T01:32:14Z。直前の v2.1.331 は 2026-11-23T21:34:41Z (前回照合時の版)"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/anthropics/claude-code/releases/tags/v2.1.332",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:39:21Z",
+      "points": [
+        "導入・起動に関わる変更: 逐語 \"Windows: Improved stability on some company PCs, where Claude Code could exit with no output shortly after start\"",
+        "`claude auth login` が claude.ai の login を保存できなかったのに `Login successful.` と表示する問題が直った",
+        "OS 要件・導入方法・Node.js 要件の変更は記載が無い"
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/setup",
+      "retrieved_at": "2026-11-25T07:41:02Z",
+      "points": [
+        "OS 要件: macOS 13.0+、Windows 10 1809+ または Windows Server 2019+、Ubuntu 20.04+、Debian 10+、Alpine Linux 3.19+。4 GB+ RAM、x64 か ARM64",
+        "Homebrew は `claude-code` (stable channel) と `claude-code@latest` (latest channel) の 2 cask で、Homebrew 導入は自動更新しない",
+        "逐語: \"The npm package requires Node.js 22 or later.\" 古い Node.js では `EBADENGINE` の警告を出して導入は完了する",
+        "逐語: \"The installed `claude` binary does not itself invoke Node.\"",
+        "逐語: \"Claude Code requires a Pro, Max, Ultra, Team, Enterprise, or Console account. The free claude.ai plan does not include Claude Code access.\"",
+        "release channel は `autoUpdatesChannel` で `\"latest\"` (既定) か `\"stable\"` (おおむね 1 週間遅れ)。`minimumVersion` で下限を固定できる",
+        "ページに最終更新日の表記は無い"
+      ]
+    }
+  ],
+  "official_basis": "code.claude.com と github.com/anthropics は Anthropic 直営",
+  "version_basis": "文書ページに版表記が無いため、取得時点の Claude Code 最新 release v2.1.332 (published_at 2026-11-25T01:32:14Z、2026-11-25T07:39:15Z に確認) を version とする"
+}

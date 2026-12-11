@@ -102,6 +102,9 @@ IMPLEMENTED_RULES = frozenset({
     "PG-001", "PG-002", "BND-001", "REG-001",
 })
 
+# NM-003 が scripts/ に通す拡張子。正本は scripts/lint-skill-tree.py の SCRIPT_EXTS (第10条)。
+SCRIPT_EXTS = frozenset({".py", ".sh"})
+
 # 機械では判定できず LLM judge が要る rule。満点へ吸わせず pending_human へ出す。
 LLM_JUDGE_RULES = {
     "BD-004": "description の trigger と body の手順の 1:1 対応は意味判断が要る (LLM judge)",
@@ -297,8 +300,10 @@ def check_rule(rule: dict, fm: dict, body: str, skill_dir: Path) -> dict | None:
                             "監査", "集約", "委譲", "観察", "検出")
         first = desc.split(" ", 1)[0] if desc else ""
         starts_en = desc.startswith(en_verbs)
-        # 日本語動詞: 最初の句点までに verb marker が含まれる
-        head_jp = re.split(r"[。\.]", desc, maxsplit=1)[0] if desc else ""
+        # 日本語動詞: 最初の句点までに verb marker が含まれる。英語の文末の '.' は
+        # 後ろが空白か文末のときだけ区切りにする (brief.json・CLAUDE.md のような
+        # ファイル名の '.' で切ると、動詞より前で head が終わって誤検出になる)
+        head_jp = re.split(r"。|\.(?=\s|$)", desc, maxsplit=1)[0] if desc else ""
         has_jp_verb = any(m in head_jp for m in jp_verb_markers)
         if desc and not (starts_en or has_jp_verb):
             return fail(f"description first phrase '{first}' is not a verb",
@@ -323,10 +328,12 @@ def check_rule(rule: dict, fm: dict, body: str, skill_dir: Path) -> dict | None:
         if not any(name.startswith(p) for p in PREFIXES):
             return fail("name missing required prefix", "naming")
     elif rid == "NM-003":
-        # basic check: scripts must be Python stdlib entrypoints.
+        # rubric の check は「lint-skill-tree.py (第8〜13条) を通る」。scripts/ の拡張子は
+        # lint-skill-tree.py の SCRIPT_EXTS と同じく .py と .sh (28章 §3.2 の L1 lifecycle)
+        # だけを通す。.py だけに絞ると、正本が置いてよいとする lifecycle の .sh を所見にする。
         for p in skill_dir.glob("scripts/*"):
-            if p.is_file() and p.suffix != ".py":
-                return fail(f"scripts/ has non-py file: {p.name}", "naming")
+            if p.is_file() and p.suffix not in SCRIPT_EXTS:
+                return fail(f"scripts/ has a file other than .py/.sh: {p.name}", "naming")
     elif rid == "PD-001":
         n = len(body.splitlines())
         if n > 100:

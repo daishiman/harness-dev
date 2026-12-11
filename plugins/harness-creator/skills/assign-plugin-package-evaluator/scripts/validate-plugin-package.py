@@ -82,6 +82,7 @@ PKG_IDS = [
 
 SKILL_FRONTMATTER_REQUIRED = {"name", "description", "kind"}
 SKILL_FRONTMATTER_RECOMMENDED = {"responsibility_refs", "schema_refs", "manifest"}
+COMPLETENESS_CATEGORIES = {"responsibility_refs": "prompts", "schema_refs": "schemas", "manifest": "manifest"}
 PLUGIN_JSON_REQUIRED = {"name", "version", "description"}
 PACKAGE_CONTRACT_REQUIRED = {"package_mode", "entry_points"}
 # ../../ref-pkg-contract/schemas/package-contract.schema.json と ../schemas/findings.schema.json の
@@ -100,6 +101,16 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+_YAML_QUOTE_OR_COMMENT = re.compile(r"""'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|(?<!\S)#.*$""")
+
+
+def _strip_yaml_comment(value: str) -> str:
+    for match in _YAML_QUOTE_OR_COMMENT.finditer(value):
+        if match.group(0).startswith("#"):
+            return value[:match.start()].rstrip()
+    return value.strip()
+
+
 def parse_frontmatter(text: str) -> dict | None:
     if not text.startswith("---\n"):
         return None
@@ -112,13 +123,13 @@ def parse_frontmatter(text: str) -> dict | None:
     for line in block.splitlines():
         m = re.match(r"^([a-zA-Z_][a-zA-Z0-9_-]*):\s*(.*)$", line)
         if m:
-            key, val = m.group(1), m.group(2).strip()
+            key, val = m.group(1), _strip_yaml_comment(m.group(2))
             result[key] = val
             current_key = key
         elif line.strip().startswith("- ") and current_key:
             if not isinstance(result[current_key], list):
                 result[current_key] = []
-            result[current_key].append(line.strip()[2:].strip())
+            result[current_key].append(_strip_yaml_comment(line.strip()[2:]))
     return result
 
 
@@ -232,8 +243,13 @@ def _nested_mapping_block(frontmatter: str, key: str) -> str | None:
 def _mapping_scalar(block: str | None, key: str) -> str:
     if block is None:
         return ""
-    match = re.search(rf"^\s+{re.escape(key)}:\s*([^#\n]+)", block, re.MULTILINE)
-    return _unquote(match.group(1)) if match else ""
+    lines = [line for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    indentation = min((len(line) - len(line.lstrip()) for line in lines), default=0)
+    for line in lines:
+        match = re.match(rf"^ {{{indentation}}}{re.escape(key)}:[ \t]*(.*)$", line)
+        if match:
+            return _unquote(_strip_yaml_comment(match.group(1)))
+    return ""
 
 
 def _load_json_object(path: Path) -> dict | None:
@@ -499,15 +515,15 @@ def check_pkg_004(plugin_dir: Path) -> list[dict]:
             idx += 1
         exemptions = _parse_completeness_exemptions(fm)
         for key in sorted(SKILL_FRONTMATTER_RECOMMENDED):
-            if key == "manifest" and exemptions.get("manifest"):
+            category = COMPLETENESS_CATEGORIES[key]
+            if exemptions.get(category):
                 continue
             values = _as_list(fm.get(key))
             if values:
                 continue
             findings.append(make_finding(
                 "PKG-004", idx, str(sk_md),
-                f"推奨キー欠落または空値: {key}"
-                + ("（理由付き completeness_exempt: manifest で代替可）" if key == "manifest" else ""),
+                f"推奨キー欠落または空値: {key}（理由付き completeness_exempt: {category} で代替可）",
                 severity="P1",
                 suggested_fix=(
                     "workflow-manifest.json の実体参照を追加、または理由付き manifest exemption を宣言"

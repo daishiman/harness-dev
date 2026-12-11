@@ -49,11 +49,17 @@
 
 | 変数 | 説明 |
 |------|------|
-| `{{CATEGORY_ID}}` | カテゴリの英語ID (例: mindset, cases) |
+| `{{CATEGORY_ID}}` | カテゴリの英語ID (例: mindset, cases)。ファイル名 `knowledge-{{category}}.json` の `{{category}}` も同じ値に置換する |
 | `{{CATEGORY_LABEL}}` | カテゴリの日本語名 |
+| `{{CATEGORY_DESCRIPTION}}` / `{{SOURCE_NOTE}}` | カテゴリの説明と、素材の出所の注記 |
 | `{{OUTPUT_DIR}}` | 成果物出力先ディレクトリパス |
 | `{{YYYY-MM-DD}}` | 作成日 |
-| `{{SOURCE_FILE_*}}` | ソース素材のファイルパス |
+| `{{TITLE_n}}` `{{INTENT_n}}` `{{BACKGROUND_n}}` `{{MESSAGE_n}}` `{{HOW_TO_USE_n}}` | n 番目のエントリの本文 (雛形は n=1〜3 の例示。エントリ数は素材に合わせて増減する) |
+| `{{SOURCE_FILE_n}}` `{{SOURCE_TYPE_n}}` `{{DATE_n}}` `{{SECTION_n}}` | n 番目のエントリの出典 (ファイルパス・種別・日付・節) |
+| `{{KWn}}` `{{GLOBAL_KWn}}` `{{KEYWORD}}` `{{TAGn}}` | 検索語 (エントリの keywords・カテゴリの keywords_global・index の global_keywords の見出し・router の tags) |
+| `{{TERM}}` / `{{SYNONYMn}}` | index の synonyms の見出し語と同義語 |
+| `{{SUBTOPIC}}` / `{{SUBTOPIC_DESCRIPTION}}` | Router-Registry型のサブトピック ID (ファイル名 `{{CATEGORY_ID}}-{{SUBTOPIC}}.json`) と説明 |
+| `{{PHASE_KEY}}` / `{{ISSUE_KEYWORD}}` | router の `quick_lookup.by_phase` / `by_issue` の見出し |
 
 ## lint
 

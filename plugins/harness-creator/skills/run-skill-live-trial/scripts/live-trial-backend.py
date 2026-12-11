@@ -17,8 +17,8 @@
 
 tmux のオプション/表示仕様が版で変わったら本 module だけを更新する (boot/send/
 poll/verdict は本 module の関数または CLI 経由でのみ tmux に触れる)。tmux は
-Python stdlib で代替不能な輸送層 (別プロセス本物 claude セッションの pane 制御)
-として plugin.json の requirements.external_clis に登録済み。不在時は exit 3
+Python stdlib で代替不能な輸送層 (別プロセス本物 claude セッションの pane 制御)。
+起動時に PATH から確認し、不在時は exit 3
 BLOCKED (fail-closed) — verdict の overall.verdict=BLOCKED に対応する (D2)。
 """
 from __future__ import annotations
@@ -122,8 +122,7 @@ def require_tmux() -> None:
     if not tmux_available():
         print(
             "BLOCKED: tmux not found — live-trial は実行不能 (fail-closed)。"
-            " verdict=BLOCKED を記録し、tmux を導入して再実行する"
-            " (plugin.json requirements.external_clis 参照)",
+            " verdict=BLOCKED を記録し、PATH に tmux を用意して再実行する",
             file=sys.stderr,
         )
         raise SystemExit(EXIT_BLOCKED)

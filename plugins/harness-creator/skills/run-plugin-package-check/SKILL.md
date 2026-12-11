@@ -16,9 +16,11 @@ allowed-tools:
   - Skill
 model: sonnet
 kind: run
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: local-artifact
 goal_seek:
+  max_loops: 5
   engine: inline
   fork: inline
 owner: team-platform
@@ -82,7 +84,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ## Purpose & Output Contract
 
-36章 Plugin Package Harness Contract の PKG-001〜015 gate を **plugin 単位で一括実行する orchestrator**。25章 §runbook の Step 5（PKG completeness check）として `run-build-skill` 直後・`run-elegant-review` 直前に挟まる。
+36章 Plugin Package Harness Contract の PKG-001〜015 gate を **plugin 単位で一括実行する orchestrator**（PKG-016/017 は `ref-pkg-contract` の予約 ID で、判定の対象外）。25章 §runbook の Step 5（PKG completeness check）として `run-build-skill` 直後・`run-elegant-review` 直前に挟まる。
 
 **入力**:
 ```yaml
@@ -104,6 +106,7 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 - Phase 1 = + PKG-010 pass
 - Phase 2 = + PKG-011〜015 pass
 - 1 件でも `fail` なら exit 1、`run-skill-create` パイプライン側で停止
+- `skip`（claude CLI が無い環境の PKG-001 だけ）は fail に数えず exit 1 にしないが、pass にも数えない。phase の判定は PASS にしてよいが、PKG-001 は未検証の gate として R2 判定の `exemptions[]` に理由を出し、報告にも書く
 
 ## Key Rules
 
@@ -122,7 +125,7 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 
 ### ゴール (Goal)
 
-対象 plugin の指定 phase に属する全 PKG gate が `pass` / `not_applicable` で確定し、`schemas/run-report.schema.json` 準拠の pkg-summary JSON と verdict markdown が `eval-log/<plugin>/` 配下に保存された状態になっている。
+対象 plugin の指定 phase に属する全 PKG gate が `pass` / `not_applicable` で確定し（PKG-001 の `skip` は完了条件のとおり未検証として明記する）、`schemas/run-report.schema.json` 準拠の pkg-summary JSON と verdict markdown が `eval-log/<plugin>/` 配下に保存された状態になっている。
 
 ### 目的・背景 (Why)
 
@@ -136,7 +139,7 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 - [ ] 各 PKG ログを `eval-log/<plugin>/pkg-<id>/<date>-<run>.json`（27章 §3.1）へ append-only 保存した
 - [ ] pkg-summary JSON が `schemas/run-report.schema.json` を通過する
 - [ ] `verdict.fail > 0` のとき `pkg_check_failed` を `.claude/logs/` に 1 行だけ emit した
-- [ ] fail が 1 件でもあれば exit 1、全 pass/not_applicable なら exit 0
+- [ ] fail が 1 件でもあれば exit 1、fail が無ければ exit 0（PKG-001 の `skip` は完了条件のとおり報告に明記）
 
 ### ゴールシークループ
 
@@ -145,46 +148,46 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 ## 局面カタログ（順序は都度判断）
 
 ```
-[Step 0] 入力検証 + package_mode 読込
+[input-validation] 入力検証 + package_mode 読込
    │
    ▼
-[Step 1] PKG-001 公式 CLI strict validate
+[pkg-001] PKG-001 公式 CLI strict validate
    │     scripts/run-plugin-validate-strict.sh
    ▼
-[Step 2] PKG-002〜008 委譲
+[pkg-002-008] PKG-002〜008 委譲
    │     Skill(assign-plugin-package-evaluator, target_plugin=<name>, context=fork)
    │     → eval-log/<name>/pkg-batch/<date>-<run>.json（PKG ID ごとの pkg_checks を 1 ファイルに束ねる）
    ▼
-[Step 3] PKG-009 外部参照ゼロ
+[pkg-009] PKG-009 外部参照ゼロ
    │     scripts/lint-pkg-009.py --skills-dir plugins/<name>/skills --fail-on-external
    │     → eval-log/<name>/pkg-009/<date>-<run>.json（pkg_id・status を持つ PKG-009 result JSON）
    ▼ (phase >= 1)
-[Step 4] PKG-010 install smoke
+[pkg-010] PKG-010 install smoke
    │     scripts/smoke-plugin-install.sh
    ▼ (phase >= 2)
-[Step 5] PKG-011〜012 smoke
+[pkg-011 / pkg-012] PKG-011〜012 smoke
    │     smoke-plugin-uninstall.sh / smoke-plugin-upgrade.sh
    ▼
-[Step 6] PKG-013a〜d permission scope
+[pkg-013] PKG-013a〜d permission scope
    │     scripts/validate-plugin-permissions.py --plugin <name> --check 013a,013b,013c,013d
    ▼
-[Step 7] PKG-014 runtime contract
+[pkg-014] PKG-014 runtime contract
    │     assign-plugin-package-evaluator (delegated, --check pkg-014)
    ▼
-[Step 8] PKG-015 rubric 違反率
+[pkg-015] PKG-015 rubric 違反率
    │     scripts/run-pkg-015.py --plugin <name> --log-dir eval-log/<name> --out eval-log/<name>/pkg-015/<date>-<run>.json
    │     (履歴 bootstrap 中は明示 not_applicable、違反率が閾値を超えた breach 時は fail、それ以外は pass へ正規化)
    ▼
-[Step 9] findings 集約 + observable 配線
+[aggregate] findings 集約 + observable 配線
    │     scripts/aggregate-pkg-findings.py --plugin <name> --run <date>-<run> --phase <phase> [--pkg <PKG ID,...>]
    │       --out eval-log/<name>/pkg-summary/<date>-<run>.json
    │     (この run の pkg-batch/ と pkg-<id>/ のログだけを PKG ID ごとに束ねる。別の run のログは新しくても読まない。
    │      phase の required_pkg のうちこの run のログが無い ID と、status を読めないログは fail と数える)
    ▼
-[Step 10] run-report.json 生成 + verdict markdown 出力
+[report] run-report.json 生成 + verdict markdown 出力
 ```
 
-Phase 別の実行 Step は `workflow-manifest.json phases[].id` 参照。
+局面のラベルは `workflow-manifest.json` の `phases[].id`（`[report]` だけは manifest に無い出力局面）。各局面がどの phase で走るかは同じ entry の `phase_gate` を参照。
 
 ## 役割直交（Step 5 / 5.5 / 6）
 
@@ -200,7 +203,7 @@ Phase 別の実行 Step は `workflow-manifest.json phases[].id` 参照。
 
 ## Gotchas
 
-1. **PKG-001 の公式 CLI が未配備の環境**: `claude plugin validate` コマンド未インストール時は `status: skip` + `skip_reason="claude CLI not found"` を残し exit 1 にしない（環境依存差を吸収）
+1. **PKG-001 の公式 CLI が未配備の環境**: `claude plugin validate` コマンド未インストール時は `status: skip` + `skip_reason="claude CLI not found in PATH"`（`scripts/run-plugin-validate-strict.sh` の出力そのまま） を残し exit 1 にしない（環境依存差を吸収）
 2. **PKG-010 install smoke の sandboxing**: local marketplace install は実環境に副作用。`--dry-run` または専用 sandbox dir を必須化（実装スクリプト側で隔離）
 3. **PKG-013 sub-check の合算**: 1 件でも fail なら PKG-013 全体を fail として集約。サマリ表記は `PKG-013(a:pass, b:fail, c:pass, d:pass)`
 4. **35章 observable 配線の二重発火禁止**: 1 run につき 1 line。複数 PKG fail でも `pkg_check_failed` event は集約して 1 件
@@ -209,7 +212,7 @@ Phase 別の実行 Step は `workflow-manifest.json phases[].id` 参照。
 
 ## Additional Resources
 
-- `prompts/R1-orchestrate.md` — Step 0〜10 の制御プロンプト（R1）
+- `prompts/R1-orchestrate.md` — 局面カタログの制御プロンプト（R1）
 - `prompts/R2-gate-decide.md` — phase 別完了判定（R2）
 - `schemas/run-report.schema.json` — run 全体集約 JSON
 - `scripts/run-plugin-validate-strict.sh` — PKG-001 公式 CLI ラッパー
@@ -220,7 +223,7 @@ Phase 別の実行 Step は `workflow-manifest.json phases[].id` 参照。
 - `scripts/validate-plugin-permissions.py` — PKG-013a〜d
 - `scripts/lint-pkg-009.py` — skill-governance-lint の外部参照 lint を resolver 経由で起動 (PKG-009)
 - `scripts/run-pkg-015.py` — rubric lint の bootstrap/breach を PKG status へ正規化
-- `scripts/aggregate-pkg-findings.py` — Step 9 集約
+- `scripts/aggregate-pkg-findings.py` — `[aggregate]` 局面の集約
 - 子 skill: `assign-plugin-package-evaluator` (PKG-002〜008, PKG-014)
 - 参照 skill: `ref-pkg-contract`
 - 設計書: 36章（正本）、27章 §3.1/§4.1、34章 Phase 0/1/2、35章 observables、34a §4

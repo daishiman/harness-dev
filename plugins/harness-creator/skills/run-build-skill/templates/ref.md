@@ -3,6 +3,7 @@ name: {{name}}
 description: {{trigger1}}とき、{{trigger2}}ときに読む。
 disable-model-invocation: true
 user-invocable: false
+# Codex は disable-model-invocation を読まない。true のままなら skill dir に agents/openai.yaml (雛形 templates/agents-openai.yaml、policy.allow_implicit_invocation: false) を置いて揃える
 kind: {{kind}}
 owner: {{owner}}
 since: {{date}}

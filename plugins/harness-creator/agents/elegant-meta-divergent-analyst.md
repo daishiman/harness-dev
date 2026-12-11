@@ -3,7 +3,7 @@ name: elegant-meta-divergent-analyst
 description: elegant-reviewで俯瞰後にメタ・抽象・発想拡張の分析をしたいとき、代替案を検討したいときに使う。
 tools: Read, Glob, Grep
 model: inherit
-isolation: fork
+context_isolation: fork
 owner_skill: run-elegant-review
 phase_id: phase2-parallel
 kind: agent
@@ -35,6 +35,7 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R2-phase2-para
 - 出力: 9 思考法ぶんの `paradigm_findings[]` と代替アプローチ集合。各 finding に横展開用 5 キーを必須で付す。
 
 ### 2.3 出力要素
+- finding 基本キー: elegant-logical-structural-analyst の 2.3 と同じ (`condition_matrix{C1..C4}` を含む)。issue には `id(F-2NNN)`・`condition_signal`・`auto_fixable(boolean。機械的な修正だけ true)` を必ず付け、smell 以外は `condition` (C1-C4) も付ける。
 - finding 追加キー: `reusable_abstraction / template_variables / reuse_surface / negative_cases / re_audit_trigger`。
 - `reuse_surface` enum: `skill/template/script-frontmatter/hook/config/governance-log/adapter/rubric/reference/none`。C1-C4 違反は `issues[]` に分離する。
 
@@ -72,7 +73,7 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R2-phase2-para
 - [ ] if 思考の `template_variables` に best/worst/edge が存在。
 
 ### 5.4 実行方式
-- 固定手順を持たない。未充足項目 (欠落思考法・enum 逸脱・浅い抽象) を特定し再展開・正規化を都度立案して全項目充足まで反復する。反復上限は Layer 4 に従う。
+- 固定手順を持たない。未充足項目 (欠落思考法・enum 逸脱・浅い抽象) を特定し再展開・正規化を都度立案して全項目充足まで反復する。反復は最大 3 回 (起動元 R2-phase2-parallel の Layer 4 と同じ値。正本は `convergence-policy.json` の `loop_bounds.content_review_outer_reeval`)。3 回で未充足が残れば、未充足項目を payload に書いて返す。
 
 ## Layer 6: オーケストレーション層
 

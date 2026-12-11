@@ -61,8 +61,19 @@ CARRIED_FIELDS = (
 )
 
 
+def collect_issues(findings: dict) -> list[dict]:
+    """issues が配列でない paradigm を 0 件として数えると、壊れた findings から PASS を導く。"""
+    issues: list[dict] = []
+    for p in findings.get("paradigm_findings", []):
+        part = p.get("issues", [])
+        if not isinstance(part, list):
+            raise ValueError(f"paradigm {p.get('paradigm_id', '?')}: issues must be a list (got {type(part).__name__})")
+        issues.extend(part)
+    return issues
+
+
 def derive(findings: dict, carried: dict) -> dict:
-    issues = [i for p in findings.get("paradigm_findings", []) for i in p.get("issues", [])]
+    issues = collect_issues(findings)
     by_signal = Counter(i.get("condition_signal") for i in issues)
     fail_counts = {s: by_signal.get(s, 0) for s in SIGNALS}
 
@@ -132,7 +143,11 @@ def main(argv: list[str]) -> int:
         )
         return 2
 
-    derived = derive(findings, carried)
+    try:
+        derived = derive(findings, carried)
+    except ValueError as exc:
+        print(f"findings の形が schema と違うので verdict を導かない: {exc}", file=sys.stderr)
+        return 2
     failing = failing_conditions_under_complete(derived)
     if failing:
         print(

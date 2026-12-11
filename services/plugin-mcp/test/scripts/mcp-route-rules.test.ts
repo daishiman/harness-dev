@@ -2,12 +2,16 @@
 // 表は scripts/mcp-route-cases.json の cases 以外の欄 (規則の正本は実装で、表はその例)。
 // Codex への写しは、build と同じ対応表 (plugins/harness-creator/references/codex-hook-map.json) で確かめる。
 import { describe, expect, it } from "vitest";
+import hcCodexManifest from "../../../../plugins/harness-creator/.codex-plugin/plugin.json";
+import hcCodexHooks from "../../../../plugins/harness-creator/hooks/codex-hooks.json";
+import hcClaudeHooks from "../../../../plugins/harness-creator/hooks/hooks.json";
 import codexMapDoc from "../../../../plugins/harness-creator/references/codex-hook-map.json";
 import table from "../../scripts/mcp-route-cases.json";
 import { SLUG_RE } from "../../src/api/slug.ts";
 import type { CatalogCodexUnreachable, CatalogHook } from "../../src/catalog.ts";
 import {
   CLAUDE_HOOK_EVENTS,
+  HOOKS_FILE,
   McpRouteError,
   NAME_MAX,
   type HookSettings,
@@ -15,8 +19,10 @@ import {
   type PathRef,
   claudeHookSettings,
   codexHookSettings,
+  codexHooksFile,
   extractPathRefs,
   hookEnvOf,
+  isSkillAgentsMetadata,
   nameError,
   normalizeHooks,
   promptCollisions,
@@ -34,6 +40,7 @@ type EnvCase = { label: string; commands: string[]; env: string[] };
 type LocalRootCase = { text: string; uses: boolean };
 type PathRefCase = { label: string; text: string; refs: PathRef[] };
 type PackCase = { path: string; pack: boolean };
+type CodexFileCase = { label: string; text?: string | null; doc?: unknown; file?: string; error?: string };
 
 const hookCases = table.hooks as HookCase[];
 const codexMap = readCodexHookMap(JSON.stringify(codexMapDoc));
@@ -92,10 +99,10 @@ describe("Codex への写し (codex-hook-map.json)", () => {
   });
 
   it("translateCodexMatcher は、当たらない名前を書いた順で返す", () => {
-    expect(translateCodexMatcher("WebSearch|Bash|Glob", codexMap)).toStrictEqual({ matcher: "shell_command|exec_command|Bash", unreachable: ["WebSearch", "Glob"] });
+    expect(translateCodexMatcher("WebSearch|Bash|Glob", codexMap)).toStrictEqual({ matcher: "Bash", unreachable: ["WebSearch", "Glob"] });
     expect(translateCodexMatcher("Grep", codexMap)).toStrictEqual({ matcher: null, unreachable: ["Grep"] });
-    expect(translateCodexMatcher("Read", codexMap)).toStrictEqual({ matcher: "read_file", unreachable: [] });
-    expect(translateCodexMatcher(" Bash | Edit ", codexMap)).toStrictEqual({ matcher: "shell_command|exec_command|Bash|apply_patch|Edit", unreachable: [] });
+    expect(translateCodexMatcher("Read", codexMap)).toStrictEqual({ matcher: null, unreachable: ["Read"] });
+    expect(translateCodexMatcher(" Bash | Edit ", codexMap)).toStrictEqual({ matcher: "Bash|apply_patch|Edit", unreachable: [] });
     expect(translateCodexMatcher("", codexMap)).toStrictEqual({ matcher: "", unreachable: [] });
   });
 
@@ -104,13 +111,58 @@ describe("Codex への写し (codex-hook-map.json)", () => {
     expect(() => readCodexHookMap("{")).toThrow("codex-hook-map.json の中身を JSON として読めません");
     expect(() => readCodexHookMap(text({ extra: 1 }))).toThrow("codex-hook-map.json の最上位に知らないキーがあります: extra");
     expect(() => readCodexHookMap(text({ codexEvents: "Stop" }))).toThrow("codexEvents は文字列の配列にしてください");
-    expect(() => readCodexHookMap(text({ toolMap: { Bash: "shell_command" } }))).toThrow("toolMap は");
+    expect(() => readCodexHookMap(text({ toolMap: { Bash: "Bash" } }))).toThrow("toolMap は");
     expect(() => readCodexHookMap(text({ eventTimeoutMaxSeconds: { SessionEnd: 0 } }))).toThrow("eventTimeoutMaxSeconds は");
   });
 
-  it("対応表の Codex の event は、どれも Claude Code の event の名前と同じ", () => {
-    for (const e of codexMap.codexEvents) expect(CLAUDE_HOOK_EVENTS).toContain(e);
+  it("対応表の Codex の event は、Codex にしか無い 3 つ (model の要求の前後と中断) を除けば Claude Code の event の名前と同じ", () => {
+    const codexOnly = codexMap.codexEvents.filter((e) => !CLAUDE_HOOK_EVENTS.includes(e));
+    expect(codexOnly).toStrictEqual(["PreModelRequest", "PostModelRequest", "Interrupt"]);
+    for (const e of codexMap.toolScopedEvents) expect(CLAUDE_HOOK_EVENTS).toContain(e);
     for (const e of Object.keys(codexMap.eventTimeoutMaxSeconds)) expect(codexMap.codexEvents).toContain(e);
+  });
+});
+
+describe("codexHooksFile: 共有の表", () => {
+  const cases = table.codexHooksFile as CodexFileCase[];
+
+  it("表は throw と path の両方を含み、label が重ならない", () => {
+    expect(cases.some((c) => c.error !== undefined)).toBe(true);
+    expect(cases.some((c) => c.file !== undefined)).toBe(true);
+    expect(labelsUnique(cases)).toBe(true);
+    for (const c of cases) {
+      expect((c.error === undefined) !== (c.file === undefined)).toBe(true);
+      expect(c.text !== undefined).not.toBe(c.doc !== undefined);
+    }
+  });
+
+  it.each(cases.map((c) => [c.label, c] as const))("%s", (_, c) => {
+    const text = c.text !== undefined ? (c.text ?? undefined) : JSON.stringify(c.doc);
+    if (c.error !== undefined) {
+      expect(() => codexHooksFile(text, "sample")).toThrow(McpRouteError);
+      expect(() => codexHooksFile(text, "sample")).toThrow("sample: .codex-plugin/plugin.json の");
+      expect(() => codexHooksFile(text, "sample")).toThrow(c.error);
+    } else {
+      expect(codexHooksFile(text, "sample")).toBe(c.file);
+    }
+  });
+
+  it("別のファイルを読むときは、throw の文がそのファイルの名前を言う", () => {
+    expect(() => normalizeHooks("{", "harness-creator", "hooks/codex-hooks.json")).toThrow(
+      "harness-creator: hooks/codex-hooks.json の中身を JSON として読めません",
+    );
+  });
+
+  it("harness-creator は Codex 用のファイルを指し、そこから写すと observe は Codex で当たらない hook にならない", () => {
+    const file = codexHooksFile(JSON.stringify(hcCodexManifest), "harness-creator");
+    expect(file).not.toBe(HOOKS_FILE);
+    const codex = codexHookSettings(normalizeHooks(JSON.stringify(hcCodexHooks), "harness-creator", file), codexMap);
+    expect(codex.unreachable).toStrictEqual([]);
+    const observe = (codex.settings.PostToolUse ?? []).filter((g) => g.hooks.some((h) => h.command.includes("external-intelligence-observe")));
+    expect(observe.map((g) => g.matcher)).toStrictEqual(["Bash|apply_patch"]);
+    // hooks/hooks.json (Claude Code 用) をそのまま写すと、observe は PostToolUseFailure (Codex に無い event) で落ちる。
+    const fromClaude = codexHookSettings(normalizeHooks(JSON.stringify(hcClaudeHooks), "harness-creator"), codexMap);
+    expect(fromClaude.unreachable.some((u) => u.event === "PostToolUseFailure" && u.command.includes("external-intelligence-observe"))).toBe(true);
   });
 });
 
@@ -147,6 +199,22 @@ describe("名前の規則: 共有の表", () => {
 
   it.each((table.promptCollisions as CollisionCase[]).map((c) => [c.label, c] as const))("promptCollisions: %s", (_, c) => {
     expect(promptCollisions(c.skills, c.commands)).toStrictEqual(c.expect);
+  });
+
+  // build-bundles の readMdDir は、これが true のファイルだけを agents/ の「.md だけ」の規則から外して読み飛ばす。
+  it("readMdDir が読み飛ばすのは skills/<id>/agents/openai.yaml (Codex の skill metadata) の 1 ファイルだけ", () => {
+    expect(isSkillAgentsMetadata("skills/run-codex-plugin-install/agents", "openai.yaml")).toBe(true);
+    const kept: [string, string][] = [
+      ["agents", "openai.yaml"], // プラグイン直下の agents/ は今までどおり止める
+      ["commands", "openai.yaml"],
+      ["skills/run-a/agents", "other.yaml"], // skill の agents/ でも、ほかの .md でないものは止める
+      ["skills/run-a/agents", "openai.yml"],
+      ["skills/run-a/agents", "OpenAI.yaml"],
+      ["skills/run-a/agents/nested", "openai.yaml"],
+      ["skills/agents", "openai.yaml"],
+      ["x/skills/run-a/agents", "openai.yaml"],
+    ];
+    for (const [dir, file] of kept) expect([dir, file, isSkillAgentsMetadata(dir, file)]).toStrictEqual([dir, file, false]);
   });
 });
 

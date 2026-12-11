@@ -121,7 +121,8 @@ Codex の discovery は `.agents/plugins/marketplace.json` から
 `./plugins/harness-creator` を指す。marketplace 名は `harness-dev`。source はローカル
 path と GitHub ref のどちらでも登録できる。
 
-1. `plugins/harness-creator/.codex-plugin/plugin.json` と `hooks/hooks.json`、
+1. `plugins/harness-creator/plugin.json`（Codex が優先して読む root manifest）と
+   `.codex-plugin/plugin.json`（互換の控え）、`hooks/hooks.json`、
    `.agents/plugins/marketplace.json` を review する。
 2. ローカルの未 merge 差分を試す場合:
 
@@ -161,13 +162,39 @@ Plugins Directoryからinstallする。
 - [Claude Code plugins reference](https://code.claude.com/docs/en/plugins-reference)
 - [Claude Code hooks reference](https://code.claude.com/docs/en/hooks)
 
-### 4.5. Codex の hook 配達経路 (plugin 層は届かない)
+### 4.4. Codex の root manifest (`plugin.json`) と互換の控え
 
-Codex 0.148.0 の feature 状態は `hooks = stable/true` だが **`plugin_hooks = removed/false`**
-(`codex features list` で確認できる)。つまり Codex は **plugin 配下の `hooks/hooks.json` を
-一切読まない**。plugin manifest に hook を宣言しても Codex 側では沈黙する。
+harness-creator は Codex 向けの manifest を 2 つ持つ。どちらも
+`sync-plugin-platforms.py --apply` が `.claude-plugin/plugin.json` と
+`.codex-plugin-overrides.json` から生成し、手で書かない。
 
-このため Codex への hook 配達は project 層の単一 entry point に集約する。
+| file | 役割 | 生成の条件 |
+|---|---|---|
+| `plugin.json`（plugin root） | Agent Plugins の portable manifest。identity（name / version / description / author / repository など）を top-level に、Codex 固有の hooks / interface / apps を `extensions.com.openai` に置く | override に `"portable_manifest": true` を書いた plugin だけ |
+| `.codex-plugin/plugin.json` | 互換の控え。root に `extensions.com.openai` が無い host や配置で使われる | 全 plugin |
+
+- 公式文書の規定: `extensions.com.openai` が object なら、それが OpenAI 固有の設定の
+  唯一の source になり、`.codex-plugin/plugin.json` とは merge しない。
+  root manifest は `skills` field を持たず、plugin root の `skills/` から skill を見つける。
+- 実機の確認（隔離した `CODEX_HOME` で app-server の `plugin/list` と `skills/list` を呼んだ。
+  model は呼ばない）: 0.176.0 と 0.165.0 のどちらも root を優先して `interface` を読み、
+  root が無い配置では `.codex-plugin/plugin.json` に戻った。どちらの配置でも
+  harness-creator の skill 31 本が見つかった。
+- 二重管理を避けるため、root manifest を持たない plugin に手書きの `plugin.json` を置くと
+  `sync-plugin-platforms.py` は止まる。opt-in の plugin で `skills` を `./skills/` 以外に
+  向けたときと、`mcpServers` を持つとき（transport を推測しない）も止まる。
+- Claude Code は `.claude-plugin/plugin.json` だけを読むので、root の `plugin.json` と衝突しない。
+
+### 4.5. Codex の hook 配達経路 (project 層 router と plugin 層)
+
+Codex 0.176.0 は有効な plugin の hooks を読む。既定は plugin 配下の `hooks/hooks.json` で、
+manifest の `hooks` に書いた path が既定を置き換える（root `plugin.json` では
+`extensions.com.openai.hooks`、`.codex-plugin/plugin.json` では `hooks`）。plugin の hook は利用者が
+trust するまで動かない。harness-creator は Claude と matcher が違うため、生成した
+`hooks/codex-hooks.json` を指す。plugin を有効にしていない利用者には project 層の router が届け、
+有効な plugin の hook は router が実行時に飛ばす (二重に動かさない)。
+
+project 層の Codex への hook 配達は、単一 entry point に集約する。
 
 ```
 plugins/*/hooks/hooks.json          ← 正本 (Claude はこれを直接読む)
@@ -194,11 +221,12 @@ plugins/harness-creator/scripts/hook-router.py
 
 #### ホスト差の正本
 
-| 軸 | Claude Code | Codex 0.148.0 |
+| 軸 | Claude Code | Codex 0.176.0 |
 |----|-------------|---------------|
-| plugin 配下 hooks.json | 読む | **読まない** (`plugin_hooks` removed) |
-| shell tool 名 | `Bash` | `shell_command` / `exec_command` |
-| 編集 tool 名 | `Edit` / `Write` / `MultiEdit` | `apply_patch` |
+| plugin manifest | `.claude-plugin/plugin.json` だけを読む | root `plugin.json` に `extensions.com.openai` があればそれだけを読む（`.codex-plugin/plugin.json` とは merge しない）。無ければ `.codex-plugin/plugin.json` |
+| plugin 配下 hooks.json | 読む | 読む（有効な plugin のみ・trust が必須） |
+| shell tool 名 | `Bash` | `Bash` で当てる（shell と exec_command の両方） |
+| 編集 tool 名 | `Edit` / `Write` / `MultiEdit` | `apply_patch`（Edit / Write でも当たる） |
 | skill 起動 | `Skill` tool | プロンプト内の `$skill-name` (tool ではない) |
 | hook payload | `hook_event_name` / `tool_name` / `tool_input` / `session_id` / `cwd` / `prompt` … | **同一** |
 | PreToolUse ブロック | 可 (exit 2) | 可 (exit 2) |
@@ -291,7 +319,7 @@ product lifecycle はどちらもユーザー承認 gate であり、本 runbook
   `scripts/build-claude-symlinks.py`, `tests/test_build_claude_settings.py`,
   `tests/test_build_claude_symlinks.py`
 - plugin envelope/wiring: `plugins/harness-creator/.claude-plugin/plugin.json`,
-  `plugins/harness-creator/.codex-plugin/plugin.json`, `plugins/harness-creator/hooks/hooks.json`,
+  `plugins/harness-creator/plugin.json`, `plugins/harness-creator/.codex-plugin/plugin.json`, `plugins/harness-creator/hooks/hooks.json`,
   `plugins/harness-creator/plugin-composition.yaml`
 - implementation/gates: `plugins/harness-creator/scripts/sync-native-surfaces.py`,
   `plugins/harness-creator/scripts/check-native-surface-parity.py`,

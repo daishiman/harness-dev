@@ -2,6 +2,7 @@
 description: harness の plugin を Claude Code または Codex へ登録する手順を、ローカル clone 指定と GitHub ref 指定の 2 パターンで案内する。
 argument-hint: "[local|github]  省略時は両方を提示"
 allowed-tools: Read, Bash
+disable-model-invocation: true
 name: marketplace-register
 kind: command
 version: 0.1.0
@@ -73,8 +74,8 @@ Failed to install: This plugin's marketplace entry is invalid: source: Invalid i
 symlink を持ち、`source` を `./plugins/<name>` にしている (公式カタログと同形)。
 symlink は生成物と一組で、`--check` が両方を検査する。
 
-**Claude は source がローカル実体を指していても、install は copy である。** 2026-08-11 実測:
-`~/.claude/plugins/cache/harness-local/<name>/<version>/` に 539 個の実ファイルが
+**Claude は source がローカル実体を指していても、install は copy である。**
+`~/.claude/plugins/cache/harness-local/<name>/<version>/` に実ファイルが
 置かれ symlink は 0 件、`installed_plugins.json` に `gitCommitSha` が固定される。
 したがって **harness 側の編集は再取得するまで反映されない**。更新手順は後述。
 
@@ -88,7 +89,7 @@ Codex 側は `<repo>` を共通 helper が登録するため、製品ごとの�
 ### 更新の流れ (harness 側を直したあと)
 
 Claude install はキャッシュへの copy で、キャッシュのディレクトリ名が **version** である
-(`cache/harness-local/harness-creator/1.3.0-codex.20260713-1/`。`+` は `-` へ潰れる)。
+(`cache/harness-local/<name>/<version>/`。`<version>` は `plugin.json` の version で、`+` は `-` へ潰れる)。
 よって version を据え置いたまま中身だけ直しても、Claude Code から見れば「同じ版」で
 あり取り直す理由が無い。ここを人手で管理すると必ず上げ忘れるので自動化してある。
 

@@ -1360,7 +1360,14 @@ def _render_approval_head(ref: str, entry: dict) -> list[str]:
     return [f"### 承認: `{ref}`", "", *_verbatim(note), ""]
 
 
-def render_approvals(spec: dict, ref_ids: list[str], *, heading: str, intro: str) -> str:
+def render_approvals(
+    spec: dict,
+    ref_ids: list[str],
+    *,
+    heading: str,
+    intro: str,
+    bound: dict[str, list[tuple[str, list[str]]]] | None = None,
+) -> str:
     """章が引用している承認の本文を実体化する。
 
     従来 compile は承認を `appr-xxx-007` という **id 文字列だけ**で出しており (対象外セルの
@@ -1369,12 +1376,20 @@ def render_approvals(spec: dict, ref_ids: list[str], *, heading: str, intro: str
     利用者が範囲を見た上で認めた確定と、アシスタントが埋めた確定が同じ見た目になる。
     本節はその承認範囲の実体であり、確定質疑に対する「確定内容 (質疑録)」と同じ役割を
     承認に対して果たす。
+
+    `bound` は承認 id ごとの「その承認で確定した項目の根拠質疑」(要件定義書では
+    effective_source_refs の U ごとの束縛) で、名指しの照合より先に描く。名指しは本文の
+    文字列照合なので、前の承認の値を据え置いたと書いた質疑は前の承認の下に並び、承認の
+    実体である質疑が自分の承認の下に現れないことがある。束縛は writer が検証した構造なので、
+    承認とその実体の対応をそのまま示せる。束縛で描いた質疑は、同じ承認の下で名指しとして
+    重ねて描かない。
     """
     lines = [f"## {heading}", "", f"> {intro}", ""]
     if not ref_ids:
         lines.append("- (本章が引用している承認記録なし)")
         return "\n".join(lines)
     index = _approval_index(spec)
+    qa = _qa_index(spec)
     live = _referenced_qa_ids(spec)
     for ref in ref_ids:
         entry = index.get(ref)
@@ -1382,8 +1397,14 @@ def render_approvals(spec: dict, ref_ids: list[str], *, heading: str, intro: str
             lines += [_missing_approval_line(ref), ""]
             continue
         lines += _render_approval_head(ref, entry)
+        shown: set[str] = set()
+        for qa_id, items in (bound or {}).get(ref, []):
+            role = f"この承認で確定した {'・'.join(items)} の根拠質疑"
+            lines.extend(_render_qa_entry(qa.get(qa_id), qa_id, role=role))
+            shown.add(qa_id)
         for qa_id, qa_entry in _qa_entries_naming(spec, ref):
-            lines.extend(_render_named_qa(qa_entry, qa_id, live))
+            if qa_id not in shown:
+                lines.extend(_render_named_qa(qa_entry, qa_id, live))
     return "\n".join(lines)
 
 
@@ -1601,13 +1622,64 @@ def _text_or_placeholder(s) -> str:
     return s if s else "(未記入)"
 
 
+def _plain_value(value) -> str:
+    """箇条・セルに置く値を 1 行の字面にする。配列は読点で繋ぎ、dict の repr を出さない。"""
+    if isinstance(value, list):
+        return "、".join(_plain_value(v) for v in value)
+    if isinstance(value, dict):
+        return "; ".join(f"{k}={_plain_value(v)}" for k, v in value.items())
+    return str(value)
+
+
+def _format_item(item) -> str:
+    """foundation の箇条要素を描く。
+
+    ``{id, role?, text}`` の object (U5 成功基準・U6 関係者・U8 制約) は
+    ``**SH1** (運用者): 本文`` の形で描く。Python の dict の repr をそのまま出すと、読者に
+    ``{'id': ...}`` という内部表現が見え、id での参照もしにくい。契約に無いキーも落とさずに
+    ``[key=value]`` で添える (逐語を黙って捨てない)。文字列の要素は従来どおりそのまま描く。
+    """
+    if not isinstance(item, dict):
+        return str(item)
+    head = f"**{item['id']}**" if item.get("id") else ""
+    if item.get("role"):
+        head = f"{head} ({item['role']})".strip()
+    text = str(item.get("text") or "").strip()
+    body = f"{head}: {text}" if head and text else (head or text or "(未記入)")
+    extra = [f"{k}={_plain_value(v)}" for k, v in item.items() if k not in {"id", "role", "text"}]
+    return f"{body} [{'; '.join(extra)}]" if extra else body
+
+
 def _bullet_list(items) -> list[str]:
     if isinstance(items, dict) and items.get("status") == "not_applicable":
         return [f"- N/A — {items.get('reason') or '(理由未記入)'}"]
     items = items or []
     if not items:
         return ["- (未記入)"]
-    return [f"- {x}" for x in items]
+    return [f"- {_format_item(x)}" for x in items]
+
+
+def _format_amount(amount) -> str:
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+        return "金額未確認"
+    return str(int(amount)) if float(amount).is_integer() else str(amount)
+
+
+def _format_cost_model(cost) -> str:
+    """decision option の cost_model を読める 1 行にする。
+
+    writer (``set-decision``) は cost_model を ``{category, amount, currency, billing_period, tco}``
+    の object として検証する。そのまま埋め込むと dict の repr になるので、
+    ``free 0 USD/monthly (TCO: …)`` の形に整える。object でない旧形 (文字列) はそのまま描く。
+    """
+    if not isinstance(cost, dict):
+        return "-" if cost in (None, "") else str(cost)
+    category = cost.get("category") or "-"
+    price = f"{_format_amount(cost.get('amount'))} {cost.get('currency') or ''}".strip()
+    period = cost.get("billing_period")
+    text = f"{category} {price}" + (f"/{period}" if period else "")
+    tco = str(cost.get("tco") or "").strip()
+    return f"{text} (TCO: {tco})" if tco else text
 
 
 def _join_or_dash(items) -> str:
@@ -1628,8 +1700,9 @@ def render_decisions(spec: dict) -> str:
         lines.append("- (意思決定支援の記録なし)")
         return "\n".join(lines)
     lines += [
-        "| ID | 論点 | 状態 | 選択肢 (費用・適合・注意点) | AI推奨 | ユーザー決定 | 資するゴール |",
-        "|---|---|---|---|---|---|---|",
+        "| ID | 論点 | 状態 | 選択肢 (費用・適合・注意点) | AI推奨 | ユーザー決定 | 資するゴール "
+        "| 判断に使った設計知識 |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for decision in decisions:
         options: list[str] = []
@@ -1639,7 +1712,8 @@ def render_decisions(spec: dict) -> str:
                 "{id}:{label} / cost={cost} / free={free} / fit={fit} / pros={pros} / "
                 "cons={cons} / risks={risks} / lock-in={lock} / ops={ops} / evidence={evidence}".format(
                     id=option.get("id", "-"), label=option.get("label", "-"),
-                    cost=option.get("cost_model", "-"), free=option.get("free_tier_limits", "-"),
+                    cost=_table_cell(_format_cost_model(option.get("cost_model"))),
+                    free=option.get("free_tier_limits", "-"),
                     fit=option.get("goal_fit", "-"), pros=", ".join(option.get("pros") or []),
                     cons=", ".join(option.get("cons") or []), risks=", ".join(option.get("risks") or []),
                     lock=option.get("lock_in", "-"), ops=option.get("ops_burden", "-"), evidence=evidence,
@@ -1658,12 +1732,69 @@ def render_decisions(spec: dict) -> str:
             f"{user.get('option_id')} @ {user.get('confirmed_at')}"
             if isinstance(user, dict) and user.get("option_id") else "確認待ち"
         )
+        refs = decision.get("knowledge_refs")
+        refs_text = (
+            "<br>".join(f"`{_table_cell(ref)}`" for ref in refs)
+            if isinstance(refs, list) and refs else "-"
+        )
         lines.append(
             f"| {decision.get('id', '-')} | {decision.get('question', '-')} | "
             f"{decision.get('status', '-')} | {'<br>'.join(options)} | {rec_text} | {user_text} | "
-            f"{', '.join(decision.get('serves_goals') or []) or '-'} |"
+            f"{', '.join(decision.get('serves_goals') or []) or '-'} | {refs_text} |"
         )
     return "\n".join(lines)
+
+
+def foundation_approval_refs(rf: dict) -> list[str]:
+    """要件定義書の確定を支える承認 id を、現行の承認 → U1〜U9 の承認の順に重複なく返す。
+
+    トップレベルの approval_ref は最新の改訂を認めた承認にすぎない。改訂で変えなかった U は、
+    effective_source_refs.U<N>.approval_ref が指す前の承認で接地し続ける。トップレベルだけを
+    描くと、その U を誰がどの範囲で認めたかが章から辿れず、前の compile が描いた承認の節が
+    人の節として引き継がれて残る (spec-state と章の食い違い)。
+    """
+    refs: list[str] = []
+
+    def add(ref: object) -> None:
+        if isinstance(ref, str) and ref and ref not in refs:
+            refs.append(ref)
+
+    add(rf.get("approval_ref"))
+    bindings = rf.get("effective_source_refs")
+    if isinstance(bindings, dict):
+        for n in range(1, 10):
+            binding = bindings.get(f"U{n}")
+            if isinstance(binding, dict):
+                add(binding.get("approval_ref"))
+    return refs
+
+
+def foundation_bound_qa(rf: dict) -> dict[str, list[tuple[str, list[str]]]]:
+    """effective_source_refs を、承認 id → [(根拠 qa id, [その qa で確定した U ...])] へ並べ替える。
+
+    U1〜U9 の順に走査し、同じ承認の下で同じ qa を共有する U (共有 foundation QA) は 1 件に束ねる。
+    qa_ref か approval_ref が文字列でない束縛は落とす (形状の検証は writer と coverage validator の責務)。
+    """
+    bound: dict[str, list[tuple[str, list[str]]]] = {}
+    bindings = rf.get("effective_source_refs")
+    if not isinstance(bindings, dict):
+        return bound
+    for n in range(1, 10):
+        u = f"U{n}"
+        binding = bindings.get(u)
+        if not isinstance(binding, dict):
+            continue
+        qa_id, appr = binding.get("qa_ref"), binding.get("approval_ref")
+        if not (isinstance(qa_id, str) and qa_id and isinstance(appr, str) and appr):
+            continue
+        rows = bound.setdefault(appr, [])
+        for row_qa, items in rows:
+            if row_qa == qa_id:
+                items.append(u)
+                break
+        else:
+            rows.append((qa_id, [u]))
+    return bound
 
 
 def render_requirements_definition(spec: dict) -> str:
@@ -1709,9 +1840,12 @@ def render_requirements_definition(spec: dict) -> str:
     parts += ["", "## U4 目標 (objectives)", ""]
     objectives = _list_value(rf.get("objectives"))
     if objectives:
-        parts += ["| ID | 目標 | 測定基準 |", "|---|---|---|"]
+        parts += ["| ID | 目標 | 測定基準 | 資するゴール |", "|---|---|---|---|"]
         for o in objectives:
-            parts.append(f"| {o.get('id', '-')} | {o.get('text', '')} | {o.get('measure') or '-'} |")
+            parts.append(
+                f"| {o.get('id', '-')} | {o.get('text', '')} | {o.get('measure') or '-'} | "
+                f"{', '.join(o.get('serves') or []) or '-'} |"
+            )
     else:
         parts.append("- (未記入)")
     parts += ["", "## U5 成功基準 (success_criteria)", ""]
@@ -1744,10 +1878,11 @@ def render_requirements_definition(spec: dict) -> str:
         "",
         render_approvals(
             spec,
-            [rf["approval_ref"]] if isinstance(rf.get("approval_ref"), str) and rf.get("approval_ref") else [],
+            foundation_approval_refs(rf),
             heading="確定の接地根拠 (承認)",
             intro="上の `status` を確定たらしめている利用者承認の実体。"
             "承認範囲がここに現れない項目は、本章の確定内容ではない。",
+            bound=foundation_bound_qa(rf),
         ),
         "",
         render_decisions(spec),

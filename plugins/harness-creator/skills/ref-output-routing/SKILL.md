@@ -20,6 +20,9 @@ source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
 responsibility_refs: [prompts/R1-search-summarize.md]
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-output-routing
@@ -39,6 +42,15 @@ responsibility_refs: [prompts/R1-search-summarize.md]
 }
 ```
 **完了条件**: `output-routing.json` から該当route解決 → adapter名とparams返却 → workflow側が `dispatch.py` 経由でadapterを起動。
+
+## Key Rules
+
+1. **API key は絶対にClaude context に乗らない**: adapter scriptが subprocess 内で Keychain から取得し、HTTP呼出しに直接使う。Claude は key を見ない。
+2. **output-routing.json にはIDのみ**: database_id, spreadsheet_id 等の非機密IDは記載可。トークン/secret は `keychain:{{SECRET_NAMESPACE}}/<account>` 形式で参照のみ記載。`env:` / `file:` は使わない。
+3. **adapter追加はJSON登録のみ**: コード変更なしで `adapter-registry.json` に登録すれば `output-routing.json` で使える (Open/Closed)。
+4. **multi-sink対応**: `adapters: [notion, local]` で複数同時出力可能。
+5. **fallback必須**: 各routeに `fallback: local` 推奨。外部API障害時にローカル退避でwork継続。
+6. **`{{...}}` は置き換えてから使う**: 本文の `{{SECRET_NAMESPACE}}` / `{{SECRET_PREFIX}}` / `{{OUTPUT_ROUTE}}` は template 変数で、自動では展開されない（定義は `plugins/skill-governance-config/config/template-variable-registry.json`）。コマンドや設定に書くときは利用者の環境の値に置き換え、置き換えないまま実行しない。
 
 ## Sink Contract (全adapter共通)
 
@@ -74,14 +86,6 @@ responsibility_refs: [prompts/R1-search-summarize.md]
 1. `.claude/config/output-routing.json` — task_kind → adapter マッピング正本
 2. `.claude/config/adapter-registry.json` — 利用可能adapter宣言
 3. macOS Keychain — APIキー等の秘匿情報 (リポジトリには絶対保存しない)
-
-## Key Rules
-
-1. **API key は絶対にClaude context に乗らない**: adapter scriptが subprocess 内で Keychain から取得し、HTTP呼出しに直接使う。Claude は key を見ない。
-2. **output-routing.json にはIDのみ**: database_id, spreadsheet_id 等の非機密IDは記載可。トークン/secret は `keychain:{{SECRET_NAMESPACE}}/<account>` 形式で参照のみ記載。`env:` / `file:` は使わない。
-3. **adapter追加はJSON登録のみ**: コード変更なしで `adapter-registry.json` に登録すれば `output-routing.json` で使える (Open/Closed)。
-4. **multi-sink対応**: `adapters: [notion, local]` で複数同時出力可能。
-5. **fallback必須**: 各routeに `fallback: local` 推奨。外部API障害時にローカル退避でwork継続。
 
 ## 使い方 (workflow側)
 

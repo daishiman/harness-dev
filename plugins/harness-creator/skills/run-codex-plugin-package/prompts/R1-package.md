@@ -38,6 +38,7 @@
 
 - preflightのname/path/schema違反は書込み前に停止する。
 - `--check` はread-only。`--apply`後は必ず同一scopeで再 `--check`する。
+- 単体指定で `--antigravity` を受け取った場合、同期と検証の両方に同じ指定を渡し、出力先とネイティブ検証結果を返す。[3 製品向けの配布手順](../../../references/antigravity-packaging.md)
 - 単独pluginで解決できない依存は、runtime dependency/owned-vendored契約のどちらかを明示し、未解決のままPASSにしない。
 - ユーザーのdirty worktreeと指定外pluginを書き換えない。
 
@@ -45,7 +46,7 @@
 
 ### 5.1 担当 agent
 
-- `run-codex-plugin-package` の独立SubAgent
+- `run-codex-plugin-package` (既定は親 context で実行。独立した context が要るときだけ SubAgent)
 
 ### 5.2 ゴール定義
 

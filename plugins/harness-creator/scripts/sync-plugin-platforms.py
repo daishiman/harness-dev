@@ -5,21 +5,24 @@
 # inputs:
 #   - argv: --repo-root PATH (--plugin PLUGIN_DIR|--all) [--apply|--check（既定）]
 #           [--marketplace-name NAME] [--intent create|update（非推奨の文脈ラベル）]
+#           [--antigravity [--agy PATH]] （--plugin 単体指定）
 # outputs:
-#   - stdout: plugin別upsert/check receipt JSON
+#   - stdout: plugin別upsert/check receipt JSON（warnings: 公開申請の掲載条件の警告。exit に影響しない）
 #   - exit: 0=整合 / 1=drift・検証違反 / 2=引数不正 / 3=入力・契約を読めない
 #           （repo-root や その plugins/ が無い場合を含む）
 # contexts: [C, E]
 # network: false
 # write-scope: --apply のときだけ次へ書く: <plugin>/.claude-plugin/plugin.json（hooks 参照の正規化）,
-#              <plugin>/.codex-plugin/plugin.json, manifest・override の hooks が指す hook file
-#              （root 変数の正規化）, <plugin>/hooks/hooks.json（inline hooks の初回正規化）,
-#              <repo>/.agents/plugins/marketplace.json。
+#              <plugin>/.codex-plugin/plugin.json,
+#              <plugin>/plugin.json（override で portable_manifest=true を宣言した plugin だけ）,
+#              manifest・override の hooks が指す hook file（root 変数の正規化）,
+#              <plugin>/hooks/hooks.json（inline hooks の初回正規化）,
+#              <repo>/.agents/plugins/marketplace.json、指定時の <repo>/.build/antigravity/。
 #              --check を含む全 mode で $TMPDIR/harness-plugin-sync-<repo hash>.lock を作って排他に使う
 # dependencies: []
 # requires-python: ">=3.10"
 # ///
-"""Project both newly-created and existing Claude plugins onto Codex."""
+"""Claude Code と Codex の配布を同期し、指定時に Antigravity へも出力する。"""
 from __future__ import annotations
 
 import argparse
@@ -27,8 +30,13 @@ import hashlib
 import json
 import os
 import re
+import runpy
+import shutil
+import stat
+import subprocess
 import tempfile
-from contextlib import contextmanager
+from collections.abc import Callable
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 try:
@@ -47,11 +55,42 @@ SEMVER_RE = re.compile(
 )
 OVERRIDE_FILE = ".codex-plugin-overrides.json"
 OVERRIDABLE_FIELDS = {"interface", "skills", "hooks", "mcpServers", "apps"}
+# manifest へ写さず、生成の仕方だけを決める override の key。
+OVERRIDE_OPTION_FIELDS = {"output_language", "portable_manifest"}
+# Agent Plugins の portable manifest (Codex plugins/build「Plugin structure」)。override で
+# portable_manifest=true を宣言した plugin にだけ、root の plugin.json を出す。Codex 固有の設定は
+# extensions.com.openai に置く。これが object のとき、Codex は .codex-plugin/plugin.json の overlay を
+# 読まない (merge しない)。.codex-plugin/plugin.json は、root の manifest を読まない版の Codex の
+# ために同じ内容から生成し続ける。skills は root の skills/ から見つかるので field を持たない。
+PORTABLE_MANIFEST_FILE = "plugin.json"
+PORTABLE_SCHEMA_URL = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+PORTABLE_IDENTITY_FIELDS = (
+    "name", "version", "description", "author", "homepage", "repository",
+    "license", "keywords",
+)
+OPENAI_EXTENSION_FIELDS = ("apps", "hooks", "interface")
+# Codex が発火する 14 イベント (codex_hooks.md のイベント表)。references/codex-hook-map.json の
+# codexEvents と同じ集合で、tests/test_sync_plugin_platforms.py が一致を確かめる。
 CODEX_HOOK_EVENTS = {
+    "PreModelRequest", "PostModelRequest",
     "PreToolUse", "PermissionRequest", "PostToolUse", "PreCompact",
     "PostCompact", "UserPromptSubmit", "SubagentStop", "Stop",
-    "SessionStart", "SubagentStart", "SessionEnd",
+    "SessionStart", "SubagentStart", "SessionEnd", "Interrupt",
 }
+# 既定 1 秒・上限 3 秒のイベント (codex_hooks.md「Notes」)。codex-hook-map.json の
+# eventTimeoutMaxSeconds と同じ。
+CODEX_EVENT_TIMEOUT_MAX_SECONDS = {"SessionEnd": 3, "Interrupt": 3}
+# Codex が実行する handler の type。prompt と agent は読まれるが飛ばされるので、
+# 宣言すると「動くつもりの hook が黙って動かない」状態になる (codex_hooks.md「Notes」)。
+CODEX_HANDLER_TYPES = {"command", "mcp_tool"}
+# 公開申請の上限 (plugins_submission.md「Listing metadata」)。package の upload は
+# もっと長い下書きを受け付けるので、超えても生成は止めずに warnings で知らせる。
+LISTING_TEXT_MAX_CHARS = {"displayName": 30, "shortDescription": 30}
+LISTING_REQUIRED_ICONS = ("composerIcon", "logo")
+# 既定の shortDescription は description の先頭 120 字 (下書きの長さ)。30 字に縮めると
+# 既存の plugin の .codex-plugin/plugin.json が一斉に変わり、しかも語の途中で切れた
+# 意味の通らない文になるので、短い文は plugin ごとに override で書き、ここでは警告に留める。
+DEFAULT_SHORT_DESCRIPTION_CHARS = 120
 # Claude だけが発火するイベント。共有 hooks/hooks.json は両 product の union なので、
 # ここに載っているイベントは「Codex では単に発火しない」だけで不正ではない。
 # 未知イベントとして reject すると Claude 固有の配線を持てなくなり、逆に無条件で
@@ -91,7 +130,7 @@ def desired_codex_manifest(claude: dict, overrides: dict, *, language: str | Non
             raise PlatformSyncError("Claude manifest author must be an object")
         if not isinstance(author.get("name"), str) or not author["name"].strip():
             raise PlatformSyncError("Claude manifest author.name must be non-empty")
-    unknown_overrides = sorted(set(overrides) - (OVERRIDABLE_FIELDS | {"output_language"}))
+    unknown_overrides = sorted(set(overrides) - (OVERRIDABLE_FIELDS | OVERRIDE_OPTION_FIELDS))
     if unknown_overrides:
         raise PlatformSyncError(
             f"unsupported Codex override fields: {', '.join(unknown_overrides)}"
@@ -110,7 +149,7 @@ def desired_codex_manifest(claude: dict, overrides: dict, *, language: str | Non
         raise PlatformSyncError("Codex output_language must be ja or en")
     default_interface = {
         "displayName": _display_name(claude["name"]),
-        "shortDescription": claude["description"][:120],
+        "shortDescription": claude["description"][:DEFAULT_SHORT_DESCRIPTION_CHARS],
         "longDescription": claude["description"],
         "developerName": author.get("name", "ローカル開発者" if language == "ja" else "Local developer"),
         "category": "Development Tools",
@@ -133,6 +172,27 @@ def desired_codex_manifest(claude: dict, overrides: dict, *, language: str | Non
             else:
                 desired[field] = overrides[field]
     return desired
+
+
+def desired_portable_manifest(codex: dict) -> dict:
+    """Project the generated Codex manifest onto the portable root plugin.json."""
+    if codex.get("skills") not in (None, "./skills/", "./skills"):
+        raise PlatformSyncError(
+            "portable_manifest finds skills only in the root skills/ directory"
+        )
+    if "mcpServers" in codex:
+        # portable の mcp.json は server ごとに transport の type を求める。Claude の
+        # mcpServers から type を推測して書くと、黙って違う transport になりうる。
+        raise PlatformSyncError(
+            "portable_manifest does not project mcpServers; keep this plugin on "
+            ".codex-plugin/plugin.json only"
+        )
+    manifest = {"$schema": PORTABLE_SCHEMA_URL}
+    manifest.update({key: codex[key] for key in PORTABLE_IDENTITY_FIELDS if key in codex})
+    openai = {key: codex[key] for key in OPENAI_EXTENSION_FIELDS if key in codex}
+    if openai:
+        manifest["extensions"] = {"com.openai": openai}
+    return manifest
 
 
 def desired_claude_manifest(claude: dict) -> dict:
@@ -255,14 +315,26 @@ def _validate_codex_hook_document(document: dict, *, source: str) -> None:
             for handler in group["hooks"]:
                 if not isinstance(handler, dict):
                     raise PlatformSyncError(f"{source}: {event} hook handler must be an object")
-                if handler.get("type") != "command":
+                handler_type = handler.get("type")
+                if handler_type not in CODEX_HANDLER_TYPES:
                     raise PlatformSyncError(
-                        f"{source}: only command hook handlers run in Codex"
+                        f"{source}: only command and mcp_tool hook handlers run in Codex"
                     )
-                if not isinstance(handler.get("command"), str) or not handler["command"].strip():
-                    raise PlatformSyncError(
-                        f"{source}: {event} command hook requires a non-empty command"
-                    )
+                if handler_type == "command":
+                    if not isinstance(handler.get("command"), str) or not handler["command"].strip():
+                        raise PlatformSyncError(
+                            f"{source}: {event} command hook requires a non-empty command"
+                        )
+                else:
+                    for field in ("server", "tool"):
+                        if not isinstance(handler.get(field), str) or not handler[field].strip():
+                            raise PlatformSyncError(
+                                f"{source}: {event} mcp_tool hook requires a non-empty {field}"
+                            )
+                    if "input" in handler and not isinstance(handler["input"], dict):
+                        raise PlatformSyncError(
+                            f"{source}: {event} mcp_tool input must be an object"
+                        )
                 timeout = handler.get("timeout")
                 if timeout is not None:
                     if (
@@ -273,9 +345,10 @@ def _validate_codex_hook_document(document: dict, *, source: str) -> None:
                         raise PlatformSyncError(
                             f"{source}: {event} timeout must be positive seconds"
                         )
-                    if event == "SessionEnd" and timeout > 3:
+                    limit = CODEX_EVENT_TIMEOUT_MAX_SECONDS.get(event)
+                    if limit is not None and timeout > limit:
                         raise PlatformSyncError(
-                            f"{source}: SessionEnd timeout cannot exceed Codex's 3 seconds; "
+                            f"{source}: {event} timeout cannot exceed Codex's {limit} seconds; "
                             f"add {OVERRIDE_FILE} with a Codex-compatible hook definition"
                         )
 
@@ -468,7 +541,11 @@ def _atomic_write(path: Path, content: bytes) -> None:
         raise
 
 
-def _apply_transaction(desired_files: dict[Path, bytes], drift: list[Path]) -> None:
+def _apply_transaction(
+    desired_files: dict[Path, bytes],
+    drift: list[Path],
+    publish: Callable[[], None] | None = None,
+) -> None:
     previous = {
         path: path.read_bytes() if path.is_file() else None
         for path in drift
@@ -478,6 +555,8 @@ def _apply_transaction(desired_files: dict[Path, bytes], drift: list[Path]) -> N
         for path in drift:
             _atomic_write(path, desired_files[path])
             applied.append(path)
+        if publish is not None:
+            publish()
     except BaseException:
         rollback_errors = []
         for path in reversed(applied):
@@ -565,18 +644,94 @@ def _resolve_marketplace_name(
     return resolved
 
 
-def _desired_plugin_files(repo: Path, plugin: Path) -> dict[Path, bytes]:
+LISTING_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+LISTING_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+LISTING_IMAGE_MIN_PX, LISTING_IMAGE_MAX_PX = 48, 4096
+
+
+def _png_size(path: Path) -> tuple[int, int] | None:
+    with path.open("rb") as handle:
+        head = handle.read(24)
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def listing_warnings(plugin: Path, manifest: dict) -> list[dict]:
+    """Report what public submission would reject; generation itself still succeeds.
+
+    plugins_submission.md「Listing metadata」「Icons」: displayName と shortDescription は
+    30 字まで、Codex の package 検証は composerIcon と logo を求め、画像は PNG/JPEG/WebP/SVG・
+    5 MiB まで・正方形で 48〜4096 px。
+    """
+    interface = manifest.get("interface")
+    interface = interface if isinstance(interface, dict) else {}
+    warnings: list[dict] = []
+    for field, limit in LISTING_TEXT_MAX_CHARS.items():
+        value = interface.get(field)
+        if isinstance(value, str) and len(value) > limit:
+            warnings.append({
+                "code": "listing_text_too_long",
+                "field": f"interface.{field}",
+                "message": f"{len(value)} chars; public submission allows at most {limit}",
+            })
+    for field in LISTING_REQUIRED_ICONS:
+        value = interface.get(field)
+        if not isinstance(value, str):
+            warnings.append({
+                "code": "listing_icon_missing",
+                "field": f"interface.{field}",
+                "message": "Codex package validation requires this icon",
+            })
+            continue
+        path = plugin / value
+        problems = []
+        if path.suffix.lower() not in LISTING_IMAGE_SUFFIXES:
+            problems.append("use PNG, JPEG, WebP, or SVG")
+        if path.is_file() and path.stat().st_size > LISTING_IMAGE_MAX_BYTES:
+            problems.append("larger than 5 MiB")
+        size = _png_size(path) if path.suffix.lower() == ".png" and path.is_file() else None
+        if size is not None:
+            width, height = size
+            if width != height:
+                problems.append(f"not square ({width}x{height})")
+            if not LISTING_IMAGE_MIN_PX <= min(width, height) <= max(width, height) <= LISTING_IMAGE_MAX_PX:
+                problems.append(f"must be {LISTING_IMAGE_MIN_PX}-{LISTING_IMAGE_MAX_PX} px ({width}x{height})")
+        if problems:
+            warnings.append({
+                "code": "listing_icon_invalid",
+                "field": f"interface.{field}",
+                "message": "; ".join(problems),
+            })
+    return warnings
+
+
+def _desired_plugin_files(
+    repo: Path, plugin: Path, warnings: list[dict] | None = None
+) -> dict[Path, bytes]:
     _validate_plugin_location(repo, plugin)
     claude_path = plugin / ".claude-plugin" / "plugin.json"
     codex_path = plugin / ".codex-plugin" / "plugin.json"
+    portable_path = plugin / PORTABLE_MANIFEST_FILE
     _validate_distribution_contract(plugin)
     _assert_plugin_symlinks_confined(plugin)
     _assert_output_path_confined(plugin, claude_path)
     _assert_output_path_confined(plugin, codex_path)
+    _assert_output_path_confined(plugin, portable_path)
     claude = _load_json(claude_path)
     if claude.get("name") != plugin.name:
         raise PlatformSyncError("Claude manifest name must match plugin directory")
     overrides = _load_json(plugin / OVERRIDE_FILE, missing={})
+    portable = overrides.get("portable_manifest", False)
+    if not isinstance(portable, bool):
+        raise PlatformSyncError("Codex override portable_manifest must be true or false")
+    if not portable and portable_path.exists():
+        # 手書きの root manifest が extensions.com.openai を持つと、生成した
+        # .codex-plugin/plugin.json は Codex に読まれなくなる。生成物だけを置く。
+        raise PlatformSyncError(
+            f"root {PORTABLE_MANIFEST_FILE} is generated only when {OVERRIDE_FILE} "
+            "declares portable_manifest=true"
+        )
     claude_manifest = desired_claude_manifest(claude)
     codex_manifest, component_files = normalize_components(
         plugin,
@@ -584,12 +739,110 @@ def _desired_plugin_files(repo: Path, plugin: Path) -> dict[Path, bytes]:
         desired_codex_manifest(claude_manifest, overrides),
         overrides,
     )
+    if warnings is not None:
+        warnings.extend(listing_warnings(plugin, codex_manifest))
     desired_files = {
         claude_path: _text(claude_manifest).encode(),
         codex_path: _text(codex_manifest).encode(),
     }
+    if portable:
+        desired_files[portable_path] = _text(desired_portable_manifest(codex_manifest)).encode()
     desired_files.update(component_files)
     return desired_files
+
+
+def _package_fingerprint(directory: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink():
+            raise PlatformSyncError(f"配布物にシンボリックリンクがあります: {path}")
+        if path.is_dir():
+            continue
+        if not path.is_file():
+            raise PlatformSyncError(f"配布物に通常ファイル以外があります: {path}")
+        rel = path.relative_to(directory).as_posix()
+        content_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+        executable = bool(path.stat().st_mode & stat.S_IXUSR)
+        digest.update(json.dumps([rel, executable, content_hash]).encode())
+    return digest.hexdigest()
+
+
+def _validate_antigravity(stage: Path, agy: Path | None) -> dict:
+    cli = str(agy.resolve()) if agy is not None else shutil.which("agy")
+    if cli is None:
+        return {"status": "not-run", "reason": "agy が PATH にありません"}
+    try:
+        result = subprocess.run(
+            [cli, "plugin", "validate", "--strict", "--json", str(stage)],
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise PlatformSyncError(f"Antigravity の厳格検証を実行できません: {exc}") from exc
+    if result.returncode:
+        detail = (result.stdout or result.stderr).strip()
+        raise PlatformSyncError(f"Antigravity の厳格検証に失敗しました: {detail}")
+    try:
+        report = json.loads(result.stdout)
+    except ValueError as exc:
+        raise PlatformSyncError("Antigravity の検証結果を JSON として読めません。") from exc
+    # 公式文書が示す --json の形は manifest と findings[] (severity・file) だけである。
+    findings = report.get("findings") if isinstance(report, dict) else None
+    if not isinstance(findings, list) or not all(isinstance(item, dict) for item in findings):
+        raise PlatformSyncError("Antigravity の検証結果に findings の配列がありません。")
+    counts: dict[str, int] = {}
+    for item in findings:
+        severity = str(item.get("severity", "unknown"))
+        counts[severity] = counts.get(severity, 0) + 1
+    # 文書の severity は error・warning・note の 3 種で、note だけが失敗にならない。
+    # 終了コードが 0 でも、note 以外 (未知の値を含む) は配布を止める根拠として扱う。
+    blocking = [item for item in findings if item.get("severity") != "note"]
+    if blocking:
+        detail = "; ".join(f"{item.get('severity')}: {item.get('file', '-')}" for item in blocking)
+        raise PlatformSyncError(f"Antigravity の厳格検証で指摘があります: {detail}")
+    return {"status": "pass", "findings": counts}
+
+
+def _prepare_antigravity(
+    *, repo: Path, plugin: Path, claude: dict, mode: str, agy: Path | None, stack: ExitStack
+) -> tuple[dict, Callable[[], None] | None]:
+    packages = repo / ".build" / "antigravity"
+    _assert_output_path_confined(repo, packages / plugin.name)
+    if mode == "apply":
+        packages.mkdir(parents=True, exist_ok=True)
+    temporary = Path(stack.enter_context(tempfile.TemporaryDirectory(
+        prefix="antigravity-", dir=packages if mode == "apply" else None
+    )))
+    stage = temporary / plugin.name
+    stage.mkdir()
+    generator = Path(__file__).resolve().with_name("build-antigravity-plugin.py")
+    try:
+        builder = runpy.run_path(str(generator))
+        builder["build_plugin"](plugin, stage, claude)
+    except (OSError, ValueError, KeyError) as exc:
+        raise PlatformSyncError(f"Antigravity 用パッケージを準備できません: {exc}") from exc
+    digest = _package_fingerprint(stage)
+    out = packages / plugin.name / digest
+    _assert_output_path_confined(repo, out)
+    present = out.exists()
+    if present and (not out.is_dir() or _package_fingerprint(out) != digest):
+        raise PlatformSyncError(f"生成済み Antigravity パッケージが変更されています: {out}")
+    validation = _validate_antigravity(stage, agy)
+    report = {
+        "path": str(out),
+        "sha256": digest,
+        "status": "noop" if present else "drift",
+        "native_validation": validation,
+    }
+    if present or mode == "check":
+        return report, None
+
+    def publish() -> None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if out.exists() or out.is_symlink():
+            raise PlatformSyncError(f"Antigravity の出力先が同期中に作成されました: {out}")
+        stage.rename(out)
+
+    return report, publish
 
 
 def run(
@@ -599,6 +852,8 @@ def run(
     intent: str | None,
     mode: str,
     marketplace_name: str | None,
+    antigravity: bool = False,
+    agy: Path | None = None,
 ) -> tuple[dict, int]:
     repo, plugin = repo.resolve(), plugin.resolve()
     if intent not in {None, "create", "update"}:
@@ -608,7 +863,7 @@ def run(
     _require_repo(repo)
     _validate_plugin_location(repo, plugin)
 
-    with _repo_lock(repo):
+    with _repo_lock(repo), ExitStack() as stack:
         marketplace_path = repo / ".agents" / "plugins" / "marketplace.json"
         _assert_output_path_confined(repo, marketplace_path)
         existing_marketplace = _load_json(marketplace_path, missing={})
@@ -619,7 +874,8 @@ def run(
         )
         source_path = f"./plugins/{plugin.name}"
 
-        desired_files = _desired_plugin_files(repo, plugin)
+        warnings: list[dict] = []
+        desired_files = _desired_plugin_files(repo, plugin, warnings)
         desired_files[marketplace_path] = _text(desired_marketplace(
                 existing_marketplace,
                 name=plugin.name,
@@ -632,14 +888,31 @@ def run(
             if not path.is_file() or path.read_bytes() != content or path.is_symlink()
         ]
         drift = [str(path.relative_to(repo)) for path in drift_paths]
+        publish = None
+        native = None
+        if antigravity:
+            native, publish = _prepare_antigravity(
+                repo=repo, plugin=plugin, claude=_load_json(plugin / ".claude-plugin/plugin.json"),
+                mode=mode, agy=agy, stack=stack,
+            )
+            if native["status"] == "drift":
+                drift.append(str(Path(native["path"]).relative_to(repo)))
         report = {
             "status": "drift" if drift else "noop",
             "operation": "upsert",
             "intent": intent or "auto",
             "paths": drift,
+            # 掲載情報の警告。exit code は変えない (公開申請の条件で、生成や配布の条件ではない)。
+            "warnings": warnings,
         }
+        if native is not None:
+            report["antigravity"] = native
         if mode == "apply":
-            _apply_transaction(desired_files, drift_paths)
+            if publish is None:
+                _apply_transaction(desired_files, drift_paths)
+            else:
+                _apply_transaction(desired_files, drift_paths, publish)
+                native["status"] = "synced"
             report["status"] = "synced" if drift else "noop"
             return report, 0
         return report, 1 if drift else 0
@@ -667,8 +940,10 @@ def run_all(
         )
         desired_files: dict[Path, bytes] = {}
         plugin_paths: dict[str, set[Path]] = {}
+        plugin_warnings: dict[str, list[dict]] = {}
         for plugin in plugins:
-            planned = _desired_plugin_files(repo, plugin)
+            plugin_warnings[plugin.name] = []
+            planned = _desired_plugin_files(repo, plugin, plugin_warnings[plugin.name])
             desired_files.update(planned)
             plugin_paths[plugin.name] = set(planned)
         desired_files[marketplace_path] = _text(desired_fleet_marketplace(
@@ -691,6 +966,7 @@ def run_all(
                 "operation": "upsert",
                 "intent": "auto",
                 "paths": [str(path.relative_to(repo)) for path in plugin_drift],
+                "warnings": plugin_warnings[plugin.name],
             })
         if mode == "apply":
             _apply_transaction(desired_files, drift_paths)
@@ -730,6 +1006,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--marketplace-name",
         help="Marketplace identity. Existing marketplace name or repository directory name is the default.",
     )
+    parser.add_argument("--antigravity", action="store_true", help="単体指定のプラグインを Antigravity 用にも出力する")
+    parser.add_argument("--agy", type=Path, help="厳格検証に使う agy のパス。既定は PATH 上の agy")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--apply", action="store_const", const="apply", dest="mode")
     modes.add_argument("--check", action="store_const", const="check", dest="mode")
@@ -738,7 +1016,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.antigravity and args.all:
+        parser.error("--antigravity は --plugin と併用してください。")
+    if args.agy is not None and not args.antigravity:
+        parser.error("--agy は --antigravity と併用してください。")
     try:
         if args.all:
             report, code = run_all(
@@ -753,8 +1036,10 @@ def main(argv=None) -> int:
                 intent=args.intent,
                 mode=args.mode,
                 marketplace_name=args.marketplace_name,
+                antigravity=args.antigravity,
+                agy=args.agy,
             )
-    except PlatformSyncError as exc:
+    except (OSError, PlatformSyncError) as exc:
         report, code = {"status": "invalid", "error": str(exc)}, 3
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return code

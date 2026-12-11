@@ -56,9 +56,9 @@ python3 plugins/harness-creator/skills/run-build-skill/scripts/lint-ssot-duplica
 - reference/prompt の散文重複は「正本パス + 1 行案内」に縮約
 - 再 lint して `DUP-SCHEMA-ID=0` (必須) / WARN 解消を確認
 
-## コンテキスト分離 (必須)
+## コンテキスト配置 (必要性で選ぶ)
 
-多周回す解析・改善ループは親セッションを汚さないよう **SubAgent (`Agent`) または Agent Team に fork** し、親へは最終成果物と要約のみ返す。詳細は `run-build-skill/references/goal-seek-paradigm.md` の「コンテキスト分離」節。
+解析・改善ループは既定で親の context (inline) で回す。周回ごとの試行錯誤が重く親の判断を汚す場合 (`needs_independent_context: true`) だけ **SubAgent (`Agent`) に fork** し、互いに独立な対象を並べて回す場合だけ **Agent Team** にする。fork したときは、親へ最終成果物と要約だけを返す。判断基準の正本は `run-build-skill/references/goal-seek-paradigm.md` の「frontmatter `goal_seek:`」の項。
 
 ## proposer ≠ approver
 
@@ -81,6 +81,6 @@ python3 plugins/harness-creator/skills/run-build-skill/scripts/lint-ssot-duplica
 ## 関連
 
 - `run-build-skill/scripts/lint-ssot-duplication.py` — 機械検出正本
-- `run-build-skill/references/goal-seek-paradigm.md` — コンテキスト分離
+- `run-build-skill/references/goal-seek-paradigm.md` — コンテキスト配置 (既定 inline・fork の条件)
 - `orchestrate-gate-pattern.md` — Gate B (elegance lint) との責務直交
 - 25 章 §runbook Step 4 / 5.5 / 27 章 §3.1 eval-log 規約

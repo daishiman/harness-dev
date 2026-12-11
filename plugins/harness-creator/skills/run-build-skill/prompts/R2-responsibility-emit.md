@@ -20,7 +20,7 @@
 - R-id 単位でループする (SubAgent 単位ではない)
   - 目的: 1 prompt = 1 責務 = 1 agent の対応を保証
   - 背景: 責務混在は再利用性とテスト容易性を破壊する
-- 同 brief 再実行で sha256 一致
+- 出力は brief の値だけから決まり、実行時刻・乱数・環境依存のパスを書いていない
   - 目的: 再現性ゲート C2 充足
   - 背景: 非決定論的生成は CI 回帰検知を不能にする
 
@@ -89,14 +89,15 @@
 ### 5.2 ゴール定義
 - **目的**: brief の各 R-id について 1 prompt = 1 責務 = 1 agent の対応を成立させる
 - **背景**: 責務混在は再利用性と CI 回帰検知を破壊するため、R-id 単位の独立生成と注入が必須
-- **達成ゴール**: 全 R-id 分の 7 層 prompt と SubAgent 注入が完了し、lint と sha256 再現性が通る状態
+- **達成ゴール**: 全 R-id 分の 7 層 prompt と SubAgent 注入が完了し、lint が通り、出力は brief の値だけから決まり、実行時刻・乱数・環境依存のパスを書いていない状態
 
 ### 5.3 完了チェックリスト (停止条件)
 - [ ] 全 R-id 分の Markdown が `plugins/<plugin>/skills/<skill>/prompts/<R-id>.md` に存在
 - [ ] 各生成 prompt が L7→L1 単方向参照のみ (逆参照 0)
 - [ ] SubAgent 本文に7層と発話・自己採点の2節が揃う
 - [ ] `lint-agent-prompt-section.py --strict-coverage` exit 0
-- [ ] 同 brief 再実行で sha256 一致 (validate-build-trace.py)
+- [ ] 出力は brief の値だけから決まり、実行時刻・乱数・環境依存のパスを書いていない
+- [ ] validate-build-trace.py が exit 0 (trace の形式の検査。sha256 欄は 64 桁の hex かを見るだけで、再実行の結果とは比べない)
 - [ ] 既存 prompts/ を差分確認なしで上書きしていない
 
 ### 5.4 実行方式 (動的手順生成ループ)

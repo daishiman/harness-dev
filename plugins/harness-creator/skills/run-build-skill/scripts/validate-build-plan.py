@@ -65,8 +65,9 @@ ACCEPTANCE_TIERS = ("static", "fork", "live")
 # 実セッションでしか挙動を観測できない静的信号 (allowed-tools 内のツール名)。
 _LIVE_SIGNAL_TOOLS = {"Skill", "Agent", "AskUserQuestion"}
 
-# kind (+role_suffix) → kind テンプレート。selection_rules (template-selection.schema.json
-# examples[0]) は composite 付き一致を持つため、composite 無し brief の fallback を兼ねる。
+# kind (+role_suffix) → kind テンプレート。brief に composite 欄は無いので、これが kind → template の
+# 正本 (R3-template-select は plan の template を写すだけ)。template-selection.schema.json の
+# examples[0] にある composite 付きの行は、brief に欄を足すまで使われない。
 KIND_TEMPLATE_FALLBACK = {
     ("run", ""): "run.md",
     ("ref", ""): "ref.md",

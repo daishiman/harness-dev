@@ -755,3 +755,198 @@ def test_json_report_marks_whether_stale_was_checked(tmp_path: Path, monkeypatch
     assert json.loads(capsys.readouterr().out)["summary"]["stale_checked"] is True
     assert MODULE.main(["--repo-root", str(root), "--plugin", "demo", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["summary"]["stale_checked"] is False
+
+
+# ─────────── Codex の暗黙起動 (agents/openai.yaml) ───────────
+# autouse fixture が空にする前の、実 repo の意図した例外の登録。
+REAL_IMPLICIT_POLICY_EXEMPT = dict(MODULE.IMPLICIT_POLICY_EXEMPT_SKILLS)
+GUARDED_FRONTMATTER = (
+    "effect: external-mutation\n"
+    'external_mutation_guard: {runtime_ref: "plugin:x/scripts/guard.py", '
+    'flow: "preview-confirm-authorize-execute-v1"}\n'
+)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_implicit_policy_registrations(monkeypatch) -> None:
+    """実 repo の登録は一時 repo に無いので、全体実行で陳腐化にならないよう空にする。"""
+    monkeypatch.setattr(MODULE, "IMPLICIT_POLICY_BASELINE", frozenset())
+    monkeypatch.setattr(MODULE, "IMPLICIT_POLICY_EXEMPT_SKILLS", {})
+
+
+def _manual_skill(
+    tmp_path: Path, *, skill: str = "run-demo", dmi: str = "true", extra: str = ""
+) -> Path:
+    path = tmp_path / "plugins/demo/skills" / skill / "SKILL.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        f"---\nname: {skill}\ndisable-model-invocation: {dmi}\nkind: ref\nprefix: ref\n{extra}---\n\n本文\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def _policy(skill: Path, text: str) -> None:
+    target = skill.parent / "agents/openai.yaml"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+
+def _findings(tmp_path: Path, skill: Path) -> tuple[str, ...]:
+    return MODULE.inspect_skill(skill, tmp_path / "plugins").findings
+
+
+def test_disabled_skill_without_openai_yaml_fails(tmp_path: Path) -> None:
+    skill = _manual_skill(tmp_path)
+    (finding,) = _findings(tmp_path, skill)
+    assert "agents/openai.yaml が無い" in finding
+    assert MODULE.IMPLICIT_POLICY_MARKER in finding
+
+
+def test_disabled_skill_with_false_policy_passes(tmp_path: Path) -> None:
+    skill = _manual_skill(tmp_path)
+    _policy(
+        skill,
+        'interface:\n  display_name: "Demo"\npolicy:\n  # 明示呼び出し専用\n'
+        "  allow_implicit_invocation: false # Codex\n",
+    )
+    assert _findings(tmp_path, skill) == ()
+
+
+def test_policy_child_indent_is_detected(tmp_path: Path) -> None:
+    skill = _manual_skill(tmp_path)
+    _policy(skill, "policy:\n    products:\n      - codex\n    allow_implicit_invocation: false\n")
+    assert _findings(tmp_path, skill) == ()
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("policy:\n  allow_implicit_invocation: true\n", "allow_implicit_invocation が true"),
+        ('interface:\n  display_name: "Demo"\n', "allow_implicit_invocation が無い"),
+        ("policy:\n  products:\n    - codex\n", "allow_implicit_invocation が無い"),
+    ],
+)
+def test_disabled_skill_needs_false_policy(tmp_path: Path, body: str, expected: str) -> None:
+    skill = _manual_skill(tmp_path)
+    _policy(skill, body)
+    (finding,) = _findings(tmp_path, skill)
+    assert expected in finding
+    assert MODULE.IMPLICIT_POLICY_MARKER in finding
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ('policy:\n  allow_implicit_invocation: "false"\n', "真偽値でない"),
+        ("policy:\n  allow_implicit_invocation: no\n", "真偽値でない"),
+        ("policy: { allow_implicit_invocation: false }\n", "block 形式"),
+        ("policy:\n  allow_implicit_invocation: false\npolicy:\n  products: []\n", "2 個ある"),
+        (
+            "policy:\n  allow_implicit_invocation: false\n  allow_implicit_invocation: false\n",
+            "2 個ある",
+        ),
+    ],
+)
+def test_unreadable_policy_is_enforced_even_when_registered(
+    tmp_path: Path, monkeypatch, body: str, expected: str
+) -> None:
+    skill = _manual_skill(tmp_path)
+    _policy(skill, body)
+    monkeypatch.setattr(MODULE, "IMPLICIT_POLICY_BASELINE", frozenset({DEMO_SKILL_PATH}))
+    profile = MODULE.inspect_skill(skill, tmp_path / "plugins")
+    enforced, legacy = profile.split_findings()
+    assert legacy == ()
+    assert len(enforced) == 1 and expected in enforced[0]
+
+
+def test_false_policy_without_disable_flag_is_parity_drift(tmp_path: Path) -> None:
+    skill = _manual_skill(tmp_path, dmi="false")
+    _policy(skill, "policy:\n  allow_implicit_invocation: false\n")
+    (finding,) = _findings(tmp_path, skill)
+    assert "disable-model-invocation: true が無い" in finding
+
+
+def test_enabled_skill_without_openai_yaml_passes(tmp_path: Path) -> None:
+    skill = _manual_skill(tmp_path, dmi="false")
+    assert _findings(tmp_path, skill) == ()
+
+
+def test_implicit_policy_baseline_demotes_and_exits_0(tmp_path: Path, monkeypatch, capsys) -> None:
+    _manual_skill(tmp_path)
+    monkeypatch.setattr(MODULE, "FORK_TOOLS_BASELINE", frozenset())
+    monkeypatch.setattr(MODULE, "LEGACY_LOOP_BASELINE_PATHS", frozenset())
+    assert MODULE.main(["--repo-root", str(tmp_path)]) == 1
+
+    monkeypatch.setattr(MODULE, "IMPLICIT_POLICY_BASELINE", frozenset({DEMO_SKILL_PATH}))
+    assert MODULE.main(["--repo-root", str(tmp_path)]) == 0
+    captured = capsys.readouterr()
+    assert "implicit_policy_stale=0" in captured.out
+    assert "[legacy]" in captured.err
+
+
+@pytest.mark.parametrize("policy", [None, "policy:\n  allow_implicit_invocation: true\n"])
+def test_exempt_skill_is_demoted_with_its_reason(tmp_path: Path, monkeypatch, policy) -> None:
+    """意図した例外は黙って通さず、理由を付けて legacy へ回す。"""
+    skill = _manual_skill(tmp_path, skill="run-skill-feedback", extra=GUARDED_FRONTMATTER)
+    if policy is not None:
+        _policy(skill, policy)
+    monkeypatch.setattr(MODULE, "IMPLICIT_POLICY_EXEMPT_SKILLS", {"run-skill-feedback": "理由の一行"})
+    enforced, legacy = MODULE.inspect_skill(skill, tmp_path / "plugins").split_findings()
+    assert enforced == ()
+    assert len(legacy) == 1 and legacy[0].endswith(f"{MODULE.IMPLICIT_POLICY_EXEMPT_TAG} 理由の一行")
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "",
+        "effect: local-write\n" + GUARDED_FRONTMATTER.split("\n", 1)[1],
+        "effect: external-mutation\nexternal_mutation_guard: {flow: \"confirm-only\"}\n",
+    ],
+)
+def test_exempt_skill_without_its_premise_stays_enforced(tmp_path: Path, monkeypatch, extra) -> None:
+    """理由が頼る guard が無い写しは免除しない。"""
+    skill = _manual_skill(tmp_path, skill="run-skill-feedback", extra=extra)
+    monkeypatch.setattr(MODULE, "IMPLICIT_POLICY_EXEMPT_SKILLS", {"run-skill-feedback": "理由の一行"})
+    enforced, legacy = MODULE.inspect_skill(skill, tmp_path / "plugins").split_findings()
+    assert legacy == ()
+    assert len(enforced) == 1 and "免除しない" in enforced[0]
+    assert MODULE.IMPLICIT_POLICY_EXEMPT_TAG not in enforced[0]
+
+
+def test_real_exempt_skills_meet_their_premise_in_every_copy() -> None:
+    """実 repo の例外登録は理由つきで、その前提を全部の写しが満たしている。"""
+    assert REAL_IMPLICIT_POLICY_EXEMPT, "例外登録が空なら、この検査ごと見直す"
+    for name, reason in REAL_IMPLICIT_POLICY_EXEMPT.items():
+        assert reason.strip() and "\n" not in reason
+        copies = sorted(ROOT.glob(f"plugins/*/skills/{name}/SKILL.md"))
+        assert copies, name
+        for path in copies:
+            fm = MODULE._frontmatter(path.read_text(encoding="utf-8"))
+            assert MODULE.IMPLICIT_POLICY_EXEMPT_GUARD_FLOW in (
+                MODULE._top_scalar(fm, "external_mutation_guard") or ""
+            ), path
+            assert MODULE._top_scalar(fm, "effect") == "external-mutation", path
+
+
+def test_stale_implicit_policy_registration_fails_only_in_full_scope(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    import json
+
+    skill = _manual_skill(tmp_path)
+    _policy(skill, "policy:\n  allow_implicit_invocation: false\n")
+    monkeypatch.setattr(MODULE, "FORK_TOOLS_BASELINE", frozenset())
+    monkeypatch.setattr(MODULE, "LEGACY_LOOP_BASELINE_PATHS", frozenset())
+    monkeypatch.setattr(MODULE, "IMPLICIT_POLICY_BASELINE", frozenset({DEMO_SKILL_PATH}))
+    monkeypatch.setattr(MODULE, "IMPLICIT_POLICY_EXEMPT_SKILLS", {"run-skill-feedback": "理由の一行"})
+
+    assert MODULE.main(["--repo-root", str(tmp_path), "--json"]) == 1
+    summary = json.loads(capsys.readouterr().out)["summary"]
+    assert summary["implicit_policy_stale"] == [DEMO_SKILL_PATH, "skill:run-skill-feedback"]
+    assert summary["implicit_policy_registered"] == 1
+    assert summary["implicit_policy_exempt_skills"] == {"run-skill-feedback": "理由の一行"}
+
+    assert MODULE.main(["--repo-root", str(tmp_path), "--plugin", "demo"]) == 0
+    assert "implicit_policy_stale=skipped" in capsys.readouterr().out

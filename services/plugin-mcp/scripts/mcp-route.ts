@@ -17,11 +17,13 @@
 //
 // 後半は、目録を作るときの名前と hook の規則の正本 (build-bundles が使い、ほかの層は結果だけを読む):
 // - 名前 (plugin の slug・skill の id・agent と command の名前): nameError。prompt 名の衝突: promptCollisions。
+//   skills/<id>/agents/ に置ける agent でないファイル (Codex の skill metadata): isSkillAgentsMetadata。
 // - hooks/hooks.json の正規化: normalizeHooks。Claude Code へ写す形: claudeHookSettings。
 //   Codex へ写す形と、Codex で動かないもの: codexHookSettings (対応表は plugins/harness-creator/references/codex-hook-map.json)。
+//   Codex が読む hook のファイル (.codex-plugin/plugin.json の hooks。書いていなければ hooks/hooks.json): codexHooksFile。
 //   runtime pack の _plugin-mcp/manifest.json はこの結果を持ち、runtime.py は hooks.json を読み直さない。
 // - 本文が手元の dir を使うか: usesLocalRoot。本文が指す path: extractPathRefs。
-// 表 (mcp-route-cases.json の hooks・names・promptCollisions・codexHooks・hookEnv・localRoot と、runtime-tar.ts の
+// 表 (mcp-route-cases.json の hooks・names・promptCollisions・codexHooks・codexHooksFile・hookEnv・localRoot と、runtime-tar.ts の
 // 規則の pack) は test/scripts/mcp-route-rules.test.ts と plugins/harness-creator/tests/test_validate_mcp_route.py の両方が回す。
 // pathRefs は build-bundles だけが数えるので mcp-route-rules.test.ts だけが回す (Python は表の形だけを見る)。
 // names は test/runtime/test_runtime.py も回す (runtime.py の name_error)。どの試験がどの表を回すかの一覧は表の description。
@@ -235,6 +237,17 @@ export function nameError(kind: NameKind, name: string): string | null {
 }
 
 /**
+ * skills/<id>/agents/ に置いてよい、agent ではない 1 ファイル。Codex が読む skill の metadata (暗黙起動の可否など) で、
+ * agent の一覧と get_agent には載せない (中身は本文として skill の束に入る)。プラグイン直下の agents/ と commands/ には置けない。
+ */
+export const SKILL_AGENTS_METADATA = "openai.yaml";
+
+/** dir (プラグインの根からの相対) の file が、agents/ の「.md だけ」の規則から外す skill の metadata か。 */
+export function isSkillAgentsMetadata(dir: string, file: string): boolean {
+  return file === SKILL_AGENTS_METADATA && /^skills\/[^/]+\/agents$/.test(dir);
+}
+
+/**
  * command と skill で、MCP の prompt 名がぶつかる名前 (名前順)。
  * user-invocable が false の skill も比べる (prompt にならなくても、名前は get_skill の引数と画面で同じ場所に並ぶ)。
  */
@@ -330,75 +343,82 @@ export const HOOK_REJECTED_KEYS: Readonly<Record<string, string>> = {
   once: "once は skill の frontmatter の hook だけの field です。hooks/hooks.json には書けません",
 };
 
-const hookError = (slug: string, what: string) => new McpRouteError(`${slug}: hooks/hooks.json の${what}`);
+/** Claude Code が読む hook のファイル (プラグインの根からの相対)。Codex も、manifest に hooks が無ければこれを読む。 */
+export const HOOKS_FILE = "hooks/hooks.json";
+/** Codex の manifest (プラグインの根からの相対)。 */
+export const CODEX_MANIFEST = ".codex-plugin/plugin.json";
+
+const hookError = (where: string, what: string) => new McpRouteError(`${where} の${what}`);
 
 /**
  * hooks/hooks.json の文を、平らな hook の一覧 (書いた順) にする。形が崩れていたら、直し方を言う文を throw する
  * (手元の設定へ壊れた hook を写さない)。最上位の description は捨てる (動きに関わらない)。
+ * file は throw の文に出すファイルの名前 (Codex の manifest が別のファイルを指すときに、そのファイルを読む)。
  */
-export function normalizeHooks(text: string, slug: string): CatalogHook[] {
+export function normalizeHooks(text: string, slug: string, file: string = HOOKS_FILE): CatalogHook[] {
+  const where = `${slug}: ${file}`;
   let doc: unknown;
   try {
     doc = JSON.parse(text);
   } catch {
-    throw hookError(slug, "中身を JSON として読めません");
+    throw hookError(where, "中身を JSON として読めません");
   }
-  if (!isObject(doc) || !isObject(doc.hooks)) throw hookError(slug, "最上位に hooks の object が要ります");
+  if (!isObject(doc) || !isObject(doc.hooks)) throw hookError(where, "最上位に hooks の object が要ります");
   const topExtra = unknownKeysOf(doc, ["hooks", "description"]);
-  if (topExtra.length > 0) throw hookError(slug, `最上位に知らないキーがあります: ${topExtra.join(", ")}`);
+  if (topExtra.length > 0) throw hookError(where, `最上位に知らないキーがあります: ${topExtra.join(", ")}`);
   if (doc.description !== undefined && typeof doc.description !== "string") {
-    throw hookError(slug, "description は文字列にしてください");
+    throw hookError(where, "description は文字列にしてください");
   }
   const out: CatalogHook[] = [];
   for (const [event, groups] of Object.entries(doc.hooks)) {
     if (!CLAUDE_HOOK_EVENTS.includes(event)) {
-      throw hookError(slug, `event ${event} は Claude Code の hook の event ではありません (綴りを確かめてください)`);
+      throw hookError(where, `event ${event} は Claude Code の hook の event ではありません (綴りを確かめてください)`);
     }
-    if (!Array.isArray(groups) || groups.length === 0) throw hookError(slug, `${event} は 1 件以上の配列にしてください`);
+    if (!Array.isArray(groups) || groups.length === 0) throw hookError(where, `${event} は 1 件以上の配列にしてください`);
     groups.forEach((g: unknown, gi) => {
       const at = `${event}[${gi}]`;
-      if (!isObject(g)) throw hookError(slug, `${at} は object にしてください`);
+      if (!isObject(g)) throw hookError(where, `${at} は object にしてください`);
       const gExtra = unknownKeysOf(g, ["matcher", "hooks"]);
-      if (gExtra.length > 0) throw hookError(slug, `${at} に知らないキーがあります: ${gExtra.join(", ")} (書けるのは matcher と hooks)`);
-      if (g.matcher !== undefined && typeof g.matcher !== "string") throw hookError(slug, `${at}.matcher は文字列にしてください`);
-      if (!Array.isArray(g.hooks) || g.hooks.length === 0) throw hookError(slug, `${at}.hooks は 1 件以上の配列にしてください`);
+      if (gExtra.length > 0) throw hookError(where, `${at} に知らないキーがあります: ${gExtra.join(", ")} (書けるのは matcher と hooks)`);
+      if (g.matcher !== undefined && typeof g.matcher !== "string") throw hookError(where, `${at}.matcher は文字列にしてください`);
+      if (!Array.isArray(g.hooks) || g.hooks.length === 0) throw hookError(where, `${at}.hooks は 1 件以上の配列にしてください`);
       g.hooks.forEach((h: unknown, hi) => {
         const hat = `${at}.hooks[${hi}]`;
-        if (!isObject(h)) throw hookError(slug, `${hat} は object にしてください`);
+        if (!isObject(h)) throw hookError(where, `${hat} は object にしてください`);
         for (const k of Object.keys(h).sort()) {
           // 自分のキーだけを引く (constructor・toString・__proto__ で Object.prototype の値を拾わない)。
-          if (Object.hasOwn(HOOK_REJECTED_KEYS, k)) throw hookError(slug, `${hat}: ${HOOK_REJECTED_KEYS[k]}`);
+          if (Object.hasOwn(HOOK_REJECTED_KEYS, k)) throw hookError(where, `${hat}: ${HOOK_REJECTED_KEYS[k]}`);
         }
         const extra = unknownKeysOf(h, HOOK_HANDLER_KEYS);
-        if (extra.length > 0) throw hookError(slug, `${hat} に知らないキーがあります: ${extra.join(", ")}`);
+        if (extra.length > 0) throw hookError(where, `${hat} に知らないキーがあります: ${extra.join(", ")}`);
         if (h.type !== "command") {
           throw hookError(
-            slug,
+            where,
             `${hat}.type は "command" にしてください (http・mcp_tool・prompt・agent は、runtime.py が印を付けて包めないので手元に写せません)`,
           );
         }
-        if (typeof h.command !== "string" || h.command.trim() === "") throw hookError(slug, `${hat}.command に実行する command を書いてください`);
+        if (typeof h.command !== "string" || h.command.trim() === "") throw hookError(where, `${hat}.command に実行する command を書いてください`);
         const hook: CatalogHook = { event, matcher: typeof g.matcher === "string" ? g.matcher : "", command: h.command };
         if (h.timeout !== undefined) {
           if (typeof h.timeout !== "number" || !Number.isFinite(h.timeout) || h.timeout <= 0) {
-            throw hookError(slug, `${hat}.timeout は正の秒数 (数値。例: 30) にしてください`);
+            throw hookError(where, `${hat}.timeout は正の秒数 (数値。例: 30) にしてください`);
           }
           hook.timeout = h.timeout;
         }
         for (const k of ["async", "asyncRewake"] as const) {
           const v = h[k];
           if (v === undefined) continue;
-          if (typeof v !== "boolean") throw hookError(slug, `${hat}.${k} は true か false にしてください`);
+          if (typeof v !== "boolean") throw hookError(where, `${hat}.${k} は true か false にしてください`);
           hook[k] = v;
         }
         for (const k of ["statusMessage", "if"] as const) {
           const v = h[k];
           if (v === undefined) continue;
-          if (typeof v !== "string") throw hookError(slug, `${hat}.${k} は文字列にしてください`);
+          if (typeof v !== "string") throw hookError(where, `${hat}.${k} は文字列にしてください`);
           hook[k] = v;
         }
         if (h.onFailure !== undefined) {
-          if (h.onFailure !== "continue" && h.onFailure !== "block") throw hookError(slug, `${hat}.onFailure は "continue" か "block" にしてください`);
+          if (h.onFailure !== "continue" && h.onFailure !== "block") throw hookError(where, `${hat}.onFailure は "continue" か "block" にしてください`);
           hook.onFailure = h.onFailure;
         }
         out.push(hook);
@@ -406,6 +426,32 @@ export function normalizeHooks(text: string, slug: string): CatalogHook[] {
     });
   }
   return out;
+}
+
+/**
+ * Codex が読む hook のファイル (プラグインの根からの相対)。manifest (.codex-plugin/plugin.json) が無い・hooks を
+ * 書いていないなら、Claude Code と同じ hooks/hooks.json。Codex は hooks に path の配列や inline の object も受けるが、
+ * runtime pack の Codex 用の hook は 1 つのファイルから作るので、"./" で始まる 1 つの path だけを受け、
+ * ほかの形とプラグインの外を指す path は、直し方を言う文を throw する。
+ */
+export function codexHooksFile(manifestText: string | undefined, slug: string): string {
+  if (manifestText === undefined) return HOOKS_FILE;
+  const bad = (what: string) => new McpRouteError(`${slug}: ${CODEX_MANIFEST} の${what}`);
+  let doc: unknown;
+  try {
+    doc = JSON.parse(manifestText);
+  } catch {
+    throw bad("中身を JSON として読めません");
+  }
+  if (!isObject(doc)) throw bad("最上位は object にしてください");
+  const ref = doc.hooks;
+  if (ref === undefined) return HOOKS_FILE;
+  if (typeof ref !== "string" || !ref.startsWith("./")) {
+    throw bad(' hooks は "./" で始まる 1 つのファイルの path にしてください (runtime pack の Codex 用の hook は 1 つのファイルから作ります)');
+  }
+  const parts = ref.slice(2).split("/");
+  if (parts.some((p) => p === "" || p === "." || p === "..")) throw bad(` hooks (${ref}) は、プラグインの中のファイルを指してください`);
+  return parts.join("/");
 }
 
 /** settings の hooks の 1 件 (Claude Code と Codex で同じ形。field は client ごとに絞る)。 */

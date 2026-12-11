@@ -31,6 +31,7 @@ import {
   PROMPT_MAX,
   REASON_MAX,
   RESERVED_SKILL_NAMES,
+  SKILL_AGENTS_METADATA,
   SKILL_ID_RE,
   SUMMARY_MAX,
 } from "./mcp-route.ts";
@@ -100,6 +101,7 @@ export function routeRules() {
       COMMANDS_BUNDLE,
       RESERVED_SKILL_NAMES: [...RESERVED_SKILL_NAMES],
       NAME_LABEL: { ...NAME_LABEL },
+      SKILL_AGENTS_METADATA,
     },
     hooks: {
       CLAUDE_HOOK_EVENTS: [...CLAUDE_HOOK_EVENTS],

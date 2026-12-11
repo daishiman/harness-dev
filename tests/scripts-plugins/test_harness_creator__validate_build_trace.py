@@ -73,13 +73,36 @@ def test_agent_manifest_missing_isolation_is_invalid():
     data = _common_core(kind="agent", tools=["Read"], phase="phase-1")
     valid, kind, findings = MOD.validate_manifest(data)
     assert valid is False
-    assert any("isolation" in f for f in findings)
+    assert any("agent.context_isolation missing" in f for f in findings)
+
+
+@pytest.mark.parametrize("decl", [
+    {"context_isolation": "fork"},
+    {"context_isolation": "inherit", "isolation": "worktree"},
+    {"isolation": "fork"},  # 旧表記: 移行期間だけ受け付ける
+])
+def test_agent_manifest_accepts_context_isolation_and_legacy(decl):
+    data = _common_core(kind="agent", tools=["Read"], phase="p1", **decl)
+    valid, _kind, findings = MOD.validate_manifest(data)
+    assert valid is True, findings
+
+
+@pytest.mark.parametrize("decl,needle", [
+    ({"context_isolation": "fork", "isolation": "inherit"}, "exclusive"),
+    ({"context_isolation": "worktree"}, "agent.context_isolation invalid"),
+    ({"isolation": "worktree"}, "agent.context_isolation missing"),
+])
+def test_agent_manifest_rejects_bad_context_isolation(decl, needle):
+    data = _common_core(kind="agent", tools=["Read"], phase="p1", **decl)
+    valid, _kind, findings = MOD.validate_manifest(data)
+    assert valid is False
+    assert any(needle in f for f in findings), findings
 
 
 def test_agent_manifest_invalid_model_is_invalid():
     data = _common_core(
         kind="agent", tools=["Read"], phase="p1",
-        isolation="fork", model="gpt4",
+        context_isolation="fork", model="gpt4",
     )
     valid, _kind, findings = MOD.validate_manifest(data)
     assert valid is False

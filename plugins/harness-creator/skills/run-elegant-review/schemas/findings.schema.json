@@ -118,7 +118,7 @@
             ],
             "properties": {
               "id": {
-                "comment": "finding の識別子。/skill-improve の選択と executor の selected_finding_ids、depends_on はこの値で結ぶ。新規は F-NNNN。旧データには別形式の id と finding_id が混在するため pattern は課さず、読み手は id → finding_id の順に読む。",
+                "comment": "finding の識別子。/skill-improve の選択と executor の selected_finding_ids、depends_on はこの値で結ぶ。新規は F-NNNN で、Phase 2 の分析者が千の位を担当レーンで分けて付ける (logical-structural=1 / meta-divergent=2 / system-strategic=3。例 F-1001)。旧データには別形式の id と finding_id が混在するため pattern は課さず、読み手は id → finding_id の順に読む。",
                 "type": "string"
               },
               "condition": {"type": "string", "enum": ["C1", "C2", "C3", "C4"]},
@@ -145,7 +145,12 @@
                 "type": "array",
                 "items": {"type": "string", "pattern": "^F-[0-9]{4}$"}
               },
-              "root_cause": {"type": "string"}
+              "root_cause": {"type": "string"},
+              "auto_fixable": {
+                "comment": "Phase 3 で選択済み改善として最小パッチを当ててよいか。Phase 2 の分析者が付ける。単純な path 修正・chmod 等の機械的な修正だけ true、意味の変わる修正は false (SKILL.md Gotchas 8)。省略は false と読む。",
+                "type": "boolean",
+                "default": false
+              }
             }
           }
         },

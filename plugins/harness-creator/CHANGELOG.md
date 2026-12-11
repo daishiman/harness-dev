@@ -4,6 +4,56 @@
 
 ## [Unreleased]
 
+### Changed (2026-12-11 agent の context の分け方を `context_isolation` へ移す)
+
+Claude Code の subagent の公式の `isolation` は `worktree` (一時的な git worktree で動かす) だけを値に持つ。この repo が同じ key に `fork` / `inherit` を入れていたため、公式の意味とぶつかっていた。context の分け方は repo 独自の `context_isolation` (`fork` | `inherit`) に移した。
+
+- **移行期間の規則**: `context_isolation` を正本にする。旧表記の `isolation: fork|inherit` だけを持つ agent は、`validate-frontmatter.py` が改名を促す `warn:` を出して通す (exit 0)。schema と `validate-build-trace.py` は旧表記を黙って受け付ける。旧表記と `context_isolation` を併記すると error にする。公式の `isolation: worktree` は `context_isolation` と併記できる。どちらも無いときは missing の error にする。
+- **`capability-manifest.schema.json` (kindAgent)**: `context_isolation` を足し、`isolation` の必須を外した。`anyOf` で「`context_isolation` か旧表記のどちらか」を課し、`not` で旧表記との併記を拒む。
+- **`build-subagent.py`**: `--context-isolation fork|inherit` (既定は assign-* が fork、ほかは inherit) と `--worktree` を足した。旧 `--isolation` は隠し引数として残し、`fork|inherit` は `--context-isolation`、`worktree` は `--worktree` として扱う。2 つを同時に渡すと argparse が拒む。
+- **`validate-build-trace.py`**: agent の検査と self-test の失敗ケース (`agent-missing-context-isolation`) を新しい key に合わせた。
+- **agent 7 本** (`agents/elegant-*.md`・`run-build-skill-subagent.md`): frontmatter と本文を `context_isolation: fork` にした。repo の `.codex/agents/*.toml` は `sync-codex-agents.py --apply` で作り直した。
+- **雛形と文書**: `templates/agent-skeleton.md`・`templates/workflow-skeleton.md`・`references/build-steps.md`・`sync-codex-agents.py` の docstring を新しい key に合わせた。
+- テスト: `tests/scripts-plugins/` の `validate_frontmatter`・`build_subagent`・`validate_build_trace`・`lint_capability_manifest` に、新しい key・旧表記・併記・不正な値のケースを足した。
+
+### Fixed (2026-12-11 Antigravity の公式仕様に合わせる)
+
+- **`scripts/antigravity-hooks.py`**: Antigravity の Stop hook は出力の `decision` を必須とし、`"continue"` 以外は停止を許す。集計 (`aggregate`) は、成否に関わらず `{"decision": "stop"}` を返すようにした。
+- **`.antigravity-plugin/hooks.json`**: matcher を、文書にある tool 名 (`run_command|read_file|write_file|edit_file`) にした。文書に無い `load_skill` を外した。
+- **`references/antigravity-runtime.md`**: Stop の振る舞いの説明を、上の実装に合わせた。
+- テスト: `tests/test_antigravity_hooks.py` に、Stop の `decision` (6 ケース) と matcher の tool 名の検査を足した。
+
+### Changed (2026-12-11 Codex の公式仕様 (codex-cli 0.172.0) に合わせる)
+
+Codex の公式文書と照らしたずれ 14 件 (G1〜G14) を直した。
+
+- **hook の配り方 (`scripts/hook-router.py`・`scripts/build-hook-registry.py`)**: router は残し、Codex で plugin として有効になっている plugin の hook は router が配らない (`codex_plugin_skips`。Codex と同じ順に config.toml を重ねて判定する)。子 handler の stdout の JSON は 1 つにまとめ、deny と block を優先する (`merge_outputs`)。Codex が受け付けない欄は外す。`SessionEnd`・`Interrupt` では、3 秒の期限を子の handler で分け合う。router の command は git root 基準にした。command が変わったので、Codex の利用者は hook を信頼し直す必要がある。
+- **Codex 用の hooks.json (`hooks/codex-hooks.json`、新規)**: Claude と Codex で matcher を分けるため、`native-surfaces.toml` の `codex_matcher` から `build-hook-registry.py` が作る。`.codex-plugin/plugin.json` の `hooks` はこれを指す。shell の観測は Codex で `Bash|apply_patch` に発火する (前は `Bash` が無く、一度も発火しなかった)。
+- **`references/codex-hook-map.json`**: Codex のイベントを 14 個にした。timeout の上限は `SessionEnd`・`Interrupt` の 3 秒、`onFailure`・`additionalContextLimit` は許可にした。確かめられない `read_file` の写しを外した。
+- **`scripts/hook_payload.py` (新規)**: PostToolUse の hook が、Claude の `tool_input.file_path` と Codex の `apply_patch` の patch 本文の両方から、編集したパスを取る共通部品。`run-build-skill/scripts/lint-capability-manifest.py` はこれを使い、Codex でも検査する。
+- **`scripts/sync-plugin-platforms.py`**: hook の `type` に `mcp_tool` を許した。`interface` に `composerIcon`・`logo` が無いときと、`shortDescription` が 30 字を超えるときに警告する。harness-creator の `assets/` に画像を置き、`category` を marketplace と同じ `Development Tools` にした。
+- **`scripts/check-native-surface-parity.py`**: 同じ plugin の hook が router と plugin の両方から届く二重配達を、plugin 単位で検出する。
+- **自動起動の抑止**: `disable-model-invocation: true` の skill には、Codex 用の `agents/openai.yaml` (`policy.allow_implicit_invocation: false`) を置く。`run-build-skill` の `templates/agents-openai.yaml` と `render-combinators.py` が作り、`scripts/lint-skill-runtime-profiles.py` が欠けを検出する。`run-codex-plugin-install` に置いた。
+- **Codex の custom agent (`scripts/sync-codex-agents.py`、新規)**: `agents/*.md` から repo の `.codex/agents/<name>.toml` を作る (`--check`・`--dry-run`・`--apply`)。印の付いたファイルだけを書く。subagent の `tools` と `model` は Codex に写せないので、制限は developer_instructions の文で伝える。
+- テストを足した: `tests/test_hook_payload.py`・`test_hook_router_codex.py`・`test_render_combinators_codex_policy.py`・`test_sync_codex_agents.py` (新規)、`test_build_hook_registry.py`・`test_check_native_surface_parity.py`・`test_lint_skill_runtime_profiles.py`・`test_sync_plugin_platforms.py` ほか (追記)。
+
+### Changed (2026-12-11 prompt と harness の監査の所見を直す)
+
+対象モデルを `claude-opus-5-5` として、skills 側 40 件・agents 側 24 件の prompt の所見と、harness の所見を直した。意図して残したものは、監査の報告に理由を書いた。
+
+- **`assign-skill-design-evaluator`**: 評価する rule の系列を本文に並べず、rubric を正本にした。出力契約 (`references/evaluator-contract.md`) を `render-findings-score.py` の実出力に合わせて書き直し、`schemas/evaluator-output.schema.json` で 19 のキーを必須にした。永続化のパイプの `tee /dev/tty` を `tee /dev/stderr` に替えた (端末の無い実行で書き込みに失敗しないように)。
+- **`wrap-git-commit-safe`**: commit 手順を持たない `run-build-skill` を wrap すると書いていたのを、自分で `git commit` を実行し、その前に検査を置く形に直した。allowed-tools を本文の検査コマンドに合わせ、`-n` などの省略形の検出を `pre-commit-secret-scan.py` と `preflight-git-commit.py` に足した。
+- **`delegate-codex-skill-review`**: codex の呼び出しを `references/codex-connection.md` の形に揃えた。
+- **`run-codex-plugin-package`**: 手順を `references/execution-steps.md` (新規) に出し、install は `run-codex-plugin-install` に任せるだけにした。共有の `eval-log/goal-spec.json` を読まないようにした。
+- **`run-goal-seek`**: 2 か所で食い違っていた停止条件を揃え、記録の形を `references/loop-records.md` (新規) に出した。
+- **`run-build-skill/prompts/R3-template-select.md`**: template は `validate-build-plan.py` の結果を写すだけにし、prompt で選び直さない。
+- **7 層 prompt と agent**: Layer 4 に無い上限の参照、存在しないパスやテンプレート、読み取り専用の SubAgent へのファイル更新の指示などを直した。
+- **そのほかの skill**: `run-goal-elicit`・`run-migrate-audit`・`run-skill-rename`・`run-skill-rubric-governance`・`run-plugin-package-check`・`run-skill-elicit` などで、allowed-tools の不足、同じ禁止の繰り返し、日付つきの「今の状態」、実在しない置き場所を直した。
+- **harness の所見**: PEP 723 の頭書きを script 8 本に足した。`references/lint-matrix.json` の文を直した。
+- **`wrap-git-commit-safe` の scan (動きが変わる)**: `pre-commit-secret-scan.py` は index しか読まないのに、git が commit の直前に作業ツリーの内容を index へ入れる引数 (`-a` / `-i` / `-o` / `-p`、`--all` / `--include` / `--only` / `--interactive` / `--patch` / `--pathspec-from-file`、位置引数と `--` の後ろの pathspec) を通していた。これらを `unscanned arg:` として exit 2 で止める。`-uno` のように同じ引数に付けた値は flag として読まず、1 つの引数に複数の問題があればすべて記録する。`preflight-git-commit.py` は `git commit … credentials.json` も拒否する。`schemas/wrap-io.schema.json` の `output.status` に `aborted-unscanned-args` を足した。`preflight-git-commit.py` は `git push origin +feature/x` のように refspec の先頭の `+` で ref ごとに force する push にも警告を出す (main/master を名指しすれば従来どおり exit 2)。schema の `scan_findings` は scan の findings の文字列をそのまま写す文字列の配列にし、`skipped` の条件 (index に変更が無く `--allow-empty` も無い) を書いた。
+- **content-review で保留になった 8 本**: C1〜C4 の違反を直した。`run-skill-rename` (完了条件に `validate-frontmatter.py`、実在しない `lint-skill-name.py --name` の削除、`eval-log/rename-verify.json` の出力。`residual_refs` を「`$OUT_BASE/` 配下の SKILL.md の `pair:` / `Skill()` に残る旧名」と定義し、参照元の旧名を置き換える編集を CONST_001 の例外として書いた。5.6 の旧名保持の規則は 2.2 の CONST_001 と ID がぶつかっていたので CONST_004 にし、実在しない `renamed-from` を外して `aliases:` の猶予期間 (第15条) にした。ハンドオフの順を `workflow-manifest.json` の phases に、Layer 4・6 の上限を SKILL.md の `max_iterations: 3` に揃えた)、`run-goal-elicit` (実在しない「Step 4.4」と `open_issues` の出し先)、`run-migrate-audit` (実在しない `## 検証` と、根拠の無い「累積閾値」)、`run-skill-rubric-governance` (検証の参照先と、PostToolUse hook の動き。記録を、フェーズ別の記録 `log/<phase>.jsonl` (schema の対象) と発効の台帳 `log/governance-log.jsonl` (形は `references/governance-board.md`「ログ形式」) の 2 つに分けて呼び分け、台帳の必須キーとキーの表を書いた。発効の行を `status: "closed"` で台帳へ追記して rubric.json と同じ commit に入れること、solo_operator_mode の 3 条件を満たすときだけ兼任できること (条件 3 は別 context の LLM reviewer が確かめる)、hash は compute の後に派生へ同期して `check-rubric-sync.py` で確かめる順序、Layer 4・6 の上限 3、5.6 の CONST の ID の衝突 (CONST_004・CONST_005 に改名) を直した。台帳の既存の行は書き換えていない。repo の `tests/scripts-plugins/test_harness_creator__diff_rubric_impact.py` が Gotcha を見分ける目印も、新しい文言に合わせた)、`delegate-codex-skill-review` (request の形を io-contract の input に合わせ、返さない `verdict: skipped` を消し、rubric を `attachments[]` に入れる。codex 未導入時の扱いを SKILL.md の BLOCK に揃え、どこからも読まれない `options.skip_if_no_codex` を外した。`codex_version` は確かに知っているときだけ書く任意の欄にし、preflight が codex を起動せず PATH だけを見ることと、タイムアウト時に自動で再試行しないことを実装どおりに書いた)、`run-codex-plugin-package` (節の参照と `package-contract.json` の path)、`run-plugin-package-check` (正本と食い違っていた上限 3 回と、`skip_reason` の文字列。`workflow-manifest.json` に無い並列実行の記述を `step` の順と `phase_gate` に直し、R2 の phase に `all` を足した)、`wrap-git-commit-safe` (上の scan に合わせて本文・`references/resource-map.yaml` を直し、force push の警告の範囲を実装どおりに書いた。検査は commit の「前後」ではなく前にだけ置くので、本文をそう直した)。
+- **MCP の経路の参照**: 入口の本文が指す path のうち、自分の skill の中と読まれてしまう書き方 6 か所を直した (`<skill>/agents/openai.yaml`、`plugins/<plugin>/…`、`../<skill>/…`、`python3 scripts/…`)。`services/plugin-mcp/scripts/unresolved-refs-baseline.json` の harness-creator の基準を 30 から 29 に下げた (全体は 78 件)。
+
 ### Changed (2026-11-27 MCP の経路の事実を 1 か所にまとめる)
 
 - **`skills/ref-pkg-contract/SKILL.md` の「MCP の経路」**: MCP の経路について文書が書く事実の正本にした。pack の中身、`CLAUDE_SKILL_DIR`、部品ごとの MCP の入口と Claude Code・Codex での書き先の表、取り消した後の効き方（接続の取消と権限の取消の違い）をここに書く。`README.md`・`run-skill-create`・`services/plugin-mcp` の文書は、事実を写さずにここを指す。

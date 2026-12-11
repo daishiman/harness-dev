@@ -1,5 +1,12 @@
 # 変更履歴
 
+## [Unreleased]
+
+- validate-frontmatter.py: `kind: agent` の context の分け方を、repo 独自の `context_isolation` (`fork` | `inherit`) で検査するようにした。Claude Code の公式の `isolation` は `worktree` だけを値に持つので、同じ key に `fork` / `inherit` を入れると公式の意味とぶつかる。
+  - 旧表記の `isolation: fork|inherit` だけを持つ agent は、改名先 (`context_isolation: <値>`) を示す `warn:` を出して通す (exit 0)。ほかの plugin の agent は、この warn を見て順に移す。
+  - 旧表記と `context_isolation` の併記、不正な値、どちらも無い場合は error にする。公式の `isolation: worktree` は `context_isolation` と併記できる。
+  - 正本は harness-creator の `capability-manifest.schema.json#/definitions/kindAgent`。`KIND_SPECIFIC_REQUIRED` から agent の `isolation` を外した。
+
 ## 0.1.29 — 2026-11-16
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。

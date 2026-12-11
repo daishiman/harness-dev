@@ -1,0 +1,20 @@
+{
+  "target_id": "cloudflare-r2",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/r2/pricing/",
+      "retrieved_at": "2026-11-24T22:08:08Z",
+      "page_last_updated": "2026-10-30",
+      "points": [
+        "逐語: Free の保存容量は \"10 GB-month / month\" (Standard storage のみ)",
+        "逐語: Class A は \"1 million requests / month\"、Class B は \"10 million requests / month\" が無料枠",
+        "egress は表で Free。R2 から直接 egress する場合は逐語: \"does not incur data transfer (egress) charges and is free\"",
+        "無料枠を超えた分は、料金例が無料枠を差し引いた Billable Quantity に単価を掛けて請求額を出しているので課金対象と読める。利用が止まるかどうかは記載が無い",
+        "R2 の利用に支払い方法の登録が要るかは記載が無い"
+      ]
+    }
+  ],
+  "official_basis": "developers.cloudflare.com は Cloudflare 公式の開発者文書",
+  "version_basis": "料金ページの JSON-LD dateModified 2026-10-30 を last_updated とする"
+}

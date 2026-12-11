@@ -3,14 +3,14 @@
 # name: live-trial-boot
 # purpose: 隔離 claude セッションを tmux 上で起動し READY まで待つ (session UUID 固定で transcript を決定的に引けるようにする)。
 # inputs:
-#   - argv: <session> <cwd> --run-id ID [--claude-executable ABS_PATH] [--model M] [--session-id UUID] [--target-skill plugin:skill] [--audit-fork-ledger PATH] [--self-test]
+#   - argv: <session> <cwd> --run-id ID [--workdir PATH] [--claude-executable ABS_PATH] [--model M] [--session-id UUID] [--target-skill plugin:skill] [--audit-fork-ledger PATH] [--self-test]
 #   - env: BOOT_TIMEOUT(90) BOOT_GRACE(3)、hook routing 変数 (tmux stale 値を session 単位で上書き)
 # outputs:
 #   - stdout: "READY: <session> (Ns) MODEL:<model|default> OWNER_PID:<pid> SESSION_ID:<uuid>" / BOOT_FAIL / TIMEOUT
 #   - exit: 0=READY / 1=BOOT_FAIL・TIMEOUT / 2=usage・denylist / 3=BLOCKED (tmux 不在)
 # contexts: [C, E]
 # network: false
-# write-scope: none
+# write-scope: --workdir 配下に起動ごとの一時ディレクトリを作る
 # dependencies: []
 # requires-python: ">=3.10"
 # ///
@@ -36,6 +36,7 @@ import re
 import shlex
 import shutil
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -55,13 +56,17 @@ _BYPASS_CONFIRM_MARKERS = (
     "Enter to confirm",
 )
 _BYPASS_OPTION_RE = re.compile(r"^(❯[ \u00a0]+)?(?:(1|2)\. )?(No, exit|Yes, I accept)$")
-_BYPASS_FOOTERS = {"Enter to confirm", "Enter to confirm · Esc to cancel"}
+_BYPASS_FOOTERS = {"enter to confirm", "enter to confirm · esc to cancel"}
 # pane_current_command 実測: claude (native binary) 起動中は版数文字列 (node とは限らない)
 # → whitelist でなく shell blacklist (+ 空 = tmux 消失) 固定で判定。ワイルドカード不使用
 # (`*sh` は ssh 等を誤爆)。既知 shell は初回同意の応答対象からも除外する。
 _SHELL_BLACKLIST = {"zsh", "bash", "sh", "fish", "dash", "csh", "tcsh", "ksh",
                     "mksh", "nu", "pwsh", "powershell", ""}
 _SESSION_SCOPED_ENV = ("SYSTEM_SPEC_AUDIT_FORK_LEDGER",)
+_DENIED_TRIAL_TOOLS = (
+    "Artifact", "CronCreate", "CronDelete", "PushNotification", "RemoteTrigger",
+    "ScheduleWakeup", "SendFeedback", "SendMessage", "WebFetch", "WebSearch", "mcp__*",
+)
 
 
 def _load_sibling(stem: str):
@@ -347,6 +352,8 @@ def build_claude_argv(
         # 無関係なuser/project settings driftはacceptance環境から除外する。
         # auth/sessionはsetting sourceと別系統のため維持される。
         "--setting-sources", "local",
+        "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+        "--settings", json.dumps({"permissions": {"deny": _DENIED_TRIAL_TOOLS}}),
     ]
     if model:
         argv += ["--model", model]
@@ -367,7 +374,7 @@ def build_claude_command(
 
 
 def _tail(text: str, n: int = 15) -> str:
-    return "\n".join(text.splitlines()[-n:])
+    return "\n".join(text.rstrip().splitlines()[-n:])
 
 
 def bypass_permissions_selection(text: str) -> tuple[str, str] | None:
@@ -386,7 +393,7 @@ def bypass_permissions_selection(text: str) -> tuple[str, str] | None:
     (first_i, first), (second_i, second) = options
     if (first_i <= lines.index(_BYPASS_CONFIRM_MARKERS[0])
             or second_i != first_i + 1 or second_i + 1 != len(lines) - 1
-            or lines[-1] not in _BYPASS_FOOTERS):
+            or lines[-1].casefold() not in _BYPASS_FOOTERS):
         return None
     if (first.group(3), second.group(3)) != ("No, exit", "Yes, I accept"):
         return None
@@ -407,10 +414,17 @@ def boot(backend, session: str, run_id: str, cwd: str, model: str, session_id: s
          timeout: int, grace: int,
          plugin_dir: str | Path | tuple[str | Path, ...] | list[str | Path] | None = None,
          owner_pid: int | None = None, audit_fork_ledger: str = "",
-         claude_executable: str = "") -> int:
+         claude_executable: str = "", scratch_dir: str = "") -> int:
     # tmux 既定の対話 shell 起動→send-line に依存せず、検証済み
     # claude argv を pane の直接 shell-command として起動する。
     effective_owner_pid = os.getpid() if owner_pid is None else owner_pid
+    environment_overrides = {
+        name: os.environ.get(name, "") for name in _SESSION_SCOPED_ENV
+    }
+    if audit_fork_ledger:
+        environment_overrides["SYSTEM_SPEC_AUDIT_FORK_LEDGER"] = audit_fork_ledger
+    if scratch_dir:
+        environment_overrides.update(TMPDIR=scratch_dir, TEMP=scratch_dir, TMP=scratch_dir)
     backend.new_session(
         session,
         cwd,
@@ -419,14 +433,7 @@ def boot(backend, session: str, run_id: str, cwd: str, model: str, session_id: s
         ),
         run_id=run_id,
         owner_pid=effective_owner_pid,
-        environment_overrides={
-            name: (
-                audit_fork_ledger
-                if name == "SYSTEM_SPEC_AUDIT_FORK_LEDGER" and audit_fork_ledger
-                else os.environ.get(name, "")
-            )
-            for name in _SESSION_SCOPED_ENV
-        },
+        environment_overrides=environment_overrides,
     )
     bypass_confirmed = False
     for i in range(1, timeout + 1):
@@ -508,8 +515,12 @@ def _self_test() -> int:
     assert argv == (
         executable, "--session-id", "u-1", "--dangerously-skip-permissions",
         "--setting-sources", "local",
+        "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+        "--settings", json.dumps({"permissions": {"deny": _DENIED_TRIAL_TOOLS}}),
         "--model", "claude-opus-4-8",
     )
+    deny = json.loads(argv[argv.index("--settings") + 1])["permissions"]["deny"]
+    assert {"SendFeedback", "RemoteTrigger", "mcp__*"} <= set(deny)
     cmd = build_claude_command("u-1", "claude-opus-4-8", claude_executable=executable)
     assert "--session-id u-1" in cmd and "--model claude-opus-4-8" in cmd
     assert "--model" not in build_claude_command("u-1", "", claude_executable=executable)
@@ -527,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
         help="session の所有 run-id。session 名は lt-<run-id>[-<slug>] にする",
     )
     ap.add_argument("--model", default="", help="空=ユーザー既定 model。proof trial は full id 必須")
+    ap.add_argument("--workdir", type=Path, help="cwd の eval-log 配下の証跡ディレクトリ。起動ごとの TMPDIR を作る")
     ap.add_argument("--claude-executable", default="",
                     help="Claude CLI の実行可能な絶対path。省略時はcaller PATHで解決して固定")
     ap.add_argument("--session-id", default="", help="transcript 固定用 UUID (省略時は自動生成)")
@@ -585,12 +597,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 2
     backend.require_tmux()
+    scratch_dir = ""
+    if ns.workdir is not None:
+        try:
+            repo = Path(ns.cwd).resolve()
+            run_dir = (repo / ns.workdir).resolve(strict=True)
+            relative = run_dir.relative_to(repo).parts
+            if len(relative) < 2 or relative[0] != "eval-log":
+                raise ValueError("--workdir must be inside eval-log")
+            scratch_dir = tempfile.mkdtemp(dir=run_dir, prefix="tmp-")
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(f"[ERROR] --workdir must be a writable directory under cwd/eval-log: {exc}", file=sys.stderr)
+            return 2
     timeout = int(os.environ.get("BOOT_TIMEOUT", "90"))
     grace = int(os.environ.get("BOOT_GRACE", "3"))
     return boot(
         backend, ns.session, ns.run_id, ns.cwd, ns.model, session_id, timeout, grace,
         plugin_dir=plugin_dirs, audit_fork_ledger=audit_fork_ledger,
-        claude_executable=claude_executable,
+        claude_executable=claude_executable, scratch_dir=scratch_dir,
     )
 
 

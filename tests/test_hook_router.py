@@ -167,9 +167,11 @@ def test_payload_reaches_handler_verbatim(tmp_path):
 
 def test_matcher_translation_maps_claude_tools_to_codex():
     """Claude 名は Codex 名に置き換え、codex-hook-map.json の matcherAliases にある名前は残す
-    (今の Codex は別名として当てる。規則の正本は codex-hook-map.json の rules)。"""
+    (今の Codex は別名として当てる。規則の正本は codex-hook-map.json の rules)。
+    Codex は shell と exec_command を Bash として当て、apply_patch は apply_patch・Edit・Write で当てる
+    (codex_hooks.md「Tool coverage」)。"""
     matcher, dead = BUILDER.translate_matcher("Bash|Edit|Write")
-    assert matcher == "shell_command|exec_command|Bash|apply_patch|Edit|Write" and dead == []
+    assert matcher == "Bash|apply_patch|Edit|Write" and dead == []
 
 
 def test_matcher_translation_reports_unreachable_tools():
@@ -179,9 +181,10 @@ def test_matcher_translation_reports_unreachable_tools():
 
 
 def test_matcher_translation_passes_through_codex_names():
-    """Codex 名はそのまま通し、重ねて出さない。Bash は別名として残る。"""
-    matcher, _ = BUILDER.translate_matcher("Bash|shell_command|apply_patch")
-    assert matcher.split("|") == ["shell_command", "exec_command", "Bash", "apply_patch"]
+    """Codex 名 (Bash・apply_patch) はそのまま通し、重ねて出さない。shell_command は Codex の matcher に
+    当たる名前ではない (shell も exec_command も Bash として当てる) ので、当たらない名前として報告する。"""
+    matcher, dead = BUILDER.translate_matcher("Bash|shell_command|apply_patch")
+    assert matcher.split("|") == ["Bash", "apply_patch"] and dead == ["shell_command"]
 
 
 def test_codex_skill_guard_reaches_codex_via_prompt():

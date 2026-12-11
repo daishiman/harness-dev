@@ -2,63 +2,42 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-create",
-    "skill_md_sha256": "53356c55fdb3bed6f3b5e5cd167679451c5569f8ca2e2003798c919bb30bfcde",
-    "reviewed_skill_md_sha256": "53356c55fdb3bed6f3b5e5cd167679451c5569f8ca2e2003798c919bb30bfcde",
-    "skill_dir_digest": "d2803efc7453b0573398dc24adae87f8109d0b06a67b257348dadd9f3ad63b78"
+    "skill_md_sha256": "27e7e2aa49ebfc4fb7f6aabcf704d6ae253330284c8b92d7b381778494a0eb1a",
+    "reviewed_skill_md_sha256": "27e7e2aa49ebfc4fb7f6aabcf704d6ae253330284c8b92d7b381778494a0eb1a",
+    "skill_dir_digest": "e314a6cc217b99445a43582ca25bc0643fd4bc880607096c3987edc40aebb4ae"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 1,
-    "omission": 1,
-    "inconsistency": 0,
-    "dependency_break": 1,
-    "smell": 0
-  },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-14T20:29:00+09:00",
-  "iterations": 3,
-  "human_review_required": false,
+  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+  "reviewed_at": "2026-12-11T02:49:17Z",
+  "iterations": 1,
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "IN3",
-      "OUT1",
-      "OUT2"
-    ],
+    "criteria_evaluated": ["IN1", "IN2", "IN3", "OUT1", "OUT2"],
     "positive_feedback": [
-      "Gate 2.5 の登録 plan が生成先の plugin を読むようになった。Step 3 の command (workflow-manifest.json:64) は build-manifest-registration-plan.py に --plugin \"plugins/<plugin>\" を渡し、script は対象の .claude-plugin/plugin.json を読んで plugin_manifest・name・version と空の proposals を返す (--apply なしで --plugin plugins/harness-creator を実行して status ok・version 1.4.65・exit 0 を確かめた)。<plugin> が未展開のまま、空文字、存在しない plugin なら plugin_not_found で exit 2 になり、manifest-register の fatal_exit_codes [1, 2] で止まる。tests/scripts-plugins/test_skill_governance_automation__build_manifest_registration_plan.py は自身を読む・対象を読む・不正な対象は exit 1・欠けた対象は exit 2・legacy の対象への propose と apply が対象だけに書く、の 5 種類を持つ。R2 の 3.1 も「stdout の JSON。ファイルには書かない」に直り、誰も書かない path を読む指示は消えた。",
-      "Gate 2.5 で承認前に見せる書き込みの一覧 (references/gate-templates.md:27-32) が、manifest の phases 順に legacy の --apply・Step 3.5 --fix・3.55 sync-plugin-platforms.py --apply・3.6 build-local-marketplace.py・3.7 build-plugin-release.py --only <plugin> の 5 件そろった。3.7 には plugin.json の version 行と公開 marketplace.json・.codex-plugin/plugin.json の既存行の書き換え、config-version-lock.json の作り直しが書かれ、SKILL.md の Key Rule 6 が承認後に置く理由と同じ範囲になった。R2 2.2 の名称も「登録確認」でそろった。",
-      "差戻しの戻り先が 4 か所で同じになった。workflow-manifest.json の Gate を持つ 3 phase (elicit:33、manifest-register:68、p0-lint:181) の on_fail_comment が、abort は「この Gate の先へ進めない」という意味であること、戻り先の phase id (Gate 1 は elicit、Gate 2.5 は manifest-register か build、Gate 2 は build)、通算 3 周、詳細は gate-templates.md と書き、gate-templates.md:69 のまとめ、R2 の CONST_004・5.3、SKILL.md の「差し戻し」と一致する。R2 の「同じ Gate で通算最大 3 周まで」は validate-run-model-budget.py の regex が読む形のまま残り、validator は total=80 が 21 個の上限宣言と一致すると返した (exit 0)。",
-      "Gate 1 節 (gate-templates.md:7-19) に前提 (brief の schema PASS、Notion 指定なら validate-intake-publish-ready.py が exit 0) と見せるもの (brief の path・digest・要点、open_questions の escalate、--brief-path で user_request_verbatim が無いこと) が入り、SKILL.md の Pre-choice・起動モード・CL-2 と R1 の 4.1 が Gate 1 に送ったものを全部受けている。R1 の 2.4 は必須フィールドを並べ直さず schema の required と allOf を正本とし、5.3 の先頭を schema 検証 PASS にしたので、schema と停止条件の食い違いが起きない。",
-      "SKILL.md の出力は plugins/<plugin>/skills/<skill_name>/ (run-build-skill の $OUT_BASE) になり、CL-4・CL-4b の「新規 plugin の場合」、CL-14 の --plugin plugins/<plugin>、CL-9 と Step 7 の render の --plugin <plugin>、Step 3.7 の --only <plugin> と表記がそろった。render は plugin 名、audit と登録 plan は plugin dir を受け取る使い分けも、それぞれの script の引数どおりである。",
-      "状態遷移 (diagnosis_delegated → gate_review_started → handoff_complete) は Post-choice 節と scripts/lint-entrypoint-artifact-first.py:75-83 の GATED_CONTRACT で一致したままで、承認語彙 (選択肢「承認」の明示選択だけ) も R2 の CONST_002・7.1、gate-templates.md:3、SKILL.md の Gotchas でそろっている。"
+      "新しい Step 4a.7 antigravity-platform-package を、manifest では pkg-check の後・report の前に dependsOn と transition で差し込み、condition で「--antigravity 指定時だけ」に絞っている。SKILL.md の End-to-End Flow・Key Rule 6・references/antigravity-packaging.md の「Gate 2 の承認と PKG 検査が済んでから同期」と、順序が 3 か所で一致している。",
+      "build-plugin-release.py が書き換える先を、SKILL.md と manifest の comment に関数名で書き写すのをやめた。代わりに script 冒頭の write-scope を正本として指している。Key Rule 6 で残したのは「既存行の書き換えなので承認後」「--only は必須」という判断の理由だけで、実装が変わっても文書がずれにくい。",
+      "Notion 照合の文言を「3 つの証跡が同じ公開先を示し、指定された ID と URL のすべてがそれに一致する」に揃えた。validate-intake-publish-ready.py の実装 (result/log/url の page_id 照合、--page-id・--page-url・intake.notion_target の照合) と一対一で読める。",
+      "R1-elicit 4.4 の反復上限 3 は、R2 の CONST_004 (同じ Gate で通算 3 周) と同じ値だと明記してある。Layer 5.4 の手順 4 からも「上限は 4.4」と参照していて、反復の打ち切り条件が prompt の中で閉じている。"
     ],
     "negative_feedback": [
-      "[medium/omission・dependency_break・前回の出力 path の修正で表に出た] `<plugin>` の値をどこで決めるかが書かれていない。今回 SKILL.md の出力 (102 行) を plugins/<plugin>/skills/<skill_name>/ にし、「<plugin> が harness-creator になるのは共通基盤の場合だけ」としたが、<plugin> を受け取る場所が無い。入力 (100 行) と argument-hint は topic / mode / brief_path / handoff だけで、schemas/skill-brief.schema.json にも schemas/handoff.schema.json にも plugin の field は無い。CL-3 は Skill(run-build-skill, args=[skill_name, kind, --mode={mode}]) で plugin も CLAUDE_SKILL_OUT_BASE も渡さず、委譲先の run-build-skill/scripts/resolve-skill-dirs.py:126-129 は CLAUDE_SKILL_OUT_BASE が無ければこの repo では plugins/harness-creator/skills を既定にする。つまり既定の動作では生成先は harness-creator になり、102 行の「共通基盤の場合だけ」と逆になる。一方で Step 3 の --plugin \"plugins/<plugin>\"、Step 3.55・3.56 の plugins/<plugin>/.codex-plugin/plugin.json、Step 3.7 の --only <plugin>、p0-lint の audit-capability-parity.py --plugin plugins/<plugin>、Step 7 の render の --plugin <plugin> は、どれも <plugin> が決まっていることを前提にしている。high にしない理由: Gate 2.5 で登録 plan の name、Gate 2 で git diff を見せるので、利用者は承認前に生成先を見られる。<plugin> が未展開なら Step 3 は exit 2 で止まり、render は skill dir が無ければ error で止まる。ただし Step 3.5〜3.7 の書き込みは Gate 2 より前に走るので、生成先を取り違えたまま Gate 2.5 を承認すると、違う plugin の version を上げることがある。直し方の提案: <plugin> の決め方を 1 か所に書く。brief に plugin field を足す (schema 変更)、build が出した build-trace の skill_path から引く、build を呼ぶ前に CLAUDE_SKILL_OUT_BASE=plugins/<plugin>/skills を設定して Gate 1 で生成先を見せる、のいずれか。どれを選んでも、Gate 1 の確認する成果物に生成先 plugin を加える。",
-      "[low/contradiction・以前から、--plugin を足したことで届く経路になった] legacy manifest.json を持つ plugin の流れが、manifest の fatal_exit_codes に止められて Gate 2.5 に届かない。build-manifest-registration-plan.py は legacy で proposals があると needs_confirmation を出して exit 1 を返す (199-200 行)。ところが manifest-register の fatal_exit_codes は [1, 2] (workflow-manifest.json:66) で、transition.gate (68 行) と gate-templates.md:23 の前提は「登録 plan 検証が PASS」を求める。そのため gate-templates.md:26・28・37、SKILL.md の Key Rule 6 と CL-6 が書く「legacy の提案を Gate 2.5 で見せ、承認後に --apply」は実行されない。承認後の --apply を実行する phase も command も manifest に無い。low にする理由: 今の repo に legacy manifest.json は 1 つも無い (ls plugins/*/manifest.json は空)。前回までは script が自身しか見なかったので届かない経路だったが、--plugin を足したことで、対象を変えれば届く経路になった。直し方の提案: exit 1 の needs_confirmation を「Gate 2.5 へ進む状態」と manifest に書いて fatal から外し (invalid_plugin_manifest と分けたいなら exit code を分けるのは skill-governance-automation 側の変更)、承認後の --apply を phase か bundle-register の前の command に置く。legacy を扱わないと決めるなら、Key Rule 6・CL-6・gate-templates.md の legacy の記述を「legacy は対象外。見つけたら止める」に揃える。"
+      "[low / smell] --antigravity は argument-hint・Key Rule 6・End-to-End Flow・manifest に入った。一方で Purpose & Output Contract の「入力」(topic/mode/brief_path/handoff) と「出力」、frontmatter の arguments、完了チェックリストには載っていない。manifest の transition が apply と check の exit 0 を要求するので実害は無い。ただ、契約の一覧だけを読むと入力と成果物 (antigravity.path と native_validation) が見えない。入力と出力に 1 行ずつ足すと揃う。",
+      "[low / smell] CL-7 は再利用の条件を phases[id=p0-lint].build_lint_reuse に委ねていて、その required_match には「コマンドは run-build-skill SKILL.md Step 4」と書いてある。ところが digest の計算コマンドは今回 run-build-skill の references/build-steps.md Phase E に移った。Step 4 は Phase E を指しているので辿れるが、1 段の回り道になっている。参照先を build-steps.md Phase E に直すと短くなる。",
+      "[low / smell] 今回 frontmatter に goal_seek.max_loops: 5 を足した。一方で本文の反復上限は、Gate の差戻し (同じ Gate で通算 3 周、CONST_004) と R1 の 4.4 (3 回) で数えている。5 は goal-seek-paradigm.md の手順反復の既定値で、差戻しの 3 とは別のループだが、本スキルの中でそれが何を数えるのかは書かれていない。ゴールシークループの節に 1 行あると、3 と 5 を読み違えにくい。",
+      "[low / smell] CL-2 のコマンド例は --page-url だけを渡している。起動モードでは --page-id による指定も受け付け、validate-intake-publish-ready.py も --page-id を照合できる。ID で指定された場合に何を渡すかは例から読めない。「--page-url <url> または --page-id <id> (指定されたものをすべて)」とすると、起動モードの「すべてが一致」と揃う。",
+      "[low / smell] frontmatter の source (doc/ClaudeCodeスキルの設計書/)、Additional Resources の「設計書: 05/06/07/13/23/25 章」、references/gate-templates.md の「01a Step8」が指す doc/ は、今の作業ツリーではコミットされないまま削除され、installers/doc/ に移っている。HEAD には残っているので、移動を確定するなら参照先を合わせ、確定しないなら移動を戻す必要がある。スキル側の今回の差分が原因ではない。"
     ],
-    "iteration": 3,
+    "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual-incremental-content-review",
-    "next_action": "improve"
+    "hook_trigger": "manual",
+    "next_action": "none"
   },
-  "notes": "独立 content-review の 3 回目 (incremental profile。content-review-protocol.md の「incremental: unresolved semantic batch」に従い、focused combined review を 1 context で 1 回)。git diff と現在の SKILL.md 全体、workflow-manifest.json、prompts/R1-elicit.md・R2-gate-review.md、references/gate-templates.md・resource-map.yaml、schemas/skill-brief.schema.json・handoff.schema.json、run-build-skill の resolve-skill-dirs.py・skill-build-trace.schema.json、scripts/lint-entrypoint-artifact-first.py の GATED_CONTRACT、plugins/skill-governance-automation/scripts/build-manifest-registration-plan.py とその test を読んだ。script は --apply を付けずに --plugin plugins/harness-creator (exit 0)、存在しない plugin・未展開の <plugin>・空文字 (どれも plugin_not_found で exit 2)、引数なし (exit 0) で実行し、validate-run-model-budget.py も実行した (exit 0)。前回の 6 件はすべて直っていた (positive_feedback)。判定は PASS (high 0 件)。medium 1 件と low 1 件を negative_feedback に残し、next_action は improve。C1 (矛盾なし): 承認語彙、差戻しの戻り先と 3 周、生成先の表記は一致した。legacy の needs_confirmation (exit 1) が fatal で止まり、Gate 2.5 で legacy の提案を見せるという記述に届かない (low)。C2 (漏れなし): Gate 1 と Gate 2.5 の見せるものはそろったが、<plugin> を決める場所が無い (medium)。C3 (整合性): 戻り先は manifest の on_fail_comment・gate-templates.md:69・R2 CONST_004・SKILL.md の差し戻しで一致し、render は plugin 名、audit と登録 plan は plugin dir という使い分けも script の引数どおり。R1 2.4 と schema の関係も正本参照で揃った。C4 (依存関係整合): script と test は合っており、--plugin の fail-closed は manifest の fatal_exit_codes と噛み合う。ただし <plugin> は CL-3 の委譲で run-build-skill へ渡らず、resolve-skill-dirs.py の既定 (harness-creator) と SKILL.md の出力の記述が逆になる (medium、C2 と同じ指摘)。legacy の exit 1 と fatal_exit_codes の噛み合わせ (low、C1 と同じ指摘)。rubric で採点できる規約の違反はここに重ねていない。",
   "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "Purpose & Output Contract",
-        "起動モード",
-        "完了チェックリスト (Checklist)"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "Key Rules",
-        "完了チェックリスト (Checklist)"
-      ]
-    }
-  }
+    "elegance:1": {"sections": ["Purpose & Output Contract"]},
+    "elegance:2": {"sections": ["完了チェックリスト (Checklist)"]},
+    "elegance:3": {"sections": ["ゴールシークループ"]},
+    "elegance:4": {"sections": ["完了チェックリスト (Checklist)"]},
+    "elegance:5": {"sections": ["Additional Resources"]}
+  },
+  "notes": "SKILL.md の全文、今回の差分 (SKILL.md・prompts/R1-elicit.md・scripts/validate-intake-publish-ready.py・workflow-manifest.json)、prompts/R2-gate-review.md の CONST_004、references/gate-templates.md と resource-map.yaml、references/antigravity-packaging.md を読んだ。C4 として、manifest の resourceIds・SKILL.md が名指しする script・schema・reference の実在を ls で確かめ、sync-plugin-platforms.py の --plugin/--antigravity/--apply/--check と exit code 0〜3、render-c1-c4-section.py と validate-mcp-route.py の引数を grep で照合した。C3 として、phases の dependsOn と transition.on_pass の連鎖 (pkg-check→antigravity-platform-package→report) と gate_order (G1→G2.5→G2)、Notion 照合の文言と script 実装を突き合わせ、C1〜C4 の違反は無かった。30 思考法は実施していない (incremental の全体再レビューを 1 context で行った)。"
 }

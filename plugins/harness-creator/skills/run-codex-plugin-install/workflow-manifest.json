@@ -11,7 +11,7 @@
     "progress": "eval-log/run-codex-plugin-install-progress.json",
     "intermediate": "eval-log/run-codex-plugin-install-intermediate.jsonl",
     "max_loops": 3,
-    "fork": "subagent"
+    "fork": "inline"
   },
   "phases": [
     {

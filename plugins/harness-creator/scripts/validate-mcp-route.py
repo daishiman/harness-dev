@@ -51,7 +51,8 @@ package-contract の形は schema、判定の規則は mcp-route.ts の実装、
          無い。MR-003 の build が止まる書き方・MR-004・MR-007・MR-008 に違反がある (build が目録を作れない) なら n/a
   MR-007 contract の guide の例が指す skill が実在し、利用者が呼べる (頭書きの user-invocable が false
          でない)。guide が無ければ pass にして、skill の説明から作った例が出ることを warnings に書く
-  MR-008 手元で動かす部品。agents/・skills/<id>/agents/・commands/ には .md だけを置き、名前が規則に合い、頭書きの
+  MR-008 手元で動かす部品。agents/・skills/<id>/agents/・commands/ には .md だけを置き (skills/<id>/agents/openai.yaml は
+         Codex の skill metadata なので読み飛ばす)、名前が規則に合い、頭書きの
          name (書いたとき) がファイル名と同じ。agent の名前は 1 か所だけ。command の名前はどの skill の id とも
          重ならない (user-invocable によらない)。command の本文が MCP の prompt の予算に収まる。hooks/hooks.json は
          normalizeHooks の規則で読める (local_runtime が off でも確かめる)。pack なら dependencies を持つ package.json の
@@ -129,6 +130,10 @@ NAME_LABEL = {
     "agent": "agent の名前 (ファイル名)",
     "command": "command の名前 (ファイル名)",
 }
+# skills/<id>/agents/ に置ける agent でない 1 ファイル (mcp-route.ts の SKILL_AGENTS_METADATA・isSkillAgentsMetadata)。
+# Codex の skill metadata で、agent の一覧には載せない (本文として skill の束に入る)
+SKILL_AGENTS_METADATA = "openai.yaml"
+_SKILL_AGENTS_DIR_RE = re.compile(r"skills/[^/]+/agents")
 # 歩き方と pack (runtime-tar.ts)
 PACK_META_DIR = "_plugin-mcp"
 TEST_DIRS = frozenset(r["anyDepthDir"] for r in ROUTE_TABLE if r["anyDepthDir"] and r["kind"] == "test")
@@ -471,10 +476,17 @@ def prompt_collisions(skill_ids: list[str], command_names: list[str]) -> list[st
 
 # --- hook (mcp-route.ts の normalizeHooks・readCodexHookMap・codexHookSettings ほか) ----------
 
-def normalize_hooks(text: str, slug: str) -> list[dict]:
-    """hooks/hooks.json の文を、平らな hook の一覧 (書いた順) にする。形が崩れていたら McpRouteError。"""
+HOOKS_FILE = "hooks/hooks.json"
+CODEX_MANIFEST = ".codex-plugin/plugin.json"
+
+
+def normalize_hooks(text: str, slug: str, file: str = HOOKS_FILE) -> list[dict]:
+    """hooks/hooks.json の文を、平らな hook の一覧 (書いた順) にする。形が崩れていたら McpRouteError。
+
+    file は文に出すファイルの名前 (Codex の manifest が別のファイルを指すときに、そのファイルを読む)。
+    """
     def bad(what: str) -> McpRouteError:
-        return McpRouteError(f"{slug}: hooks/hooks.json の{what}")
+        return McpRouteError(f"{slug}: {file} の{what}")
 
     try:
         doc = _loads_js(text)
@@ -545,6 +557,35 @@ def normalize_hooks(text: str, slug: str) -> list[dict]:
                     hook["onFailure"] = h["onFailure"]
                 out.append(hook)
     return out
+
+
+def codex_hooks_file(manifest_text: str | None, slug: str) -> str:
+    """Codex が読む hook のファイル (mcp-route.ts の codexHooksFile の写し)。
+
+    manifest (.codex-plugin/plugin.json) が無い・hooks を書いていないなら hooks/hooks.json。"./" で始まる 1 つの
+    path だけを受け、配列・inline の object・プラグインの外を指す path は McpRouteError。
+    """
+    if manifest_text is None:
+        return HOOKS_FILE
+
+    def bad(what: str) -> McpRouteError:
+        return McpRouteError(f"{slug}: {CODEX_MANIFEST} の{what}")
+
+    try:
+        doc = _loads_js(manifest_text)
+    except (ValueError, RecursionError):
+        raise bad("中身を JSON として読めません") from None
+    if not isinstance(doc, dict):
+        raise bad("最上位は object にしてください")
+    if "hooks" not in doc:
+        return HOOKS_FILE
+    ref = doc["hooks"]
+    if not isinstance(ref, str) or not ref.startswith("./"):
+        raise bad(' hooks は "./" で始まる 1 つのファイルの path にしてください (runtime pack の Codex 用の hook は 1 つのファイルから作ります)')
+    parts = ref[2:].split("/")
+    if any(p in ("", ".", "..") for p in parts):
+        raise bad(f" hooks ({ref}) は、プラグインの中のファイルを指してください")
+    return "/".join(parts)
 
 
 def _handler_of(h: dict, keep: tuple[str, ...]) -> dict:
@@ -1258,7 +1299,10 @@ def estimate_tokens(text: str) -> int:
 # --- 1 つの plugin から build が作るもの -------------------------------------------------------
 
 def _read_md_dir(pdir: Path, rel_dir: str, slug: str, kind: str, model: dict) -> list[dict]:
-    """agents/ か commands/ の .md を名前順に読む (build-bundles の readMdDir と同じ規則)。問題は model に足す。"""
+    """agents/ か commands/ の .md を名前順に読む (build-bundles の readMdDir と同じ規則)。問題は model に足す。
+
+    skills/<id>/agents/openai.yaml (Codex の skill metadata) だけは agent ではないので読み飛ばす。
+    """
     full = pdir / rel_dir
     if not full.exists():
         return []
@@ -1269,7 +1313,10 @@ def _read_md_dir(pdir: Path, rel_dir: str, slug: str, kind: str, model: dict) ->
     for file in sorted(os.listdir(full), key=_js_key):
         if file.startswith("."):
             continue  # dot は振り分け (route_kind) が other にする
-        if not (full / file).is_file() or not file.endswith(".md"):
+        is_file = (full / file).is_file()
+        if is_file and file == SKILL_AGENTS_METADATA and _SKILL_AGENTS_DIR_RE.fullmatch(rel_dir):
+            continue  # 本文として skill の束に入る (route_kind)
+        if not is_file or not file.endswith(".md"):
             model["parts"].append(f"{slug}: {rel_dir}/ には .md のファイルだけを置きます ({file})")
             continue
         name = file[: -len(".md")]
@@ -1420,16 +1467,37 @@ def build_model(pdir: Path, slug: str, route: dict, codex_map: dict, ported: fro
                 or estimate_tokens(body) + RESERVE_TOKENS + COMMAND_ARGUMENTS_BUDGET > RESPONSE_MAX_TOKENS):
             model["parts"].append(f"{slug}: commands/{name}.md が MCP の prompt の予算 (1 回の応答) に収まりません")
 
-    hooks: list[dict] = []
-    if "hooks/hooks.json" in by_path:
-        text, strict = _decode(by_path["hooks/hooks.json"][0])
+    def read_hooks(rel: str) -> list[dict]:
+        text, strict = _decode(by_path[rel][0])
         if not strict:
-            model["not_utf8"].append("hooks/hooks.json")
+            model["not_utf8"].append(rel)
         try:
-            hooks = normalize_hooks(text, slug)
+            return normalize_hooks(text, slug, rel)
         except McpRouteError as exc:
             model["parts"].append(str(exc))
-    codex = codex_hook_settings(hooks, codex_map)
+            return []
+
+    hooks = read_hooks(HOOKS_FILE) if HOOKS_FILE in by_path else []
+    # Codex は manifest の hooks が指すファイルを読む (書いていなければ hooks/hooks.json)。違うファイルなら、そちらを写す。
+    codex_file = HOOKS_FILE
+    if CODEX_MANIFEST in by_path:
+        manifest_text, strict = _decode(by_path[CODEX_MANIFEST][0])
+        if not strict:
+            model["not_utf8"].append(CODEX_MANIFEST)
+        try:
+            codex_file = codex_hooks_file(manifest_text, slug)
+        except McpRouteError as exc:
+            model["parts"].append(str(exc))
+    codex_hooks = hooks
+    if codex_file != HOOKS_FILE:
+        if codex_file in by_path:
+            codex_hooks = read_hooks(codex_file)
+        else:
+            model["parts"].append(f"{slug}: {CODEX_MANIFEST} の hooks が指す {codex_file} がありません")
+            codex_hooks = []
+    codex = codex_hook_settings(codex_hooks, codex_map)
+    # 手元で動かす hook (Claude Code と Codex のどちらかに写すもの)。pack を作るか・依存・環境変数は両方の command で決める。
+    local_hooks = hooks if codex_hooks is hooks else [*hooks, *codex_hooks]
 
     try:
         manifest = _loads_js((pdir / ".claude-plugin" / "plugin.json").read_bytes().decode("utf-8", errors="replace"))
@@ -1442,7 +1510,7 @@ def build_model(pdir: Path, slug: str, route: dict, codex_map: dict, ported: fro
     body_texts = [*shared.values(), *(t for files in skill_texts.values() for t in files.values()),
                   *(a["text"] for a in agent_items), *command_bodies.values()]
     setup = _detect_setup(slug, by_path, model) if local_runtime["mode"] == "pack" else []
-    wants_pack = (bool(hooks) or any(d["kind"] == "hook" for d in drafts.values()) or bool(unported)
+    wants_pack = (bool(local_hooks) or any(d["kind"] == "hook" for d in drafts.values()) or bool(unported)
                   or bool(setup) or any(uses_local_root(t) for t in body_texts))
     runtime = None
     packed: set[str] = set()
@@ -1451,13 +1519,13 @@ def build_model(pdir: Path, slug: str, route: dict, codex_map: dict, ported: fro
         packed = set(entries)
         runtime = {
             "entries": entries,
-            "needs": runtime_needs(unported, [h["command"] for h in hooks], [s["needs"] for s in setup]),
+            "needs": runtime_needs(unported, [h["command"] for h in local_hooks], [s["needs"] for s in setup]),
             "setup": setup,
             "manifest": {
                 "schema": 1, "slug": slug, "version": version,
                 "hooks": {"claude": claude_hook_settings(hooks), "codex": codex["settings"],
                           "codexUnreachable": codex["unreachable"]},
-                "hookEnv": hook_env(hooks),
+                "hookEnv": hook_env(local_hooks),
                 "setup": setup,
             },
             # manifest の agents の説明・tools・model は、目録の agents と同じ値かを見る (YAML を読み切らない)。
@@ -1517,6 +1585,7 @@ def route_rules() -> dict:
         "names": {
             "NAME_MAX": NAME_MAX, "PLUGIN_BUNDLE": PLUGIN_BUNDLE, "AGENTS_BUNDLE": AGENTS_BUNDLE,
             "COMMANDS_BUNDLE": COMMANDS_BUNDLE, "RESERVED_SKILL_NAMES": list(RESERVED_SKILL_NAMES), "NAME_LABEL": dict(NAME_LABEL),
+            "SKILL_AGENTS_METADATA": SKILL_AGENTS_METADATA,
         },
         "hooks": {
             "CLAUDE_HOOK_EVENTS": list(CLAUDE_HOOK_EVENTS), "HOOK_HANDLER_KEYS": list(HOOK_HANDLER_KEYS),

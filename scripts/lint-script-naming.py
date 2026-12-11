@@ -128,6 +128,9 @@ PERMANENT_EXCEPTION_PATHS = {
     "plugins/skill-intake/scripts/render_v2_adapter.py": "import render_v2_adapter (dry_render_notion.py:26) — §4.3",
     # build-trace SSOT shim。lint-prompt-placement.py:37 が import。
     "plugins/harness-creator/skills/run-build-skill/scripts/validate_build_trace_shim.py": "import validate_build_trace_shim (lint-prompt-placement.py:37) — §4.3",
+    # hook の stdin JSON を Claude Code と Codex の両方の形で読む共通部品。
+    # lint-capability-manifest.py:30 / diff-rubric-impact.py:209 が素の import で解決する。
+    "plugins/harness-creator/scripts/hook_payload.py": "from hook_payload import ... (2 箇所) — §4.3",
     # elegant-review の Phase 順序・signal・verdict 導出検査を分離した sibling module。
     # validate-paradigm-coverage.py:58 が素の import で解決する。
     "plugins/harness-creator/skills/run-elegant-review/scripts/validate_phase_order.py": "from validate_phase_order import ... (validate-paradigm-coverage.py:58) — §4.3",

@@ -16,9 +16,11 @@ allowed-tools:
   - Bash(git diff *)
   - Agent
 kind: run
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: local-artifact
 goal_seek:
+  max_loops: 5
   engine: inline
   fork: inline
 owner: team-platform
@@ -211,7 +213,7 @@ scenario PASS にする事故を防ぐ。completion 専用 operation と feature
 ### boot
 
 ```bash
-python3 $SCRIPTS/live-trial-boot.py "$SESSION" "$(pwd)" --run-id "$RUN_ID" --model "$MODEL" --target-skill "<plugin:skill>"
+python3 $SCRIPTS/live-trial-boot.py "$SESSION" "$(pwd)" --run-id "$RUN_ID" --workdir "$WORKDIR" --model "$MODEL" --target-skill "<plugin:skill>"
 # → READY: lt-... (Ns) MODEL:<model|default> OWNER_PID:<pid> SESSION_ID:<uuid>
 ```
 
@@ -220,11 +222,14 @@ scenario の task contract が fixture 内の監査 fork 台帳を要求する�
 を追加する。空の `SYSTEM_SPEC_AUDIT_FORK_LEDGER` を渡して cwd 相対へ fallback させない。
 この引数は trial repo 外および別ファイル名を拒否し、tmux session にだけ明示継承する。
 
-`READY:` を確認してから次へ。`SESSION_ID` (行末固定) は以後の send / poll / verdict に env / 引数で渡す — transcript JSONL 一次判定が有効になる。`OWNER_PID` も同じ READY 行から取り、回収時の `--owner-pid` にそのまま渡す (現在の shell の `$$` で代用しない)。CLI実体・model/session-id・plugin pinning・setting sourcesは絶対ルール3の起動契約に従う。初回のbypass-permissions確認は、警告行`WARNING: Claude Code running in Bypass Permissions mode`、連続した二択`1. No, exit`/`2. Yes, I accept`またはnativeの無番号`No, exit`/`Yes, I accept`、末尾`Enter to confirm`（任意で` · Esc to cancel`付き）が一致し、Noだけに選択印`❯`がある場合に限る。前面shell・混在形式・逆順・追加選択肢・未知gateは受理しない。`Down`→短いrender待ち→同一形式でYesだけが選択されたことと前面非shellを再確認→Enterを一度だけ送る。再確認が不一致ならBOOT_FAILとして当該sessionを回収し、再試行しない。他のgateは自動応答しない。その後の`for shortcuts`、または行頭`❯` + space/NBSP + `Try ...`/空promptを検出するまでREADYを返さない。bypass警告が残る画面と番号付き`❯ 1.`はREADY対象外。`TIMEOUT:` はproject trustと選択したCLI実体を確認し、未知gateを自動受理しない。`BOOT_FAIL:` はcapture tailにCLIエラー原文が残る。**proof trial では model 必須** — 空のまま boot したら即 kill して確定後に再 boot (既定 model の完走を proof と報告するのが最悪の故障モード)。**boot は安全な文字集合でない model/session-id を起動前に拒否するが、存在しない model id の有効性は検出しない** (READY 行の MODEL: は requested の echo)。tmux 不在は exit 3 BLOCKED — verdict を `--blocked` で記録して中断 (fail-closed)。
+`READY:` を確認してから次へ。`SESSION_ID` (行末固定) は以後の send / poll / verdict に env / 引数で渡す — transcript JSONL 一次判定が有効になる。`OWNER_PID` も同じ READY 行から取り、回収時の `--owner-pid` にそのまま渡す (現在の shell の `$$` で代用しない)。CLI実体・model/session-id・plugin pinning・setting sourcesは絶対ルール3の起動契約に従う。初回のbypass-permissions確認は、警告行`WARNING: Claude Code running in Bypass Permissions mode`、連続した二択`1. No, exit`/`2. Yes, I accept`またはnativeの無番号`No, exit`/`Yes, I accept`、末尾`Enter to confirm`（大文字小文字を区別せず、任意で ` · Esc to cancel` 付き）が一致し、Noだけに選択印`❯`がある場合に限る。前面shell・混在形式・逆順・追加選択肢・未知gateは受理しない。`Down`→短いrender待ち→同一形式でYesだけが選択されたことと前面非shellを再確認→Enterを一度だけ送る。再確認が不一致ならBOOT_FAILとして当該sessionを回収し、再試行しない。他のgateは自動応答しない。その後の`for shortcuts`、または行頭`❯` + space/NBSP + `Try ...`/空promptを検出するまでREADYを返さない。bypass警告が残る画面と番号付き`❯ 1.`はREADY対象外。`TIMEOUT:` はproject trustと選択したCLI実体を確認し、未知gateを自動受理しない。`BOOT_FAIL:` はcapture tailにCLIエラー原文が残る。**proof trial では model 必須** — 空のまま boot したら即 kill して確定後に再 boot (既定 model の完走を proof と報告するのが最悪の故障モード)。**boot は安全な文字集合でない model/session-id を起動前に拒否するが、存在しない model id の有効性は検出しない** (READY 行の MODEL: は requested の echo)。tmux 不在は exit 3 BLOCKED — verdict を `--blocked` で記録して中断 (fail-closed)。
 
 tmux server は作成時の環境変数を保持するため、hook の出力先など session 固有の routing
 変数は boot 呼び出し元の現在値を `new-session -e` で上書きする。呼び出し元で未設定の
 変数も空値を明示し、過去の別 trial が残した一時パスを新しい session へ継承させない。
+`--workdir` は `cwd/eval-log` 配下に指定する。起動ごとに `<workdir>/tmp-*` を作り、被験プロセスの
+`TMPDIR`、`TEMP`、`TMP` をそろえる。回収時に一時ファイルを調べる場合はこのパスを確認する。
+Claude Code 内部の一時ファイルや Unix ソケットにはホスト固有の一時パスも使われる。
 
 ### send
 
@@ -338,9 +343,10 @@ python3 -m pytest -q tests/test_live_trial_*.py       # 責務別 fixture の po
 
 - **完了検知の急所**: busy 中の jsonl は完全無音 (長 Bash で 200s 級) — 経過時間で busy 判定しない。kill/crash したセッションは jsonl 上 BUSY_GENERATING のまま凍結 → tmux 生存確認が最終 fallback。TUI 層の busy 判定は ASCII マーカー (経過秒/token) のみ。詳細と版依存性は `references/transcript-jsonl.md` (spec-drift 監視対象)。
 - **claude 起動は `--dangerously-skip-permissions`**。trust 済み project が前提 (未 trust だと boot がプロンプトで止まる)。
+- **外部サービス用ツールは既定で拒否**。boot は空の MCP 設定を固定し、`SendFeedback`、`SendMessage`、`RemoteTrigger`、`WebSearch`、`WebFetch`、`mcp__*` などを Claude Code の権限設定で拒否する。再現に外部データが必要な場合はローカル fixture に用意する。試験で動かす Bash や外部 CLI のネットワークアクセスは実行環境側で制御する。
 - **外部 CLI 依存 skill** (codex/cursor 委譲等) は usage limit で成果物が空振りしうる。
 - **scenario の絶対上限を持つ**。`max_wall_clock_s` / `max_total_tokens` は実行中に延長しない。到達は poll の `HARD_CAP` / `TOKEN_CAP` で、`--blocked` と対応する `--poll-exit` を渡して `BLOCKED` にする。token 計測不能は poll exit 3 の `TOKEN_UNMEASURED` で、`--blocked --poll-exit TOKEN_UNMEASURED` にする。進捗停止の `STALL` はこの `BLOCKED` に含めない。
-- **tmux 依存**: 輸送層の唯一の境界は `live-trial-backend.py` (版依存モジュール境界)。plugin.json `requirements.external_clis` に登録済み。不在は poll 前の exit 3 で、verdict は `--blocked` かつ `--poll-exit` なしで記録する。
+- **tmux 依存**: 輸送層の唯一の境界は `live-trial-backend.py`。起動時に PATH から確認する。不在は poll 前の exit 3 で、verdict は `--blocked` かつ `--poll-exit` なしで記録する。
 
 ## 関連
 

@@ -13,7 +13,7 @@
 | layers_covered | [L1, L2, L3, L4, L5, L6, L7] |
 | output_schema | ./schemas/phase-output.schema.json#/definitions/phase3_output |
 | reproducible | true (validation 必須 / 同 findings + iter で同 patch 順) |
-| parallel | conditional (orchestrator が非重複 scope を並列割当、各 executor は単独実行) |
+| parallel | false (executor は 1 worker だけで、依存 DAG の順に単独直列で実行) |
 
 ## Layer 1: 基本定義層 (不変原則)
 
@@ -59,6 +59,7 @@
 |---|---|---|---|
 | phase2_output | path | yes | findings.json |
 | dry_run | bool | yes | true は対象への Edit / Write を禁止 |
+| selected_finding_ids | string[] | yes | 編集対象の issue ID。空・省略・未解決 ID は編集を許可しない |
 | convergence_policy | path | yes | ./references/convergence-policy.json |
 | amplified_patterns | path | yes | ./references/amplified-patterns.json |
 | variable_contract | path | yes | ./references/variable-template-contract.md |
@@ -84,20 +85,20 @@
 - Edit / Write (`dry_run=false` の最小スコープだけ)
 - `scripts/validate-paradigm-coverage.py` 等 (validation_commands)
 - `git diff` / `git grep` (scope と残存 literal の read-only 監査)
-- 並列化は orchestrator が所有する。独立 finding は非重複 write scope の executor へ並列割当し、依存 finding は直列化する。executor 自身は SubAgent を再帰起動しない
+- 並列化は orchestrator が所有し、改善は差分の所有をまとめた 1 人の executor に渡す。executor は依存 DAG 順に所見を適用する。executor 自身は SubAgent を再帰起動しない。
 - Codex 委譲判定も orchestrator が所有し、executor は割り当て済み scope だけを処理する
 
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 失敗時挙動
-- `max_iterations (3)` 超過 → `convergence_status: incomplete` (human_review 必須・force_pass 禁止)。発散は `diverging`
+- 再評価の上限 (`content_review_outer_reeval.max_iterations`) 到達 → `convergence_status: incomplete` (human_review 必須・force_pass 禁止)。発散は `diverging`
   - 目的: 暴走防止と人間介入の明示
   - 背景: 自動収束失敗は構造的問題のシグナル
 
 ### 4.2 観測 / ロギング
 - 出力先: `changed_paths` / `validation_commands` / `residual_risks` を JSON で記録
 - trace 連携: `eval-log/<plugin>/<skill>/elegant-review/<run-id>/elegant-review-trace.json` の phase3 セクションに patch diff 要約 / validation 結果 / iteration_count を記録
-- 反復上限: `max_iterations=3` 超過で `incomplete` + human_review (Layer 1 不変ルール参照)
+- 反復上限: 再評価の上限 (`content_review_outer_reeval.max_iterations`) 到達で `incomplete` + human_review (Layer 1 不変ルール参照)
 
 ### 4.3 セキュリティ
 - findings 外の編集禁止
@@ -124,17 +125,17 @@
 - [ ] dry_run_guard: `dry_run=true` で対象を Edit / Write していない
 - [ ] variable_abstraction_applied: 直書き具体値を `{{VAR}}` へ昇格、source_trace 保持
 - [ ] validation_run: `validation_commands` を実行し結果を記録 (未実行のまま pass 宣言禁止)
-- [ ] safety_valve: `max_iterations=3` 超過時 `convergence_status: incomplete` を選択 (human_review 必須・force_pass 禁止)
+- [ ] safety_valve: 再評価の上限 (`content_review_outer_reeval.max_iterations`) 到達時 `convergence_status: incomplete` を選択 (human_review 必須・force_pass 禁止)
 - [ ] git_authority: `commit_authorized` を記録し、false なら patch までで停止
-- [ ] signal_strict: `python3 scripts/validate-paradigm-coverage.py --strict-signal <log_dir>/findings.json` が exit 0 (smell の便宜値 condition と condition/condition_signal 不一致が 0 件)
-- [ ] verdict_handoff: `convergence_status` を enum で一意に返す。`verdict.json` は書かず、orchestrator が `run_status` へ写して `build-verdict.py` で導出し、`emit-observable.py` を PASS/FAIL 双方で実行する
-- [ ] determinism: 同 findings + iteration_count で changed_paths の順序と内容が一致
+- [ ] signal_strict: `python3 scripts/validate-paradigm-coverage.py --strict-signal <log_dir>/findings.json` を実行し、exit code を記録した (smell の便宜値 condition と condition/condition_signal 不一致を検出する)。FAIL なら findings を直さず、FAIL の理由を payload に書いて返す (findings.json を直すのは orchestrator)
+- [ ] verdict_handoff: `convergence_status` を enum で一意に返し、`verdict.json` は書かない (`run_status` への転記・`build-verdict.py` での導出・`emit-observable.py` の実行は orchestrator が行う)
+- [ ] determinism: changed_paths を path の昇順で並べた
 
 ### 5.4 実行方式 (固定手順を持たない動的生成ループ)
 **固定手順禁止**。完了チェックリストと `convergence-policy.json` の Δneg/Δpos 閾値を唯一の停止条件とし、状況に応じて手順をその都度設計・実行・自己評価する。例示 (網羅でない):
-- 未充足項目を特定 (未解消 finding / 未実行検証) → 解消候補手順を立案 (severity 順グルーピング / 受領 scope の最小パッチ適用 / validation_commands 実行 / 収束判定 / verdict emit のいずれか)
+- 未充足項目を特定 (未解消 finding / 未実行検証) → 解消候補手順を立案 (severity 順グルーピング / 受領 scope の最小パッチ適用 / validation_commands 実行 / 収束判定 / `convergence_status` の決定のいずれか)
 - 実行し `changed_paths` / `validation_commands` を更新 → 閾値で自己評価
-- 未達なら次周回 (上限: max_iterations=3)
+- 未達なら次周回 (上限: `content_review_outer_reeval.max_iterations`)
 - 到達後も C1-C4 未達なら `convergence_status: incomplete` を選択 (human_review 必須・`force_pass` 禁止)
 
 ## Layer 6: オーケストレーション層
@@ -146,7 +147,7 @@
 ### 6.2 ハンドオフ / 並列性
 - 前 phase 受領元: phase2-parallel の `findings.json`
 - 次 phase 提供先: run-elegant-review 完了レポート / `verdict.json`
-- 並列: orchestrator が独立 finding を非重複 scope の executor へ並列割当し、依存ありは直列化する。executor は再帰起動せず、Codex 委譲も orchestrator が判断する
+- 並列: しない。executor は 1 worker だけで、依存 DAG の順に単独直列で適用する。executor は再帰起動せず、Codex 委譲も orchestrator が判断する
 
 ## Layer 7: UI / 提示層
 
@@ -165,7 +166,7 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 `{{phase2_output}}` の C1-C4 FAIL 項目に対し、`{{variable_contract}}` と
 `{{amplified_patterns}}` に基づき最小パッチを順に適用する。適用後
 `validation_commands` を実行し C1-C4 を再評価する。`{{convergence_policy}}` の
-Δneg/Δpos 閾値で収束判定。`max_iterations=3` 超過時は `incomplete` を選択
+Δneg/Δpos 閾値で収束判定。再評価の上限 (`content_review_outer_reeval.max_iterations`) 到達時は `incomplete` を選択
 (force_pass 禁止)。
 
 出力は `./schemas/phase-output.schema.json#/definitions/phase3_output` 準拠の JSON のみ。

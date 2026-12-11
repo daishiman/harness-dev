@@ -1,0 +1,36 @@
+{
+  "verdict": "PASS",
+  "findings": [
+    {
+      "axis": "leading-question",
+      "severity": "medium",
+      "qa_id": "qa-rg2-threat-model",
+      "criteria": ["N4"],
+      "supersession_valid": true,
+      "observation": "脅威 T1〜T10・主な対策・暗号化の確認状況を 1 問の「確定しますか」に束ねており N4 違反。qa-rl-threat-list (一覧) と qa-rl-threat-* 7 問で問い直し済み。(a) 置き換え先は中立 (b) 同じ脅威モデルの論点 (c) basis=user-decision・answered_at 2026-11-25T04:31:30Z が旧 2026-11-24T23:05:49Z より後。active consumer 0 件 (確定セルの qa_ref・effective_source_refs・qa_refs のいずれにも無い) のため閉じた検出。"
+    },
+    {
+      "axis": "leading-question",
+      "severity": "low",
+      "qa_id": "qa-rg2-domain-model",
+      "criteria": ["N4"],
+      "supersession_valid": false,
+      "observation": "E1〜E14 のエンティティと関係の案に「MCP 呼出し時の3点の確認」が同じ案として含まれ、独立論点の束ねの疑い。ただし 1 案の確定を問う形で、a/b に利点と不利な点があり、保留と Other の道がある。問の本文 (表) が qa_log に無く確定的な判定は不能。backend×6 プラットフォームの主たる qa_ref。注記として残す。"
+    },
+    {
+      "axis": "leading-question",
+      "severity": "low",
+      "qa_id": "qa-rc-ops-detection",
+      "criteria": ["N2"],
+      "supersession_valid": false,
+      "observation": "選択肢 b (失敗を自動で通知) だけ不利な点が明記されず (beta 後の料金は記載なし、のみ)、利点と不利な点の対称性が弱い。保留と Other の道はあり、答えを左右したとは読めない。maintenance-ops×6 プラットフォームの主たる qa_ref。"
+    },
+    {
+      "axis": "foundation-trace",
+      "severity": "low",
+      "u_item": "U9",
+      "field": "requirements_foundation.effective_source_refs.U9",
+      "observation": "U9 の effective_source_refs は qa-foundation-u9 (feature-request.md §1) のみ。concrete_intents I2〜I7 は §2〜§9 由来 (本文は実在、appr-001/appr-003 で利用者確認済み) だが U ごとの 1 論点 source-index は §1 のみ。書面 source 9 件の containment・SHA-256・逐語は全件一致。影響は限定的な注記。"
+    }
+  ]
+}

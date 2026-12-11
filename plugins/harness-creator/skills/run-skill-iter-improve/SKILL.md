@@ -16,6 +16,7 @@ allowed-tools:
   - Skill
   - Agent
 kind: run
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: local-artifact
 goal_seek:
@@ -346,8 +347,8 @@ eval data 確認後に 1 ロジック 1 commit (`wrap-git-commit-safe` 経由、
 
 ## Gotchas
 
-- **`context: main` 必須** — Skill → Agent 不可制約により、本 skill を Skill 経由で起動すると fan-out 用の Agent ツールが使えない。常に main 直下から起動する
-- **TaskOutput 多重 block 禁止** — 複数 BG task の同時 block wait は orchestrator を stall させる。file polling (集計局面) が正
+- **`context: fork` にしない** — fork で起動した subagent の中では Agent を起動できず、fan-out ができない (`run-skill-live-trial` の適用境界表の「fork 内 Agent 不可」)。frontmatter に `context:` を書かず、main 会話から inline でロードする。Skill ツールでの inline ロードなら Agent を使える
+- **複数の背景タスクを同時に待ち受けない** — 同時に block して待つと orchestrator が止まる。完了は通知で受けるか、集計局面のとおり結果ファイルを確認して拾う
 - **同題材並列実行は collision** — target 側 init に mktemp -d (random suffix) が無ければ最初の iter で必ず fix する
 - **±3-5pt は noise** — 1-2pt の上下で判断しない。3pt 以上の連続変化 or breakdown の structural 変化を真の signal とする
 - **score 急上昇を疑え** — 急上昇は generator 改善より evaluator 緩和の方が起こしやすい。発火条件・独立判定強制は `schemas/interrogation-log.schema.json` が機械正本

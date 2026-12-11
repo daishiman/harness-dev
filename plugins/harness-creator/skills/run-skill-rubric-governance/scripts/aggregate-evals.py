@@ -8,7 +8,7 @@
 #   - stdin: SessionEnd hook の payload（使わずに読み捨てる）
 #   - argv: 無ければ SessionEnd hook の経路。--list-proposals（書かずに、自動ドラフトと手書きの提案の両方の置き場を一覧する。CLAUDE_PROJECT_DIR が無ければ cwd と git の作業ツリーの root を project とみなして読む）。ほかの引数は受けない（--help は usage を出す）
 #   - files: plugins/harness-creator/EVALS.json、eval-log/**/*-score.jsonl、eval-log/**/content-review/*-verdict.json、eval-log/*/*/live-trial/*/verdict.json、書込先の既存ドラフト（<date>-rubric-update.md。前の日までの最新のものを前回の観測として読み、今日のものは上書きの要否を決めるのに読む。退避先に書くときだけ、より優先する置き場の履歴も読む）
-#   - env: HC_ROOT・CLAUDE_PLUGIN_ROOT（plugin root）、HARNESS_CREATOR_PROPOSALS_DIR（書き込み先の明示）、CLAUDE_PROJECT_DIR（既定の書き込み先。--list-proposals では読む先）、XDG_STATE_HOME（書けないときの退避先）
+#   - env: HC_ROOT・CLAUDE_PLUGIN_ROOT（plugin root）、HARNESS_CREATOR_EVAL_LOG_DIR（評価ログの場所）、HARNESS_CREATOR_PROPOSALS_DIR（書き込み先の明示）、CLAUDE_PROJECT_DIR（既定の書き込み先。--list-proposals では読む先）、XDG_STATE_HOME（書けないときの退避先）
 # outputs:
 #   - file: $CLAUDE_PROJECT_DIR/.claude/state/harness-creator/proposals/<date>-rubric-update.md（frontmatter の kind は rubric-anomaly-delta。前回の観測から new / changed / retired のどれかが出たときに書く。今日のドラフトが既にあれば、観測が変わったときだけ上書きする。marker の無い同名の手書きは上書きしない。書けなければ退避先へ、どこにも書けなければ書かない。plugin のツリーには書かない）
 #   - file: OS の一時ディレクトリの harness-aggregate-<hash>.lock（書込先ごとの排他に使う空ファイル）
@@ -242,6 +242,9 @@ def _repo_root() -> Path:
 
 def _eval_log_dir() -> Path:
     # write-eval-log.py の sink 基底と一致: <repo>/eval-log/
+    configured = os.environ.get("HARNESS_CREATOR_EVAL_LOG_DIR")
+    if configured:
+        return Path(configured)
     return _repo_root() / "eval-log"
 
 

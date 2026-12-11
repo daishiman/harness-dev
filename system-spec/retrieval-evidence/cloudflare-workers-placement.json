@@ -1,0 +1,22 @@
+{
+  "target_id": "cloudflare-workers-placement",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/workers/configuration/placement/",
+      "retrieved_at": "2026-11-25T13:31:41Z",
+      "page_last_updated": "2026-10-12",
+      "purpose": "Smart Placement が利用者 11〜50 人の規模で効くかを確かめる。retrieved_at は取得直後に date -u で実測した時刻。page_last_updated は JSON-LD の dateModified",
+      "points": [
+        "逐語: \"Smart Placement is available on all Workers plans.\"",
+        "逐語: \"Smart Placement only affects the execution of fetch event handlers.\" RPC と named entrypoint には効かない",
+        "逐語: \"Static assets are always served from the location nearest to the incoming request.\" assets binding 経由で読むと Worker の実行場所から返る",
+        "設定: wrangler に placement.mode = \"smart\"",
+        "逐語: \"Smart Placement may take up to 15 minutes to analyze your Worker after deployment.\"",
+        "状態 INSUFFICIENT_INVOCATIONS の逐語: \"The Worker has not received enough requests from multiple locations to make a placement decision.\"",
+        "逐語: \"It cannot place your Worker in a location that does not normally receive traffic.\" 候補地が十分に速くなければ既定の場所に留まる"
+      ]
+    }
+  ],
+  "version_basis": "版番号を持たない設定ページのため page_last_updated (JSON-LD dateModified 2026-10-12) を記録する"
+}

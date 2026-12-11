@@ -1334,3 +1334,133 @@ def test_digests_are_hex_sha256(tmp_path):
         assert dg is not None
         int(dg, 16)  # 16 進として解釈可能
         assert len(dg) == 64
+
+
+# --- Codex manifest の hooks: hooks/codex-hooks.json と codex_matcher ------------------------
+
+FIXTURE_COMMAND = "python3 ${PLUGIN_ROOT}/hooks/fixture-hook.py"
+
+
+def _with_codex_matcher(repo, codex_matcher: str = "startup|resume", *, delivery: str = "plugin") -> None:
+    toml = repo[0] / "plugins" / repo[1] / "native-surfaces.toml"
+    text = toml.read_text(encoding="utf-8").replace(
+        'matcher = ""\n', f'matcher = ""\ncodex_matcher = "{codex_matcher}"\n', 1)
+    toml.write_text(text.replace('delivery = "plugin"', f'delivery = "{delivery}"', 1), encoding="utf-8")
+
+
+def _codex_hooks(repo, matcher: str, *, handler: dict | None = None, point: bool = True) -> None:
+    plugin = repo[0] / "plugins" / repo[1]
+    group = ({"matcher": matcher} if matcher else {}) | {
+        "hooks": [handler or {"type": "command", "command": FIXTURE_COMMAND}]}
+    _write_json(plugin / "hooks" / "codex-hooks.json",
+                {"description": "生成物", "hooks": {"SessionStart": [group]}})
+    if point:
+        manifest_path = plugin / ".codex-plugin" / "plugin.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["hooks"] = "./hooks/codex-hooks.json"
+        _write_json(manifest_path, manifest)
+
+
+def test_codex_manifest_may_point_at_generated_codex_hooks(tmp_path):
+    repo = _build_repo(tmp_path)
+    _with_codex_matcher(repo)
+    _codex_hooks(repo, "startup|resume")
+    report, code = _eval(repo)
+    assert code == 0, report["violations"]
+    assert report["hook_parity"]["codex_hooks"]["status"] == "confirmed"
+    assert report["hook_parity"]["codex_hooks"]["events"] == ["SessionStart"]
+
+
+def test_codex_document_must_carry_the_codex_matcher(tmp_path):
+    """Codex が読む文書 (manifest の hooks) に、codex_matcher で写した hook がちょうど 1 つあること。"""
+    repo = _build_repo(tmp_path)
+    _with_codex_matcher(repo)
+    _codex_hooks(repo, "")
+    report, code = _eval(repo)
+    assert code == 1 and "codex_common_hook_drift" in _codes(report)
+
+
+def test_codex_matcher_without_codex_hooks_file_is_drift(tmp_path):
+    """manifest が hooks/hooks.json (Claude の matcher) のままなら、codex_matcher の hook は Codex に届いていない。"""
+    repo = _build_repo(tmp_path)
+    _with_codex_matcher(repo)
+    report, code = _eval(repo)
+    assert code == 1 and "codex_common_hook_drift" in _codes(report)
+
+
+def test_codex_hooks_file_schema_is_checked(tmp_path):
+    repo = _build_repo(tmp_path)
+    _with_codex_matcher(repo)
+    _codex_hooks(repo, "startup|resume", handler={"type": "command", "command": FIXTURE_COMMAND, "timeout": 0})
+    report, code = _eval(repo)
+    assert code == 3 and "plugin_hooks_schema_invalid" in _codes(report)
+    assert report["hook_parity"]["codex_hooks"]["status"] == "invalid"
+
+
+def _portable_root(repo, openai: dict) -> None:
+    """root の plugin.json (Agent Plugins の portable manifest) に extensions.com.openai を置く。"""
+    plugin = repo[0] / "plugins" / repo[1]
+    _write_json(plugin / "plugin.json", {"name": repo[1], "extensions": {"com.openai": openai}})
+
+
+def test_root_manifest_openai_extension_takes_precedence_over_overlay(tmp_path):
+    """root の extensions.com.openai が object なら、Codex は .codex-plugin/plugin.json を読まない。"""
+    repo = _build_repo(tmp_path)
+    _with_codex_matcher(repo)
+    _codex_hooks(repo, "startup|resume", point=False)
+    _portable_root(repo, {"hooks": "./hooks/codex-hooks.json"})
+    report, code = _eval(repo)
+    assert code == 0, report["violations"]
+    assert report["hook_parity"]["manifest_source"] == "plugin.json#extensions.com.openai"
+    assert report["hook_parity"]["codex_hooks"]["status"] == "confirmed"
+
+
+def test_root_manifest_hooks_path_is_checked_even_when_overlay_is_valid(tmp_path):
+    repo = _build_repo(tmp_path)
+    plugin = repo[0] / "plugins" / repo[1]
+    _write_json(plugin / "hooks" / "other.json", {"hooks": {}})
+    _portable_root(repo, {"hooks": "./hooks/other.json"})
+    report, code = _eval(repo)
+    assert code == 3 and "plugin_hooks_path_invalid" in _codes(report)
+
+
+def test_root_manifest_without_openai_extension_falls_back_to_overlay(tmp_path):
+    repo = _build_repo(tmp_path)
+    plugin = repo[0] / "plugins" / repo[1]
+    _write_json(plugin / "plugin.json", {"name": repo[1]})
+    report, _ = _eval(repo)
+    assert report["hook_parity"]["manifest_source"] == ".codex-plugin/plugin.json"
+
+
+def test_codex_manifest_hooks_outside_the_allowed_files_is_invalid(tmp_path):
+    repo = _build_repo(tmp_path)
+    plugin = repo[0] / "plugins" / repo[1]
+    _write_json(plugin / "hooks" / "other.json", {"hooks": {}})
+    manifest_path = plugin / ".codex-plugin" / "plugin.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["hooks"] = "./hooks/other.json"
+    _write_json(manifest_path, manifest)
+    report, code = _eval(repo)
+    assert code == 3 and "plugin_hooks_path_invalid" in _codes(report)
+
+
+def test_project_delivery_counts_the_codex_matcher_in_the_project_layer(tmp_path):
+    """.codex/hooks.json は Codex だけが読むので、project 配達の hook は codex_matcher で数える。"""
+    repo = _build_repo(tmp_path)
+    _with_codex_matcher(repo, delivery="project")
+    _write_json(repo[0] / ".codex" / "hooks.json", {"hooks": {"SessionStart": [{
+        "matcher": "startup|resume", "hooks": [{"type": "command", "command":
+        FIXTURE_COMMAND + " # harness-managed:myplugin:sync"}]}]}})
+    # plugin 配達でないので hooks/hooks.json に残すと二重。fixture の hooks.json から外す。
+    _write_json(repo[0] / "plugins" / repo[1] / "hooks" / "hooks.json", {"hooks": {}})
+    report, _ = _eval(repo)
+    assert "hook_delivery_duplicate_or_missing" not in _codes(report), report["violations"]
+
+
+@pytest.mark.parametrize("command", [
+    FIXTURE_COMMAND + " # harness-managed:hook-router",
+    FIXTURE_COMMAND + " # harness-managed:hook-router:PreToolUse",
+    FIXTURE_COMMAND + " # harness-managed:myplugin:sync",
+])
+def test_canonical_command_strips_both_marker_forms(command):
+    assert nsp._canonical_hook_command(command) == FIXTURE_COMMAND

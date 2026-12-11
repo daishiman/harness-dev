@@ -71,6 +71,9 @@
 - schema: `./schemas/phase-output.schema.json#/definitions/phase2_output`
 - 各 paradigm_finding: `./schemas/findings.schema.json#/definitions/paradigm_finding` 準拠
 - 必須: paradigm_findings (合計 30) / variable_abstraction[]
+- 各 issue に `id` と `auto_fixable` を付ける (Phase 3 の `selected_finding_ids` はこの 2 つで決まる)
+  - `id`: `F-NNNN`。千の位を担当レーンで分ける (logical-structural=1 / meta-divergent=2 / system-strategic=3。例 `F-1001`)。3 レーンは互いの出力を見ないため、これで衝突を防ぐ。`depends_on` は同じレーンの id だけを指す
+  - `auto_fixable`: boolean。単純な path 修正・chmod 等の機械的な修正だけ `true`、意味の変わる修正は `false` (SKILL.md Gotchas 8)。迷ったら `false`
 
 ## Layer 3: インフラ層 (外部依存)
 
@@ -92,7 +95,7 @@
 - paradigm count != 30 → 該当エージェント再実行
   - 目的: 30 思考法の網羅性確保
   - 背景: 欠落は採点 bias を生む
-- 他エージェント参照検出 → exit 1
+- 他 agent の出力は参照しない (各 agent は独立 context で起動される)
   - 目的: 独立性の強制
   - 背景: 参照は paradigm 多様性を均質化
 
@@ -115,23 +118,22 @@
 ### 5.2 ゴール定義
 - **目的**: 各 agent が独立思考法レンズで paradigm_findings を生成し、合計 30 件の網羅性を成立させる
 - **背景**: 中間結果の覗き見は paradigm 多様性を均質化し、編集混在は採点バイアスを生むため、独立性と read-only を要件化する
-- **達成ゴール**: 担当思考法 (9 / 9 / 12) の findings が C1-C4 verdict 付き + 具体値変数化済みで findings.json に格納された状態
+- **達成ゴール**: 担当思考法 (9 / 9 / 12) の findings が C1-C4 verdict 付き + 具体値変数化済みで findings payload として orchestrator へ返され、orchestrator が findings.json へ格納できる状態
 
 ### 5.3 完了チェックリスト (停止条件)
 - [ ] paradigm_coverage: 担当思考法をすべて埋めた (9 / 9 / 12)。skip 0、集約 used 30件一意
 - [ ] condition_matrix: 各 finding で C1-C4 全てに言及
-- [ ] issue_structure: severity / bucket / recommended_intervention が揃う (issues なしは `issues: []` 明示)
+- [ ] issue_structure: id / severity / bucket / recommended_intervention / auto_fixable が揃う (issues なしは `issues: []` 明示)
 - [ ] variable_extracted: 具体値が variable contract の7フィールドで登録され、`name={{VAR}}` と source_trace がある
-- [ ] independence: 他エージェント出力を参照していない (検出時 exit 1)
+- [ ] independence: 他エージェント出力を参照していない
 - [ ] read_only: 対象ファイルを編集しなかった
-- [ ] determinism: 同 phase1_output 再実行で findings の (paradigm, observations) が並び順含め一致
+- [ ] determinism: findings を paradigm_id の昇順で並べた
 
 ### 5.4 実行方式 (固定手順を持たない動的生成ループ)
 **固定手順禁止**。各 agent は自身の完了チェックリストを唯一の停止条件とし、状況に応じて手順をその都度設計・実行・自己評価する。例示 (網羅でない):
 - 担当 paradigm 内の未充足項目を特定 → 解消候補手順を立案 (担当レンズで観察 / C1-C4 verdict 付与 / 変数化登録 のいずれか)
 - 実行し自身の findings 出力を更新 → チェックリストで自己評価
 - 全項目充足まで反復 (上限: Layer 4 max_iterations=3)
-- 他 agent の中間結果を覗いた場合は exit 1
 
 > **責務直交**: 30 件集約後の `validate-paradigm-coverage.py` / `build-paradigm-scorecard.py` は `workflow-manifest.json` の `phase2-exit` hook 責務であり、並列 agent 内で実行しない (中間結果共有と 3 重実行を誘発するため禁止 / G5)。
 
@@ -163,7 +165,7 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 各エージェントは独立に担当 paradigm のレンズで `{{phase1_output}}` を観察し、
 各 paradigm finding の `condition_matrix.C1..C4` に PASS/FAIL/PARTIAL と evidence を付与し、具体値を `variable_abstraction` に登録する。
 集約後 30 件の `validate-paradigm-coverage.py` / `build-paradigm-scorecard.py` 実行は `phase2-exit` hook / orchestrator の責務であり、並列 agent 内では実行しない。
-他エージェントの中間結果を覗かない (検出時 exit 1)。
+他エージェントの中間結果を覗かない。
 
 出力は担当 lane の `./schemas/findings-partial.schema.json` 準拠 JSON payload のみ。ファイル materialize と集約は orchestrator だけが行う。
 余計な前置き・後書き・思考過程出力は禁止。

@@ -2,9 +2,9 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-create",
-    "skill_md_sha256": "53356c55fdb3bed6f3b5e5cd167679451c5569f8ca2e2003798c919bb30bfcde",
-    "reviewed_skill_md_sha256": "53356c55fdb3bed6f3b5e5cd167679451c5569f8ca2e2003798c919bb30bfcde",
-    "skill_dir_digest": "d2803efc7453b0573398dc24adae87f8109d0b06a67b257348dadd9f3ad63b78"
+    "skill_md_sha256": "27e7e2aa49ebfc4fb7f6aabcf704d6ae253330284c8b92d7b381778494a0eb1a",
+    "reviewed_skill_md_sha256": "27e7e2aa49ebfc4fb7f6aabcf704d6ae253330284c8b92d7b381778494a0eb1a",
+    "skill_dir_digest": "e314a6cc217b99445a43582ca25bc0643fd4bc880607096c3987edc40aebb4ae"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-14T11:29:45Z",
+  "reviewed_at": "2026-12-11T02:50:06Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -29,8 +29,7 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "description の 2 つの trigger (端から端までの作成と、複数 Gate を通した品質保証付きフロー) が、End-to-End Flow の Step 列と Key Rule 1・ゴールシークループの差し戻しの規則にそのまま対応している。",
-      "Gate 2.5 の登録 plan を生成先 plugin に向け (--plugin plugins/<plugin>)、未展開や不在は exit 2 で fatal にしたので、中身の無い plan が Gate を通ることが無くなった。C1-C4 節は render-c1-c4-section.py の出力の貼り付けのままで、評価の転記を LLM の作文に頼らない。"
+      "description の 2 つの trigger (端から端までの生成 / Gate 付きの品質保証フロー) が、End-to-End Flow と gate_order にそれぞれ受け止められている。"
     ],
     "negative_feedback": [],
     "iteration": 1,

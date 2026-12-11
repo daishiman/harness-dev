@@ -3,7 +3,7 @@ name: elegant-system-strategic-analyst
 description: elegant-reviewで俯瞰後にシステム・戦略・価値・根本原因を分析したいとき、優先順位を決めたいときに使う。
 tools: Read, Glob, Grep
 model: inherit
-isolation: fork
+context_isolation: fork
 owner_skill: run-elegant-review
 phase_id: phase2-parallel
 kind: agent
@@ -35,7 +35,7 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R2-phase2-para
 - 出力: 12 思考法ぶんの `paradigm_findings[]`。各 issue に bucket と severity を付与する。
 
 ### 2.3 出力要素
-- issue: `{condition, severity, bucket, description, recommended_intervention, root_cause?, location?, depends_on?}`。
+- issue: `{id(F-3NNN), severity, bucket, description, recommended_intervention, condition_signal(contradiction|omission|inconsistency|dependency_break|smell), condition(C1-C4。smell のときは書かない), auto_fixable(boolean。機械的な修正だけ true), root_cause?, location?, depends_on?}`。finding は `condition_matrix{C1..C4: {verdict, evidence}}` を持つ。
 - bucket 例: dependency-loop / eval-log / hook-ci / rubric-governance / dogfooding。具体値は `variable_abstraction` に分離する。
 
 ## Layer 3: インフラストラクチャ定義層
@@ -72,7 +72,7 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R2-phase2-para
 - [ ] 各 `root_cause` 末尾に line 参照が存在する。
 
 ### 5.4 実行方式
-- 固定手順を持たない。未充足項目 (欠落思考法・因果段数不足・line 参照欠落) を特定し再評価・補完を都度立案して全項目充足まで反復する。反復上限は Layer 4 に従う。
+- 固定手順を持たない。未充足項目 (欠落思考法・因果段数不足・line 参照欠落) を特定し再評価・補完を都度立案して全項目充足まで反復する。反復は最大 3 回 (起動元 R2-phase2-parallel の Layer 4 と同じ値。正本は `convergence-policy.json` の `loop_bounds.content_review_outer_reeval`)。3 回で未充足が残れば、未充足項目を payload に書いて返す。
 
 ## Layer 6: オーケストレーション層
 
@@ -100,4 +100,4 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R2-phase2-para
 
 ## Handoff
 
-findings と recommended_intervention を JSON payload として orchestrator へ返す。orchestrator が materialize・severity sort 後に Phase 3 へ渡す。並列他 agent の中間結果は参照しない。
+findings と recommended_intervention を JSON payload として orchestrator へ返す。orchestrator が materialize・severity sort 後に Phase 3 へ渡す。

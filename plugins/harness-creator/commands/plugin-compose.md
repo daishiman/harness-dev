@@ -1,6 +1,6 @@
 ---
 description: plugin-composition.yaml を編集または新規生成する。capabilities[] / dependencies を対話的に組み立て、ref-skill-design-rubric の構成評価に通る最小構成を出力する。
-argument-hint: "<plugin-name>  例: harness-creator / skill-intake / prompt-creator"
+argument-hint: "<plugin-name> [--antigravity]  例: harness-creator / skill-intake / prompt-creator"
 allowed-tools: Read, Write, Edit, Bash
 name: plugin-compose
 kind: command
@@ -11,11 +11,11 @@ since: 2026-05-24
 
 # /plugin-compose
 
-`$ARGUMENTS` の `<plugin-name>` 配下の `plugin-composition.yaml` を読み、capabilities と dependencies を編集または新規生成する。
+`$ARGUMENTS` をプラグイン名と任意の `--antigravity` に分け、対象の `plugin-composition.yaml` の capabilities と dependencies を編集または新規生成する。
 
 ## 振る舞い
 
-1. `plugins/$ARGUMENTS/plugin-composition.yaml` の存在を確認。無ければ template から雛形を生成。
+1. `plugins/<plugin-name>/plugin-composition.yaml` の存在を確認。無ければ template から雛形を生成。
 2. 配下の `skills/ agents/ hooks/ commands/ prompts/ workflows/` (存在するもの) を走査し、現状 capabilities[] を実体から再計算。skill 配下に内包される `prompts/` や `workflow-manifest.json` は親 skill の内部資産として扱い、top-level Capability には昇格しない。
 2'. **計画に対する完全性照合 (決定論 gate)**: 直近の `component-inventory.json` (`/plugin-dev-plan` の産物) が参照可能なら、`scripts/validate-plan-coverage.py` で計画 `components[]` の各 `build_target` と build 実体を照合する (目視・AI 判断でなく機械照合):
 
@@ -29,12 +29,14 @@ since: 2026-05-24
 4. `dependencies` (他 plugin への参照) は `.claude-plugin/bundles.json` と整合を取る。ただし bundle 登録そのものは行わず、必要な manual 登録箇所を差分として報告する。
 5. `dependencies` の DAG を topological sort で確認し、循環があれば保存前に停止する。
 6. 保存後に yaml lint と `ref-skill-design-rubric` の最小チェック、次に走らせる `/run-plugin-package-check <plugin-name>` と `/capability-review plugins/<plugin-name> plugin` を案内する。
+7. `--antigravity` が指定されていれば、[3 製品向けの配布手順](../references/antigravity-packaging.md)で構成確認済みのハーネスをパッケージ化し、生成先と検証結果を提示する。
 
 ## 引数
 
 | 引数 | 説明 |
 |---|---|
 | `plugin-name` | 対象 plugin ディレクトリ名 (必須) |
+| `--antigravity` | 共通資産から Claude Code・Codex・Antigravity 向けのローカル配布物を生成 |
 
 ## 失敗時
 
@@ -44,5 +46,5 @@ since: 2026-05-24
 
 ## 注意
 
-- 本 command は yaml 編集のみ。capability の新規作成は `/capability-build` を併用する。
+- capability の新規作成は `/capability-build` を併用する。
 - bundles.json への登録は別途 manual で行う (依存解決は install-bundle が担う)。

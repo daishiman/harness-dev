@@ -3,7 +3,7 @@
 # name: build-subagent
 # purpose: Emit a Claude Code subagent markdown (7-layer body, advisor/writer role) derived from a SKILL.md
 # inputs:
-#   - argv: --skill-name NAME --skill-md PATH [--output-dir DIR] [--language auto|ja|en] [--role auto|advisor|writer] [--model M] [--isolation fork|worktree|inherit] [--tools-inherit]
+#   - argv: --skill-name NAME --skill-md PATH [--output-dir DIR] [--language auto|ja|en] [--role auto|advisor|writer] [--model M] [--context-isolation fork|inherit] [--worktree] [--tools-inherit]
 # outputs:
 #   - file: <output-dir>/<skill-name>-subagent.md
 #   - stdout: generated path
@@ -21,7 +21,7 @@ Usage:
   build-subagent.py --skill-name run-build-skill \\
       --skill-md /path/to/SKILL.md \\
       [--output-dir .claude/agents/] [--language auto|ja|en] [--role auto|advisor|writer]
-      [--isolation fork|worktree|inherit] [--tools-inherit]
+      [--context-isolation fork|inherit] [--worktree] [--tools-inherit]
 
 Output format (Claude Code subagent spec + CapabilityManifest kindAgent):
   ---
@@ -32,7 +32,8 @@ Output format (Claude Code subagent spec + CapabilityManifest kindAgent):
   owner: <from SKILL.md owner; 無ければ省く (lint が欠落を報告する)>
   tools: <comma-joined from allowed-tools; 無ければ Read>   # --tools-inherit のときだけ `tools-inherit: true`
   model: opus  # default changed to opus (PF-F3-001)
-  isolation: <--isolation; 省略時は assign-* なら fork、それ以外は inherit>
+  context_isolation: <--context-isolation; 省略時は assign-* なら fork、それ以外は inherit>
+  isolation: worktree   # --worktree のときだけ (Claude Code 公式の値。一時的な git worktree で動かす)
   ---
   # <skill-name>-subagent
   ## Layer 1〜7 (7 層の骨格。Layer 5 にゴール定義・完了チェックリスト・達成ゴール)
@@ -248,8 +249,14 @@ def main() -> int:
     ap.add_argument("--language", choices=("auto", "ja", "en"), default="auto")
     ap.add_argument("--role", choices=("auto", "advisor", "writer"), default="auto")
     ap.add_argument("--model", default="opus")  # PF-F3-001: 全Opus既定 (ユーザー方針)
-    # 省略時は schema の規約どおり assign-* (評価器) を fork、それ以外を inherit にする
-    ap.add_argument("--isolation", choices=("fork", "worktree", "inherit"))
+    # 省略時は schema の規約どおり assign-* (評価器) を fork、それ以外を inherit にする。
+    # Claude Code 公式の isolation は worktree の意味なので、context 分離は context_isolation に書く。
+    separation = ap.add_mutually_exclusive_group()
+    separation.add_argument("--context-isolation", choices=("fork", "inherit"))
+    # 旧引数。fork|inherit は --context-isolation、worktree は --worktree として扱う
+    separation.add_argument("--isolation", choices=("fork", "worktree", "inherit"), help=argparse.SUPPRESS)
+    ap.add_argument("--worktree", action="store_true",
+                    help="Claude Code 公式の isolation: worktree を出す (一時的な git worktree で動かす)")
     # 既定は最小権限 (allowed-tools 由来、無ければ Read)。全ツール継承は明示したときだけ
     ap.add_argument("--tools-inherit", action="store_true")
     args = ap.parse_args()
@@ -284,7 +291,10 @@ def main() -> int:
     if role == "advisor" and write_tools:
         print(f"advisor role cannot declare write tools: {', '.join(write_tools)}", file=sys.stderr)
         return 2
-    isolation = args.isolation or ("fork" if args.skill_name.startswith("assign-") else "inherit")
+    legacy = args.isolation if args.isolation in ("fork", "inherit") else None
+    context_isolation = (args.context_isolation or legacy
+                         or ("fork" if args.skill_name.startswith("assign-") else "inherit"))
+    worktree = args.worktree or args.isolation == "worktree"
 
     out_dir = Path(args.output_dir)
     out_path = out_dir / f"{args.skill_name}-subagent.md"
@@ -302,7 +312,9 @@ def main() -> int:
             fm_lines.append(f"{key}: {json.dumps(value.strip(), ensure_ascii=False)}")
     fm_lines.append("tools-inherit: true" if args.tools_inherit else f"tools: {tools or 'Read'}")
     fm_lines.append(f"model: {args.model}")
-    fm_lines.append(f"isolation: {isolation}")
+    fm_lines.append(f"context_isolation: {context_isolation}")
+    if worktree:
+        fm_lines.append("isolation: worktree")
     fm_lines.append("---")
 
     # Preserve operational constraints in infrastructure, never as a fixed thinking process.

@@ -17,6 +17,9 @@ last-audited: 2026-05-19
 audit-trigger: source-update
 hierarchy_level: L0
 responsibility_refs: [prompts/R1-search-summarize.md]
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-cross-platform-runtime

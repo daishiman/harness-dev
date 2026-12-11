@@ -367,8 +367,8 @@ def _table(key: str) -> list[dict]:
 def test_every_table_is_run() -> None:
     """表を足したら、ここと TS の試験の両方で流す (流さない表は写しのずれを止めない)。"""
     keys = set(json.loads(TABLE.read_text(encoding="utf-8")))
-    assert keys == {"description", "cases", "hooks", "names", "promptCollisions", "codexHooks", "hookEnv",
-                    "localRoot", "pathRefs", "pack", "frontmatter"}
+    assert keys == {"description", "cases", "hooks", "names", "promptCollisions", "codexHooks", "codexHooksFile",
+                    "hookEnv", "localRoot", "pathRefs", "pack", "frontmatter"}
 
 
 def _frontmatter_outcome(text: str) -> dict:
@@ -451,6 +451,35 @@ def test_table_codex_hooks(case: dict) -> None:
 
 
 @needs_service
+@pytest.mark.parametrize("case", _table("codexHooksFile"), ids=lambda c: c["label"])
+def test_table_codex_hooks_file(case: dict) -> None:
+    assert ("text" in case) != ("doc" in case) and ("error" in case) != ("file" in case), case["label"]
+    text = case["text"] if "text" in case else json.dumps(case["doc"])
+    if "error" in case:
+        with pytest.raises(mod.McpRouteError) as exc:
+            mod.codex_hooks_file(text, "s")
+        assert str(exc.value).startswith("s: .codex-plugin/plugin.json の") and case["error"] in str(exc.value)
+    else:
+        assert mod.codex_hooks_file(text, "s") == case["file"]
+
+
+def test_harness_creator_observe_reaches_codex() -> None:
+    """harness-creator の Codex manifest は hooks/codex-hooks.json を指す。runtime pack の Codex 用の hook はそこから作り、
+    external-intelligence-observe は Codex で当たらない hook (codexUnreachable) に入らない。"""
+    contract = PLUGIN / "references" / "package-contract.json"
+    route = mod.read_mcp_route(contract.read_text(encoding="utf-8") if contract.is_file() else None, PLUGIN.name)
+    model = mod.build_model(PLUGIN, PLUGIN.name, route, CODEX_MAP)
+    assert model["parts"] == []
+    assert [u for u in model["codex_unreachable"] if "external-intelligence-observe" in u["command"]] == []
+    codex = model["runtime"]["manifest"]["hooks"]["codex"]
+    observe = [g.get("matcher") for g in codex["PostToolUse"]
+               if any("external-intelligence-observe" in h["command"] for h in g["hooks"])]
+    assert observe == ["Bash|apply_patch"]
+    # 目録の hooks と Claude Code 用の写しは、hooks/hooks.json のまま (PostToolUseFailure を含む)。
+    assert any(h["event"] == "PostToolUseFailure" for h in model["hooks"])
+
+
+@needs_service
 @pytest.mark.parametrize("case", _table("hookEnv"), ids=lambda c: c["label"])
 def test_table_hook_env(case: dict) -> None:
     hooks = [{"event": "Stop", "matcher": "", "command": c} for c in case["commands"]]
@@ -500,12 +529,13 @@ def test_claude_hook_settings_round_trips_the_written_fields() -> None:
 
 @pytest.mark.parametrize(
     "matcher, expected, unreachable",
-    [("", "", []), (".*", ".*", []), ("Read", "read_file", []), ("Bash", "shell_command|exec_command|Bash", []),
-     ("Read|Glob", "read_file", ["Glob"]), ("Glob", None, ["Glob"]), ("Agent", "Agent", []),
-     ("Edit|Write", "apply_patch|Edit|Write", []), (" Read | apply_patch ", "read_file|apply_patch", []),
-     ("WebSearch|Bash|Glob", "shell_command|exec_command|Bash", ["WebSearch", "Glob"])],
-    ids=["空", "全部", "Read", "Bash は別名も残す", "当たらない名前を返す", "どれも当たらない", "Codex に同じ名前",
-         "重なりは 1 つ", "前後の空白", "当たらない名前は書いた順"],
+    [("", "", []), (".*", ".*", []), ("Read", None, ["Read"]), ("Bash", "Bash", []),
+     ("Bash|Glob", "Bash", ["Glob"]), ("Glob", None, ["Glob"]), ("Agent", "Agent", []),
+     ("Edit|Write", "apply_patch|Edit|Write", []), (" Bash | apply_patch ", "Bash|apply_patch", []),
+     ("WebSearch|Bash|Glob", "Bash", ["WebSearch", "Glob"]),
+     ("shell_command|exec_command", None, ["shell_command", "exec_command"])],
+    ids=["空", "全部", "Read は Codex に無い", "Bash は Codex でも Bash", "当たらない名前を返す", "どれも当たらない",
+         "Codex に同じ名前", "重なりは 1 つ", "前後の空白", "当たらない名前は書いた順", "古い shell の名前は当たらない"],
 )
 def test_translate_codex_matcher(matcher: str, expected: str | None, unreachable: list[str]) -> None:
     assert mod.translate_codex_matcher(matcher, CODEX_MAP) == {"matcher": expected, "unreachable": unreachable}
@@ -521,7 +551,7 @@ MAP_BASE = {"codexEvents": [], "toolScopedEvents": [], "matcherAliases": [], "co
      ("[]", "最上位は object にしてください"),
      (json.dumps({**MAP_BASE, "x": 1}), "最上位に知らないキーがあります: x"),
      (json.dumps({**MAP_BASE, "codexEvents": "Stop"}), "codexEvents は文字列の配列にしてください"),
-     (json.dumps({**MAP_BASE, "toolMap": {"Bash": "shell_command"}}), "toolMap は「Claude の tool 名 → Codex の tool 名の配列」にしてください"),
+     (json.dumps({**MAP_BASE, "toolMap": {"Bash": "Bash"}}), "toolMap は「Claude の tool 名 → Codex の tool 名の配列」にしてください"),
      (json.dumps({**MAP_BASE, "eventTimeoutMaxSeconds": {"SessionEnd": 0}}), "eventTimeoutMaxSeconds は「event → 正の秒数」にしてください")],
     ids=["JSON でない", "配列", "知らないキー", "event が文字列", "tool の写しが文字列", "上限が 0"],
 )
@@ -542,11 +572,13 @@ def test_load_codex_hook_map_reports_the_path(tmp_path: Path) -> None:
 
 
 def test_codex_hook_map_names_only_claude_events() -> None:
-    """Codex の event と field は、Claude Code の hook の名前と同じ (違う名前は写す先が無い)。"""
-    assert set(CODEX_MAP["codexEvents"]) <= set(mod.CLAUDE_HOOK_EVENTS)
+    """Codex の event と field は、Codex にしか無いもの (model の要求の前後・中断の event と additionalContextLimit) を除けば
+    Claude Code の hook の名前と同じ (違う名前は写す先が無い)。"""
+    assert [e for e in CODEX_MAP["codexEvents"] if e not in mod.CLAUDE_HOOK_EVENTS] == [
+        "PreModelRequest", "PostModelRequest", "Interrupt"]
     assert set(CODEX_MAP["toolScopedEvents"]) <= set(mod.CLAUDE_HOOK_EVENTS)
     assert set(CODEX_MAP["eventTimeoutMaxSeconds"]) <= set(CODEX_MAP["codexEvents"])
-    assert set(CODEX_MAP["codexHandlerFields"]) <= {"type", "command", *mod.CLAUDE_HANDLER_FIELDS}
+    assert set(CODEX_MAP["codexHandlerFields"]) <= {"type", "command", "additionalContextLimit", *mod.CLAUDE_HANDLER_FIELDS}
 
 
 @pytest.mark.parametrize(
@@ -848,6 +880,61 @@ def test_broken_hooks_json_fails_mr008(tmp_path: Path, capsys, hooks: object, ne
     assert needle in _detail(report, "MR-008")
 
 
+CODEX_ONLY_HOOKS = {"hooks": {"PostToolUse": [{"matcher": "Bash|apply_patch", "hooks": [
+    {"type": "command", "command": "python3 ${PLUGIN_ROOT}/scripts/codex.py"}]}]}}
+
+
+def _codex_manifest(**extra: object) -> str:
+    return json.dumps({"name": "sample", "version": "1.2.3", **extra})
+
+
+def _sample_model(plugin: Path) -> dict:
+    return mod.build_model(plugin, "sample", mod.read_mcp_route(None, "sample"), CODEX_MAP)
+
+
+def test_codex_manifest_hooks_file_feeds_codex_settings(tmp_path: Path) -> None:
+    """Codex の manifest が別のファイルを指すなら、Codex への写しはそのファイルから作り、Claude Code への写しは変えない。"""
+    plugin = _parts_plugin(tmp_path, files={
+        ".codex-plugin/plugin.json": _codex_manifest(hooks="./hooks/codex-hooks.json"),
+        "hooks/codex-hooks.json": json.dumps(CODEX_ONLY_HOOKS),
+    })
+    model = _sample_model(plugin)
+    assert model["parts"] == []
+    manifest = model["runtime"]["manifest"]
+    assert manifest["hooks"]["claude"] == GOOD_HOOKS["hooks"]
+    assert manifest["hooks"]["codex"] == CODEX_ONLY_HOOKS["hooks"]
+    assert manifest["hooks"]["codexUnreachable"] == []
+    # 環境変数と依存は、両方のファイルの command から決める。
+    assert manifest["hookEnv"] == ["CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"]
+
+
+@pytest.mark.parametrize("extra", [{}, {"hooks": "./hooks/hooks.json"}], ids=["hooks を書いていない", "既定のファイルを指す"])
+def test_codex_manifest_default_keeps_claude_hooks(tmp_path: Path, extra: dict) -> None:
+    plugin = _parts_plugin(tmp_path, files={".codex-plugin/plugin.json": _codex_manifest(**extra)})
+    model = _sample_model(plugin)
+    assert model["parts"] == []
+    assert model["runtime"]["manifest"]["hooks"]["codex"] == mod.codex_hook_settings(model["hooks"], CODEX_MAP)["settings"]
+
+
+@pytest.mark.parametrize(
+    "files, needle",
+    [
+        ({".codex-plugin/plugin.json": _codex_manifest(hooks="./hooks/codex-hooks.json")},
+         "sample: .codex-plugin/plugin.json の hooks が指す hooks/codex-hooks.json がありません"),
+        ({".codex-plugin/plugin.json": _codex_manifest(hooks=["./hooks/hooks.json"])},
+         'sample: .codex-plugin/plugin.json の hooks は "./" で始まる 1 つのファイルの path にしてください'),
+        ({".codex-plugin/plugin.json": _codex_manifest(hooks="./hooks/codex-hooks.json"), "hooks/codex-hooks.json": "{"},
+         "sample: hooks/codex-hooks.json の中身を JSON として読めません"),
+    ],
+    ids=["指すファイルが無い", "path の配列", "指すファイルが JSON でない"],
+)
+def test_broken_codex_hooks_file_fails_mr008(tmp_path: Path, capsys, files: dict, needle: str) -> None:
+    _parts_plugin(tmp_path, files=files)
+    code, report = _run(capsys, "--repo-root", str(tmp_path), "--all")
+    assert code == 1 and _status(report, "MR-008") == "fail"
+    assert needle in _detail(report, "MR-008")
+
+
 @pytest.mark.parametrize(
     "files, needle",
     [
@@ -894,6 +981,28 @@ def test_only_md_files_are_components(tmp_path: Path, capsys) -> None:
     detail = _detail(report, "MR-008")
     assert "sample: commands/ には .md のファイルだけを置きます (README.txt)" in detail
     assert "sample: agents/ には .md のファイルだけを置きます (notes)" in detail
+
+
+def test_skill_agents_openai_yaml_is_skipped(tmp_path: Path, capsys) -> None:
+    """skills/<id>/agents/openai.yaml (Codex の skill metadata) の 1 ファイルだけは、readMdDir と同じく読み飛ばす。
+    プラグイン直下の agents/openai.yaml と、skills/<id>/agents/ のほかの .md でないものは今までどおり止める。"""
+    yaml = "policy:\n  allow_implicit_invocation: false\n"
+    _parts_plugin(tmp_path / "ok", files={"skills/run-sample/agents/openai.yaml": yaml})
+    code, report = _run(capsys, "--repo-root", str(tmp_path / "ok"), "--all")
+    assert code == 0 and _status(report, "MR-008") == "pass", report
+    assert "agents 1 件" in _detail(report, "MR-008")
+
+    _parts_plugin(tmp_path / "ng", files={
+        "skills/run-sample/agents/openai.yaml": yaml,
+        "skills/run-sample/agents/other.yaml": yaml,
+        "agents/openai.yaml": yaml,
+    })
+    code, report = _run(capsys, "--repo-root", str(tmp_path / "ng"), "--all")
+    assert code == 1 and _status(report, "MR-008") == "fail"
+    detail = _detail(report, "MR-008")
+    assert "sample: agents/ には .md のファイルだけを置きます (openai.yaml)" in detail
+    assert "sample: skills/run-sample/agents/ には .md のファイルだけを置きます (other.yaml)" in detail
+    assert "skills/run-sample/agents/ には .md のファイルだけを置きます (openai.yaml)" not in detail
 
 
 @pytest.mark.parametrize(

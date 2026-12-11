@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -11,6 +13,21 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "sync-plugin-platform
 SPEC = importlib.util.spec_from_file_location("sync_plugin_platforms", SCRIPT)
 mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
+OVERRIDE_NAME = mod.OVERRIDE_FILE
+
+
+def test_skill_create_packages_for_antigravity_only_after_quality_gates():
+    manifest = SCRIPT.parents[1] / "skills/run-skill-create/workflow-manifest.json"
+    phases = {phase["id"]: phase for phase in json.loads(manifest.read_text())["phases"]}
+    path = (
+        "plugin-release-record", "p0-lint", "pkg-check",
+        "antigravity-platform-package", "report",
+    )
+    for previous, following in zip(path, path[1:]):
+        assert phases[previous]["transition"]["on_pass"] == following
+        assert phases[previous]["transition"]["on_fail"] == "abort"
+        assert phases[following]["dependsOn"] == [previous]
+    assert "--antigravity" in phases["antigravity-platform-package"]["condition"]
 
 
 def make_plugin(repo: Path, name: str, *, existing_codex: bool) -> Path:
@@ -110,6 +127,232 @@ def test_check_mode_reports_drift_without_writing(tmp_path):
     assert report["status"] == "drift"
     assert not (plugin / ".codex-plugin" / "plugin.json").exists()
     assert not (repo / ".agents" / "plugins" / "marketplace.json").exists()
+
+
+def make_harness(repo):
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    create_harness_fixture(plugin)
+    return plugin
+
+
+def create_harness_fixture(plugin):
+    files = {
+        "skills/run-example/SKILL.md": "---\nname: run-example\ndescription: 議事録を作る。\n---\n議事録を作る。\n",
+        "skills/ref-example/SKILL.md": "---\nname: ref-example\ndescription: 書式を見る。\n---\n書式を参照する。\n",
+        "commands/check-record.md": "---\ndescription: 決定事項の点検\n---\n決定事項を点検する。\n",
+        ".antigravity-plugin/skills/check-record/SKILL.md": (
+            "---\nname: check-record\ndescription: 決定事項を点検する。\n---\n決定事項を点検する。\n"
+        ),
+        "agents/record-reviewer.md": "---\nname: record-reviewer\ntools: Read, Grep\n---\n議事録を読む。\n",
+        ".antigravity-plugin/agents/record-reviewer.md": (
+            "---\nname: record-reviewer\ndescription: 議事録を読む。\ntools: [read_file]\n"
+            "commandExecutionPolicy: off\n---\n読み取りだけで点検する。\n"
+        ),
+        "hooks/hooks.json": json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+            {"type": "command", "command": "python3 \"$CLAUDE_PLUGIN_ROOT/scripts/audit.py\""}
+        ]}]}}),
+        "scripts/audit.py": '#!/usr/bin/env python3\nprint("{}")\n',
+        ".antigravity-plugin/hooks.json": json.dumps({"sample": {"SessionStart": [
+            {"type": "command", "command": "python3 ./scripts/audit.py", "timeout": 10}
+        ]}}),
+        ".antigravity-plugin/mcp_config.json": json.dumps({"mcpServers": {
+            "sample": {"serverUrl": "https://example.com/mcp"}
+        }}),
+        ".antigravity-plugin/rules/AGENTS.md": "会話だけで応答する。\n",
+        "prompts/organize.md": "決定事項を整理する。\n",
+        "workflows/meeting.md": "作成後に点検する。\n",
+    }
+    for relative, contents in files.items():
+        path = plugin / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(contents, encoding="utf-8")
+    (plugin / "scripts/audit.py").chmod(0o755)
+
+
+def test_antigravity_uses_shared_assets_and_native_definitions_in_one_projection(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    plugin = make_harness(repo)
+    monkeypatch.setattr(mod.shutil, "which", lambda name: None)
+    args = {"repo": repo, "plugin": plugin, "intent": None, "marketplace_name": None, "antigravity": True}
+
+    check, code = mod.run(**args, mode="check")
+    assert code == 1 and not (repo / ".build").exists()
+    report, code = mod.run(**args, mode="apply")
+    assert code == 0 and report["antigravity"]["path"] == check["antigravity"]["path"]
+    assert report["antigravity"]["native_validation"]["status"] == "not-run"
+    package = Path(report["antigravity"]["path"])
+    manifests = [
+        plugin / ".claude-plugin/plugin.json",
+        plugin / ".codex-plugin/plugin.json",
+        package / ".antigravity-plugin/plugin.json",
+    ]
+    assert {json.loads(path.read_text())["version"] for path in manifests} == {"1.2.3"}
+    assert (repo / ".agents/plugins/marketplace.json").is_file()
+    assert {p.parent.name for p in package.glob("skills/*/SKILL.md")} == {
+        "run-example", "ref-example", "check-record",
+    }
+    assert (package / "agents/record-reviewer.md").read_bytes() == (
+        plugin / ".antigravity-plugin/agents/record-reviewer.md"
+    ).read_bytes()
+    assert (package / "scripts/audit.py").stat().st_mode & 0o111
+    for rel in (
+        "hooks.json", "mcp_config.json", "rules/AGENTS.md",
+        "prompts/organize.md", "references/workflows/meeting.md",
+    ):
+        assert (package / rel).is_file()
+    assert not (package / "workflows").exists()
+    assert not (package / "hooks/hooks.json").exists()
+    verify, code = mod.run(**args, mode="check")
+    assert code == 0 and verify["antigravity"]["status"] == "noop"
+
+    (plugin / "workflows/meeting.md").write_text("次に共有する。\n")
+    changed, code = mod.run(**args, mode="apply")
+    assert code == 0 and changed["antigravity"]["sha256"] != report["antigravity"]["sha256"]
+    assert (package / "references/workflows/meeting.md").read_text() == "作成後に点検する。\n"
+
+
+@pytest.mark.parametrize("missing", ["skills/check-record/SKILL.md", "agents/record-reviewer.md", "hooks.json"])
+def test_missing_native_component_stops_all_three_outputs(tmp_path, missing):
+    repo = tmp_path / "repo"
+    plugin = make_harness(repo)
+    (plugin / ".antigravity-plugin" / missing).unlink()
+    before = (plugin / ".claude-plugin/plugin.json").read_bytes()
+    with pytest.raises(mod.PlatformSyncError, match="Antigravity 定義が必要"):
+        mod.run(repo=repo, plugin=plugin, intent=None, mode="apply", marketplace_name=None, antigravity=True)
+    assert (plugin / ".claude-plugin/plugin.json").read_bytes() == before
+    assert not (plugin / ".codex-plugin/plugin.json").exists()
+    assert not (repo / ".agents").exists()
+    assert not list((repo / ".build/antigravity").iterdir())
+
+
+def test_native_publish_failure_rolls_back_other_products(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    plugin = make_harness(repo)
+    before = (plugin / ".claude-plugin/plugin.json").read_bytes()
+    monkeypatch.setattr(mod.shutil, "which", lambda name: None)
+
+    def unable_to_publish(self, target):
+        raise OSError("書き込みエラー")
+
+    monkeypatch.setattr(Path, "rename", unable_to_publish)
+    with pytest.raises(OSError, match="書き込みエラー"):
+        mod.run(repo=repo, plugin=plugin, intent=None, mode="apply", marketplace_name=None, antigravity=True)
+    assert (plugin / ".claude-plugin/plugin.json").read_bytes() == before
+    assert not (plugin / ".codex-plugin/plugin.json").exists()
+    assert not (repo / ".agents/plugins/marketplace.json").exists()
+
+
+def _write(plugin, relative, contents):
+    path = plugin / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(contents if isinstance(contents, str) else json.dumps(contents), encoding="utf-8")
+
+
+def _stop_hook(handler):
+    return {"sample": {"Stop": [handler]}}
+
+
+def _mcp(server, **root):
+    return {**root, "mcpServers": {"sample": server}}
+
+
+AGENT = ".antigravity-plugin/agents/record-reviewer.md"
+HOOKS = ".antigravity-plugin/hooks.json"
+MCP = ".antigravity-plugin/mcp_config.json"
+RULE = ".antigravity-plugin/rules/style.md"
+
+
+@pytest.mark.parametrize(("relative", "contents", "message"), [
+    (HOOKS, {"sample": {"UserPromptSubmit": [{"command": "./check.sh"}]}}, "Antigravity に無いイベント"),
+    (HOOKS, {"sample": {"SessionStart": [{"matcher": "*", "hooks": [{"command": "./check.sh"}]}]}}, "直接並べて"),
+    (HOOKS, {"sample": {"PreToolUse": [{"command": "./check.sh"}]}}, "matcher と hooks の組"),
+    (HOOKS, _stop_hook({"type": "prompt", "command": "点検する"}), "type は command だけ"),
+    (HOOKS, _stop_hook({"command": "python3 \"$CLAUDE_PLUGIN_ROOT/scripts/audit.py\""}), "相対パス"),
+    (HOOKS, _stop_hook({"command": "python3 ${PLUGIN_ROOT}/scripts/audit.py"}), "相対パス"),
+    (HOOKS, _stop_hook({"command": "./check.sh", "timeout": "10"}), "timeout は正の整数"),
+    (HOOKS, {"sample": {"enabled": True}}, "フックの定義がありません"),
+    (MCP, _mcp({"args": ["server.js"]}), "どちらか 1 つだけ"),
+    (MCP, _mcp({"command": "node", "serverUrl": "https://example.com/mcp"}), "どちらか 1 つだけ"),
+    (MCP, _mcp({"sseUrl": "https://example.com/sse"}), "SSE"),
+    (MCP, _mcp({"command": "node", "env": {"PLUGIN_ROOT": "."}}), "PLUGIN_ROOT と PLUGIN_DATA"),
+    (MCP, _mcp({"serverUrl": "https://example.com/mcp", "oauth": {"clientSecret": "plain-text"}}), "clientSecret"),
+    (MCP, _mcp({"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/server.js"]}), "CLAUDE_PLUGIN_ROOT"),
+    (MCP, _mcp({"serverUrl": "https://example.com/mcp"}, variables=[{"name": "TOKEN"}]), "各サーバーの定義の中"),
+    (AGENT, "---\nname: record-reviewer\n---\n読む。\n", "description が必要"),
+    (AGENT, "---\nname: record-reviewer\ndescription: 読む。\nmodel: opus\n---\n読む。\n", "model は"),
+    (AGENT, "---\nname: record-reviewer\ndescription: 読む。\ncommandExecutionPolicy: always\n---\n読む。\n",
+     "commandExecutionPolicy は"),
+    (RULE, "---\ndescription: 書式\n---\n書式を守る。\n", "trigger の無い rule"),
+    (RULE, "---\ntrigger: glob\nglobs: [\"*.py\"]\n---\n書式を守る。\n", "カンマ区切り"),
+    (RULE, "---\ntrigger: model_decision\n---\n書式を守る。\n", "description が必要"),
+    ("rules/notes.md", "共有の資料。\n", "trigger の無い rule"),
+])
+def test_antigravity_rejects_definitions_the_runtime_would_drop_or_misread(tmp_path, relative, contents, message):
+    repo = tmp_path / "repo"
+    plugin = make_harness(repo)
+    _write(plugin, relative, contents)
+    before = (plugin / ".claude-plugin/plugin.json").read_bytes()
+    with pytest.raises(mod.PlatformSyncError, match=re.escape(message)):
+        mod.run(repo=repo, plugin=plugin, intent=None, mode="apply", marketplace_name=None, antigravity=True)
+    assert (plugin / ".claude-plugin/plugin.json").read_bytes() == before
+    assert not (plugin / ".codex-plugin/plugin.json").exists()
+
+
+def test_antigravity_accepts_documented_forms_and_carries_manifest_metadata(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    plugin = make_harness(repo)
+    monkeypatch.setattr(mod.shutil, "which", lambda name: None)
+    _write(plugin, HOOKS, {"sample": {
+        "enabled": True,
+        "SessionStart": [{"command": "./scripts/audit.py --cache \"$PLUGIN_DATA\""}],
+        "PreToolUse": [{"matcher": "run_command", "hooks": [{"type": "command", "command": "./scripts/audit.py"}]}],
+    }})
+    _write(plugin, MCP, _mcp({"command": "node", "args": ["${PLUGIN_ROOT}/server.js"], "variables": [
+        {"name": "TOKEN", "title": "API トークン"},
+    ], "oauth": {"clientSecret": "${SAMPLE_SECRET}"}}))
+    _write(plugin, ".antigravity-plugin/agents/planner/agent.md",
+           "---\nname: planner\ndescription: 計画を立てる。\nmodel: flash\nsubagent: true\n---\n計画する。\n")
+    _write(plugin, RULE, "---\ntrigger: glob\nglobs: \"*.py,*.md\"\n---\n書式を守る。\n")
+    report, code = mod.run(repo=repo, plugin=plugin, intent=None, mode="apply", marketplace_name=None,
+                           antigravity=True)
+    assert code == 0
+    package = Path(report["antigravity"]["path"])
+    manifest = json.loads((package / ".antigravity-plugin/plugin.json").read_text(encoding="utf-8"))
+    assert manifest["$schema"] == "https://antigravity.google/schemas/v1/plugin.json"
+    assert manifest["author"] == {"name": "Harness team"}
+    assert manifest["repository"] == "https://github.com/example/harness"
+    assert (package / "agents/planner/agent.md").is_file() and (package / "rules/style.md").is_file()
+
+
+@pytest.mark.parametrize(("payload", "passes"), [
+    ({"manifest": {"name": "sample-plugin"}, "findings": []}, True),
+    ({"findings": [{"severity": "note", "file": "plugin.json"}]}, True),
+    ({"findings": [{"severity": "warning", "file": "hooks.json"}]}, False),
+    ({"findings": [{"severity": "error", "file": "plugin.json"}]}, False),
+    ({"components": {"skills": 3}}, False),
+])
+def test_native_validation_follows_documented_findings(tmp_path, payload, passes):
+    repo = tmp_path / "repo"
+    plugin = make_harness(repo)
+    agy = tmp_path / "bin" / "agy"
+    agy.parent.mkdir()
+    agy.write_text(
+        f"#!{sys.executable}\nimport sys\nfrom pathlib import Path\n"
+        "assert sys.argv[1:5] == ['plugin', 'validate', '--strict', '--json'], sys.argv\n"
+        "assert (Path(sys.argv[5]) / '.antigravity-plugin/plugin.json').is_file()\n"
+        f"print({json.dumps(json.dumps(payload))})\n",
+        encoding="utf-8",
+    )
+    agy.chmod(0o755)
+    args = {"repo": repo, "plugin": plugin, "intent": None, "marketplace_name": None,
+            "antigravity": True, "agy": agy}
+    if passes:
+        report, code = mod.run(**args, mode="apply")
+        assert code == 0 and report["antigravity"]["native_validation"]["status"] == "pass"
+        return
+    with pytest.raises(mod.PlatformSyncError, match="Antigravity の"):
+        mod.run(**args, mode="apply")
+    assert not (plugin / ".codex-plugin/plugin.json").exists()
 
 
 def test_plugin_must_be_inside_repo_plugins_directory(tmp_path):
@@ -317,21 +560,28 @@ def test_claude_only_event_survives_projection_but_typos_still_fail(tmp_path):
         sync()
 
 
-def test_codex_hook_path_rejects_handlers_codex_parses_but_does_not_run(tmp_path):
+@pytest.mark.parametrize("handler", [
+    {"type": "prompt", "prompt": "Do work"},
+    {"type": "agent", "prompt": "Do work"},
+    {"type": "http", "url": "https://example.invalid/hook"},
+])
+def test_codex_hook_path_rejects_handlers_codex_parses_but_does_not_run(tmp_path, handler):
+    # codex_hooks.md「Notes」: command と mcp_tool だけが動き、prompt と agent は読まれて
+    # 飛ばされる。宣言すると「動くはずの hook が黙って動かない」ので生成で止める。
     repo = tmp_path / "repo"
     plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
     (plugin / "hooks" / "hooks.json").write_text(
         json.dumps({
             "hooks": {
                 "SessionStart": [{
-                    "hooks": [{"type": "prompt", "prompt": "Do work"}]
+                    "hooks": [handler]
                 }]
             }
         }),
         encoding="utf-8",
     )
 
-    with pytest.raises(mod.PlatformSyncError, match="only command hook handlers run"):
+    with pytest.raises(mod.PlatformSyncError, match="only command and mcp_tool hook handlers run"):
         mod.run(
             repo=repo,
             plugin=plugin,
@@ -339,6 +589,164 @@ def test_codex_hook_path_rejects_handlers_codex_parses_but_does_not_run(tmp_path
             mode="apply",
             marketplace_name="fixture-marketplace",
         )
+
+
+def _write_hooks(plugin: Path, document: dict) -> None:
+    (plugin / "hooks" / "hooks.json").write_text(json.dumps(document), encoding="utf-8")
+
+
+def _sync(repo: Path, plugin: Path, mode: str = "apply"):
+    return mod.run(
+        repo=repo, plugin=plugin, intent="update", mode=mode,
+        marketplace_name="fixture-marketplace",
+    )
+
+
+def test_codex_hook_path_accepts_mcp_tool_handlers(tmp_path):
+    # codex_hooks.md「MCP tool hooks」: server と tool が必須、input は任意の object。
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    _write_hooks(plugin, {"hooks": {"PostToolUse": [{
+        "matcher": "apply_patch",
+        "hooks": [{
+            "type": "mcp_tool", "server": "scanner", "tool": "scan_patch",
+            "input": {"patch": "${tool_input.command}"}, "timeout": 30,
+        }],
+    }]}})
+
+    report, code = _sync(repo, plugin)
+
+    assert code == 0 and report["status"] == "synced"
+
+
+@pytest.mark.parametrize("handler,message", [
+    ({"type": "mcp_tool", "tool": "scan_patch"}, "non-empty server"),
+    ({"type": "mcp_tool", "server": "scanner", "tool": " "}, "non-empty tool"),
+    ({"type": "mcp_tool", "server": "scanner", "tool": "t", "input": "x"}, "input must be an object"),
+    ({"type": "command", "command": ""}, "non-empty command"),
+])
+def test_codex_handler_required_fields_are_checked_per_type(tmp_path, handler, message):
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    _write_hooks(plugin, {"hooks": {"PostToolUse": [{"hooks": [handler]}]}})
+
+    with pytest.raises(mod.PlatformSyncError, match=message):
+        _sync(repo, plugin)
+
+
+@pytest.mark.parametrize("event", ["PreModelRequest", "PostModelRequest", "Interrupt"])
+def test_newer_codex_events_are_accepted(tmp_path, event):
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    _write_hooks(plugin, {"hooks": {event: [{"hooks": [{"type": "command", "command": "true"}]}]}})
+
+    assert _sync(repo, plugin)[1] == 0
+
+
+@pytest.mark.parametrize("event", ["SessionEnd", "Interrupt"])
+def test_short_lived_events_cap_timeout_at_three_seconds(tmp_path, event):
+    # codex_hooks.md「Notes」: SessionEnd と Interrupt は既定 1 秒・上限 3 秒。
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    handler = {"type": "command", "command": "true", "timeout": 3}
+    _write_hooks(plugin, {"hooks": {event: [{"hooks": [handler]}]}})
+    assert _sync(repo, plugin)[1] == 0
+
+    handler["timeout"] = 4
+    _write_hooks(plugin, {"hooks": {event: [{"hooks": [handler]}]}})
+    with pytest.raises(mod.PlatformSyncError, match=f"{event} timeout.*3 seconds"):
+        _sync(repo, plugin)
+
+
+def test_event_tables_match_the_shared_codex_hook_map():
+    # 同じ表を 2 か所に持つので、references/codex-hook-map.json とずれたら落とす。
+    hook_map = json.loads(
+        (SCRIPT.parents[1] / "references" / "codex-hook-map.json").read_text(encoding="utf-8")
+    )
+    assert mod.CODEX_HOOK_EVENTS == set(hook_map["codexEvents"])
+    assert mod.CODEX_EVENT_TIMEOUT_MAX_SECONDS == hook_map["eventTimeoutMaxSeconds"]
+    assert not mod.CODEX_HOOK_EVENTS & mod.CLAUDE_ONLY_HOOK_EVENTS
+
+
+def _png(width: int, height: int) -> bytes:
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    raw = b"".join(b"\x00" + b"\x00\x00\x00" * width for _ in range(height))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
+
+
+def test_listing_warnings_report_submission_limits_without_failing(tmp_path):
+    # plugins_submission.md「Listing metadata」「Icons」: 30 字の上限と composerIcon / logo。
+    # 生成と配布の条件ではないので exit code は 0 のまま、warnings にだけ出す。
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    (plugin / OVERRIDE_NAME).write_text(json.dumps({
+        "interface": {"shortDescription": "x" * 31, "displayName": "y" * 31}
+    }), encoding="utf-8")
+
+    report, code = _sync(repo, plugin)
+
+    assert code == 0
+    assert {(w["code"], w["field"]) for w in report["warnings"]} == {
+        ("listing_text_too_long", "interface.shortDescription"),
+        ("listing_text_too_long", "interface.displayName"),
+        ("listing_icon_missing", "interface.composerIcon"),
+        ("listing_icon_missing", "interface.logo"),
+    }
+
+
+def test_listing_warnings_clear_with_short_text_and_valid_icons(tmp_path):
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    (plugin / "assets").mkdir()
+    (plugin / "assets" / "icon.png").write_bytes(_png(64, 64))
+    (plugin / "assets" / "wide.png").write_bytes(_png(96, 48))
+    (plugin / OVERRIDE_NAME).write_text(json.dumps({"interface": {
+        "shortDescription": "x" * 30, "displayName": "Sample",
+        "composerIcon": "./assets/icon.png", "logo": "./assets/icon.png",
+    }}), encoding="utf-8")
+
+    report, code = _sync(repo, plugin)
+    assert code == 0 and report["warnings"] == []
+
+    overrides = json.loads((plugin / OVERRIDE_NAME).read_text())
+    overrides["interface"]["logo"] = "./assets/wide.png"
+    (plugin / OVERRIDE_NAME).write_text(json.dumps(overrides), encoding="utf-8")
+    report, _ = _sync(repo, plugin)
+    assert [(w["code"], w["field"]) for w in report["warnings"]] == [
+        ("listing_icon_invalid", "interface.logo")
+    ]
+    assert "not square" in report["warnings"][0]["message"]
+
+
+def test_fleet_report_carries_warnings_per_plugin(tmp_path):
+    repo = tmp_path / "repo"
+    make_plugin(repo, "sample-plugin", existing_codex=False)
+
+    report, code = mod.run_all(repo=repo, mode="apply", marketplace_name="fixture-marketplace")
+
+    assert code == 0
+    [entry] = report["plugins"]
+    assert {w["field"] for w in entry["warnings"]} >= {"interface.composerIcon", "interface.logo"}
+
+
+def test_default_short_description_is_unchanged_so_other_plugins_do_not_drift(tmp_path):
+    # 既定を 30 字に縮めると override の無い plugin の manifest が一斉に変わるので、
+    # 既定は下書きの長さ (120 字) のままにし、30 字を超える分は警告で知らせる。
+    manifest = mod.desired_codex_manifest(
+        {"name": "sample-plugin", "version": "1.0.0", "description": "d" * 200}, {}
+    )
+    assert manifest["interface"]["shortDescription"] == "d" * 120
 
 
 def test_explicit_codex_override_is_the_only_codex_specific_input(tmp_path):
@@ -655,7 +1063,10 @@ def test_standard_hooks_autoload_is_claude_implicit_and_codex_explicit_for_all_h
         assert codex["hooks"] in {
             "./hooks/hooks.json",
             "./codex/hooks.json",  # dev-graph filters unsupported TaskCompleted.
+            # harness-creator: build-hook-registry.py が codex_matcher で作る Codex 用の写し。
+            "./hooks/codex-hooks.json",
         }, plugin.name
+        assert (plugin / codex["hooks"]).is_file(), plugin.name
 
 
 def test_codex_locale_defaults_are_opt_in_and_keep_structural_values():
@@ -744,6 +1155,7 @@ def test_header_write_scope_names_every_file_the_script_writes(tmp_path):
     for target in (
         "<plugin>/.claude-plugin/plugin.json",
         "<plugin>/.codex-plugin/plugin.json",
+        "<plugin>/plugin.json",
         "hooks が指す hook file",
         "<plugin>/hooks/hooks.json",
         "<repo>/.agents/plugins/marketplace.json",
@@ -781,3 +1193,97 @@ def test_header_write_scope_names_every_file_the_script_writes(tmp_path):
         ".agents/plugins/marketplace.json",
     }
     assert sorted(written) == sorted(report["paths"])
+
+
+def _opt_in_portable(plugin: Path, extra: dict | None = None) -> None:
+    override = {"portable_manifest": True, "interface": {"displayName": "Sample"}}
+    override.update(extra or {})
+    (plugin / OVERRIDE_NAME).write_text(json.dumps(override), encoding="utf-8")
+
+
+def test_portable_manifest_opt_in_writes_root_plugin_json_with_openai_extension(tmp_path):
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    _opt_in_portable(plugin)
+
+    report, code = mod.run(
+        repo=repo, plugin=plugin, intent="create", mode="apply",
+        marketplace_name="fixture-marketplace",
+    )
+    assert code == 0
+    root = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
+    codex = json.loads((plugin / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    assert root["$schema"] == mod.PORTABLE_SCHEMA_URL
+    for key in ("name", "version", "description", "author", "repository"):
+        assert root[key] == codex[key], key
+    # portable 形式は root の skills/ を見つけるので skills を持たない。Codex 固有の設定は
+    # extensions.com.openai に置き、.codex-plugin/plugin.json と同じ値にする。
+    assert "skills" not in root and "interface" not in root and "hooks" not in root
+    openai = root["extensions"]["com.openai"]
+    assert openai["hooks"] == codex["hooks"]
+    assert openai["interface"] == codex["interface"]
+    assert openai["interface"]["displayName"] == "Sample"
+    assert "plugins/sample-plugin/plugin.json" in report["paths"]
+
+    # 2 回目は drift 無し (check が ok)。
+    report, code = mod.run(
+        repo=repo, plugin=plugin, intent=None, mode="check",
+        marketplace_name="fixture-marketplace",
+    )
+    assert code == 0, report
+
+
+def test_portable_manifest_is_not_written_without_opt_in(tmp_path):
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    mod.run(
+        repo=repo, plugin=plugin, intent="create", mode="apply",
+        marketplace_name="fixture-marketplace",
+    )
+    assert not (plugin / "plugin.json").exists()
+
+
+def test_hand_written_root_manifest_is_rejected_without_opt_in(tmp_path):
+    # 手書きの root manifest が extensions.com.openai を持つと、生成した
+    # .codex-plugin/plugin.json は Codex に読まれなくなるので止める。
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    (plugin / "plugin.json").write_text('{"name": "sample-plugin"}', encoding="utf-8")
+    with pytest.raises(mod.PlatformSyncError, match="portable_manifest=true"):
+        mod.run(
+            repo=repo, plugin=plugin, intent="create", mode="check",
+            marketplace_name="fixture-marketplace",
+        )
+
+
+@pytest.mark.parametrize("value", ["yes", 1, None])
+def test_portable_manifest_option_must_be_boolean(tmp_path, value):
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    (plugin / OVERRIDE_NAME).write_text(
+        json.dumps({"portable_manifest": value}), encoding="utf-8"
+    )
+    with pytest.raises(mod.PlatformSyncError, match="true or false"):
+        mod.run(
+            repo=repo, plugin=plugin, intent="create", mode="check",
+            marketplace_name="fixture-marketplace",
+        )
+
+
+def test_portable_manifest_rejects_custom_skills_path(tmp_path):
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    (plugin / "custom-skills").mkdir()
+    _opt_in_portable(plugin, {"skills": "./custom-skills/"})
+    with pytest.raises(mod.PlatformSyncError, match="root skills/"):
+        mod.run(
+            repo=repo, plugin=plugin, intent="create", mode="check",
+            marketplace_name="fixture-marketplace",
+        )
+
+
+def test_portable_manifest_does_not_guess_mcp_transport():
+    with pytest.raises(mod.PlatformSyncError, match="mcpServers"):
+        mod.desired_portable_manifest(
+            {"name": "sample-plugin", "mcpServers": "./.mcp.json"}
+        )

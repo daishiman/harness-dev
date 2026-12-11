@@ -43,14 +43,14 @@
   - loop 実行系 (run/wrap/delegate): 各 criterion id (IN*/OUT*) を検証する test/fixture を携帯し `validate-llm-coverage.py --gate-new` を ≥80% で通す。最小実装は `<skill>/coverage-manifest.json` に `covered_criteria` を列挙 (実テスト/fixture の裏付けがある id のみ。空宣言禁止)
   - **ref (辞書型/参照型): source-traceability が唯一のカバレッジ軸** — `source`/`source-tier`/`last-audited`/`audit-trigger` を全て埋め、参照内容が `source` と整合することを ref-review verdict (`eval-log/coverage/skills/<plugin>__<skill>.json` の `llm_eval.verdict=PASS`) で記録する。ref は criteria/content-review の代わりにこの source 検証で品質ゲートを満たす (全ゲート除外にしない)
   - 同梱 scripts があれば機能テストで行カバレッジ ≥80%
-- kind→template 対応は `schemas/template-selection.schema.json#/selection_rules` を参照
+- kind→template は `eval-log/build-plan.json` の `template` を使う (選択の正本は `scripts/validate-build-plan.py`。selection_rules で選び直さない)
 
 ### 2.3 入力契約
 
 | field | type | required | 説明 |
 |---|---|---|---|
 | skill_brief | path | yes | eval-log/skill-brief.json |
-| template_selection_schema | path | yes | schemas/template-selection.schema.json |
+| build_plan | path | yes | eval-log/build-plan.json (`validate-build-plan.py --out` の出力。`template` を読む) |
 | resource_map | path | yes | references/resource-map.yaml |
 
 ### 2.4 出力契約
@@ -69,7 +69,7 @@
 | resource_map | references/resource-map.yaml | 参照ファイル解決時 |
 
 ### 3.2 外部ツール / API
-- Read / Write のみ (CLI / MCP 不使用)
+- Read / Write と、検証用の同梱 python スクリプト (lint-skill-tree.py / validate-build-trace.py) の実行のみ。MCP は使わない。
 
 ## Layer 4: 共通ポリシー層
 
@@ -87,6 +87,9 @@
   - 目的: secret 漏洩と環境固定化を防ぐ
   - 背景: 公開 plugin に同梱される前提
 
+### 4.4 反復上限
+- 自己評価の反復は最大 3 回 (run-build-skill-subagent の lint 自己修正上限 3 回と同じ値)。3 回で未充足なら exit 1 で返し、未充足の項目を出力に書く。
+
 ## Layer 5: エージェント層 (実行主体定義)
 
 ### 5.1 担当 agent
@@ -95,7 +98,7 @@
 ### 5.2 ゴール定義
 - **目的**: brief から再利用可能な SKILL.md 骨格を機械再現性付きで吐く
 - **背景**: 直書きと固定手順は drift / 複製事故を生むため変数化+ゴールシーク化が必須
-- **達成ゴール**: brief を入力に schema 準拠の骨格 Markdown + scaffold trace が成立し、再実行で sha256 一致する状態
+- **達成ゴール**: brief を入力に schema 準拠の骨格 Markdown + scaffold trace が成立し、出力は brief の値だけから決まり、実行時刻・乱数・環境依存のパスを書いていない状態
 
 ### 5.3 完了チェックリスト (停止条件)
 - [ ] SKILL.md 本文が 300 行以下 (P0-2 ハード上限・機械ゲート `lint-skill-tree.py MAX_SKILL_LINES=300`)、170 行は目安で、frontmatter に responsibility_refs / manifest を含む
@@ -105,13 +108,14 @@
 - [ ] `{{goal}}` / `{{purpose_background}}` / `{{generated_checklist}}` が brief 由来で埋まりリテラル未残存
 - [ ] 具体値は全て変数化され variable_contract.source_trace に brief フィールド由来が記録されている
 - [ ] 依存方向 L7→L1 単方向 (逆参照 0)
-- [ ] 同 brief 再実行で出力 sha256 一致 (validate-build-trace.py exit 0)
+- [ ] 出力は brief の値だけから決まり、実行時刻・乱数・環境依存のパスを書いていない
+- [ ] validate-build-trace.py が exit 0 (trace の形式の検査。sha256 欄は 64 桁の hex かを見るだけで、再実行の結果とは比べない)
 
 ### 5.4 実行方式 (動的手順生成ループ)
 1. 未充足チェックリスト項目を特定
 2. 解消手順をその場で立案 (brief 読み / schema 参照 / 骨格生成 / source_trace 記録 のいずれか)
 3. 立案手順を実行し成果物を更新
-4. チェックリストで自己評価し全項目充足まで反復 (上限: Layer 4 最大反復回数)
+4. チェックリストで自己評価し全項目充足まで反復 (上限は 4.4 の 3 回)
 5. 上限到達時は exit 1 + Layer 4 エスカレーション
 
 ## Layer 6: オーケストレーション層
@@ -139,8 +143,8 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 
 Layer 5.2 のゴール+5.3 完了チェックリストを唯一の停止条件とし、5.4 ループで
 動的に手順を生成・実行・自己評価する。入力 `{{skill_brief}}` を Read し、SKILL.md
-骨格を変数化形式で生成、kind→template は `{{template_selection_schema}}` の
-selection_rules を参照する。出力は次の 2 つのみとする:
+骨格を変数化形式で生成、kind→template は `{{build_plan}}` の
+`template` を使う。出力は次の 2 つのみとする:
 
 1. `SKILL.md` 本文 (Markdown / 170 行目安・上限 300 行 (P0-2) / frontmatter 含む)
 2. `build_flow_coverage[scaffold]` エントリ (JSON / source_trace を含む)

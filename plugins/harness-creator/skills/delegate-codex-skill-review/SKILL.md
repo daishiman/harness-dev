@@ -8,9 +8,11 @@ allowed-tools:
   - Write
   - Bash(python3 *)
 kind: delegate
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: delegate
 effect: none
 goal_seek:
+  max_loops: 5
   engine: inline
   fork: inline
 delegate_agent: codex-cli
@@ -44,7 +46,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       verify_by: script
     - id: IN2
       loop_scope: inner
-      text: 書き出す eval-log/delegate-codex-request.json が io-contract.schema.json に準拠し target_skill_path と rubric パスと任意実行コマンド例を含むこと
+      text: 書き出す eval-log/delegate-codex-request.json が io-contract.schema.json の input ブロックに準拠し target_skill_path を持ち attachments に rubric の絶対パスを含むこと（codex の実行コマンド例は request ではなく stdout に案内する）
       verify_by: script
     - id: OUT1
       loop_scope: outer
@@ -55,6 +57,8 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       text: codex CLI を標準フローの必須依存にせず Node や npm や shell を opt-in cross-check に留める内製と委譲の補完関係が崩れていないこと
       verify_by: evaluator
 artifact_delivery: artifact-delivery-v1
+completeness_exempt:
+  - "manifest: 委譲用ファイルと起動例を返す契約を担当プロンプトに置き、フェーズ間の状態を記録しない。"
 ---
 
 ## Pre-choice usable artifact execution
@@ -77,6 +81,13 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 **完了条件**: codex CLI が標準フローの必須依存ではないことを保ったまま、任意実行用の入力とコマンド例が提示されている。
 
+## Key Rules
+
+1. **委譲先は任意**: `delegate_agent: codex-cli` は外部拡張の識別子であり、標準フローでは起動しない。
+2. **入力のみ準備**: SKILL.md 本文と rubric パスを記録するが、自セッションで採点しない。
+3. **結果はユーザー管理**: codex 実行はユーザーが明示的に行い、返答を eval-log/ に保存する。
+4. **任意拡張**: Node / npm / shell script / codex CLI を標準依存にしない。存在確認は Python 標準ライブラリで行う。
+
 ## 内製 vs 委譲の選定根拠 (PARA-001)
 
 | 観点 | 内製 (`run-elegant-review`) | 外部委譲 (本 skill) |
@@ -87,13 +98,6 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 | 適用シーン | 標準フロー全件 | 重要 PR / 自己採点疑義時の cross-check |
 
 判断指針: 標準フローは内製で完結させ、本 skill は **opt-in の cross-check** として使う。両者は競合せず補完関係。
-
-## Key Rules
-
-1. **委譲先は任意**: `delegate_agent: codex-cli` は外部拡張の識別子であり、標準フローでは起動しない。
-2. **入力のみ準備**: SKILL.md 本文と rubric パスを記録するが、自セッションで採点しない。
-3. **結果はユーザー管理**: codex 実行はユーザーが明示的に行い、返答を eval-log/ に保存する。
-4. **任意拡張**: Node / npm / shell script / codex CLI を標準依存にしない。存在確認は Python 標準ライブラリで行う。
 
 ## ゴールシーク実行
 
@@ -130,13 +134,12 @@ codex CLI を標準フローの必須依存にしないまま、任意実行用�
 - **任意実行コマンドの提示** (正本 `references/codex-connection.md`):
 
   ```bash
-  codex --prompt "$(cat plugins/harness-creator/skills/delegate-codex-skill-review/prompts/R2-codex-review.md)" \
-        --context-file eval-log/delegate-codex-request.json \
-        --output-format text \
-        --approval-mode yolo \
-        > eval-log/delegate-codex-response.json
+  codex exec --sandbox read-only \
+    -o eval-log/delegate-codex-response.json \
+    "$(cat plugins/harness-creator/skills/delegate-codex-skill-review/prompts/R2-codex-review.md)" \
+    < eval-log/delegate-codex-request.json
   ```
-  codex に subcommand は無く `--prompt` 直接指定。rubric (`ref-skill-design-rubric/references/rubric.json` の critical axis) は R2 プロンプト本文へ焼き込み、別フラグでは渡さない。このコマンドは自動実行しない。codex CLI を導入済みのユーザーが任意で実行する。
+  非対話実行は `codex exec`。R2 プロンプト本文を引数で、request JSON を stdin で渡す。最後の応答は `-o` で response ファイルに書く。`--sandbox read-only` で読み取り専用を明示し、確認や sandbox を飛ばすフラグ（`--dangerously-bypass-approvals-and-sandbox` など）は付けない。rubric (`ref-skill-design-rubric/references/rubric.json` の critical axis) は、R1 が request の `attachments[]` に書いた絶対パスから codex が実行時に読む（R2 の §3.1）。別フラグでは渡さない。このコマンドは自動実行しない。codex CLI を導入済みのユーザーが任意で実行する。
 - **結果提示**: 書き出した JSON のサマリをユーザーに返す。修正判断は委ねる。
 
 ## Gotchas

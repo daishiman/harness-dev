@@ -1,0 +1,60 @@
+{
+  "target_id": "workers-oauth-provider",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://github.com/cloudflare/workers-oauth-provider/releases",
+      "retrieved_at": "2026-11-24T13:03:05Z",
+      "points": [
+        "最新 release は v1.3.0 (23 Nov 2026)",
+        "CIMD (Client ID Metadata Document) に fallback が付いた: 取得した metadata を `OAUTH_KV` に 24 時間保存し、`clientIdMetadataDocumentFallback` で制御する",
+        "DCR は provider が対応する grant type だけを登録する"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/cloudflare/workers-oauth-provider",
+      "tool": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T14:30:32Z",
+      "points": [
+        "repository の主な言語は TypeScript。この library を使う MCP 本体の Worker は JavaScript/TypeScript の Worker になる"
+      ]
+    },
+    {
+      "url": "https://github.com/cloudflare/workers-oauth-provider",
+      "retrieved_at": "2026-11-24T22:07:03Z",
+      "points": [
+        "逐語: \"The authorization server needs a KV namespace bound as `OAUTH_KV`\"",
+        "逐語: \"Tokens, codes and secrets are stored only as hashes\"",
+        "逐語: \"`props` are encrypted with a key only the token holder can unwrap\"",
+        "resource server は Service Binding 経由で認可サーバーの `validateToken(resource, token)` を呼んで token を検証する",
+        "token の取消は RFC 7009 を準拠規格に挙げる。access token の有効期間の既定値と、取消がいつ反映されるかは README に記載が無い"
+      ]
+    },
+    {
+      "url": "https://github.com/cloudflare/workers-oauth-provider/blob/main/docs/authorization-server.md",
+      "retrieved_at": "2026-11-24T22:07:20Z",
+      "points": [
+        "逐語: \"A grant expires `refreshTokenTTL` seconds after the code exchange (30 days by default)\"",
+        "逐語: \"Set `refreshTokenIdleTTL` to make that lifetime slide instead\"",
+        "逐語: \"List and revoke grants for a user.\" (OAuthHelpers の機能。`getOAuthApi(options, env)` で fetch handler の外からも同じ helper を使える)",
+        "`OAuthHelpers.deleteClient()` はその client の grant と関連 token を全利用者分まとめて取り消す",
+        "access token の有効期間の既定値と、grant を取り消したあと発行済みの access token がいつ無効になるかは、このページに記載が無い"
+      ]
+    },
+    {
+      "url": "https://registry.npmjs.org/@cloudflare/workers-oauth-provider/-/workers-oauth-provider-1.3.0.tgz",
+      "tool": "curl (npm registry の tarball を取得して dist/oauth-provider.js を読む)",
+      "retrieved_at": "2026-11-25T13:36:21Z",
+      "purpose": "access token と refresh token の既定の期限、更新ごとの KV の書込み回数を確かめる (README と docs に既定値の記載が無いため)。retrieved_at は tarball の保存時刻 (mtime) を UTC に直した値。tarball の sha256 は d182ce38b34b816b5a59e49959e1039ba6b52a252ed6777ac453c94d2ccc28b7",
+      "points": [
+        "dist/oauth-provider.js 逐語: \"const DEFAULT_ACCESS_TOKEN_TTL = 3600;\" (注釈 \"1 hour in seconds\")",
+        "dist/oauth-provider.js 逐語: \"const DEFAULT_REFRESH_TOKEN_TTL = 720 * 60 * 60;\" (注釈 \"30 days in seconds\")",
+        "accessTokenTTL は option で変えられ、60 秒未満は拒否する (逐語: \"Requested token lifetime must be at least 60 seconds\")",
+        "refresh の処理は KV に grant を 1 回、新しい access token を 1 回書く (saveGrantWithTTL と token:${userId}:${grantId}:${accessTokenId} の put)。access token の検証は KV の読み取り 1 回",
+        "refresh token は使うたびに入れ替わる。同じ利用者・client・resource の既存の grant は、新しく発行するときに既定で取り消す (revokeExistingGrants !== false)"
+      ]
+    }
+  ],
+  "official_basis": "github.com/cloudflare は Cloudflare 直営の org。developers.cloudflare.com の remote MCP server 手引きがこの repository を認可の部品として案内している",
+  "version_basis": "release 一覧の最新 tag v1.3.0 を version とする"
+}

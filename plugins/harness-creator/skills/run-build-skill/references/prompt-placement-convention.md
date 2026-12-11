@@ -127,7 +127,7 @@ kind ごとに必須資産カテゴリが定まる (run→prompts / ref→refere
 |---|---|---|
 | パスが正規表現にマッチ | `validate-build-trace.py` | exit 1 (trace.prompt_generation_model.per_responsibility[].layer_yaml_path) |
 | responsibility.id 集合 == prompts/*.md ファイル名集合 | `validate-build-trace.py` | exit 1 (anchor_coverage 相当) |
-| 同 brief で 2 回生成して sha256 一致 | `validate-build-trace.py` + dogfooding test | escalation 非 none 必須 |
+| 出力が brief の値だけから決まる (実行時刻・乱数・環境依存のパスを書かない) | 生成側の自己点検 (R1 / R2 / R4 の完了チェックリスト)。`validate-build-trace.py` は sha256 欄が 64 桁の hex かを見るだけで、2 回生成して比べる機械検査は無い | 満たせないときは escalation 非 none 必須 |
 | SubAgent.md anchor 集合 == 対象promptのresponsibility.id集合 | `lint-agent-prompt-section.py --strict-coverage --brief <brief>` | exit 1 |
 
 ## 既存実装との橋渡し

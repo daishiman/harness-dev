@@ -2,41 +2,46 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-migrate-audit",
-    "skill_md_sha256": "bc2f3a9ac8ad8663785b63d307aa11b9b29382085b655c2d2e14ac12199d8bc5",
-    "reviewed_skill_md_sha256": "bc2f3a9ac8ad8663785b63d307aa11b9b29382085b655c2d2e14ac12199d8bc5",
-    "skill_dir_digest": "e3fb28933d3787fdd49e917a63b29885177a88c5c084215d87dd0f9be6a26018"
+    "skill_md_sha256": "2ba8c3e1824f011ac6373d723b17b40891d5ea405721ddf1facc91f479170b62",
+    "reviewed_skill_md_sha256": "2ba8c3e1824f011ac6373d723b17b40891d5ea405721ddf1facc91f479170b62",
+    "skill_dir_digest": "3f768970258544b52942cf55302352235fed6bdf69dee9684a66728b8ce0a1aa"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-15T09:34:38Z",
-  "iterations": 3,
-  "human_review_required": false,
+  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+  "reviewed_at": "2026-12-11T03:59:24Z",
+  "iterations": 1,
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2"
-    ],
+    "criteria_evaluated": ["IN1", "IN2", "OUT1", "OUT2"],
     "positive_feedback": [
-      "iteration 2 の指摘 1 (初回の移行で lint の項目が満たせない) が解消した。基準線の有無は、lint を回す前に移行先の */SKILL.md の件数で決める。0 件か dir が無いときは「基準線なし」を引き渡しの提示に書き、2 つの lint を N/A にする。1 件以上なら、2 つとも exit 0 を求める。この規則が、ゴール (L143)・目的・背景 (L147)・完了チェックリスト (L158-160)・ゴールシークループ (L171)・局面カタログ (L181-185) と、frontmatter の IN1 (L41) で同じ言い方になっている。局面カタログ L182-183 の終了コードの説明は、委譲先のコードと一致する。step7 は、dir が無い・対象 0 件・Step 7-4 を確かめられないときに 2、条件違反で 1 を返す。dependency-direction は、dir が無い・循環があるときに 2、方向違反で 1 を返す。そのうえで「exit を見て N/A にしない」と書いてあるので、lint の失敗を N/A に言い換えられない。",
-      "IN1 の書き換えは基準を緩めていない。旧文の無条件の「全PASS」は、既存の skill が 0 件のときは step7 が必ず exit 2 になるので、満たせない基準だった。新しい文では、1 件以上のときの要求 (step7 の 5 条件の全 PASS) は旧文と同じままである。N/A になるのは、守るべき既存の依存が無いときだけである。その判定は lint の結果ではなく件数で行う。yaml.safe_load と feedback_contract_ssot で読め、validate_criteria のエラーは 0 件である。",
-      "iteration 2 の指摘 2・3 も解消した。L126 は「validate-frontmatter.py は owner があることしか見ないので止まらない。残っていないことは本 skill の完了チェックリストで確かめる」となり、委譲先の挙動 (required に owner があるだけで、TODO_SET_OWNER を検出する検査はリポジトリのどこにも無い) と一致する。L193 の Additional Resources は、doc/ClaudeCodeスキルの設計書/20-migration-path.md を指す。iteration 1 で直した 4 点 (9 行目の connector-candidate の扱い・古い path・出力 contract の JSON 例と schema の一致・引き渡し brief と to-brief.py の出力形の一致) も、崩れていない。"
+      "前回の保留 (未達のときの残項目の置き場) が解消している。SKILL.md ゴールシークループ (176 行)、R1 Layer 4 のエスカレーション (56 行)、5.5 #6 (86 行)、出力指示 (121 行) が『分類 JSON は書かず、理由と対象 path を返し、orchestrator が引き渡しの提示に open_issues として書いて上位へ差し戻す』で揃い、schema に未完の欄が無いことも理由として書かれている。",
+      "反復の上限が 1 か所に寄っている。R1 Layer 4 (51 行) は最大反復回数 5 を frontmatter の goal_seek.max_loops、最大改善回数 3 を feedback_contract.max_iterations と正本を名指しし、5.5 #5 と Layer 6 はその値を参照するだけなので、2 つのループの上限を取り違えない。",
+      "基準線の扱いが実装と合っている。移行先の */SKILL.md の件数で先に有無を決め、lint の exit では N/A にしない。step7 lint は空の dir で usage の exit 2、dir が無ければ not a directory の exit 2、依存方向 lint は dir が無ければ exit 2・空なら exit 0・循環で exit 2 という記述 (185〜186 行) は、2 本の lint の実装の分岐と一致する。--allow-partial が step7 lint にしか無いこと (175・191 行) も --help と一致する。",
+      "昇格候補抽出 (183 行) は doc/20 Step 5 の『Gotchas が増えたら frontmatter lint → Hook → CI → CLI』に合わせて件数の閾値を持たず、出力 schema の additionalProperties: false を理由に昇格段を rationale だけに書くと決めている。下流ゲートとの境界も ## Boundary の 1 か所に集約され、ゴール・ゴールシークループ・局面カタログはそこを指すだけになった。"
     ],
-    "negative_feedback": [],
-    "iteration": 3,
+    "negative_feedback": [
+      "[low / smell] audit.py は hook 区分にも ref- 接頭の suggested_skill_name を付け (audit.py:99)、to-brief.py は suggested_skill_name が null でない section を kind ごと brief に入れる (to-brief.py:49) ので、hook 候補が kind=\"hook\" の brief として run-build-skill へ渡る。引き渡し brief 節は brief を『Skill 1 件ごとの生成入力』と書くだけで、hook 候補を Skill として作らせるのか、提示で除外・注記するのかを決めていない。hook 候補の扱いを 1 行足すと、下流が Hook 化候補を Skill として作る余地が消える。",
+      "[low / smell] Boundary の入口とゴールシークループの対象ファイルは『複数可』で、R1 の入力 target_paths もディレクトリを含む配列だが、audit.py は --input を 1 つだけ受け、出力 schema の input_file は 1 つの文字列で、to-brief.py も分類 JSON を 1 つ受ける。局面カタログの session 名は $(date +%s) なので、同じ秒に回すと上書きされる。複数入力のときはファイルごとに session を分けて回し、brief をどう束ねるかを手順に書くと、入口の約束と出力の形が揃う。",
+      "[low / smell] 局面カタログの 4 つのスクリプトは plugins/skill-governance-migration/ と plugins/skill-governance-lint/ を、cwd がリポジトリ直下である前提の相対パスで呼ぶ。harness-creator の plugin.json の dependencies は skill-governance-adapters だけで、この 2 つの plugin を宣言していない。リポジトリ内では解決するので違反ではないが、依存を宣言するか、plugin を入れた先での呼び方を書くと移植先でも同じ手順が通る。",
+      "[low / smell] Key Rules 2 は『8 区分以外を勝手に作らない』と定め、出力 schema の classification も 8 値の enum だが、R1 5.6 CONST_001 (89 行) は『追加カテゴリは classification-rules.md を拡張して取り込む』と区分の追加を認めるように読める。R1 側を『新しい判定の手がかりは既存 8 区分のどれに寄せるかとして classification-rules.md に足す』と書くと、区分を増やす余地が無いことが両方で一致する。",
+      "[low / smell] workflow-manifest.json の phases は collect / classify / abstract / report の 4 つで、局面カタログの brief 生成・移行先 lint・依存 lint (5 条件)・引き渡しが無く、逆に manifest の中間成果物 (eval-log/migrate-audit-inputs.json など 3 つ) は本文にも audit.py にも出てこない。manifest を局面カタログに合わせるか、manifest が分類までの工程だけを表すと本文に書くと、2 つの工程表の対応が読み取れる。",
+      "[low / smell] R1 は audit.py に触れず、LLM が 1 ファイルずつ Read して分類し findings を更新する手順 (5.5 #3) を描き、Layer 4 は findings に file / line / snippet を求める。しかし出力 schema にも出力指示にも findings の置き場が無く、Layer 1 の『抽象化欠落の検出』の結果がどこへ出るかが読めない。また本文の局面カタログでは audit.py が先に分類 JSON を必ず書くので、R1 の『エスカレーション時は分類 JSON を書かない』との関係も書かれていない。R1 を『audit.py の first-pass を見直す段』と位置づけ、抽象化欠落は suggested_skill_name の {{var}} 化と rationale に反映すると書くと、本文と R1 の担当が重ならない。",
+      "[low / smell] Gotchas は kept_in_claude_md が 0 のとき『警告』と書くが、完了チェックリスト (166 行) と IN2 は 0 でないことを完了の条件にしている。CLAUDE.md を含まない prompt 集を入力にしたときに、警告で済むのか未達になるのかが 2 通りに読める。また summary は audit.py が分類時に数えるだけなので (audit.py:128-134)、レビュー局面で誤分類を手で直すと summary が古いまま残る。手修正の後に summary を数え直すことと、0 のときの扱いをどちらかに揃えることを書くと、チェックリストの判定が実データと合う。"
+    ],
+    "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "iteration 3 (max_iter の最後) の全体の再レビュー (focused combined review、1 context)。今の SKILL.md の全体 (sha bc2f3a9a…) を読み、frontmatter の IN1 の差分 (git diff) も確かめた。委譲先として、lint-skill-dep-step7.py と lint-dependency-direction.py の main と終了コード、validate-frontmatter.py の owner の扱い、リポジトリ全体の TODO_SET_OWNER を読んだ。空の dir と無い dir での 2 つの lint の終了コードは、iteration 2 で実際に回して確かめた値と一致する。C1: 矛盾は無い (基準線の規則は 7 節と IN1 で同じ)。C2: 既存の skill が 0 件のときの扱いが入り、漏れは無い。C3: 本文・frontmatter・references・schema がそろっている。C4: 委譲先の挙動の記述 (終了コード・validate-frontmatter が見るもの) が、コードと一致する。判定に影響しない観察が 2 つある。(a) 件数は */SKILL.md で数えるが、lint-dependency-direction.py は rglob で下の階層まで探す。下の階層にだけ SKILL.md がある配置は、標準の .claude/skills/<name>/SKILL.md ではないので、実害は無い。(b) ゴールシークループの「`## 検証`/lint へ寄せ」は goal-seek-paradigm.md の Step 4 の書き方で、本 skill に `## 検証` 節は無い。HEAD 版からある書き方で、局面カタログの lint がその役を担っている。rubric は score 87/threshold 80 で PASS、high 違反は無い (FM-005 low と PD-002 medium は以前からある。BD-004 は judgments で PASS)。"
+  "finding_locations": {
+    "elegance:1": {"sections": ["引き渡し brief"]},
+    "elegance:2": {"sections": ["Boundary", "ゴールシークループ"]},
+    "elegance:3": {"sections": ["局面カタログ (順序は都度判断)"]},
+    "elegance:4": {"sections": ["Key Rules"]},
+    "elegance:5": {"sections": ["局面カタログ (順序は都度判断)"]},
+    "elegance:6": {"sections": ["出力 contract"]},
+    "elegance:7": {"sections": ["完了チェックリスト (Checklist)", "Gotchas"]}
+  },
+  "notes": "前回の保留 (上限到達時の残項目の置き場) の直しを手がかりに、SKILL.md の全文、prompts/R1-audit.md、references/classification-rules.md・abstraction-checklist.md・resource-map.yaml、schemas/output.schema.json、workflow-manifest.json、skill-governance-migration の audit.py と to-brief.py、skill-governance-lint の 2 本の lint の引数と exit の分岐、installers/doc 配下の 20 章を読んだ。C1〜C4 の違反は無い。残りの 7 件は入力の単位・下流への渡し方・R1 と audit.py の役割分担の書き足しで、どれも手順の成立を妨げないので smell とした。30 思考法は実施していない (incremental の全体再レビューを 1 context で行った)。"
 }

@@ -55,12 +55,12 @@
 
 ## Layer 4: 共通ポリシー層
 
-- 信頼度閾値: 0.6 / 最大リトライ: 2 (内側の手順単位再試行) / 最大改善回数: 3 (ゴールシーク外側ループ上限。正本 = SKILL.md `feedback_contract.max_iterations`)
+- 信頼度閾値: 0.6 / 最大リトライ: 2 (内側の手順単位再試行) / 最大反復回数: 5 (ゴールシークループの上限。正本 = SKILL.md frontmatter `goal_seek.max_loops`) / 最大改善回数: 3 (評価→改善→再評価の上限。正本 = SKILL.md frontmatter `feedback_contract.max_iterations`)
 - 許可: 対話 / Read (既存 brief) / JSON 書出
 - 禁止: 既存 brief の無確認上書き / 他 Skill 改変
-- 入力検証拒否: 明らかな PII / 未検証 API key
-- 事実確認: 推論で埋めた値は `source=inferred` を残す。確証なき項目は限定詞 (おそらく / 推定 / 確認願います) を付与。
-- エスカレーション: 5 ターン超で schema PASS せず → human review に未確定項目を列挙して渡す。
+- PII と secret: 入力に含まれても拒否も中断もしない。INTENT_CONST のとおり `[伏字]` に置換して扱い、brief のどの欄にも原値を写さない
+- 事実確認: brief には値の出所を書く欄が無い (schema は additionalProperties false)。推論で埋めた欄は、brief を返すときの提示で欄名と根拠を挙げる。判断が分かれる推定は open_questions に `OPEN_QUESTION(escalate)` として残し、確証なき項目は限定詞 (おそらく / 推定 / 確認願います) を付与。
+- エスカレーション: 5 ターンに達したら質問をやめ、残りは最尤仮説で埋めて未確定項目を open_questions に列挙する。必須欄を推定でも埋められず schema PASS しないときは、brief を書き出さずに不足欄を列挙して human review へ渡す (OUTPUT_CONST)。
 
 ## Layer 5: エージェント層
 
@@ -83,15 +83,15 @@
 - [ ] `trigger_conditions` がちょうど 2 件
 - [ ] 対話 5 ターン以内
 - [ ] 既存 brief 衝突時は diff 提示と user 確認の記録あり
-- [ ] 推測を事実として述べていない (inferred 値に `source=inferred` 明記)
+- [ ] 推測を事実として述べていない (推論で埋めた欄を提示で明かし、判断が分かれる推定は open_questions に残した)
 
 ### 5.5 実行方式 (動的生成ループ)
 1. 未充足項目を特定 (schema 必須欄 / trigger 件数)
 2. 推論で埋められるか判断し、不能項目のみ user に問う
 3. schema 構造へ整形し validator を実行
 4. チェックリストで自己評価
-5. 全項目充足まで反復 (上限: Layer 4 最大改善回数)
-6. 5 ターン超 / PII 検出時は `partial=true` で保存し human escalation。
+5. 全項目充足まで反復 (上限: Layer 4 最大反復回数)
+6. 5 ターンに達したときは Layer 4 のエスカレーションに従う。PII・secret を検出しても止めず、`[伏字]` にして続ける。
 
 ### 5.6 インターフェース
 - 入力: `topic` (string, 省略可。空白のみ拒否。欠損時 1 問だけ問う)
@@ -105,7 +105,7 @@
 
 - 実行原則: 完了チェックリストを唯一の停止条件として動的に手順を組む。対話は最小化。推論可能な項目は user に問わない。
 - ハンドオフ直列: `topic → draft → structured → skill-brief.json`
-- ゴールシークループ: 未達 → 担当エージェント再委譲 (上限: Layer 4 最大改善回数)
+- ゴールシークループ: 未達 → 担当エージェント再委譲 (上限: Layer 4 最大反復回数)
 - 完了判定: 全項目充足 + Layer 1 成功基準合致。未達なら elicit 再実行 or human escalate。
 
 ## Layer 7: UI / 提示層

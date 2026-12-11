@@ -9,6 +9,7 @@ allowed-tools:
   - Bash(python3 *)
   - Agent
 kind: run
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: external-mutation
 external_mutation_guard: {runtime_ref: "plugin:skill-governance-adapters/scripts/build-external-mutation-guard.py", flow: "preview-confirm-authorize-execute-v1"}
@@ -33,7 +34,7 @@ feedback_contract:
       verify_by: test
     - id: OUT2
       loop_scope: outer
-      text: 実セッションで親contextと分離したSubAgentがpreview・ユーザー確認・authorize・executeの順序を保ち、承認した対象plugin集合 (指定pluginとそのdependency_closure) のinstall結果だけをhandoffで返すこと
+      text: 実セッションでpreview・ユーザー確認・authorize・executeの順序を保ち (ユーザー確認は親会話で取る)、承認した対象plugin集合 (指定pluginとそのdependency_closure) のinstall結果だけをhandoffで返すこと
       verify_by: live-trial
 responsibility_refs:
   - prompts/R1-install.md
@@ -42,9 +43,11 @@ goal_seek:
   activation_state: semantic_evaluator_started
   engine: inline
   max_loops: 3
-  fork: subagent
+  fork: inline
 runtime_root_policy: host-skill-path
 artifact_delivery: artifact-delivery-v1
+completeness_exempt:
+  - "schemas: CLI の検証出力と引き渡し項目はワークフローで定義しており、このスキル独自の JSON Schema は持たない。"
 ---
 
 # run-codex-plugin-install
@@ -156,7 +159,7 @@ CLIのexit 0だけではinstall実体、enabled状態、version/source/runtime�
 
 ### ゴールシーク配線
 
-反復はfrontmatter `goal_seek.fork=subagent` で親contextから分離する。goal-specは `eval-log/run-codex-plugin-install-goal-spec.json` とし、iteration=0で「ゴール (Goal)」の文に今回のroute・source・ref・plugin scopeを埋めた文を `original_goal` として、完了チェックリストと一緒に書く。共有の `eval-log/goal-spec.json` はほかのskillのゴールが入りうるので読まない。周回状態は `eval-log/run-codex-plugin-install-progress.json` (`original_goal_hash` に `original_goal` のSHA-256を固定)、アンカーは `eval-log/run-codex-plugin-install-intermediate.jsonl` に追記し、`original_goal` を不変として次周の `merged_directive_for_next` に必ず合流させる。
+反復は既定で親 context の中で回す。周回の試行錯誤が重く独立した context が要るときだけ SubAgent に分ける (判断基準は `../run-build-skill/references/goal-seek-paradigm.md` の frontmatter `goal_seek:` の項)。ユーザー確認は親会話で取る。goal-specは `eval-log/run-codex-plugin-install-goal-spec.json` とし、iteration=0で「ゴール (Goal)」の文に今回のroute・source・ref・plugin scopeを埋めた文を `original_goal` として、完了チェックリストと一緒に書く。共有の `eval-log/goal-spec.json` はほかのskillのゴールが入りうるので読まない。周回状態は `eval-log/run-codex-plugin-install-progress.json` (`original_goal_hash` に `original_goal` のSHA-256を固定)、アンカーは `eval-log/run-codex-plugin-install-intermediate.jsonl` に追記し、`original_goal` を不変として次周の `merged_directive_for_next` に必ず合流させる。
 
 ### ゴールシーク検証
 
@@ -242,4 +245,5 @@ python3 "$PLUGIN_ROOT/scripts/install-codex-plugin.py" \
 2. **`--check`はlocal全件routeにしか無い**: `install-codex-plugin.py`の引数は`--source`/`--ref`/`--plugin`/`--approved-plugin`/`--codex-home`だけである。単一local/Git routeはreceiptと`codex plugin list --json`の照合で検証する。
 3. **対象の選択は省略できない**: `install-local-plugins.py`は`--all`か`--plugin`のどちらか1つを要し、無指定でも併用でもexit 3になる。`--help`の「`--all`が既定」という説明は実装と違う。
 4. **exit 1は成功ではない**: `pending_user_gate`はCLI実測が成功条件に届いていない。`stale_runtime`はversionが同じままsourceが変わりcacheに古いcopyが残った状態で、`scripts/build-plugin-release.py`でversionを上げてから入れ直す。
-5. **installだけではhookは信頼されない**: receiptの`next_action`どおり、current hookのcommand/eventをユーザーが確かめてtrustした後、新しいClaude Code session / Codex threadで確かめる。
+5. **installだけではhookは信頼されない**: receiptの`next_action`どおり、current hookのcommand/eventをユーザーが確かめてtrustした後、新しいClaude Code session / Codex threadで確かめる。Codexでは、pluginを有効にしてinstallすると、そのpluginのhookはproject層のrouter (`scripts/hook-router.py`) が飛ばし、plugin配下のhooks.jsonが代わりに動く (二重に動かさないため)。plugin配下のhookはtrustするまで動かないので、trustが済むまでそのpluginのhookはどちらの経路でも動かない。
+6. **subagentはplugin installでは入らない**: skillの`agents/openai.yaml`はplugin dirと一緒に入るが、Codexのpluginはcustom agentを運べない。Codexでsubagentを使うには、repository rootで `python3 "$PLUGIN_ROOT/scripts/sync-codex-agents.py" --repo-root <repository> --plugin <plugin-name> --apply` を流し、同じ引数の`--check`がexit 0になることを確かめる。Codexはtrusted projectのときだけ`.codex/agents/`を読む。

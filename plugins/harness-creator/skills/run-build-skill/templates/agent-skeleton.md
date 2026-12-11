@@ -7,7 +7,7 @@ owner: {{OWNER}}
 since: {{DATE}}
 tools: {{TOOLS_JSON}}
 model: {{MODEL}}
-isolation: {{ISOLATION}}
+context_isolation: {{CONTEXT_ISOLATION}}
 phase: {{PHASE}}
 fan-out: {{FAN_OUT}}
 contract:

@@ -217,6 +217,20 @@ def test_fm005_fail_non_verb():
     assert "not a verb" in f["message"]
 
 
+def test_fm005_filename_dot_does_not_cut_the_first_sentence():
+    # ファイル名の '.' は文の区切りではない。区切ると head が「既存 CLAUDE」で終わり、
+    # 後ろの「移行する」を見ないまま not a verb になる
+    desc = "既存 CLAUDE.md を Skill 群へ移行するとき、棚卸しを機械化したいときに使う。"
+    assert RFS.check_rule(_rule("FM-005"), {"description": desc}, "", Path(".")) is None
+
+
+def test_fm005_sentence_period_still_ends_the_first_sentence():
+    # 文末の '.' (後ろが空白) は従来どおり区切る。2 文目の動詞では救わない
+    desc = "Thing happens here. Score the skill."
+    f = RFS.check_rule(_rule("FM-005"), {"description": desc}, "", Path("."))
+    assert f is not None and "not a verb" in f["message"]
+
+
 def test_fm005_empty_desc_no_finding():
     # desc 空なら finding 無し
     assert RFS.check_rule(_rule("FM-005"), {"description": ""}, "", Path(".")) is None
@@ -337,13 +351,21 @@ def test_nm003_pass_all_py(tmp_path):
     assert RFS.check_rule(_rule("NM-003"), {"name": "run-x"}, "", d) is None
 
 
-def test_nm003_fail_non_py(tmp_path):
+def test_nm003_pass_lifecycle_sh(tmp_path):
+    # 第10条と lint-skill-tree.py は L1 lifecycle の .sh を scripts/ に置くことを認める
     d = tmp_path / "run-x"
     (d / "scripts").mkdir(parents=True)
     (d / "scripts" / "a.sh").write_text("x", encoding="utf-8")
+    assert RFS.check_rule(_rule("NM-003"), {"name": "run-x"}, "", d) is None
+
+
+def test_nm003_fail_other_ext(tmp_path):
+    d = tmp_path / "run-x"
+    (d / "scripts").mkdir(parents=True)
+    (d / "scripts" / "a.ps1").write_text("x", encoding="utf-8")
     f = RFS.check_rule(_rule("NM-003"), {"name": "run-x"}, "", d)
     assert f is not None
-    assert "non-py" in f["message"]
+    assert "other than .py/.sh" in f["message"]
 
 
 # ============================================================================
@@ -1441,6 +1463,7 @@ def test_rubric_verdict_is_written_from_the_score_and_the_judgments(monkeypatch,
     assert rc == 0, captured.err
     stdout = json.loads(captured.out)
     assert stdout["rubric_verdict"] == {"path": str(path), "verdict": "PASS"}
+    assert _schema_errors(stdout) == []  # rubric_verdict を足した出力も schema を満たす
     verdict = json.loads(path.read_text(encoding="utf-8"))
     assert verdict["review_kind"] == "rubric" and verdict["verdict"] == "PASS"
     assert verdict["reviewer"] == "assign-skill-design-evaluator"
@@ -1559,3 +1582,58 @@ def test_write_rubric_verdict_argument_errors_exit_2(tmp_path, extra):
     )
     assert proc.returncode == 2
     assert not (tmp_path / "x").exists()
+
+
+# ---------- 出力 schema との一致 ------------------------------------------------
+# schema と evaluator-contract.md は実出力の写し。キーを足したのに写しを直し忘れると、
+# R1-evaluate の「schema 違反は fatal」で正常な採点が落ちる。ここで実出力を検証する。
+
+OUTPUT_SCHEMA = SCRIPT.parent.parent / "schemas" / "evaluator-output.schema.json"
+
+
+def _schema_errors(out):
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.loads(OUTPUT_SCHEMA.read_text(encoding="utf-8"))
+    validator = jsonschema.Draft7Validator(schema)
+    return [f"{list(e.path)}: {e.message}" for e in validator.iter_errors(out)]
+
+
+@pytest.mark.parametrize("rules,blocked", [
+    # 減点・high finding (required_fixes) ・pending_human (LLM judge)
+    ([_rule("NM-001", "high", "naming"), {"id": "BD-004", "severity": "high", "area": "body", "check": ""}], {}),
+    # 対象種別が違う rule (not_applicable) と判定実装の無い high rule (unscored + blocking_reason)
+    ([{"id": "AG-002", "severity": "high", "area": "agent", "check": "", "applies_to_kinds": ["agent"]},
+      {"id": "ZZ-999", "severity": "high", "area": "future", "check": ""}], {}),
+    # rubric の文面待ち (blocked_on を持つ pending_human)
+    ([{"id": "ZZ-100", "severity": "low", "area": "future", "check": ""}], {"ZZ-100": "rubric 文面待ち"}),
+])
+def test_main_output_matches_the_output_schema(monkeypatch, tmp_path, capsys, rules, blocked):
+    rp = tmp_path / "rubric.json"
+    rp.write_text(json.dumps(_rubric(rules)), encoding="utf-8")
+    d = tmp_path / "wrong-dir"
+    d.mkdir()
+    (d / "SKILL.md").write_text(
+        "---\nname: run-do-thing\ndescription: Score things. Use when A, or B.\n---"
+        "\n## Purpose & Output Contract\nx\n## Gotchas\ny\n",
+        encoding="utf-8",
+    )
+    _stub_compose(monkeypatch, _rubric(rules))
+    monkeypatch.setattr(RFS, "BLOCKED_ON_RUBRIC", blocked)
+    _run_main(monkeypatch, ["--rubric", str(rp), "--target", str(d)])
+    out = json.loads(capsys.readouterr().out)
+    assert _schema_errors(out) == []
+
+
+def test_real_skill_output_matches_the_output_schema():
+    """実 rubric と実 skill で回した出力も schema を満たす (stub を挟まない経路)。"""
+    skills = ROOT / "plugins/harness-creator/skills"
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--rubric-refs",
+         str(skills / "ref-skill-design-rubric/references/rubric.json"),
+         str(skills / "assign-skill-design-evaluator/references/rubric.json"),
+         "--target", str(skills / "assign-skill-design-evaluator")],
+        capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert _schema_errors(out) == []

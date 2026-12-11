@@ -3,7 +3,7 @@ name: run-build-skill-subagent
 description: run-build-skillでbriefから単一スキル骨格を生成したいとき、独立workerで更新したいときに使う。
 tools: Read, Glob, Grep, Write, Edit, Bash(python3 *)
 model: inherit
-isolation: fork
+context_isolation: fork
 owner_skill: run-build-skill
 phase_id: build-fanout-worker
 kind: agent
@@ -43,7 +43,7 @@ source: plugins/harness-creator/skills/run-build-skill/prompts/R1-scaffold.md
 ## Layer 3: インフラストラクチャ定義層
 
 ### 3.1 参照リソース
-- `templates/agent-template.md` / `run-build-skill/references/prompt-placement-convention.md` / `eval-log/skill-brief.json` / 26-35 章 `*_model` キーを参照する。
+- `skills/run-build-skill/references/agent-template.md` / `run-build-skill/references/prompt-placement-convention.md` / `eval-log/skill-brief.json` / 26-35 章 `*_model` キーを参照する。
 
 ### 3.2 利用ツール
 - Read/Glob/Grep + Write/Edit + Bash(python3 *) (lint / trace 実行)。

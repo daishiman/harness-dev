@@ -1,5 +1,5 @@
 {
-  "description": "package-contract.json の mcp_distribution (route・reason・guide・local_runtime) を読む規則の表 (cases) と、build-bundles が使う規則の表。cases の text は contract の文 (null は contract が無い)、expect は included / excluded / error。どの試験がどの表を回すか: cases は services/plugin-mcp/test/scripts/mcp-route.test.ts (TS の scripts/mcp-route.ts) と plugins/harness-creator/tests/test_validate_mcp_route.py (Python の plugins/harness-creator/scripts/validate-mcp-route.py と package-contract.schema.json) が回し、3 つが同じ結論になることを確かめる。hooks (hooks/hooks.json の正規化。error は throw の文に含まれる文。text の行は JSON の文をそのまま渡す)・names (名前の規則)・promptCollisions・codexHooks (plugins/harness-creator/references/codex-hook-map.json で Codex へ写す)・hookEnv・localRoot・pack (runtime pack に入れるか。規則は scripts/runtime-tar.ts) は、services/plugin-mcp/test/scripts/mcp-route-rules.test.ts (TS) と test_validate_mcp_route.py (Python の写し) の両方が回す。frontmatter (.md の頭書き。text の頭書きを skill の id sample-skill・場所 sample として読み、skill は目録の name・description・userInvocable、error は throw の文に含まれる文) は services/plugin-mcp/test/scripts/frontmatter.test.ts (TS の scripts/frontmatter.ts) と test_validate_mcp_route.py (Python の写し) の両方が回す。pathRefs (本文が指す path) は build-bundles だけが数えるので mcp-route-rules.test.ts だけが回し、test_validate_mcp_route.py は表の形だけを見る。names は services/plugin-mcp/test/runtime/test_runtime.py も回す (runtime/runtime.py の name_error)。欄を足したら、test_validate_mcp_route.py の test_every_table_is_run と、その欄を回す試験の両方を直す。",
+  "description": "package-contract.json の mcp_distribution (route・reason・guide・local_runtime) を読む規則の表 (cases) と、build-bundles が使う規則の表。cases の text は contract の文 (null は contract が無い)、expect は included / excluded / error。どの試験がどの表を回すか: cases は services/plugin-mcp/test/scripts/mcp-route.test.ts (TS の scripts/mcp-route.ts) と plugins/harness-creator/tests/test_validate_mcp_route.py (Python の plugins/harness-creator/scripts/validate-mcp-route.py と package-contract.schema.json) が回し、3 つが同じ結論になることを確かめる。hooks (hooks/hooks.json の正規化。error は throw の文に含まれる文。text の行は JSON の文をそのまま渡す)・names (名前の規則)・promptCollisions・codexHooks (plugins/harness-creator/references/codex-hook-map.json で Codex へ写す)・codexHooksFile (Codex が読む hook のファイル。text は .codex-plugin/plugin.json の文で null は manifest が無い、doc はその JSON、file はプラグインの根からの相対、error は throw の文に含まれる文)・hookEnv・localRoot・pack (runtime pack に入れるか。規則は scripts/runtime-tar.ts) は、services/plugin-mcp/test/scripts/mcp-route-rules.test.ts (TS) と test_validate_mcp_route.py (Python の写し) の両方が回す。frontmatter (.md の頭書き。text の頭書きを skill の id sample-skill・場所 sample として読み、skill は目録の name・description・userInvocable、error は throw の文に含まれる文) は services/plugin-mcp/test/scripts/frontmatter.test.ts (TS の scripts/frontmatter.ts) と test_validate_mcp_route.py (Python の写し) の両方が回す。pathRefs (本文が指す path) は build-bundles だけが数えるので mcp-route-rules.test.ts だけが回し、test_validate_mcp_route.py は表の形だけを見る。names は services/plugin-mcp/test/runtime/test_runtime.py も回す (runtime/runtime.py の name_error)。欄を足したら、test_validate_mcp_route.py の test_every_table_is_run と、その欄を回す試験の両方を直す。",
   "cases": [
     {
       "label": "contract が無い",
@@ -982,7 +982,7 @@
   ],
   "codexHooks": [
     {
-      "label": "Claude の書き換えの tool を Codex の名前に置き換え、別名の名前は残す",
+      "label": "Claude の書き換えの tool を Codex の名前に置き換え、別名の名前は残す (Bash は Codex でも Bash)",
       "hooks": [
         {
           "event": "PreToolUse",
@@ -994,7 +994,7 @@
       "settings": {
         "PreToolUse": [
           {
-            "matcher": "shell_command|exec_command|Bash|apply_patch|Write|Edit",
+            "matcher": "Bash|apply_patch|Write|Edit",
             "hooks": [
               {
                 "type": "command",
@@ -1012,14 +1012,14 @@
       "hooks": [
         {
           "event": "PostToolUse",
-          "matcher": "Skill|shell_command|exec_command|apply_patch",
+          "matcher": "Skill|Bash|apply_patch|Edit",
           "command": "log"
         }
       ],
       "settings": {
         "PostToolUse": [
           {
-            "matcher": "shell_command|exec_command|apply_patch",
+            "matcher": "Bash|apply_patch|Edit",
             "hooks": [
               {
                 "type": "command",
@@ -1032,7 +1032,7 @@
       "unreachable": [
         {
           "event": "PostToolUse",
-          "matcher": "Skill|shell_command|exec_command|apply_patch",
+          "matcher": "Skill|Bash|apply_patch|Edit",
           "command": "log",
           "reason": "tool",
           "tools": [
@@ -1054,7 +1054,7 @@
       "settings": {
         "PreToolUse": [
           {
-            "matcher": "shell_command|exec_command|Bash",
+            "matcher": "Bash",
             "hooks": [
               {
                 "type": "command",
@@ -1074,6 +1074,65 @@
             "WebFetch"
           ],
           "projected": true
+        }
+      ]
+    },
+    {
+      "label": "今の Codex に無い古い shell の名前 (shell_command・exec_command) は当たらない tool として出す",
+      "hooks": [
+        {
+          "event": "PostToolUse",
+          "matcher": "shell_command|exec_command|Bash",
+          "command": "exit-code"
+        }
+      ],
+      "settings": {
+        "PostToolUse": [
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "exit-code"
+              }
+            ]
+          }
+        ]
+      },
+      "unreachable": [
+        {
+          "event": "PostToolUse",
+          "matcher": "shell_command|exec_command|Bash",
+          "command": "exit-code",
+          "reason": "tool",
+          "tools": [
+            "shell_command",
+            "exec_command"
+          ],
+          "projected": true
+        }
+      ]
+    },
+    {
+      "label": "Read は Codex に当たる tool が無いので写さない",
+      "hooks": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Read",
+          "command": "peek"
+        }
+      ],
+      "settings": {},
+      "unreachable": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Read",
+          "command": "peek",
+          "reason": "tool",
+          "tools": [
+            "Read"
+          ],
+          "projected": false
         }
       ]
     },
@@ -1170,7 +1229,7 @@
       ]
     },
     {
-      "label": "Codex に無い field (if・asyncRewake・onFailure) を使う hook は写さない",
+      "label": "Codex に無い field (if・asyncRewake) を使う hook は写さない (onFailure だけなら写す)",
       "hooks": [
         {
           "event": "PreToolUse",
@@ -1204,12 +1263,56 @@
           "command": "b",
           "reason": "field",
           "fields": [
-            "asyncRewake",
-            "onFailure"
+            "asyncRewake"
           ],
           "projected": false
         }
       ]
+    },
+    {
+      "label": "onFailure は Codex も同じ値 (continue | block) で受けるので写す",
+      "hooks": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Bash",
+          "command": "gate",
+          "timeout": 5,
+          "onFailure": "block"
+        },
+        {
+          "event": "Stop",
+          "matcher": "",
+          "command": "tidy",
+          "onFailure": "continue"
+        }
+      ],
+      "settings": {
+        "PreToolUse": [
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "gate",
+                "timeout": 5,
+                "onFailure": "block"
+              }
+            ]
+          }
+        ],
+        "Stop": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "tidy",
+                "onFailure": "continue"
+              }
+            ]
+          }
+        ]
+      },
+      "unreachable": []
     },
     {
       "label": "SessionEnd は timeout を 3 秒までにし、書いていなくても 3 を入れる",
@@ -1379,6 +1482,98 @@
         ]
       },
       "unreachable": []
+    }
+  ],
+  "codexHooksFile": [
+    {
+      "label": "manifest が無いなら hooks/hooks.json",
+      "text": null,
+      "file": "hooks/hooks.json"
+    },
+    {
+      "label": "hooks を書いていないなら hooks/hooks.json",
+      "doc": {
+        "name": "sample"
+      },
+      "file": "hooks/hooks.json"
+    },
+    {
+      "label": "既定と同じファイルを指す",
+      "doc": {
+        "hooks": "./hooks/hooks.json"
+      },
+      "file": "hooks/hooks.json"
+    },
+    {
+      "label": "Codex 用に作ったファイルを指す",
+      "doc": {
+        "hooks": "./hooks/codex-hooks.json"
+      },
+      "file": "hooks/codex-hooks.json"
+    },
+    {
+      "label": "hooks/ の外の dir のファイルを指す",
+      "doc": {
+        "hooks": "./codex/hooks.json"
+      },
+      "file": "codex/hooks.json"
+    },
+    {
+      "label": "path の配列は受けない",
+      "doc": {
+        "hooks": [
+          "./hooks/a.json",
+          "./hooks/b.json"
+        ]
+      },
+      "error": "hooks は \"./\" で始まる 1 つのファイルの path にしてください"
+    },
+    {
+      "label": "inline の object は受けない",
+      "doc": {
+        "hooks": {
+          "hooks": {}
+        }
+      },
+      "error": "hooks は \"./\" で始まる 1 つのファイルの path にしてください"
+    },
+    {
+      "label": "./ で始まらない path は受けない",
+      "doc": {
+        "hooks": "hooks/hooks.json"
+      },
+      "error": "hooks は \"./\" で始まる 1 つのファイルの path にしてください"
+    },
+    {
+      "label": "null は受けない",
+      "doc": {
+        "hooks": null
+      },
+      "error": "hooks は \"./\" で始まる 1 つのファイルの path にしてください"
+    },
+    {
+      "label": "プラグインの外を指す",
+      "doc": {
+        "hooks": "./../other/hooks.json"
+      },
+      "error": "hooks (./../other/hooks.json) は、プラグインの中のファイルを指してください"
+    },
+    {
+      "label": "空の段を含む",
+      "doc": {
+        "hooks": "./hooks//a.json"
+      },
+      "error": "hooks (./hooks//a.json) は、プラグインの中のファイルを指してください"
+    },
+    {
+      "label": "JSON でない",
+      "text": "{",
+      "error": "中身を JSON として読めません"
+    },
+    {
+      "label": "最上位が配列",
+      "text": "[]",
+      "error": "最上位は object にしてください"
     }
   ],
   "hookEnv": [

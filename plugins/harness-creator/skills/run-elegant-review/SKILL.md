@@ -3,8 +3,8 @@ name: run-elegant-review
 description: 新規/更新Skillの設計eleganceを多角的思考法と4条件で検証したいとき、量産パッケージの品質ゲートとして使いたいときに起動する。
 disable-model-invocation: false
 user-invocable: true
-argument-hint: "<target-type> <target-path> [--scope skill|plugin|repo] [--dry-run] [--max-iter 3]"
-arguments: [target_type, target_path, scope_mode, dry_run, max_iterations]
+argument-hint: "<target-type> <target-path> [--scope skill|plugin|repo] [--dry-run]"
+arguments: [target_type, target_path, scope_mode, dry_run]
 allowed-tools:
   - Read
   - Write
@@ -16,6 +16,7 @@ allowed-tools:
   - Skill
   - Agent
 kind: run
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: local-artifact
 goal_seek:
@@ -90,7 +91,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
   criteria:
     - id: IN1
       loop_scope: inner
-      text: 1周回内で30思考法が全種 finding を出し used が正本30名称と一意一致、skipped_with_reason が空である
+      text: 1周回内で30思考法すべてを対象に当て used が正本30名称と一意一致、skipped_with_reason が空である。効く所見が無い思考法は issues を空にし observations に所見なしの根拠を書く
       verify_by: script
       derived_from: [CL-2]
     - id: IN2
@@ -130,7 +131,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 **出力契約**: `eval-log/<plugin>/<skill>/elegant-review/<run-id>/` に `findings.json`（`schemas/findings.schema.json`）・`verdict.json`（`scripts/build-verdict.py` で `findings.json` から導出）・`review-<scope_mode>.md` を残す（詳細は入出力契約節）。
 
-**禁則**: Phase 1/2 は read-only / 自己承認禁止（proposer ≠ approver）/ max_iter 到達時の force_pass 禁止 / `verdict.json` の手書き禁止 / `commit_authorized=true` の明示なしに commit しない。
+**禁則**: Phase 1/2 は read-only / 自己承認禁止（proposer ≠ approver）/ 再評価の上限 (`max_iterations`) 到達時の force_pass 禁止 / `verdict.json` の手書き禁止 / `commit_authorized=true` の明示なしに commit しない。
 
 ## ゴールシーク実行
 
@@ -138,7 +139,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ### ゴール (Goal)
 
-対象（Skill / rubric 改訂 / アーキテクチャ提案 / plugin package）が 30 思考法で多角的に検証され、4 条件（矛盾なし / 漏れなし / 整合性あり / 依存関係整合）が全て PASS、または max_iter 到達で `status: incomplete` + human_review 必須として findings.json / verdict / レポートが eval-log に保存された状態になっている。
+対象（Skill / rubric 改訂 / アーキテクチャ提案 / plugin package）が 30 思考法で多角的に検証され、4 条件（矛盾なし / 漏れなし / 整合性あり / 依存関係整合）が全て PASS、または 再評価の上限 (`max_iterations`) 到達で `status: incomplete` + human_review 必須として findings.json / verdict / レポートが eval-log に保存された状態になっている。
 
 ### 目的・背景 (Why)
 
@@ -154,11 +155,11 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - [ ] `fail_counts.dependency_break == 0`（依存関係整合） <!-- CL-6 -->
 - [ ] `findings.json` が `schemas/findings.schema.json` を通過する <!-- CL-7 -->
 - [ ] proposer ≠ approver を満たす（自己承認禁止、別 SubAgent or 人間が承認） <!-- CL-8 -->
-- [ ] max_iter 未達のまま終了時は `status: incomplete` + force_pass 禁止で human_review へ差し戻した <!-- CL-9 -->
+- [ ] 4 条件が PASS しないまま再評価の上限 (`content_review_outer_reeval.max_iterations`) に達したときは `status: incomplete` + force_pass 禁止で human_review へ差し戻した <!-- CL-9 -->
 
 ### ゴールシークループ
 
-正本 6 ステップ（現状評価→手順生成→実行→検証→Anchor Step→反復、既定 5 周 / max_iter=3）に従う。固有差分: ループ本体は Phase 1→2→3 を SubAgent へ context fork して回し（親へは最終成果物 + handoff のみ返す）、Phase 1/2 は read-only、write は Phase 3 限定。判定は `scripts/validate-paradigm-coverage.py` で機械実行。下記 Phase 群は順序固定の手順ではなく、未達条件を埋める局面カタログとして都度選ぶ。
+正本 6 ステップ（現状評価→手順生成→実行→検証→Anchor Step→反復）に従う。周回の上限は下の「ゴールシーク配線（task-graph 変種）」節に従う。固有差分: ループ本体は Phase 1→2→3 を回し、各 Phase の担当 SubAgent を context fork で起動する（親へは最終成果物 + handoff のみ返す。Phase 3 の executor は 1 worker の直列）。Phase 1/2 は read-only、write は Phase 3 限定。判定は `scripts/validate-paradigm-coverage.py` で機械実行。下記 Phase 群は順序固定の手順ではなく、未達条件を埋める局面カタログとして都度選ぶ。
 
 ### ゴールシーク配線（task-graph 変種）
 
@@ -207,11 +208,10 @@ context:
   related_skills: []                      # 横断検証する関連 skill
 options:
   dry_run: false                          # true なら write を禁止
-  max_iterations: 3                       # 改善ループ上限
   commit_authorized: false                # true を明示した時だけ git commit 可。既定は patch まで
 ```
 
-`target.plugin` / `target.skill` / `target.scope_mode` は全て必須。`target_path` だけの後方互換呼出も `argument-hint` 経由で受理するが、内部で `target` 構造体に正規化する。
+`target.plugin` / `target.skill` / `target.scope_mode` は全て必須。`target_path` だけの後方互換呼出も `argument-hint` 経由で受理するが、内部で `target` 構造体に正規化する。改善→再評価の上限は入力で変えない（正本は `references/convergence-policy.json` の `loop_bounds.content_review_outer_reeval`）。
 
 ### 出力（v2 schema 固定）
 
@@ -226,7 +226,7 @@ options:
 
 各条件の PASS signal は上記ゴールシーク Checklist（`fail_counts.<signal> == 0`）と下記「検証 4 条件」テーブルを正本とする。`issues[].severity` は low/medium/high/critical の優先度、`condition_signal` は contradiction/omission/inconsistency/dependency_break/smell の機械観測 signal として分離する。`smell` は警告枠（PASS を妨げない）。`condition`（C1-C4 の 4 値）と `condition_signal`（smell を含む 5 値）は濃度が一致しないため、**`condition_signal=smell` の issue は `condition` を持たない**（schema 上も required から外してある）。smell 以外は `contradiction→C1 / omission→C2 / inconsistency→C3 / dependency_break→C4` の対応を守る。判定は `scripts/validate-paradigm-coverage.py` と `verdict.json` で機械実行する。`verdict.json` は手書きせず `python3 scripts/build-verdict.py --findings <log_dir>/findings.json --verdict <log_dir>/verdict.json` で `findings.json` から導出する。`verdict.status` は `findings.run_status` の転記で、orchestrator が導出前に `references/convergence-policy.json` の `halt_conditions` で発火した条件の `status` (converged→`complete` / diverged→`human_escalate` / max_iterations_reached→`incomplete`) を写す（executor の `convergence_status` からは complete→`complete`、diverging・human_escalate→`human_escalate`、in_progress・incomplete→`incomplete`）。4 条件に FAIL が残るのに `run_status=complete` なら `build-verdict.py` は書かずに exit 2 で止まる。drift の検出は CI の `--phase-order eval-log` が `build-verdict.py` の `derive()` を再利用して行う（`build-verdict.py --check` は手元確認用）。
 
-対応検査の遡及免除には**終了条件がある**: run ディレクトリ名 `run-YYYYMMDD-*` の日付が `STRICT_SIGNAL_FROM`（現在 `20260809`）以降なら error、それより前および日付を読めない run は WARN 止まり。`--strict-signal` を明示すれば、単一ファイル mode（Phase 3 完了判定の `--strict-signal <log_dir>/findings.json`）と `--phase-order` のどちらでも日付に関わらず error になる。CI（`--phase-order eval-log`）はこの日付境界で自動的に新規 run だけを縛るため旗を付けない。**終了条件のない免除は検査を恒久的に骨抜きにする**ため、tolerant 契約を足すときは必ず解除条件を同時に定めること。
+対応検査の遡及免除には**終了条件がある**: run ディレクトリ名 `run-YYYYMMDD-*` の日付が `STRICT_SIGNAL_FROM`（値は `scripts/validate_phase_order.py` の定数が正本）以降なら error、それより前および日付を読めない run は WARN 止まり。`--strict-signal` を明示すれば、単一ファイル mode（Phase 3 完了判定の `--strict-signal <log_dir>/findings.json`）と `--phase-order` のどちらでも日付に関わらず error になる。CI（`--phase-order eval-log`）はこの日付境界で自動的に新規 run だけを縛るため旗を付けない。**終了条件のない免除は検査を恒久的に骨抜きにする**ため、tolerant 契約を足すときは必ず解除条件を同時に定めること。
 
 ---
 
@@ -246,7 +246,7 @@ options:
 
 **配分**: A2=論理5+構造4=9 / A3=メタ3+発想6=9 / A4=system3+戦略4+problem5=12。why 思考は `G-problem` として A4 が担当する。
 
-CONST_002（30 種全使用）は緩和しない。全30種が finding を出し、`used` は30件一意、`skipped_with_reason` は空でなければならない。
+CONST_002（30 種全使用）は緩和しない。全30種を対象に当て、`used` は30件一意、`skipped_with_reason` は空でなければならない。当てたうえで効く所見が無い思考法も `paradigm_findings[]` の 1 件として出し、`issues: []` にして、`observations` に「所見なし」とその根拠（どこを見て、なぜ効かなかったか）を書く。この形は schema と `validate-paradigm-coverage.py` を通る。所見なしは skip（当てなかった）とは別物である。件数を埋めるために issue を作らない。
 
 ---
 
@@ -290,12 +290,12 @@ CONST_002（30 種全使用）は緩和しない。全30種が finding を出し
 ### Phase 3: 改善実行（ファンイン）
 
 - **担当**: `elegant-improvement-executor`（必要時 `delegate-codex-skill-review` へ委譲、B5）
-- **入力**: Phase 2 全 SubAgent の findings 集約
-- **操作**: 依存 DAG 生成（B3, `paradigm_findings[].issues[].location + depends_on` から自動構築）→ 優先順位決定（`issues[].severity`: critical > high > medium > low）→ orchestrator が独立対象を非重複 write scope の executor へ並列割当し、依存ありは直列化（各 executor は再帰起動しない）→ `dry_run=false` かつ `auto_fixable=true` のみ最小パッチ適用 / それ以外は提案のみ → 4 条件再検証（max_iter=3）。run成果物の materialize は orchestrator だけが行い、git commit は `commit_authorized=true` の明示時だけ行う
+- **入力**: Phase 2 全 SubAgent の findings 集約と `selected_finding_ids`。orchestrator は `dry_run=false` のときだけ `auto_fixable=true` の issue の `id`（旧形式は `finding_id`）を渡す。`id` と `auto_fixable` は Phase 2 の分析者が付ける（`prompts/R2-phase2-parallel.md` の 2.4）。ID が未確定の issue と、`auto_fixable` の無い issue（false と読む）は提案に留める。`dry_run=true` のときは空配列を渡す
+- **操作**: 依存 DAG 生成（B3, `paradigm_findings[].issues[].location + depends_on` から自動構築）→ 優先順位決定（`issues[].severity`: critical > high > medium > low）→ orchestrator が executor を 1 worker だけ起動し、executor は依存 DAG の順に単独直列で適用する（分割・fan-out・再帰起動をしない。正本は `agents/elegant-improvement-executor.md` の「6.2 並列性」）→ `dry_run=false` かつ `auto_fixable=true` のみ最小パッチ適用 / それ以外は提案のみ → 4 条件再検証（上限は `references/convergence-policy.json` の `content_review_outer_reeval.max_iterations`）。run成果物の materialize は orchestrator だけが行い、git commit は `commit_authorized=true` の明示時だけ行う
 - **出力**: `schemas/findings.schema.json` 準拠の `findings.json` 最終版 + `review-<scope_mode>.md`
 - **完了判定 signal**: 4 条件 PASS（contradiction/omission/inconsistency/dependency_break 全て 0 件）
 - **失敗時アクション**:
-  - max_iter 到達 → `status: incomplete`、`human_review` 必須、force_pass 禁止
+  - 再評価の上限 (`content_review_outer_reeval.max_iterations`) 到達 → `status: incomplete`、`human_review` 必須、force_pass 禁止
   - 改善後に 4 条件悪化 → 当該反復で適用した hunk だけを戻し、先行するユーザー差分には触れない（B7）
 
 ### Codex 委譲判定基準（B5）
@@ -348,13 +348,13 @@ emit event の具体例 (4 条件 FAIL / safety_valve_fired=true 双方) は `re
 1. **収束完了** (`Δneg < 0.10 AND Δpos < 0.10` かつ 4 条件 PASS): `status: complete`
 2. **停滞** (`Δneg < 0.10 AND Δpos < 0.10` だが 4 条件に FAIL が残る): `status: incomplete`・force_pass 禁止・`human_review` 必須
 3. **発散** (`Δneg 2周連続増加`): `status: human_escalate`
-4. **安全弁発火** (`iteration_count >= max_iterations(=3)`): `status: incomplete`・force_pass 禁止・`human_review` 必須
+4. **安全弁発火** (policy の `halt_conditions.max_iterations_reached`: `iteration_count >= max_iterations`): `status: incomplete`・force_pass 禁止・`human_review` 必須
 
 ---
 
 ## Gotchas
 
-1. **30 思考法すべて省略禁止**: `scripts/validate-paradigm-coverage.py` が `used` の30件一意・正本一致と `skipped_with_reason == []` を機械検証。欠落・重複・skip で exit 1
+1. **30 思考法すべて省略禁止**: `scripts/validate-paradigm-coverage.py` が `used` の30件一意・正本一致と `skipped_with_reason == []` を機械検証。欠落・重複・skip で exit 1。所見なし（`issues: []`）は欠落ではない（記録の形は「30 思考法カタログ」の CONST_002 の段落）
 2. **`condition` と `condition_signal` の二重帳簿を作らない**: smell に C1 等の便宜値を入れると `fail_counts` と `issues[].condition` の集計が恒常的にずれる。smell は `condition` を省略する。Phase 3 完了判定は `python3 scripts/validate-paradigm-coverage.py --strict-signal <log_dir>/findings.json` で実行し、便宜値を error にする
 3. **Phase 1 必須経由（C3）**: スキップ不可。リセット未経由のレビューは C2/C3 が偽陽性 PASS する
 4. **Goodhart の罠**: score 最大化のために本質を歪めない
@@ -364,7 +364,7 @@ emit event の具体例 (4 条件 FAIL / safety_valve_fired=true 双方) は `re
 8. **`auto_fixable` 安易フラグ禁止**: 単純な path 修正・chmod 等のみ true。意味変更を伴う修正は必ず false
 9. **`shared_state.md` は 200 字制限**: Phase 1 → 2 ファンアウト時に context 肥大を防ぐ
 10. **PKG check 結果との衝突**: PKG-006（hook 整合）と本 skill の dependency_break が同一 finding を出す可能性。location が同じなら PKG check 側を優先（契約 > elegance）
-11. **safety_valve_fired を成功扱いにしない**: max_iter 到達は failure。35 章 observable が必ず emit される
+11. **safety_valve_fired を成功扱いにしない**: 再評価の上限 (`max_iterations`) 到達は failure。35 章 observable が必ず emit される
 
 ---
 

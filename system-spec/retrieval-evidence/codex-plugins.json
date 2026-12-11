@@ -1,0 +1,58 @@
+{
+  "target_id": "codex-plugins",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://learn.chatgpt.com/docs/plugins",
+      "retrieved_at": "2026-11-24T13:13:42Z",
+      "note": "https://developers.openai.com/codex/plugins から 308 で転送された",
+      "points": [
+        "逐語: \"Plugins bundle capabilities into reusable workflows in ChatGPT and Codex.\"",
+        "plugin は Skills / MCP servers / Browser extensions / Hooks の 1 つ以上を含められる",
+        "逐語: \"Workspace admins can import and sync a GitHub marketplace for their team.\""
+      ]
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/enterprise/plugin-management",
+      "retrieved_at": "2026-11-24T13:14:07Z",
+      "note": "https://developers.openai.com/codex/enterprise/plugin-management から 308 で転送された",
+      "points": [
+        "逐語: \"Public and private GitHub repositories are supported.\"",
+        "逐語: \"Select **Import marketplace** and authorize GitHub access when prompted.\"",
+        "逐語: \"Marketplace sync uses the GitHub connection of the admin who imported it.\"",
+        "逐語: \"New marketplaces sync automatically each day\"",
+        "逐語: \"Use **Installation policy** to choose **Available** or **Installed** for each eligible role.\"",
+        "逐語: \"You need to be a workspace admin.\"",
+        "取り込む directory は `.agents/plugins/marketplace.json` (Codex)・`.claude-plugin/marketplace.json` (Claude 互換)・`.claude-plugin/plugin.json` (単独 plugin) のいずれかを含む必要がある",
+        "group 単位・個人単位の割当てと allowlist の記載は無い。個人プランでの private plugin 利用の記載も無い"
+      ]
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/build-plugins",
+      "retrieved_at": "2026-11-24T13:14:42Z",
+      "note": "https://developers.openai.com/codex/build-plugins から 308 で転送された。manifest の形状は記載が無く、配布は plugin-management へ案内している"
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/developer-commands?surface=cli",
+      "retrieved_at": "2026-11-24T13:36:18Z",
+      "note": "https://developers.openai.com/codex/cli/reference から 308 で転送された",
+      "points": [
+        "逐語: `codex plugin marketplace` は \"Add, list, upgrade, or remove plugin marketplaces from Git or local sources.\"",
+        "逐語: add は \"accepts GitHub shorthand such as `owner/repo` or `owner/repo@ref`\" に加え \"HTTP or HTTPS Git URLs, SSH Git URLs, and local marketplace root directories\" を受け付ける",
+        "逐語: `codex plugin add` は \"Install a plugin from a configured marketplace.\" `--json` 出力は `authPolicy` を含む",
+        "private repo と credential の扱いは記載が無い"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/openai/codex/releases/latest",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T13:12:43Z",
+      "points": [
+        "tag_name: rust-v0.172.0",
+        "published_at: 2026-11-24T00:03:55Z"
+      ]
+    }
+  ],
+  "official_basis": "developers.openai.com から 308 で転送される learn.chatgpt.com は OpenAI の文書 host",
+  "version_basis": "文書ページに版表記も更新日も無いため、取得時点の Codex 最新安定 release 0.172.0 を version とする"
+}

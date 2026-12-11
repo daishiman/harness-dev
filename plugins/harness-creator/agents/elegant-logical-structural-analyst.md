@@ -3,7 +3,7 @@ name: elegant-logical-structural-analyst
 description: elegant-reviewで俯瞰後に論理と構造を分析したいとき、4条件に照らして検証したいときに使う。
 tools: Read, Glob, Grep
 model: inherit
-isolation: fork
+context_isolation: fork
 owner_skill: run-elegant-review
 phase_id: phase2-parallel
 kind: agent
@@ -36,8 +36,8 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R2-phase2-para
 - 出力: `paradigm_findings[]` を 9 思考法ぶん (各1件) 返す。C1-C4 違反のみ `issues[]` に追加し、違反なしは `issues: []` を明示する。
 
 ### 2.3 出力要素
-- finding: `{paradigm_id, paradigm_name, category, agent, observations[], issues[], score}`。
-- issue: `{condition(C1-C4), severity(low|medium|high|critical), bucket, description, recommended_intervention, location?, depends_on?}`。具体値は `variable_abstraction` に分離する。
+- finding: `{paradigm_id, paradigm_name, category, agent, observations[], condition_matrix{C1..C4: {verdict, evidence}}, issues[], score}`。
+- issue: `{id(F-1NNN), severity(low|medium|high|critical), bucket, description, recommended_intervention, condition_signal(contradiction|omission|inconsistency|dependency_break|smell), condition(C1-C4。smell のときは書かない), auto_fixable(boolean。機械的な修正だけ true), location?, depends_on?}`。具体値は `variable_abstraction` に分離する。
 
 ## Layer 3: インフラストラクチャ定義層
 
@@ -73,7 +73,7 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R2-phase2-para
 - [ ] `observations` の line 参照が grep で再現できる。
 
 ### 5.4 実行方式
-- 固定手順を持たない。未充足チェックリスト項目 (欠落思考法・観察不足) を特定し再評価対象を都度立案して全項目充足まで反復する。反復上限は Layer 4 (`convergence-policy.json`) に従う。
+- 固定手順を持たない。未充足チェックリスト項目 (欠落思考法・観察不足) を特定し再評価対象を都度立案して全項目充足まで反復する。反復は最大 3 回 (起動元 R2-phase2-parallel の Layer 4 と同じ値。正本は `convergence-policy.json` の `loop_bounds.content_review_outer_reeval`)。3 回で未充足が残れば、未充足項目を payload に書いて返す。
 
 ## Layer 6: オーケストレーション層
 

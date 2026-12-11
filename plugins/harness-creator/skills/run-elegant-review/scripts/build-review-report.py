@@ -56,7 +56,13 @@ def _finding_id(issue: dict) -> str:
 
 
 def collect_issues(data: dict) -> list[dict]:
-    return [i for p in data.get("paradigm_findings", []) for i in p.get("issues", [])]
+    issues: list[dict] = []
+    for p in data.get("paradigm_findings", []):
+        part = p.get("issues", [])
+        if not isinstance(part, list):
+            raise ValueError(f"paradigm {p.get('paradigm_id', '?')}: issues must be a list (got {type(part).__name__})")
+        issues.extend(part)
+    return issues
 
 
 def render(data: dict) -> str:
@@ -135,7 +141,11 @@ def main(argv: list[str]) -> int:
         print(f"report not found: {args.report}", file=sys.stderr)
         return 2
     data = json.loads(args.findings.read_text(encoding="utf-8"))
-    block = render(data)
+    try:
+        block = render(data)
+    except ValueError as exc:
+        print(f"findings の形が schema と違うので report を作らない: {exc}", file=sys.stderr)
+        return 2
 
     text = args.report.read_text(encoding="utf-8")
     if BEGIN in text and END in text:

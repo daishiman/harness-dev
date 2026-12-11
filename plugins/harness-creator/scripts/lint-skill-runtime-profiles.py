@@ -29,6 +29,10 @@ delegate Skill/Agent の実在を併せて検査する。
 写しが要る。ファイル名に散文で触れただけの行は呼び出しとみなさない。置いてある写しは、
 呼ばれていない側も含めて正本と byte 一致し、plugin の外を指す symlink であってはならない。
 
+全 kind の skill について、Claude の `disable-model-invocation: true` と Codex の
+`agents/openai.yaml` の `policy.allow_implicit_invocation: false` が揃っていることも検査する
+(Codex は前者を読まないため、後者が無いと Codex では暗黙起動される)。
+
 engine=task-graph の 4 資産は、skill の scripts/ に置いた写しか、script_refs から
 正本 (harness-creator の run-build-skill/templates/task-graph-engine/scripts/) を指す
 参照のどちらかで足りる。参照で足りるのは、参照元 skill と同じ plugin の中に正本が
@@ -128,6 +132,48 @@ FORK_TOOLS_BASELINE = frozenset(
     }
 )
 
+# Claude の `disable-model-invocation: true` を Codex は読まない。Codex で暗黙起動を
+# 止めるのは skill dir の `agents/openai.yaml` の `policy.allow_implicit_invocation: false`
+# だけ (既定は true)。片方だけだと、同じ skill が Claude では明示呼び出し専用なのに
+# Codex では文脈から勝手に起動される。
+IMPLICIT_POLICY_FILE = ("agents", "openai.yaml")
+IMPLICIT_POLICY_MARKER = "Codex では暗黙起動される"
+
+# 本 check 導入前から openai.yaml を持たない disable-model-invocation: true の skill。
+# openai.yaml の追加は skill dir の content-review digest と plugin-mcp の bundle 検査に
+# 触れるため、各 plugin 側の変更に合わせて置く。path 固定・両方向 ratchet (追加は不可、
+# 置き終えた path は削除を強制)。
+IMPLICIT_POLICY_BASELINE = frozenset(
+    {
+        "plugins/contract-generator/skills/run-contract-finalize/SKILL.md",
+        "plugins/contract-generator/skills/run-contract-generate/SKILL.md",
+        "plugins/contract-generator/skills/run-template-sync/SKILL.md",
+        "plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/SKILL.md",
+        "plugins/extract-system-blueprint/skills/run-blueprint-apply/SKILL.md",
+        "plugins/extract-system-blueprint/skills/run-extract-blueprint/SKILL.md",
+        "plugins/skill-intake/skills/run-intake-revise/SKILL.md",
+        "plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md",
+        "plugins/skill-intake/skills/run-skill-intake/SKILL.md",
+        "plugins/system-dev-planner/skills/assign-system-dev-plan-evaluator/SKILL.md",
+        "plugins/system-spec-harness/skills/ref-system-design-knowledge/SKILL.md",
+    }
+)
+
+# 意図して openai.yaml を置かない skill (skill 名 -> 理由 1 行)。ratchet の負債ではなく
+# 判断済みの例外。黙って通さないため、免除した finding の後ろに理由を付けて出す。
+# 理由が頼る前提 (effect: external-mutation と preview-confirm-authorize-execute の
+# external_mutation_guard) を各 SKILL.md で確かめ、崩れた写しは免除しない。
+# 該当 skill がどれも欠落 finding を出さなくなったら陳腐化として削除を強制する。
+IMPLICIT_POLICY_EXEMPT_SKILLS: dict[str, str] = {
+    "run-skill-feedback": (
+        "全 plugin へ byte 一致で写す配布複製で、写し先は harness-creator の担当外。"
+        "effect: external-mutation に external_mutation_guard (preview-confirm-authorize-execute) "
+        "が付き、暗黙起動されても利用者の確認なしに外部へ書かない"
+    ),
+}
+IMPLICIT_POLICY_EXEMPT_TAG = "意図した例外:"
+IMPLICIT_POLICY_EXEMPT_GUARD_FLOW = "preview-confirm-authorize-execute"
+
 
 @dataclass(frozen=True)
 class RuntimeProfile:
@@ -149,7 +195,9 @@ class RuntimeProfile:
         """(enforced, legacy) に分ける。
 
         legacy は未宣言 loop skill の宣言系 finding と、
-        FORK_TOOLS_BASELINE に path 固定された既存不整合だけ。
+        FORK_TOOLS_BASELINE に path 固定された既存不整合と、
+        IMPLICIT_POLICY_BASELINE に登録済みの openai.yaml 欠落と、
+        IMPLICIT_POLICY_EXEMPT_SKILLS の前提を満たして理由を付けた欠落だけ。
         """
         enforced: list[str] = []
         legacy: list[str] = []
@@ -161,6 +209,11 @@ class RuntimeProfile:
             elif (
                 self.path in FORK_TOOLS_BASELINE
                 and FORK_TOOLS_MARKER in finding
+            ):
+                legacy.append(finding)
+            elif IMPLICIT_POLICY_MARKER in finding and (
+                self.path in IMPLICIT_POLICY_BASELINE
+                or IMPLICIT_POLICY_EXEMPT_TAG in finding
             ):
                 legacy.append(finding)
             else:
@@ -231,6 +284,135 @@ def _stale_fork_tools_paths(
         if any(FORK_TOOLS_MARKER in finding for finding in profile.findings)
     }
     return tuple(sorted(FORK_TOOLS_BASELINE - still_failing))
+
+
+def _stale_implicit_policy(
+    profiles: Iterable["RuntimeProfile"], *, full_scope: bool
+) -> tuple[str, ...]:
+    """openai.yaml 欠落の免除のうち、もう免除が要らない登録を返す。
+
+    path 登録は、その skill がもう欠落 finding を出さない (openai.yaml を置いた・
+    disable-model-invocation をやめた・skill が消えた) とき陳腐化する。意図した例外の
+    skill 名登録は、その名の skill がどれも欠落 finding を出さなくなったとき陳腐化する。
+    絞り込み実行では範囲外の登録を判定できないので空を返す。
+    """
+    if not full_scope:
+        return ()
+    failing = [
+        profile
+        for profile in profiles
+        if any(IMPLICIT_POLICY_MARKER in finding for finding in profile.findings)
+    ]
+    failing_paths = {profile.path for profile in failing}
+    failing_skills = {profile.skill for profile in failing}
+    stale = set(IMPLICIT_POLICY_BASELINE - failing_paths)
+    stale.update(
+        f"skill:{name}" for name in IMPLICIT_POLICY_EXEMPT_SKILLS.keys() - failing_skills
+    )
+    return tuple(sorted(stale))
+
+
+def _policy_block_value(text: str, block: str, key: str) -> tuple[str | None, str | None]:
+    """YAML の top-level `block:` 直下の `key` の生の値を (値, 読めない理由) で返す。
+
+    Codex は openai.yaml を serde_yaml で読む。ここでは公式の書き方 (block 形式の
+    mapping・key は引用しない) だけを受け、flow 形式や重複 key は読めない扱いにする
+    (fail-closed)。key が無ければ (None, None)。
+    """
+    lines = text.splitlines()
+    starts = [
+        index
+        for index, line in enumerate(lines)
+        if re.match(rf"^{re.escape(block)}:", line)
+    ]
+    if not starts:
+        return None, None
+    if len(starts) > 1:
+        return None, f"top-level の {block}: が {len(starts)} 個ある"
+    head = lines[starts[0]].split(":", 1)[1].split("#", 1)[0].strip()
+    if head:
+        return None, f"{block}: を block 形式で書いていない ({head!r})"
+    indent: str | None = None
+    found: list[str] = []
+    for line in lines[starts[0] + 1 :]:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith((" ", "\t")):
+            break
+        current = line[: len(line) - len(line.lstrip())]
+        if indent is None:
+            indent = current
+        if current != indent:
+            continue  # 孫要素
+        match = re.match(rf"^{re.escape(indent)}([^\s:#]+)\s*:(.*)$", line)
+        if match and match.group(1) == key:
+            found.append(match.group(2).split(" #", 1)[0].strip())
+    if len(found) > 1:
+        return None, f"{block}.{key} が {len(found)} 個ある"
+    return (found[0], None) if found else (None, None)
+
+
+def _implicit_policy_exemption(path: Path, fm: str) -> str:
+    """意図した例外の skill なら、欠落 finding の後ろに付ける文を返す (対象外なら空)。
+
+    前提を満たせば `IMPLICIT_POLICY_EXEMPT_TAG` と理由を付け、split_findings が legacy へ回す。
+    前提が崩れた写しには、免除しない旨だけを付けて enforced のままにする。
+    """
+
+    reason = IMPLICIT_POLICY_EXEMPT_SKILLS.get(path.parent.name)
+    if reason is None:
+        return ""
+    guard = _top_scalar(fm, "external_mutation_guard") or ""
+    if (
+        _top_scalar(fm, "effect") == "external-mutation"
+        and IMPLICIT_POLICY_EXEMPT_GUARD_FLOW in guard
+    ):
+        return f" {IMPLICIT_POLICY_EXEMPT_TAG} {reason}"
+    return (
+        " (例外登録はあるが、前提の effect: external-mutation と "
+        f"{IMPLICIT_POLICY_EXEMPT_GUARD_FLOW} の external_mutation_guard が無いので免除しない)"
+    )
+
+
+def _implicit_policy_findings(path: Path, fm: str) -> list[str]:
+    """disable-model-invocation と Codex の allow_implicit_invocation の対応を検査する。"""
+
+    disabled = (_top_scalar(fm, "disable-model-invocation") or "").lower() == "true"
+    policy_path = path.parent.joinpath(*IMPLICIT_POLICY_FILE)
+    shown = "/".join(IMPLICIT_POLICY_FILE)
+    if not policy_path.is_file():
+        if disabled:
+            return [
+                f"disable-model-invocation: true だが {shown} が無い。"
+                f"{IMPLICIT_POLICY_MARKER} (policy.allow_implicit_invocation: false を置く)"
+                + _implicit_policy_exemption(path, fm)
+            ]
+        return []
+    try:
+        text = policy_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return [f"{shown} を読めない: {exc}"]
+    value, problem = _policy_block_value(text, "policy", "allow_implicit_invocation")
+    if problem:
+        return [f"{shown} の policy を読めない: {problem}"]
+    if value is not None and value not in {"true", "false"}:
+        return [
+            f"{shown} の policy.allow_implicit_invocation が真偽値でない: {value!r} "
+            "(引用符なしの false / true で書く。引用すると文字列になり Codex が読めない)"
+        ]
+    if disabled and value != "false":
+        state = "が true" if value == "true" else "が無い"
+        return [
+            f"disable-model-invocation: true だが {shown} の policy.allow_implicit_invocation "
+            f"{state}。{IMPLICIT_POLICY_MARKER} (false にする)"
+            + _implicit_policy_exemption(path, fm)
+        ]
+    if not disabled and value == "false":
+        return [
+            f"{shown} は Codex の暗黙起動を止めているが disable-model-invocation: true が無い"
+            " (Claude では暗黙起動されるので、両方を揃える)"
+        ]
+    return []
 
 
 def _strip_scalar(value: str) -> str:
@@ -556,6 +738,7 @@ def inspect_skill(path: Path, plugins_root: Path) -> RuntimeProfile:
     fork = goal_seek.get("fork")
 
     findings.extend(_manifest_findings(path, fm, plugins_root.parent, plugin))
+    findings.extend(_implicit_policy_findings(path, fm))
 
     if applicable:
         if not goal_seek:
@@ -733,7 +916,9 @@ def build_report(
     full_scope = plugin is None and skill is None
     return {
         # 1.2.0: summary へ stale_checked / fork_tools_registered / fork_tools_stale を additive 追加。
-        "schema_version": "1.2.0",
+        # 1.3.0: summary へ implicit_policy_registered / implicit_policy_exempt_skills
+        #        (skill 名 -> 理由) / implicit_policy_stale を additive 追加。
+        "schema_version": "1.3.0",
         "repo_root": str(repo_root),
         "summary": {
             "skills": len(profiles),
@@ -753,6 +938,11 @@ def build_report(
             "fork_tools_registered": len(FORK_TOOLS_BASELINE),
             "fork_tools_stale": list(
                 _stale_fork_tools_paths(profiles, full_scope=full_scope)
+            ),
+            "implicit_policy_registered": len(IMPLICIT_POLICY_BASELINE),
+            "implicit_policy_exempt_skills": dict(sorted(IMPLICIT_POLICY_EXEMPT_SKILLS.items())),
+            "implicit_policy_stale": list(
+                _stale_implicit_policy(profiles, full_scope=full_scope)
             ),
             "by_profile": dict(sorted(by_profile.items())),
         },
@@ -790,6 +980,9 @@ def main(argv: list[str]) -> int:
     summary = report["summary"]
     stale = len(summary["legacy_loop_stale"]) if summary["stale_checked"] else "skipped"
     fork_stale = len(summary["fork_tools_stale"]) if summary["stale_checked"] else "skipped"
+    policy_stale = (
+        len(summary["implicit_policy_stale"]) if summary["stale_checked"] else "skipped"
+    )
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
     else:
@@ -803,6 +996,7 @@ def main(argv: list[str]) -> int:
             f"unlisted={len(summary['legacy_loop_unlisted'])} "
             f"stale={stale} "
             f"fork_tools_stale={fork_stale} "
+            f"implicit_policy_stale={policy_stale} "
             f"profiles={summary['by_profile']}"
         )
         for profile in report["skills"]:
@@ -833,6 +1027,14 @@ def main(argv: list[str]) -> int:
             "fork/allowed-tools ratchet の免除が陳腐化: 登録済み path が既に Agent/Task 不足でない、"
             f"または実在しない ({len(summary['fork_tools_stale'])} 件)。解消済みなら FORK_TOOLS_BASELINE から"
             f"削って ratchet を締めること: {summary['fork_tools_stale']}\n"
+        )
+        return 1
+    if summary["implicit_policy_stale"]:
+        sys.stderr.write(
+            "openai.yaml ratchet の免除が陳腐化: 登録済みの path / 意図した例外の skill 名が既に "
+            f"agents/openai.yaml 欠落でない、または実在しない ({len(summary['implicit_policy_stale'])} 件)。"
+            "解消済みなら IMPLICIT_POLICY_BASELINE / IMPLICIT_POLICY_EXEMPT_SKILLS から削って "
+            f"ratchet を締めること: {summary['implicit_policy_stale']}\n"
         )
         return 1
     return 0

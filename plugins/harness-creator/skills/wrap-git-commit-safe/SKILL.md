@@ -9,10 +9,14 @@ allowed-tools:
   - Bash(git diff *)
   - Bash(git add *)
   - Bash(git commit *)
+  - Bash(git rev-parse *)
+  - Bash(python3 plugins/harness-creator/skills/wrap-git-commit-safe/scripts/pre-commit-secret-scan.py *)
 kind: wrap
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: wrap
 effect: local-artifact  # wrap-* は base: run-build-skill の effect を継承
 goal_seek:
+  max_loops: 5
   engine: inline
   fork: inline
 base: run-build-skill
@@ -25,7 +29,7 @@ source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: source-update
 hierarchy_level: L1
-# wrap-* prefix の最小実例。base Skill (run-build-skill) の commit 前後を安全側で被せる。
+# wrap-* prefix の最小実例。git commit の前後を安全側で被せる（base は effect の継承元）。
 schema_refs:
   - schemas/wrap-io.schema.json
 script_refs:
@@ -43,13 +47,16 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       verify_by: script
     - id: IN2
       loop_scope: inner
-      text: commit_args や script に --no-verify --no-gpg-sign が含まれる場合と main master への force-push が試行された場合をいずれも決定論的に検出して BLOCK する
+      text: git commit に渡す引数の --no-verify -n --no-gpg-sign(省略形を含む)と scan していない作業ツリーの内容を commit に入れる引数(-a -i -o -p とその long option と pathspec)を pre-commit-secret-scan.py が main master を名指しした force push を preflight hook がいずれも exit 2 で決定論的に BLOCK する
       verify_by: script
     - id: OUT1
       loop_scope: outer
-      text: base(run-build-skill)の commit 手順を上書きせず前後フックとして被せる wrap 責務が allowed-tools と本文で一貫し L1 階層として L0 共通規約に依存する設計が崩れていない
+      text: git commit を自ら実行しその前に決定論検査を置く wrap 責務が allowed-tools と本文で一貫し base(run-build-skill)を effect の継承元に留め L1 階層として L0 共通規約に依存する設計が崩れていない
       verify_by: elegant-review
 artifact_delivery: artifact-delivery-v1
+completeness_exempt:
+  - "manifest: コミット前の走査と拒否条件をラッパーの本文およびスクリプトに定義し、フェーズを管理しない。"
+  - "prompts: コミットの事前検査は本文と決定論的な CLI にまとめており、別のプロンプトを起動しない。"
 ---
 
 ## Pre-choice usable artifact execution
@@ -65,38 +72,38 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ## Purpose & Output Contract
 
-base Skill (`run-build-skill`) の commit ステップを wrap し、機密ファイル混入・hook bypass・force-push を防止する。
+`git commit` を安全側で包み、機密ファイル混入・hook bypass・scan していない内容の commit・force-push を防止する。
 
-**入力**: なし (base から呼ばれる)
-**出力**: 安全側で実行された `git commit` の結果、または BLOCK 理由
+**入力**: ステージ済みの変更と commit message（`schemas/wrap-io.schema.json` の input）
+**出力**: 安全側で実行された `git commit` の結果、または BLOCK 理由（schema の output.status。scan の exit 2 は findings の種類で `aborted-secret`（`filename:` / `content:`）、`aborted-hook-bypass`（`forbidden flag:`）、`aborted-unscanned-args`（`unscanned arg:`）のどれか。複数あるときはこの順で先のものを返し、findings の文字列を `scan_findings` にそのまま写す。exit 1 は `aborted-scan-error`。index に変更が無く（`git diff --cached --quiet` が exit 0）`--allow-empty` も無いときは commit せず `skipped`）
 
 **完了条件**: commit 成功または BLOCK 理由が提示されている。
 
 ## Key Rules
 
-1. **base 継承**: `run-build-skill` の commit 手順を base とし、前後に安全チェックを追加。
-2. **--no-verify 禁止**: hook bypass フラグを検出したら即停止。
+1. **base 継承**: `base: run-build-skill` は effect の継承元としての宣言で、run-build-skill は commit 手順を持たない。commit は自分で `git commit` を実行し、その前に安全チェックを置く。
+2. **hook bypass と未検査の内容の禁止**: `git commit` に渡す引数は message 系（`-m` / `-F` など）と、commit する内容を変えない option に限る。`--no-verify` / `-n` / `--no-gpg-sign`（省略形を含む）と、scan していない作業ツリーの内容を commit に入れる `-a` / `-i` / `-o` / `-p`（とその long option・`--interactive`・`--pathspec-from-file`）・pathspec を検出したら即停止。commit する内容は事前の `git add` で index に置き、scan に渡したのと同じ引数で commit する。
 3. **機密ファイル検出**: `.env`, `credentials.json`, `*.pem` を git add 対象に含めない。
-4. **force-push 禁止**: main/master への `git push --force` は常に BLOCK。
+4. **force push 禁止**: 本 skill は push しない。main/master を名指しした force push（`--force` / `-f` / `--force-with-lease` / `+main`）は preflight hook が exit 2 で止める。それ以外の force push（push 先 branch を書かないものと、`+feature` のような refspec を含む）には警告だけを出す（exit 0）。
 
 ## ゴールシーク実行
 
-base Skill (`run-build-skill`) の commit ステップを wrap する実行系。固定手順ではなく、下記ゴール・チェックリストへ向けて反復する（正本 `run-build-skill/references/goal-seek-paradigm.md`）。
+`git commit` を安全側で包む実行系。固定手順ではなく、下記ゴール・チェックリストへ向けて反復する（正本 `run-build-skill/references/goal-seek-paradigm.md`）。
 
 ### ゴール (Goal)
 
-機密ファイル混入・hook bypass・force-push のいずれもないことが決定論的に確認されたうえで `git commit` が成功している、または BLOCK 理由が提示されている。
+機密ファイル混入・hook bypass・scan していない内容の commit・force-push のいずれもないことが決定論的に確認されたうえで `git commit` が成功している、または BLOCK 理由が提示されている。
 
 ### 目的・背景 (Why)
 
-base の commit を上書きせず前後に安全フックを被せ、LLM の文字列マッチに頼らない決定論検査で危険な commit/push を未然に止めるため。
+`git commit` の前に安全検査を置き、LLM の文字列マッチに頼らない決定論検査で危険な commit/push を未然に止めるため。
 
 ### 完了チェックリスト (Checklist)
 
-- [ ] `pre-commit-secret-scan.py` が exit 0（`.env` / `credentials.json` / `*.pem` 等が add 対象に含まれない）
-- [ ] commit_args / script に `--no-verify` / `--no-gpg-sign` が含まれない
-- [ ] main/master への `git push --force` が発生していない
-- [ ] base (`run-build-skill`) の commit が成功、または上記いずれか不合格時に BLOCK 理由を提示している
+- [ ] `pre-commit-secret-scan.py` が exit 0（ステージ済みの内容に `.env` / `credentials.json` / `*.pem` 等や token が含まれない）
+- [ ] commit に渡す引数に `--no-verify` / `-n` / `--no-gpg-sign` と、`-a` / `-i` / `-o` / `-p`（とその long option）・pathspec が含まれない（上の scan で判定）
+- [ ] main/master への force push をしていない
+- [ ] `git commit` が成功、または上記いずれか不合格時に BLOCK 理由を提示している（index に変更が無ければ commit せず `skipped`）
 
 ### ゴールシークループ
 
@@ -109,19 +116,21 @@ base の commit を上書きせず前後に安全フックを被せ、LLM の文
   ```bash
   python3 plugins/harness-creator/skills/wrap-git-commit-safe/scripts/pre-commit-secret-scan.py \
     --repo-root "$(git rev-parse --show-toplevel)" \
-    --commit-args "$@"
+    -- -m "docs: 誤字を直す"
   ```
-  exit 2 で BLOCK。LLM の文字列マッチに依存しない決定論的検査。
-- **hook bypass 検出**: ユーザー指示や script に `--no-verify` / `--no-gpg-sign` が含まれていないか確認。検出時は BLOCK。
-- **base の commit 実行**: base (`run-build-skill`) の commit 手順を呼ぶ。
+  `--` の後ろには、このあと `git commit` に渡す引数をそのまま並べる（上は例）。exit 2 は BLOCK、exit 1 は引数か git の失敗で検査できていないので、どちらでも commit しない。内容は作業ツリーではなく index（ステージ済みの内容）を読む。そのため、git が commit の直前に作業ツリーの内容を index へ入れる引数（`-a` / `-i` / `-o` / `-p` とその long option・pathspec）も exit 2 で止める。LLM の文字列マッチに依存しない決定論的検査。
+- **hook bypass 検出**: 上の scan が `--` の後ろを git commit の引数として読み、`--no-verify` / `-n` / `--no-gpg-sign`（`--no-veri` のような省略形を含む）を exit 2 で止める。`-m` の値と、`-uno` のように同じ引数に付けた値は flag として読まない。
+- **preflight (hook)**: `scripts/preflight-git-commit.py` は PreToolUse:Bash hook（`hooks/hooks.json` → `hooks/wrap-git-commit-safe.py`）として自動で走るので、本文からは呼ばない。`.env` / `credentials.json` の直接 add・commit と、main/master を名指しした force push は exit 2 で止める。`--no-verify` / `--amend` / `--no-gpg-sign` / `git add -A`・`.` と、main/master 以外の force push（push 先を書かないものと `+feature` のような refspec を含む）には警告を出すだけ（exit 0）。警告は BLOCK の代わりにならないので、commit 引数の bypass は上の scan で判定する。
+- **commit 実行**: 上の検査がすべて通ったら、scan に渡したのと同じ引数で `git commit` を自分で実行する。
 
 ## Gotchas
 
-- **wrap は base の代替ではない**: base を上書きせず、前後フックとして振る舞う。
+- **base は commit 手順を持たない**: `base: run-build-skill` は effect の継承元としての宣言で、wrap-* に base を求める lint のために残している。commit 手順を探しに run-build-skill を開かない。
+- **scan と commit の引数をそろえる**: scan に渡していない引数を commit に足すと、その引数は検査されていない。`-n` は `--no-verify` と同じ意味。`-a` や pathspec を足すと、scan した index ではなく作業ツリーの内容が commit に入る。
 - **L1 階層**: 共通 git 規約 (L0) に依存。プロジェクト固有規約 (L2) はさらに wrap する。
 
 ## Additional Resources
 
-- base: `run-build-skill`
+- base: `run-build-skill`（effect の継承元。commit 手順は持たない）
 - `templates/commit-template.md` — commit message を整形するときに Read
 - 設計書: `06-classification-and-naming.md` (wrap-* prefix), `01a-build-flow.md` Step3

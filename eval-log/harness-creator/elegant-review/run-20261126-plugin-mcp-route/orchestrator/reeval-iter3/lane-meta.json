@@ -1,0 +1,345 @@
+{
+ "lane": "meta",
+ "agent": "elegant-meta-divergent-analyst",
+ "iteration": 3,
+ "paradigms": [
+  {
+   "paradigm_id": 10,
+   "paradigm_name": "meta",
+   "label": "メタ思考",
+   "category": "C-meta",
+   "template": "思考の枠組み自体を疑う。skill 設計の前提を再定義",
+   "detects": [
+    "smell",
+    "inconsistency"
+   ]
+  },
+  {
+   "paradigm_id": 11,
+   "paradigm_name": "abstraction",
+   "label": "抽象化思考",
+   "category": "C-meta",
+   "template": "具体 → 抽象。skill 固有実装を pattern に汎化できるか",
+   "detects": [
+    "smell"
+   ]
+  },
+  {
+   "paradigm_id": 12,
+   "paradigm_name": "double-loop",
+   "label": "ダブル・ループ思考",
+   "category": "C-meta",
+   "template": "学習の学習。前回 review の改善が当該 skill に反映されているか",
+   "detects": [
+    "inconsistency"
+   ]
+  },
+  {
+   "paradigm_id": 13,
+   "paradigm_name": "brainstorming",
+   "label": "ブレインストーミング",
+   "category": "D-divergent",
+   "template": "発散優先。代替案を 5 件以上列挙してから収束",
+   "detects": [
+    "smell"
+   ]
+  },
+  {
+   "paradigm_id": 14,
+   "paradigm_name": "lateral",
+   "label": "水平思考",
+   "category": "D-divergent",
+   "template": "斜めから攻める。一見無関係な分野の解法を移植",
+   "detects": [
+    "smell"
+   ]
+  },
+  {
+   "paradigm_id": 15,
+   "paradigm_name": "paradox",
+   "label": "逆説思考",
+   "category": "D-divergent",
+   "template": "逆を考える。'やらない場合' を検討して必要性を再評価",
+   "detects": [
+    "smell",
+    "omission"
+   ]
+  },
+  {
+   "paradigm_id": 16,
+   "paradigm_name": "analogy",
+   "label": "類推思考",
+   "category": "D-divergent",
+   "template": "他 plugin / 他言語の類似実装と比較し差分理由を問う",
+   "detects": [
+    "inconsistency"
+   ]
+  },
+  {
+   "paradigm_id": 17,
+   "paradigm_name": "if",
+   "label": "if 思考",
+   "category": "D-divergent",
+   "template": "もし X が 10 倍なら？極端ケースで設計を破壊試験",
+   "detects": [
+    "omission"
+   ]
+  },
+  {
+   "paradigm_id": 18,
+   "paradigm_name": "naive",
+   "label": "素人思考",
+   "category": "D-divergent",
+   "template": "初見ユーザーの目線。専門前提抜きで理解できるか",
+   "detects": [
+    "omission",
+    "smell"
+   ]
+  }
+ ],
+ "prior_issues": [
+  {
+   "paradigm_id": 11,
+   "id": "F-0305",
+   "severity": "low",
+   "bucket": "other",
+   "description": "(反復 2: 一部だけ直った) Python の normalize_hooks (validate-mcp-route.py:450) が mcp-route.ts の写しになっている。schema の 1 行の文の pattern が 4 回 (107・119・134・159) 繰り返され、$defs にまとめていない。sh_quote (runtime.py:110) と shQuote (text.ts:24) も同じ規則の 2 つの実装。",
+   "recommended_intervention": "[機械的] (1) hooks.json を解析するのは build-bundles の readHooks だけにする。正規化した hooks を catalog と pack の _plugin-mcp/hooks.json に書き、runtime.py はその形だけを読む (知らない形が来たら exit 1)。validate-mcp-route.py は catalog の hooks を読む。(2) schema に $defs/oneLineText を 1 つ置き、4 か所を $ref にする。(3) GuideExample は catalog.ts の 1 つにまとめ、mcp-route.ts はそれを import する。(4) quote は TS 側で済ませた文字列を runtime.py に渡すか、runtime.py の 1 つにまとめる。",
+   "condition_signal": "smell",
+   "location": {
+    "file": "services/plugin-mcp/runtime/runtime.py",
+    "line": 77,
+    "section": "pack_groups"
+   },
+   "depends_on": [
+    "F-0304"
+   ],
+   "root_cause": "各層が入力を自分で読み直す設計で、正規化した中間の形を 1 か所で作って次へ渡す段を持っていない。"
+  },
+  {
+   "paradigm_id": 11,
+   "id": "F-0304",
+   "condition": "C3",
+   "severity": "critical",
+   "bucket": "variable-abstraction",
+   "description": "(反復 2: 一部だけ直った) catalog.ts:91 (主語は権限、名詞は「展開した dir」) と prep-text.ts:20 (主語は接続、名詞は「置いた pack」) で言い方がずれている。web の 4 画面は正本を使わず手で書いている。format.ts:224 の EXCLUDED_LABELS も REASON・PLUGIN_DIR_REASON とは別に定義されている。",
+   "recommended_intervention": "[機械的] services/plugin-mcp/src/route-table.ts に種類ごとの行 {kind, plugin_level_dir, via の決め方, 本文に入れるか, pack に入れるか, 管理画面の句, 利用者の句, g4 の句, 取り消し後に手元に残るか} を置く。build-bundles の PLUGIN_LEVEL_EXCLUDED・viaOf・VIA_TEXT、format.ts の EXCLUDED_LABELS・VIA_LABELS、runtime-tar の PACK_SKIP_DIRS、local.ts と各画面の取り消しの文は、この表から引く。build は route-table.json を書き出し、validate-mcp-route.py はそれを読む (F-0306)。web からは type と const だけを import する。キットの CSS には触れない。",
+   "condition_signal": "inconsistency",
+   "location": {
+    "file": "services/plugin-mcp/scripts/build-bundles.ts",
+    "line": 633,
+    "section": "VIA_TEXT"
+   },
+   "depends_on": [
+    "F-0301"
+   ],
+   "root_cause": "経路を足すたびに、その経路を使う層 (build・検査・応答・画面・文書) ごとに説明を書き足し、種類と経路の対応そのものを独立したデータとして持たなかった。"
+  },
+  {
+   "paradigm_id": 11,
+   "id": "F-1301",
+   "severity": "low",
+   "bucket": "other",
+   "description": "server.ts:216 は instructions の「要るもの」を `[\"curl\", \"tar\", ...plugin.runtime.needs]` で組み立てている。正本の RUNTIME_BASE_NEEDS (prep-text.ts:41 = curl・tar・「sha256sum か shasum」) を使わないので、MCP の instructions にだけ sha256 の command が出ない。prepare_runtime の応答 (local.ts:362) と web の画面 (local-runtime.tsx:83) には出るので、3 つの面のうち 1 つだけ要るものが違う。",
+   "recommended_intervention": "server.ts で RUNTIME_BASE_NEEDS を import し、`[...RUNTIME_BASE_NEEDS, ...plugin.runtime.needs]` にする。server.test.ts に、instructions と composeRuntime が同じ一覧を出すことを確かめる試験を足す。",
+   "condition_signal": "inconsistency",
+   "location": {
+    "file": "services/plugin-mcp/src/mcp/server.ts",
+    "line": 216
+   },
+   "depends_on": [],
+   "root_cause": "正本の定数を作った後も、それより前からある使い手の literal を置き換えていなかった。",
+   "condition": "C3"
+  },
+  {
+   "paradigm_id": 11,
+   "id": "F-1302",
+   "severity": "low",
+   "bucket": "other",
+   "description": "runtime.py の CODEX_TRUST_NOTE (79-82) は PREP_TEXT.codexHooks (prep-text.ts:32-33) の後ろ半分の写し、SKIPPED_NOTE (832-835) は PREP_TEXT.setupSkipped (prep-text.ts:22-24) の写し。SKIPPED_NOTE には「skippedScripts の script は」の句が足されており、すでに文が違う。runtime.py:544 の Claude Code の文も PREP_TEXT.claudeHooks と読点が違う。この写しの parity を確かめる試験は、grep した範囲では見当たらない。",
+   "recommended_intervention": "PREP_TEXT を build で pack の manifest (m) に入れ、runtime.py はそこから読む。それが難しければ、test_runtime.py で prep-text.ts の値と runtime.py の定数を照合する (skippedScripts の句のように意図した違いは、表で明示する)。",
+   "condition_signal": "smell",
+   "location": {
+    "file": "services/plugin-mcp/runtime/runtime.py",
+    "line": 832
+   },
+   "depends_on": [],
+   "root_cause": "TS の正本を Python から import できず、手写し以外の受け渡しの経路 (manifest に入れる) を用意していない。"
+  },
+  {
+   "paradigm_id": 12,
+   "id": "F-0308",
+   "condition": "C2",
+   "severity": "high",
+   "bucket": "governance-log",
+   "description": "(反復 2: 一部だけ直った) post_review が「まだ済んでいない」のまま。rollback にも、services/plugin-mcp の 85 ファイルが未追跡で自動の巻き戻しはできないと書いてある。impact_report は解けない参照の件数に触れていない。",
+   "recommended_intervention": "[判断要] post_review を実施し、その結果を新しい行として追記する。そのとき、target_path と target_sha256 を実際に変わった services/plugin-mcp の files まで広げるか、services/plugin-mcp の変更を別の proposal として記録するかを決める。rollback_plan は「target_path の全件を git checkout で戻す」にそろえる。",
+   "condition_signal": "omission",
+   "location": {
+    "file": ".claude/changelog/governance-log.jsonl",
+    "line": 58,
+    "section": "PROP-2026-11-26-PLUGIN-MCP-GUIDE-P2"
+   },
+   "depends_on": [],
+   "root_cause": "前の proposal の target_path を写して追記し、今回の変更の範囲から target_path を作り直さなかった。"
+  },
+  {
+   "paradigm_id": 12,
+   "id": "F-0306",
+   "condition": "C4",
+   "severity": "high",
+   "bucket": "hook-ci",
+   "description": "(反復 2: 変わっていない) TS の書き方を変えるだけ (定数の名前や並び) で Python の試験が落ちる依存が残る。字面を読むのをやめ、共有の data file か build の出力を照合する形に移す必要がある。",
+   "recommended_intervention": "[判断要] build-bundles が build/bundles/route-rules.json (REASON_MAX・SKILL_ID_RE・除外の集合・PLUGIN_BUNDLE など) と coverage.json を書き出し、validate-mcp-route.py と試験はその JSON だけを読む形に変える。services/plugin-mcp が無い repo では、schema による形の検査だけを残す。2 言語を独立させる価値を認めて今の方式を残す場合でも、TS のソースの字面ではなく build の出力を読むようには変える。",
+   "condition_signal": "dependency_break",
+   "location": {
+    "file": "plugins/harness-creator/tests/test_validate_mcp_route.py",
+    "line": 110,
+    "section": "TS の定数の読み取り"
+   },
+   "depends_on": [
+    "F-0301"
+   ],
+   "root_cause": "「検査は build から独立に同じ規則を持つべき」という前提を問い直さなかったため、独立のための写しを保とうとして相手のソースを読むことになった。"
+  },
+  {
+   "paradigm_id": 13,
+   "id": "F-0309",
+   "condition": "C2",
+   "severity": "high",
+   "bucket": "hook-ci",
+   "description": "(反復 2: 一部だけ直った) WARN だけなので、件数が増えても build と CI は止まらない。CL-4e の WARN の一覧 (run-skill-create SKILL.md:174) にも、governance-log の impact_report にも件数が載らない。routes.json (生成された日時は未確認) の 79 件には、本物の欠け (references/goal-seek-paradigm.md を 3 つの skill が参照) と誤検出 (prompts/R1-R3、lib/config_auth.load_party_a) が区別されずに混ざっている。validate-mcp-route.py は extractPathRefs と unresolvedRefs を写していないと明記しており、Python 側では照合しない。",
+   "recommended_intervention": "[機械的] build-bundles で、各 skill の本文から path らしい字句 (backtick の中の相対 path と、${CLAUDE_PLUGIN_ROOT}/・${CLAUDE_SKILL_DIR}/ で始まるもの) を抜き出し、resolveRef → pack の entries → excluded の順で解決する。どれでも解けない参照は build/bundles/unresolved-refs.json と g4-excluded.md に出す。22 plugins の本文は変えないので、初めは WARN にして件数を governance-log の impact_report に載せ、前の build より増えたら fail にする。",
+   "condition_signal": "omission",
+   "location": {
+    "file": "services/plugin-mcp/scripts/build-bundles.ts",
+    "line": 435,
+    "section": "resolveRef"
+   },
+   "depends_on": [
+    "F-0302"
+   ],
+   "root_cause": "網羅を供給側 (どの file を配るか) だけで定義し、需要側 (本文が何を必要とするか) を測っていない。"
+  },
+  {
+   "paradigm_id": 14,
+   "id": "F-0311",
+   "severity": "low",
+   "bucket": "other",
+   "description": "(反復 2: 一部だけ直った) 応答の型 (Viewer・MyProfile・EmailChangeRequest・AccountSession・Connection など) は手で写したまま。MAX_BULK と MAX_AUDIT_DELETE に parity の試験があるかは未確認。",
+   "recommended_intervention": "[判断要] 応答の型と上限の定数を、依存を持たない type と const だけの file (例: services/plugin-mcp/src/shared/contract.ts) に置き、Worker と web の両方が import する。web が Worker の実装を bundle に取り込まないことは、tsconfig.web.json で読める範囲をその file に限って保つ。",
+   "condition_signal": "smell",
+   "location": {
+    "file": "services/plugin-mcp/web/api.ts",
+    "line": 180,
+    "section": "MyPluginDetail"
+   },
+   "depends_on": [],
+   "root_cause": "web と Worker の bundle を分ける方針を、「型も共有しない」ところまで広げた。"
+  },
+  {
+   "paradigm_id": 14,
+   "id": "F-0310",
+   "condition": "C2",
+   "severity": "high",
+   "bucket": "hook-ci",
+   "description": "(反復 2: 利用者の判断が要る) 利用者に届く範囲を固める lock は無い。CHANGELOG は、承認するのは contract の値だけと明記している。届く範囲そのものを承認の対象にするかは方針の判断で、コードだけでは決まらない。",
+   "recommended_intervention": "[判断要] plugin ごとの小さな lock を build が作って commit する。22 plugins の本文は変えないので、置き場所は services/plugin-mcp/route-lock/<slug>.json とする。CI では、build し直した lock と commit 済みの lock が同じであることを確かめる。lock の中身は coverage (F-0302) の要約 (分類ごとの path の一覧と pack の sha256) で、diff には届く範囲の増減だけが出る。",
+   "condition_signal": "omission",
+   "location": {
+    "file": "plugins/harness-creator/CHANGELOG.md",
+    "line": 16,
+    "section": "Gate 2.5 と CL-4e"
+   },
+   "depends_on": [
+    "F-0302",
+    "F-0303"
+   ],
+   "root_cause": "生成物をすべて gitignore にし、生成物のうち人が承認すべき部分と、作り直せる部分を分けなかった。"
+  },
+  {
+   "paradigm_id": 14,
+   "id": "F-1304",
+   "severity": "low",
+   "bucket": "other",
+   "description": "散文の文書が正本を指しながら、同じ事実を言い換えて写している。(1) 取り消した後に残るもの: ref-pkg-contract SKILL.md:163-165、services/plugin-mcp/README.md:148-150、run-skill-create SKILL.md:129・174、gate-templates.md:30、schema:149。(2) 役割の宣言の同じ文: 5 か所。(3) services/plugin-mcp/README.md:9-16 も hook の書き先を言い換えて写す。すでに 1 か所がずれている (SKILL.md:133 に CLAUDE_SKILL_DIR が無い)。",
+   "recommended_intervention": "事実の正本を ref-pkg-contract SKILL.md の「MCP の経路」1 か所にする。ほかの文書は、その節への link と「何を確かめるときに読むか」だけにする。残す写しがあれば、正本の字面を含むかを試験で照合する (local-runtime-text.test.ts と同じ方式)。",
+   "condition_signal": "smell",
+   "location": {
+    "file": "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md",
+    "line": 163
+   },
+   "depends_on": [
+    "F-0304"
+   ],
+   "root_cause": "文書を読み手ごとに完結させようとして、正本を指すだけでなく事実まで複写している。"
+  },
+  {
+   "paradigm_id": 15,
+   "id": "F-1303",
+   "severity": "medium",
+   "bucket": "other",
+   "description": "手元の準備の同意は、LLM に向けた文の上にしか無い (local.ts:397・415・431・448、runtime.py:886・899・913)。runtime.py の hooks install (536-542)、agents install、setup run は、print で中身を見せたかを確かめずに書き込む。Bash の許可の確認に出るのは command の名前だけで、入る hook の中身は見えない。Bash を自動で許す利用者では、hook と agent が中身を見せられないまま入る。Codex には trust の gate があるが、Claude Code に同じ gate があるかは未確認 (runtime.py:544)。",
+   "recommended_intervention": "print が、入れる内容の digest (sha256 の先頭 12 文字など) を出すようにする。install と run は --confirm <digest> を要求し、一致しなければ何も書かずに終わる (exit は非 0)。案内の文 (local.ts の各段) は「print を見せ、利用者が同意したら、その digest を付けて install」に直す。test_runtime.py に、digest が無いか違うときに何も書かない試験を足す。",
+   "condition_signal": "omission",
+   "location": {
+    "file": "services/plugin-mcp/runtime/runtime.py",
+    "line": 536
+   },
+   "depends_on": [],
+   "root_cause": "同意を、LLM が守る文の規範として置いた。機械が確かめる状態 (見た内容と入れる内容の一致) にしていない。",
+   "condition": "C2"
+  },
+  {
+   "paradigm_id": 17,
+   "id": "F-1306",
+   "severity": "low",
+   "bucket": "other",
+   "description": "index.css で、後の節が前の宣言を上書きしており、前の宣言は効いていない。.plugin-detail-title の font-size (285) は 491 が、445・446 の color は 487-489 が上書きする。アカウントの節 (419-434) は guide の規則の間に挟まっており、guide の規則が 2 か所に分かれる。前の宣言を直しても画面が変わらないので、直す人が迷う。163-168 の padding を 517 で詰めるのは注記のある意図した重ねで、これには当たらない。",
+   "recommended_intervention": "効かない宣言 (285 の font-size、445・446 の color) を消すか、後の値に寄せて 1 か所にする。アカウントの節を guide の規則の外 (画面ごとの節の並び) に移す。",
+   "condition_signal": "smell",
+   "location": {
+    "file": "services/plugin-mcp/web/index.css",
+    "line": 285
+   },
+   "depends_on": [],
+   "root_cause": "直すたびに、前の宣言を探さずに後ろへ規則を足してきた。"
+  },
+  {
+   "paradigm_id": 18,
+   "id": "F-0319",
+   "severity": "low",
+   "bucket": "other",
+   "description": "(反復 2: 一部だけ直った) member にも「Plugin MCP 管理」という見出しが出る。管理の権限を持たない利用者に「管理」の語を見せたまま。",
+   "recommended_intervention": "[機械的] ヘッダーを、左からナビの開閉 (F-0318)、サービス名 (member は「Plugin MCP」、admin は「Plugin MCP 管理」)、アカウントのメニュー (F-0317) の順にそろえる。メールアドレスと役割はメニューのボタンの中に入れる。狭い画面ではボタンに「アカウント」の語だけを出し、開けばメールが見えるようにする。ログアウトはメニューの中へ移す。index.css:66 の注記は数を書かず、「管理者のタブは名前の合計が 390px の幅に並びきらない」に直す。",
+   "condition_signal": "smell",
+   "location": {
+    "file": "services/plugin-mcp/web/App.tsx",
+    "line": 124,
+    "section": "app-header"
+   },
+   "depends_on": [
+    "F-0317",
+    "F-0318"
+   ],
+   "root_cause": "ヘッダーに物を足すたびに横に並べ、header と nav の役割の分担を決めていない。"
+  },
+  {
+   "paradigm_id": 18,
+   "id": "F-1305",
+   "severity": "low",
+   "bucket": "other",
+   "description": "同じ画面をナビでは「アカウント」(logic.ts:37)、題とメニューでは「アカウントの設定」(Account.tsx:33、App.tsx の AccountMenu) と呼んでいる。アカウントの設定は 6 節 (Account.tsx:38・43・61・68・83・95) の長い 1 ページで、目次が無い。見出しの id はどこからも link されておらず、使われていない。",
+   "recommended_intervention": "ACCOUNT_NAV の label を「アカウントの設定」に揃える (または題を「アカウント」に揃える)。ページの先頭に、見出しの id へ飛ぶ目次 (6 項目) を置く。狭い画面では目次を折りたためるようにする。",
+   "condition_signal": "smell",
+   "location": {
+    "file": "services/plugin-mcp/web/logic.ts",
+    "line": 37
+   },
+   "depends_on": [],
+   "root_cause": "nav の定義 (logic.ts) と画面の題 (Account.tsx) を別々に書いた。名前の正本を 1 つにしていない。"
+  }
+ ],
+ "new_issue_id_from": "F-2301",
+ "new_issue_id_to": "F-2399"
+}

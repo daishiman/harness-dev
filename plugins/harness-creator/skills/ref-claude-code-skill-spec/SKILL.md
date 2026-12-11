@@ -16,6 +16,9 @@ source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
 responsibility_refs: [prompts/R1-search-summarize.md]
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-claude-code-skill-spec
@@ -23,12 +26,12 @@ responsibility_refs: [prompts/R1-search-summarize.md]
 ## Purpose & Output Contract
 
 Claude Code Skills の仕様サマリ。
-公式仕様と {{PROJECT_ROOT}} ローカル規約を区別し、frontmatter・ライフサイクル・Subagent/hook 連携の判断材料を圧縮する。
+公式仕様とローカル規約を区別し、frontmatter・ライフサイクル・Subagent/hook 連携の判断材料を圧縮する。
 
 ## Key Rules
 
-1. **公式とローカル規約を区別**: 公式上は `description` 推奨中心。{{PROJECT_ROOT}} 出荷基準では `name`, `description` を必須として lint する。
-2. **`disable-model-invocation: true`** で自動発動を抑止（ref系）。
+1. **公式とローカル規約を区別**: 公式上は `description` 推奨中心。ローカルの出荷基準（`validate-frontmatter.py`）では `name`, `description` を必須として lint する。
+2. **`disable-model-invocation: true`** で自動発動を抑止する。新しい ref の既定値 (本 plugin の ref 12 本は false で、自動ロードを許している)。Codex はこの key を読まないので、同じ skill dir の `<skill>/agents/openai.yaml` に `policy.allow_implicit_invocation: false` (値は引用しない) を置いて揃える。`$skill` の明示呼び出しは残る。
 3. **`user-invocable: false`** でユーザー直接呼出抑止（assign系）。
 4. **`allowed-tools`** は最小権限。`Bash(python3 *)` のように glob 制限可能。
 5. **`context: fork`** で 新規 context（evaluator用、09章）。
@@ -41,7 +44,7 @@ Claude Code Skills の仕様サマリ。
 |---|---|---|
 | name | local required | ディレクトリ名と一致 |
 | description | official recommended / local required | 発動条件 exactly 2 trigger |
-| disable-model-invocation | official | 自動発動抑止 |
+| disable-model-invocation | official (Claude Code) | 自動発動抑止。Codex は `<skill>/agents/openai.yaml` の `policy.allow_implicit_invocation` |
 | user-invocable | official | ユーザー直接呼出抑止 |
 | allowed-tools | official | tool 承認省略 |
 | argument-hint / arguments | official | run系の引数 |
@@ -71,6 +74,7 @@ Claude Code Skills の仕様サマリ。
 - **`context: fork` を付け忘れると evaluator が本体contextを汚染**（Goodhart）。
 - **`allowed-tools` で `Bash(*)` は危険**: 必ず glob 制限。
 - **trigger は exactly 2**: 03章 hard rule。1個は鍵不足、3個以上は description 肥大化。
+- **subagent の `tools` と `model` は Codex の custom agent に写せない**: sandbox と承認は親を継ぐ。Codex 用は `plugins/harness-creator/scripts/sync-codex-agents.py` で `.codex/agents/<name>.toml` を作り、制限は developer_instructions の文で伝える。
 
 ## Additional Resources
 

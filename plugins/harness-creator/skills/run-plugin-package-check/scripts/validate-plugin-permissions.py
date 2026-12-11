@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# name: validate-plugin-permissions
+# purpose: plugin.json の permissions ブロックを PKG-013a〜d (tool / filesystem / network / MCP) の範囲で検査し、全許可のワイルドカードや絶対 path を検出する。
+# inputs:
+#   - argv: --plugin <name> [--check 013a,013b,013c,013d] [--plugin-dir <dir>]
+#   - env: CLAUDE_PROJECT_DIR (repo root の解決に使う)
+# outputs:
+#   - stdout: 検査結果の JSON
+#   - exit: 0=違反なし / 1=違反あり / 2=usage error
+# requires-python: ">=3.9"
+# dependencies: []
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# ///
 """PKG-013a〜d: permission scope 検証。
 
 013a: tool permissions（Bash 等）が plugin スコープ宣言内

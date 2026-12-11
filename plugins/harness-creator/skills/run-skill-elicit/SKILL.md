@@ -1,6 +1,6 @@
 ---
 name: run-skill-elicit
-description: Skill要望をbrief.jsonに固めたいとき、対話形式でrequirementsを収集したいときに使う。
+description: 対話形式でrequirementsを収集するとき、Skill要望をbrief.jsonに固めたいときに使う。
 disable-model-invocation: false
 user-invocable: true
 argument-hint: "[topic?]"
@@ -11,9 +11,11 @@ allowed-tools:
   - Bash(python3 *)
   - Bash(mkdir *)
 kind: run
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: local-artifact
 goal_seek:
+  max_loops: 5
   engine: inline
   fork: inline
 owner: team-platform
@@ -139,8 +141,8 @@ build へ渡る brief の品質が後工程全体の質を決める。曖昧さ�
 
 正本 `../run-build-skill/references/goal-seek-paradigm.md` の 6 ステップ (現状評価→手順生成→実行→検証→Anchor Step→反復/差し戻し) に従う。本スキル固有の差分:
 
-- **未達評価の単位は brief フィールド**: チェックリスト未充足フィールドを、下記「局面カタログ」を参考に 1 問ずつ (連打禁止) 埋める。スキーマ違反 (必須欠落) があれば再質問。
-- **仮想ヒアリング**: 既出回答から導出できる値は質問せず AI が埋め、不足のみ open_questions へ。設計用語 (prefix/hierarchy_level/boundary) は直接質問せず brief 確認画面でのみ開示。
+- **未達評価の単位は brief フィールド**: チェックリスト未充足フィールドを、下記「局面カタログ」を参考に 1 問ずつ埋める。スキーマ違反 (必須欠落) があれば再質問。
+- **仮想ヒアリング**: 既出回答から導出できる値は質問せず AI が埋め、不足のみ open_questions へ。
 - **handoff**: 完成 brief を `run-build-skill` / `run-skill-create` の入力へ引き渡す。
 - 出力先: `mkdir -p eval-log` 後 `eval-log/skill-brief.json` を Write。
 - **重複回避**: 汎用タスク用 `run-goal-elicit` / `goal-spec.json` は呼ばない。本スキルの checklist は brief 内文字列配列に直接埋め込む。
@@ -191,7 +193,7 @@ Q2/Q3 の組み合わせから prefix を推定する。ユーザーには結果
 4. **Q3=(b) 軽い書き込み かつ Q2=(c) Claude自動 かつ「親Skillから呼ばれる」** → `assign-*-generator`
 5. **Q3=(b) 軽い書き込み かつ「採点・検証が主目的」（write 不要）** → `assign-*-evaluator`
 6. **Q3=(c) 強い書き込み かつ「既存Skillに preset を被せる」** → `wrap-`（base_skill を追問）
-7. **Q3=(c) 強い書き込み かつ「別 agent / 別 context へ委譲」** → `delegate-`（delegate_agent を追問）
+7. **Q3=(c) 強い書き込み かつ Q2=(a)/(b) かつ「別 agent / 別 context へ委譲」** → `delegate-`（delegate_agent を追問。Q2=(c) で親Skillから呼ばれるなら `assign-*-delegate`）
 8. **Q3=(c) 強い書き込み かつ上記以外** → `run-`（user-invocable workflow）
 
 推定結果が複数候補に該当する場合は open_questions に積み、prefix 判定ウィザードで確定する。
@@ -202,26 +204,30 @@ Q2/Q3 の組み合わせから prefix を推定する。ユーザーには結果
 
 1. 「このSkillは**知識参照のみ**ですか? (Read-only、副作用なし)」
    - Yes → `prefix=ref` 確定 → role_suffix 判定へ
-2. 「**既存Skillの preset / 派生**として被せたいですか?」
+2. 「**いまある skill に決まった設定を足して**使う形ですか?」
    - Yes → `prefix=wrap` → `base_skill` を質問
-3. 「**外部LLM / 別agent への委譲**が主目的ですか?」
-   - Yes → `prefix=delegate` → `delegate_agent` を質問
-4. 「**親Skillから呼ばれる内部worker** (forked context、artifact生成/採点/lint等) ですか?」
+3. 「**別の skill から呼ばれて裏で働く部品** (成果物を作る・採点する・検査する・外部へ渡す など) ですか?」
    - Yes → `prefix=assign`
+4. 「利用者が直接呼んで、仕事を**外部の LLM や別の agent へ渡す**ことが主な目的ですか?」
+   - Yes → `prefix=delegate` → `delegate_agent` を質問
 5. 上記いずれも No → `prefix=run` (user-invocable workflow) 確定
 
 #### role_suffix 判定 (assign-*の場合のみ)
 
-prefix=assign の場合のみ:
-「内部役割は何ですか? `generator/evaluator/contributor/delegate` から選択してください」
-→ `role_suffix` を確定。
+prefix=assign の場合のみ「この部品は、主に何をしますか?」と聞き、答えを skill 側で `role_suffix` に写す:
+- (a) 成果物を作る → `generator`
+- (b) できた成果物を評価する → `evaluator`
+- (c) いくつかの視点で見るうちの 1 つの視点を受け持つ → `contributor`
+- (d) 仕事を外部の LLM や別の agent へ渡す → `delegate`
 prefix=run の場合は原則 `role_suffix=null` とし、生成者・評価者・委譲者を分けたい場合は `assign-*` または `delegate-*` へ責務分割する。
 
 #### hierarchy_level 判定
 
-「このSkillは **L0 (共通基準) / L1 (技術・ドメイン特化) / L2 (案件固有)** のどれですか?」
-- L2 を選んだ場合: 「参照する L0/L1 の rubric Skill 名を列挙してください」→ `rubric_refs` 確定。
-- L2 で rubric_refs が空のままなら open_questions に積む。
+「この skill は、どの範囲で使いますか?」と聞き、答えを skill 側で `hierarchy_level` に写す:
+- (a) どの案件でも共通に使う → `L0`
+- (b) 特定の技術や業務分野で使う → `L1`
+- (c) この案件だけで使う → `L2`
+- (c) を選んだ場合: 「土台にしたい共通の基準や分野の基準 (いまある採点基準の skill) があれば、名前を教えてください」→ 答えを `rubric_refs` に写す。空のままなら open_questions に積む。
 
 #### trigger 抽出
 

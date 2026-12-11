@@ -87,6 +87,9 @@
 ### 4.3 セキュリティ
 - 特になし (trace は内部メタデータ)
 
+### 4.4 反復上限
+- 最終記入の検査と修正の反復は最大 3 回 (run-build-skill-subagent の lint 自己修正上限 3 回と同じ値)。3 回で未充足なら exit 1 で返し、未充足の項目を出力に書く。
+
 ## Layer 5: エージェント層 (実行主体定義)
 
 ### 5.1 担当 agent
@@ -95,7 +98,7 @@
 ### 5.2 ゴール定義
 - **目的**: skill-build-trace.json を doc_coverage 必須スラッグ被覆 + 再現性ゲート (lint/evaluator/elegant_review/governance) で機械検証可能な状態にする
 - **背景**: 黙示の skip や未記入は監査不能と false-pass を生むため、必須章スラッグ被覆と validate-build-trace.py 通過を必須化する
-- **達成ゴール**: schema 準拠 trace が成立し validate-build-trace.py exit 0、再実行で sha256 一致する状態
+- **達成ゴール**: schema 準拠 trace が成立し validate-build-trace.py exit 0 (形式の検査)、trace が brief と scaffold の値だけから決まる (実行時刻・乱数・環境依存のパスを書いていない) 状態
 
 ### 5.3 完了チェックリスト (停止条件)
 - [ ] reproducibility_gates (lint/evaluator/elegant_review/governance) に PASS か N/A が必ず入る。通っていないゲートは PASS にせず止める (4条件 C1-C4 は four_conditions 側)
@@ -104,13 +107,13 @@
 - [ ] variable_contract に変数化具体値の source_trace あり
 - [ ] (loop 実行系のみ) SKILL.md frontmatter と trace の feedback_contract.criteria に inner/outer 各1件以上 (id/loop_scope/text/verify_by 充足)、ref/assign は skip_reason
 - [ ] validate-build-trace.py exit 0 (初回記入は Step 4 の実行結果、最終記入は本 R4 の実行結果で確かめる)
-- [ ] 同 brief + 同 scaffold で trace JSON sha256 一致
+- [ ] trace は brief と scaffold の値だけから決まり、実行時刻・乱数・環境依存のパスを書いていない
 
 ### 5.4 実行方式 (動的手順生成ループ)
 1. 未充足チェックリスト項目を特定 (どの章 / ゲートが欠けているか)
 2. 解消手順を立案 (schema 初期化 / 章記入 / source_trace 記録 / 検証実行 のいずれか)
 3. 実行し trace.json を更新
-4. 初回記入は schema と本チェックリストで点検して Step 4 へ渡す (Step 4 の validate-build-trace.py が exit 1 なら、その findings を受けて 1 へ戻る)。最終記入は validate-build-trace.py で検査し、全項目充足まで反復
+4. 初回記入は schema と本チェックリストで点検して Step 4 へ渡す (Step 4 の validate-build-trace.py が exit 1 なら、その findings を受けて 1 へ戻る)。最終記入は validate-build-trace.py で検査し、全項目充足まで反復 (上限は 4.4 の 3 回)
 5. 上限到達時は exit 1 (検証スクリプト未実行のまま pass 宣言禁止)
 
 ## Layer 6: オーケストレーション層

@@ -2198,6 +2198,25 @@ def test_boot_main_forwards_validated_explicit_cli(monkeypatch, tmp_path, boot_t
     assert calls[0][0][4:6] == ("model-1", "u-1")
 
 
+def test_boot_workdir_allocates_fresh_scratch_inside_trial(monkeypatch, tmp_path, boot_test_cli):
+    calls = []
+    repo = tmp_path / "repo"
+    workdir = repo / "eval-log" / "trial"
+    workdir.mkdir(parents=True)
+    monkeypatch.setattr(boot_mod, "_load_sibling", lambda _name: backend_mod)
+    monkeypatch.setattr(backend_mod, "require_tmux", lambda: None)
+    monkeypatch.setattr(boot_mod, "boot", lambda *args, **kwargs: calls.append(kwargs) or 0)
+    base = ["lt-x", str(repo), "--run-id", "x", "--claude-executable", str(boot_test_cli)]
+    assert boot_mod.main([*base, "--workdir", "eval-log/trial"]) == 0
+    assert boot_mod.main([*base, "--workdir", str(workdir)]) == 0
+    assert boot_mod.main([*base, "--workdir", str(tmp_path)]) == 2
+    (repo / "plugins").mkdir()
+    assert boot_mod.main([*base, "--workdir", "plugins"]) == 2
+    scratches = {Path(call["scratch_dir"]) for call in calls}
+    assert len(scratches) == 2
+    assert all(path.is_dir() and path.parent == workdir.resolve() for path in scratches)
+
+
 def test_boot_explicit_cli_symlink_pins_resolved_file(tmp_path):
     link = tmp_path / "selected-cli"
     link.symlink_to(sys.executable)
@@ -2290,6 +2309,10 @@ def test_boot_qualified_target_pins_cwd_plugin_dir(tmp_path):
     argv = boot_mod.build_claude_argv("u-1", "", resolved)
     assert argv[-2:] == ("--plugin-dir", str(plugin_dir.resolve()))
     assert argv[argv.index("--setting-sources") + 1] == "local"
+    assert "--strict-mcp-config" in argv
+    assert json.loads(argv[argv.index("--mcp-config") + 1]) == {"mcpServers": {}}
+    deny = json.loads(argv[argv.index("--settings") + 1])["permissions"]["deny"]
+    assert {"SendFeedback", "RemoteTrigger", "mcp__*", "WebFetch"} <= set(deny)
     assert boot_mod.resolve_target_plugin_dir(str(tmp_path), "plain-skill") is None
     assert "--plugin-dir" not in boot_mod.build_claude_argv("u-1", "")
 
@@ -2556,7 +2579,8 @@ def test_boot_ready_line_contract(monkeypatch, capsys):
     fb = FakeBootBackend(["Type /help for shortcuts\n❯ "], ["2.1.173"])
     explicit_ledger = "/tmp/fixture/eval-log/system-spec-harness/audit-fork-ledger.jsonl"
     rc = boot_mod.boot(fb, "lt-x", "x", "/tmp", "claude-opus-4-8", "u-1",
-                       timeout=5, grace=1, audit_fork_ledger=explicit_ledger)
+                       timeout=5, grace=1, audit_fork_ledger=explicit_ledger,
+                       scratch_dir="/tmp/run/tmp-unique")
     assert rc == 0
     out = capsys.readouterr().out
     # SESSION_ID: は行末固定 (parse 互換) / MODEL: は requested の echo
@@ -2567,6 +2591,7 @@ def test_boot_ready_line_contract(monkeypatch, capsys):
     assert "--setting-sources local" in fb.sent
     assert fb.argv == boot_mod.build_claude_argv("u-1", "claude-opus-4-8")
     assert fb.environment_overrides["SYSTEM_SPEC_AUDIT_FORK_LEDGER"] == explicit_ledger
+    assert all(fb.environment_overrides[key] == "/tmp/run/tmp-unique" for key in ("TMPDIR", "TEMP", "TMP"))
     assert fb.run_id == "x"
     assert f"OWNER_PID:{fb.owner_pid}" in out
     assert fb.send_calls == 0  # 対話 shell への send-line を経由しない
@@ -2608,6 +2633,7 @@ def test_boot_accepts_native_warning_with_real_wrapped_body(monkeypatch):
         "  By proceeding, you accept all responsibility for actions taken while running in Bypass Permissions mode.\n\n"
         "  https://code.claude.com/docs/en/security\n\n  ❯ No, exit",
     )
+    gate = gate.replace("Enter to confirm · Esc to cancel", "enter to confirm · esc to cancel")
     selected = gate.replace("❯ No, exit", "  No, exit").replace("  Yes, I accept", "❯ Yes, I accept")
     fb = FakeBootBackend([gate, selected, "❯\u00a0Try something"], ["claude"])
     assert boot_mod.boot(fb, "lt-x", "x", "/tmp", "", "u-1", 2, 0) == 0

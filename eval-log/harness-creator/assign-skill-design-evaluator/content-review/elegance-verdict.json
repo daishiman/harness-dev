@@ -2,7 +2,9 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "assign-skill-design-evaluator",
-    "skill_md_sha256": "6eb1b7a5bc8e6679667607c72c916a4e5b238242bddab4bbc10334abc4d77093"
+    "skill_md_sha256": "89c658183e92e404f41694708765234b7df41a7e5ef247c5f34b1daa03015928",
+    "reviewed_skill_md_sha256": "89c658183e92e404f41694708765234b7df41a7e5ef247c5f34b1daa03015928",
+    "skill_dir_digest": "ff7db1a79b97823730b6530579ec4a7960f61ddf65041c6b535d2f7bdd9a9e38"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
@@ -10,29 +12,35 @@
     "contradiction": 0,
     "omission": 0,
     "inconsistency": 0,
-    "dependency_break": 1,
-    "smell": 1
+    "dependency_break": 0,
+    "smell": 3
   },
-  "reviewer": "install-portability focused combined content review (incremental profile, independent evaluator context)",
-  "reviewed_at": "2026-10-04T22:32:19Z",
+  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+  "reviewed_at": "2026-12-11T03:15:22Z",
   "iterations": 1,
-  "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": ["C1", "C2", "C3", "C4"],
     "positive_feedback": [
-      "兄弟 plugin への親ディレクトリ起点の参照 (`../../../skill-governance-automation/scripts/compose-rubrics.py`) を、plugin 同梱の `../../scripts/compose-rubrics.py` へ置き換えた。参照先 plugins/harness-creator/scripts/compose-rubrics.py は実在し、skill-governance-automation の正本と byte 一致 (sha256 2ca6fb18...) で、scripts/lint-vendored-ssot.py の L83-84 が一致を検査対象に入れている。install 先 (<cache>/<marketplace>/<plugin>/<version>/) でも自 plugin 内で閉じて解決できる。",
-      "render-findings-score.py の compose_rubrics() は `Path(__file__).resolve().parents[3] / \"scripts\" / \"compose-rubrics.py\"` を使う。scripts -> skill -> skills -> plugin root の 3 段で harness-creator/scripts を指し、段数は正しい。cwd 起点の fallback を削除したため、作業ディレクトリや兄弟 plugin の有無に結果が依存しなくなった。refs は絶対パスで渡るので compose-rubrics 側の `ref-` 解決にも影響しない。",
-      "frontmatter script_refs と Key Rules 2 の記述 (plugin 同梱の compose-rubrics.py に委譲) が一致しており、文書層と実装層の食い違いが無い。"
+      "一度の採点で終える原則と、唯一の例外 (CONST_002 の再採点 1 回) が、SKILL.md「ゴールシーク実行」と prompts/R1-evaluate.md の 2.3・5.5・Layer 4・Layer 6 に同じ条件で書かれている。前回あった「ループを回す/回さない」の食い違いは残っていない。",
+      "直して呼び直す周回の上限を evaluator 側で決めず、references/evaluator-contract.md が run-build-skill SKILL.md の「ゴールシーク実行」(draft 1 周・release 最大 3 周) に委ねている。委ね先の記述と数値が一致している。",
+      "rubric_verdict を schemas/evaluator-output.schema.json に任意キーとして足し、evaluator-contract.md の説明、render-findings-score.py の出力、test の schema 検査が同じ形を指している。",
+      "R1-evaluate.md 5.6 で重複していた CONST の番号が CONST_004 に振り直され、2.3 の CONST 一覧と参照が 1 対 1 に戻った。"
     ],
     "negative_feedback": [
-      "low (smell): Key Rules 2 の括弧書きで、repo 直下の `scripts/lint-vendored-ssot.py` (plugin には同梱されない repo の lint) を、plugin 同梱の `scripts/compose-rubrics.py` と同じ相対表記で並べている。install 先にも lint が存在するように読めるため、『repo の scripts/lint-vendored-ssot.py』のように所在を書き分けるとよい。",
-      "low (dependency_break, 今回の差分外): 採点フローの L131 `python3 plugins/skill-governance-automation/scripts/write-eval-log.py` と L114 の UPSTREAM 既定値 `plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json` は cwd 起点の repo パスのままで、install 先の利用者 project では解決しない。L134 により書き込み失敗は非 0 exit で止まるので偽の PASS にはならない。判定対象外として記録のみ。"
+      "[low / smell] CONST_002 の発動条件「肯定所見だけが並ぶ」「明示的 no-issue 宣言」が、出力のどのキーに当たるか決まっていない (SKILL.md:64、prompts/R1-evaluate.md:44,66,91)。schemas/evaluator-output.schema.json は additionalProperties:false で no-issue 宣言の置き場所が無く、findings は違反だけを並べる。また score・passed は render-findings-score.py の決定論出力なので、採点し直しても同じ結果になる。直し方の案: 条件を出力キーで書く (例: findings が空なのに pending_human を判定せずに passed=true とした) か、決定論採点の部分には CONST_002 を当てないと 1 文足す。",
+      "[low / smell] 失敗時に「findings に \"evaluation_inconclusive\" を残す」(prompts/R1-evaluate.md:99,119) が、findings の要素の形 (id/severity/area/message を必須とする object) と合わない。文字列のまま入れると schema 違反になる。直し方の案: id を evaluation_inconclusive とする finding object の例を書くか、unscored の high と同じく blocking_reason に寄せる。",
+      "[low / smell] 「Purpose & Output Contract」の出力キーの列挙 (SKILL.md:51) に、任意キーの rubric_verdict・blocking_reason と、content-review で rubric-verdict.json を書く --write-rubric-verdict / --judgments の使い方が出てこない。正本 references/evaluator-contract.md:50,72 に委ねているので矛盾ではないが、SKILL.md だけを読むと「Write/Edit tool は持たない」と script がファイルを書くことの関係が見えない。直し方の案: 列挙の末尾に「任意: rubric_verdict・blocking_reason (evaluator-contract.md)」と 1 句足す。"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:install-portability",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "install 先での兄弟 plugin 解決 (PR #83 follow-up) の incremental focused combined review。`git diff HEAD` の SKILL.md 差分 (script_refs の置換と Key Rules 2 の書き換え) と、差分が触れる scripts/render-findings-score.py、同梱した plugins/harness-creator/scripts/compose-rubrics.py (untracked) を読み、SKILL.md 全文を再読して (a)矛盾なし (b)漏れなし (c)記述規約整合 (d)依存関係整合 (e)rubric high severity 0 を 1 回で判定した。compose-rubrics.py は正本と byte 一致、scripts/lint-vendored-ssot.py と scripts/lint-sibling-plugin-paths.py はいずれも exit 0 を実測。references/resource-map.yaml は今回変更されていない。frontmatter に feedback_contract が無いため criteria_evaluated は既存 verdict の C1-C4 を維持した。finding は low 2 件 (うち 1 件は差分外) のみで、high/medium は 0 件のため PASS とする。PASS の射程は design claim (静的設計 adequacy) に限り、install 先での live 実行は検証していない。"
+  "finding_locations": {
+    "elegance:1": {"sections": ["ゴールシーク実行"]},
+    "elegance:2": {"sections": ["採点フロー（局面カタログ・順序は都度判断）"]},
+    "elegance:3": {"sections": ["Purpose & Output Contract"]}
+  },
+  "notes": "SKILL.md の全文と prompts/R1-evaluate.md・references/evaluator-contract.md・references/rubric.json・schemas/evaluator-output.schema.json・scripts/render-findings-score.py を読み、git diff HEAD を手がかりに、前回の保留理由 3 件 (R1 5.5 のループと SKILL.md の単発評価の食い違い、rubric_verdict が出力 schema に無いこと、evaluator-contract.md の「最大3周」に出典が無いこと) が解消し、直しで新しい食い違いが生まれていないことを確かめた。C1〜C4 は差分だけでなく文書全体で確かめ、C4 では参照先の script と正本 (goal-seek-paradigm.md、run-build-skill の「ゴールシーク実行」、write-eval-log.py、compose-rubrics.py) が実在して記述と一致することを照合した。27 行目のコメントにある doc/21 は、設計書を installers/doc/ へ移している途中のため working tree では切れているが、実体が installers/doc/ にあるので違反にしていない。30 思考法は実施していない。"
 }

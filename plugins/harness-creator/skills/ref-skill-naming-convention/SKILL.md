@@ -16,14 +16,18 @@ source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
 responsibility_refs: [prompts/R1-search-summarize.md]
+schema_refs:
+  - schemas/naming-rule.schema.json
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
 ---
 
 # ref-skill-naming-convention
 
 ## Purpose & Output Contract
 
-Skill 命名規約の正本サマリ（第1〜16条）。
-本SKILL.md は要約のみ。条文全文は `references/articles-full.md`。
+Skill 命名規約の正本サマリ（第1〜17条）。
+本SKILL.md は要約のみ。条文全文は `references/articles-full.md`（第17条は `references/role-suffix-vocabulary.md`）。
 
 ## Key Rules（条文サマリ）
 
@@ -35,7 +39,7 @@ Skill 命名規約の正本サマリ（第1〜16条）。
 6. **第6条 予約語回避**: `skill`, `claude`, `anthropic` 単独使用禁止。
 7. **第7条 ディレクトリ名 == frontmatter.name**.
 8. **第8〜13条 構造**: `templates/`, `references/`, `scripts/`, `examples/` 配下のファイル命名。
-9. **第14条 多言語**: description は日本語推奨。動詞ベースの2〜3個のトリガー条件を含むこと（本文も日本語可）。
+9. **第14条 多言語**: description は日本語推奨。動詞ベースのトリガー条件をちょうど 2 個含むこと（`validate-frontmatter.py` が 2 個以外を違反にする。本文も日本語可）。
 10. **第15条 改名は alias 経由**: `aliases: [old-name]` で猶予期間。
 11. **第16条 forbidden**: `test-` / `tmp-` / `wip-` prefix は本番投入禁止。
 12. **第17条 role-suffix 語彙**: `-evaluator` / `-generator` / `-linter` / `-auditor` / `-aggregator` / `-runbook` / `-watcher` / `-dispatcher` を正式語彙とする。新設は governance board 承認が必要。詳細: `references/role-suffix-vocabulary.md`。
@@ -56,7 +60,7 @@ Skill 命名規約の正本サマリ（第1〜16条）。
 ## Gotchas
 
 - **assign- は user-invocable: false が原則**: 第2条 + 04章。
-- **ref- は disable-model-invocation: true 必須**: 自動発動を防ぐ。
+- **ref- の disable-model-invocation は既定 true**: 新しい ref の生成テンプレート (`run-build-skill/templates/ref.md`) の値で、必須ではない (`references/prefix-axis-matrix.md` の「重要組み合わせ」)。本 plugin の ref 12 本は false で、自動ロードを許している。true にするなら `user-invocable: false` と組み合わせない (到達できなくなる。`lint-skill-dep-step7.py` の検査 (5))。Codex では同じ skill dir の `<skill>/agents/openai.yaml` に `policy.allow_implicit_invocation: false` を置いて揃える (`lint-skill-runtime-profiles.py` が検査)。
 - **改名は破壊的変更**: 第15条 alias を必ず付ける（後方互換）。
 
 ## Additional Resources

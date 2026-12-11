@@ -51,6 +51,7 @@
           "required": ["dry_run"],
           "properties": {
             "dry_run": {"type": "boolean"},
+            "selected_finding_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "default": []},
             "iteration_count": {"type": "integer", "minimum": 0, "maximum": 3}
           }
         }

@@ -2,65 +2,40 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-live-trial",
-    "skill_md_sha256": "da1835d63887f19166b0d3c55d07817c1ac5bfeafbfffb08f90c74cf879f2321",
-    "reviewed_skill_md_sha256": "df467642bde2a07abc9103c266b3938571bf8fa61232b89aa0b01cc127dbed93"
+    "skill_md_sha256": "f314967b6d6071478120710353c2a30b16f64c159e23e74c5a629f33a63813ee",
+    "reviewed_skill_md_sha256": "f314967b6d6071478120710353c2a30b16f64c159e23e74c5a629f33a63813ee",
+    "skill_dir_digest": "296a6331b67c6bde50bd7f2442aae21ae46005f7543078ab38ff03de1010287b"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "independent-incremental-combined-reviewer-live-trial-20261114",
-  "reviewed_at": "2026-11-14T09:25:00+09:00",
+  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+  "reviewed_at": "2026-12-11T02:51:54Z",
   "iterations": 1,
-  "human_review_required": false,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 0,
-    "dependency_break": 1,
-    "smell": 2
-  },
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2",
-      "OUT3"
-    ],
+    "criteria_evaluated": ["IN1", "IN2", "OUT1", "OUT2", "OUT3"],
     "positive_feedback": [
-      "前回 low 指摘の後半 (Codex の yield 上限を断定していた点) は解消した。SKILL.md:265 は上限値を断定せず『tool 定義が許す範囲で大きく』とし、30000 / 300000 を例として版依存の注記付きで示すだけになり、SKILL.md:260 の『短い yield の連打は使わない』とも整合する。",
-      "exit 5 を終端扱いせず同一 --state-file で再呼びする規則は SKILL.md:165・264・267・275 で一致し、live-trial-poll.py:77 (EXIT_TICK_BUDGET=5) と live-trial-poll.py:300-305 (--max-ticks 到達時に state を保存して exit 5) の実装に合う。",
-      "途中出力は HARD_CAP 80% の WARN 1 行だけという SKILL.md:260 の記述は、live-trial-poll.py:290-293 (warned80 で 1 回限り) と live-trial-poll.py:259-262 ([DBG] は DBG env 指定時の stderr のみ) に一致する。",
-      "lint の鮮度判定を実際に確かめた。stale-sha だけを advisory とし (scripts/lint-live-trial-verdict.py:223-233)、freshness_enforced(enforce) が偽のときだけ WARN へ回す (同:239, 265)。古いうえに FAIL の verdict は verdict= 違反として FAIL に残る (tests/test_lint_live_trial_verdict.py:281-290)。tests/test_lint_live_trial_verdict.py の 28 件は通過し、--plugin harness-creator の実行は exit 0 だった。",
-      "planner の再利用判定は freshness_enforced を使わず、閉包 sha の不一致を behavior-changed として再利用しない (plan-live-trials.py:204-205)。したがって lint の WARN 化は SKILL.md:138・192 の再利用規則を崩さない。SKILL.md:192 の『sha は手で書き換えない』は lint docstring (scripts/lint-live-trial-verdict.py:23) と同旨である。",
-      "rubric 規範を満たす。本文は frontmatter を除いて 266 行で BD-003 の 300 行以内に収まり、render-findings-score.py --kind skill は score 100 / findings 0 だった。LLM judge の BD-004 では description の 2 trigger が SKILL.md:115-121・226-314 と SKILL.md:119・272・294-296・316-340 に対応し、high severity は 0 件。"
+      "boot に --workdir を足し、起動ごとの TMPDIR/TEMP/TMP を <workdir>/tmp-* にそろえた。script 側は cwd/eval-log の外と、実在しない dir を exit 2 で拒否する。SKILL.md の手順では準備の局面で mkdir -p <workdir>/out を済ませてから boot へ進むので、resolve(strict=True) の前提と順序が合っている。",
+      "外部サービス用ツールの拒否を、boot の argv (--strict-mcp-config・空の mcp-config・permissions.deny) で固定した。--self-test も同じ argv と deny 集合を assert している。Gotcha の説明と実装と自己検査が 1 か所の定数 _DENIED_TRIAL_TOOLS から決まる。",
+      "Gotcha の「tmux 依存」は、実在しない plugin.json requirements.external_clis を指していた。それを外し、backend の require_tmux() が実際に行う「PATH から確認」に合わせた。backend の docstring とエラー文も同じ表現に揃えていて、存在しない登録先への参照が 3 か所から消えた。",
+      "plan-live-trials.py・build-live-trial-verdict.py・validate-live-trial-*.py に script header を足した。argv (--profile の 4 値、--runtime claude|codex) と exit の意味が argparse の実装と一致している。2 本の validate-* は「import 専用で CLI ではない」と明示してあり、SKILL.md の局面カタログに CLI として現れない理由が読める。"
     ],
     "negative_feedback": [
-      "[low][smell] SKILL.md:264 の『36 tick × 15s = 540s』は 15s が live-trial-poll.py:168 の env `INTERVAL` 既定値であることを書いておらず、INTERVAL を変えると前景 600s 上限を超えうるという前回指摘の前半が未解消のまま残っている (実際の sleep は live-trial-poll.py:300-307 のとおり 35 回で、式自体は保守側)。",
-      "[low][omission] 古い挙動閉包の PASS は既定 WARN で `--enforce` か `LIVE_TRIAL_ENFORCE_FRESHNESS=1` のときだけ FAIL になる lint の鮮度方針 (scripts/lint-live-trial-verdict.py:233, 265, 283、live-trial-verdict.py:1133-1138) へ SKILL.md:342-350 の検証節からも SKILL.md:137-138 のスコープ節からも辿れず、release 前に誰がいつ強制するかが本 skill の読者に見えない (Makefile:223-225 と .github/workflows/governance-check.yml:43 も既定実行だけで、release 前の強制は SKILL.md の範囲外でも未配線)。",
-      "[low][smell] SKILL.md:267 の『途中で切れた場合 (tool の上限、exit 5) は再呼び』は poll プロセスの終了を条件として明示しておらず、Codex で yield が返っただけのとき (SKILL.md:265 では write_stdin で待つ) を再呼びの合図と読むと、lock も原子的置換も無い live-trial-poll.py:135-141 の state-file を 2 本の poll が上書きしあう。",
-      "[low][dependency_break] SKILL.md:286 の参照 `loop_bounds.trial_acceptance.nudge_max` は実際の鍵 `loop_bounds.trial_acceptance.params.nudge_max` (convergence-policy.json:91-93) と一致しない (今回の差分外の既存表記で、SKILL.md:173 も同じ省略形)。"
+      "[low / smell] boot が作る <workdir>/tmp-* は eval-log/<plugin>/<skill>/live-trial/<run-id>/ の中にできるが、.gitignore に対応する行が無い。証跡として残すのか、回収後に捨てるのかも書かれていない。被験の Claude Code が書いた一時ファイルが verdict・transcript と一緒に commit されうる。boot の節で扱い (例: 回収後は commit しない、または ignore する) を 1 行決めると、完了チェックリストの「残骸ゼロ」と揃う。",
+      "[low / smell] 適用境界の表は「本番の plugin/hook ロード ✓ 同一」としている。一方、今回の boot は MCP 設定を空に固定し、mcp__* を含む外部サービス用ツールを拒否する。今の repo に MCP サーバーを同梱する plugin は無いので実害は無いが、同梱する plugin を被験にすると本番と同一ではなくなる。表のこの行に「MCP と外部サービス用ツールは除く (Gotcha)」と注記すると読み違えない。",
+      "[low / smell] 今回足した validate-live-trial-scenario-contract.py の header は、読み手を「live-trial-verdict.py が読む」とだけ書いている。実際には live-trial-poll.py と manage-codex-live-trial.py も _load_sibling / sibling で読み込んでいる (resource-budget 側の header は 3 本を正しく挙げている)。3 本を列挙すると、変更時の影響範囲が header から読める。",
+      "[low / smell] 今回 frontmatter に goal_seek.max_loops: 5 を足した。一方、ゴールシークループの節が上限の正本として挙げているのは convergence-policy.json の loop_bounds.trial_acceptance (nudge_max / stall_limit_s / hard_cap_s) だけで、局面選択の周回上限 5 が何を数えるのかは本文から読めない。同じ節に「局面選択の周回は max_loops (goal-seek-paradigm の既定) で、trial 内の催促と打切りは trial_acceptance」と 1 行あると、2 種類の上限が混ざらない。"
     ],
     "iteration": 1,
-    "iteration_limit": 1,
-    "hook_trigger": "manual-incremental-content-review",
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "incremental profile の focused combined review を 1 context で 1 回行った (iteration 1)。builder とは別の reviewer として、(a) 矛盾なし (b) 漏れなし (c) 規約整合 (d) 依存関係整合 (e) rubric high severity 0 を同時に判定した。skill_md_sha256 は現在の SKILL.md 全バイトを shasum -a 256 で計算した値 (df467642bde2a07abc9103c266b3938571bf8fa61232b89aa0b01cc127dbed93)。前回 verdict (sha 3b784f4e…、HEAD 版の SKILL.md と一致) からの差分は SKILL.md:265 の Codex 行だけである。前回の negative_feedback 1 件のうち、Codex yield 上限の断定は解消した。INTERVAL 依存は未解消なので low として残した。今回の主変更である鮮度の警告化について、SKILL.md には lint の WARN/FAIL 挙動に関する記述が無く、矛盾は出ていない。ただし案内が無いことを low の omission とした。frontmatter で宣言した script_refs / reference_refs / schema_refs と、本文が名指す関数 (derive_acceptance_tier, _merge_dependency_slugs, behavior_closure_files, extract_skill_invocations, scenario_contract_blockers, derive_overall, blocked_cause_for, DENY_TARGET_SKILLS, GATE_TOOLS) の実在を確認した。high 0 / medium 0 / low 4。feedback_contract の IN1/IN2/OUT1/OUT2/OUT3 は今回の差分で変わっていない。この静的照合は live 実走での goal 達成を証明しない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "df467642bde2a07abc9103c266b3938571bf8fa61232b89aa0b01cc127dbed93",
-      "to_sha": "60c24620e85974ffa0c42fb41bfa4103f6e0f08d686a42c4c5b89dc760b26ab4",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:47Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "60c24620e85974ffa0c42fb41bfa4103f6e0f08d686a42c4c5b89dc760b26ab4",
-      "to_sha": "da1835d63887f19166b0d3c55d07817c1ac5bfeafbfffb08f90c74cf879f2321",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:55Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "finding_locations": {
+    "elegance:1": {"sections": ["boot"]},
+    "elegance:2": {"sections": ["適用境界 (fork acceptance との直交)"]},
+    "elegance:3": {"sections": ["判定ロジック"]},
+    "elegance:4": {"sections": ["ゴールシークループ"]}
+  },
+  "notes": "SKILL.md の全文と今回の差分 (SKILL.md、scripts の live-trial-boot.py・live-trial-backend.py・plan-live-trials.py・build-live-trial-verdict.py・validate-live-trial-resource-budget.py・validate-live-trial-scenario-contract.py) を読み、references/resource-map.yaml と codex-live-trial.md を確かめた。C4 として、reference_refs・script_refs・tests/test_live_trial_*.py の実在と、本文が名指しする関数・定数 (derive_acceptance_tier、extract_skill_invocations、derive_overall、blocked_cause_for、behavior_closure_files、scenario_contract_blockers、_merge_dependency_slugs、DENY_TARGET_SKILLS、GATE_TOOLS、loop_bounds.trial_acceptance) の実在を grep で確かめた。C3 として、boot の --workdir の検査と準備の局面の mkdir の順序、Gotcha の拒否ツールと _DENIED_TRIAL_TOOLS、script header の argv・exit と argparse の実装を突き合わせ、C1〜C4 の違反は無かった。30 思考法は実施していない (incremental の全体再レビューを 1 context で行った)。"
 }

@@ -55,6 +55,12 @@ def test_all_plugins_have_one_product_native_hook_delivery_surface():
             assert codex.get("hooks") == "./codex/hooks.json"
             assert "TaskCompleted" in _json(shared_hooks)["hooks"]
             assert "TaskCompleted" not in _json(plugin / "codex" / "hooks.json")["hooks"]
+        elif plugin.name == "harness-creator":
+            # Claude と Codex で matcher が違う hook (native-surfaces.toml の codex_matcher) があるので、
+            # Codex は build-hook-registry.py が hooks/hooks.json から作る hooks/codex-hooks.json を読む。
+            assert codex.get("hooks") == "./hooks/codex-hooks.json"
+            assert "PostToolUseFailure" in _json(shared_hooks)["hooks"]
+            assert "PostToolUseFailure" not in _json(plugin / "hooks" / "codex-hooks.json")["hooks"]
         else:
             assert codex.get("hooks") == "./hooks/hooks.json", plugin.name
 
@@ -62,9 +68,15 @@ def test_all_plugins_have_one_product_native_hook_delivery_surface():
 def test_codex_manifest_uses_plugin_root_hooks_contract():
     manifest = _json(PLUGIN / ".codex-plugin" / "plugin.json")
     assert manifest["name"] == "harness-creator"
-    assert manifest.get("hooks", "./hooks/hooks.json") == "./hooks/hooks.json"
+    assert manifest["hooks"] == "./hooks/codex-hooks.json"
     assert manifest["skills"] == "./skills/"
-    assert manifest["interface"]["category"] == "Internal-Tooling"
+    interface = manifest["interface"]
+    assert interface["category"] == "Development Tools"
+    # 公開申請の掲載条件 (plugins_submission.md「Listing metadata」「Icons」)。
+    assert len(interface["displayName"]) <= 30 and len(interface["shortDescription"]) <= 30
+    for field in ("composerIcon", "logo"):
+        assert interface[field].startswith("./assets/"), field
+        assert (PLUGIN / interface[field]).is_file(), field
 
 
 def test_dual_manifest_identity_version_and_shared_hooks_match():
@@ -79,13 +91,14 @@ def test_dual_manifest_identity_version_and_shared_hooks_match():
     # 衝突していた。ここで守るべきは「両 manifest が同一の semver core を名乗る」こと。
     assert re.fullmatch(r"\d+\.\d+\.\d+(?:[-+].+)?", codex["version"]), codex["version"]
 
-    # 両 product は同じ hooks/hooks.json を読む (Claude は標準 path、Codex は manifest 参照)。
+    # Claude は標準 path の hooks/hooks.json を、Codex は manifest が指す hooks/codex-hooks.json
+    # (hooks/hooks.json と codex_matcher から生成) を読む。どちらも plugin root の変数で hook を指す。
     assert "hooks" not in claude
-    assert codex["hooks"] == "./hooks/hooks.json"
-    shared_hooks = _json(PLUGIN / "hooks" / "hooks.json")
+    assert codex["hooks"] == "./hooks/codex-hooks.json"
     handlers = [
         hook
-        for groups in shared_hooks["hooks"].values()
+        for name in ("hooks.json", "codex-hooks.json")
+        for groups in _json(PLUGIN / "hooks" / name)["hooks"].values()
         for group in groups
         for hook in group["hooks"]
     ]

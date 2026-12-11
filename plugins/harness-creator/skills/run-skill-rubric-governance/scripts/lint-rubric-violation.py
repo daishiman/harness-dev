@@ -23,7 +23,7 @@ Usage:
 Emits JSON: {"total": N, "by_rule": {"FM-003": 12, ...}, "score_logs": F, "skipped_no_score": S, ...}
 
 --logs の配下にある score ログ（write-eval-log.py が書く eval-log/<plugin>/<date>-score.jsonl）を
-再帰で読む。score ログでない jsonl（run-skill-rubric-governance/log の governance log など）は読まない。
+再帰で読む。score ログでない jsonl（run-skill-rubric-governance/log のフェーズ別の記録と発効の台帳など）は読まない。
 
 total は数値の score を持つレコードの数で、by_rule はそのレコードの findings に出た rule id ごとの
 finding の件数。score の無いレコードは評価の結果ではないので数えず、件数を skipped_no_score に出す

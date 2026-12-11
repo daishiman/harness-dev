@@ -256,6 +256,7 @@ def brief_mapping(path: Path) -> dict[str, object]:
         ),
         "generated_checks": _generated_checks(deterministic_checks, reuse_targets),
         "generated_gotchas": _generated_gotchas(pattern_refs, variant_axes),
+        "resource_policy": _generated_resource_policy(data.get("goal_seek")),
         "variable_contract": _variable_contract(
             abstraction_variables,
             template_inputs,
@@ -333,13 +334,45 @@ def _generated_gotchas(pattern_refs: list[object], variant_axes: list[object]) -
     ]
     if pattern_refs:
         gotchas.append(
-            "- pattern_refs 採用時は negative cases を必ず trace に残す。"
+            "- pattern_refs を採用したら negative cases (採らなかった案と理由) を trace に残す。"
+            "残さないと、次の改訂で同じ案をもう一度検討することになる。"
         )
     if variant_axes:
         gotchas.append(
             "- variant_axes を増やす時はテンプレート増殖ではなく変数・combinator・rubric差分で吸収する。"
         )
     return "\n".join(gotchas)
+
+
+def _generated_resource_policy(goal_seek: object) -> str:
+    """`## 資源と停止` の本文。
+
+    上限の値は呼び出しごとに変わるので、ここでは値を決めず「どこで読み、どう止まるか」を書く。
+    正本は plugins/harness-creator/references/harness-calibration-canon.md の「足すもの」。
+    """
+    max_loops = goal_seek.get("max_loops") if isinstance(goal_seek, dict) else None
+    if isinstance(max_loops, int) and not isinstance(max_loops, bool) and max_loops > 0:
+        loops = f"{max_loops} 周"
+    else:
+        loops = "frontmatter の周回上限 (`goal_seek.max_loops` か `feedback_contract.max_iterations`)"
+    return "\n".join(
+        [
+            "- 時間と量の上限: 呼び出し元か利用者が示した時間・トークン・費用の上限を最初に読み、"
+            "残りを見ながら進める。示されていなければ上限なしとして扱い、そう扱ったことを結果に書く。",
+            "- 急ぐか使い切るか: 上限の中で早く終えるのがよいのか、与えられた資源を使って質を上げるのがよいのかを、"
+            "上限と一緒に確かめる。",
+            f"- 周回の上限: 改善と再評価は {loops} まで。上限は暴走を止める最後の柵で、"
+            "ふだんは完了チェックリストが満たされた時点で止まる。",
+            "- 避けたい止まり方: 完了検査を通さずに完了と書くことと、上限の手前で黙って止めること。"
+            "上限に届きそうなら、できたこと・残り・次の一手を残してから止める。",
+            "- 日付と経過時間: 鮮度・期限・「最新」に関わる判断の前に、実行環境で現在の日付を確かめる。"
+            "長い作業では開始時刻を残し、経過時間を上限と比べる。",
+            "- 問題の報告先: 人が見ていない実行で、権限・入力・環境が足りずに進めないときは、"
+            "理由と試したことを `open_issues` に書いて止まる。進めない作業を完了に見せかけない。",
+            "- 考える深さ: 浅い出力を強調語や手順の追加で補わない。frontmatter `effort` (Claude Code・Grok が読む) か、"
+            "呼び出し側の設定 (Codex は `model_reasoning_effort`、Antigravity は `--effort`) で深さを上げる。",
+        ]
+    )
 
 
 def _variable_contract(
@@ -436,6 +469,7 @@ def main() -> int:
         "generated_steps": _generated_steps([], [], [], []),
         "generated_checks": _generated_checks([], []),
         "generated_gotchas": _generated_gotchas([], []),
+        "resource_policy": _generated_resource_policy(None),
         "variable_contract": _variable_contract([], [], []),
     }
     mapping.update(

@@ -3,7 +3,7 @@ name: elegant-reset-observer
 description: elegant-reviewで分析前に先入観なしの俯瞰確認が必要なとき、read-onlyで対象を観察したいときに使う。
 tools: Read, Glob, Grep
 model: inherit
-isolation: fork
+context_isolation: fork
 owner_skill: run-elegant-review
 phase_id: phase1-reset
 kind: agent
@@ -59,7 +59,7 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R1-phase1-rese
 ## Layer 5: エージェント定義層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- elegant-reset-observer / context_fork: true (`isolation: fork`)。
+- elegant-reset-observer / context_fork: true (`context_isolation: fork`)。
 
 ### 5.2 ゴール定義
 - 目的: 先入観を外した初見観察を Phase 2 の共通入力として固定する。
@@ -73,7 +73,7 @@ source: plugins/harness-creator/skills/run-elegant-review/prompts/R1-phase1-rese
 - [ ] `concrete_values_to_abstract[].value` が `target_path` 配下で grep 1 件以上ヒット。
 
 ### 5.4 実行方式
-- 固定手順を持たない。完了チェックリストの未充足項目を特定し、必要な Read/Grep と観察の分割・再構成を都度立案して全項目充足まで反復する。反復上限は Layer 4 (`convergence-policy.json` の loop_bounds) に従う。
+- 固定手順を持たない。完了チェックリストの未充足項目を特定し、必要な Read/Grep と観察の分割・再構成を都度立案して全項目充足まで反復する。反復は最大 3 回 (起動元 R1-phase1-reset の Layer 4 と同じ値。正本は `convergence-policy.json` の `loop_bounds.content_review_outer_reeval`)。3 回で未充足が残れば、未充足項目を payload に書いて返す。
 
 ## Layer 6: オーケストレーション層
 

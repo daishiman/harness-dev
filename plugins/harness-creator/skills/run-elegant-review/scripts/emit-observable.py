@@ -1,4 +1,18 @@
 #!/usr/bin/env python3
+# /// script
+# name: emit-observable
+# purpose: elegant-review の verdict.json で 4 条件のどれかが FAIL か safety_valve_fired=true のとき、elegant_review_4condition_failed event を meta-harness.jsonl へ 1 行追記する。
+# inputs:
+#   - argv: --verdict <verdict.json> [--log <jsonl>] [--dry-run]
+# outputs:
+#   - stdout: {"emitted": bool, ...} の JSON 1 行 (dry-run 時は event を含めて書かない)
+#   - exit: 0=追記した・追記不要 (all_pass)・dry-run / 2=usage error
+# requires-python: ">=3.9"
+# dependencies: []
+# contexts: [A, B, C]
+# network: false
+# write-scope: <git repo root>/.claude/logs/meta-harness.jsonl へ append のみ (--log で別 path、--dry-run では書かない)
+# ///
 """emit-observable: 35 章 meta-harness 連動。
 
 elegant-review v2 の Phase 3 完了後、4 条件のいずれかが FAIL なら

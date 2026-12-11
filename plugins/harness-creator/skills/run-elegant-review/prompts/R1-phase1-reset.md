@@ -56,7 +56,7 @@
 |---|---|---|---|
 | target_type | string | yes | 対象種別 (skill/agent/script) |
 | target_path | string | yes | 対象パス |
-| review_workspace | path | yes | 観察ログ保存先 |
+| review_workspace | path | yes | 観察ログ保存先。run の log_dir（`eval-log/<plugin>/<skill>/elegant-review/<run-id>/`）を指す |
 | variable_contract | path | yes | ./references/variable-template-contract.md |
 
 ### 2.4 出力契約 (payload 2 点)
@@ -79,12 +79,12 @@
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 失敗時挙動
-- 編集系ツール呼び出し検出 → 即 exit 1
+- 編集はしない。tools allowlist (Read/Glob/Grep) が編集系ツールを持たせないので、自分で検出して exit する手順は要らない
   - 目的: read-only 保証の強制
   - 背景: 観察フェーズでの編集は採点を汚染する
 
 ### 4.2 観測 / ロギング
-- 出力先: orchestrator が `review_workspace/raw_observations.json` へ materialize（本 agent は payload のみ返す）
+- 出力先: orchestrator が `<log_dir>/raw_observations.json` へ materialize（本 agent は payload のみ返す）
 - trace 連携: `eval-log/<plugin>/<skill>/elegant-review/<run-id>/elegant-review-trace.json` の phase1 セクションに概要記録
 - 反復上限: Layer 4 共通 (max_iterations=3、未充足は Phase2 開始前にエスカレーション)
 
@@ -114,14 +114,13 @@
 - [ ] scope_explicit: in_scope / out_of_scope を区別して記録
 - [ ] schema_conform: `./schemas/phase-output.schema.json#/definitions/phase1_output` 準拠
 - [ ] shared_state: 先行 context 要約を 200 字以内の payload として返し、orchestrator が log_dir 配下へ materialize できる
-- [ ] determinism: 同 target_path で facts が並び順含め一致 (sort 安定化)
+- [ ] determinism: facts と assumptions を根拠のファイルパス順 (同じファイル内は行番号順) に並べた
 
 ### 5.4 実行方式 (固定手順を持たない動的生成ループ)
 **固定手順禁止**。完了チェックリストの未充足項目を唯一の指針とし、状況に応じて手順をその都度設計・実行・自己評価する。例示 (網羅でない):
 - 未充足項目を特定 → 解消候補手順を立案 (Read/Glob/Grep / 事実-仮定分離 / 変数候補抽出 / scope 区別 のいずれか)
-- 実行し `raw_observations.json` を更新 → schema 検証で自己評価
+- 実行し `raw_observations` payload を組み直す → schema 照合で自己評価
 - 全項目充足まで反復 (上限: Layer 4 max_iterations=3)
-- 編集系ツール呼び出し検出は即 exit 1
 
 ## Layer 6: オーケストレーション層
 
@@ -149,7 +148,7 @@
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
 read-only で `{{target_path}}` を観察し、`purpose / scope / stakeholders / first_impressions / facts_vs_assumptions / concrete_values_to_abstract`
-を抽出する。編集系ツールは使用禁止 (検出時 exit 1)。採点・改善提案はしない。
+を抽出する。編集系ツールは持たない (tools allowlist で強制)。採点・改善提案はしない。
 
 返す payload は 2 点 (ファイル materialize は orchestrator 責務、subagent は read-only を維持):
 1. `raw_observations`: `./schemas/phase-output.schema.json#/definitions/phase1_output` 準拠 JSON

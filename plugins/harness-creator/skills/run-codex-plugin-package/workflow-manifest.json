@@ -7,11 +7,11 @@
   "artifact_delivery_contract": {"contract": "artifact-delivery-v1", "phase_activation": "all-legacy-phases-after-semantic_evaluator_started"},
   "goal_seek": {
     "engine": "inline",
-    "spec": "eval-log/goal-spec.json",
+    "spec": "eval-log/run-codex-plugin-package-goal-spec.json",
     "progress": "eval-log/run-codex-plugin-package-progress.json",
     "intermediate": "eval-log/run-codex-plugin-package-intermediate.jsonl",
     "max_loops": 3,
-    "fork": "subagent"
+    "fork": "inline"
   },
   "phases": [
     {

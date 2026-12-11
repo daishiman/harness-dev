@@ -18,6 +18,8 @@ responsibility_refs:
   - prompts/R1-lookup-pkg.md
 schema_refs:
   - schemas/package-contract.schema.json
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
 ---
 
 # ref-pkg-contract

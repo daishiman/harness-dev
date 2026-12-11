@@ -41,9 +41,11 @@ allowed-tools:
   - Skill(assign-skill-design-evaluator *)
 pair: assign-skill-design-evaluator
 kind: run
+combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: local-artifact
 goal_seek:
+  max_loops: 5
   engine: inline
   fork: inline
 owner: team-platform
@@ -170,7 +172,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ## Key Rules
 ### 契約系 (contract)
-1. 本文 300 行以下 (07章)。`description` は発動条件のみ、trigger 2-3 個 (08章)。
+1. 本文 300 行以下 (07章)。`description` は発動条件のみ、trigger はちょうど 2 個 (`validate-frontmatter.py` は 2 個以外を、`lint-skill-description.py` の R1 は 3 個以上を違反にする)。
 2. ディレクトリ名 == `frontmatter.name`、`name` に plugin 名を含めない (06/34章)。
 3. Python 標準ライブラリ正本。`.sh` / `.js` 新規禁止、scripts 内 yaml import 禁止 (22/28章)。
 4. `--mode update` は Edit 差分のみ。全書き換え禁止 (CD-002)。
@@ -196,7 +198,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
     - **実行可能機構の配線 (with-goal-seek combinator)**: loop 実行系 (run / wrap / delegate) は `render-combinators.py` が `with-goal-seek.patch` を**default-ON で自動適用**し、frontmatter `goal_seek:` と `### ゴールシーク配線` を注入する (`--no-goal-seek` が外すのは render 時の配線だけで、lint の合否は変えない。repo 外の生成物では warning のままだが、repo 内に入った配線の無い loop 系スキルは plugin を問わず `lint-goal-seek.py` の ratchet が exit 1 で落とす。通すには配線を戻すか、`### ゴールシーク配線を持たない理由` の見出しの下に理由を書いて宣言する。harness-creator の既存負債は `GRANDFATHERED_WARNINGS` が持つが、ほかの plugin の baseline は追記禁止。正本は `references/goal-seek-paradigm.md`)。周回状態は `schemas/goal-seek-loop.schema.json` 準拠の `eval-log/<skill>-progress.json` に記録し、重い周回は `Skill(run-goal-seek)` に fork 委譲する。`assign-*` は checklist のみ (ループ非配線)。`lint-goal-seek.py` は loop 実行系に対し二値チェックリスト項目の存在・曖昧語不在を violation、`### ゴールシーク配線` 不在を warning で検査する (repo 内では、未登録のものを上の ratchet が exit 1 にする)。フラグ仕様は `schemas/build-flags.schema.json#/properties/with_goal_seek`。
     - **engine 変種 (inline / run-goal-seek / task-graph)**: loop kind の既定は最小構成の `inline`。Goal・Checklist・検証契約は維持し、追加 engine 資産は同梱しない。実在する依存グラフの順序制御が必要な場合だけ `goal_seek.engine: task-graph` を brief で明示し、checklist の `depends_on` 依存順消費・self-reflect・4 つの engine script を有効化する。重い周回を外部オーケストレータへ分離する場合だけ `run-goal-seek` を明示する。`task-graph` 指定時の profile は従来どおり `checklist-graph` / `full_task_spec_graph=false` とし、materializer と `--check` の fail-closed 検査を保つ。
 
-`kind → templates/_base + combinator` 対応表は **`schemas/template-selection.schema.json#/selection_rules`** を正本とする (本文に再掲しない)。
+`kind → template` の選択は **`scripts/validate-build-plan.py` の `resolve_template`**、combinator の適用順は **`scripts/render-combinators.py` の `selected_patches`** を正本とする (本文に再掲しない)。`schemas/template-selection.schema.json` は選択結果の形で、その例にある composite 行は brief に欄が無いので今は使われない。
 
 ## ゴールシーク実行
 
@@ -213,7 +215,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 ### 完了チェックリスト (Checklist)
 
 - [ ] kind を 7 種から確定し、commonCore frontmatter (必須集合の正本 = `references/capability-manifest.schema.json#/definitions/commonCore.required`: `name`/`description`/`kind`/`version`/`owner`) を生成した <!-- CL-1 -->
-- [ ] 本文 300 行以下・description は発動条件のみ・trigger 2-3 個 (08章) <!-- CL-2 -->
+- [ ] 本文 300 行以下・description は発動条件のみ・trigger ちょうど 2 個 <!-- CL-2 -->
 - [ ] kind 別必須サポート資産 (prompts/references/schemas/scripts) を実在・共有正本参照・`completeness_exempt` 理由付き宣言のいずれかで満たした (`lint-skill-completeness.py` exit0) <!-- CL-3 -->
 - [ ] P0 lint 群 + `lint-goal-seek.py` + `lint-skill-completeness.py` + `lint-ssot-duplication.py` + `validate-build-trace.py` が exit 0 <!-- CL-4 -->
 - [ ] (`build_stage=release` のみ) machine proof後に残るsemantic obligationを独立evaluatorが判定し、score>=80 かつ high=0 (draft は `deferred_to_release` へ記録) <!-- CL-5 -->
@@ -251,7 +253,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 本 Skill は **Capability 7 kind** (skill / agent / hook / command / plugin-composition / prompt / workflow) を統一抽象として扱う。以下 4 段で分岐する。
 
 1. **kind 確認**: 引数 `kind` または `brief.kind` を確定。既定は `skill`。未指定なら Step 1 のヒアリングで決める。7 kind 以外は exit 1。
-2. **対応 skeleton 選択**: kind 語彙の正本は `schemas/build-flags.schema.json#/properties/capability_kind` (7値 enum)、kind → skeleton/出力先/kind別lint の対応表の正本は `references/build-steps.md` §I.1 (本文に再掲しない=SSOT)。kind=skill 配下のサブ種別 5 値の template 選択は `schemas/template-selection.schema.json#/selection_rules` に従う。
+2. **対応 skeleton 選択**: kind 語彙の正本は `schemas/build-flags.schema.json#/properties/capability_kind` (7値 enum)、kind → skeleton/出力先/kind別lint の対応表の正本は `references/build-steps.md` §I.1 (本文に再掲しない=SSOT)。kind=skill 配下のサブ種別 5 値の template 選択は `scripts/validate-build-plan.py` の `resolve_template` が決める。
 3. **Manifest 検証**: 全 kind で `CapabilityManifest commonCore` を `references/capability-manifest.schema.json` で検証。kind 別追加フィールド (`definitions/kindSkill`, `definitions/kindAgent` …) も同 schema で検証する。
 4. **lint hook 連動**: kind に応じた lint を Step 4 で起動 (skill→既存 4 種、agent→`lint-agent-prompt-section.py` + **`lint-agent-prompt-content.py --mode agent`** (route C02 内容 lint)、hook→`lint-script-frontmatter.py`、plugin-composition→`lint-plugin-composition.py` (整備済・CI 配線済)、prompt→**`lint-agent-prompt-content.py --mode prompt`** (route C02))。command / prompt (構造面) / workflow の kind 専用 lint (`lint-command-md.py` / `lint-prompt-md.py` / `lint-workflow-md.py`) は**未実装 (script 実体なし・整備予定) のため起動しない** — それまで当該 3 kind は共通 lint (`validate-frontmatter.py` 等) のみで検査する。**agent/prompt 生成は本文7層 (l5-contract v2.0.0) を prompt-creator 経由で生成し route C02 を fail-closed ゲートとして通す** (契約: prompt-creator plugin の `plugins/prompt-creator/skills/run-prompt-creator-7layer/references/subagent-hybrid-format.md`。出典表記)。単独生成の抜け道は Step 3.5 の `prompt_provenance` で塞ぐ。
 
@@ -287,7 +289,7 @@ python3 "$SKILL_DIR/scripts/validate-build-plan.py" --brief eval-log/skill-brief
 
 ### Step 2: テンプレ展開 / 既存読込 (phase: scaffold)
 
-kind → template 選択は `prompts/R3-template-select.md` (R3) と `schemas/template-selection.schema.json` に従う。骨格生成は `prompts/R1-scaffold.md` (R1)。`COMPOSER_MODE=atomic` の場合は combinator を kind → flag 順で適用。
+kind → template は `validate-build-plan.py` が brief から決め (`eval-log/build-plan.json` の `template`)、R3 (`prompts/R3-template-select.md`) はその結果と `render-combinators.py --trace` の patch 列を記録するだけ。骨格生成は `prompts/R1-scaffold.md` (R1)。`COMPOSER_MODE=atomic` の場合は combinator を kind → flag 順で適用。
 
 ### Step 3: 補助 references / 生成 (phase: references)
 
@@ -327,14 +329,7 @@ python3 "$SKILL_DIR/scripts/validate-build-plan.py" --brief eval-log/skill-brief
 python3 ${HARNESS_ROOT:-.}/scripts/lint-readme-plugin-root-portability.py  # kind=plugin / README 更新時。裸のplugin root変数・repo相対直書き・os.environ添字を検出
 ```
 
-全て exit 0 でなければ trace の lint を N/A のまま Step 2 / 3.5 へ戻る。全て exit 0 なら trace の `reproducibility_gates.lint` を PASS にし、検査した skill ディレクトリ全体の digest を `lint_target_sha256` に、`validate-build-plan --check` が読んだ brief ファイルの sha256 を `lint_brief_sha256` に書く。lint-skill-tree や `validate-build-plan --check` は SKILL.md 以外のファイルも見るので、digest も SKILL.md だけでなくディレクトリ全体を覆う (`__pycache__` と `.DS_Store` は除く)。brief 無しのフラグ明示 build では `validate-build-plan --check` を呼ばないので、`lint_brief_sha256` も書かない。
-
-```bash
-python3 -c 'import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from feedback_contract_ssot import directory_content_sha256; print(directory_content_sha256(Path(sys.argv[2])))' "$PLUGIN_ROOT/scripts" "$OUT_BASE/$SKILL_NAME"  # lint_target_sha256
-python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' eval-log/skill-brief.json  # lint_brief_sha256
-```
-
-create の p0-lint は、同じコマンドで出した今の digest がこの値と一致するときだけ lint 結果を使い回す。Step 4 の後に prompts や assets を足すなど、SKILL.md 以外だけを変えた場合も一致しなくなり、create 側で lint をやり直す。Step 12 の derive は、2 つの値と build_mode がすべて今と一致する unit だけ `validate-build-plan` をその場で 1 回走らせ、exit 0 なら build-conformance の receipt にする (どちらかが無いか違えば、Step 12 で validate-build-plan がいつもどおり走る)。
+全て exit 0 でなければ trace の lint を N/A のまま Step 2 / 3.5 へ戻る。全て exit 0 なら trace の `reproducibility_gates.lint` を PASS にし、`lint_target_sha256` (skill ディレクトリ全体の digest) と `lint_brief_sha256` (brief の sha256) を書く。計算のコマンドと、create の p0-lint と Step 12 がこの値で lint を使い回す条件は `references/build-steps.md` の Phase E。
 
 ### Step 5: 出荷用フォーク評価 (phase: trace-write, release のみ)
 
@@ -430,7 +425,7 @@ validated `improvement-decision.json` の `improvement_authorized=true` かつ `
 | Harness Creator 基盤 | `plugins/harness-creator/skills/<skill>/SKILL.md` | `plugins/harness-creator/skills/` |
 | 他 plugin 所属     | `plugins/<plugin>/skills/<skill>/SKILL.md`      | `plugins/<plugin>/`             |
 
-`.claude/{skills,agents,commands}` と `.codex` projectionは派生面であり直接編集しない。build/更新後はC01だけを使い、repo rootで `(1) python3 plugins/harness-creator/scripts/sync-native-surfaces.py --repo-root . --apply`、`(2) python3 plugins/harness-creator/scripts/sync-native-surfaces.py --repo-root . --check` の順に実行する。child generator、legacy sync command、別parity commandを重ねて実行しない。applyだけを完了扱いせず、同じdesired-setのcheck exit 0を最終証拠にする。
+`.claude/{skills,agents,commands}` と `.codex` projectionは派生面であり直接編集しない。build/更新後はC01だけを使い、repo rootで `(1) python3 plugins/harness-creator/scripts/sync-native-surfaces.py --repo-root . --apply`、`(2) python3 plugins/harness-creator/scripts/sync-native-surfaces.py --repo-root . --check` の順に実行する。child generator、legacy sync command、別parity commandを重ねて実行しない。applyだけを完了扱いせず、同じdesired-setのcheck exit 0を最終証拠にする。 Codex は `disable-model-invocation` を読まない。明示呼び出し専用 (dmi true) の skill には、`render-combinators.py` が `<skill>/agents/openai.yaml` (`policy.allow_implicit_invocation: false`、雛形 `templates/agents-openai.yaml`) を SKILL.md と一緒に書く。既にあれば他の key を残して policy だけを揃える。dmi を手で変えたら openai.yaml も揃え、`plugins/harness-creator/scripts/lint-skill-runtime-profiles.py --repo-root .` で確かめる。subagent を Codex の custom agent (`.codex/agents/<name>.toml`) にするのは C01 の外で、`python3 plugins/harness-creator/scripts/sync-codex-agents.py --repo-root . --plugin <plugin> --apply` の後の `--check` exit 0 を証拠にする。
 
 ## Gotchas
 

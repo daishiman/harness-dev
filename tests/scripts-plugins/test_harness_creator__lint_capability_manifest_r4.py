@@ -2,13 +2,14 @@
 
 PostToolUse:Edit|Write hook。stdin {"tool_input": {"file_path": ...}} を読み、対象
 (SKILL.md / plugin-composition.yaml / commands|agents の *.md)の YAML frontmatter を
-CapabilityManifest schema(jsonschema 有り環境)または fallback で検証し、違反のみ
-stderr へ JSON 出力。常に exit 0(非ブロック)。実通信・実 keychain なし。
+CapabilityManifest schema(jsonschema 有り環境)または fallback で検証し、違反は
+stdout の hookSpecificOutput.additionalContext で返す(stderr は hook 内部の不具合だけ)。
+常に exit 0(非ブロック)。実通信・実 keychain なし。
 
-純関数(_read_stdin_json / _is_target / _extract_frontmatter / _load_schema /
-_fallback_check)を importlib でロードして実入力で assert。main は in-process
+純関数(read_payload / _is_target / _extract_frontmatter / _load_schema /
+_fallback_check / _lint_file)を importlib でロードして実入力で assert。main は in-process
 (monkeypatch sys.stdin = io.StringIO + capsys)で全分岐を踏み、subprocess でも
-end-to-end の exit0/stderr を確認して `if __name__ == "__main__"` を踏む。
+end-to-end の exit0/stdout/stderr を確認して `if __name__ == "__main__"` を踏む。
 
 注: 別角度の同 script テストが tests/scripts3 にも在るため、本ファイルは名前衝突
 回避で _r4 サフィックスを付し、scripts3 非依存で単独 >=80% 行カバレッジを満たす。
@@ -58,8 +59,20 @@ def _run_main(monkeypatch, payload):
     return MOD.main()
 
 
-def _stderr(capsys):
-    return capsys.readouterr().err
+def _context(capsys):
+    """additionalContext の文を返す (無出力なら None)。違反は stdout に載り、stderr は空。"""
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    if not captured.out.strip():
+        return None
+    hso = json.loads(captured.out)["hookSpecificOutput"]
+    assert hso["hookEventName"] == "PostToolUse"
+    return hso["additionalContext"]
+
+
+def _assert_silent(capsys):
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err == ""
 
 
 def _write(tmp_path, content, name="SKILL.md"):
@@ -68,20 +81,20 @@ def _write(tmp_path, content, name="SKILL.md"):
     return p
 
 
-# ── _read_stdin_json ─────────────────────────────────────────────────────────
-def test_read_stdin_json_object(monkeypatch):
+# ── read_payload (hook_payload の共通部品) ─────────────────────────────────────
+def test_read_payload_object(monkeypatch):
     monkeypatch.setattr(MOD.sys, "stdin", io.StringIO('{"tool_input": {"file_path": "x"}}'))
-    assert MOD._read_stdin_json() == {"tool_input": {"file_path": "x"}}
+    assert MOD.read_payload() == {"tool_input": {"file_path": "x"}}
 
 
-def test_read_stdin_json_blank_to_empty(monkeypatch):
+def test_read_payload_blank_to_empty(monkeypatch):
     monkeypatch.setattr(MOD.sys, "stdin", io.StringIO("\n\t  "))
-    assert MOD._read_stdin_json() == {}
+    assert MOD.read_payload() == {}
 
 
-def test_read_stdin_json_malformed_to_empty(monkeypatch):
+def test_read_payload_malformed_to_empty(monkeypatch):
     monkeypatch.setattr(MOD.sys, "stdin", io.StringIO("not json at all"))
-    assert MOD._read_stdin_json() == {}
+    assert MOD.read_payload() == {}
 
 
 # ── _is_target ───────────────────────────────────────────────────────────────
@@ -229,44 +242,44 @@ def test_fallback_check_empty_string_is_missing():
     ]
 
 
-# ── main: 早期 return 経路(stderr 無出力)─────────────────────────────────────
+# ── main: 早期 return 経路(無出力)─────────────────────────────────────
 def test_main_empty_path_returns0(monkeypatch, capsys):
     assert _run_main(monkeypatch, {"tool_input": {"file_path": ""}}) == 0
-    assert _stderr(capsys) == ""
+    _assert_silent(capsys)
 
 
 def test_main_missing_tool_input_returns0(monkeypatch, capsys):
     assert _run_main(monkeypatch, {"unrelated": 1}) == 0
-    assert _stderr(capsys) == ""
+    _assert_silent(capsys)
 
 
 def test_main_nontarget_file_returns0(monkeypatch, capsys, tmp_path):
     p = _write(tmp_path, VALID_SKILL_FM, name="README.md")
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    assert _stderr(capsys) == ""
+    _assert_silent(capsys)
 
 
 def test_main_target_not_existing_returns0(monkeypatch, capsys, tmp_path):
     p = str(tmp_path / "SKILL.md")
     assert _run_main(monkeypatch, {"tool_input": {"file_path": p}}) == 0
-    assert _stderr(capsys) == ""
+    _assert_silent(capsys)
 
 
 # ── main: frontmatter 無し ───────────────────────────────────────────────────
 def test_main_no_frontmatter_reports_error(monkeypatch, capsys, tmp_path):
     p = _write(tmp_path, "no frontmatter here\n")
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    err = json.loads(_stderr(capsys))
-    assert err["error"] == "frontmatter not found"
-    assert err["hook"] == "lint-capability-manifest"
+    ctx = _context(capsys)
+    assert ctx.startswith("lint-capability-manifest:")
+    assert f"- {p}: frontmatter not found" in ctx
 
 
 # ── main: jsonschema 経路(合格/各違反/validator 例外)──────────────────────────
-def test_main_valid_no_stderr(monkeypatch, capsys, tmp_path):
+def test_main_valid_no_output(monkeypatch, capsys, tmp_path):
     assert MOD.HAS_JSONSCHEMA
     p = _write(tmp_path, VALID_SKILL_FM)
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    assert _stderr(capsys) == ""
+    _assert_silent(capsys)
 
 
 def test_main_missing_owner_required_violation(monkeypatch, capsys, tmp_path):
@@ -280,9 +293,10 @@ def test_main_missing_owner_required_violation(monkeypatch, capsys, tmp_path):
     )
     p = _write(tmp_path, fm)
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    err = json.loads(_stderr(capsys))
-    assert err["schema_used"] is True
-    assert any("owner" in e for e in err["errors"])
+    assert "owner" in _context(capsys)
+    report = MOD._lint_file(p)
+    assert report["schema_used"] is True
+    assert any("owner" in e for e in report["errors"])
 
 
 def test_main_description_too_short_violation(monkeypatch, capsys, tmp_path):
@@ -297,8 +311,8 @@ def test_main_description_too_short_violation(monkeypatch, capsys, tmp_path):
     )
     p = _write(tmp_path, fm)
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    err = json.loads(_stderr(capsys))
-    assert err["errors"]
+    assert str(p) in _context(capsys)
+    assert MOD._lint_file(p)["errors"]
 
 
 def test_main_bad_name_pattern_violation(monkeypatch, capsys, tmp_path):
@@ -313,8 +327,8 @@ def test_main_bad_name_pattern_violation(monkeypatch, capsys, tmp_path):
     )
     p = _write(tmp_path, fm)
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    err = json.loads(_stderr(capsys))
-    assert err["errors"]
+    assert str(p) in _context(capsys)
+    assert MOD._lint_file(p)["errors"]
 
 
 def test_main_validator_unexpected_exception_path(monkeypatch, capsys, tmp_path):
@@ -324,8 +338,7 @@ def test_main_validator_unexpected_exception_path(monkeypatch, capsys, tmp_path)
     )
     p = _write(tmp_path, VALID_SKILL_FM)
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    err = json.loads(_stderr(capsys))
-    assert any("validator error" in e for e in err["errors"])
+    assert "validator error" in _context(capsys)
 
 
 # ── main: fallback 経路(jsonschema 無し / schema None)─────────────────────────
@@ -333,16 +346,17 @@ def test_main_fallback_missing_name_detected(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(MOD, "HAS_JSONSCHEMA", False)
     p = _write(tmp_path, "---\ndescription: 説明だけ\nkind: run\n---\n")
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    err = json.loads(_stderr(capsys))
-    assert "missing required key: name" in err["errors"]
-    assert err["schema_used"] is False
+    assert "missing required key: name" in _context(capsys)
+    report = MOD._lint_file(p)
+    assert "missing required key: name" in report["errors"]
+    assert report["schema_used"] is False
 
 
 def test_main_fallback_schema_none_passes_when_keys_present(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(MOD, "_load_schema", lambda: None)
     p = _write(tmp_path, "---\nname: x\ndescription: 説明テキスト\n---\n")
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    assert _stderr(capsys) == ""
+    _assert_silent(capsys)
 
 
 # ── main: トップレベル例外は exit 0 のまま stderr に出す ─────────────────────
@@ -354,7 +368,9 @@ def test_main_top_level_exception_reported_not_swallowed(monkeypatch, capsys, tm
     monkeypatch.setattr(MOD, "_extract_frontmatter", _boom)
     p = _write(tmp_path, VALID_SKILL_FM)
     assert _run_main(monkeypatch, {"tool_input": {"file_path": str(p)}}) == 0
-    err = json.loads(_stderr(capsys))
+    captured = capsys.readouterr()
+    assert captured.out == ""  # 違反ではないので additionalContext には載せない
+    err = json.loads(captured.err)
     assert err["hook"] == "lint-capability-manifest"
     assert err["error"] == "internal error: RuntimeError: boom"
 
@@ -372,7 +388,7 @@ def _run_cli(payload, stdin=None):
 def test_subprocess_valid_exit0_clean(tmp_path):
     p = _write(tmp_path, VALID_SKILL_FM)
     res = _run_cli({"tool_input": {"file_path": str(p)}})
-    assert res.returncode == 0 and res.stderr.strip() == ""
+    assert res.returncode == 0 and res.stdout.strip() == "" and res.stderr.strip() == ""
 
 
 def test_subprocess_violation_exit0_with_errors(tmp_path):
@@ -386,10 +402,11 @@ def test_subprocess_violation_exit0_with_errors(tmp_path):
     )
     p = _write(tmp_path, fm)
     res = _run_cli({"tool_input": {"file_path": str(p)}})
-    assert res.returncode == 0
-    assert json.loads(res.stderr)["errors"]
+    assert res.returncode == 0 and res.stderr.strip() == ""
+    ctx = json.loads(res.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert str(p) in ctx and "kind" in ctx
 
 
 def test_subprocess_empty_stdin_exit0(tmp_path):
     res = _run_cli({}, stdin="")
-    assert res.returncode == 0 and res.stderr.strip() == ""
+    assert res.returncode == 0 and res.stdout.strip() == "" and res.stderr.strip() == ""

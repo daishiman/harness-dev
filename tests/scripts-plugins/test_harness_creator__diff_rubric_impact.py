@@ -53,6 +53,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+DESIGN_DOCS = ROOT / "installers" / "doc" / "ClaudeCodeスキルの設計書"
+if not DESIGN_DOCS.is_dir():
+    DESIGN_DOCS = ROOT / "doc" / "ClaudeCodeスキルの設計書"
 SKILL = ROOT / "plugins" / "harness-creator" / "skills" / "run-skill-rubric-governance"
 SCRIPT = SKILL / "scripts" / "diff-rubric-impact.py"
 
@@ -436,7 +439,7 @@ def test_skill_docs_pass_score_log_location():
     skill_md = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     commands = [line for line in skill_md.splitlines()
                 if "--logs " in line and ("diff-rubric-impact.py" in line or "lint-rubric-violation.py" in line)
-                and "governance log" not in line]  # Gotcha の「governance log を渡したときも同じ」は除く
+                and "渡したときも同じ" not in line]  # Gotcha の「このスキルの記録を渡したときも同じ」は除く
     assert len(commands) >= 3, commands
     for line in commands:
         assert "--logs eval-log" in line and "$SKILL_DIR/log" not in line, line
@@ -478,7 +481,7 @@ def test_docs_state_bump_and_grace_rules_the_same_way():
     prompt = (SKILL / "prompts" / "R1-govern.md").read_text(encoding="utf-8")
     grace_term = next(line for line in prompt.splitlines() if line.startswith("| 猶予 (grace)"))
     notes = json.loads((SKILL / "templates" / "proposal.json").read_text(encoding="utf-8"))["notes"]
-    runbook = (ROOT / "doc" / "ClaudeCodeスキルの設計書" / "27-rubric-governance-runbook.md").read_text(encoding="utf-8")
+    runbook = (DESIGN_DOCS / "27-rubric-governance-runbook.md").read_text(encoding="utf-8")
     for name, text in (("Key Rule 3", key_rule_3), ("version-rules minor", minor_section),
                        ("R1 猶予", grace_term), ("template notes", notes), ("27章", runbook)):
         assert "would_flip" in text and "承認者が緩和の根拠を確かめた" in text, name
@@ -494,7 +497,7 @@ def test_grace_days_and_proposal_status_follow_version_rules():
                    ROOT / "references" / "governance-params.json.example"):
         min_days = json.loads(params.read_text(encoding="utf-8"))["grace_period"]["min_days"]
         assert f"major は最低{min_days}日" in key_rule_3, params
-    ch23 = (ROOT / "doc" / "ClaudeCodeスキルの設計書" / "23-meta-skill-architecture.md").read_text(encoding="utf-8")
+    ch23 = (DESIGN_DOCS / "23-meta-skill-architecture.md").read_text(encoding="utf-8")
     assert "または 30 日" not in ch23
     rules = (SKILL / "references" / "version-rules.md").read_text(encoding="utf-8")
     status_section = rules.split("## 提案 md の status", 1)[1].split("\n## ", 1)[0]

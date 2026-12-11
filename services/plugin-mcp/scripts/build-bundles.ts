@@ -85,11 +85,15 @@ import { isPorted, portedScriptsOf } from "../src/scripts/ported.ts";
 import { readFrontmatter, skillHead } from "./frontmatter.ts";
 import { buildGuide } from "./mcp-guide.ts";
 import {
+  CODEX_MANIFEST,
+  HOOKS_FILE,
   type RuntimePackManifest,
   claudeHookSettings,
   codexHookSettings,
+  codexHooksFile,
   extractPathRefs,
   hookEnvOf,
+  isSkillAgentsMetadata,
   nameError,
   normalizeHooks,
   promptCollisions,
@@ -329,6 +333,7 @@ interface MdItem {
 /**
  * agents/ か commands/ (dir はプラグインの根からの相対) の .md を名前順に読む。名前 (ファイル名の stem) は prompt 名と
  * get_agent の引数にそのまま入るので、名前の規則 (nameError) に合わなければ止め、frontmatter の name と違っても止める。
+ * skills/<id>/agents/openai.yaml (Codex の skill metadata。isSkillAgentsMetadata) だけは agent ではないので読み飛ばす。
  */
 function readMdDir(pdir: string, dir: string, slug: string, kind: "agent" | "command"): MdItem[] {
   const full = path.join(pdir, dir);
@@ -336,7 +341,9 @@ function readMdDir(pdir: string, dir: string, slug: string, kind: "agent" | "com
   const out: MdItem[] = [];
   for (const file of readdirSync(full).sort()) {
     if (file.startsWith(".")) continue; // dot は classify が G4 の一覧に載せる
-    if (!statSync(path.join(full, file)).isFile() || !file.endsWith(".md")) {
+    const isFile = statSync(path.join(full, file)).isFile();
+    if (isFile && isSkillAgentsMetadata(dir, file)) continue; // 本文として skill の束に入る (classify)
+    if (!isFile || !file.endsWith(".md")) {
       throw new Error(`${slug}: ${dir}/ には .md のファイルだけを置きます (${file})`);
     }
     const name = file.slice(0, -".md".length);
@@ -574,10 +581,20 @@ function main() {
       throw new Error(`${slug}: commands/ の ${collisions.join("・")} が skill と同じ名前です (MCP の prompt 名がぶつかります)`);
     }
 
-    // 4. hook (正規化は mcp-route.ts の normalizeHooks の 1 か所だけ)。
-    const hooksJson = walkedByPath.get("hooks/hooks.json");
+    // 4. hook (正規化は mcp-route.ts の normalizeHooks の 1 か所だけ)。Codex は manifest の hooks が指すファイルを読む
+    //    (書いていなければ hooks/hooks.json)。違うファイルを指すなら、Codex へはそのファイルの hook を写す。
+    const hooksJson = walkedByPath.get(HOOKS_FILE);
     const hooks = hooksJson ? normalizeHooks(hooksJson.data.toString("utf8"), slug) : [];
-    const codex = codexHookSettings(hooks, codexMap);
+    const codexFile = codexHooksFile(walkedByPath.get(CODEX_MANIFEST)?.data.toString("utf8"), slug);
+    let codexHooks = hooks;
+    if (codexFile !== HOOKS_FILE) {
+      const file = walkedByPath.get(codexFile);
+      if (!file) throw new Error(`${slug}: ${CODEX_MANIFEST} の hooks が指す ${codexFile} がありません`);
+      codexHooks = normalizeHooks(file.data.toString("utf8"), slug, codexFile);
+    }
+    const codex = codexHookSettings(codexHooks, codexMap);
+    // 手元で動かす hook (Claude Code と Codex のどちらかに写すもの)。pack を作るか・依存・環境変数は、両方の command で決める。
+    const localHooks = codexHooks === hooks ? hooks : [...hooks, ...codexHooks];
 
     // 5. runtime pack を作るか。手元で動かす部品 (hook・TS 版の無い script・手元の dir を使う本文・依存) があるときだけ。
     const localRuntime: CatalogLocalRuntime = route.localRuntime ?? { mode: "pack" };
@@ -589,7 +606,7 @@ function main() {
     let runtime: CatalogRuntime | null = null;
     let packed: Set<string> | null = null;
     const wantsPack =
-      hooks.length > 0 || drafts.some((d) => d.kind === "hook") || unported.length > 0 || setup.length > 0 || bodyTexts.some(usesLocalRoot);
+      localHooks.length > 0 || drafts.some((d) => d.kind === "hook") || unported.length > 0 || setup.length > 0 || bodyTexts.some(usesLocalRoot);
     if (localRuntime.mode === "pack" && wantsPack) {
       const entries: TarEntry[] = walked
         .filter((f) => packIncludes(f.rel))
@@ -600,7 +617,7 @@ function main() {
         slug,
         version,
         hooks: { claude: claudeHookSettings(hooks), codex: codex.settings, codexUnreachable: codex.unreachable },
-        hookEnv: hookEnvOf(hooks),
+        hookEnv: hookEnvOf(localHooks),
         agents: agentItems.map((a) => ({
           name: a.name,
           description: fmString(a.fm.description),
@@ -611,12 +628,12 @@ function main() {
         })),
         setup,
       };
-      const needs = runtimeNeeds(unported, hooks.map((h) => h.command), setup.map((s) => s.needs));
+      const needs = runtimeNeeds(unported, localHooks.map((h) => h.command), setup.map((s) => s.needs));
       runtime = writeRuntimePack(entries, packManifest, needs);
       runtimeBytes += runtime.bytes;
       runtimePacks++;
     }
-    const needsRuntime = (body: string) => runtime !== null && (hooks.length > 0 || usesLocalRoot(body));
+    const needsRuntime = (body: string) => runtime !== null && (localHooks.length > 0 || usesLocalRoot(body));
 
     // 6. 届け方を決める (決まっていないものは、pack に入れたかで pack か none)。
     const rows: (RouteFileRow & { group?: string })[] = drafts.map((d) => {

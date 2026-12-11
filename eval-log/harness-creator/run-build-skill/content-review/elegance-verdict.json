@@ -2,39 +2,40 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-build-skill",
-    "skill_md_sha256": "fe8b01a4a26960fb48d45770b4b19e7fb1e003a78b31d8d90ec6489509b5d429",
-    "reviewed_skill_md_sha256": "fe8b01a4a26960fb48d45770b4b19e7fb1e003a78b31d8d90ec6489509b5d429",
-    "skill_dir_digest": "7b8fe53a1e1d5e076ef677020b0c6c5bf564c46d204b5a7ec49eeedb39d1bdb8"
+    "skill_md_sha256": "60694e40033a6ec7b098aec571f59b88ac350f856872fca844bce927c042cfbd",
+    "reviewed_skill_md_sha256": "60694e40033a6ec7b098aec571f59b88ac350f856872fca844bce927c042cfbd",
+    "skill_dir_digest": "97bedeae88e78ee33962c64729f285745ce98387960d74e03fefd3802026d2d5"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "reset-observer-independent-doc-integration",
-  "reviewed_at": "2026-11-16T04:56:58Z",
+  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+  "reviewed_at": "2026-12-11T03:18:40Z",
   "iterations": 1,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "IN3",
-      "OUT1",
-      "OUT2"
-    ],
+    "criteria_evaluated": ["IN1", "IN2", "IN3", "OUT1", "OUT2"],
     "positive_feedback": [
-      "goal-seekの内外loopの意味と数値正本を保ったまま、配布先で解決先が曖昧になるローカル説明リンクをowner-qualifiedへ改めている。"
+      "subagent の出力先が SKILL.md の Step 7 と references/build-steps.md H.2 で `<対象 plugin>/agents/` に揃い、`.claude/agents/` への反映は「配置先」の C01 (sync-native-surfaces.py の --apply → --check) だけが行うと両方に書かれた。build-subagent.py の --context-isolation / --worktree、capability-manifest.schema.json の context_isolation と isolation の分け方、templates/agent-skeleton.md の key も同じ形で揃っている。",
+      "kind → template の選択を scripts/validate-build-plan.py の resolve_template に、combinator の順を render-combinators.py の selected_patches に寄せ、SKILL.md の Step 0・Step 2、R1、R3 のどれもが「script の出力を写すだけ」と書く形にそろえた。prompt と script が別々に選び直して食い違う余地が無くなった。",
+      "lint の receipt の再利用条件 (lint PASS・build_mode・lint_target_sha256・lint_brief_sha256 がすべて今と一致) が Step 12 と build-steps.md Phase E で同じ言い方になり、digest の計算コマンドは Phase E の 1 か所だけに置かれた。",
+      "周回の上限が揃っている。release の再実行上限 3 周は convergence-policy.json の run_model_action_budget.build_rerun_cycles=3 と frontmatter の feedback_contract.max_iterations=3 に一致する。Step 12.7 の executor 1 worker 起動は agents/elegant-improvement-executor.md の直列契約と一致する。"
     ],
-    "negative_feedback": [],
+    "negative_feedback": [
+      "[low / smell] frontmatter が `combinators: [with-goal-seek, ...]` と `goal_seek.max_loops: 5` を宣言している。一方、本文の「ゴールシークループ」「ゴールシーク配線を持たない理由」は、周回をゲート未達の再実行 (draft 1 周・release 最大 3 周) に限ると書く。5 は convergence-policy.json の goal_seek_inner (手順反復の上限) で、実効上限は再実行回数の側にある。PKG-014 は goal_seek の宣言に with-goal-seek の併記を求めるので、宣言そのものは誤りではない。ただし本文がこの関係に触れていないため、読み手は 5 と 3 のどちらが効くか迷う。直し方の案: 「ゴールシーク配線を持たない理由」に、max_loops=5 は goal_seek_inner の上限で本 skill では再実行回数のほうが先に効く、という 1 文を足す。",
+      "[low / smell] lint 集合の「正本」が 2 か所で別のものを指している。Step 4 の注記は、正本を lint-matrix.json、bash ブロックをその build-preflight 射影とする。references/build-steps.md Phase E は「SKILL.md の Step 4 の bash ブロックだけを正本にする」と書く。lint-matrix-sync.py が集合の乖離を止めるので実行結果は変わらない。それでも語の使い方が食い違う。直し方の案: Phase E を「実行する lint の一覧は SKILL.md の Step 4 の bash ブロックにだけ書く (正本は lint-matrix.json)」と言い換える。",
+      "[low / smell] 本文の「完了チェックリスト (Checklist)」(CL-8 の `doc/harness-coverage-spec.md`)、Step 11 (`doc/notion-schema/skill-list.schema.json`)、Step 11.5 (同 `#feedback_protocol`) が doc/ を指している。作業ツリーでは doc/ が消え、同じファイルは未追跡の installers/doc/ にある。repo 全体で doc/ → installers/doc/ の移動が途中のため、違反ではなく smell とした。plugins/harness-creator/scripts/notion_config.py の既定値 schema_dir=\"doc/notion-schema\" も同じ移動の影響を受ける。直し方の案: 移動を確定した commit で 3 か所のパスを installers/doc/ に書き換える。frontmatter の source も同時に直す。",
+      "[low / smell] 引数 kind の値の範囲が 2 通りに書かれている。「Purpose & Output Contract」の入力は kind (run|ref|assign|wrap|delegate) だが、Step 0 の 1. は「7 kind 以外は exit 1」と書く。直後の注記にある「5 択は kind=skill のサブ種別として後方互換」まで読めば解けるが、1. の文だけを読むと kind=run が exit 1 になる。直し方の案: Step 0 の 1. に「(run/ref/assign/wrap/delegate は skill のサブ種別として受ける)」を足し、Purpose の入力にも capability_kind を併記する。"
+    ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual-incremental-doc-integration-review",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "snapshot aa9c63c09b242ca81714e4357fe78ee9f6a50b66のfull-review PASSとSKILL bytes一致を検証して再利用し、統合後のモデル読込docs差分だけを独立に読んだfresh focused review。scoped CLIは同一SKILL shaでnoopのためdirectory-only変更には不適用。full再読・30分析・liveの主張なし。 対象docsのpatch・hashとC1-C4根拠を同じrun-dirへ保存。自作runtime code/秘密処理/privacy transcriptは再承認・変更していない。"
+  "finding_locations": {
+    "elegance:1": {"sections": ["ゴールシーク配線を持たない理由"]},
+    "elegance:2": {"sections": ["Step 4: 命名・構造 Lint (phase: scripts)"]},
+    "elegance:3": {"sections": ["完了チェックリスト (Checklist)", "Step 11: Notion スキル一覧 DB へ upsert (phase: notion-register, `--notion-register`)", "Step 11.5: feedback-loop 同梱と配備 (default-ON / 再現性の核)"]},
+    "elegance:4": {"sections": ["Step 0: kind 分岐ナビゲーション (phase: init-pre)", "Purpose & Output Contract"]}
+  },
+  "notes": "incremental の全体再レビューを独立 context 1 つで行った。30 思考法は実施していない。前回の保留理由だった build-steps.md H.2 の --output-dir は \"$TARGET_PLUGIN_DIR/agents/\" に直り、SKILL.md Step 7 と「配置先」の C01 の記述と食い違わない。C1-C4 の違反は無く、smell 4 件は PASS のまま negative_feedback に残した。本文行数などの rubric が機械検査する項目と、Antigravity の本文サイズ上限は対象外とした。"
 }

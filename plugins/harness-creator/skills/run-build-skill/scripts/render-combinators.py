@@ -12,11 +12,12 @@
 #   - file: composed SKILL.md when --output is provided
 #   - files: task-graph template copies + machine-readable SKILL.md profile (materialize mode)
 #   - dir: <plugin-dir>/skills/run-skill-feedback real copy (deploy mode)
+#   - file: <output-dir>/agents/openai.yaml when the composed SKILL.md has disable-model-invocation: true and --output names SKILL.md (Codex implicit-invocation policy; existing keys are kept)
 #   - stderr: validation errors
 #   - exit: 0=OK / 1=composition error / 2=usage error (incl. --language auto without --target-skill, unreadable --target-skill)
 # contexts: [A, B, C]
 # network: false
-# write-scope: output-arg-only / materialize mode の <skill-dir>/{SKILL.md,scripts/*} / deploy mode の <plugin-dir>/skills/run-skill-feedback
+# write-scope: output-arg-only (+ --output が SKILL.md で disable-model-invocation: true のとき同じ dir の agents/openai.yaml) / materialize mode の <skill-dir>/{SKILL.md,scripts/*} / deploy mode の <plugin-dir>/skills/run-skill-feedback
 # dependencies: []
 # requires-python: ">=3.10"
 # ///
@@ -36,6 +37,12 @@ Headings inside code fences are left as they are.
 --deploy-feedback-loop copies skills/run-skill-feedback into the target plugin
 before composing, and --materialize-task-graph-engine byte-copies the
 task-graph engine into a generated skill.
+
+Codex does not read disable-model-invocation. When the composed SKILL.md sets it
+to true and --output names a SKILL.md, the skill dir also gets
+agents/openai.yaml with policy.allow_implicit_invocation: false (template:
+templates/agents-openai.yaml). An existing openai.yaml keeps its other keys and
+only that value is set. Without such an --output a note goes to stderr.
 
 Exit codes: 0 OK; 1 composition error (template, combinator, materialize,
 deploy or --output I/O); 2 usage error (argparse, --language auto without
@@ -473,7 +480,7 @@ GOAL_SEEK_WIRING_SECTION = (
     "- **drift_signal** (enum 6 値、schema 必須): `initial` (iteration=0 のみ・前周回無し) / "
     "`aligned` (差分ゼロ) / `compressing` (縮んでいる・継続) / `stagnant` (2 周連続変化なし・アプローチ転換) / "
     "`widening` (広がっている・差し戻し検討) / `oscillating` (正負反転・打ち切り検討)。"
-    "判定主体はループ実行 SubAgent (fork 内自己評価)、判定タイミングは Step4 検証後・Step5 反復判定前。\n"
+    "判定主体はループを回す主体の自己評価 (既定は親の inline、fork 時は SubAgent)、判定タイミングは Step4 検証後・Step5 反復判定前。\n"
     "- **打ち切り**: `goal_seek.max_loops`（既定 5）到達でも未達、または "
     "`drift_signal: stagnant`/`widening`/`oscillating` が 2 周連続なら、残項目と差分を `open_issues` に記録し"
     "人間 or 上位 orchestrator へ差し戻す。\n\n"
@@ -481,7 +488,7 @@ GOAL_SEEK_WIRING_SECTION = (
     "### ゴールシーク検証（機械検査）\n"
     "ループ完了時、`eval-log/{{skill_name}}-intermediate.jsonl` の整合を機械検査する。"
     "本検査は `run-goal-seek/SKILL.md` と同型 (中間成果物アンカー機構の SSOT、"
-    "`references/goal-seek-paradigm.md` 「中間成果物」)。量産スキルでも同じ機構で再現性 100% を担保する。\n\n"
+    "`references/goal-seek-paradigm.md` 「中間成果物」)。量産スキルも同じ検査で、周回の記録 (行数・必須キー・周回番号の連続・original_goal の不変と hash 一致) が揃っていることを確かめる。出力の中身が毎回同じになることまでは保証しない。\n\n"
     "```bash\n"
     "python3 - \"$PWD/eval-log/{{skill_name}}-progress.json\" \"$PWD/eval-log/{{skill_name}}-intermediate.jsonl\" <<'PY'\n"
     "import json, sys, os, hashlib\n"
@@ -860,6 +867,99 @@ def ensure_frontmatter_line(text: str, line: str, after_key: str = "") -> str:
     return "\n".join(lines) + "\n"
 
 
+# Codex は disable-model-invocation を読まないので、明示呼び出し専用の skill は skill dir の
+# agents/openai.yaml で暗黙起動を止める。検査は scripts/lint-skill-runtime-profiles.py。
+CODEX_POLICY_TEMPLATE = "agents-openai.yaml"
+CODEX_POLICY_PATH = Path("agents") / "openai.yaml"
+CODEX_POLICY_KEY = "allow_implicit_invocation"
+
+
+def disables_model_invocation(text: str) -> bool:
+    lines = text.splitlines()
+    start, end = frontmatter_bounds(text)
+    for line in lines[start + 1 : end]:
+        match = re.match(r"^disable-model-invocation:\s*(.*?)\s*$", line)
+        if match:
+            value = match.group(1).split(" #", 1)[0].strip().strip("\"'")
+            return value.lower() == "true"
+    return False
+
+
+def _codex_policy_template(templates_dir: Path) -> str:
+    for directory in (templates_dir, Path(__file__).resolve().parents[1] / "templates"):
+        candidate = directory / CODEX_POLICY_TEMPLATE
+        if candidate.is_file():
+            return candidate.read_text(encoding="utf-8")
+    raise ComposeError(f"missing template: {CODEX_POLICY_TEMPLATE}")
+
+
+def merge_codex_policy(existing: str | None, template: str) -> str:
+    """policy.allow_implicit_invocation を false にした openai.yaml の全文を返す。
+
+    既存ファイルの他の key (interface・dependencies・policy.products など) とコメントは
+    そのまま残す。block 形式で読めない policy は書き換えず ComposeError にする。
+    """
+    if existing is None:
+        return template
+    lines = existing.splitlines()
+    starts = [index for index, line in enumerate(lines) if re.match(r"^policy:", line)]
+    if not starts:
+        prefix = existing if existing.endswith("\n") or not existing else existing + "\n"
+        return prefix + f"policy:\n  {CODEX_POLICY_KEY}: false\n"
+    if len(starts) > 1:
+        raise ComposeError(f"{CODEX_POLICY_PATH}: top-level policy: が {len(starts)} 個ある")
+    head = lines[starts[0]].split(":", 1)[1].split("#", 1)[0].strip()
+    if head:
+        raise ComposeError(f"{CODEX_POLICY_PATH}: policy: を block 形式で書いていない ({head!r})")
+    indent: str | None = None
+    last_child = starts[0]
+    found: list[int] = []
+    for index in range(starts[0] + 1, len(lines)):
+        line = lines[index]
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith((" ", "\t")):
+            break
+        current = line[: len(line) - len(line.lstrip())]
+        indent = current if indent is None else indent
+        last_child = index
+        if current == indent and re.match(rf"^{re.escape(indent)}{CODEX_POLICY_KEY}\s*:", line):
+            found.append(index)
+    if len(found) > 1:
+        raise ComposeError(f"{CODEX_POLICY_PATH}: policy.{CODEX_POLICY_KEY} が {len(found)} 個ある")
+    indent = indent or "  "
+    if found:
+        rest = lines[found[0]].split(":", 1)[1]
+        comment = " #" + rest.split(" #", 1)[1] if " #" in rest else ""
+        lines[found[0]] = f"{indent}{CODEX_POLICY_KEY}: false{comment}"
+    else:
+        lines.insert(last_child + 1, f"{indent}{CODEX_POLICY_KEY}: false")
+    return "\n".join(lines) + "\n"
+
+
+def codex_policy_update(content: str, output: Path | None, templates_dir: Path) -> tuple[Path, str] | None:
+    """SKILL.md と一緒に書く openai.yaml の (path, 全文)。不要・書けないときは None。"""
+    if not disables_model_invocation(content):
+        return None
+    if output is None or output.name != "SKILL.md":
+        print(
+            "note: disable-model-invocation: true の skill は skill dir の "
+            f"{CODEX_POLICY_PATH.as_posix()} に policy.{CODEX_POLICY_KEY}: false が要る "
+            f"(Codex は disable-model-invocation を読まない。雛形 templates/{CODEX_POLICY_TEMPLATE})",
+            file=sys.stderr,
+        )
+        return None
+    target = output.parent / CODEX_POLICY_PATH
+    for path in (target.parent, target):
+        if path.is_symlink():
+            raise ComposeError(f"refusing to write Codex policy through symlink: {path}")
+    if target.exists() and not target.is_file():
+        raise ComposeError(f"Codex policy destination is not a file: {target}")
+    existing = target.read_text(encoding="utf-8") if target.is_file() else None
+    merged = merge_codex_policy(existing, _codex_policy_template(templates_dir))
+    return None if merged == existing else (target, merged)
+
+
 def add_section_after(text: str, anchor: str, section: str) -> str:
     if section.splitlines()[0] in text:
         return text
@@ -1191,11 +1291,19 @@ def main(argv: list[str]) -> int:
         content = localize_template(content, language, has_prompts=args.has_prompts)
         if args.trace:
             print("applied: " + ", ".join(patch_names), file=sys.stderr)
+        # 読めない openai.yaml で止めるときに SKILL.md だけ書かれないよう、先に組み立てる。
+        policy = codex_policy_update(content, args.output, args.templates_dir)
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(content, encoding="utf-8")
         else:
             sys.stdout.write(content)
+        if policy is not None:
+            policy_path, policy_text = policy
+            policy_path.parent.mkdir(parents=True, exist_ok=True)
+            policy_path.write_text(policy_text, encoding="utf-8")
+            if args.trace:
+                print(f"wrote Codex policy: {policy_path}", file=sys.stderr)
         return 0
     except (OSError, ComposeError) as exc:
         print(f"error: {exc}", file=sys.stderr)

@@ -8,6 +8,43 @@ Codex package / marketplace / hook契約はOpenAI公式の
 [Hooks reference](https://code.claude.com/docs/en/hooks)を正本とし、2026-08-20時点の
 Codex / Claude Code CLIで実機確認している。
 
+## Antigravity CLI でスキルやハーネスの初稿を作る
+
+Google Antigravity CLI（`agy`）と Python 3.10 以上を使う。リポジトリのルートから次を実行し、構築・分析・配布の入口、エージェント、フックをまとめてローカルに導入する。初稿作成だけを小さく配布する場合は、`--plugin "$HARNESS_REPO_ROOT/plugins/harness-creator"` の代わりに `--creator` を指定できる。両方とも同じプラグイン名で配布される。[Antigravity CLI のセットアップ](https://antigravity.google/docs/getting-started/?tab=cli)
+
+```sh
+HARNESS_REPO_ROOT="$PWD"
+python3 "$HARNESS_REPO_ROOT/plugins/harness-creator/scripts/build-antigravity-plugin.py" \
+  --plugin "$HARNESS_REPO_ROOT/plugins/harness-creator" --out .build/antigravity/harness-creator
+agy plugin validate --strict --json .build/antigravity/harness-creator
+agy plugin install "$PWD/.build/antigravity/harness-creator"
+agy plugin list --json
+```
+
+利用するワークスペースで新しい `agy` セッションを開き、依頼を続けて入力する。
+
+```text
+/capability-build skill ref-meeting-note-format --stage draft 会議メモを決定事項・未決事項・担当者に分けて書くための参照スキルを作って。
+```
+
+初稿はワークスペース内の `.build/antigravity-drafts/<名前>/SKILL.md` に作成する。CapabilityManifest の検証を通った配布物は `.build/antigravity/<名前>/` に出力する。受け取り側でその配布ディレクトリを `agy plugin install <絶対パス>` で導入し、新しいセッションから `/<名前>` を呼び出す。既存の単体スキルは同じスクリプトに `--skill <SKILL.md を含むディレクトリ> --out <新規ディレクトリ>` を渡してパッケージ化できる。
+
+複数のスキルや手順を束ねる場合は、同じセッションで次のように依頼できる。
+
+```text
+/capability-build plugin-composition meeting-notes --stage draft 議事録の作成と決定事項の点検を別スキルに分け、共通の書式を参照するハーネスを作って。
+```
+
+この入口は `plugins/<名前>/` に共通資産と構成を作り、3 製品向けの配布同期を実行する。本体パッケージでは `/capability-review`、`/skill-improve`、`/plugin-compose`、`/install-bundle`、`/marketplace-register` も読み込む。各スキルの実行条件と、Claude Code・Codex 固有の証跡や外部投稿が必要な場合の扱いは [Antigravity での実行](references/antigravity-runtime.md) を参照する。
+
+スキル 1 件を 3 製品に配る場合は、`/capability-build skill <スキル名> --stage draft --antigravity` で同名のプラグインにまとめる。
+
+### 同じ構築から 3 製品へ配布する
+
+Claude Code／Codex から構築するときは `/capability-build`、`/run-skill-create`、`/plugin-compose` に `--antigravity` を加える。すでに作成済みのハーネスは `/run-codex-plugin-package <名前> --antigravity` で出力できる。
+
+生成物は Claude Code 用のマニフェスト、Codex 用のマニフェストと marketplace、Antigravity 専用ディレクトリ。Antigravity の配布先は `antigravity.path` に記録される。コマンド・エージェント・フック・MCP のネイティブ定義と検証の手順は [3 製品向けの配布手順](references/antigravity-packaging.md) を参照する。
+
 ## Claude Code / Codex への user-global install
 
 local cloneの全pluginを両製品へ入れる標準入口は`install-local-plugins.py`である。
@@ -187,6 +224,7 @@ apply → check するもので、Codex marketplace install とは責務を分�
 Native hook/settings の共通意味論は `native-surfaces.toml` が正本。plugin-delivered
 hook の実体は共通してplugin root `hooks/hooks.json`に置く。Claude Codeは標準pathを
 自動検出するためClaude manifestでは再宣言せず、Codex manifestだけが明示参照する。
+harness-creator は `codex_matcher` から作る `hooks/codex-hooks.json` を参照する。
 project の`.claude/settings.json` / `.codex/hooks.json`には重複配線しない。Codex は同一
 project layer で `hooks.json` と inline `[hooks]` も併用しない。Beads など既存の
 project-owned hook は保存する。ローカル出荷前は

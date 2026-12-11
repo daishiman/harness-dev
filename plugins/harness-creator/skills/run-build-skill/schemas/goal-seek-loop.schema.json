@@ -122,7 +122,7 @@
           "drift_signal": {
             "type": "string",
             "enum": ["initial", "aligned", "compressing", "stagnant", "widening", "oscillating"],
-            "description": "前周回との比較。initial=iteration0で前周回無し / aligned=差分ゼロ / compressing=縮んでいる / stagnant=2周連続で変化なし (要アプローチ転換) / widening=広がっている (差し戻し検討) / oscillating=2周連続で正負反転 (打ち切り検討)。判定主体: ループ実行SubAgent (fork内自己評価)、判定タイミング: Step4検証後・Step5反復判定前。"
+            "description": "前周回との比較。initial=iteration0で前周回無し / aligned=差分ゼロ / compressing=縮んでいる / stagnant=2周連続で変化なし (要アプローチ転換) / widening=広がっている (差し戻し検討) / oscillating=2周連続で正負反転 (打ち切り検討)。判定主体: ループを回す主体の自己評価 (既定は親の inline、fork 時は SubAgent)、判定タイミング: Step4検証後・Step5反復判定前。"
           }
         }
       }

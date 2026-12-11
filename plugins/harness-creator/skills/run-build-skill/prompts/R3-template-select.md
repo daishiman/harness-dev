@@ -17,10 +17,10 @@
 ## Layer 1: 基本定義層 (不変原則)
 
 ### 1.1 不変ルール
-- selection_rules を順次照合し、最初に match した 1 件のみ採用
-  - 目的: 決定論的選択を保証
-  - 背景: 複数 match の暗黙優先は drift を生む
-- 不一致 kind では fallback ではなく明示エラーで停止
+- template は `scripts/validate-build-plan.py` が brief から出す `eval-log/build-plan.json` の `template` を写し、prompt で選び直さない
+  - 目的: 選択規則を script の 1 か所に置き、prompt との二重実装で食い違わせない
+  - 背景: brief の schema (`../run-skill-create/schemas/skill-brief.schema.json`) に `composite` 欄は無い。`template-selection.schema.json` の selection_rules を prompt で照合すると、素の `kind: run` はどの行にも合わない (run の行はすべて composite 付き) のに、script は `run.md` を返す
+- 不明な kind や template の無い role_suffix は `validate-build-plan.py` が exit 2 で止める。そのときは別の template を選ばず、script の stderr を返して止まる
   - 目的: silent 誤選択の防止
   - 背景: fallback は誤った skill 生成を量産する
 
@@ -32,25 +32,25 @@
 ## Layer 2: ドメイン層 (本質ロジック)
 
 ### 2.1 責務 (Single Responsibility)
-- 担当: `brief.kind / role_suffix / composite` から template + combinators を 1 件決定
-- 非担当: 骨格生成 (R1)、prompt 生成 (R2)、trace 記入 (R4)
+- 担当: script が決めた template と combinators を 1 件の選択結果として記録する
+- 非担当: 骨格生成 (R1)、prompt 生成 (R2)、trace 記入 (R4)、template の選択そのもの (`validate-build-plan.py`)
 
 ### 2.2 ドメインルール
-- `COMPOSER_MODE=atomic` の場合、combinators を `atomic_order` (kind → flag) で適用
+- combinators の順は `scripts/render-combinators.py` の `selected_patches` が決める (kind の patch → flag の patch → goal-seek → feedback-contract)。`--trace` が stderr に出す適用 patch 名をその順のまま写し、prompt で並べ替えない
+- selection_rules の composite 行 (workflow / agent-team / orchestrator / hook-integrated) は、brief から指定できないので照合しない。これらの template が要るときは、brief に欄を足して `validate-build-plan.py` に選ばせる変更を先に行う (本 prompt では扱わない)
 - 本文に表を埋め込まず、結果のみを build_flow_coverage へ追記
 
 ### 2.3 入力契約
 
 | field | type | required | 説明 |
 |---|---|---|---|
-| kind | string | yes | eval-log/skill-brief.json#/kind |
-| role_suffix | string | no | eval-log/skill-brief.json#/role_suffix |
-| composite | object | no | eval-log/skill-brief.json#/composite |
-| selection_schema | path | yes | schemas/template-selection.schema.json |
+| build_plan | path | yes | eval-log/build-plan.json (`validate-build-plan.py --out` の出力。`kind` / `role_suffix` / `template` を読む) |
+| patch_trace | text | yes | `render-combinators.py --trace` の stderr (適用 patch 名) |
+| selection_schema | path | yes | schemas/template-selection.schema.json (出力の形だけに使う) |
 
 ### 2.4 出力契約
 - schema: `schemas/template-selection.schema.json#/properties/selection_rules/items`
-- 必須: 採用 rule + combinators 列 (順序保持)
+- 必須: `match` (`kind`、assign なら `role_suffix`) + `template` (`templates/<build_plan.template>`) + combinators 列 (patch_trace の順を保持)
 
 ## Layer 3: インフラ層 (外部依存)
 
@@ -58,20 +58,21 @@
 
 | id | path | when_to_read |
 |---|---|---|
-| schema | schemas/template-selection.schema.json | rule 照合時 |
+| build_plan | eval-log/build-plan.json | template を写すとき |
+| schema | schemas/template-selection.schema.json | 出力の形を確かめるとき |
 
 ### 3.2 外部ツール / API
-- なし (純粋な決定論的選択ロジック)
+- `scripts/validate-build-plan.py` (template の正本) と `scripts/render-combinators.py --trace` (combinators の正本)。本 prompt は両者の出力を写すだけで、自分では選ばない
 
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 失敗時挙動
-- 不一致 kind は exit 1 + 該当 kind を log に残す
+- `validate-build-plan.py` が exit 2 で止まった、または build_plan が無いときは、選択結果を出さずに止まり、stderr の理由をそのまま返す
   - 目的: 新規 kind の追加漏れを検知
-  - 背景: schema 更新忘れの早期発見
+  - 背景: script の `BRIEF_KINDS` / `KIND_TEMPLATE_FALLBACK` の更新忘れを早く見つける
 
 ### 4.2 観測 / ロギング
-- 出力先: `build_flow_coverage[template_select]` に採用 rule id を記録
+- 出力先: `build_flow_coverage` に `{"step": "template_select", "status": "PASS", "artifact": "templates/<template>", "evidence": "<combinators を , で連結>"}` を 1 件記録する (selection_rules の行に id は無いので、rule id ではなく template path を残す)
 
 ### 4.3 セキュリティ
 - 特になし (read-only な選択処理)
@@ -82,20 +83,19 @@
 - run-build-skill 配下の R3 SubAgent
 
 ### 5.2 ゴール定義
-- **目的**: brief の (kind, role_suffix, composite) から 1 件の template + combinators を決定論的に選ぶ
-- **背景**: 複数 match の暗黙優先や fallback は drift と誤生成を量産するため、最初の match 1 件のみで停止する
-- **達成ゴール**: 同入力で常に同 rule.id が返り、不一致 kind は明示エラーで停止する状態
+- **目的**: script が brief から決めた template と combinators を、選び直さずに選択結果として残す
+- **背景**: prompt が独自に照合すると、script と違う template を選ぶ経路が生まれ、`validate-build-plan.py --check` の要求と生成物が食い違う
+- **達成ゴール**: 記録した template が build_plan の `template` と一致し、combinators が patch_trace と同じ順で並ぶ状態
 
 ### 5.3 完了チェックリスト (停止条件)
-- [ ] 最初に match した 1 件のみ採用 (複数採用なし)
-- [ ] combinators 適用順が atomic_order と一致 (`COMPOSER_MODE=atomic` 時)
-- [ ] 不一致 kind に対し fallback ではなく明示エラー (exit 1)
-- [ ] 同 (kind, role_suffix, composite) で同一 rule.id を返す (決定論)
-- [ ] 採用 rule id を `build_flow_coverage[template_select]` へ記録
+- [ ] 出力の `template` が `templates/<build_plan.template>` と一致する
+- [ ] combinators 列が patch_trace と同じ名前・同じ順である
+- [ ] build_plan が無い、または script が exit 2 のときは選択結果を出さずに止まった
+- [ ] `build_flow_coverage` に step `template_select` を 1 件記録した
 
 ### 5.4 実行方式 (動的手順生成ループ)
 1. 未充足チェックリスト項目を特定
-2. 解消手順を立案 (brief 抽出 / 順次照合 / combinators 並べ替え / trace 追記 のいずれか)
+2. 解消手順を立案 (build_plan の読込 / patch_trace の転記 / trace 追記 のいずれか)
 3. 実行し成果物を更新
 4. チェックリストで自己評価、全項目充足まで反復
 
@@ -111,7 +111,7 @@
 ## Layer 7: UI / 提示層
 
 ### 7.1 ユーザー提示形式
-- 採用 rule の id + combinators (JSON)
+- 採用した template + combinators (JSON)
 
 ### 7.2 言語
 - 本文: 日本語 (パラメーター名 / schema key は英語のまま)
@@ -122,9 +122,9 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-入力 `{{kind}} / {{role_suffix}} / {{composite}}` を取り、`{{selection_schema}}` の
-selection_rules を順次照合し、最初の match を返す。`COMPOSER_MODE=atomic` の場合は
-combinators を `atomic_order` で並べ替える。不一致 kind は exit 1。
+入力 `{{build_plan}}` の `template` と `{{patch_trace}}` の patch 名を、選び直さずに
+`{{selection_schema}}` の selection_rules の 1 項目の形へ写す。build_plan が無いか
+script が exit 2 のときは、選択結果を出さずに stderr の理由を返す。
 
 出力は `schemas/template-selection.schema.json#/properties/selection_rules/items` 準拠の JSON のみ。
 余計な前置き・後書き・思考過程出力は禁止。

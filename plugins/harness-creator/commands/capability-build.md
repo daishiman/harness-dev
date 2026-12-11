@@ -1,6 +1,6 @@
 ---
 description: Capability (Skill/Agent/Hook/Command/Plugin-Composition/Prompt/Workflow) を新規作成または更新する統一入口。通常 kind は run-build-skill Skill、script route は build-script-route.py に委譲する。
-argument-hint: "<kind> <name> [options] | --handoff <path> [--route-id <Cxx>] [--stage draft|release] [--verification-profile incremental|exhaustive|build-only] [--max-workers N] [--max-model-actions N] [--max-live-trials N]  例: --handoff plugin-plans/x/handoff-run-plugin-dev-plan.json (既定=draft・incremental)"
+argument-hint: "<kind> <name> [options] | --handoff <path> [--route-id <Cxx>] [--stage draft|release] [--antigravity] [--verification-profile incremental|exhaustive|build-only] [--max-workers N] [--max-model-actions N] [--max-live-trials N]  例: --handoff plugin-plans/x/handoff-run-plugin-dev-plan.json (既定=draft・incremental)"
 allowed-tools: Read, Skill, Task, AskUserQuestion, Bash(python3 *)
 name: capability-build
 kind: command
@@ -20,13 +20,14 @@ Capability の生成・更新を、入力形態に応じた 1 経路へ正規化
 2. `--handoff` がある場合は JSON を Read し、route↔inventory parity を build 前に検査する。`--handoff` が無い場合だけ `<kind> <name>` を受理する。
 3. 選択経路に対応する詳細節だけを遅延 Read して実行する。非選択経路、release、exhaustive の節を先読み・自動実行しない。
 4. build と検証は verification obligation resolver を単一入口にし、current proof がない claim だけを実行する。決定論 proof 後に残る意味・live claim 以外で LLM/live session を起動しない。
+5. `--antigravity` は今回の生成物を 3 製品へ出力する指定として受け取る。内側の route に個別の配布をさせず、対象プラグインの該当 stage の部品が揃った時点で外側から一度だけ `references/antigravity-packaging.md` の検証を行う。`run-skill-create` に処理全体を渡す場合は同じ指定を渡し、その配布結果を再利用する。
 
 ## 分岐
 
 | 条件 | 選択経路 | 委譲先 | 遅延 Read |
 |---|---|---|---|
 | `--handoff` なし | 明示モード | `skill\|agent\|hook\|command\|plugin-composition\|prompt\|workflow` は `run-build-skill`。`kind=skill` の端から端の作成は `/run-skill-create` を案内 | runtime contract の `## 振る舞い` と、選択した stage/profile 節 |
-| `--handoff` あり、`--route-id` 明示、または `task_graph_ref` 不在 | 単一 route モード (E2 escape hatch / 後方互換) | skill route=`/run-skill-create`、script route=`build-script-route.py`、他7 kind=`run-build-skill` | runtime contract の `## 振る舞い` と `## 本質的なコストモデル` |
+| `--handoff` あり、`--route-id` 明示、または `task_graph_ref` 不在 | 単一 route モード (E2 escape hatch / 後方互換) | skill route=`/run-skill-create`、script route=`build-script-route.py`、skill 以外の capability kind=`run-build-skill` | runtime contract の `## 振る舞い` と `## 本質的なコストモデル` |
 | `--handoff` あり、`task_graph_ref` あり、`--route-id` なし | task-graph route モード (既定) | TG-C01〜TG-C09 と route builder | runtime contract の `## task-graph route モード`。draft/release/profile は指定された節だけ |
 
 受理 kind は上記7種だけで、`run/ref/assign/wrap/delegate` は skill sub-role であり capability kind として受理しない。script は route 専用で、明示モードの第8 kindにはしない。既定は `--stage draft --verification-profile incremental --max-workers 2 --max-model-actions 4 --max-live-trials 2 --live-concurrency 2`。
@@ -58,7 +59,8 @@ Capability の生成・更新を、入力形態に応じた 1 経路へ正規化
 - profile と model/live 上限: `## 検証 profile とコスト上限`
 - TG-C01〜TG-C09、内外ループ、stall/handback/native repair: `## task-graph route モード (並列 dispatch + 2 ループ)`
 - E1〜E4、単一 writer、TTL/actor の不変条件: `../references/pipeline-boundary-contract.md`
+- `--antigravity` の生成・検証: `../references/antigravity-packaging.md`
 
 ## 引数
 
-`kind name [--update] [--plugin=<name>]`、または `--handoff <path> [--route-id <Cxx>] [--stage draft|release] [--verification-profile incremental|build-only|exhaustive] [--max-workers N] [--max-model-actions N] [--max-live-trials N] [--live-concurrency N]`。`--route-id` は単一 route の段階 build / デバッグ専用 escape hatch。
+`kind name [--update] [--plugin=<name>] [--antigravity]`、または `--handoff <path> [--route-id <Cxx>] [--stage draft|release] [--antigravity] [--verification-profile incremental|build-only|exhaustive] [--max-workers N] [--max-model-actions N] [--max-live-trials N] [--live-concurrency N]`。`--route-id` は単一 route の段階 build / デバッグ専用 escape hatch。
