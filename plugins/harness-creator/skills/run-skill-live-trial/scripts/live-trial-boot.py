@@ -319,7 +319,10 @@ def resolve_claude_executable(value: str = "") -> str:
     """caller の PATH または明示絶対 path を起動前に固定する。"""
     candidate = value or shutil.which("claude")
     if not candidate:
-        raise ValueError("claude executable not found in caller PATH")
+        raise ValueError(
+            "claude executable not found in caller PATH; "
+            "if only Codex is installed, plan with --runtime codex (manage-codex-live-trial.py)"
+        )
     if any(char in candidate for char in "\x00\n\r"):
         raise ValueError("invalid claude executable path")
     path = Path(candidate)

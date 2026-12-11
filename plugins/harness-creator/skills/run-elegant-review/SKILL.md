@@ -300,7 +300,7 @@ CONST_002（30 種全使用）は緩和しない。全30種を対象に当て、
 
 ### Codex 委譲判定基準（B5）
 
-次のいずれかで `delegate-codex-skill-review` SubAgent へ委譲（**Phase 3 限定**、Phase 1/2 中は禁止＝context 再汚染 C2）: 変更行数 > 50 / テスト変更含む（`tests/` `*_test.py` `*.spec.*`）/ 複数ファイル横断（`paradigm_findings[].issues[].location` の unique file 数 > 3）。
+次のいずれかで `delegate-codex-skill-review` SubAgent へ委譲（**Phase 3 限定**、Phase 1/2 中は禁止＝context 再汚染 C2）: 変更行数 > 50 / テスト変更含む（`tests/` `*_test.py` `*.spec.*`）/ 複数ファイル横断（`paradigm_findings[].issues[].location` の unique file 数 > 3）。Codex CLI が無い環境 (`delegate-codex-skill-review` の `check-codex-installed.py` が exit 2) では委譲せず `elegant-improvement-executor` だけで Phase 3 を進め、委譲を見送ったことを `open_issues` に残す。
 
 ---
 

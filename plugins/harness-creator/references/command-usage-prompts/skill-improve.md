@@ -72,7 +72,7 @@
 ### Layer 3: インフラストラクチャ定義層
 
 - **Agent Team並列実行**: Phase2の3 Agent（論理構造／メタ発想／システム戦略問題解決）は互いの中間出力を参照せず独立並列で起動する。
-- **Codex委譲**（Phase3限定、Phase1/2中の委譲は禁止＝context再汚染）: 変更行数 > 50 ／ テスト変更を含む ／ 複数ファイル横断（unique file数 > 3）のいずれかで `delegate-codex-skill-review` へ委譲。
+- **Codex委譲**（Phase3限定、Phase1/2中の委譲は禁止＝context再汚染）: 変更行数 > 50 ／ テスト変更を含む ／ 複数ファイル横断（unique file数 > 3）のいずれかで `delegate-codex-skill-review` へ委譲。Codex CLI が無い環境では委譲せず executor だけで進め、見送ったことを `open_issues` に残す。
 - 利用ツール: Read/Write/Edit/Grep/Glob/Bash(python3 *)/Bash(git diff *)。
 - 参照artifact: `findings.json` / `verdict.json` / `eval-log/<plugin>/<skill>/elegant-review/<run-id>/`。
 
