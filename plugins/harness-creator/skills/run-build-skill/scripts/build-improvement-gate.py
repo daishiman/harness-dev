@@ -68,6 +68,8 @@ CONDITION_KEYS = {"C1", "C2", "C3", "C4"}
 LEVEL_IDS = {"accept-draft", "light", "standard", "detailed", "release", "exhaustive"}
 GLOB_META_RE = re.compile(r"[*?\[\]{}!]")
 CAPABILITY_KINDS = {"skill", "agent", "hook", "command", "plugin-composition", "prompt", "workflow"}
+# build-review-launch.py の RUNTIME_ADAPTERS のキーと同じ集合 (一致はテストで突き合わせる)。
+REVIEW_RUNTIMES = frozenset({"claude-code", "codex", "antigravity", "grok"})
 USABLE_DRAFT_PROOF_KEYS = {"schema_version", "status", "capability_kind", "upstream_phase", "run_id", "subject", "verification_plan_ref", "verification_plan_sha256", "capability_artifact", "artifact_validation", "stage_gate", "upstream_receipts", "generated_at"}
 UPSTREAM_RECEIPT_KEYS = {"schema_version", "capability_kind", "producer_phase", "receipt_type", "status", "verification_plan_sha256", "evidence_refs"}
 BUILD_TRACE_VALIDATOR_ID = "validate-build-trace"
@@ -757,7 +759,7 @@ def _validate_launch_receipt(value: Any, *, claim_id: str, artifact_fingerprint:
     )
     if not LAUNCH_REQUEST_ID_RE.fullmatch(str(launch["request_id"])):
         raise GateError("durable launch request_id is invalid")
-    if launch["runtime"] not in {"claude-code", "codex"}:
+    if launch["runtime"] not in REVIEW_RUNTIMES:
         raise GateError("durable launch runtime is invalid")
     if launch["claim_id"] != claim_id:
         raise GateError("durable launch receipt belongs to another claim")
@@ -924,7 +926,7 @@ def validate_review(review: dict, plan: dict, target_manifest: list[dict[str, An
     target_roots = target_scope["target_roots"]
 
     evaluator = _require_exact_keys(review["evaluator"], required={"id", "context_count", "runtime"}, label="review evaluator")
-    if evaluator["id"] != "elegant-initial-draft-evaluator" or evaluator["context_count"] != 1 or evaluator["runtime"] not in {"claude-code", "codex"}:
+    if evaluator["id"] != "elegant-initial-draft-evaluator" or evaluator["context_count"] != 1 or evaluator["runtime"] not in REVIEW_RUNTIMES:
         raise GateError("review evaluator contract is invalid")
     if evaluator["runtime"] != launch["runtime"]:
         raise GateError("review evaluator runtime does not match the durable launch")

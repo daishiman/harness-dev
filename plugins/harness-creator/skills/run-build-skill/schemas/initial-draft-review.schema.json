@@ -32,7 +32,7 @@
       "properties": {
         "id": {"type": "string", "const": "elegant-initial-draft-evaluator"},
         "context_count": {"type": "integer", "const": 1},
-        "runtime": {"type": "string", "enum": ["claude-code", "codex"]}
+        "runtime": {"type": "string", "enum": ["claude-code", "codex", "antigravity", "grok"]}
       }
     },
     "review_mode": {"type": "string", "const": "diagnostic-only"},

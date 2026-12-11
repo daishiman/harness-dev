@@ -221,6 +221,53 @@ def test_two_runtimes_share_one_strict_read_only_request(mod, tmp_path: Path):
     }
 
 
+@pytest.mark.parametrize(
+    ("runtime", "entrypoint"),
+    [
+        ("antigravity", "elegant-initial-draft-evaluator"),
+        ("grok", "harness-creator:elegant-initial-draft-evaluator"),
+    ],
+)
+def test_single_product_runtime_gets_the_same_request(mod, tmp_path: Path, runtime, entrypoint):
+    # 利用者が Antigravity か Grok だけを入れていても、同じ request で初稿の診断を起動できる
+    reference = mod.build_launch_request(_gate_plan(tmp_path, state_name="reference"), runtime="codex")
+    launch = mod.build_launch_request(_gate_plan(tmp_path, state_name=runtime), runtime=runtime)
+
+    assert launch["runtime_neutral_request"] == reference["runtime_neutral_request"]
+    assert launch["runtime_adapter"] == {
+        "runtime": runtime,
+        "invocation_kind": "subagent",
+        "entrypoint": entrypoint,
+    }
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    assert list(Draft7Validator(schema).iter_errors(launch)) == []
+
+
+def test_runtime_sets_agree_across_launcher_gate_and_schemas(mod):
+    spec = importlib.util.spec_from_file_location(
+        "build_improvement_gate", RUN_BUILD / "scripts/build-improvement-gate.py"
+    )
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    launch_schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    review_schema = json.loads(
+        (RUN_BUILD / "schemas/initial-draft-review.schema.json").read_text(encoding="utf-8")
+    )
+    schema_adapters = {}
+    for ref in launch_schema["properties"]["runtime_adapter"]["oneOf"]:
+        props = launch_schema["definitions"][ref["$ref"].rsplit("/", 1)[1]]["properties"]
+        schema_adapters[props["runtime"]["const"]] = {
+            "invocation_kind": props["invocation_kind"]["const"],
+            "entrypoint": props["entrypoint"]["const"],
+        }
+
+    assert schema_adapters == mod.RUNTIME_ADAPTERS
+    assert set(gate.REVIEW_RUNTIMES) == set(mod.RUNTIME_ADAPTERS)
+    assert set(review_schema["properties"]["evaluator"]["properties"]["runtime"]["enum"]) == set(
+        mod.RUNTIME_ADAPTERS
+    )
+
+
 def test_launcher_rejects_forged_proof_only_gate_without_presentation_and_prechoice(mod, tmp_path: Path):
     gate = _gate_plan(tmp_path)
     gate.pop("artifact_presentation_receipt")

@@ -16,7 +16,9 @@
     "runtime_adapter": {
       "oneOf": [
         {"$ref": "#/definitions/claude_adapter"},
-        {"$ref": "#/definitions/codex_adapter"}
+        {"$ref": "#/definitions/codex_adapter"},
+        {"$ref": "#/definitions/antigravity_adapter"},
+        {"$ref": "#/definitions/grok_adapter"}
       ]
     }
   },
@@ -135,6 +137,26 @@
         "runtime": {"type": "string", "const": "codex"},
         "invocation_kind": {"type": "string", "const": "subagent"},
         "entrypoint": {"type": "string", "const": "prompts/R5-initial-draft-evaluate.md"}
+      }
+    },
+    "antigravity_adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runtime", "invocation_kind", "entrypoint"],
+      "properties": {
+        "runtime": {"type": "string", "const": "antigravity"},
+        "invocation_kind": {"type": "string", "const": "subagent"},
+        "entrypoint": {"type": "string", "const": "elegant-initial-draft-evaluator"}
+      }
+    },
+    "grok_adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runtime", "invocation_kind", "entrypoint"],
+      "properties": {
+        "runtime": {"type": "string", "const": "grok"},
+        "invocation_kind": {"type": "string", "const": "subagent"},
+        "entrypoint": {"type": "string", "const": "harness-creator:elegant-initial-draft-evaluator"}
       }
     }
   }

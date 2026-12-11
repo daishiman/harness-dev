@@ -1457,11 +1457,6 @@ def test_decision_schema_contains_executor_contract_and_no_auto_promotion(mod, t
     assert decision["auto_promote_exhaustive"] is False
 
 
-def test_review_schema_supports_only_the_two_declared_runtimes():
-    schema = json.loads(REVIEW_SCHEMA.read_text(encoding="utf-8"))
-    assert schema["properties"]["evaluator"]["properties"]["runtime"]["enum"] == ["claude-code", "codex"]
-
-
 def test_cli_fails_closed_without_durable_state_and_target(tmp_path: Path):
     plan_path = tmp_path / "verification-plan.json"
     plan_path.write_text(json.dumps(_verification_plan()), encoding="utf-8")

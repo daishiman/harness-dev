@@ -94,11 +94,10 @@
 ### 6.1 runtime adapter
 - 親が `build-review-launch.py` で作った同一runtime-neutral requestだけを入力にする。
 - 配送crash後の再認可でも `launch_request_id` / `idempotency_key` は変わらない。runtimeはこのidentityで重複結果をdeduplicateする。
-- Claude Code: `authorized=true` のadapterが `elegant-initial-draft-evaluator` Taskへ、同時に1つの有効配送leaseだけを認可する。
-- Codex: `authorized=true` のadapterが本promptをentrypointとする単一subagentへ、同時に1つの有効配送leaseだけを認可する。
+- `authorized=true` のadapterは、runtimeごとの起動先1つへ、同時に1つの有効配送leaseだけを認可する。起動先は Claude Code が `elegant-initial-draft-evaluator` Task、Codex が本promptをentrypointとする単一subagent、Antigravity が `invoke_subagent` の `TypeName` に `elegant-initial-draft-evaluator`、Grok が `spawn_subagent` の `subagent_type` に `harness-creator:elegant-initial-draft-evaluator`。利用者が入れている1製品だけで起動でき、他の製品は要らない。
 - 認可後のcrashはactive lease中に再発火しない。lease失効後は同一`launch_request_id` / `idempotency_key`だけを再配送でき、実行完了時はreview receiptを別runで再利用する。
-- runtimeは `claude-code|codex` の閉集合とし、それ以外は起動せずfail-closedにする。
-- どちらも親contextで追加の30思考法診断を繰り返さない。
+- runtimeは `build-review-launch.py` の `RUNTIME_ADAPTERS` のキー (`claude-code|codex|antigravity|grok`) の閉集合とし、それ以外は起動せずfail-closedにする。
+- いずれも親contextで追加の30思考法診断を繰り返さない。
 
 ### 6.2 後続ゲート
 - 親は出力を `build-improvement-gate.py --review ...` で検査する。起動前の診断選択を改善実行や改善深度の代理承認とせず、selected findingの範囲だけを後続に渡す。

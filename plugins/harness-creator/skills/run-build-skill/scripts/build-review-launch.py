@@ -2,7 +2,7 @@
 # /// script
 # name: build-review-launch
 # purpose: durable gate planの配送leaseをatomic取得し、stale後は同一idempotency requestを再認可する。
-# inputs: --gate-plan <json> --runtime <claude-code|codex> [--budget-policy <convergence-policy.json>]
+# inputs: --gate-plan <json> --runtime <claude-code|codex|antigravity|grok> [--budget-policy <convergence-policy.json>]
 # outputs: stdout / --out <json>
 # contexts: [A, C]
 # network: false
@@ -32,10 +32,17 @@ from typing import Any, Iterator
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 CLAIM_RE = re.compile(r"^IRC-[0-9a-f]{32}$")
 EVENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:._-]{2,127}$")
-SUPPORTED_RUNTIMES = {"claude-code", "codex"}
 PROMPT_REF = "prompts/R5-initial-draft-evaluate.md"
 SCHEMA_REF = "schemas/initial-draft-review.schema.json"
 EVALUATOR_ID = "elegant-initial-draft-evaluator"
+# 製品ごとの起動の仕方。受け付ける runtime はこの表のキーだけで、利用者が入れている 1 製品だけでも初稿の診断を起動できる。
+RUNTIME_ADAPTERS = {
+    "claude-code": {"invocation_kind": "task", "entrypoint": EVALUATOR_ID},
+    "codex": {"invocation_kind": "subagent", "entrypoint": PROMPT_REF},
+    "antigravity": {"invocation_kind": "subagent", "entrypoint": EVALUATOR_ID},
+    "grok": {"invocation_kind": "subagent", "entrypoint": f"harness-creator:{EVALUATOR_ID}"},
+}
+SUPPORTED_RUNTIMES = frozenset(RUNTIME_ADAPTERS)
 LAUNCH_LEASE_SECONDS = 300
 PRE_DIAGNOSTIC_LEVELS = {"diagnose"}
 INTENT_ANCHOR_MAX_CHARS = 8000
@@ -351,19 +358,7 @@ def _prepare_launch_request(gate_plan: dict, *, runtime: str) -> tuple[dict, dic
     if "intent_anchor" in initial:
         # request_id の計算前に入れ、錨の差し替えを別 request として扱わせる。
         common["intent_anchor"] = _validate_intent_anchor(initial["intent_anchor"])
-    adapter = (
-        {
-            "runtime": "claude-code",
-            "invocation_kind": "task",
-            "entrypoint": EVALUATOR_ID,
-        }
-        if runtime == "claude-code"
-        else {
-            "runtime": "codex",
-            "invocation_kind": "subagent",
-            "entrypoint": PROMPT_REF,
-        }
-    )
+    adapter = {"runtime": runtime, **RUNTIME_ADAPTERS[runtime]}
     request_id = "IRL-" + _canonical_sha(common)
     common["launch_request_id"] = request_id
     common["idempotency_key"] = request_id
