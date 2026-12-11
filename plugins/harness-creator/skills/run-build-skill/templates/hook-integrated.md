@@ -95,7 +95,7 @@ permissions.deny と Hook の二段防御が配線され、危険操作が決定
 ## Gotchas
 - **Hook で access 制御だけ書く**: `permissions.deny` を併用しないと hook 設定ミス時に素通り。設計書10章 §7.5 アンチパターン①
 - **PostToolUse で禁止表現**: 副作用後の block は不可。`PreToolUse` + `permissions.deny` で前段で止める
-- **`disableAllHooks` 想定外**: settings で hooks 無効化されても安全側に倒れるよう、`permissions.deny` を必ず一段目に置く
+- **`disableAllHooks` 想定外**: settings で hooks 無効化されても安全側に倒れるよう、`permissions.deny` を一段目に置く
 
 ## Additional Resources
 - 設計書 10章 §7 — Hook 競合解決の意思決定フロー

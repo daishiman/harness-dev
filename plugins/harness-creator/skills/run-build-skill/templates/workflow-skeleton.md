@@ -53,7 +53,7 @@ contract:
     handoff_format: .claude/handoff/{{CAPABILITY_NAME}}-<session>.json
   invariant:
     - 各 phase の gate を機械判定する (自然言語の「完了」を信用しない)
-    - phase 3 evaluator は必ず context=fork で起動 (sycophancy 防止)
+    - phase 3 evaluator は context=fork で起動する (生成した文脈のまま評価すると甘くなるため)
     - max_iterations 到達で governance escalation
 rubric_refs:
   - ref-skill-design-rubric

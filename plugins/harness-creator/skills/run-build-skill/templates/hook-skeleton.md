@@ -91,7 +91,7 @@ contract:
 ```
 
 ## Companion permissions.deny
-本 hook は二段防御の動的側。`permissions.deny` に静的禁止を必ず併記:
+本 hook は二段防御の動的側。hook の設定を誤ったり hooks が無効にされたりしても止まるよう、`permissions.deny` にも静的禁止を書く:
 ```json
 { "permissions": { "deny": [{{DENY_RULES_LIST}}] } }
 ```

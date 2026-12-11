@@ -56,13 +56,9 @@ runtime_root_policy: host-skill-path
 | 3 | 評価 | {{phase3_evaluator}} (context: fork) | score >= threshold |
 | 4 | 統合・反映 | self | git diff 確認 + 4条件PASS |
 
-### 最大反復回数
-- 改善ループ: **最大3周**（evaluator → generator 戻し）
-- 上限到達時: governance フロー (`run-skill-rubric-governance`) にエスカレーション
-
 ## 守ること
 - 各 Gate 通過を機械的に判定する（自然言語の「完了しました」を信用しない）
-- Phase 3 evaluator は **必ず `context: fork`** で起動する（Sycophancy防止、設計書09章）
+- Phase 3 evaluator は `context: fork` で起動する。生成した文脈のまま評価すると、作り手の判断に引きずられて甘くなるため（設計書09章）
 - Phase 間 handoff は JSON ファイル経由（`.claude/handoff/{{name}}-<session>.json`）
 - PreCompact が走ったら PostCompact で handoff を再読込し goal/next を復元
 
@@ -81,7 +77,7 @@ runtime_root_policy: host-skill-path
 ### ゴールシークループ
 {{resource_policy}}
 
-1. 未達 Gate を特定 → 2. その Gate を満たす局面（下のカタログ参照）を AI が選んで手順を都度生成 → 3. 実行 → 4. Gate 再判定し `[x]` 更新 → 全 `[x]` まで反復。**最大3周**、超過時は `run-skill-rubric-governance` にエスカレーション。Gate は自然言語の「完了しました」ではなく機械判定する。
+1. 未達 Gate を特定 → 2. その Gate を満たす局面（下のカタログ参照）を AI が選んで手順を都度生成 → 3. 実行 → 4. Gate 再判定し `[x]` 更新 → 全 `[x]` まで反復。evaluator → generator の戻しが規定周回（`feedback_contract.max_iterations`。数値の正本は `run-elegant-review/references/convergence-policy.json` の `loop_bounds`）で収まらなければ、未達の Gate と試したことを `open_issues` に残して `run-skill-rubric-governance` に渡す。Gate は自然言語の「完了しました」ではなく機械判定する。
 
 ### 局面カタログ（順序は都度判断・固定シーケンスではない）
 
