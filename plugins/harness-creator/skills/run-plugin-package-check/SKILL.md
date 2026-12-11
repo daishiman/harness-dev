@@ -203,7 +203,7 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 
 ## Gotchas
 
-1. **PKG-001 の公式 CLI が未配備の環境**: `claude plugin validate` コマンド未インストール時は `status: skip` + `skip_reason="claude CLI not found in PATH"`（`scripts/run-plugin-validate-strict.sh` の出力そのまま） を残し exit 1 にしない（環境依存差を吸収）
+1. **PKG-001 の公式 CLI が未配備の環境**: `claude plugin validate` コマンド未インストール時は `status: skip` + `skip_reason="claude CLI not found in PATH"`（`scripts/run-plugin-validate-strict.sh` の出力そのまま） を残し exit 1 にしない（環境依存差を吸収）。skip は通過ではないので、Grok だけの環境では [配布手順](../../references/antigravity-packaging.md) の `grok plugin validate` の結果を PKG-001 の代わりの証跡として添える
 2. **PKG-010 install smoke の sandboxing**: local marketplace install は実環境に副作用。`--dry-run` または専用 sandbox dir を必須化（実装スクリプト側で隔離）
 3. **PKG-013 sub-check の合算**: 1 件でも fail なら PKG-013 全体を fail として集約。サマリ表記は `PKG-013(a:pass, b:fail, c:pass, d:pass)`
 4. **35章 observable 配線の二重発火禁止**: 1 run につき 1 line。複数 PKG fail でも `pkg_check_failed` event は集約して 1 件
