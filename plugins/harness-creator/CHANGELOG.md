@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+### Changed (2026-12-11 ハーネスの較正の正本を作り、4 製品でも 1 製品だけでも使えるようにする)
+
+「モデルがもう要らない古い足場を外す」という考え方を、harness-creator が作るハーネスと、harness-creator 自身の評価・改善に当てた。Grok を 4 製品目として扱い、利用者が 1 製品しか入れていなくても作成・評価・配布が最後まで進むようにした。
+
+- **較正の正本 `references/harness-calibration-canon.md` (新規)**: 4 つの分類 (外す・製品ごとに設定し直す・測って残す・モデルが知りえない事実と安全の層を残す)、9 つのアンチパターン (HC-01〜HC-09)、6 つの領域の推奨、ループ節の資源の条件、製品別の対応表 (Claude Code・Codex・Antigravity・Grok)、当て方と測り方を 1 か所に置いた。決定論の検査 `scripts/lint-harness-calibration.py` は、指摘の重さを決める `classify_severity` が未実装で、`references/lint-matrix.json` にもまだ載せていない。
+- **生成テンプレート**: `agent-team` の役割の固定と強調語をやめ、文脈で teammate を分ける形にした。`with-subagent`・`orchestrator`・`hook-skeleton`・`hook-integrated`・`workflow-skeleton` の「必ず」を理由の文に書き換え、重複していた最大反復回数の節を消した。資源の条件は新しい節にせず、ゴールシークループの節に `render-frontmatter.py` の `_generated_resource_policy()` から入れる。
+- **Grok を 4 製品目に**: 「3 製品」の記述を置き換えた。Grok の検査と導入 (`grok plugin validate`・`grok plugin install --trust`) と、Grok のプラグインのエージェントの制約は `references/antigravity-packaging.md` を正本にした。`plugin.json` 3 つの description に Grok を入れた。
+- **導入スクリプトの既定 (動きが変わる)**: `scripts/install-local-plugins.py` の `--platform` の既定を `installed` にした。PATH にある CLI (claude・codex) の製品だけに入れ、無い製品は `skipped_platforms` に理由と一緒に残す。どちらも無いときは Antigravity・Grok の配布手順を案内して止まる。`both`・`claude`・`codex` は明示したときだけ使う。
+- **初稿の診断の runtime**: `build-review-launch.py` の `RUNTIME_ADAPTERS` を正本にし、`claude-code`・`codex`・`antigravity`・`grok` のどれか 1 つで起動できるようにした。ゲートの `REVIEW_RUNTIMES` と 2 つのスキーマを揃え、4 か所の一致をテストで確かめる。
+- **CLI が無い製品の検査**: 実行できない検査は通ったことにせず、未実施と理由を `open_issues` に残して先へ進む (`references/antigravity-runtime.md`、`run-skill-live-trial`、`run-elegant-review` の Codex 委譲、`skill-improve`)。PKG-001 の skip は通過と見なさず、Grok だけの環境では `grok plugin validate` の結果を代わりの証跡にする。
+- **評価と改善の側**: 正本に沿った変更が減点や差し戻しにならないよう、次を置き換えた。`build-steps.md` の Key Rules の数の目安、`quality-rubric.md` の自己採点の「必ず」、`run-skill-iter-improve` の編集の候補 (削除を入れた)、`run-migrate-audit` の always-on の扱い (`obsolete-candidate:`)、`run-skill-elicit` の境界の問い (制約をいつ・なぜと一緒に聞く)、`run-skill-live-trial` の task.md 契約 (予算を実走する model に見せる)、`run-elegant-review` の分析担当の参照資料 (正本を読む。外れは C3 にしない)。
+- **rubric の改正提案 (draft)**: `run-skill-rubric-governance/proposals/2026-12-11-pd002-emphasis-words.md`。PD-002 が `MUST`・`NEVER`・`必ず` を禁則の記述と数える点を外す案で、133 本中 12 本が不合格に変わる厳格化 (2.0.0)。発効は承認の後。
+
 ### Changed (2026-12-11 agent の context の分け方を `context_isolation` へ移す)
 
 Claude Code の subagent の公式の `isolation` は `worktree` (一時的な git worktree で動かす) だけを値に持つ。この repo が同じ key に `fork` / `inherit` を入れていたため、公式の意味とぶつかっていた。context の分け方は repo 独自の `context_isolation` (`fork` | `inherit`) に移した。
@@ -93,6 +106,10 @@ repo の `services/plugin-mcp`（Cloudflare Worker 1 つ）は、ログインし
 - **run-skill-create の Step 3.57・3.58**: 3.56 の後ろに `mcp-route-sync`（目録を作り直す）と `mcp-route-check`（`validate-mcp-route.py --check-catalog`）を足した。`local-marketplace-register` は 3.58 の後に動く。`services/plugin-mcp` が無い repo では、3.57 は N/A になる。
 - **Gate 2.5 と CL-4e**: Gate 2.5 で `mcp_distribution` の値（excluded の理由、guide、local_runtime）を確かめる。目録は `.gitignore` の対象で diff に出ないため、承認するのは contract の値だけになる。完了の checklist の CL-4e は、目録を作り直してから照合が exit 0 になり、WARN を完了レポートに転記すること。
 - **composition と CI**: `plugin-composition.yaml` に MCP の経路の invariant・`validate-mcp-route.py` の capability・`run-skill-create` からの依存を足した。`.github/workflows/harness-creator-kit-ci.yml` に、目録を作って照合し TS の試験を回す job `mcp-route-catalog` を足した。
+
+## 1.4.72 — 2026-12-11
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
 
 ## 1.4.71 — 2026-11-23
 

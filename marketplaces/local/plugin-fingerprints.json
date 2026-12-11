@@ -23,8 +23,8 @@
       "fingerprint": "6e20d76fa173c6f0673331597c577ec477b906b69e984dcc74600e822446ff51"
     },
     "harness-creator": {
-      "version": "1.4.71",
-      "fingerprint": "51a3aa159c4051fc55a03c92c9234b9de2dc2c201ce03dc267268674c4846a30"
+      "version": "1.4.72",
+      "fingerprint": "dda93514a7402a6822bafdf4369d371a1d81ac4d3ff21bd624b6c27af03585ce"
     },
     "plugin-dev-planner": {
       "version": "0.1.31",
@@ -51,8 +51,8 @@
       "fingerprint": "c7083f10f4c324d18d206210fafa9ebff893aa7b43ceaf81c9f35a1625cafded"
     },
     "skill-governance-lint": {
-      "version": "0.1.29",
-      "fingerprint": "66bc8a850959fa0c1665e8fc7887edf5668c2cec9387a2f1d9d91a538d39be05"
+      "version": "0.1.30",
+      "fingerprint": "731ccc19c71bcaa854c445cbe66934a6b7f281e77394965492362bfd3b57032b"
     },
     "skill-governance-migration": {
       "version": "0.1.22",

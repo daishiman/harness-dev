@@ -7,6 +7,10 @@
   - 旧表記と `context_isolation` の併記、不正な値、どちらも無い場合は error にする。公式の `isolation: worktree` は `context_isolation` と併記できる。
   - 正本は harness-creator の `capability-manifest.schema.json#/definitions/kindAgent`。`KIND_SPECIFIC_REQUIRED` から agent の `isolation` を外した。
 
+## 0.1.30 — 2026-12-11
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+
 ## 0.1.29 — 2026-11-16
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
