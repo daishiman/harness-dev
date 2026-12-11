@@ -70,15 +70,14 @@ teammate の役割は名前で固定せず、この実行の作業から決め�
 - [ ] evaluator (`context: fork`) の score >= threshold
 
 ### ゴールシークループ
+{{resource_policy}}
+
 1. 未達 `[ ]` を特定 → 2. 局面（下カタログ）を選び手順を都度生成 → 3. 実行 → 4. チェックリスト再評価 → 全 `[x]` まで反復。未達は teammate 単位で、満たせなかった項目と外れ方を具体的に伝えて直させる。
 
 ### 局面カタログ（順序は都度判断）
 - 並列起動: 上の表で決めた独立な teammate を、同じメッセージで起動する。
 - artifact 検証: 各 teammate の output_file を読み、TaskCompleted hook で成果物の存在を確かめる。
 - 統合と評価: 全員の成果物が揃ってから、evaluator を `context: fork` で 1 回起動して全体を採点する。評価を作り手と別の context に置くのは、作った本人の文脈に引きずられずに判定するため。途中の成果物ごとに評価やレビューを挟まない（同じ確認を重ねても質は上がらず、費用だけが増える）。
-
-## 資源と停止
-{{resource_policy}}
 
 ## Gotchas
 - same-file edit の衝突: Agent Team で最も起きやすい失敗。file_ownership の宣言と TaskCreated hook の両方を置く。宣言だけでは破っても止まらず、hook だけでは検査する値が無い。

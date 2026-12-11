@@ -123,8 +123,9 @@ BOUNDARY_RE = re.compile(
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
-GOAL_SEEK_HEADING_RE = re.compile(r"^##\s+(?:ゴールシーク実行|Goal[- ]seek)", re.M)
-RESOURCE_HEADING_RE = re.compile(r"^##\s+(?:資源と停止|Resources and stopping)", re.M)
+GOAL_SEEK_LOOP_RE = re.compile(r"^###\s+(?:ゴールシークループ|Goal[- ]seek loop)", re.M)
+# render-frontmatter.py の resource_policy がループ節の先頭に出す行の見出し語。
+RESOURCE_SIGNAL_RE = re.compile(r"急ぐか使い切るか|hurry or use")
 
 
 @dataclass(frozen=True)
@@ -199,15 +200,14 @@ def lint_text(text: str, rel: str) -> list[Finding]:
 
 
 def check_resource_signal(text: str, rel: str) -> list[Finding]:
-    """HC-07/HC-08: ゴールシークで回る skill が、資源と停止の方針を持っているか。
+    """HC-07/HC-08: ゴールシークで回る skill のループ節が、資源の条件を持っているか。
 
     予算の大きさは文面から判定できないので、節の有無だけを keep で知らせる (gate では止めない)。
     """
-    if Path(rel).name != "SKILL.md" or not GOAL_SEEK_HEADING_RE.search(text):
+    loop = GOAL_SEEK_LOOP_RE.search(text) if Path(rel).name == "SKILL.md" else None
+    if loop is None or RESOURCE_SIGNAL_RE.search(text):
         return []
-    if RESOURCE_HEADING_RE.search(text):
-        return []
-    lineno = text[: GOAL_SEEK_HEADING_RE.search(text).start()].count("\n") + 1
+    lineno = text[: loop.start()].count("\n") + 1
     return [
         Finding(
             "HC-08",
@@ -215,8 +215,8 @@ def check_resource_signal(text: str, rel: str) -> list[Finding]:
             "keep",
             rel,
             lineno,
-            "## 資源と停止 の節が無い",
-            "実際の時間とトークンの上限、急ぐか使い切るか、避けたい止まり方、問題の報告先を書く",
+            "### ゴールシークループ に資源の条件が無い",
+            "上限・急ぐか使い切るか・避けたい止まり方・日付・環境の問題を書く (references/harness-calibration-canon.md「ループ節の資源の条件」)",
         )
     ]
 
@@ -318,9 +318,9 @@ def _self_test() -> int:
     sev = {f.severity for f in lint_text(plain, "fixture.md")}
     if "keep" in sev or not sev:
         failures.append(f"境界でない強調語は error か warn のはずが {sorted(sev)}")
-    skill = "---\nname: run-x\ndescription: x とき、y ときに使う。\n---\n## ゴールシーク実行\n"
+    skill = "---\nname: run-x\ndescription: x とき、y ときに使う。\n---\n## ゴールシーク実行\n### ゴールシークループ\n"
     if {f.rule_id for f in lint_text(skill, "skills/run-x/SKILL.md")} != {"HC-08"}:
-        failures.append("資源と停止の節が無い SKILL.md で HC-08 が出ない")
+        failures.append("資源の条件が無いループ節で HC-08 が出ない")
     if failures:
         print("self-test FAIL:\n  " + "\n  ".join(failures), file=sys.stderr)
         return 1

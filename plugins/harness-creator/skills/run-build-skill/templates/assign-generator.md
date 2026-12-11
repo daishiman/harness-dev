@@ -57,6 +57,8 @@ runtime_root_policy: host-skill-path
 {{generated_checklist}}
 
 ### ゴールシークループ
+{{resource_policy}}
+
 1. 未達 `[ ]` を特定 → 2. 手順を都度生成（固定化禁止）→ 3. 実行 → 4. チェックリスト再評価し `[x]` 更新 → 全 `[x]` まで反復。規定周回で未達なら open_issues に差し戻す。
 
 ## 検証
