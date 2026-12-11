@@ -126,6 +126,11 @@ HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 GOAL_SEEK_LOOP_RE = re.compile(r"^###\s+(?:ゴールシークループ|Goal[- ]seek loop)", re.M)
 # render-frontmatter.py の resource_policy がループ節の先頭に出す行の見出し語。
 RESOURCE_SIGNAL_RE = re.compile(r"急ぐか使い切るか|hurry or use")
+# アンチパターンを禁じる文 (「各手順ごとに確認を挟まない」) と、その無駄を言う譲歩の文 (「毎回読み直しても
+# 同じ判定が出るだけ」) は、正本に沿った文なので指摘しない。日本語は打ち消しが句の後ろ、英語は前に来る。
+# 強調語 (HC-09) は打ち消しの文でも強調語なので除かない。
+NEGATED_AFTER_RE = re.compile(r"[^。\n]{0,16}?(?:ない|ず[、。]|不要|禁止|やめる|ても[、,])")
+NEGATED_BEFORE_RE = re.compile(r"(?i)(?:\bdo not|\bdon't|\bno need to|\bwithout)\s+(?:\w+\s+){0,2}$")
 
 
 @dataclass(frozen=True)
@@ -145,8 +150,18 @@ def classify_severity(rule_id: str, line: str, near: str) -> str:
     rule_id: RULES の ID。line: 指摘のあった行 (コードと HTML コメントは除いた後)。
     near: その行と前後 1 行をつないだ文字列。境界の文脈かどうかの判定に使う。
     """
-    # TODO(human): 正本の 4 分類に沿って重さを返す。
-    raise NotImplementedError("classify_severity は未実装")
+    # HC-10 は境界の語 (承認) を自分のパターンに含むので、境界の文脈かどうかでは下げない。
+    # 一律の承認は境界を広げすぎた形そのもので、正本では削除の分類に入る。
+    if rule_id == "HC-10":
+        return "error"
+    boundary = BOUNDARY_RE.search(near) is not None
+    # 強調語は境界の規則 (分類 4) にも説明の文にも出る。形だけでは削除と決められないので
+    # gate では止めず、境界の文脈では規則を残して言い換えだけを勧める。
+    if rule_id == "HC-09":
+        return "keep" if boundary else "warn"
+    # 推論の足場・委譲の義務・検証の儀式・冗長なレビュー段は正本の削除の分類。境界の文脈
+    # (削除の前の確認など) では安全の層の可能性があるので、人か評価器の判断に回す。
+    return "warn" if boundary else "error"
 
 
 def prose_lines(text: str) -> list[tuple[int, str]]:
@@ -188,6 +203,11 @@ def lint_text(text: str, rel: str) -> list[Finding]:
         near = " ".join(r[1] for r in rows[max(0, pos - 1): pos + 2])
         for rule in RULES:
             for match in rule.pattern.finditer(body):
+                if rule.rule_id != "HC-09" and (
+                    NEGATED_AFTER_RE.match(body, match.end())
+                    or NEGATED_BEFORE_RE.search(body[: match.start()])
+                ):
+                    continue
                 severity = classify_severity(rule.rule_id, body, near)
                 excerpt = body.strip()
                 if len(excerpt) > 160:
@@ -296,6 +316,9 @@ SELF_TEST_CASES: tuple[tuple[str, str, str | None], ...] = (
     ("一律の承認要求", "すべての操作の前に利用者の承認を求める。", "HC-10"),
     ("inline code は数えない", "例: `IMPORTANT` のような語を使わない。", None),
     ("ふつうの文", "完成物を完了チェックリストで検査し、未達は理由と一緒に返す。", None),
+    ("儀式を禁じる文", "評価は完成物に対して行い、途中の各手順ごとに確認やレビューを挟まない。", None),
+    ("英語で禁じる文", "Do not double-check each file after writing it.", None),
+    ("無駄を言う譲歩の文", "触っていない節を毎回読み直しても、同じ判定が出るだけである。", None),
 )
 
 

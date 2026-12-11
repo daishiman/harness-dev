@@ -83,6 +83,16 @@
       ]
     },
     {
+      "id": "harness-calibration",
+      "script": "lint-harness-calibration.py",
+      "owner_plugin": "harness-creator",
+      "script_path": "plugins/harness-creator/scripts/lint-harness-calibration.py",
+      "contexts": [
+        "build-preflight",
+        "ci"
+      ]
+    },
+    {
       "id": "feedback-contract",
       "script": "lint-feedback-contract.py",
       "owner_plugin": "repo-root",

@@ -226,6 +226,14 @@ jobs:
       - name: Lint agent prompt content --mode prompt (skill prompts 本文7層準拠)
         run: python3 plugins/harness-creator/scripts/lint-agent-prompt-content.py --mode prompt
 
+      # 較正の正本 (references/harness-calibration-canon.md) のアンチパターンを harness-creator 自身の
+      # skills/agents/commands に当てる。error (推論の足場・検証の儀式・委譲の義務・冗長なレビュー段・
+      # 一律の承認) で fail。強調語と境界の文脈は warn・keep として出すだけ。scanned=0 も exit1。
+      - name: Lint harness calibration self-test
+        run: python3 plugins/harness-creator/scripts/lint-harness-calibration.py --self-test
+      - name: Lint harness calibration (harness-creator)
+        run: python3 plugins/harness-creator/scripts/lint-harness-calibration.py
+
       # G-D1: 既存skill群の回帰smoke test (現状 warn-only、ベースライン整備後に blocking 化)
       - name: Skill fixture runner (regression smoke)
         run: python3 scripts/skill-fixture-runner.py || true
