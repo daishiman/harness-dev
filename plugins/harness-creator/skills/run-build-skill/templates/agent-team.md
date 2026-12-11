@@ -39,24 +39,23 @@ runtime_root_policy: host-skill-path
 ## 目的と出力契約
 {{output_contract}}
 
-## Team Composition
+## チームを使う条件
+チームを組むのは、互いに独立に進められる作業が複数あり、しかも全部を一つの context に載せると重すぎるときだけにする。どちらかが欠けるなら、1 つのエージェントに必要な skill を持たせて進めるほうが速く、引き継ぎで情報も落ちない。委譲するたびに、任せる側が文脈を書き直す費用と、戻ってきた要約で細部が落ちる損失がかかる。
 
-| Role | Subagent | 主担当 file ownership | 並列度 |
+## チームの組み方
+teammate の役割は名前で固定せず、この実行の作業から決める。触るファイル・必要な知識・独立に確かめられる成果物が一人の中で閉じるように切る。決めた分け方は、起動の前に次の表へ書く。
+
+| teammate | 任せる作業 | file_ownership | 完了の判定 |
 |---|---|---|---|
-| {{role1_name}} | {{role1_subagent}} | {{role1_files}} | 並列可 |
-| {{role2_name}} | {{role2_subagent}} | {{role2_files}} | 並列可 |
-| {{role3_name}} | {{role3_subagent}} | {{role3_files}} | 並列可 |
-| evaluator | {{evaluator_subagent}} | (read-only) | 直列・最後 |
+| (この実行で決める) | | | |
 
-### 境界
-- 各 teammate は **自身の file_ownership 内のみ** 編集可
-- 共有 file への書き込みは evaluator 経由でのみ許可
-- 並列 task は same-message で起動（context efficiency）
+- 各 teammate は自分の file_ownership の中だけを編集する。同じファイルを二人が書くと、後から書いた側が先の変更を黙って消すため。
+- 共有ファイルへの書き込みは、全員の成果物が揃ってから統合の段で行う。
+- 互いに独立な teammate は同じメッセージで並べて起動する。順に起動すると、待つ時間と親の context が増えるだけで得るものがない。
 
 ## 守ること
-- task frontmatter に必ず `file_ownership: [path1, path2]` を宣言する
-- `Task` tool 呼び出し時は file_ownership を JSON で渡す（TaskCreated hook が検査）
-- 別 teammate の領域に踏み込む変更は手前で **task を分割** する
+- task の frontmatter に `file_ownership: [path1, path2]` を宣言し、`Task` の呼び出しでも同じ値を渡す。TaskCreated hook がこの値で衝突を検査し、宣言が無い task は検査できないため。
+- 別の teammate の領域に及ぶ変更が見えたら、起動する前に task を分ける。起動後に分けると、両者が途中まで書いたファイルを整理し直すことになる。
 
 ## ゴールシーク実行
 > 固定手順は書かない。Gate を完了チェックリストとし、局面の選択と手順は AI が都度判断する。詳細は run-build-skill `references/goal-seek-paradigm.md`。
@@ -71,24 +70,23 @@ runtime_root_policy: host-skill-path
 - [ ] evaluator (`context: fork`) の score >= threshold
 
 ### ゴールシークループ
-1. 未達 `[ ]` を特定 → 2. 局面（下カタログ）を選び手順を都度生成 → 3. 実行 → 4. チェックリスト再評価 → 全 `[x]` まで反復。未達は teammate 単位で改善ループ。
+1. 未達 `[ ]` を特定 → 2. 局面（下カタログ）を選び手順を都度生成 → 3. 実行 → 4. チェックリスト再評価 → 全 `[x]` まで反復。未達は teammate 単位で、満たせなかった項目と外れ方を具体的に伝えて直させる。
 
 ### 局面カタログ（順序は都度判断）
-- **並列起動**: 独立 teammate は**同一メッセージ**で起動（context efficiency）。
-  ```python
-  Task(subagent_type="{{role1_subagent}}", file_ownership=[{{role1_files}}], ...)
-  Task(subagent_type="{{role2_subagent}}", file_ownership=[{{role2_files}}], ...)
-  Task(subagent_type="{{role3_subagent}}", file_ownership=[{{role3_files}}], ...)
-  ```
-- **artifact 検証**: 各 teammate の output_file を読み、TaskCompleted hook で成果物存在を検証。
-- **統合（直列・最後）**: evaluator を `context: fork` で起動し全 artifact を採点。
+- 並列起動: 上の表で決めた独立な teammate を、同じメッセージで起動する。
+- artifact 検証: 各 teammate の output_file を読み、TaskCompleted hook で成果物の存在を確かめる。
+- 統合と評価: 全員の成果物が揃ってから、evaluator を `context: fork` で 1 回起動して全体を採点する。評価を作り手と別の context に置くのは、作った本人の文脈に引きずられずに判定するため。途中の成果物ごとに評価やレビューを挟まない（同じ確認を重ねても質は上がらず、費用だけが増える）。
+
+## 資源と停止
+{{resource_policy}}
 
 ## Gotchas
-- **same-file edit 衝突**: Agent Team の最大の罠。file_ownership 宣言と TaskCreated hook 両方が必要
-- **並列起動のし忘れ**: 独立 task を直列で起動すると context が肥大化する
-- **evaluator を並列に混ぜない**: evaluator は **必ず最後**、かつ fork で起動
+- same-file edit の衝突: Agent Team で最も起きやすい失敗。file_ownership の宣言と TaskCreated hook の両方を置く。宣言だけでは破っても止まらず、hook だけでは検査する値が無い。
+- teammate を増やしすぎる: 独立でない作業を分けると、teammate 同士の受け渡しが増えて一人でやるより遅くなる。
+- evaluator を途中に混ぜる: 成果物が揃う前に採点すると、未完成の部分を欠陥として数えてしまう。
 
 ## Additional Resources
 - 設計書 10章 §6 — Agent Team で同一 file 編集を避ける
 - 設計書 09章 — Sycophancy対策（fork評価）
+- `references/harness-calibration-canon.md` (plugin root) — 委譲が割に合う条件と、避けたい書き方
 - `.claude/logs/task-ownership.json` — hook の state
