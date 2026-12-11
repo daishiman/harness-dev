@@ -8,7 +8,7 @@ Skill へ分解しないので区分を立てない。該当 section は下の�
 
 | 区分 | キーワード/パターン | 移行先プレフィクス |
 |------|--------------------|--------------------|
-| always-on | 「常に」「必ず」「全タスクで」「short rules」 | CLAUDE.md に残す |
+| always-on | 「常に」「必ず」「全タスクで」「short rules」 | CLAUDE.md に残す。強調語は外し、いつ当てはまるかとなぜかの文に書き直す。今のモデルに要らない規則は `rationale` の先頭を `obsolete-candidate:` にして削除を提案する（[較正の正本](../../../references/harness-calibration-canon.md) の HC-04・HC-09） |
 | ref | 「リファレンス」「仕様」「用語集」「規約」 | `ref-*` |
 | run | 「手順」「ワークフロー」「Step 1..N」 | `run-*` |
 | wrap | 「Python adapter」「実行前検査」「外部CLI任意ラッパ」 | `wrap-*` |

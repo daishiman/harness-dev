@@ -25,5 +25,6 @@ Skill({skill: "{{TARGET_SKILL}}", args: "{{ARGS — target skill に渡すリテ
 
 制約:
 - 途中で人間に質問せず最後まで自走すること。
-- skill の手順に忠実に従い、人手の追加判断・省略をしないこと。
+- skill の書いてある通りに動かし、人手の追加判断や省略をしないこと。この実走は skill そのものの出来を測るためのもので、補った判断は結果を濁す。
+- {{BUDGET_LINE — scenario に resource_budget がある run では「上限は <max_wall_clock_s> 秒・<max_total_tokens> tokens。超えると打ち切られ BLOCKED になる。」の 1 行。無い run では行ごと削除する}}
 - out/ には status.json 以外を書かないこと (中間生成物は skill 側の出力先 (WORK_DIR 外) へ — out/ に中間 Write させると poll が DONE 偽陽性を起こす)。

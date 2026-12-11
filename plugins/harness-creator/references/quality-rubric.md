@@ -8,7 +8,7 @@ type: reference
 
 > **正本注記**: 本ファイルが harness-creator 系 (生成 agent 含む) の正本。判定基準の例は harness-creator ドメインの成果物 (SKILL.md / workflow-manifest / build-trace / findings) で書く。派生 plugin は自ドメインへ読み替えた独自コピー (例: `plugins/skill-intake/references/quality-rubric.md`) を持つ。
 
-各 SubAgent は出力前に必ずこのルブリックで自己採点する。機械検証可能な項目は既存 lint 群 (`plugins/skill-governance-lint/scripts/validate-frontmatter.py` / `lint-skill-completeness.py` / `lint-manifest-contents.py`、`scripts/lint-content-review.py`) が担い、採点そのものは SubAgent の自己採点と独立 approver (context:fork) が行う。
+各 SubAgent は出力前にこのルブリックで自己採点する。独立 approver に渡す前に、自分で直せる欠落をその場で直すためで、approver の判定の代わりにはしない。機械検証可能な項目は既存 lint 群 (`plugins/skill-governance-lint/scripts/validate-frontmatter.py` / `lint-skill-completeness.py` / `lint-manifest-contents.py`、`scripts/lint-content-review.py`) が担い、採点そのものは SubAgent の自己採点と独立 approver (context:fork) が行う。
 
 ## 5 次元
 

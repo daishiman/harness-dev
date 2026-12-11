@@ -84,6 +84,7 @@
 | paradigms | ./references/30-paradigms-full.md | 思考法レンズ適用時 |
 | conditions | ./references/4-conditions.json | C1-C4 verdict 付与時 |
 | contract | ./references/variable-template-contract.md | 変数化時 |
+| calibration | ../../references/harness-calibration-canon.md | 対象がハーネス (skill・agent・prompt・hook) で、固定手順の要否・委譲の妥当さ・予算の大きさを見るとき。外れは C3 でなく通常の finding にする (正本は直すたびに測る仮説として扱う) |
 
 ### 3.2 外部ツール / API
 - `scripts/validate-paradigm-coverage.py` — count==30 確認

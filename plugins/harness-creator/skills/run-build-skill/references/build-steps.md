@@ -60,7 +60,7 @@ python3 "$SKILL_DIR/scripts/render-frontmatter.py" \
 ## Phase D: 本文執筆
 
 - 「Purpose & Output Contract」: 入力/出力/完了条件
-- 「Key Rules」: 5〜10個
+- 「Key Rules」: 守らせる規則だけを、いつ当てはまるかとなぜかを添えて書く。数の目安は置かない（[較正の正本](../../../references/harness-calibration-canon.md) の HC-04・HC-09）
 - 「ゴールシーク実行」: ゴール+完了チェックリスト+ゴールシークループ。固定 Step 連番は lint-goal-seek が violation 化するため禁止
 - 「Gotchas」: 反パターン3〜5個
 - 「Additional Resources」: references/ への索引

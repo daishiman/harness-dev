@@ -292,7 +292,7 @@ variant 化する iter (ゴールシークループ節の「伸びない iter �
 
 ### 局面: edit
 
-skill 層を `batch_per_iter_max` 件以下 Edit する (writer-prompt の rule 追加 / SKILL.md の手順明文化 / scripts の bug fix と defensive guard 注入 / schema 制約強化)。編集は既存 file の書き換えだけにし、file を足さない・消さない。`loosening` と判定されたときは Edit で戻すので、Edit で戻せない変更 (file の追加・削除) は入れない。file を足さないと直せない改善は、最終報告の残課題に回す。**禁止**: evaluator / rubric / 採点 mode を「score を通すため」に緩める編集。rubric が goal の悪い代理と判明したら、それは「緩める」のではなく target を evaluator skill に切り替えて「goal に寄せて作り直す」別ループで行う。
+skill 層を `batch_per_iter_max` 件以下 Edit する (writer-prompt の rule の追加か削除 / SKILL.md の手順の明文化か、[較正の正本](../../references/harness-calibration-canon.md) に当たる固定手順・強調語・検証の儀式の削除 / scripts の bug fix と defensive guard 注入 / schema 制約強化)。編集は既存 file の書き換えだけにし、file を足さない・消さない。`loosening` と判定されたときは Edit で戻すので、Edit で戻せない変更 (file の追加・削除) は入れない。file を足さないと直せない改善は、最終報告の残課題に回す。**禁止**: evaluator / rubric / 採点 mode を「score を通すため」に緩める編集。rubric が goal の悪い代理と判明したら、それは「緩める」のではなく target を evaluator skill に切り替えて「goal に寄せて作り直す」別ループで行う。
 
 ### 局面: 独立判定と審問ログの確定
 

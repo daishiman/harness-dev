@@ -118,7 +118,7 @@ harness-creator が作るループ系の skill では、`### ゴールシーク�
 ## 当て方と測り方
 
 1. `python3 scripts/lint-harness-calibration.py <対象>` で決定論の指摘を出す。lint が見るのは文面の形だけなので、指摘ごとに 4 分類のどれかを決めてから直す。分類 4 の文脈で出た指摘（承認、秘密情報、破壊的操作）は、強調語だけを外して残す。
-2. lint が見られないもの（固定手順の要否、委譲の妥当さ、予算の大きさ）は、評価器（`assign-skill-design-evaluator`、`run-elegant-review`）がこの正本を読んで判断する。
+2. lint が見られないもの（固定手順の要否、委譲の妥当さ、予算の大きさ）は、`run-elegant-review` の分析担当がこの正本を読んで判断する。`assign-skill-design-evaluator` は rubric の rule だけで採点するので、採点に入れたい基準は `run-skill-rubric-governance` の改正提案で rubric に入れる。
 3. 直すたびに 1 つの仮説として扱う。変更は 1 つずつ入れ、`run-skill-live-trial` か `run-skill-iter-improve` で前後のスコアとコストを比べる。数字が悪くなったら戻す。
 4. モデルに聞く。問題が見えたら、そのモデル自身にハーネスのどこが邪魔をしているかを尋ねる。無人実行では問題の報告の窓口に書かせる。
 5. モデルや製品を替えたら測り直す。ちょうどよい水準はモデルごとに違う。

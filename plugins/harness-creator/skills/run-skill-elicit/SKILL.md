@@ -252,8 +252,8 @@ prefix=run の場合は原則 `role_suffix=null` とし、生成者・評価者�
 
 #### Boundary (責務境界) 確認
 
-01 設計思想の 5要素モデル必須項目: 「このSkillが**やらないこと**を1文で教えてください」
-→ `boundary` に格納。SRP / Bounded Context を明示する。
+01 設計思想の 5要素モデル必須項目: 「このSkillが**やらないこと**を1文で教えてください。守らせたい制約があれば、いつ当てはまり、なぜ要るかも一緒に教えてください」
+→ やらないことは `boundary` に格納し、SRP / Bounded Context を明示する。制約は `key_constraints` に「規則（いつ: …／なぜ: …）」の形で 1 件ずつ入れる。いつとなぜの無い規則は、生成物で固定手順や強調語になりやすい（[較正の正本](../../references/harness-calibration-canon.md) の HC-04・HC-09）。
 
 #### Layering 入力確認
 

@@ -194,10 +194,10 @@ python3 "$SCRIPTS/plan-live-trials.py" \
 | 2 | 完了マーカー | `out/` に書かせるのは**完了マーカー 1 ファイルのみ** (推奨 `status.json`)。中間 Write は DONE 偽陽性源 |
 | 3 | 終了報告 | 「DONE: <status>」と 1 行だけ報告 |
 | 4 | 自走文言 | 「途中で人間に質問せず最後まで自走」を明記 |
-| 5 | 裁量封じ | 「skill の手順に忠実に従い、人手の追加判断・省略をしない」を明記 |
+| 5 | 裁量封じ | 「skill の書いてある通りに動かし、人手の追加判断や省略をしない」を、試走が skill そのものの出来を測るためという理由と一緒に明記 |
 | 6 | scenario 契約の転記 | scenario がある run では、`args` は `task_args_template` の placeholder だけを実値へ置換して起こし、`required_observations` を**逐語で**転記する (要約・言い換え・取捨選択は禁止) |
 | 7 | task 手順契約 | scenario に `task_contract` がある場合、`required_fragments` を含み `forbidden_fragments` を含まない task.md にする |
-| 8 | resource 予算 | scenario の `resource_budget.max_wall_clock_s` / `max_total_tokens` を poll と verdict の両方で強制する |
+| 8 | resource 予算 | scenario の `resource_budget.max_wall_clock_s` / `max_total_tokens` を poll と verdict の両方で強制し、同じ値を task.md の制約に書いて実走する model に見せる (見えない上限で打ち切られると、急ぐか使い切るかを model が決められない。[較正の正本](../../references/harness-calibration-canon.md) の HC-07・HC-08) |
 
 項目 6 の理由: task.md が scenario 契約から逸れると、判定の正本が「scenario」と「その run の task.md」の 2 つに分裂し、verdict は後者に対して緑になる。実際 `run-dev-graph-decompose` の再走で、契約が明文で「満たさない」と否定した状態のまま verdict が PASS になる事故が起きた。契約に合わない args で走らせたくなったときは、**task.md を書き換えるのではなく scenario を改訂して `scenario_id` を bump する** — bump は `plan-live-trials.py` が旧証跡を `scenario-contract-superseded` として失効させる操作でもある。
 
