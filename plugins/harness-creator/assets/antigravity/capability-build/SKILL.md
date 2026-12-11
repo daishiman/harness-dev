@@ -9,8 +9,8 @@ description: 利用者が /capability-build を明示して、単体スキルや
 
 ## 入力
 
-- `/capability-build skill <名前> [--stage draft] [--antigravity]` に続く自然文を要求として読む。利用者が明示した依頼であることを確認してから作業する。`--antigravity` も指定されたときは、同名のプラグインにそのスキル 1 件を入れ、[ハーネス構築手順](resources/build-harness.md) で 3 製品向けに出力する。
-- `/capability-build plugin-composition <名前> [--stage draft] [--antigravity]` は [ハーネス構築手順](resources/build-harness.md) を使い、3 製品向けに出力する。
+- `/capability-build skill <名前> [--stage draft] [--antigravity]` に続く自然文を要求として読む。利用者が明示した依頼であることを確認してから作業する。`--antigravity` も指定されたときは、同名のプラグインにそのスキル 1 件を入れ、[ハーネス構築手順](resources/build-harness.md) で 4 製品向けに出力する。
+- `/capability-build plugin-composition <名前> [--stage draft] [--antigravity]` は [ハーネス構築手順](resources/build-harness.md) を使い、4 製品向けに出力する。
 - `run-...` は実行スキル、`ref-...` は参照スキル。64 文字以内の kebab-case を使う。成果物の用途や出力条件が足りない場合は、作成前に確認する。
 - 初稿の新規作成に対応する。`--handoff`、`--update`、`--stage release`、上記以外の単独 Capability、評価・改善の委譲は、対応範囲を伝えて終了する。
 

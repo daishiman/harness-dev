@@ -20,7 +20,7 @@ Capability の生成・更新を、入力形態に応じた 1 経路へ正規化
 2. `--handoff` がある場合は JSON を Read し、route↔inventory parity を build 前に検査する。`--handoff` が無い場合だけ `<kind> <name>` を受理する。
 3. 選択経路に対応する詳細節だけを遅延 Read して実行する。非選択経路、release、exhaustive の節を先読み・自動実行しない。
 4. build と検証は verification obligation resolver を単一入口にし、current proof がない claim だけを実行する。決定論 proof 後に残る意味・live claim 以外で LLM/live session を起動しない。
-5. `--antigravity` は今回の生成物を 3 製品へ出力する指定として受け取る。内側の route に個別の配布をさせず、対象プラグインの該当 stage の部品が揃った時点で外側から一度だけ `references/antigravity-packaging.md` の検証を行う。`run-skill-create` に処理全体を渡す場合は同じ指定を渡し、その配布結果を再利用する。
+5. `--antigravity` は今回の生成物を 4 製品へ出力する指定として受け取る。内側の route に個別の配布をさせず、対象プラグインの該当 stage の部品が揃った時点で外側から一度だけ `references/antigravity-packaging.md` の検証を行う。`run-skill-create` に処理全体を渡す場合は同じ指定を渡し、その配布結果を再利用する。
 
 ## 分岐
 

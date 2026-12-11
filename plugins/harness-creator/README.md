@@ -1,6 +1,6 @@
 # harness-creator
 
-Codex / Claude Code の**ハーネス** — Capability (Skill / Agent / Hook / Command / Plugin-Composition / Prompt / Workflow) と、その評価・統治機構 (rubric / verdict / lint / feedback loop) を束ねた**構築物の総体** — を構築・評価・統治するメタプラグイン。
+Claude Code・Codex・Antigravity・Grok の**ハーネス** — Capability (Skill / Agent / Hook / Command / Plugin-Composition / Prompt / Workflow) と、その評価・統治機構 (rubric / verdict / lint / feedback loop) を束ねた**構築物の総体** — を構築・評価・統治するメタプラグイン。
 
 Codex package / marketplace / hook契約はOpenAI公式の
 [Package your plugin](https://developers.openai.com/plugins/build/plugins)、Claude Code側は
@@ -35,15 +35,15 @@ agy plugin list --json
 /capability-build plugin-composition meeting-notes --stage draft 議事録の作成と決定事項の点検を別スキルに分け、共通の書式を参照するハーネスを作って。
 ```
 
-この入口は `plugins/<名前>/` に共通資産と構成を作り、3 製品向けの配布同期を実行する。本体パッケージでは `/capability-review`、`/skill-improve`、`/plugin-compose`、`/install-bundle`、`/marketplace-register` も読み込む。各スキルの実行条件と、Claude Code・Codex 固有の証跡や外部投稿が必要な場合の扱いは [Antigravity での実行](references/antigravity-runtime.md) を参照する。
+この入口は `plugins/<名前>/` に共通資産と構成を作り、4 製品向けの配布同期を実行する。本体パッケージでは `/capability-review`、`/skill-improve`、`/plugin-compose`、`/install-bundle`、`/marketplace-register` も読み込む。各スキルの実行条件と、Claude Code・Codex 固有の証跡や外部投稿が必要な場合の扱いは [Antigravity での実行](references/antigravity-runtime.md) を参照する。
 
-スキル 1 件を 3 製品に配る場合は、`/capability-build skill <スキル名> --stage draft --antigravity` で同名のプラグインにまとめる。
+スキル 1 件を 4 製品に配る場合は、`/capability-build skill <スキル名> --stage draft --antigravity` で同名のプラグインにまとめる。
 
-### 同じ構築から 3 製品へ配布する
+### 同じ構築から 4 製品へ配布する
 
 Claude Code／Codex から構築するときは `/capability-build`、`/run-skill-create`、`/plugin-compose` に `--antigravity` を加える。すでに作成済みのハーネスは `/run-codex-plugin-package <名前> --antigravity` で出力できる。
 
-生成物は Claude Code 用のマニフェスト、Codex 用のマニフェストと marketplace、Antigravity 専用ディレクトリ。Antigravity の配布先は `antigravity.path` に記録される。コマンド・エージェント・フック・MCP のネイティブ定義と検証の手順は [3 製品向けの配布手順](references/antigravity-packaging.md) を参照する。
+生成物は Claude Code 用のマニフェスト（Grok もそのまま読む）、Codex 用のマニフェストと marketplace、Antigravity 専用ディレクトリ。Antigravity の配布先は `antigravity.path` に記録される。コマンド・エージェント・フック・MCP のネイティブ定義と検証の手順は [4 製品向けの配布手順](references/antigravity-packaging.md) を参照する。
 
 ## Claude Code / Codex への user-global install
 

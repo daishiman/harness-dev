@@ -4,7 +4,7 @@
   "dependencies": [
     "skill-governance-adapters"
   ],
-  "description": "スキルやハーネスの作成・改善・評価を支援し、Claude Code、Codex、Google Antigravity 向けにプラグインを配布する。",
+  "description": "スキルやハーネスの作成・改善・評価を支援し、Claude Code、Codex、Google Antigravity、Grok 向けにプラグインを配布する。",
   "author": {
     "name": "harness maintainers"
   },

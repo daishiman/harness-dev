@@ -233,7 +233,7 @@
       "id": "antigravity-platform-package",
       "step": "4a.7",
       "gate": null,
-      "title": "検査済みプラグインの 3 製品向け配布を同期・検証",
+      "title": "検査済みプラグインの 4 製品向け配布を同期・検証",
       "dependsOn": ["pkg-check"],
       "entryHook": null,
       "exitHook": null,

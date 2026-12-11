@@ -1,10 +1,10 @@
-# ハーネスを Claude Code・Codex・Antigravity に配布する
+# ハーネスを Claude Code・Codex・Antigravity・Grok に配布する
 
-`/capability-build ... --antigravity`、`/plugin-compose <名前> --antigravity`、`/run-skill-create ... --antigravity` は、構築したプラグインを同じ配布同期へ渡す。既存のプラグインを配布する場合は `/run-codex-plugin-package <名前> --antigravity` を使う。harness-creator 自身の本体パッケージは `build-antigravity-plugin.py --plugin plugins/harness-creator`、初稿用の小型版は同じスクリプトの `--creator` で出力する。
+`/capability-build ... --antigravity`、`/plugin-compose <名前> --antigravity`、`/run-skill-create ... --antigravity` は、構築したプラグインを同じ配布同期へ渡す。既存のプラグインを配布する場合は `/run-codex-plugin-package <名前> --antigravity` を使う。harness-creator 自身の本体パッケージは `build-antigravity-plugin.py --plugin plugins/harness-creator`、初稿用の小型版は同じスクリプトの `--creator` で出力する。Grok は Claude Code 用の `.claude-plugin/` をそのまま読むので、Grok 専用の出力は作らない。
 
 ## 準備するファイル
 
-名前・版・説明には対象プラグインの `.claude-plugin/plugin.json` を使う。ハーネスの構成は既存の `plugin-composition.yaml` に記録する。今回の stage の部品と必要なマニフェストを揃え、採番するフローでは採番後に配布する。単体スキルを 3 製品で配る場合も、対象スキルをプラグイン内の `skills/<名前>/SKILL.md` に置いて共通マニフェストを作る。`--plugin` の指定が無い新規スキルの場合は、利用者が指定した配布名で新しいプラグインに包む。名前の衝突は利用者と解決する。
+名前・版・説明には対象プラグインの `.claude-plugin/plugin.json` を使う。ハーネスの構成は既存の `plugin-composition.yaml` に記録する。今回の stage の部品と必要なマニフェストを揃え、採番するフローでは採番後に配布する。単体スキルを 4 製品で配る場合も、対象スキルをプラグイン内の `skills/<名前>/SKILL.md` に置いて共通マニフェストを作る。`--plugin` の指定が無い新規スキルの場合は、利用者が指定した配布名で新しいプラグインに包む。名前の衝突は利用者と解決する。
 
 ソースの `.antigravity-plugin/` には、実行形式が違う部品の Antigravity 版だけを置く。配布物は共通資産にこれを重ねた別ディレクトリとして生成され、マニフェストは配布物の `.antigravity-plugin/plugin.json` に書かれる。
 
@@ -38,3 +38,5 @@ python3 "<harness-creator のルート>/scripts/sync-plugin-platforms.py" \
 配布先は出力 JSON の `antigravity.path` に入る。同じ内容を再実行すると同じ出力先を使い、内容を更新すると新しい出力先になる。PATH に `agy` があれば `agy plugin validate --strict --json` でネイティブ厳格検証を行い、`findings` に `note` 以外（`error`・`warning`）が 1 件でもあれば配布を止める。PATH に無い場合は `--agy <agy の絶対パス>` を両方に追加できる。検証未実行は `native_validation.status=not-run` で返るため、厳格検証済みとして報告しない。release で Antigravity 出力を要求された場合は `pass` まで確かめる。
 
 配布物と `agy plugin install <antigravity.path>` を案内する。ソースのプラグインディレクトリは Antigravity 用の部品を重ねる前の状態で、`portable_manifest=true` のものはルートに Codex 用の `plugin.json` も持つ。Antigravity はこのルートの `plugin.json` を自分のマニフェストとして読むため、導入の対象は必ず生成物の `antigravity.path` にする。依存プラグインがある場合は各依存も対象環境で使えるかを確認する。インストールと、フック・エージェント・MCP の実行確認は明示依頼された環境で行う。
+
+Claude Code の検査は `run-plugin-package-check`（`claude plugin validate`）、Codex の検査は `run-codex-plugin-package` が行う。Grok では `grok plugin validate <対象プラグインの絶対パス>` でマニフェストと部品を確かめ、`grok plugin install <対象プラグインの絶対パス> --trust` で入れる。フックと MCP は信頼したプラグインでしか動かない。Grok のプラグインのエージェントは frontmatter に `mcpServers` と `hooks` を書けず、`permissionMode: bypassPermissions` も使えないので、これらに頼る部品は Grok で動くか確かめる。リポジトリのルートの `.claude-plugin/marketplace.json` には harness-creator が載っていないため、リポジトリを `grok plugin marketplace add` で足しても harness-creator は入らない。プラグインのパスを直接指定する。試すときは `GROK_HOME=<空のディレクトリ>` で設定の置き場を分け、利用者の `~/.grok` を変えない。

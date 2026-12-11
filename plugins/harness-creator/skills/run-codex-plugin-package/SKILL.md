@@ -126,7 +126,7 @@ Claude plugin実体、明示override、package contract、compositionを入力�
 
 `--check` (無書込) → `--apply` → 再 `--check` の順に `scripts/sync-plugin-platforms.py` を回す。`--plugin plugins/<name>` で 1 つ、`--all` で Claude manifest を持つ全 plugin を扱う。コマンドと preflight の確認項目は `references/execution-steps.md`。
 
-単体指定に `--antigravity` があれば、すべての同期コマンドに同じフラグを渡す。現物を初めて提示するときから `antigravity.path` と `native_validation` を含める。[3 製品向けの配布手順](../../references/antigravity-packaging.md)
+単体指定に `--antigravity` があれば、すべての同期コマンドに同じフラグを渡す。現物を初めて提示するときから `antigravity.path` と `native_validation` を含める。[4 製品向けの配布手順](../../references/antigravity-packaging.md)
 
 ## install 境界
 

@@ -118,7 +118,7 @@ handoff に `task_graph_ref` が**存在すれば (planner 生成 handoff は常
 
 ## Antigravity への配布
 
-`--antigravity` は、対象プラグインの指定 stage の成果物が揃った後に評価する。子 route では配布せず、親で [3 製品向け配布手順](antigravity-packaging.md) の apply → check を実行する。`run-skill-create` がその対象の配布結果を返した場合は再利用する。release は採番後の成果物を対象とし、指定された Antigravity 配布が必要な検証を行えなかった場合は Antigravity 向けの完了を宣言しない。
+`--antigravity` は、対象プラグインの指定 stage の成果物が揃った後に評価する。子 route では配布せず、親で [4 製品向け配布手順](antigravity-packaging.md) の apply → check を実行する。`run-skill-create` がその対象の配布結果を返した場合は再利用する。release は採番後の成果物を対象とし、指定された Antigravity 配布が必要な検証を行えなかった場合は Antigravity 向けの完了を宣言しない。
 
 ## 引数
 

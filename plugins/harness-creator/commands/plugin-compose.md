@@ -29,14 +29,14 @@ since: 2026-05-24
 4. `dependencies` (他 plugin への参照) は `.claude-plugin/bundles.json` と整合を取る。ただし bundle 登録そのものは行わず、必要な manual 登録箇所を差分として報告する。
 5. `dependencies` の DAG を topological sort で確認し、循環があれば保存前に停止する。
 6. 保存後に yaml lint と `ref-skill-design-rubric` の最小チェック、次に走らせる `/run-plugin-package-check <plugin-name>` と `/capability-review plugins/<plugin-name> plugin` を案内する。
-7. `--antigravity` が指定されていれば、[3 製品向けの配布手順](../references/antigravity-packaging.md)で構成確認済みのハーネスをパッケージ化し、生成先と検証結果を提示する。
+7. `--antigravity` が指定されていれば、[4 製品向けの配布手順](../references/antigravity-packaging.md)で構成確認済みのハーネスをパッケージ化し、生成先と検証結果を提示する。
 
 ## 引数
 
 | 引数 | 説明 |
 |---|---|
 | `plugin-name` | 対象 plugin ディレクトリ名 (必須) |
-| `--antigravity` | 共通資産から Claude Code・Codex・Antigravity 向けのローカル配布物を生成 |
+| `--antigravity` | 共通資産から Claude Code（Grok も読む）・Codex・Antigravity 向けのローカル配布物を生成 |
 
 ## 失敗時
 
