@@ -2,42 +2,56 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-codex-plugin-install",
-    "skill_md_sha256": "437c8ad0bf32a39bde55ea65240e44cf57fdccf5f87a13430516702b2780d7ae",
-    "reviewed_skill_md_sha256": "437c8ad0bf32a39bde55ea65240e44cf57fdccf5f87a13430516702b2780d7ae",
-    "skill_dir_digest": "4f98d4972e66b4cec39ec324141f607ef448ae30769a8365ef2e8e8238741289"
+    "skill_md_sha256": "587f30f2e7c9c0bbc086446c27e0b8fb4e638dec7c5fd0b3eb97200f6aacf34d",
+    "reviewed_skill_md_sha256": "587f30f2e7c9c0bbc086446c27e0b8fb4e638dec7c5fd0b3eb97200f6aacf34d",
+    "skill_dir_digest": "9dd31dbb14a93a97e7be708a35da8c6ae525f82cf0a39fdba9b64e0fb93fb7c4"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
+    "omission": 1,
+    "inconsistency": 1,
     "dependency_break": 0,
-    "smell": 1
+    "smell": 0
   },
-  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
-  "reviewed_at": "2026-12-11T02:46:28Z",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:46:27Z",
   "iterations": 1,
   "human_review_required": false,
+  "notes": "経路 4 の全体の再レビュー (iteration 1)。前回の verdict は main-2 の並行セッションの版に対する PASS で、cr-findings-fix4.md でこの skill は FAIL ではなく「hc の中のほかの場所」の項 (SKILL.md:167・:171 のリンク切れ) に挙がっていた。\n[差分] `git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/harness-creator/skills/run-codex-plugin-install plugins/harness-creator/skills/run-codex-plugin-install` の差は 3 行だけ: SKILL.md:167・:171 の `../run-build-skill/references/goal-seek-paradigm.md` → `../run-skill-feedback/references/goal-seek-paradigm.md`、agents/openai.yaml:4 のコメント (消えた render-combinators.py の行を「明示起動の設定を scripts/lint-skill-runtime-profiles.py で照合する。」へ)。R1-install.md・install-routes.md・workflow-manifest.json は main-2 と同じ。\n[前回の指摘 (リンク切れ) の確認] 解消: WT に旧パス run-build-skill/references/goal-seek-paradigm.md は無く (test -e で gone)、新パスは実在。SKILL.md:171 のアンカー #中間成果物ドリフト圧縮アンカー は paradigm:88 の見出し「中間成果物（ドリフト圧縮アンカー）」と GitHub の見出し規則で一致。SKILL.md:167 の「frontmatter `goal_seek:` の項」は paradigm:81 の箇条「**frontmatter `goal_seek:`**」(inline 既定・needs_independent_context での fork 導出) として実在。openai.yaml:4 の新コメントは lint-skill-runtime-profiles.py:32-33・:136-140 が disable-model-invocation と policy.allow_implicit_invocation の一致を実際に検査するので正しい (パスは plugin root 起点の plugins/harness-creator/scripts/ に実在)。\n[読んだもの] SKILL.md 全文 (frontmatter の feedback_contract.criteria IN1・OUT1・OUT2 と goal_seek を含む)、references/install-routes.md 全文、prompts/R1-install.md 全文、workflow-manifest.json 全文、agents/openai.yaml、run-skill-feedback/references/goal-seek-paradigm.md の 1-135 行、ref-cross-platform-runtime/references/runtime-portability.md の「product別 plugin root 契約」節、install-codex-plugin.py・install-local-plugins.py の argparse と receipt を作る箇所。\n[実在の確認] 自作の相対リンク検査 (GitHub の見出し規則で slug を作る) を SKILL.md・install-routes.md・R1-install.md に当て、10 件すべて exists=True、アンカー付き 5 件すべて anchor=True。test -e で plugin の scripts/install-local-plugins.py・install-codex-plugin.py・extract-plugin-root.py・sync-codex-agents.py・hook-router.py、repo の scripts/build-plugin-release.py・.codex/hooks.json (hook-router を呼ぶ)・.claude-plugin/bundles.json、skill-governance-adapters の external mutation guard の script が実在。消えた名前 (run-elegant-review・run-skill-live-trial・run-skill-create・assign-skill-design-evaluator・elegant-* の分析 agent 5 つ・render-combinators・旧 paradigm パス) を skill dir 全体で grep し、該当は frontmatter の `verify_by: live-trial` だけ。これは feedback_contract_ssot.py:35 の CRITERIA_VERIFY_BY に今も有効な値で、lint-feedback-contract.py が OUT criteria に求める値なので、消えた skill の参照ではない。\n[実装との突き合わせ] Gotcha 2 の引数 (--source/--ref/--plugin/--approved-plugin/--codex-home だけ) は install-codex-plugin.py:830-852 の build_parser と一致。Gotcha 1 の parents[3] は install-local-plugins.py:48 と一致。Gotcha 3 の 1 種類の選択は同:1408 と一致。--agy・--trust-grok・4 つの隔離先の旗・--check・--platform 既定 installed は同:1367-1402 の build_parser と一致。SKILL.md・install-routes.md が挙げる receipt field とエラー文言 (completed_plugin_commands・activation_collisions・skipped_platforms・native_validation・conflicting_plugin_ids・added_plugins・failed_plugin・phase・resolved_revision・revision_evidence.rechecked_after_plugin_add/git_head/git_dirty・unexpected_plugins、Claude user-scope verification failed などの 4 つ、marketplace is not registered の 2 つ、cannot read marketplace JSON) は grep で実装に全件ある。Antigravity の activation.enabled/trust=pending_user_gate と marketplace=None は install-local-plugins.py:1134-1154 と一致。\n[lint と test] `python3 plugins/harness-creator/skills/run-build-skill/scripts/lint-goal-seek.py <SKILL.md>` → OK (exit 0)。`python3 plugins/harness-creator/scripts/lint-skill-runtime-profiles.py --plugin harness-creator --skill run-codex-plugin-install` → exit 0 (inline/inline)。`python3 scripts/lint-entrypoint-artifact-first.py` → OK (この skill の行なし)。`python3 scripts/lint-feedback-contract.py --all`・`python3 scripts/lint-sibling-plugin-paths.py` → この skill の行なし。`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider plugins/harness-creator/tests/test_install_codex_plugin.py plugins/harness-creator/tests/test_install_local_plugins.py` → 108 passed (IN1 の verify_by: test の裏づけ)。\n[criteria] IN1: SKILL.md:177・:245-253、Gotcha 4、manifest の fatal_exit_codes [2,3] と各 gate の on_fail=abort、install-routes の status 表が、非0・非JSON・exit 1 (pending_user_gate・stale_runtime)・同名多重activation・revision 不一致を成功にしないことで一貫。OUT1: 対象plugin集合 = 指定 + dependency_closure の定義 (SKILL.md:65、R1:27、install-routes:8-10) と承認集合の事前照合・事後照合、Antigravity 以外の enabled 確認 (:153・:226)、信頼の保持 (:70・:72・:159) がある。OUT2: preview→hook-confirm→authorize→execute の canonical flow (SKILL.md:86-117)、ユーザー確認を親会話で取ること (:167、R1:78)、Git の 2 段承認と handoff の範囲 (:144、manifest handoff gate) がある。文書としては 3 つとも満たす。\n[見たが指摘にしないもの] Pre-choice / Post-choice 節の定型文と英語の見出しは lint-entrypoint-artifact-first.py:145-147 が求めるもので、同じ文が 76 個の SKILL.md にある。accept-as-is が「preview だけ・未install」、diagnose が install へ進む分岐を意味する語の使い方は repo 共通の契約語で、SKILL.md:78 が意味を明記しているので指摘にしない。FM-003 (description の trigger 数) は rubric の機械採点に任せ、ここには重ねない。paradigm の「既定 5 周」と SKILL.md の 3 周は frontmatter max_loops: 3・max_iterations: 3 と manifest max_loops: 3 で skill 内は一貫。\n[未検査] frontmatter の source (https://developers.openai.com/plugins/build/plugins) の内容 (ネットワークを使わない)。Codex・Grok・Antigravity・Claude Code の CLI の実際の振る舞い (Codex が trusted project のときだけ .codex/agents/ を読む、grok plugin update が local 導入を更新しない、など SKILL.md と install-routes.md が観測として書く外部仕様)。OUT2 の verify_by: live-trial の実走証拠: eval-log/harness-creator/run-codex-plugin-install/live-trial/ は無く、`python3 scripts/lint-live-trial-verdict.py --plugin harness-creator` はこの skill について verdict.json が無いと出す (試行期間中は WARN)。これは今回の変更で生じたものではなく、内容のレビューの範囲の外なので、この verdict は文書の整合だけを判定している。",
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "OUT1", "OUT2"],
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1",
+      "OUT2"
+    ],
     "positive_feedback": [
-      "副作用のある skill を暗黙に起動させない設定が 2 つの runtime で揃っている。frontmatter の disable-model-invocation: true と、新しく置かれた agents/openai.yaml の policy.allow_implicit_invocation: false が同じ意味を指し、その対応を検査する plugins/harness-creator/scripts/lint-skill-runtime-profiles.py も実在する。Codex plugin の公式 URL は frontmatter の source と plugin 内の native-surface 文書で同じ表記になっている。",
-      "成功の判定基準が、完了チェックリスト・検証・完了条件・失敗時の 4 節で同じ receipt field (status・verified・activation_collisions・resolved_revision・install_order・revision_evidence.git_dirty) を使って書かれており、どの節から読んでも「helper が verified=true を返しても止める条件」が同じになる。route ごとの差 (local 全件は --check、単一 local/Git は codex plugin list --json) も 3 節で食い違わない。",
-      "ゴールシークの置き場が、frontmatter の goal_seek (engine と fork が inline、max_loops 3)、ゴールシークループの「3周で未達なら open_issues」、ゴールシーク配線の「ユーザー確認は親会話で取る」と OUT2 の文で一致している。external mutation guard の preview → 利用者確認 → authorize → execute の順序とも噛み合う。",
-      "Gotcha 6 は skill の agents/openai.yaml と custom agent の運ばれ方を分けて書き、sync-codex-agents.py の引数 (--repo-root・--plugin・--apply・--check) が script の実装と一致している。"
+      "承認した対象plugin集合を guard の argv に `--approved-plugin` として入れ、helper が `plugin add` の前に同じ集合と照合する (SKILL.md:84、install-routes.md:19-21・:157、install-codex-plugin.py の --approved-plugin)。preview で承認した範囲と実際に入る範囲が同じ基準で結ばれ、事後の install_order 照合は確かめ直しの役に限られる。",
+      "Git source の closure が marketplace 登録の後にしか決まらない問題を、登録だけの 1 段めと helper の 2 段めに guard を分けて解き、途中で止まったときに残る状態 (marketplace 登録・snapshot cache・upgrade による snapshot の移動) と、残すかを決めるのは利用者であることを SKILL.md:248-249、install-routes.md:115-160、manifest :46・:63 で同じ形で書いている。",
+      "信頼の境界 (Claude Code・Codex・Antigravity の hook_trust=user-review-required、Grok は利用者が信頼すると答えたときだけ --trust-grok、起動引数に最初から付いていても答えとみなさない、Antigravity の activation.enabled/trust=pending_user_gate) が SKILL.md:70・:72・:131・:159・:231、R1-install.md:20・:44、install-routes.md:53-56、manifest の handoff gate で食い違いなくそろっている。",
+      "失敗時の receipt (local clone route は progress.completed_plugin_commands・conflicting_plugin_ids、単一local/Git route は phase・added_plugins・failed_plugin) から、何が入ったまま残り何が不明かを利用者に言える形にしており、install-codex-plugin.py・install-local-plugins.py の実装の field 名と一致する。"
     ],
     "negative_feedback": [
-      "[low / smell] Gotchas の 4 と 5 が同じ `scripts/` という書き方で別の場所を指している。4 の `scripts/build-plugin-release.py` は repository root の scripts/ にあり、5 の `scripts/hook-router.py` は plugins/harness-creator/scripts/ にしか無い。5 を本文のほかの helper と同じ `$PLUGIN_ROOT/scripts/hook-router.py` と書けば、読み手が探す場所を取り違えない。"
+      "[low / omission] SKILL.md:171 (### ゴールシーク検証) が「アンカーの機械検査は goal-seek正本を適用する」と書くが、実行する validator を名指ししない。リンク先 paradigm の「中間成果物（ドリフト圧縮アンカー）」は 5 要素と drift_signal・original_goal_hash を定義するだけで、実行コマンドも `required_keys` の語も持たない (`required_keys` は lint-goal-seek.py:106 が求める語)。同じ plugin の `skills/run-skill-feedback/scripts/validate-inline-goal-seek-anchor.py <progress.json> <intermediate.jsonl>` が REQUIRED_KEYS・original_goal_hash・iteration の一致を fail-closed で検査するので、それを `$PLUGIN_ROOT` 起点で名指しすると、照合の手段が 1 つに決まる。いまは実行役が python3 で手書き照合でき、誤った完了には至らないので low。",
+      "[low / inconsistency] workflow-manifest.json:58・:74 が local clone route 全体を `local-all` と呼ぶ。:75-77 の検証コマンドは --all・--plugin・--bundle の 3 つを並べているので意味は通るが、:58 の install gate「for the local-all route also the keys of receipt.platforms ...」だけを読むと --all のときだけの検査に見える。SKILL.md:152・:175 と R1-install.md:61 は「local clone route」と呼ぶので、manifest の route 名をそろえると読み違いの余地が消える。"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
   "finding_locations": {
-    "elegance:1": {"sections": ["Gotchas"]}
-  },
-  "notes": "SKILL.md 全文と、prompts/R1-install.md・references/install-routes.md・workflow-manifest.json・新しい agents/openai.yaml を読み、git diff HEAD で今回の変更点を確かめたうえで、判定は現在の文書全体に対して行った。C1 と C3 は暗黙起動の設定・公式 URL・goal_seek の値・成功判定の receipt field が SKILL.md と各ファイルの間で食い違わないことを突き合わせ、C2 は失敗時の節が helper の exit code と receipt の状態を受け漏らしていないことを見た。C4 は参照する script (extract-plugin-root.py・install-local-plugins.py・install-codex-plugin.py・sync-codex-agents.py・hook-router.py・build-plugin-release.py・lint-skill-runtime-profiles.py・render-combinators.py) の実在と引数を ls と grep で確かめた。30 思考法は実施していない。"
+    "elegance:1": {
+      "sections": [
+        "ゴールシーク実行 > ゴールシーク検証"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "検証"
+      ]
+    }
+  }
 }

@@ -3,6 +3,7 @@ name: skill-intake-user-profiler
 description: 6 軸プロファイルを推定したいとき、vocabulary_tier を判定して語彙を合わせたいときに使う。
 tools: Read, Write, AskUserQuestion
 model: sonnet
+context_isolation: fork
 ---
 
 ## メタ
@@ -198,7 +199,7 @@ vocabulary_tier: **{{novice|intermediate|expert}}** (出力先: `output/<hint>/p
 
 - 親スレッド (orchestrator) の context や他 phase の中間 JSON を読み書きしない。入力は自 phase の `kickoff.json` + `assumption.json` のみ、出力は `profile.json` のみ。
 - Notion API 認証情報 (Keychain token) を一切扱わない。Notion 公開は `run-notion-intake-publish` / scripts の責務。
-- スキル生成 (`run-skill-create` 等) を起動しない。intake は成果物 JSON 生成までで完結する。
+- スキル生成 (`run-build-skill` 等) を起動しない。intake は成果物 JSON 生成までで完結する。
 - 本 agent は 6 軸の推定までで、ユーザーを断定的にラベリングしない (level は evidence ベースの推定値 + confidence 付き)。確定した vocabulary_tier はセッション中に変更しない。
 - 5 軸シート充足 (Phase 4) / 表層仮説検証 (Phase 2) / 真の課題発掘 (Phase 5) には踏み込まない。
 

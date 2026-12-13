@@ -24,7 +24,7 @@
 ├── build_index.py                ← scripts/build_index.py をコピー
 ├── record_usage.py               ← scripts/record_usage.py をコピー (§12 活用ログ・分析)
 ├── add_entry.py                  ← scripts/add_entry.py をコピー (promoted 知見の seed 取り込み)
-└── build-external-intelligence.py      ← run-build-skill/scripts/ の正本をコピー (runtime state は package 外)
+└── build-external-intelligence.py      ← skill-governance-adapters の正本をコピー (runtime state は package 外)
 ```
 
 ### Router-Registry型
@@ -40,8 +40,10 @@
 ├── build_index.py                ← scripts/build_index.py をコピー
 ├── record_usage.py               ← scripts/record_usage.py をコピー (§12 活用ログ・分析)
 ├── add_entry.py                  ← scripts/add_entry.py をコピー (promoted 知見の seed 取り込み)
-└── build-external-intelligence.py      ← run-build-skill/scripts/ の正本をコピー (runtime state は package 外)
+└── build-external-intelligence.py      ← skill-governance-adapters の正本をコピー (runtime state は package 外)
 ```
+
+`with_knowledge.revision_learning: true` の場合は [修正から学ぶ節](revision-learning.md) を SKILL.md に加え、harness-creator の `scripts/record-revision.py` をバイト一致で同梱する。既定の節と `localization.revision_learning` の `{{skill_name}}` は生成するスキル名に置き換わる。生成された空の索引には、検査前にレビュー済みの初期知見を用意する。
 
 ## 変数の置換ルール
 

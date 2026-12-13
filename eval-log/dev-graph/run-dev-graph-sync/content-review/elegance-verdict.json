@@ -1,68 +1,71 @@
 {
-  "target": {
-    "plugin": "dev-graph",
-    "skill": "run-dev-graph-sync",
-    "skill_md_sha256": "42da9b61903f7b5ffc82a2e9e68b650cfccdcba5f5f830f803f9422a6c4d1a4b",
-    "reviewed_skill_md_sha256": "97dd519627d23c96c13acb682712c5b8977e30765d01e092d190df3372f89045"
+ "target": {
+  "plugin": "dev-graph",
+  "skill": "run-dev-graph-sync",
+  "skill_md_sha256": "68e78ff9c1e45d8a2631c767339aeca6063d44c264210fba9978bf72793031b0",
+  "reviewed_skill_md_sha256": "68e78ff9c1e45d8a2631c767339aeca6063d44c264210fba9978bf72793031b0",
+  "skill_dir_digest": "3a5b8fa2d8dc252bb7903af326d89b6486ee3b67975633d99f49dbf5f487dd7f"
+ },
+ "review_kind": "elegance",
+ "verdict": "FAIL",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:27:44Z",
+ "iterations": 2,
+ "human_review_required": true,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1",
+   "OUT2",
+   "OUT3",
+   "OUT4",
+   "OUT5",
+   "OUT6",
+   "OUT7",
+   "OUT8",
+   "OUT9"
+  ],
+  "positive_feedback": [
+   "Protocol 2 の棚卸しの 2 本 (L187) は、script の実装と 1 対 1 で合っている。orphan-audit に --scan-refs を付け、出力の scanned_refs: true を確かめてから処分を聞く。lint-open-residue.py の exit 2 は、violation_count と beads_axis: \"unavailable\" で見分ける。graph は、C24 の receipt の local_state_paths.graph (absolute path) を DEV_GRAPH_GRAPH に固定して渡す (L226)。この値は orphan-audit が読む config の local_state.graph と同じ。execution-tracker-contract §10 も同じ引数に直してあり、2 か所の記述が食い違わない。",
+   "L128 の parity_manifest_missing の対処は、作り直しの担い手を C16 の手順に一本化した。そのうえで、作り直しても消えない場合を書いている。build-parity-manifest.py の receipt の unlinked に reason: beads_linkage_absent で残るので、C02 link-beads で linkage を直す。この道筋は、build-parity-manifest.py の _entries と、bd_bridge_contracts.py の unmapped_reason の実装に合っている。stale の報告元も C16 の schedule-graph.py と書き分けた。cwd 相対のコマンドは行ごと外れている。",
+   "R4-tombstone の summary を、inventory C03、SKILL.md の frontmatter、prompts/R4-tombstone.md の冒頭の 3 か所で同じ文にそろえた。inventory の deterministic_checks にも lint-open-residue.py を足した。これで Protocol 4 の「diff-github-issues.py の計画から受け取り、自分で判定しない」と、責務の定義が一致した。"
+  ],
+  "negative_feedback": [
+   "[medium / omission] Protocol 2 の最後の棚卸し (L187。lint-open-residue.py と bd-bridge.py --op orphan-audit --scan-refs) を起こす持ち主がいない。ゴールシーク (L220) は「固定手順は使わず、未達 checklist と担当 prompts/*.md からその周回の操作を都度生成する」と定める。ところが、完了チェックリスト (L210-216) に棚卸しの項目が無い。prompts/R3-sync.md の Layer 3 と 5.3 にも無く、独立 verifier に渡す入力 (L229) にも棚卸しの結果が入らない。このため、全 checklist・IN1・verifier が PASS のまま、棚卸しをせずに周回が完了しうる。execution-tracker-contract §10 は、全数の棚卸しを「run-dev-graph-sync が beads 同期の最後に --scan-refs を付けて呼ぶ」ことだけに任せている。ここが飛ぶと、ready に上がらない orphan と open の残置は、どの検査からも見えないまま積み上がる。CHANGELOG が「配線した」とする lint-open-residue.py も、本文の文章にしか配線されていない。直し方の案: (1) 完了チェックリストに「binding=beads では、lint-open-residue.py と orphan-audit --scan-refs (scanned_refs: true) の結果を利用者に示し、処分の回答を progress に記録した」を足す。(2) R3-sync の Layer 3 と 5.3 に同じ段を足すか、main context が受け持つと L228 に書く。(3) 棚卸しの出力を、verifier に渡す入力にも加える。",
+   "[low / inconsistency] prompts/R4-tombstone.md の中で文が食い違っている。冒頭 (L3) は、今回 inventory・frontmatter にそろえた「C02 の update でローカルグラフノードを保持したまま tombstone/status 遷移を反映する」になった。一方、Layer 1 の不変目的 (L9) と 5.2 の目的 (L51) は、古い「C02 経由で…物理削除せず tombstone/status 遷移 (open→closed 等) として双方向伝播する」のまま残っている。R4 が受け持つのは GitHub→local の取り込みだけで、local→GitHub の close は Protocol 3 の export (R3 の gh-bridge issue-close) が受け持つ。「双方向伝播」と読んだ R4 の worker は、guard を通さずに GitHub へ書く手順を自分の責務と取り違えうる。直し方の案: L9 と L51 を冒頭と同じ文にする。双方向は、OUT3 の受入テストの言い方として criteria の側に残してよい。",
+   "[low / smell] Protocol 2 の中で graph の渡し方がそろっていない。L184 (create) と L186 (ready) は `--graph <graph>` の placeholder のままである。同じ段の L187 は、L226 で固定した `\"$DEV_GRAPH_GRAPH\"` を使う。Runtime root contract (L135) は、literal placeholder を shell に渡さないと定める。L186 の ready と L187 の棚卸しが同じ graph を見ていることは、読み手が自分で補わないと分からない。直し方の案: L184 と L186 の `<graph>` を `\"$DEV_GRAPH_GRAPH\"` にそろえる。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "human_review"
+ },
+ "notes": "FAIL の後の 2 回目 (最後) の全体の再評価。読んだもの: SKILL.md 全文 (frontmatter の responsibilities と feedback_contract.criteria を含む)。$PACK の prev-elegance・prev-rubric・skill.diff・refs.diff・plugin.diff (CHANGELOG と execution-tracker-contract §10 の差分)。prompts/R3-sync.md と prompts/R4-tombstone.md の全文。references/execution-tracker-contract.md §10 と prompt-common-layers.md の Layer 5。runtime-portability.md の「product別 plugin root 契約」と「worker の起動」。run-dev-graph-schedule の SKILL.md (L85-L105。manifest の作り直しと stale の停止)。inventory C03 (responsibilities・deterministic_checks)。agents/dev-graph-sync-conflict-verifier.md と .codex/agents/dev-graph-sync-conflict-verifier.toml。\n実在と実装を確かめたもの: script_refs の 11 本・schema_refs・reference_refs・build-graph-node.py (link-beads と --dry-run)・register-package.py・schedule-graph.py・extract-plugin-root.py・skill-governance-adapters の guard script。いずれも実在する。bd-bridge.py の --scan-refs (L683) と、出力に scanned_refs を載せること (L850。lib/bd_bridge_audit.py L138)。orphan-audit が config の local_state.graph を読むこと (L5)。lint-open-residue.py の --graph、出力の violation_count・beads_axis (\"unavailable\")、exit 2 が違反と beads 解決不能の両方で出ること (L191-207)。--graph を与えないと既定の .dev-graph/state/graph.json を読むこと。resolve-repo-context.py の receipt の local_state_paths.graph が、config から解いた absolute path であること (L175-178・L244)。build-parity-manifest.py の receipt が unlinked[] を持ち、reason: beads_linkage_absent を付けること (L159・L218)。lib/bd_bridge_contracts.py の unmapped_reason (L159-167)。bd-bridge.py の ready --graph は builder をメモリ内で呼び、diagnostics (unlinked) を捨てること (L615-628)。inventory C03 の R4 の summary が frontmatter L44 と prompts/R4-tombstone.md L3 と一字一句一致すること、deterministic_checks に lint-open-residue.py があること。lint-content-review.py --print-target の値が $PACK の target.json と一致すること。\n1 回目の指摘の判定: elegance:1 (--scan-refs、medium) は直った。L187 と §10 の両方に --scan-refs と scanned_refs: true の確認が入った。elegance:2 (N1。linkage 修復、medium) は直った。L128 に unlinked の beads_linkage_absent と C02 link-beads の道筋が入った。elegance:3 (lint-open-residue の --graph と exit 2、low) は直った。DEV_GRAPH_GRAPH を L226 で固定して渡し、exit 2 を出力の JSON で見分けると書いた。elegance:4 (N2。stale の報告元、low) は直った。stale は C16 の schedule-graph.py、parity_manifest_missing は C28 と書き分け、作り直しは C16 の手順に一本化した。elegance:5 (N3。cwd 相対のコマンド、low) は直った。L128 からコマンドを外し、C16 の手順に委ねた。elegance:6 (N4。R4 の summary、low) は直った。inventory・frontmatter・prompt の冒頭がそろい、deterministic_checks にも足された。ただし prompt の Layer 1 と 5.2 に古い言い方が残っているので、新規の low (今回の elegance:2) として挙げた。elegance:7 (manifest の name の一致と 4 製品の起動、low) は直った。L134 に name=dev-graph の一致、L137 に 4 製品と子の完了待ち、L229 に Codex の TOML の name が入った。elegance:8 (内ループと skill の完了、low) は直った。L231 で書き分けた。\n今回の指摘: 新規 medium 1 件 (棚卸しを起こす持ち主が無い)、新規 low 2 件。medium は 1 回目の版から在ったが、全体の再評価で見つけたので今回挙げた。\n4 条件: C1 矛盾なし。C2 漏れは medium 1 件 (L187 の棚卸しが、完了チェックリスト・R3 の prompt・verifier の入力のどれにも無い)。C3 不整合は low 1 件 (R4 の prompt の中の文)。smell は low 1 件 (<graph> の placeholder)。C4 依存の破れなし (挙げられた script・引数・出力キー・agent・TOML は全部実在し、実装と合う)。\n4 製品の単独動作: Runtime root contract は 3 種の manifest と name の一致を確かめる。L137 は Claude Code・Codex・Antigravity・Grok の起動口と完了待ちを書く。どれか 1 製品だけの環境で詰まる分岐は見つからなかった。AskUserQuestion の読み替えが正本に無い点は全 skill に共通なので、この skill の指摘にはしていない。\n範囲外として扱ったもの: skill-brief-C03.json の再生成と、verification-state.json の component_inventory_hash の不一致。SKILL.md の手順はどちらも参照しないので、手順を誤らせない。external-mutation-guard の CLI ブロックの --project-root \"$PWD\" は全 skill 共通の生成ブロックで、1 回目の版から変わっていないので指摘にしていない。L128 は、sync の ready --graph では manifest が毎回メモリ内で作られる点に触れず、C16 の作り直しを経由する書き方になっている。遠回りだが手順としては正しいので、指摘にしていない。\nfeedback_contract.criteria (IN1・OUT1-OUT9) は、どれも Protocol と Criteria acceptance に対応する手順がある。BD-004 は PASS。rubric verdict は render-findings-score.py が書いた (score 97 / threshold 80、PASS。残りは PD-001 の low 1 件)。medium が 1 件あるので FAIL。2 回目なので human_review に回す。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Protocol",
+    "完了チェックリスト",
+    "ゴールシーク配線"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "handout_final_fit（独立incremental combined semantic reviewer。SKILL著者・guide_pr_reviewとは別担当）",
-  "reviewed_at": "2026-11-01T21:45:33.671889Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 2,
-    "dependency_break": 0,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "Protocol"
+   ]
   },
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1",
-      "OUT2",
-      "OUT3",
-      "OUT4",
-      "OUT5",
-      "OUT6",
-      "OUT7",
-      "OUT8",
-      "OUT9"
-    ],
-    "positive_feedback": [
-      "C03は同期計画・binding別adapter・lifecycle reconcileを束ね、graph/taskのdurable更新はC02 consumer、Beads mutationはC28、GitHub mutationはC12へ委譲している。",
-      "ready --graphが別manifest writerを作らずcanonical builderへメモリ内で委譲することを本文とbd-bridge.pyの_graph_parity_manifestで確認した。",
-      "全10基準（IN1・OUT1・OUT2・OUT3・OUT4・OUT5・OUT6・OUT7・OUT8・OUT9）のdesign adequacyを一度に評価し、BD-004の発動条件と本文の対応も独立判定した。"
-    ],
-    "negative_feedback": [
-      "omission (medium、新規): L143 は `parity_manifest_missing` の対処を「再生成」だけにしている。しかし §10 の unmapped 分類表は対処として「build-parity-manifest.py で manifest を再生成 / linkage 修復」の 2 つを挙げる。C16 は `--op ready` の直前に毎回作り直す (C16 SKILL.md L117-118) ので、その流れで出た `parity_manifest_missing` は再生成だけでは消えないことがある。graph node が `tracker_binding=beads` でも `beads_linkage.bd_issue_id` を持たないと、generator はその node を `unlinked` (`beads_linkage_absent`) に落として `nodes[]` に載せないからだ (build-parity-manifest.py L153-159)。build-parity-manifest.py の docstring (L121-123) と lib/bd_bridge_contracts.py (L35-36) は、この理由コードを「C03 sync 案件 / sync 必要」としている。つまり本 skill (C03) が担う残り半分が書かれていない。直し方: L143 に「再生成しても残るときは生成 receipt の `unlinked[]` (`beads_linkage_absent`) を見て linkage を修復する (§10 の表)」を足す。",
-      "inconsistency (low、新規): L143 の「C28 が `parity_manifest_missing` や stale を報告したとき」は、stale の報告元を誤っている。stale を検出して停止するのは C16 の schedule-graph.py L304 (`beads parity snapshot is stale ... (regenerate the parity manifest)`) で、C28 は由来の形式検証 (lib/bd_bridge_graph.py L86-92) と `parity_provenance` の受け渡し (bd-bridge.py L562/L818) しかしない。§10 と C16 SKILL.md L113 も stale の停止を C16 側に置いている。加えて文に主語が無いため sync 自身が再生成するとも読め、同じ段落の「sync では作らず」と緊張する。直し方: 「C16 の schedule-graph.py が stale で停止したとき、または C28 が `parity_manifest_missing` を返したときは、C16 の手順で…作り直す」のように報告元と実行者を分けて書く。",
-      "smell (low、新規): L143 のコマンド `../../scripts/build-parity-manifest.py --repo-root \"$DEV_GRAPH_ROOT\"` は shell に渡すと cwd 相対で解決される。L147-150 の Runtime root contract は「cwd から plugin root を推測せず、解決済み absolute path を PLUGIN_ROOT に設定する」と定める。直し方: `python3 -B \"$PLUGIN_ROOT/scripts/build-parity-manifest.py\" --repo-root \"$DEV_GRAPH_ROOT\"` にする (C16 SKILL.md L117 も同じ書き方なので、そろえて直すのが良い)。",
-      "inconsistency (low、前回から残る。Beads 行き): frontmatter の R4 summary (L44) は「close/delete を検知し」のままで、本文 L203 と prompts/R4-tombstone.md は「diff-github-issues.py の計画から受け取り自分で判定しない」と書く。inventory との完全一致を test が求めるので、inventory から直す。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 1,
-    "hook_trigger": "manual: 元ブランチ残存全変更のPR #87統合に伴う独立incremental combined review",
-    "next_action": "none"
-  },
-  "notes": "{\n  \"profile\": \"incremental\",\n  \"mode\": \"independent combined semantic content review\",\n  \"claim_type\": \"design\",\n  \"iterations_this_review\": 1,\n  \"evaluated_scope\": \"対象SKILL全文・責務promptの入力/出力/境界・今回の元worktree→PR差分・関係するparity/lifecycle/readiness実装と契約。全repository・全30思考法は対象外。\",\n  \"source_diff_basis\": \"元worktreeとのread-only比較と既存verdictの所見を用い、現在の本文/実装を読み直した。旧verdictのSHAだけを差し替えて再利用していない。Git禁止のため旧commit blobの完全再構成はしていない。\",\n  \"C1_C4\": [\n    {\n      \"id\": \"C1\",\n      \"verdict\": \"PASS\",\n      \"basis\": \"今回の責務境界に新たな重大矛盾なし。既存の軽微な文言/境界案内の指摘はnegative_feedbackへ原文で継続。\"\n    },\n    {\n      \"id\": \"C2\",\n      \"verdict\": \"PASS\",\n      \"basis\": \"feedback_contractの全IN/OUTを静的設計面で評価し、本文・責務prompt・下流ownerへの対応を確認。実走証拠を未取得のままPASSへ変換しない。\"\n    },\n    {\n      \"id\": \"C3\",\n      \"verdict\": \"PASS\",\n      \"basis\": \"出力/停止条件・単一writer・生成owner・確認前後の境界を照合。rubric閾値80以上、high/critical0。既存medium/lowは保持。\"\n    },\n    {\n      \"id\": \"C4\",\n      \"verdict\": \"PASS\",\n      \"basis\": \"C14→system-dev-planner→C02→binding別C28/C12、parity builder→C28→C16、C26→C02 consumerの依存とauthorityを分離。\"\n    }\n  ],\n  \"feedback_criteria_design_review\": {\n    \"IN1\": \"Protocol1/C11とC12 bridgeへschema/payload検証を置き、producer自身で未検証値を送信しない設計。\",\n    \"OUT1\": \"Purpose/Protocol1/Criteria acceptanceがimports/exportsのchanges=0と両GitHub計画converged=trueを分けて要求する。\",\n    \"OUT2\": \"Protocol3のIssue新旧比較は新しい側を採り、同時刻は書込0・remote表示値・手動確認flagとする。\",\n    \"OUT3\": \"Protocol3-4はdiff-github-issuesの削除/close判定をC02へ渡し、rate-limit/5xx/timeoutを削除へ丸めずretryへ残す。\",\n    \"OUT4\": \"R5/Gotchasがdry-runのlocal/Beads/GitHub/Projects write0とpreview/appliedの区別を要求する。\",\n    \"OUT5\": \"Protocol3/R6で観測したlocal/remote/updated_atを含むdecisionを再計画へ渡し、採用値の反映後に確認flagを解消する。\",\n    \"OUT6\": \"Protocol3とlinkage/snapshot契約がProject aliasごとのitem identityを維持し、重複addを避ける。\",\n    \"OUT7\": \"Projects fieldはlast-synced snapshotをbaseに双方変更をmanual conflictへ送り、一致観測後だけC02 link-githubへsnapshotを記録。\",\n    \"OUT8\": \"Protocol3-4/Gotchasがlocal promotionを保持してalias単位pending_retryへ限定する。permission/rate-limit等の完全実走はこの静的評価では主張しない。\",\n    \"OUT9\": \"Protocol5/R7/github-lifecycle契約とC26のdecision/consumer分岐を照合。merged/default/closing evidence・clean同期済default worktreeだけでC02 consumerを起動し、closed-unmergedやfeature/dirtyはpendingとする。\"\n  },\n  \"BD_004\": {\n    \"verdict\": \"PASS\",\n    \"mapping\": \"binding別dev-graph/Beads同期→Protocol2とauthority契約、GitHub Issues/Projects/PR lifecycle収束→Protocol1/3-5・R7。\"\n  },\n  \"machine_evaluation\": {\n    \"command\": \"python3 -B plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py --rubric-refs plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json plugins/harness-creator/skills/assign-skill-design-evaluator/references/rubric.json --target plugins/dev-graph/skills/run-dev-graph-sync --emit-hash\",\n    \"exit_code\": 0,\n    \"score\": 94,\n    \"threshold\": 80,\n    \"high_findings\": 0,\n    \"rubric_hash\": \"sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9\",\n    \"composition_hash\": \"sha256:e78cc9f12b2300e991d0a6e4a1d61c2c47830128d922207fcb34016595b44cc0\",\n    \"rubric_version\": \"1.6.0\",\n    \"rubric_refs\": [\n      \"/Users/dm/dev/dev/個人開発/harness/.worktrees/guide-doc-visual-review/plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json\",\n      \"/Users/dm/dev/dev/個人開発/harness/.worktrees/guide-doc-visual-review/plugins/harness-creator/skills/assign-skill-design-evaluator/references/rubric.json\"\n    ],\n    \"findings\": [\n      {\n        \"id\": \"FM-005\",\n        \"severity\": \"low\",\n        \"area\": \"frontmatter\",\n        \"message\": \"description first phrase 'tracker_binding' is not a verb\",\n        \"loc\": \"frontmatter.description\"\n      },\n      {\n        \"id\": \"PD-001\",\n        \"severity\": \"low\",\n        \"area\": \"progressive-disclosure\",\n        \"message\": \"body>100 lines but references/ empty\",\n        \"loc\": \"progressive-disclosure\"\n      }\n    ],\n    \"coverage\": {\n      \"applicable_rules\": 24,\n      \"scored\": 23,\n      \"pending_human\": 1,\n      \"unscored\": 0,\n      \"not_applicable\": 21,\n      \"scored_ratio\": 0.958\n    },\n    \"pending_human_machine\": [\n      {\n        \"id\": \"BD-004\",\n        \"reason\": \"description の trigger と body の手順の 1:1 対応は意味判断が要る (LLM judge)\"\n      }\n    ],\n    \"BD_004_resolved_by_this_review\": true\n  },\n  \"not_executed\": [\n    \"exhaustiveの30思考法\",\n    \"behavior/live-trial・実ホスト対話\",\n    \"外部GitHub/Beads mutation・実readyの受入\",\n    \"今回のpytest回帰実行\",\n    \"obligation resolver/receipt発行・共通score.jsonlへの追記（所有対象11 JSON以外の書込は禁止）\"\n  ],\n  \"claim_limit\": \"既存verdictに過去の実走結果があっても本レビューの実行済み検証として引き継いでいない。Gate D、公開完了、feature rollup成功、外部mutation承認を受け入れる証拠ではない。\",\n  \"input_sha256\": {\n    \"plugins/dev-graph/skills/run-dev-graph-sync/SKILL.md\": \"97dd519627d23c96c13acb682712c5b8977e30765d01e092d190df3372f89045\",\n    \"plugins/dev-graph/skills/run-dev-graph-sync/prompts/R1-elicit.md\": \"9c36ba6a5bbe8e4b361350610119ccf00774bbfecf293dd601b229c893af264c\",\n    \"plugins/dev-graph/skills/run-dev-graph-sync/prompts/R8-scheduled.md\": \"19d7f2ac5ddd2bc558a95c6f156b3715ffa309fad31e2524dbf8d6069f103808\",\n    \"plugins/dev-graph/skills/run-dev-graph-sync/prompts/R2-plan.md\": \"296363be2da851e30a5344b32d5bc9b90080b2e0857e0020695786b94a634b9a\",\n    \"plugins/dev-graph/skills/run-dev-graph-sync/prompts/R3-sync.md\": \"e5a8dd3711b8ac9f8d67b083e321159c2a6c802c38959c703e012e38c239466b\",\n    \"plugins/dev-graph/skills/run-dev-graph-sync/prompts/R7-lifecycle.md\": \"d9d1c62e09c779dcf345f429d36b2a798c8a9bcf07c80f8d58e6b8ccbffdfe7d\",\n    \"plugins/dev-graph/skills/run-dev-graph-sync/prompts/R6-confirm.md\": \"eded058951deae63155aeae8aab17f7df97125b3d1a48820b6d8ffd25ac1ec21\",\n    \"plugins/dev-graph/skills/run-dev-graph-sync/prompts/R4-tombstone.md\": \"abedae40936342aada5d069c076fb89519f0e26c0709ed53645582c96c94dfa8\",\n    \"plugins/dev-graph/skills/run-dev-graph-sync/prompts/R5-dryrun.md\": \"54f7fd7066ce09598f9e9a477d52ed31f90c28e6058c8fb44c6f73f00d271584\",\n    \"plugins/dev-graph/scripts/diff-github-issues.py\": \"292210099a36a466b1b12cd660122ef43e4234dedb22e538f246d368b9ac29cf\",\n    \"plugins/dev-graph/scripts/bd-bridge.py\": \"5d24ab86f5f6feef3d79203b2e7a9d1715b259e959ee7e8214d3d031e2866b4a\",\n    \"plugins/dev-graph/scripts/reconcile-github-lifecycle.py\": \"77b8e8d6eecd75bd7fe1025e4fa37af3eb85d4cac51d8ca400c3e07f0425fa1e\",\n    \"plugins/dev-graph/scripts/build-graph-node.py\": \"0f0da1af8be77afeeace4a53dd983971c84cf87d4d4fd140aad480968e8a5803\",\n    \"plugins/dev-graph/scripts/build-parity-manifest.py\": \"a7dcfd09391ce83a7d0328179c380f246c864cc9121d9aba0fd37e743b75e4c6\",\n    \"plugins/dev-graph/scripts/diff-github-project-fields.py\": \"65c07c843edb880cb34d6fdaa312d343f542473e5f2eab98970d8a3fdde73d86\",\n    \"plugins/dev-graph/lib/guard_graph_commands.py\": \"d895abb2b623d1c86940982941a42b0ff81f0b53a01954c1e88252260bc11ab6\",\n    \"plugins/dev-graph/lib/schedule_graph_nodes.py\": \"3489d75420e13af4b0e946f6d92aed17e662c76c52c2da84f25efa8fab3bd3e1\",\n    \"plugins/dev-graph/lib/live_trial_evidence_selection.py\": \"1f2627ddb48eabec00fee375fe3277edf895e46fc021a7afde2a10fbadd3128c\",\n    \"plugins/dev-graph/lib/graph_envelope.py\": \"57f0600dafdfe16fb38b10d812aea5721edc4f08821b095a68073f8475bbe7b7\",\n    \"plugins/dev-graph/lib/bd_bridge_audit.py\": \"7bf248c79b65e44f740e9c61bfa316c3ceb8a42787e23cfcaa2a97d6c004e408\",\n    \"plugins/dev-graph/lib/orphan_external_ref.py\": \"0e9239253b9577dfa0a67ac2dd90980925f64f3893c7ddfe3d335d5cc987345a\",\n    \"plugins/dev-graph/lib/guard_python_path_eval.py\": \"2a042b1b3bc3de02739fc6b8fda155296ba464462f0000e040fe72e3f1f8ffff\",\n    \"plugins/dev-graph/lib/guard_python_writes.py\": \"2adcddb53f713bbcd39cd6d12dfe9ef8e4f061c7bd4029e50afb1f706c0079a1\",\n    \"plugins/dev-graph/lib/bd_bridge_contracts.py\": \"fb11a71732d3fb14b50cd1873d4e68d820490890d04999b5a93f63c1228e838f\",\n    \"plugins/dev-graph/lib/graph_artifact_readiness.py\": \"ddbaa65dd4e0499c6d0230d78c6e33e29647b4d90acd1a897a0a906acd75b0fd\",\n    \"plugins/dev-graph/lib/bd_bridge_graph.py\": \"6ac2e99f7d820bf39974c4245515998900ce9f18b2f7367047d3d7a2b5cdadfa\",\n    \"plugins/dev-graph/references/github-lifecycle-contract.md\": \"a86cc1d10bddee301339dac64843b533902ed80ef16bf02492f66f2049661914\",\n    \"plugins/dev-graph/references/execution-tracker-contract.md\": \"830461f35535309bcc9cdc41cd1d85b22413e35946ba6137a53175b02f2cf26d\",\n    \"plugins/dev-graph/references/schedule-graph-contract.md\": \"3bf05e0b25e89886f3e5ff8ada9e05d08787f067bbf28aff2a359bedbb003f13\",\n    \"plugins/dev-graph/references/feature-execution-package-contract.md\": \"7ddcd012decd536116dcb4fbb5a8fc89fbae2e1f5d2600a707c36c3c194e4563\"\n  },\n  \"lifecycle_boundary\": \"C26はremote/default/merge policyの判定を持ち、C02だけがstatus/updated_at/completion_evidence/pull_request_linkagesをdurable更新する。consumerのfeature_rollup_not_supportedは明示停止境界として確認した。feature全体の完了カスケード成功は本レビューで受け入れていない。\",\n  \"previous_review\": {\n    \"target\": {\n      \"plugin\": \"dev-graph\",\n      \"skill\": \"run-dev-graph-sync\",\n      \"skill_md_sha256\": \"9291fa42c54074121a1d8b027df171a5909ca4f93924eee3d1f865ed6b05c3f7\"\n    },\n    \"reviewer\": \"cr-run-dev-graph-sync (independent focused combined reviewer; not the SKILL.md author)\",\n    \"reviewed_at\": \"2026-10-29T12:45:22Z\",\n    \"retained_findings_policy\": \"negative_feedbackの未解消所見は原文どおり保持。解消確認済み所見だけresolved_prior_findingsへ原文で移して履歴を残す。\"\n  },\n  \"resolved_prior_findings\": [],\n  \"verdict_validation\": {\n    \"checker\": \"Python標準ライブラリの再帰schema検証（当該schemaが使用するtype/required/additionalProperties/enum/minimum/minItems/uniqueItems/date-time/dateを検査）\",\n    \"reason\": \"jsonschemaのimportはrpds native moduleのCPUアーキテクチャ不一致で失敗したため。成果物保存前に代替検証を実行。\"\n  }\n}",
-  "sha_rebinds": [
-    {
-      "from_sha": "97dd519627d23c96c13acb682712c5b8977e30765d01e092d190df3372f89045",
-      "to_sha": "4ed028e607108154efec326667af814f319f07e3e36329681a26ed093027c330",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:45Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "4ed028e607108154efec326667af814f319f07e3e36329681a26ed093027c330",
-      "to_sha": "42da9b61903f7b5ffc82a2e9e68b650cfccdcba5f5f830f803f9422a6c4d1a4b",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:53Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:3": {
+   "sections": [
+    "Protocol"
+   ]
+  }
+ }
 }

@@ -41,7 +41,7 @@
   ],
   "repo_refs": [
     {
-      "ref": "doc/ClaudeCodeスキルの設計書/",
+      "ref": "installers/doc/ClaudeCodeスキルの設計書/",
       "match": "prefix",
       "reason": "skill の出典 (source)。設計書は repo の clone の中にだけあり、plugin には入れない。"
     }

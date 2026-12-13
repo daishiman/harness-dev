@@ -16,7 +16,6 @@ def test_plugin_level_surfaces_exist():
         "agents/plugin-dev-plan-architect.md",
         "agents/plugin-dev-plan-evaluator.md",
         "commands/plugin-dev-plan.md",
-        "hooks/hook-validate-plugin-plan.py",
         "EVALS.json",
         "plugin-composition.yaml",
         ".claude-plugin/plugin.json",
@@ -36,14 +35,20 @@ def test_agents_are_self_contained_seven_layer_subagents():
         "plugin-dev-plan-elicitor": {"owner_skill": "run-plugin-dev-plan", "responsibility_id": "R1", "isolation": "inherit"},
         "plugin-dev-plan-architect": {"owner_skill": "run-plugin-dev-plan", "responsibility_id": "R2-R3", "isolation": "fork"},
         "plugin-dev-plan-evaluator": {"owner_skill": "assign-plugin-plan-evaluator", "responsibility_id": "R1", "isolation": "fork"},
+        "plugin-dev-plan-improvement-reviewer": {
+            "owner_skill": "run-plugin-dev-plan", "responsibility_id": "E3-review", "isolation": "fork",
+        },
     }
     for name, want in expected.items():
         text = (agents_dir / f"{name}.md").read_text(encoding="utf-8")
         fm = text.split("---", 2)[1]
-        # 7 層 SubAgent は owner_skill + responsibility_id + isolation + source anchor を携帯する
+        # 7 層 SubAgent は owner_skill + responsibility_id + context_isolation + source anchor を携帯する
         assert f"owner_skill: {want['owner_skill']}" in fm, f"{name}: owner_skill 不一致"
         assert re.search(rf"responsibility_id:\s*{re.escape(want['responsibility_id'])}\b", fm), f"{name}: responsibility_id 不一致"
-        assert re.search(rf"isolation:\s*{want['isolation']}\b", fm), f"{name}: isolation 不一致"
+        # context 分離は harness-creator の validate-frontmatter が正本とする context_isolation で書く。
+        # 公式の isolation は worktree だけを取るので、旧表記 isolation: fork|inherit を残さない。
+        assert re.search(rf"^context_isolation:\s*{want['isolation']}\b", fm, re.MULTILINE), f"{name}: context_isolation 不一致"
+        assert not re.search(r"^isolation:", fm, re.MULTILINE), f"{name}: 旧表記 isolation が残っている"
         assert re.search(r"^source:\s*\S+", fm, re.MULTILINE), f"{name}: source anchor が無い (authoring 正本への backlink)"
         # 自己完結型 7 層 SubAgent を明示宣言し、旧「薄いアダプタ」表記 (実体は full 7 層で矛盾) は撤回済み
         assert "自己完結型 7 層 SubAgent" in text, f"{name}: 自己完結型 7 層 SubAgent 宣言が無い"
@@ -115,70 +120,42 @@ def test_runtime_manifests_wire_shared_plan_validation_hook_once():
         for entry in entries:
             for hook in entry.get("hooks", []):
                 commands.append(hook.get("command", ""))
-    validation_commands = [
-        command
-        for command in commands
-        if "hooks/hook-validate-plugin-plan.py" in command
-    ]
-    assert validation_commands == [
-        'python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-validate-plugin-plan.py"'
-    ]
+    # sample-plan の決定論ゲートは編集のたびの hook でなく、下の test が CI で流す。
+    assert not any("hook-validate-plugin-plan" in command for command in commands)
 
 
-def test_hook_relevance_targets_edited_file():
-    """hook の relevance 判定が編集対象 file_path に限定され、無関係編集で過剰発火しない。"""
-    import importlib.util
+def test_sample_plan_passes_every_plan_gate():
+    """同梱 sample-plan (生きた手本) が plan の決定論ゲートを全部通ることを CI で固定する。
 
-    hook_path = PLUGIN_ROOT / "hooks" / "hook-validate-plugin-plan.py"
-    spec = importlib.util.spec_from_file_location("_hook_validate_plugin_plan", hook_path)
-    hook = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hook)
-
-    # 編集対象が本 plugin の plan 資産 → 発火する
-    relevant = {"tool_input": {"file_path": "plugins/plugin-dev-planner/skills/run-plugin-dev-plan/scripts/check-spec-gates.py"}}
-    assert hook._is_relevant(relevant) is True
-    # 他 plugin の編集で内容に plugin 名が出てくるだけ → 発火しない (過剰発火の解消)
-    unrelated = {"tool_input": {"file_path": "plugins/company-master/SKILL.md", "content": "see plugin-dev-plan"}}
-    assert hook._is_relevant(unrelated) is False
-    # file_path 不明な編集系イベント → 保守的に従来挙動へフォールバック
-    no_path = {"tool_response": {"text": "touched run-plugin-dev-plan"}}
-    assert hook._is_relevant(no_path) is True
-
-
-def test_hook_main_ignores_unrelated_payload():
-    """runtime hook 自体はテストファイルではないが、無関係編集を exit0 で素通りすることを固定する。"""
-    import json
+    実生成 plan の製品ゲートではない。実 plan の 4 条件検証は assign-plugin-plan-evaluator
+    (context:fork) が担う。
+    """
     import subprocess
     import sys
 
-    hook_path = PLUGIN_ROOT / "hooks" / "hook-validate-plugin-plan.py"
-    payload = {"tool_input": {"file_path": "plugins/company-master/README.md"}}
-    result = subprocess.run(
-        [sys.executable, str(hook_path)],
-        input=json.dumps(payload),
-        text=True,
-        capture_output=True,
-        cwd=PLUGIN_ROOT / "skills" / "run-plugin-dev-plan",
-    )
-    assert result.returncode == 0, result.stderr
-
-
-def test_hook_main_runs_sample_plan_gate_from_skill_cwd():
-    """runtime hook が CI の skill cwd からでも sample-plan gate を実行できることを固定する。"""
-    import json
-    import subprocess
-    import sys
-
-    hook_path = PLUGIN_ROOT / "hooks" / "hook-validate-plugin-plan.py"
-    payload = {"tool_input": {"file_path": "plugins/plugin-dev-planner/skills/run-plugin-dev-plan/SKILL.md"}}
-    result = subprocess.run(
-        [sys.executable, str(hook_path)],
-        input=json.dumps(payload),
-        text=True,
-        capture_output=True,
-        cwd=PLUGIN_ROOT / "skills" / "run-plugin-dev-plan",
-    )
-    assert result.returncode == 0, result.stderr
+    skill_dir = PLUGIN_ROOT / "skills" / "run-plugin-dev-plan"
+    scripts = skill_dir / "scripts"
+    plan_dir = skill_dir / "examples" / "sample-plan"
+    inventory = plan_dir / "component-inventory.json"
+    py = sys.executable
+    checks = [
+        [py, scripts / "check-plugin-goal-spec.py", plan_dir / "goal-spec.json"],
+        [py, scripts / "verify-index-topsort.py", plan_dir],
+        [py, scripts / "detect-unassigned.py", "--inventory", inventory, "--specs-dir", plan_dir],
+        [py, scripts / "check-spec-frontmatter.py", "--specs-dir", plan_dir],
+        [py, scripts / "check-spec-gates.py", "--specs-dir", plan_dir],
+        [py, scripts / "check-spec-matrix-coverage.py", "--self-test"],
+        [py, scripts / "check-spec-matrix-coverage.py", plan_dir],
+        [py, scripts / "check-surface-inventory.py", inventory],
+        [py, scripts / "check-build-handoff.py", plan_dir / "handoff-run-plugin-dev-plan.json"],
+        [py, scripts / "check-requirements-coverage.py", plan_dir],
+        [py, scripts / "check-runtime-portability.py", plan_dir],
+        [py, scripts / "check-plugin-surface-audit.py", "--plugins-dir", PLUGIN_ROOT.parent,
+         "--strict-manifest", "--expect-plan-ready", "plugin-dev-planner"],
+    ]
+    for cmd in checks:
+        result = subprocess.run([str(c) for c in cmd], text=True, capture_output=True, cwd=skill_dir)
+        assert result.returncode == 0, (cmd[1], result.stdout, result.stderr)
 
 
 def test_agent_bash_is_python_scoped():
@@ -234,7 +211,6 @@ def test_resource_map_lists_plugin_entry_surfaces():
         "../../agents/plugin-dev-plan-architect.md",
         "../../agents/plugin-dev-plan-evaluator.md",
         "../../commands/plugin-dev-plan.md",
-        "../../hooks/hook-validate-plugin-plan.py",
         "../../EVALS.json",
         "../../plugin-composition.yaml",
         "examples/sample-plan/component-inventory.json",

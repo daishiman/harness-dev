@@ -1,59 +1,57 @@
 {
-  "target": {
-    "plugin": "skill-intake",
-    "skill": "run-intake-kickoff",
-    "skill_md_sha256": "ebac77ee4923064bc2f5b3d932a74e375d94eb98c08597e8b2fbb76cfd012ea2",
-    "reviewed_skill_md_sha256": "7bb0d337d9f0cc39942af5bee5cadc2c68822768e6153a69968814f2da5ae145"
+ "target": {
+  "plugin": "skill-intake",
+  "skill": "run-intake-kickoff",
+  "skill_md_sha256": "c650e78815fb67d2bffd1e85c8b6bf1ce288cea7357cceb9f173658da4802339",
+  "reviewed_skill_md_sha256": "c650e78815fb67d2bffd1e85c8b6bf1ce288cea7357cceb9f173658da4802339",
+  "skill_dir_digest": "dbe0d9a009602b7c24b170888c08d8b5182e22df09fbbe56ceff0c4d3884b4eb"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:43:28Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "validate-kickoff-json.py が schemas/output.schema.json を正本として読み、qa_log・pain_ranking の要素の 3 key・skill_name_hint の kebab-case・件数の上限まで見るようになった。IN1・IN2 の verify_by が実在する script を指し、test (8 件) も通る。",
+   "exit 1 (schema 違反) と 2 (引数・ファイル・JSON の誤り) の意味が、validator・prompts/R1-main.md 4.1・workflow-manifest.json の P4-emit (fatal [1,2])・完了チェックリスト・Gotchas 1 で一致した。",
+   "Key Rule 5 が、kebab-case の形式は validator が見て、固有名詞かどうかは形式では判定できないので生成時に除く、と機械と人の分担をそのまま書いている。"
+  ],
+  "negative_feedback": [
+   "[low / omission] 3 軸の確定はすべて AskUserQuestion で聞く手順だが (Key Rules 2・ゴールシークループ)、AskUserQuestion という名前の tool が無い製品 (Codex・Antigravity・Grok) での聞き方と、人が答えられない無人実行での返し方が書かれていない。plugins/harness-creator/references/antigravity-runtime.md 11 行は「確認が要ることは ask_question か会話で返し、無人実行では未完了のゲートを報告する」と読み替えを定めている。会話で聞けば進むので詰まりはしないが、製品ごとに読み手が補うことになる。直し方の案: 資源の条件に「AskUserQuestion の無い製品では、同じ問いと選択肢を本文で 1 問ずつ出して回答を待つ。人が答えられない無人実行では聞かずに、未確定の軸を添えて呼び出し元へ返す」の 1 文を足す。",
+   "[low / smell] 資源の条件の上限 10 問 (126 行、prompts/R1-main.md 4.4) は、references/pain-ranking-template.md の確認順序 (痛点 1 件につき task・回数・分の 3 問) で痛点を 3 件聞くと、Q1・Q2 と合わせて 11 問になり、聞き直しの余地も無い。テンプレートどおりに進めると、3 件目の痛点の途中で上限に達する。直し方の案: 上限を実際の最大 (2 + 3×3 = 11) に聞き直しの分を足した値にするか、テンプレートに「回数と分は 1 問で聞く」と書いて上限と合わせる (較正の正本 HC-07 の、仕事が収まる大きさにする)。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Key Rules",
+    "ゴールシークループ"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 1,
-    "dependency_break": 0,
-    "smell": 1
-  },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-10-11T13:56:54Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "4条件: Bash の実行指示は SKILL.md:134 の validate-kickoff-json.py の起動1つだけで、python3 で始まる。kickoff.json の書き出しは Write、質問は AskUserQuestion が担うので、Bash を python3 に絞っても欠ける操作が無い。",
-      "設計の筋: セッション起動・3軸確定・kickoff.json の emit に責務を絞り、検証だけを決定論 script に任せる分担が、Read・Write・Bash(python3 *)・AskUserQuestion の最小構成と一致している。",
-      "criteria: IN1 は validate-kickoff-json.py の exit 0 で確かめられる。IN2 (skill_name_hint の決定論生成) と OUT1 (責務の絞り込みと直列の質問) は今回の差分の影響を受けない。3件とも評価した。"
-    ],
-    "negative_feedback": [
-      "[medium / inconsistency・差分前から] rubric PD-002: 本文の先頭30行に Key Rule や禁則 (MUST・NEVER・禁止・必ず) が無い。直し方の案: 冒頭の定型ブロックの後に、Key Rules の要点を1〜2行置く。",
-      "[low / smell・差分前から] rubric FM-005: description の先頭語 'intake' が動詞でない。直し方の案: 動詞句で始める。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
-  },
-  "notes": "elegance 側: 4条件 (矛盾・漏れ・整合・依存関係) と設計の筋の観点でまとめた。 incremental の focused review で、exhaustive の30思考法は実施していない。対象の差分は git diff 03050251 で SKILL.md の allowed-tools の `Bash` を `Bash(python3 *)` に絞った1行だけ。builder とは別 context の独立レビュアーが、(a)矛盾 (b)漏れ (c)規約整合 (d)依存関係整合 (e)rubric high severity 0 を1回で判定し、同じ結果を elegance と rubric の2ファイルに分けて書いた。rubric は render-findings-score.py --rubric-refs rubric.json (1.6.0) --kind skill で機械採点した (結果は stdout だけで、ファイルは書いていない)。確認の中心は、SKILL.md 本文・prompts・references・呼び出し側 commands に、Bash で python3 以外の実行ファイル (git/ls/cat/find/mkdir/cp/mv/node/bash/sh/uv/jq/gh/bd/curl/open/date など) や、先頭が python3 でない形を呼ぶ指示が無いか。Read・Glob・Grep・Write で済む操作は問題にしていない。 読んだもの: SKILL.md 全文 (160行) と git diff 03050251、prompts と references の実行指示、scripts/validate-kickoff-json.py の実在、skill-intake の commands からの呼び出し。 確かめたこと: Bash の実行指示は SKILL.md:134 の `python3 ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}}/skills/run-intake-kickoff/scripts/validate-kickoff-json.py output/<hint>/kickoff.json` の1つだけで、python3 で始まる。kickoff.json の書き出しは Write、質問は AskUserQuestion が担う。 判定: high・medium の dependency_break と矛盾は0件で、rubric の high も0件なので PASS。 迷った例 (共通): SKILL.md:81 の Runtime root contract の定型文『各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する』は、`PLUGIN_ROOT=... python3 ...` の形 (先頭が python3 でない) にも読める。ただし本文の実行行は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` の展開で python3 から始まる形で書かれているので、FAIL にせず notes に残す。",
-  "sha_rebinds": [
-    {
-      "from_sha": "7bb0d337d9f0cc39942af5bee5cadc2c68822768e6153a69968814f2da5ae145",
-      "to_sha": "1e66edbe1442a6f7b3f68d779c7234d468e65b998f7ac74fff74066555cf369d",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:48Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "1e66edbe1442a6f7b3f68d779c7234d468e65b998f7ac74fff74066555cf369d",
-      "to_sha": "ebac77ee4923064bc2f5b3d932a74e375d94eb98c08597e8b2fbb76cfd012ea2",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:57Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:2": {
+   "sections": [
+    "ゴールシークループ"
+   ]
+  }
+ },
+ "notes": "読んだもの: SKILL.md 全文 (145 行、sha c650e788…)、fx-pack の prev-elegance・prev-rubric・skill.diff・refs.diff・skill-intake.plugin.diff、fix-before の写し、prompts/R1-main.md、workflow-manifest.json、schemas/output.schema.json、scripts/validate-kickoff-json.py、references/pattern-catalog.md・depth-criteria.md・pain-ranking-template.md・resource-map.yaml、agents/skill-intake-user-profiler.md・skill-intake-assumption-challenger.md の kickoff schema の参照、直し役の報告 fx-intake.md。 実在確認: 完了チェックリストの validator・schema・references と manifest の resource (script-validate-kickoff-json を含む) はすべて実在する。validator は schema の type・enum・required・additionalProperties・minLength・pattern・minimum・minItems・maxItems をすべて解釈し、schema が使わない type (integer) は無い。plugins/skill-intake/tests/test_kickoff_validator.py は 8 passed。 1 回目の指摘の判定: 1 (IN1・IN2 の機械検証の穴) は直った。schema の required に qa_log が入り、validator が schema 全体を見て、IN2 の verify_by は script になった。2 (exit code の食い違い) は直った。3 (R1 5.4 の分離 context) は直った。4 (PD-002) は直った。Key Rules は本文の 19 行目にある。5 (cwd への fallback) は直った。 担当外として挙がっていた点: agents の user-profiler と assumption-challenger は kickoff の schema を repo 相対の path で読むだけで、厳しくした schema (additionalProperties:false、plugin_scale は任意) に反する key を書く手順は無いので、この skill の手順を誤らせない。 4 条件: C1 矛盾なし・C2 漏れなし・C3 整合性・C4 依存関係整合 はどれも満たす。残るのは low 2 件 (AskUserQuestion の無い製品と無人実行の扱い、上限 10 問とテンプレートの問いの数)。 4 製品: Claude Code は通る。Codex・Antigravity・Grok は会話で聞けば進むので詰まらない (low の 1)。 BD-004 は PASS。high と medium が 0 件なので verdict は PASS。30 思考法は実施していない。"
 }

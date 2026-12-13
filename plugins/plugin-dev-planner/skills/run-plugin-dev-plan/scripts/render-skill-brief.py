@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: render-skill-brief
-# purpose: component-inventory.json の skill component を run-skill-create が消費する skill-brief JSON へ決定論射影する (planner 固有キー除去 + skill_kind→kind 写像 + 実 schema との required/余剰キー突合)。
+# purpose: component-inventory.json の skill component を run-build-skill の仕様変換に渡す skill-brief JSON に射影する。
 # inputs:
 #   - argv: --inventory FILE --component ID [--goal-spec FILE] [--out PATH] | --self-test
 # outputs:
@@ -20,18 +20,18 @@ handoff routes[].build_args.brief_path (plan_dir 相対・推奨 briefs/skill-br
 宣言する brief 実体を生成する renderer。射影は 3 段:
 
   (1) planner 固有キー (build 軸 routing / plan 品質ゲート / sibling coupling) を除去する
-      (生成器入力である goal_seek は skill-brief へ保持する)
+      (goal_seek は後段で必要性を判断できるよう skill-brief へ保持する)
   (2) skill_kind→kind へ写像する (inventory は component_kind との衝突回避で skill_kind を
       canonical に携帯する。解決は specfm._skill_kind_of と同一)
-  (3) 実 schema (plugins/harness-creator/skills/run-skill-create/schemas/skill-brief.schema.json
+  (3) 実 schema (plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json
       additionalProperties:false) と突合し base required + allOf 条件付き required の充足と
       余剰キー 0 を自己検証する。単独 install 等で実 schema が無ければ突合を skip し
       standalone を stderr へ情報開示する (fail-open の明示)
 
 skill-brief の語彙は実 schema を正本とする引用形連携で、harness-creator の解決ロジックは
 再実装しない (base required 14 の複製は specfm.SKILL_BRIEF_FIELDS として二重保持台帳に登録済・
-本 script はそれを import する)。突合は required 充足 + 余剰キー 0 の床のみで、型/pattern/
-minItems 等の全量検証は消費側 run-skill-create の schema 検証に残す (二層分離)。
+本 script はそれを import する)。ここで必須キーと余剰キーを照合する。
+後段は `render-frontmatter.py --convert-brief` で変換した仕様の形を検査する。
 """
 from __future__ import annotations
 
@@ -50,12 +50,12 @@ import specfm  # noqa: E402
 # skill_kind/kind は (2) の rename 対象として project_brief が別扱いする。
 PLANNER_ONLY_KEYS = frozenset({
     "id", "component_kind", "name", "depends_on", "couples_with", "spec", "status",
-    "build_target", "builder", "builder_status", "build_kind", "placement_scope", "gap_ref",
+    "build_target", "builder", "builder_status", "build_kind", "build_args", "placement_scope", "gap_ref",
     "quality_gates", "harness_coverage", "entities_covered", "applicability",
     "prompt_layer", "combinators", "feedback_contract",
 })
 # 実 schema (owner) の plugins/ 配下相対パス。
-SCHEMA_REL = "harness-creator/skills/run-skill-create/schemas/skill-brief.schema.json"
+SCHEMA_REL = "harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json"
 
 
 def find_schema_path() -> Path | None:
@@ -146,7 +146,7 @@ def _self_test() -> tuple[int, list[str]]:
 
     comp = specfm.minimal_frontmatter("skill", spec_id="C01", skill_kind="run")
     comp.update({
-        "name": "run-sample", "skill_kind": "run", "builder": "run-skill-create",
+        "name": "run-sample", "skill_kind": "run", "builder": "run-build-skill",
         "build_kind": "skill", "build_target": "plugins/x/skills/run-sample/",
     })
     brief = project_brief(comp)
@@ -251,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     if schema_path is None:
         sys.stderr.write(
             f"standalone: 実 schema (plugins/{SCHEMA_REL}) が見つからないため required/余剰キー突合を "
-            "skip した (消費側 run-skill-create の schema 検証が最終防衛線)\n"
+            "省略した。生成側は変換後の仕様を検査する。\n"
         )
     else:
         try:

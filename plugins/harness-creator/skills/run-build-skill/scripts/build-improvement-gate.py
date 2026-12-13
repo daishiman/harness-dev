@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: build-improvement-gate
-# purpose: usable draft の初回30思考法結果をartifact単位でdurable reuseし、
+# purpose: 完了条件に照らした独立検査結果をartifact単位でdurable reuseし、
 #          所見提示後のユーザー選択だけが改善範囲を認可する。
 # inputs:
 #   - argv: --verification-plan <json> --usable-draft-proof <json>
@@ -12,7 +12,7 @@
 #           [--selected-level <level> --user-choice-event <json>]
 #           [--exhaustive-confirmation-event <json> --confirm-exhaustive]
 #           [--risk-acknowledgement-event <json>] [--user-choice-ref <event id>]
-#           [--methods <thought-methods.yaml> --levels <improvement-levels.json>]
+#           [--completion-contract <4-conditions.json> --levels <improvement-levels.json>]
 #           [--prompt <R5 prompt> --review-schema <schema json>]
 #           [--budget-policy <convergence-policy.json>]
 # outputs:
@@ -50,15 +50,13 @@ from typing import Any, Callable, Iterator
 
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_METHODS_PATH = SKILL_ROOT.parent / "run-elegant-review" / "references" / "thought-methods.yaml"
+DEFAULT_COMPLETION_CONTRACT_PATH = SKILL_ROOT.parent.parent / "skills" / "run-build-skill" / "references" / "4-conditions.json"
 DEFAULT_LEVELS_PATH = SKILL_ROOT / "references" / "improvement-levels.json"
 DEFAULT_PROMPT_PATH = SKILL_ROOT / "prompts" / "R5-initial-draft-evaluate.md"
 DEFAULT_REVIEW_SCHEMA_PATH = SKILL_ROOT / "schemas" / "initial-draft-review.schema.json"
-DEFAULT_BUDGET_POLICY_PATH = SKILL_ROOT.parent / "run-elegant-review" / "references" / "convergence-policy.json"
+DEFAULT_BUDGET_POLICY_PATH = SKILL_ROOT.parent.parent / "skills" / "run-build-skill" / "references" / "convergence-policy.json"
 BUDGET_SCRIPT_PATH = SKILL_ROOT / "scripts" / "validate-run-model-budget.py"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-METHOD_ID_RE = re.compile(r"^\s+- id:\s*([a-z0-9]+(?:-[a-z0-9]+)*)\s*$")
-METHOD_VERSION_RE = re.compile(r'^version:\s*["\']?([^"\'\s]+)')
 FINDING_ID_RE = re.compile(r"^IDR-[0-9]{3}$")
 EVIDENCE_ID_RE = re.compile(r"^EVD-[0-9]{3}$")
 EVENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:._-]{2,127}$")
@@ -169,28 +167,6 @@ def read_intent_anchor(path: Path) -> dict:
     if len(text) > INTENT_ANCHOR_MAX_CHARS:
         raise GateError(f"user request text exceeds {INTENT_ANCHOR_MAX_CHARS} characters; pass the initial request, not the transcript")
     return {"text": text, "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
-
-
-def load_method_ids(path: Path = DEFAULT_METHODS_PATH) -> list[str]:
-    """Load the 30 method IDs from the existing elegant-review SSOT."""
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise GateError(f"cannot read thought-methods SSOT: {exc}") from exc
-    ids = [match.group(1) for line in text.splitlines() if (match := METHOD_ID_RE.match(line))]
-    if len(ids) != 30 or len(set(ids)) != 30:
-        raise GateError(f"thought-methods SSOT must contain 30 unique method ids; got {len(ids)}")
-    return ids
-
-
-def _method_catalog_version(path: Path) -> str:
-    try:
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if match := METHOD_VERSION_RE.match(line.strip()):
-                return match.group(1)
-    except (OSError, UnicodeDecodeError) as exc:
-        raise GateError(f"cannot read thought-methods SSOT: {exc}") from exc
-    raise GateError("thought-methods SSOT version is required")
 
 
 def load_levels(path: Path = DEFAULT_LEVELS_PATH) -> dict:
@@ -599,16 +575,15 @@ def _validate_usable_draft_proof(proof: Any, *, plan: dict, target_scope: dict) 
     return proof
 
 
-def contract_binding(target_manifest: list[dict[str, Any]], *, methods_path: Path = DEFAULT_METHODS_PATH, prompt_path: Path = DEFAULT_PROMPT_PATH, review_schema_path: Path = DEFAULT_REVIEW_SCHEMA_PATH) -> dict[str, Any]:
+def contract_binding(target_manifest: list[dict[str, Any]], *, completion_contract_path: Path = DEFAULT_COMPLETION_CONTRACT_PATH, prompt_path: Path = DEFAULT_PROMPT_PATH, review_schema_path: Path = DEFAULT_REVIEW_SCHEMA_PATH) -> dict[str, Any]:
     if not target_manifest:
         raise GateError("target manifest must not be empty")
     return {
         "target_manifest_sha256": _canonical_sha(target_manifest),
-        "method_catalog_sha256": _file_sha(methods_path),
-        "method_catalog_version": _method_catalog_version(methods_path),
+        "completion_contract_sha256": _file_sha(completion_contract_path),
         "prompt_sha256": _file_sha(prompt_path),
         "review_schema_sha256": _file_sha(review_schema_path),
-        "review_schema_version": 1,
+        "review_schema_version": 2,
     }
 
 
@@ -729,10 +704,10 @@ def _draft_proofs(plan: dict) -> list[dict[str, str]]:
     return sorted(records, key=lambda item: item["id"])
 
 
-def baseline_fingerprint(plan: dict, target_manifest: list[dict[str, Any]], *, methods_path: Path = DEFAULT_METHODS_PATH, prompt_path: Path = DEFAULT_PROMPT_PATH, review_schema_path: Path = DEFAULT_REVIEW_SCHEMA_PATH) -> str:
+def baseline_fingerprint(plan: dict, target_manifest: list[dict[str, Any]], *, completion_contract_path: Path = DEFAULT_COMPLETION_CONTRACT_PATH, prompt_path: Path = DEFAULT_PROMPT_PATH, review_schema_path: Path = DEFAULT_REVIEW_SCHEMA_PATH) -> str:
     """Bind a review to content and contracts; run_id is provenance, not identity."""
     _validate_verification_plan(plan)
-    binding = contract_binding(target_manifest, methods_path=methods_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
+    binding = contract_binding(target_manifest, completion_contract_path=completion_contract_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
     return _canonical_sha({"subject": plan["subject"], "draft_proofs": _draft_proofs(plan), "contract_binding": binding})
 
 
@@ -894,21 +869,21 @@ def _validate_remediation_paths(finding: dict, *, target_roots: list[dict[str, s
         raise GateError(f"finding remediation_paths must stay within authoritative target roots: {finding_id}")
 
 
-def validate_review(review: dict, plan: dict, target_manifest: list[dict[str, Any]], *, claim_id: str, expected_run_id: str, launch_receipt: dict, target_scope: dict, methods_path: Path = DEFAULT_METHODS_PATH, prompt_path: Path = DEFAULT_PROMPT_PATH, review_schema_path: Path = DEFAULT_REVIEW_SCHEMA_PATH) -> None:
+def validate_review(review: dict, plan: dict, target_manifest: list[dict[str, Any]], *, claim_id: str, expected_run_id: str, launch_receipt: dict, target_scope: dict, completion_contract_path: Path = DEFAULT_COMPLETION_CONTRACT_PATH, prompt_path: Path = DEFAULT_PROMPT_PATH, review_schema_path: Path = DEFAULT_REVIEW_SCHEMA_PATH) -> None:
     """Strictly validate the diagnostic receipt without making it release proof."""
-    required = {"schema_version", "run_id", "subject", "baseline_fingerprint_sha256", "review_claim_id", "launch_request_id", "contract_binding", "target_manifest", "evaluator", "review_mode", "edited_target", "thought_reset", "evidence", "method_observations", "findings", "four_conditions", "recommended_level", "summary", "produced_at"}
+    required = {"schema_version", "run_id", "subject", "baseline_fingerprint_sha256", "review_claim_id", "launch_request_id", "contract_binding", "target_manifest", "evaluator", "review_mode", "edited_target", "evidence", "findings", "four_conditions", "recommended_level", "summary", "produced_at"}
     _require_exact_keys(review, required=required, label="review")
-    if review["schema_version"] != 1:
-        raise GateError("review requires schema_version=1")
+    if review["schema_version"] != 2:
+        raise GateError("review requires schema_version=2")
     if review["run_id"] != expected_run_id or review["subject"] != plan["subject"]:
         raise GateError("review run_id/subject does not match the review claim")
     if review["review_claim_id"] != claim_id:
         raise GateError("review claim id does not match the durable review claim")
-    expected_binding = contract_binding(target_manifest, methods_path=methods_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
+    expected_binding = contract_binding(target_manifest, completion_contract_path=completion_contract_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
     _require_exact_keys(review["contract_binding"], required=set(expected_binding), label="review contract_binding")
     if review["contract_binding"] != expected_binding:
         raise GateError("review contract binding is stale")
-    baseline = baseline_fingerprint(plan, target_manifest, methods_path=methods_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
+    baseline = baseline_fingerprint(plan, target_manifest, completion_contract_path=completion_contract_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
     if review["baseline_fingerprint_sha256"] != baseline:
         raise GateError("review baseline_fingerprint is stale or belongs to another artifact")
     launch = _validate_launch_receipt(
@@ -933,11 +908,6 @@ def validate_review(review: dict, plan: dict, target_manifest: list[dict[str, An
     if review["review_mode"] != "diagnostic-only" or review["edited_target"] is not False:
         raise GateError("review must be diagnostic-only with edited_target=false")
 
-    reset = _require_exact_keys(review["thought_reset"], required={"performed", "physical_deletion_performed", "parent_history_used", "fresh_target_read", "attested_at"}, label="thought_reset")
-    if reset["performed"] is not True or reset["physical_deletion_performed"] is not False or reset["parent_history_used"] is not False or reset["fresh_target_read"] is not True:
-        raise GateError("thought reset must be fresh-context and must not delete artifacts")
-    _parse_datetime(reset["attested_at"], "thought_reset.attested_at")
-
     evidence = review["evidence"]
     if not isinstance(evidence, list) or not evidence:
         raise GateError("review evidence must be a non-empty array")
@@ -957,30 +927,6 @@ def validate_review(review: dict, plan: dict, target_manifest: list[dict[str, An
         if "section" in item and not isinstance(item["section"], str):
             raise GateError(f"evidence section is invalid: {evidence_id}")
         evidence_ids.add(evidence_id)
-
-    expected_methods = load_method_ids(methods_path)
-    observations = review["method_observations"]
-    if not isinstance(observations, list) or len(observations) != 30:
-        raise GateError("review must contain exactly 30 method observations")
-    actual_methods: list[str] = []
-    rationales: set[str] = set()
-    for index, item in enumerate(observations):
-        _require_exact_keys(item, required={"method_id", "rationale", "observation", "evidence_refs", "finding_refs"}, label=f"method_observations[{index}]")
-        method_id = str(item["method_id"])
-        actual_methods.append(method_id)
-        rationale = str(item["rationale"]).strip()
-        if not rationale or rationale.casefold() in rationales:
-            raise GateError(f"method rationale must be non-empty and method-specific: {method_id}")
-        rationales.add(rationale.casefold())
-        if not str(item["observation"]).strip():
-            raise GateError(f"empty method observation: {method_id}")
-        refs = item["evidence_refs"]
-        if not isinstance(refs, list) or not refs or len(refs) != len(set(refs)) or set(refs) - evidence_ids:
-            raise GateError(f"evidence_refs must be non-empty, unique, and known: {method_id}")
-        if not isinstance(item["finding_refs"], list) or len(item["finding_refs"]) != len(set(item["finding_refs"])):
-            raise GateError(f"finding_refs must be a unique array: {method_id}")
-    if len(set(actual_methods)) != 30 or set(actual_methods) != set(expected_methods):
-        raise GateError("review must cover all 30 canonical thought methods exactly once")
 
     findings = review["findings"]
     if not isinstance(findings, list):
@@ -1015,22 +961,18 @@ def validate_review(review: dict, plan: dict, target_manifest: list[dict[str, An
         finding_ids.add(finding_id)
         finding_by_id[finding_id] = finding
 
-    referenced_findings: set[str] = set()
-    for item in observations:
-        unknown = set(item["finding_refs"]) - finding_ids
-        if unknown:
-            raise GateError(f"method observation references unknown findings: {sorted(unknown)}")
-        referenced_findings.update(item["finding_refs"])
-    if referenced_findings != finding_ids:
-        raise GateError(f"every finding must be referenced by a method observation: {sorted(finding_ids - referenced_findings)}")
-
     conditions = review["four_conditions"]
     if not isinstance(conditions, dict) or set(conditions) != CONDITION_KEYS:
         raise GateError("review four_conditions must contain exactly C1-C4")
     for key, value in conditions.items():
-        _require_exact_keys(value, required={"verdict", "summary", "finding_refs"}, label=f"four_conditions.{key}")
+        _require_exact_keys(value, required={"verdict", "summary", "finding_refs", "evidence_refs"}, label=f"four_conditions.{key}")
         if value["verdict"] not in {"PASS", "FAIL", "PARTIAL"} or not str(value["summary"]).strip():
             raise GateError(f"invalid four_conditions verdict: {key}")
+        evidence_refs = value["evidence_refs"]
+        if (not isinstance(evidence_refs, list) or not evidence_refs
+                or not all(isinstance(ref, str) and ref in evidence_ids for ref in evidence_refs)
+                or len(evidence_refs) != len(set(evidence_refs))):
+            raise GateError(f"four_conditions.{key} requires evidence from the current artifact")
         expected_refs = {fid for fid, finding in finding_by_id.items() if key in finding["condition_signals"]}
         refs = value["finding_refs"]
         if not isinstance(refs, list) or len(refs) != len(set(refs)) or set(refs) != expected_refs:
@@ -1241,7 +1183,7 @@ def _base_result(plan: dict, baseline: str, binding: dict, state_path: Path, tar
     return {"schema_version": 1, "subject": plan["subject"], "run_id": plan["run_id"], "baseline_fingerprint_sha256": baseline, "artifact_fingerprint_sha256": baseline, "contract_binding": binding, "target_root": target_scope["target_root"], "target_roots": target_scope["target_roots"], "target_exclusions": target_scope["target_exclusions"], "state_ref": str(state_path), "launch_receipt_ref": str(_launch_receipt_path(state_path)), "auto_promote_release": False, "auto_promote_exhaustive": False, "initial_review": {"authorized": False}, "improvement": {"authorized": False}}
 
 
-def build_gate(plan: dict, *, target_manifest: list[dict[str, Any]], target_scope: dict, usable_draft_proof: dict, state_dir: Path, artifact_presentation_receipt: dict | None = None, pre_diagnostic_choice_event: dict | None = None, review: dict | None = None, review_source_sha256: str | None = None, claim_id: str | None = None, selected_level: str | None = None, choice_event: dict | None = None, exhaustive_confirmation_event: dict | None = None, risk_acknowledgement_event: dict | None = None, user_choice_ref: str | None = None, confirm_exhaustive: bool = False, intent_anchor: dict | None = None, methods_path: Path = DEFAULT_METHODS_PATH, levels_path: Path = DEFAULT_LEVELS_PATH, prompt_path: Path = DEFAULT_PROMPT_PATH, review_schema_path: Path = DEFAULT_REVIEW_SCHEMA_PATH, budget_policy_path: Path = DEFAULT_BUDGET_POLICY_PATH, before_claim_commit: Callable[[dict], None] | None = None) -> dict:
+def build_gate(plan: dict, *, target_manifest: list[dict[str, Any]], target_scope: dict, usable_draft_proof: dict, state_dir: Path, artifact_presentation_receipt: dict | None = None, pre_diagnostic_choice_event: dict | None = None, review: dict | None = None, review_source_sha256: str | None = None, claim_id: str | None = None, selected_level: str | None = None, choice_event: dict | None = None, exhaustive_confirmation_event: dict | None = None, risk_acknowledgement_event: dict | None = None, user_choice_ref: str | None = None, confirm_exhaustive: bool = False, intent_anchor: dict | None = None, completion_contract_path: Path = DEFAULT_COMPLETION_CONTRACT_PATH, levels_path: Path = DEFAULT_LEVELS_PATH, prompt_path: Path = DEFAULT_PROMPT_PATH, review_schema_path: Path = DEFAULT_REVIEW_SCHEMA_PATH, budget_policy_path: Path = DEFAULT_BUDGET_POLICY_PATH, before_claim_commit: Callable[[dict], None] | None = None) -> dict:
     """Return and durably record the only currently authorized action.
 
     before_claim_commit は新しい claim の state を書く直前に、確定した initial-review-required の結果で呼ぶ。
@@ -1253,9 +1195,8 @@ def build_gate(plan: dict, *, target_manifest: list[dict[str, Any]], target_scop
     _validate_manifest(target_manifest, target_manifest)
     target_scope = _validate_target_scope(target_scope, target_manifest, state_dir=Path(state_dir))
     _validate_usable_draft_proof(usable_draft_proof, plan=plan, target_scope=target_scope)
-    binding = contract_binding(target_manifest, methods_path=methods_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
-    baseline = baseline_fingerprint(plan, target_manifest, methods_path=methods_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
-    method_ids = load_method_ids(methods_path)
+    binding = contract_binding(target_manifest, completion_contract_path=completion_contract_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
+    baseline = baseline_fingerprint(plan, target_manifest, completion_contract_path=completion_contract_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
     levels_doc = load_levels(levels_path)
     state_path = _state_path(Path(state_dir), baseline)
     result = _base_result(plan, baseline, binding, state_path, target_scope)
@@ -1337,7 +1278,7 @@ def build_gate(plan: dict, *, target_manifest: list[dict[str, Any]], target_scop
             result["run_budget"] = run_budget
             state = {"schema_version": 2, "artifact_fingerprint_sha256": baseline, "subject": plan["subject"], "contract_binding": binding, "target_root": target_scope["target_root"], "target_roots": target_scope["target_roots"], "target_exclusions": target_scope["target_exclusions"], "target_manifest": target_manifest, "status": "claimed", "claim_id": durable_claim_id, "claimed_run_id": plan["run_id"], "created_at": _now(), "review": None, "review_sha256": None, "review_content_sha256": None, "decisions": {"pre_diagnostic": pre_diagnostic}}
             result["status"] = "initial-review-required"
-            result["initial_review"] = {"authorized": True, "action": "run-once", "claim_id": durable_claim_id, "claimed_run_id": plan["run_id"], "evaluator_id": "elegant-initial-draft-evaluator", "evaluator_context_limit": 1, "review_mode": "diagnostic-only", "target_edits_allowed": False, "thought_reset_required": True, "required_method_count": 30, "required_method_ids": method_ids, "target_manifest": target_manifest, "contract_binding": binding, "artifact_presentation_receipt_sha256": pre_diagnostic["presentation_receipt_sha256"], "pre_diagnostic_choice_event_sha256": pre_diagnostic["choice_event_sha256"], "pre_diagnostic_level": pre_diagnostic["selected_level"], "schema_ref": "schemas/initial-draft-review.schema.json", "prompt_ref": "prompts/R5-initial-draft-evaluate.md"}
+            result["initial_review"] = {"authorized": True, "action": "run-once", "claim_id": durable_claim_id, "claimed_run_id": plan["run_id"], "evaluator_id": "elegant-initial-draft-evaluator", "evaluator_context_limit": 1, "review_mode": "diagnostic-only", "target_edits_allowed": False, "target_manifest": target_manifest, "contract_binding": binding, "artifact_presentation_receipt_sha256": pre_diagnostic["presentation_receipt_sha256"], "pre_diagnostic_choice_event_sha256": pre_diagnostic["choice_event_sha256"], "pre_diagnostic_level": pre_diagnostic["selected_level"], "schema_ref": "schemas/initial-draft-review.schema.json", "prompt_ref": "prompts/R5-initial-draft-evaluate.md"}
             if intent_anchor is not None:
                 result["initial_review"]["intent_anchor"] = intent_anchor
             result["instruction"] = "fresh contextの単一elegant-initial-draft-evaluatorへ、同一identityの有効配送leaseを1件だけ認可し、claim/target/contractをreceiptへ束縛する。"
@@ -1366,7 +1307,7 @@ def build_gate(plan: dict, *, target_manifest: list[dict[str, Any]], target_scop
                 raise GateError("review submission requires the matching durable claim_id")
             if launch_receipt is None:
                 raise GateError("review cannot be accepted before the claim is durably launched")
-            validate_review(review, plan, target_manifest, claim_id=state["claim_id"], expected_run_id=state["claimed_run_id"], launch_receipt=launch_receipt, target_scope=target_scope, methods_path=methods_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
+            validate_review(review, plan, target_manifest, claim_id=state["claim_id"], expected_run_id=state["claimed_run_id"], launch_receipt=launch_receipt, target_scope=target_scope, completion_contract_path=completion_contract_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
             if _parse_datetime(review["produced_at"], "review.produced_at") <= launch_started_at:
                 raise GateError("review must be produced strictly after the semantic evaluator started")
             state["status"] = "completed"
@@ -1379,7 +1320,7 @@ def build_gate(plan: dict, *, target_manifest: list[dict[str, Any]], target_scop
         elif review is not None:
             if launch_receipt is None:
                 raise GateError("completed review state is missing its durable launch")
-            validate_review(review, plan, target_manifest, claim_id=state["claim_id"], expected_run_id=state["claimed_run_id"], launch_receipt=launch_receipt, target_scope=target_scope, methods_path=methods_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
+            validate_review(review, plan, target_manifest, claim_id=state["claim_id"], expected_run_id=state["claimed_run_id"], launch_receipt=launch_receipt, target_scope=target_scope, completion_contract_path=completion_contract_path, prompt_path=prompt_path, review_schema_path=review_schema_path)
             if _parse_datetime(review["produced_at"], "review.produced_at") <= _parse_datetime(launch_receipt["consumed_at"], "semantic evaluator started_at"):
                 raise GateError("review must be produced strictly after the semantic evaluator started")
             if _canonical_sha(review) != state["review_content_sha256"]:
@@ -1517,7 +1458,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--user-choice-ref")
     parser.add_argument("--confirm-exhaustive", action="store_true")
     parser.add_argument("--user-request-file", help="利用者の初回依頼原文 (PII 伏字) の UTF-8 テキスト。claim 時に evaluator の当初目的の正本として launch request へ渡す")
-    parser.add_argument("--methods", default=str(DEFAULT_METHODS_PATH))
+    parser.add_argument("--completion-contract", default=str(DEFAULT_COMPLETION_CONTRACT_PATH))
     parser.add_argument("--levels", default=str(DEFAULT_LEVELS_PATH))
     parser.add_argument("--prompt", default=str(DEFAULT_PROMPT_PATH))
     parser.add_argument("--review-schema", default=str(DEFAULT_REVIEW_SCHEMA_PATH))
@@ -1526,7 +1467,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out")
     args = parser.parse_args(argv)
     try:
-        # 出力の検査は state と台帳に触れる前に済ませる (G1)。--decision-out は選択の無い呼び出しでは必ず落ちるので、
+        # 出力の検査は state と台帳に触れる前に済ませる (G1)。--decision-out は選択の無い呼び出しではエラーになるので、
         # claim を残してから落ちないよう先に断る。
         if args.decision_out and args.selected_level is None:
             raise GateError("--decision-out requires a validated user decision")
@@ -1580,7 +1521,7 @@ def main(argv: list[str] | None = None) -> int:
                 _atomic_write_json(Path(args.out), claim)
                 written.add("--out")
 
-        result = build_gate(plan, target_manifest=target_manifest, target_scope=target_scope, usable_draft_proof=usable_draft_proof, state_dir=state_dir, artifact_presentation_receipt=artifact_presentation_receipt, pre_diagnostic_choice_event=pre_diagnostic_choice_event, review=review, review_source_sha256=review_source_sha256, claim_id=args.claim_id, selected_level=args.selected_level, choice_event=choice_event, exhaustive_confirmation_event=exhaustive_event, risk_acknowledgement_event=risk_event, user_choice_ref=args.user_choice_ref, confirm_exhaustive=args.confirm_exhaustive, intent_anchor=intent_anchor, methods_path=Path(args.methods), levels_path=Path(args.levels), prompt_path=Path(args.prompt), review_schema_path=Path(args.review_schema), budget_policy_path=Path(args.budget_policy), before_claim_commit=write_out_before_claim)
+        result = build_gate(plan, target_manifest=target_manifest, target_scope=target_scope, usable_draft_proof=usable_draft_proof, state_dir=state_dir, artifact_presentation_receipt=artifact_presentation_receipt, pre_diagnostic_choice_event=pre_diagnostic_choice_event, review=review, review_source_sha256=review_source_sha256, claim_id=args.claim_id, selected_level=args.selected_level, choice_event=choice_event, exhaustive_confirmation_event=exhaustive_event, risk_acknowledgement_event=risk_event, user_choice_ref=args.user_choice_ref, confirm_exhaustive=args.confirm_exhaustive, intent_anchor=intent_anchor, completion_contract_path=Path(args.completion_contract), levels_path=Path(args.levels), prompt_path=Path(args.prompt), review_schema_path=Path(args.review_schema), budget_policy_path=Path(args.budget_policy), before_claim_commit=write_out_before_claim)
         if args.decision_out:
             if "decision" not in result:
                 raise GateError("--decision-out requires a validated user decision")

@@ -4,47 +4,49 @@
   "schemaVersion": 1,
   "workflowId": "run-skill-rubric-governance",
   "skill": "run-skill-rubric-governance",
-  "description": "rubric 改正 Runbook。提案 -> 影響評価 -> 猶予 -> 発効 を 1 本のワークフローで管理する。",
+  "description": "rubric 改正 Runbook。提案、影響評価、ボード承認を経て発効する。猶予がある場合は発効後に期間を置き、終了時に同じ提案を完了する。",
   "phases": [
     {
       "id": "proposal",
       "step": 1,
       "title": "改正提案の受領",
-      "resourceIds": ["templates/proposal.json", "references/governance-board.md"],
-      "output_artifact": "log/proposal.jsonl"
+      "resourceIds": ["templates/proposal.json", "references/governance-board.md"]
     },
     {
       "id": "impact",
       "step": 2,
       "title": "影響評価 (diff-rubric-impact)",
       "dependsOn": ["proposal"],
-      "resourceIds": ["scripts/diff-rubric-impact.py"],
-      "output_artifact": "log/impact.jsonl"
+      "resourceIds": ["scripts/diff-rubric-impact.py"]
     },
     {
       "id": "review",
       "step": 3,
       "title": "ボード承認",
       "dependsOn": ["impact"],
-      "resourceIds": ["references/governance-board.md", "references/version-rules.md"],
-      "output_artifact": "log/review.jsonl"
-    },
-    {
-      "id": "grace",
-      "step": 4,
-      "title": "猶予期間 (lint-rubric-violation)",
-      "dependsOn": ["review"],
-      "resourceIds": ["scripts/lint-rubric-violation.py"],
-      "output_artifact": "log/grace.jsonl"
+      "resourceIds": ["references/governance-board.md", "references/version-rules.md"]
     },
     {
       "id": "enact",
-      "step": 5,
+      "step": 4,
       "title": "発効と version bump",
+      "dependsOn": ["review"],
+      "resourceIds": ["references/version-rules.md"]
+    },
+    {
+      "id": "grace",
+      "step": 5,
+      "title": "発効後の猶予と warning の観測（猶予がある場合）",
+      "dependsOn": ["enact"],
+      "resourceIds": ["scripts/lint-rubric-violation.py"]
+    },
+    {
+      "id": "finalize",
+      "step": 6,
+      "title": "猶予終了後に目標の状態を反映し台帳を closed にする（猶予がある場合）",
       "dependsOn": ["grace"],
-      "resourceIds": ["references/version-rules.md"],
-      "output_artifact": "log/enact.jsonl"
+      "resourceIds": ["references/version-rules.md"]
     }
   ],
-  "fatal_exit_codes": [2, 3]
+  "fatal_exit_codes": [2]
 }

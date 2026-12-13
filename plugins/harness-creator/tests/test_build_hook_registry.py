@@ -82,9 +82,12 @@ def _table_view(settings: dict) -> dict[str, list[tuple]]:
 
 
 def _companion_expected(item: dict) -> bool:
-    """registry は、PreToolUse の skill 起動 guard (Skill・Task だけが Codex に無い) を UserPromptSubmit の entry にする。"""
-    return (item["event"] == "PreToolUse" and item["reason"] == "tool" and not item["projected"]
-            and set(item["tools"]) <= mod.SKILL_INVOCATION_TOOLS)
+    """registry は、PreToolUse の skill 起動 guard (Skill・Task だけが Codex に無い) を UserPromptSubmit の entry にする。
+
+    matcher のほかの選択肢 (Agent など) が Codex に届いていても、Skill が届かなければ companion を作る。"""
+    return (item["event"] == "PreToolUse" and item["reason"] == "tool"
+            and set(item["tools"]) <= mod.SKILL_INVOCATION_TOOLS
+            and (not item["projected"] or "Skill" in item["tools"]))
 
 
 # --- 1. 共有の表 ------------------------------------------------------------------
@@ -185,6 +188,19 @@ def test_handler_with_a_field_codex_lacks_gets_no_companion(tmp_path: Path) -> N
     assert [e["id"] for e in entries] == ["demo:PreToolUse:0:0"]
     assert unreachable == [{"id": "demo:PreToolUse:0:0", "reason": "handler-field-unsupported-on-codex",
                             "tools": [], "fields": ["if"], "projected": False}]
+
+
+def test_skill_guard_that_also_matches_agent_keeps_the_prompt_companion(tmp_path: Path) -> None:
+    """Skill|Task|Agent の guard は、Agent の部分が Codex の spawn_agent に届いても、$skill 起動を
+    UserPromptSubmit の companion で拾い続ける。Task だけが届かない guard には companion を作らない。"""
+    repo, _ = _repo(tmp_path, [{"event": "PreToolUse", "matcher": "Skill|Task|Agent", "command": "guard"},
+                               {"event": "PreToolUse", "matcher": "Bash|Task|Agent", "command": "ready"}])
+    entries, unreachable = mod.collect_entries(repo)
+    by_id = {e["id"]: e for e in entries}
+    assert by_id["demo:PreToolUse:0:0"]["matcher"]["codex"] == "Agent"
+    assert by_id["demo:PreToolUse:0:0" + COMPANION]["event"] == "UserPromptSubmit"
+    assert "demo:PreToolUse:1:0" + COMPANION not in by_id
+    assert [u["id"] for u in unreachable] == ["demo:PreToolUse:1:0"]
 
 
 @pytest.mark.parametrize("doc, message", [

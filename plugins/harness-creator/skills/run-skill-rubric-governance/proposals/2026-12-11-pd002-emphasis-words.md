@@ -4,7 +4,7 @@ kind: rubric-update-proposal
 status: draft
 proposal_id: PROP-2026-12-11-PD002-EMPHASIS-WORDS
 rubric_id: skill-design
-rubric_layer: L0 (ref-skill-design-rubric/references/rubric.json) と、機械判定の assign-skill-design-evaluator/scripts/render-findings-score.py
+rubric_layer: L0 (ref-skill-design-rubric/references/rubric.json) と L2 (run-build-skill/references/rubric.json) の追従、機械判定の run-build-skill/scripts/render-findings-score.py
 current_version: 1.6.0
 proposed_version: 2.0.0
 bump: major
@@ -32,7 +32,8 @@ PD-002 は、本文冒頭 30 行に目的の見出しと禁則があるかを見
 | PD-002 | 'MUST', 'NEVER', '禁止', '禁則', '必ず', 'Key Rule', または `## 守ること` の見出し行 | '禁止', '禁則', 'Key Rule', または `## 守ること` の見出し行 |
 
 - 目的の見出しの条件、走査幅 (30 行)、severity (medium)、weight (0.6) は変えない。
-- 発効と同時に `render-findings-score.py` の PD-002 分岐の語の組と失敗の文言を揃える。rubric と採点コードを別々に変えると、`check-rubric-sync.py` が食い違いを出す。
+- L2 の `rubric_version`・`upstream_version_pin`・`rubric_hash` を発効した L0 に合わせる (`references/version-rules.md`「同期義務」)。L2 は PD-002 を上書きしていないので、rule の中身は L0 から継ぐ。
+- 発効の commit では、PD-002 を今の判定と medium のまま残し、改正後の語と文言を `grace_check_profile: "explicit-prohibition"` で low の warning に出す。猶予終了の commit で warning 用の指定を外し、`check_profile: "explicit-prohibition"` を通常の採点に使う。`render-findings-score.py` は `grace_check_profile` を持つ rule を共通の警告処理に回し、PD-002 の禁則の語は判定本体の profile で選ぶ。`tests/scripts-plugins/test_harness_creator__render_findings_score.py` で両段階を確かめる。`check-rubric-sync.py` は L0 と L2 の rubric.json を hash か版で比べるので、採点コードの追従はテストで確かめる。
 - rationale に「強調語は禁則の記述と数えない (較正の正本 HC-09)」を足す。
 
 ## 影響評価
@@ -44,7 +45,7 @@ repo の `plugins/*/skills/*/SKILL.md` 133 本を、今の条件と変えた後�
   - flyer-studio の 6 本 (`assign-flyer-analysis-evaluator`・`assign-flyer-evaluator`・`run-analyze-flyer`・`run-create-flyer`・`run-intake-flyer`・`run-learn-flyer`)
   - `guide-doc-generator/run-handout-extract`、`harness-creator/run-plugin-package-check`、`plugin-dev-planner/run-plugin-dev-plan`、`skill-governance-automation/run-governance-automation`、`skill-intake/run-intake-next-action`、`slide-report-generator/ref-diagram-system`
 - 不合格から合格へ変わるものは無い。
-- 12 本は、冒頭の禁則を `## 守ること` の見出しの下に、いつ当てはまるかとなぜかを添えた文で書き直せば合格に戻る。猶予期間の中でこの書き直しを済ませる。
+- 猶予中に `grace_warnings` の PD-002 を確認し、警告が出た Skill の冒頭の禁則を `## 守ること` の見出しの下で、いつ当てはまるかとなぜかを添えた文に書き直す。終了前に再採点して警告が解消したことを確かめる。
 
 比べた案: 禁則を見出し行 (`## 守ること`・`## Key Rules`・`## 禁則`) だけにする案は、105 本のうち 71 本が不合格になる。`禁止`・`禁則` を本文で使う正当な書き方まで落とすので採らない。
 
@@ -68,9 +69,12 @@ repo の `plugins/*/skills/*/SKILL.md` 133 本を、今の条件と変えた後�
 
 ## reviewers
 
+major なので Approver は 2 名以上要る (`references/governance-board.md`「議決ルール」)。`solo_operator_mode` が有効なあいだは major を承認しないので (`references/governance-board.md`「solo_operator_mode 有効中の制約」)、この提案は下書きのまま置く。
+
 | 役割 | 担当 | 状態 |
 |---|---|---|
 | proposer | Claude セッション 90772597 | 起票 (draft) |
 | third_party | 未定 | 未着手 |
 | approver | 利用者 | 未着手 |
+| approver (2 人目) | 未定 | 未着手 |
 | tooling | `diff-rubric-impact.py` | 未実行 |

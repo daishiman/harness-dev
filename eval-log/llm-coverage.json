@@ -1,6 +1,6 @@
 {
   "threshold": 80.0,
-  "skills_measured": 83,
+  "skills_measured": 75,
   "below_threshold": 0,
   "average_coverage_pct": 100.0,
   "reports": [
@@ -15,8 +15,8 @@
         "OUT1"
       ],
       "uncovered_ids": [],
-      "checklist_items": 6,
-      "under_derived": true,
+      "checklist_items": 0,
+      "under_derived": false,
       "coverage_pct": 100.0,
       "since": "2026-05-30"
     },
@@ -191,7 +191,7 @@
         "OUT9"
       ],
       "uncovered_ids": [],
-      "checklist_items": 7,
+      "checklist_items": 8,
       "under_derived": false,
       "coverage_pct": 100.0,
       "since": null
@@ -229,11 +229,12 @@
     {
       "plugin": "extract-system-blueprint",
       "skill": "run-extract-blueprint",
-      "criteria_total": 2,
-      "criteria_covered": 2,
+      "criteria_total": 3,
+      "criteria_covered": 3,
       "covered_ids": [
         "IN1",
-        "OUT1"
+        "OUT1",
+        "OUT2"
       ],
       "uncovered_ids": [],
       "checklist_items": 7,
@@ -342,36 +343,16 @@
     },
     {
       "plugin": "harness-creator",
-      "skill": "delegate-codex-skill-review",
-      "criteria_total": 4,
-      "criteria_covered": 4,
-      "covered_ids": [
-        "IN1",
-        "IN2",
-        "OUT1",
-        "OUT2"
-      ],
-      "uncovered_ids": [],
-      "checklist_items": 4,
-      "under_derived": false,
-      "coverage_pct": 100.0,
-      "since": "2026-05-18"
-    },
-    {
-      "plugin": "harness-creator",
       "skill": "run-build-skill",
-      "criteria_total": 5,
-      "criteria_covered": 5,
+      "criteria_total": 2,
+      "criteria_covered": 2,
       "covered_ids": [
         "IN1",
-        "IN2",
-        "IN3",
-        "OUT1",
-        "OUT2"
+        "OUT1"
       ],
       "uncovered_ids": [],
-      "checklist_items": 13,
-      "under_derived": true,
+      "checklist_items": 0,
+      "under_derived": false,
       "coverage_pct": 100.0,
       "since": "2026-05-17"
     },
@@ -402,60 +383,10 @@
         "OUT2"
       ],
       "uncovered_ids": [],
-      "checklist_items": 7,
+      "checklist_items": 8,
       "under_derived": true,
       "coverage_pct": 100.0,
       "since": "2026-08-20"
-    },
-    {
-      "plugin": "harness-creator",
-      "skill": "run-elegant-review",
-      "criteria_total": 4,
-      "criteria_covered": 4,
-      "covered_ids": [
-        "IN1",
-        "IN2",
-        "OUT1",
-        "OUT2"
-      ],
-      "uncovered_ids": [],
-      "checklist_items": 9,
-      "under_derived": true,
-      "coverage_pct": 100.0,
-      "since": "2026-05-18"
-    },
-    {
-      "plugin": "harness-creator",
-      "skill": "run-goal-elicit",
-      "criteria_total": 3,
-      "criteria_covered": 3,
-      "covered_ids": [
-        "IN1",
-        "OUT1",
-        "OUT2"
-      ],
-      "uncovered_ids": [],
-      "checklist_items": 5,
-      "under_derived": true,
-      "coverage_pct": 100.0,
-      "since": "2026-05-24"
-    },
-    {
-      "plugin": "harness-creator",
-      "skill": "run-goal-seek",
-      "criteria_total": 4,
-      "criteria_covered": 4,
-      "covered_ids": [
-        "IN1",
-        "IN2",
-        "OUT1",
-        "OUT2"
-      ],
-      "uncovered_ids": [],
-      "checklist_items": 3,
-      "under_derived": false,
-      "coverage_pct": 100.0,
-      "since": "2026-05-24"
     },
     {
       "plugin": "harness-creator",
@@ -469,7 +400,7 @@
         "OUT2"
       ],
       "uncovered_ids": [],
-      "checklist_items": 13,
+      "checklist_items": 16,
       "under_derived": true,
       "coverage_pct": 100.0,
       "since": "2026-05-19"
@@ -492,40 +423,6 @@
     },
     {
       "plugin": "harness-creator",
-      "skill": "run-skill-create",
-      "criteria_total": 5,
-      "criteria_covered": 5,
-      "covered_ids": [
-        "IN1",
-        "IN2",
-        "IN3",
-        "OUT1",
-        "OUT2"
-      ],
-      "uncovered_ids": [],
-      "checklist_items": 16,
-      "under_derived": true,
-      "coverage_pct": 100.0,
-      "since": "2026-05-18"
-    },
-    {
-      "plugin": "harness-creator",
-      "skill": "run-skill-elicit",
-      "criteria_total": 3,
-      "criteria_covered": 3,
-      "covered_ids": [
-        "IN1",
-        "IN2",
-        "OUT1"
-      ],
-      "uncovered_ids": [],
-      "checklist_items": 10,
-      "under_derived": true,
-      "coverage_pct": 100.0,
-      "since": "2026-05-18"
-    },
-    {
-      "plugin": "harness-creator",
       "skill": "run-skill-feedback",
       "criteria_total": 5,
       "criteria_covered": 5,
@@ -541,42 +438,6 @@
       "under_derived": true,
       "coverage_pct": 100.0,
       "since": "2026-05-25"
-    },
-    {
-      "plugin": "harness-creator",
-      "skill": "run-skill-iter-improve",
-      "criteria_total": 5,
-      "criteria_covered": 5,
-      "covered_ids": [
-        "IN1",
-        "IN2",
-        "IN3",
-        "OUT1",
-        "OUT2"
-      ],
-      "uncovered_ids": [],
-      "checklist_items": 10,
-      "under_derived": true,
-      "coverage_pct": 100.0,
-      "since": "2026-07-02"
-    },
-    {
-      "plugin": "harness-creator",
-      "skill": "run-skill-live-trial",
-      "criteria_total": 5,
-      "criteria_covered": 5,
-      "covered_ids": [
-        "IN1",
-        "IN2",
-        "OUT1",
-        "OUT2",
-        "OUT3"
-      ],
-      "uncovered_ids": [],
-      "checklist_items": 7,
-      "under_derived": true,
-      "coverage_pct": 100.0,
-      "since": "2026-07-02"
     },
     {
       "plugin": "harness-creator",
@@ -606,7 +467,7 @@
         "OUT2"
       ],
       "uncovered_ids": [],
-      "checklist_items": 12,
+      "checklist_items": 14,
       "under_derived": true,
       "coverage_pct": 100.0,
       "since": "2026-05-17"
@@ -810,7 +671,7 @@
         "OUT2"
       ],
       "uncovered_ids": [],
-      "checklist_items": 11,
+      "checklist_items": 6,
       "under_derived": true,
       "coverage_pct": 100.0,
       "since": "2026-05-22"
@@ -830,7 +691,7 @@
         "OUT3"
       ],
       "uncovered_ids": [],
-      "checklist_items": 22,
+      "checklist_items": 19,
       "under_derived": true,
       "coverage_pct": 100.0,
       "since": "2026-05-22"
@@ -846,7 +707,7 @@
         "OUT1"
       ],
       "uncovered_ids": [],
-      "checklist_items": 10,
+      "checklist_items": 9,
       "under_derived": true,
       "coverage_pct": 100.0,
       "since": "2026-05-22"
@@ -862,7 +723,7 @@
         "OUT1"
       ],
       "uncovered_ids": [],
-      "checklist_items": 12,
+      "checklist_items": 7,
       "under_derived": true,
       "coverage_pct": 100.0,
       "since": "2026-05-22"
@@ -1186,7 +1047,7 @@
         "OUT1"
       ],
       "uncovered_ids": [],
-      "checklist_items": 8,
+      "checklist_items": 5,
       "under_derived": true,
       "coverage_pct": 100.0,
       "since": "2026-07-11"

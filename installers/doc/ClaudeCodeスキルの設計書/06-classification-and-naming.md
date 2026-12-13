@@ -139,7 +139,7 @@ prefix を選ぶ前に、次の順で答える。
 | 2 | `produce` | `user` | あり | - | `wrap-*` | `wrap-deploy-staging` |
 | 3 | `produce` | `user` | なし | - | `run-*` | `run-release-prepare` |
 | 4 | `produce` | `internal` | - | `generator` | `assign-*-generator` | `assign-summary-generator` |
-| 5 | `judge` | `internal` | - | `evaluator` | `assign-*-evaluator` | `assign-skill-design-evaluator` |
+| 5 | `judge` | `internal` | - | `evaluator` | `assign-*-evaluator` | `assign-plugin-package-evaluator` |
 | 6 | `judge` | `internal` | - | `contributor` | `assign-*-contributor` | `assign-security-contributor` |
 | 7 | `pass-through` | `user` | - | `delegate` | `delegate-*` | `delegate-codex-implementation` |
 | 8 | `pass-through` | `internal` | - | `delegate` | `assign-*-delegate` | `assign-gemini-delegate` |
@@ -160,7 +160,7 @@ prefix を選ぶ前に、次の順で答える。
 - `<domain>` は kebab-case の名詞または名詞句。DDD（ドメイン駆動設計）のユビキタス言語と一致させる。
 - `<verb-or-noun>` は動詞または成果物名（`run-*` は動詞優先、`ref-*` は名詞優先）。
 - `<role-suffix>` は `assign-*` の場合のみ `-evaluator` / `-generator` / `-contributor` / `-delegate` を置く。
-- 例: `run-github-issue-create`, `ref-payment-api-conventions`, `assign-skill-design-evaluator`
+- 例: `run-github-issue-create`, `ref-payment-api-conventions`, `assign-plugin-package-evaluator`
 - 違反検出: segment 数が 2 未満（domain 抜け）または 5 超（domain 階層が深すぎ）で lint 失格。
 
 ### 第3条 (kebab-case 限定)

@@ -1,53 +1,55 @@
 {
-  "target": {
-    "plugin": "skill-intake",
-    "skill": "run-intake-status",
-    "skill_md_sha256": "ca8a1b7b9d7b1a125e351b354a5e19baa1e5722770305be8ff227754d35ed5ef",
-    "reviewed_skill_md_sha256": "4c9e932a65ed459e26ca766d7a49bcaed79b91eca0d19ec6dbe5bd313970dd7d"
+ "target": {
+  "plugin": "skill-intake",
+  "skill": "run-intake-status",
+  "skill_md_sha256": "188fe2006a928f2a30acacac9931da2f20d54b48a223ee180f9c8c47344089cb",
+  "reviewed_skill_md_sha256": "188fe2006a928f2a30acacac9931da2f20d54b48a223ee180f9c8c47344089cb",
+  "skill_dir_digest": "53e695935a3f820569f508b60b7fcfdb357dd23c0e795aaeeb75f3d37a7e0bbc"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 0,
+  "dependency_break": 1,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:43:53Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "5 軸の証拠を Phase 4 の interview.json に移し、Phase 9 まで 5 軸が未完了と出る問題が解けた。Gotcha 1 が理由 (intake.json は Phase 9 で初めてできる) も書いている。",
+   "notion 列の ✓ を「`status==\"published\"` かつ notion-url.txt に URL がある」に限り、失敗は `failed (<stage>)` と出す規則が、Key Rule 1・Gotcha 2・prompts/R1-status.md・commands/intake-status.md でそろった。pipeline の `_write_log` が書く値 (published / failed と stage) とも合う。",
+   "phase 列を run-skill-intake の出力表に結び、正本を 1 つにした。P10 を notion の ✓ と結んだので、再公開の失敗で古い notion-url.txt が残っても P10 済みと誤らない。"
+  ],
+  "negative_feedback": [
+   "[low / dependency_break] visuals 列を `visuals/*.svg` と `visuals/*.png` の枚数 `<svg>+<png>` で出すとしているが、P7 の run-intake-visualize は `visuals/` に PNG しか書かない。SVG の図も Mermaid の図も PNG にして置き、どちらの種類かは `visuals.json` の各要素の `type` (mermaid / svg) にだけ残る。このため列はいつも `0+<png>` になり、commands/intake-status.md の出力例 `12+8` は起こらない。利用者は SVG が 0 枚と読んで図解が欠けていると取り違えうる。1 回目からあった証拠の置き方。直し方の案: `visuals.json` の `type` ごとの数と `visuals/*.png` の枚数を出すか、PNG の枚数と visuals.json の有無だけにする。commands の出力例も合わせる。",
+   "[low / omission] 5 軸の数え方が、P4 の途中の interview.json を扱っていない。run-intake-interview は interview.json を `{\"qa_log\": []}` で作ってから intent probe を回し、`filled_ratio` と `five_axes_complete` は最後に書く。そのため P4 の途中ではこの 2 つの field が無く、Key Rule 1 の規則ではセルが決まらない。`filled_ratio` × 5 が整数にならないときの丸め方も無い。直し方の案: field が無ければ `未完了 (P4 途中)` と出すと書き、丸めは切り捨てと決める。途中の充足を出したいなら sheet.md の 5 軸を数える。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Key Rules"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-08-24T00:00:00Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "output実在証拠をread-only再集計する短い処理をinline/inlineとし、allowed-toolsをRead/Globに限定したまま修復や生成へ越境しない。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
-  },
-  "notes": "現行全文、diff、prompt ref、criteriaをfresh review。runtime-profile/frontmatter/tree lintはexit 0。legacy full wiring warning 3件は推奨で非ブロッキング。 high/medium findingは0。incremental focused reviewであり、exhaustive 30思考法は実施していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "4c9e932a65ed459e26ca766d7a49bcaed79b91eca0d19ec6dbe5bd313970dd7d",
-      "to_sha": "4bd2fc52d87cb2a7217c9c5753560209037eb1debdacecfb308395479b887a96",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:49Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "4bd2fc52d87cb2a7217c9c5753560209037eb1debdacecfb308395479b887a96",
-      "to_sha": "ca8a1b7b9d7b1a125e351b354a5e19baa1e5722770305be8ff227754d35ed5ef",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:57Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:2": {
+   "sections": [
+    "Key Rules"
+   ]
+  }
+ },
+ "notes": "読んだもの: 今の SKILL.md 全文 (80 行)、prompts/R1-status.md、commands/intake-status.md (fix-before と比べた)、run-skill-intake の「出力」表と workflow-manifest.json の phases (P5 の skipWhen を含む)、run-intake-interview の SKILL.md・R1-main.md・schemas/output.schema.json・validate-interview-json.py、run-intake-visualize の SKILL.md と schemas、共有の pipeline の _write_log と publish の段、pack の skill.diff・refs.diff・plugin.diff、直し役の報告 (自己申告として扱い、本文と差分で裏を取った)。 実在の確認: interview.json の `five_axes_complete`・`filled_ratio` は schema の required にある。P5 の SKIP でも build-skipped-purpose.py が purpose.json を作るので、phase の欠けの判定は SKIP で誤らない。pipeline は status に published か failed、stage を書き、notion-url.txt は成功 URL があるときだけ書く。dry-run は log を書かない。workflow-manifest.json は本 skill に無い (Read と Glob だけの skill)。 1 回目の指摘の判定: 1 [medium / omission] 5 軸の証拠の時期と phase 列の欠落 → 直った (phase 列・interview.json・欠けの根拠。P4 の途中の field の欠けは新しい low として別に挙げる)。2 [low / smell] Gotchas が無い (BD-002) → 直った。3 [low / smell] description の先頭 (FM-005) → 直った (1 回目の案どおり動作から書き始めた。機械判定は rubric-verdict の結果に従う)。4 [low / inconsistency] notion 列の成功値 → 直った。rubric の BD-004 FAIL → 直った (PASS)。 4 条件: C1 矛盾なし PASS。C2 漏れなし PASS (P4 の途中の 5 軸の表し方は low)。C3 整合性 PASS。C4 依存関係 PASS (visuals 列の証拠と P7 の実際の成果物のずれは low)。 4 製品: 使う道具は Read と Glob だけで script も plugin root も要らず、隣の skill の SKILL.md を相対 path で読むだけなので、どれか 1 製品だけの環境でも詰まらない。 言及にとどめるもの: 再開点の正本 eval-log/intake-trace.json は読まないが、description の trigger 2 は成果物の欠けを確かめることなので、指摘に数えない。 high・medium は 0 件で PASS。30 思考法は実施していない。"
 }

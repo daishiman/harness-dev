@@ -12,7 +12,7 @@
       "title": "pattern (A-E) 判定",
       "gate": "C1",
       "dependsOn": [],
-      "entryHook": "load-pattern-catalog",
+      "entryHook": null,
       "exitHook": null,
       "resourceIds": ["ref-pattern-catalog"],
       "fatal_exit_codes": [2]
@@ -47,14 +47,15 @@
       "dependsOn": ["P3-pain"],
       "entryHook": null,
       "exitHook": "validate-kickoff-json",
-      "resourceIds": ["schema-kickoff"],
-      "fatal_exit_codes": [2, 3]
+      "resourceIds": ["schema-kickoff", "script-validate-kickoff-json"],
+      "fatal_exit_codes": [1, 2]
     }
   ],
   "resources": [
     {"id": "ref-pattern-catalog", "kind": "reference", "path": "./references/pattern-catalog.md", "phaseIds": ["P1-pattern"]},
     {"id": "ref-depth-criteria", "kind": "reference", "path": "./references/depth-criteria.md", "phaseIds": ["P2-depth"]},
     {"id": "ref-pain-ranking", "kind": "reference", "path": "./references/pain-ranking-template.md", "phaseIds": ["P3-pain"]},
-    {"id": "schema-kickoff", "kind": "schema", "path": "./schemas/output.schema.json", "phaseIds": ["P4-emit"]}
+    {"id": "schema-kickoff", "kind": "schema", "path": "./schemas/output.schema.json", "phaseIds": ["P4-emit"]},
+    {"id": "script-validate-kickoff-json", "kind": "script", "path": "./scripts/validate-kickoff-json.py", "phaseIds": ["P4-emit"]}
   ]
 }

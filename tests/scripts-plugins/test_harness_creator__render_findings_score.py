@@ -1,7 +1,7 @@
 """render-findings-score.py の genuine な機能テスト。
 
 対象:
-  plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py
+  plugins/harness-creator/skills/run-build-skill/scripts/render-findings-score.py
 
 方針:
 - 純関数 (load_rubric / split_frontmatter / check_rule) を実ファイルから importlib で
@@ -24,7 +24,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = (
     ROOT
-    / "plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py"
+    / "plugins/harness-creator/skills/run-build-skill/scripts/render-findings-score.py"
 )
 
 _SPEC = importlib.util.spec_from_file_location("render_findings_score", SCRIPT)
@@ -486,6 +486,91 @@ def _stub_compose(monkeypatch, rubric):
 def _run_main(monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["render-findings-score.py", *argv])
     return RFS.main()
+
+
+@pytest.mark.parametrize("prohibition,old_score,final_score", [
+    ("必ず根拠を記録する。", 100, 90),
+    ("根拠を記録する。", 90, 90),
+    ("## 守ること", 100, 100),
+])
+def test_pd002_grace_keeps_current_score_until_finalized(tmp_path, prohibition, old_score, final_score):
+    skill, _ = _write_skill_dir(tmp_path, body=f"\n## 目的と出力契約\n{prohibition}\n")
+    rubric_file = tmp_path / "rubric.json"
+    rule = _rule("PD-002", severity="medium")
+    old = _rubric([rule], threshold=95)
+    enacted = _rubric([{**rule, "grace_check_profile": "explicit-prohibition"}],
+                      threshold=95, rubric_version="2.0.0")
+    closed = _rubric([{**rule, "check_profile": "explicit-prohibition"}],
+                     threshold=95, rubric_version="2.0.0")
+
+    results = []
+    for rubric in (old, enacted, closed):
+        rubric_file.write_text(json.dumps(rubric), encoding="utf-8")
+        run = subprocess.run([sys.executable, "-I", str(SCRIPT), "--rubric", str(rubric_file),
+                              "--target", str(skill)], text=True, capture_output=True, check=True)
+        results.append(json.loads(run.stdout))
+    baseline, grace, final = results
+
+    assert grace["score"] == baseline["score"] == old_score
+    for field in ("findings", "passed", "coverage"):
+        assert grace[field] == baseline[field]
+    assert all(finding["severity"] == "medium" for finding in grace["findings"])
+    assert final["score"] == final_score
+    assert grace["rubric_version"] == final["rubric_version"] == "2.0.0"
+    assert "grace_warnings" not in final
+    if final_score < 100:
+        (warning,) = grace["grace_warnings"]
+        (finding,) = final["findings"]
+        assert warning == {**finding, "severity": "low"}
+        assert final["passed"] is False
+    else:
+        assert "grace_warnings" not in grace
+
+
+@pytest.mark.parametrize("severity", ["medium", "high"])
+def test_added_rule_warns_without_entering_coverage_until_finalized(tmp_path, severity):
+    skill, _ = _write_skill_dir(tmp_path, body="\n## 目的と出力契約\n## 守ること\n")
+    upstream = SCRIPT.parents[2] / "ref-skill-design-rubric/references/rubric.json"
+    override = SCRIPT.parents[1] / "references/rubric.json"
+    rubric = json.loads(upstream.read_text(encoding="utf-8"))
+    added = {"id": "GX-001", "area": "body", "severity": severity, "applies_to_kinds": ["skill"],
+             "check": "body contains '## 例'", "rationale": "猶予のある追加"}
+    modified = tmp_path / "rubric.json"
+
+    def score(path):
+        run = subprocess.run([sys.executable, "-I", str(SCRIPT), "--rubric-refs", str(path),
+                              str(override), "--target", str(skill)], text=True, capture_output=True, check=True)
+        return json.loads(run.stdout)
+
+    baseline = score(upstream)
+    rubric["rules"].append({**added, "grace_warning_only": True})
+    modified.write_text(json.dumps(rubric), encoding="utf-8")
+    grace = score(modified)
+    for field in ("score", "passed", "coverage", "unscored", "findings"):
+        assert grace[field] == baseline[field]
+    assert grace["coverage"]["applicable_rules"] == 24
+    assert "blocking_reason" not in grace
+    (warning,) = grace["grace_warnings"]
+    assert (warning["id"], warning["severity"]) == ("GX-001", "low")
+    assert added["check"] in warning["message"]
+
+    rubric["rules"][-1] = added
+    modified.write_text(json.dumps(rubric), encoding="utf-8")
+    final = score(modified)
+    assert "grace_warnings" not in final
+    assert final["coverage"]["applicable_rules"] == 25
+    assert final["unscored"][-1]["id"] == "GX-001"
+    assert ("blocking_reason" in final) == (severity == "high")
+
+    rubric["rules"][-1] = {**added, "check": f"TODO(human): {added['check']}"}
+    modified.write_text(json.dumps(rubric), encoding="utf-8")
+    final_human = score(modified)
+    assert "grace_warnings" not in final_human
+    assert final_human["coverage"]["applicable_rules"] == 25
+    assert final_human["coverage"]["pending_human"] == baseline["coverage"]["pending_human"] + 1
+    assert "GX-001" in {rule["id"] for rule in final_human["pending_human"]}
+    assert final_human["unscored"] == baseline["unscored"]
+    assert "blocking_reason" not in final_human
 
 
 def test_main_perfect_score_passes(monkeypatch, tmp_path, capsys):
@@ -1585,8 +1670,7 @@ def test_write_rubric_verdict_argument_errors_exit_2(tmp_path, extra):
 
 
 # ---------- 出力 schema との一致 ------------------------------------------------
-# schema と evaluator-contract.md は実出力の写し。キーを足したのに写しを直し忘れると、
-# R1-evaluate の「schema 違反は fatal」で正常な採点が落ちる。ここで実出力を検証する。
+# 機械採点の実出力とスキーマを照合する。
 
 OUTPUT_SCHEMA = SCRIPT.parent.parent / "schemas" / "evaluator-output.schema.json"
 
@@ -1630,8 +1714,8 @@ def test_real_skill_output_matches_the_output_schema():
     proc = subprocess.run(
         [sys.executable, str(SCRIPT), "--rubric-refs",
          str(skills / "ref-skill-design-rubric/references/rubric.json"),
-         str(skills / "assign-skill-design-evaluator/references/rubric.json"),
-         "--target", str(skills / "assign-skill-design-evaluator")],
+         str(skills / "run-build-skill/references/rubric.json"),
+         "--target", str(skills / "run-build-skill")],
         capture_output=True, text=True,
     )
     assert proc.returncode == 0, proc.stderr

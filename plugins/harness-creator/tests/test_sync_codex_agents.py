@@ -286,3 +286,30 @@ def test_real_harness_creator_agents_render_without_conflict() -> None:
         data = tomllib.loads(row["_text"])
         assert data["name"] == row["name"]
         assert "model" not in data and "sandbox_mode" not in data
+
+
+def test_all_covers_every_plugin_with_agents(tmp_path: Path, capsys) -> None:
+    """--all は agents/*.md を持つ plugin だけを順に見て、1 つでも欠ければ drift にする。"""
+    _agent(tmp_path)
+    other = tmp_path / "plugins/other/agents/other-reader.md"
+    other.parent.mkdir(parents=True)
+    other.write_text("---\nname: other-reader\ndescription: other を読むときに使う。\ntools: Read\n---\n本文。\n", encoding="utf-8")
+    (tmp_path / "plugins/no-agents/skills").mkdir(parents=True)
+
+    code = MODULE.main(["--repo-root", str(tmp_path), "--all", "--json", "--check"])
+    report = json.loads(capsys.readouterr().out)
+    assert (code, report["status"]) == (1, "drift")
+    assert [row["plugin"] for row in report["plugins"]] == ["demo", "other"]
+
+    assert MODULE.main(["--repo-root", str(tmp_path), "--all", "--apply"]) == 0
+    capsys.readouterr()
+    code = MODULE.main(["--repo-root", str(tmp_path), "--all", "--json", "--check"])
+    report = json.loads(capsys.readouterr().out)
+    assert (code, report["status"]) == (0, "noop")
+    assert _target(tmp_path).is_file() and _target(tmp_path, "other-reader").is_file()
+
+
+def test_all_and_plugin_are_exclusive(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit) as exc:
+        MODULE.main(["--repo-root", str(tmp_path), "--all", "--plugin", "demo"])
+    assert exc.value.code == 2

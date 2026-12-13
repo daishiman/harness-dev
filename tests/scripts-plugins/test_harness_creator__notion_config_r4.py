@@ -179,6 +179,16 @@ def test_plugin_root_env_pointing_at_foreign_plugin_is_rejected(
     assert NC.plugin_root() == SCRIPT.resolve().parents[1]
 
 
+@pytest.mark.parametrize("manifest_dir", [".codex-plugin", ".antigravity-plugin"])
+def test_manifest_name_reads_other_product_manifests(tmp_path, manifest_dir):
+    """Claude Code 以外の製品だけを入れた plugin でも manifest の name を読む。"""
+    (tmp_path / manifest_dir).mkdir()
+    (tmp_path / manifest_dir / "plugin.json").write_text(
+        json.dumps({"name": "harness-creator"}), encoding="utf-8"
+    )
+    assert NC._manifest_name(tmp_path) == "harness-creator"
+
+
 def test_plugin_root_default_is_plugin_dir():
     # env 無しなら scripts/ の親 = plugin root
     assert NC.plugin_root() == SCRIPT.resolve().parents[1]

@@ -1,43 +1,49 @@
 {
-  "target": {
-    "plugin": "harness-creator",
-    "skill": "run-skill-elicit",
-    "skill_md_sha256": "f67d4137560699aaf74adfd33026e884fbb6614eaa65ce1c32eac63b5529b3ec",
-    "reviewed_skill_md_sha256": "f67d4137560699aaf74adfd33026e884fbb6614eaa65ce1c32eac63b5529b3ec",
-    "skill_dir_digest": "923a579bbe72a28edf468e9d578a8f1f62ab016fac32b54e70ce5719d2052c64"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
-  "reviewed_at": "2026-12-11T04:46:44Z",
-  "iterations": 1,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "OUT1"],
-    "positive_feedback": [
-      "前回保留した prefix 判定の C3 違反が解消している。prefix 判定ウィザードは ref → wrap → assign (別の skill から呼ばれる部品。例に『外部へ渡す』を含む) → delegate (利用者が直接呼んで外部へ渡す) → run の順になり、決定木の規則 7 も Q2=(a)/(b) を条件にした。06 章 Decision Table の #7 (user → delegate-*) と #8 (internal → assign-*-delegate)、第 4 条、01a Step3 の表 (57〜58 行) と同じ分け方になり、role_suffix 判定の (d) delegate にも届くようになった。",
-      "PII と secret の扱いが 1 通りにそろっている。SKILL.md の禁止 (71 行) と完了チェックリスト (134 行)、R1 の INTENT_CONST、Layer 4 (61 行)、5.5 #6 (94 行) がすべて『止めずに [伏字] にして続け、brief のどの欄にも原値を写さない』と書く。",
-      "推論で埋めた値の扱いが schema と合っている。brief には出所の欄が無い (additionalProperties false) ことを R1 Layer 4 (62 行) が理由として書き、推論した欄は提示で明かし、判断が分かれる推定は open_questions に OPEN_QUESTION(escalate) として残す。5.4 のチェック (86 行) も同じ形に直り、schema に無い source=inferred や partial=true が残っていない。",
-      "ループの上限の正本が名指しされている。R1 Layer 4 (58 行) は最大反復回数 5 を frontmatter の goal_seek.max_loops、最大改善回数 3 を feedback_contract.max_iterations と書き分け、5.5 #5 と Layer 6 はその値を参照するだけになった。対話の 5 ターンと周回の上限を取り違えない。"
-    ],
-    "negative_feedback": [
-      "[low / smell] 決定木の規則 8『Q3=(c) 強い書き込み かつ上記以外 → run-』は、規則 7 から外れた『Q3=(c) かつ Q2=(c)』も拾うので、親 skill から呼ばれて強く書き込む部品や、規則 7 の括弧書きで assign-*-delegate とした場合も、文面どおりに読むと run- と推定される。規則 5 も『Q3=(b) 軽い書き込み かつ…（write 不要）』と副作用の条件が自分の注記とぶつかる。決定木は推定でありウィザードで確定するので違反ではないが、規則 7 の括弧書きを独立した規則にし、規則 8 に『Q2=(a)/(b)』を足し、規則 5 の Q3 条件を外すと、推定がウィザードの結果とそろう。",
-      "[low / smell] R1 の出力指示 (122 行) は『最終出力は eval-log/skill-brief.json のみ。前置き・後書き・思考過程出力は禁止』と書くが、Layer 4 (62 行) と 5.4 (86 行) は『brief を返すときの提示で欄名と根拠を挙げる』ことを求める。R1 は inline で実行され、提示は SKILL.md の brief 生成の段で行うと読めば成り立つ。出力指示に『推論した欄の提示は brief の外に添える』と 1 句足すと、2 つの指示がぶつからなくなる。",
-      "[low / smell] 正本の skill-brief.schema.json の user_request_verbatim の説明 (run-skill-create/schemas/skill-brief.schema.json 35 行) は『個人特定情報だけ [伏字] に置換』で、SKILL.md (71・134 行) と R1 の『個人特定情報と secret』より狭い。直す場所は run-skill-create 側の schema の説明文で、本 skill の手順は正しい。",
-      "[low / smell] schemas/output.schema.json の x-redirect-note (5 行) は正本を『13必須フィールドの skill-brief』と書くが、正本の required は 14 欄で、SKILL.md の完了条件 (107 行) と R1 の 4 行も 14 と書く。注記を 14 に直すと、リダイレクト先の説明と本文が一致する。",
-      "[low / smell] Layering 入力確認 (260 行) は『決定論的検査、外部システム、独立context要否、lifecycle強制要否、CLI/MCP候補を短く確認し』と書き、設計用語のまま利用者に聞く形に読める。OUT1 は『設計用語を直接質問せず』を基準にし、Onboarding mode (174 行) も設計用語を直接聞かないと定めている。role_suffix 判定や hierarchy_level 判定と同じく、平易な問いと写し先の組で書くとそろう。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "finding_locations": {
-    "elegance:1": {"sections": ["Decision tree（裏側で prefix を自動推定）"]},
-    "elegance:2": {"sections": ["brief 生成 (JSON)"]},
-    "elegance:3": {"sections": ["Purpose & Output Contract"]},
-    "elegance:4": {"sections": ["Purpose & Output Contract"]},
-    "elegance:5": {"sections": ["Layering 入力確認"]}
-  },
-  "notes": "前回保留した C3 違反 (prefix 判定ウィザードの手順 3 が Trigger を見ずに delegate を確定していた件) の直しと、前々回の保留 2 件 (PII の扱い、partial / source=inferred) を手がかりに、SKILL.md の全文、prompts/R1-elicit.md、schemas/output.schema.json、正本の skill-brief.schema.json、installers/doc 配下の 06 章 (命名の順序・Decision Table・第 4 条) と 01a Step3 の表、参照する script と resource-map を読んだ。C1〜C4 の違反は無く、残りの 5 件は推定規則の書き分けと説明文のずれで、手順の成立を妨げないので smell とした。本文のバイト数 (約 23.3KB) は機械寄りの規約なのでここでは扱わない。30 思考法は実施していない (incremental の全体再レビューを 1 context で行った)。"
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "run-skill-elicit",
+  "skill_md_sha256": "5570a3e07617fa2be57e4ee07f54bdcd6814f2431044ee7ff3d85f2d8517e780",
+  "reviewed_skill_md_sha256": "5570a3e07617fa2be57e4ee07f54bdcd6814f2431044ee7ff3d85f2d8517e780",
+  "skill_dir_digest": "923a579bbe72a28edf468e9d578a8f1f62ab016fac32b54e70ce5719d2052c64"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-11T09:30:52Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "key_constraints を「規則（いつ: …／なぜ: …）」の形で集めるようにし、その理由を較正の正本の HC-04 (理由の無い規則) と HC-09 (強調語) に結びつけた。render-frontmatter.py は key_constraints を生成物の「守ること」へ番号付きで写す。そのため、ヒアリングの段で理由を取っておくことが、生成物に固定手順や強調語が入るのを防ぐ最初の手当てになる。schema の key_constraints は文字列の配列のままなので、この形でも schema を通る。",
+   "goal_seek.activation_state を semantic_evaluator_started にした。feedback_contract、Post-choice の節、workflow-manifest の phase_activation (all-legacy-phases-after-semantic_evaluator_started) と値が一致している。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] Boundary 確認の問いは、「やらないことを 1 文で」に「守らせたい制約があれば、いつ当てはまり、なぜ要るかも一緒に」が加わり、1 回のやり取りで 2 つのことを聞く形になった。これは Gotchas の「質問の連打禁止: 1回のやり取りで複数の質問を並べない。1問ずつ確認する」と字面でぶつかる。5 問の上限に収めるために 1 問へまとめた、と読めば成り立つが、そのことは書かれていない。直し方は 2 つある。制約の部分は任意の添え書きで 1 問に数える、と 1 句足す。または、制約は既に出た回答から AI が「規則（いつ／なぜ）」の形に起こし、いつ・なぜが分からないものだけを open_questions に積む。どちらでも Gotchas と 5 問上限の両方にそろう。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-incremental-content-review",
+  "next_action": "none"
+ },
+ "notes": "読んだもの: SKILL.md 全文、skill.diff。refs.diff は空。ほかに prompts/R1-elicit.md の boundary と問数の記述、references/resource-map.yaml、workflow-manifest.json の phase_activation、run-skill-create/schemas/skill-brief.schema.json の key_constraints、run-build-skill/scripts/render-frontmatter.py の key_constraints の写し方を読んだ。実在の確認: installers/doc/ClaudeCodeスキルの設計書/ を ls した。plugins/harness-creator/references/harness-calibration-canon.md を ls し、HC-04 と HC-09 の行を grep した。lint-entrypoint-artifact-first.py の LOOP_ACTIVATION_STATES (semantic_evaluator_started) も grep で確かめ、本 skill の違反は出ない。4 条件の結論: C1 (矛盾なし) は満たす。C2 (漏れなし) も満たす。C3 (整合性) は low が 1 件ある (Boundary の複合した問いと Gotchas の 1 問ずつの関係)。C4 (依存関係整合) は満たす。較正の正本へのリンク・HC-04・HC-09・schema の型はすべて実在し、一致する。criteria: IN1・IN2・OUT1 は差分で後退していない。OUT1 について、Boundary の問いは設計用語を直接聞いていない。前回の low 指摘 5 件 (決定木の規則 5 と 8、R1 の出力指示、schema の伏字の範囲、output.schema の欄数、Layering の設計用語) は差分の外にあり、再判定していない。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Boundary (責務境界) 確認"
+   ]
+  }
+ }
 }

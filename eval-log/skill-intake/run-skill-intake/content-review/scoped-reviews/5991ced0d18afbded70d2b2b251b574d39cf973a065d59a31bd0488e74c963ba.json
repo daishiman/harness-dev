@@ -1,0 +1,18 @@
+{
+ "kind": "scoped-content-review",
+ "plugin": "skill-intake",
+ "skill": "run-skill-intake",
+ "from_sha": "d9cd23940d1f3e2bf0b83e2db99f18ec8f5eafdebd6d248a7ccd9d1d9c961188",
+ "to_sha": "5991ced0d18afbded70d2b2b251b574d39cf973a065d59a31bd0488e74c963ba",
+ "sections": [
+  "run-skill-intake > Runtime workflow details",
+  "run-skill-intake > Key Rules"
+ ],
+ "verdicts": {
+  "elegance": "PASS",
+  "rubric": "PASS"
+ },
+ "negative_feedback": [],
+ "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+ "reviewed_at": "2026-12-12T02:48:29Z"
+}

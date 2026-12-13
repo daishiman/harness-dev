@@ -88,7 +88,7 @@ feedback_contract:
       verify_by: test
     - id: OUT1
       loop_scope: outer
-      text: run-skill-live-trial で実際の対話を C0 から C7 まで自走完遂し、各欄の確定文がユーザーの発話か要約確認への了承に由来し (AI が足した数字・日付・固有名詞がゼロ)、北原ナレッジの引用が ID 付きで、選んだ深さの上限（標準 1件・詳細 2件／field キーごと）以内に収まり、検査スクリプトが終了コード 0 を返すファイルが 05_Project/UBM/挑戦宣言/ に実生成されることを実行証拠で確認する。
+      text: 対象製品で実際の対話を C0 から C7 まで自走完遂し、各欄の確定文がユーザーの発話か要約確認への了承に由来し (AI が足した数字・日付・固有名詞がゼロ)、北原ナレッジの引用が ID 付きで、選んだ深さの上限（標準 1件・詳細 2件／field キーごと）以内に収まり、検査スクリプトが終了コード 0 を返すファイルが 05_Project/UBM/挑戦宣言/ に実生成されることを実行証拠で確認する。
       verify_by: live-trial
     - id: OUT2
       loop_scope: outer
@@ -123,9 +123,10 @@ runtime_root_policy: host-skill-path
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Code では、プラグインのルートとして `CLAUDE_PLUGIN_ROOT` を使う。
-- Codex では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.codex-plugin/plugin.json` か `.claude-plugin/plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
+- Claude Code 以外（Codex・Antigravity・Grok）では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のどれかの `plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
 - 作業ディレクトリ（`cwd`）からプラグインのルートを推測しない。置き換える前のプレースホルダをそのままシェルへ渡さない。シェルを呼ぶたびに、その中で解決済みの絶対パスを `PLUGIN_ROOT` に入れる。
 <!-- /runtime-root-contract:v1 -->
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 ## 選ぶ前の実成果物の作成
 
@@ -194,7 +195,7 @@ python3 "<GUARD_PLUGIN_ROOT>/scripts/build-external-mutation-guard.py" execute -
 - 最初に `UBM_VAULT_ROOT` が空でないかを `Bash` で `python3 -c 'import os,sys; sys.exit(0 if os.environ.get("UBM_VAULT_ROOT","").strip() else 1)'` を実行して確かめる（終了コード0が設定済み）。未設定なら先へ進まず、「つまずきやすい点」のとおりユーザーに vault のパスを確かめて設定してから再実行してもらう。
 - 宣言日 `declared_on` は今日。保存先は `challenge-format.md`。
 - `original_goal` は `挑戦宣言を作成する / 宣言日:{declared_on} / 仮タイトル:{引数の値、無ければ未指定}` という非空文字列としてC0で固定する。後のタイトル変更は `current_goal_snapshot` に記録し、固定値とハッシュを書き換えない。
-- 同日のファイルが既にあれば、上書きか中止をユーザーに聞く（既存SHA256を固定し、上書きは正式保存の契約の中央guard executeで行う）。
+- 同日のファイルが既にあれば、上書きか中止をユーザーに聞く。上書きなら、その時点で既存ファイルの `old_sha256` を正式保存の契約（`../../references/guarded-publication-contract.md`「下書きの正式保存」）の方法で取り、上書きは中央guard executeで行う。
 - `05_Project/UBM/目標設定/` 直下を `UBM - 3-*.md`（期報）と `UBM - 2-*.md`（月報）で `Glob` し、命名の正本 `../run-ubm-goal-setting/references/output-formats.md` の旧名も受理する。`archive/` と `（提出）` の別ファイルは候補にしない。見出しの期間を確かめ、期報・月報ごとに期間の開始日が最新の1件を選び、目的・売上目標・成果目標だけを呼び水として読む。見つからなければ呼び水なしで進む。
 
 ## C1-C5: 対話（聞き手と助言役）
@@ -253,7 +254,7 @@ C0で固定した `original_goal` を進捗ファイル（`goal_seek.progress`�
 アンカーの固定・必須キー・検査範囲・終了コードは `../../references/goal-seek-anchor-contract.md` が正本。
 
 - C6初回提示を `iteration: 1` として追記し、再提示ごとに1増やす（最大3）。最初の提示で了承されても中間ファイルを空にしない。
-- C7の保存後検査が0になった後、呼出元のプロジェクトルートから解決した進捗・中間ファイルへ以下を実行し、0を完了条件とする。
+- C7の保存後検査が0になった後、`../../references/agent-root-contract.md` の `project_root` から解決した進捗・中間ファイルへ以下を実行し、0を完了条件とする。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \

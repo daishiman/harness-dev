@@ -2,8 +2,9 @@
   "target": {
     "plugin": "system-spec-harness",
     "skill": "run-system-spec-elicit",
-    "skill_md_sha256": "f7165029349766d6640f8e3ddca40d4377c745c8fbcd77db156d3a5fa5316730",
-    "reviewed_skill_md_sha256": "275e76275df5f344c275442173b05ab20428a9d5b54f992b9035849d0a82983b"
+    "skill_md_sha256": "ee8db548d37d3114881bba9ab2dc7931dfb5c63ca12325021f049cad0ce06bcb",
+    "reviewed_skill_md_sha256": "fc6c6bf2d9fa04bcc629c4fa42a18976465df654d52c9c487a49b883318ff921",
+    "skill_dir_digest": "0856b7e9cddbe787cefd2a87576c8f7b5658e4ef1c8c13b7b612836dc5149735"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -12,11 +13,11 @@
     "omission": 0,
     "inconsistency": 0,
     "dependency_break": 0,
-    "smell": 1
+    "smell": 0
   },
-  "reviewer": "cr-run-system-spec-elicit (independent focused combined reviewer; not the SKILL.md author)",
-  "reviewed_at": "2026-10-29T13:09:42Z",
-  "iterations": 3,
+  "reviewer": "assign-skill-design-evaluator",
+  "reviewed_at": "2026-12-12T00:53:12Z",
+  "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
@@ -26,34 +27,31 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "iteration 2 の dependency_break は解消した。apply-spec-transition.py 0.2.2 の fix_qa_knowledge_ref (L1994・L1999・L2003) は、旧 ref の実在・新 ref の実在・見出しの実在の 3 つを、validate-design-knowledge-refs.py 0.3.0 の公開関数 resolve_knowledge_path (L74-L83) と headings (L70-L71) で判定する。validator は L1922-L1932 で importlib から読み込んでいる。writer 側の MD_HEADING_RE も削除されたので、「実在するか」の定義は validator の 1 か所だけになり、writer と gate が今後ずれる余地が無い。共有モジュールを新しく作らずに validator の関数を公開した判断も、foundation_provenance と同じ読み込み方なので筋が通っている。",
-      "前回の実験を同じ probe_it2.py で再実行し、結果が逆転したことを確かめた。F1 (空の repo root、validator が有効と認める plugin-prefix の旧 ref の付け替え) は exit 1「実在する参照の付け替え…拒否」、F2 (typo の旧 ref を推奨形の card#中核概念 へ直す) は exit 0 で、直した後の validator も exit 0 になった。harness repo を root にした対照 F3 (exit 1)・F4 (exit 0) とも同じ結果で、install 先によらず挙動がそろった。",
-      "references/spec-state-contract.md L411 に「実在の判定は design_applications 節の解決規則 (--repo-root 起点 → 自 plugin root 起点) に従い、validate-design-knowledge-refs.py と同じ関数で行う」が加わり、L368 の解決規則・実装・docstring (apply-spec-transition.py L1962-L1963) の 3 つが一致した。",
-      "tests/test_fix_qa_knowledge_ref.py L165-L177 の 2 件は、空の tmp_path を repo root にし、plugins/ が無いことを assert で確かめてから、前回の F1・F2 と同じ形をテストしている。修正前のコードなら落ちる形なので、退行検知として効く。",
-      "前回の low smell も解消した。SKILL.md frontmatter の deterministic_checks (L78-L80) と references/resource-map.yaml L26-L28 に validate-design-knowledge-refs.py が入り、read_when に fix-qa-knowledge-ref で接地し直すときも書かれている。"
+      "project root の決め方を 1 通りにした。Runtime root contract に「各 shell で `${CLAUDE_PROJECT_DIR:-$PWD}` と書き、commands と hook も環境変数→cwd の順で解く」という 1 行を足し、完了条件・上位概念 anchor の bootstrap・IN1 の validate-design-knowledge-refs・使い方の注記と bootstrap・R5 行、references/spec-state-contract.md の正本位置節・set-decision 例・検証節、prompts/R5-decision-guide.md、commands の spec-hearing-start.md と spec-compile.md を、すべてこの式で書きそろえた。hook 側も guard-confirmed-chapter-overwrite.py の project_root() と record-audit-fork.py が同じ順で解く。CLAUDE_PROJECT_DIR を外した sandbox で、bootstrap (exit 0。ファイルが作られた) と validate-design-knowledge-refs (exit 0) が書いたとおりに動くことを確かめた。",
+      "references/resource-map.yaml の validate-design-knowledge-refs の項目が、役目の広がりに追いついた。topic に `decisions[].knowledge_refs` を足し、read_when に「set-decision で決定を書いた後」を足したので、R5 で knowledge_refs を書いた後に読む場面が索引から引ける。言い方は Additional Resources・IN1・R5 行とそろっている。",
+      "Runtime root contract の上方探索の行を、Claude Code 以外の 3 製品 (Codex・Antigravity・Grok) と 3 種の manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/`) に広げた。これは ref-cross-platform-runtime の runtime-portability.md「product別 plugin root 契約」と同じ言い方で、この plugin が今回 .antigravity-plugin/hooks.json を足して Antigravity にも配るようになったことと釣り合っている。"
     ],
-    "negative_feedback": [
-      "[smell / low・PASS を妨げない・今回の差分ではなく iteration 1 からある設計上の空白] 見出しだけが壊れた knowledge_ref を直す経路が無い。fix-qa-knowledge-ref は contract L411 のとおり「旧 ref の path が実在しない」場合だけ差し替える (apply-spec-transition.py L1994 は path だけを判定する)。一方、validator (validate-design-knowledge-refs.py L122) は path が実在して見出しが無い ref を違反にする。このため、対話経路の entry の 'ddd.md#存在しない見出し' は validator で exit 1 になるのに、同じ card の正しい見出しへの訂正は「実在する参照の付け替え」として拒否される (probe_it3.py で、空 root と INT root の両方とも、validator exit 1・fix exit 1 を確認)。contract の docstring が動機に挙げる「放置すると validator が恒久的に赤になる」状態が、見出しの typo では残る。直すなら、旧 ref の path が実在して見出しだけが実在しない場合に、同じ path 内の見出しの訂正に限って許すか、許さない理由を contract L411 に 1 文書く。"
-    ],
-    "iteration": 3,
+    "negative_feedback": [],
+    "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "iteration 3 の再評価。incremental profile の focused combined review (1 context) で、exhaustive の 30 思考法は実施していない。SKILL.md の作者とは別の独立レビュアーが、作者側の修正後の現物を読んで、iteration 2 の negative_feedback 2 件が解消したかを確かめ、新しい差分が持ち込んだ矛盾も探した。SKILL.md の sha256 は shasum -a 256 の実測値 275e7627…983b (234 行) で、依頼の値と一致した。読んだもの: 差分 scratchpad/cr/run-system-spec-elicit.skilldir.diff (5149 行)、validate-design-knowledge-refs.py 0.3.0 のヘッダと L45-L126、apply-spec-transition.py 0.2.2 のヘッダ (dependencies に validator を追加)・L88-L104 (foundation_provenance の読み込み)・L1918-L2012、tests/test_fix_qa_knowledge_ref.py L158-L177、spec-state-contract.md L368・L411、SKILL.md frontmatter L42-L80、references/resource-map.yaml L20-L28。改名の影響: plugins 配下と scripts 配下の *.py を grep し、旧名 _resolve / _headings を validator module から呼んでいる箇所が残っていないことを確かめた (compile-spec-doc.py は validator を subprocess で呼ぶので影響を受けない)。前回指摘の追跡: (1) validator と fix-qa-knowledge-ref の解決規則の食い違い (dependency_break) = 解消。(2) deterministic_checks・resource-map の宣言漏れ (smell/low) = 解消。実物での確認: (1) pytest: cwd を scratchpad にして PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider --rootdir=<plugin> を実行。<skill>/tests と <plugin>/tests では 776 passed、plugin 全体では 1127 passed (依頼の数字と一致)。test_scripts_smoke.py の 539 passed は自分では再実行しておらず、未確認。(2) probe_it2.py の再実行: V1-V5 (validator) は前回と同じ。F1 は exit 1 に、F2 は exit 0 に変わり (前回は F1 exit 0・F2 exit 1)、F3 は exit 1、F4 は exit 0。(3) probe_it3.py: 見出しだけが壊れた旧 ref は、空 root・INT root のどちらでも validator が exit 1、fix が exit 1 (low smell の根拠)。(4) HarnessHub の system-spec/spec-state.json (ref 421 件) を HarnessHub 作業ツリーを root にして validator 0.3.0 で検査し、違反 0 件。判定: (a)〜(d) の違反は 0 件。low の smell が 1 件残るが、PASS は妨げない。human_review_required=false。 rubric 側: 同じ 1 回の評価を rubric 1.6.0 の観点で記録した。機械採点 render-findings-score.py --rubric-refs ref-skill-design-rubric/references/rubric.json --target run-system-spec-elicit の結果は score=100、threshold=80、passed=true、findings=0、required_fixes=[]、coverage は applicable 20・scored 19・pending_human 1・not_applicable 21。pending_human の BD-004 (description の trigger と本文の手順の 1:1 対応) はレビュアーが判定し、適合とした。description の「ヒアリングを開始するとき」は使い方 1-3 に、「往復ヒアリングして spec-state.json に確定させたいとき」は使い方 4-6 に対応し、今回の差分でもこの対応は変わっていない。rubric の high severity は 0 件で、content-review の (a)〜(d) 違反も 0 件なので PASS とする。",
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。",
   "sha_rebinds": [
     {
-      "from_sha": "275e76275df5f344c275442173b05ab20428a9d5b54f992b9035849d0a82983b",
-      "to_sha": "cf9f06d56e2fc4ea26ceb484abf3295036ef3c048a7308acebc4581fde3a059a",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:51Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "cf9f06d56e2fc4ea26ceb484abf3295036ef3c048a7308acebc4581fde3a059a",
-      "to_sha": "f7165029349766d6640f8e3ddca40d4377c745c8fbcd77db156d3a5fa5316730",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:59Z",
+      "from_sha": "fc6c6bf2d9fa04bcc629c4fa42a18976465df654d52c9c487a49b883318ff921",
+      "to_sha": "ee8db548d37d3114881bba9ab2dc7931dfb5c63ca12325021f049cad0ce06bcb",
+      "scoped_review": {
+        "sections": [
+          "run-system-spec-elicit > Runtime root contract"
+        ],
+        "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+        "reviewed_at": "2026-12-12T01:36:51Z",
+        "review_ref": "scoped-reviews/ee8db548d37d3114881bba9ab2dc7931dfb5c63ca12325021f049cad0ce06bcb.json",
+        "review_sha256": "fdef4926c0f30696cc87c1c2f47f20b642699c21170d4e305cfeab30d8f7f64a"
+      },
+      "rebound_at": "2026-12-12T01:51:33Z",
       "tool": "sync-content-review-sha"
     }
   ]

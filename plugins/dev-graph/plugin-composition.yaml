@@ -1,7 +1,7 @@
 name: dev-graph
 description: macro feature graph、tracker projection、worktree lifecycleを構成するときに使うlocal-first plugin bundle。
 kind: plugin-composition
-version: 0.1.37
+version: 0.1.47
 owner: harness maintainers
 
 contract:
@@ -51,7 +51,6 @@ capabilities:
   - {kind: script, ref: scripts/build-parity-manifest.py, tier: core}
   - {kind: script, ref: scripts/build-merged-graph.py, tier: core}
   - {kind: script, ref: scripts/lint-open-residue.py, tier: core}
-  - {kind: script, ref: scripts/lint-orphan-external-ref.py, tier: core}
 
 internal_support:
   - ref: scripts/_common.py
@@ -84,9 +83,6 @@ internal_support:
   - ref: lib/bd_bridge_audit.py
     owners: [C28]
     purpose: bd-bridge の書かない監査 (orphan 棚卸し・node 削除 preflight)
-  - ref: lib/orphan_external_ref.py
-    owners: [C28]
-    purpose: lint-orphan-external-ref が Beads の external_ref と graph node の対応を突合する判定
   - ref: lib/live_trial_evidence_selection.py
     owners: []
     purpose: criteria receipt が採用した PASS live-trial 証跡を選ぶ read-only helper。repository root の live-trial verdict lint が import する
@@ -132,6 +128,7 @@ dependencies:
   - {from: skills/run-dev-graph-schedule, to: scripts/schedule-graph.py, type: calls}
   - {from: skills/run-dev-graph-schedule, to: scripts/build-parity-manifest.py, type: calls}
   - {from: skills/run-dev-graph-sync, to: scripts/build-parity-manifest.py, type: calls}
+  - {from: skills/run-dev-graph-sync, to: scripts/lint-open-residue.py, type: calls}
   - {from: skills/run-dev-graph-schedule, to: references/schedule-graph-contract.md, type: reads}
   - {from: scripts/schedule-graph.py, to: references/schedule-graph-contract.md, type: reads}
   - {from: skills/run-dev-graph-init, to: scripts/resolve-repo-context.py, type: calls}

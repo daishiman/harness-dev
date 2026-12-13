@@ -2,40 +2,54 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-build-skill",
-    "skill_md_sha256": "60694e40033a6ec7b098aec571f59b88ac350f856872fca844bce927c042cfbd",
-    "reviewed_skill_md_sha256": "60694e40033a6ec7b098aec571f59b88ac350f856872fca844bce927c042cfbd",
-    "skill_dir_digest": "97bedeae88e78ee33962c64729f285745ce98387960d74e03fefd3802026d2d5"
+    "skill_md_sha256": "639da9509338e72e7e6633bfdff6af51f50b255e515cf6f0107fd8cb371f7030",
+    "reviewed_skill_md_sha256": "639da9509338e72e7e6633bfdff6af51f50b255e515cf6f0107fd8cb371f7030",
+    "skill_dir_digest": "905f07c8bfb6fe369023730ac938b1039597e6809476959c631807e4a59ffbae"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
-  "reviewed_at": "2026-12-11T03:18:40Z",
-  "iterations": 1,
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 2,
+    "inconsistency": 4,
+    "dependency_break": 0,
+    "smell": 1
+  },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、これまで 3 周の評価役とも別。経路 4 の全体の再レビュー)",
+  "reviewed_at": "2026-12-13T12:56:10Z",
+  "iterations": 3,
+  "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "IN3", "OUT1", "OUT2"],
+    "criteria_evaluated": ["IN1", "OUT1"],
     "positive_feedback": [
-      "subagent の出力先が SKILL.md の Step 7 と references/build-steps.md H.2 で `<対象 plugin>/agents/` に揃い、`.claude/agents/` への反映は「配置先」の C01 (sync-native-surfaces.py の --apply → --check) だけが行うと両方に書かれた。build-subagent.py の --context-isolation / --worktree、capability-manifest.schema.json の context_isolation と isolation の分け方、templates/agent-skeleton.md の key も同じ形で揃っている。",
-      "kind → template の選択を scripts/validate-build-plan.py の resolve_template に、combinator の順を render-combinators.py の selected_patches に寄せ、SKILL.md の Step 0・Step 2、R1、R3 のどれもが「script の出力を写すだけ」と書く形にそろえた。prompt と script が別々に選び直して食い違う余地が無くなった。",
-      "lint の receipt の再利用条件 (lint PASS・build_mode・lint_target_sha256・lint_brief_sha256 がすべて今と一致) が Step 12 と build-steps.md Phase E で同じ言い方になり、digest の計算コマンドは Phase E の 1 か所だけに置かれた。",
-      "周回の上限が揃っている。release の再実行上限 3 周は convergence-policy.json の run_model_action_budget.build_rerun_cycles=3 と frontmatter の feedback_contract.max_iterations=3 に一致する。Step 12.7 の executor 1 worker 起動は agents/elegant-improvement-executor.md の直列契約と一致する。"
+      "description の 3 つの発動条件 (監査・改善・作成)、出力契約の表 (SKILL.md:82-86)、workflow-manifest.json の modes (audit・improve・create)、本文の 3 節 (:111・:127・:137) が同じ 3 モードで揃っている。各モードの completion と requires_before も本文と矛盾しない。作成対象の 8 種は capability-spec.schema.json の kind の enum と一致する。",
+      "本文に書いたスクリプトのサブコマンドとオプションは、すべて実在の CLI にある。inventory・compare・check-generated・report-issue、record-revision の --namespace・--state-dir・pending、build-external-intelligence の capture --merge-with・--force-new・--distinct-reason、render-frontmatter の --spec・--convert-brief・--target-dir・--owner、sync-plugin-platforms の --check・--apply・--antigravity を確かめた。",
+      "SKILL.md と参照先 9 ファイルの相対リンクとアンカーは、すべて解決する。製品ごとの無人実行の許可の挙動は正本 (harness-calibration-canon.md:142) にまとめてあり、実走の日付と版も付いている。SKILL.md はそれを複製せず、リンクで参照している。",
+      "修正から学ぶ手順では、状態の置き場が書けないときの扱いを決めている。手順を省き、理由を報告して先へ進む (SKILL.md:159)。workspace-write の製品でも、黙って失敗しない。"
     ],
     "negative_feedback": [
-      "[low / smell] frontmatter が `combinators: [with-goal-seek, ...]` と `goal_seek.max_loops: 5` を宣言している。一方、本文の「ゴールシークループ」「ゴールシーク配線を持たない理由」は、周回をゲート未達の再実行 (draft 1 周・release 最大 3 周) に限ると書く。5 は convergence-policy.json の goal_seek_inner (手順反復の上限) で、実効上限は再実行回数の側にある。PKG-014 は goal_seek の宣言に with-goal-seek の併記を求めるので、宣言そのものは誤りではない。ただし本文がこの関係に触れていないため、読み手は 5 と 3 のどちらが効くか迷う。直し方の案: 「ゴールシーク配線を持たない理由」に、max_loops=5 は goal_seek_inner の上限で本 skill では再実行回数のほうが先に効く、という 1 文を足す。",
-      "[low / smell] lint 集合の「正本」が 2 か所で別のものを指している。Step 4 の注記は、正本を lint-matrix.json、bash ブロックをその build-preflight 射影とする。references/build-steps.md Phase E は「SKILL.md の Step 4 の bash ブロックだけを正本にする」と書く。lint-matrix-sync.py が集合の乖離を止めるので実行結果は変わらない。それでも語の使い方が食い違う。直し方の案: Phase E を「実行する lint の一覧は SKILL.md の Step 4 の bash ブロックにだけ書く (正本は lint-matrix.json)」と言い換える。",
-      "[low / smell] 本文の「完了チェックリスト (Checklist)」(CL-8 の `doc/harness-coverage-spec.md`)、Step 11 (`doc/notion-schema/skill-list.schema.json`)、Step 11.5 (同 `#feedback_protocol`) が doc/ を指している。作業ツリーでは doc/ が消え、同じファイルは未追跡の installers/doc/ にある。repo 全体で doc/ → installers/doc/ の移動が途中のため、違反ではなく smell とした。plugins/harness-creator/scripts/notion_config.py の既定値 schema_dir=\"doc/notion-schema\" も同じ移動の影響を受ける。直し方の案: 移動を確定した commit で 3 か所のパスを installers/doc/ に書き換える。frontmatter の source も同時に直す。",
-      "[low / smell] 引数 kind の値の範囲が 2 通りに書かれている。「Purpose & Output Contract」の入力は kind (run|ref|assign|wrap|delegate) だが、Step 0 の 1. は「7 kind 以外は exit 1」と書く。直後の注記にある「5 択は kind=skill のサブ種別として後方互換」まで読めば解けるが、1. の文だけを読むと kind=run が exit 1 になる。直し方の案: Step 0 の 1. に「(run/ref/assign/wrap/delegate は skill のサブ種別として受ける)」を足し、Purpose の入力にも capability_kind を併記する。"
+      "[low / omission] 「製品から呼び出す」の `<許すコマンド>` は、inventory コマンド・record-revision.py・build-external-intelligence.py の 3 つから選ぶ閉じた列挙になっている。`<指示>` も「例と同じモード」に結ばれ、起動例はすべて audit である。一方「生成」は、無人実行でも通常の create・improve の経路で進めると書く (:151)。その経路は render-frontmatter.py (:141)、sync-runtime-assets.py (:143)、sync-plugin-platforms.py (:145) を使う。正本は、許可していないスクリプトが拒否されることを実走で記録している。根拠: plugins/harness-creator/skills/run-build-skill/SKILL.md:98, :102-105, :141, :143, :145, :151、plugins/harness-creator/references/harness-calibration-canon.md:142。再現: :98 の列挙どおりに create 用の `--allowedTools` を組むと、render-frontmatter.py が入らない (読みで確認した。無人の実走はしていない)。直し方の案: :98 を「実行モードの節で呼ぶスクリプトを指定する (create・improve では render-frontmatter.py・sync-plugin-platforms.py なども)」に改める。または、表が audit 用であることを明記し、create・improve を無人で実行するときに許すスクリプトの一覧を足す。",
+      "[low / omission] `report-issue` を、どのスクリプトのサブコマンドかを書かずに示している。本文のほかのコマンドは、すべて `python3 -I \"<プラグインルート>/scripts/<名前>.py\" ...` の形で書いてある。正本も、キットのスクリプトをファイルの絶対パスで呼ぶよう求めている。この書き方が出てくるのは無人実行で環境障害を報告する場面で、モデルは推測でスクリプトを補うしかない。根拠: plugins/harness-creator/skills/run-build-skill/SKILL.md:177, :123、plugins/harness-creator/references/harness-calibration-canon.md:44 (実体は scripts/extract-harness-audit-evidence.py の report-issue), :142。再現: SKILL.md の report-issue は 2 か所とも、スクリプト名が無い。extract-harness-audit-evidence.py の --help で、report-issue が実在することは確かめた。直し方の案: :177 を `python3 -I \"<プラグインルート>/scripts/extract-harness-audit-evidence.py\" report-issue <対象> ...` と書く。",
+      "[low / inconsistency] frontmatter の不変条件は「監査は対象を変更しない」である。ところが「監査」では、出力先に対象の中のサブディレクトリ (`./out` など) も使えるとしている。棚卸しは出力先を自動で除くので、証拠は汚れない。しかし文言どおりに読むと、対象の中に書くことは不変条件に反する。根拠: plugins/harness-creator/skills/run-build-skill/SKILL.md:33, :119, :90, :103。再現: 出力先 tmp/tgt の中の out を --out にして inventory を 2 回走らせた。どちらも exit 0 で、inventory.json は out/ を含まなかった。除外は働いており、残るのは文言の食い違いだけ。直し方の案: 不変条件を「監査は対象の既存ファイルを変更しない。対象の中に出力先を置く場合は、その下だけに書く」とする。",
+      "[low / smell] 「製品から呼び出す」は `<指示>` を「例と同じモード・対象・出力先を含む」と定めている。しかし表の起動例はモードと対象だけで、出力先を含まない。出力先を作業領域内に指定するよう求めているのは Codex の行だけである。根拠: plugins/harness-creator/skills/run-build-skill/SKILL.md:98, :102-105。再現: 読みで確認した。直し方の案: 起動例に出力先を足すか、「例のモードと対象に、出力先を加えた一つの文字列」と書く。",
+      "[low / inconsistency] render-frontmatter.py の `_schema_error` は、文字列の maxLength と pattern を見るが、minLength を見ない。そのため移行 brief の検査 (:538) は、user_request_verbatim と boundary の空文字を通す。skill-brief.schema.json はこの 2 つに minLength 1 を課している (:25・:27)。根拠: plugins/harness-creator/skills/run-build-skill/scripts/render-frontmatter.py:176-184, :538、plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json:25, :27。再現: 出力先 tmp/repro_low.py で `_schema_error(\"\", {\"type\":\"string\",\"minLength\":1}, {}, \"$.boundary\")` は None を返した。201 文字の maxLength 違反は検出された。直し方の案: 文字列の分岐に minLength を足し、boundary が空の試験を加える。3 周目の指摘が残っているもの。",
+      "[low / inconsistency] skill-brief.schema.json の pair は、どの kind にも書ける。必須になるのは assign-*-evaluator のときだけである。一方 render-frontmatter.py は、assign 以外の spec に pair があると止める。--convert-brief は brief の pair を spec へ写す。そのため、schema に合う brief が生成で拒まれる。根拠: plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json:37, :140-141、plugins/harness-creator/skills/run-build-skill/scripts/render-frontmatter.py:501-502, :603。再現: 読みで確認した (実走はしていない)。直し方の案: schema の allOf に「pair があれば skill_name は ^assign-」を足す。3 周目の指摘が残っているもの。",
+      "[low / inconsistency] record-revision.py の same_path は、どちらかのパスが存在しないと、NFC と casefold をかけた字面の一致で同じと見なす。大文字小文字を区別するファイルシステムでは、別のパスを同じと判定しうる。この関数は covers (:193-194) を通して、重なりの判定 (:206・:305・:327・:350) に使われている。根拠: plugins/harness-creator/scripts/record-revision.py:184-190。再現: 出力先 tmp/repro_low.py で、存在しない `/nonexistent-cr7f/Abc` と `/nonexistent-cr7f/abc` を比べると True になった。直し方の案: 存在しない側は、実在する親のディレクトリまで samefile で解決し、残りは字面どおりに比べる。または casefold を、大文字小文字を区別しないボリュームのときだけ使う。3 周目の指摘が残っているもの。"
     ],
-    "iteration": 1,
+    "iteration": 3,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
   "finding_locations": {
-    "elegance:1": {"sections": ["ゴールシーク配線を持たない理由"]},
-    "elegance:2": {"sections": ["Step 4: 命名・構造 Lint (phase: scripts)"]},
-    "elegance:3": {"sections": ["完了チェックリスト (Checklist)", "Step 11: Notion スキル一覧 DB へ upsert (phase: notion-register, `--notion-register`)", "Step 11.5: feedback-loop 同梱と配備 (default-ON / 再現性の核)"]},
-    "elegance:4": {"sections": ["Step 0: kind 分岐ナビゲーション (phase: init-pre)", "Purpose & Output Contract"]}
+    "elegance:1": {"sections": ["製品から呼び出す", "生成"]},
+    "elegance:2": {"sections": ["実行後の聞き取り", "監査"]},
+    "elegance:3": {"sections": ["監査"]},
+    "elegance:4": {"sections": ["製品から呼び出す"]},
+    "elegance:5": {"sections": ["生成"]},
+    "elegance:6": {"sections": ["生成"]},
+    "elegance:7": {"sections": ["修正から学ぶ"]}
   },
-  "notes": "incremental の全体再レビューを独立 context 1 つで行った。30 思考法は実施していない。前回の保留理由だった build-steps.md H.2 の --output-dir は \"$TARGET_PLUGIN_DIR/agents/\" に直り、SKILL.md Step 7 と「配置先」の C01 の記述と食い違わない。C1-C4 の違反は無く、smell 4 件は PASS のまま negative_feedback に残した。本文行数などの rubric が機械検査する項目と、Antigravity の本文サイズ上限は対象外とした。"
+  "notes": "経路 4 (全体の再レビュー) として書いた。3 周目 (cr7d) の評価は PASS だった。ただしその digest ac31a02c… は、作業ツリーに残っていた空ディレクトリ templates/combinators/ を数えた値で、git checkout で得られる 905f07c8… と合わない。そのため新しい verdict を書いた。3 周の上限は数え直していない (iterations と iteration の 3 は依頼の指定による)。\n\n【同一性】lint-content-review.py --print-target を評価の始めと終わりに走らせた。どちらも skill_md_sha256=reviewed_skill_md_sha256=639da9509338e72e7e6633bfdff6af51f50b255e515cf6f0107fd8cb371f7030、skill_dir_digest=905f07c8bfb6fe369023730ac938b1039597e6809476959c631807e4a59ffbae だった。skill_md_sha256 は cr7d と同じ。find -type d -empty で、作業ツリーに空ディレクトリが無いことを確かめた。大元と作業ツリーを diff -rq -x __pycache__ で比べ、差分は無かった。git diff --no-index の差分は __pycache__ の pyc だけだった。skill を出力先の tmp へ写すと digest は 905f07c8… で、そこへ空の templates/combinators を足すと ac31a02c… に一致した。よって digest の違いは空ディレクトリだけで、中身は 3 周目と同じと判断した。参考として、作業ツリーには skill の外に空ディレクトリが 736 個ある (例: plugins/harness-creator/.antigravity-plugin/skills/run-build-skill)。どれも作業ツリーを作った 18:33 のもので、大元には無い。run-build-skill の skill ディレクトリの中には無いので、この digest には効かない。評価の前後で git status (--ignored を含む) は変わっておらず、この評価で増えたファイル・pyc・ディレクトリも無い。\n\n【走らせたコマンドと結果】lint-goal-seek.py SKILL.md: OK。--self-test: OK。validate-frontmatter.py SKILL.md: ok (--skills-dir は warn だけで exit 0)。lint-vendored-ssot.py: 358 件が一致して OK。lint-skill-tree.py run-build-skill: ok。出力先 tmp/anchors.py で SKILL.md と参照先 9 ファイルのリンクとアンカーを調べ、すべて解決した。render-findings-score.py: score 100 / threshold 80、機械の findings は 0 件、pending_human は BD-004 だけ。inventory: tmp の小さな対象で、--out あり・なし・対象内の out の各形を試し、すべて exit 0。各スクリプトの --help で、本文の CLI がすべて実在することを確かめた。pytest plugins/harness-creator/tests: 2429 passed、1 failed。失敗は test_validate_mcp_route.py::test_repository_plugins_pass_with_catalog で、原因は slide-report-generator の vendor/node_modules が作業ツリーの外 (大元) を指す symlink であること (MR-004)。この skill とは無関係。pytest tests/scripts-plugins -k harness_creator: 2684 passed。Python は x86_64 の 3.11 に -I -B を付け、pytest には -p no:cacheprovider を付けた。\n\n【3 周目の指摘の残り具合】low 3 件 (render-frontmatter の minLength、pair の schema と生成の食い違い、same_path の字面比較) は、3 件とも現物に残っている (negative_feedback の 5〜7)。新しい指摘は 4 件 (1〜4) で、どれも low。medium 以上は無い。\n\n【確かめていないこと】4 製品 (claude -p・codex exec・agy・grok) での無人実行の実走。create・improve の端から端までの実走 (render-frontmatter → check-generated → sync-plugin-platforms)。pair の食い違いの実走での再現。macOS 以外での挙動。.build/ の配布物。lint-content-review.py の CLI には、任意の verdict ファイルを検査する口が無い。代わりに 3 つを行った。jsonschema での検証、--print-target との target の一致の確認、そして同じ lint の内部関数 _check_verdict を出力先 tmp/check_verdict.py から呼ぶこと (2 つの verdict はどちらも OK)。eval-log/ に置いた状態で CLI を通すことはしていない。"
 }

@@ -73,7 +73,7 @@ task-spec `P04-C06-01.md` の `acceptance_criterion` が名指しした 2 本は
 
 | id | 固定した内容 | テスト |
 | --- | --- | --- |
-| AC1 | name / description (ブリーフ一致) / `tools: Read, Bash` で Write 非付与 / `isolation: fork` / `kind: agent` / `owner_skill` / `prompt_ref` / 宣言済み 13 フィールドの存在と非空 | `test_frontmatter.py::TestFrontmatterPresence` `::TestFrontmatterValues` `::TestToolGrant` |
+| AC1 | name / description (ブリーフ一致) / `tools: Read, Bash` で Write 非付与 / `context_isolation: fork` / `kind: agent` / `owner_skill` / `prompt_ref` / 宣言済み 13 フィールドの存在と非空 | `test_frontmatter.py::TestFrontmatterPresence` `::TestFrontmatterValues` `::TestToolGrant` |
 | AC1 (lint) | `validate-frontmatter` exit0 / `lint-skill-description` の R1-R5 違反 0 | `test_lint_gates.py::TestP0Lint` |
 | AC2 | `lint-agent-prompt-section` exit0。加えて lint と独立に `## Prompt Templates` / `## Self-Evaluation` の存在と、Self-Evaluation が 完全性/一貫性/深度/検証可能性/簡潔性 のいずれかに言及すること | `test_lint_gates.py::TestPromptSectionShape` |
 | AC3 | C16/C17/C18/C22 が除外リストとして列挙され、絵文字・aria・印刷版面・日付書式・存在検査・字数・外部参照・glossary 宣言被覆が「見ない」側に明記。かつ 6 軸それぞれで意味側との 1 対 1 対比 (「〜ではなく〜か」) が書かれている | `test_boundary_exclusions.py::TestExcludedGatesAreNamed` `::TestExcludedSurfaces` `::TestSemanticCounterparts` |

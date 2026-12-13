@@ -127,7 +127,7 @@ REQUIRED_GOVERNANCE_ROLES = {"proposer", "reviewer", "approver", "tooling"}
 # 正本は skill-brief.schema.json の property に付けた "x-rtm-exempt" (値は除外の理由)。
 # ここで手書きの集合を持つと、brief に field を足すたびに 2 か所を手で同期することになる。
 BRIEF_SCHEMA_PATH = (
-    Path(__file__).resolve().parents[2] / "run-skill-create" / "schemas" / "skill-brief.schema.json"
+    Path(__file__).resolve().parents[2].parent / "skills" / "run-build-skill" / "schemas" / "skill-brief.schema.json"
 )
 
 
@@ -229,7 +229,7 @@ def _validate_prompt_generation_model(
     The CLI always supplies it; when ``brief_path`` is declared, the brief must
     be loadable and its prompt-required responsibility IDs must equal the trace
     IDs exactly. ``prompt_required`` defaults to true and explicit false is
-    excluded, matching the build loop in references/build-steps.md.
+    excluded, matching the schema for the existing skill handoff.
     """
     errs: list[str] = []
     model = data.get("prompt_generation_model")
@@ -485,7 +485,7 @@ def _validate_prompt_provenance(data: dict) -> list[str]:
 # id.pattern / verify_by.enum / loop_scope / kind 分類を一本化し drift を機械的に封じる。
 #
 # 解決順: (a) env CLAUDE_PLUGIN_ROOT/scripts → (b) 上方探索 (vendored plugin 内コピーを
-# dev/install 双方で発見) → (c) 全滅時は最小 fallback。**絶対に raise しない**
+# dev/install 双方で発見) → (c) 全滅時は最小 fallback。
 # (build-time に plugin 単独 install されても import-time クラッシュさせない)。
 # fallback 時は criteria 検証を skip し WARN を出す (build-time のみ・crash させない)。
 import os as _os
@@ -532,7 +532,7 @@ def _hc_env_root() -> Path | None:
     拒否するのは manifest が読めて **別 plugin と確認できた** 場合だけにする。
     判定材料が無い (manifest 不在) env は従来どおり採用し、既存挙動を後退
     させない。vendored コピー先 (company-master / skill-intake) でも同様。
-    本関数も import-time に呼ばれるため絶対に raise しない。
+    本関数も 読み込み時に呼ばれるため例外を外に伝えない。
     """
     expected = _self_plugin_name()
     if not expected:
@@ -552,7 +552,7 @@ def _hc_env_root() -> Path | None:
 
 
 def _load_feedback_contract_ssot():
-    """feedback_contract_ssot を fail-soft に解決する (絶対に raise しない)。"""
+    """feedback_contract_ssot を 見つからないときは代わりの値を返す。"""
     import importlib.util
 
     candidates: list[Path] = []
@@ -1062,7 +1062,7 @@ def _check_kind_agent(data: dict) -> list[str]:
     model = data.get("model")
     if model and model not in {"sonnet", "opus", "haiku", "inherit"}:
         f.append(f"agent.model invalid: {model!r}")
-    if not data.get("phase"):
+    if data.get("prompt_format") != "completion-contract" and not data.get("phase"):
         f.append("agent.phase missing")
     return f
 
@@ -1130,6 +1130,8 @@ def _check_kind_command(data: dict, manifest_path: Path | None) -> list[str]:
 
 
 def _check_kind_prompt(data: dict) -> list[str]:
+    if data.get("prompt_format") == "completion-contract":
+        return [] if isinstance(data.get("contract"), dict) else ["prompt.contract is required"]
     f: list[str] = []
     layers = data.get("layers")
     if not isinstance(layers, list) or len(layers) != 7:
@@ -1153,6 +1155,8 @@ def _check_kind_prompt(data: dict) -> list[str]:
 
 
 def _check_kind_workflow(data: dict) -> list[str]:
+    if data.get("prompt_format") == "completion-contract":
+        return [] if isinstance(data.get("contract"), dict) else ["workflow.contract is required"]
     f: list[str] = []
     phases = data.get("phases")
     if not isinstance(phases, list) or not phases:
@@ -1368,7 +1372,7 @@ def _check_kind_plugin_composition(data: dict, manifest_path: Path | None) -> li
     # plugin-composition 専用 kind だが、composition が bundled script を dependency
     # endpoint として宣言しうる。ここから欠けると schema が受理する bundle を
     # 決定論 validator だけが拒否する schema drift になる。
-    cap_kinds = {"skill", "agent", "hook", "command", "prompt", "workflow", "script"}
+    cap_kinds = {"skill", "agent", "hook", "command", "prompt", "workflow", "script", "mcp"}
     plugin_name = manifest_path.parent.name if manifest_path is not None else data.get("name")
     cap_refs: set[str] = set()
     for i, c in enumerate(caps):
@@ -1487,6 +1491,7 @@ _KIND_DISPATCH = {
     "plugin-composition": lambda d, p: _check_kind_plugin_composition(d, p),
     "prompt": lambda d, _p: _check_kind_prompt(d),
     "workflow": lambda d, _p: _check_kind_workflow(d),
+    "mcp": lambda d, _p: [] if d.get("registration") == ".mcp.json" else ["mcp.registration must refer to .mcp.json"],
 }
 
 
@@ -1653,7 +1658,7 @@ def main() -> int:
 
     path = Path(argv[0])
     # A-3 強制化: ファイル未存在 or 空は FAIL (exit 1) として扱う
-    # run-build-skill Step 3.5 開始前に必ずトレースを記録することを強制する。
+    # 構築の完了検査に進む前にトレースの有無を検査する。
     if not path.exists():
         print(f"FAIL: skill-build-trace.json not found: {path}", file=sys.stderr)
         print("run-build-skill Step 3.5 を開始する前に skill-build-trace.json を作成してください。", file=sys.stderr)
@@ -1822,7 +1827,7 @@ def main() -> int:
             if status not in {"PASS", "N/A"}:
                 errs.append(f"invalid gate status: {gate}={gates.get(gate)}")
 
-    # run-skill-create は lint_target_sha256 が今の skill ディレクトリの digest と一致するときだけ
+    # run-build-skill の作成は lint_target_sha256 が今の skill ディレクトリの digest と一致するときだけ
     # lint receipt を使い回す。derive-verification-contract --evidence-dir は、さらに lint_brief_sha256 が
     # 今の brief と一致するときだけ Step 12 の build-conformance を receipt にする。形の崩れた値は
     # 照合を常に外して黙って再実行に回すので、ここで止める。値の無い旧 trace は再利用されないだけなので許す。

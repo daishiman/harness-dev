@@ -2,11 +2,11 @@
 
 業務システムの打ち合わせ資料 (ヒアリング結果・要件定義書・仕様書・画面ボード・まとめ HTML) を、
 毎回同じ工程・同じ型・同じ品質で作る plugin の設計記録。
-利用手順は [plugins/system-briefing-book/README.md](../plugins/system-briefing-book/README.md)、
-章立てと番号の決まりは [references/document-structure.md](../plugins/system-briefing-book/references/document-structure.md)、
-質問・選択肢・聞く回・既定案・行き先は [hearing-catalog.json](../plugins/system-briefing-book/assets/data/hearing-catalog.json)、聞き方と答えの扱いは [run-briefing-hearing の hearing-guide.md](../plugins/system-briefing-book/skills/run-briefing-hearing/references/hearing-guide.md) が正本である。
+利用手順は [plugins/system-briefing-book/README.md](../../plugins/system-briefing-book/README.md)、
+章立てと番号の決まりは [references/document-structure.md](../../plugins/system-briefing-book/references/document-structure.md)、
+質問・選択肢・聞く回・既定案・行き先は [hearing-catalog.json](../../plugins/system-briefing-book/assets/data/hearing-catalog.json)、聞き方と答えの扱いは [run-briefing-hearing の hearing-guide.md](../../plugins/system-briefing-book/skills/run-briefing-hearing/references/hearing-guide.md) が正本である。
 本ノートは「なぜその形にしたか」を残す。規則は理由の説明に要る分だけ引き、細かい決まりは正本へのリンクにする。
-引いた数や名前が正本とずれていないかは [tests/test_system_briefing_book_design_note.py](../tests/test_system_briefing_book_design_note.py) が確かめる。
+引いた数や名前が正本とずれていないかは [tests/test_system_briefing_book_design_note.py](../../tests/test_system_briefing_book_design_note.py) が確かめる。
 
 ## 1. 何を解く plugin か
 
@@ -41,7 +41,7 @@ docs は足りない聞き取りを自分で書き足さず、決めること (Q
 
 質問は 36 問あるが、実際に聞くのは 24 問 (1 回 4 問 × 6 回まで) で、残りの 12 問は既定案で埋める。
 聞き方 (選択肢の数、おすすめの付け方、「全部おすすめ」の扱い) は
-[hearing-guide.md](../plugins/system-briefing-book/skills/run-briefing-hearing/references/hearing-guide.md) の 2 章にある。
+[hearing-guide.md](../../plugins/system-briefing-book/skills/run-briefing-hearing/references/hearing-guide.md) の 2 章にある。
 
 もとからの 24 問は、目的と範囲・画面の共通ルール・しくみと基盤・運用を聞く。
 0.2.3 であとから足した 12 問が拾うのは、要件定義書と仕様書を書くのに要るが、非エンジニアにも答えられる事柄である。
@@ -67,7 +67,7 @@ H28 の答えで人まで分かれば H21 は聞かずに埋める。答えど�
 「管理の画面は作らない」(H26) のに「人の出し入れはアプリの管理のメニューで」(H28) と答えたときは、
 H26 を案として残し、H28 を `未定` にして決めることへ回す。AI がどちらかに寄せて黙って確定させると、
 だれも合意していない決定が資料に載るためである。組と食い違いの決まりは
-[hearing-guide.md](../plugins/system-briefing-book/skills/run-briefing-hearing/references/hearing-guide.md) の 4 章にある。
+[hearing-guide.md](../../plugins/system-briefing-book/skills/run-briefing-hearing/references/hearing-guide.md) の 4 章にある。
 
 ## 4. H 番号を質問ごとに固定した話
 
@@ -106,7 +106,7 @@ H26 を案として残し、H28 を `未定` にして決めることへ回す�
 仕様書の `画面区分:`・`稼働構成:`・`監視と復旧:` は前からある欄なので、そこに書く中身
 (件数の見込み、止まったときのしのぎ方など) を足すだけにした。新しく足したのは、要件定義書 7 章 (守ること) の
 量・止まったとき・使う時間帯の行である。どの答えをどの欄へ書くかは
-[document-structure.md](../plugins/system-briefing-book/references/document-structure.md) にある。
+[document-structure.md](../../plugins/system-briefing-book/references/document-structure.md) にある。
 
 お手本 (配車表の読み取り) も同じ形に直し、新しい質問の答えがどこに写るかを見て確かめられるようにした。
 
@@ -126,7 +126,7 @@ H26 を案として残し、H28 を `未定` にして決めることへ回す�
 これは「同じ入力から同じものができるか」の話である。参考にした資料をどこまで再現できたかは別の問いで、
 構造の比較で差を出し、合格かどうかは参考の版・意味と範囲・見た目を突き合わせて別に決める。
 構造が一致しても、再現できたことにはならない
-([references/workflow.md](../plugins/system-briefing-book/references/workflow.md) の「再現の測り方」)。
+([references/workflow.md](../../plugins/system-briefing-book/references/workflow.md) の「再現の測り方」)。
 
 ## 9. 見た目を jp-web-design に合わせた話
 
@@ -143,7 +143,7 @@ H26 を案として残し、H28 を `未定` にして決めることへ回す�
 
 標準カラーをリンクでなく写しにしたのは、plugin は単独で配られ、使う場所にキットがあるとは限らないからである。
 その代わり、写しの出所とハッシュを記録し、`scripts/extract-kit-palette.mjs` と
-[tests/test_palette.py](../plugins/system-briefing-book/tests/test_palette.py) で確かめる。
+[tests/test_palette.py](../../plugins/system-briefing-book/tests/test_palette.py) で確かめる。
 キットとの照合 (`--kit --check`) はキットがあるこのリポジトリでだけ動く。配られた先では、
 写しが記録どおりで手で書き換えられていないか (`--verify`) だけを確かめる。
 ボードの言葉はキットの名前を書き換えない。キットの名前を plugin 側で決め直すと、どちらが正本か分からなくなる。
@@ -151,7 +151,7 @@ H26 を案として残し、H28 を `未定` にして決めることへ回す�
 案件の色に合わせるときの約束は、キットの決まりどおり基本色 (`--p-*`) だけの上書きにした。役割の色はすべて基本色に
 付いてくるので、上書きは数行で済む。役割を直接書いても効くが、キットの役割が変わったときに付いてこない (12 章)。
 標準カラーにもボードの言葉にも無い名前を上書きすると注意が出る。綴りを誤ると、上書きが黙って効かないためである。
-手順は [assets/css/standard-attribution.md](../plugins/system-briefing-book/assets/css/standard-attribution.md) にある。
+手順は [assets/css/standard-attribution.md](../../plugins/system-briefing-book/assets/css/standard-attribution.md) にある。
 
 配色の正は `briefing.json` の `palette` の 1 か所にした。init は既にある `briefing.json` を書き換えない。
 そのため、作り直すたびに引数で配色を渡す形だと、引数を付け忘れた回だけ標準の色に戻り、記録と実物が黙ってずれる。
@@ -161,7 +161,7 @@ init は `palette` を `materials` と同じく `briefing.json` のあるフォ�
 
 色だけでなく、キットの使い方の決まりも既定にした。カードの端に色の帯を付けない、アイコンを自作しない、などである。
 CSS で判定できるものはテストで見て、残りは確認点で目で見る。一覧は
-[references/page-patterns.md](../plugins/system-briefing-book/references/page-patterns.md) にある。
+[references/page-patterns.md](../../plugins/system-briefing-book/references/page-patterns.md) にある。
 
 ## 10. 配色に会社の名前を付けない話
 
@@ -194,7 +194,7 @@ ubm-goal-setting の例文) から会社名を外し、配色は「正式に承�
 ただし、`palette` が指す CSS が動いて見つからなくなっても、`--refresh-css` を付けない再 init なら、
 すでに配った資料の `tokens.css` は残す。作り直さない回まで止めると、配色の元を片付けただけで、
 色の正しい資料まで作り直せなくなる。手順と決まりの正本は
-[references/design-contract.md](../plugins/system-briefing-book/references/design-contract.md) にある。
+[references/design-contract.md](../../plugins/system-briefing-book/references/design-contract.md) にある。
 
 ## 12. まだ残っていること
 

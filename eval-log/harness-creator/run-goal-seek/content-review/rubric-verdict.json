@@ -2,8 +2,8 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-goal-seek",
-    "skill_md_sha256": "b451e268c4eb4506d7b743a4476573f14b1589292d78db49023ce38fa98f07ec",
-    "reviewed_skill_md_sha256": "b451e268c4eb4506d7b743a4476573f14b1589292d78db49023ce38fa98f07ec",
+    "skill_md_sha256": "77781a270e303c346519389e5437991b5d06dc492715075490eca0f859ebf2f4",
+    "reviewed_skill_md_sha256": "77781a270e303c346519389e5437991b5d06dc492715075490eca0f859ebf2f4",
     "skill_dir_digest": "a671a274a568ff9322690cb1ff9550e0a1ab1a430b433b08e8a4a2f15bb3a32f"
   },
   "review_kind": "rubric",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-11T02:50:56Z",
+  "reviewed_at": "2026-12-11T09:30:41Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -28,7 +28,7 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "description の「固定手順なし」と「全充足まで反復」が、本文では手順生成の必須入力と、完了判定・停止条件の機械検査として具体化されており、発動条件が約束する振る舞いを検証節で確かめられる。"
+      "description の 2 つの trigger が、守ること 1 (手順を事前固定しない) と守ること 2〜4 (チェックリストでの完了判定・周回上限) にそれぞれ受け止められている。"
     ],
     "negative_feedback": [],
     "iteration": 1,

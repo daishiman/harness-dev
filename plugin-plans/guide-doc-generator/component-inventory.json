@@ -1139,7 +1139,7 @@
         "デザイントークンの値を引く",
         "アイコン規約を確認"
       ],
-      "output_contract": "部品カタログ (config/handout-parts.json = 部品 id 語彙の正本・owner C11) の構成データ表現 / CSS 変数トークン一覧 / アイコン規約 (viewBox・stroke・symbol+use) / 文章設計の型 の参照回答。部品 id をこの skill 側へ列挙しない (P03 Y-05)",
+      "output_contract": "部品カタログの構成データ表現 (config/handout-parts.json が部品 id 語彙の正本・owner C11) / CSS 変数トークン一覧 / アイコン規約 (viewBox・stroke・symbol+use) / 文章設計の型 / カードとナビの視覚設計 / 関係から選ぶ図解と詳細の開閉 の参照回答。部品 id をこの skill 側へ列挙しない (P03 Y-05)",
       "boundary": "入力=部品またはトークンの問い合わせ/出力=規範の引用。部品 id は config/handout-parts.json、用途語彙は config/handout-purposes.json、section_kind は config/handout-sections.json を読んで答える。HTML の生成・検証はしない (C11/C16-C18 の責務)",
       "output_language": "ja",
       "placement_candidates": [

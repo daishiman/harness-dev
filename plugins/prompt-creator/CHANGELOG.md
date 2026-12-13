@@ -26,6 +26,66 @@
 - `R1-interview.md` の裸 TODO 残存 (validate-prompt FAIL) と、open_questions 処遇の矛盾 (TODO(human) 保持 vs auto-resolve) を「AI 最尤補完+仮定記録、TODO(human) 生成禁止」へ統一。
 - `parse_known_args` による未知引数黙殺を 5 scripts で failfast 化。
 
+## [2.1.30] - 2026-12-13
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- フィードバックのゴールシークで固定目標の hash を算出し、診断へ進む前に古い preview を閉じる手順と schema の参照先を揃えた。
+
+## [2.1.29] - 2026-12-13
+
+- 同梱のフィードバック受付で relation を確認し、ゴールシークの記録先と schema 参照を整えた。
+
+## [2.1.28] - 2026-12-13
+
+- プロンプトの生成元と完了検査への引き渡しを現行の経路に合わせた。
+- 同梱のゴールシーク文書から周回状態 schema の正本を引けるようにした。
+
+## [2.1.27] - 2026-12-13
+
+- 7 層生成の呼び出し元と独立した設計評価を run-prompt-create の現行経路に合わせた。
+- 同梱の改善手順に、ハンドオフ生成器はローカルの findings だけを受け取る境界を反映した。
+
+## [2.1.26] - 2026-12-12
+
+### Changed
+
+- harness-creator と共通のフィードバックスキルと、単独導入向けの同梱資産を同期した。
+- prompt-brief の作成を維持し、共通の作成仕様への引き渡しに追従した。
+
+## [2.1.25] - 2026-12-12
+
+- harness-creator の入口統合に伴い、同梱のフィードバックと較正資料の参照を更新した。
+
+## [2.1.24] - 2026-12-12
+
+### Fixed (2026-12-12 MCP の配布物で解けない参照を直した)
+
+- **run-prompt-creator-7layer**: 兄弟 plugin の検証スクリプトはファイル名で示し、正確なパスは同じ文の `$GOV_LINT_DIR` を使った呼び出しに残した。
+
+## [2.1.23] - 2026-12-12
+
+### Fixed (2026-12-12 worker の起動の行と本文の食い違い)
+
+- run-prompt-elicit: 本文と allowed-tools の `Task` と、worker の起動の行の `Agent` が同じ道具だと書いた (`Task` は旧名)。この skill は root の契約を持たないので、plugin root を「この SKILL.md から `../..`」と明示した。
+
+### Changed (2026-12-12 重複と過剰な仕組みの見直し・4 製品の読み替え)
+
+- **plugin root の探し方**: `scripts/extract-plugin-root.py` と run-skill-feedback の写しを harness-creator の正本 0.3.0 に合わせた。`.antigravity-plugin/plugin.json` だけを持つ Antigravity の配布物も plugin root と認める。 run-skill-feedback の `notion_config.py` も 3 製品の `plugin.json` から plugin の名前を読み、Claude Code 以外だけを入れた環境でも設定の置き場を plugin root に決める。
+- **4 製品の読み替え**: agent を起動する run-prompt-creator-7layer・run-prompt-elicit に、起動口の読み替え (Claude Code は `Agent` に name、Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` へ `agents/<name>.md` の本文、Antigravity は同名 subagent を `invoke_subagent`、Grok は `spawn_subagent` に `<plugin名>:<name>`) と、子の完了を待ってから結果を受け取ることを 1 行で書いた。読み替えの中身は harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` に置き、ここでは 1 行で指す。
+- **README**: 4 製品への入れ方と製品の違いの表を写さず、repo の README「Part 1: 導入」と harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` を指す形にした。
+
+### Changed (2026-12-11 agents の文脈の分け方のキー名)
+
+- agents 3 本の frontmatter で文脈の分け方を書くキーを `isolation: fork|inherit` から `context_isolation: fork|inherit` へ移した。Claude Code の公式の `isolation` は `worktree` だけを取るので、旧キーのままだと公式の意味とぶつかる。skill-governance-lint の validate-frontmatter は旧キーを warn、両方あると error にする。
+
+## [2.1.22] - 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 2.1.23 までの変更は 2.1.23 の節にまとめて書いた。
+
+## [2.1.21] - 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 2.1.23 までの変更は 2.1.23 の節にまとめて書いた。
+
 ## [2.1.20] - 2026-11-16
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。

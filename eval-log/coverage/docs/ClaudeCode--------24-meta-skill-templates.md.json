@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/24-meta-skill-templates.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/24-meta-skill-templates.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

@@ -105,7 +105,7 @@ UBM のナレッジソース（YouTube の議事録・合宿の記録・月報�
 
 - **ゴール**: ナレッジソースの追加と変更の差分が `registry.json` との照合で見つかり、`knowledge-extractor` による6カテゴリへの分類と `router.json` の更新まで、ナレッジの同期が終わった状態。
 - **出力契約**: 検知・抽出・分割・グラフ検証の結果の報告（NEW/MODIFIED の件数・格納先・分割の要否・グラフの状態）。あわせて `knowledge/*.json` を更新し、`router.json`/`registry.json`/`sync-log.jsonl` に追記し、差分があるときは `knowledge-relations.json`/`knowledge-graph.json` を作り直す。
-- **境界**: vault 内のナレッジソースは読み取り専用の入力とする。書き込み先は、確認済みの対象範囲（ガードの `--target-scope`）にある `PLUGIN_ROOT/knowledge/`、同じスキルの `assets/kitahara-principles-db.md`、`PROJECT_ROOT/eval-log/ubm-goal-setting/run-ubm-knowledge-sync/` だけ。それ以外の場所と、シンボリックリンクを通って範囲の外へ出る場所は、書き込む前に止める。目標設定の対話は `run-ubm-goal-setting` に委譲する。
+- **境界**: vault 内のナレッジソースは読み取り専用の入力とする。書き込み先は、確認済みの対象範囲（ガードの `--target-scope`）にある `PLUGIN_ROOT/knowledge/`、同じスキルの `assets/kitahara-principles-db.md`、`project_root`（`../../references/agent-root-contract.md`）の `eval-log/ubm-goal-setting/run-ubm-knowledge-sync/` だけ。それ以外の場所と、シンボリックリンクを通って範囲の外へ出る場所は、書き込む前に止める。目標設定の対話は `run-ubm-goal-setting` に委譲する。
 - **6カテゴリ**: `principles`（原則）/ `consultation`（相談）/ `phase-advice`（フェーズ）/ `action-guides`（行動）/ `mindset`（転換）/ `case-studies`（事例）。
 - **必須禁則**: `--dry-run` のときは、プラグインのナレッジも vault も書き換えない。外部変更は、正規の受領書の手順の外では実行しない。
 
@@ -114,9 +114,10 @@ UBM のナレッジソース（YouTube の議事録・合宿の記録・月報�
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Code では、プラグインのルートとして `CLAUDE_PLUGIN_ROOT` を使う。
-- Codex では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.codex-plugin/plugin.json` か `.claude-plugin/plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
+- Claude Code 以外（Codex・Antigravity・Grok）では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のどれかの `plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
 - 作業ディレクトリ（`cwd`）からプラグインのルートを推測しない。置き換える前のプレースホルダをそのままシェルへ渡さない。シェルを呼ぶたびに、その中で解決済みの絶対パスを `PLUGIN_ROOT` に入れる。
 <!-- /runtime-root-contract:v1 -->
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 ## 選ぶ前の実成果物の作成
 
@@ -170,7 +171,7 @@ python3 "<GUARD_PLUGIN_ROOT>/scripts/build-external-mutation-guard.py" execute -
 | 段階 | 責務 | 実行体 |
 |---|---|---|
 | Phase1-detect | `detect-knowledge-updates.py` が `registry.json` と MD5 で照合し、NEW/MODIFIED のソースを漏れなく見つける。利用者自身の記録（`05_Project/UBM/目標設定/`・`05_Project/UBM/挑戦宣言/`）は、スクリプトが検知の段階で除く（除外の正本は同スクリプトの `EXCLUDED_SUBDIRS`）。出力をそのまま Phase2 の入力にする | スクリプト |
-| Phase2-extract | このスキルが NEW/MODIFIED を最大20ファイルずつのバッチに分ける。各バッチで `knowledge-extractor` が親の一時knowledge_dirで6カテゴリへ分類しRule A-Fを適用する。親が検証済み差分を中央guard executeで正式保存する | このスキル（バッチの制御）+ `knowledge-extractor`（Task） |
+| Phase2-extract | このスキルが NEW/MODIFIED を最大20ファイルずつのバッチに分ける。各バッチで `knowledge-extractor` が親の一時knowledge_dirで6カテゴリへ分類しRule A-Fを適用する。親は preview の前に同じ一時knowledge_dirへ `skills/run-ubm-knowledge-sync/scripts/validate-knowledge-entry-source.py --knowledge-dir <解決済みの一時knowledge_dir>` を自分で実行し直して終了コード0を確かめ、その差分を中央guard executeで正式保存する | このスキル（バッチの制御）+ `knowledge-extractor`（Task） |
 | Phase3-split-check | `check-knowledge-split.py` が、ナレッジ JSON が500行の上限を超えていないかを機械的に検査する。`knowledge-extractor` は、25エントリを超えたときの意味のまとまりでの分割を終え、コーパスを確定する | スクリプト / `knowledge-extractor`（必要なときの Task） |
 | Phase5-graph-sync（Phase3 の完了後） | 確定したコーパスについて、`knowledge-relation-extractor` が根拠付きの向きのある辺の**候補 JSON** を読み取り専用で返す（`knowledge/` へは書き込まない。幻覚を防ぐため）。呼び出し側は候補を `eval-log/` にファイルとして書き出す。`validate-knowledge-graph.py --merge-relations` が、正規のキー（`source_id`・`target_id`・`relation_type`）で `knowledge/knowledge-relations.json` へ冪等に統合する（既存の辺は残し、先に書いたものを優先する）。すべての検証に合格（PASS）したあとで、`knowledge-relations.json`→`knowledge-graph.json` の順に正規の書き込みをする。途中で書き込みに失敗したら、同じ候補で再実行して冪等に直す（2つのファイルにまたがる不可分性は主張しない）。試し実行（`--dry-run`）のときは書き込みを禁止する | `knowledge-relation-extractor`（Task）/ `validate-knowledge-graph.py --merge-relations`（スクリプト） |
 | Phase4-report（Phase5 の完了後） | 検知・抽出・分割・グラフ同期の結果（NEW/MODIFIED の件数・格納先・分割の要否・グラフの検証）を最終報告にまとめる | このスキル |
@@ -196,26 +197,24 @@ Phase5 は差分のエントリをきっかけに動くので、**差分がゼ�
 
 - `goal_seek.progress`（進捗ファイル）: 最初に、上の C1〜C6 を `{id,text,status:"pending",depends_on,verify_by}` の形で `eval-log/ubm-goal-setting/run-ubm-knowledge-sync/goal-seek-progress.json` に記録する。最上位には `engine:"task-graph"`、`iteration`、`open_issues`、`status`、`max_loops:9` を置く。 `goal_seek.intermediate`（中間ファイル）: 各周回の終わりの Anchor Step で、`run-ubm-knowledge-sync-intermediate.jsonl` に `original_goal` / `current_goal_snapshot` / `delta_from_original` / `merged_directive_for_next` / `drift_signal` と、その周回の `ready_set` / `selected_item` を、追記だけで残す。 `goal_seek.handoff`（引き継ぎファイル）: 完了したときに、検知した件数、更新先、分割の検査とグラフ検証の結果、試し実行かどうか、未解決の課題を `handoff-run-ubm-knowledge-sync.json` に書く。
 - ループ、実行できる項目の集合（`ready_set`）の計算、外部変更のガード、ユーザーへの確認、進捗ファイルへの書き込みは、親コンテキストが受け持つ。Phase2 の抽出と Phase5 の関係候補の生成だけを、それぞれ `knowledge-extractor` / `knowledge-relation-extractor` に `Task` で委譲する。各サブエージェントは、自分が受け持つ構成要素（スキル・コマンド・エージェント・フック・スクリプトの単位）の成果だけを返す。各 Task input には親が host-skill-path から解決した absolute `PLUGIN_ROOT` を明示する。Phase2には親がコピーした一時knowledge_dirも必須で渡し、Taskは正式knowledge/へ書かない。サブエージェントは、これが指定されていないか絶対パスでないなら、書き込む前に止まる。preview 後の exact reply は親が受ける。確認の受領書を得たら、同じ周回の `authorize`→`execute` を再開する。
-- 各周回では `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scripts/extract-ready-set-from-checklist.py" "$PROJECT_ROOT/eval-log/ubm-goal-setting/run-ubm-knowledge-sync/goal-seek-progress.json"` で、絞り込む前の実行できる項目の集合を求める。実際に使う `ready_set` は、そこから次の2種類を除いた集合とする。(a) `C6` 以外の項目がまだ1件でも消費されていないときの、最後の完了ゲートである `C6`。(b) `available_from_iteration` が今の周回番号より後の追記項目（まだ有効になっていないもの）。除いたあとで、いちばん小さい ID だけを選ぶ。この2条件は、`validate-knowledge-sync-task-graph.py` が実行できる項目の集合を計算し直すときの条件と同じである。片方だけを使うと検査スクリプトと食い違い、その周回は不合格（FAIL）になる。実行したか、条件付きで何もしなかった根拠を残し、その項目を `done` にしてから計算し直す。実行中に必須の追加作業を見つけたときだけ、同じスキルの `build-self-reflection-entry.py` で、同じチェックリストの末尾に項目を追記する。この項目は `C7` 以降の id と、実際に先に終わっているべき項目（`C6` 以外）への `depends_on` を持つ（別のタスクグラフの状態は作らない）。実際に使う `ready_set` が空で、後の周回から有効になる追記項目があるときは、その周回を「未選択」の実行記録として残し、`C6` を先に進めない。
+- 各周回では `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scripts/extract-ready-set-from-checklist.py" "{resolved_progress_path}"` で、絞り込む前の実行できる項目の集合を求める。実際に使う `ready_set` は、そこから次の2種類を除いた集合とする。(a) `C6` 以外の項目がまだ1件でも消費されていないときの、最後の完了ゲートである `C6`。(b) `available_from_iteration` が今の周回番号より後の追記項目（まだ有効になっていないもの）。除いたあとで、いちばん小さい ID だけを選ぶ。この2条件は、`validate-knowledge-sync-task-graph.py` が実行できる項目の集合を計算し直すときの条件と同じである。片方だけを使うと検査スクリプトと食い違い、その周回は不合格（FAIL）になる。実行したか、条件付きで何もしなかった根拠を残し、その項目を `done` にしてから計算し直す。実行中に必須の追加作業を見つけたときだけ、同じスキルの `build-self-reflection-entry.py` で、同じチェックリストの末尾に項目を追記する。この項目は `C7` 以降の id と、実際に先に終わっているべき項目（`C6` 以外）への `depends_on` を持つ（別のタスクグラフの状態は作らない）。実際に使う `ready_set` が空で、後の周回から有効になる追記項目があるときは、その周回を「未選択」の実行記録として残し、`C6` を先に進めない。
 - `--dry-run` のときも、C1→C2（何もしない）→C3（何もしない）→C4（何もしない）→C5 の順に選んで実行記録を残す。Phase2 の抽出、Phase3 の分割の修復、Phase5 のグラフへの書き込みは禁止する。条件を満たさない項目を「未選択」のまま残さない。
 - C6 では、先に `selected_item` の実行記録を追記する。C6 を `done` にし、全体を `completed` の候補に更新してから、最後に下の検証を実行する。終了コードが 0 でなければ `completed` を確定しない。`status: handed_off` にして、違反を `open_issues` に残す。
 - `max_loops` に達したときは合格とみなさない。残ったチェック項目を `open_issues` に残し、人のレビューに差し戻す。
 
 ### 依存グラフのナレッジ参照（dependency graph knowledge）
 
-各構成要素に取りかかる前に、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scripts/extract-capability-dependency-graph.py" "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}"` の出力を `$PROJECT_ROOT/eval-log/` の派生 JSON に保存する。通常の実行では、宙に浮いた参照も循環も無いときだけ、同じスキルの `build-capability-graph-knowledge-entry.py` にグラフのパスと `--target-knowledge-dir "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/knowledge"` を渡し、`source_ref` 付きの要約を追記または統合する。`--dry-run` では extract 結果を eval-log 内でのみ consult し、record と plugin `knowledge/` write を no-op trace にする（抽出結果は `eval-log/` の中だけで参照し、記録とプラグインの `knowledge/` への書き込みは行わずに実行記録だけを残す）。通常は `knowledge/knowledge-capability-graph.json` を参照し、依存先が終わっていないものを先に実行しない。このナレッジは実行順の状態ではなく、依存グラフから導いた派生の判断である。唯一の正となる状態は、進捗ファイルのチェックリストだけとする。
+各構成要素に取りかかる前に、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scripts/extract-capability-dependency-graph.py" "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}"` の出力を `project_root` の `eval-log/` の下に派生 JSON として保存する。通常の実行では、宙に浮いた参照も循環も無いときだけ、同じスキルの `build-capability-graph-knowledge-entry.py` にグラフのパスと `--target-knowledge-dir "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/knowledge"` を渡し、`source_ref` 付きの要約を追記または統合する。`--dry-run` では extract 結果を eval-log 内でのみ consult し、record と plugin `knowledge/` write を no-op trace にする（抽出結果は `eval-log/` の中だけで参照し、記録とプラグインの `knowledge/` への書き込みは行わずに実行記録だけを残す）。通常は `knowledge/knowledge-capability-graph.json` を参照し、依存先が終わっていないものを先に実行しない。このナレッジは実行順の状態ではなく、依存グラフから導いた派生の判断である。唯一の正となる状態は、進捗ファイルのチェックリストだけとする。
 
 ### ゴールシーク検証
 
-Anchor Step と依存順消費を、まとめて機械的に検証する。記録が無いことも違反とみなす。`task-graph` なのに `ready_set` / `selected_item` の実行記録が無ければ失敗にする。記録された `ready_set` は信用しない。チェックリスト・過去の `selected_item`・`available_from_iteration` から、各周回の実行できる項目の全集合を計算し直す。`C6` 以外にまだ消費されていない項目がある間は、完了ゲート `C6` を実際に使う `ready_set` から除く。以下を順に実行し、両方とも終了コード 0 であることを必須とする。共通アンカーの初回固定・必須キー・検査範囲・終了コードは `../../references/goal-seek-anchor-contract.md` が正本。後者は依存順消費を検査する。この検査には、追記した項目がすべて `C6` より前に `done` になることを求める `self-reflect 完了 gate` も含まれる。
+Anchor Step と依存順消費を、まとめて機械的に検証する。記録が無いことも違反とみなす。`task-graph` なのに `ready_set` / `selected_item` の実行記録が無ければ失敗にする。記録された `ready_set` は信用しない。チェックリスト・過去の `selected_item`・`available_from_iteration` から、各周回の実行できる項目の全集合を計算し直す。`C6` 以外にまだ消費されていない項目がある間は、完了ゲート `C6` を実際に使う `ready_set` から除く。以下を順に実行し、両方とも終了コード 0 であることを必須とする。共通アンカーの初回固定・必須キー・`{resolved_progress_path}` / `{resolved_intermediate_path}` の解決・検査範囲・終了コードは `../../references/goal-seek-anchor-contract.md` が正本。後者は依存順消費を検査する。この検査には、追記した項目がすべて `C6` より前に `done` になることを求める `self-reflect 完了 gate` も含まれる。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
-  "$PROJECT_ROOT/eval-log/ubm-goal-setting/run-ubm-knowledge-sync/goal-seek-progress.json" \
-  "$PROJECT_ROOT/eval-log/ubm-goal-setting/run-ubm-knowledge-sync/run-ubm-knowledge-sync-intermediate.jsonl"
+  "{resolved_progress_path}" "{resolved_intermediate_path}"
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scripts/validate-knowledge-sync-task-graph.py" \
-  "$PROJECT_ROOT/eval-log/ubm-goal-setting/run-ubm-knowledge-sync/goal-seek-progress.json" \
-  "$PROJECT_ROOT/eval-log/ubm-goal-setting/run-ubm-knowledge-sync/run-ubm-knowledge-sync-intermediate.jsonl"
+  "{resolved_progress_path}" "{resolved_intermediate_path}"
 ```
 
 - **内側ループ（IN1）**: Phase1 で `detect-knowledge-updates.py --registry knowledge/registry.json --sources $UBM_VAULT_ROOT/05_Project/UBM [--all|--since]` を実行し、NEW/MODIFIED を登録簿（`registry.json`）との MD5 照合で漏れなく見つける。
@@ -226,7 +225,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scr
 - **検知の対象**: `$UBM_VAULT_ROOT/05_Project/UBM/` の下にある `.md`（YouTube/合宿/月報フィードバック/動画教材/`UBM/` 直下）。利用者自身の記録で北原ナレッジに当たらない `05_Project/UBM/目標設定/`（`run-ubm-goal-setting` の保存先）と `05_Project/UBM/挑戦宣言/`（`run-ubm-challenge` の保存先）は、**`detect-knowledge-updates.py` が検知の段階で除く**。除外の正本は同スクリプトの `EXCLUDED_SUBDIRS` で、読む側で出力の行を除く手順は持たない（スクリプトを直接呼んでも同じ結果になる）。利用者の記録を置くディレクトリを増やすときは、この定数に足す。
 - **抽出モード**: 引数なし=未処理のものだけ / `--all`=全件を強制的に `NEW` とする（`mode:full` ですべて作り直す。`knowledge-extractor` の Rule F）/ `--since YYYY-MM-DD`=指定日より後に更新された同一ハッシュも再処理する追加条件（未登録・ハッシュ変更は日付に関係なく対象） / `--dry-run`=検知だけで、書き込まない。
 - **必須フィールド**: 各エントリに `content`/`background`/`intent`/`root_cause`/`expected_outcome` などを持たせる（`schema.json` に従う）。引用は北原さんの原文を正確に抜き出す（要約ではなく引用）。分類はソースの種類ではなく、**内容の種類**で行う。
-- **命名規則（厳守）**: `{category}-{subtopic}.json`。`{subtopic}` は内容を英語で表す（relationship/organization/0to1 など）。**連番 `-1`/`-2`/`-a`/`-b` は絶対禁止**（ファイル名だけで、誰向けの内容かが分かるようにする）。
+- **命名規則**: `{category}-{subtopic}.json`。`{subtopic}` は内容を英語で表す（relationship/organization/0to1 など）。連番 `-1`/`-2`/`-a`/`-b` は使わない（ファイル名だけで、誰向けの内容かが分かるようにする）。
 - **分割基準は二層**: 25エントリを超えたら、意味のまとまりでの分割を検討するきっかけにする。500行を超えたかどうかは、`check-knowledge-split.py` が肥大を防ぐガードとして機械的に調べる。両者がぶつかるときは、25エントリの基準でサブテーマを設計し、500行のガードを必ず解消する。
 - **登録簿の `file_hash`**: `detect-knowledge-updates.py` の出力行（`target_files` の `{STATUS}|{source_type}|{file_hash}|{file_path}`）にある32文字の MD5 をそのまま記録し、計算し直さない（正本は `knowledge-extractor` の Step 4）。日付の文字列や偽の値を使うのは禁止。`extracted_entry_ids` を `null` にするのは禁止（次に `MODIFIED` を検知したときの削除に使う）。
 - **`MODIFIED` の処理**: 登録簿の `extracted_entry_ids` をたどって既存のエントリを削除 → 全件を再抽出 → 登録簿を上書き（Case A/B は `knowledge-extractor` の Step U-1〜U-4 を正本とする）。

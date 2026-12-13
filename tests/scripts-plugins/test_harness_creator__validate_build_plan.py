@@ -109,28 +109,33 @@ def test_build_stage_contract_is_aligned_across_schemas_and_native_surfaces():
     assert flags_schema["properties"]["build_stage"]["default"] == "draft"
     assert "build_stage" in plan_schema["properties"]["flags"]["required"]
 
-    # Claude command と Codex/Skill のどちらから入っても同じ2段階契約を見せる。
-    for surface in (COMMAND, RUN_BUILD / "SKILL.md"):
-        text = surface.read_text(encoding="utf-8")
-        assert "--stage draft|release" in text
-        assert "usable-draft" in text
-        assert "自動昇格" in text
+    # 現行の入口からも、承認を含む共通の生成契約にたどれる。
+    command = COMMAND.read_text(encoding="utf-8")
+    skill = (RUN_BUILD / "SKILL.md").read_text(encoding="utf-8")
+    assert "../skills/run-build-skill/SKILL.md" in command
+    bounds = skill.split("## 守ること", 1)[1].split("\n## ", 1)[0]
+    assert "公開・導入・外部への変更・不可逆操作" in bounds
+    assert "../../references/harness-calibration-canon.md#判断と問い合わせ" in bounds
+    canon = (RUN_BUILD.parents[1] / "references/harness-calibration-canon.md").read_text(encoding="utf-8")
+    decisions = canon.split("## 判断と問い合わせ", 1)[1].split("\n## ", 1)[0]
+    assert "不可逆な操作、公開・導入・外部への送信や変更" in decisions
+    assert "人に回し、承認を待つ" in decisions
 
 
 # --- derive: セクション正本はテンプレート ---------------------------------
 
 
-def test_run_kind_requires_evaluation_section(mod):
+def test_run_kind_requires_the_common_completion_check(mod):
     plan = mod.derive_plan({"kind": "run", "skill_name": "run-x"})
-    assert "評価・改善ループ契約" in plan["required_sections"]
-    assert "変数化契約" in plan["required_sections"]
-    assert plan["template"] == "run.md"
+    assert "完了検査" in plan["required_sections"]
+    assert "完了条件" in plan["required_sections"]
+    assert plan["template"] == "capability.md"
 
 
 def test_ref_kind_has_no_evaluation_section(mod):
     plan = mod.derive_plan({"kind": "ref", "skill_name": "ref-x"})
     assert "評価・改善ループ契約" not in plan["required_sections"]
-    assert "手順" in plan["required_sections"]
+    assert "完了検査" in plan["required_sections"]
 
 
 def test_knowledge_flag_adds_section_and_scripts(mod):
@@ -142,9 +147,9 @@ def test_knowledge_flag_adds_section_and_scripts(mod):
     assert "frontmatter:knowledge_loop" in ids
 
 
-def test_assign_evaluator_template_selected(mod):
+def test_assign_evaluator_uses_the_common_template(mod):
     plan = mod.derive_plan({"kind": "assign", "role_suffix": "evaluator"})
-    assert plan["template"] == "assign-evaluator.md"
+    assert plan["template"] == "capability.md"
 
 
 # --- check: ディスク実体が真実 ---------------------------------------------
@@ -161,7 +166,7 @@ def test_check_detects_missing_evaluation_section(mod, tmp_path):
     plan = mod.derive_plan({"kind": "run", "skill_name": "run-demo"})
     d = _write_skill(tmp_path, "---\nname: run-demo\n---\n\n## 目的と出力契約\n\n本文。\n")
     errs = mod.check_plan(plan, d)
-    assert any("評価・改善ループ契約" in e for e in errs)
+    assert any("完了検査" in e for e in errs)
 
 
 def test_check_detects_stub_section(mod, tmp_path):
@@ -169,11 +174,11 @@ def test_check_detects_stub_section(mod, tmp_path):
     body = "---\nname: ref-demo\n---\n\n" + "\n\n".join(
         f"## {s}\n\nx" for s in plan["required_sections"]
     )
-    # 手順 セクションだけ本文を空にする
-    body = body.replace("## 手順\n\nx", "## 手順\n")
+    # 最後の検査の本文だけを空にする
+    body = body.replace("## 完了検査\n\nx", "## 完了検査\n")
     d = _write_skill(tmp_path, body, "ref-demo")
     errs = mod.check_plan(plan, d)
-    assert any("stub section" in e and "手順" in e for e in errs)
+    assert any("stub section" in e and "完了検査" in e for e in errs)
 
 
 def test_check_detects_unexpanded_placeholder(mod, tmp_path):
@@ -300,7 +305,7 @@ def test_cli_emit_writes_plan(tmp_path):
     assert r.returncode == 0
     plan = json.loads(out.read_text(encoding="utf-8"))
     assert plan["flags"]["feedback_contract_required"] is True
-    assert "評価・改善ループ契約" in plan["required_sections"]
+    assert "完了検査" in plan["required_sections"]
 
 
 def test_cli_stage_alias_emits_explicit_release_plan(tmp_path):
@@ -332,7 +337,7 @@ def test_cli_check_fails_on_real_gap(tmp_path):
         capture_output=True, text=True,
     )
     assert r.returncode == 1
-    assert "評価・改善ループ契約" in r.stderr
+    assert "完了検査" in r.stderr
 
 
 # --- check: task-graph engine は写しか、同じ plugin の正本参照で満たす (lint と同じ判定) ---------
@@ -569,7 +574,7 @@ def _builder_copy(tmp_path: Path) -> tuple[Path, Path]:
     """tmp_path/plugins/hc に builder (script・kind template・combinator・engine 正本) を置き、
     写しを持たない task-graph skill を作る。
 
-    kind template と combinator も写す: 必須セクションの正本が無い builder は plan を作れず exit 2 になる
+    共通の生成器とテンプレートも写す: 必須セクションの正本が無い builder は plan を作れず exit 2 になる
     (以前は空の必須セクションで先へ進んでいた)。
     """
     builder = tmp_path / "plugins/hc/skills/run-build-skill"
@@ -577,11 +582,11 @@ def _builder_copy(tmp_path: Path) -> tuple[Path, Path]:
     (builder / "scripts" / SCRIPT.name).write_bytes(SCRIPT.read_bytes())
     lint = RUN_BUILD / "scripts" / "lint-capability-graph-knowledge.py"
     (builder / "scripts" / lint.name).write_bytes(lint.read_bytes())
-    (builder / "templates/combinators").mkdir(parents=True)
-    for src in (RUN_BUILD / "templates").glob("*.md"):
-        (builder / "templates" / src.name).write_bytes(src.read_bytes())
-    for src in (RUN_BUILD / "templates/combinators").glob("*.patch"):
-        (builder / "templates/combinators" / src.name).write_bytes(src.read_bytes())
+    render = RUN_BUILD / "scripts/render-frontmatter.py"
+    (builder / "scripts" / render.name).write_bytes(render.read_bytes())
+    (builder / "templates").mkdir()
+    template = RUN_BUILD / "templates/capability.md"
+    (builder / "templates" / template.name).write_bytes(template.read_bytes())
     canon = builder / "templates/task-graph-engine/scripts"
     canon.mkdir(parents=True)
     for name in ENGINE_NAMES:
@@ -589,6 +594,45 @@ def _builder_copy(tmp_path: Path) -> tuple[Path, Path]:
     refs = [f"../run-build-skill/templates/task-graph-engine/scripts/{n}" for n in ENGINE_NAMES]
     skill = _engine_skill(tmp_path / "plugins/hc/skills/run-x", refs)
     return builder, skill
+
+
+@pytest.mark.parametrize("empty_field", [None, "boundary", "user_request_verbatim"], ids=[
+    "minimum-length", "empty-boundary", "empty-user-request-verbatim",
+])
+def test_render_frontmatter_checks_migration_brief_min_length(tmp_path, empty_field):
+    brief = {
+        "skill_name": "run-notes",
+        "kind": "run",
+        "trigger_conditions": ["議事録を受け取った。", "決定事項の確認を頼まれた。"],
+        "output_contract": "決定事項の一覧を返す。",
+        "goal": "決定事項を確認できる。",
+        "purpose_background": "引継ぎに使う。",
+        "checklist": ["決定事項をすべて列挙した。"],
+        "owner": "team-skills",
+        "origin_heading": "議事録の整理",
+        "origin": "internal-doc",
+        "rationale": "繰り返し確認するため。",
+        "source_url_or_path": "references/notes.md",
+        "source_tier": "internal",
+        "disable_model_invocation": False,
+        "boundary": "外",
+        "user_request_verbatim": "頼",
+    }
+    if empty_field is not None:
+        brief[empty_field] = ""
+    result = subprocess.run(
+        [sys.executable, str(RUN_BUILD / "scripts/render-frontmatter.py"),
+         "--convert-brief", str(_brief_file(tmp_path, brief))],
+        capture_output=True, text=True,
+    )
+    if empty_field is None:
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout)["name"] == brief["skill_name"]
+    else:
+        assert result.returncode == 2, result.stderr
+        assert result.stdout == ""
+        assert "skill-brief.schema.json" in result.stderr
+        assert result.stderr.rstrip().endswith(f"$.{empty_field} (minLength: 1)")
 
 
 def _check_copy(tmp_path: Path, builder: Path, skill: Path) -> subprocess.CompletedProcess:
@@ -628,6 +672,8 @@ def test_same_plugin_refs_rejects_a_lint_that_returns_a_string(mod, tmp_path, mo
     # 文字列が返ると `name in refs` が部分一致になり、写しの欠落を見逃す (PASS 側に倒れる)
     builder = _fake_builder(tmp_path, monkeypatch, mod)
     (builder / "scripts").mkdir()
+    renderer = RUN_BUILD / "scripts/render-frontmatter.py"
+    (builder / "scripts" / renderer.name).write_bytes(renderer.read_bytes())
     (builder / "scripts" / "lint-capability-graph-knowledge.py").write_text(
         "def canonical_engine_refs(skill, root):\n    return ('" + "".join(ENGINE_NAMES) + "', set())\n",
         encoding="utf-8",
@@ -718,15 +764,14 @@ def test_cli_check_with_a_misspelled_kind_exits_2_instead_of_passing(tmp_path):
 
 
 @pytest.mark.parametrize("role", ["absent", None, ""])
-def test_assign_without_role_suffix_uses_the_generator_template(mod, role):
-    # render-combinators.py selected_patches の `args.role_suffix or "generator"` と同じ既定
+def test_assign_without_role_suffix_uses_the_default_role(mod, role):
     brief = {"skill_name": "assign-x", "kind": "assign"}
     if role != "absent":
         brief["role_suffix"] = role
     plan = mod.derive_plan(brief)
-    assert plan["template"] == "assign-generator.md"
+    assert plan["template"] == "capability.md"
     assert plan["role_suffix"] == "generator"
-    expected = mod._template_headings(RUN_BUILD / "templates/assign-generator.md")
+    expected = mod._template_headings(RUN_BUILD / "templates/capability.md")
     assert plan["required_sections"][: len(expected)] == expected and expected
 
 
@@ -757,32 +802,26 @@ def test_assign_role_that_contradicts_the_skill_name_suffix_exits_2(mod, brief):
 
 def test_assign_role_that_matches_the_skill_name_suffix_is_accepted(mod):
     plan = mod.derive_plan({"skill_name": "assign-x-evaluator", "kind": "assign", "role_suffix": "evaluator"})
-    assert plan["template"] == "assign-evaluator.md"
+    assert plan["template"] == "capability.md"
     assert plan["required_sections"]
 
 
 def test_missing_or_headingless_kind_template_is_a_dependency_error(mod, tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "TEMPLATES_DIR", tmp_path)
-    with pytest.raises(mod.CheckerDependencyError, match="kind template が無い"):
+    with pytest.raises(mod.CheckerDependencyError, match="共通テンプレートの見出しを読めない"):
         mod.derive_plan({"skill_name": "run-x", "kind": "run"})
-    (tmp_path / "run.md").write_text("---\nname: x\n---\n\n本文だけで ## 見出しが無い\n", encoding="utf-8")
-    with pytest.raises(mod.CheckerDependencyError, match="## 見出しが無い"):
+    (tmp_path / "capability.md").write_text("---\nname: x\n---\n\n本文だけで 見出しが無い\n", encoding="utf-8")
+    with pytest.raises(mod.CheckerDependencyError, match="見出しが無い"):
         mod.derive_plan({"skill_name": "run-x", "kind": "run"})
-
-
-def test_missing_combinator_patch_is_a_dependency_error(mod, tmp_path, monkeypatch):
-    monkeypatch.setattr(mod, "COMBINATORS_DIR", tmp_path)
-    with pytest.raises(mod.CheckerDependencyError, match="combinator patch が無い"):
-        mod.derive_plan({"skill_name": "run-x", "kind": "run"})  # with_goal_seek の patch を読む
 
 
 def test_cli_check_with_a_deleted_kind_template_exits_2(tmp_path):
     builder, skill = _builder_copy(tmp_path)
-    (builder / "templates" / "run.md").unlink()
+    (builder / "templates" / "capability.md").unlink()
     r = _check_copy(tmp_path, builder, skill)
     assert r.returncode == 2, (r.returncode, r.stderr)
     assert "Traceback" not in r.stderr
-    assert "error: kind template が無い" in r.stderr
+    assert "error: 共通テンプレートの見出しを読めない" in r.stderr
     assert "OK:" not in r.stdout
 
 
@@ -1008,8 +1047,8 @@ def test_cli_check_with_a_peer_lint_that_raises_anything_exits_2(tmp_path, lint_
     assert "依存する lint を使えない" in r.stderr
 
 
-def test_header_declares_templates_combinators_agent_dirs_and_mkdir():
+def test_header_declares_generation_assets_agent_dirs_and_mkdir():
     header = SCRIPT.read_text(encoding="utf-8").split("# ///", 2)[1]
-    for needle in ("templates/<kind>.md", "templates/combinators/*.patch", "templates/task-graph-engine/scripts",
+    for needle in ("templates/capability.md", "templates/task-graph-engine/scripts",
                    "<plugin>/agents/*.md", ".claude/agents/*.md", "mkdir -p"):
         assert needle in header, needle

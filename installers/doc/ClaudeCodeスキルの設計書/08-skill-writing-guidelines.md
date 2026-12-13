@@ -124,7 +124,7 @@ Gotchas（落とし穴）は、実運用で LLM が踏んだ落とし穴を書�
 - schema のキー、Layer 番号、responsibility ID、frontmatter のキーは訳さない。
 - 既存プラグインを一括で翻訳しない。新しく生成するときは `--language ja|en` で選ぶ。`--language auto` は更新のときだけ使い、`--target-skill` で指定した既存のスキルの見出しから言語を引き継ぐ。
 
-対応表の正本は `plugins/harness-creator/skills/run-build-skill/references/ja-contract-policy.md`。`render-combinators.py --language ja` が `_base.md` から合成する骨格（`--kind run|ref|assign|wrap|delegate`）は、この表の名前（`## つまずきやすい点` など）で見出しを出す。ただし複合テンプレート（`orchestrator.md`・`agent-team.md`・`hook-integrated.md`）は `render-combinators.py` の合成と見出しの置き換えを通らず、今も `## Gotchas`・`## Additional Resources` など一部の見出しを英語のまま持つ。これらを使うときは、上の表に合わせて見出しを直す。
+見出しの対応表は `plugins/harness-creator/skills/run-build-skill/references/ja-contract-policy.md`。新規の骨格は `render-frontmatter.py --spec` が一つの共通テンプレートから生成し、`output_language` で指定した言語の見出しと共通文を使う。
 
 ## Gotchas（落とし穴）から決定論へ
 

@@ -2,7 +2,7 @@
 /**
  * record-thumbnail-review.js - サムネイルの目視確認を画像hashへ結びつける。
  *
- * Claude Code の Read または Codex の view_image で指定フォルダの同じ絶対パスを
+ * 製品ごとの道具（lib/presentation-tools.js の表）で指定フォルダの同じ絶対パスを
  * 開いた後に実行する。5項目がすべて PASS の場合だけ {kind}.review.json を書く。
  * embed-visual-paths.js は現在のPNG hashとreceiptが一致しない限り公開しない。
  *
@@ -15,9 +15,9 @@ const crypto = require("crypto");
 const childProcess = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const { PRESENTATION_TOOLS, presentationToolFor } = require("./lib/presentation-tools");
 
 const THUMB_KINDS = new Set(["x-thumb", "note-thumb"]);
-const PRESENTATION_TOOLS = { "claude-code": "Read", codex: "view_image" };
 const CHECK_ARGS = {
   "--no-people": "noPeople",
   "--no-info-product": "noInfoProduct",
@@ -73,9 +73,10 @@ function validateStrict(imageDir, kind) {
 
 function main() {
   const args = parseArgs(process.argv);
-  if (!args.imageDir || !THUMB_KINDS.has(args.kind) || !PRESENTATION_TOOLS[args.host]) {
+  const tool = presentationToolFor(args.host);
+  if (!args.imageDir || !THUMB_KINDS.has(args.kind) || !tool) {
     console.error(JSON.stringify({
-      error: "--image-dir <dir>、--kind x-thumb|note-thumb、--host claude-code|codex を指定してください",
+      error: `--image-dir <dir>、--kind x-thumb|note-thumb、--host ${Object.keys(PRESENTATION_TOOLS).join("|")} を指定してください`,
     }));
     process.exit(2);
   }
@@ -112,7 +113,7 @@ function main() {
     ok: true,
     imagePath,
     imageSha256: sha256File(imagePath),
-    presentation: { host: args.host, tool: PRESENTATION_TOOLS[args.host] },
+    presentation: { host: args.host, tool },
     validation: strictValidation.receipt,
     checks: args.checks,
   };

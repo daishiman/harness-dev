@@ -1,5 +1,5 @@
 # PKG ID 機械可読カタログ
-# 正本: doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md
+# 正本: installers/doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md
 # 改廃: 27章 §4.1 rubric governance 経由必須
 # script: plugins/harness-creator/skills/ からの相対 path。<plugin> は検査する plugin の名前で、--plugin は省けない。
 version: "1.1"

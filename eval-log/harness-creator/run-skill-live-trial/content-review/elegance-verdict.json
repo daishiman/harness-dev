@@ -1,41 +1,71 @@
 {
-  "target": {
-    "plugin": "harness-creator",
-    "skill": "run-skill-live-trial",
-    "skill_md_sha256": "f314967b6d6071478120710353c2a30b16f64c159e23e74c5a629f33a63813ee",
-    "reviewed_skill_md_sha256": "f314967b6d6071478120710353c2a30b16f64c159e23e74c5a629f33a63813ee",
-    "skill_dir_digest": "296a6331b67c6bde50bd7f2442aae21ae46005f7543078ab38ff03de1010287b"
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "run-skill-live-trial",
+  "skill_md_sha256": "0ac83ee2af81aca4d9a1f3b15fe9230b9fc9e1d1a52b8a235605ee8f89c6c458",
+  "reviewed_skill_md_sha256": "048dd2dae1bbd9a96ec00a498b1e6ed45b962a6f58c36bfea9eca22aa110b61f",
+  "skill_dir_digest": "a258882e33b54b23092d3d29ab899307023231edce71aaa95d2546038a7be28c"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない) 再評価 (1 回目の FAIL の後)",
+ "reviewed_at": "2026-12-11T10:08:01Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1",
+   "OUT2",
+   "OUT3"
+  ],
+  "positive_feedback": [
+   "未実施の出口を、verdict を作らない理由 (environment.runtime は claude|codex の enum で、省略は claude とみなされるので、作ると Claude で走らせて止まった記録に化ける) ごと書いた。schemas/live-trial-verdict.schema.json の enum、build-live-trial-verdict.py の --runtime (choices claude/codex、既定 claude)、live-trial-verdict.py 177 行の既定 \"claude\" と合っている。ゴール・完了チェックリスト・verdict + 掃除の節の除外まで同じ言葉 (「未実施の出口」) で結んであり、Antigravity・Grok だけの環境でも手順が途中で詰まらない。",
+   "契約 #8 の秒数を poll の実計算とそろえた。live-trial-poll.py の 172 行 (env HARD_CAP、既定 7200) と 184 行 (scenario の max_wall_clock_s との小さい方、HARD_CAP=0 なら scenario の値だけ)、scenario が無い run は HARD_CAP、両方無ければ上限なしで、#8 と task-template の BUDGET_LINE (HARD_CAP=0 で scenario も無い run は行ごと削除) が一致する。BUDGET_LINE は計算を繰り返さず #8 を指すので、計算の書き場所は 1 つに保たれている。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 未実施の出口で progress.json の status を handed_off にするが、run-build-skill/schemas/goal-seek-loop.schema.json の 91 行は handed_off を「max_loops 到達で open_issues を上位へ差し戻し」と説明し、goal-seek-paradigm.md の 57 行も周回超過か停滞での差し戻しとしている。CLI が無くて 1 周も回していない状態は、その説明に無い用途である。上位が handed_off を周回の不足と読むと、上限を引き上げて再入する対処に向かいうる。また、出口に着いた時点で progress.json がまだ無いとき、schema が必須とする skill・goal・iteration・checklist をどう埋めるかは書かれていない。直し方の案: open_issues の先頭に固定の印 (例: not-run: no claude/codex CLI) を付けると決めるか、schema の handed_off の説明に「前提の不在で実行できなかった」を足す。",
+   "[low / smell] 契約 #8 は実効値の既定を「未設定なら loop_bounds.trial_acceptance.hard_cap_s」と書いたが、live-trial-poll.py の 172 行は convergence-policy.json を読まず 7200 を直書きしている。今は hard_cap_s も 7200 で一致するが、2 つの値の一致を確かめる test は無い (hard_cap_s を参照する .py は poll の docstring だけ)。policy 側だけを変えると、#8 に従って task.md に書いた秒数と poll が実際に打ち切る秒数がずれ、#8 が防ごうとした見えない上限が戻る。直し方の案: poll が convergence-policy.json から既定値を読むようにするか、2 つの値の一致を見る test を足す。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-incremental-content-review-reeval",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Runtimeの選択",
+    "完了チェックリスト (Checklist)"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
-  "reviewed_at": "2026-12-11T02:51:54Z",
-  "iterations": 1,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "OUT1", "OUT2", "OUT3"],
-    "positive_feedback": [
-      "boot に --workdir を足し、起動ごとの TMPDIR/TEMP/TMP を <workdir>/tmp-* にそろえた。script 側は cwd/eval-log の外と、実在しない dir を exit 2 で拒否する。SKILL.md の手順では準備の局面で mkdir -p <workdir>/out を済ませてから boot へ進むので、resolve(strict=True) の前提と順序が合っている。",
-      "外部サービス用ツールの拒否を、boot の argv (--strict-mcp-config・空の mcp-config・permissions.deny) で固定した。--self-test も同じ argv と deny 集合を assert している。Gotcha の説明と実装と自己検査が 1 か所の定数 _DENIED_TRIAL_TOOLS から決まる。",
-      "Gotcha の「tmux 依存」は、実在しない plugin.json requirements.external_clis を指していた。それを外し、backend の require_tmux() が実際に行う「PATH から確認」に合わせた。backend の docstring とエラー文も同じ表現に揃えていて、存在しない登録先への参照が 3 か所から消えた。",
-      "plan-live-trials.py・build-live-trial-verdict.py・validate-live-trial-*.py に script header を足した。argv (--profile の 4 値、--runtime claude|codex) と exit の意味が argparse の実装と一致している。2 本の validate-* は「import 専用で CLI ではない」と明示してあり、SKILL.md の局面カタログに CLI として現れない理由が読める。"
-    ],
-    "negative_feedback": [
-      "[low / smell] boot が作る <workdir>/tmp-* は eval-log/<plugin>/<skill>/live-trial/<run-id>/ の中にできるが、.gitignore に対応する行が無い。証跡として残すのか、回収後に捨てるのかも書かれていない。被験の Claude Code が書いた一時ファイルが verdict・transcript と一緒に commit されうる。boot の節で扱い (例: 回収後は commit しない、または ignore する) を 1 行決めると、完了チェックリストの「残骸ゼロ」と揃う。",
-      "[low / smell] 適用境界の表は「本番の plugin/hook ロード ✓ 同一」としている。一方、今回の boot は MCP 設定を空に固定し、mcp__* を含む外部サービス用ツールを拒否する。今の repo に MCP サーバーを同梱する plugin は無いので実害は無いが、同梱する plugin を被験にすると本番と同一ではなくなる。表のこの行に「MCP と外部サービス用ツールは除く (Gotcha)」と注記すると読み違えない。",
-      "[low / smell] 今回足した validate-live-trial-scenario-contract.py の header は、読み手を「live-trial-verdict.py が読む」とだけ書いている。実際には live-trial-poll.py と manage-codex-live-trial.py も _load_sibling / sibling で読み込んでいる (resource-budget 側の header は 3 本を正しく挙げている)。3 本を列挙すると、変更時の影響範囲が header から読める。",
-      "[low / smell] 今回 frontmatter に goal_seek.max_loops: 5 を足した。一方、ゴールシークループの節が上限の正本として挙げているのは convergence-policy.json の loop_bounds.trial_acceptance (nudge_max / stall_limit_s / hard_cap_s) だけで、局面選択の周回上限 5 が何を数えるのかは本文から読めない。同じ節に「局面選択の周回は max_loops (goal-seek-paradigm の既定) で、trial 内の催促と打切りは trial_acceptance」と 1 行あると、2 種類の上限が混ざらない。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "finding_locations": {
-    "elegance:1": {"sections": ["boot"]},
-    "elegance:2": {"sections": ["適用境界 (fork acceptance との直交)"]},
-    "elegance:3": {"sections": ["判定ロジック"]},
-    "elegance:4": {"sections": ["ゴールシークループ"]}
-  },
-  "notes": "SKILL.md の全文と今回の差分 (SKILL.md、scripts の live-trial-boot.py・live-trial-backend.py・plan-live-trials.py・build-live-trial-verdict.py・validate-live-trial-resource-budget.py・validate-live-trial-scenario-contract.py) を読み、references/resource-map.yaml と codex-live-trial.md を確かめた。C4 として、reference_refs・script_refs・tests/test_live_trial_*.py の実在と、本文が名指しする関数・定数 (derive_acceptance_tier、extract_skill_invocations、derive_overall、blocked_cause_for、behavior_closure_files、scenario_contract_blockers、_merge_dependency_slugs、DENY_TARGET_SKILLS、GATE_TOOLS、loop_bounds.trial_acceptance) の実在を grep で確かめた。C3 として、boot の --workdir の検査と準備の局面の mkdir の順序、Gotcha の拒否ツールと _DENIED_TRIAL_TOOLS、script header の argv・exit と argparse の実装を突き合わせ、C1〜C4 の違反は無かった。30 思考法は実施していない (incremental の全体再レビューを 1 context で行った)。"
+  "elegance:2": {
+   "sections": [
+    "準備: 入力解析 + workdir + task.md",
+    "ゴールシークループ"
+   ]
+  }
+ },
+ "notes": "【前回の指摘ごとの判定】(1) medium / inconsistency (CLI が無いときの出口がほかの記述と揃っていない) → 直った。前回挙げた 4 点を順に確かめた。(i) verdict + 掃除の節は「boot まで進んだ Claude trial は……build-live-trial-verdict.py で閉じる」に変わり、「boot の前に終わる『Runtimeの選択』の未実施の出口は verdict を作らないので、ここに含めない」と除外した。BLOCKED にしない理由は「environment.runtime は claude|codex の enum で、省略は claude とみなされるので、作ると Claude で走らせて止まった記録に化ける」と書かれ、schema の enum、build-live-trial-verdict.py の --runtime choices、live-trial-verdict.py 177 行の既定 claude と一致する。(ii) CLI の確かめ方は python3 -c 'import shutil; print(shutil.which(\"claude\"), shutil.which(\"codex\"))' で、どの製品の環境でも動く。(iii) 書き先は eval-log/run-skill-live-trial-progress.json の open_issues と status: handed_off で、goal-seek-paradigm.md 85 行の eval-log/<skill>-progress.json と schema の enum (in_progress / completed / handed_off) に合う。(iv) ゴールに未実施の出口が足され、完了チェックリストに「上の項目を全部飛ばす」の項目が足された。(2) low / smell (BUDGET_LINE が実効の上限とずれていた) → 直った。契約 #8 が実効値 (env HARD_CAP と max_wall_clock_s の小さい方、HARD_CAP=0 なら max_wall_clock_s だけ、scenario が無い run も HARD_CAP、Codex は max_wall_clock_s、tokens は max_total_tokens) で書かれ、task-template の BUDGET_LINE は #8 を指す形になった。live-trial-poll.py の 172〜185 行を読み、記述どおりであることを確かめた。scenario の resource_budget は max_wall_clock_s と max_total_tokens の正の整数がちょうど 2 つで必須、Codex の stop_cause は max_wall_clock_s で HARD_CAP を返す。【新しく見つけたもの】low 2 件 (inconsistency 1・smell 1)。handed_off を schema の説明に無い用途で使い、progress.json が無いときの必須キーの埋め方が無いこと。#8 が既定として挙げた hard_cap_s と poll の直書き 7200 の一致を見る test が無いこと。high・medium は無い。【読んだもの・確かめたもの・実行したもの】SKILL.md 全文 (361 行)、re-pack の prev-fail.json・target.json・skill.diff・refs.diff・fix.diff、references/task-template.md、scripts/live-trial-poll.py (165〜200 行と 290〜294 行)、build-live-trial-verdict.py の --runtime、live-trial-verdict.py の runtime 既定、schemas/live-trial-verdict.schema.json の environment.runtime、run-build-skill/schemas/goal-seek-loop.schema.json (status の enum と 91 行の説明、required)、run-build-skill/references/goal-seek-paradigm.md (57・85 行)、run-elegant-review/references/convergence-policy.json (hard_cap_s=7200)。hard_cap_s を参照する .py を探し、poll の docstring だけであることを確かめた。lint-harness-calibration.py を当てると warn 2 件 (SKILL.md 130 行・transcript-jsonl.md 55 行の「必ず」) と keep 1 件で、どれも今回の差分の外。今回の差分は verdict + 掃除の節の「全経路で必ず」を消しており、強調語は減った。【4 条件】C1 矛盾なし: 未実施の出口は verdict + 掃除・完了チェックリスト・ゴールのどれとも衝突しない (boot しないので OUT3 の回収対象も無い)。C2 漏れなし: 前回の 2 件は埋まった (progress.json の必須キーは low)。C3 整合性: #8 の計算は 1 か所で、BUDGET_LINE は指すだけ。C4 依存関係整合: schema・poll・verdict の script の実挙動と本文が一致する (hard_cap_s と 7200 の二重持ちは low)。4 製品: Claude Code だけなら既定の tmux 経路、Codex だけなら --runtime codex、Antigravity・Grok だけなら未実施の出口で終わり、どの 1 製品の環境でも手順が成り立つ。30 思考法は実施していない。",
+ "sha_rebinds": [
+  {
+   "from_sha": "048dd2dae1bbd9a96ec00a498b1e6ed45b962a6f58c36bfea9eca22aa110b61f",
+   "to_sha": "0ac83ee2af81aca4d9a1f3b15fe9230b9fc9e1d1a52b8a235605ee8f89c6c458",
+   "finding_ids": [
+    "elegance:1",
+    "elegance:2"
+   ],
+   "rebound_at": "2026-12-11T12:10:45Z",
+   "tool": "sync-content-review-sha"
+  }
+ ]
 }

@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # dogfooding 除外境界は SSOT (FC.is_feedback_deploy_exempt) が単一正本。
 sys.path.insert(0, str(ROOT / "scripts"))
 import feedback_contract_ssot as FC  # noqa: E402
-SCHEMA = ROOT / "doc" / "notion-schema" / "skill-list.schema.json"
+SCHEMA = ROOT / "installers" / "doc" / "notion-schema" / "skill-list.schema.json"
 SKILL_MD = ROOT / "plugins" / "harness-creator" / "skills" / "run-skill-feedback" / "SKILL.md"
 UPSERT = ROOT / "scripts" / "notion-upsert-plugin.py"
 SUBMIT = ROOT / "scripts" / "notion-submit-improvement.py"

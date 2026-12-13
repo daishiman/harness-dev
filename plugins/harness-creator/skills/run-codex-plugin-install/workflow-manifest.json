@@ -21,7 +21,7 @@
       "prompt": "./prompts/R1-install.md",
       "output_artifact": "eval-log/codex-plugin-install-preflight.json",
       "transition": {
-        "gate": "source種別・plugin scope・refの組合せが入力契約に一致し、previewに出ている。local sourceは対象plugin集合 (指定pluginとdependency_closure) の全名、Git sourceはcommit SHAに固定したrefと、次のphaseがmarketplace登録だけでpluginを入れないこと",
+        "gate": "source種別・plugin scope・refの組合せが入力契約に一致し、previewに出ている。local sourceは対象plugin集合 (指定pluginとdependency_closure) の全名、local clone routeは入れる製品 (--platformの一覧。grokはユーザーが信頼すると答え、--trust-grokを付けるときだけ入る)、Git sourceはcommit SHAに固定したrefと、次のphaseがmarketplace登録だけでpluginを入れないこと",
         "on_pass": "register-marketplace",
         "on_fail": "abort"
       },
@@ -55,7 +55,7 @@
       "prompt": "./prompts/R1-install.md",
       "output_artifact": "eval-log/codex-plugin-install-receipt.json",
       "transition": {
-        "gate": "receipt.status=installed and receipt.verified=true and receipt.install_order equals the approved target set (selected plugins + dependency_closure) and no plugin in the receipt (artifacts[] or plugins[]) has two or more enabled=true candidates in activation_collisions; for a Git source also receipt.resolved_revision equals the pinned commit SHA, receipt.revision_evidence.rechecked_after_plugin_add=true, and receipt.revision_evidence.git_dirty=false whenever revision_evidence.git_head is set",
+        "gate": "receipt.status=installed and receipt.verified=true and receipt.install_order equals the approved target set (selected plugins + dependency_closure) and no plugin in the receipt (artifacts[] or plugins[]) has two or more enabled=true candidates in activation_collisions; for the local-all route also the keys of receipt.platforms equal the approved --platform list; for a Git source also receipt.resolved_revision equals the pinned commit SHA, receipt.revision_evidence.rechecked_after_plugin_add=true, and receipt.revision_evidence.git_dirty=false whenever revision_evidence.git_head is set",
         "on_pass": "verify",
         "on_fail": "abort"
       },
@@ -72,9 +72,10 @@
       "prompt": "./prompts/R1-install.md",
       "validation_by_route": {
         "local-all": [
-          "python3 ${PLUGIN_ROOT}/scripts/install-local-plugins.py --all --check [--platform claude|codex] --repo-root <source>   # when install used --all",
-          "python3 ${PLUGIN_ROOT}/scripts/install-local-plugins.py --plugin <name> [--plugin <name>...] --check [--platform claude|codex] --repo-root <source>   # when install used --plugin",
-          "assert exit 0 and report.status=verified, run from a cwd outside the repository with the same selection args (--all or --plugin, --platform) as install, and no report.plugins[] entry has two or more enabled=true candidates in activation_collisions"
+          "python3 ${PLUGIN_ROOT}/scripts/install-local-plugins.py --all --check --platform <same list as install> --repo-root <source>   # when install used --all",
+          "python3 ${PLUGIN_ROOT}/scripts/install-local-plugins.py --plugin <name> [--plugin <name>...] --check --platform <same list as install> --repo-root <source>   # when install used --plugin",
+          "python3 ${PLUGIN_ROOT}/scripts/install-local-plugins.py --bundle <name> --check --platform <same list as install> --repo-root <source>   # when install used --bundle",
+          "assert exit 0 and report.status=verified. Run from a cwd outside the repository with the same --all, --plugin or --bundle selection and --platform list as install. Repeat --agy and any isolation flags (--claude-config-dir, --codex-home, --grok-home, --antigravity-home) from install. No report.plugins[] entry has two or more enabled=true candidates in activation_collisions."
         ],
         "single-local-or-git": [
           "codex plugin list --json",
@@ -98,7 +99,7 @@
       ],
       "output_artifact": "eval-log/handoff-run-codex-plugin-install.json",
       "transition": {
-        "gate": "required_receipt_fieldsが全て存在しhook_trust=user-review-required",
+        "gate": "単一local/Git routeはreceiptのtop-levelにcompletion_signals.required_receipt_fieldsが全て存在する。local clone routeはtop-levelのstatus=installedとverified=true、およびplugins[]の各要素のplugin_id・verified=true・runtime_pathを確認する。Antigravity以外の要素はenabled=true、Antigravityの要素はactivation.enabled=pending_user_gateを確認する。Claude Code・Codex・Antigravityのhook_trust=user-review-required。local clone routeは入れなかった製品 (CLIが無い・ユーザーがGrokを信頼しない) と理由がhandoffにある",
         "on_pass": "complete",
         "on_fail": "abort"
       },

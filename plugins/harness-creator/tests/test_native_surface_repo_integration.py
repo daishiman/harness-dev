@@ -159,22 +159,20 @@ def test_harness_creator_dogfoods_codex_projection_without_drift():
     assert json.loads(proc.stdout)["status"] == "noop"
 
 
-def test_create_workflow_and_update_skill_both_route_to_codex_generator():
-    workflow = _json(PLUGIN / "skills" / "run-skill-create" / "workflow-manifest.json")
-    phase = next(item for item in workflow["phases"] if item["id"] == "codex-platform-sync")
-    check = next(item for item in workflow["phases"] if item["id"] == "codex-platform-check")
-    assert phase["dependsOn"] == ["bundle-register"]
-    assert phase["delegateSkill"] == "run-codex-plugin-package"
-    assert phase["condition"] == "plugin_manifest.exists == true"
-    assert "--apply" in phase["command"]
-    assert "--intent" not in phase["command"]
-    assert check["dependsOn"] == ["codex-platform-sync"]
-    assert "--check" in check["command"]
-    improve = (PLUGIN / "skills" / "run-skill-iter-improve" / "SKILL.md").read_text(
-        encoding="utf-8"
-    )
-    assert "run-codex-plugin-package <plugin>" in improve
-    assert "--intent update" not in improve
+
+def test_create_workflow_routes_to_the_shared_product_projection():
+    skills = PLUGIN / "skills/run-build-skill"
+    manifest = _json(skills / "workflow-manifest.json")
+    skill = (skills / "SKILL.md").read_text(encoding="utf-8")
+    create = manifest["modes"]["create"]
+    assert create["entrypoint"] == "SKILL.md#生成"
+    assert any("承認" in before and "公開" in after for before, after in create["requires_before"])
+    heading = create["entrypoint"].partition("#")[2]
+    section = skill.partition(f"## {heading}\n")[2].split("\n## ", 1)[0]
+    assert "scripts/sync-plugin-platforms.py" in section
+    assert "--check" in section and "--apply" in section
+    assert "references/antigravity-packaging.md" in section
+    assert "--intent" not in section
 
 
 def test_composition_declares_native_surface_scripts_once():
@@ -205,10 +203,10 @@ def test_make_local_repair_and_dry_run_use_c01_only():
 
 
 def test_ci_native_surface_gate_is_check_only():
-    workflow = (ROOT / ".github" / "workflows" / "governance-check.yml").read_text(
-        encoding="utf-8"
-    )
-    step = workflow.index("check repository-native capability projections")
+    # 正本は全 PR で走る kit-ci の 1 段だけ。governance-check に写しを置かない。
+    workflows = ROOT / ".github" / "workflows"
+    workflow = (workflows / "harness-creator-kit-ci.yml").read_text(encoding="utf-8")
+    step = workflow.index("Verify repository-native capability projections")
     end = workflow.index("- name:", step + 1)
     body = workflow[step:end]
     assert "make native-surfaces-check" in body
@@ -217,6 +215,8 @@ def test_ci_native_surface_gate_is_check_only():
     assert "sync-skills-to-claude" not in body
     assert "git status --porcelain -- .claude" in body
     assert "build-claude-symlinks.py --check" not in workflow
+    governance = (workflows / "governance-check.yml").read_text(encoding="utf-8")
+    assert "native-surfaces-check" not in governance
 
 
 def test_all_active_workflows_forbid_legacy_unfiltered_projection_checks():
@@ -236,9 +236,15 @@ def test_all_active_workflows_forbid_legacy_unfiltered_projection_checks():
 
 
 def test_local_ci_uses_scoped_native_surface_gate_not_unfiltered_builder():
+    # run-ci-checks.sh は CI の段を書き出して走らせるので、scope 付きの gate (make native-surfaces-check
+    # = sync-native-surfaces.py --check) は kit-ci の段として手元でも走る。無条件の builder は使わない。
     local_ci = (ROOT / "scripts" / "run-ci-checks.sh").read_text(encoding="utf-8")
-    assert "sync-native-surfaces.py --repo-root . --check" in local_ci
+    assert "python3 scripts/extract-ci-workflow-steps.py --out-dir" in local_ci
     assert "python3 scripts/build-claude-symlinks.py --check" not in local_ci
+    kit_ci = (ROOT / ".github" / "workflows" / "harness-creator-kit-ci.yml").read_text(encoding="utf-8")
+    assert "make native-surfaces-check" in kit_ci
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "sync-native-surfaces.py --repo-root . --check" in makefile
 
 
 def test_readme_marketplace_identity_matches_repository_ssot():
@@ -265,7 +271,9 @@ def test_default_make_test_pipeline_does_not_mix_legacy_sync_desired_set():
 
 def test_capability_build_uses_one_c01_desired_set_for_local_repair():
     command = CAPABILITY_BUILD.read_text(encoding="utf-8")
-    assert "references/capability-build-runtime-contract.md" in command
+    assert "entrypoint: run-build-skill" in command
+    skill = PLUGIN / "skills/run-build-skill/SKILL.md"
+    assert "references/capability-build-runtime-contract.md" in skill.read_text(encoding="utf-8")
     text = CAPABILITY_BUILD_RUNTIME.read_text(encoding="utf-8")
     start = text.index("単一 desired-set の native surface deploy-sync")
     end = text.index("- **stall の外ループ合流", start)
@@ -313,7 +321,7 @@ def test_operations_release_inventory_is_complete_for_native_surface_wave():
     text = OPERATIONS.read_text(encoding="utf-8")
     required_paths = (
         "Makefile",
-        ".github/workflows/governance-check.yml",
+        ".github/workflows/harness-creator-kit-ci.yml",
         ".agents/plugins/marketplace.json",
         "scripts/build-claude-settings.py",
         "scripts/build-claude-symlinks.py",

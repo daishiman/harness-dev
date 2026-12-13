@@ -58,7 +58,8 @@ def read_kind(text: str) -> str | None:
 # (Goodhart の罠)。内容妥当性は LLM 層 (content-review) が担保する二層分離が前提だが、
 # 機械層でも「フォールバック既定がそのまま残存」は is_fallback_text で WARN 可視化する。
 FALLBACK_INNER_SUFFIX = "の完了チェックリストと決定論 lint が全て exit0 で通過する"
-FALLBACK_OUTER_SUFFIX = "がユーザー目的を満たし、run-elegant-review の4条件が全て PASS する"
+FALLBACK_OUTER_SUFFIX = "が利用者の完了条件を満たすことを独立した文脈で確認する"
+_LEGACY_FALLBACK_OUTER_PATTERN = re.compile(r"がユーザー目的を満たし、[\w-]+ の4条件が全て PASS する$")
 
 
 def fallback_inner_text(skill_name: str) -> str:
@@ -74,7 +75,9 @@ def fallback_outer_text(goal: str) -> str:
 def is_fallback_text(text: object) -> bool:
     """criteria.text が brief 非導出のフォールバック既定 (同語反復) かを判定。"""
     t = str(text or "").strip()
-    return t.endswith(FALLBACK_INNER_SUFFIX) or t.endswith(FALLBACK_OUTER_SUFFIX)
+    return t.endswith((FALLBACK_INNER_SUFFIX, FALLBACK_OUTER_SUFFIX)) or bool(
+        _LEGACY_FALLBACK_OUTER_PATTERN.search(t)
+    )
 
 
 def validate_criteria(
@@ -135,7 +138,7 @@ def validate_criteria(
 # harness-creator 自身 (skill を量産する生成器メタプラグイン) に対する除外/非除外
 # ルールは **機構ごとに非対称** である。従来は制御リテラル "harness-creator" が
 #   - scripts/lint-feedback-protocol.py                         (feedback 配備/周知から除外)
-#   - plugins/.../run-build-skill/scripts/render-combinators.py      (symlink 配備除外)
+#   - plugins/.../run-build-skill/scripts/sync-runtime-assets.py      (symlink 配備除外)
 #   - scripts/lint-content-review.py (EXEMPT_PLUGINS=set() で「非除外」を空集合で暗黙表現)
 # の3 consumer に独立散在し、非対称ルールの SSOT が存在しなかった (findings SS-01/08/10)。
 # 本ブロックを唯一の正本とし、各 consumer は下記述語を import 共有する。除外プラグインを
@@ -153,9 +156,7 @@ SELF_DOGFOODING_PLUGIN = "harness-creator"
 # この閉包の skill 自体を被験体にすると、編集エンジンと被験体が同一実体になり
 # 評価が自己言及で壊れる。閉包の列挙はこの frozenset のみ (consumer への
 # ハードコード散在禁止 = 上記 ADR と同じ規律)。閉包を広げる時はここだけを編集する。
-ENGINE_SKILLS = frozenset(
-    {"run-elegant-review", "run-skill-iter-improve", "run-skill-live-trial"}
-)
+ENGINE_SKILLS = frozenset({"run-build-skill"})
 
 # Codex はプラグイン単体を cache へコピーするため、他プラグインから
 # harness-creator 配下へ向く symlink は配布後に解決できない。そのため
@@ -236,8 +237,9 @@ def directory_content_sha256(root: Path, *, exclude: frozenset[str] = frozenset(
     bytecode caches (``__pycache__`` / ``*.pyc`` / ``*.pyo``) are excluded
     because they are generated locally and embed the source path, and so are
     pytest's cache directory (``.pytest_cache``) and macOS Finder metadata
-    (``.DS_Store``).  An entry that cannot be read
-    (file bytes or symlink target) yields None instead of raising.
+    (``.DS_Store``).  A directory participates only if it has a file, symlink,
+    or other non-directory descendant left after exclusions.  An entry that
+    cannot be read (file bytes or symlink target) yields None instead of raising.
 
     ``exclude`` names root-relative POSIX paths left out of the digest; a
     directory name leaves out everything beneath it as well.  The
@@ -246,32 +248,37 @@ def directory_content_sha256(root: Path, *, exclude: frozenset[str] = frozenset(
     root = Path(root)
     if not root.is_dir():
         return None
-    digest = hashlib.sha256()
-    for path in sorted(root.rglob("*"), key=lambda item: item.relative_to(root).as_posix()):
-        if _is_local_artifact(path.relative_to(root)):
+    entries: list[tuple[Path, bytes]] = []
+    populated_dirs: set[Path] = set()
+    for path in root.rglob("*"):
+        relative = path.relative_to(root)
+        if _is_local_artifact(relative) or _is_excluded(relative.as_posix(), exclude):
             continue
-        if _is_excluded(path.relative_to(root).as_posix(), exclude):
-            continue
-        relative = path.relative_to(root).as_posix().encode("utf-8")
         if path.is_symlink():
             kind = b"L"
-            try:
-                payload = os.readlink(path).encode("utf-8")
-            except OSError:
-                return None
         elif path.is_file():
             kind = b"F"
-            try:
-                payload = path.read_bytes()
-            except OSError:
-                return None
         elif path.is_dir():
             kind = b"D"
-            payload = b""
         else:
             kind = b"O"
-            payload = b""
-        digest.update(kind + b"\0" + relative + b"\0" + payload + b"\0")
+        if kind != b"D":
+            populated_dirs.update(relative.parents)
+        entries.append((relative, kind))
+
+    digest = hashlib.sha256()
+    for relative, kind in sorted(entries, key=lambda entry: entry[0].as_posix()):
+        if kind == b"D" and relative not in populated_dirs:
+            continue
+        payload = b""
+        try:
+            if kind == b"L":
+                payload = os.readlink(root / relative).encode("utf-8")
+            elif kind == b"F":
+                payload = (root / relative).read_bytes()
+        except OSError:
+            return None
+        digest.update(kind + b"\0" + relative.as_posix().encode("utf-8") + b"\0" + payload + b"\0")
     return digest.hexdigest()
 
 
@@ -300,7 +307,7 @@ def is_feedback_deploy_exempt(plugin: str) -> bool:
 
     harness-creator は True。harness-creator は run-skill-feedback の SSOT 正本を保持する
     生成器自身であり、自分自身へ symlink を貼ると循環参照になる。周知 (R6) も生成器
-    には不要。render-combinators.apply_feedback_loop の symlink 配備除外も
+    には不要。sync-runtime-assets.apply_feedback_loop の symlink 配備除外も
     「量産先へ配備する対象から生成器自身を外す」という同一概念なのでこの述語を共有する。
     """
     return plugin == SELF_DOGFOODING_PLUGIN

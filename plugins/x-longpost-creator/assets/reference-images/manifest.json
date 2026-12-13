@@ -3,12 +3,6 @@
   "usage": "見本は「粒度をそろえるための参照」であって「複製する対象」ではない。構図・文言・具体的なアイコンの複製は指示文で明示的に禁じている。",
   "images": [
     {
-      "file": "diagram-icon-sheet.png",
-      "kinds": ["diagram"],
-      "role": "アイコンの粒度の見本一覧。icon-vocabulary.md の表を絵で示したもの",
-      "canon": "icon-vocabulary.md"
-    },
-    {
       "file": "diagram-sample-01.png",
       "kinds": ["diagram"],
       "role": "三分割版面と線の太さの見本。上段=対比2列、下段=具体例3列の構造",

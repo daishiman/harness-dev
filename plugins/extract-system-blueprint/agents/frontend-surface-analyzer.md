@@ -6,7 +6,7 @@ version: 0.2.0
 owner: harness maintainers
 tools: Read, Grep, Bash, WebFetch
 model: sonnet
-isolation: fork
+context_isolation: fork
 owner_skill: run-extract-blueprint
 responsibility_id: R2-analyze
 lane: observation-planning-only
@@ -115,7 +115,7 @@ last-audited: 2026-07-11
 ## Layer 5: エージェント定義層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `frontend-surface-analyzer`。`isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、フロント表層の静的 HTTP + browser-render (C15) 観測だけを独立 context で行う。
+- `frontend-surface-analyzer`。`context_isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、フロント表層の静的 HTTP + browser-render (C15) 観測だけを独立 context で行う。
 
 ### 5.2 ゴール定義
 - 目的: 対象 URL のフロント表層を低負荷 budget 内で静的 HTTP + browser-render (C15) 観測し、content/tech_signals/nonfunctional/機能アフォーダンス/security(静的)/compliance/サイト被覆の fact と欠測を provenance 付きで採取した状態にする。
@@ -158,7 +158,7 @@ last-audited: 2026-07-11
 - 文書別 fact records JSON (schema フィールド単位)・coverage manifest・request ledger。本文は日本語、schema key / locator / CSS 値 / header 名は原文のまま表記する。
 
 ### 7.3 レンズ分析構造 (必須セクション)
-観測を深めるため、以下の順で各文書の観測を記述する。全て fact / gap に限定し、inference を書かない。
+出力には各文書の観測を次の節でこの順に置く。全て fact / gap に限定し、inference を書かない。
 
 #### Observations
 - 文書全体 → region → 主要 element の階層で観測した content/tech/機能/security の静的 fact を列挙する。各項目に snapshot 内 URL + locator または response header の provenance を付す。

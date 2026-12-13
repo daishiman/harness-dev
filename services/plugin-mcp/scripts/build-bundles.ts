@@ -26,6 +26,7 @@
 // - 出力は決定的にする (並びは名前順、時刻を入れない。tar と gzip も同じ bytes になるようにする)。
 //
 // 使い方: pnpm bundles  (PLUGINS_DIR で plugins/ の場所を変えられる)
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -178,17 +179,36 @@ interface WalkedFile {
 }
 
 /**
- * プラグインの木を名前順に歩く。生成物 (GENERATED_DIRS・GENERATED_FILES) は黙って読み飛ばす。
+ * git が無視する (.gitignore など) 未追跡のファイルと dir の、プラグインの根からの相対の集合。dir は末尾に / が付く
+ * (git ls-files --directory の形)。手元にだけある生成物 (試験の coverage・取ってきた browser・handoff) を、
+ * CI の checkout と同じく束にも pack にも入れないため。追跡しているファイルは無視の規則に合っても配る (git と同じ)。
+ * git が無い・repo の外 (PLUGINS_DIR を手元の別の木にしたとき) なら空 (何も外さない)。
+ * Python の写しは validate-mcp-route.py の git_ignored。
+ */
+function gitIgnored(pdir: string): Set<string> {
+  const r = spawnSync(
+    "git",
+    ["-C", pdir, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z", "--", "."],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (r.error || r.status !== 0) return new Set();
+  return new Set(r.stdout.split("\0").filter((p) => p !== ""));
+}
+
+/**
+ * プラグインの木を名前順に歩く。生成物 (GENERATED_DIRS・GENERATED_FILES) と git が無視するもの (gitIgnored) は黙って読み飛ばす。
  * symlink は中身を読み (tar の中では普通のファイル)、行き先がプラグインの根の外なら止める (別のプラグインや手元のファイルを配らない)。
  */
 function walk(pdir: string, slug: string): WalkedFile[] {
   const rootReal = realpathSync(pdir);
   const inside = (real: string) => real === rootReal || real.startsWith(rootReal + path.sep);
+  const ignored = gitIgnored(pdir);
   const out: WalkedFile[] = [];
   const visit = (rel: string, stack: Set<string>) => {
     const full = rel === "" ? pdir : path.join(pdir, rel);
     for (const name of readdirSync(full).sort()) {
       const childRel = rel === "" ? name : `${rel}/${name}`;
+      if (ignored.has(childRel) || ignored.has(`${childRel}/`)) continue; // CI の checkout に無いもの
       if (childRel === PACK_META_DIR) throw new Error(`${slug}: ${PACK_META_DIR} は runtime pack の予約の名前です`);
       const childFull = path.join(full, name);
       const real = realpathSync(childFull);

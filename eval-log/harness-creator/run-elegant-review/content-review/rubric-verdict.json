@@ -2,9 +2,9 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-elegant-review",
-    "skill_md_sha256": "e563d67922de70b981df66e1c536b96c9e101a3796c94f0482550eeb20a3d366",
-    "reviewed_skill_md_sha256": "e563d67922de70b981df66e1c536b96c9e101a3796c94f0482550eeb20a3d366",
-    "skill_dir_digest": "6f8420feed7a7f484070f80eb3393181df788754dd33dc19ab5ffa53e457d040"
+    "skill_md_sha256": "f6efa19e82b1c7d0abeed0b9961ab449dbdb1d5aef33a6aac75329c49aa427c3",
+    "reviewed_skill_md_sha256": "f6efa19e82b1c7d0abeed0b9961ab449dbdb1d5aef33a6aac75329c49aa427c3",
+    "skill_dir_digest": "0efb00f3c603d37b74ce4a5c926514cb8eaf0b3734149a002c53f46987c08ad9"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-11T04:45:17Z",
+  "reviewed_at": "2026-12-12T02:03:20Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -28,8 +28,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "役割直交の表で、契約適合 (Step 5)・設計 elegance (Step 5.5)・規範採点 (Step 6) の担当 skill を 1 行ずつ分けた。ゲートの重複と抜けを表 1 枚で確かめられる。",
-      "verdict.json を手で書かせず、build-verdict.py で findings.json から導出させる。4 条件に FAIL が残るのに complete なら exit 2 で止まるので、緑の偽装ができない。"
+      "worker の起動の行を、正本 (runtime-portability.md「product別 plugin root 契約」の「worker の起動」) へのリンク 1 行にし、本文を写さず、何がそこにあるか (4 製品の起動口、plugin だけを入れた Codex の渡し方と fork_turns、子の完了を待つこと) だけを括弧で添えた。正本が変わってもこの skill は古くならない。",
+      "halt_conditions の status の対応表に converged_with_failures→incomplete を足し、convergence-policy.json の 4 条件と 1:1 になった。「停止条件」の 4 項目とも合う。",
+      "強調語を外すとき、「意味変更を伴う修正は false にする (Phase 3 が自動で当てるため)」「解除条件を同時に定める (終了条件の無い免除は検査を恒久的に無効にするため)」のように理由を添えた文にした。承認の境界の「必ず別 SubAgent context」(321 行) は残し、較正の lint でも keep になっている。"
     ],
     "negative_feedback": [],
     "iteration": 1,

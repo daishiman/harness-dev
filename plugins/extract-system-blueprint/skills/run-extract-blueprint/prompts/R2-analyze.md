@@ -56,7 +56,7 @@
 | synthesizer | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/architecture-essence-synthesizer.md` | essence 統合 + Mermaid |
 
 ### 3.2 外部ツール / API
-- Task ツールで各 analyzer を独立 context (fork) 起動する。C06 は `mermaid-validate.py`/`doc-emit.py` を Bash で参照する。
+- 各 analyzer を独立 context の worker として起動する（起動口は SKILL.md の Runtime root contract）。C06 は `mermaid-validate.py`/`doc-emit.py` を Bash で参照する。
 
 ## Layer 4: 共通ポリシー層
 
@@ -114,4 +114,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-Task ツールで `frontend-surface-analyzer` を先行起動して fact records を得てから、`backend-inference-analyzer` / `uiux-rationale-analyzer` / `content-intent-analyzer` を C03 fact 起点の直交レーンとして起動し、最後に `architecture-essence-synthesizer` へ fan-in する。各 analyzer には実名レンズ見出し・cross-lens conflicts・neutral synthesis・非模倣/非推薦 guard を展開し、fact と inference (evidence_refs+confidence 必須) を明示区別して収集する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は件数・gap・confidence 分布サマリのみ、前置き禁止。
+各 analyzer を独立 context の worker として起動する（起動口は SKILL.md の Runtime root contract）。`frontend-surface-analyzer` を先行起動して fact records を得てから、`backend-inference-analyzer` / `uiux-rationale-analyzer` / `content-intent-analyzer` を C03 fact 起点の直交レーンとして起動し、最後に `architecture-essence-synthesizer` へ fan-in する。各 analyzer には実名レンズ見出し・cross-lens conflicts・neutral synthesis・非模倣/非推薦 guard を展開し、fact と inference (evidence_refs+confidence 必須) を明示区別して収集する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は件数・gap・confidence 分布サマリのみ、前置き禁止。

@@ -1,7 +1,7 @@
 name: plugin-dev-planner
 description: プラグイン構想を index、13 フェーズファイル、component inventory、型付き task graph の実行可能な計画へ分解する非配布 planning plugin。
 kind: plugin-composition
-version: 0.1.31
+version: 0.1.44
 owner: team-platform
 distributable: false
 
@@ -24,7 +24,6 @@ capabilities:
   - { kind: agent, ref: agents/plugin-dev-plan-evaluator, tier: core }
   - { kind: agent, ref: agents/plugin-dev-plan-improvement-reviewer, tier: core }
   - { kind: command, ref: commands/plugin-dev-plan, tier: core }
-  - { kind: hook, ref: "hook:PostToolUse-EditWrite/hook-validate-plugin-plan", tier: core }
   - { kind: hook, ref: "hook:PreToolUse-BashTask/enforce-provenance-chain", tier: core }
 
 dependencies:
@@ -39,18 +38,14 @@ external_dependencies:
   harness-creator:
     version: ">=1.4.0 <2.0.0"
     relation: skill-feedback-ssot-provider
-    required_entry_points: [run-skill-feedback, run-skill-create, run-build-skill, run-elegant-review, run-goal-elicit]
+    required_entry_points: [run-skill-feedback, run-build-skill]
     edges:
       # routes_to は enum 外。実 build を投入せず handoff に route を記録するので delegates。
-      - {from: skills/run-plugin-dev-plan, to: skills/run-skill-create, type: delegates}
       - {from: skills/run-plugin-dev-plan, to: skills/run-build-skill, type: delegates}
-      - {from: skills/run-plugin-dev-plan, to: skills/run-elegant-review, type: calls}
-      - {from: skills/run-plugin-dev-plan, to: skills/run-goal-elicit, type: calls}
 
 eval_sinks: [EVALS.json]
 observability:
   hooks:
-    - PostToolUse-EditWrite/hook-validate-plugin-plan
     - PreToolUse-BashTask/enforce-provenance-chain
 
 quality_gates:

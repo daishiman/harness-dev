@@ -89,7 +89,9 @@ PYTHON_RE = re.compile(r"^python3(?:\.\d+)?$")
 RUNNER_NAME = "build-external-mutation-guard.py"
 # 早期許可してよい guard の実体は、動いている guard 自身の plugin と、cwd の project の正本だけ。
 GUARD_PLUGIN_REL = Path("plugins/skill-governance-adapters")
-RUNNER_DIRS = ("scripts", "hooks")
+# hook も skill も plugin の scripts/ の実体を呼ぶ。hooks/ に写しや symlink は置かない
+# (Grok の local install は symlink を落とし、Antigravity の変換は symlink を拒む)。
+RUNNER_DIR = "scripts"
 SHELL_CONTROL_TOKENS = frozenset({";", "&", "&&", "|", "||", "<", ">", "<<", ">>", "(", ")"})
 SHELL_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # 未クォートのとき shell が解釈し、shlex の token 列と意味がずれる文字。
@@ -133,7 +135,7 @@ DIRECT_MUTATION_PATTERNS = (
     re.compile(r"\bgh\s+issue\s+(?:create|edit|close|reopen|merge|comment)\b", re.I),
     re.compile(r"\bgh\s+api\b[^\n]*(?:-X|--method)\s*(?:POST|PUT|PATCH|DELETE)\b", re.I),
     re.compile(r"\bbd\s+(?:create|update|close|reopen|delete|dep\s+add)\b", re.I),
-    re.compile(r"\b(?:send-campaign|publish-notion-page|notion-submit-improvement)\.py\b", re.I),
+    re.compile(r"\b(?:send-campaign|publish[-_]notion[-_]page|notion-submit-improvement)\.py\b", re.I),
     re.compile(r"\bgh-bridge\.py\b[^\n]*\bapply\b", re.I),
     re.compile(r"\bintake_publish_pipeline\.py\b", re.I),
     re.compile(r"\bsetup-send-log-db\.py\b[^\n]*--apply\b", re.I),
@@ -960,8 +962,8 @@ def _canonical_guard_tokens(command: str) -> tuple[str, str] | None:
 def _trusted_runner_paths(cwd: str | None) -> set[Path]:
     """Real paths of the guard copies whose canonical call may be allowed early.
 
-    The guard's own plugin (scripts/ and hooks/, whether hooks/ holds a symlink or a copy)
-    and the project's canonical copy under the hook payload's cwd.
+    The scripts/ copy of the guard's own plugin and of the project's canonical plugin under
+    the hook payload's cwd.
     """
     own = Path(__file__)
     roots = {own.absolute().parent.parent, own.resolve().parent.parent}
@@ -972,13 +974,12 @@ def _trusted_runner_paths(cwd: str | None) -> set[Path]:
             pass
     trusted: set[Path] = set()
     for root in roots:
-        for folder in RUNNER_DIRS:
-            try:
-                candidate = (root / folder / RUNNER_NAME).resolve(strict=True)
-            except (OSError, RuntimeError, ValueError):
-                continue
-            if candidate.is_file():
-                trusted.add(candidate)
+        try:
+            candidate = (root / RUNNER_DIR / RUNNER_NAME).resolve(strict=True)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if candidate.is_file():
+            trusted.add(candidate)
     return trusted
 
 

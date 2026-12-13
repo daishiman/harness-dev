@@ -88,7 +88,7 @@
 
 ### 5.2 ゴール定義
 - **目的**: 呼出元 query に対し task spec rubric の該当 rule (id / area / severity / check) と L0 継承の threshold / severity_weights を返す。
-- **背景**: caller は task spec scoring の判断基準のみを必要とし、rubric 改訂は ref-* の責務外。rule id の取り違えや severity の改変は scoring を破壊するため厳守する。
+- **背景**: caller は task spec scoring の判断基準のみを必要とし、rubric 改訂は ref-* の責務外。rule id の取り違えや severity の改変は scoring を破壊するため、この範囲を守る。
 - **達成ゴール**: query に該当する rubric rules が rubric_version + JSON path 付きで逐語引用され、rule id 逐語一致と severity 非改変の不変条件を満たし、呼出元責務外情報を含まず、概ね 50 行 / 2KB 以内で caller が scoring にそのまま使える状態。
 
 ### 5.3 完了チェックリスト (停止条件)
@@ -103,12 +103,12 @@
 - [ ] 該当ゼロ時は `matches: []` + `suggestions` を返す (exit 0)
 
 ### 5.4 実行方式
-固定手順は持たず、完了チェックリストの未充足項目を都度特定 → 解消手順を自ら立案 → 実行 → 自己評価を反復する (上限は 4.4 の 3 回)。
+完成物を完了条件と照合し、未達なら観測結果を返す。
 
 ## Layer 6: オーケストレーション層
 
 ### 6.1 上位 skill との接続
-- 呼び出し元: assign-skill-design-evaluator 等。
+- 呼び出し元: elegant-initial-draft-evaluator 等。
 - 後続 phase: caller が matches[] を取り採点ロジックに利用。
 
 ### 6.2 並列性

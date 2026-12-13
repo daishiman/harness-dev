@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "x-longpost-creator",
+  "skill": "run-x-shortpost-optimize",
+  "from_sha": "3f92ad6bab286f762180a9c8eefe75a5eb1183c55fca6fa692d99a185e8286f0",
+  "to_sha": "eb716b3f190b7fe71466fd79cd9c6e2d705f0089a98317e012500ae68aa2ad71",
+  "sections": [
+    "X短文投稿の最適化 > Runtime root contract"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T00:53:21Z"
+}

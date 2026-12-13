@@ -1,2 +1,0 @@
-cli-contract.txt
-review-approval.json

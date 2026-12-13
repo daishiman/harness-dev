@@ -119,7 +119,7 @@
       },
       "depends_on": ["C09", "C10"],
       "build_target": "plugins/notion-task-sync/skills/run-notion-task-sync/",
-      "builder": "run-skill-create",
+      "builder": "run-build-skill",
       "build_kind": "skill",
       "quality_gates": {
         "p0_lint": ["lint-skill-name", "lint-skill-description", "lint-skill-tree", "validate-frontmatter", "lint-dependency-direction", "lint-skill-dep-step7", "lint-forbidden-deps", "lint-manifest-contents"],
@@ -170,7 +170,7 @@
       },
       "depends_on": ["C09", "C10"],
       "build_target": "plugins/notion-task-sync/skills/run-notion-task-backfill/",
-      "builder": "run-skill-create",
+      "builder": "run-build-skill",
       "build_kind": "skill",
       "quality_gates": {
         "p0_lint": ["lint-skill-name", "lint-skill-description", "lint-skill-tree", "validate-frontmatter", "lint-dependency-direction", "lint-skill-dep-step7", "lint-forbidden-deps", "lint-manifest-contents"],
@@ -221,7 +221,7 @@
       },
       "depends_on": ["C09", "C01"],
       "build_target": "plugins/notion-task-sync/skills/run-notion-task-reconcile/",
-      "builder": "run-skill-create",
+      "builder": "run-build-skill",
       "build_kind": "skill",
       "quality_gates": {
         "p0_lint": ["lint-skill-name", "lint-skill-description", "lint-skill-tree", "validate-frontmatter", "lint-dependency-direction", "lint-skill-dep-step7", "lint-forbidden-deps", "lint-manifest-contents"],

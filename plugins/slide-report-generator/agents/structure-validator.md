@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Bash
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_ref: skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md
@@ -20,12 +20,12 @@ last-audited: 2026-07-05
 
 ## Purpose
 
-slide/report の構成を独立 context で仕様確定ゲート(validate-structure の V_DEFINITIONS 全件/phase-gate/spec-registry の SR-ID)にかけ合否を判定したいときに使う。このファイルは Task 起動用の薄い adapter で、7 層本文の正本は `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md` に置く。
+slide/report の構成を独立 context で仕様確定ゲート(validate-structure の V_DEFINITIONS 全件/phase-gate/spec-registry の SR-ID)にかけ合否を判定したいときに使う。このファイルは Task 起動用の薄い adapter で、7 層本文の正本は `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md` に置く。
 
 ## Inputs
 
 - Orchestrator から渡される task brief、対象ファイル、mode、phase context。
-- 必要時のみ `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md` とその prompt が明示する references/scripts/schemas を読む。
+- 必要時のみ `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md` とその prompt が明示する references/scripts/schemas を読む。
 
 ## Outputs
 
@@ -40,13 +40,13 @@ slide/report の構成を独立 context で仕様確定ゲート(validate-struct
 
 - Owner skill: `run-slide-report-generate`。Phase: `R2-structure-gate`。
 - Domain rules, checklists, constants, workflow detail, examples are not duplicated here.
-- If this adapter conflicts with `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md`, the prompt is the detailed SSOT and this pointer must be corrected.
+- If this adapter conflicts with `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md`, the prompt is the detailed SSOT and this pointer must be corrected.
 
 ## Prompt Templates
 
 (対話なし: 自動実行 agent) — owner skill から自動起動され、実行仕様の正本は下記 prompts/R*.md を参照する。
 
-Use `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md` as the executable 7-layer prompt for responsibility `R2-agent-structure-validator`. Do not load sibling agent prompts unless the owning skill workflow-manifest delegates them.
+Use `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md` as the executable 7-layer prompt for responsibility `R2-agent-structure-validator`. Do not load sibling agent prompts unless the owning skill workflow-manifest delegates them.
 
 ## Self-Evaluation
 

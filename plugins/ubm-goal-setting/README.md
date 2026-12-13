@@ -48,49 +48,32 @@ UBM（北原さん式ゴールセッティング）の**目標設定・振り返
 
 ## インストール（ローカル導入）
 
-配布契約の正本は `references/package-contract.json` の `distribution.distributable:false`。公開カタログへの掲載は行わず、以下のローカル導入を使います。インストールはコピーで、更新時のキャッシュキーは plugin.json の version です。
+配布契約の正本は `references/package-contract.json` の `distribution.distributable:false`。公開カタログ `skills` には載らないので、harness-dev をクローンして次のどちらかで導入します。Codex・Antigravity・Grok への入れ方と、更新・削除は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にあります。
 
 ### 方法 A — harness のリポジトリ内で使う（開発・レビュー向け・最短）
 
-リポジトリをクローンし、リポジトリのルートで `.claude/` のシンボリックリンクを展開します（`harness-creator` と同じプロジェクト単位の方式）。
+リポジトリのルートで `.claude/` のシンボリックリンクを展開します（`harness-creator` と同じプロジェクト単位の方式）。
 
 ```bash
-git clone https://github.com/OWNER/harness.git
-cd harness
-make sync   # plugins/ubm-goal-setting/ の skills/commands/agents を .claude/ へシンボリックリンクで展開
+git clone https://github.com/daishiman/harness-dev.git
+cd harness-dev
+make native-surfaces   # plugins/ubm-goal-setting/ の skills/commands/agents を .claude/ へシンボリックリンクで展開
 ```
 
 このリポジトリを開いた Claude Code のセッションで `/ubm-goal-setting` などがそのまま使えます。
 
-### 方法 B — vault の作業フォルダなどリポジトリ外で使う（ローカルのマーケットプレイス追加経由）
+### 方法 B — vault の作業フォルダなどリポジトリ外で使う（ローカルのマーケットプレイス経由）
 
-個人用のローカルのマーケットプレイスのカタログを作り、そこからインストールします（公開カタログには載せません）。
+クローンに入っているローカルのカタログ `harness-local` を足し、user 領域へインストールします。インストールはコピーで、更新時のキャッシュキーは plugin.json の version です。
 
 ```bash
-# 1. 個人用カタログを作る (プラグインの実体はクローン済みの harness をシンボリックリンクで参照)
-mkdir -p ~/ubm-marketplace/.claude-plugin ~/ubm-marketplace/plugins
-ln -s /path/to/harness/plugins/ubm-goal-setting ~/ubm-marketplace/plugins/ubm-goal-setting
-cat > ~/ubm-marketplace/.claude-plugin/marketplace.json <<'JSON'
-{
-  "name": "ubm-local",
-  "owner": { "name": "personal" },
-  "plugins": [
-    { "name": "ubm-goal-setting", "source": "./plugins/ubm-goal-setting" }
-  ]
-}
-JSON
-```
-
-Claude Code（CLI / デスクトップ版共通）のチャット欄で:
-
-```
-/plugin marketplace add ~/ubm-marketplace
-/plugin install ubm-goal-setting@ubm-local
+claude plugin marketplace add /absolute/path/to/harness-dev/marketplaces/local
+claude plugin install ubm-goal-setting@harness-local --scope user
 ```
 
 **完了確認**: `/plugin` の一覧に `ubm-goal-setting` が有効（`enabled`）で表示され、`/ubm-goal-setting` が補完に出れば成功です。書き込み保護フック（後述）は `hooks/hooks.json` に定義されていて、インストールと同時に有効化されます。
 
-**新機能（v0.2.0）の追加依存はありません（標準ライブラリのみ）**: YouTube 取込・相談・グラフ生成/参照の各スクリプトは Python 標準ライブラリだけで動きます（`requires-python: ">=3.9"`）。インストールに追加の `pip` パッケージや外部サービス登録は不要です。具体的な YouTube の取得元だけは運用時に後から結び付ける設計で、ビルドの時点では `fixture` の取得元で受入テストが回ります。上記の方法 A / B いずれの導入でも、これらの入口（`/ubm-youtube-ingest`・`/ubm-consult`）は同じシンボリックリンクの展開で有効化されます。
+**新機能（v0.2.0）の追加依存はありません（標準ライブラリのみ）**: YouTube 取込・相談・グラフ生成/参照の各スクリプトは Python 標準ライブラリだけで動きます（`requires-python: ">=3.9"`）。インストールに追加の `pip` パッケージや外部サービス登録は不要です。具体的な YouTube の取得元だけは運用時に後から結び付ける設計で、ビルドの時点では `fixture` の取得元で受入テストが回ります。上記の方法 A / B いずれの導入でも、これらの入口（`/ubm-youtube-ingest`・`/ubm-consult`）はほかの入口と一緒に有効になります。
 
 ---
 

@@ -54,7 +54,7 @@
 - 禁止: `--force / reset --hard` / 他 Skill 改変（参照元の `pair:` / `Skill()` にある旧名の置き換えを除く）/ 履歴改変 (`rebase -i`)
 - 入力検証拒否: prefix 規約違反 / 既存衝突 / 空白を含む name
 - 事実確認: 参照置換は 1 件ずつ Edit で確認。推測一括置換は禁止。曖昧マッチは `review_required`。
-- エスカレーション: 衝突検出 / lint 連続 NG → `git restore` でロールバック後、reason を log に残し human review。
+- エスカレーション: 衝突検出 / lint 連続 NG → 改名済みなら `git mv -- "$OUT_BASE/$NEW_NAME" "$OUT_BASE/$OLD_NAME"` で戻し、今回の改名に伴う編集だけを戻して理由を報告する。
 
 ## Layer 5: エージェント層
 
@@ -84,9 +84,9 @@
 1. 未充足項目を特定 (preflight / scan / apply / verify / changelog 観点)
 2. 解消手順を立案
 3. 1 件ずつ Edit / `git mv` / lint 等を実行
-4. チェックリストで自己評価
+4. 最終出力で完了条件を確かめ、未達と証拠を返す。
 5. 全項目充足まで反復 (上限: Layer 4 最大反復回数)
-6. 衝突 / 連続 lint NG / 上限到達時は `git restore` でロールバック → escalation。
+6. 衝突 / 連続 lint NG / 上限到達時は Layer 4 の手順でロールバックして報告。
 
 ### 5.6 ビジネスルール
 - CONST_004: 新 skill の frontmatter `aliases:` に旧名を入れ、旧名での呼び出しを猶予期間 (最低 14 日、第15条) のあいだ残す。
@@ -105,10 +105,10 @@
 
 ## Layer 6: オーケストレーション層
 
-- 実行原則: 完了チェックリストを唯一の停止条件。NG 時は `git restore` でロールバック。
+- 実行原則: 完了チェックリストを唯一の停止条件。NG 時は Layer 4 の手順でロールバックする。
 - ハンドオフ直列: `preflight → 参照リスト → 置換完了 → verify (rename-verify.json) → CHANGELOG` (workflow-manifest.json の phases の順)
 - ゴールシークループ上限: Layer 4 の最大反復回数 (5)
-- 完了判定: 全項目充足 + Layer 1 成功基準合致。未達は `git restore` + escalate。
+- 完了判定: 全項目充足 + Layer 1 成功基準合致。未達は Layer 4 の手順でロールバックして報告する。
 
 ## Layer 7: UI / 提示層
 
@@ -117,10 +117,10 @@
   - 新名は? (prefix: `run-/assign-/delegate-/wrap-/ref-`)
 - 回答例
   - `old_name: "run-foo"  /  new_name: "run-foo-v2"`
-  - `old_name: "assign-eval"  /  new_name: "assign-skill-design-evaluator"`
+  - `old_name: "assign-eval"  /  new_name: "assign-note-structure-evaluator"`
 
 ---
 
 ## 出力指示
 
-Layer 5 ゴール+完了チェックリストを唯一の停止条件とし、5.5 ループで動的に手順生成・実行・自己評価する。最終出力は `eval-log/rename-verify.json` のみ。前置き・後書き禁止。
+Layer 5 ゴール+完了チェックリストを唯一の停止条件とし、5.5 ループで動的に手順生成・実行・最終成果物を完了条件と照合する。最終出力は `eval-log/rename-verify.json` のみ。前置き・後書き禁止。

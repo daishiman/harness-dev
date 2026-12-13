@@ -1,37 +1,58 @@
 {
-  "target": {
-    "plugin": "harness-creator",
-    "skill": "run-skill-iter-improve",
-    "skill_md_sha256": "e7d2e51705d4ad32bb370816809571bb7668b54272f2fd193d7ac903d670cb71",
-    "reviewed_skill_md_sha256": "e7d2e51705d4ad32bb370816809571bb7668b54272f2fd193d7ac903d670cb71",
-    "skill_dir_digest": "694d3b7ef260dc564e7595c0f18cae7dd4aeff5fbfbdf23ac6bc57ca3a36ed22"
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "run-skill-iter-improve",
+  "skill_md_sha256": "4cb146afb3f47fa13bee335c82cbafe83b2a25f6f249be6d7137e39985420d8a",
+  "reviewed_skill_md_sha256": "4cb146afb3f47fa13bee335c82cbafe83b2a25f6f249be6d7137e39985420d8a",
+  "skill_dir_digest": "d9670f9f5201850144f9c3a752d800876d6f741d4af9ff023f6950d5871ae197"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:09:28Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "IN3",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "120 行が、この skill が実際に起こす相手に合う書き方になった。まず「agents/ に定義を持つ agent を起こさない」と言い切る。次に「判定者独立性」の 3 役を、正本の言う「agents/ に定義を持たない独立の評価役」に当て、親の会話を渡さないこと (Codex は fork_turns=\"none\")、子の完了を待つことを書いた。どちらも正本 runtime-portability.md 58〜67 行へのリンクで指す。OUT2 と INVARIANT 2 の前提 (履歴を共有しない別個体) が、4 製品のどれでも崩れない。",
+   "Claude Code の道具の名前に頼る書き方を外した。fork prompt の核は「target skill <target> を <task args> で起動し」、集計は「子の完了を待ってから結果を読む。待ち方は worker の起動の正本に従う」になった。allowed-tools の外にあった `Bash(run_in_background=true)` の polling も消えた。",
+   "edit 局面に、較正の削除をこの skill の判定軸でどう測るかを書いた。較正の正本の「当て方と測り方」3 を残 blocker で読み替え、score は INVARIANT 3 のとおり判定に使わないと明記した。評価経路にある確認を消すときは touches_evaluation_path を true にする、という規則を理由つきで足し、較正という名目で独立判定を素通りする穴を閉じた。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 「局面: edit」(296 行) は、較正の削除を「1 iter に 1 件まで」とし、効果を次の GOAL VERIFICATION の残 blocker で見て、増えたら戻すとする。ところが同じ iter には、ほかの edit も batch_per_iter_max (convergence-policy では 2) まで入れられる。較正の削除とほかの編集が同じ iter に入ると、残 blocker が増えたときに、どちらのせいかを切り分けられない。そのまま較正の削除を戻すと、原因でない変更を戻し、原因の変更を残しうる。正本の「当て方と測り方」3 の「変更は 1 つずつ入れ」は、この切り分けのためにある。直し方の案: 「較正の削除を入れる iter には、ほかの edit を入れない」と 1 文足す。",
+   "[low / omission] 「局面: 集計」(285 行) は「eval-output.json の個数がそろうか deadline に届くまで」待つとするが、deadline の値はこの skill にも convergence-policy の loop_bounds.iter_improve にも無い。deadline に届いたときに、そろわなかった obligation をどう扱うか (未解決として次へ残すのか、停止 (d) にするのか) も書かれていない。同じ行が指す正本は「子の完了を待ってから最終応答を受け取る」とする。期限で打ち切って、そろった分だけで平均を出すと、落ちた sample が集計から黙って消える。直し方の案: deadline を置かずに子の完了を待つ形にする。または loop_bounds.iter_improve に期限を足し、「期限までに出なかった obligation は未解決として intermediate.jsonl に記録し、集計の平均に入れない」と書く。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "全体の再評価 (FAIL の後の 2 回目)。読んだもの: BRIEF-fix-review.md、SKILL.md 全文 (368 行)、prev-elegance.json、skill.diff (120 行の起動の行、275 行の fork prompt、285 行の集計、296 行の edit、強調語を外した 4 か所)、refs.diff (references/goal-declaration.md の強調語と Partial の文)、runtime-portability.md 58〜67 行、harness-calibration-canon.md「当て方と測り方」、convergence-policy.json の loop_bounds.iter_improve、goal-seek-loop.schema.json の status の enum (in_progress・completed・handed_off。172 行の INCOMPLETE→handed_off と合う)。実在を確かめたもの: リンク先の runtime-portability.md と見出し「product別 plugin root 契約」、plugins/harness-creator/references/harness-calibration-canon.md と orchestrate-gate-pattern.md、repo root の scripts/feedback_contract_ssot.py、tests/test_iter_improve_contract.py (47 passed)、plan-verification-obligations.py・record-verification-evidence.py・plan-live-trials.py。較正の lint は error 0・warn 0・keep 1 (159 行の HC-08)。1 回目の指摘の判定: #1 [medium / omission] 起動の行が 3 役に当てはまらない→直った (120 行が、3 役を定義を持たない独立の評価役として正本へ結び、Codex の fork_turns と子の完了待ちを書く。「host-skill-path」「解決済み root」の句も消えた)。#2 [low / omission] 較正の削除と touches_evaluation_path→直った (296 行に理由つきの 1 文)。#3 [low / inconsistency] 正本の「当て方と測り方」3 との食い違い→直った (296 行で、この skill での読み替えを明記した。正本 122 行は「スコアとコスト」のままだが、skill の側が読み替えを宣言しているので食い違いとはしない。ただし同じ iter のほかの edit との切り分けが残る。指摘 1)。#4 [low / omission] Skill() と run_in_background の書き方→直った (275・285 行)。#5 [low / smell] HC-09 の warn 7 件→直った (warn 0)。持ち越しは無い。新しい指摘は、較正の削除の切り分け (指摘 1) と、集計の deadline (指摘 2。285 行は今回書き換えられた行で、deadline の句は前の版から残った)。指摘にしなかったもの: 180 行の「fork は Agent Team」と frontmatter の goal_seek.fork: agent-team は Claude Code の語だが、120 行が 3 役の起こし方を製品によらず決めるので、手順は詰まらない。246〜266 行の repo 相対の path は、配布注記 (104 行) がローカル開発環境に限るので問題にしない。4 条件の結論: C1 矛盾なし→PASS。C2 漏れなし→PASS (low 1 件)。C3 整合性→PASS (low 1 件)。C4 依存関係整合→PASS。4 製品の単独動作: 3 役の起こし方と完了待ちは正本で 4 製品とも決まる。この skill はローカル開発環境に限る。feedback_contract: IN1 は interrogation-log.schema.json の allOf と「独立判定と審問ログの確定」、IN2 は INVARIANT 5 と commit 局面、IN3 は proof plan 局面、OUT1 は GOAL VERIFICATION 局面と INVARIANT 8、OUT2 は 120 行と「判定者独立性」の表で満たす。BD-004 は PASS。high と medium は 0 件なので PASS。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "局面: edit"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
-  "reviewed_at": "2026-12-11T02:48:44Z",
-  "iterations": 1,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "IN3", "OUT1", "OUT2"],
-    "positive_feedback": [
-      "ループの生値を本文に書かず convergence-policy.json の loop_bounds.iter_improve を唯一の正本にし、frontmatter の max_loops=41 を「1 + 8 × max_iter」の式で導いて tests/test_iter_improve_contract.py に一致を検査させているため、上限の数値が文書間でずれる余地が無い。",
-      "frontmatter の feedback_contract.max_iterations=3 を「この skill 自身の content-review の再評価上限 (content_review_outer_reeval) で、改善 iter の上限ではない」と明記しており、5 と 3 の 2 つの上限を別ループとして読み分けられる。",
-      "「独立判定と審問ログの確定」局面で、発火条件ごとに判定させる diff と戻すものを表にし、前 iter の commit を全部戻す理由と手順を git diff と Edit だけで閉じているため、巻き戻しの手順に判断の余地が残らない。",
-      "INVARIANT の表で 2 / 3 / 6 / 7 を正本への 1 行参照に限り、再実装を禁じているため、goal-seek-paradigm.md・run-elegant-review・feedback_contract_ssot.py との依存が一方向に保たれている。"
-    ],
-    "negative_feedback": [
-      "[low / smell] 参照 path の基準が混ざっている。references/・schemas/ は skill dir 基準、agents/elegant-improvement-executor.md は plugin root 基準、tests/test_iter_improve_contract.py は repo root 基準で、どれも実在するが書き方からは基準が読み取れない。plugin root・repo root 基準のものには「repo root の」「plugin の」と添えるか、skill 相対 (../../agents/...) にそろえると迷わない。",
-      "[low / smell] 「fork」が 3 つの意味で使われている。frontmatter の goal_seek.fork: agent-team (goal-seek のコンテキスト配置)、Gotchas の「context: fork にしない」(Claude Code の skill frontmatter)、局面見出しの「fork は最大 N 並列」(Agent の fan-out) で、Gotchas だけを読むと agent-team 指定と食い違うように見える。Gotchas の項目に「goal_seek.fork とは別の key」と一言添えるとよい。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "finding_locations": {
-    "elegance:1": {"sections": ["境界 (どの改善はどの機構か)", "ゴールシークループ", "INVARIANT 5: 1 iter 少数件 (eval 帰属の境界宣言)"]},
-    "elegance:2": {"sections": ["Gotchas", "局面: unresolved eval (tier 一致、fork は最大 N 並列)"]}
-  },
-  "notes": "SKILL.md 全文 (367 行) と references/goal-declaration.md・schemas/interrogation-log.schema.json の実在、../run-elegant-review/references/convergence-policy.json の loop_bounds、tests/test_iter_improve_contract.py の max_loops 検査、goal-seek-paradigm.md の参照節、agents/elegant-improvement-executor.md の「適用層境界」、feedback-loop-deployment.md の「禁止」節、task-graph-engine の 3 script と verification 系 3 script を ls・grep で確かめた。C1 (max_loops=41 と max_iter=5、max_iterations=3 を別ループと明記)、C2 (局面カタログが配線節の chain と停止条件 (a)〜(d) を漏れなく覆う)、C3 (frontmatter に context: が無く Gotchas と一致、旧表記 isolation: fork は無い)、C4 (参照 path と節がすべて実在) に違反は無く、smell 2 件を記した。30 思考法は実施していない。"
+  "elegance:2": {
+   "sections": [
+    "局面: 集計"
+   ]
+  }
+ }
 }

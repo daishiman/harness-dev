@@ -4,7 +4,7 @@
 
 ## 正本位置 (canonical location・SSOT)
 
-`spec-state.json` の正本は **`$CLAUDE_PROJECT_DIR/system-spec/spec-state.json`** の 1 経路のみ。commands (C05/C06)・writer (`apply-spec-transition.py`)・consumer (C03/C11/C13) はこの単一の正本パスを読み書きする。取得資料の記録ファイル `fetched-references.json` も同ディレクトリ配下 **`$CLAUDE_PROJECT_DIR/system-spec/fetched-references.json`** に置く。生成物 (章 Markdown・index) も同じ `system-spec/` に集約するため、`plugin.json` の `permissions.filesystem: $CLAUDE_PROJECT_DIR/system-spec/**` が正本・生成物・記録の全てを被覆する (F4: 追加 permission 不要)。
+`spec-state.json` の正本は **`${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json`** の 1 経路のみ。commands (C05/C06)・writer (`apply-spec-transition.py`)・consumer (C03/C11/C13) はこの単一の正本パスを読み書きする。取得資料の記録ファイル `fetched-references.json` も同ディレクトリ配下 **`${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json`** に置く。生成物 (章 Markdown・index) も同じ `system-spec/` に集約するため、`plugin.json` の `permissions.filesystem: ${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/**` が正本・生成物・記録の全てを被覆する (F4: 追加 permission 不要)。
 
 - **暗黙前提の禁止**: 「cwd 直下」「repo root 直下」「配下を rglob で探索」などの位置前提を各 component が独自に持ってはならない。位置は本節の正本パスに一意固定する。
 - **判定ソースの一意性**: C11 保護 hook (`guard-confirmed-chapter-overwrite.py`) は判定ソースとしてこの正本パスのみを読む。配下 rglob フォールバックは持たない。これにより同梱 fixture (`skills/run-system-spec-compile/fixtures/spec-state.json` など、別の確定セルを含むテストデータ) を判定ソースへ誤って拾う交差汚染が構造的に発生しない。
@@ -105,6 +105,7 @@ web のみ) は `approval_log` の 1 箇所に置き、`approval_ref` で指す�
 | `design_applications` | 任意 (schema 1.1 の確定根拠は必須) | この回答へ効いた設計原則の採否 (後述)。カテゴリ単位の `state.design_applications[category]` とは別物。 |
 | `design_application_provenance` | 任意 | `set-qa-design-applications` による事後補完の記録 (`legacy_backfill`)。 |
 | `knowledge_ref_corrections` | 任意 | `fix-qa-knowledge-ref` が実在しない `knowledge_ref` (path、または同じ文書内の見出し) を差し替えた append-only 記録。 |
+| `design_application_reorders` | 任意 | `sort-qa-design-applications` が `design_applications` を C14 位相順へ並べ替えた append-only 記録 (`sorted_at`・並べ替え前後の `knowledge_ref` 列 `before`/`after`・`writer`・`reason`)。 |
 
 `basis` は「その確定が誰の判断か」を機械可読にする。`user-decision` は利用者が代替案を見た上で
 明示選択したもの、`observed-fact` はコード・設定・公式ドキュメントで検証できる観測事実、
@@ -304,7 +305,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-elicit/scr
 ```
 
 ```bash
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-elicit/scripts/apply-spec-transition.py" set-decision --state spec-state.json --decision decision.json --repo-root "$CLAUDE_PROJECT_DIR"
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-elicit/scripts/apply-spec-transition.py" set-decision --state spec-state.json --decision decision.json --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}"
 ```
 
 `--repo-root` は `knowledge_refs` の解決の基準で、既定は cwd。`knowledge_refs` を持たない決定では使わない。
@@ -428,4 +429,4 @@ writer は上記形状を検証して qa entry に保存する。schema 1.1 の 
 
 - loop 中: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-coverage-matrix.py" --matrix spec-state.json` (exit0)。
 - 最終: 同コマンド `--require-complete` (未収集0 必須, exit0)。上位概念 anchor まで要求する場合は `--require-foundation` を併用する (schema 1.1 は `effective_source_refs`、exact 1.0 は canonical `qa-foundation-u1`〜`u9` を検査)。
-- schema 1.1 の state: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-design-knowledge-refs.py" --matrix spec-state.json --repo-root "$CLAUDE_PROJECT_DIR"` (exit0) で qa 単位 `design_applications[].knowledge_ref` の参照先実在を検査する。`decisions[].knowledge_refs` を持つ決定があれば、同じゲートが実在・重複・C14 位相順も検査する (schema を問わない)。
+- schema 1.1 の state: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-design-knowledge-refs.py" --matrix spec-state.json --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}"` (exit0) で qa 単位 `design_applications[].knowledge_ref` の参照先実在を検査する。`decisions[].knowledge_refs` を持つ決定があれば、同じゲートが実在・重複・C14 位相順も検査する (schema を問わない)。

@@ -12,7 +12,7 @@
 
 ## 鉄則 (両方残し禁止)
 
-重複・冗長・似た情報を見つけたら、**正本 1 つ + 残りは薄い参照 (redirect)** へ一本化する。「念のため両方残す」は禁止 — 二重定義は片方更新で必ず矛盾し、どちらが正かの判断コストを後続に永久に転嫁する。**新規追加でも keep-both でもなく、上書き更新**で潰す。
+重複・冗長・似た情報を見つけたら、**正本 1 つ + 残りは薄い参照 (redirect)** へ一本化する。「念のため両方残す」は禁止 — 二重定義は片方更新で矛盾が生じ、どちらが正かの判断コストを後続に永久に転嫁する。**新規追加でも keep-both でもなく、上書き更新**で潰す。
 
 ## 3 フェーズ手順 (elegant-review Phase 1→2→3 に接続)
 
@@ -23,7 +23,7 @@
   │                          │                          │
   ▼                          ▼                          ▼
 lint-ssot-duplication.py  「どちらが正本か」判断      keep-both 禁止・
-+ 30 思考法 (read-only)    (型互換性・被参照数)        DUP-SCHEMA-ID=0 確認
++ 共有責務の読取    (型互換性・被参照数)        DUP-SCHEMA-ID=0 確認
 ```
 
 ### Phase 1: 全プラグイン重複解析 (read-only, 編集前)
@@ -39,7 +39,7 @@ python3 plugins/harness-creator/skills/run-build-skill/scripts/lint-ssot-duplica
 | `DUP-REQUIRED-SET` | WARN | 同一 required(≥4) 集合 — 同一成果物の二重定義疑い |
 | `DUP-PASSAGE` | WARN | 6 行窓の本文がファイル間で一致 — 参照化すべき再掲 (`templates/` は伝搬例外で除外) |
 
-機械検出に加え、`run-elegant-review` の 30 思考法 Phase 2 (3 SubAgent 並列) で「似て非なる/統合すべき/分離すべき」の意味判断を補う。
+機械検出に加え、[監査](../skills/run-build-skill/SKILL.md#監査) で「似て非なる/統合すべき/分離すべき」の意味判断を補う。
 
 ### Phase 2: 正本決定と変更対象特定
 
@@ -58,7 +58,7 @@ python3 plugins/harness-creator/skills/run-build-skill/scripts/lint-ssot-duplica
 
 ## コンテキスト配置 (必要性で選ぶ)
 
-解析・改善ループは既定で親の context (inline) で回す。周回ごとの試行錯誤が重く親の判断を汚す場合 (`needs_independent_context: true`) だけ **SubAgent (`Agent`) に fork** し、互いに独立な対象を並べて回す場合だけ **Agent Team** にする。fork したときは、親へ最終成果物と要約だけを返す。判断基準の正本は `run-build-skill/references/goal-seek-paradigm.md` の「frontmatter `goal_seek:`」の項。
+解析・改善ループは既定で親の context (inline) で回す。周回ごとの試行錯誤が重く親の判断を汚す場合 (`needs_independent_context: true`) だけ **SubAgent (`Agent`) に fork** し、互いに独立な対象を並べて回す場合だけ **Agent Team** にする。fork したときは、親へ最終成果物と要約だけを返す。判断基準の正本は `run-skill-feedback/references/goal-seek-paradigm.md` の「frontmatter `goal_seek:`」の項。
 
 ## proposer ≠ approver
 
@@ -67,7 +67,7 @@ python3 plugins/harness-creator/skills/run-build-skill/scripts/lint-ssot-duplica
 ## 適用先
 
 - `run-build-skill` Step 4 lint (生成時に対象 plugin を `--plugin-dir` 解析)
-- `run-elegant-review` Phase 1/2 (重複・冗長・正本曖昧を最優先 finding 化)
+- `run-build-skill audit` で、重複や参照先の差を出典に照らして調べる
 - harness-creator 自己改善 (本手順で自身の plugin を周期解析)
 - CI 継続強制: `governance-check.yml` が `lint-ssot-duplication.py --plugin-dir plugins/harness-creator --strict` を blocking 実行 (build Step4 は早期警告、CI が最終強制)
 
@@ -81,6 +81,6 @@ python3 plugins/harness-creator/skills/run-build-skill/scripts/lint-ssot-duplica
 ## 関連
 
 - `run-build-skill/scripts/lint-ssot-duplication.py` — 機械検出正本
-- `run-build-skill/references/goal-seek-paradigm.md` — コンテキスト配置 (既定 inline・fork の条件)
+- `run-skill-feedback/references/goal-seek-paradigm.md` — コンテキスト配置 (既定 inline・fork の条件)
 - `orchestrate-gate-pattern.md` — Gate B (elegance lint) との責務直交
 - 25 章 §runbook Step 4 / 5.5 / 27 章 §3.1 eval-log 規約

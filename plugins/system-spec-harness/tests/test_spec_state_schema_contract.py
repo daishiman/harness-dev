@@ -118,6 +118,12 @@ MALFORMED_QA_FIELDS = [
         "knowledge_ref_corrections",
         [{"old_ref": "a", "new_ref": "b", "applied_to": 1, "writer": "hand-edit", "reason": "r"}],
     ),
+    # 並べ替えの記録も writer を const で縛る。手で並べ替えた痕跡を正規の記録に見せない。
+    (
+        "design_application_reorders",
+        [{"sorted_at": "2026-01-01T00:00:00Z", "before": ["a", "b"], "after": ["b", "a"],
+          "writer": "hand-edit", "reason": "r"}],
+    ),
     # 根拠の性質は 3 種のみ (validate-coverage-matrix --require-basis と同じ語彙)。
     ("basis", "gut-feeling"),
     # 訂正は何をいつ直したかが無いと append-only の履歴にならない。
@@ -154,6 +160,32 @@ def test_qa_provenance_valid_shapes_are_accepted() -> None:
         state = copy.deepcopy(base)
         state["qa_log"][0]["source"] = source
         validator().validate(state)
+
+
+def test_sort_qa_design_applications_output_satisfies_schema() -> None:
+    """sort-qa-design-applications は qa entry に並べ替えの記録を足す。qaEntry は
+    additionalProperties: false なので、schema が記録の key を知らないと、並べ替えた途端に
+    state 全体が schema 違反になる。writer の実出力で確かめる。"""
+    mod = _writer()
+    order = mod._KNOWLEDGE_REFS.knowledge_topo_files()
+    card_dir = "plugins/system-spec-harness/skills/ref-system-design-knowledge/references"
+
+    def app(file_name: str, principle: str) -> dict:
+        return {
+            "knowledge_ref": f"{card_dir}/{file_name}#中核概念",
+            "principle": principle,
+            "applicability": "applied",
+            "rationale": f"{principle} を章固有の理由で採る",
+            "tradeoffs": [f"{principle} の代償"],
+        }
+
+    state = base_state()
+    qa = state["qa_log"][0]
+    qa["design_applications"] = [app(order[-1], "z"), app(order[0], "a")]
+    validator().validate(state)
+    assert mod.sort_qa_design_applications(state, qa["id"], "2026-01-01T00:00:00Z", ROOT) is True
+    assert "design_application_reorders" in qa
+    validator().validate(state)
 
 
 def test_qa_correction_and_supersession_shapes_are_accepted() -> None:

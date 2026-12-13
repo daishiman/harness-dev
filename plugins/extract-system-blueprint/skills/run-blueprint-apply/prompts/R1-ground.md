@@ -32,7 +32,7 @@
 
 ### 2.2 ドメインルール
 - draft_hash の出所は、C01 (`doc-emit.py`) が emit 時に `blueprint_dir` へ書く `sink-status.json` の `draft_hash` である。draft_hash は blueprint を含む draft 全体から計算されるので、`blueprint.json` の中には無い (C02 も同じ値に verdict を束縛する)。
-- verdict receipt は `--verdict-dir` (既定 `.esb-verdict`) 配下の `<draft_hash>.verdict.json` を解決する。receipt の `draft_hash` と `sink-status.json` の `draft_hash` が一致し、`verdict=PASS` のときだけ受理する。`sink-status.json` が無い・JSON として読めない・`draft_hash` を持たないときも受理しない。
+- verdict receipt は `--verdict-dir` (既定 `${ESB_VERDICT_DIR:-.esb-verdict}`) 配下の `<draft_hash>.verdict.json` を解決する。receipt の `draft_hash` と `sink-status.json` の `draft_hash` が一致し、`verdict=PASS` のときだけ受理する。`sink-status.json` が無い・JSON として読めない・`draft_hash` を持たないときも受理しない。
 - 自社コンテキストは **技術スタック / リソース制約 / 既存資産 / 対象ユーザー** の 4 面へ構造化し、各面へ後段推奨が参照する own_context_ref キーを付与する。文書パスは Read、自然文はそのまま構造化する。
 
 ### 2.3 入力契約
@@ -40,7 +40,7 @@
 |---|---|---|---|
 | blueprint_dir | path | yes | C02 PASS 済 blueprint 一式のディレクトリ (`blueprint.json` を正本、draft_hash は `sink-status.json`) |
 | own_context | path\|text | yes | 自社コンテキストの文書パスまたは自然文 |
-| verdict_dir | path | no | verdict receipt 探索先。既定 `.esb-verdict` |
+| verdict_dir | path | no | verdict receipt 探索先。既定 `${ESB_VERDICT_DIR:-.esb-verdict}` |
 
 ### 2.4 出力契約
 - 受理判定 (accepted/rejected + reason) + `sink-status.json` の draft_hash + 4 面へ構造化した自社コンテキスト (own_context_ref キー付き)。
@@ -117,4 +117,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-`blueprint_dir/blueprint.json` を Read して anchor 集合を、`blueprint_dir/sink-status.json` を Read して draft_hash を把握し、`--verdict-dir` (既定 `.esb-verdict`) の `<draft_hash>.verdict.json` を解決して `verdict=PASS` かつ receipt の draft_hash 一致を確認する。sink-status.json や receipt の不在/FAIL/hash 不一致は受理拒否し理由を提示して停止する (R2/R3 を起動しない)。受理できたら own_context (文書パスは Read、自然文はそのまま) を技術スタック/リソース制約/既存資産/対象ユーザーの 4 面へ構造化し、各面へ own_context_ref キーを付与する。対象 origin へアクセスせず blueprint 本体を書き換えない。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は受理判定・draft_hash・4 面サマリのみ、前置き禁止。
+`blueprint_dir/blueprint.json` を Read して anchor 集合を、`blueprint_dir/sink-status.json` を Read して draft_hash を把握し、`--verdict-dir` (既定 `${ESB_VERDICT_DIR:-.esb-verdict}`) の `<draft_hash>.verdict.json` を開き、`verdict=PASS` かつ receipt の draft_hash 一致を確認する。sink-status.json や receipt の不在/FAIL/hash 不一致は受理拒否し理由を提示して停止する (R2/R3 を起動しない)。受理できたら own_context (文書パスは Read、自然文はそのまま) を技術スタック/リソース制約/既存資産/対象ユーザーの 4 面へ構造化し、各面へ own_context_ref キーを付与する。対象 origin へアクセスせず blueprint 本体を書き換えない。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は受理判定・draft_hash・4 面サマリのみ、前置き禁止。

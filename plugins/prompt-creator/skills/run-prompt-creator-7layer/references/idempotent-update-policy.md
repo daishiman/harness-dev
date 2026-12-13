@@ -62,8 +62,7 @@
   - 中継は `shared_state`（要約 200 字以内）に限定し、中間探索ログを親へ流さない。
   - 分離先は役割（担当 SubAgent）単位に分け、各役割の入力・責務・出力・編集範囲・依存関係を明示する。同じ判断責務を複数の役割へ重複させない。
 
-elegant-review の Phase 1 リセット（context fork 強制）/ Phase 2 並列分析（独立 SubAgent）/
-`shared_state.md` 200 字制限と同型。整合させること。
+設計の完了検査は ハーネス較正の正本（リポジトリの `plugins/harness-creator/references/harness-calibration-canon.md#製品別の設定と配置`） の製品別の表に従う。
 
 ## 6. 完了チェックリスト（このポリシーの達成条件）
 

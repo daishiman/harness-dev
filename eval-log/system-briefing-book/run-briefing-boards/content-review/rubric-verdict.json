@@ -2,22 +2,23 @@
   "target": {
     "plugin": "system-briefing-book",
     "skill": "run-briefing-boards",
-    "skill_md_sha256": "ff77a5d00fd18f0936d5d49fb4348f167687d4c3f4a9cb8e6f3b98bfe8694d2a",
-    "reviewed_skill_md_sha256": "b14a616fe182998875a5e56d262131abd027530060b38c58bbc2de70083b908c"
+    "skill_md_sha256": "8cee6491f166c0431982ba05d0d46b1772cad5dd6577545ad0d6b8f8888a4b0b",
+    "reviewed_skill_md_sha256": "8cee6491f166c0431982ba05d0d46b1772cad5dd6577545ad0d6b8f8888a4b0b",
+    "skill_dir_digest": "dd5ee1b298c1c379f181b1741e128b9005928fe1f3f21ca98eee04901e4efcf5"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
-  "reviewer": "handout_package_review / assign-skill-design-evaluator（incremental combined semantic reviewのrubric互換投影、30思考法は未実施）",
-  "reviewed_at": "2026-11-01T21:41:45.410085Z",
-  "iterations": 1,
-  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 2,
-    "inconsistency": 1,
+    "omission": 0,
+    "inconsistency": 0,
     "dependency_break": 0,
-    "smell": 4
+    "smell": 2
   },
+  "reviewer": "assign-skill-design-evaluator",
+  "reviewed_at": "2026-12-12T01:19:30Z",
+  "iterations": 1,
+  "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -28,39 +29,18 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "C1/C2: ボード作成側が番号を文字で添え、番号の無いカード等にはdata-goを付ける。renderがリンク座標を測り、bookが行き先を決める分離はpage-patterns.mdと実装の責務に一致する。",
-      "C3/C4: data-goの値は画面等の番号か2桁のボード番号に閉じ、LINK-TARGETのwarnと修正先がquality-rules.mdにある。押せる番号を足しても、pages・HTML・PNGだけを書く既存境界とrenderのwarn時停止は変えない。",
-      "BD-004の意味確認: ページ構成の作成はpages節、PNG化・検査・目視はboards節の3・4に対応する。"
+      "Runtime root contract が 4 製品 (Claude Code・Codex・Antigravity・Grok) と 3 種の manifest を名指しし、execution-contract.md の 1 節の表 (:21-23) と runtime-portability.md の「product別 plugin root 契約」に合う。本文の bash はどれも `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` で呼ぶので、Codex・Antigravity・Grok のどれか1 つだけを使う場合でも、root の決め方で手順が詰まらない (audit-capability-parity.py の違反も 0 件)。",
+      "Purpose & Output Contract の表が、モードごとに書くものと通す検査を 1 行で決める (:92-95)。文書の足りない所は書かずに呼び出し元へ返し (:98・:115・:136)、受け手の run-briefing の工程4・5 にその返事を受ける手順がある (run-briefing/SKILL.md:161・:167・:168)。書く範囲が workflow.md の「出力フォルダ」と 1 つにそろっている。",
+      "3 の検査が、render は warn だけでも exit 1 になること (:158)、notices は exit に効かないこと (:159)、3 回直しても残れば止まること (:161) を分けて書き、run-briefing/SKILL.md:166 の受け方と合う。IN3 の「render-board-png.mjs が error 0 で exit0」とも食い違わない。"
     ],
     "negative_feedback": [
-      "[medium / 漏れ。前回の medium の持ち越し・未解決。直す場所は run-briefing] :190 が呼び出し元へ返す「案件の色が要る」を受ける手順が run-briefing に無い。このスキルの本文は正しい。今回 run-briefing-book/SKILL.md:114 が TOKENS-MISSING・TOKENS-INVALID の担当をこのスキルにしたが、このスキルの手順に init は無い (init には --materials と --title が要る)。そのため、返す先の無い返事が 1 つ増えた。詳しい根拠と直し方は run-briefing と run-briefing-book の判定に書いた。",
-      "[low / 食い違い。今回の差分] design-contract.md:32 は、描画とまとめが止まるときのコードを TOKENS-MISSING と TOKENS-INVALID とする。しかし render は、tokens.css が無いときもメッセージを作り (render-board-png.mjs:736-738)、TOKENS-INVALID のコードで出す (:750・:752)。book は無いときに TOKENS-MISSING を出す (build-briefing-book.mjs:599)。このため、render の結果をコードだけで読むと、ファイルが無いのに「不正」と読める。メッセージには「tokens.css がありません」と出るので、直し方は分かる。よって low。直し方: render でも、無いときは TOKENS-MISSING を出す。または design-contract.md:32 を「描画は無いときも TOKENS-INVALID、まとめは TOKENS-MISSING か TOKENS-INVALID」とする。",
-      "[low / 書き方。前々回から持ち越し・未解決] Post-choice の節 (:86-88) の、主語の無い「独立レビューとその指摘に基づく改善を行う」。",
-      "[low / 漏れ。前々回から持ち越し・未解決] :179 で最後に通す `--stage all` の exit 1 と warn をどうするかが書かれていない。",
-      "[low / 書き方。前々回から持ち越し・未解決] :113 の「4〜7章の…詳細は転記しない」が、:160 (data-map の区分は仕様書 4 章と素材を読んで決める) と page-patterns.md の mechanism の節と、文だけ読むと食い違って見える。",
-      "[今回確認した既存規範所見 / low / FM-005 / frontmatter.description] description first phrase '仕様書からページ構成を決めて画面ボードを型どおりに組みたいとき、組んだボードを' is not a verb。今回差分による新規退行ではなく、規範採点の減点として保持する。",
-      "[今回確認した既存規範所見 / medium / PD-002 / progressive-disclosure] body head 30 lines lack a Key Rule / 禁則 (MUST / NEVER / 禁止 / 必ず / '## 守ること')。今回差分による新規退行ではなく、規範採点の減点として保持する。"
+      "[low] FM-005: description first phrase '仕様書からページ構成を決めて画面ボードを型どおりに組みたいとき、組んだボードを' is not a verb (frontmatter.description)",
+      "[medium] PD-002: body head 30 lines lack a Key Rule / 禁則 (MUST / NEVER / 禁止 / 必ず / '## 守ること') (progressive-disclosure)"
     ],
     "iteration": 1,
-    "iteration_limit": 1,
+    "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "静的design claimのみPASS。criteria_evaluatedは各基準の設計上の受け渡し・検証責務を評価したという意味であり、実行成功を意味しない。OUT/live-trialのbehavioral claimは未確認のまま保持する。\n{\n  \"profile\": \"incremental\",\n  \"mode\": \"combined semantic review\",\n  \"design_claim_only\": true,\n  \"review_start_head\": \"92836578285ca0dfdb65e3c2b9611c03b54e9d72\",\n  \"source_base\": \"8c1eb6c8\",\n  \"main_base\": \"76abc53d\",\n  \"skill_sha256_before\": \"b14a616fe182998875a5e56d262131abd027530060b38c58bbc2de70083b908c\",\n  \"score\": 87,\n  \"threshold\": 80,\n  \"high_count\": 0,\n  \"rubric_id\": \"skill-design\",\n  \"rubric_version\": \"1.6.0\",\n  \"rubric_hash\": \"sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9\",\n  \"composition_hash\": \"sha256:e78cc9f12b2300e991d0a6e4a1d61c2c47830128d922207fcb34016595b44cc0\",\n  \"rubric_refs\": [\n    {\n      \"path\": \"plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json\",\n      \"sha256\": \"22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9\"\n    },\n    {\n      \"path\": \"plugins/harness-creator/skills/assign-skill-design-evaluator/references/rubric.json\",\n      \"sha256\": \"708bc34d97b7025fbd25a2d16e566a5b4896f36c36408d6db2d1148394cf480e\"\n    }\n  ],\n  \"scoring_basis\": \"初期100、rubric違反high=-20/medium=-10/low=-3。機械スコアにBD-004の独立意味判定PASSを加えた。過去の一般改善所見は保持し、今回差分で未再評価のものを新たなrubric rule違反として重複減点しない。\",\n  \"BD-004\": \"LLM意味判定PASS。descriptionの各トリガーと本文手順の対応を上記positive_feedbackで記録。\",\n  \"C1_C4\": \"C1矛盾/C2漏れ/C3規約/C4依存関係を今回差分と責務境界で照合。新規high/medium/low指摘0。\",\n  \"criteria_design_assessment\": {\n    \"IN1\": \"設計照合済み。pages検証の呼出し、番号・型・screensの契約を確認。今回stage pagesは未実行。\",\n    \"IN2\": \"設計照合済み。HTMLと注記、番号リンクの入力制約を確認。今回ボード生成は未実行。\",\n    \"IN3\": \"設計照合済み。renderのerror/warn停止、links記録とPNG受領書を読んだ。今回PNG描画・鮮度確認は未実行。\",\n    \"OUT1\": \"設計照合のみ。PNGを開く目視工程と独立評価者の責務を確認。実PNGの見た目・シンプルさ評価は未実施。\",\n    \"OUT2\": \"設計照合のみ。共通Node/ブラウザ経路とOS別契約を読んだ。Mac/Windows両方の実機PNG生成は未実施。\"\n  },\n  \"executed_checks\": [\n    \"L0/L2合成rubric採点（journalは登録L1も実注入）\",\n    \"frontmatterの参照パスと本文Markdownリンクの実在確認：欠落0\",\n    \"評価前後の実SKILL SHA照合\"\n  ],\n  \"not_executed\": [\n    \"30思考法\",\n    \"対象スキルの実行・live-trial\",\n    \"今回レビューによる対象機能のpytest\",\n    \"PNGやHTMLの実画素・ブラウザ操作・Windows実機・利用者受入\",\n    \"独立P0 lint群の全再実行\"\n  ],\n  \"source_context\": \"SKILL.md、workflow-manifest.json、workflow.md、execution-contract.md、design-contract.md、page-patterns.mdとquality-rules.mdの差分、render-board-png.mjsのLINKS_JS/processBoard/buildReport、book側の行き先解決。\",\n  \"prior_findings_policy\": \"既存negative_feedbackは両投影の和集合を逐語で保持した。既存所見に含まれる過去のテスト通過記述は過去評価者の記録であり、今回の実行証拠ではない。今回のPASSは差分の静的設計判定のみ。\",\n  \"writes_scope\": \"対象のcontent-review/{elegance,rubric}-verdict.jsonのみ。score.jsonl/receipt/queueやsourceは編集しない（親の明示的所有範囲に従う）。\",\n  \"prior_findings_reconciliation\": \"既存のrender TOKENSコード不一致lowは現在のrenderがTOKENS-MISSING/TOKENS-INVALIDを区別しており解消済み。既存mediumの「bookがboardsへ渡す」という説明も現在はrun-briefing宛てへ更新済み。呼出元の配色返答受け取り不足・その他既存lowは残る。元の文章は履歴として削除しない。\"\n}",
-  "sha_rebinds": [
-    {
-      "from_sha": "b14a616fe182998875a5e56d262131abd027530060b38c58bbc2de70083b908c",
-      "to_sha": "6e0a089731ae8d3fe7c7ce19c48af3aed741e3f497cdcd1d6bcc70fb5cf59290",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:50Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "6e0a089731ae8d3fe7c7ce19c48af3aed741e3f497cdcd1d6bcc70fb5cf59290",
-      "to_sha": "ff77a5d00fd18f0936d5d49fb4348f167687d4c3f4a9cb8e6f3b98bfe8694d2a",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:59Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 87/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。"
 }

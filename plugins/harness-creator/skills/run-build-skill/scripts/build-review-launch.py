@@ -47,7 +47,7 @@ LAUNCH_LEASE_SECONDS = 300
 PRE_DIAGNOSTIC_LEVELS = {"diagnose"}
 INTENT_ANCHOR_MAX_CHARS = 8000
 SKILL_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_BUDGET_POLICY_PATH = SKILL_ROOT.parent / "run-elegant-review" / "references" / "convergence-policy.json"
+DEFAULT_BUDGET_POLICY_PATH = SKILL_ROOT.parent.parent / "skills" / "run-build-skill" / "references" / "convergence-policy.json"
 BUDGET_SCRIPT_PATH = SKILL_ROOT / "scripts" / "validate-run-model-budget.py"
 PRESENTATION_RECEIPT_KEYS = {
     "schema_version", "event_id", "event_type", "source", "run_id", "subject",
@@ -102,8 +102,7 @@ def _validate_binding(value: Any) -> dict:
     binding = _require_dict(value, "contract_binding")
     required = {
         "target_manifest_sha256",
-        "method_catalog_sha256",
-        "method_catalog_version",
+        "completion_contract_sha256",
         "prompt_sha256",
         "review_schema_sha256",
         "review_schema_version",
@@ -112,15 +111,13 @@ def _validate_binding(value: Any) -> dict:
         raise LaunchError("contract_binding has an invalid key set")
     for field in (
         "target_manifest_sha256",
-        "method_catalog_sha256",
+        "completion_contract_sha256",
         "prompt_sha256",
         "review_schema_sha256",
     ):
         _require_sha(binding[field], f"contract_binding.{field}")
-    if not str(binding["method_catalog_version"]).strip():
-        raise LaunchError("method catalog version is required")
-    if binding["review_schema_version"] != 1:
-        raise LaunchError("review schema version must be 1")
+    if binding["review_schema_version"] != 2:
+        raise LaunchError("review schema version must be 2")
     return binding
 
 
@@ -281,21 +278,10 @@ def _validate_gate_plan(gate_plan: Any) -> tuple[dict, dict]:
         "target_edits_allowed"
     ) is not False:
         raise LaunchError("initial review must remain read-only diagnostic work")
-    if initial.get("thought_reset_required") is not True:
-        raise LaunchError("initial review must require a fresh-context thought reset")
     claim_id = str(initial.get("claim_id", ""))
     if not CLAIM_RE.fullmatch(claim_id) or initial.get("claimed_run_id") != gate["run_id"]:
         raise LaunchError("initial review durable claim is invalid")
 
-    methods = initial.get("required_method_ids")
-    if (
-        initial.get("required_method_count") != 30
-        or not isinstance(methods, list)
-        or len(methods) != 30
-        or len(set(methods)) != 30
-        or any(not isinstance(item, str) or not item for item in methods)
-    ):
-        raise LaunchError("initial review requires 30 unique method IDs")
     if initial.get("prompt_ref") != PROMPT_REF or initial.get("schema_ref") != SCHEMA_REF:
         raise LaunchError("initial review prompt/schema refs are not canonical")
     manifest = _validate_manifest(initial.get("target_manifest"))
@@ -337,7 +323,6 @@ def _prepare_launch_request(gate_plan: dict, *, runtime: str) -> tuple[dict, dic
         "output_schema_ref": SCHEMA_REF,
         "contract_binding": initial["contract_binding"],
         "target_manifest": initial["target_manifest"],
-        "required_method_ids": initial["required_method_ids"],
         "pre_diagnostic_authorization": pre_diagnostic,
         "context_policy": {
             "context_count": 1,
@@ -348,11 +333,6 @@ def _prepare_launch_request(gate_plan: dict, *, runtime: str) -> tuple[dict, dic
             "mode": "read-only",
             "allowed_tools": ["Read", "Glob", "Grep"],
             "forbidden_capabilities": ["write", "edit", "shell", "agent-spawn"],
-        },
-        "thought_reset": {
-            "required": True,
-            "physical_deletion_allowed": False,
-            "fresh_target_read_required": True,
         },
     }
     if "intent_anchor" in initial:

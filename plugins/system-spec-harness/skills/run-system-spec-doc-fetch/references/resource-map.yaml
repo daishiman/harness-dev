@@ -4,9 +4,9 @@
 resources:
   - file: ../prompts/R1-identify.md
     topic: spec-state.json から取得対象 (target_id) を特定する R1 責務
-    read_when: 取得対象一覧を組み立てるとき (最初に読む)
+    read_when: 取得対象や知識候補を特定するとき
   - file: ../prompts/R2-fetch.md
-    topic: WebSearch/WebFetch で公式ドキュメントを引く R2 責務
+    topic: 公式ドキュメントを取得する R2 責務
     read_when: 公式 host を特定し本文を取得するとき
   - file: ../prompts/R3-record.md
     topic: fetched-references.json へ正規化記録する R3 責務

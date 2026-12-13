@@ -1,6 +1,6 @@
 {
   "name": "skill-governance-lint",
-  "version": "0.1.30",
+  "version": "0.1.40",
   "dependencies": [
     "skill-governance-adapters"
   ],

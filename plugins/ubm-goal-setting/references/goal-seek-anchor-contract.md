@@ -12,7 +12,7 @@
 
 ## 完了前の検証
 
-親は host から解決した絶対 `project_root` を起点に、各 SKILL frontmatter の progress / intermediate を展開する。consult の session_id などのプレースホルダーも確定値で展開し、絶対 `progress_path` / `intermediate_path` を渡す。plugin_root は「実行時のルートの決め方」で解決する。
+親は `agent-root-contract.md` の `project_root` を起点に、各 SKILL frontmatter の progress / intermediate を展開する。consult の session_id などのプレースホルダーも確定値で展開し、絶対 `progress_path` / `intermediate_path` を渡す。plugin_root は「実行時のルートの決め方」で解決する。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \

@@ -32,13 +32,13 @@
 ### 1.2 倫理ガード
 
 - proposer ≠ approver（23章）: 本 prompt は判定者、改善実行は別 skill
-- force_pass 禁止（fail 件数 > fail_count_max は必ず FAIL）
+- force_pass 禁止（fail 件数 > fail_count_max はFAIL）
 
 ## Layer 2: ドメイン層 (本質ロジック)
 
 ### 2.1 責務 (Single Responsibility)
 
-- 担当: run_report の `verdict` と `pkg_checks` を写し、skip の扱い (PKG-001 の例外) だけを判断して PASS/FAIL を返す
+- 担当: run_report の `verdict` と `pkg_checks` を写し、未検査の扱い（PKG-001 の例外を含む）を判断して PASS/FAIL を返す
 - 非担当: PKG check 実行（R1 orchestrate）、件数の集計（`aggregate-pkg-findings.py`）、改善実行、governance 起票
 
 ### 2.2 ドメインルール
@@ -83,8 +83,8 @@ next_action: |
 |---|---|---|
 | manifest | `workflow-manifest.json` | `completion_signals.phase_{0,1,2}` を一次情報として読込 |
 | catalog | `../ref-pkg-contract/references/pkg-id-catalog.yaml` | PKG ID メタ参照（phase 対応確認） |
-| chap27 | `doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md` §4.1 | governance escalation 経路 |
-| chap34 | `doc/ClaudeCodeスキルの設計書/34-plugin-governance-roadmap.md` Phase 0/1/2 | phase 定義の正本 |
+| chap27 | `installers/doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md` §4.1 | governance escalation 経路 |
+| chap34 | `installers/doc/ClaudeCodeスキルの設計書/34-plugin-governance-roadmap.md` Phase 0/1/2 | phase 定義の正本 |
 
 ### 3.2 外部ツール / API
 
@@ -111,7 +111,7 @@ next_action: |
 
 ### 4.4 反復上限
 
-- §5.3 の自己評価の反復は最大 3 回。3 回で満たせないときは、満たせない項目を出力の末尾に書き、exit code は §4.1 に従って返す。
+同じ run_report の判定は 1 回で終え、未検査の根拠は `exemptions[]`、FAIL 時の対応は `next_action` に記す。
 
 ## Layer 5: エージェント層 (実行主体定義)
 
@@ -144,7 +144,7 @@ next_action: |
   1. §5.3 の未充足項目を特定する
   2. 未充足を解消する手順を立案（入力 schema 検証 / manifest の fail_count_max 確認 / run_report.verdict の転記 / PKG-001 例外抽出 / next_action 生成 等から必要なものを選択）
   3. 立案手順を実行し §2.4 YAML 構造体を更新
-  4. §5.3 で自己評価し全項目充足まで反復（上限は §4.4 の 3 回）
+  4. §4.4 に従って判定を締め、§2.4 のキーで返す。
 - 逸脱時: required_pkg 欠落 / structural error は §4.1 に従い exit 2 / 3 で停止
 
 ## Layer 6: オーケストレーション層
@@ -152,7 +152,7 @@ next_action: |
 ### 6.1 上位 skill との接続
 
 - 呼び出し元: `run-plugin-package-check/R1 orchestrate` (verdict 出力の直前判定)、CI/CD pipeline
-- 後続 phase: PASS なら次 phase Step、FAIL なら呼出元が改善経路（governance / skill-create 戻り）を選択
+- 後続 phase: PASS なら次 phase Step、FAIL なら呼出元が改善経路（governance または run-build-skill の改善）を選択
 
 ### 6.2 並列性
 

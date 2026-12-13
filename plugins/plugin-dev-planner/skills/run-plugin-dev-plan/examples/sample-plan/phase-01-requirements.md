@@ -23,7 +23,7 @@ applicability:
 
 ## 前提条件
 - プラグイン構想 1 件 (自然文 + 任意でコンポーネント希望) が入力として与えられている。
-- 汎用の `run-goal-elicit` (harness-creator) が利用可能で、purpose/background/goal/checklist を `goal-spec.schema.json` で抽出できる (再実装しない)。
+- 汎用の `goal-spec の作成` (harness-creator) が利用可能で、purpose/background/goal/checklist を `goal-spec.schema.json` で抽出できる (再実装しない)。
 - このフェーズは特定 component へ紐づかない (責務は goal-spec 確定・target_plugin_slug 固定)。
 
 ## ドメイン知識
@@ -38,7 +38,7 @@ applicability:
 
 ## スコープ外
 - component 分解・DB スキーマ設計 (P02 へ委譲)。
-- ヒアリング機構の再実装 (`run-goal-elicit` を引用するのみ・再発明しない)。
+- ヒアリング機構の再実装 (`goal-spec の作成` を引用するのみ・再発明しない)。
 - 実装・build (P05 と後段 builder の責務)。
 
 ## 完了チェックリスト

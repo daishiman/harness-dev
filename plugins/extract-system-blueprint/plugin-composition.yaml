@@ -7,7 +7,7 @@
 name: extract-system-blueprint
 description: 参考システムの公開 URL を認可・低負荷 budget 内で調査し、静的 HTTP(WebFetch/stdlib 静的 DOM 観測)と browser-render(MCP 非依存のローカル headless Chrome via Bash)の観測 fact・根拠つき inference・欠測(observation_gap。JS 実行後 DOM/画面遷移/screenshot は browser-render 取得時のみ fact・ブラウザ不在時は gap)を明示区別した md+json+Mermaid の章別ブループリントをローカルへ生成するハーネス。外部サービス連携(MCP/Notion)なしで自己完結し、fact/inference/確度分離で C2 を構造担保する。
 kind: plugin-composition
-version: 0.2.23
+version: 0.2.34
 owner: harness maintainers
 since: 2026-07-10
 last-audited: 2026-07-11
@@ -52,14 +52,14 @@ capabilities:
   # === Hooks (kind=hook) — plugin.json PreToolUse 配線と 1 対 1 対応 ===
   # 単一 hook が単一述語 (fetch-authz) を担い、matcher=Bash|WebFetch で取得経路を被覆する。
 
-  # === Scripts (kind=script) — plugin-root scripts/ 実体 7 本と集合一致 (共有決定論 C09-C12 の 4 本 + MCP 非依存 browser 取得 1 本 + layout dedup 1 本 + goal-seek 共有 validator 1 本) ===
+  # === Scripts (kind=script) — plugin-root scripts/ 実体のうち、plugin root を決める共有の写し extract-plugin-root.py を除く 7 本と集合一致 (共有決定論 C09-C12 の 4 本 + MCP 非依存 browser 取得 1 本 + layout dedup 1 本 + goal-seek 共有 validator 1 本) ===
   - { kind: script, ref: scripts/authz-classify.py,             tier: core }         # C12 AuthzEvidence + budget/crawl_profile SSOT
   - { kind: script, ref: scripts/fetch-snapshot.py,             tier: core }         # C09 HTTP snapshot + URL discovery + security/compliance + stdlib 静的 DOM 観測 (static-observation.json)
   - { kind: script, ref: scripts/browser-render.py,             tier: core }         # C15 MCP 非依存 headless Chrome (Bash) で JS 後 DOM + screenshot 取得・不在時 graceful 縮退
   - { kind: script, ref: scripts/mermaid-validate.py,           tier: core }         # C10 5 種必須図の存在+構文ゲート
   - { kind: script, ref: scripts/doc-emit.py,                   tier: core }         # C11 md/json/SVG/manifest ライター + --check-screens/--check-apply
   - { kind: script, ref: scripts/layout-template-dedup.py,      tier: core }         # C03 layout_template_hash 同一群の代表 layout 決定論選択
-  - { kind: script, ref: scripts/validate-goal-seek-anchor.py,  tier: core }         # C01/C14 共有の goal-seek anchor 改竄検出 validator
+  - { kind: script, ref: scripts/validate-inline-goal-seek-anchor.py, tier: core }   # C01/C14 共有の goal-seek anchor 改竄検出 validator (harness-creator の goal-seek-runtime 正本と byte 一致の写し)
 
 dependencies:
   # 主要 DAG(循環なし)。build 軸の被覆正本は component-inventory.json、人間可読ライフサイクルは plugin-plans/extract-system-blueprint/phase-01..13.md。
@@ -101,8 +101,8 @@ dependencies:
   # --- 非共有 recount (C02 専用: skill 内 scripts/ に置き C11 と独立経路の common-mode 破りを担う。plugin-root scripts/ とは非共有) ---
   - { from: skills/assign-blueprint-fidelity-evaluator, to: skills/assign-blueprint-fidelity-evaluator/scripts/recount-palette-orphans.py, type: calls } # C02→非共有 palette 孤児再計数
   # --- goal-seek anchor 検証 (C01/C14 が周回末に共有 validator を起動) ---
-  - { from: skills/run-extract-blueprint, to: scripts/validate-goal-seek-anchor.py,      type: calls }   # C01 周回末 anchor 改竄検出
-  - { from: skills/run-blueprint-apply,   to: scripts/validate-goal-seek-anchor.py,      type: calls }   # C14 周回末 anchor 改竄検出
+  - { from: skills/run-extract-blueprint, to: scripts/validate-inline-goal-seek-anchor.py, type: calls }  # C01 周回末 anchor 改竄検出
+  - { from: skills/run-blueprint-apply,   to: scripts/validate-inline-goal-seek-anchor.py, type: calls }  # C14 周回末 anchor 改竄検出
   # --- reference / schema 参照 ---
   - { from: skills/run-extract-blueprint, to: schemas/system-blueprint.schema.json,      type: reads }
   - { from: skills/run-extract-blueprint, to: schemas/fact-inference-confidence.schema.json, type: reads }

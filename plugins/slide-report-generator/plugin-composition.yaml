@@ -6,7 +6,7 @@
 name: slide-report-generator
 description: 共通コア + output_mode=slide/report の 2 モードで HTML スライド/レポートを生成・修正・横断検証するビジュアル生成ハーネス。意匠/技術層は単一 SSOT 共有・コンテンツ意図層のみ mode 別。Node 製エンジンは upstream byte-pin + 明示local overlay で携行。
 kind: plugin-composition
-version: 0.1.39
+version: 0.1.48
 owner: harness maintainers
 since: 2026-07-05
 last-audited: 2026-07-05
@@ -20,8 +20,7 @@ contract:
     - 意匠/技術層(配色/16:9/最小1.4rem/GSAP/インラインSVG2/印刷CSS/letterbox/Codex Image2/style genome/決定論レンダラ)は単一 SSOT で共有し slide/report で重複させないこと
     - コンテンツ意図層のみ output_mode で分岐する (slide=1メッセージ/chip強制/長文禁止 BP11-13、report=読み物/セクション+段落/1項目1ビジュアル)
     - Node 製レンダリング/画像/印刷/検証エンジンは vendor surface として携行し Python-stdlib へ書き換えないこと。skill/agent は Bash(node *) で起動する
-    - vendor integrity は vendor-digest-manifest.json を正本とし、upstream 非改変ファイルは sha256 byte-pin、明示的 local fork/additive は owner 付き semantic contract + tests/goldens で検証すること (移植元 live tree 非依存)
-    - report runtime を含む local fork は manifest の local_fork_managed に全件列挙し、未宣言の pin 不一致を許可しないこと。render-report.js の品質は tests_min>=80 + lint で担保すること
+    - vendor の描画エンジンのふるまいは vendor/tests と diagram goldens で確かめること。render-report.js の品質は tests_min>=80 + lint で担保すること
     - sub-agent/skill 本文は prompt-creator 7 層構造 (L1 基本定義 → L7 ユーザーインタラクション) で記述すること
     - 成果物本文・ヒアリング・評価は日本語、パラメーター名・JSON キー・CLI 引数・output_mode/reportType の enum 値は英語のままとすること
     - 生成後評価ゲート(deck-evaluator)は 30種思考法コアを共有しつつ mode 別 rubric 次元で区分評価する (単一 evaluator で mode-aware)
@@ -69,7 +68,6 @@ capabilities:
   - { kind: script, ref: scripts/build-slide-skeleton-js.py,         tier: core }
   - { kind: script, ref: scripts/build-slide-skeletons.py,           tier: core }
   - { kind: script, ref: scripts/validate-output-mode.py,          tier: core }
-  - { kind: script, ref: scripts/lint-vendor-parity.py,           tier: core }
   - { kind: script, ref: scripts/validate-plugin-completeness.py,  tier: core }
   # skill 私有 references/ の帰属完全性 (resource-map.yaml が orphan/dangling 0) を検査。
   # thin-adapter 昇格 references の SSOT 帰属を機械保証する (lint-skill-tree 第13条を内容完全性へ拡張)。
@@ -110,13 +108,6 @@ capabilities:
   # この検査器へ委ねる（deferred）。
   - { kind: script, ref: scripts/validate-compare-ratio.mjs,        tier: core }
   - { kind: script, ref: scripts/validate-diagram-information.py,   tier: core }
-  # SR-3-09（<br> の位置が文節の切れ目か）を判定する実行体。語彙の正本は
-  # vendor/scripts/utils.js の LINEBREAK_RULES で、挿入器 auto-linebreak.js と同じ集合を読む。
-  # hook-postgen-eval の 1f として**両 mode で**実行する。対象が無いときに error ではなく
-  # verdict=not-checked へ落ちるので、report.html のように未測定の入力へ当てても偽の赤を作らない。
-  # **exit code だけで判定しないこと** — 対象 0 件と違反 0 件はどちらも exit 0 で、
-  # 区別できるのは --json の verdict (not-checked / pass / fail) だけ。
-  - { kind: script, ref: scripts/validate-linebreak-position.mjs,   tier: core }
   # 実体と言及を構造で分ける共通型（ライブラリ。単体で走る検査器ではない）。
   # html の script / style / HTML コメントを**同長の空白へ潰す**。同長なのは、位置で効く
   # 仕組み（lint-contract-drift の `<!-- css-route: -->` マーカー等）の照合先をずらさないため。
@@ -125,9 +116,7 @@ capabilities:
   # 剥がすと var() 参照が 393->329 へ減り、その中に spec-registry.md:177 の**標準実装の指示**が
   # 入っていた。同じ書き方で known-unfixed.md は**違反の記録**を書いており、構造が同一で
   # 意味が正反対）。呼び手が無いことを隠さずここに書くのは、次に剥がし処理が要る人が
-  # これを見つけられず 3 つ目の実装を作るのを防ぐため。
-  # 今の役割は上の validate-linebreak-position.mjs の maskNonProse と**同じ結果を出すことを
-  # 機械で縛る契約**で、tests/test_mention_mask.py が node を実際に走らせて checked と突合する。
+  # これを見つけられず別の実装を作るのを防ぐため。
   - { kind: script, ref: scripts/mention_mask.py,                   tier: core }
   # 視覚生成規約 E1-E6（VGCONST）の静的検査。既存検査器はいずれも上限を見る禁止則で、
   # 面の上に階層を「作れているか」を見る検査が無かった。閾値は写経せず

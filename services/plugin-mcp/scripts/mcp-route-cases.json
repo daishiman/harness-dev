@@ -153,7 +153,7 @@
     },
     {
       "label": "guide に summary と skill 付きの例",
-      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"summary\": \"skill を作って直す\", \"examples\": [{\"prompt\": \"新しい skill を作りたい\", \"skill\": \"run-skill-create\"}]}}}",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"summary\": \"skill を作って直す\", \"examples\": [{\"prompt\": \"新しい skill を作りたい\", \"skill\": \"run-build-skill\"}]}}}",
       "expect": "included"
     },
     {
@@ -203,7 +203,7 @@
     },
     {
       "label": "guide の例に prompt が無い",
-      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"skill\": \"run-skill-create\"}]}}}",
+      "text": "{\"mcp_distribution\": {\"route\": \"included\", \"guide\": {\"examples\": [{\"skill\": \"run-build-skill\"}]}}}",
       "expect": "error"
     },
     {
@@ -877,7 +877,7 @@
   "names": [
     {
       "kind": "skill",
-      "name": "run-skill-create",
+      "name": "run-build-skill",
       "ok": true
     },
     {

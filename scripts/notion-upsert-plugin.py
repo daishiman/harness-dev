@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "plugins" / "harness-creator" / "scripts"))
 import notion_config  # noqa: E402
 
-SCHEMA_DIR = ROOT / "doc" / "notion-schema"
+SCHEMA_DIR = ROOT / "installers" / "doc" / "notion-schema"
 
 
 def curl(method, url, token, body=None):
@@ -117,7 +117,7 @@ def scan_plugin(plugin_dir: Path):
             info["distributable"] = d.get("distributable", True) is not False
         except Exception: pass
     if not info["distributable"]:
-        info["install_cmd"] = "非配布: repo clone 環境で make sync を実行して利用"
+        info["install_cmd"] = "非配布: repo clone 環境で make native-surfaces を実行して利用"
     skills_dir = plugin_dir / "skills"
     if skills_dir.is_dir():
         for s in sorted(skills_dir.iterdir()):

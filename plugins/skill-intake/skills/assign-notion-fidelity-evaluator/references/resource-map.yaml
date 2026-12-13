@@ -19,8 +19,8 @@ resources:
 
   - path: references/fidelity-check-rules.md
     when_to_read: |
-      verdict pass/warn/fail の閾値 (0.85 / 0.70) と
-      エスカレーション規約を確認するとき。
+      verdict pass/warn/fail の閾値 (0.85 / 0.70) と、
+      公開 pipeline が止まった後の扱いを確認するとき。
     size_hint: small
 
   - path: references/abstraction-contract.md
@@ -31,11 +31,11 @@ resources:
 
 scripts:
   - path: scripts/extract-canonical-snapshot.py
-    invoked_by: R1 (canonical-snapshot-extraction)
+    invoked_by: R1 (canonical-snapshot-extraction。正本を変えた開発 repo での保守作業)
   - path: scripts/validate-notion-fidelity.py
-    invoked_by: R2 (fidelity-check)
+    invoked_by: R2 (fidelity-check) と R3 (delta-report)。公開 pipeline が render の後に起動する
   - path: scripts/extract-granularity-score.py
-    invoked_by: R3 (delta-report, optional metrics)
+    invoked_by: 手で score だけを見るとき (optional)
 
 prompts:
   - path: prompts/R1.md

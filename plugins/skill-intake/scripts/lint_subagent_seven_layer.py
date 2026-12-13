@@ -29,9 +29,9 @@ LAYER_HEADINGS = [
     "## Layer 7: UI / 提示層",
 ]
 
-FRONTMATTER_RE = re.compile(
-    r"^---\nname:.*\ndescription:.*\ntools:.*\nmodel:.*\n---", re.MULTILINE
-)
+FRONTMATTER_RE = re.compile(r"\A---\n(.*?)^---$", re.MULTILINE | re.DOTALL)
+FRONTMATTER_KEY_RE = re.compile(r"^([A-Za-z_][\w-]*):", re.MULTILINE)
+REQUIRED_FRONTMATTER_KEYS = {"name", "description", "tools", "model"}
 RID_RE = re.compile(r"responsibility_id\s*\|\s*(R[0-9]+-[a-z0-9-]+)")
 SCHEMA_REF_RE = re.compile(r"(input_schema|output_schema)\s*\|\s*([^\s|]+\.schema\.json)")
 TODO_BAD_RE = re.compile(r"\bTODO\b(?!\(human\))")
@@ -78,7 +78,10 @@ def lint_file(path: pathlib.Path) -> list[dict]:
     items: list[dict] = []
     loc = str(path.relative_to(REPO))
 
-    if not FRONTMATTER_RE.search(text):
+    frontmatter = FRONTMATTER_RE.match(text)
+    if frontmatter is None or not REQUIRED_FRONTMATTER_KEYS.issubset(
+        FRONTMATTER_KEY_RE.findall(frontmatter[1])
+    ):
         items.append(emit_item("SE-FM-required", "error",
             "frontmatter に name/description/tools/model のいずれかが欠落", loc))
 

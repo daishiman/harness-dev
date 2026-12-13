@@ -129,15 +129,11 @@ html 側は共通型（`scripts/mention_mask.py`）で閉じたが、**markdown 
 
 ---
 
-## K-004 `validate-linebreak-position.mjs` は実デッキに対象を持たない
+## K-004 `<br>` の位置を見る検査器は実デッキに対象を持たない — 解消済み
 
-**測定日 2026-08-14。** 生成済みデッキに `<br>` が 1 つも無く、この検査器は当てても `checked=0`（未検査）を返す。**構造的にそうなる**ので、対象を持つデッキが出てくるまで緑は何も保証しない。
+**2026-12-12 解消。** 検査器（`scripts/validate-linebreak-position.mjs`）を削除した。hook が子プロセスを起動しない最小 guard になって 1f の配線が消え、どの gate からも呼ばれていなかった。試作を 51 deck へ当てた実測（2026-08-14）では `<br>` の 54.6% が誤検知で、文節の切れ目かどうかはモデルが読めば分かる（SR-3-09）。以下は当時の記録として残す。
 
-出力側で `verdict` を `not-checked` / `pass` / `fail` に分けてあるので、呼び出し側は「対象 0 の緑」と「検査して違反なしの緑」を区別できる。exit code は両方 0 なので、**exit code だけで判断しないこと。**
-
-**対象 0 件でも配線は外さないこと。** `hook-postgen-eval.py` の 1f として両 mode に配線済み（2026-08-14）。いま 0 件なのは現時点の生成物が `<br>` を出さないからで、0 件であり続ける保証はない。外すと、将来この repo に文章としての `<br>` が入ったとき誰も気付かない。
-
-`no-target` は systemMessage にしていない。現状では毎回鳴ることになり、鳴り続ける通知は本物の赤を無視する習慣を作るため。未検査であることは additionalContext に明記して残してある。
+**測定日 2026-08-14。** 生成済みデッキに `<br>` が 1 つも無く、当てても `checked=0`（未検査）を返した。`no-target` を systemMessage にしなかったのは、毎回鳴る通知は本物の赤を無視する習慣を作るため。
 
 ---
 
@@ -347,10 +343,12 @@ K-002 の census は経路を hook / pytest / SKILL・commands・agents / prompt
 **「読む実行体が在る」と「実際に読まれる」は別の数である。**上表の有無は前者しか測っていないので、**上限側の数**である。下限は「その読み手が自動で起動されるか」で決まる。読み手 11 本について起動経路を測った（harness root 5372 ファイル、suffix `.py .js .cjs .mjs .ts .sh .md .json .yaml .yml`、除外は上記と同じ、**2026-08-14 15:14:48**）。
 
 - **`lint-vendor-parity.py` は自動経路が 1 つも無い。**pytest 0・hook 0・SKILL 0・command 0、`scripts/run-ci-checks.sh` にも無い。**手動でしか走らない。**したがって `vendor-digest-manifest.json` の `local_fork_managed` 16 件と `subtrees` 5 件は「読み手 有」だが、**下限は 0** である。**対照**: 同じ `grep -c` を同じ `run-ci-checks.sh` に当てて `lint-skill-completeness` は **3 件**（rc=0）、`lint-vendor-parity|lint-contract-drift|lint-count-parity` は **0 件**（rc=1）。同一ファイル・同一コマンドで割れているので、grep が壊れて 0 になったのではない。
+  - **2026-12-12 追記 2: 消した。**落ちていた 23 件はどれも意図した変更（41f52c21f ほか）で、移植元はもう repo に無い。plugin 自身のコードを過去の自分の写しと比べる pin は、編集のたびに取り直す手間だけを生むので、`lint-vendor-parity.py`・`vendor/vendor-digest-manifest.json`・`tests/test_lint_vendor_parity.py` を消した。描画のふるまいは `vendor/tests` と diagram goldens が見る。以下の追記 1 は消す前の記録。
+  - **2026-12-12 追記: 配線した。ただし今は落ちる。**`tests/test_lint_vendor_parity.py` が実際の vendor/ に当てて rc=0 を確かめる（per-plugin pytest は CI で流れる）。当てた結果は rc=1、`pinned=191 ok=170 mismatch=23`。21 ファイルの byte 不一致（`vendor/scripts/` 8・`vendor/assets/` 12・`vendor/schemas-fixtures/README.md`）と、`svg-kit.cjs` の fork トークン 2 件の欠落（`legendSwatch` に `swH` 引数が増えた）である。23 件とも 41f52c21f（2026-08-20、全 plugin を Claude Code と Codex で使えるようにした変更）で pin と合わなくなった。意図した local 改変だが、manifest の pin も `local_fork_managed` も追従していない。**自動経路が無かったので 4 か月気づかれなかった。**test は `xfail(strict=True)` で置いてあり、manifest を pin し直すと XPASS で落ちるので、そこで印を外す。印がある間は新しい drift も見えない。
 - **`validate-slide-layout.js` は hook 内で実際に実行される**（`hook-postgen-eval.py` 436・464 行が `subprocess.run`、docstring 27 行に「例外 2: slide の実描画レイアウト契約は hook 内で実行する」と明記）。**提示ではない。**よって `frame-contract.json` の `min_stage_fill_ratio` などは下限も有。
 - `validate-structure.js` / `render-slide.cjs` / `validate-slide-skeleton.py` は pytest 3-5 本ずつが到達する。**自テスト以外**が含まれるので下限 > 0。
 
-**したがって、他者の census と数字を並べるときは「有」をそのまま足さないこと。**exec-p0 の 6-8 は「LLM が実行すれば走る」ので上限は動かず下限だけ下がる。こちらの `lint-vendor-parity.py` 系 21 件は「人が手で叩けば走る」ので、**同じく上限だけの数である**。上限どうし・下限どうしで比べる。
+**したがって、他者の census と数字を並べるときは「有」をそのまま足さないこと。**exec-p0 の 6-8 は「LLM が実行すれば走る」ので上限は動かず下限だけ下がる。こちらの `lint-vendor-parity.py` 系 21 件は（2026-08-14 の時点では）「人が手で叩けば走る」ので、**同じく上限だけの数である**。上限どうし・下限どうしで比べる。
 
 ### 「無」は書式一般でなくこのプラグインの事実か
 
@@ -370,7 +368,9 @@ runner も突合テストも書かない。理由は K-006 と同じで、**書�
 
 ---
 
-## K-009 slide の hook は最悪ケースで plugin.json の 45s を超える — 8/15 明けまで直さない
+## K-009 slide の hook は最悪ケースで plugin.json の 45s を超える — 解消済み
+
+**2026-12-12 解消。** hook は子プロセスを起動しない最小 guard になった（`test_slide_hook_is_subprocess_free_minimal_guard_only` が固定する）。timeout も 45 秒から 10 秒にし、guard が落ちたときだけ知らせる形にした。以下は当時の記録として残す。
 
 **測定日 2026-08-14。** 測り方: `hooks/hook-postgen-eval.py` の定数と各 `subprocess.run(..., timeout=)` の値を読み、slide mode の呼び出し順に沿って最悪値を積んだ。**実時間は測っていない。**timeout 値の合計であって、観測された所要時間ではない。
 

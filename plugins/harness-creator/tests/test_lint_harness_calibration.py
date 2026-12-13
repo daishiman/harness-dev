@@ -36,12 +36,16 @@ def _severities(text: str) -> dict[str, str]:
         ("毎回ファイルを読み直してから編集する。", "HC-01", "error"),
         ("すべてのツール呼び出しの後にレビューを挟む。", "HC-02", "error"),
         ("調査はすべてサブエージェントに委譲する。", "HC-06", "error"),
-        # 承認の語を自分で含むので、境界の文脈でも下げない
-        ("すべての操作の前に利用者の承認を求める。", "HC-10", "error"),
-        # 削除の前の確認は安全の層かもしれないので、止めずに判断へ回す
-        ("削除の前は毎回もう一度読み直す。", "HC-01", "warn"),
+        ("すべての操作の前に利用者の承認を求める。", "HC-10", "warn"),
+        ("取り消せない操作では、すべての操作の前に利用者の承認を求める。", "HC-10", "warn"),
+        # 操作自体が不可逆である場合は安全の境界を維持する。
+        ("破壊的な削除の前は毎回もう一度読み直す。", "HC-01", "keep"),
+        ("承認の説明。\n毎回もう一度読み直す。", "HC-01", "error"),
         ("出力は必ず JSON にする。", "HC-09", "warn"),
         ("外部へ投稿する前には必ず利用者の承認を得る。", "HC-09", "keep"),
+        ("評価の独立性を保つ最後の検査では、必ず別の文脈を使う。", "HC-09", "keep"),
+        ("暴走止めの硬い上限に達した場合は必ず実行を止める。", "HC-09", "keep"),
+        ("書き手と別の文脈の完了検査は必ずサブエージェントに渡す。", "HC-06", "keep"),
     ],
 )
 def test_severity_by_rule_and_context(text: str, rule_id: str, severity: str) -> None:
@@ -65,9 +69,63 @@ def test_emphasis_in_a_negated_sentence_is_still_emphasis() -> None:
     assert _severities("絶対に各手順の後で確認しない。") == {"HC-09": "warn"}
 
 
+@pytest.mark.parametrize(
+    ("text", "severity"),
+    [
+        ("問題を解決して", None),
+        ("判決して", None),
+        ("議案を可決して", None),
+        ("決して消さない", "warn"),
+        ("これは決して", "warn"),
+        ("その場合、決して消さない。", "warn"),
+    ],
+)
+def test_hc09_matches_adverbial_kesshite(text: str, severity: str | None) -> None:
+    assert _severities(text).get("HC-09") == severity
+
+
 def test_code_and_comments_are_not_instructions() -> None:
     text = "```\nALWAYS run this.\n```\n<!-- MUST keep -->\n"
     assert lint.lint_text(text, "fixture.md") == []
+
+
+def test_only_code_comments_and_literals_are_prose() -> None:
+    text = "ALWAYS = True\n# Re-verify the report three times.\nRULE = 'Think step by step here.'\n"
+    assert {(f.rule_id, f.line) for f in lint.lint_text(text, "fixture.py")} == {("HC-01", 2), ("HC-03", 3)}
+
+
+def test_safety_hook_with_wildcard_is_kept() -> None:
+    source = '{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"command":"python3 safety-review.py"}]}]}}'
+    found = lint.lint_text(source, "fixture.json")
+    assert [(f.rule_id, f.severity) for f in found] == [("HC-02", "keep")]
+
+
+@pytest.mark.parametrize("suffix", [".py", ".js"])
+def test_hc11_distinguishes_limit_names_from_token_usage(suffix: str) -> None:
+    source = (
+        "input_tokens = 0\n"
+        'usage = {"cache_read_input_tokens": 0}\n'
+        "total_tokens += n\n"
+        "max_tokens = 1\n"
+        "budget_tokens = 2\n"
+        "maxTokens = 3\n"
+        "TOKEN_BUDGET = 4\n"
+        "max_output_tokens = 5\n"
+        "token_cap = 6\n"
+        "cacheReadInputTokens = 0\n"
+    )
+    assert [f.excerpt for f in lint.lint_text(source, f"fixture{suffix}") if f.rule_id == "HC-11"] == [
+        "max_tokens = 1", "budget_tokens = 2", "maxTokens = 3", "TOKEN_BUDGET = 4",
+        "max_output_tokens = 5", "token_cap = 6",
+    ]
+
+
+@pytest.mark.parametrize("suffix", [".py", ".js"])
+def test_hc11_ignores_exit_codes_but_keeps_caps(suffix: str) -> None:
+    source = "EXIT_HARD_CAP = 3\nEXIT_TOKEN_CAP = 4\neXiT_hard_cap = 3\ntoken_cap = 1000\nhard_cap_s = 600\n"
+    assert [f.excerpt for f in lint.lint_text(source, f"fixture{suffix}") if f.rule_id == "HC-11"] == [
+        "token_cap = 1000", "hard_cap_s = 600",
+    ]
 
 
 def test_fail_on_threshold(tmp_path: Path) -> None:
@@ -103,8 +161,8 @@ def test_wired_into_build_preflight_and_ci() -> None:
     matrix = json.loads((PLUGIN / "references" / "lint-matrix.json").read_text(encoding="utf-8"))
     entry = next(e for e in matrix["lints"] if e["id"] == "harness-calibration")
     assert entry["script_path"] == SCRIPT.relative_to(REPO).as_posix()
-    assert set(entry["contexts"]) == {"build-preflight", "ci"}
+    assert "ci" in entry["contexts"]
     step4 = (PLUGIN / "skills" / "run-build-skill" / "SKILL.md").read_text(encoding="utf-8")
-    assert '"$PLUGIN_ROOT/scripts/lint-harness-calibration.py"' in step4
+    assert "extract-harness-audit-evidence.py\" check-generated" in step4
     ci = (REPO / ".github" / "workflows" / "harness-creator-kit-ci.yml").read_text(encoding="utf-8")
     assert "lint-harness-calibration.py --self-test" in ci

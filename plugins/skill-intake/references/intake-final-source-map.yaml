@@ -5,7 +5,7 @@
 #   subagent: 既存 skill-intake-* SubAgent との対話で埋める（推奨）
 #   prompt:   intake-final-prompts.yaml の 7層構造プロンプトで LLM 単独実行
 #   manual:   人手記入 or 自動派生（rendered or computed）
-#   inline:   owner Skill が実在 script を直接起動して決定的に埋める
+#   inline:   owner Skill が同じ文脈で script を呼び出して埋める
 #
 # 各エントリ:
 #   path:          context オブジェクト内の dot-path（例: "purpose.true_purpose"）
@@ -80,10 +80,11 @@ mappings:
     output_field: "/adopted_summary"
     responsibility_id: R-INTAKE-FINAL-EXEC-02
   - path: "executive_summary.handoff_mode"
-    source_route: subagent
-    subagent: skill-intake-next-action-advisor
+    source_route: inline
+    owner_skill: run-intake-next-action
+    runtime_ref: skills/run-intake-next-action/scripts/decide-mode.py
     output_file: next-action.json
-    output_field: "/recommended_mode"
+    output_field: "/mode"
     responsibility_id: R-INTAKE-FINAL-EXEC-03
 
   # ===== assumption =====
@@ -164,8 +165,9 @@ mappings:
 
   # ===== handoff =====
   - path: "handoff"
-    source_route: subagent
-    subagent: skill-intake-next-action-advisor
+    source_route: inline
+    owner_skill: run-intake-next-action
+    runtime_ref: skills/run-intake-next-action/scripts/decide-mode.py
     output_file: next-action.json
     output_field: ""
     prompt_id: prompts.handoff

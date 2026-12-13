@@ -385,8 +385,8 @@ def _finding_remediation_paths(finding: dict) -> set[str]:
 
 
 def _validate_review(review: dict) -> dict[str, dict]:
-    if review.get("schema_version") != 1:
-        raise ValidationError("review requires schema_version=1")
+    if review.get("schema_version") not in (1, 2):
+        raise ValidationError("review requires schema_version=1 or 2")
     for field in ("run_id", "subject"):
         if not str(review.get(field, "")).strip():
             raise ValidationError(f"review {field} is required")

@@ -282,13 +282,17 @@ def codex_timeout_entry(entry: dict, codex_matcher: str, timeout: float) -> dict
 # 拾えない。PreToolUse に限って companion を生成するのは、事前判定という意味が
 # 保たれるのがこの向きだけだから (PostToolUse+Skill = 実行後は Codex に相当機構が
 # 無く、companion を作ると発火時点が変わって嘘になる)。
+# matcher が Skill|Task|Agent のように Codex の Agent (spawn_agent) に届く選択肢を
+# 含むときも、Skill の起動は Codex に届かないまま残るので companion を作る。
 SKILL_INVOCATION_TOOLS = {"Skill", "Task"}
 
 
 def skill_invocation_companion(entry: dict, dead: list[str]) -> dict | None:
-    if entry["event"] != "PreToolUse" or "codex" in entry["products"]:
+    if entry["event"] != "PreToolUse":
         return None
     if not dead or not set(dead) <= SKILL_INVOCATION_TOOLS:
+        return None
+    if "codex" in entry["products"] and "Skill" not in dead:
         return None
     companion = json.loads(json.dumps(entry))
     companion.update({

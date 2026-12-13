@@ -1,35 +1,26 @@
 """実表示で文字・接続・開閉を確認する。構文合格だけで可読と扱わない。"""
 import importlib.util
-import os
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-playwright = pytest.importorskip("playwright.sync_api")
 
 
 @pytest.fixture(scope="module")
-def page(tmp_path_factory):
+def page(tmp_path_factory, chromium):
     spec = importlib.util.spec_from_file_location("visual_gallery", ROOT / "scripts/build-diagram-gallery.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     path = tmp_path_factory.mktemp("diagrams") / "gallery.html"
     path.write_text(module.build_gallery(), encoding="utf-8")
-    with playwright.sync_playwright() as p:
-        options = {"headless": True}
-        if os.environ.get("HANDOUT_BROWSER"):
-            options["executable_path"] = os.environ["HANDOUT_BROWSER"]
-        elif not Path(p.chromium.executable_path).is_file():
-            pytest.skip("表示確認用ブラウザがありません。HANDOUT_BROWSERに実在ブラウザを指定してください")
-        browser = p.chromium.launch(**options)
-        result = browser.new_page(viewport={"width": 1440, "height": 1000})
-        errors = []
-        result.on("pageerror", lambda error: errors.append(str(error)))
-        result.goto(path.as_uri())
-        yield result
-        assert not errors
-        browser.close()
+    result = chromium.new_page(viewport={"width": 1440, "height": 1000})
+    errors = []
+    result.on("pageerror", lambda error: errors.append(str(error)))
+    result.goto(path.as_uri())
+    yield result
+    result.close()
+    assert not errors
 
 
 @pytest.mark.parametrize("width", [1440, 768, 375])

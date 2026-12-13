@@ -7,7 +7,7 @@ freshness を read-only 検査する正本。
 
 Product 間の実行可能な共通意味論は `plugins/harness-creator/native-surfaces.toml`
 を単一正本とする。event / matcher / command / owner / `delivery=plugin|project` を
-ここから Claude/Codex 各 adapter へ写像し、1 hook に必ず1つの delivery owner だけを
+ここから Claude/Codex 各 adapter へ写像し、1 hook に1つの delivery owner だけを
 割り当てる。Codexの同一 project layerで `.codex/hooks.json` と inline `[hooks]` を
 併用しない。plugin delivery の hook を project layer にも配線しない。
 
@@ -49,7 +49,7 @@ Codex manifest の `skills` は実在する `./skills/` だけを許可する。
 repo marketplace は plugin 名に一致する単一 entry が
 `source={"source":"local","path":"./plugins/<slug>"}` を持つ。各 entry は
 `policy.installation` (`NOT_AVAILABLE|AVAILABLE|INSTALLED_BY_DEFAULT`)、
-`policy.authentication` (`ON_INSTALL|ON_USE`)、非空 `category` を必ず持つ。
+`policy.authentication` (`ON_INSTALL|ON_USE`)、非空 `category` を持つ。
 
 ## State ownership 対照表
 

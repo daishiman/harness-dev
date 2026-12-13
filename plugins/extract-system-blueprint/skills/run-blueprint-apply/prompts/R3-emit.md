@@ -75,7 +75,7 @@
 
 ### 5.2 ゴール定義
 - 目的: recommendations を schema 準拠の md/json へ確定し、共有決定論ゲートで自己検証する。
-- 背景: 生成側 (本 skill) が C01/C02 と同一の `--check-apply` を共有することで、apply shape の基準乖離と無根拠主張の混入を機構的に防ぐ。
+- 背景: apply shape の正本を `doc-emit.py --check-apply` の 1 か所に置き (C01 が blueprint を書く `doc-emit.py` に同居する apply 用の検査モード)、独立 schema との基準乖離と無根拠主張の混入を機構的に防ぐ。
 - 達成ゴール: `apply-recommendations.json/.md` が emit され、`doc-emit.py --check-apply` が exit0 (schema 適合・evidence anchor 解決率 100%・fact 新規 0・3 分類のみ) で、blueprint 本体へ書き込んでいない状態。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)

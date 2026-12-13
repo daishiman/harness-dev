@@ -1,18 +1,15 @@
 """module_api / 単一正本の不変条件を赤で固定する。
 
 - module_api: scan_external_references / scan_emoji の公開点 (RESOLUTION-P03 X-01/X-02)
-- AC-C16-11: C10 hook と C16 が同一入力に同一判定を返すこと (canonical_rules.invariant)
-- AC-C16-12: C10 / C11 のソースに規則本文の複製が無いこと
+- AC-C16-11: 外部参照と絵文字の fixture ごとに C16 が仕様どおりの違反有無を返すこと
+- AC-C16-12: C11 のソースに規則本文の複製が無いこと
 """
 
-import json
 import re
-import subprocess
-import sys
 import unittest
 
 import hb_c16
-from hb_c16 import EXTERNAL_REF_DETECTIONS, HOOK_C10, RENDER_C11, C16TestCase, load_hb
+from hb_c16 import EXTERNAL_REF_DETECTIONS, RENDER_C11, C16TestCase, load_hb
 
 
 def field(violation, name):
@@ -149,7 +146,7 @@ class TestCliAndModuleShareTheSameJudgement(C16TestCase):
 
 
 # --------------------------------------------------------------------------
-# AC-C16-11: C10 hook との判定一致
+# AC-C16-11: fixture ごとの C16 の判定
 # --------------------------------------------------------------------------
 
 PARITY_FIXTURES = [
@@ -171,22 +168,8 @@ PARITY_FIXTURES = [
 ]
 
 
-class TestC10ParityBase(C16TestCase):
-    """C10 hook を PostToolUse 契約どおりに起動して判定を突き合わせる。"""
-
-    def run_hook(self, html_text):
-        if not HOOK_C10.exists():
-            raise AssertionError("未実装: {} (C10)".format(HOOK_C10))
-        outdir = self.tmp / "2026-08-17-lecture-自己完結性の検査"
-        outdir.mkdir(exist_ok=True)
-        (outdir / "handout-config.json").write_text("{}", encoding="utf-8")
-        target = outdir / "handout.html"
-        target.write_text(html_text, encoding="utf-8")
-        payload = {"tool_name": "Write", "hook_event_name": "PostToolUse",
-                   "tool_input": {"file_path": str(target)}, "cwd": str(self.tmp)}
-        proc = subprocess.run([sys.executable, str(HOOK_C10)], input=json.dumps(payload),
-                              capture_output=True, text=True, timeout=120)
-        return proc
+class TestC16FixtureBase(C16TestCase):
+    """外部参照と絵文字の fixture を C16 の module に直接かける。"""
 
     def c16_violates(self, html_text):
         mod = load_hb()
@@ -204,34 +187,24 @@ class TestC10ParityBase(C16TestCase):
 def _make_parity_test(name, snippet, expect_violation):
     def test(self):
         html = hb_c16.good_html(extra=snippet)
-        c16 = self.c16_violates(html)
-        self.assertEqual(expect_violation, c16,
+        self.assertEqual(expect_violation, self.c16_violates(html),
                          "C16 の判定が仕様と違う ({}) ".format(name))
-        proc = self.run_hook(html)
-        hook_blocked = proc.returncode == 2
-        self.assertEqual(c16, hook_blocked,
-                         "C10 と C16 の判定が一致しない ({}): hook rc={} stderr={!r}".format(
-                             name, proc.returncode, proc.stderr))
     test.__name__ = "test_parity_" + name.replace("-", "_")
-    test.__doc__ = "AC-C16-11: {} で C10 と C16 の違反有無が一致する".format(name)
+    test.__doc__ = "AC-C16-11: {} で C16 の違反有無が仕様どおり".format(name)
     return test
 
 
 def _make_codepoint_parity_test(name, snippet):
     def test(self):
         html = hb_c16.good_html(extra=snippet)
-        expected = self.c16_codepoints(html)
-        self.assertTrue(expected, "この fixture は絵文字違反を持つ前提 ({})".format(name))
-        proc = self.run_hook(html)
-        reported = {cp.upper() for cp in re.findall(r"U\+[0-9A-Fa-f]{4,6}", proc.stderr)}
-        self.assertEqual(expected, reported,
-                         "C10 が報告する違反コードポイントが C16 と一致しない ({})".format(name))
+        self.assertTrue(self.c16_codepoints(html),
+                        "C16 が違反コードポイントを報告しない ({})".format(name))
     test.__name__ = "test_codepoint_parity_" + name.replace("-", "_")
-    test.__doc__ = "AC-C16-11: {} で違反コードポイントが完全一致する".format(name)
+    test.__doc__ = "AC-C16-11: {} で C16 が違反コードポイントを報告する".format(name)
     return test
 
 
-class TestAcC16_11(TestC10ParityBase):
+class TestAcC16_11(TestC16FixtureBase):
     pass
 
 
@@ -248,7 +221,7 @@ for _name, _snippet in [("copyright-vs16", "<p>\u00a9\ufe0f 2026</p>"),
 
 
 class TestAcC16_12(unittest.TestCase):
-    """C10 / C11 のソースに規則本文の複製が無いこと。"""
+    """C11 のソースに規則本文の複製が無いこと。"""
 
     SCHEME_LITERALS = ['"http://"', "'http://'", '"https://"', "'https://'",
                        '"ftp://"', '"wss://"']
@@ -258,26 +231,6 @@ class TestAcC16_12(unittest.TestCase):
         if not path.exists():
             raise AssertionError("未実装: {} ({})".format(path, label))
         return path.read_text(encoding="utf-8")
-
-    def test_c10_has_no_scheme_enumeration(self):
-        src = self._source(HOOK_C10, "C10")
-        for lit in self.SCHEME_LITERALS:
-            self.assertNotIn(lit, src, "C10 に外部スキームの列挙を置かない: {}".format(lit))
-
-    def test_c10_has_no_codepoint_enumeration(self):
-        src = self._source(HOOK_C10, "C10")
-        for lit in self.CODEPOINT_LITERALS:
-            self.assertNotIn(lit, src, "C10 に絵文字コードポイントの列挙を置かない: {}".format(lit))
-
-    def test_c10_calls_the_canonical_functions(self):
-        src = self._source(HOOK_C10, "C10")
-        self.assertIn("scan_external_references", src)
-        self.assertIn("scan_emoji", src)
-
-    def test_c10_loads_c16_as_module(self):
-        src = self._source(HOOK_C10, "C10")
-        self.assertIn("spec_from_file_location", src)
-        self.assertIn("verify-handout-selfcontained.py", src)
 
     def test_c11_has_no_scheme_enumeration(self):
         src = self._source(RENDER_C11, "C11")

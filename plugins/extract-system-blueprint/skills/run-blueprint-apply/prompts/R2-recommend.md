@@ -54,7 +54,7 @@
 | apply 検査契約 | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py` (--check-apply) | recommendations shape の SSOT 確認 |
 
 ### 3.2 外部ツール / API
-- 重い突合・導出は Task で独立 context へ fork し、recommendations JSON を成果物ディレクトリへ直接書き出す (応答長起因の無言欠落を排除)。親へは最終 JSON パスと要約のみ返す。
+- 重い突合・導出は独立 context の worker に任せ、recommendations JSON を成果物ディレクトリへ直接書き出す (応答長起因の無言欠落を排除)。親へは最終 JSON パスと要約のみ返す。
 - network なし。対象 origin へアクセスしない。
 
 ## Layer 4: 共通ポリシー層
@@ -71,7 +71,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- 重い突合・3 分類導出を独立 Task context へ fork する。fork 先は fact/inference と 4 面自社コンテキストの突合結果を recommendations JSON として書き出す。
+- 重い突合・3 分類導出を独立 context の worker に任せる。worker は fact/inference と 4 面自社コンテキストの突合結果を recommendations JSON として書き出す。
 
 ### 5.2 ゴール定義
 - 目的: blueprint の fact/inference と自社コンテキストの突合から、実行可能で追跡可能な採用/回避/差別化の 3 分類推奨を導出する。
@@ -113,4 +113,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-R1 が受理した blueprint の fact/inference (essence 章・design tokens・tech_stack・nonfunctional_baseline 含む) と 4 面自社コンテキスト (技術スタック/制約/既存資産/対象ユーザー) を突合し、採用 (adopt)/回避 (avoid)/差別化機会 (differentiate) の 3 分類 recommendations を Task で独立 context へ fork して導出する。各項目は `{kind:"inference", category, claim, own_context_ref, evidence_refs:[blueprint 実在 anchor], confidence:{level,rationale}}` とし、blueprint に無い事実を新規主張しない。evidence_ref は blueprint の anchor/id/screen_id/element_id/record_id/ref 値・top-level 章キーのいずれかへ解決する文字列にする。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は 3 分類件数・代表推奨・recommendations JSON パスのみ、前置き禁止。
+R1 が受理した blueprint の fact/inference (essence 章・design tokens・tech_stack・nonfunctional_baseline 含む) と 4 面自社コンテキスト (技術スタック/制約/既存資産/対象ユーザー) を突合し、採用 (adopt)/回避 (avoid)/差別化機会 (differentiate) の 3 分類 recommendations を独立 context の worker で導出する。各項目は `{kind:"inference", category, claim, own_context_ref, evidence_refs:[blueprint 実在 anchor], confidence:{level,rationale}}` とし、blueprint に無い事実を新規主張しない。evidence_ref は blueprint の anchor/id/screen_id/element_id/record_id/ref 値・top-level 章キーのいずれかへ解決する文字列にする。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は 3 分類件数・代表推奨・recommendations JSON パスのみ、前置き禁止。

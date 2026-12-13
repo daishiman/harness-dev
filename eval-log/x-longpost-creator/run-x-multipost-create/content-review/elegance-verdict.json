@@ -2,7 +2,7 @@
   "target": {
     "plugin": "x-longpost-creator",
     "skill": "run-x-multipost-create",
-    "skill_md_sha256": "e6f5b732aa17135718fb7b2b778de51550f2d516606076b7895081ad69055db0",
+    "skill_md_sha256": "6ef845f2e6c5752db44d3c94731b93e5ce8f7a9db1af78fb8b706a11230f003f",
     "reviewed_skill_md_sha256": "e6f5b732aa17135718fb7b2b778de51550f2d516606076b7895081ad69055db0",
     "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
@@ -21,7 +21,13 @@
   },
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "IN3", "OUT1", "OUT2"],
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "IN3",
+      "OUT1",
+      "OUT2"
+    ],
     "positive_feedback": [
       "前回（iteration 2、2c6dd791 の版）の指摘3件は全部直っている。1件目（BR6・BR7 が合否の条件に入っていない）: frontmatter の invariant（28 行）と IN1（61 行）、「## Purpose & Output Contract」の 89 行、「## Pre-choice usable artifact execution」の 99 行、「## 設計原則」の Script First（112 行）が、どれも「verify-longpost.js の BR6・BR7 が FAIL 0」を合否に入れ、「BR6・BR7 は終了コードでなく verify の出力の行で決める」と書く。これは「### Step 2: 検証（スクリプト）」の 251 行（終了コードは見ず BR6・BR7 の行を読む）・258 行（FAIL は改行の位置で直す）、「## Gotchas」の 335 行（8投稿だけのファイルでは verify の終了コードは必ず 1）、prompt の 186 行・275 行、short-post-voice.md §3・§7 と合う。",
       "2件目（初回の終了コード 2 の例外が、0 を求める所とつながっていない）: invariant（28 行）・IN1（61 行）・Pre-choice（99 行）と prompt の 280 行が、同じ「初回の扱いは「Gotchas」の1項目め」という言い方で 331 行を指すようになった。例外の中身は 331 行の1か所にだけあり、禁則（95 行）→「## 絶対遵守ルール（最優先）」の 134 行→ 331 行のつながりも残っている。3件目（script_refs に verify-longpost.js が無い）: 50 行に足され、script_refs の8本は全部実在する（2026-11-29 11:4x JST に existsSync で確認）。",
@@ -56,5 +62,22 @@
       ]
     }
   },
-  "notes": "判定した SKILL.md は sha256 e6f5b732aa17135718fb7b2b778de51550f2d516606076b7895081ad69055db0（357 行）、prompt（prompts/x-longpost-create-multi-posts.md）は a21c819500ab0f0543d582966546269c45c1afbeba39daf21306303574be676f。content-review の iteration 3（上限の回）。PASS の理由: C1〜C4 が 0 件（smell 2件、未実施3件）。iteration 2 の C3 2件・C2 1件・smell 1件は全部直っている。方法: 11:36:22 JST に SKILL.md と prompt を scratchpad へ写し、SKILL.md は全文を読み、c63c801b の版（11:00:12 JST に写した）との diff で変わった行（28・50・61・89・99・112・122・222・227・232・271・273・274・331）を確かめた。prompt は 11:04 JST の写しとの diff で、変わったのが 280 行末の一文だけと確かめた。scripts・references は 11:00:12 JST の後に変わっていない（find で確認）。extract-recent-style.js だけは今回あらためて、scratchpad の下の空の置き場で回した（05_Project と本物の投稿先には書いていない）。criteria ごとに確かめたこと: IN1（script）は invariant・IN1・Purpose・Pre-choice・Script First・Step 2・Gotchas の合否の条件が、終了コードで読む検査（count-chars.js・check-no-emoji.js・check-recent-style.js）と行で読む検査（verify-longpost.js の BR6・BR7）を同じ形で書き分け、初回の扱いを同じ言い方で 331 行へつなぐことを読み、11:06 JST の実測と照らした。IN2（script）は「### Step 2.4: 投稿9｜要約型（長文同時作成時のみ）」が投稿9 に count-chars.js --min 400 --max 499 を回す形を読んだ（この節は前回から変わっていない）。投稿9 の実物では回していない。IN3（human）・OUT1（live-trial）・OUT2（human）は確かめておらず、negative_feedback の3〜5件目に未実施として置いた。この3件は SKILL.md の欠陥ではないので C1〜C4 に数えず、finding_locations も置いていない（親の決定 D15）。PASS はこの3件が確かめ済みという意味ではない。F-multi が残したものの扱い: 0 の書き方の違いは smell（1件目）。禁則（95 行）は「詳細はどれも「絶対遵守ルール」」で 134 行へ、134 行の参照で 331 行へつながるので指摘にしない。同じ節の 89 行も同じ道でつながる。ワークフローの図（180 行）は流れの要約で合否の条件を置く所ではないので指摘にしない。禁則と 134 行に BR6・BR7 が無いことも指摘にしない（どちらも合否の検査を全部並べる所ではなく、文字数 180〜220 も並べていない。132 行が改行を short-post-voice.md §3 に従うとし、§3・§7 が BR6・BR7 を FAIL 0 とする）。prompt 280 行の「同じ SKILL.md」は、同じ欄の「8投稿だけの流れは SKILL.md Step 2」を受けていて run-x-multipost-create の SKILL.md と決まるので指摘にしない。範囲外（判定に入れていない）: run-x-longpost-create の SKILL.md は親の指示で判定に入れていない。Step 1.5 の --out と count-chars.js の --check-lines は、前回までに親が直さずに限界へ書くと決めたもの（--check-lines は 336 行で使わないと書いてある）。"
+  "notes": "判定した SKILL.md は sha256 e6f5b732aa17135718fb7b2b778de51550f2d516606076b7895081ad69055db0（357 行）、prompt（prompts/x-longpost-create-multi-posts.md）は a21c819500ab0f0543d582966546269c45c1afbeba39daf21306303574be676f。content-review の iteration 3（上限の回）。PASS の理由: C1〜C4 が 0 件（smell 2件、未実施3件）。iteration 2 の C3 2件・C2 1件・smell 1件は全部直っている。方法: 11:36:22 JST に SKILL.md と prompt を scratchpad へ写し、SKILL.md は全文を読み、c63c801b の版（11:00:12 JST に写した）との diff で変わった行（28・50・61・89・99・112・122・222・227・232・271・273・274・331）を確かめた。prompt は 11:04 JST の写しとの diff で、変わったのが 280 行末の一文だけと確かめた。scripts・references は 11:00:12 JST の後に変わっていない（find で確認）。extract-recent-style.js だけは今回あらためて、scratchpad の下の空の置き場で回した（05_Project と本物の投稿先には書いていない）。criteria ごとに確かめたこと: IN1（script）は invariant・IN1・Purpose・Pre-choice・Script First・Step 2・Gotchas の合否の条件が、終了コードで読む検査（count-chars.js・check-no-emoji.js・check-recent-style.js）と行で読む検査（verify-longpost.js の BR6・BR7）を同じ形で書き分け、初回の扱いを同じ言い方で 331 行へつなぐことを読み、11:06 JST の実測と照らした。IN2（script）は「### Step 2.4: 投稿9｜要約型（長文同時作成時のみ）」が投稿9 に count-chars.js --min 400 --max 499 を回す形を読んだ（この節は前回から変わっていない）。投稿9 の実物では回していない。IN3（human）・OUT1（live-trial）・OUT2（human）は確かめておらず、negative_feedback の3〜5件目に未実施として置いた。この3件は SKILL.md の欠陥ではないので C1〜C4 に数えず、finding_locations も置いていない（親の決定 D15）。PASS はこの3件が確かめ済みという意味ではない。F-multi が残したものの扱い: 0 の書き方の違いは smell（1件目）。禁則（95 行）は「詳細はどれも「絶対遵守ルール」」で 134 行へ、134 行の参照で 331 行へつながるので指摘にしない。同じ節の 89 行も同じ道でつながる。ワークフローの図（180 行）は流れの要約で合否の条件を置く所ではないので指摘にしない。禁則と 134 行に BR6・BR7 が無いことも指摘にしない（どちらも合否の検査を全部並べる所ではなく、文字数 180〜220 も並べていない。132 行が改行を short-post-voice.md §3 に従うとし、§3・§7 が BR6・BR7 を FAIL 0 とする）。prompt 280 行の「同じ SKILL.md」は、同じ欄の「8投稿だけの流れは SKILL.md Step 2」を受けていて run-x-multipost-create の SKILL.md と決まるので指摘にしない。範囲外（判定に入れていない）: run-x-longpost-create の SKILL.md は親の指示で判定に入れていない。Step 1.5 の --out と count-chars.js の --check-lines は、前回までに親が直さずに限界へ書くと決めたもの（--check-lines は 336 行で使わないと書いてある）。",
+  "sha_rebinds": [
+    {
+      "from_sha": "e6f5b732aa17135718fb7b2b778de51550f2d516606076b7895081ad69055db0",
+      "to_sha": "6ef845f2e6c5752db44d3c94731b93e5ce8f7a9db1af78fb8b706a11230f003f",
+      "scoped_review": {
+        "sections": [
+          "X短文投稿 8本作成 > Runtime root contract"
+        ],
+        "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+        "reviewed_at": "2026-12-12T00:53:21Z",
+        "review_ref": "scoped-reviews/6ef845f2e6c5752db44d3c94731b93e5ce8f7a9db1af78fb8b706a11230f003f.json",
+        "review_sha256": "588e47f962a558f1a8ea2cff199c397254642e011437ff413e0a1e051931ad19"
+      },
+      "rebound_at": "2026-12-12T00:59:04Z",
+      "tool": "sync-content-review-sha"
+    }
+  ]
 }

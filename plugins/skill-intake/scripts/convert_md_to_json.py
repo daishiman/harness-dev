@@ -146,10 +146,11 @@ def convert(md: str) -> dict[str, Any]:
         'open_questions': [],
         'integrations': integrations,
         'raw_meta': meta,
+        # 検査の前なので PENDING。run-intake-finalize の record-finalize-gates.py が書き戻す。
         'validation': {
-            'render': 'PASS',
-            'quality_gate': 'PASS',
-            'cross_check': 'PASS',
+            'render': 'PENDING',
+            'quality_gate': 'PENDING',
+            'cross_check': 'PENDING',
             'failures': [],
         },
     }

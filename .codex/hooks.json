@@ -43,7 +43,7 @@
             "type": "command"
           }
         ],
-        "matcher": "Bash|Edit|Write|apply_patch"
+        "matcher": "Agent|Bash|Edit|Write|apply_patch"
       }
     ],
     "SessionEnd": [
@@ -76,16 +76,6 @@
           }
         ],
         "matcher": "resume|startup"
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "command": "python3 \"$(git rev-parse --show-toplevel)/plugins/harness-creator/scripts/hook-router.py\" --event Stop --host codex # harness-managed:hook-router",
-            "type": "command"
-          }
-        ]
       }
     ],
     "SubagentStop": [

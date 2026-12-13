@@ -23,7 +23,7 @@
 - **スライド／レポートの新規生成**を単一 skill で駆動する主オーケストレータである。ヒアリング → 構成 → 仕様確定ゲート → 生成 → UI 検証 → 生成後評価の流れを、**R1–R3** (生成と最小guard まで) と **R4 提示 → R5 選択 → R6 選択後評価** の 6 段で駆動する。UI 検証と生成後評価は、利用者が R5 で diagnose を選んだときだけ R6 で走らせる。
 - **意匠／技術コアは単一 SSOT で共有**し、**コンテンツ意図だけを `output_mode`(slide／report) で分岐**する。意匠を mode ごとに二重定義しない。
 - 全実行パスは plugin root = `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` 起点。vendor script = `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/…`、plugin-root glue = `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/…`。**repo-root ハードコード禁止** (配置非依存)。
-- 参照 agent は **Task の name で起動**する (ファイルパス依存なし)。各 agent は独立 context (isolation) で自身の 7 層本文に従う。
+- 参照 agent は **name で起動**する (Codex での読み替えは owner SKILL の Runtime root contract「worker の起動」)。各 agent は自身の `context_isolation` (hearing-facilitator だけ `inherit`、ほかは `fork`) で起動し、自身の 7 層本文に従う。
 
 ### 1.2 倫理ガード / 越境禁止
 - 本 skill は **新規生成のみ**。既存成果物の局所修正は `run-slide-report-modify` へ、シリーズ横断の整合検証は `run-cross-deck-review` へ委譲する (責務越境禁止)。
@@ -90,7 +90,7 @@
 ### 3.2 外部ツール / agent / scripts
 
 **統率する agent (Task の name で起動・15 体)**:
-- R1: `hearing-facilitator` (mode・読者価値ブリーフを推定/確定、`isolation: inherit` で会話履歴保持)。
+- R1: `hearing-facilitator` (mode・読者価値ブリーフを推定/確定、`context_isolation: inherit` で会話履歴保持)。
 - R2: `structure-designer` (slide) ／ `report-structure-designer` (report) ／ `d3-diagram-designer` ／ `data-visualizer` ／ `visual-strategist` (report の 1 項目 1 ビジュアル三択) ／ `structure-validator` (仕様確定ゲート)。
 - R3: `html-generator` (slide LLM 経路) ／ `slide-renderer` (slide 決定論経路) ／ `report-composer` (report 経路) ／ `ai-image-diagram-producer` (画像明示時)。R3 で起動するのは成果物を作る agent だけ。
 - R4 提示と R5 選択: agent を起動せず、本 prompt 自身が行う。
@@ -204,7 +204,7 @@
   - R6 で選んだ深さが適用の承認にあたるので、周回の途中で承認を取り直さず、利用者にも聞かない。
   - 修正のたびに承認を取る `slide-report-modifier` は `run-slide-report-modify` の担当で、R6 の周回に入れない。
 - **worker → 本 prompt (R2・R3・R6)**: 各 worker は返答に仮定一覧 (項目・置いた値・根拠) を付けて返す。本 prompt は R2 の WARN とあわせて集め、生成レポートの `assumptions[]` (`source_worker` に返した worker 名) に入れて R4 で提示する。
-- **並列性**: 各 worker agent は独立 context (isolation) で fork。goal-seek ループ本体も SubAgent へ fork し親を汚さない。
+- **並列性**: `context_isolation: fork` の worker agent は独立 context で起動する。goal-seek ループ本体も SubAgent へ fork し親を汚さない。
 
 ## Layer 7: UI / 提示層
 

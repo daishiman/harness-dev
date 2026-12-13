@@ -81,7 +81,7 @@
       {
         "matcher": ".*",
         "hooks": [
-          { "type": "command", "command": "python3 $CLAUDE_PLUGIN_ROOT/skills/run-skill-rubric-governance/scripts/aggregate-evals.py", "timeout": 10000 }
+          { "type": "command", "command": "python3 $CLAUDE_PLUGIN_ROOT/skills/run-skill-rubric-governance/scripts/aggregate-evals.py", "timeout": 10 }
         ]
       }
     ]

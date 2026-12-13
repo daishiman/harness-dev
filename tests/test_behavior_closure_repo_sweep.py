@@ -21,7 +21,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 PLUGINS = ROOT / "plugins"
 LIVE_TRIAL_SCRIPTS = (
-    ROOT / "plugins" / "harness-creator" / "skills" / "run-skill-live-trial" / "scripts"
+    ROOT / "plugins" / "harness-creator" / "skills" / "run-build-skill" / "scripts"
 )
 
 

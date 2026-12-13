@@ -79,7 +79,7 @@ Evaluator（評価役） はむやみに増やさない。増やす基準は「�
 | 種類 | 役割 | 増やしてよい条件 |
 |---|---|---|
 | `assign-generic-artifact-evaluator` | Markdown / JSON / code diff など一般 artifact の構造品質を評価 | 出力契約・rubric hash・findings schema だけを共通評価したい |
-| `assign-skill-design-evaluator` | `SKILL.md` と Skill ディレクトリ構造を評価 | Skill frontmatter、命名、Progressive Disclosure（段階的開示）、dependency topology が評価対象 |
+| `render-findings-score.py` | `SKILL.md` と Skill ディレクトリ構造を評価 | Skill frontmatter、命名、Progressive Disclosure（段階的開示）、dependency topology が評価対象 |
 | `assign-<domain>-evaluator` | security / legal / brand など domain 専門評価 | domain 特有の評価手順、専門用語、危険操作の扱いが generic evaluator では表現できない |
 
 原則:

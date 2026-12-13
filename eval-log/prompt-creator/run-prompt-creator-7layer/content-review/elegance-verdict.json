@@ -2,22 +2,24 @@
   "target": {
     "plugin": "prompt-creator",
     "skill": "run-prompt-creator-7layer",
-    "skill_md_sha256": "2f70fc3cfcd6322d8b2e68977120ed812caa39f51abb35cf1c267957dbadb852",
-    "reviewed_skill_md_sha256": "71a5bdc0875660cdb4e8c482d7c1bed01a4de8820b75a175e7030eb6e4ba2209"
+    "skill_md_sha256": "61a78752460c9ef0a901355ce3e1aabf1126a67fa72be79db9eb8d2694f7b302",
+    "reviewed_skill_md_sha256": "61a78752460c9ef0a901355ce3e1aabf1126a67fa72be79db9eb8d2694f7b302",
+    "skill_dir_digest": "aa6fa7b4cf985c91ac15b17b05663cfaf0f3b171ccfb1a86c7ed2b2a16ca720b"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "/root/reset_observer (independent logical/structural analyst)",
-  "reviewed_at": "2026-10-09T14:53:49.784119+00:00",
-  "iterations": 1,
-  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+    "inconsistency": 3,
+    "dependency_break": 1,
+    "smell": 2
   },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:46:23Z",
+  "iterations": 2,
+  "human_review_required": false,
+  "notes": "経路 4 (文書全体の再レビュー、iteration 2)。コマンドと結果: (1) python3 scripts/lint-content-review.py --print-target prompt-creator/run-prompt-creator-7layer → exit 0。target はその出力を写した (評価の前後で 2 回流して同じ値)。(2) git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/prompt-creator/skills/run-prompt-creator-7layer plugins/prompt-creator/skills/run-prompt-creator-7layer → 差分が出たのは次の箇所。SKILL.md の :37、:130、:140、:194、:196、:228。prompts/R1-main.md の :34、:46、:128。references の idempotent-update-policy.md:65、seven-layer-format.md:57,61、seven-layer-markdown-template.md:140、subagent-hybrid-format.md:51。(3) 前回 (評価役 5) の 6 件を 1 件ずつ照合した。#1 medium (Step 7.5 を呼び出し元とする記述) は一部解消。SKILL.md の :37・:130・:140・:194・:228 と R1-main.md:128 は run-prompt-create に直った。hc 側の run-build-skill/schemas/skill-build-trace.schema.json:255 も「生成モードの仕様から直接生成した場合は false」に直っていた。残りは references/subagent-hybrid-format.md:87 の「run-build-skill は…本 skill を経由」(main-2 から変わっていない)。#2 low (:196 の参照先) は解消。参照先が harness-calibration-canon.md:122「## 製品別の設定と配置」の :131「完了検査」行になり、実在する。この行はキットの評価役名を渡す形だけだが、skill だけの評価役のときに汎用の子を起こす読み替えを :196 自身が書いている。#3 low (idempotent-update-policy.md:65-66 の elegant-review) は解消。elegant-review への整合要求が消え、200 字の規則は :62 に残る。#4 low (seven-layer-markdown-template.md:140) は未解消。前回の verdict が引いた文と同じ。#5 low (:194 の Step 3b) は一部解消。SKILL.md:194 は design-evaluate に直ったが、references/workflow-guide.md:114 に同じ「run-prompt-create Step 3b」が残る。#6 low (R1-main.md:34,46 の「既存計画」) は未解消。(4) 置き換え先の実在を確かめた。ls と grep で、run-skill-feedback/references/goal-seek-paradigm.md (:39 に 6 ステップ、:56 に Anchor Step)、run-build-skill/references/convergence-policy.json (:14 に loop_bounds)、run-build-skill/scripts/lint-prompt-placement.py、../run-prompt-create/workflow-manifest.json (:46 に delegateSkill run-prompt-creator-7layer) がある。canon の見出しアンカー #製品別の設定と配置 もある。(5) run-build-skill の SKILL.md・workflow-manifest.json・scripts を grep した。run-prompt-creator-7layer と lint-agent-prompt-content を起こす箇所は無い。prompt_generation_model は references・schema・validate-build-trace.py だけに出る。(6) run-prompt-create の manifest の build・design-evaluate と SKILL.md:126,165 を読み、worker 内蔵ゲートとの関係を照合した (指摘 2)。(7) render-findings-score.py (書き込みなし) → score 100、指摘 0、pending_human は BD-004 だけ。criteria: frontmatter の IN1・IN2・OUT1 を全部評価した。IN1 と IN2 は SKILL.md:130,182 の完了条件と verify-completeness.py / validate-prompt.py の役割の文面で照合した。OUT1 は L7→L1 (seven-layer-format.md)、冪等更新 (idempotent-update-policy.md §3-§5)、セッション分離 (R1-main.md 6.3) の筋で確かめた。OUT1 の verify_by: elegant-review は feedback_contract_ssot.py の CRITERIA_VERIFY_BY に今もある語彙なので違反にしていない。Pre-choice/Post-choice の見出しと Runtime root contract は lint が求める構造なので評価の対象外とした。未検査: 7 層の生成と run-prompt-create からの委譲は実走していない。verify-completeness.py と validate-prompt.py の中身は今回読み直していない (前回の照合に依った)。判定: medium 以上の矛盾・漏れ・依存の破れは無く、残りは low だけなので PASS。前回の medium は SKILL.md と R1 の契約の本体では解消した。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -26,30 +28,55 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "Schema-owned structural identity plus language-inherited display headings avoids duplication and keeps JA/EN consumer parity.",
-      "Conditional owner-agent checks retain full standalone prompt validation while enforcing post-injection verification."
+      "呼び出し元の記述が SKILL.md (:37・:140・:228) と R1-main.md:128 で run-prompt-create の build 局面と個別起動にそろった。:228 は run-prompt-create の workflow-manifest.json へのリンクで、実在する正本を指す。",
+      "SKILL.md:196 は製品別の表の「完了検査」行を参照している。そのうえで、skill だけの評価役 (assign-prompt-design-evaluator) のときの読み替え (汎用の子に SKILL.md と材料だけを渡し、親の会話を渡さない) を自分で書き足していて、参照先に無い部分を本文で補っている。",
+      "seven-layer-format.md:57-61 の正本追従の参照が、実在するパス (run-skill-feedback/references/goal-seek-paradigm.md、convergence-policy.json の loop_bounds) に直り、追従日の注記で drift を検出する仕組みが保たれた。"
     ],
-    "negative_feedback": [],
-    "iteration": 1,
+    "negative_feedback": [
+      "[low / dependency_break] references/subagent-hybrid-format.md:87 の「生成フロー配線」が今も「run-build-skill は agent/prompt を生成する経路で prompt-creator（本 skill）を経由し…非経由の単独生成を塞ぐ」と書く。前回の medium と同じ種類の記述の取り残し。管理側の決定 (run-build-skill の生成モードに 7layer の経路を戻さない) と、SKILL.md:228・R1-main.md:128 (呼び出し元は run-prompt-create の build 局面と個別起動) に合わない。run-build-skill の SKILL.md と workflow-manifest.json には、このスキルを起こす箇所も lint-agent-prompt-content.py を流す箇所も無い。この節は harness-creator 側の配線の説明で、worker の Phase の動きは変わらないので low とした。ただしこのファイルは agent の source_contract_ref の正本なので、読んだ人は run-build-skill 製の agent も 7 層の内容検査を通ったと受け取る。",
+      "[low / inconsistency] 設計ゲートを免除する条件と run-prompt-create の作りが噛み合わない。免除の条件は「呼出元が機械証跡 (design-findings JSON) を出す場合のみ」(SKILL.md:38,:182、workflow-manifest.json:123、R1-main.md:116)。一方、今回足した SKILL.md:130 は「run-prompt-create では利用者が診断を選んだときに design-evaluate がこの設計評価を担う」と書く。run-prompt-create の build (step 2) は design-evaluate (step 4) より前に走り、accept-as-is では findings JSON がそもそも作られない。run-prompt-create:165 は「choice 前の起動は順序違反」とする。条件を字面どおり読むと、build の中で worker が評価役を fork することになる。また、design-findings のパスを受け取る引数が無い (SKILL.md:6-7,:121 の arguments)。それを記録する欄も output.schema.json と build-trace.schema.json に無い (どちらも additionalProperties:false)。:130 の一文と Post-choice の枠で実際にはそう読めるので low とした。",
+      "[low / inconsistency] references/workflow-guide.md:114 が免除の例を今も「run-prompt-create Step 3b」とする。SKILL.md:194 は design-evaluate に直ったが、Phase 5 の詳細として読まれる側 (SKILL.md:167 が案内) が取り残された。Step 3b は artifact-present-handoff で、C1-C4 の findings を出さない。",
+      "[low / inconsistency] references/seven-layer-markdown-template.md:140 は前回と同じ文のまま (未解消)。「生成したプロンプトの配置は lint-prompt-placement.py の検査範囲で確認する」。この lint は prompts/*.yaml も正しい名前として通す (lint-prompt-placement.py:154)。そのため、同じファイルの表 (:131) にある「YAML 許容 (新規禁止)」を何が確かめるのかが書かれていない。",
+      "[low / smell] prompts/R1-main.md:34 と :46 の「既存計画」は前回と同じまま (未解消)。brief を作る主体が誰か読み取れない。prompt-brief は run-prompt-elicit が作るが、skill-brief の作り手の名前が無い。同じ語が prompt-creator/reference/prompt-creator-usage-prompt.md:64 にもある。",
+      "[low / smell] references/idempotent-update-policy.md:65 の置き換え文「設計の完了検査は ハーネス較正の正本…の製品別の表に従う」が、§5 の主題 (ゴールシーク反復のセッション分離と shared_state の 200 字中継) から外れている。また見出し「worker 内蔵ゲート (経路非依存の品質保証)」(SKILL.md:192)・R1-main.md:109・workflow-manifest.json:123 の「呼出元非依存」は、呼び出し元が run-prompt-create と個別起動の 2 つになった今、どの経路を指すのかを本文から補って読む必要がある。"
+    ],
+    "iteration": 2,
     "iteration_limit": 3,
-    "hook_trigger": "manual: final Cycle3 independent frontend-postfix focused reassessment",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
-  "notes": "PASS is the current incremental static-design content-review projection. Raw rubric=100 findings=0; BD-004 trigger/body mapping was independently judged. All actual feedback IDs assessed at design-contract level. Per-target 30-method audit, real generated full build, live behavioral trial and human approval trial were not performed or claimed; repository method provenance remains separate. Current frontend postfix independently reread and public gate rerun; other source identity confirmed by192 full hashes. UBM criteria approval remains pending, outside review and incomplete.",
-  "sha_rebinds": [
-    {
-      "from_sha": "71a5bdc0875660cdb4e8c482d7c1bed01a4de8820b75a175e7030eb6e4ba2209",
-      "to_sha": "6599526e64bca6cf3530fb8f35226041bfa1445ae7804d7d7322bd59718a93a9",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:47Z",
-      "tool": "sync-content-review-sha"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Additional Resources"
+      ]
     },
-    {
-      "from_sha": "6599526e64bca6cf3530fb8f35226041bfa1445ae7804d7d7322bd59718a93a9",
-      "to_sha": "2f70fc3cfcd6322d8b2e68977120ed812caa39f51abb35cf1c267957dbadb852",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:56Z",
-      "tool": "sync-content-review-sha"
+    "elegance:2": {
+      "sections": [
+        "Purpose & Output Contract",
+        "Steps (局面カタログ)",
+        "worker 内蔵ゲート (経路非依存の品質保証)"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Steps (局面カタログ)"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "Additional Resources"
+      ]
+    },
+    "elegance:5": {
+      "sections": [
+        "Additional Resources"
+      ]
+    },
+    "elegance:6": {
+      "sections": [
+        "worker 内蔵ゲート (経路非依存の品質保証)"
+      ]
     }
-  ]
+  }
 }

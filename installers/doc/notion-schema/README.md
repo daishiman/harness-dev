@@ -12,7 +12,7 @@ xl-skills のプラグイン量産フローを Notion 上の 3 DB と連動さ�
 | `improvement-request.schema.json` | Skill改善要望 | `improvement-request` |
 
 実 DB ID は `<repo-root>/.notion-config.json#databases.<key>.db_id` で解決される。
-他リポジトリへの導入手順は **[plugins/harness-creator/references/notion-per-repo-setup.md](../../plugins/harness-creator/references/notion-per-repo-setup.md)** を参照。
+他リポジトリへの導入手順は **[plugins/harness-creator/references/notion-per-repo-setup.md](../../../plugins/harness-creator/references/notion-per-repo-setup.md)** を参照。
 
 ## リレーション
 
@@ -42,7 +42,7 @@ python3 scripts/sync-notion-schema.py --apply
 
 Notion API トークンは `INTAKE_ALLOW_ENV_TOKEN=1` のときだけ env `NOTION_TOKEN` → macOS Keychain
 (config の `keychain_service`/`keychain_account`、未設定なら `credential_ref("notion-api-key")`) の順で解決する。
-opt-in 無しの env `NOTION_TOKEN` は無視される。詳細は [notion-per-repo-setup.md §2](../../plugins/harness-creator/references/notion-per-repo-setup.md) を参照。
+opt-in 無しの env `NOTION_TOKEN` は無視される。詳細は [notion-per-repo-setup.md §2](../../../plugins/harness-creator/references/notion-per-repo-setup.md) を参照。
 
 ## 制約メモ
 

@@ -71,7 +71,7 @@ class TestMustNotAssume(H.AgentContractTestCase):
 
 class TestIsolationRationale(H.AgentContractTestCase):
     def test_independent_context_is_declared_in_frontmatter(self):
-        self.assertEqual("fork", H.frontmatter(self.text).get("isolation"))
+        self.assertEqual("fork", H.frontmatter(self.text).get("context_isolation"))
 
     def test_reader_is_fixed_in_one_sentence(self):
         self.assert_mentions_any(

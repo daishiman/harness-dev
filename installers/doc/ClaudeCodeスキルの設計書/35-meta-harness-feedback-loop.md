@@ -12,9 +12,9 @@ Stanford IRIS Lab の Meta-Harness（execution traces → harness end-to-end 最
 
 | 領域 | 正本 |
 |---|---|
-| 観測対象 failure mode の閉じた列挙 | `plugins/skill-governance-config/config/meta-harness-observables.json`（配布正本） / `.claude/config/meta-harness-observables.json`（導入先コピー） |
+| 観測対象 failure mode の閉じた列挙 | `plugins/skill-governance-config/config/meta-harness-observables.json`（配布正本。`.claude/config/meta-harness-observables.json` はこれへの symlink） |
 | ガバナンス境界（log由来改善のカテゴリ） | `33-change-governance.md` § log-driven ref-* 改善 |
-| 改善の周回ロジック（既存の elegant-review 周回） | `plugins/harness-creator/skills/run-elegant-review/references/{amplified-patterns,convergence-policy}.json` |
+| 実走とモデル起動の上限 | `plugins/harness-creator/skills/run-build-skill/references/convergence-policy.json` |
 | 本章で扱うこと | パイプライン全体（収集 → 分類 → 起票 → ガバナンス接続） |
 
 ## 中核原則
@@ -101,18 +101,9 @@ Stanford IRIS Lab の Meta-Harness（execution traces → harness end-to-end 最
 | min_recurrence_for_action | 1（P0 gate のため即時起票。gotchas のしきい値とは別ルール） |
 | 起票先 | 36章 §現状との差分（PKG ID 改廃が必要な場合は 36章 + 27章 §4 governance） |
 
-#### failure_mode: `elegant_review_4condition_failed`（run-elegant-review v2 連動、2026-05-23 追加）
+#### failure_mode: `elegant_review_4condition_failed` の保存済み記録
 
-`run-elegant-review` v2（25章 §runbook Step 5.5）の Phase 3 完了時、検証 4 条件（矛盾なし / 漏れなし / 整合性あり / 依存関係整合）のいずれかが FAIL した場合、または max_iterations(=3) 到達による安全弁発火（`safety_valve_fired=true`）時に発火する failure_mode。observables.json への追加は P0_breaking。
-
-| field | 内容 |
-|---|---|
-| `failure_mode_id` | `elegant_review_4condition_failed` |
-| `observable_signal` | `scripts/emit-observable.py` が `verdict.json`（`schemas/verdict.schema.json` 準拠）から `verdict.*=FAIL` または `safety_valve_fired=true` を検出し、`.claude/logs/meta-harness.jsonl` に 1 行 append。eval-log 保存先は `eval-log/<plugin>/<skill>/elegant-review/<run-id>/`（27章 §3.1） |
-| 観測指標 | (1) 4 条件別 fail 件数（contradiction/omission/inconsistency/dependency_break）、(2) 同一 plugin × 同一 skill での再発率、(3) `iteration_count` 分布（収束効率）、(4) `safety_valve_fired` 比率 |
-| min_recurrence_for_action | 1（設計 elegance gate のため即時起票。3 周回 max は安全弁であり成功扱いにしない） |
-| 起票先 | 30章 paradigm-analogy-map（思考法カタログ改廃）+ 27章 §4 rubric governance（rubric 強化が必要な場合） |
-| Goodhart 予防 | force_pass 禁止（max_iter 到達は failure 扱い）、proposer ≠ approver（23章）、Phase 1/2 read-only 強制 |
+過去に設計の独立検査で条件未達、または硬い上限に達したことを示す。該当の実行記録と判定を照合する。観測項目の変更に対する承認条件は、施行済みのガバナンス規約を使う。
 
 ### Phase 1 出口判定
 
@@ -138,16 +129,16 @@ Stanford IRIS Lab の Meta-Harness（execution traces → harness end-to-end 最
 
 34章 Phase 0/1/2 ゲートで実行される 36章 PKG-001〜017 gate が fail した場合、(1) eval-log は 27章 §3.1 規約の `eval-log/<plugin>/pkg-<id>/` に保存され、(2) 本章 collect → classify ステップで `pkg_check_failed` failure_mode として観測カウントが蓄積され、(3) 蓄積結果は 36章 §現状との差分（PKG ID 改廃案の根拠）に feedback される。これにより 36章で導入された片道リンクが閉じ、PKG check が落ちても誰も観測しない single point of failure を解消する。PKG ID 改廃を伴う改善は本章単独では起票せず、必ず 36章正本 + 27章 §4 rubric governance の承認経路を経る。
 
-## elegant-review v2 連動の閉ループ（25章 ⇔ 本章 ⇔ 30章）
+## 監査結果と過去の実行記録
 
-25章 §runbook Step 5.5 で実行される `run-elegant-review` v2 の Phase 3 完了時に 4 条件のいずれかが FAIL すると、(1) verdict は `eval-log/<plugin>/<skill>/elegant-review/<run-id>/verdict.json` に保存され、(2) `scripts/emit-observable.py` が `elegant_review_4condition_failed` event を `.claude/logs/meta-harness.jsonl` に append、(3) 本章 collect → classify ステップで観測カウントが蓄積され、(4) 蓄積結果は 30章 paradigm-analogy-map（思考法カタログ改廃）および `run-elegant-review/references/thought-methods.yaml` 改訂の根拠に feedback される。これにより 25章 Step 5.5 で elegance lint が落ちても誰も観測しない single point of failure を解消し、PKG check（契約適合）と並列に設計 elegance（構造適合）を可視化する。思考法カタログ改廃を伴う改善は本章単独では起票せず、必ず 30章正本 + 27章 §4 rubric governance の承認経路を経る。
+現行の報告は [ハーネス較正の正本](../../../plugins/harness-creator/references/harness-calibration-canon.md) の結果・差分・測定案を参照する。過去のイベントは、保存先の元データと結びつけて読む。
 
 ## 既存メカニズムとの関係
 
 | 既存 | 本章との関係 |
 |---|---|
-| `run-elegant-review/references/amplified-patterns.json` (P001-P004) | **elegant-review 周回内の正FB**。本章は**周回を跨ぐ（cross-session）正負FB** |
-| `run-elegant-review/references/convergence-policy.json` (C1-C4) | elegant-review の収束ポリシー。本章 propose 段階で参照可能 |
+
+
 | 24章 SKILL.md テンプレの `gotchas` セクション | 静的記述。本章は gotchas を**観測根拠付きで動的更新**する経路 |
 | 27章 rubric-governance | Skill 品質を rubric で評価。本章は rubric では捉えにくい**発動条件と判断材料**を補完 |
 | 33章 change-governance | 本章は 33章のワークフローを**log 起源変更にも適用**する経路 |
@@ -175,9 +166,9 @@ intake → build → review → lessons-learned → rubric-governance → 次回
 
 | 段 | Capability 用語での意味 | 対象 kind | 具体実装 |
 |---|---|---|---|
-| **intake** | ユーザー要求 → CapabilityManifest 雛形生成 | 全 kind | `run-skill-elicit` (skill), `prompt-creator` (prompt), 等 |
+| **intake** | ユーザー要求 → CapabilityManifest 雛形生成 | 全 kind | 作成仕様 (skill), `prompt-creator` (prompt), 等 |
 | **build** | CapabilityManifest + 三層 contract 生成 | 全 kind | `run-build-skill` 等の generator |
-| **review** | 生成された Capability の rubric 採点 (kind 別 rubric) | 全 kind | `assign-*-evaluator` + `run-elegant-review` |
+
 | **lessons-learned** | failure_mode の bundle 直下蓄積 | bundle 単位 | bundle 直下 `lessons-learned/` |
 | **rubric-governance** | EVALS → rubric 改正 PR 自動化 | kind 別 rubric | 27章 + 33章 § CapabilityBundle governance (3) EVALS → rubric 自動 PR 経路 |
 | **次回 build** | 改訂 rubric が次回 build 時に強制 | 全 kind | reflective closure |
@@ -239,7 +230,7 @@ reflective loop は 3 層に分解できる。Phase 3 で追加された emit_ob
 | 層 | 名称 | 役割 | 具体実装 |
 |---|---|---|---|
 | Layer 1 | Object-level (対象 Skill) | 直接の Capability 実行 | 各 Skill の business logic |
-| Layer 2 | Review-level (品質ゲート) | C1-C4 / PKG / rubric 採点 | `run-elegant-review` / `run-plugin-package-check` / `assign-skill-design-evaluator` |
+
 | Layer 3 | Meta-level (収束ガバナンス) | failure_mode 蓄積 → rubric 改訂 | 本章 + 27章 + 33章 |
 
 ## observable 形式選定理由 (BRAIN-001)

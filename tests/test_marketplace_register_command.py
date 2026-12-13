@@ -99,7 +99,7 @@ class MarketplaceRegisterCommandTest(unittest.TestCase):
             self.assertIn("--all --check", args)
 
     def test_package_scope_and_runtime_scope_are_distinct(self) -> None:
-        self.assertIn("manifest と両製品の repository catalog", self.text)
+        self.assertIn("manifest と Claude Code・Codex の repository catalog", self.text)
         self.assertIn("実導入する製品だけ", self.text)
         self.assertNotRegex(self.text, r"非配布[^\n]*[0-9]+ plugin")
         self.assertIn("NEVER_DISTRIBUTE", self.text)

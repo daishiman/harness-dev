@@ -1,60 +1,71 @@
 {
-  "target": {
-    "plugin": "dev-graph",
-    "skill": "run-dev-graph-node",
-    "skill_md_sha256": "77a626602e6635e61906c1dce8d2e9799953044abc386a7d9ef68846c2a8213a",
-    "reviewed_skill_md_sha256": "b0109125bdc3b6f3cd78ea98732e832fd1e4c6dd6abbe0c4f18054a25428003e"
+ "target": {
+  "plugin": "dev-graph",
+  "skill": "run-dev-graph-node",
+  "skill_md_sha256": "290a33e069b9e286823d9d1524dfc8b0be693629b73ed150a650e32a5070d648",
+  "reviewed_skill_md_sha256": "290a33e069b9e286823d9d1524dfc8b0be693629b73ed150a650e32a5070d648",
+  "skill_dir_digest": "c0eb077c72d978523faac4cfd6085deca28a324ff1e267aee20a9912129c9e85"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 2
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:15:14Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1",
+   "OUT2",
+   "OUT3"
+  ],
+  "positive_feedback": [
+   "worker の起動の行 (L176) は、この skill が Runtime root contract を持たないことを踏まえて書き直してある。plugin root を「この SKILL.md から ../..」と定めたので、本文と prompts が使う ../../scripts/・../../agents/ (skill root 起点) の相対 path と、同じ起点の約束になる。4 製品の起動口と子の完了待ちもそろい、前回の不採用の理由 (指す先の無い Task の括弧と、余計な空白) も消えている。",
+   "独立 verifier の digest の束縛が 3 か所で同じ計算に揃っている。3 か所とは、SKILL.md L175 の canonical digest の式、agents/dev-graph-integrity-auditor.md の Layer 2 の出力契約、writer の _canonical_digest (build-graph-node.py・register-package.py) である。snippet の L210 が verifier の graph_digest と今の graph を照合するので、古い graph を監査した verdict では完了できない。",
+   "checklist の not_applicable を id ごとに限定列挙している (L150-155)。snippet は、writer receipt と食い違う not_applicable と、containment・schema の not_applicable を機械で止める (L223-230)。機械で止める範囲と、evidence を読んで判断する範囲 (L184) の境目も本文に書いてある。"
+  ],
+  "negative_feedback": [
+   "[low / smell] 1 回目の N1・直っていない。「ゴールシーク配線」の 2 つ目の項目 (L173) の「単発の node 操作 1 件だけを依頼された場合でも、この配線成果物 (goal-spec / progress / intermediate) の書き出しは省略しない」は、post-choice に進んだ run だけに効く。節の置き場 (L83 の後) で範囲は決まるが、文の中に範囲が無い。そのため、L79 の accept-as-is (その場で handoff を完了し、後続 section を実行しない) を上書きすると読まれうる。単発の node 操作は、pre-choice の最小の成果物そのものになりやすいので、取り違えやすい。直し方: 文頭に「post-choice に進んだ run では、」を足す。あわせて「accept-as-is の run は配線成果物を作らない」と 1 文で添える。",
+   "[low / smell] 1 回目の N2・直っていない。「完了チェックリスト」の L157-160 の規則は機械では確かめない。対象は 3 つで、pre-choice の receipt で判定する項目を not_applicable にしないこと、最後の pre-choice の receipt の graph_revision_after・graph_digest_after が graph_baseline と一致すること、2 回以上 commit したときに receipt が鎖になることである。L184 は「evidence を読んで判断する」と限界を明示している。しかし「ゴールシーク検証」の snippet (L186-235) は pre-choice の receipt を読まないので、baseline の取り違えは人の読みでしか止まらない。直し方: progress.json に pre-choice の receipt の path を並べる field (例: pre_choice_receipts) を足す。snippet はその field で、receipt どうしの鎖と、最後の receipt と graph_baseline の一致を、writer_receipts と同じ形で照合する。",
+   "[low / omission] 1 回目の N3・一部だけ直った。「ゴールシーク配線」の worker の起動の行 (L176) は、4 製品の起動口と子の完了待ちを書いた。root を「この SKILL.md から ../..」と明示したので、指す先の無い「解決済み root」も消えた。残るのは次の 2 点。(a) Codex で .codex/agents/dev-graph-integrity-auditor.toml がある環境では、起動名が TOML の name の dev_graph_integrity_auditor (snake_case) になる。L175 は progress.json の independent_verifier.agent にどの名前を写すかを書かない。一方、「ゴールシーク検証」の snippet の L208 は dev-graph-integrity-auditor と dev-graph:dev-graph-integrity-auditor だけを受け付ける。起動名を写すと、verifier が走ったのに 'independent verifier not run' で止まる (fail-closed の向きなので安全は保たれる)。(b) L174 は prompts/<R-id>.md を、agents/ に定義の無い子として fork する。しかし L176 は name で起こす agent の読み替えしか書かない。Grok の <plugin名>:<name> と Antigravity の同名 subagent には、渡す名前が無い。正本 (runtime-portability.md の「worker の起動」) は、定義を持たない子を同じ起動口の汎用の子として起こし、親の会話を渡さないと書く。L176 はその文を写していない。直し方: (a) は L175 に「agent には L175 の名前を写す (Codex の TOML の name では写さない)」と足すか、L208 の集合に dev_graph_integrity_auditor を加える。(b) は L176 の末尾に「定義を持たない prompts/<R-id>.md の fork は、同じ起動口で汎用の子を起こし、prompt の本文を指示に渡す (Codex は fork_turns=\"none\")」を足すか、正本の段落を指す 1 行にする。",
+   "[low / inconsistency] 新規。直しの過程で生まれた記録の食い違い。plugins/dev-graph/CHANGELOG.md の「Fixed (2026-12-12 worker の起動の行と本文の食い違い)」は、run-dev-graph-node について「`Agent` の旧名が `Task` であることも書いた」と記録している。しかし、範囲つきの再評価で不採用になったので、今の SKILL.md の worker の起動の行 (「ゴールシーク配線」の L176) からはその括弧が外れている。本文にも prompts にも `Task` は無い。そのため CHANGELOG は、今の SKILL.md に無い変更を記録している。手順は壊れないが、変更の履歴を読む人が、この skill に Task の読み替えがあると取り違える。直し方: CHANGELOG のその文を削り、「plugin root を『この SKILL.md から ../..』と明示した」だけを残す。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "handout_final_fit（独立incremental combined semantic reviewer。SKILL著者・guide_pr_reviewとは別担当）",
-  "reviewed_at": "2026-11-01T21:45:33.671889Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 2
+  "elegance:2": {
+   "sections": [
+    "完了チェックリスト",
+    "ゴールシーク検証"
+   ]
   },
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1",
-      "OUT2",
-      "OUT3"
-    ],
-    "positive_feedback": [
-      "C26 lifecycleをユーザー向け通常verbへ混ぜず、apply-lifecycle-requestの内部consumerとして限定している。LIFECYCLE_SET_KEYSの4項目・request/receiptのgit-common-dir配下拘束・shared writer lockが本文と一致する。",
-      "link-beadsはC28 create結果をC02で記録し、ready --graphは正準builder.build()へメモリ内委譲する。graph/task書込authorityとparity生成authorityを重ねていない。",
-      "全4基準（IN1・OUT1・OUT2・OUT3）のdesign adequacyを一度に評価し、BD-004の発動条件と本文の対応も独立判定した。"
-    ],
-    "negative_feedback": [
-      "smell (low、今回の差分で新規): L181 の「単発の node 操作 1 件だけを依頼された場合でも、この配線成果物 … の書き出しは省略しない」は、L96-98 により post-choice (light/standard/detailed を記録した run) だけに効くが、文の中にその範囲が無い。L94 の accept-as-is (後続 section を実行しない) を上書きすると読まれうる一方、live-trial-verdict.py の validate_goal_seek_evidence には accept-as-is の除外が無いので、accept-as-is を選んだ trial は 3 点が無く goal_fit=FAIL になる。文の意図 (2f0e998f の fail-open を封じる) が post-choice の run でしか成り立たないことが本文から読めない。直し方: 文頭に「post-choice に進んだ run では、」を足し、accept-as-is の run は配線成果物を作らないこと (live trial は light 以上を選ぶ前提) を 1 文で添える。どちらの読み方でも本文の規則どうしは矛盾しないので low とする。",
-      "smell (low、前回 verdict から残る。根本の策は team-lead が Beads (下書き19) に回したもの): L165-170 の規則 (pre-choice の receipt で判定する項目を not_applicable にしない、鎖が切れるか baseline と一致しなければ `receipt` を not_achieved・overall を blocked) は、L191 のとおり evidence を読む人の判断だけで確かめ、snippet (L193-242、今回変わっていない) は pre-choice の receipt を見ない。直し方: progress.json に pre-choice の receipt の path を書く field を足し、snippet が `writer_receipts` と同じ形でその鎖と、最後の receipt の `graph_revision_after`・`graph_digest_after` と baseline の一致を照合する。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 1,
-    "hook_trigger": "manual: 元ブランチ残存全変更のPR #87統合に伴う独立incremental combined review",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "ゴールシーク配線",
+    "ゴールシーク検証"
+   ]
   },
-  "notes": "{\n  \"profile\": \"incremental\",\n  \"mode\": \"independent combined semantic content review\",\n  \"claim_type\": \"design\",\n  \"iterations_this_review\": 1,\n  \"evaluated_scope\": \"対象SKILL全文・責務promptの入力/出力/境界・今回の元worktree→PR差分・関係するparity/lifecycle/readiness実装と契約。全repository・全30思考法は対象外。\",\n  \"source_diff_basis\": \"元worktreeとのread-only比較と既存verdictの所見を用い、現在の本文/実装を読み直した。旧verdictのSHAだけを差し替えて再利用していない。Git禁止のため旧commit blobの完全再構成はしていない。\",\n  \"C1_C4\": [\n    {\n      \"id\": \"C1\",\n      \"verdict\": \"PASS\",\n      \"basis\": \"今回の責務境界に新たな重大矛盾なし。既存の軽微な文言/境界案内の指摘はnegative_feedbackへ原文で継続。\"\n    },\n    {\n      \"id\": \"C2\",\n      \"verdict\": \"PASS\",\n      \"basis\": \"feedback_contractの全IN/OUTを静的設計面で評価し、本文・責務prompt・下流ownerへの対応を確認。実走証拠を未取得のままPASSへ変換しない。\"\n    },\n    {\n      \"id\": \"C3\",\n      \"verdict\": \"PASS\",\n      \"basis\": \"出力/停止条件・単一writer・生成owner・確認前後の境界を照合。rubric閾値80以上、high/critical0。既存medium/lowは保持。\"\n    },\n    {\n      \"id\": \"C4\",\n      \"verdict\": \"PASS\",\n      \"basis\": \"C14→system-dev-planner→C02→binding別C28/C12、parity builder→C28→C16、C26→C02 consumerの依存とauthorityを分離。\"\n    }\n  ],\n  \"feedback_criteria_design_review\": {\n    \"IN1\": \"Classification and write 4とC02 _findings/_transactでstaging上のC11 baseline差分検証を行い、変更対象findingを0にしてからcommitする。\",\n    \"OUT1\": \"通常5 artifactとC14 macro featureを専用contractで分類し、R2 preview/CAS expected_graph_revision/atomic writerへ渡す。\",\n    \"OUT2\": \"template-contractにkind・architecture subtype全件・API変更時overlayを委譲。readiness_fillのvia/keyをそのまま用い、本文の直接書換を禁止。\",\n    \"OUT3\": \"Exact-13 package gateでregister-package単一writerに委譲し、12/14件・phase欠落/重複・mixed parent/package・cross-feature edgeは部分登録しない設計。\"\n  },\n  \"BD_004\": {\n    \"verdict\": \"PASS\",\n    \"mapping\": \"正規pathへのatomic追加更新→Classification and write、exact13 packageのall-or-none登録→Exact-13 package gate。\"\n  },\n  \"machine_evaluation\": {\n    \"command\": \"python3 -B plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py --rubric-refs plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json plugins/harness-creator/skills/assign-skill-design-evaluator/references/rubric.json --target plugins/dev-graph/skills/run-dev-graph-node --emit-hash\",\n    \"exit_code\": 0,\n    \"score\": 94,\n    \"threshold\": 80,\n    \"high_findings\": 0,\n    \"rubric_hash\": \"sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9\",\n    \"composition_hash\": \"sha256:e78cc9f12b2300e991d0a6e4a1d61c2c47830128d922207fcb34016595b44cc0\",\n    \"rubric_version\": \"1.6.0\",\n    \"rubric_refs\": [\n      \"/Users/dm/dev/dev/個人開発/harness/.worktrees/guide-doc-visual-review/plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json\",\n      \"/Users/dm/dev/dev/個人開発/harness/.worktrees/guide-doc-visual-review/plugins/harness-creator/skills/assign-skill-design-evaluator/references/rubric.json\"\n    ],\n    \"findings\": [\n      {\n        \"id\": \"FM-005\",\n        \"severity\": \"low\",\n        \"area\": \"frontmatter\",\n        \"message\": \"description first phrase 'dev-graph' is not a verb\",\n        \"loc\": \"frontmatter.description\"\n      },\n      {\n        \"id\": \"PD-001\",\n        \"severity\": \"low\",\n        \"area\": \"progressive-disclosure\",\n        \"message\": \"body>100 lines but references/ empty\",\n        \"loc\": \"progressive-disclosure\"\n      }\n    ],\n    \"coverage\": {\n      \"applicable_rules\": 24,\n      \"scored\": 23,\n      \"pending_human\": 1,\n      \"unscored\": 0,\n      \"not_applicable\": 21,\n      \"scored_ratio\": 0.958\n    },\n    \"pending_human_machine\": [\n      {\n        \"id\": \"BD-004\",\n        \"reason\": \"description の trigger と body の手順の 1:1 対応は意味判断が要る (LLM judge)\"\n      }\n    ],\n    \"BD_004_resolved_by_this_review\": true\n  },\n  \"not_executed\": [\n    \"exhaustiveの30思考法\",\n    \"behavior/live-trial・実ホスト対話\",\n    \"外部GitHub/Beads mutation・実readyの受入\",\n    \"今回のpytest回帰実行\",\n    \"obligation resolver/receipt発行・共通score.jsonlへの追記（所有対象11 JSON以外の書込は禁止）\"\n  ],\n  \"claim_limit\": \"既存verdictに過去の実走結果があっても本レビューの実行済み検証として引き継いでいない。Gate D、公開完了、feature rollup成功、外部mutation承認を受け入れる証拠ではない。\",\n  \"input_sha256\": {\n    \"plugins/dev-graph/skills/run-dev-graph-node/SKILL.md\": \"b0109125bdc3b6f3cd78ea98732e832fd1e4c6dd6abbe0c4f18054a25428003e\",\n    \"plugins/dev-graph/skills/run-dev-graph-node/prompts/R4-apply-template.md\": \"7c84869c56e8f3c047dbd6f93d3fe7417709618d215eb24d8ae83d807d927d80\",\n    \"plugins/dev-graph/skills/run-dev-graph-node/prompts/R3-write.md\": \"ab94112284b3e7d03fecc957a2226b34fbca4a5f803d0927e2b5bf8d2efb1d63\",\n    \"plugins/dev-graph/skills/run-dev-graph-node/prompts/R1-classify.md\": \"b9f69be36eb2965f2e21eea22c754379702e8dfcb8d29255969de2b7851792ce\",\n    \"plugins/dev-graph/skills/run-dev-graph-node/prompts/R0-context.md\": \"76a74b25966ea03b8dbf7e916f3046e5fc1f2e808810a20e086193c60a7b8f41\",\n    \"plugins/dev-graph/skills/run-dev-graph-node/prompts/R2-preview.md\": \"87887c80bc6c53d89b62c19aad6dd6772fc6cc557db2ad03d1454e39c5e03c87\",\n    \"plugins/dev-graph/scripts/validate-graph-schema.py\": \"01dae1f9c1caf9b6ba82cacd2555a95d633c8aff1a1482de52f0bd27d82c4c62\",\n    \"plugins/dev-graph/scripts/bd-bridge.py\": \"5d24ab86f5f6feef3d79203b2e7a9d1715b259e959ee7e8214d3d031e2866b4a\",\n    \"plugins/dev-graph/scripts/reconcile-github-lifecycle.py\": \"77b8e8d6eecd75bd7fe1025e4fa37af3eb85d4cac51d8ca400c3e07f0425fa1e\",\n    \"plugins/dev-graph/scripts/build-graph-node.py\": \"0f0da1af8be77afeeace4a53dd983971c84cf87d4d4fd140aad480968e8a5803\",\n    \"plugins/dev-graph/scripts/build-parity-manifest.py\": \"a7dcfd09391ce83a7d0328179c380f246c864cc9121d9aba0fd37e743b75e4c6\",\n    \"plugins/dev-graph/scripts/register-package.py\": \"11771f946f2596966c5067e66da18fb55905e1d49885c21026ba405596e65149\",\n    \"plugins/dev-graph/lib/guard_graph_commands.py\": \"d895abb2b623d1c86940982941a42b0ff81f0b53a01954c1e88252260bc11ab6\",\n    \"plugins/dev-graph/lib/schedule_graph_nodes.py\": \"3489d75420e13af4b0e946f6d92aed17e662c76c52c2da84f25efa8fab3bd3e1\",\n    \"plugins/dev-graph/lib/live_trial_evidence_selection.py\": \"1f2627ddb48eabec00fee375fe3277edf895e46fc021a7afde2a10fbadd3128c\",\n    \"plugins/dev-graph/lib/graph_envelope.py\": \"57f0600dafdfe16fb38b10d812aea5721edc4f08821b095a68073f8475bbe7b7\",\n    \"plugins/dev-graph/lib/bd_bridge_audit.py\": \"7bf248c79b65e44f740e9c61bfa316c3ceb8a42787e23cfcaa2a97d6c004e408\",\n    \"plugins/dev-graph/lib/orphan_external_ref.py\": \"0e9239253b9577dfa0a67ac2dd90980925f64f3893c7ddfe3d335d5cc987345a\",\n    \"plugins/dev-graph/lib/guard_python_path_eval.py\": \"2a042b1b3bc3de02739fc6b8fda155296ba464462f0000e040fe72e3f1f8ffff\",\n    \"plugins/dev-graph/lib/guard_python_writes.py\": \"2adcddb53f713bbcd39cd6d12dfe9ef8e4f061c7bd4029e50afb1f706c0079a1\",\n    \"plugins/dev-graph/lib/bd_bridge_contracts.py\": \"fb11a71732d3fb14b50cd1873d4e68d820490890d04999b5a93f63c1228e838f\",\n    \"plugins/dev-graph/lib/graph_artifact_readiness.py\": \"ddbaa65dd4e0499c6d0230d78c6e33e29647b4d90acd1a897a0a906acd75b0fd\",\n    \"plugins/dev-graph/lib/bd_bridge_graph.py\": \"6ac2e99f7d820bf39974c4245515998900ce9f18b2f7367047d3d7a2b5cdadfa\",\n    \"plugins/dev-graph/references/github-lifecycle-contract.md\": \"a86cc1d10bddee301339dac64843b533902ed80ef16bf02492f66f2049661914\",\n    \"plugins/dev-graph/references/execution-tracker-contract.md\": \"830461f35535309bcc9cdc41cd1d85b22413e35946ba6137a53175b02f2cf26d\",\n    \"plugins/dev-graph/references/schedule-graph-contract.md\": \"3bf05e0b25e89886f3e5ff8ada9e05d08787f067bbf28aff2a359bedbb003f13\",\n    \"plugins/dev-graph/references/feature-execution-package-contract.md\": \"7ddcd012decd536116dcb4fbb5a8fc89fbae2e1f5d2600a707c36c3c194e4563\"\n  },\n  \"lifecycle_boundary\": \"C26はremote/default/merge policyの判定を持ち、C02だけがstatus/updated_at/completion_evidence/pull_request_linkagesをdurable更新する。consumerのfeature_rollup_not_supportedは明示停止境界として確認した。feature全体の完了カスケード成功は本レビューで受け入れていない。\",\n  \"previous_review\": {\n    \"target\": {\n      \"plugin\": \"dev-graph\",\n      \"skill\": \"run-dev-graph-node\",\n      \"skill_md_sha256\": \"4542816643ad90aa8828741e2ab84c4301ed93100417a56d01cde67816eaaa54\"\n    },\n    \"reviewer\": \"cr-run-dev-graph-node (independent focused combined reviewer; not the SKILL.md author)\",\n    \"reviewed_at\": \"2026-10-29T12:47:27Z\",\n    \"retained_findings_policy\": \"negative_feedbackの未解消所見は原文どおり保持。解消確認済み所見だけresolved_prior_findingsへ原文で移して履歴を残す。\"\n  },\n  \"resolved_prior_findings\": [],\n  \"verdict_validation\": {\n    \"checker\": \"Python標準ライブラリの再帰schema検証（当該schemaが使用するtype/required/additionalProperties/enum/minimum/minItems/uniqueItems/date-time/dateを検査）\",\n    \"reason\": \"jsonschemaのimportはrpds native moduleのCPUアーキテクチャ不一致で失敗したため。成果物保存前に代替検証を実行。\"\n  }\n}",
-  "sha_rebinds": [
-    {
-      "from_sha": "b0109125bdc3b6f3cd78ea98732e832fd1e4c6dd6abbe0c4f18054a25428003e",
-      "to_sha": "5943af63fba62c545e989fc9ce1f3db9e26a248182a55795a9241ddc2bf4ef38",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:44Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "5943af63fba62c545e989fc9ce1f3db9e26a248182a55795a9241ddc2bf4ef38",
-      "to_sha": "77a626602e6635e61906c1dce8d2e9799953044abc386a7d9ef68846c2a8213a",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:53Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
+  }
+ },
+ "notes": "全体の再評価 (範囲つきの再評価が 2 回不採用になった後の最後の 1 回)。読んだもの: SKILL.md 全文 (sha256 290a33e0…、target.json と一致)、frontmatter の feedback_contract.criteria、$PACK の prev-elegance.json・prev-rubric.json・skill.diff (変更は L176 の worker の起動の行だけ)・refs.diff (空)・dev-graph.plugin.diff (CHANGELOG と references/execution-tracker-contract.md。後者はこの skill の手順に関わらない)、runtime-portability.md の「product別 plugin root 契約」と「worker の起動」の段落、harness-calibration-canon.md (HC 規則表と委譲の器の対応表)、references/prompt-common-layers.md の Layer 5、prompts/R0-R4 の root 参照、agents/dev-graph-integrity-auditor.md、同じ worker の起動の行を持つほかの skill の書き方 (比較のため)。実在を確かめたもの: script_refs の 6 本、schema_refs の 2 本、reference_refs (templates/template-contract.json、references/feature-execution-package-contract.md、references/prompt-common-layers.md、agents/dev-graph-integrity-auditor.md)、本文が挙げる reconcile-github-lifecycle.py・bd-bridge.py・build-parity-manifest.py、prompts/R0-R4、plugin-plans/dev-graph/component-inventory.json。register-package.py の register・preflight・materialize・execution-context の subcommand、build-graph-node.py の 6 verb と apply-lifecycle-request。本文が挙げるコード 46 個 (拒否コードと、receipt・返り値に出る値) は、すべて scripts/ か lib/ にあった。receipt の field (operation・artifacts[].classification.decision・feature_package_id・graph_revision_before/after・graph_digest_after) は、writer の実装と package-registration-receipt.schema.json にあった。snippet は Python として構文が通る。.codex/agents/dev-graph-integrity-auditor.toml の name は dev_graph_integrity_auditor だった。消えた lint-orphan-external-ref.py と lib/orphan_external_ref.py を、この skill が指していないことも確かめた。lint-harness-calibration.py は error 0・warn 3 (L130・L180・R3-write の HC-09 強調語)・keep 2。warn は止めない規則で、前回からある。1 回目の指摘の判定: N1 (L173 の範囲) は直っていない。N2 (snippet が pre-choice の receipt を見ない) も直っていない。どちらも low として持ち越した。N3 (L176 が 2 製品だけを書く) は一部だけ直った。4 製品・完了待ち・root の指す先は直り、Codex の TOML の snake_case の name と、定義を持たない子の起こし方が残る。low として持ち越した。team-lead の補足にあった 2 回目の範囲つきの再評価の不採用の理由 (Task の括弧と「起動は この」の空白) は、今の L176 で直っていた。新規: CHANGELOG が、外した Task の括弧をまだ記録している (low)。4 条件: C1 矛盾なし。C2 漏れは low が 1 件 (N3 の残り)。C3 整合性は low が 3 件 (N1・N2 の smell と CHANGELOG の食い違い)。C4 依存の破れなし (path・script・schema・agent・拒否コードはすべて実在する)。4 製品の単独動作: 本文と prompts は skill root 起点の相対 path で統一され、L176 が plugin root を同じ起点で定めている。どの製品だけの環境でも、script と agent 本文の場所が決まる。起動口は 4 製品とも書いてあり、取れない分岐は無い。Codex の TOML の起動名だけが snippet の名前の集合とずれうるが、止まる向き (fail-closed) なので low とした。外への変更・秘密・取り消せない操作・評価の独立性・人の承認の境界を、直しが弱めた箇所は無い。feedback_contract の IN1・OUT1-OUT3 は「Criteria acceptance」と progress.json の feedback_criteria の規則 (L177) と snippet (L216-219) に 1 対 1 で対応し、outer は external_pending に固定されている。BD-004 は PASS。description の 2 つの trigger (artifact の atomic 追加・差分更新、exact-13 package の all-or-none 登録) は、「Classification and write」と「Exact-13 package gate」に 1 対 1 で対応する。bind-github・link-*・confirm-feature は既存 node の差分更新の verb で、apply-lifecycle-request と Execution-context consumer は C26・C27 の内部 consumer なので、利用者の trigger ではない。high と medium は 0 件なので PASS。30 思考法は実施していない。"
 }

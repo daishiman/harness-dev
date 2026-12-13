@@ -3,7 +3,7 @@
 | # | ユースケース | prefix | role-suffix | 例 |
 |---|---|---|---|---|
 | 1 | 新規ワークフロー実装 | run- | -builder/-runner | `run-build-skill` |
-| 2 | 評価専用Skill | assign- | -evaluator | `assign-skill-design-evaluator` |
+| 2 | 評価専用Skill | assign- | -evaluator | `assign-plugin-package-evaluator` |
 | 3 | 生成専用Skill | assign- | -generator | `assign-rubric-generator` |
 | 4 | 命名/仕様の辞書 | ref- | -convention/-spec | `ref-skill-naming-convention` |
 | 5 | rubric等の正本 | ref- | -rubric | `ref-skill-design-rubric` |

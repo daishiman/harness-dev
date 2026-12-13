@@ -2,8 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://harness/run-intake-finalize/intake.schema.json",
   "title": "intake.json",
-  "description": "Phase 9 出力。harness-creator への引き渡し JSON。validation field は quality_gate / cross_check の結果を保持する。トップレベル形状の正本は scripts/convert_md_to_json.py の convert() 出力 (本 schema はその実出力に追従する)。",
-  "$comment": "additionalProperties:false のまま convert_md_to_json.py が emit する全キー (user_profile / 5_axes / open_questions / integrations / raw_meta) を列挙して schema を実出力へ追従させた。コード挙動は不変。",
+  "description": "Phase 9 出力。scripts/convert_md_to_json.py の変換結果、呼び出し元が保持する Notion 出力先、確定した検査結果を含む。",
   "type": "object",
   "additionalProperties": false,
   "required": ["skill_name_hint", "pattern", "sections", "validation"],
@@ -35,6 +34,10 @@
       "type": "object",
       "description": "intake.md front-matter の生 key/value マップ。"
     },
+    "notion_target": {
+      "type": "object",
+      "description": "呼び出し元から引き継ぐ既存の Notion 出力先。公開前の出力先検査はプラグインの references/intake.schema.json に従う。"
+    },
     "validation": {
       "type": "object",
       "additionalProperties": false,
@@ -43,6 +46,10 @@
         "render": {"type": "string", "enum": ["PASS", "FAIL"]},
         "quality_gate": {"type": "string", "enum": ["PASS", "FAIL"]},
         "cross_check": {"type": "string", "enum": ["PASS", "FAIL"]},
+        "procedure_completeness": {
+          "type": "object",
+          "description": "validate-procedure-completeness.py の stdout (complete / mode / missing / contamination)。record-finalize-gates.py が quality_gate の前に入れる。"
+        },
         "failures": {
           "type": "array",
           "items": {

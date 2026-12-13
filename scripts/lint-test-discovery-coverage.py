@@ -33,8 +33,7 @@
   検証する。判定は *到達集合への set membership* で、test ファイル数や coverage% とは
   混ぜない (Goodhart 回避; coverage% は validate-harness-coverage.py の責務)。
 
-  既存 lint-plugin-lint-coverage.py が「全 plugin が skill lint 配線済か」を保証するのと
-  同型の *メタ被覆 lint* であり、本 lint は「全 test が CI 実行被覆済か」を保証する。
+  本 lint は「全 test が CI 実行被覆済か」を保証する *メタ被覆 lint* である。
 
 例外 (allowlist): CI で意図的に実行しない test (例: 手動専用 fixture) は
 ALLOWLIST に repo-relative パスと非空の理由を宣言する。orphan でなくなった/存在しない
@@ -64,19 +63,7 @@ import discover_repo_tests as drt  # noqa: E402
 # 例外宣言: {repo-relative posix パス: 理由 (非空必須)}。
 # 「なぜ CI で実行しない/到達集合の外に置くのか」と検出日を残し後日是正を追跡する。
 # tests/・plugins/ 外に test を置く正当な理由が生じたときのみ追加する。
-_BZN_RUN = "eval-log/worktree/elegant-review/20261005-harness-bzn"
-ALLOWLIST: dict[str, str] = {
-    f"{_BZN_RUN}/test_skill_criteria_evidence.before-iteration3.py": (
-        "2026-10-10 検出。elegant-review iteration3 の改善前の test をバイト単位で写した証跡で、"
-        "実行対象ではない。phase3-test-contract-iteration3*.json の before_bytes_path と "
-        "content-review-iteration3/independent-receipt-contract-case.py がこのパスで参照する"
-    ),
-    f"{_BZN_RUN}/test_skill_criteria_evidence.failure-contract-before-iteration3.py": (
-        "2026-10-10 検出。elegant-review iteration3 の失敗受領書契約の改善前の test を写した証跡で、"
-        "実行対象ではない。phase3-failure-receipt-contract-iteration3*.json の before_bytes_path が"
-        "このパスで参照する"
-    ),
-}
+ALLOWLIST: dict[str, str] = {}
 
 # 改善前のraw test原本は実行コードではなく比較証跡。manifest自体のSHAも固定し、
 # 後からmanifestへ未知のtestを足して例外を拡張する経路を作らない。

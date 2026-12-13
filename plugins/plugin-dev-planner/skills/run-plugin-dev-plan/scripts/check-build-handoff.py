@@ -30,7 +30,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import specfm  # noqa: E402
 
 ALLOWED_BUILDERS = {
-    "run-skill-create",
     "run-build-skill",
     "parent-skill-build",
     "plugin-scaffold",
@@ -101,7 +100,7 @@ def _route_errors(route: dict, idx: int, ids: set[str], plan_dir: Path) -> list[
         errors.append(f"{prefix}.build_args が非空 object でない")
     elif builder == "run-build-skill" and build_args.get("kind") != build_kind:
         errors.append(f"{prefix}.build_args.kind={build_args.get('kind')!r} が build_kind={build_kind!r} と不一致")
-    elif builder == "run-skill-create":
+    elif builder == "run-build-skill" and build_kind == "skill":
         if not str(build_args.get("skill_name", "")).strip():
             errors.append(f"{prefix}.build_args.skill_name が空")
         # brief_path は render-skill-brief.py 出力先の宣言 (plan_dir 相対・推奨

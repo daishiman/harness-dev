@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # /// script
 # name: sync-plugin-platforms
-# purpose: 新規/既存 Claude plugin から Codex manifest と repo marketplace を決定論生成する。
+# purpose: 新規/既存 Claude plugin から Codex manifest、repo marketplace、指定時は Antigravity 配布物を決定論生成する。
 # inputs:
 #   - argv: --repo-root PATH (--plugin PLUGIN_DIR|--all) [--apply|--check（既定）]
 #           [--marketplace-name NAME] [--intent create|update（非推奨の文脈ラベル）]
-#           [--antigravity [--agy PATH]] （--plugin 単体指定）
+#           [--antigravity [--agy PATH]]
 # outputs:
 #   - stdout: plugin別upsert/check receipt JSON（warnings: 公開申請の掲載条件の警告。exit に影響しない）
 #   - exit: 0=整合 / 1=drift・検証違反 / 2=引数不正 / 3=入力・契約を読めない
@@ -96,6 +96,11 @@ DEFAULT_SHORT_DESCRIPTION_CHARS = 120
 # 未知イベントとして reject すると Claude 固有の配線を持てなくなり、逆に無条件で
 # 通すと綴り間違いを見逃すため、明示 allowlist で区別する。
 CLAUDE_ONLY_HOOK_EVENTS = {"PostToolUseFailure"}
+# plugin の agent の frontmatter に書いても効かないキー (_assert_plugin_agents_portable)。
+PLUGIN_AGENT_IGNORED_KEYS = ("hooks", "mcpServers", "permissionMode")
+# 配布物に数えないディレクトリ。scripts/build-plugin-release.py の EXCLUDED_DIR_NAMES と同じ集合で、
+# install-local-plugins.py も同じものを写して持つ (どちらも plugin の外の script に頼らず単独で動かすため)。
+NON_CONTENT_DIR_NAMES = frozenset({"__pycache__", ".pytest_cache", ".build", "node_modules", ".git"})
 
 
 def _load_json(path: Path, *, missing=None) -> dict:
@@ -412,17 +417,63 @@ def discover_codex_plugins(repo: Path) -> list[Path]:
     ]
 
 
-def _assert_plugin_symlinks_confined(plugin: Path) -> None:
-    root = plugin.resolve()
-    for candidate in sorted(plugin.rglob("*")):
-        if not candidate.is_symlink():
-            continue
-        try:
-            candidate.resolve(strict=True).relative_to(root)
-        except (OSError, ValueError) as exc:
+def _distributed_paths(plugin: Path) -> list[Path]:
+    """plugin が配る path。scripts/build-plugin-release.py の content_paths と同じく、版管理下と
+    未追跡だが ignore されていないものの和を取る。gitignore された機械ローカルの生成物
+    (vendor/node_modules の .bin や playwright のブラウザ実体) は配られないので数えない。
+    git の work tree でなければ、配布物に数えないディレクトリだけ除いて全部を見る。"""
+    try:
+        listed = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "."],
+            cwd=plugin, capture_output=True, text=True, check=False,
+        )
+    except OSError:
+        listed = None
+    if listed is not None and listed.returncode == 0:
+        paths = [plugin / rel for rel in listed.stdout.split("\0") if rel]
+    else:
+        paths = []
+        for current, dirnames, filenames in os.walk(plugin):
+            # symlink のディレクトリは os.walk が辿らずに dirnames へ入れるので、ここで一緒に拾う。
+            dirnames[:] = [name for name in dirnames if name not in NON_CONTENT_DIR_NAMES]
+            paths.extend(Path(current) / name for name in [*dirnames, *filenames])
+    return sorted(
+        path for path in paths
+        if not any(part in NON_CONTENT_DIR_NAMES for part in path.relative_to(plugin).parts)
+    )
+
+
+def _assert_plugin_has_no_symlinks(plugin: Path) -> None:
+    # plugin の中を指す symlink も置かない。Grok の local install は plugin を copy して
+    # symlink を落とし、Antigravity の変換は symlink を拒む。Claude Code と Codex では動いても、
+    # 他の製品では指していた部品が黙って消える (hook の入口が消えた実例がある)。
+    for candidate in _distributed_paths(plugin):
+        if candidate.is_symlink():
             raise PlatformSyncError(
-                f"symlink escapes plugin root: {candidate.relative_to(plugin)}"
-            ) from exc
+                f"plugin に symlink を置けません: {candidate.relative_to(plugin)}"
+                " (Grok は install で落とし、Antigravity は変換を拒む)。"
+                "実体を 1 か所に置き、参照する側をそのパスへ向けてください"
+            )
+
+
+def _assert_plugin_agents_portable(plugin: Path) -> None:
+    # Claude Code は plugin の agent の frontmatter にある hooks・mcpServers・permissionMode を
+    # 読み捨て (sub-agents 文書「plugin subagents don't support」)、Grok は hooks と mcpServers を
+    # 受け付けない。書いても効かないので、plugin の hooks/hooks.json と .mcp.json へ移させる。
+    for path in sorted((plugin / "agents").glob("*.md")):
+        match = re.match(
+            r"---\r?\n(.*?)\r?\n---\r?\n", path.read_text(encoding="utf-8"), re.S
+        )
+        if match is None:
+            continue
+        keys = set(re.findall(r"^([A-Za-z][\w-]*)\s*:", match.group(1), re.M))
+        found = [key for key in PLUGIN_AGENT_IGNORED_KEYS if key in keys]
+        if found:
+            raise PlatformSyncError(
+                f"{path.relative_to(plugin)}: plugin の agent の frontmatter に"
+                f" {', '.join(found)} を書けません (Claude Code は読み捨て、Grok は受け付けない)。"
+                "hooks は hooks/hooks.json、MCP は .mcp.json に置いてください"
+            )
 
 
 def _assert_output_path_confined(root: Path, path: Path) -> None:
@@ -714,7 +765,8 @@ def _desired_plugin_files(
     codex_path = plugin / ".codex-plugin" / "plugin.json"
     portable_path = plugin / PORTABLE_MANIFEST_FILE
     _validate_distribution_contract(plugin)
-    _assert_plugin_symlinks_confined(plugin)
+    _assert_plugin_has_no_symlinks(plugin)
+    _assert_plugin_agents_portable(plugin)
     _assert_output_path_confined(plugin, claude_path)
     _assert_output_path_confined(plugin, codex_path)
     _assert_output_path_confined(plugin, portable_path)
@@ -767,14 +819,16 @@ def _package_fingerprint(directory: Path) -> str:
     return digest.hexdigest()
 
 
-def _validate_antigravity(stage: Path, agy: Path | None) -> dict:
-    cli = str(agy.resolve()) if agy is not None else shutil.which("agy")
+def _validate_antigravity(
+    stage: Path, agy: Path | None, *, env: dict[str, str] | None = None,
+) -> dict:
+    cli = str(agy.expanduser().absolute()) if agy is not None else shutil.which("agy")
     if cli is None:
         return {"status": "not-run", "reason": "agy が PATH にありません"}
     try:
         result = subprocess.run(
             [cli, "plugin", "validate", "--strict", "--json", str(stage)],
-            capture_output=True, text=True, timeout=30, check=False,
+            capture_output=True, text=True, timeout=30, check=False, stdin=subprocess.DEVNULL, env=env,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise PlatformSyncError(f"Antigravity の厳格検証を実行できません: {exc}") from exc
@@ -803,7 +857,8 @@ def _validate_antigravity(stage: Path, agy: Path | None) -> dict:
 
 
 def _prepare_antigravity(
-    *, repo: Path, plugin: Path, claude: dict, mode: str, agy: Path | None, stack: ExitStack
+    *, repo: Path, plugin: Path, claude: dict, mode: str, agy: Path | None, stack: ExitStack,
+    env: dict[str, str] | None = None,
 ) -> tuple[dict, Callable[[], None] | None]:
     packages = repo / ".build" / "antigravity"
     _assert_output_path_confined(repo, packages / plugin.name)
@@ -826,7 +881,7 @@ def _prepare_antigravity(
     present = out.exists()
     if present and (not out.is_dir() or _package_fingerprint(out) != digest):
         raise PlatformSyncError(f"生成済み Antigravity パッケージが変更されています: {out}")
-    validation = _validate_antigravity(stage, agy)
+    validation = _validate_antigravity(stage, agy, env=env)
     report = {
         "path": str(out),
         "sha256": digest,
@@ -923,12 +978,14 @@ def run_all(
     repo: Path,
     mode: str,
     marketplace_name: str | None,
+    antigravity: bool = False,
+    agy: Path | None = None,
 ) -> tuple[dict, int]:
     repo = repo.resolve()
     if mode not in {"apply", "check"}:
         raise PlatformSyncError("mode must be apply or check")
     _require_repo(repo)
-    with _repo_lock(repo):
+    with _repo_lock(repo), ExitStack() as stack:
         plugins = discover_codex_plugins(repo)
         marketplace_path = repo / ".agents" / "plugins" / "marketplace.json"
         _assert_output_path_confined(repo, marketplace_path)
@@ -957,34 +1014,60 @@ def run_all(
             if not path.is_file() or path.read_bytes() != content or path.is_symlink()
         ]
         drift_set = set(drift_paths)
+        report_paths = [str(path.relative_to(repo)) for path in drift_paths]
         results = []
+        publications = []
         for plugin in plugins:
             plugin_drift = sorted(plugin_paths[plugin.name] & drift_set)
-            results.append({
+            paths = [str(path.relative_to(repo)) for path in plugin_drift]
+            result = {
                 "plugin": plugin.name,
                 "status": "drift" if plugin_drift else "noop",
                 "operation": "upsert",
                 "intent": "auto",
-                "paths": [str(path.relative_to(repo)) for path in plugin_drift],
+                "paths": paths,
                 "warnings": plugin_warnings[plugin.name],
-            })
+            }
+            if antigravity:
+                try:
+                    native, publish = _prepare_antigravity(
+                        repo=repo, plugin=plugin, claude=_load_json(plugin / ".claude-plugin/plugin.json"),
+                        mode=mode, agy=agy, stack=stack,
+                    )
+                except (OSError, PlatformSyncError) as exc:
+                    raise PlatformSyncError(f"{plugin.name}: {exc}") from exc
+                result["antigravity"] = native
+                if native["status"] == "drift":
+                    package_path = str(Path(native["path"]).relative_to(repo))
+                    paths.append(package_path)
+                    report_paths.append(package_path)
+                    result["status"] = "drift"
+                if publish is not None:
+                    publications.append((native, publish))
+            results.append(result)
+
         if mode == "apply":
-            _apply_transaction(desired_files, drift_paths)
+            def publish_all() -> None:
+                for native, publish in publications:
+                    publish()
+                    native["status"] = "synced"
+
+            _apply_transaction(desired_files, drift_paths, publish_all if publications else None)
             for result in results:
                 if result["status"] == "drift":
                     result["status"] = "synced"
             return {
-                "status": "synced" if drift_paths else "noop",
+                "status": "synced" if report_paths else "noop",
                 "operation": "fleet-reconcile",
-                "paths": [str(path.relative_to(repo)) for path in drift_paths],
+                "paths": report_paths,
                 "plugins": results,
             }, 0
         return {
-            "status": "drift" if drift_paths else "ok",
+            "status": "drift" if report_paths else "ok",
             "operation": "fleet-reconcile",
-            "paths": [str(path.relative_to(repo)) for path in drift_paths],
+            "paths": report_paths,
             "plugins": results,
-        }, 1 if drift_paths else 0
+        }, 1 if report_paths else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1006,7 +1089,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--marketplace-name",
         help="Marketplace identity. Existing marketplace name or repository directory name is the default.",
     )
-    parser.add_argument("--antigravity", action="store_true", help="単体指定のプラグインを Antigravity 用にも出力する")
+    parser.add_argument("--antigravity", action="store_true", help="対象プラグインを Antigravity 用にも出力する")
     parser.add_argument("--agy", type=Path, help="厳格検証に使う agy のパス。既定は PATH 上の agy")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--apply", action="store_const", const="apply", dest="mode")
@@ -1018,8 +1101,6 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.antigravity and args.all:
-        parser.error("--antigravity は --plugin と併用してください。")
     if args.agy is not None and not args.antigravity:
         parser.error("--agy は --antigravity と併用してください。")
     try:
@@ -1028,6 +1109,8 @@ def main(argv=None) -> int:
                 repo=args.repo_root,
                 mode=args.mode,
                 marketplace_name=args.marketplace_name,
+                antigravity=args.antigravity,
+                agy=args.agy,
             )
         else:
             report, code = run(

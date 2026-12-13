@@ -176,10 +176,10 @@ _SKILL_DIR_RE = re.compile(r"^plugins/[a-z0-9][a-z0-9-]*/skills/([a-z0-9][a-z0-9
 _SKILL_MD_RE = re.compile(r"^plugins/[a-z0-9][a-z0-9-]*/skills/[a-z0-9][a-z0-9-]*/SKILL\.md$")
 _SINK_ADAPTER_RE = re.compile(r"^(?:scripts|plugins/skill-governance-adapters/scripts)/adapters/sink_[a-z0-9_]+\.py$")
 _P1_DOC_PATHS = (
-    "doc/ClaudeCodeスキルの設計書/06-classification-and-naming",
-    "doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook",
-    "doc/ClaudeCodeスキルの設計書/28-script-execution-model",
-    "doc/ClaudeCodeスキルの設計書/33-change-governance",
+    "installers/doc/ClaudeCodeスキルの設計書/06-classification-and-naming",
+    "installers/doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook",
+    "installers/doc/ClaudeCodeスキルの設計書/28-script-execution-model",
+    "installers/doc/ClaudeCodeスキルの設計書/33-change-governance",
 )
 _P3_SUFFIXES = (".gitignore", ".editorconfig")
 
@@ -253,14 +253,7 @@ def classify_change(path: str, status: str = "", *, name_changed: bool | None = 
     # cosmetic
     if path.endswith(_P3_SUFFIXES):
         return "P3_cosmetic"
-    # ドキュメント本文 / references / examples / templates
-    if (
-        path.startswith("doc/")
-        or "/references/" in path
-        or "/examples/" in path
-        or "/templates/" in path
-    ):
-        return "P2_content"
+    # ドキュメント本文 / references / examples / templates も、ここまでに当たらないものも P2
     return "P2_content"
 
 

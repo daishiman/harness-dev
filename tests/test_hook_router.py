@@ -190,15 +190,31 @@ def test_matcher_translation_passes_through_codex_names():
 def test_codex_skill_guard_reaches_codex_via_prompt():
     """Codex に skill tool は無く $skill-name で起動するため、PreToolUse+Skill の
     guard は UserPromptSubmit の companion 経由でのみ Codex に届くこと。"""
-    registry = json.loads((ROOT / ".codex" / "hooks" / "registry.json").read_text(encoding="utf-8"))
-    companions = [e for e in registry["entries"] if e["id"].endswith(":codex-skill-invocation")]
-    assert companions, "skill 起動 guard の Codex 経路が失われている"
-    for entry in companions:
-        assert entry["products"] == ["codex"] and entry["event"] == "UserPromptSubmit"
+    source = _entry(matcher={"claude": "Skill", "codex": ""}, products=["claude"])
+    companion = BUILDER.skill_invocation_companion(source, ["Skill"])
+    assert companion is not None
+    assert companion["products"] == ["codex"] and companion["event"] == "UserPromptSubmit"
+    registry = _registry(source, companion)
     hit = ROUTER.select(registry, "UserPromptSubmit", "codex", {"prompt": "$run-skill-intake x"})
     miss = ROUTER.select(registry, "UserPromptSubmit", "codex", {"prompt": "普通の依頼"})
-    assert any(e["id"].endswith(":codex-skill-invocation") for e in hit)
-    assert not any(e["id"].endswith(":codex-skill-invocation") for e in miss)
+    assert [e["id"] for e in hit] == [source["id"] + ":codex-skill-invocation"]
+    assert miss == []
+
+
+def test_repo_codex_skill_companions_match_hooks():
+    """plugin の hooks.json から作られる companion が生成物に一つずつあること。"""
+    registry = json.loads((ROOT / ".codex" / "hooks" / "registry.json").read_text(encoding="utf-8"))
+    expected_entries, _ = BUILDER.collect_entries(ROOT)
+
+    def companions(entries):
+        return sorted(
+            (e for e in entries if e["id"].endswith(":codex-skill-invocation")),
+            key=lambda e: e["id"],
+        )
+
+    expected = companions(expected_entries)
+    assert len({e["derived_from"] for e in expected}) == len(expected)
+    assert companions(registry["entries"]) == expected
 
 
 def test_companion_is_not_created_for_post_execution_hooks():

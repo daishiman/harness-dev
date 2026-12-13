@@ -5,7 +5,7 @@ kind: agent
 version: 0.2.0
 owner: harness-maintainers
 tools: Read, Write, Bash
-isolation: fork
+context_isolation: fork
 ---
 
 # 日次ジャーナル 整形エージェント

@@ -32,7 +32,13 @@ _SPEC.loader.exec_module(LCR)
 
 def _good_verdict(plugin, skill, sha, review_kind="elegance"):
     return {
-        "target": {"plugin": plugin, "skill": skill, "skill_md_sha256": sha},
+        "target": {
+            "plugin": plugin,
+            "skill": skill,
+            "skill_md_sha256": sha,
+            # digest は必須 (無い verdict は違反)。作った時点の skill ディレクトリに結ぶ
+            "skill_dir_digest": LCR._skill_dir_digest(plugin, skill),
+        },
         "review_kind": review_kind,
         "verdict": "PASS",
         "reviewer": "tester",
@@ -108,7 +114,7 @@ def test_main_all_fail_when_verdicts_missing(env, monkeypatch, capsys):
     # 両 REQUIRED_VERDICTS が missing なので 2 件
     assert "elegance-verdict.json missing" in out
     assert "rubric-verdict.json missing" in out
-    assert "run-elegant-review" in out  # Fix ガイダンス出力
+    assert "run-build-skill/references/content-review-protocol.md" in out  # 現行の再検査手順を案内する。
 
 
 # ---------- main() --all : no target ----------------------------------------
@@ -539,14 +545,27 @@ def test_changed_only_picks_up_a_non_ascii_reference_change(env, monkeypatch):
 
 @pytest.mark.parametrize("content", ["null", "{not json", '{"target": []}', '["target"]'])
 def test_changed_only_checks_a_skill_whose_verdict_is_malformed(env, monkeypatch, content):
-    # 形の崩れた verdict を「digest なし」と読んで --changed-only の対象から外すと、壊れた記録が素通りする
+    # 形の崩れた verdict でも、digest の範囲が変わった skill は --changed-only の対象から外さない
     _write_skill(env["plugins"], "p1", "run-a")
     rdir = env["eval_log"] / "p1" / "run-a" / "content-review"
     rdir.mkdir(parents=True)
     (rdir / "elegance-verdict.json").write_text(content, encoding="utf-8")
     monkeypatch.setattr(LCR, "_git_changed_paths", lambda base: {("p1", "run-a"): {"references/x.md"}})
-    assert LCR._has_dir_digest("p1", "run-a") is True
     assert LCR._git_changed_skills("origin/main") == {("p1", "run-a")}
+
+
+def test_changed_only_checks_a_reference_change_even_without_a_verdict_digest(env, monkeypatch):
+    # 以前は digest を持たない verdict の skill を、references/ が変わっても対象から外していた
+    _write_skill(env["plugins"], "p1", "run-a")
+    monkeypatch.setattr(LCR, "_git_changed_paths", lambda base: {("p1", "run-a"): {"references/x.md"}})
+    assert LCR._git_changed_skills("origin/main") == {("p1", "run-a")}
+
+
+def test_changed_only_ignores_a_change_outside_the_digest_scope(env, monkeypatch):
+    # scripts/・tests/ だけの変更は内容レビューの対象にしない (挙動は test が確かめる)
+    _write_skill(env["plugins"], "p1", "run-a")
+    monkeypatch.setattr(LCR, "_git_changed_paths", lambda base: {("p1", "run-a"): {"scripts/x.py", "tests/test_x.py"}})
+    assert LCR._git_changed_skills("origin/main") == set()
 
 
 # ---------- _expected_criteria_ids: 形の崩れた build trace ----------

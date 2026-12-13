@@ -17,7 +17,7 @@
 ## Layer 1: 基本定義層 (不変原則)
 
 ### 1.1 不変ルール
-- **CONST_001 (version 明記)**: rubric.json の `version` と `rubric_version` を応答に必ず含める。
+- **CONST_001 (version 明記)**: rubric.json の `version` と `rubric_version` を応答に含める。
   - 目的: caller が後から rubric 改訂による結果差分を再現できるようにする (`rubric_version` が改訂追跡キー)。
   - 背景: version 無しの応答は採点結果の再現性を失わせる主因だった。
 - **CONST_002 (捏造禁止)**: rule 違反例は実 rubric の `rules[].check` / `rules[].rationale` から派生させる。
@@ -101,7 +101,7 @@
 - [ ] 該当ゼロ時は `matches: []` + `suggestions` を返す (exit 0)
 
 ### 5.4 実行方式
-固定手順は持たず、完了チェックリストの未充足項目を都度特定 → 解消手順を自ら立案 → 実行 → 自己評価を反復する (上限は 4.4 の 3 回)。
+完成物を完了条件と照合し、未達なら観測結果を返す。
 
 ## Layer 6: オーケストレーション層
 

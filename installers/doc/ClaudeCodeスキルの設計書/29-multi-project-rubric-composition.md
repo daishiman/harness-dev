@@ -50,7 +50,7 @@
 
 ```yaml
 ---
-name: assign-skill-design-evaluator
+name: assign-project-design-evaluator
 kind: evaluator
 context: fork
 user-invocable: false
@@ -234,7 +234,7 @@ ref-B.yaml: extends: [ref-A]    # 循環 → load 時に CycleError
 
 ### 7.1 同じ evaluator で案件 A / B
 
-`assign-skill-design-evaluator` の SKILL.md は固定。プロジェクトごとに L2 だけ差し替える。
+採点器の実装を共有し、プロジェクトごとの rubric を入力に渡す。
 
 ```yaml
 # project A
@@ -260,7 +260,7 @@ evaluator の本体・契約・出力スキーマは共通。**Skill は増や�
 run-execute-task
   ├── task.yaml に project: x が書かれている
   ├── rubric_refs := [ref-skill-design-rubric, references/project-x.yaml]
-  └── Skill(assign-skill-design-evaluator rubric_refs=...)
+  └── render-findings-score.py --rubric-refs ...
 ```
 
 これにより「タスクを見て必要情報を読みに行く」という要求を、**rubric 合成 1 段** で実現できる。
@@ -332,6 +332,6 @@ evaluator は L2 〜 L0 を **依存注入** されるだけで、自分から�
 |---|---|
 | 09 | 新規設計は `rubric_refs:` に統一。既存 Skill の単数 `rubric_ref:` は旧記法としてだけ許容 |
 | 23 | 3 点セットの「rubric 正本の昇格条件」に L0/L1/L2 の階層を追加 |
-| 24 | `assign-skill-design-evaluator` の frontmatter 雛形に `rubric_refs:` 例を追記 |
+| 24 | 採点の入力で評価基準を参照する例 |
 | 25 | runbook に「案件追加時は references/<project>.yaml を 1 枚追加、evaluator は変えない」を明記 |
 | 27 (governance) | eval-log に composition_hash を残す要件を統合 |

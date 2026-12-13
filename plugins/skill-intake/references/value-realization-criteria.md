@@ -6,7 +6,7 @@ type: reference
 
 # 価値判定基準
 
-スキル本体に価値はない。価値は **依頼者の時間が浮いた瞬間** に生まれる。ヒアリング結果には**測定可能な価値 KPI** を必ず 1 つ以上含めなければならない。
+スキル導入後に依頼者の時間がどれだけ浮いたかなど、期待した成果を確かめられるように、ヒアリング結果に測定可能な価値 KPI を 1 つ以上含める。
 
 ## Outcome / Output の区別
 
@@ -154,6 +154,6 @@ type: reference
 
 1. `value_realized_score` の直前2回連続低下 → `status: halted_score_decline`
 2. `references/question-bank.md` 行数上限 3000 行超過 → `status: halted_capacity`
-3. halt 時は `output/<hint>/question-bank.snapshot.md` を保持し、`python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/update_question_bank.py --rollback <hint>` で復元可能
+3. halt 時は `output/<hint>/question-bank.snapshot.md` を保持し、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/update_question_bank.py" --rollback <hint>` で復元可能
 
 `measure_value_realized.py --history <self-update.json>` は `previous_scores` と `declining` を返すだけで、書込みは行わない。判定を消費し `self-update.json` を集約する所有者は `run-skill-intake`、question-bank の重複排除・preview・適用は `update_question_bank.py` である。

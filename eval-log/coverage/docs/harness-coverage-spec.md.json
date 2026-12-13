@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/harness-coverage-spec.md",
+  "artifact": "installers/doc/harness-coverage-spec.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

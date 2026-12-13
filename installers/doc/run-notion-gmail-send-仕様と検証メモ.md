@@ -1,7 +1,7 @@
 # run-notion-gmail-send 実装仕様書
 
 > 状態: **実装仕様 確定版（elegant-review 30思考法 / 4条件 再適用済み）**
-> 用途: 本書は `harness-creator`（`/run-skill-create` → `run-build-skill`）が `run-notion-gmail-send` スキルプラグインを実装するための**自己完結した唯一の入力仕様**である。
+> 用途: 本書は `harness-creator`（`run-build-skill` の作成）が `run-notion-gmail-send` スキルプラグインを実装するための**自己完結した唯一の入力仕様**である。
 > 正本宣言: 実装の SSOT は**本書**。`eval-log/skill-brief.json` は本書から導出した機械入力で、**v2 で本書に整合済み**（§15 マッピング適用済み・harness-creator はこれをそのまま消費可）。`eval-log/elegant-review/findings.json` は**レビュー反映ログ**であり仕様正本ではない。
 > 更新日: 2026-06-24 / レビュー: 思考リセット→30思考法並列分析→4条件検証を完了（§14 参照）
 

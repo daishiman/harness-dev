@@ -1,1 +1,74 @@
-{"target": {"plugin": "slide-report-generator", "skill": "run-slide-report-modify", "skill_md_sha256": "0b0b22950daad9f97a55141a139b2e34571974a280a630600115a6bd80dd5e0a", "reviewed_skill_md_sha256": "dd3e4e5607604870c42acffdb39f100a9579766a98d5705da8c2dda5b98ba613"}, "review_kind": "elegance", "verdict": "PASS", "reviewer": "cr-merge-guard-migration-v1 (focused combined content review, incremental profile)", "reviewed_at": "2026-08-21T00:00:00Z", "iterations": 1, "human_review_required": false, "feedback_loop": {"loop_scope": "both", "criteria_evaluated": ["IN1", "OUT1"], "positive_feedback": ["pre-choice で main context が最小修正版を作り、Task 起動 (slide-report-modifier) は light/standard/detailed 選択後だけという境界が、選択後ワークフロー冒頭 (:112)・R2 (:120)・ゴールシーク節 (:155,:160) の 4 箇所で一貫して書かれている。", "worker が Task を持たない (tools は Read/Write/Bash) ため下流 agent は本 skill が dispatch する、という再 fork 禁止の写像が明示されている。"], "negative_feedback": ["low: 役割行 (:91) と Gotchas『配置非依存』(:171) が `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}` の旧形のまま残り、Runtime root contract および bash 起動行 (:135-147) の dual-root 形と食い違う。実行行は全て新形で動作影響なし。"], "iteration": 1, "iteration_limit": 3, "hook_trigger": "manual:merge-guard-migration-recheck", "next_action": "none"}, "notes": "git diff HEAD の差分 (runtime_root_policy 追加・Runtime root contract 節・bash 起動行 6 本の dual-root 化・『Kanagawa 配色』→『配色トークン』) を全て読み、本文 198 行を通読した。参照実在確認: prompts/{R1-orchestrate.md,R2-agent-slide-report-modifier.md}・schemas/modification-report.schema.json・../../schemas/{structure,report-structure}.schema.json・workflow-manifest.json・references/{modification-rules.md,report-modification-rules.md}・scripts/{setup-playwright.py,validate-output-mode.py,validate-report-visual.py}・vendor/scripts/{verify-slides.js,evaluate-deck.js,validate-print.js,render-report.js,verify-report-runtime.js}。effect=local-artifact ゆえ external_mutation_guard 不要。runtime_root_policy 宣言と `## Runtime root contract` 節が揃い、python3/node 起動行は全て dual-root 形。差分は mode 判定・R1-R3・境界・受入基準を変更していない。未解決 finding は low 1 件。", "sha_rebinds": [{"from_sha": "dd3e4e5607604870c42acffdb39f100a9579766a98d5705da8c2dda5b98ba613", "to_sha": "b78b2c9353c11af51751f42de0838033ad07f39974e09550e0e82934ff1ed5aa", "replay": "artifact-delivery-v1", "rebound_at": "2026-11-14T04:29:50Z", "tool": "sync-content-review-sha"}, {"from_sha": "b78b2c9353c11af51751f42de0838033ad07f39974e09550e0e82934ff1ed5aa", "to_sha": "0b0b22950daad9f97a55141a139b2e34571974a280a630600115a6bd80dd5e0a", "replay": "diagnostic-choice-2way", "rebound_at": "2026-11-14T04:42:58Z", "tool": "sync-content-review-sha"}]}
+{
+ "target": {
+  "plugin": "slide-report-generator",
+  "skill": "run-slide-report-modify",
+  "skill_md_sha256": "3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074",
+  "reviewed_skill_md_sha256": "a0204a7261656565086c9ea38343d88238e0deb27de0fcc7fe6a4c75a01c13d3",
+  "skill_dir_digest": "f3e0834507b412f73cf45614717470f871f04123f6b0c44d062fd0cba562cc1d"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 1,
+  "omission": 1,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T00:56:27Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "旧形の root 式を SKILL.md・prompts・manifest から消した (skill 配下の旧形は 0 件)。Runtime root contract の Codex の読み替え (75 行目) と、.codex/agents の slide-report-modifier.toml・deck-evaluator.toml がそろい、R2 の修正担当と R3 の deck-evaluator を Codex でも起動できる。",
+   "workflow-manifest.json の resources 13 件は全件解決し、各 phase は gate (C1/C2/C3) と fatal_exit_codes を持つ。「追加リソース」の説明どおりで、agents/slide-report-modifier.md の Phase (R2-local-modify) と context_isolation (fork) も prompt と一致する。",
+   "frontmatter の OUT1 を verify_by: evaluator に改め、「受入テストが無いのに test と綴ると写像が空洞化する」という理由を行内に残した。generate の OUT1 と同じ扱いにそろえた判断は、ほかの skill にも横展開できる。"
+  ],
+  "negative_feedback": [
+   "[low / contradiction] OUT1 の検証主体が、frontmatter と本文で食い違う。frontmatter の feedback_contract (49〜52 行目) は今回 verify_by: evaluator・「deck-evaluator が確認する」に改めた。しかし「ゴールシークと受入基準 (combinators)」の OUT1 (144 行目) は「(outer・test)」「受入テストが確認する」のまま残った。指定箇所以外が不変であることを確かめる受入テストは tests/ にも vendor/tests/ にも無い。さらに R3 (115 行目) が deck-evaluator を起動するのは report のときだけで、slide のときは verify-slides.js (と evaluate-deck.js・validate-print.js) が判定する。prompts/R1-orchestrate.md の出力指示 (217 行目) は「全 exit 0 (OUT1) で完了」とする。frontmatter の「deck-evaluator が確認する」も、slide の経路とは合わない。R3 と決定論チェックが完了の実体を具体的に書くので、読み手は手順を取り違えにくい。そのため low。前回の low (OUT1 の verify_by と実体のずれ) は一部だけ直った (frontmatter は直り、本文は直っていない)。直し方: 144 行目を「(outer・evaluator)」にし、検証主体を「R3 の mode 別ゲート (slide=verify-slides.js ほか、report=render-report.js 再レンダ整合・validate-report-visual.py と mode-aware deck-evaluator) が確かめる」と書く。frontmatter の OUT1 の text も同じ主語にそろえる。",
+   "[low / omission] Runtime root contract の「worker の起動」(75 行目) は Claude Code と Codex の 2 製品しか書かず、Antigravity と Grok の起動の仕方が無い。R2 (106 行目)・決定論チェック (134 行目の deck-evaluator)・「ゴールシークと受入基準 (combinators)」(141 行目)・Gotchas「agent は name 参照」(162 行目)・追加リソース (183 行目) は、`Task` で name 起動するとだけ書く。Antigravity は build が agents/*.md を写し、Grok は agents/*.md を spawn_subagent で起動できるので、手順は詰まらない。そのため low。前回の low (Codex の読み替えが無い) は直った (75 行目と .codex/agents の slide-report-modifier.toml・deck-evaluator.toml)。これは 4 製品のうち残りの 2 製品の分。直し方: 75 行目に「Antigravity は build が写した同名 subagent を `invoke_subagent` で、Grok は `spawn_subagent` に `slide-report-generator:<name>` を渡して起動する」を足す (generate・cross-deck と同じ文にそろえる)。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "ゴールシークと受入基準 (combinators)"
+   ]
+  },
+  "elegance:2": {
+   "sections": [
+    "Runtime root contract",
+    "Gotchas"
+   ]
+  }
+ },
+ "notes": "読んだもの: SKILL.md 全文 (183 行。sha256 は target.json と一致)、前回の elegance verdict (PASS。low 3) と rubric verdict (PASS)、skill.diff と refs.diff (基準 HEAD)、prompts/R1-orchestrate.md (OUT1・deck-evaluator・完了条件の箇所)、prompts/R2-agent-slide-report-modifier.md (root 式と参照資源の表)、workflow-manifest.json、schemas/modification-report.schema.json、agents/slide-report-modifier.md、.codex/agents の slide-report-modifier.toml・deck-evaluator.toml、generate の SKILL.md の OUT1 (比較のため)。実在確認: manifest の resources 13 件 (references 2 本、../../schemas の structure と report-structure、schemas/modification-report.schema.json、../../scripts の setup-playwright.py・validate-output-mode.py・validate-report-visual.py、../../vendor/scripts の verify-slides.js・evaluate-deck.js・validate-print.js・render-report.js・verify-report-runtime.js、prompts/R2-agent-slide-report-modifier.md) は全件実在した。phase は gate・fatal_exit_codes を持つ。grep で skill 配下の旧形の root 式 0 件、旧キー `isolation:` 0 件を確かめた。R2-agent-slide-report-modifier.md が参照する vendor/assets/structure-template.md の 400 行目には旧形の root 式が残る。これは全面画像の検証行で、generate の elegance:4 にまとめて挙げた。plugin の tests/ と vendor/tests/ に、修正の局所性を確かめる受入テストが無いことを確かめた。前回指摘の判定: (1) 役割行と Gotchas、prompts の旧形の root 式 → 直った (SKILL.md 77・157 行目、R1-orchestrate.md と R2-agent-slide-report-modifier.md の参照行)。(2) Codex での worker 起動の読み替え → 直った (75 行目と TOML 2 本)。Antigravity・Grok の書き分けが残る → elegance:2 (low)。(3) OUT1 の verify_by → 一部だけ直った (frontmatter は evaluator に直り、本文 144 行目は test のまま) → elegance:1 (low)。4 条件: C1 は OUT1 の検証主体の食い違い (elegance:1、low)。C2 は Antigravity・Grok の起動の書き分けの欠け (elegance:2、low)。C3 は agents・prompts・manifest が同じキー・同じ値 (context_isolation: fork、Phase R2-local-modify) を指す。C4 は参照が全件解決する。4 製品: Claude Code と Codex は手順どおり起動できる。Antigravity は build が agents を写し、Grok は spawn_subagent で起動できるので、詰まらない。feedback_contract: IN1 は決定論チェックの validate-output-mode.py に対応し、満たす。OUT1 は R3 のゲートと mode-aware deck-evaluator で確かめられるが、本文の書き方が frontmatter と食い違う (elegance:1)。BD-004 は PASS。high と medium は 0 件なので PASS。30 思考法は実施していない。",
+ "sha_rebinds": [
+  {
+   "from_sha": "a0204a7261656565086c9ea38343d88238e0deb27de0fcc7fe6a4c75a01c13d3",
+   "to_sha": "3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074",
+   "scoped_review": {
+    "sections": [
+     "run-slide-report-modify > Runtime root contract",
+     "run-slide-report-modify > Gotchas"
+    ],
+    "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+    "reviewed_at": "2026-12-12T01:36:51Z",
+    "review_ref": "scoped-reviews/3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074.json",
+    "review_sha256": "5e682ec715820d607cccf029a5d8b42281fef4ab1fed3e59e48c9416d7584740"
+   },
+   "rebound_at": "2026-12-12T01:51:32Z",
+   "tool": "sync-content-review-sha"
+  }
+ ]
+}

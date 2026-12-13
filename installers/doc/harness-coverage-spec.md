@@ -1,7 +1,7 @@
 # ハーネス・カバレッジ仕様 (Harness Coverage Spec)
 
 > ステータス (2026-10-10 更新, `make harness-coverage` が唯一の現状値正本): 全12軸 (6種別×2軸) 計測済。
-> CI (harness-creator-kit-ci.yml) では `make coverage-gate` と `make harness-coverage` が **WARN (非ブロック)**、`make harness-ratchet` (floor 回帰ガード, §4-4) が **blocking** で配線済。
+> CI では governance-check.yml の `validate-llm-coverage.py --gate-new --since 2026-01-01` (新規 loop-kind の 80%) と harness-creator-kit-ci.yml の `make harness-ratchet` (floor 回帰ガード, §4-4) が **blocking**。WARN だけの段は CI に置かない (読まれない警告は検査にならない)。`make coverage-gate` / `make harness-coverage` は手元で現状値を見るためのもの。
 > **総合 `spec_met=false` (未達軸あり)**。達成軸数・未達内訳は drift するため本 doc に現状の数値を焼かず (数値は §6 の日付つきスナップショットにだけ置く)、
 > 確定値は常に `python3 scripts/validate-harness-coverage.py` (= `make harness-coverage`) の出力を唯一の正とする。
 > 数値は一切水増ししない (未計測=未計測、低カバレッジ=低カバレッジで報告 / Goodhart 回避)。全て genuine な実テスト/実レビューで到達。
@@ -21,12 +21,12 @@
 
 | 種別 | 含むもの |
 |---|---|
-| scripts | `scripts/*.py`, `plugins/*/scripts/*.py`, `plugins/*/skills/*/scripts/*.py` |
+| scripts | `scripts/*.py` と、`plugins/*/` の下の任意の深さの `scripts/*.py` (`tests/**/fixtures/` の下は除く)。ただし `scripts/lint-vendored-ssot.py` の `VENDORED_PAIRS` に写しとして載り、いま正本と byte 一致するものは数えない (評価は正本の記録が持つ。一致していない写しは別の実装として数える) |
 | skills | `plugins/*/skills/*/SKILL.md`(本文/prompts/ゴールシーク) |
 | agents | `plugins/*/agents/*.md`(サブエージェント) |
 | commands | `plugins/*/commands/*.md`(スラッシュコマンド) |
 | hooks | `plugins/*/hooks/*.md` (hooks ディレクトリ直下の Markdown。validator `measure_md_type("hooks", "hooks")` の実際の数え方。2026-10-10 時点の実体は `plugins/skill-intake/hooks/README.md` の 1 件)。`hooks.json` で配線される hook スクリプト (`plugins/*/hooks/*.py`・`*.sh`) はこの軸にも scripts 軸にも入らない集計対象外 (§8 残課題) |
-| docs | `doc/**/*.md`(設計書・参照)。ただしパスに「参考Skill」「Agent Skill大全」を含む外部参考資料は除外 (validator の `DOC_EXTERNAL_REFERENCE`) |
+| docs | `installers/doc/**/*.md`(設計書・参照)。ただしパスに「参考Skill」「Agent Skill大全」を含む外部参考資料は除外 (validator の `DOC_EXTERNAL_REFERENCE`) |
 
 ## 2. 二軸 (Two Axes) — **両方** で 80% 以上
 
@@ -35,7 +35,7 @@
 | 軸 | 定義 | 計測 |
 |---|---|---|
 | **mechanical(機械的)** | 行カバレッジ / criteria-test 被覆 / artifact 単位の test・fixture 存在率 | `pytest --cov`(scripts) / `validate-llm-coverage.py`(skills criteria+checklist) / artifact 別 lint |
-| **llm_eval(LLM性能評価)** | LLM 評価器 (content-review elegance/rubric, assign-skill-design-evaluator, run-elegant-review) の verdict=PASS かつ score>=80% である artifact の割合 | content-review verdict 集計 / evaluator rubric score |
+| **llm_eval(LLM性能評価)** | LLM 評価器 (content-review の独立した完了検査と rubric の機械採点) の verdict=PASS かつ score>=80% である artifact の割合 | content-review verdict 集計 / evaluator rubric score |
 
 ### skill の kind 別カバレッジパス (除外でなく kind 適合の検証)
 
@@ -124,7 +124,7 @@ genuine 80% 到達 = これら実欠陥の修正 (テスト追加では届かな
 - `pytest-cov` + `.coveragerc`(parallel) + `sitecustomize.py`(`coverage.process_startup`): subprocess 起動スクリプトの行カバレッジ回収。`make coverage` が `COVERAGE_PROCESS_START` 込みで実行。
 - `tests/test_scripts_smoke.py`: 全スクリプトの import smoke (module-body を genuine に実行。import 不可=設計 smell として理由付き skip)。
 - `scripts/validate-llm-coverage.py` / `scripts/validate-harness-coverage.py` (自身も行カバレッジで dogfood)。
-- coverage レコード規約: 非コード artifact は `eval-log/coverage/<type>/<key>.json`(`mechanical:bool` / `llm_eval:{verdict,score}`)。実テスト/実レビューの産物のみ登録 (空宣言禁止)。
+- coverage レコード規約: 非コード artifact は `eval-log/coverage/<type>/<key>.json`(`mechanical:bool` / `llm_eval:{verdict,score}`)。実テスト/実レビューの産物のみ登録 (空宣言禁止)。byte 一致の写しには記録を置かない (`tests/test_coverage_records_integrity.py` が検査)。
 - gate: `make coverage-gate`(新規 skill fail-closed) / `validate-harness-coverage --gate`(spec 全体) / `make harness-ratchet`(floor 回帰ガード, CI blocking)。生成契約 R1 に coverage 携帯を必須化。
 
 ## 8. 達成への follow-up (残課題。未達軸と現値は `make harness-coverage` の出力を正とする)

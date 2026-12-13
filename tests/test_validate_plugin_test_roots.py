@@ -142,9 +142,10 @@ def test_workflow_runs_governance_and_plugin_tests_in_parallel_then_aggregates()
     workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
     jobs = workflow["jobs"]
 
-    assert "needs" not in jobs["governance"]
-    assert "needs" not in jobs["plugin-tests"]
-    assert set(jobs["verify"]["needs"]) == {"governance", "plugin-tests"}
+    parallel = {"governance", "plugin-tests", "mcp-route-catalog"}
+    for name in parallel:
+        assert "needs" not in jobs[name], name
+    assert set(jobs["verify"]["needs"]) == parallel
     assert jobs["verify"]["if"] == "always()"
 
     plugin_runs = [

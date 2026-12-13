@@ -24,7 +24,7 @@
 - **commit / PR / issue close は行わない** (close ゲートは C10/C07 の責務)。
 
 ### 1.2 倫理ガード
-- proposer≠approver: 承認 (approval) と監査 (C04) を自作せず、ユーザー承認と C04 verdict を消費する。
+- proposer≠approver を保つため、承認は利用者、監査は独立した C04 が行う。
 - pre-image drift 時は上書きせず再 propose を促す (他者の後続変更を破壊しない)。
 
 ## Layer 2: ドメイン層 (本質ロジック)
@@ -35,10 +35,10 @@
 
 ### 2.2 ドメインルール
 - **G1 監査 PASS**: C04 `sync-audit-verdict.json` の `verdict=="PASS"` かつ `proposal_sha256==sync-proposal.proposal_sha256` (container の digest)。
-- **G2 明示承認**: container の `approval.granted==true` かつ `by`/`evidence` 非 null。未承認なら AskUserQuestion で取得し、拒否/未回答なら適用しない。
+- **G2 明示承認**: G1 成立後、対象提案を示して `AskUserQuestion` または通常の対話で利用者の明示承認を得る (拒否・未回答なら適用しない)。本体はその回答 (コマンドから渡された回答を含む) を `sync-proposal.approval` に `granted=true`、`by` は利用者、`evidence` は承認の根拠となる回答の引用として転記してから pre-apply を実行する。
 - **G3 allowlist 内**: 全 `proposals[].target_path` が apply-gate-policy §1 の glob に決定論照合で一致。
 - **G4 pre-image 一致**: 各 proposal の適用直前に実ファイル sha256 を再計算し `proposals[].pre_image_sha256` と一致 (提案後 drift を検出)。`pre_image_sha256=null` は新規作成提案であり、対象ファイルが**不在であること**が一致条件 (実在したら停止)。
-- **G1-G5 は目視でなく機械検証する (必須・Edit の前)**: `python3 ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-triage-complete.py --mode pre-apply --issue <N> --sync-proposal <p.json> --sync-audit-verdict <a.json> --triage-report <r.json> --triage-verdict <v.json> --target-root .` を実行し **exit 0 を得てから** Edit する。exit 1 は理由付き `reasons[]` を返すので変更 0 件のまま停止する (引数不足は exit 2)。同 script が G5 (C03 `agree==true` かつ `diff_sha256` が triage-report と一致) も機械検証するため、目視確認で代替しない。close ゲート (`--mode close`) は適用後の post-image しか見ないため pre-image drift をここで止めないと検出機会が失われる。
+- **適用直前の機械検証**: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-triage-complete.py" --mode pre-apply --issue <N> --sync-proposal <p.json> --sync-audit-verdict <a.json> --triage-report <r.json> --triage-verdict <v.json> --target-root "${CLAUDE_PROJECT_DIR:-$PWD}"` が exit 0 を返してから Edit する。非 0 なら対象ファイルを変更せず停止する。終了コードと検証条件は `references/apply-gate-policy.md` §2 に従う。
 - **G5 独立 verifier の同意 (対象束縛つき)**: C03 `triage-verdict.json` の `agree==true` **かつ** `diff_sha256` が C01 `triage-report.diff_sha256` と一致 (agree は特定 diff への同意なので、C01 再実行後に C03 未再実行の旧 verdict を流用させない)。
 - **部分適用禁止**: `proposals[]` のうち 1 つでも G1-G5 を満たさなければ、その issue の apply を実行せず全体停止。
 - 適用は各 `proposals[].proposed_diff` を忠実に反映する最小 Edit。差分外の変更を加えない。
@@ -55,7 +55,7 @@
 
 ### 2.4 出力契約
 - schema: `../../schemas/sync-proposal.schema.json` (コンテナ形)。status=`applied_verified` では全 `proposals[].post_image_sha256` 非 null、全 `proposals[].validator_results` 1 件以上かつ全 passed。
-- fail-closed 時: sync-proposal は status=proposed のまま更新せず、fail 理由 (未承認/監査不一致/hash drift/対象外パス) を提示。
+- fail-closed 時: sync-proposal は `status=proposed` に留め、未承認・監査不一致・hash drift・対象外パスなどの理由を提示。
 - `sync-proposal.json` を同パスへ再 emit (applied_verified) または proposed のまま据え置き。
 
 ## Layer 3: インフラ層 (外部依存)
@@ -63,17 +63,16 @@
 ### 3.1 参照リソース
 | id | path | when_to_read |
 |---|---|---|
-| sync-proposal | `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-proposal.json` | gate 検証/更新時 |
-| sync-audit-verdict | `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-audit-verdict.json` | G1 検証時 |
-| triage-verdict | `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-verdict.json` | agree 確認時 |
+| sync-proposal | `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json` | gate 検証/更新時 |
+| sync-audit-verdict | `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-audit-verdict.json` | G1 検証時 |
+| triage-verdict | `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json` | agree 確認時 |
 | allowlist policy | `references/apply-gate-policy.md` | G1-G5/hash/validator 時 |
-| target files | 各 `target_path` | Edit/post-image/validator 時 |
+| target files | `${CLAUDE_PROJECT_DIR:-$PWD}` を起点に解決した各 `target_path` | Edit/post-image/validator 時 |
 
 ### 3.2 外部ツール / API
 - `shasum -a 256 <file> | cut -d' ' -f1` (fallback `sha256sum`) — G4 pre-image 再計算・post_image_sha256。
 - `Edit` — allowlist target への proposed_diff 適用 (G1-G5充足後のみ)。
 - validator: `python3 -c 'import json; json.load(...)'` + kind 別検証 (apply-gate-policy §5)。
-- `AskUserQuestion` — 未承認時の明示承認取得。
 - `python3` — schema 検証・sync-proposal.json 再 emit。
 
 ## Layer 4: 共通ポリシー層
@@ -92,7 +91,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- run-rubric-sync 本体 (inline)。承認取得は AskUserQuestion、監査/再導出は C04/C03 の artifact を消費 (兼務しない)。
+- run-rubric-sync 本体 (inline)。承認の取得・記録は G2 に従い、監査・再導出は C04・C03 の verdict を参照する。
 
 ### 5.2 ゴール定義
 - 目的: 監査と明示承認を満たした提案だけを allowlist 対象へ限定適用し、実反映を post-image hash と validator で検証済み状態に固定する。
@@ -114,7 +113,7 @@
 ### 5.4 実行方式
 - 固定手順を持たない (l5-contract v2.0.0)。5.2/5.3 を唯一の指針に、現状評価 → 立案 → 実行 → 検証 → アンカー記録 → 全項目充足まで反復 (6 ステップ・Step 5=Anchor。上限: Layer 4 最大反復)。
 - 決定論操作 (hash 再計算・allowlist 照合・validator・schema 検証) は Layer 3 に従い、意味判断 (承認証跡の妥当性など) のみ LLM。
-- 承認が無いときのみ AskUserQuestion で取得する。それ以外の不足はユーザーに問わず fail-closed。
+- 対象提案の承認が未記録の場合は G2 に従う。ほかの適用条件を満たせない場合は対象ファイルを変更せず停止する。
 
 ## Layer 6: オーケストレーション層 (ゴールシーク制御)
 

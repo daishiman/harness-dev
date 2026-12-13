@@ -950,3 +950,35 @@ def test_stale_implicit_policy_registration_fails_only_in_full_scope(
 
     assert MODULE.main(["--repo-root", str(tmp_path), "--plugin", "demo"]) == 0
     assert "implicit_policy_stale=skipped" in capsys.readouterr().out
+
+
+def test_build_manifest_checks_mode_entrypoints_and_order(tmp_path: Path) -> None:
+    import json
+
+    root, skill = _skill(tmp_path)
+    skill.write_text(
+        skill.read_text(encoding="utf-8").replace(
+            "prefix: run\n", "prefix: run\nmanifest: workflow-manifest.json\n"
+        ),
+        encoding="utf-8",
+    )
+    mode = {
+        "entrypoint": "SKILL.md#ゴールシーク実行",
+        "completion": ["現物を確認した。"],
+        "requires_before": [["入力", "確認"]],
+    }
+    payload = {
+        "schemaVersion": 2,
+        "workflowId": "run-build-skill",
+        "modes": {name: dict(mode) for name in ("audit", "improve", "create")},
+    }
+    manifest = skill.parent / "workflow-manifest.json"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    assert MODULE.inspect_skill(skill, root / "plugins").findings == ()
+
+    payload["modes"]["audit"]["entrypoint"] = "SKILL.md#未知の節"
+    payload["modes"]["improve"]["requires_before"] = [["入力", "確認"], ["確認", "入力"]]
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    findings = MODULE.inspect_skill(skill, root / "plugins").findings
+    assert "manifest mode audit の entrypoint が解決できない" in findings
+    assert "manifest mode improve の requires_before が循環する" in findings

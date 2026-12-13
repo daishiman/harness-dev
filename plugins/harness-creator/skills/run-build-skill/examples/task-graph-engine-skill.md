@@ -16,7 +16,7 @@ goal_seek:
   max_loops: 5
   fork: subagent        # 本例は独立 context が必要なため明示。無指定の既定は inline
 # doc/21 source-traceability
-source: run-build-skill/references/goal-seek-paradigm.md
+source: run-skill-feedback/references/goal-seek-paradigm.md
 source-tier: internal
 last-audited: 2026-07-11
 audit-trigger: quarterly
@@ -40,7 +40,7 @@ checklist-graph profile が planner (plugin-dev-planner) の task-graph 機構�
 3. 各周回末に intermediate.jsonl へ `ready_set`/`selected_item` を必須追記する。
 
 ## ゴールシーク実行
-> 固定手順は書かない。毎周「ゴール・目的/背景・チェックリスト」を読み、その時点で最適な手順を AI が生成・実行する。詳細は run-build-skill `references/goal-seek-paradigm.md`。
+> 固定手順は書かない。毎周「ゴール・目的/背景・チェックリスト」を読み、その時点で最適な手順を AI が生成・実行する。詳細は [ゴールシークの契約](../../run-skill-feedback/references/goal-seek-paradigm.md)。
 > ループは既定で親の context（inline）で回す。周回の試行錯誤が重く独立 context が必要な場合だけ SubAgent（`Agent`）に、独立な対象を並べて回す場合だけ Agent Team に fork し、親へは最終成果物と要約のみ返す（判断基準は同 references の「frontmatter `goal_seek:`」の項）。
 
 ### ゴール (Goal)
@@ -64,37 +64,14 @@ checklist-graph profile が planner (plugin-dev-planner) の task-graph 機構�
 - **goal-spec**: `eval-log/goal-spec.json` があればロードして利用する（spec schema が同梱されていれば検証、無ければそのまま利用）。無ければ既存コンテキスト（直近依頼・制約・対象ファイル）から AI が最適ゴール+完了チェックリストを推定生成する（ユーザーへの追加質問は原則しない）。
 - **周回状態**: 各周回で `eval-log/run-task-graph-demo-progress.json`（`run-build-skill/schemas/goal-seek-loop.schema.json` 準拠）に `iteration` / 各 checklist 項目 `{id,text,status}` / `open_issues` を記録する。
 - **コンテキスト配置（fork 軸）**: 本例は独立 context が必要なため SubAgent を明示し、親には最終成果物と `handoff-*.json` 要約のみ返す。
-- **中間成果物アンカー (ドリフト圧縮)**: 各周回末に `eval-log/run-task-graph-demo-intermediate.jsonl` へ `{iteration, original_goal, current_goal_snapshot, delta_from_original, merged_directive_for_next, drift_signal}` を 1 行追記する。`original_goal` は全周回で**不変**。次周回 Step2 (手順生成) は直前の `merged_directive_for_next` と `original_goal` を**必須入力**として読み込み、AI が単独で再導出しない。これにより固定手順なしの自由度を保ちつつ、AI が確率的最尤の抽象解へ集約化していくドリフトをアンカーで毎周回押し戻す (`references/goal-seek-paradigm.md`「中間成果物」)。
+- **中間成果物アンカー (ドリフト圧縮)**: 各周回末に `eval-log/run-task-graph-demo-intermediate.jsonl` へ `{iteration, original_goal, current_goal_snapshot, delta_from_original, merged_directive_for_next, drift_signal}` を 1 行追記する。`original_goal` は全周回で**不変**。次周回 Step2 (手順生成) は直前の `merged_directive_for_next` と `original_goal` を**必須入力**として読み込み、AI が単独で再導出しない。これにより固定手順なしの自由度を保ちつつ、AI が確率的最尤の抽象解へ集約化していくドリフトをアンカーで毎周回押し戻す (`../../run-skill-feedback/references/goal-seek-paradigm.md`「中間成果物」)。
 - **drift_signal** (enum 6 値、schema 必須): `initial` (iteration=0 のみ・前周回無し) / `aligned` (差分ゼロ) / `compressing` (縮んでいる・継続) / `stagnant` (2 周連続変化なし・アプローチ転換) / `widening` (広がっている・差し戻し検討) / `oscillating` (正負反転・打ち切り検討)。判定主体はループを回す主体の自己評価 (既定は親の inline、fork 時は SubAgent)、判定タイミングは Step4 検証後・Step5 反復判定前。
 - **打ち切り**: `goal_seek.max_loops`（既定 5）到達でも未達、または `drift_signal: stagnant`/`widening`/`oscillating` が 2 周連続なら、残項目と差分を `open_issues` に記録し人間 or 上位 orchestrator へ差し戻す。
 
 > この配線により、本 Skill は配布先のどの環境でも「ゴールへ向けて自動でループを回す」挙動を同じ機構で再現する。
 
 ### ゴールシーク検証（機械検査）
-ループ完了時、`eval-log/run-task-graph-demo-intermediate.jsonl` の整合を機械検査する。本検査は `run-goal-seek/SKILL.md` と同型 (中間成果物アンカー機構の SSOT、`references/goal-seek-paradigm.md` 「中間成果物」)。量産スキルも同じ検査で、周回の記録 (行数・必須キー・周回番号の連続・original_goal の不変と hash 一致) が揃っていることを確かめる。出力の中身が毎回同じになることまでは保証しない。
-
-```bash
-# NOTE: この汎用アンカー検査は render-combinators.py が with-goal-seek へ注入する機械検査と同型。
-# 正本は run-goal-seek/SKILL.md の同節にあり、ここでは例示のため要点のみを再構成する (詳細ロジックは正本を参照)。
-python3 - "$PWD/eval-log/run-task-graph-demo-progress.json" "$PWD/eval-log/run-task-graph-demo-intermediate.jsonl" <<'PY'
-import json, sys, os, hashlib
-prog_path, inter_path = sys.argv[1], sys.argv[2]
-prog = json.load(open(prog_path, encoding="utf-8")) if os.path.exists(prog_path) else {}
-required_keys = {"iteration", "original_goal", "merged_directive_for_next", "drift_signal"}  # 各 intermediate 行の必須キー
-if not os.path.exists(inter_path):
-    print("intermediate.jsonl 未生成 (ループ未実行)"); sys.exit(0)
-rows = [json.loads(x) for x in open(inter_path, encoding="utf-8").read().splitlines() if x.strip()]
-assert rows, "intermediate.jsonl が空"
-anchor = rows[0]["original_goal"]  # 不変アンカー (周回で変わらない)
-assert isinstance(anchor, str) and anchor.strip(), "original_goal が空"
-for idx, row in enumerate(rows):
-    assert not (required_keys - row.keys()), f"intermediate[{idx}] 必須キー不足"
-    assert row["original_goal"] == anchor, f"intermediate[{idx}] anchor 不変性違反"
-expected_hash = hashlib.sha256(anchor.encode()).hexdigest()
-assert prog.get("original_goal_hash") == expected_hash, "original_goal_hash missing/drift"
-print(f"intermediate 検査 OK: {len(rows)} 行 / anchor 不変 / hash 一致")
-PY
-```
+[同梱のアンカー検査器](../templates/goal-seek-runtime/scripts/validate-inline-goal-seek-anchor.py) に、進捗 JSON と中間成果物 JSONL の絶対パスを順に渡す。検査器は `required_keys`、`original_goal_hash` と `hashlib.sha256` による照合、周回記録の有無を確かめる。
 
 ### ゴールシーク配線（task-graph 変種）
 `goal_seek.engine: task-graph` の場合のみ、上記 base ループの Step1「未達 `[ ]` を任意特定」を次の拘束的 Step へ**上書き置換**する（`engine: inline` は従来どおり任意選択のまま）:
@@ -102,9 +79,9 @@ PY
 - 各周回の冒頭で同梱スクリプト `scripts/extract-ready-set-from-checklist.py eval-log/run-task-graph-demo-progress.json` を実行し `{"ready":[...]}` を得る。
 - 返った ready 集合の**最小 id item のみ**を次の実行対象として選ぶ（依存充足順が「助言」でなく「拘束」になる）。ready が空なら全 done か blocked のみ＝ループ終了判定へ。
 - 実行中に新たな未網羅タスクを発見したら `scripts/build-self-reflection-entry.py eval-log/run-task-graph-demo-progress.json --id <新id> --text <達成条件> --depends-on <...>` で checklist 末尾へ追記する（別状態ファイルを新設せず progress.json を唯一の truth に保つ）。追記 item は done-judge が毎回スキャンする同一配列に入るため反映漏れが構造的に発生しない。
-- item 完了時は必ず progress.json の該当 item を `status: done` へ**その場で記述**してから次周回へ進む。この done 記述そのものが次周回 `extract-ready-set-from-checklist.py` 再計算の入力＝**次 item の発火条件**である（完了記述→ready 再計算→次 item 発火の連鎖で依存グラフを進行させる）。記述漏れは後続 item が永遠に ready にならない形で顕在化する。
+- item を終えたら、その場で progress.json の該当 item を `status: done` に書いてから次周回へ進む。この done 記述そのものが次周回 `extract-ready-set-from-checklist.py` 再計算の入力＝**次 item の発火条件**である（完了記述→ready 再計算→次 item 発火の連鎖で依存グラフを進行させる）。記述漏れは後続 item が永遠に ready にならない形で顕在化する。
 - `goal_seek.max_loops` は **checklist item 数＋self-reflect 追記余裕以上**（目安: item 数×1.5）に設定する。1 周回 1 item 消費と消費完全性の拘束下では done 化できる item 数 ≤ 周回数 ≤ max_loops のため、bound 不足は completed を構造的に不能にする。不足のまま max_loops へ到達したら handed_off で差し戻し、上位が max_loops を引き上げて再入する。
-- progress.json に `engine: task-graph` を**必ず記録**する（runtime 検査が engine 値で task-graph 変種を判別し、トレース不在を『拘束違反』として絶対検査するため）。
+- progress.json に `engine: task-graph` を記録する（runtime 検査が engine 値で task-graph 変種を判別し、トレース不在を『拘束違反』として絶対検査するため）。
 - 各周回末に `eval-log/run-task-graph-demo-intermediate.jsonl` の周回エントリへ `ready_set`（算出時点の ready 集合）と `selected_item`（実際に選択・実行した id）を**必須で追記**する（依存順消費の唯一の証跡・別状態ファイルを新設しない）。engine:task-graph でこのトレースを書かない harness は下記機械検査が exit1 で落とす（沈黙による回避を封鎖）。
 
 ### ゴールシーク検証（task-graph 変種・機械検査）
@@ -124,11 +101,11 @@ for it in checklist:
     for dep in (it.get("depends_on") or []):
         assert dep in ids, f"checklist item {it.get('id')} の depends_on '{dep}' が checklist 内に不在 (dangling・永遠に ready にならない)"
 if engine != "task-graph":
-    print("engine!=task-graph: task-graph 消費検査は非適用 (inline/run-goal-seek)"); sys.exit(0)
+    print("engine!=task-graph: task-graph 消費検査は非適用（依存グラフなし）"); sys.exit(0)
 # bound 不足診断: 1周回1item消費では done 化 item 数 ≤ max_loops。checklist が超過すると completed 構造的不能。
 max_loops = prog.get("max_loops")
-if isinstance(max_loops, int) and len(checklist) > max_loops and prog.get("status") != "completed":
-    print(f"WARN: checklist {len(checklist)} item > max_loops {max_loops} — 1周回1item消費では completed 構造的不能 (bound 不足)。max_loops を item 数×1.5 目安へ引き上げ再入すること", file=sys.stderr)
+if isinstance(max_loops, int) and len(checklist) > max_loops:
+    raise AssertionError(f"bound 不足: checklist {len(checklist)} item > max_loops {max_loops} — 1周回1item消費では completed 構造的不能。max_loops を item 数×1.5 目安へ引き上げ再入すること")
 # 非循環検査 (iterative DFS・深い鎖でも recursion 上限非依存): cycle は永久に ready にならず沈黙 stall を招くため fail-closed。
 WHITE, GREY, BLACK = 0, 1, 2
 color = {i: WHITE for i in ids}
@@ -157,14 +134,31 @@ def key(i):
 selected_seq = []
 for idx, e in enumerate(traced):
     ready = e["ready_set"]; sel = e["selected_item"]
+    iteration = e.get("iteration")
+    assert isinstance(iteration, int) and iteration >= 0, f"周回{idx}: iteration が非負整数でない: {iteration!r}"
+    assert isinstance(ready, list) and all(isinstance(i, str) for i in ready), f"周回{idx}: ready_set が string id 配列でない"
+    assert len(ready) == len(set(ready)), f"周回{idx}: ready_set に重複 id: {ready}"
     if sel:
         # 空 ready_set 申告での検査回避を封鎖 (selected があるなら ready は非空でなければならない)
         assert ready, f"周回{idx}: selected_item={sel} だが ready_set が空 (依存順消費違反=検査回避)"
         min_id = sorted(ready, key=key)[0]
         assert sel == min_id, f"周回{idx}: selected_item={sel} != ready 最小 id {min_id} (依存順消費違反)"
+        item = next((it for it in checklist if it.get("id") == sel), None)
+        assert item is not None, f"周回{idx}: selected_item={sel} が checklist に不在"
+        available = item.get("available_from_iteration", 0)
+        assert isinstance(available, int) and available >= 0, f"周回{idx}: {sel}.available_from_iteration が非負整数でない"
+        assert iteration >= available, f"周回{idx}: selected_item={sel} は iteration {iteration} では未利用 (available_from_iteration={available})"
         # 選択列で依存順を実証: 選択 item の depends_on は全てより前の周回で選択済 (自己申告 ready に依存しない拘束)
         for d in deps_of.get(sel, []):
             assert d in selected_seq, f"周回{idx}: selected_item={sel} の depends_on '{d}' が未選択のまま選択された (依存順消費違反)"
+        expected_ready = sorted([
+            it["id"] for it in checklist
+            if it["id"] not in selected_seq
+            and it.get("status") != "blocked"
+            and iteration >= it.get("available_from_iteration", 0)
+            and all(dep in selected_seq for dep in deps_of.get(it["id"], []))
+        ], key=key)
+        assert sorted(ready, key=key) == expected_ready, f"周回{idx}: ready_set={sorted(ready, key=key)} != checklistから再計算した ready={expected_ready} (依存順消費違反)"
         selected_seq.append(sel)
 # 消費完全性: status==done の全 item が最低 1 周回で selected_item として現れる (選択証跡なき done を封鎖)
 sel_set = set(selected_seq)
@@ -200,7 +194,7 @@ PY
 
 ## 追加リソース
 - `references/`
-- `references/goal-seek-paradigm.md`「engine 変種 (task-graph)」
+- `../../run-skill-feedback/references/goal-seek-paradigm.md`「engine 変種 (task-graph)」
 - `templates/task-graph-engine/scripts/` (ENG-C01/C02/C06/C07 の 4 script 原本)
 
 ## セキュリティと権限

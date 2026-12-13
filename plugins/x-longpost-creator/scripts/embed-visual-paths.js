@@ -2,8 +2,8 @@
 /**
  * embed-visual-paths.js - 生成画像を投稿ファイルの図解・サムネイル欄へ差し込む（決定論的処理）
  *
- * assets/output-template.md は `図解` / `Xサムネイル（5:2）` / `noteサムネイル（1280×670px）`
- * という3つのラベル行と、その直後の空行だけを持つ。本スクリプトはその空行へ画像への
+ * assets/output-template.md は図解・Xサムネイル・noteサムネイルの3つのラベル行と、
+ * その直後の空行だけを持つ。本スクリプトはその空行へ画像への
  * 参照を書き込む。ラベル行は**行全体の完全一致**で探すため、`# Next Action` 配下の
  * `- [ ] 図解` を誤って書き換えることはない。
  *
@@ -24,13 +24,17 @@ const fs = require("fs");
 const childProcess = require("child_process");
 const crypto = require("crypto");
 const path = require("path");
+const { presentationToolFor } = require("./lib/presentation-tools");
+const VISUAL_SPEC = require("../skills/run-x-visual-generate/references/visual-spec.json");
 
-// ラベル行と画像種別の対応。ラベル文字列は assets/output-template.md と一字一句一致させる
-// （テンプレート側を変えたらここも変える。片方だけ変えると差し込みが黙って空振りする）。
+// ラベル行と画像種別の対応。寸法は visual-spec.json から組む（寸法をここに書かない）。
+// 組んだ文字列は assets/output-template.md のラベル行と一字一句一致させる。spec の比率や
+// 寸法を変えたらテンプレートのラベルも変える。ずれた欄は slot-missing で止まる。
+const NOTE_DELIVERY = VISUAL_SPEC.kinds["note-thumb"].delivery;
 const SLOTS = [
   { label: "図解", kind: "diagram", alt: "図解" },
-  { label: "Xサムネイル（5:2）", kind: "x-thumb", alt: "Xサムネイル" },
-  { label: "noteサムネイル（1280×670px）", kind: "note-thumb", alt: "noteサムネイル" },
+  { label: `Xサムネイル（${VISUAL_SPEC.kinds["x-thumb"].ratio.label}）`, kind: "x-thumb", alt: "Xサムネイル" },
+  { label: `noteサムネイル（${NOTE_DELIVERY.width}×${NOTE_DELIVERY.height}px）`, kind: "note-thumb", alt: "noteサムネイル" },
 ];
 
 // 既存の差し込みを判定する。Obsidian 記法と Markdown 記法の両方を拾う。
@@ -81,7 +85,7 @@ function reviewProblem(imageDir, artifact) {
     return {
       kind: artifact.slot.kind,
       reason: "review-receipt-missing",
-      detail: `${receiptPath} がありません。画像をRead/view_imageで開いて5項目を確認してください`,
+      detail: `${receiptPath} がありません。画像をホストの表示ツール（lib/presentation-tools.js）で開いて5項目を確認してください`,
     };
   }
   let receipt;
@@ -93,10 +97,8 @@ function reviewProblem(imageDir, artifact) {
   const checks = receipt.checks || {};
   const presentation = receipt.presentation || {};
   const validation = receipt.validation || {};
-  const validPresentation = (
-    (presentation.host === "claude-code" && presentation.tool === "Read") ||
-    (presentation.host === "codex" && presentation.tool === "view_image")
-  );
+  const expectedTool = presentationToolFor(presentation.host);
+  const validPresentation = expectedTool !== null && presentation.tool === expectedTool;
   if (
     receipt.ok !== true ||
     receipt.kind !== artifact.slot.kind ||

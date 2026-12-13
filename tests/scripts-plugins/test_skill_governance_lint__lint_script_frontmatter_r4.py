@@ -3,7 +3,7 @@
 対象 script:
   plugins/skill-governance-lint/scripts/lint-script-frontmatter.py
 
-extract_frontmatter (純パーサ) と main (ディレクトリ走査 + 違反/pending/exemption 分岐) の
+extract_frontmatter (純パーサ) と main (ディレクトリ走査 + 違反/exemption 分岐) の
 全経路をゼロから被覆する。純ローカル meta-lint (network=false, write-scope=none) のため stub 不要。
 全 fixture は tmp_path に書き出し repo を一切汚染しない。main は in-process(monkeypatch argv)と
 subprocess(__main__ ガード + exit code 契約)双方で確認する。
@@ -197,31 +197,6 @@ def test_main_missing_keys_violation(MOD, tmp_path, monkeypatch, capsys):
     # inputs/outputs/contexts/network/write-scope/dependencies が列挙される
     assert "inputs" in cap.out and "write-scope" in cap.out
     assert "violations=1" in cap.err
-
-
-def test_main_pending_file_downgraded_to_warning(MOD, tmp_path, monkeypatch, capsys):
-    # PENDING_FILES のファイルは違反でも stderr 警告 (PENDING) に降格し exit 0
-    pending_name = sorted(MOD.PENDING_FILES)[0]
-    _write_py(tmp_path, pending_name, "print('no fm')\n")
-    _argv(monkeypatch, str(tmp_path))
-    assert MOD.main() == 0
-    cap = capsys.readouterr()
-    assert cap.out == ""  # violations への出力は無い
-    assert "PENDING" in cap.err
-    assert "pending=1" in cap.err
-
-
-def test_main_mixed_violation_and_pending(MOD, tmp_path, monkeypatch, capsys):
-    # 通常違反 1 + pending 1 が同時に存在 → exit 1 かつ pending は警告
-    pending_name = sorted(MOD.PENDING_FILES)[0]
-    _write_py(tmp_path, pending_name, "print('p')\n")
-    _write_py(tmp_path, "bad.py", "print('b')\n")
-    _argv(monkeypatch, str(tmp_path))
-    assert MOD.main() == 1
-    cap = capsys.readouterr()
-    assert "bad.py" in cap.out
-    assert "PENDING" in cap.err
-    assert "violations=1" in cap.err and "pending=1" in cap.err
 
 
 # ---------------------------------------------------------------------------

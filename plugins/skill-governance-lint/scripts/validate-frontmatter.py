@@ -83,7 +83,7 @@ SOURCE_TIER_VALUES = {
     "image-derived",     # 画像 OCR / 手描き図由来の翻文を含む
     "code-unavailable",  # 実コード未取得（記事説明由来の推定）
     "code-verified",     # 実コードを取得し検証済み
-    "internal",          # 本リポジトリ内部発祥（doc/ 配下の内製設計書を含む）
+    "internal",          # 本リポジトリ内部発祥（installers/doc/ 配下の内製設計書を含む）
     "external-spec",     # 外部公式仕様書（claude.com docs 等）
 }
 KIND_VALUES = {"run", "ref", "assign", "wrap", "delegate", "workflow", "reference",
@@ -432,7 +432,10 @@ def validate_capability(p: Path, fm: dict, text: str) -> tuple[str, list[str]]:
     if name and not re.match(r"^[a-z][a-z0-9-]*$", name):
         errs.append(f"name '{name}' must be kebab-case (^[a-z][a-z0-9-]*$)")
     # kind 固有の必須フィールド
-    for field in KIND_SPECIFIC_REQUIRED.get(kind, ()):  # noqa: B007
+    required = KIND_SPECIFIC_REQUIRED.get(kind, ())
+    if kind in {"prompt", "workflow"} and _scalar(fm, "prompt_format") == "completion-contract":
+        required = ("contract",)
+    for field in required:
         if field not in fm or fm[field] in (None, "", []):
             errs.append(f"kind={kind}: missing required field '{field}' "
                         f"(capability-manifest.schema.json#/definitions/kind{kind.title().replace('-', '')})")

@@ -55,7 +55,7 @@
 | 機構 | 役割 | 場所 |
 |---|---|---|
 | `lint-script-naming.py` | 28章命名規約違反検出 | `scripts/lint-script-naming.py` |
-| `lint-forbidden-deps.py` | 禁止依存検出 | `creator-kit/scripts/lint-forbidden-deps.py` |
+| `lint-forbidden-deps.py` | 禁止依存検出（休止中。32章 残課題） | `plugins/skill-governance-lint/scripts/lint-forbidden-deps.py` |
 | `lint-manifest-contents.py` | manifest整合性検査 | `scripts/lint-manifest-contents.py` |
 | `lint-dependency-direction.py` | 依存方向違反検出 | `scripts/lint-dependency-direction.py` |
 | `governance-policy.json` | ポリシー正本 | `creator-kit/config/governance-policy.json` |
@@ -72,7 +72,7 @@
 {
   "timestamp": "2026-05-18T14:00:00Z",
   "category": "P1_structural",
-  "target_path": "creator-kit/skills/run-elegant-review/",
+  "target_path": "plugins/harness-creator/skills/run-build-skill/",
   "approver": "solo_operator",
   "rationale": "収束ループ設計の追加 (正負FB両輪)",
   "rollback_plan": "convergence-policy.json削除でPhase 2ループの旧挙動に戻る"

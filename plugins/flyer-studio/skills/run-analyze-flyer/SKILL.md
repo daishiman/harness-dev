@@ -44,7 +44,7 @@ artifact_delivery: artifact-delivery-v1
 
 # 現物を診断し、根拠のある改善案へまとめる
 
-実行担当は[stage agent](agents/artifact-analyst.md)、判断の基準は[stage contract](references/analysis-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に必ず従う。
+実行担当は[stage agent](agents/artifact-analyst.md)、判断の基準は[stage contract](references/analysis-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に従う。
 
 ## Purpose & Output Contract（目標と入出力）
 
@@ -63,7 +63,7 @@ artifact_delivery: artifact-delivery-v1
 
 以下の既存の節（ゴールシーク実行・Gotchas・実行への接続）は、「診断する」が記録されて `semantic_evaluator_started` へ遷移したときだけ実行する。リリースと完全監査は別イベントとして明示されたときだけ行う。
 
-選んだ後は stage agent が analysis.json を作り、別 context の[提案評価](../assign-flyer-analysis-evaluator/SKILL.md)と、その FIX をここで直す改善 cycle を回す。
+選んだ後は stage agent が analysis.json を作り、別 context の[提案評価](../assign-flyer-analysis-evaluator/SKILL.md)と、その FIX をここで直す改善 cycle を回す。別 context の起こし方は[独立性](../../references/stage-common.md#独立性)に従う。
 
 選んだ深さで、提案評価の独立性・4 条件の判定・cycle の上限（[design-contract](../../references/design-contract.json) の cycleBudget）を緩めない。深さが変えるのは、元画像を観察する領域の細かさと、要求ごとの改善候補の比較にかける手間の量だけである。提案評価で PASS になっていない分析は制作へ渡さない。会話に示した下書きは、この受け渡しに当たらない。
 
@@ -90,7 +90,7 @@ analysis.json が元画像の SHA・観察領域・保持点・全適用要求�
 
 ### ゴールシークループ
 
-1. 未達の `[ ]` を 1 つ選ぶ → 2. その未達に効く行動を選ぶ（元画像の観察を足す・採否と理由を書き直す・analysis-validate を通す・提案評価へ渡す・返された FIX を反映する）→ 3. 実行する → 4. 検査と評価の出力で `[x]` を更新する → 全項目が `[x]` になるまで繰り返す。提案評価の FIX による往復は cycle を消費する。上限（`max_loops: 3` は cycleBudget の写し）に達しても未達なら完了扱いにせず、INCOMPLETE として未達と次に必要な修正を返す。
+1. 未達の `[ ]` を 1 つ選ぶ → 2. その未達に効く行動を選ぶ（元画像の観察を足す・採否と理由を書き直す・analysis-validate を通す・提案評価へ渡す・返された FIX を反映する）→ 3. 実行する → 4. 検査と評価の出力で `[x]` を更新する → 全項目が `[x]` になるまで繰り返す。提案評価の FIX による往復は cycle を消費する。上限は cycle-ledger.json の消費数で数え（frontmatter の `max_loops` は cycleBudget と同じ値の写し）、cycleBudget に達しても未達なら完了扱いにせず、INCOMPLETE として未達と次に必要な修正を返す。
 
 ### ゴールシーク配線
 
@@ -122,6 +122,8 @@ PY
 ## Gotchas（完了判定と戻り）
 
 元画像を個別に開き、全適用要求の判断、保持点、観察領域、必要指針ID、nextActionsが実内容で記録され、analysis-validateが通る。機械PASSは提案品質の独立承認ではない。
+
+開けない元画像があれば analysis.json を書かず、[画像の実見](../../references/stage-common.md#画像の実見)どおり入力不足として返す。
 
 別contextの[提案評価](../assign-flyer-analysis-evaluator/SKILL.md)へ渡し、FIXはここで直す。入力不足はこのstageで補い、既に許可された分析・修正を細切れの再確認へ戻さない。
 

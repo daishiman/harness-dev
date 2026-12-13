@@ -30,8 +30,6 @@
       "intake-status"
     ],
     "hooks": [
-      "hook-guard-skillgen.py",
-      "post-publish-notify.sh",
       "pre-publish-schema-validate.py",
       "pre-publish-secret-scrub.sh"
     ]

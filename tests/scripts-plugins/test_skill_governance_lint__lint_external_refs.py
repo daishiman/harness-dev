@@ -468,6 +468,21 @@ def test_newly_added_undeclared_ref_fails_again(tmp_path, capsys):
     assert [r["ref"] for r in payload["reports"][0]["external_refs"]] == ["doc/other/notes.md"]
 
 
+def test_installers_root_is_scanned_like_doc(tmp_path, capsys):
+    """設計書は installers/doc/ に置かれる。installers/ を root の語として読まないと、
+    宣言の無い参照も、repo に無い参照も素通りする。"""
+    _doc(tmp_path, "installers/doc/design/01-intro.md")
+    plugin = _with_repo_refs(
+        tmp_path,
+        [{"ref": "installers/doc/design/", "match": "prefix", "reason": "設計書"}],
+        "read installers/doc/design/01-intro.md\nand installers/doc/other/notes.md\n",
+    )
+    rc, payload = _run(plugin, capsys)
+    assert rc == 1
+    assert payload["declared_repo_ref_count"] == 1
+    assert [r["ref"] for r in payload["reports"][0]["external_refs"]] == ["installers/doc/other/notes.md"]
+
+
 def test_repo_ref_is_unverifiable_outside_a_repo_layout(tmp_path, capsys):
     """install 先 (`plugins/<name>` の配置でない) では実在を確かめられないので外部参照のまま数える。"""
     plugin = tmp_path / "installed" / "demo"

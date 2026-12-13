@@ -2,9 +2,9 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "assign-skill-design-evaluator",
-    "skill_md_sha256": "89c658183e92e404f41694708765234b7df41a7e5ef247c5f34b1daa03015928",
-    "reviewed_skill_md_sha256": "89c658183e92e404f41694708765234b7df41a7e5ef247c5f34b1daa03015928",
-    "skill_dir_digest": "ff7db1a79b97823730b6530579ec4a7960f61ddf65041c6b535d2f7bdd9a9e38"
+    "skill_md_sha256": "7cd6e631b598cf597e025bcf1ecc0a2310b82375d866ecd3893f9b4a94cad52c",
+    "reviewed_skill_md_sha256": "7cd6e631b598cf597e025bcf1ecc0a2310b82375d866ecd3893f9b4a94cad52c",
+    "skill_dir_digest": "2d169379ac26edafd9f3362427304fb7613bd3e784954e08d67993c275410b07"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-11T03:15:18Z",
+  "reviewed_at": "2026-12-12T02:01:00Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -28,8 +28,9 @@
       "C4"
     ],
     "positive_feedback": [
-      "単発評価の原則と、その唯一の例外 (CONST_002 の再採点 1 回) が SKILL.md の「ゴールシーク実行」と R1-evaluate.md 5.5・Layer 4 の両方に同じ条件で書かれている。",
-      "rubric_verdict を出力 schema に任意キーとして足し、evaluator-contract.md の説明と test の schema 検査が同じ形を指している。"
+      "rubric の欠陥 (L0 だけへの退化・rules が空・合成の失敗・版の不一致) の止め方を R1-evaluate.md の Layer 4 の 1 か所に集め、Layer 3 の表・5.5 の失敗時・5.9・出力指示はそこを指すだけにした。1 回目の「L0 で続ける」と「止める」の矛盾が、止める側に一本化されて消えた。",
+      "再採点の儀式を外し、LLM の書く範囲を --judgments の判定だけに絞ったうえで、reason に SKILL.md の根拠を求め、根拠の無い PASS を FAIL にする規則に置き換えた。sycophancy が入る経路を、結果が変わらない再確認ではなく入口で塞いでいる。",
+      "Runtime root contract で SKILL_DIR を製品ごとに決め、L0 rubric と scripts を SKILL_DIR からの相対で、別 plugin の write-eval-log.py を extract-plugin-root.py で引くようにした。.claude/skills の symlink からも plugins の正本からも同じ path に解ける (実際に試した)。"
     ],
     "negative_feedback": [],
     "iteration": 1,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,7 +9,7 @@ import sys
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts/antigravity-hooks.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts/manage-antigravity-hooks.py"
 HOOKS = Path(__file__).resolve().parents[1] / ".antigravity-plugin/hooks.json"
 # Antigravity の tool 文書にある組み込み tool 名。文書に無い名前を matcher に書いても一致せず、
 # その tool の後処理が黙って抜け落ちる。MCP と browser の tool は接頭辞で名前が決まる。
@@ -30,7 +31,9 @@ def invoke(hook: str, payload: dict, script: Path = SCRIPT) -> dict:
 @pytest.mark.parametrize(("command", "decision"), [
     ("git status --short", "allow"),
     ("git add .env", "deny"),
-    ("git add .", "ask"),
+    ("git add .", "allow"),
+    ("git push --force", "ask"),
+    ("git push --force origin main", "deny"),
 ])
 def test_git_hook_uses_antigravity_permission_contract(command, decision):
     payload = {"hookEventName": "PreToolUse", "toolCall": {
@@ -43,17 +46,19 @@ def test_malformed_command_fails_closed_with_a_json_result():
     assert invoke("git", {"toolCall": {"args": {}}})["decision"] == "deny"
 
 
-def test_invalid_shared_warning_cannot_turn_a_native_hook_into_a_runtime_error(tmp_path):
+@pytest.mark.parametrize("stdout", [
+    '{"decision":"warn","warnings":[{"message":"old form"}]}',
+    '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask"}}',
+    '{"hookSpecificOutput":{"permissionDecision":"allow","permissionDecisionReason":"x"}}',
+])
+def test_unreadable_shared_output_cannot_turn_a_native_hook_into_a_runtime_error(tmp_path, stdout):
     scripts, hooks = tmp_path / "scripts", tmp_path / "hooks"
     scripts.mkdir()
     hooks.mkdir()
     for name in (SCRIPT.name, "hook_payload.py"):
         shutil.copy2(SCRIPT.parent / name, scripts / name)
-    (hooks / "wrap-git-commit-safe.py").write_text(
-        'print(\'{"decision":"warn","warnings":[{"other":"missing message"}]}\')\n',
-        encoding="utf-8",
-    )
-    payload = {"toolCall": {"args": {"CommandLine": "git add ."}}}
+    (hooks / "wrap-git-commit-safe.py").write_text(f"print({stdout!r})\n", encoding="utf-8")
+    payload = {"toolCall": {"args": {"CommandLine": "git push --force"}}}
     assert invoke("git", payload, scripts / SCRIPT.name)["decision"] == "deny"
 
 
@@ -124,3 +129,51 @@ def test_hook_matchers_name_only_documented_antigravity_tools():
     assert matchers
     for name in (part for matcher in matchers for part in matcher.split("|")):
         assert name in DOCUMENTED_TOOLS or name.startswith(("mcp_", "browser_")), name
+
+
+@pytest.mark.parametrize("host", ["claude", "codex", "grok", "antigravity"])
+@pytest.mark.parametrize("same_repo", [True, False])
+def test_evaluation_hook_writes_only_to_its_own_project(tmp_path, host, same_repo):
+    repo = tmp_path / "source"
+    plugin = repo / "plugins/harness-creator"
+    original = SCRIPT.parents[1]
+    for name in (
+        "hooks/aggregate-evals.py", "scripts/manage-antigravity-hooks.py", "scripts/hook_payload.py",
+        "skills/run-skill-rubric-governance/scripts/aggregate-evals.py",
+    ):
+        destination = plugin / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(original / name, destination)
+    project = repo if same_repo else tmp_path / "audited"
+    for root in {repo, project}:
+        logs = root / "eval-log" / "demo"
+        logs.mkdir(parents=True)
+        records = [{"passed": False, "skill_name": "run-demo", "timestamp": f"2026-12-0{day}T00:00:00Z"}
+                   for day in (1, 2, 3)]
+        (logs / "2026-12-03-score.jsonl").write_text("\n".join(map(json.dumps, records)) + "\n", encoding="utf-8")
+    state = tmp_path / "user-state"
+    env = {**os.environ, "HC_ROOT": str(plugin), "XDG_STATE_HOME": str(state)}
+    for variable in ("HARNESS_CREATOR_EVAL_LOG_DIR", "HARNESS_CREATOR_PROPOSALS_DIR", "CLAUDE_PROJECT_DIR"):
+        env.pop(variable, None)
+    if host == "antigravity":
+        assert "manage-antigravity-hooks.py aggregate" in HOOKS.read_text(encoding="utf-8")
+        args = [plugin / "scripts/manage-antigravity-hooks.py", "aggregate"]
+        payload = {"fullyIdle": True, "cwd": str(project), "workspacePaths": [str(project)]}
+    else:
+        config = original / "hooks" / ("codex-hooks.json" if host == "codex" else "hooks.json")
+        command = json.loads(config.read_text(encoding="utf-8"))["hooks"]["SessionEnd"][0]["hooks"][0]["command"]
+        args = [plugin / command.split("}/")[-1].rstrip('"')]
+        payload = {"hook_event_name": "SessionEnd", "cwd": str(project)}
+        if host != "codex":
+            env["CLAUDE_PROJECT_DIR"] = str(project)
+    result = subprocess.run([sys.executable, "-B", *args], input=json.dumps(payload), text=True,
+                            capture_output=True, env=env, cwd=project, check=True)
+    dest = project / ".claude/state/harness-creator/proposals"
+    written = list(dest.glob("*-rubric-update.md"))
+    assert not state.exists()
+    if same_repo:
+        assert len(written) == 1, result.stderr
+    else:
+        assert not written and not (project / ".claude").exists()
+        assert not (repo / ".claude").exists()
+        assert len(result.stderr.splitlines()) == 1 and "一致しない" in result.stderr

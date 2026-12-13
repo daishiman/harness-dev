@@ -21,8 +21,9 @@
 """安定版凍結条件を満たす、現行版より古い最新の rubric_version への巻き戻し計画を出力する。
 
 この script は計画を出すだけで、rubric.json は書き換えない。巻き戻しは承認の後に、
-対象の版を発効した commit の rubric.json と、それから派生した rubric.json（assign 側など）を
-一組で戻し（版の名前だけを書き換えない）、その skill に templates/ があれば同じ commit の内容に
+対象の版の closed の行を入れた commit（猶予が 0 日なら発効の commit）の rubric.json と、
+派生した rubric.json（harness-creator の run-build-skill 側）を一組で戻す。採点コードの判定が対象版と
+異なる場合は判定と関連テストも合わせる。その skill に templates/ があれば同じ commit の内容に
 戻す（ref-skill-design-rubric には templates/ が無い）。戻した rubric.json に
 compute-rubric-hash.py --dry-run を流して hash を計算し（書き込まない）、rubric-versions.md に
 記録した hash と照合する。--dry-run を付けないと rubric.json に rubric_hash を書き込むので、
@@ -362,11 +363,12 @@ def _steps(rubric: str, target: dict) -> list[str]:
     verify = (f"rubric-versions.md に記録した hash ({target['hash']}) と一致することを確かめる"
               if target["hash"] else
               f"rubric-versions.md に hash の記録が無いので照合できない。git diff <commit> -- {rubric} が空"
-              "（戻した内容が発効時の commit と同じ）ことを確かめる")
+              "（戻した内容が closed の行を入れた commit と同じ）ことを確かめる")
     return [
-        f"git log で {target['version']} を発効した commit を探し、{rubric} と、それから派生した rubric.json"
-        "（assign 側など）を一組でその commit の内容に戻す。その skill に templates/ があれば同じ commit に戻す"
-        "（rubric_version だけを書き換えない。23章: rubric と templates は同時に凍結する）",
+        f"git log で {target['version']} の closed の行を入れた commit（猶予が 0 日なら発効の commit）を探し、"
+        f"{rubric} と、それから派生した rubric.json"
+        "（plugins/harness-creator/skills/run-build-skill/references/rubric.json）を一組でその commit の内容に戻す。その skill に templates/ があれば同じ commit に戻す"
+        "（23章では rubric と templates を同時に凍結する）。採点コードの判定が対象版と異なる場合は判定と関連テストも合わせる",
         f"compute-rubric-hash.py --dry-run --rubric {rubric} で hash を計算し（書き込まない。--dry-run を外すと"
         f" rubric_hash を書き込み、派生の rubric.json と合わなくなる）、{verify}",
         "check-rubric-sync.py で派生の rubric の同期を確かめ、governance log に巻き戻しを記録する",

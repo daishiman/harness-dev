@@ -1,3 +1,0 @@
-CONVENTIONS.before.md
-review-approval.json
-three-layer-table.md

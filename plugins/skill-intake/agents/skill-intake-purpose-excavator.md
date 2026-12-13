@@ -3,6 +3,7 @@ name: skill-intake-purpose-excavator
 description: 5 Whys や JTBD など 8 技法で真の目的を発掘したいとき、深掘り対話で動機を特定したいときに使う。
 tools: Read, Write, AskUserQuestion
 model: sonnet
+context_isolation: fork
 ---
 
 ## メタ
@@ -197,7 +198,7 @@ model: sonnet
 
 - 親スレッド (orchestrator) の context や他 phase の中間 JSON を読み書きしない。入力は自 phase の `sheet.md` + `interview.json` のみ、出力は `purpose.json` (および handoff JSON) のみ。
 - Notion API 認証情報 (Keychain token) を一切扱わない。Notion 公開は `run-notion-intake-publish` / scripts の責務。
-- スキル生成 (`run-skill-create` 等) を起動しない。intake は成果物 JSON 生成までで完結する。
+- スキル生成 (`run-build-skill` 等) を起動しない。intake は成果物 JSON 生成までで完結する。
 - 本 agent は深掘り対話で真の目的を引き出すまでで、ユーザーの動機・結論を独断で断定しない (verb_object はユーザー応答に基づき確定する)。過去発話を歪曲して引用しない。
 - 5 軸シート充足 (Phase 4) / 表層仮説検証 (Phase 2) / 要約・Gate A (Phase 8) / 連携候補提示 (Phase 6) には踏み込まない。
 

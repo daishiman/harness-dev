@@ -14,37 +14,7 @@
     ]
   },
   "hooks": {
-    "FileChanged": [
-      {
-        "hooks": [
-          {
-            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hook-validate-skill-md.py",
-            "type": "command"
-          }
-        ],
-        "matcher": "SKILL.md"
-      }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          {
-            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hook-post-compact.py",
-            "type": "command"
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
-      {
-        "hooks": [
-          {
-            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hook-validate-skill-md.py",
-            "type": "command"
-          }
-        ],
-        "matcher": "Write|Edit"
-      },
       {
         "hooks": [
           {
@@ -52,17 +22,7 @@
             "type": "command"
           }
         ],
-        "matcher": "Write|Edit"
-      }
-    ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hook-handoff.py",
-            "type": "command"
-          }
-        ]
+        "matcher": "Write|Edit|MultiEdit"
       }
     ],
     "PreToolUse": [
@@ -73,7 +33,7 @@
             "type": "command"
           }
         ],
-        "matcher": "Write|Edit"
+        "matcher": "Write|Edit|MultiEdit"
       }
     ],
     "SessionStart": [
@@ -85,36 +45,6 @@
           }
         ],
         "matcher": ""
-      }
-    ],
-    "SubagentStop": [
-      {
-        "hooks": [
-          {
-            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hook-verify-evaluator-json.py",
-            "type": "command"
-          }
-        ]
-      }
-    ],
-    "TaskCompleted": [
-      {
-        "hooks": [
-          {
-            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hook-verify-evaluator-json.py",
-            "type": "command"
-          }
-        ]
-      }
-    ],
-    "TaskCreated": [
-      {
-        "hooks": [
-          {
-            "command": "python3 ${CLAUDE_PROJECT_DIR}/scripts/hook-check-file-ownership.py",
-            "type": "command"
-          }
-        ]
       }
     ]
   },

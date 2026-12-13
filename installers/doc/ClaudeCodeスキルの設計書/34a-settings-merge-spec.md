@@ -348,7 +348,7 @@ target の `permissions.deny` に、台帳に載っていない `"R"` がある�
 | 矛盾なし | 本章、34章の「settings.json マージ仕様（hook 二重発動の予防）」、builder の実物を照合する |
 | 漏れなし | `tests/test_build_claude_settings.py` が INV-1〜INV-12 の test を1件以上ずつ持つ（§8 の各 INV の「機械検証」）。関数単位の test は `tests/scripts-root/test_root__build_claude_settings.py` にある |
 | 整合性あり | plan の `invariants_checked` が INV-1〜INV-12 を並べ、`namespace` に preflight の結果を含める（INV-12） |
-| CI | `make native-surfaces-check` が `plugins/harness-creator/scripts/sync-native-surfaces.py --check` を実行する。それが builder を `--json --check` で呼ぶ（範囲外の plugin は `--exclude-plugin` で外す。同 script L520-531）。`make native-surfaces-check` は `.github/workflows/governance-check.yml` と `.github/workflows/harness-creator-kit-ci.yml` が実行する |
+| CI | `make native-surfaces-check` が `plugins/harness-creator/scripts/sync-native-surfaces.py --check` を実行する。それが builder を `--json --check` で呼ぶ（範囲外の plugin は `--exclude-plugin` で外す。同 script L520-531）。`make native-surfaces-check` は `.github/workflows/harness-creator-kit-ci.yml` が全 PR で実行し、`--check` が何も書かないことを `git status --porcelain` で確かめる |
 
 以前の版にあった task 04・07 を使った照合と「02 → 04 → 07 → 08」の順序は、§2 の理由（`doc/migration/` が無い）で外した。
 

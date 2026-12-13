@@ -1,509 +1,663 @@
 #!/usr/bin/env python3
 # /// script
 # name: render-frontmatter
-# purpose: Render a SKILL.md template by substituting brief and CLI variables.
+# purpose: 共通仕様からプラグインの部品を生成する。
 # inputs:
-#   - argv: --name, --kind, --template, --brief
+#   - argv: --spec FILE --target-dir DIR [--owner NAME]、または --convert-brief FILE
 # outputs:
-#   - stdout: rendered SKILL.md
-#   - stderr: validation errors
+#   - stdout: 生成先の一覧または変換後の仕様 JSON
+#   - stderr: 不正な仕様または書き込み先の説明
 # contexts: [A, B]
 # network: false
-# write-scope: none
+# write-scope: --target-dir 内の生成先のみ。既存ファイルは上書きしない。
 # dependencies: []
 # requires-python: ">=3.10"
 # ///
-"""Render a skill template by substituting {{var}} placeholders.
-
-Usage: render-frontmatter.py --name <skill-name> --kind <kind> --template <path>
-Prints rendered SKILL.md to stdout.
-"""
+"""brief を共通仕様に変換し、確定した仕様から八種の部品を生成する。"""
 from __future__ import annotations
+
 import argparse
-import datetime
 import json
 import re
 import sys
 from pathlib import Path
 
-
-def _import_feedback_contract_ssot():
-    """repo-root scripts/feedback_contract_ssot.py を探して import (SSOT 単一正本)。
-
-    本ファイルは深い階層に置かれるため、親を遡って scripts/feedback_contract_ssot.py
-    を持つディレクトリを repo-root とみなす (派生配備でも resolve 後の実体から辿る)。
-    """
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        cand = parent / "scripts" / "feedback_contract_ssot.py"
-        if cand.is_file():
-            sys.path.insert(0, str(parent / "scripts"))
-            import feedback_contract_ssot as fc_mod  # noqa: E402
-
-            return fc_mod
-    raise ModuleNotFoundError(
-        "feedback_contract_ssot.py not found in any parent scripts/ dir"
-    )
+BUILD_ROOT = Path(__file__).resolve().parents[1]
+CANON = BUILD_ROOT.parents[1] / "references/harness-calibration-canon.md"
+PLACEHOLDER = re.compile(r"\{\{([a-z_]+)\}\}")
 
 
-FC = _import_feedback_contract_ssot()
+_CAPABILITY_PATHS = {
+    "skill": "skills/{name}/SKILL.md",
+    "agent": "agents/{name}.md",
+    "hook": "hooks/{name}.md",
+    "command": "commands/{name}.md",
+    "plugin-composition": "README.md",
+    "prompt": "prompts/{name}.md",
+    "workflow": "workflows/{name}.md",
+    "mcp": "references/mcp/{name}.md",
+}
+_SCHEMA_TYPES = {
+    "object": dict, "array": list, "string": str, "integer": int,
+    "boolean": bool, "null": type(None),
+}
+_LIMIT_FIELDS = ("time_seconds", "token_limit")
+_UNKNOWN_LIMITS = dict.fromkeys(_LIMIT_FIELDS)
+_ISSUE_REPORT = ".harness-creator/issues/"
+_PORTABLE_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+_PRODUCTS = ("Claude Code", "Codex", "Antigravity", "Grok")
+_LOCALES = {
+    "ja": {
+        "goal_title": "ゴール",
+        "why_title": "理由",
+        "completion_title": "完了条件",
+        "tools_title": "道具",
+        "delegation_title": "委譲",
+        "effort_title": "製品の設定",
+        "ordered_title": "実行順",
+        "boundaries_title": "境界",
+        "resources_title": "資源",
+        "verification_title": "完了検査",
+        "runtime_root_title": "実行時のルートの決め方",
+        "runtime_root": "- `runtime_root_policy: host-skill-path` を適用する。Claude Code では `CLAUDE_PLUGIN_ROOT` を使う。\n- Codex・Antigravity・Grok では、ホストが示すこの `SKILL.md` の絶対パスから上へたどり、プラグインの定義ファイルを持つ最も近い祖先を `PLUGIN_ROOT` とする。定義ファイルには `plugin.json`、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`、`.antigravity-plugin/plugin.json`、`.grok-plugin/plugin.json` がある。\n- `cwd` は対象の作業場所に使う。置き換える前のプレースホルダが展開されないときは実行を止める。シェルを呼ぶたびに、その中で解決済みの絶対パスを `PLUGIN_ROOT` に入れる。\n- `prompts/` の下のファイルも、このスキルの決まりに従う。",
+        "delegation": "別の文脈で進める利益が受け渡しの費用を上回る場合は、担当の名前を決める前に各作業に要る資料と権限で分ける。",
+        "default_tools": "ファイル操作や shell など、作業と権限に合う汎用ツールから使う。",
+        "effort_note": "選んだモデルが対応する値を設定する。結果が浅い場合は、指示を増やす前に設定を一段変えて、同じ完了条件で測る。",
+        "unknown": "未確認",
+        "planning_limits": "計画の上限は時間 {time_seconds}（秒）、トークン {token_limit}。代表作業の所要時間と利用量を測って調整する。",
+        "hard_limits": "暴走止めの硬い上限は時間 {time_seconds}（秒）、トークン {token_limit}。値を設定した軸については、実行側で上限に達したときに打ち切る。",
+        "quick": "上限の中で早さを優先する。",
+        "use_budget": "使える資源の範囲で完了条件を満たす。",
+        "avoid_stopping": "避けたい止まり方は「{avoid_stopping}」。承認待ちと上限到達のときは実行した内容と未達を返す。",
+        "issue_report": "無人実行で行き詰まったときは、作業名・現象・試行を、秘密を省いて `{issue_report}` に記録する。",
+        "clock": "実行開始の日付と時刻を時計から取り、長い実行ではそこからの経過時間を確認する。",
+        "external_boundary": "外部へ変更を送る場合は対象と承認を確かめる。意図しない通知や公開を避けるため。",
+        "secret_boundary": "秘密を扱う場合はホストの資格情報機構に置き、成果物とログへの転記を避ける。配布先から値に触れられないようにするため。",
+        "irreversible_boundary": "取り消せない操作の前には、対象と人の承認を確かめる。作業を復元できないため。",
+        "rule": "{when}は、{action}。{why}。",
+        "verification": "最後に完成物を完了条件と照合する。評価の独立性を保つため、作成を担当した会話と分離した一つの読み取り専用文脈で行う。失敗時は未達の条件、観測結果、再現方法を返す。修正できる項目だけを最大 {max_retries} 回まで直し、当該条件を再検査する。",
+        "argument_hint": "<入力>",
+        "entrypoint": "起動先は `{entrypoint}`。入力と完了条件を渡して結果を返す。",
+        "os_unknown": "OS によって実行する操作が変わる場合は、その操作の前に現在の OS を確かめる。",
+        "brief_condition": "この依頼を実行するとき",
+        "brief_boundary_reason": "利用者が指定した適用範囲を守るため",
+        "brief_constraint_reason": "利用者が指定した条件を満たすため",
+        "brief_avoid_stopping": "未達の完了条件を記録せずに完了を宣言する",
+    },
+    "en": {
+        "goal_title": "Goal",
+        "why_title": "Why",
+        "completion_title": "Completion criteria",
+        "tools_title": "Tools",
+        "delegation_title": "Delegation",
+        "effort_title": "Product settings",
+        "ordered_title": "Execution order",
+        "boundaries_title": "Boundaries",
+        "resources_title": "Resources",
+        "verification_title": "Completion check",
+        "runtime_root_title": "Runtime root contract",
+        "runtime_root": "- Apply `runtime_root_policy: host-skill-path`. In Claude Code, use `CLAUDE_PLUGIN_ROOT`.\n- In Codex, Antigravity, and Grok, walk up from the absolute `SKILL.md` path supplied by the host and use the closest ancestor with a plugin manifest as `PLUGIN_ROOT`. Manifest locations include `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.antigravity-plugin/plugin.json`, and `.grok-plugin/plugin.json`.\n- Use `cwd` for the task's working directory. Stop if a literal placeholder has not been resolved. Set `PLUGIN_ROOT` to the resolved absolute path inside each shell invocation.\n- Files under `prompts/` inherit this contract.",
+        "delegation": "Delegate when working in separate contexts is worth the handoff. Split the work by the context and permissions each part needs.",
+        "default_tools": "Start with general-purpose tools that fit the task and its permissions, such as file operations or the shell.",
+        "effort_note": "Use an effort level supported by the selected model. When the result lacks depth, measure one higher level against the same criteria before adding instructions.",
+        "unknown": "unverified",
+        "planning_limits": "The planning caps are {time_seconds} seconds and {token_limit} tokens. Adjust them based on recorded time and usage for representative work.",
+        "hard_limits": "The hard caps that stop runaway execution are {time_seconds} seconds and {token_limit} tokens. Stop execution when a configured cap is reached.",
+        "quick": "Prioritize speed within the available limits.",
+        "use_budget": "Use the available budget to meet the completion criteria.",
+        "avoid_stopping": "Avoid stopping as follows: {avoid_stopping}. While awaiting approval or when reaching a cap, report what ran and what is incomplete.",
+        "issue_report": "If an unattended run gets stuck, write the task, problem, and attempts to `{issue_report}` with secrets omitted.",
+        "clock": "Record the current date and start time, then check the elapsed time during long runs.",
+        "external_boundary": "Check the destination and approval before sending external changes to avoid unintended notifications or publication.",
+        "secret_boundary": "Use the host's credential store for secrets and keep them out of artifacts and logs to prevent disclosure.",
+        "irreversible_boundary": "Verify the target and obtain human approval before irreversible operations because the work cannot be restored.",
+        "rule": "When {when}, {action}. {why}.",
+        "verification": "Check the finished artifact against the completion criteria. Keep the check independent by using one read-only context separate from the author. For failures, return the unmet criterion, the observation, and steps to reproduce it. Fix actionable findings and retest the affected criteria up to {max_retries} times.",
+        "argument_hint": "<input>",
+        "entrypoint": "Call `{entrypoint}` with the input and completion criteria, and return its result.",
+        "os_unknown": "If an operation varies by OS, confirm the current OS before running it.",
+        "brief_condition": "working on this request",
+        "brief_boundary_reason": "This preserves the scope the user specified",
+        "brief_constraint_reason": "This meets the user's stated constraints",
+        "brief_avoid_stopping": "declaring completion before recording unmet criteria",
+    },
+}
+_BOUNDARY_KEYS = ("external_boundary", "secret_boundary", "irreversible_boundary")
 
-OS_PREAMBLE = "!`uname -s 2>/dev/null || ver`"
-PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_-]+)(?:\s*\|\s*default\(([^)]*)\))?\s*\}\}")
+
+def _matches_schema(value, fragment, definitions):
+    return _schema_error(value, fragment, definitions) is None
 
 
-def _normalize_value(value: object) -> str:
+def _schema_error(value, fragment, definitions, path="$"):
+    """同梱した schema の語彙を評価し、最初に違反した JSON パスと条件を返す。"""
+    if "$ref" in fragment:
+        return _schema_error(value, definitions[fragment["$ref"].rsplit("/", 1)[1]], definitions, path)
+    if "type" in fragment:
+        accepted = fragment["type"]
+        if isinstance(accepted, str):
+            accepted = [accepted]
+        if type(value) not in {_SCHEMA_TYPES[key] for key in accepted}:
+            return f"{path} (type: {fragment['type']})"
+    if "const" in fragment and value != fragment["const"]:
+        return f"{path} (const: {json.dumps(fragment['const'], ensure_ascii=False)})"
+    if "enum" in fragment and value not in fragment["enum"]:
+        return f"{path} (enum)"
+    if "anyOf" in fragment and not any(_matches_schema(value, option, definitions) for option in fragment["anyOf"]):
+        return f"{path} (anyOf)"
+    if "not" in fragment and _matches_schema(value, fragment["not"], definitions):
+        return f"{path} (not)"
+    if isinstance(value, dict):
+        properties = fragment.get("properties", {})
+        for key in fragment.get("required", ()):
+            if key not in value:
+                return f"{path}.{key} (required)"
+        extra = fragment.get("additionalProperties")
+        for key, item in value.items():
+            child = properties.get(key, extra)
+            if child is False:
+                return f"{path}.{key} (additionalProperties)"
+            if isinstance(child, dict):
+                error = _schema_error(item, child, definitions, f"{path}.{key}")
+                if error is not None:
+                    return error
     if isinstance(value, list):
-        if not value:
-            return "[]"
-        return "[" + ", ".join(str(item) for item in value) + "]"
-    if value is None:
+        if len(value) < fragment.get("minItems", 0):
+            return f"{path} (minItems: {fragment['minItems']})"
+        if "maxItems" in fragment and len(value) > fragment["maxItems"]:
+            return f"{path} (maxItems: {fragment['maxItems']})"
+        if fragment.get("uniqueItems") and any(item in value[:index] for index, item in enumerate(value)):
+            return f"{path} (uniqueItems)"
+        if "items" in fragment:
+            for index, item in enumerate(value):
+                error = _schema_error(item, fragment["items"], definitions, f"{path}[{index}]")
+                if error is not None:
+                    return error
+    if isinstance(value, str):
+        if "minLength" in fragment and len(value) < fragment["minLength"]:
+            return f"{path} (minLength: {fragment['minLength']})"
+        if "maxLength" in fragment and len(value) > fragment["maxLength"]:
+            return f"{path} (maxLength: {fragment['maxLength']})"
+        if "pattern" in fragment:
+            pattern = fragment["pattern"]
+            compatible = re.fullmatch(pattern, value) if pattern.startswith("^") and pattern.endswith("$") else re.search(pattern, value)
+            if not compatible:
+                return f"{path} (pattern)"
+    if type(value) is int and "minimum" in fragment and value < fragment["minimum"]:
+        return f"{path} (minimum: {fragment['minimum']})"
+    for condition in fragment.get("allOf", ()):
+        branch = "then" if _matches_schema(value, condition["if"], definitions) else "else"
+        if branch in condition:
+            error = _schema_error(value, condition[branch], definitions, path)
+            if error is not None:
+                return error
+    return None
+
+
+def _json_document(value):
+    return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+
+
+def _locale(language, localization=None):
+    prefix = language.split("-", 1)[0]
+    labels = _LOCALES.get(prefix)
+    if localization is None and labels is not None:
+        return labels
+    if localization is None or set(localization) - {"revision_learning"} != set(_LOCALES["ja"]):
+        raise ValueError("出力言語に対応する localization の全項目を指定する")
+    return localization
+
+
+def rule_sentence(item, language="ja", localization=None):
+    format_rule = _locale(language, localization)["rule"]
+    return format_rule.format(**{key: val.rstrip("。.") for key, val in item.items()})
+
+
+def _limits(resources):
+    planned = resources.get("planning_limits", {field: resources.get(field) for field in _LIMIT_FIELDS})
+    hard = resources.get("hard_limits", _UNKNOWN_LIMITS)
+    if any(planned[field] is not None and hard[field] is not None and planned[field] > hard[field]
+           for field in _LIMIT_FIELDS):
+        raise ValueError("計画の上限を実行側の硬い上限より大きくできない")
+    return planned, hard
+
+
+def _product_effort_options(canon=CANON):
+    """正本の設定欄から製品で使う名前だけを取り出す。"""
+    product_columns = effort_columns = None
+    for line in canon.read_text(encoding="utf-8").splitlines():
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if cells[1:] == list(_PRODUCTS):
+            product_columns = cells[1:]
+        if product_columns and cells[0] == "effort":
+            effort_columns = cells[1:]
+            break
+    if not effort_columns or len(effort_columns) != len(_PRODUCTS):
+        raise ValueError("正本の製品別の表に effort の設定欄が必要")
+    options = []
+    for index, cell in enumerate(effort_columns):
+        option = next((name for name in re.findall(r"`([^\s`]+)`", cell)
+                       if name.startswith("--") == (index >= 2)), None)
+        if option is None:
+            raise ValueError(f"正本の effort の設定名を確認できない: {_PRODUCTS[index]}")
+        options.append(option)
+    return options
+
+
+def _product_settings(effort, labels):
+    if effort == "inherit":
         return ""
-    return str(value)
+    claude, codex, agy, grok = _product_effort_options()
+    values = (f"{claude}: {effort}", f'{codex} = "{effort}"', f"agy {agy} {effort}", f"grok {grok} {effort}")
+    lines = "\n".join(f"- {product} — `{value}`" for product, value in zip(_PRODUCTS, values))
+    return f"## {labels['effort_title']}\n\n{lines}\n\n{labels['effort_note']}\n\n"
 
 
-def _feedback_contract_mapping(data: dict[str, object]) -> dict[str, object]:
-    """Return flat template vars for generated per-skill feedback criteria.
+def _contract_body(spec, root):
+    language = spec.get("output_language", "ja")
+    localization = spec.get("localization")
+    labels = _locale(language, localization)
+    resource = spec["resources"]
+    planned, hard = _limits(resource)
+    planned_display = {key: labels["unknown"] if val is None else val for key, val in planned.items()}
+    hard_display = {key: labels["unknown"] if val is None else val for key, val in hard.items()}
+    resources = [
+        labels["planning_limits"].format(**planned_display),
+        labels["hard_limits"].format(**hard_display),
+        labels[resource["pace"]],
+        labels["avoid_stopping"].format(**resource),
+        labels["clock"],
+        labels["issue_report"].format(issue_report=resource.get("issue_report", _ISSUE_REPORT)),
+    ]
+    boundaries = [labels[key] for key in _BOUNDARY_KEYS]
+    boundaries += [rule_sentence(item, language, localization) for item in spec.get("boundaries", ())]
+    ordered_section = ""
+    if spec.get("ordered_steps"):
+        operations = [f"{index}. {rule_sentence(item, language, localization)}"
+                      for index, item in enumerate(spec["ordered_steps"], 1)]
+        ordered_section = f"## {labels['ordered_title']}\n\n" + "\n".join(operations) + "\n\n"
+    as_list = lambda entries: "\n".join(f"- {entry}" for entry in entries)
+    mapping = {
+        **labels,
+        **spec,
+        "completion": as_list(spec["completion"]),
+        "tools": as_list(spec.get("tools", [labels["default_tools"]])),
+        "resources": as_list(resources),
+        "verification": labels["verification"].format(**spec["verification"]),
+        "ordered_section": ordered_section,
+        "boundaries": as_list(boundaries),
+        "effort_section": _product_settings(spec["effort"], labels),
+        "entrypoint_section": labels["entrypoint"].format(**spec) + "\n\n" if "entrypoint" in spec else "",
+        "runtime_root_section": (
+            f"## {labels['runtime_root_title']}\n\n{labels['runtime_root']}\n\n" if spec["kind"] == "skill" else ""
+        ),
+    }
+    template = (root / "templates/capability.md").read_text(encoding="utf-8")
+    body = PLACEHOLDER.sub(lambda match: mapping[match[1]], template)
+    if spec.get("os_preamble_required", spec.get("cross_platform", False)):
+        body = f'!`uname -s 2>/dev/null || ver`\n\n<important if="os=unknown">\n{labels["os_unknown"]}\n</important>\n\n{body}'
+    return body
 
-    The source of truth is brief.feedback_contract.criteria when present. When
-    a brief does not provide concrete criteria yet, keep the generated SKILL.md
-    fail-closed by deriving a minimal inner/outer pair from the goal/checklist
-    context instead of leaving placeholders unresolved.
-    """
-    skill_name = str(data.get("skill_name") or data.get("name") or "this-skill")
-    goal = str(data.get("goal") or data.get("output_contract") or skill_name).strip()
-    checks = data.get("deterministic_checks") or []
-    # fallback 文面の正本は repo-root scripts/feedback_contract_ssot.py
-    # (fallback_inner_text / fallback_outer_text)。直書きせず SSOT を呼ぶことで
-    # drift を構造的に排除する。値一致は tests/test_feedback_contract_parity.py が
-    # 固定し、is_fallback_text が lint で残存を検出する。
-    if isinstance(checks, list) and checks:
-        inner = " / ".join(str(item).strip() for item in checks if str(item).strip())
+
+def capability_document_path(spec):
+    if spec["kind"] == "prompt" and "target_skill" in spec:
+        return Path("skills", spec["target_skill"], "prompts", f"{spec['responsibility_id']}-{spec['name']}.md")
+    return Path(_CAPABILITY_PATHS[spec["kind"]].format(name=spec["name"]))
+
+
+def contract_headings(template_path, language="ja", localization=None):
+    labels = _locale(language, localization)
+    template = template_path.read_text(encoding="utf-8")
+    return [labels[key] for key in re.findall(r"(?m)## \{\{([a-z_]+)\}\}[ \t]*$", template)]
+
+
+def _knowledge_files(root, folder, options):
+    harness_root = root.parents[1]
+    sys.path.insert(0, str(harness_root / "scripts"))
+    from plugin_resources import resolve_root
+
+    provider = resolve_root("skill-governance-adapters", harness_root)
+    if provider is None:
+        raise ValueError("知見を保存する正本のプラグインが見つからない")
+    skeleton = root / "templates/knowledge-skeleton"
+    scripts = {
+        code.name: code.read_bytes() for code in (skeleton / "scripts").glob("*.py")
+    }
+    engine = provider / "scripts/build-external-intelligence.py"
+    scripts[engine.name] = engine.read_bytes()
+    if options.get("revision_learning", False):
+        revision = harness_root / "scripts/record-revision.py"
+        scripts[revision.name] = revision.read_bytes()
+    files = {folder / "scripts" / name: content for name, content in scripts.items()}
+
+    pattern = options.get("pattern", "index-search")
+    knowledge = skeleton / pattern / "knowledge"
+    if pattern == "index-search":
+        index = json.loads((knowledge / "knowledge-index.json").read_text(encoding="utf-8"))
+        index["categories"], index["global_keywords"], index["synonyms"] = [], {}, {}
+        index.pop("_comment", None)
+        index["output_dir"] = "."
+        files[folder / "knowledge/knowledge-index.json"] = _json_document(index)
     else:
-        inner = FC.fallback_inner_text(skill_name)
-    outer = FC.fallback_outer_text(goal)
+        router = json.loads((knowledge / "router.json").read_text(encoding="utf-8"))
+        router["categories"], router["quick_lookup"] = {}, {"by_phase": {}, "by_issue": {}}
+        router.pop("_comment", None)
+        files[folder / "knowledge/router.json"] = _json_document(router)
+        for name in ("registry.json", "schema.json"):
+            files[folder / "knowledge" / name] = (knowledge / name).read_bytes()
+    return files
 
-    max_iterations: object = 3
-    fc = data.get("feedback_contract")
-    if isinstance(fc, dict):
-        max_iterations = fc.get("max_iterations") or max_iterations
-        criteria = fc.get("criteria")
-        if isinstance(criteria, list):
-            for item in criteria:
-                if not isinstance(item, dict):
-                    continue
-                text = str(item.get("text", "")).strip()
-                scope = str(item.get("loop_scope", "")).strip().lower()
-                if scope == "inner" and text:
-                    inner = text
-                elif scope == "outer" and text:
-                    outer = text
-    return {
-        "feedback_contract_max_iterations": max_iterations,
-        "feedback_contract_inner_criteria_text": inner,
-        "feedback_contract_outer_criteria_text": outer,
+
+def _capability_files(spec, root, plugin_name, owner):
+    kind, name = spec["kind"], spec["name"]
+    body = _contract_body(spec, root)
+    labels = _locale(spec.get("output_language", "ja"), spec.get("localization"))
+    invariants = [labels[key] for key in _BOUNDARY_KEYS]
+    metadata = {
+        "name": name, "kind": kind, "description": spec["description"],
+        "version": "0.1.0", "owner": owner, "effort": spec["effort"],
+        "contract": {"intent": spec["why"], "interface": {"output": spec["goal"]}, "invariant": invariants},
     }
-
-
-def _parse_default(raw: str | None) -> str:
-    if raw is None:
-        return ""
-    val = raw.strip()
-    if val in {"[]", "{}"}:
-        return val
-    if (val.startswith('"') and val.endswith('"')) or (
-        val.startswith("'") and val.endswith("'")
-    ):
-        return val[1:-1]
-    return val
-
-
-def render(template: str, mapping: dict[str, object]) -> str:
-    """Render {{var}} and {{var | default("...")}} placeholders.
-
-    The templates are intentionally tiny, so a constrained renderer is safer
-    than introducing Jinja/PyYAML dependencies and violating doc/22 no-deps.
-    """
-
-    def repl(match: re.Match[str]) -> str:
-        key = match.group(1)
-        value = mapping.get(key)
-        if value in (None, "", []):
-            return _parse_default(match.group(2))
-        return _normalize_value(value)
-
-    return PLACEHOLDER_RE.sub(repl, template)
-
-
-def is_true(value: object) -> bool:
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() == "true"
-
-
-def apply_dynamic_context_contract(content: str, mapping: dict[str, object]) -> str:
-    """Apply 14章 OS preamble contract from brief fields to rendered SKILL.md."""
-    needs_preamble = is_true(mapping.get("cross_platform")) or is_true(
-        mapping.get("os_preamble_required")
-    )
-    if not needs_preamble:
-        return content
-
-    if not content.startswith("---"):
-        return f"{OS_PREAMBLE}\n\n{content}"
-
-    end = content.find("---", 3)
-    if end == -1:
-        return f"{OS_PREAMBLE}\n\n{content}"
-
-    frontmatter = content[: end + 3]
-    body = content[end + 3 :]
-    additions = []
-    if "\ncross_platform:" not in frontmatter:
-        additions.append("cross_platform: true")
-    if "\nos_preamble_required:" not in frontmatter:
-        additions.append("os_preamble_required: true")
-    if additions:
-        frontmatter = frontmatter[:-3] + "\n" + "\n".join(additions) + "\n---"
-
-    if OS_PREAMBLE not in body.splitlines()[:30]:
-        fallback = (
-            f"{OS_PREAMBLE}\n\n"
-            '<important if="os=unknown">\n'
-            "OS 判定に失敗した。ユーザーに macOS / Linux / Windows のいずれかを確認してから続行する。\n"
-            "</important>\n\n"
+    if kind == "skill":
+        prefix = name.split("-", 1)[0]
+        if prefix not in {"run", "assign", "ref", "wrap", "delegate"} or "-" not in name:
+            raise ValueError("skill の名前には run・assign・ref・wrap・delegate の接頭辞が必要")
+        metadata["kind"] = prefix
+        metadata["source"] = spec.get("source", "internal")
+        metadata["source-tier"] = spec.get("source_tier", "internal")
+        metadata["user-invocable"] = prefix in {"run", "wrap", "delegate"}
+        metadata["runtime_root_policy"] = "host-skill-path"
+        if prefix == "assign":
+            metadata["context"] = "fork"
+            if "pair" in spec:
+                metadata["pair"] = spec["pair"]
+        for key in ("cross_platform", "os_preamble_required"):
+            if key in spec:
+                metadata[key] = spec[key]
+        if "disable_model_invocation" in spec or prefix == "ref":
+            metadata["disable-model-invocation"] = spec.get("disable_model_invocation", True)
+    if kind == "agent":
+        metadata["model"] = "inherit"
+        agent = spec.get("agent", {})
+        metadata["context_isolation"] = agent.get("context_isolation", "inherit")
+        if agent.get("access") == "read-only":
+            metadata["tools"] = "Read, Glob, Grep"
+        else:
+            metadata["tools-inherit"] = True
+    if kind in {"agent", "prompt", "workflow"}:
+        metadata["prompt_format"] = "completion-contract"
+    if kind == "prompt" and "responsibility_id" in spec:
+        metadata["responsibility_id"] = spec["responsibility_id"]
+    if kind == "hook":
+        metadata["event"] = spec["hook"]["event"]
+        metadata["command"] = spec["hook"]["command"]
+    if kind == "command":
+        metadata["allowed-tools"] = "Read, Skill, Bash"
+        metadata["argument-hint"] = labels["argument_hint"]
+    if kind == "mcp":
+        metadata["registration"] = ".mcp.json"
+    if "entrypoint" in spec:
+        metadata["entrypoint"] = spec["entrypoint"]
+        if metadata["kind"] == "wrap":
+            metadata["base"] = spec["entrypoint"]
+    if spec["effort"] == "inherit":
+        metadata.pop("effort")
+    frontmatter = "\n".join(f"{key}: {json.dumps(value, ensure_ascii=False)}" for key, value in metadata.items())
+    if "responsibility_refs" in spec:
+        refs = "\n".join(f"  - {json.dumps(ref, ensure_ascii=False)}" for ref in spec["responsibility_refs"])
+        frontmatter += f"\nresponsibility_refs:\n{refs}"
+    document = capability_document_path(spec)
+    files = {}
+    knowledge = spec.get("with_knowledge", {})
+    if knowledge.get("enabled", False):
+        files.update(_knowledge_files(root, document.parent, knowledge))
+        frontmatter += (
+            "\nknowledge_loop:\n  contract_version: 1"
+            f"\n  pattern: {knowledge.get('pattern', 'index-search')}"
+            "\n  consult_at: [runtime]\n  runtime_store: external-intelligence-v1"
+            "\n  runtime_scope: project"
         )
-        body = "\n\n" + fallback + body.lstrip("\n")
-    return frontmatter + body
+        body += ("\n## ナレッジループ\n\n"
+                 "利用前に `scripts/search_knowledge.py` で `knowledge/` を検索し、"
+                 "`scripts/record_usage.py` で利用結果を記録する。500行または25件で分割を検討する。\n")
+        if knowledge.get("revision_learning", False):
+            frontmatter += "\n  revision_learning: true"
+            template = root / "templates/knowledge-skeleton/revision-learning.md"
+            learning = spec.get("localization", {}).get("revision_learning")
+            if learning is None:
+                learning = template.read_text(encoding="utf-8")
+            body += "\n" + learning.replace("{{skill_name}}", name)
+    files[document] = f"---\n{frontmatter}\n---\n\n{body}"
+    if metadata.get("disable-model-invocation"):
+        files[document.parent / "agents/openai.yaml"] = (root / "templates/agents-openai.yaml").read_text(encoding="utf-8")
+    if kind == "plugin-composition":
+        if name != plugin_name:
+            raise ValueError("プラグイン名と出力先のディレクトリ名を合わせる")
+        portable = {key: metadata[key] for key in ("name", "description", "version")}
+        files[Path(".claude-plugin/plugin.json")] = _json_document(portable)
+        files[Path(".codex-plugin-overrides.json")] = _json_document({"portable_manifest": True})
+        component_paths = {
+            Path(_CAPABILITY_PATHS[item["kind"]].format(name=item["name"])): item["kind"]
+            for item in spec.get("components", ())
+        }
+        if len(component_paths) != len(spec.get("components", ())):
+            raise ValueError("構成部品の種別と名前が重複している")
+        # JSON の集合と文字列は YAML の構文でも有効。
+        files[Path("plugin-composition.yaml")] = _json_document({
+            **portable, "kind": kind, "owner": owner,
+            "contract": {
+                "intent": spec["why"],
+                "interface": {"entrypoints": [path.as_posix() for path, child_kind in component_paths.items()
+                                               if child_kind in {"skill", "command"}]},
+                "invariant": invariants,
+            },
+            "capabilities": [{"kind": child_kind, "ref": path.as_posix(), "tier": "core"}
+                             for path, child_kind in component_paths.items()],
+            "dependencies": [],
+        })
+    if kind == "hook":
+        hook = spec["hook"]
+        command = hook["command"]
+        if re.search(r"\$\{?(?:CLAUDE_PLUGIN_(?:ROOT|DATA)|PLUGIN_ROOT)\b", command):
+            raise ValueError("共通 hook は製品固有の相対パス解決を用意してから投影する")
+        handler = {"type": "command", "command": command, "timeout": hook["timeout_seconds"]}
+        tool_event = hook["event"] in {"PreToolUse", "PostToolUse"}
+        shared = {"hooks": [handler]}
+        if tool_event:
+            shared["matcher"] = hook["matcher"]
+        files[Path("hooks/hooks.json")] = _json_document({"hooks": {hook["event"]: [shared]}})
+        agy = {"matcher": hook["antigravity_matcher"], "hooks": [handler]} if tool_event else handler
+        files[Path(".antigravity-plugin/hooks.json")] = _json_document({name: {hook["event"]: [agy]}})
+    if kind == "mcp":
+        legacy_mcp = _json_document({"mcpServers": {name: spec["mcp"]}})
+        files[Path(".mcp.json")] = legacy_mcp
+        files[Path(".antigravity-plugin/mcp_config.json")] = legacy_mcp
+        files[Path("mcp.json")] = _json_document({
+            "$schema": _PORTABLE_MCP_SCHEMA,
+            "mcpServers": {name: {"type": "stdio", **spec["mcp"]}},
+        })
+    if kind == "workflow" and "target_skill" in spec:
+        manifest = {
+            "name": name,
+            "entrypoint": "SKILL.md",
+            "completion": spec["completion"],
+        }
+        if "ordered_steps" in spec:
+            manifest["ordered_steps"] = spec["ordered_steps"]
+        files[Path("skills", spec["target_skill"], "workflow-manifest.json")] = _json_document(manifest)
+    return files
 
 
-def brief_mapping(path: Path) -> dict[str, object]:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    triggers = data.get("trigger_conditions") or []
-    key_constraints = data.get("key_constraints") or []
-    add_res = data.get("additional_resources") or []
-    add_res_lines = []
-    for item in add_res:
-        if isinstance(item, dict):
-            p = item.get("path", "").strip()
-            w = item.get("when_to_read", "").strip()
-            if p:
-                add_res_lines.append(f"- `{p}`: {w}" if w else f"- `{p}`")
-    deterministic_checks = data.get("deterministic_checks") or []
-    placement_candidates = data.get("placement_candidates") or []
-    pattern_refs = data.get("pattern_refs") or []
-    variant_axes = data.get("variant_axes") or []
-    reuse_targets = data.get("reuse_targets") or []
-    hook_events = data.get("hook_events") or []
-    abstraction_variables = data.get("abstraction_variables") or []
-    template_inputs = data.get("template_inputs") or []
-    template_non_goals = data.get("template_non_goals") or []
-    mapping = {
-        "name": data.get("skill_name", ""),
-        "skill_name": data.get("skill_name", ""),
-        "kind": data.get("kind") or data.get("prefix", ""),
-        "topic": data.get("skill_name", ""),
-        "verb": data.get("verb", "実行する"),
-        "object": data.get("object", data.get("skill_name", "ワークフロー")),
-        "trigger1": triggers[0] if len(triggers) >= 1 else "ユーザーが依頼した",
-        "trigger2": triggers[1] if len(triggers) >= 2 else "ワークフローで必要になった",
-        "trigger3": triggers[2] if len(triggers) >= 3 else "",
-        "output_contract": data.get("output_contract", "未設定。briefで出力契約を指定する。"),
-        "boundary": data.get("boundary", "未設定。briefで非責務を指定する。"),
-        "key_constraints": "\n".join(f"{i + 1}. {item}" for i, item in enumerate(key_constraints)) or "1. 未設定。briefで制約を指定する。",
-        "role_suffix": data.get("role_suffix") or "none",
-        "hierarchy_level": data.get("hierarchy_level") or "L1",
-        "rubric_refs": data.get("rubric_refs") or [],
-        "pattern_refs": pattern_refs,
-        "pattern_intent": data.get("pattern_intent") or "none: 特殊パターンを採用しない",
-        "variant_axes": variant_axes,
-        "reuse_targets": reuse_targets,
-        "deterministic_checks": deterministic_checks,
-        "placement_candidates": placement_candidates,
-        "hook_events": hook_events,
-        "base_skill": data.get("base_skill") or "none",
-        "delegate_agent": data.get("delegate_agent") or "none",
-        "source_url_or_path": data.get("source_url_or_path")
-        or data.get("source")
-        or "internal",
-        "source_tier": data.get("source_tier")
-        or data.get("source-tier")
-        or "internal",
-        "last_audited_date": data.get("last_audited_date")
-        or data.get("last-audited")
-        or datetime.date.today().isoformat(),
-        "audit_trigger": data.get("audit_trigger")
-        or data.get("audit-trigger")
-        or "quarterly",
-        "cross_platform": str(bool(data.get("cross_platform", False))).lower(),
-        "os_preamble_required": str(
-            bool(data.get("os_preamble_required", data.get("cross_platform", False)))
-        ).lower(),
-        "additional_resources": "\n".join(add_res_lines),
-        "output_language": data.get("output_language") or "ja",
-        "parameter_language_exception": str(
-            bool(data.get("parameter_language_exception", True))
-        ).lower(),
-        "abstraction_variables": abstraction_variables,
-        "template_inputs": template_inputs,
-        "template_non_goals": template_non_goals,
-        "mass_production_profile": data.get("mass_production_profile") or "standard",
-        "generated_steps": _generated_steps(
-            deterministic_checks,
-            placement_candidates,
-            pattern_refs,
-            hook_events,
-        ),
-        "generated_checks": _generated_checks(deterministic_checks, reuse_targets),
-        "generated_gotchas": _generated_gotchas(pattern_refs, variant_axes),
-        "resource_policy": _generated_resource_policy(),
-        "variable_contract": _variable_contract(
-            abstraction_variables,
-            template_inputs,
-            template_non_goals,
-        ),
+def load_spec(spec_path):
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    _validate_spec(spec)
+    return spec
+
+
+def _validate_spec(spec):
+    schema = json.loads((BUILD_ROOT / "schemas/capability-spec.schema.json").read_text(encoding="utf-8"))
+    if not _matches_schema(spec, schema, schema["$defs"]):
+        raise ValueError("生成仕様が capability-spec.schema.json と一致しない")
+    if "with_knowledge" in spec and spec["kind"] != "skill":
+        raise ValueError("with_knowledge は skill に指定する")
+    if "pair" in spec and (spec["kind"] != "skill" or not spec["name"].startswith("assign-")):
+        raise ValueError("pair は assign スキルに指定する")
+    _limits(spec["resources"])
+    _locale(spec.get("output_language", "ja"), spec.get("localization"))
+    if "mcp" in spec and ".." in spec["mcp"]["command"].split("/"):
+        raise ValueError("MCP の実行ファイルはプラグインの外を指せない")
+
+
+def brief_to_spec(brief):
+    """計画・移行レビューの skill brief または prompt brief を仕様に変換する。"""
+    if not isinstance(brief, dict) or ("skill_name" in brief) == ("prompt_name" in brief):
+        raise ValueError("skill_name または prompt_name を一方だけ持つ brief を指定する")
+    is_prompt = "prompt_name" in brief
+    name = brief["prompt_name" if is_prompt else "skill_name"]
+    output = brief.get("output_contract")
+    if not isinstance(name, str) or not name.strip() or not isinstance(output, str) or not output.strip():
+        raise ValueError("brief に名前と出力契約が必要")
+
+    language = brief.get("output_language", "ja")
+    localization = brief.get("localization")
+    if not isinstance(language, str) or (localization is not None and not isinstance(localization, dict)):
+        raise ValueError("brief の出力言語または localization が不正")
+    labels = _locale(language, localization)
+
+    triggers = brief.get("trigger_conditions", [])
+    completion = [output]
+    entrypoint = None
+    if is_prompt:
+        goal = "\n\n".join(brief.get("goals", []))
+        why = "\n\n".join(value for key in ("purpose", "background") if (value := brief.get(key)))
+        for item in brief.get("checklist", []):
+            completion.append("\n  ".join((item["item"], item["judgement"])))
+    else:
+        if "origin_heading" in brief:
+            if "-migration-draft-" in name:
+                raise ValueError("移行 brief の仮名を確定名に置き換える: $.skill_name")
+            schema = json.loads((BUILD_ROOT / "schemas/skill-brief.schema.json").read_text(encoding="utf-8"))
+            error = _schema_error(brief, schema, {})
+            if error is not None:
+                raise ValueError(f"移行 brief をレビューし、skill-brief.schema.json の条件を満たす: {error}")
+        prefix = name.split("-", 1)[0]
+        kind = brief.get("kind") or brief.get("prefix") or prefix
+        if kind != prefix:
+            raise ValueError("brief の kind と名前の接頭辞が一致しない")
+        goal = brief.get("goal") or output
+        why = brief.get("purpose_background")
+        completion.extend(brief.get("checklist", ()))
+        completion.extend(brief.get("deterministic_checks", ()))
+        entry_field = {"wrap": "base_skill", "delegate": "delegate_agent"}.get(kind)
+        if entry_field:
+            entrypoint = brief.get(entry_field)
+            if not entrypoint or entrypoint == "none":
+                raise ValueError(f"{kind} の brief に {entry_field} が必要")
+
+    boundaries = []
+    if action := brief.get("boundary"):
+        boundaries.append({"when": labels["brief_condition"], "action": action,
+                           "why": labels["brief_boundary_reason"]})
+    for constraint in brief.get("key_constraints", ()):
+        boundaries.append({"when": labels["brief_condition"], "action": constraint,
+                           "why": labels["brief_constraint_reason"]})
+    feedback = brief.get("feedback_contract", {})
+    completion.extend(item["text"] for item in feedback.get("criteria", ()))
+    spec = {
+        "name": name,
+        "kind": "prompt" if is_prompt else "skill",
+        "description": " / ".join(triggers) or output,
+        "goal": goal,
+        "why": why or "\n\n".join(triggers),
+        "completion": list(dict.fromkeys(completion)),
+        "output_language": language,
+        "effort": brief.get("effort", "inherit"),
+        "resources": brief.get("resources", {
+            "planning_limits": _UNKNOWN_LIMITS.copy(),
+            "hard_limits": _UNKNOWN_LIMITS.copy(),
+            "pace": "use_budget",
+            "avoid_stopping": labels["brief_avoid_stopping"],
+            "issue_report": _ISSUE_REPORT,
+        }),
+        "verification": brief.get("verification", {"max_retries": feedback.get("max_iterations", 1)}),
     }
-    mapping.update(_feedback_contract_mapping(data))
-    return mapping
-
-
-def _lines(items: list[object], empty: str) -> list[str]:
-    values = [str(item).strip() for item in items if str(item).strip()]
-    return values or [empty]
-
-
-def _generated_steps(
-    deterministic_checks: list[object],
-    placement_candidates: list[object],
-    pattern_refs: list[object],
-    hook_events: list[object],
-) -> str:
-    steps = [
-        "1. 入力 brief と境界を確認し、目的・出力契約・非責務を確定する。",
-        "2. 配置候補を確認し、Skill / SubAgent / Hook / script の責務を分ける。",
-        "3. テンプレート変数を展開し、成果物本文はパラメーター名を除き日本語で作成する。",
-    ]
-    if placement_candidates:
-        steps.append(
-            "4. 配置判断を `skill-build-trace.json` に記録する: "
-            + ", ".join(_lines(placement_candidates, "Skill"))
-            + "。"
-        )
-    if deterministic_checks:
-        steps.append(
-            "5. 決定論的検査を script / hook に分離する: "
-            + ", ".join(_lines(deterministic_checks, "なし"))
-            + "。"
-        )
-    if pattern_refs:
-        steps.append(
-            "6. 採用パターンを適用し、不採用条件を trace に残す: "
-            + ", ".join(_lines(pattern_refs, "なし"))
-            + "。"
-        )
-    if hook_events:
-        steps.append(
-            "7. Hook 配線案を生成し、settings への反映はユーザー承認後に行う: "
-            + ", ".join(_lines(hook_events, "なし"))
-            + "。"
-        )
-    return "\n".join(steps)
-
-
-def _generated_checks(deterministic_checks: list[object], reuse_targets: list[object]) -> str:
-    checks = [
-        "- `validate-frontmatter.py` と `lint-skill-tree.py` を通す。",
-        "- `skill-build-trace.json` に source_docs / doc_coverage / layer_decisions を残す。",
-        "- 4条件（矛盾なし・漏れなし・整合性あり・依存関係整合）を確認する。",
-    ]
-    for item in _lines(deterministic_checks, ""):
-        if item:
-            checks.append(f"- 決定論的検査: {item}")
-    if reuse_targets:
-        checks.append(
-            "- 横展開候補: " + ", ".join(_lines(reuse_targets, "none")) + "。"
-        )
-    return "\n".join(checks)
-
-
-def _generated_gotchas(pattern_refs: list[object], variant_axes: list[object]) -> str:
-    gotchas = [
-        "- 固有名詞・固定パス・固定URL・固定ownerを再利用成果物へ直書きしない。",
-        "- rubric を緩めて合格させず、評価基準変更は governance 経由にする。",
-        "- `TODO` を残したまま完了扱いにしない。",
-    ]
-    if pattern_refs:
-        gotchas.append(
-            "- pattern_refs を採用したら negative cases (採らなかった案と理由) を trace に残す。"
-            "残さないと、次の改訂で同じ案をもう一度検討することになる。"
-        )
-    if variant_axes:
-        gotchas.append(
-            "- variant_axes を増やす時はテンプレート増殖ではなく変数・combinator・rubric差分で吸収する。"
-        )
-    return "\n".join(gotchas)
-
-
-def _generated_resource_policy() -> str:
-    """`### ゴールシークループ` の先頭に置く、周回の前提にする資源の条件。
-
-    周回の上限と未達の差し戻し先はループの一文と `### ゴールシーク配線` の打ち切り規約が、
-    考える深さは frontmatter の `effort` の注記が持つので、ここには重ねない。
-    理由の正本: plugins/harness-creator/references/harness-calibration-canon.md の「ループ節の資源の条件」。
-    """
-    return "\n".join(
-        [
-            "- 資源の上限: 呼び出し元か利用者が示した時間・トークン・費用の上限を最初に読み、"
-            "残りを見ながら進める。示されていなければ上限なしとして扱い、そう扱ったことを結果に書く。",
-            "- 急ぐか使い切るか: 上限の中で早く終えるのがよいのか、与えられた資源を使って質を上げるのがよいのかを、"
-            "上限と一緒に確かめる。",
-            "- 避けたい止まり方: 完了検査を通さずに完了と書くことと、上限の手前で黙って止めること。"
-            "上限に届きそうなら、できたこと・残り・次の一手を残してから止める。",
-            "- 日付と経過時間: 鮮度・期限・「最新」に関わる判断の前に、実行環境で現在の日付を確かめる。"
-            "長い作業では開始時刻を残し、経過時間を上限と比べる。",
-            "- 環境の問題: 人が見ていない実行で、権限・入力・環境が足りずに進めないときも、"
-            "理由と試したことを `open_issues` に書いて止まる。進めない作業を完了に見せかけない。",
-        ]
-    )
-
-
-def _variable_contract(
-    abstraction_variables: list[object],
-    template_inputs: list[object],
-    template_non_goals: list[object],
-) -> str:
-    lines = [
-        "- パラメーター名・frontmatterキー・JSONキーは英語を許可する。",
-        "- 説明文、手順、注意点、評価コメントは日本語で書く。",
-    ]
-    for item in _lines(abstraction_variables, ""):
-        if item:
-            lines.append(f"- 変数化対象: {item}")
-    for item in _lines(template_inputs, ""):
-        if item:
-            lines.append(f"- 入力変数: {item}")
-    for item in _lines(template_non_goals, ""):
-        if item:
-            lines.append(f"- 非対象: {item}")
-    return "\n".join(lines)
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--name", required=True)
-    ap.add_argument("--kind", required=True)
-    ap.add_argument("--template", required=True)
-    ap.add_argument("--owner", default="team-skills")
-    ap.add_argument("--brief", help="skill-brief.json path; values override placeholder defaults")
-    ap.add_argument("--out", help="write rendered output to this path instead of stdout")
-    ap.add_argument("--pair", help="override pair/generator placeholder")
-    ap.add_argument("--rubric-refs", help="comma-separated rubric refs")
-    args = ap.parse_args()
-
-    tpath = Path(args.template)
-    if not tpath.exists():
-        print(f"template not found: {tpath}", file=sys.stderr)
-        return 2
-    prefix = args.name.split("-", 1)[0] if "-" in args.name else ""
-    if prefix and prefix != args.kind:
-        print(f"name/kind mismatch: name prefix '{prefix}' != kind '{args.kind}'", file=sys.stderr)
-        return 2
-    allowed_templates = {
-        "run": {"run", "orchestrator", "agent-team", "hook-integrated"},
-        "assign": {"assign-generator", "assign-evaluator"},
-        "ref": {"ref"},
-        "wrap": {"wrap"},
-        "delegate": {"delegate"},
-    }
-    if tpath.stem not in allowed_templates.get(args.kind, {args.kind}):
-        print(f"template/kind mismatch: template '{tpath.stem}' is not valid for kind '{args.kind}'", file=sys.stderr)
-        return 2
-    text = tpath.read_text(encoding="utf-8")
-
-    today = datetime.date.today().isoformat()
-    mapping = {
-        "name": args.name,
-        "skill_name": args.name,
-        "kind": args.kind,
-        "owner": args.owner,
-        "date": today,
-        "verb": "実行する",
-        "object": "対象",
-        "topic": args.name,
-        "trigger1": "ユーザーが依頼した",
-        "trigger2": "ワークフローで必要になった",
-        "artifact": "artifact",
-        "evaluator": f"assign-{args.name}-evaluator",
-        "generator": f"run-{args.name}-generator",
-        "upstream-rubric": "ref-skill-design-rubric",
-        "external-tool": "tool",
-        "tool": "tool",
-        "subagent": "general-purpose",
-        "output_contract": "未設定。briefで出力契約を指定する。",
-        "boundary": "未設定。briefで非責務を指定する。",
-        "key_constraints": "1. 未設定。briefで制約を指定する。",
-        "role_suffix": "none",
-        "base_skill": "none",
-        "delegate_agent": "none",
-        "additional_resources": "",
-        "hierarchy_level": "L1",
-        "rubric_refs": [],
-        "source_url_or_path": "internal",
-        "source_tier": "internal",
-        "last_audited_date": today,
-        "audit_trigger": "quarterly",
-        "output_language": "ja",
-        "parameter_language_exception": "true",
-        "abstraction_variables": [],
-        "template_inputs": [],
-        "template_non_goals": [],
-        "mass_production_profile": "standard",
-        "generated_steps": _generated_steps([], [], [], []),
-        "generated_checks": _generated_checks([], []),
-        "generated_gotchas": _generated_gotchas([], []),
-        "resource_policy": _generated_resource_policy(),
-        "variable_contract": _variable_contract([], [], []),
-    }
-    mapping.update(
-        _feedback_contract_mapping(
-            {
-                "skill_name": args.name,
-                "output_contract": mapping["output_contract"],
-                "deterministic_checks": [],
+    if localization is not None:
+        spec["localization"] = localization
+    if is_prompt and "target_skill" in brief:
+        spec["target_skill"] = brief["target_skill"]
+        spec["responsibility_id"] = brief.get("responsibility_id")
+    if boundaries:
+        spec["boundaries"] = boundaries
+    if entrypoint:
+        spec["entrypoint"] = entrypoint
+    tools = [*brief.get("cli_tools", ()), *brief.get("mcp_tools", ())]
+    if tools:
+        spec["tools"] = [labels["default_tools"], *tools]
+    if not is_prompt:
+        if options := brief.get("knowledge_loop"):
+            spec["with_knowledge"] = {
+                "enabled": True,
+                "pattern": options.get("pattern", "index-search"),
+                "revision_learning": options.get("revision_learning", False),
             }
-        )
-    )
-    if args.brief:
-        bpath = Path(args.brief)
-        if not bpath.exists():
-            print(f"brief not found: {bpath}", file=sys.stderr)
-            return 2
-        brief_values = brief_mapping(bpath)
-        if brief_values.get("kind") and brief_values["kind"] != args.kind:
-            print(f"brief/kind mismatch: brief '{brief_values['kind']}' != kind '{args.kind}'", file=sys.stderr)
-            return 2
-        if args.kind == "wrap" and brief_values.get("base_skill") in {"", "none"}:
-            print("wrap requires base_skill in brief", file=sys.stderr)
-            return 2
-        if args.kind == "delegate" and brief_values.get("delegate_agent") in {"", "none"}:
-            print("delegate requires delegate_agent in brief", file=sys.stderr)
-            return 2
-        mapping.update({k: v for k, v in brief_values.items() if v})
-    if args.pair:
-        mapping["pair"] = args.pair
-        mapping["generator"] = args.pair
-        mapping["evaluator"] = args.pair
-    if args.rubric_refs:
-        mapping["rubric_refs"] = [x.strip() for x in args.rubric_refs.split(",") if x.strip()]
-        if mapping["rubric_refs"]:
-            mapping["upstream-rubric"] = mapping["rubric_refs"][0]
-    rendered = apply_dynamic_context_contract(render(text, mapping), mapping)
-    if args.out:
-        out = Path(args.out)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(rendered, encoding="utf-8")
-    else:
-        sys.stdout.write(rendered)
+        if "source_url_or_path" in brief:
+            spec["source"] = brief["source_url_or_path"]
+        for field in ("source_tier", "cross_platform", "os_preamble_required", "disable_model_invocation", "pair"):
+            if field in brief:
+                spec[field] = brief[field]
+    _validate_spec(spec)
+    return spec
+
+
+def render_capability(spec_path, target, owner):
+    spec = load_spec(spec_path)
+    target = target.absolute()
+    files = {
+        relative: content.encode("utf-8") if isinstance(content, str) else content
+        for relative, content in _capability_files(spec, BUILD_ROOT, target.name, owner).items()
+    }
+    skill_dir = target / capability_document_path(spec).parent
+    for ref in spec.get("responsibility_refs", ()):
+        prompt = skill_dir / ref
+        if prompt.is_symlink() or any(parent.is_symlink() for parent in prompt.parents) or not prompt.is_file():
+            raise ValueError(f"責務の参照先に通常ファイルが必要: {ref}")
+    for relative, content in files.items():
+        path = target / relative
+        if path.is_symlink() or any(parent.is_symlink() for parent in path.parents):
+            raise ValueError(f"生成先にシンボリックリンクがある: {relative}")
+        if path.exists() and (not path.is_file() or path.read_bytes() != content):
+            raise ValueError(f"現行ファイルとの差分を確認してから更新する: {relative}")
+    for relative, content in files.items():
+        path = target / relative
+        if path.is_file():
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as handle:
+            handle.write(content)
+    return sorted(str(relative) for relative in files)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="brief の変換と、共通仕様からのハーネス生成")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--spec", type=Path, help="八種の部品の共通生成仕様")
+    mode.add_argument("--convert-brief", type=Path, help="brief を共通生成仕様へ変換して標準出力へ返す")
+    parser.add_argument("--target-dir", type=Path, help="部品を生成するプラグインのルート")
+    parser.add_argument("--owner", default="team-skills", help="生成物に記載する所有者")
+    args = parser.parse_args()
+    if args.convert_brief is not None and args.target_dir is not None:
+        parser.error("--convert-brief は仕様の変換だけを行う")
+    if args.spec is not None and args.target_dir is None:
+        parser.error("--spec には --target-dir を指定する")
+    try:
+        if args.convert_brief is not None:
+            brief = json.loads(args.convert_brief.read_text(encoding="utf-8"))
+            result = brief_to_spec(brief)
+        else:
+            result = {"files": render_capability(args.spec, args.target_dir, args.owner)}
+    except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError, RuntimeError) as exc:
+        parser.exit(2, f"処理できない: {exc}\n")
+    print(_json_document(result), end="")
     return 0
 
 

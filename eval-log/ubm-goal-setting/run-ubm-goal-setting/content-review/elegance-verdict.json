@@ -2,22 +2,24 @@
   "target": {
     "plugin": "ubm-goal-setting",
     "skill": "run-ubm-goal-setting",
-    "skill_md_sha256": "bf1af2fa20cfa02a17b3adb5eeaf33d408ac583e310f42998f245d8a7596b03c",
-    "reviewed_skill_md_sha256": "6669733741cca3d61c211b3dae091cda35f6843123151f19ffa59a915479dafc"
+    "skill_md_sha256": "3b792226c65d13f8607a011aed0ff311effed2a5d0e96f832f8ea280b2359076",
+    "reviewed_skill_md_sha256": "3b792226c65d13f8607a011aed0ff311effed2a5d0e96f832f8ea280b2359076",
+    "skill_dir_digest": "0f4f4aeeb57adbd25dae0c3973ff6ead681ea4e13999cfb182b325508c9bf5d6"
   },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-11-03T13:30:01Z",
-  "iterations": 1,
-  "human_review_required": false,
+  "review_kind": "elegance",
+  "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
+    "omission": 1,
     "inconsistency": 1,
     "dependency_break": 0,
     "smell": 0
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
+  "reviewed_at": "2026-12-12T18:25:58Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "notes": "経路 4 (frontmatter が変わったので文書全体を読み直す)。読んだもの: 今の SKILL.md の全文 (frontmatter の feedback_contract.criteria を含む)、plugins/ubm-goal-setting/references/agent-root-contract.md・content-review-rubric.md、plugin-composition.yaml、CHANGELOG の 0.9.11/0.9.12、hc の measurement-evidence.md と live-trial-verdict.schema.json。コマンドと結果: (1) python3 scripts/lint-content-review.py --print-target ubm-goal-setting/run-ubm-goal-setting → target をそのまま写した。(2) git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/ubm-goal-setting/skills/run-ubm-goal-setting plugins/ubm-goal-setting/skills/run-ubm-goal-setting → 変わったのは SKILL.md だけで、frontmatter の OUT2 (SKILL.md:105) と「ゴールシーク実行 > ゴールシーク検証」の振る舞いの受け入れ確認 (SKILL.md:263) の「run-skill-live-trial で…」が「対象製品で…実行証拠 (実走証拠) で確認する」に変わった。references/ は変わっていない。(3) 参照の実在: 一時置き場の cr/check_refs.py で frontmatter の refs (responsibility・schema・script・rubric・reference・manifest・knowledge_loop.index・subagents) を全部 test -e し、全部実在した。本文のパスで見つからなかったのは、scripts/ や references/ に実在するファイルの短い呼び名、実行時の vault のパス、パターンの文字列だけ。例外は関連資料 (SKILL.md:307) の `prompt-placement-convention` と `verify-completeness.py` で、ubm plugin の中には無い (下の指摘 2)。cr/check_headings.py で本文が「」で指す見出し (31 件) が指し先のファイルにあることを確かめ、全部あった。(4) 消された名前の grep (run-elegant-review / run-skill-live-trial / run-skill-create / assign-skill-design-evaluator / elegant-*-analyst・reset-observer・improvement-executor) は SKILL.md に 0 件。(5) 置き換えの確認: 「run-skill-live-trial で実走」→「対象製品で実走…実行証拠で確認する」は、verify_by: live-trial と「実行証拠で確認する」が残るので、実走の証拠という要求は弱まっていない。「対象製品」は hc の語彙 (Claude Code・Codex・Antigravity・Grok のような実行製品。plugins/harness-creator/skills/run-build-skill/references/measurement-evidence.md) で ubm の中に定義は無いが、仕組みは verify_by: live-trial が選ぶので、指し先が無いことは指摘にしない。出力契約・完了条件 (検査スクリプトの終了コード 0、正式保存の中央 guard、ゴールシークのアンカー検証) は前の版と同じ。rubric で機械が採点する規約 (命名・節の有無・行数) は rubric-verdict に任せ、ここでは重ねない。未検査: 対象製品での実走 (OUT の live-trial) はこのレビューの範囲外で、実行していない。 判定: medium 以上の矛盾・漏れ・依存の破れは 0 件、low は 2 件なので PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -28,35 +30,31 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "共通部品A〜Gは手順本文に写さず、見出し名で output-formats.md へ寄せた。A の行動行と期日、B の2行記法、C の売上→成果→行動と4層の順、D の前回ブロック、E の軌道修正、F の層別差分と名前で区別する上限3つ、G の原理原則、のポインタが「守ること」に揃っている。修復回数の数字は書かず validation-gates.md の決定論ゲートを指す。F が SKILL.md に置くと定めた OUT1 の周回上限だけ本文に5周と残している。",
-      "提出用と管理用の同値は、Phase4b の「中身は管理用の射影」と、つまずきやすい点の「提出用でも期日を落とさない」に分かれている。IN2 が管理用だけを照合し提出用グループを SKIP するのは、提出用がグループ見出しを持たないためで、項目・数量・単位・期日を削ってよいという意味には読めない。旧 Phase4b の人数集約は残っていない。",
-      "層間の金額2値: 旧文の「--peer は3アンカー」を、今期の売上目標と今期の累計売上実績の2値に直した。この2件は validate-goal-output.py の PEER_ANCHORS と一致し、不一致は WARN で rc を上げない。IN3 の横断照合の代わりにしない、と手順が分けている。",
-      "軌道修正と関係構築の旧規則を外した。旧「ズレは常に上から下へ直し、下から上へは直さない」と「売上を追わず関係を先に置く」は、共通部品E（同値の誤記は正本へ合わせ、正当な月・週の配分変更は記録して消さない）と共通部品G（金額を追い、成果は YES、行動は原理原則の動き）と衝突していた。手順は今は両節を指すだけである。",
-      "1ターンの問い数は SKILL.md が上書きしていない。Phase3 は R1〜R5 を参照し、必要なときだけ phase3-coordinator の次問案を受ける。問いの上限は prompts と coordinator の CONST_001（1ターン1〜3問。回が分かれていれば回ごとに数える）側にあり、手順が4問以上を1回の発話にまとめろとは書いていない。"
+      "OUT2 の置き換えで、AskUserQuestion のゲート → Phase3 → Phase5 → Phase6 と目標設定ファイルの実生成までを実走の証拠で確かめるという中身が frontmatter と本文 (SKILL.md:105・263) でそろったまま残り、約束は弱まっていない。",
+      "IN1〜IN3 の検証コマンドが種別ごとに書かれ、回す条件と rc の意味の正本を validation-gates.md の 1 か所に決めている。本文が「」で指す 31 件の見出しはすべて指し先にある。",
+      "統一ハイブリッド構造 (公式21ブロック) と品質チェックリストの件数を別物と明記し、件数で呼ばないと決めているので、数のずれによる矛盾が起きにくい。"
     ],
     "negative_feedback": [
-      "[N1 / low / inconsistency / plugins/ubm-goal-setting/skills/run-ubm-goal-setting/references/output-formats.md:212] 何が起きるか: SKILL.md:127 は、月報の提出・管理の同期に output-formats.md の「月報の項目保持と同期」を適用すると書く。その節は、提出用と管理用の項目・数量・単位・期日の一致を `validate-goal-output.py --type month` で検査すると書く。スクリプトの --type の choices は weekly|monthly|quarterly|yearly（bimonthly は別名）だけで、month は内部 kind 名であり引数ではない。そのまま起動すると argparse が拒否し rc=2 になる。SKILL.md:221-225 と validation-gates.md の決定論ゲートは --type monthly で、数量・単位・期日の同期検査はその呼び出しの中で走る。黙って同値検査が抜ける形ではない（止まる側）。直し方の案: 参照節のフラグを monthly に直す。SKILL.md の手順本文は monthly のままなので、この low は PASS を妨げない。"
+      "[low / inconsistency] worker の起動の呼び名が 2 つある。allowed-tools (SKILL.md:15)、全体の流れの表と注記 (SKILL.md:190-198)、ゴールシーク配線 (SKILL.md:247) は `Task` と書き、実行時のルートの決め方 (SKILL.md:134) は「Claude Code は `Agent` に name を」渡すと書く。同じ起動を指していると読めるが、呼び名をそろえると迷わない。",
+      "[low / omission] 関連資料のプロンプトの項 (SKILL.md:307) は `prompt-placement-convention` と `verify-completeness.py` をパス無しの名前だけで指す。どちらも ubm plugin の中には無く、plugins/harness-creator/skills/run-build-skill/references/prompt-placement-convention.md と plugins/prompt-creator/skills/run-prompt-creator-7layer/scripts/verify-completeness.py (同じものが plugins/harness-creator/vendor/prompt-creator/verify-completeness.py) にある。今回の変更で生じたものではないが、どの plugin のどのパスかを書かないと辿れない。"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:ci-stale-sha",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
-  "notes": "[elegance] incremental の focused combined review。共通部品A〜G、提出用と管理用の同値、期日、1ターン3問、層間の金額2値が、SKILL.md の手順と矛盾しないかを見た。読んだ見出しは output-formats.md の共通部品A〜G、簡潔な記述の共通原則、月報の項目保持と同期、月報の提出用と管理用の節、四層連携、data-contract.md の層間一致検査と四層横断照合、validation-gates.md の決定論ゲートと IN3 の1年層の引数。live trial（OUT2 の verify_by: live-trial）はしていない。OUT2 は、手順が AskUserQuestion の先の Phase3 対話→Phase5 検証→Phase6 の埋め込み更新を live trial に渡す、という静的確認だけ。OUT1 の受入テストもこのレビューでは再実行していない。手順と frontmatter の対応だけを見た。SKILL.md の sha256 は 6669733741cca3d61c211b3dae091cda35f6843123151f19ffa59a915479dafc（python3 の hashlib.sha256 で対象ファイルのバイト列を計算）。判定: (a) 矛盾 0。上の5点は手順と食い違わない。(b) 漏れ 0。A〜G の見出しは参照先にあり、手順のポインタと対応する。(c) 規約との整合は低い不一致1件（N1）。ゲートの --type は手順上 monthly で、参照節の month は choices に無い。(d) 依存関係の切断は 0。1年層の引数は validation-gates、横断照合の一覧は data-contract §3.1.3、版履歴は CHANGELOG で、ポインタは解決できる。(e) rubric の high は 0。",
-  "sha_rebinds": [
-    {
-      "from_sha": "6669733741cca3d61c211b3dae091cda35f6843123151f19ffa59a915479dafc",
-      "to_sha": "9be43dbaf11de84c76368d72ee7f74e56d2438f4f93d9270e90966d86fa8fd4d",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:51Z",
-      "tool": "sync-content-review-sha"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "実行時のルートの決め方",
+        "全体の流れ",
+        "ゴールシーク実行 > ゴールシーク配線"
+      ]
     },
-    {
-      "from_sha": "9be43dbaf11de84c76368d72ee7f74e56d2438f4f93d9270e90966d86fa8fd4d",
-      "to_sha": "bf1af2fa20cfa02a17b3adb5eeaf33d408ac583e310f42998f245d8a7596b03c",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:43:00Z",
-      "tool": "sync-content-review-sha"
+    "elegance:2": {
+      "sections": [
+        "関連資料"
+      ]
     }
-  ]
+  }
 }

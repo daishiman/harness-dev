@@ -2,9 +2,11 @@
   "target": {
     "plugin": "flyer-studio",
     "skill": "run-intake-flyer",
-    "skill_md_sha256": "8a9dbe30cc981ce0fc69421fa7a3a800746c990fd1440db4a7fa4389b1a63adc",
-    "reviewed_skill_md_sha256": "6d5d448360211a9d87a83d561f3db3bce82fb402da0d63e2ae774b2c08da6e23"
+    "skill_md_sha256": "4ff0ddb258d69fa98cc1d2424b348a18cb74ba459417fa3560bda5f07c1f0655",
+    "reviewed_skill_md_sha256": "4ff0ddb258d69fa98cc1d2424b348a18cb74ba459417fa3560bda5f07c1f0655",
+    "skill_dir_digest": "941b91f3f838acfa9d5f5ae010ce3d9b0d8dd622e2aca2ad32813bf12ca62092"
   },
+  "review_kind": "rubric",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
@@ -13,9 +15,9 @@
     "dependency_break": 0,
     "smell": 1
   },
-  "reviewer": "independent-content-reviewer /root/review_flyer_ci",
-  "reviewed_at": "2026-10-31T16:23:48.891367+00:00",
-  "iterations": 2,
+  "reviewer": "assign-skill-design-evaluator",
+  "reviewed_at": "2026-12-12T02:02:19Z",
+  "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
@@ -26,35 +28,17 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "Codexのroot契約はホスト提示SKILL.md絶対パスから最寄りのmanifest祖先を求め、name=flyer-studioの照合と不正時停止を明示した。実ディレクトリはstage-commonと一致し、cwdやhost注入環境変数に依存しない。",
-      "3レンズの各discovery/owner_routeの4 skill集合は実workflow-manifestのagent参照集合と完全一致する。色→color/integration、構図→balance/spacing、文字→hierarchyの役割とstage別の所見返却範囲を保つ。",
-      "IN1〜IN3の停止条件とOUT1の利用者による事実確認は局面2〜9・assertResolved・essence-checkに対応する。深さ選択前に確定ファイルを作らず、accept-as-isから制作へ進まない境界も保つ。"
+      "「実行時のルートの決め方」のブロックを正規の日本語ブロック (scripts/build-artifact-delivery.py の RUNTIME_ROOT_CONTRACT_SECTION_JA) と同じ文に戻し、skill 固有の name の照合と停止条件をブロックの外の段落へ移した。正規ブロックの再生成で skill 固有の文が消えず、旧版の行として捨てられることも無くなった。",
+      "manifest の探索対象が `.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` の 3 つになり、vendored の scripts/extract-plugin-root.py (MANIFESTS、0.3.0) と runtime-portability.md の「product別 plugin root 契約」と一致した。照合できないときにスクリプトを実行せず診断を返す fail-closed も残っている。",
+      "聞き取りを親の context に残し (engine=inline / fork=inline)、subagent を使わないので、4 製品のどれか 1 つだけの環境でも起動口の読み替えを要さずに同じ手順で進む。"
     ],
     "negative_feedback": [
-      "[解消済み / medium / omission] 初回のSKILL.md:85は上位runtime-portability.md:50が要求するmanifest name照合を欠いた。最終source:85-86でname=flyer-studioの確認と不正時停止が追加され、再読して解消を確認した。",
-      "[既存 / low / smell / FM-005] 採点器はdescription冒頭「作りたいチラシや画像を少ない往復で聞き取って」を動詞形式と認めず-3。今回差分では変更されていない。"
+      "[medium] PD-002: body head 30 lines lack a Key Rule / 禁則 (MUST / NEVER / 禁止 / 必ず / '## 守ること') (progressive-disclosure)"
     ],
-    "iteration": 2,
-    "iteration_limit": 2,
-    "hook_trigger": "manual:parent-delegated-independent-pr86-flyer-content-review",
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "今回差分と必要な依存sourceを対象にした独立focusedレビュー。30思考法のフル実走ではない。既存content-reviewの結論は流用していない。初回medium不足は作者の修正後、最終SHAで再評価した。最終high0/medium0、lowは既存FM-005のみ。数値採点・根拠・49 sourceのSHAは同directoryのscorer-raw.json、scorer-reviewed.json、report.md、source-sha-manifest.jsonを参照。CLI helpはajv未導入でexit1のため実行成功は主張しない。Claude Code/Codexのhost trialと実際の利用者による事実承認は未実施で、OUT1は設計上の充足だけを評価した。人間の新しい承認を作成していない。要求に従いsource・fixture・既存証跡・eval-logは変更せず、成果物は/tmpにのみ保存した。 L0+L2の機械採点97/80（high0）、適用24件のうち機械23件。残るBD-004はdescriptionの2 triggerを局面2〜6/8と局面7へ1対1対応させて意味確認しPASSとした。rawのpending_humanは機械未採点を表し、新たな人間承認を求めたものではない。",
-  "review_kind": "rubric",
-  "sha_rebinds": [
-    {
-      "from_sha": "6d5d448360211a9d87a83d561f3db3bce82fb402da0d63e2ae774b2c08da6e23",
-      "to_sha": "29249057dea4afa7c2dec6ab7f715b42021db653e9c8a375e748f32345d5c8c3",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:45Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "29249057dea4afa7c2dec6ab7f715b42021db653e9c8a375e748f32345d5c8c3",
-      "to_sha": "8a9dbe30cc981ce0fc69421fa7a3a800746c990fd1440db4a7fa4389b1a63adc",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:54Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 90/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。"
 }

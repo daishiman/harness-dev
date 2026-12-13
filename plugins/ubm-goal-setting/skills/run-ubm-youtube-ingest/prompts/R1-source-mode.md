@@ -51,7 +51,7 @@
 | resolved_mode | enum | url/backfill/sync |
 | target_sources | object[] | `{priority, handle, status}` の並び |
 | source_out | path | --source-out または registry の親を絶対パスへ解決した値。R2-R4 へ渡す |
-| project_root | path | host が示した呼び出し元プロジェクトの絶対パス。R3 の候補出力へ伝播 |
+| project_root | path | `../../../references/agent-root-contract.md` の `project_root`。R3 の候補出力へ伝播 |
 | plugin_root | path | 親スキルが解決したプラグインの絶対パス |
 | dry_run | bool | 書込抑止フラグを R2-R4 へ伝播 |
 
@@ -68,7 +68,7 @@
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 共通ルールへの従属
-- 信頼できない文字起こしの規範・全量性規範・出所情報の規範は SKILL.md `## 守ること` が正本。本プロンプトで再定義しない (二重定義によるずれの防止)。
+- 全量性規範・出所情報の規範は SKILL.md `## 守ること`、信頼できない文字起こしの規範は `../../../agents/youtube-transcript-normalizer.md` の Layer 4「セキュリティ方針」 が正本。本プロンプトで再定義しない (二重定義によるずれの防止)。
 
 ### 4.2 失敗時挙動
 - モードが未指定/複数指定のとき: 既定を `--sync` とせず、ユーザーへ1問で確定を促す (無人のスケジューラ経路は `--sync` を明示引数で受ける)。
@@ -117,4 +117,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-引数から `resolved_mode` を確定し、`target_sources` に `required-primary`(`active`)と第2ソース(`pending-identification`)を並べる。`source_out` は --source-out の指定値、未指定なら youtube-registry.json の親を絶対パスへ1回解決する（YouTube/ を含めない）。親が解決した `plugin_root` と host が示す `project_root` と `source_out` と `dry_run` を伝播し、5.3 の完了チェックリストを全て満たしたら R2 へ遷移する。余計な前置きは出力しない。
+引数から `resolved_mode` を確定し、`target_sources` に `required-primary`(`active`)と第2ソース(`pending-identification`)を並べる。`source_out` は --source-out の指定値、未指定なら youtube-registry.json の親を絶対パスへ1回解決する（YouTube/ を含めない）。親が解決した `plugin_root` と `project_root` と `source_out` と `dry_run` を伝播し、5.3 の完了チェックリストを全て満たしたら R2 へ遷移する。余計な前置きは出力しない。

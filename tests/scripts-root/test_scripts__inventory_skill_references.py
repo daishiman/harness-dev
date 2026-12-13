@@ -196,7 +196,7 @@ def test_inventory_skill_name_falls_back_to_dir(tmp_path):
     assert out["name"] == "run-dirname"
 
 
-# --- main(): subprocess, --skills-dir + --output を tmp に向ける ---
+# --- main(): CLI は一時ディレクトリで検証する ---
 
 def _run(args, cwd):
     return subprocess.run(
@@ -205,6 +205,18 @@ def _run(args, cwd):
         text=True,
         cwd=str(cwd),
     )
+
+
+def test_main_help_does_not_create_eval_log(tmp_path):
+    skills = tmp_path / "plugins" / "harness-creator" / "skills"
+    _make_skill(skills, "run-a", "---\nname: run-a\n---\nbody\n")
+
+    proc = _run(["--help"], cwd=tmp_path)
+
+    assert proc.returncode == 0, proc.stderr
+    assert "--skills-dir" in proc.stdout
+    assert "--output" in proc.stdout
+    assert not (tmp_path / "eval-log").exists()
 
 
 def test_main_writes_inventory_json(tmp_path):
@@ -222,8 +234,10 @@ def test_main_writes_inventory_json(tmp_path):
     assert data["skill_count"] == 2
     names = {item["name"] for item in data["inventory"]}
     assert names == {"run-a", "ref-b"}
-    assert str(skills) in data["skills_dir"]
+    assert data["generated_at"] == "2026-05-18"
+    assert data["skills_dir"] == str(skills)
     assert f"written: {out_path}" in proc.stdout
+    assert not (tmp_path / "eval-log").exists()
 
 
 def test_main_skills_dir_not_found_exit_2(tmp_path):
@@ -239,39 +253,10 @@ def test_main_default_skills_dir_when_missing_exit_2(tmp_path):
     assert "skills directory not found" in proc.stderr
 
 
-# --- main(): in-process 駆動 (lines 117-160 を genuine にカバー) ---
+# --- main(): 同一プロセスでの動作確認 ---
 
-def test_main_inprocess_writes_and_returns_0(tmp_path, monkeypatch):
-    skills = tmp_path / "skills"
-    _make_skill(skills, "run-a", "---\nname: run-a\nkind: skill\n---\nbody\n")
-    _make_skill(skills, "ref-b", "---\nname: ref-b\nkind: ref\n---\nbody\n")
-    out_path = tmp_path / "out" / "inv.json"
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        sys, "argv",
-        ["inventory-skill-references.py",
-         "--skills-dir", str(skills), "--output", str(out_path)],
-    )
-    rc = MOD.main()
-    assert rc == 0
-    data = json.loads(out_path.read_text(encoding="utf-8"))
-    assert data["skill_count"] == 2
-    assert {item["name"] for item in data["inventory"]} == {"run-a", "ref-b"}
-    assert data["generated_at"] == "2026-05-18"
-
-
-def test_main_inprocess_missing_dir_returns_2(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        sys, "argv",
-        ["inventory-skill-references.py", "--skills-dir", str(tmp_path / "absent")],
-    )
-    assert MOD.main() == 2
-
-
-def test_main_inprocess_ignores_unknown_args(tmp_path, monkeypatch):
-    # 未知の arg は while ループの else 分岐で読み飛ばされる (line 132)
-    skills = tmp_path / "skills"
+def test_main_inprocess_rejects_unknown_args(tmp_path, monkeypatch, capsys):
+    skills = tmp_path / "plugins" / "harness-creator" / "skills"
     _make_skill(skills, "run-a", "---\nname: run-a\n---\nbody\n")
     out_path = tmp_path / "inv.json"
     monkeypatch.chdir(tmp_path)
@@ -281,9 +266,12 @@ def test_main_inprocess_ignores_unknown_args(tmp_path, monkeypatch):
          "--unknown-flag", "junk",
          "--skills-dir", str(skills), "--output", str(out_path)],
     )
-    assert MOD.main() == 0
-    data = json.loads(out_path.read_text(encoding="utf-8"))
-    assert data["skill_count"] == 1
+    with pytest.raises(SystemExit) as exc:
+        MOD.main()
+    assert exc.value.code == 2
+    assert "--unknown-flag" in capsys.readouterr().err
+    assert not out_path.exists()
+    assert not (tmp_path / "eval-log").exists()
 
 
 def test_main_inprocess_skips_non_dir_entries(tmp_path, monkeypatch):

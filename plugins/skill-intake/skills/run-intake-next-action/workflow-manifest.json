@@ -9,13 +9,13 @@
     {
       "id": "P1-load",
       "step": 1,
-      "title": "summary/purpose/options/kickoff 4 JSON を読込",
+      "title": "Notion 公開完了の確認と 4 JSON の読込 (decide-mode.py)",
       "gate": "C1",
       "dependsOn": [],
       "entryHook": null,
       "exitHook": null,
-      "resourceIds": ["ref-mode-catalog"],
-      "fatal_exit_codes": [2]
+      "resourceIds": ["ref-mode-catalog", "script-decide-mode"],
+      "fatal_exit_codes": [2, 3]
     },
     {
       "id": "P2-mode-decide",
@@ -31,7 +31,7 @@
     {
       "id": "P3-confirm-if-diff",
       "step": 3,
-      "title": "Phase 1 暫定 pattern と異なる場合のみ AskUserQuestion で確認",
+      "title": "Phase 1 暫定 pattern と異なる場合のみ SKILL.md の Key Rule 2 に従って追認する",
       "gate": "C3",
       "dependsOn": ["P2-mode-decide"],
       "entryHook": null,
@@ -42,18 +42,20 @@
     {
       "id": "P4-emit",
       "step": 4,
-      "title": "next-action.json 生成と schema 検証",
+      "title": "next-action.json の最終形を validate-next-action.py で検査",
       "gate": "C4",
       "dependsOn": ["P3-confirm-if-diff"],
       "entryHook": null,
       "exitHook": "validate-next-action",
-      "resourceIds": ["schema-next-action"],
-      "fatal_exit_codes": [2, 3]
+      "resourceIds": ["schema-next-action", "script-validate-next-action"],
+      "fatal_exit_codes": [2]
     }
   ],
   "resources": [
     {"id": "ref-mode-catalog", "kind": "reference", "path": "./references/mode-catalog.md", "phaseIds": ["P1-load", "P2-mode-decide"]},
     {"id": "ref-pattern-rules", "kind": "reference", "path": "./references/pattern-recognition-rules-pointer.md", "phaseIds": ["P2-mode-decide"]},
-    {"id": "schema-next-action", "kind": "schema", "path": "./schemas/output.schema.json", "phaseIds": ["P4-emit"]}
+    {"id": "schema-next-action", "kind": "schema", "path": "./schemas/output.schema.json", "phaseIds": ["P4-emit"]},
+    {"id": "script-decide-mode", "kind": "script", "path": "./scripts/decide-mode.py", "phaseIds": ["P1-load", "P2-mode-decide"]},
+    {"id": "script-validate-next-action", "kind": "script", "path": "./scripts/validate-next-action.py", "phaseIds": ["P4-emit"]}
   ]
 }

@@ -2,6 +2,88 @@
 
 本ファイルは [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に準拠し、`skill-intake` plugin の変更履歴を記録する。skill-creator 設計書 33 章 `change-governance` に紐付き、SemVer に従う。
 
+## [Unreleased]
+
+## [0.1.39] - 2026-12-13
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- フィードバックのゴールシークで固定目標の hash を算出し、診断へ進む前に古い preview を閉じる手順と schema の参照先を揃えた。
+
+## [0.1.38] - 2026-12-13
+
+- 同梱のフィードバック受付で relation を確認し、ゴールシークの記録先と schema 参照を整えた。
+
+## [0.1.37] - 2026-12-13
+
+- 同梱のゴールシーク文書から周回状態 schema の正本を引けるようにした。
+
+## [0.1.36] - 2026-12-13
+
+- 下流への引き渡しの説明を現行の生成・監査・改善モードと公開証跡の実行契約に合わせた。
+- 同梱の改善手順に、ハンドオフ生成器はローカルの findings だけを受け取る境界を反映した。
+
+## [0.1.35] - 2026-12-12
+
+### Changed
+
+- harness-creator と共通のフィードバックスキルと、単独導入向けの同梱資産を同期した。
+
+## [0.1.34] - 2026-12-12
+
+- harness-creator の入口統合に伴い、同梱のフィードバックと較正資料の参照を更新した。
+
+## [0.1.33] - 2026-12-12
+
+### Fixed (2026-12-12 MCP の配布物で解けない参照を直した)
+
+- **run-skill-intake**: P6 の検証スクリプトを、委譲先の skill ディレクトリを含む `$PLUGIN_ROOT` からのパスで示した。
+
+## [0.1.32] - 2026-12-12
+
+### Fixed (2026-12-12 content-review の指摘を直した)
+
+- **`lint_subagent_seven_layer.py`**: エージェントの 7 層 lint が、必須キーを維持したまま追加の frontmatter キーとキー順の変更を受け入れるようにした。
+- **run-intake-visualize**: 図解の起動例をプラグインルート契約に合わせ、出力先を実装に合わせた。
+- **run-intake-revise**: 改訂の起動例と共通参照のスクリプト起動をプラグインルート基準にそろえた。`/intake-revise` から起動できるようにした。
+- **run-intake-option-catalog**: 連携候補の検査を実装に合わせた。
+- **run-skill-intake**:
+  - `/intake` から起動できるようにした。共有参照の旧担当名を現行の責務に合わせ、旧依存図を実行順の正本への参照に置き換えた。
+  - Notion トークンを Keychain に登録する案内を 1 つにそろえ、単独配布用の写しと正本のずれを CI で検出できるようにした。端末で確かめるコマンドはインストール先の絶対パスで実行できるようにした。
+  - スキル生成を止めるロック式の hook を削除した。`/intake` では本文の読み込み後にロックが外れ、`/run-skill-intake` の直接起動ではロックが作られないため、Phase 11 の推奨で終了する決まりは Key Rule 9 などに記載した。
+  - phase の二重管理を検査するという lint の誤記と不要な強調語を削り、実行順と依存関係の正本を明記した。
+  - Keychain の設定案内に、実行時に解決したプラグインルートの絶対パスを添えるようにした。
+- **run-notion-intake-publish**: `/intake-publish` から起動できるようにした。Notion への変更は利用者の確認を伴う既存の receipt フローを通る。
+- **run-intake-interview**: 4 製品で質問を 1 問ずつ提示できるようにし、無人実行で回答や追認が得られない場合の扱いを明記した。5 軸の抽象回答と現状手順の判定を分け、現状手順の収集と完全性検査を完了条件に組み込んだ。ヒアリングに測れる KPI を入れる理由も記載した。
+- **run-intake-next-action**: 修正可能な検査違反は、初回を含めて最大 3 周まで検査できるようにした。
+- **`record-finalize-gates.py`**: Phase 9 で検証結果を記録するスクリプトを命名規約に沿って改名し、文書・マニフェスト・テストの参照を更新した。
+- **run-intake-finalize**: Phase 9 の書き戻し前に `intake.json` を出力スキーマで検査し、合わないときは理由と復旧先を記録するようにした。失敗後の再開を呼び出し元の契約にそろえ、完了のチェックでは Phase 9 の検査結果をそのまま使う。
+
+### Fixed (2026-12-12 worker の起動の行と本文の食い違い)
+
+- run-intake-visualize: worker を起こさない skill なので、worker の起動の行を消した。
+- run-skill-intake: worker の起動の行に、本文と allowed-tools の `Task` は `Agent` の旧名だと書いた。
+
+### Changed (2026-12-12 重複と過剰な仕組みの見直し・4 製品の読み替え)
+
+- **plugin root の探し方**: `scripts/extract-plugin-root.py` と run-skill-feedback の写しを harness-creator の正本 0.3.0 に合わせた。`.antigravity-plugin/plugin.json` だけを持つ Antigravity の配布物も plugin root と認める。 run-skill-feedback の `notion_config.py` も 3 製品の `plugin.json` から plugin の名前を読み、Claude Code 以外だけを入れた環境でも設定の置き場を plugin root に決める。
+- **4 製品の読み替え**: SKILL.md の plugin root の行を、Claude Code 以外 (Codex・Antigravity・Grok) では 3 製品の manifest のどれかを持つ祖先を探す形にした。agent を起動する skill には、起動口の読み替え (Claude Code は `Agent` に name、Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` へ `agents/<name>.md` の本文、Antigravity は同名 subagent を `invoke_subagent`、Grok は `spawn_subagent` に `<plugin名>:<name>`) と、子の完了を待ってから結果を受け取ることを 1 行で書いた。読み替えの中身は harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` に置き、ここでは 1 行で指す。
+- **`hooks/post-publish-notify.sh` を消した**: 誰も呼んでいなかった。composition と package-contract の宣言も外した。
+- **`references/quality-rubric.md` を消した**: harness-creator の自己採点の rubric の写しで、summarizer の参照からも外した。
+- **agents 4 本**: `context_isolation: fork` を書いた (無いと validate-frontmatter が通らない)。
+- **README**: 4 製品への入れ方と製品の違いの表を写さず、repo の README「Part 1: 導入」と harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` を指す形にした。
+
+### Added (2026-12-11 Antigravity から hook を呼ぶ)
+
+- **Antigravity の hook**: `.antigravity-plugin/hooks.json` を足し、公開前の秘密情報とスキーマの検査を `antigravity-hook-bridge.py` 経由で `run_command` に配線した。
+
+## [0.1.31] - 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 0.1.32 までの変更は 0.1.32 の節にまとめて書いた。
+
+## [0.1.30] - 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 0.1.32 までの変更は 0.1.32 の節にまとめて書いた。
+
 ## [0.1.29] - 2026-11-16
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。

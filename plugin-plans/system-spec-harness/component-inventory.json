@@ -214,19 +214,25 @@
       "trigger_conditions": ["最新ドキュメントを取得", "公式情報を調査", "spec-compile 前の裏取り"],
       "goal": "対象カテゴリで使用予定のツール/インフラ/フレームワークの最新公式ドキュメントを取得し、target_id全件対応・公式publisher/host・versionまたは更新日・取得/確認時刻・参照元を記録して現行版を再照合できる状態",
       "purpose_background": "設計判断が古い情報に基づかないよう最新の公式情報を都度取得し、出典を追跡可能にするため",
-      "checklist": ["spec-state.json のevidence_requestからtarget_id/request_id/resume_tokenを特定する", "WebSearch/WebFetch で公式publisher/hostの現行ドキュメントを取得する", "retrieved_at・source_url・official_publisher/host・versionまたはlast_updated・latest_checked_at・freshness_policyを記録する", "request_id付きresultを返しC01が同resume_tokenで再開できるようにする。取得失敗はpending_evidenceを保持する"],
-      "output_contract": "fetched-references.json (request_id/resume_token/target_id/retrieved_at/source_url/official_publisher/official_host/versionまたはlast_updated/latest_checked_at/freshness_policy/status)",
-      "boundary": "入力=C01 evidence_requestまたはcompile開始時revalidation request/出力=request_id付きfetched-references。C01だけがspec-stateを更新し、C02は直接書かない。取得失敗・version不一致はstatus=pending_evidenceを返しconfirmedを禁止する。恒久ミラーは行わない",
+      "checklist": [
+        "spec-state.json の targets[] を使い、未登録の外部技術と根拠を C01 に返す",
+        "公式一次資料から取得証跡を残し、未取得の対象は理由を明示する",
+        "取得素材から fetched-references.json を組み立て、IN1 が終了コード 0 を返す",
+        "知識候補の出典は公式または一次の HTTPS URL と確認時刻付きで C01 に渡す"
+      ],
+      "output_contract": "system-spec/fetched-references.json に取得対象ごとの出典と取得証跡を記録する。知識候補の出典は source_refs[] として C01 に渡す。出力の形と完了条件は C02 の SKILL.md を参照する",
+      "boundary": "C02 は C01 の spec-state.json を読み、公式一次資料の取得・記録と IN1 の形式・証跡検査を行う。取得対象と知識候補の状態更新は C01、現行版の独立照合は C08 が担う。取得できなかった対象は理由付きで返す",
       "output_language": "ja",
       "placement_candidates": ["Skill"],
       "responsibilities": [
         {"id": "R1-identify", "summary": "ヒアリング結果 (spec-state.json) から最新ドキュメント取得が必要なツール/インフラ/フレームワークを特定する", "prompt_required": true},
-        {"id": "R2-fetch", "summary": "WebSearch/WebFetch で対象の最新公式ドキュメントを取得する", "prompt_required": true},
-        {"id": "R3-record", "summary": "request_id/resume_tokenと公式出典metadata/freshness_policy/statusを記録し、失敗時はpending_evidenceとしてC01へ返す", "prompt_required": true}
+        {"id": "R2-fetch", "summary": "ホストの Web 検索・URL 取得の道具で対象の最新公式ドキュメントを取得する", "prompt_required": true},
+        {"id": "R3-record", "summary": "実取得した出典と証跡から共有記録を組み立て、IN1 で検査する", "prompt_required": true},
+        {"id": "R4-audit-doc-freshness", "summary": "取得済み公式ドキュメントを C08 (system-spec-doc-freshness-auditor) が独立 context で公式サイトへ再照合するときの判定観点の正本。この skill の中では実行しない", "prompt_required": true}
       ],
       "cli_tools": [],
       "mcp_tools": [],
-      "external_systems": ["公式ドキュメントサイト (WebSearch/WebFetch 経由)"],
+      "external_systems": ["公式ドキュメントサイト"],
       "deterministic_checks": ["validate-source-citation.py"],
       "needs_independent_context": true,
       "needs_lifecycle_enforcement": true,
@@ -235,8 +241,8 @@
       "goal_seek": {"engine": "inline", "fork": "subagent", "max_loops": 5},
       "feedback_contract": {
         "criteria": [
-          {"id": "IN1", "loop_scope": "inner", "text": "validate-source-citation.py で対象 target_id と fetched-references.json が全件対応し、retrieved_at/source_url/official_publisher/official_host/versionまたはlast_updated/latest_checked_at を持ち公式host一致であることを検証し欠落0件", "verify_by": "script"},
-          {"id": "OUT1", "loop_scope": "outer", "text": "対象ツール/インフラ/フレームワークごとに C08 が公式サイト上の現行版を再確認し、最新公式ドキュメントのversion/更新日・確認時刻・参照元が記録されていることを受入テストが確認する", "verify_by": "test"}
+          {"id": "IN1", "loop_scope": "inner", "text": "validate-source-citation.py で対象 target_id と fetched-references.json が全件対応し retrieved_at/source_url/official_publisher/official_host/(version または last_updated)/latest_checked_at/evidence_ref/evidence_sha256 を持ち、公式host・時刻・repo内取得証跡digestが一致することを検証し欠落0件。", "verify_by": "script"},
+          {"id": "OUT1", "loop_scope": "outer", "text": "対象ツール/インフラ/フレームワークごとに C08 が公式サイト上の現行版を再確認し version/更新日・確認時刻・参照元が記録されていることを受入テストが確認する。", "verify_by": "test"}
         ]
       },
       "depends_on": ["C01", "C13"],

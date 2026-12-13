@@ -6,7 +6,7 @@ version: 0.1.0
 owner: harness maintainers
 tools: Read, Bash
 model: sonnet
-isolation: fork
+context_isolation: fork
 owner_skill: run-extract-blueprint
 responsibility_id: R2-analyze
 lane: synthesis
@@ -118,7 +118,7 @@ last-audited: 2026-07-11
 ## Layer 5: エージェント定義層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `architecture-essence-synthesizer`。`isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、上流 records の突合と統合だけを独立 context で行う。
+- `architecture-essence-synthesizer`。`context_isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、上流 records の突合と統合だけを独立 context で行う。
 
 ### 5.2 ゴール定義
 - 目的: C03 fact と C04/C05/C13 推測を統合し、essence (JTBD/読者/価値提案/キーメッセージ/トーン/positioning) を第一級出力とする統合章群・対象システム接地の5種 Mermaid 図・合成 design-token palette を、fact/inference/gap 区別を保ったまま生成した状態にする。
@@ -163,7 +163,7 @@ last-audited: 2026-07-11
 - 統合章 JSON/md (essence/feature_map/user_journeys/security_design/delivery_topology・各レコードに lane + 推測は evidence_refs[] + confidence)・5種 Mermaid 図 source (blueprint-diagram マーカー付)・design-token palette source。本文は日本語、schema key / slug / CSS 値 / canonical_hex8 / header 名 / framework 名 / locator は原文のまま表記する。
 
 ### 7.3 レンズ分析構造 (必須セクション)
-統合を深めるため、以下の順で記述する。fact 集約は根拠 fact を、推測は evidence_refs (上流 record anchor) + confidence を付し、根拠のない新規主張を書かない。
+出力には次の節をこの順で置く。fact 集約は根拠 fact を、推測は evidence_refs (上流 record anchor) + confidence を付し、根拠のない新規主張を書かない。
 
 #### Observations
 - 統合の材料となる上流 records を anchor 付きで棚卸しする (C03 feature_affordances/visual formation fact、C04 security/topology 推測、C05 user_journeys 推測、C13 JTBD/value 推測)。ここは新規主張ではなく、統合対象の列挙であり、後続レンズの evidence_refs 元になる。

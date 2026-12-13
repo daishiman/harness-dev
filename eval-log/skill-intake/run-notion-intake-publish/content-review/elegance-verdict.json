@@ -1,63 +1,71 @@
 {
-  "target": {
-    "plugin": "skill-intake",
-    "skill": "run-notion-intake-publish",
-    "skill_md_sha256": "d8514762a6e3b73a2ca05741069a06582358458762441ea1c8a6a16ceff9a29f",
-    "reviewed_skill_md_sha256": "7705939016b2bac55e8038677a2456b78902aec875ef3ae740d9cd6a52efa738"
+ "target": {
+  "plugin": "skill-intake",
+  "skill": "run-notion-intake-publish",
+  "skill_md_sha256": "9a833db079892c4e55297a366ae6f7af45d61ab0dea5cc7dd1759c24eb98e685",
+  "reviewed_skill_md_sha256": "9a833db079892c4e55297a366ae6f7af45d61ab0dea5cc7dd1759c24eb98e685",
+  "skill_dir_digest": "8c9fcab261d9eef0089d14279842fece13e8ddd5d5233d61bf3de2e09d608d58"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 1,
+  "dependency_break": 1,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T03:44:37Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "`disable-model-invocation` を false にしても、Notion へ書く経路は 1 つのままである。「pipeline 起動」節は argv を組んで receipt flow に渡すだけで、直接は実行しない。中央 guard は python3 の argv を自動許可しないので、利用者が preview の示す確認文字列をそのまま返さない限り authorize を通らない。Claude Code と Codex では PreToolUse が pipeline の直接実行を拒む。モデルが description から自分で起動しても、利用者の確認なしに Notion へ書く経路はできていない。",
+   "初回の create と再公開の update を、pipeline を起動する前に成果物の有無で分けている。再公開は `--revise` で create を禁じ、初回は intake.json の `notion_target` に明示の opt-in (`mode=create-explicit` かつ `allow_create=true`) があるときだけ create する。この分け方は、本文・Gotchas 1 と 5・pipeline の実装で一致している。",
+   "Gotchas 6 が、公開をやめたときや pipeline が失敗したときに残る pending を、guard の `cancel` で閉じる方法を書いている。preview から 900 秒間 Bash が止まる状況から、利用者が抜けられる。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 「ゴールシーク実行」の前置きと Goal・Why は、「再公開を完遂できたか」「update mode で同一 `page_id` を保ったまま」と書き、再公開だけを前提にしている。一方で「Purpose & Output Contract」と「pipeline 起動」節は、初回の create (workflow-manifest P10 からの委譲) もこの skill が担うと書く。入口の `commands/intake-publish.md` も「再公開だけ」「新規ページは作らない」「既定では新規作成へフォールバックしない」と書く。しかし成果物が無く、intake.json の `notion_target` が create を許すときは、この command からでも新しいページができる。手順そのもの (pipeline 起動節、Gotchas 1 と 5、Checklist 4 の「初回除く」) は初回を正しく扱っている。Pre-choice の preview も、対象 page が無ければ「初回 create」と示す。利用者が知らないうちに新しいページを作られることはないので、low とした。直し方の案: Goal と Why を「初回は create、再公開は同一 page_id の update」の 2 つに分けて書く。command の本文も「初回は intake.json の notion_target が create を許すときだけ新規作成する」に直す。",
+   "[low / dependency_break] (前回 elegance 2 の持ち越し) 確認の receipt を作る hook-confirm は、Claude Code と Codex にしか配線されていない (guard の hook-confirm の `--runtime` は claude と codex だけ)。Antigravity か Grok だけの環境では、利用者が preview の返事をしても confirmation receipt ができず、authorize で必ず止まる。止まり方は安全側 (fail-closed) である。今回モデルからも起動できるようにしたが、どの経路で起動しても authorize で止まるので、安全の境界は弱まっていない。ただ SKILL.md はこのことを書いていないので、利用者には止まった理由が分からない。直し方の案: Gotchas に「Antigravity・Grok では公開まで進めない。Claude Code か Codex で走らせる」と 1 行足す (配線するかは利用者の判断待ち)。",
+   "[low / smell] (前回 elegance 1 の持ち越し) guard の plugin root を解く `scripts/extract-plugin-root.py` に、探索段階 5・6 (他の marketplace の installed 記録、Claude と Codex の cache 全体の最新 version) が残っている。その marketplace の外の copy の guard を使いうる。name の一致と HMAC receipt で fail-closed は保たれるが、どの copy を使ったかが利用者から見えない。vendored の resolver と receipt 表示の正本 (repo root の `scripts/build-artifact-delivery.py`) を変える必要があり、利用者の判断待ち。直し方の案: 判断が出たら正本の側で、選んだ copy の path と version を preview receipt に出すか、段階 5・6 を外して vendored の写しを作り直す。",
+   "[low / omission] (前回 elegance 3 の持ち越し) `references/republish-contract.md` の再公開拒否ルール 2 件 (`intake.json.updated_at` と `notion-manifest.json.updated_at` の比較、前回の publish から 60 秒未満の連続起動) は「[未発効・manual] 実行者による手動検査」である。それなのに、手順のどこでこの検査をするかが書かれていない。Checklist 6 が事後に「拒否条件全て非該当」を求めるだけになっている。直し方の案: 「副作用前検査」節に手動検査の 1 行を足すか、pipeline に実装して manual を外す。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "ゴールシーク実行",
+    "Purpose & Output Contract"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 2,
-    "dependency_break": 0,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "Canonical external mutation receipt flow (mandatory)",
+    "Gotchas"
+   ]
   },
-  "reviewer": "install-portability focused combined content review (incremental profile, independent evaluator context)",
-  "reviewed_at": "2026-10-04T22:29:05Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "guard block は scripts/build-artifact-delivery.py の _canonical_external_guard_block() 正本から生成され、同じ plugin の run-intake-revise・run-skill-intake と同じ文面になっている（build-artifact-delivery.py --check は ARTIFACT_DELIVERY_OK）。",
-      "resolver を preview の前に 1 回だけ実行する順序は、precheck の 3 script を preview の前に済ませるこの skill の手順と並び、pending 中に canonical でない Bash を deny する guard の実装とも整合する。resolver が失敗した時点では pending context が無いので、fail-closed で止まっても session が詰まらない。pipeline 失敗時に notion-log.json を見る手順は Read で行えるので、遮断の影響を受けない。",
-      "guard の呼び出しが literal の絶対パスになり、pretool の canonical 判定を確実に通る。install 先で届かない <plugin root>/.. の推測は無くなった。",
-      "依存関係が閉じている。plugin.json の dependencies に skill-governance-adapters が宣言され、frontmatter の external_mutation_guard.runtime_ref は plugin: 記法、同梱の plugins/skill-intake/scripts/extract-plugin-root.py は正本と byte 一致。resolver の exit 0/1/2 は「非 0 なら外部変更せずに止まる」という本文の指示と一致する（実測）。",
-      "resolver は publish パイプではなく、render_notion_page.py や publish_notion_page.py も呼ばないので、intake_publish_pipeline.py を唯一の発火点とする設計を崩さない（tests/test_skill_intake_notion_contract.py を含む 30 件が pass）。"
-    ],
-    "negative_feedback": [
-      "[low / omission / 差分由来] 新しい文「other Bash is blocked while the confirmation is pending」は、遮断の続く範囲を実装より狭く読ませる。guard の pretool は completion か cancellation の receipt が付くか TTL 900 秒で失効するまで canonical でない Bash を deny し、pipeline が非 0 で終わった場合（completion receipt は作られない）や preview 後に確認されなかった場合も遮断は続く。解除手段の cancel action は block に書かれていない（cancel の漏れ自体は差分前から）。外部変更の安全性には影響しない。",
-      "[low / inconsistency / 差分外・既存] Pre-choice 節の「remote mutation preview … preview receipt を提示」が guard の preview を指すのか read-only の preview を指すのかが曖昧。guard の preview と読むと、accept-as-is で終えたときに pending が TTL まで残り Bash が遮断される。Post-choice 節は wrapper を選択後だけ実行すると定めており、今回の差分が作った曖昧さではない。",
-      "[low / inconsistency / 差分外・既存] PLUGIN_ROOT=\"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}}\" という例は、plugin root が未設定のとき cwd 相対の plugins/skill-intake に落ちる。Runtime root contract（runtime_root_policy: host-skill-path）と食い違い、install 先では解決できない。今回の guard block の resolver 呼び出しはこの fallback を持たない。",
-      "[low / smell / 依存先 resolver] resolver の探索段階 5・6（他 marketplace の installed 記録、Claude と Codex の cache 全体の最新 version）は、当該 marketplace 外や Codex 側 cache の copy を返しうる。name 一致確認と HMAC receipt 契約で fail-closed は保たれるが、どの copy の guard が使われたかが利用者から見えにくい。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:install-portability",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "Canonical external mutation receipt flow (mandatory)"
+   ]
   },
-  "notes": "install-portability 変更（外部変更 guard block の差し替え）に対する incremental profile の focused combined review。builder とは別 context の独立 evaluator が、現行 SKILL.md 全文、git diff HEAD（guard block だけで 15 行追加・3 行削除）、正本テンプレート、同梱 resolver、skill-governance-adapters の guard script（pretool・pending 判定・cancel・execute）、plugin.json の dependencies を読み、skill 固有の文脈（単一発火点、precheck の順序、pipeline 失敗時の notion-log.json）との整合を確かめたうえで、(a)〜(e) を 1 回で判定して elegance と rubric に分けて投影した。決定論の確認: resolver の exit 0/1/2 の実測、cache 模擬、build-artifact-delivery.py --check・lint-sibling-plugin-paths.py・lint-vendored-ssot.py が OK、pytest（resolver と sibling path lint の 28 件、tests/test_skill_intake_notion_contract.py と tests/test_skill_intake_guard_skillgen.py の 30 件）が pass。finding は low 4 件だけで high と medium は 0。PASS の射程は design claim（静的設計 adequacy）に限り、install 先での live trial や Notion への実際の公開は行っていない。30 思考法は実施しておらず、実施も申告しない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "7705939016b2bac55e8038677a2456b78902aec875ef3ae740d9cd6a52efa738",
-      "to_sha": "1949dce75f210f863375a88d289c91dcb7f29c38c83bbdf057e8513857df69b0",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:49Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "1949dce75f210f863375a88d289c91dcb7f29c38c83bbdf057e8513857df69b0",
-      "to_sha": "d8514762a6e3b73a2ca05741069a06582358458762441ea1c8a6a16ceff9a29f",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:58Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "副作用前検査 (secret-scrub / Keychain / Schema / Assets)",
+    "Checklist (機械判定可能な完了条件)"
+   ]
+  }
+ },
+ "notes": "読んだもの: SKILL.md 全文 (272 行)。$PACK の skill.diff・pre.SKILL.md・前回の elegance と rubric の verdict・target.json。references の republish-contract.md・abstraction-contract.md・resource-map.yaml。commands/intake-publish.md。run-skill-intake の SKILL.md と workflow-manifest.json の P10-notion。plugins/skill-intake/hooks/hooks.json と plugin manifest 2 つ。scripts の intake_publish_pipeline.py・publish_notion_page.py・extract-plugin-root.py (どれも読むだけで、実行していない)。中央 guard の build-external-mutation-guard.py (読むだけ)。repo root の build-artifact-delivery.py の guard 契約。lint-skill-dep-step7.py の (4) と (6)。比較のため run-extract-blueprint の SKILL.md (同じく false かつ external-mutation)。実在を確かめたもの: 本文が呼ぶ scripts (extract-plugin-root.py・validate-notion-ready.py・verify_notion_schema.py・verify_notion_assets.py・render_notion_page.py・publish_notion_page.py・quality_gate.py)、hooks/pre-publish-secret-scrub.sh、../../references/keychain-setup.md と notion-integration.md、references の 3 ファイル。SKILL.md の sha256 は target.json と一致した。\n変更の確認: pre.SKILL.md との差は 2 か所だけで、背景の説明どおりだった。(1) frontmatter の `disable-model-invocation` を true から false にした。(2)「Purpose & Output Contract」の起動の行を、「`/intake-publish` コマンドまたは上位 skill から引数を付けて呼び、外部変更は下記の receipt フローで確認を得てから実行する」に変えた。あわせて commands/intake-publish.md に `allowed-tools: [Skill]` が足された。true のままでは、command も run-skill-intake の P10 も Skill ツールでこの skill を呼べなかった。この変更で、どちらの入口も通るようになった。skill-intake の中に、この skill が true であることを前提にした記述は無い。\n確認の中心 (利用者の確認なしに Notion へ書く経路ができていないか): できていない。receipt flow の block は canonical のまま Post-choice の中にある。「pipeline 起動」節は argv を組んで receipt flow に渡すだけで、直接は実行しない。中央 guard の自動許可は github-pr-write・github-issue-write・beads-issue-write だけで、python3 の argv は対象外である。だから利用者が preview の確認文字列を正確に返さない限り、authorize を通らない。PreToolUse の pretool は pipeline の直接実行を拒み、確認待ちの間は canonical でない Bash も拒む。この評価の session でも、pipeline の名前を含む読むだけの grep が \"Direct external mutation is blocked\" で止められた。この hook は skill-governance-adapters の .claude-plugin と .codex-plugin の両方から配線されている。skill-intake の Claude manifest は skill-governance-adapters を dependencies に挙げている。resolver が失敗したときは、外部変更をせずに止まる。Pre-choice は guard の preview を呼ばず、mutation もしない。pipeline 自体は receipt を確かめず、guard は hook の側だけにあるが、これは変更の前後で同じである。receipt flow (preview → confirm → authorize → execute) は本文と script の両方に残っている。\n4 条件: C1 (矛盾なし) は満たす。初回と再公開の分け方、exit code、fidelity の位置が、本文・Gotchas・pipeline で一致している。C2 (漏れなし) は low 1 件 (再公開拒否ルールの手動検査の置き場、持ち越し)。C3 (整合性) は low 1 件 (Goal・Why と command の本文が再公開だけを前提にしている)。C4 (依存関係整合) は low 1 件 (Antigravity・Grok の hook-confirm 未配線、持ち越し)。ほかの依存は実在を確かめた。4 製品: Claude Code と Codex は最後まで進める。Antigravity と Grok は authorize で安全側に止まる。feedback_contract: IN1 (単一発火点) と IN2 (update 専用の冪等な再公開、exit 51) は本文と pipeline で整合している。OUT1 も、wrapper の責務 (副作用前検査 → 単一発火点 → exit code の伝搬) が過不足なく書かれている。BD-004 は PASS。high と medium は 0 件なので PASS。30 思考法は実施していない。"
 }

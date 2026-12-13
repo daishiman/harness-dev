@@ -29,7 +29,6 @@ FROZEN_PREFIXES = (
     "installers/doc/参考Skill/",           # 同名別物の外部由来参考資産
     ".obsidian/",               # エディタ状態
     ".claude/changelog/",       # append-only governance 履歴
-    "installers/harness-creator-kit/migrate-log/",  # 移行履歴
     "aidd-agent-kit/",          # 外部キットの原本 (逐語の外部由来。同名別物の skill-creator を含む)
 )
 
@@ -62,7 +61,7 @@ ALLOWLIST = {
     "installers/doc/マルチ企業展開/構築手順.md": "harness-creator への改名経緯の説明 (旧名→新名対応の意図的言及)",
     "installers/doc/マルチ企業展開/移管計画.md": "移管元である旧 meta-skill-creator repo 構造の歴史記述",
     "installers/doc/マルチ企業展開/クリーンアップ計画.md":
-        "実在する凍結層ディレクトリ doc/参考Skill/skill-creator/ への整理対象パス言及と"
+        "実在する凍結層ディレクトリ installers/doc/参考Skill/skill-creator/ への整理対象パス言及と"
         "旧 repo 構造の歴史記述",
 }
 

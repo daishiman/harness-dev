@@ -1,12 +1,12 @@
 # feedback-loop 配備 (default-ON)
 
-量産プラグインに `run-skill-feedback` を 100% 再現性で同梱する仕組みの詳細。SKILL.md Step 11.5 から参照される。
+量産プラグインに `run-skill-feedback` を 100% 再現性で同梱する仕組みの詳細。[生成](../SKILL.md#生成) で実行時の共有資産を同梱するときに使う。
 
 ## 5 層設計
 
 | 層 | 目的 | 実装 |
 |----|------|------|
-| L1 SSOT 同期 | 発火条件文言の正本一本化 | `doc/notion-schema/skill-list.schema.json#feedback_protocol` を `notion-upsert-plugin.py` の `_load_feedback_protocol()` 経由で全派生物が引く |
+| L1 SSOT 同期 | 発火条件文言の正本一本化 | `installers/doc/notion-schema/skill-list.schema.json#feedback_protocol` を `notion-upsert-plugin.py` の `_load_feedback_protocol()` 経由で全派生物が引く |
 | L2 周知 | 発火経路 (`/run-skill-feedback <plugin>`) を量産先で見える化 | `plugin.json` description / README / commands / agents いずれかに記載 |
 | L3 配備 | 量産先に skill を物理配置 | phase `feedback-deploy` が `<target-plugin>/skills/run-skill-feedback` を実体コピーで冪等配備 |
 | L4 強制 | 周知/配備の有無を CI で機械検査 | `scripts/lint-feedback-protocol.py --strict` の R6 (周知) / R7 (配備存在) |
@@ -18,7 +18,7 @@
 brief.kind ∈ {run, ref, assign, delegate, wrap}
   └─ build pipeline (workflow-manifest.json)
        └─ phase: feedback-deploy (default_on: true, dependsOn: trace-write)
-            └─ scripts/render-combinators.py apply_feedback_loop(<plugin>)
+            └─ scripts/sync-runtime-assets.py apply_feedback_loop(<plugin>)
                  └─ <target-plugin>/skills/run-skill-feedback
                       (実体コピー。plugin 境界を越える symlink は marketplace bundle 同梱時のみ禁止 — 下記「禁止」節の例外参照)
 ```
@@ -40,9 +40,9 @@ harness-creator 自身 (生成器メタプラグイン) への除外/非除外�
 
 | 機構 | harness-creator | SSOT 述語 | 理由 |
 |------|---------------|-----------|------|
-| feedback-loop 配備/周知 — 実体コピー (`render-combinators.py apply_feedback_loop`) / R6・R7 (`lint-feedback-protocol.py`) | **除外** | `is_feedback_deploy_exempt` | 生成器自身が `run-skill-feedback` の正本。自己コピーは不要 |
+| feedback-loop 配備/周知 — 実体コピー (`sync-runtime-assets.py apply_feedback_loop`) / R6・R7 (`lint-feedback-protocol.py`) | **除外** | `is_feedback_deploy_exempt` | 生成器自身が `run-skill-feedback` の正本。自己コピーは不要 |
 | content-review verdict — CI/pre-push (`lint-content-review.py`) | **非除外** | `is_content_review_exempt` (常に False) | dogfooding 対象。自己改善の品質も機械強制する |
-| iter-improve (実走 eval 駆動の反復改善) が harness-creator 自身 / エンジン閉包 (`run-elegant-review`・convergence-policy・content-review 経路・`feedback_contract_ssot.py`) を対象とする場合 | **被験体コピー必須** | `requires_subject_copy` | エンジンが自分自身を実走改善すると評価器と被験体が同一閉包になり自己確証する。1 周完結の elegant-review self-review は従来通り直接編集可 |
+| iter-improve (実走 eval 駆動の反復改善) が harness-creator 自身 / エンジン閉包 (`run-build-skill` の改善経路、起動予算、完了検査、`feedback_contract_ssot.py`) を対象とする場合 | **被験体コピー必須** | `requires_subject_copy` | エンジンが自分自身を実走改善すると評価器と被験体が同一閉包になり自己確証する。読み取り専用の監査は対象をその場で読む |
 
 除外プラグインを足す / 意味を変える際は SSOT 述語だけを編集すれば全 consumer に伝播する。
 
@@ -52,13 +52,13 @@ harness-creator 自身 (生成器メタプラグイン) への除外/非除外�
   - **例外 (repo 内メタ plugin)**: `distributable:false` または `package.exclude` で run-skill-feedback を bundle から除外し marketplace install の対象にしない repo 内メタ plugin は、harness-creator SSOT への symlink を**許容する** (bundle に同梱されず dangling しない)。ただしこれは許容であって現状の配備形態ではない — 2026-10-10 21:36 実測で `plugins/*/skills/run-skill-feedback` は 22 プラグイン全件が実体ディレクトリ、symlink は 0 件 (分母 22)。`plugin-dev-planner` (distributable:false) / `skill-intake` (`package.exclude: skills/run-skill-feedback/**`) も実体コピーで、symlink は保持していない。したがって現在の repo 全体が `apply_feedback_loop()` の実体コピー一本である。本禁止規約が対象とするのは「distributable な量産先の bundle 同梱」であって、これら除外済みメタ plugin ではない。
 - 手動コピー: `cp -r ...` 等。配備は `apply_feedback_loop()` に一本化し、drift は lint/CI で検出する。
 - 量産先 SKILL.md での `feedback_protocol` 文言再定義: SSOT を持たない drift の温床。
-- 発火条件追加を SKILL.md / triggers 先行編集で行うこと: 必ず schema → lint → 派生物同期の順。
+- 発火条件追加を SKILL.md / triggers 先行編集で行うこと: schema → lint → 派生物同期の順。
 - live-trial / iter-improve の量産先配備: 実行 acceptance はローカル開発環境限定 (composition invariant に明記)。本節の配備対象は `run-skill-feedback` のみ。
 
 ## 関連
 
 - `workflow-manifest.json` phase `feedback-deploy`
 - `schemas/build-flags.schema.json#no_feedback_loop`
-- `scripts/render-combinators.py apply_feedback_loop()`
+- `scripts/sync-runtime-assets.py apply_feedback_loop()`
 - `/scripts/lint-feedback-protocol.py` (top-level、R1-R7)
 - `plugins/harness-creator/skills/run-skill-feedback/SKILL.md`

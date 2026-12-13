@@ -162,6 +162,47 @@ def validate_runtime_provider_dependency(plugin_name: str, manifest: object) -> 
     ]
 
 
+# hook command が plugin root 経由で指す script (例: "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/x.py")。
+WIRED_HOOK_SCRIPT_RE = re.compile(
+    r"PLUGIN_ROOT[^/\s\"']*/(?P<path>[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.(?:py|sh))"
+)
+
+
+def wired_hook_scripts(plugin_dir: pathlib.Path, manifest: object) -> set[str]:
+    """hook manifest が hooks/ の外から直接呼ぶ script の名前。
+
+    CLI と hook で 1 本の script を共用するときは hooks.json が scripts/ の実体を直接呼ぶ
+    (hooks/ に symlink の別名を置くと、Grok の local install は落とし、Antigravity の変換は拒む)。
+    manifest に hooks が無ければ、Claude Code と同じく hooks/hooks.json を読む。
+    """
+    event_map = manifest.get("hooks") if isinstance(manifest, dict) else None
+    if event_map is None:
+        try:
+            document = json.loads((plugin_dir / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return set()
+        event_map = document.get("hooks") if isinstance(document, dict) else None
+    if not isinstance(event_map, dict):
+        return set()
+    root = plugin_dir.resolve()
+    names: set[str] = set()
+    for entries in event_map.values():
+        for entry in entries if isinstance(entries, list) else []:
+            hooks = entry.get("hooks") if isinstance(entry, dict) else None
+            for hook in hooks if isinstance(hooks, list) else []:
+                command = hook.get("command") if isinstance(hook, dict) else None
+                for match in WIRED_HOOK_SCRIPT_RE.finditer(command if isinstance(command, str) else ""):
+                    relative = match.group("path")
+                    target = (plugin_dir / relative).resolve()
+                    if (
+                        not relative.startswith("hooks/")
+                        and target.is_relative_to(root)
+                        and target.is_file()
+                    ):
+                        names.add(target.name)
+    return names
+
+
 def collect(plugin_dir: pathlib.Path) -> dict:
     out = {
         "skills": sorted(p.parent.name for p in plugin_dir.glob("skills/*/SKILL.md")),
@@ -195,6 +236,7 @@ def collect(plugin_dir: pathlib.Path) -> dict:
             out["manifest"] = normalized
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             out["manifest_hook_error"] = f"{hook_ref}: {exc}"
+    out["hooks"] = sorted(set(out["hooks"]) | wired_hook_scripts(plugin_dir, out["manifest"]))
     return out
 
 

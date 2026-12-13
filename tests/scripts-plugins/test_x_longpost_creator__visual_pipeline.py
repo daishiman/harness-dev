@@ -749,6 +749,115 @@ def test_embed_revalidates_dimensions_even_if_receipt_hash_is_current(tmp_path):
     }
 
 
+# 製品と画像を開く道具の対応は lib/presentation-tools.js が正本。テストに写しを置かず、
+# 表そのものを読んで、record と embed と SKILL.md の表が同じ対応を使うことを確かめる。
+def _presentation_tools() -> dict:
+    proc = subprocess.run(
+        [
+            "node", "-e",
+            "process.stdout.write(JSON.stringify(require(process.argv[1]).PRESENTATION_TOOLS))",
+            str(SCRIPTS / "lib" / "presentation-tools.js"),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(proc.stdout)
+
+
+def test_skill_host_table_matches_presentation_tools():
+    skill = (
+        ROOT / "plugins" / "x-longpost-creator" / "skills" / "run-x-visual-generate" / "SKILL.md"
+    ).read_text(encoding="utf-8")
+    lines = skill.splitlines()
+    header = next(i for i, line in enumerate(lines) if "`--host` の値" in line and line.startswith("|"))
+    rows = {}
+    for line in lines[header + 2:]:
+        if not line.startswith("|"):
+            break
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        rows[cells[1].strip("`")] = cells[2].split("`")[1]
+    tools = _presentation_tools()
+    assert {host: rows.get(host) for host in tools} == tools
+    assert set(rows) == set(tools)
+
+
+def test_receipt_from_every_listed_host_is_accepted_by_embed(tmp_path):
+    for host, tool in _presentation_tools().items():
+        work = tmp_path / host
+        work.mkdir()
+        post = _prepare_post(work)
+        for kind in ("x-thumb", "note-thumb"):
+            (work / f"{kind}.review.json").unlink()
+            proc = _run(
+                "record-thumbnail-review.js",
+                "--image-dir", str(work),
+                "--kind", kind,
+                "--host", host,
+                *REVIEW_FLAGS,
+            )
+            assert proc.returncode == 0, proc.stdout + proc.stderr
+            receipt = json.loads((work / f"{kind}.review.json").read_text(encoding="utf-8"))
+            assert receipt["presentation"] == {"host": host, "tool": tool}
+
+        accepted = _run(
+            "embed-visual-paths.js",
+            "--file", str(post),
+            "--image-dir", str(work),
+            "--only", "x-thumb,note-thumb",
+        )
+        assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+
+
+@pytest.mark.parametrize("host", ["gemini", "constructor", "toString", "__proto__"])
+def test_record_stops_with_exit_2_for_host_without_known_image_tool(tmp_path, host):
+    """表に無い製品では receipt を作らずに止まる (SKILL.md Step 2 の「止めて伝える」)。"""
+    spec = SPEC_DATA["kinds"]["x-thumb"]["generation"]
+    _make_png(tmp_path / "x-thumb.png", spec["width"], spec["height"])
+
+    proc = _run(
+        "record-thumbnail-review.js",
+        "--image-dir", str(tmp_path),
+        "--kind", "x-thumb",
+        "--host", host,
+        *REVIEW_FLAGS,
+    )
+
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert not (tmp_path / "x-thumb.review.json").exists()
+    for listed in _presentation_tools():
+        assert listed in proc.stderr
+
+
+@pytest.mark.parametrize(
+    "presentation",
+    [
+        {"host": "grok", "tool": "view_image"},
+        {"host": "codex", "tool": "read_file"},
+        {"host": "constructor", "tool": "Read"},
+        {"host": "gemini", "tool": "read_file"},
+    ],
+)
+def test_embed_rejects_receipt_whose_host_and_tool_do_not_match_the_table(tmp_path, presentation):
+    post = _prepare_post(tmp_path)
+    receipt_path = tmp_path / "x-thumb.review.json"
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    receipt["presentation"] = presentation
+    receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+
+    proc = _run(
+        "embed-visual-paths.js",
+        "--file", str(post),
+        "--image-dir", str(tmp_path),
+        "--only", "x-thumb,note-thumb",
+    )
+
+    assert proc.returncode == 1
+    assert {
+        (problem["kind"], problem["reason"]) for problem in json.loads(proc.stdout)["problems"]
+    } == {("x-thumb", "review-receipt-not-passed")}
+
+
 # --------------------------------------------------------------------------
 # generate-images-codex.js (--dry-run のみ。実生成は課金されるので走らせない)
 # --------------------------------------------------------------------------
@@ -895,6 +1004,41 @@ def test_dry_run_rejects_explicit_missing_codex_before_generation(tmp_path):
     assert proc.returncode == 2, proc.stdout + proc.stderr
     assert "codex-not-found" in (proc.stdout + proc.stderr)
     assert "[DRY" not in proc.stdout
+    assert not list(tmp_path.glob("*.png"))
+
+
+def _codex_with_login_status(tmp_path: Path, exit_code: int) -> Path:
+    """`codex login status` の終了コードだけを返す偽の codex。ほかの引数では専用 code で落ちる。"""
+    path = tmp_path / f"codex-login-{exit_code}"
+    path.write_text(
+        "#!/bin/sh\n"
+        f'if [ "$1" = "login" ] && [ "$2" = "status" ]; then exit {exit_code}; fi\n'
+        "echo 'check-codex must not start generation' >&2\nexit 97\n",
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("make_codex", "expected_code", "expected_text"),
+    [
+        (lambda tmp_path: tmp_path / "missing-codex", 2, "codex-not-found"),
+        (lambda tmp_path: _codex_with_login_status(tmp_path, 1), 2, "codex-not-logged-in"),
+        (lambda tmp_path: _codex_with_login_status(tmp_path, 0), 0, '"ok": true'),
+    ],
+)
+def test_check_codex_reports_install_and_login_without_generating(
+    tmp_path, make_codex, expected_code, expected_text
+):
+    env = os.environ.copy()
+    env["XLP_CODEX_BIN"] = str(make_codex(tmp_path))
+
+    proc = _run_with_env("generate-images-codex.js", "--check-codex", env=env)
+
+    assert proc.returncode == expected_code, proc.stdout + proc.stderr
+    assert expected_text in (proc.stdout + proc.stderr)
+    assert "must not start generation" not in proc.stderr
     assert not list(tmp_path.glob("*.png"))
 
 
@@ -1299,6 +1443,23 @@ def test_canonical_thumbnail_prompts_pass(tmp_path):
     out, code = _lint(tmp_path)
     assert code == 0, out
     assert out["violationCount"] == 0
+
+
+def test_japanese_outside_quotes_is_rejected_as_tl13(tmp_path):
+    """日本語で書いた指示は英語の語句表で照合されないので、TL-13 で止める。"""
+    _write_thumb_prompts(tmp_path, negative=VALID_NEGATIVE + "\n人物を描かない。")
+    out, code = _lint(tmp_path)
+    assert code == 1, out
+    assert "TL-13" in {violation["rule"] for violation in out["violations"]}
+
+
+def test_japanese_inside_quotes_is_not_tl13(tmp_path):
+    """引用符の中の日本語は画像に描く文字なので、TL-13 の対象にしない。"""
+    _write_thumb_prompts(
+        tmp_path, negative=VALID_NEGATIVE + '\nDo NOT render the words "限定" or "今だけ".'
+    )
+    out, _ = _lint(tmp_path)
+    assert "TL-13" not in {violation["rule"] for violation in out["violations"]}
 
 
 def _lint_with_structure(tmp_path: Path, *extra: str) -> tuple:

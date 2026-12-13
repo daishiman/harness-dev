@@ -10,27 +10,27 @@
 
 - **E1 (intake→goal-spec)**: skill-intake の `intake.json` を plugin-dev-planner が消費し goal-spec へ源泉反映する境界。
 - **E2 (plan→build)**: plugin-dev-planner の `handoff-run-plugin-dev-plan.json` の `routes[]` を harness-creator の build 実行入口が消費する境界。
-- **E3 (改善→plan)**: 改善成果物 (run-elegant-review 等) を `improvement-handoff.json` に正規化し、`run-plugin-dev-plan --mode update` が受理して plan へ還流する境界。
+- **E3 (改善→plan)**: 改善成果物（`run-build-skill improve` など） を `improvement-handoff.json` に正規化し、`run-plugin-dev-plan --mode update` が受理して plan へ還流する境界。
 - **E4 (build中発見→planner提案・外ループ帰路)**: harness-creator が task-graph 実行中に発見した追加タスクを `discovered-task` proposal として inbox に出し、次回 `run-plugin-dev-plan --mode update --discovered-inbox <inbox>` が inbox を一括ドレインして受理/却下/置換し plan/task-graph へ反映する境界。これは **spec-improvement loop (外ループ)** の帰路であり、build 実行 (内ループ) を回す E2 と対になる。
 - **provenance chain**: `intake.json → goal-spec(source_intake) → plan → build handoff → 改善成果物(source_improvement)` の 5 ノードと、それを読む次サイクル goal-spec の逆リンク追跡可能性。
 
 ## 識別子 namespace 凡例 (裸 Cxx 禁止)
 
-`Cxx` 形式の component id は系統ごとに独立採番され同番号が異義衝突する (例: PB-C08=parity 検査 / TG-C08=完了ゲート / ENG-C08=graph-knowledge lint)。恒久 doc では**裸の `Cxx` 表記を禁止**し、必ず以下の接頭辞または文脈語で修飾する。
+`Cxx` 形式の component id は系統ごとに独立採番され同番号が異義衝突する (例: PB-C08=parity 検査 / TG-C08=完了ゲート / ENG-C08=graph-knowledge lint)。恒久 doc では**裸の `Cxx` 表記を禁止**し、以下の接頭辞または文脈語で修飾する。
 
 | 表記 | 系統 | 番号→実体の対応 | 番号正本 |
 |---|---|---|---|
-| `PB-Cxx` | パイプライン契約系 (本ファイルの境界表。実在は 10 件 = 01/02/04/05/06/07/08/09/10/11。03 番はこのファイルが生まれた時点から未使用で、この系統に 03 番の component は存在しない。`C01..C11` の範囲表記は不在 ID を宣言してしまうため実在列挙で固定する。欠番を埋める再採番はしない — 既存 doc/テストの参照が全てずれる) | PB-C01=`run-plugin-dev-plan` R1 / PB-C02=`/plugin-dev-plan` / PB-C04=`check-intake-consumption.py` / PB-C05=`check-provenance-chain.py` / PB-C06=`run-skill-create` R1 (`brief_path`/`handoff` 消費) / PB-C07=`/capability-build` build 入口 / PB-C08=`check-route-component-parity.py` / PB-C09=`emit-improvement-handoff.py` / PB-C10=`plugin-dev-plan-improvement-reviewer` / PB-C11=`enforce-provenance-chain` hook | 本ファイル |
+| `PB-Cxx` | パイプライン契約系 (本ファイルの境界表。実在は 10 件 = 01/02/04/05/06/07/08/09/10/11。03 番はこのファイルが生まれた時点から未使用で、この系統に 03 番の component は存在しない。`C01..C11` の範囲表記は不在 ID を宣言してしまうため実在列挙で固定する。欠番を埋める再採番はしない — 既存 doc/テストの参照が全てずれる) | PB-C01=`run-plugin-dev-plan` R1 / PB-C02=`/plugin-dev-plan` / PB-C04=`check-intake-consumption.py` / PB-C05=`check-provenance-chain.py` / PB-C06=`run-build-skill` の既存 brief 処理 (`brief_path`/`handoff` 消費) / PB-C07=`/capability-build` build 入口 / PB-C08=`check-route-component-parity.py` / PB-C09=`emit-improvement-handoff.py` / PB-C10=`plugin-dev-plan-improvement-reviewer` / PB-C11=`enforce-provenance-chain` hook | 本ファイル |
 | `TG-Cxx` | task-graph 実行系 (harness-creator `scripts/` + dispatcher) | TG-C01=`dispatch-ready-set.py` / TG-C02=`sync-task-state.py` / TG-C03=`inject-task-inputs.py` / TG-C04=`emit-discovered-task.py` / TG-C05=`summarize-task-progress.py` / TG-C06=`/capability-build` の task-graph dispatcher 拡張 (`capability-build-runtime-contract.md`・script ではない) / TG-C07=`manage-build-lease.py` / TG-C08=`record-task-graph-knowledge.py` / TG-C09=`project-task-status.py` (live 状態の plan dir 投影・観測性) / TG-C10=`build-dispatch-batch.py` (dispatch batch 機械導出・direct validator/subagent/delayed 振り分け) | 本表が正本 (歴史的導出元: 当該周回の phase-05) |
 | `ENG-Cxx` | 生成 harness 同梱 engine 系 (with-goal-seek `engine:task-graph` 変種) | ENG-C01=`extract-ready-set-from-checklist.py` / ENG-C02=`build-self-reflection-entry.py` / ENG-C06=`extract-capability-dependency-graph.py` / ENG-C07=`build-capability-graph-knowledge-entry.py` / ENG-C08=`lint-capability-graph-knowledge.py` | `skills/run-build-skill/SKILL.md` |
-| `route Cxx` / `component Cxx` | plan-local component id (各 plan の inventory 内番号) | 接頭辞は付けず、必ず「route C09」「component C12」のように文脈語を添える | 各 `plugin-plans/<slug>/component-inventory.json` |
+| `route Cxx` / `component Cxx` | plan-local component id (各 plan の inventory 内番号) | 接頭辞は付けず、「route C09」「component C12」のように文脈語を添える | 各 `plugin-plans/<slug>/component-inventory.json` |
 
 ## 境界ごとの producer / consumer / gate
 
 | 境界 | producer | consumer | 検証ゲート | provenance |
 |---|---|---|---|---|
 | E1 | skill-intake `intake.json` (v2.0.0) | `run-plugin-dev-plan` R1 (PB-C01)・`/plugin-dev-plan --intake-json` (PB-C02) | `check-intake-consumption.py` (PB-C04・情報漏れ検出) | goal-spec `source_intake: {ref, schema_version}` |
-| E2 | `handoff-run-plugin-dev-plan.json` の `routes[]` + `render-skill-brief.py` (brief 実体化の owner=`/capability-build` route preflight が inventory から射影) | `run-skill-create` R1 `brief_path`/`handoff` (PB-C06)・`/capability-build --handoff` (PB-C07・既定=task-graph route モードで `--handoff` 1 回によりグラフ全体を消費・`--route-id` は段階 build 用 escape hatch) | `check-route-component-parity.py` (PB-C08・routes↔inventory 1:1) | route ↔ inventory の 1:1 対応 |
+| E2 | `handoff-run-plugin-dev-plan.json` の `routes[]` + `render-skill-brief.py` (brief 実体化の owner=`/capability-build` route preflight が inventory から射影) | `run-build-skill` の既存 brief 処理 `brief_path`/`handoff` (PB-C06)・`/capability-build --handoff` (PB-C07・既定=task-graph route モードで `--handoff` 1 回によりグラフ全体を消費・`--route-id` は段階 build 用 escape hatch) | `check-route-component-parity.py` (PB-C08・routes↔inventory 1:1) | route ↔ inventory の 1:1 対応 |
 | E3 | 改善成果物 → `emit-improvement-handoff.py` (PB-C09) → `improvement-handoff.json` | `run-plugin-dev-plan --mode update` `improvement_handoff` (PB-C01) | `check-provenance-chain.py` (PB-C05)・`enforce-provenance-chain` hook (PB-C11) | goal-spec `source_improvement: {ref, schema_version}` |
 | E4 | harness-creator `/capability-build` task-graph 経路 → `emit-discovered-task.py` (TG-C04・`--change-level additive\|structural`) → `eval-log/<slug>/build[/<cycle-id>]/discovered-tasks/*.json` | planner 側 `accept-discovered-task.py --inbox` (一括ドレイン+status 書戻し) + `run-plugin-dev-plan --mode update --discovered-inbox` | `record-task-graph-knowledge.py` (TG-C08) の completion gate (未処理 proposal が残れば `completion_gate:blocked`+`handback_command` で completed 拒否) | discovered-task `{discovering_task_id, proposed_node, change_level, status, resulting_graph_hash, provenance.route_id}` |
 
@@ -45,11 +45,11 @@
 2. R1 が §0/§3 と `split_candidates[]` を反映し `source_intake` を記録、`check-intake-consumption.py --next-action ... --strict` で未反映 0 を確認 (PB-C04)。
 3. plan 生成後、`handoff-run-plugin-dev-plan.json` を得る。
 4. `/capability-build --handoff <handoff>` で消費する (PB-C07)。**既定=task-graph route モード** (planner 生成 handoff は `task_graph_ref` を常時携帯するため、`--handoff` 1 回でグラフ全体を 2 ループ駆動)。段階 build が必要なときのみ `--route-id <route component id>` を escape hatch として明示し単一 route を消費する。build 前に `check-route-component-parity.py` を preflight (PB-C08)。
-5. `/capability-build` の route preflight が skill route の `build_args.brief_path` 未 materialize を検知したら `render-skill-brief.py --inventory <PLAN_DIR>/component-inventory.json --component <route-id> --out <PLAN_DIR>/<brief_path>` で射影し、skill route は `run-skill-create` が `brief_path` 経由で再ヒアリングなしに build (PB-C06)。
+5. `/capability-build` の route preflight が skill route の `build_args.brief_path` 未 materialize を検知したら `render-skill-brief.py --inventory <PLAN_DIR>/component-inventory.json --component <route-id> --out <PLAN_DIR>/<brief_path>` で射影し、skill route は `run-build-skill` が `brief_path` 経由で再ヒアリングなしに build (PB-C06)。
 
 ## 改善フロー一巡 (E3)
 
-1. 改善成果物 (例 `run-elegant-review` の findings) を `emit-improvement-handoff.py` で `improvement-handoff.json` へ正規化 (PB-C09)。
+1. 改善成果物 (例 `run-build-skill audit` の所見) を `emit-improvement-handoff.py` で `improvement-handoff.json` へ正規化 (PB-C09)。
 2. 現 goal-spec に対し `check-intake-consumption.py` / `check-provenance-chain.py` を `--marker-dir <PLAN_DIR>` 付きで PASS させ、PB-C04/PB-C05 の pass marker (goal-spec digest pin) を作る。
 3. `/plugin-dev-plan "<構想>" --mode update --out-dir <PLAN_DIR> --improvement-handoff <handoff>` を起動 → `enforce-provenance-chain` hook (PB-C11) が PreToolUse で marker の存在と digest 一致を確認 (欠落/stale なら exit2 block)。`--out-dir` が無くても hook は handoff の `plan_dir` を読んで検査する。
 4. PB-C01 が `findings[]` を反映し `source_improvement` を記録、`check-provenance-chain.py` で断裂なしを確認 (PB-C05)。
@@ -124,7 +124,7 @@ owner token 導入前の `{started_at,pid,host}` lock は推測可能な pid/hos
 | 内 | execution unit / dispatch batch 導出 | 決定論 script | `derive-route-build-obligations.py` → `build-dispatch-batch.py --execution-contract ... --stage ...` (TG-C10) | 304 claimをroute×phase/global×phaseへ一意射影。未割当/重複/self-depはfail-closed。phase-gateは`proof_projection_batch` でAgentなし |
 | 内 | dispatch 実行 (TG-C10 出力どおりの SubAgent 起動 / direct validator の Bash 直実行) | **AI orchestrator** | dispatcher=`/capability-build` (TG-C06) | fan-out の導出は TG-C10 が機械化済み。LLM 判断は build 本体と discovered-task の 2 引数のみ |
 | 内 | node→build 解決 (`entity_ref`→route 写像) | 決定論写像 | dispatcher (`entity_ref==route.component_id`) | 自然文 title 解釈に依存しない |
-| 内 | route build 実行 | **独立 SubAgent** | `run-build-skill` / `run-skill-create` / `build-script-route.py` | 各 SubAgent 内は AI・state は書かない |
+| 内 | route build 実行 | 呼出元の実行文脈。固有の入力と書込範囲を持つ route は分離可 | `run-build-skill` / `build-script-route.py` | state の書込は専用の単一 writer に任せる |
 | 内 | 入力注入 (producer proof/artifact / handoff_notes) | 決定論 script | `inject-task-inputs.py --execution-contract ... --unit-id ...` (TG-C03) | 1 unit=1 process、unique path/valueにdedupe、unit DAGと同じdependencyをfail-closed検査 |
 | 内 | state write-back / phase proof 投影 | 決定論 script (単一 writer) | `sync-task-state.py` repeatable `--task-id` / `--project-phase-gates` (TG-C02) | batchは1 atomic write。SubAgentはTG-C02を呼ばない |
 | 内 | heartbeat (lock/lease 延長) | 決定論 script | TG-C07 `renew` / TG-C02 repeatable `--task-id ... --renew-lease` | batchごと1 lease writeで偽孤児回収を防ぐ |
@@ -152,7 +152,7 @@ build 実行中に発見した残件・欠陥・改善点を「どこへ還流�
 | build 中に已むを得ず out-of-band 修正した項目 | **knowledge Loop B 記録を必須**とする | `record-task-graph-knowledge.py` (TG-C08) の蒸留対象 | schema 未知キー拒否→additive 拡張の判断 |
 | **post-build review の structural 発見** (elegant/content review が検出した能力境界・plan 設計変更級の残件) | **E3 improvement-handoff** | `emit-improvement-handoff.py --source-kind elegant-review` → 境界を所有する plan | full task-spec graph の生成ハーネス同梱 (with-task-graph-goalseek 境界変更) の承認判断 |
 
-原則: **build-failure のみの stall (仕様は正しいが route 失敗) は emit せず人手救済**、**spec-gap を含む stall は structural emit して外ループへ合流**。post-build review の発見は build 内ループの外で生まれるため TG-C08 inbox 監視に乗らない — review 散文へ書くだけでは人間記憶依存になるため、structural 級は必ず E3 handoff として第一級成果物化する (review artifact は source_ref として紐づく)。out-of-band 修正を knowledge へ残さないと次周回で同じ調査をやり直すため、TG-C08 の完了ゲートは out-of-band 修正の Loop B 記録有無を報告する。
+原則: **build-failure のみの stall (仕様は正しいが route 失敗) は emit せず人手救済**、**spec-gap を含む stall は structural emit して外ループへ合流**。post-build review の発見は build 内ループの外で生まれるため TG-C08 inbox 監視に乗らない — review 散文へ書くだけでは人間記憶依存になるため、structural 級はE3 handoff として第一級成果物化する (review artifact は source_ref として紐づく)。out-of-band 修正を knowledge へ残さないと次周回で同じ調査をやり直すため、TG-C08 の完了ゲートは out-of-band 修正の Loop B 記録有無を報告する。
 
 ## 片方向 writer の逆説 (なぜ harness が task-graph を直接書かないか)
 
@@ -171,7 +171,7 @@ build 実行中に発見した残件・欠陥・改善点を「どこへ還流�
 - **意図的分離の記録**: Notion 改善要望 DB は**人間可視の優先度台帳**であり provenance chain のノードではない (chain 5 ノードに Notion を含まない)。機械が改善要望 DB を直接 query して plan 再生成を自動発火する経路は、goal-spec 制約6 (Notion は BYO config 依存で fail-open になりやすい) と片方向依存原則により**意図的に採らない**。read-back 辺の不在は設計漏れではなく設計判断である。
 - **橋渡し手順 (正本)**: `feedback-to-improvement-runbook.md`。Stage 2 (トリアージ: rollup+優先度で人間が着手要望を選ぶ) → Stage 3 (`emit-improvement-handoff --source-kind manual --source-ref <notion url> --origin-request-ref <notion url>`) → Stage 4 (`/plugin-dev-plan --mode update --out-dir <PLAN_DIR> --improvement-handoff <handoff>`) → Stage 6 (対応ステータス→完了 を人手更新)。
 - **起点追跡**: improvement-handoff の `provenance.origin_request {kind, ref}` に起点 Notion 要望ページを記録し、要望→改善→クローズの帰路を追跡可能にする。
-- **in-place 改善との棲み分け**: `/skill-improve <capability-path>` は `run-elegant-review` を起動して対象を in-place パッチする**別系統**であり、Notion / rollup を読まず、`--mode update` の plan 再生成にも到達しない (plan-backed plugin では plan ドリフトに注意)。Notion 起点の改善は必ず本ブリッジ (source-kind=manual) を経ること。
+- **in-place 改善との棲み分け**: 直接改善は [run-build-skill](../skills/run-build-skill/SKILL.md#改善) で依頼された対象に適用するであり、Notion / rollup を読まず、`--mode update` の plan 再生成にも到達しない (plan-backed plugin では plan ドリフトに注意)。Notion 起点の改善は本ブリッジ (source-kind=manual) を経ること。
 
 ## 二層分離 (機械層 / 意味層)
 

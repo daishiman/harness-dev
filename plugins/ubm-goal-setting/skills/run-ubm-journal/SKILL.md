@@ -86,7 +86,7 @@ feedback_contract:
       verify_by: test
     - id: OUT2
       loop_scope: outer
-      text: run-skill-live-trial で対話を実走し、Phase0 の文脈解決から Phase1-3 のヒアリング、Phase4 整形、Phase5 検証の合格までを自走完遂して Daily 配下にジャーナルが実生成されることを実行証拠で確認する。
+      text: 対象製品で対話を実走し、Phase0 の文脈解決から Phase1-3 のヒアリング、Phase4 整形、Phase5 検証の合格までを自走完遂して Daily 配下にジャーナルが実生成されることを実行証拠で確認する。
       verify_by: live-trial
 artifact_delivery: artifact-delivery-v1
 runtime_root_policy: host-skill-path
@@ -115,9 +115,10 @@ runtime_root_policy: host-skill-path
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Code では、プラグインのルートとして `CLAUDE_PLUGIN_ROOT` を使う。
-- Codex では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.codex-plugin/plugin.json` か `.claude-plugin/plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
+- Claude Code 以外（Codex・Antigravity・Grok）では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のどれかの `plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
 - 作業ディレクトリ（`cwd`）からプラグインのルートを推測しない。置き換える前のプレースホルダをそのままシェルへ渡さない。シェルを呼ぶたびに、その中で解決済みの絶対パスを `PLUGIN_ROOT` に入れる。
 <!-- /runtime-root-contract:v1 -->
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 ## 選ぶ前の実成果物の作成
 
@@ -179,7 +180,7 @@ python3 "<GUARD_PLUGIN_ROOT>/scripts/build-external-mutation-guard.py" execute -
 
 **所要時間目安**: 5〜10分。
 
-## Phase0: 文脈解決（必ず最初に実行する）
+## Phase0: 文脈解決（最初に実行する）
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-journal/scripts/build-journal-context.py" \
@@ -189,16 +190,14 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-journal/scripts/bu
 - 対象日は引数 `$ARGUMENTS` があればそれ、無ければ **今日**（ファイル日付＝見出し日付＝振り返る日）。
 - `journal_number` をそのまま使う。**番号を自分で数えない・推測しない。**
 - `warnings` は対話の切り口として使う（例: 1年目標の期間満了、期報の期間ズレ、当日タスク未検出）。
-- `existing_file.write_mode` を**必ず先に見る**。ジャーナルは Write で全置換されるため、
+- `existing_file.write_mode` を先に見る。正式保存は既存ファイルを全置換するため、
   ここを飛ばすと利用者の既存ファイルが消える。
   - `new`: そのまま新規作成して進む。
   - `regenerate`: 同じ日のジャーナルを作り直す。番号を維持し、更新であることを伝えてから進む。
-    このとき対話を始める前に、既存ファイルの絶対パスを渡して
-    `python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "<既存ファイルの絶対パス>"`
-    を一度実行し、出た値を正式保存の manifest の `old_sha256` に使う。保存の直前に取り直さない
-    （対話中に Obsidian などで編集されていれば、guard が競合として止める）。
-  - `blocked`: **Write せず停止する。** 対象ファイルに別日の内容が入っている。
-    どうするか（別名で作る／既存を退避する／中止する）を必ずユーザーへ確認してから動く。
+    このとき対話を始める前に、既存ファイルの `old_sha256` を正式保存の契約
+    （`../../references/guarded-publication-contract.md`「下書きの正式保存」）の方法で1回取る。
+  - `blocked`: **下書きも正式保存も作らず停止する。** 対象ファイルに別日の内容が入っている。
+    どうするか（別名で作る／既存を退避する／中止する）をユーザーへ確認してから動く。
 
 ## Phase1-3: 対話
 
@@ -242,7 +241,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-journal/scripts/va
 
 ### ゴールシーク検証
 
-アンカーの固定・必須キー・検査範囲・終了コードは `../../references/goal-seek-anchor-contract.md` が正本。進捗と中間ファイルの絶対パスを呼出元のプロジェクトルートから解決して、以下を実行する。ジャーナルの本文・番号・日付は Phase5 の検査スクリプト、保存先と受領書の対応は親が検査する。
+アンカーの固定・必須キー・検査範囲・終了コードは `../../references/goal-seek-anchor-contract.md` が正本。進捗と中間ファイルの絶対パスを `../../references/agent-root-contract.md` の `project_root` から解決して、以下を実行する。ジャーナルの本文・番号・日付は Phase5 の検査スクリプト、保存先と受領書の対応は親が検査する。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
@@ -272,7 +271,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek
   Write を許すので、「直接 Write しない」という禁則（正式保存の実行境界）をフックは守らない。守るのは本スキルの規則である。
 - **`UBM_VAULT_ROOT` 未設定**: Phase0 が終了コード 2 で終わる。vault のパスをユーザーに確認してから再実行する。
   Phase0 の終了コード 2 は「引数不正・vault 解決不能・`Daily` ディレクトリ不在・daily-habits.json 破損・principle-checklist.md のテンプレート欠落や破損」の総称なので、
-  標準エラー出力の 1 行目を必ず読んでから対処すること。
+  標準エラー出力の 1 行目でどれに当たるかを確かめてから対処する。
 - **週報が当日を含まない**: 週をまたいだ直後は直近週報を参照する（`covers_target: false` の警告）。
   1週間目標の残日数は `0日（期間終了・次週分の週報は未作成）` と書く。
 - **1年目標の対応レポートは存在しない**: 前回ジャーナルからの継承のみ。満了していたら対話で確認する。
@@ -289,7 +288,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek
 - **参照資料**: `references/resource-map.yaml`（どの Phase でどれを開くかの索引。迷ったら最初に見る）/
   `references/output-format.md`（骨格の正本）/ `references/interview-map.md`（問い→セクション対応）/
   `references/daily-habits.json`（毎日固定の習慣6項目の正本。項目を増減するときはここだけを編集し、
-  `keywords` と `search_scopes`（H01 が検査するセクション）を必ず併記する。`search_scopes` を
+  `keywords` と `search_scopes`（H01 が検査するセクション）を併記する。`search_scopes` を
   書き忘れた習慣は検査不能として H02 違反になる）/
   `references/principle-checklist.md`（チェックシート①②③の「テンプレート（未チェック状態）」と「出力規則」の正本。
   設問の変更手順は `references/output-format.md` 冒頭の契約を参照する）。

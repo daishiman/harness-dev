@@ -380,7 +380,7 @@
         },
         {
           "id": "R4-tombstone",
-          "summary": "GitHub Issue の close/delete を検知し、C02 経由でローカルグラフノードを物理削除せず tombstone/status 遷移 (open→closed 等) として双方向伝播する",
+          "summary": "diff-github-issues.py の計画から GitHub Issue の close/delete の判定結果を受け取り、C02 の update でローカルグラフノードを保持したまま tombstone/status 遷移を反映する",
           "prompt_required": true
         },
         {
@@ -417,7 +417,8 @@
         "gh-bridge.py",
         "reconcile-github-lifecycle.py",
         "manage-worktree-lease.py",
-        "bd-bridge.py"
+        "bd-bridge.py",
+        "lint-open-residue.py"
       ],
       "needs_independent_context": true,
       "needs_lifecycle_enforcement": true,
@@ -1835,6 +1836,10 @@
         "validate-graph-schema.py",
         "validate-coverage-matrix.py",
         "validate-source-citation.py"
+      ],
+      "script_refs": [
+        "../../scripts/extract-plugin-root.py",
+        "scripts/validate-goal-seek-round.py"
       ],
       "needs_independent_context": true,
       "needs_lifecycle_enforcement": true,

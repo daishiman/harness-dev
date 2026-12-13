@@ -104,7 +104,7 @@ prefix から契約を決める。**ただし「domain segment 1個だけ」は�
 | `run-release-mobile-check` | ◯ | scope 明示 |
 | `wrap-team-thumbnail` | △ | thumbnail の何を wrap？ `wrap-team-thumbnail-uploader` 等で動詞補強 |
 | `assign-skill-review-evaluator` | ◎ | prefix + domain + role-suffix が揃っている（第5条準拠） |
-| `delegate-codex-review` | △ | review 対象不明。`delegate-codex-skill-review` のように対象を入れる |
+| `delegate-codex-review` | △ | review 対象不明。`delegate-codex-package-review` のように対象を入れる |
 
 ### 4b. 細分化（subdivision）の閾値ルール
 

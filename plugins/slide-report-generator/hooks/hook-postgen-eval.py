@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # /// script
 # name: hook-postgen-eval
-# purpose: slide/reportの実HTML生成を検知し、UTF-8 open/HTML parse/破損/secretの最小guard後に成果物提示と利用者選択を促す。semantic evaluatorは自動起動しない。
+# purpose: slide/reportの実HTML書込を検知し、UTF-8 open/HTML parse/破損/secretの最小guardが落ちたときだけ知らせる。semantic evaluatorは自動起動しない。
 # inputs:
 #   - stdin: Claude Code hook JSON (tool_input.file_path 等)
 # outputs:
-#   - stdout: hookSpecificOutput.additionalContext (artifact presentation/user choice 指示) / systemMessage
+#   - stdout: guard FAIL のときだけ hookSpecificOutput.additionalContext (落ちた検査) / systemMessage。PASS は無音
 #   - exit: 常に 0 (fail-soft・非ブロッキング・通常編集を絶対に妨げない)
 # contexts: [PostToolUse]
 # network: false
@@ -13,12 +13,14 @@
 # dependencies: []
 # requires-python: ">=3.10"
 # ///
-"""slide/report usable artifactの最小guard・提示誘導フック。
+"""slide/report usable artifactの最小guardフック。
 
 Claude Code の PostToolUse フック (matcher: Write|Edit|MultiEdit) から呼ばれる。
 stdin にフックペイロード (JSON) を受け取り、書き込まれたファイルが slide deck /
-report の「中核ファイル」のときだけ mode を判定し、最小guard結果と
-artifact提示→利用者choiceの順をadditionalContextで促す。それ以外は無音で exit 0。
+report の「中核ファイル」のときだけ mode を判定し、最小guardが落ちたときだけ
+その中身を additionalContext で返す。PASS とそれ以外は無音で exit 0。
+成果物の提示と利用者の選択 (accept-as-is / diagnose) の順は SKILL.md の R4/R5 が
+持つ。書込のたびに同じ手順を差し込まない (生成中の書込で早すぎる提示を促さない)。
 
 設計意図:
  - 中核ファイル名の完全一致 + 同階層の index.html/report.html 存在で過剰発火を封鎖する。
@@ -26,7 +28,7 @@ artifact提示→利用者choiceの順をadditionalContextで促す。それ以�
  - 実描画、図解、レイアウト、30思考法、multi-agent改善は利用者choice後のR6責務で、hookから起動しない。
  - fail-soft: いかなる例外でも exit 0 で握りつぶし、通常編集をブロックしない。
 
-出力契約: 常に exit 0。中核ファイルでなければ何も出力しない。
+出力契約: 常に exit 0。中核ファイルでないときと guard PASS のときは何も出力しない。
 """
 from __future__ import annotations
 
@@ -148,35 +150,26 @@ def run_minimal_artifact_guard(mode: str, deck_dir: str) -> tuple[str, list[str]
 
 
 def build_context(mode: str, deck_dir: str) -> tuple[str, str]:
-    """Return the minimal guard receipt and a presentation/choice instruction."""
+    """Return the guard failure note (empty on PASS) and the guard status."""
     guard_status, failures = run_minimal_artifact_guard(mode, deck_dir)
-    artifact = os.path.join(deck_dir, MODE_MARKER[mode])
-    detail = "; ".join(failures) if failures else "UTF-8 open/HTML parse/corrupt/secret guard PASS"
-    ctx = (
-        f"【usable artifact delivery (mode={mode})】\n"
-        f"artifact_created: {artifact}\n"
-        f"minimal_guard_passed: {guard_status == 'pass'} ({detail}; irreversible=not-applicable/local-artifact)\n"
-    )
     if guard_status == "pass":
-        ctx += (
-            "artifact_presented: 成果物のpathと開き方を利用者へ先に提示する。\n"
-            "user_choice_recorded: 提示後に accept-as-is / diagnose を聞く。\n"
-            "accept-as-is はevaluator=0 / improver=0。semantic reviewは明示選択後のみ起動する。"
-            " release/exhaustiveは、このchoiceとは別のexplicit eventがある場合だけ実行する。"
-        )
-    else:
-        ctx += "guard FAIL: 提示前に最小破損/秘密検査だけを修復する。"
+        return "", guard_status
+    artifact = os.path.join(deck_dir, MODE_MARKER[mode])
+    ctx = (
+        f"【usable artifact guard FAIL (mode={mode})】\n"
+        f"artifact: {artifact}\n"
+        f"failures: {'; '.join(failures)}\n"
+        "提示前に、この破損/秘密の検査だけを直す。"
+    )
     return ctx, guard_status
 
 
 def emit(mode: str, deck_dir: str) -> None:
     ctx, guard_status = build_context(mode, deck_dir)
-    message = (
-        f"usable artifact guard {guard_status.upper()} (mode={mode}); "
-        "semantic evaluation is queued only after user choice"
-    )
+    if not ctx:
+        return
     payload = {
-        "systemMessage": message,
+        "systemMessage": f"usable artifact guard {guard_status.upper()} (mode={mode})",
         "hookSpecificOutput": {
             "hookEventName": "PostToolUse",
             "additionalContext": ctx,

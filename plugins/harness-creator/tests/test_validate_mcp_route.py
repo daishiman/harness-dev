@@ -21,6 +21,8 @@ import io
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -166,7 +168,7 @@ def _guide_text(guide: object, route: str = "included", **extra: object) -> str:
 
 
 def test_guide_is_copied_with_known_keys_only() -> None:
-    guide = {"summary": "skill を作る", "examples": [{"prompt": "新しい skill を作りたい", "skill": "run-skill-create"}, {"prompt": "直したい"}]}
+    guide = {"summary": "skill を作る", "examples": [{"prompt": "新しい skill を作りたい", "skill": "run-build-skill"}, {"prompt": "直したい"}]}
     assert mod.read_mcp_route(_guide_text(guide), "sample") == {"route": "included", "guide": guide}
     bare = {"examples": [{"prompt": "直したい"}]}
     assert mod.read_mcp_route(_guide_text(bare), "sample") == {"route": "included", "guide": bare}
@@ -807,6 +809,39 @@ def _write(path: Path, text: str | bytes) -> None:
         path.write_bytes(text)
     else:
         path.write_text(text, encoding="utf-8")
+
+
+def _git(cwd: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git が無い")
+def test_walk_skips_git_ignored_like_a_ci_checkout(tmp_path: Path, monkeypatch) -> None:
+    """git が無視する未追跡のものは歩かない (CI の checkout に無いので)。追跡しているものは、無視の規則に合っても歩く。"""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    plugin = _make_plugin(tmp_path)
+    _git(tmp_path, "init", "-q")
+    _write(plugin / ".gitignore", "vendor/coverage/\n*.log\n")
+    _write(plugin / "vendor" / "coverage" / "index.html", "手元だけの試験の結果")
+    _write(plugin / "skills" / "run-sample" / "debug.log", "手元だけの記録")
+    _write(plugin / "skills" / "run-sample" / "kept.log", "追跡している記録")
+    _git(tmp_path, "add", "-f", "plugins/sample/skills/run-sample/kept.log")
+    walked, problems = mod.walk_plugin(plugin, "sample")
+    rels = {rel for rel, _, _ in walked}
+    assert problems == []
+    assert {"skills/run-sample/SKILL.md", "skills/run-sample/kept.log", ".gitignore"} <= rels
+    assert not {"vendor/coverage/index.html", "skills/run-sample/debug.log"} & rels
+
+
+def test_walk_keeps_everything_outside_a_git_repo(tmp_path: Path, monkeypatch) -> None:
+    """repo の外 (git が答えない) では何も外さない。PLUGINS_DIR を手元の別の木にしたときの build と同じ。"""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    plugin = _make_plugin(tmp_path)
+    _write(plugin / ".gitignore", "*.log\n")
+    _write(plugin / "skills" / "run-sample" / "debug.log", "記録")
+    assert mod.git_ignored(plugin) == frozenset()
+    walked, _ = mod.walk_plugin(plugin, "sample")
+    assert "skills/run-sample/debug.log" in {rel for rel, _, _ in walked}
 
 
 def _parts_plugin(repo: Path, *, contract: dict | None = None, hooks: object = GOOD_HOOKS,

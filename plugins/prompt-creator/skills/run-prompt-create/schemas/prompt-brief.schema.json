@@ -51,7 +51,7 @@
     },
     "target_skill": {
       "type": "string",
-      "description": "プロンプトを所有する skill 名 (例: run-skill-create)。キー省略時は standalone モード (skill 非紐付けの汎用プロンプト)。"
+      "description": "プロンプトを所有する skill 名 (例: run-build-skill)。キー省略時は standalone モード (skill 非紐付けの汎用プロンプト)。"
     },
     "owner_agent_or_skill": {
       "type": "string",

@@ -10,7 +10,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Bash
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_layer: 7layer

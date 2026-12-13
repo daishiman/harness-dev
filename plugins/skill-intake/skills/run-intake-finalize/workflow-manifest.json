@@ -24,36 +24,38 @@
       "gate": "C2",
       "dependsOn": ["P1-collect"],
       "entryHook": null,
-      "exitHook": "render-intake-final",
-      "resourceIds": ["ref-template-pointer", "schema-intake-final"],
+      "exitHook": null,
+      "resourceIds": ["ref-template-pointer", "script-render-intake-final"],
       "fatal_exit_codes": [2, 3]
     },
     {
       "id": "P3-quality-gate",
       "step": 3,
-      "title": "quality_gate.py 実行 (軸別品質判定)",
+      "title": "record-finalize-gates.py で procedure と true_purpose を写し、validate-procedure-completeness と quality_gate.py --require-procedure を実行",
       "gate": "C3",
       "dependsOn": ["P2-render"],
       "entryHook": null,
-      "exitHook": "quality-gate",
-      "resourceIds": [],
+      "exitHook": null,
+      "resourceIds": ["ref-validation-flow", "script-record-finalize-gates"],
       "fatal_exit_codes": [2, 3]
     },
     {
       "id": "P4-cross-check",
       "step": 4,
-      "title": "cross_check.py 実行 (横断整合性)",
+      "title": "同じ record-finalize-gates.py の実行内で cross_check.py と出力スキーマ検査を行い結果を書き戻す",
       "gate": "C4",
       "dependsOn": ["P3-quality-gate"],
       "entryHook": null,
-      "exitHook": "cross-check",
-      "resourceIds": [],
+      "exitHook": null,
+      "resourceIds": ["ref-validation-flow", "script-record-finalize-gates", "schema-intake-final"],
       "fatal_exit_codes": [2, 3]
     }
   ],
   "resources": [
     {"id": "ref-template-pointer", "kind": "reference", "path": "./references/template-pointer.md", "phaseIds": ["P2-render"]},
     {"id": "ref-validation-flow", "kind": "reference", "path": "./references/validation-flow.md", "phaseIds": ["P1-collect", "P3-quality-gate", "P4-cross-check"]},
-    {"id": "schema-intake-final", "kind": "schema", "path": "./schemas/output.schema.json", "phaseIds": ["P2-render"]}
+    {"id": "script-render-intake-final", "kind": "script", "path": "../../scripts/render-intake-final.py", "phaseIds": ["P2-render"]},
+    {"id": "script-record-finalize-gates", "kind": "script", "path": "./scripts/record-finalize-gates.py", "phaseIds": ["P3-quality-gate", "P4-cross-check"]},
+    {"id": "schema-intake-final", "kind": "schema", "path": "./schemas/output.schema.json", "phaseIds": ["P4-cross-check"]}
   ]
 }

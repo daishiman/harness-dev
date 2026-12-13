@@ -18,7 +18,7 @@
 役割の位置づけ (honest labeling): primary gate は run-plugin-dev-plan SKILL.md の inline 検証
 ブロックで、そこが check-intake-consumption.py / check-provenance-chain.py を `--marker-dir`
 付きで実行し marker を*自己生成*する (人間が事前に marker を手作りする必要はない)。本 hook は
-その inline gate を bypass した場合の defense-in-depth backstop にすぎず、matcher (Bash|Task) の
+その inline gate を bypass した場合の defense-in-depth backstop にすぎず、matcher (Bash|Task|Agent) の
 被覆範囲に限られる (canonical な slash / Agent dispatch の担保は主に inline gate が負う)。
 
 改善フロー (run-plugin-dev-plan --mode update) が走る前に、C04/C05 のゲートが *現在の*

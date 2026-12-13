@@ -14,7 +14,8 @@
         { "$ref": "#/definitions/kindCommand" },
         { "$ref": "#/definitions/kindPluginComposition" },
         { "$ref": "#/definitions/kindPrompt" },
-        { "$ref": "#/definitions/kindWorkflow" }
+        { "$ref": "#/definitions/kindWorkflow" },
+        { "$ref": "#/definitions/kindMcp" }
       ]
     }
   ],
@@ -27,7 +28,7 @@
         "description": { "type": "string", "minLength": 10, "maxLength": 400, "description": "発動条件のみを宣言。03章R1/R5準拠。" },
         "kind": {
           "type": "string",
-          "enum": ["skill", "agent", "hook", "command", "plugin-composition", "prompt", "workflow", "run", "ref", "assign", "wrap", "delegate"],
+          "enum": ["skill", "agent", "hook", "command", "plugin-composition", "prompt", "workflow", "mcp", "run", "ref", "assign", "wrap", "delegate"],
           "description": "Capability 種別(2層モデル)。非SKILL.md(agents/commands/hooks/...)は capability 種別(skill/agent/hook/command/plugin-composition/prompt/workflow)を宣言する。SKILL.md は capability 種別が skill であり、frontmatter kind には skill sub-role(prefix: run/ref/assign/wrap/delegate)を直書きする慣習(ref-skill-naming-convention 第2条)。validator は SKILL.md を KIND_VALUES、非SKILL.md を本 enum 前段で分岐検証する。"
         },
         "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "description": "SemVer。rubric 連動のため semver bump rules に従う。" },
@@ -92,8 +93,8 @@
                 }
               }
             },
-            "activation_state": { "enum": ["semantic_evaluator_started", "gate_review_started"], "description": "改善ループ (max_iterations>0) を有効にする時点。evaluator契約は利用者が診断を選び意味評価が始まった semantic_evaluator_started、gate順序契約 (run-skill-create) は gate_review_started の後だけループする。", "$comment": "正本: repo-root scripts/lint-entrypoint-artifact-first.py の _lint_frontmatter_control_flow (max_iterations>0 なら必須)。" },
-            "max_iterations": { "type": "integer", "minimum": 1, "description": "評価→改善→再評価の上限。数値正本は run-elegant-review/references/convergence-policy.json#loop_bounds。" },
+            "activation_state": { "enum": ["semantic_evaluator_started", "gate_review_started"], "description": "改善ループ (max_iterations>0) を有効にする時点。evaluator契約は利用者が診断を選び意味評価が始まった semantic_evaluator_started、承認段を持つ保存済み契約は gate_review_started の後に適用する。", "$comment": "正本: repo-root scripts/lint-entrypoint-artifact-first.py の _lint_frontmatter_control_flow (max_iterations>0 なら必須)。" },
+            "max_iterations": { "type": "integer", "minimum": 1, "description": "評価→改善→再評価の上限。数値正本は run-build-skill/references/convergence-policy.json#loop_bounds。" },
             "skip_reason": { "type": "string", "description": "criteria を生成しない場合の N/A 根拠(ref/assign 等の非ループ系)。" },
             "hook_triggers": { "type": "array", "items": { "type": "string" }, "description": "未評価・stale verdict を止める強制点(既定は pre-push / CI の lint-content-review.py)。" }
           }
@@ -140,7 +141,7 @@
           "description": "tools を省いて全ツール(実行時に見つかる MCP ツールを含む)を継承することの明示宣言。ツール名を前もって列挙できない agent 用。tools と併記しない。"
         },
         "model": { "type": "string", "enum": ["sonnet", "opus", "haiku", "inherit"] },
-        "context_isolation": { "type": "string", "enum": ["fork", "inherit"], "description": "repo 独自の context 分離方針。fork は親の会話を持ち込まず独立した context で動かす。assign-* 評価器は必ず fork。Claude Code と Codex はこの key を読まない (repo の検査と生成器だけが読む)。" },
+        "context_isolation": { "type": "string", "enum": ["fork", "inherit"], "description": "repo 独自の context 分離方針。fork は親の会話を持ち込まず独立した context で動かす。assign-* 評価器には、書き手から評価を独立させるため fork を指定する。Claude Code と Codex はこの key を読まない (repo の検査と生成器だけが読む)。" },
         "isolation": { "type": "string", "enum": ["fork", "worktree", "inherit"], "description": "Claude Code 公式の key。公式の値は worktree (一時的な git worktree の中で動かす) だけ。fork と inherit は context_isolation へ移る前の旧表記で、移行期間だけ受け付ける。" },
         "phase": { "type": "string", "description": "親オーケストレーション内での担当 phase 名。" },
         "fan-out": { "type": "string", "enum": ["single", "parallel", "sequential"] }
@@ -207,7 +208,7 @@
             "type": "object",
             "required": ["kind", "ref"],
             "properties": {
-              "kind": { "type": "string", "enum": ["skill", "agent", "hook", "command", "prompt", "workflow", "script"], "$comment": "script は composition が同梱スクリプト実体を capability として列挙する場合の参照専用 kind (ubm-goal-setting が採用する確立パターン。scripts は自己 manifest を持たないため commonCore.kind には含めない)。" },
+              "kind": { "type": "string", "enum": ["skill", "agent", "hook", "command", "prompt", "workflow", "script", "mcp"], "$comment": "script は composition が同梱スクリプト実体を capability として列挙する場合の参照専用 kind (ubm-goal-setting が採用する確立パターン。scripts は自己 manifest を持たないため commonCore.kind には含めない)。" },
               "ref": { "type": "string", "description": "Capability への相対パス。" },
               "tier": { "type": "string", "enum": ["core", "ref", "extension"] }
             }
@@ -268,12 +269,15 @@
         },
         "self_evaluation": { "type": "string", "description": "Self-Evaluation セクションへの参照。" }
       },
-      "required": ["layers"]
+      "anyOf": [
+        {"required": ["layers"]},
+        {"required": ["prompt_format", "contract"], "properties": {"prompt_format": {"const": "completion-contract"}}}
+      ]
     },
 
     "kindWorkflow": {
       "type": "object",
-      "description": "manifest 駆動の複数 phase オーケストレーション(例: run-elegant-review)。",
+      "description": "manifest が各部品の実行条件を定義する構成。",
       "properties": {
         "kind": { "const": "workflow" },
         "phases": {
@@ -292,7 +296,20 @@
         },
         "max_iterations": { "type": "integer", "minimum": 1, "default": 3 }
       },
-      "required": ["phases"]
+      "anyOf": [
+        {"required": ["phases"]},
+        {"required": ["prompt_format", "contract"], "properties": {"prompt_format": {"const": "completion-contract"}}}
+      ]
+    },
+
+    "kindMcp": {
+      "type": "object",
+      "description": "MCP 接続の登録と、その完了条件を示す文書。",
+      "required": ["registration", "contract"],
+      "properties": {
+        "kind": {"const": "mcp"},
+        "registration": {"type": "string", "const": ".mcp.json"}
+      }
     }
   }
 }

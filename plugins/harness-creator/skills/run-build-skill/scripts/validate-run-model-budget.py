@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: validate-run-model-budget
-# purpose: 1 run_id で起動してよい AI context の予算 (convergence-policy.json の run_model_action_budget) が、9 ファイルに散らばるループ上限の宣言と、それらから計算した最悪ケースに一致するかを検査する。gate・launcher・planner は本ファイルを import し、run ごとの消費台帳を排他で予約する。
+# purpose: 1 run_id のモデル起動上限と、関連する実装の宣言から計算した最大起動数の一致を検査する。起動処理は実行ごとの消費台帳を排他で予約する。
 # inputs:
 #   - argv: [--skills-root <plugins/harness-creator/skills>] [--policy <convergence-policy.json> (既定は --skills-root の下の正本)] [--print-expected] [--run-id <id> --state-dir <dir>]
 # outputs:
@@ -15,9 +15,8 @@
 # ///
 """Validate the single run-level model-action budget and reserve against its ledger.
 
-予算の正本は ``run-elegant-review/references/convergence-policy.json`` の
-``run_model_action_budget`` の 1 か所である。``bounds`` は各ループ上限の写しで、
-本 script の CLI が collect_bound_sources の読む 9 ファイルの宣言と突き合わせる。
+予算の正本は ``skills/run-build-skill/references/convergence-policy.json`` の
+``run_model_action_budget``。CLI は関連する実装の上限宣言を ``bounds`` と照合する。
 ``components`` と ``total`` は ``compute_worst_case(bounds)`` の結果を書いたもので、
 手で数字を合わせても計算と食い違えば落ちる。この式の検査は load_budget が毎回行うので、
 gate・launcher・planner も水増しした policy では動かない (宣言との照合は CI の CLI が受け持つ)。
@@ -25,7 +24,7 @@ gate・launcher・planner も水増しした policy では動かない (宣言�
 台帳は最初に予約したときの total を ``budget_total`` に記録し、以後は同じ total の呼び出ししか
 受け付けない。gate・launcher・planner が別々の policy を読んでも、同じ run で予算が食い違わない。
 
-起動を止めるのは script を必ず通る地点だけである。
+起動を止められるのは、このスクリプトを実行する入口に限る。
 - build-improvement-gate.py: 初回診断の claim (evaluator 1 context) と改善の認可 (executor max_rounds)
 - build-review-launch.py: evaluator の配送 (claim の予約が無ければ、ここで予約する)
 - plan-verification-obligations.py: 検証用 model action を reserve_verification で予約し、残りを budget_gate に出す
@@ -52,7 +51,7 @@ from typing import Any, Iterator, Mapping
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_SKILLS_ROOT = SCRIPT_DIR.parents[1]
-DEFAULT_POLICY_PATH = DEFAULT_SKILLS_ROOT / "run-elegant-review" / "references" / "convergence-policy.json"
+DEFAULT_POLICY_PATH = DEFAULT_SKILLS_ROOT.parent / "skills" / "run-build-skill" / "references" / "convergence-policy.json"
 BUDGET_KEY = "run_model_action_budget"
 BOUND_KEYS = (
     "gate_deny_cycles",
@@ -199,7 +198,7 @@ def _pointer(doc: Any, path: tuple[str, ...], label: str) -> Any:
 
 
 def default_policy_path(skills_root: Path) -> Path:
-    return Path(skills_root) / "run-elegant-review" / "references" / "convergence-policy.json"
+    return Path(skills_root).parent / "skills" / "run-build-skill" / "references" / "convergence-policy.json"
 
 
 def collect_bound_sources(skills_root: Path = DEFAULT_SKILLS_ROOT, policy_path: Path | None = None) -> list[tuple[str, str, int]]:
@@ -211,7 +210,6 @@ def collect_bound_sources(skills_root: Path = DEFAULT_SKILLS_ROOT, policy_path: 
     policy = _read_json(Path(policy_path) if policy_path is not None else default_policy_path(root), "convergence policy")
     flags = _read_json(root / "run-build-skill" / "schemas" / "build-flags.schema.json", "build flags schema")
     levels = _read_json(root / "run-build-skill" / "references" / "improvement-levels.json", "improvement levels")
-    create_manifest = _read_json(root / "run-skill-create" / "workflow-manifest.json", "run-skill-create workflow manifest")
     feedback = ("properties", "feedback_contract", "properties")
     sources: list[tuple[str, str, int]] = [
         ("goal_seek_loops", "convergence-policy.json#/loop_bounds/goal_seek_inner/value",
@@ -230,8 +228,8 @@ def collect_bound_sources(skills_root: Path = DEFAULT_SKILLS_ROOT, policy_path: 
          _pointer(flags, feedback + ("inner_loop", "properties", "max_iterations", "default"), "inner_loop.max_iterations")),
         ("content_review_outer", "build-flags.schema.json#/properties/feedback_contract/properties/outer_loop/properties/max_iterations/default",
          _pointer(flags, feedback + ("outer_loop", "properties", "max_iterations", "default"), "outer_loop.max_iterations")),
-        ("gate_deny_cycles", "run-skill-create/workflow-manifest.json#/max_iterations",
-         _pointer(create_manifest, ("max_iterations",), "workflow max_iterations")),
+        ("gate_deny_cycles", "convergence-policy.json#/run_model_action_budget/bounds/gate_deny_cycles",
+         _pointer(policy, (BUDGET_KEY, "bounds", "gate_deny_cycles"), "gate_deny_cycles")),
     ]
     rule = str(_pointer(policy, ("halt_conditions", "max_iterations_reached", "rule"), "max_iterations_reached.rule"))
     halt = re.fullmatch(r"iteration_count >= (\d+)", rule.strip())
@@ -246,14 +244,8 @@ def collect_bound_sources(skills_root: Path = DEFAULT_SKILLS_ROOT, policy_path: 
         raise BudgetError("improvement-levels.json levels[].max_rounds must be non-negative integers")
     sources.append(("improvement_rounds", "improvement-levels.json#/levels/*/max_rounds (最大値)", max(rounds)))
     regex_sources = (
-        ("gate_deny_cycles", "run-skill-create/prompts/R2-gate-review.md (最大 N 周 / 否認 N 周)",
-         root / "run-skill-create" / "prompts" / "R2-gate-review.md", r"(?:最大|否認)\s*(\d+)\s*周", False),
-        ("build_rerun_cycles", "run-build-skill/SKILL.md (release で最大 N 周)",
-         root / "run-build-skill" / "SKILL.md", r"release\s*で?\s*最大\s*(\d+)\s*周", False),
-        ("content_review_outer", "run-build-skill/SKILL.md frontmatter feedback_contract.max_iterations",
-         root / "run-build-skill" / "SKILL.md", r"^  max_iterations:\s*(\d+)\s*$", True),
-        ("content_review_outer", "run-skill-create/SKILL.md frontmatter feedback_contract.max_iterations",
-         root / "run-skill-create" / "SKILL.md", r"^  max_iterations:\s*(\d+)\s*$", True),
+        ("build_rerun_cycles", "plan-verification-obligations.py RELEASE_MAX_REPAIR_ROUNDS",
+         root / "run-build-skill" / "scripts" / "plan-verification-obligations.py", r"^RELEASE_MAX_REPAIR_ROUNDS = (\d+)$", False),
         ("initial_diagnosis_contexts", "run-build-skill/scripts/build-improvement-gate.py evaluator_context_limit",
          root / "run-build-skill" / "scripts" / "build-improvement-gate.py", r'"evaluator_context_limit":\s*(\d+)', False),
         ("verification_actions", "run-build-skill/scripts/plan-verification-obligations.py DEFAULT_INCREMENTAL_MODEL_ACTIONS",
@@ -518,7 +510,7 @@ def reserve(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--skills-root", default=str(DEFAULT_SKILLS_ROOT))
-    parser.add_argument("--policy", help="既定は --skills-root の下の run-elegant-review/references/convergence-policy.json")
+    parser.add_argument("--policy", help="既定は --skills-root と同じ親にある skills/run-build-skill/references/convergence-policy.json")
     parser.add_argument("--print-expected", action="store_true", help="bounds から計算した components/total を JSON で出す (policy へ書き写す値)")
     parser.add_argument("--run-id", help="--state-dir と一緒に渡すと、その run の台帳の消費と残りを出す")
     parser.add_argument("--state-dir")

@@ -92,11 +92,11 @@
 
 ### 6.1 上位 skill との接続
 - 呼び出し元: `run-extract-blueprint` SKILL の R3-document 局面。
-- 後続 phase: C02 が draft_hash に束縛した独立品質 verdict (PASS/FAIL) を発行する。
+- 後続工程は [SKILL.md](../SKILL.md) の「ハンドオフ」を参照する。
 
 ### 6.2 ハンドオフ / 並列性
 - 提供元: R2 (fact/inference/essence 統合)。
-- 受領先: C02 (独立品質評価)。
+- 受領先: C01 (draft ディレクトリと `draft_hash` の引き渡し)。
 - 引き渡し形式: 章別 draft + draft_hash (成果物ディレクトリ配下)。
 
 ## Layer 7: UI / 提示層

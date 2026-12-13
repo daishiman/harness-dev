@@ -1,0 +1,36 @@
+{
+  "guard-confirmed-chapter-overwrite": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PreToolUse hooks/guard-confirmed-chapter-overwrite.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "record-audit-fork": {
+    "PostToolUse": [
+      {
+        "matcher": "invoke_subagent",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PostToolUse hooks/record-audit-fork.py --event post-tool-use",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "notices": {
+    "PreInvocation": [
+      {
+        "command": "python3 -B ./scripts/antigravity-hook-bridge.py notices",
+        "timeout": 5
+      }
+    ]
+  }
+}

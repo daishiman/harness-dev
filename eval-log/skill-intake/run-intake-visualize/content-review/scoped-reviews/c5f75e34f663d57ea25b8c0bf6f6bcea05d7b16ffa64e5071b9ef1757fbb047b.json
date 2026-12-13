@@ -1,0 +1,17 @@
+{
+ "kind": "scoped-content-review",
+ "plugin": "skill-intake",
+ "skill": "run-intake-visualize",
+ "from_sha": "54bc24b4f7f1e77ab5a246a88c0217ec3bfc00351a993acbaafbccdeb97670c9",
+ "to_sha": "c5f75e34f663d57ea25b8c0bf6f6bcea05d7b16ffa64e5071b9ef1757fbb047b",
+ "sections": [
+  "run-intake-visualize > ゴールシーク実行 > 完了チェックリスト (Checklist)"
+ ],
+ "verdicts": {
+  "elegance": "PASS",
+  "rubric": "PASS"
+ },
+ "negative_feedback": [],
+ "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+ "reviewed_at": "2026-12-12T02:48:29Z"
+}

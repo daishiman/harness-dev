@@ -24,7 +24,7 @@ build は phase 順ではなく component の依存 top-sort 順に走る (共�
 ## 前提条件
 - P04 で C01/C02/C03 の criteria が Red で確定している。
 - `handoff-run-plugin-dev-plan.json` の routes が inventory 由来で用意されている (共有 script C09/C10 → hook C11 → skill C01/C03/C02 → agent C04-C06 → command C07/C08 の依存順)。
-- 後段 builder (run-skill-create / run-build-skill / parent-skill-build / plugin-scaffold) が利用可能。
+- 後段 builder (run-build-skill の作成 / parent-skill-build / plugin-scaffold) が利用可能。
 
 ## ドメイン知識
 - build 順の不変条件: inventory DAG の top-sort 順 (依存先が常に先。phase 番号順ではない)。

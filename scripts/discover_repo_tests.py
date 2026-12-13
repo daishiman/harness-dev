@@ -19,7 +19,7 @@
     機構A: `pytest tests/`(repo-root tests/ を再帰) + plugins/skill-governance-lint/tests/
     機構B: root=Path("plugins") の os.walk で test_*.py / *_test.py を収集
   両者の和集合 = 「repo-relative パスの先頭成分が tests/ または plugins/」。
-  この境界の外 (repo-root 直下 / scripts/ / doc/ / 新規 top-level dir) に置かれた
+  この境界の外 (repo-root 直下 / scripts/ / installers/doc/ / 新規 top-level dir) に置かれた
   test は、どちらの機構にも拾われず *無言で未実行* になりうる。過去 harness-creator-kit-ci.yml に
   「これが無いと一度も実行されず保証が無言で腐る」という反応的な穴埋めコメントが
   3 箇所再発しているのは、探索契約が検証可能な SSOT になっていない症状である。
@@ -63,6 +63,7 @@ EXCLUDE_DIR_NAMES: frozenset[str] = frozenset(
         ".ruff_cache",
         ".tox",
         "build",
+        ".build",  # gitignore 済みの手元の build 出力 (antigravity の stage など)
         "dist",
         "vendor",
     }

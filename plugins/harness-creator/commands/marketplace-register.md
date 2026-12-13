@@ -1,5 +1,5 @@
 ---
-description: harness の plugin を Claude Code または Codex へ登録する手順を、ローカル clone 指定と GitHub ref 指定の 2 パターンで案内する。
+description: harness の plugin をローカル clone から Claude Code・Codex・Grok・Antigravity に導入する手順と、GitHub ref から Codex に導入する手順を案内する。
 argument-hint: "[local|github]  省略時は両方を提示"
 allowed-tools: Read, Bash
 disable-model-invocation: true
@@ -12,14 +12,15 @@ since: 2026-08-11
 
 # /marketplace-register
 
-`$ARGUMENTS` (`local` / `github` / 空) に応じて、Claude Code / Codex へ
-marketplace 登録・install する手順を提示する。案内だけでは実行せず、導入依頼がある場合に
+`$ARGUMENTS` (`local` / `github` / 空) に応じて、ローカル clone から 4 製品へ導入する手順と、
+Git ref から Codex に導入する手順を提示する。案内だけでは実行せず、導入依頼がある場合に
 `run-codex-plugin-install` へ渡す。
 
-## ローカル clone: 両製品へ全 plugin を導入する
+## ローカル clone: CLI のある製品へ全 plugin を導入する
 
 共通入口は `install-local-plugins.py`。絶対 script path を使えば cwd に依存せず、
-PATH に CLI がある製品 (Claude Code の user scope、Codex の user-global registry) へ全件を導入できる。
+PATH に CLI がある製品 (Claude Code の user scope、Codex の user-global registry、Grok の
+`${GROK_HOME:-~/.grok}`、Antigravity の `<--antigravity-home または ~>/.gemini/config/plugins`) へ全件を導入できる。隔離導入には製品に対応する `--claude-config-dir`、`--codex-home`、`--grok-home`、`--antigravity-home` を使う。Antigravity は専用の環境変数がないため、観測した挙動に基づき agy を呼ぶときだけ `HOME` を変更する。
 
 ```bash
 python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py --all
@@ -28,11 +29,16 @@ python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-
 python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py --all --check
 ```
 
-単独指定は `--all` を `--plugin <name>` に置き換える。導入先は既定で PATH にある CLI の製品だけになり、
-入れなかった製品は理由とともに receipt の `skipped_platforms` に残る。両方を必須にする場合は `--platform both`、
-限定する場合は `--platform claude` / `--platform codex` を使う。manifest と両製品の repository catalog は
+単独指定は `--all` を `--plugin <name>` に、bundle は `install-local-plugins.py --bundle <bundle-name>` に置き換える。
+導入先は既定で PATH にある CLI の製品だけになり、入れなかった製品は receipt の `skipped_platforms` に理由とともに残る。
+必須にする製品は `--platform claude,codex,grok,antigravity`
+のように製品名をカンマで並べる (並べた製品の CLI が無ければ止まる)。manifest と Claude Code・Codex の repository catalog は
 維持したまま、実導入する製品だけを選ぶ。hook trust は `/hooks` または Plugins 画面で
-ユーザーが確認し、反映後は新しいセッションで使う。
+ユーザーが確認し、反映後は新しいセッションで使う。Grok は導入そのものに信頼が要るため、選んだ plugin の
+hooks・MCP・skill を確かめてから `--trust-grok` を付けて実行する (付けなければ何も書かず `pending_user_gate` で止まる)。
+Grok のローカル導入は導入時点のコピーなので、中身を変えた plugin は同じコマンドの再実行で入れ直す。
+Antigravity では配布物を生成して名前・版・digest を照合し、フックの信頼と有効化は `pending_user_gate` として残る。PATH 外の `agy` は `--agy` に絶対パスを渡す。
+Claude Code に `@skills` など別の目録から同じ plugin が入っている場合は、`conflicting_plugin_ids` を表示し、どの製品の導入も中断する。利用者が競合を解消してから再実行する。
 
 ## Codex: Git ref から単独導入する
 
@@ -55,10 +61,10 @@ install 後に receipt を検証する。package の投影・検査は `run-code
 | 公開 | `.claude-plugin/marketplace.json` (name: `skills`) | `distributable` が false でないもの | `daishiman/harness-dev` |
 | ローカル | `marketplaces/local/.claude-plugin/marketplace.json` (name: `harness-local`) | **全 plugin** (非配布を含む) | `<harness-root>/marketplaces/local` |
 
-分かれている理由は `scripts/build-local-marketplace.py` の docstring が正本。要点は
+分かれている理由は 開発ツリーの `build-local-marketplace.py` の docstring が正本。要点は
 **公開側は `distributable: false` の plugin を載せられない** (`validate-plugin-completeness.py`
 の MK-004 逆ガードと `NEVER_DISTRIBUTE` denylist が二層で拒否する) こと。
-非配布 plugin もローカル catalog には登録され、両製品へ導入できる。公開可否の正本は
+非配布 plugin もローカル catalog には登録され、CLI のある製品へ導入できる。公開可否の正本は
 各 plugin の `references/package-contract.json` と上記 validator、実際の掲載範囲は
 それぞれの catalog で確認する。件数や plugin 名の一覧をここで重複管理しない。
 
@@ -92,9 +98,9 @@ Codex 側は `<repo>` を共通 helper が登録するため、製品ごとの�
 Claude install はキャッシュへの copy で、キャッシュのディレクトリ名が **version** である
 (`cache/harness-local/<name>/<version>/`。`<version>` は `plugin.json` の version で、`+` は `-` へ潰れる)。
 よって version を据え置いたまま中身だけ直しても、Claude Code から見れば「同じ版」で
-あり取り直す理由が無い。ここを人手で管理すると必ず上げ忘れるので自動化してある。
+あり取り直す理由が無い。ここを人手で管理すると上げ忘れが起きやすいので自動化してある。
 
-CHANGELOG を先に更新してから対象 plugin の版を進め、両製品の package/catalog を
+CHANGELOG を先に更新してから対象 plugin の版を進め、Claude Code・Codex の package/catalog を
 検査したうえで共通 installer を再実行する。
 
 ```bash
@@ -111,7 +117,7 @@ Claude は copy、Codex local は `live-source`、Git ref は `git-snapshot` と
 receipt の `runtime_path` と `verified` で反映先を確認する。Claude の反映後は再起動する。
 
 `--check` は無書込で「version 上げ忘れ」だけを報告し、あれば exit 1。CI
-(`run-ci-checks.sh`) と `run-skill-create` の step 3.7 に組み込んであるので、
+（`run-ci-checks.sh`）とリリース時の配布検査で使い、
 新 plugin の記録漏れ・既存 plugin の上げ忘れは自動で止まる。
 
 major/minor を上げたいときは `plugin.json` を手で編集すればよい。script は
@@ -132,7 +138,7 @@ scope 外を無条件に投影しない。これは repository の開発用 surf
 |---|---|---|
 | `source: Invalid input` で install 失敗 | `source` が marketplace ルート外を指している | `plugins` symlink が消えていないか `--check`。再生成で復旧する |
 | `Component summary not available for remote plugin` | Claude Code が source をローカルと解釈できていない | 同上。`source` が `./plugins/<name>` 形式か確認 |
-| 新しく作った plugin が Discover に出ない | 生成物が古い | `--check` が DRIFT を返すはず。再生成する (`run-skill-create` 経由なら workflow step 3.6 が自動実行するので、手で `plugins/<name>/` を作った場合に起きる) |
+| 新しく作った plugin が Discover に出ない | 生成物が古い | `--check` で差分を確認し、利用する目録を再生成する。 |
 | 再生成したのに出ない | Claude Code 側のキャッシュ | `/plugins` → Marketplaces で該当 marketplace を update。効かなければ一度削除して Add し直す |
 | harness 側を直したのに挙動が変わらない | install は copy であり、version が同じ間は取り直されない | 対象を release して共通 installer を再実行。Claude Code の再起動も要る |
 | `Plugin "<name>" not found` | plugin identity または catalog が一致しない | catalog を検査し、共通 helper に `--plugin <name>` を渡す |

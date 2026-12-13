@@ -25,7 +25,7 @@ Usage:
   diff-rubric-impact.py --proposal <json> --logs <dir> [--threshold 80]
 
 --logs の配下にある score ログ（write-eval-log.py が書く eval-log/<plugin>/<date>-score.jsonl）を
-再帰で読む。score ログでない jsonl（run-skill-rubric-governance/log のフェーズ別の記録と発効の台帳など）は読まない。
+再帰で読む。score ログでない jsonl（run-skill-rubric-governance/log の発効の台帳など）は読まない。
 
 数えるのは数値の score を持つレコードだけ。score の無いレコードを 100 点とみなすと、合否が
 変わらないレコードとして分母に入り、flip_rate が実際より小さく出る（30% 超の判定が働かない）。

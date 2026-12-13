@@ -41,9 +41,11 @@ Stage 0-1 は `run-skill-feedback/SKILL.md` と `references/feedback-loop-deploy
 - **トリガ**: Notion 改善要望 DB の `未対応要望数` rollup が閾値を超えた / 定期レビュー / 高優先度要望の起票通知。
 - **操作**: 改善要望 DB を `優先度` 降順・`対応ステータス=未着手` で絞り、着手する要望を 1 件選ぶ。複数を 1 サイクルで束ねてよい (findings[] は複数要望を格納できる)。
 
-> `未対応要望数` rollup は**人間の優先度判断シグナル**であって、機械が着手を自動決定する配線ではない。`/skill-improve` や `emit-improvement-handoff` は Notion を読まない。橋渡しは必ずこの Stage 2-3 の人間工程を経る。
+> `未対応要望数` rollup は**人間の優先度判断シグナル**であって、機械が着手を自動決定する配線ではない。対象を直接改善する場合、作業に必要な要望の情報を利用者から受け取る。橋渡しはこの Stage 2-3 の人間工程を経る (着手を決めるのは人のため)。
 
 ## Stage 3 — ブリッジ (要望 → improvement-handoff)
+
+`emit-improvement-handoff.py` はローカルの findings を受け取り、Notion を読まない。
 
 - **オーナー**: Stage 2 と同一 (対象 plugin owner。トリアージで着手を決めた担当が継続する)。
 
@@ -104,19 +106,16 @@ Stage 0-1 は `run-skill-feedback/SKILL.md` と `references/feedback-loop-deploy
 
 > **backlog (将来追加)**: クローズ完全性の機械可視化 — emit 済みで未クローズの改善要望を検出する orphan-detector と、`source-ref` キーの dedup は現状人手依存。closure の抜け (emit したが Stage 6 を忘れた要望) を機械で棚卸しする仕組みは future work として登録し、本サイクルでは構築しない。
 
-## in-place 改善 (/skill-improve) との棲み分け
+## 対象を直接改善するとき
 
-`/skill-improve <capability-path>` は `run-elegant-review` を起動して対象を**その場で直接パッチ**する経路であり、**この Notion ブリッジとは別系統**。以下に注意する。
-
-- `/skill-improve` は Notion 改善要望 DB も rollup も読まない。Notion 起点の改善は必ず本 runbook (Stage 3) を経ること。
-- `/skill-improve` は in-place パッチのみで `--mode update` の plan 再生成には到達しないため、plan-backed plugin では改善後に plan がドリフトしうる。plan を正本として維持したい改善は本 runbook 経由 (Stage 3-4) を用いる。
+`run-build-skill` の改善に対象と適用範囲を渡す。プランを正本とする改善では、Stage 3–4 で Notion の要望をプランにつなぎ、生成物とプランの食い違いを避ける。
 
 ## 関連
 
-- `references/pipeline-command-reference.md` — 全段のコマンド表記・実態・用途の一覧
-- `references/pipeline-boundary-contract.md` — E3 境界契約 (改善→plan) の正本
+- `run-skill-feedback` に同梱の `schemas/improvement-request.schema.json` — Notion 改善要望 DB スキーマ (生成元は harness repository の `installers/doc/notion-schema/improvement-request.schema.json` で、install 先には無い)
+- harness-creator plugin 直下の `references/pipeline-command-reference.md` — 全段のコマンド表記・実態・用途の一覧 (`run-skill-feedback` の `references/` には無い)
+- harness-creator plugin 直下の `references/pipeline-boundary-contract.md` — E3 境界契約 (改善→plan) の正本
 - `plugins/harness-creator/skills/run-skill-feedback/SKILL.md` — Stage 0-1 (収集)
 - `plugins/harness-creator/skills/run-build-skill/references/feedback-loop-deployment.md` — Stage 0 (配備)
 - `plugins/harness-creator/scripts/emit-improvement-handoff.py` — Stage 3 の改善ハンドオフ生成器
 - `plugins/plugin-dev-planner/skills/run-plugin-dev-plan/schemas/improvement-handoff.schema.json` — handoff スキーマ (provenance.origin_request)
-- `doc/notion-schema/improvement-request.schema.json` — Notion 改善要望 DB スキーマ

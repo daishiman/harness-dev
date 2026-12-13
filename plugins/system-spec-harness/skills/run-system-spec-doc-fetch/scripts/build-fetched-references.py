@@ -66,6 +66,8 @@ OUTPUT_FIELD_ORDER = (
     "official_publisher",
     "official_host",
     "version",
+    # 任意。版番号が本文に出ないページを派生元 record の版で記録するときに使う (C13 の F7)。
+    "version_derived_from",
     "last_updated",
     "latest_checked_at",
     "evidence_ref",
@@ -139,14 +141,15 @@ def build_record(rec: dict) -> dict:
 # 記録であり、過去の版番号がそのまま残っているのが正しいので版一致の検査対象外にする。
 HISTORY_MARKERS = ("[以下は履歴]", "[訂正", "鮮度再照合 (", "[C08 ", "[apps/")
 # x.y / x.y.z 形式。慣用の v 接頭辞 (v4.1.10) は版番号として拾う。
-# 前後が英数字・ハイフン・ドットのときは拾わない
+# 前後が ASCII 英数字・ハイフン・ドットのときは拾わない
 # (日時 2026-08-16T02:49:50Z や sha の断片を誤って版と読まないため)。
-SEMVER = re.compile(r"(?<![\w.-])v?(\d+\.\d+(?:\.\d+)?)(?![\w.-])")
+# \w は日本語の文字も含み「最新安定版は11.16.0」の空白なし表記を取りこぼすので使わない。
+SEMVER = re.compile(r"(?<![0-9A-Za-z_.-])v?(\d+\.\d+(?:\.\d+)?)(?![0-9A-Za-z_.-])")
 # R3-record.md が定める「現行の主張」記法に直結した版番号だけを拾う。
 # 任意の散文をまたぐ `.*` は使わず、依存要件の TypeScript 5.5 や Safari 16.4 を
 # target 自身の版と取り違えない。
 CURRENT_VERSION_CLAIM = re.compile(
-    r"(?:現行安定版|現行版|現行メジャー|現行ガイド表示|現行|最新パッチ)"
+    r"(?:現行安定版|最新安定版|現行版|現行メジャー|現行ガイド表示|現行|最新パッチ)"
     r"\s*(?:は|[:=])?\s*(?:\*\*)?v?(\d+\.\d+(?:\.\d+)?)(?:\*\*)?"
 )
 

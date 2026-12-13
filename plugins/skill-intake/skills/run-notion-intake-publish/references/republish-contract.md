@@ -8,6 +8,7 @@
 |---|---|---|
 | `output/<hint>/intake.json` 存在 | `test -f` | exit 2 (hard-fail) |
 | `output/<hint>/notion-manifest.json` 存在 | `test -f` | exit 2 |
+| `output/` にトークンに見える文字列が無い | `bash "$PLUGIN_ROOT/hooks/pre-publish-secret-scrub.sh" </dev/null` | exit 2 |
 | Keychain にトークン登録済み | `validate-notion-ready.py --check-api` | exit 44 (Keychain セットアップ案内。Secret-Out-of-Repo 違反防止) |
 | Notion DB スキーマ整合 | `verify_notion_schema.py --on-conflict skip-warn` | exit 1 (skip) or 2 (fail) |
 | アセット (PNG/SVG) 全数揃い | `verify_notion_assets.py` (All-or-Nothing) | exit 2 |
@@ -31,9 +32,10 @@
 
 ## 不変条件 (invariants)
 
-1. 本 skill 内で `intake.json` を **書き換えない**。読み取り専用。
-2. publish 順序は必ず `render → quality_gate → publish`。pipeline 内で固定済み。
-3. トークンを環境変数や CLI 引数に **載せない**。Keychain helper 経由のみ。
+1. 本 skill 内で `intake.json` を書き換えない。読み取り専用。
+2. pipeline 内の順序は `verify_assets → render → fidelity_guard → quality_gate → publish` で固定。
+   fidelity_guard は verdict が pass 以外 (warn も) なら exit 2 で止める。
+3. トークンを環境変数や CLI 引数に載せない。Keychain helper 経由のみ。
 4. 失敗時も `notion-log.json` は書き出す (silent-fail 禁止)。`notion-url.txt` は
    成功 URL 確定時のみ書く (失敗時の空ファイル残置は初回翻訳ゲートを恒久 False 化し
    retry デッドエンドになるため。再実行での自動回復性を優先)。
@@ -44,9 +46,9 @@ Notion API は冪等な page update を提供する一方、誤った状態で�
 破壊・差分逆流・rate-limit 違反を引き起こす。本 skill は以下 3 条件のいずれかに
 該当した場合、publish に進まず即停止する (再公開は update 専用: `page_id` 不変前提)。
 
-- `fidelity-guard verdict != pass` → exit 2 (canonical-page-snapshot 更新後に
-  構造粒度ガードが未通過なら view を上書きすると canonical との差分が逆流するため、
-  hard-fail で再ヒアリングを促す)
+- `fidelity-guard verdict != pass` → exit 2 (構造粒度ガードが未通過のまま view を
+  上書きすると canonical との差分が逆流するため hard-fail。pipeline が render の後に
+  実装済み。`fidelity-report.md` を読み、`/intake-revise` で section を埋めてから再実行する)
 - `intake.json.updated_at < notion-manifest.json.updated_at` → exit 2
   (manifest が intake より新しい状態は手動編集または前回 publish 中断の痕跡で、
   そのまま update すると古い canonical を Notion へ再書込みするため hard-fail)

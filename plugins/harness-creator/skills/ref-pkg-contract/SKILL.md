@@ -10,7 +10,7 @@ effect: none
 owner: team-platform
 since: 2026-05-23
 version: 0.2.0
-source: doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md
+source: installers/doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md
 source-tier: internal
 last-audited: 2026-05-23
 audit-trigger: quarterly
@@ -33,7 +33,7 @@ completeness_exempt:
 
 ## Key Rules
 
-1. **正本は 36章本体**: 本 skill は参照便宜のための圧縮表現。意味の正本は `doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md` §PKG-001〜017 一覧。ただし**機械処理上**は二層正本で、36章本文と `references/pkg-id-catalog.yaml` に齟齬が出た場合は R1-lookup-pkg (CONST_002) が catalog 値を機械可読正本として採用し `warn: catalog_doc_drift` を併記する（doc-only 更新で CI を止めないため）
+1. **正本は 36章本体**: 本 skill は参照便宜のための圧縮表現。意味の正本は `installers/doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md` §PKG-001〜017 一覧。ただし**機械処理上**は二層正本で、36章本文と `references/pkg-id-catalog.yaml` に齟齬が出た場合は R1-lookup-pkg (CONST_002) が catalog 値を機械可読正本として採用し `warn: catalog_doc_drift` を併記する（doc-only 更新で CI を止めないため）
 2. **改廃は 27章 §4.1 governance 経由**: 本 skill 単独で PKG ID 表を増減しない（自己制約）
 3. **eval-log パスは 27章 §3.1 規約**: `eval-log/<plugin>/pkg-<id>/<YYYY-MM-DD>-<run>.{json,log}`。本 skill で再定義しない
 4. **schema は外部ファイル**: `schemas/package-contract.schema.json` を一次。本 skill 本文には例示のみ
@@ -128,7 +128,7 @@ included の plugin は、MCP の利用者の画面に出す使い方を `guide`
 skill を指す例は、`skills/<skill>/SKILL.md` があり頭書きの `user-invocable` が false でない skill だけを指す
 （`scripts/validate-mcp-route.py` の MR-007。目録を作る `services/plugin-mcp` も同じ理由で止まる）。最後の例は skill を指さず、
 何ができるかを聞く頼み方にする。`guide` を書かなければ、目録は skill の説明から例を作る（目録の `guide.source` が `derived`）。
-目録の作り直しと照合は `run-skill-create` の Step 3.57・3.58 が受け持つ。
+目録の作り直しと照合は [配布手順](../../references/antigravity-packaging.md) に従う。
 
 included の plugin の、手元で動かす部品（`hooks/hooks.json` の hook・subagent・手元で動かす script）は
 `local_runtime` で配るかどうかを決める。書かなければ `{"mode": "pack"}` と同じ。runtime pack は、plugin の木全体
@@ -207,7 +207,7 @@ SKILL.md が plugin root の外を名指ししてよいのは、`package-contrac
 ## Gotchas
 
 1. **PKG ID 新設禁止**: 表に存在しない ID を本 skill で受理しない。governance を通すこと
-2. **PKG-013 は単独存在しない**: 必ず 013a/b/c/d の 4 sub-check に展開
+2. **PKG-013 は単独存在しない**: 013a/b/c/d の 4 sub-check に展開
 3. **`skill-only` での PKG-001/003/005-015 適用は no-op**: skip 扱いではなく適用対象外として `status: not_applicable` を返す
 4. **schema 直接編集禁止**: `schemas/package-contract.schema.json` の破壊的変更（required の追加・enum の削除・`pkg_checks` の pattern の変更）は P0_breaking で、33章 proposal 必須（36章 §更新ルール 3）。それ以外の変更も 27章 §4.1 を通し、governance-log に記録する
 5. **PKG-016/017 を実装着手するときは本 skill 表を先に governance 経由で更新**

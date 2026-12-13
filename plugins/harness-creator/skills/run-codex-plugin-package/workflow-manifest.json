@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "workflowId": "run-codex-plugin-package",
   "skill": "run-codex-plugin-package",
-  "description": "Claude pluginの実体からCodex manifestとrepository marketplaceを決定論的に同期し、単独配布可能性を検証する。",
+  "description": "Claude pluginの実体からCodex manifestとrepository marketplace (Claude Code・Codex・Grok向け) を決定論的に同期して単独配布可能性を検証し、同じ対象範囲でAntigravity向けの配布物を生成・検証する。",
   "artifact_delivery_contract": {"contract": "artifact-delivery-v1", "phase_activation": "all-legacy-phases-after-semantic_evaluator_started"},
   "goal_seek": {
     "engine": "inline",
@@ -35,16 +35,26 @@
         "preflight"
       ],
       "prompt": "./prompts/R1-package.md",
-      "validation": [
-        "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --plugin plugins/${plugin} --check"
-      ],
+      "commands_by_scope": {
+        "--plugin": [
+          "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --plugin plugins/${plugin} --check"
+        ],
+        "--all": [
+          "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --all --check"
+        ]
+      },
       "output_artifact": "eval-log/codex-plugin-package-drift.json",
+      "fatal_exit_codes": [
+        2,
+        3
+      ],
       "transition": {
         "gate": "read-only checkがdriftを機械可読に報告し、入力違反がない",
         "on_pass": "apply",
         "on_fail": "abort"
       },
-      "failure_action": "record_and_continue"
+      "failure_action": "record_and_continue",
+      "comment": "apply の前は sync-plugin-platforms.py --check で差分を確認する。parity audit は apply 後の verify で実行する。"
     },
     {
       "id": "apply",
@@ -55,6 +65,10 @@
       ],
       "prompt": "./prompts/R1-package.md",
       "output_artifact": "eval-log/codex-plugin-package-apply.json",
+      "fatal_exit_codes": [
+        2,
+        3
+      ],
       "transition": {
         "gate": "generatorが検証済み候補をatomic upsertし部分書きを残さない",
         "on_pass": "verify",
@@ -70,37 +84,81 @@
         "apply"
       ],
       "prompt": "./prompts/R1-package.md",
-      "validation": [
-        "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --plugin plugins/${plugin} --check",
-        "python3 ${PLUGIN_ROOT}/scripts/audit-capability-parity.py --repo-root . --plugin ${plugin}"
-      ],
+      "commands_by_scope": {
+        "--plugin": [
+          "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --plugin plugins/${plugin} --check",
+          "python3 ${PLUGIN_ROOT}/scripts/audit-capability-parity.py --repo-root . --plugin ${plugin}"
+        ],
+        "--all": [
+          "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --all --check",
+          "python3 ${PLUGIN_ROOT}/scripts/audit-capability-parity.py --repo-root . --all"
+        ]
+      },
       "output_artifact": "eval-log/codex-plugin-package-verify.json",
+      "fatal_exit_codes": [
+        2,
+        3
+      ],
       "transition": {
-        "gate": "platform check exit 0 and capability parity PASS and outside-root symlink count=0",
-        "on_pass": "handoff",
+        "gate": "platform check exit 0 and capability parity PASS and the plugin distributes no symlink (including ones pointing inside the plugin)",
+        "on_pass": "antigravity",
         "on_fail": "abort"
       },
       "failure_action": "abort"
+    },
+    {
+      "id": "antigravity",
+      "step": 4.5,
+      "title": "対象pluginのAntigravity向け配布物を生成・検証 (2段目)",
+      "dependsOn": [
+        "verify"
+      ],
+      "prompt": "./prompts/R1-package.md",
+      "resourceIds": [
+        "../../references/antigravity-packaging.md"
+      ],
+      "commands_by_scope": {
+        "--plugin": [
+          "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --plugin plugins/${plugin} --antigravity --apply",
+          "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --plugin plugins/${plugin} --antigravity --check"
+        ],
+        "--all": [
+          "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --all --antigravity --apply",
+          "python3 ${PLUGIN_ROOT}/scripts/sync-plugin-platforms.py --repo-root . --all --antigravity --check"
+        ]
+      },
+      "output_artifact": "eval-log/codex-plugin-package-antigravity.json",
+      "fatal_exit_codes": [
+        1,
+        2
+      ],
+      "transition": {
+        "gate": "checkがexit 0で対象ごとのantigravity.pathとnative_validation.statusを記録済み (not-runは厳格検証済みとしない)、またはexit 3を不足と一緒にAntigravityのblockedとして記録済み (--allなら全件)",
+        "on_pass": "handoff",
+        "on_fail": "abort"
+      },
+      "failure_action": "abort",
+      "comment": "1段目と同じ対象指定でコマンドを選ぶ。--allの正常時の結果はplugins[]に入る。--allのexit 3では最初の失敗pluginがerrorの先頭に出てplugins[]は返らない。exit 3の--applyは配布物を公開しない (--apply が通った後の --check だけの exit 3 では配布物が書かれたまま残る)。1段目の結果は有効なまま先へ進むので、exit 3はfatal_exit_codesに入れない。"
     },
     {
       "id": "handoff",
       "step": 5,
       "title": "検証済み生成物とinstall境界を引き渡す",
       "dependsOn": [
-        "verify"
+        "antigravity"
       ],
       "output_artifact": "eval-log/handoff-run-codex-plugin-package.json",
       "handoff_to": {
         "skill": "run-codex-plugin-install",
         "required_inputs": [
           "source",
-          "plugin",
-          "ref (Git source only)"
+          "--all / --plugin <name> / --bundle <name> のいずれかと対象製品 (local clone、4製品)",
+          "plugin 名と ref (マージ済み Git source、Codex単独)"
         ],
         "behavioral_verification": "downstream install skill owns live install and CLI receipt verification"
       },
       "transition": {
-        "gate": "検証証拠、install未実行境界、run-codex-plugin-installへのsource/plugin/ref入力契約が引渡しに明示",
+        "gate": "検証証拠とinstall未実行境界が引渡しに明示され、明示依頼がある導入はrun-codex-plugin-installへ渡す。local cloneは4製品を扱い、source・--all/--plugin/--bundleの対象指定・製品一覧を渡す。マージ済みGit refからはCodex単独で、Gitのsource・plugin名・refを渡す。対象ごとのantigravity.pathとnative_validation.status、またはblockedの不足も明示",
         "on_pass": "complete",
         "on_fail": "abort"
       },
@@ -113,15 +171,13 @@
       "check-drift",
       "apply",
       "verify",
+      "antigravity",
       "handoff"
     ],
     "platform_check_exit": 0,
     "capability_parity": "PASS",
-    "outside_root_symlinks": 0,
+    "plugin_symlinks": 0,
+    "antigravity": "--plugin または --all で check が exit 0 となり、各対象の antigravity.path と native_validation.status を記録済み (not-run は厳格検証済みとしない)。exit 3 の場合は blocked と不足を記録済み。",
     "user_global_mutations": 0
-  },
-  "fatal_exit_codes": [
-    2,
-    3
-  ]
+  }
 }

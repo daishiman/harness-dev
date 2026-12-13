@@ -145,7 +145,7 @@
   "additionalProperties": true,
   "required": [],
   "_notes": {
-    "source": "doc/ClaudeCodeスキルの設計書/16-official-skills-complete-reference.md §10",
+    "source": "installers/doc/ClaudeCodeスキルの設計書/16-official-skills-complete-reference.md §10",
     "retrieved": "2026-05-17",
     "draft": "Draft-07",
     "usage": "validate-frontmatter.py が将来このスキーマを参照できるよう scripts/ に配置。jsonschema ライブラリで: jsonschema.validate(fm_dict, schema)"

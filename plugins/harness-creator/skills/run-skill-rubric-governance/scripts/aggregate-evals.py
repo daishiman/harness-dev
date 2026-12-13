@@ -40,6 +40,9 @@ $CLAUDE_PROJECT_DIR/.claude/state/harness-creator/proposals/<date>-rubric-update
     main    ... hook の経路と --list-proposals
 
 副作用境界:
+    - 利用者の HARNESS_CREATOR_PROPOSALS_DIR を優先する。明示が無ければ、CLAUDE_PROJECT_DIR を
+      解決した結果が集計元の repo と一致するときだけ書く。不一致・未設定は stderr に一行出して終了する。
+      同じ repo の state に書けない場合はユーザーの state に退避する。
     - state の proposals/ ディレクトリへの書き込みと、OS の一時ディレクトリの lock ファイルだけ。
       git は触らない。
     - plugin のツリー (run-skill-rubric-governance/proposals/) には書かない。そこは手書きの
@@ -114,7 +117,7 @@ _FRICTION_MIN_EPISODES = 2
 _FRICTION_MIN_RECORDS = _FRICTION_MIN_EPISODES  # 旧名。数える単位は episode
 _FRICTION_RECENT_WINDOW = 6  # 苦戦密度の直近窓
 
-# 自動ドラフトの本文に必ず入る行。手書きの提案と分ける唯一の手がかりで、
+# 自動ドラフトが本文に挿入する行。手書きの提案と分ける唯一の手がかりで、
 # scripts/build-plugin-release.py の GENERATED_PROPOSAL_MARKER と同じ文字列にする。
 # 前回の観測として読むのも、この行があるドラフトだけにする。
 _GENERATED_MARKER = "aggregate-evals.py により自動生成された"
@@ -191,7 +194,7 @@ def _project_state_root() -> Path | None:
     """自動ドラフトの既定の置き場 (project の state)。$CLAUDE_PROJECT_DIR が無ければ None。"""
     project = os.environ.get("CLAUDE_PROJECT_DIR")
     if project:
-        return Path(project) / ".claude" / "state" / "harness-creator"
+        return Path(project).resolve() / ".claude" / "state" / "harness-creator"
     return None
 
 
@@ -216,7 +219,7 @@ def _inferred_project_state_roots() -> list[Path]:
 
 
 def _state_fallback_root() -> Path:
-    """project の state に書けないとき (CLAUDE_PROJECT_DIR 未設定・read-only) の退避先。
+    """集計元と同じ project の state に書けないときの退避先。
 
     優先順: $XDG_STATE_HOME → ~/.claude/state。
     """
@@ -1499,6 +1502,17 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(listing, ensure_ascii=False, indent=2))
         return 0
 
+    # 読む評価記録と自動の書込先を同じリポジトリに限定する。
+    if not os.environ.get("HARNESS_CREATOR_PROPOSALS_DIR"):
+        project = os.environ.get("CLAUDE_PROJECT_DIR")
+        try:
+            same_repo = bool(project) and Path(project).resolve() == _repo_root().resolve()
+        except (OSError, RuntimeError):
+            same_repo = False
+        if not same_repo:
+            print("[aggregate-evals] CLAUDE_PROJECT_DIR が集計元のリポジトリと一致しないため、書き込まずに終了", file=sys.stderr)
+            return 0
+
     # stdin は SessionEnd hook payload。本 script では使わないが drain しておく。
     try:
         sys.stdin.read()
@@ -1529,6 +1543,10 @@ def main(argv: list[str] | None = None) -> int:
     # 書込可能な最初の候補へ (_candidate_proposals_dirs の順)。全滅なら silent no-op exit 0。
     # 前回の観測の選択と書き込みは同じ lock の中で行う。
     directories = _candidate_proposals_dirs()
+    if not os.environ.get("HARNESS_CREATOR_PROPOSALS_DIR"):
+        primary = _proposals_dir()
+        if not primary.resolve().is_relative_to(_repo_root().resolve()):
+            directories = [directory for directory in directories if directory != primary]
     last_exc: OSError | None = None
     for out_dir in directories:
         if not _dir_is_writable(out_dir):

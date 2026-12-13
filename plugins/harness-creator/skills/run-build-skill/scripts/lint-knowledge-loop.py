@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: lint-knowledge-loop
-# purpose: knowledge-loop capability の KL-001..008 (curated seed と package 外 runtime state の分離を含む) を検査する lint。--self-test では schema↔定数の drift 検出と lint↔CI 配線のメタ検査も行う
+# purpose: knowledge-loop capability の KL-001..009 (curated seed と package 外 runtime state の分離を含む) を検査する lint。--self-test では schema↔定数の drift 検出と lint↔CI 配線のメタ検査も行う
 # inputs:
 #   - argv: skill_dir / --strict / --store-only / --self-test
 # outputs:
@@ -45,6 +45,7 @@ exit_code (Claude Code Hook 準拠):
   KL-008: contract_version: 1 の knowledge-loop は必須4キーと
           scripts/build-external-intelligence.py の正本同一性(SHA-256)を検査する。
           マーカーのない既存生成物は後方互換で移行対象として許容する。
+  KL-009: revision_learning: true の場合は scripts/record-revision.py の正本同一性 (SHA-256) を検査する。
 
 --self-test 内メタ検査:
   - schema↔定数 drift 検出: knowledge-loop.schema.json の KnowledgeEntry.required +
@@ -417,7 +418,7 @@ def check_kl007(knowledge_dir: Path, store_only: bool) -> list[dict]:
             "message": (
                 f"{decl_path.name}: consult_at が未宣言または空。"
                 "ストアの所在 = Loop 種別を一意に固定するため、Loop A は [\"runtime\"]、"
-                "Loop B は [\"build-time\"] を必ず宣言してください"
+                "Loop B は [\"build-time\"] を宣言してください"
             )
         })
         return findings
@@ -603,6 +604,33 @@ def check_kl008(skill_dir: Path, store_only: bool) -> list[dict]:
     return []
 
 
+def check_kl009(skill_dir: Path, store_only: bool) -> list[dict]:
+    """KL-009: 修正から学ぶ道具が正本と同じバイト列か検査する。"""
+    skill_path = skill_dir / "SKILL.md"
+    if store_only or not skill_path.is_file():
+        return []
+    text = skill_path.read_text(encoding="utf-8")
+    frontmatter, delimiter, _ = text[4:].partition("\n---\n")
+    if not text.startswith("---\n") or not delimiter:
+        return []
+    if _knowledge_loop_fields(frontmatter).get("revision_learning") != "true":
+        return []
+    target = skill_dir / "scripts/record-revision.py"
+    canonical = Path(_RESOURCE_DIR) / "record-revision.py"
+    if not target.is_file():
+        message = "scripts/record-revision.py が見つからない"
+    elif not canonical.is_file():
+        message = f"照合用の正本が見つからない: {canonical}"
+    else:
+        try:
+            if _sha256(target) == _sha256(canonical):
+                return []
+            message = "scripts/record-revision.py の SHA-256 が正本と一致しない"
+        except OSError as exc:
+            message = f"record-revision.py の SHA-256 照合に失敗: {exc}"
+    return [{"rule": "KL-009", "severity": "error", "message": message}]
+
+
 def run_lint(skill_dir: Path, strict: bool, store_only: bool = False) -> dict:
     """全ルールを実行してfindings辞書を返す。
 
@@ -611,8 +639,12 @@ def run_lint(skill_dir: Path, strict: bool, store_only: bool = False) -> dict:
       (例: harness-creator 自身の Loop B)。KL-003/KL-004 は SSOT 維持のため
       情報通知に格下げし error にしない。
     """
+    revision_findings = check_kl009(skill_dir, store_only)
     knowledge_dir = find_knowledge_dir(skill_dir)
 
+    if knowledge_dir is None and revision_findings:
+        return {"skill_dir": str(skill_dir), "status": "fail" if strict else "warn",
+                "error_count": len(revision_findings), "warn_count": 0, "findings": revision_findings}
     if knowledge_dir is None:
         # knowledge/ がない場合はスキップ
         return {
@@ -638,6 +670,7 @@ def run_lint(skill_dir: Path, strict: bool, store_only: bool = False) -> dict:
     findings.extend(check_kl005(skill_dir, knowledge_dir))
     findings.extend(check_kl007(knowledge_dir, store_only))
     findings.extend(check_kl008(skill_dir, store_only))
+    findings.extend(revision_findings)
 
     errors = [f for f in findings if f["severity"] == "error"]
     warnings = [f for f in findings if f["severity"] == "warn"]

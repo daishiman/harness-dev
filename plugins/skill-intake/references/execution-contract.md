@@ -6,8 +6,7 @@ type: reference
 
 # 実行環境契約 (Execution Contract)
 
-`plugins/skill-intake/scripts/*.py` は以下 4 経路で**同一コマンド・同一引数・同一終了コード**で動く。
-SubAgent から `python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/<name>.py ...` と書かれている箇所はすべてこの契約に従う。
+同梱スクリプトは `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/<name>.py" ...` の形で呼び出す。SubAgent も呼び出し元スキルの Runtime root contract に従って plugin root を解決する。
 
 ## 前提条件
 
@@ -15,7 +14,7 @@ SubAgent から `python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/<na
 |---|---|
 | Python 3 | macOS 標準 `/usr/bin/python3` (3.9 以上) で動作 |
 | OS | macOS (Keychain 経由のため; 他 OS は `keychain_get_secret.py` 差し替え必須) |
-| cwd | repo 配置ではリポジトリルート、単独 install では plugin root。スクリプトは `$CLAUDE_PLUGIN_ROOT` / 相対パス解決に対応する |
+| cwd | 成果物の相対パスは project root (`${CLAUDE_PROJECT_DIR:-$PWD}`) 基準。スクリプトは解決済みの plugin root から呼び出す |
 | 依存 | Python 3.9 以上 + `jsonschema` / `jinja2` |
 | トークン | macOS Keychain (service=`notion-api-key.<keychain-prefix>`, account=`<keychain-prefix>`) のみ。`.env` / 環境変数経由禁止 |
 
@@ -24,10 +23,14 @@ SubAgent から `python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/<na
 | 経路 | 起動方法 | コマンド例 |
 |---|---|---|
 | Claude Code (Bash ツール) | agent の `allowed-tools: Bash` から | `python3 "$CLAUDE_PLUGIN_ROOT/scripts/quality_gate.py" output/foo/intake.json` |
-| Claude Code (`!` プレフィックス) | ユーザーがチャット欄に `!` を付ける | `!python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/keychain_get_secret.py --check` |
-| Codex (自然文 / exec) | shell ツール / `codex exec "..."` | `codex exec "python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/verify_notion_schema.py"` |
+| Claude Code (`!` プレフィックス) | ユーザーがチャット欄に `!` を付ける | `!python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/keychain_get_secret.py" --check` |
+| Codex | shell ツール | `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify_notion_schema.py"` |
 | 手動 CLI | ターミナル直叩き (shebang あり) | `./plugins/skill-intake/scripts/cross_check.py intake.json intake.md` |
-| Bash hook (`PreToolUse`) | `plugin.json` で配線 | `pre-publish-secret-scrub.sh` が `output/` を走査 |
+| Bash hook (`PreToolUse`) | `hooks/hooks.json` で配線 | `hooks/pre-publish-secret-scrub.sh` が `output/` を走査 |
+
+## 質問ツールの読み替え
+
+Claude Code では `AskUserQuestion` で 1 問ずつ聞く。このツールが無い Codex・Antigravity・Grok では、同じ問いと選択肢を会話で 1 問ずつ提示する。Antigravity では `ask_question` も使える。回答を待ってから進む。利用者が答えられない無人実行では、回答や承認を補わず、未完了の項目を呼び出し元に返す。読み替えの根拠は harness-creator の `references/antigravity-runtime.md` の `AskUserQuestion` 行。
 
 ## 引数規約
 
@@ -62,7 +65,7 @@ orchestrator は exit≠0 を全て **次フェーズ中止**として扱う。4
 
 ## hook 連携
 
-`plugin.json` の `hooks.PreToolUse` (matcher=Bash) で `pre-publish-secret-scrub.sh` が自動配線される。
+`hooks/hooks.json` の `hooks.PreToolUse` (matcher=Bash) で `hooks/pre-publish-secret-scrub.sh` が配線される。
 これにより `output/` 以下に `ntn_*` / `secret_*` / `Bearer ...` パターンを含むファイルがあると Notion 公開 Bash 実行直前に exit 2 でブロックされる。
 
 ## 互換性メモ

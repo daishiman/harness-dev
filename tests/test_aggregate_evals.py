@@ -440,6 +440,7 @@ def _state_env(monkeypatch, tmp_path, *, project=True):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
     if project:
         monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path / "proj"))
+        monkeypatch.setattr(MOD, "_repo_root", lambda: tmp_path / "proj")
     else:
         monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
     project_dir = tmp_path / "proj" / ".claude" / "state" / "harness-creator" / "proposals"
@@ -497,6 +498,30 @@ def test_main_writes_to_project_state_not_plugin_tree(monkeypatch, tmp_path, cap
     assert not user_dir.exists()
     assert sorted(p.name for p in legacy.glob("*")) == before, "plugin のツリーに書いた"
     assert str(written[0]) in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("project", ["other", None])
+def test_hook_does_not_read_or_write_for_another_project(monkeypatch, tmp_path, capsys, project):
+    project_dir, user_dir = _state_env(monkeypatch, tmp_path)
+    if project is None:
+        monkeypatch.delenv("CLAUDE_PROJECT_DIR")
+    else:
+        monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path / project))
+    monkeypatch.setattr(MOD, "_load_evals", lambda: pytest.fail("別プロジェクトから集計を開始した"))
+    assert MOD.main([]) == 0
+    assert not tmp_path.joinpath("other").exists()
+    assert not project_dir.exists() and not user_dir.exists()
+    assert "一致しない" in capsys.readouterr().err
+
+
+def test_hook_honors_explicit_proposal_directory_for_another_project(monkeypatch, tmp_path):
+    project_dir, user_dir = _anomalous_main_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path / "other"))
+    explicit = tmp_path / "explicit"
+    monkeypatch.setenv("HARNESS_CREATOR_PROPOSALS_DIR", str(explicit))
+    assert MOD.main([]) == 0
+    assert len(list(explicit.glob("*-rubric-update.md"))) == 1
+    assert not project_dir.exists() and not user_dir.exists()
 
 
 def test_list_proposals_reads_both_places(monkeypatch, tmp_path, capsys):
@@ -677,6 +702,7 @@ def test_project_dir_env_disables_inference(monkeypatch, tmp_path):
 
 
 def test_main_writes_to_primary_when_writable(monkeypatch, tmp_path, capsys):
+    _state_env(monkeypatch, tmp_path)
     eval_log = tmp_path / "eval-log"
     _anomalous_score_jsonl(eval_log)
     monkeypatch.setattr(MOD, "_eval_log_dir", lambda: eval_log)
@@ -691,6 +717,7 @@ def test_main_writes_to_primary_when_writable(monkeypatch, tmp_path, capsys):
 
 
 def test_main_falls_back_when_primary_unwritable(monkeypatch, tmp_path, capsys):
+    _state_env(monkeypatch, tmp_path)
     eval_log = tmp_path / "eval-log"
     _anomalous_score_jsonl(eval_log)
     monkeypatch.setattr(MOD, "_eval_log_dir", lambda: eval_log)
@@ -706,6 +733,7 @@ def test_main_falls_back_when_primary_unwritable(monkeypatch, tmp_path, capsys):
 
 
 def test_main_noop_exit0_when_no_writable_sink(monkeypatch, tmp_path, capsys):
+    _state_env(monkeypatch, tmp_path)
     eval_log = tmp_path / "eval-log"
     _anomalous_score_jsonl(eval_log)
     monkeypatch.setattr(MOD, "_eval_log_dir", lambda: eval_log)
@@ -1209,6 +1237,7 @@ def test_project_without_history_does_not_read_the_shared_fallback(monkeypatch, 
 
 
 def test_fallback_sink_borrows_the_history_of_a_preferred_sink(monkeypatch, tmp_path, capsys):
+    _state_env(monkeypatch, tmp_path)
     """第一の書込先に書けないときは退避先に書き、前回の観測は第一の書込先の履歴を借りる。"""
     eval_log = tmp_path / "eval-log"
     _anomalous_score_jsonl(eval_log)

@@ -5,7 +5,7 @@ tools: Read, Write, AskUserQuestion
 model: sonnet
 owner_skill: run-prompt-elicit
 responsibility_id: R1
-isolation: fork
+context_isolation: fork
 since: 2026-05-22
 last-audited: 2026-05-22
 ---

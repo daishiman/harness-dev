@@ -3,6 +3,51 @@
 本 plugin の変更履歴。plugin 化を機に v1.0.0 から新規開始する。
 移植元スキル（vault 内 `x-longpost-creator`）の履歴はこのファイルへ混ぜない。1.3.x までは移植元 3.14.0 から作った版である。1.4.0 で取り込んだ 3.31.0 までの変更履歴と使用記録は `references/vault-history/`（`changelog.md`・`LOGS.md`）に元の中身のまま写してある（読むだけ）。
 
+## [Unreleased]
+
+## 1.4.9 — 2026-12-13
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- フィードバックのゴールシークで固定目標の hash を算出し、診断へ進む前に古い preview を閉じる手順と schema の参照先を揃えた。
+
+## 1.4.8 — 2026-12-13
+
+- 同梱のフィードバック受付で relation を確認し、ゴールシークの記録先と schema 参照を整えた。
+
+## 1.4.7 — 2026-12-13
+
+- 同梱のゴールシーク文書から周回状態 schema の正本を引けるようにした。
+
+## 1.4.6 — 2026-12-13
+
+- 同梱の改善手順に、ハンドオフ生成器はローカルの findings だけを受け取る境界を反映した。
+
+## 1.4.5 — 2026-12-12
+
+### Changed
+
+- harness-creator と共通のフィードバックスキルと、単独導入向けの同梱資産を同期した。
+
+## 1.4.4 — 2026-12-12
+
+- harness-creator の入口統合に伴い、同梱のフィードバックと較正資料の参照を更新した。
+
+## 1.4.3 — 2026-12-12
+
+### Changed (2026-12-12 重複と過剰な仕組みの見直し・4 製品の読み替え)
+
+- **plugin root の探し方**: `scripts/extract-plugin-root.py` と run-skill-feedback の写しを harness-creator の正本 0.3.0 に合わせた。`.antigravity-plugin/plugin.json` だけを持つ Antigravity の配布物も plugin root と認める。 run-skill-feedback の `notion_config.py` も 3 製品の `plugin.json` から plugin の名前を読み、Claude Code 以外だけを入れた環境でも設定の置き場を plugin root に決める。
+- **4 製品の読み替え**: SKILL.md の plugin root の行を、Claude Code 以外 (Codex・Antigravity・Grok) では 3 製品の manifest のどれかを持つ祖先を探す形にした。読み替えの中身は harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` に置き、ここでは 1 行で指す。
+- **README**: Claude Code・Antigravity・Grok への clone からの入れ方は repo の README「Part 1: 導入」を指すようにし、plugin root の説明を 4 製品に広げた。
+
+## 1.4.2 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 1.4.3 までの変更は 1.4.3 の節にまとめて書いた。
+
+## 1.4.1 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 1.4.3 までの変更は 1.4.3 の節にまとめて書いた。
+
 ## 1.4.0 — 2026-11-29
 
 移植元（ボルト版）`x-longpost-creator` 3.31.0 の中身を取り込み、こちらを正本にした版である。ボルト版は本番で1回通るまで残し、その後は本 plugin だけを直す。1.3.x までの本 plugin は移植元 3.14.0 から作ったもので、その後に移植元で増えた「書く前に読むもの」（本人の指示・手直しの台帳・直近の書き方・届け方の学び）と、段を束ねるスクリプトが入っていなかった。二つを並べて使うと同じ規則が二か所で別々に変わるので、こちらへ寄せた。

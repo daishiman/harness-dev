@@ -8,7 +8,7 @@ apply mode が Edit してよいのは、`target_path` が次の glob の**い�
 
 | kind | glob | 例 |
 |---|---|---|
-| rubric | `plugins/harness-creator/**/rubric.json` | `plugins/harness-creator/skills/assign-skill-design-evaluator/references/rubric.json` |
+| rubric | `plugins/harness-creator/**/rubric.json` | `plugins/harness-creator/skills/run-build-skill/references/rubric.json` |
 | template | `plugins/harness-creator/**/templates/**` | `plugins/harness-creator/skills/run-build-skill/templates/...` |
 | schema | `plugins/harness-creator/**/*.schema.json` | `plugins/harness-creator/skills/run-build-skill/schemas/skill-build-trace.schema.json` |
 
@@ -61,14 +61,14 @@ def in_allowlist(path: str) -> bool:
 | G4 | **pre-image 一致** | 各 proposal の適用直前に実ファイル sha256 を再計算し `proposals[].pre_image_sha256` と一致 (`pre_image_sha256=null` は新規作成提案=対象ファイル不在が正) | 変更 0 件・「hash drift」で停止 |
 | G5 | **独立 verifier の同意 (対象束縛つき)** | C03 `triage-verdict.json` の `agree==true` **かつ** `diff_sha256 == triage-report.diff_sha256` | 変更 0 件・「不同意」/「別 diff への agree 流用」で停止 |
 
-**G1-G5 の機械検証 (適用直前に必ず実行)**:
+**G1-G5 の機械検証 (Edit の直前に実行する)**:
 
 ```bash
-python3 $CLAUDE_PLUGIN_ROOT/scripts/check-triage-complete.py --mode pre-apply \
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-triage-complete.py" --mode pre-apply \
   --issue <N> --sync-proposal <sync-proposal.json> \
   --sync-audit-verdict <sync-audit-verdict.json> \
   --triage-report <triage-report.json> --triage-verdict <triage-verdict.json> \
-  --target-root .
+  --target-root "${CLAUDE_PROJECT_DIR:-$PWD}"
 ```
 
 exit 0 = apply 可 / exit 1 = G1-G5 のいずれか不成立で**変更 0 件のまま停止** (`reasons[]` に理由) / exit 2 = artifact malformed・引数不足。`--triage-report` / `--triage-verdict` は G5 の機械検証に使うため pre-apply でも必須 (省略すると exit 2 で apply へ進めない)。close ゲート (`--mode close` 既定) は適用**後**の post-image を突合するため pre-image drift を構造上検出できない (適用後の実ファイルは post-image になっている)。G4 を LLM の shasum 手順だけに委ねると見落とし時に drift したまま適用されるため、**この script の exit 0 を得てから Edit する**。

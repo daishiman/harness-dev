@@ -89,9 +89,10 @@ diagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だ�
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` (旧名 `Task`。本文と allowed-tools の `Task` も同じ道具) に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 > **役割**: プレゼンスライド／読み物レポートの**新規生成**を単一 skill で駆動する主オーケストレータ。意匠／技術コアは単一 SSOT で共有し、最初のhandoffは実HTMLの生成・最小guard・提示で完了する。15 agent / 30種思考法 / 最大3周は利用者選択後のみ。plugin root = `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}`。
 
@@ -99,8 +100,9 @@ diagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だ�
 
 `output_mode` と読者価値ブリーフを依頼から最尤推定し、構成設計→生成まで進む。実HTMLにparse/open・secret・不可逆・破損の最小guardを掛け、パスと開き方を提示する。その後に現状で試すか診断するかを聞き、診断時だけ mode-aware semantic評価を行い、改善の深さは所見の提示後に1回だけ聞く。
 
+- **禁止**: 素材にない数字・実績の創作、利用者が R5 で diagnose を選ぶ前の評価・改善 agent の起動、既存成果物の修正 (`run-slide-report-modify` の担当)。
 - **入力**: 構想 (自然文) + `output_mode` + 読者価値ブリーフ。report 時は `reportType`／読者／長さ／ビジュアル方針。任意 `--out-dir <path>`。
-- **出力**: **生成レポート** (`schemas/generation-report.schema.json` 準拠)。`output_mode` ／ `route` (生成経路。R3 の経路名) ／ `artifacts` (生成物パス: slide=`index.html`(+`styles.css`/`scripts.js`) ／ report=`report.html`) ／ `open_instructions` (開き方) ／ `assumptions[]` (R2 の WARN と各 worker の仮定一覧を主 skill が集めたもの。各要素は `item` 項目・`value` 置いた値・`basis` 根拠・`source_worker` 返した worker。無ければ空配列) ／ `user_choice` (R5 の `choice` と、diagnose のときの `depth`)。diagnose のときだけ、生成後評価スコア (`artifacts` の `evaluation-report`) と未達指摘一覧 (`findings[]`) を加える。
+- **出力**: **生成レポート** (`schemas/generation-report.schema.json` 準拠)。`output_mode` ／ `route` (生成経路。R3 の経路名) ／ `artifacts` (生成物パス: slide=`index.html`(+`styles.css`/`scripts.js`) ／ report=`report.html`) ／ `open_instructions` (開き方) ／ `assumptions[]` (R2 の WARN と各 worker の仮定一覧を主 skill が集めたもの。各要素は `item` 項目・`value` 置いた値・`basis` 根拠・`source_worker` 返した worker。無ければ空配列) ／ `status` (最小guard と、diagnose のときは評価を合わせた PASS/WARN/FAIL) ／ `checks[]` (走らせた決定論チェックごとの `id`・`status`・`command`。SKIP には `reason`) ／ `findings[]` (未達指摘。accept-as-is のときは R2 の WARN と最小guard の指摘だけで、無ければ空配列) ／ `user_choice` (R5 の `choice` と、diagnose のときの `depth`)。diagnose のときは生成後評価スコア (`artifacts` の `evaluation-report`) を加え、`findings[]` に評価の未達指摘を足す。
 - **初回handoff完了条件**: mode/briefを推定し、実HTMLを生成、class別最小guard PASS、実成果物のpath/試し方を提示。`accept-as-is` はevaluator 0 / improver 0で完了。semantic PASSやgovernanceはhandoff前提ではない。
 
 ## output_mode 分岐契約 (意匠は共有・意図のみ分岐)
@@ -117,11 +119,11 @@ diagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だ�
 
 ## ワークフロー (R1 → R2 → R3 生成/guard → R4 提示 → R5 選択 → R6 optional review)
 
-参照 agent は **name で Task 起動**する (ファイル依存なし)。各 agent は独立 context (isolation) で自身の 7 層本文に従う。
+参照 agent は **name で起動**する (製品ごとの読み替えは Runtime root contract の「worker の起動」)。各 agent は自身の `context_isolation` (hearing-facilitator だけ `inherit`、ほかは `fork`) に従って起動し、自身の 7 層本文に従う。
 
 ### R1: ヒアリングと mode 確定
 
-`Task` で **hearing-facilitator** を起動 (`isolation: inherit`・会話履歴を保持して mode 推定)。成果物前の追加質問はせず、不足は最尤仮定としてhandoffに明記する。
+`Task` で **hearing-facilitator** を起動 (`context_isolation: inherit`・会話履歴を保持して mode 推定)。成果物前の追加質問はせず、不足は最尤仮定としてhandoffに明記する。
 
 - `output_mode` = slide ／ report。読者価値ブリーフ = 対象範囲・共有課題/願望・読後/視聴後の変化・専門の橋・深さの証拠・正式タイトル制約。
 - report 時: `reportType` (4 enum)／読者／長さ／ビジュアル方針。
@@ -175,6 +177,7 @@ R6 の起動順の正本はこの節だけに置く。prompts と references は
   - slide のレイアウト崩れ → `layout-optimizer`。崩れの所見があるときだけ起動する。
   - それ以外の slide → R3 の生成担当。LLM 経路は `html-generator`、決定論経路は structure.json を直して `slide-renderer` で再生成する。
   - report → `report-composer`。
+  - 全面画像デッキ (CONST_006) と、visual-strategist が `codex-image` を選んだビジュアルの画像の所見 → `ai-image-diagram-producer` (画像を作り直して差し替える)。画像を差し替えた面は、同じ周の中で生成担当が組み直す。
   - 生成担当を先に、`layout-optimizer` を最後に起動する (再生成した面に対して寸法を合わせるため)。
   - `layout-optimizer` が HTML を直す必要がある所見 (`<br>` の改行位置など) を返したとき、または custom.css を新しく置いたときは、主 skill が同じ周の中で生成担当をもう 1 回だけ起動する。この追加起動は周回数に数えない。
   - 宛先が R2 の構成担当 (`structure-designer` / `report-structure-designer` / `visual-strategist` / `hearing-facilitator`) の所見は、R6 では直さず未達指摘一覧に載せる (R6 は生成物を直す周回で、構成の作り直しを含まない)。
@@ -281,7 +284,7 @@ python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-sli
 - **codex は画像生成器ではない**: `ai-image-diagram-producer` 起動時は着手前に実 text-to-image backend を確認する。`meta.source` は実体名 `codex-image2` を記録し plain `codex` は不可。
 - **全面画像デッキは自己完結 HTML**: CSS/JS を `<style>`/`<script>` にインライン化 (`build-deck-html.js`)。別ファイル版は環境で消失しページ送り不可事故になりうる。
 - **完成判定は実体で**: `echo`／サイズ／"PASS" 文字列で完成判断しない。ファイルは Read、画像は PNG/WebP 署名で検証し、出荷前にスクショ目視を推奨する。
-- **agent は name 参照**: worker agent はファイルパス依存でなく Task の name 起動。存在は plugin の他 component が保証する。
+- **agent は name 参照**: worker agent は name で起動する。各製品の起動口と、Codex で `.codex/agents/` が無い環境の読み替えは Runtime root contract の「worker の起動」の行に従う。
 - **slideType の受理と描画は別物 (被覆の caveat)**: schema の enum に載っている＝その型専用の絵が出る、ではない。集約 (9 型が `buildSnake` 1 本へ)・fallback 標識 (D3 は未知 component だけが型別描画に入らず fallback へ落ちる。§10 の D3実装 8 型は型別 case を持つ)・検査の空振り (D3 出力で `validate-svg-diagram.py` が `coverage=none` を返す — この PASS は「検査して合格した」ではない) の 3 つが起きる。**型を選ぶ前に `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/references/diagram-type-crosswalk.md` §10「受理される型と、その型専用の絵が出る型は別」の表で描画実体を確認する** (型名の列挙はそちらが正本。ここへ写すと片方だけ更新されて食い違う)。
 - **手書き経路の slide 面はひな形へ嵌める (その場で組まない)**: `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/assets/slide-templates/` の `layout-<役割>` から選ぶ(**役割名であって通し番号ではない** — 同じひな形を 1 deck で何枚使ってもよい)。ひな形 HTML と `slide-skeleton.css` / `.js` は**生成物**ゆえ手編集せず、`frame-contract.json` か生成器へ入れて再生成し `python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-slide-skeleton.py"` で fail-closed 検査する。引き方・寸法と色・成果物への届け方の逐語の正本は `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/assets/slide-templates/README.md` (ここへ写さない)。
 - **ひな形の封じ手は「ひな形経路の保証」であって deck 全体の保証ではない**: 空白過多・chrome ズレ・戻るページ・PDF ズレの 4 症状への封じ手は、**ひな形をコピーして書いた面にだけ**効く (症状表と再発点の逐語の正本は `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/assets/slide-templates/README.md`)。決定論経路の `render-slide.cjs` は `frame-contract.json` を読まず独自体系で描くため、同症状は `verify-slides.js` / `validate-print.js` / `evaluate-deck.js` 側で見る。
@@ -323,6 +326,6 @@ python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-sli
 
 **plugin 共有 scripts**
 - `../../scripts/setup-playwright.py` / `validate-output-mode.py` — plugin-local Chromium復元・検査 + 送信前 mode/reportType 値域検証 (fail-closed exit 2) / 環境 preflight。
-- `../../vendor/scripts/` — 決定論レンダラ・validator 群 19 本 (`render-slide.cjs`/`render-report.js`/`mermaid-render.js`/`validate-structure.js`/`validate-d3.js`/`phase-gate.js`/`verify-slides.js`/`verify-report-runtime.js`/`evaluate-deck.js`/`validate-print.js`/`precheck-layout.js`/`layout-calculator.js`/`check-consistency.js`/`build-single-html.js`/`build-image-prompts.js`/`generate-images-codex.js`/`build-deck-html.js`/`validate-ai-image-assets.js`/`workflow-manager.js`。byte 携行・書換禁止)。**この列挙は manifest の vendor script 全件と一致させる** — 携行制約を宣言する節が取りこぼすと「携行対象でない」と読み違えられる。
+- `../../vendor/scripts/` — 決定論レンダラ・validator 群 20 本 (`render-slide.cjs`/`render-report.js`/`mermaid-render.js`/`validate-structure.js`/`validate-d3.js`/`phase-gate.js`/`verify-slides.js`/`verify-report-runtime.js`/`evaluate-deck.js`/`validate-print.js`/`precheck-layout.js`/`layout-calculator.js`/`check-consistency.js`/`build-single-html.js`/`build-image-prompts.js`/`generate-images-codex.js`/`build-deck-html.js`/`validate-ai-image-assets.js`/`workflow-manager.js`/`sync-checker.js` (structure.md と index.html の同期を見る。R6 の修正履歴の書き方もこれに合わせる)。byte 携行・書換禁止)。**この列挙は manifest の vendor script 全件と一致させる** — 携行制約を宣言する節が取りこぼすと「携行対象でない」と読み違えられる。
 - `../../scripts/validate-information-priority.py` — 構成着手前の情報優先度宣言ゲート (順位が装飾・強弱に先行しているかの機械検査。0=OK/1=違反/2=usage)。system-spec-harness の正本を byte 一致で同梱した複製で、SRG 単独 install でも動く。原理の正本は system-spec-harness plugin の `plugins/system-spec-harness/skills/ref-system-design-knowledge/references/information-design.md` (出典表記であり、本 plugin には同梱しない)。
 - plugin-root references (本文が参照): `../../references/full-image-deck-method.md` / `post-generation-evaluation.md` / `report-types.md` ほか意匠・生成規範の共有正本。

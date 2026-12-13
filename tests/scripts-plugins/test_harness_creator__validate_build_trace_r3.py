@@ -1351,7 +1351,7 @@ def test_responsibility_schema_patterns_accept_same_id_grammar():
     schema_paths = [
         ROOT / "plugins/harness-creator/skills/run-build-skill/schemas/responsibility-slot.schema.json",
         ROOT / "plugins/harness-creator/skills/run-build-skill/schemas/skill-build-trace.schema.json",
-        ROOT / "plugins/harness-creator/skills/run-skill-create/schemas/skill-brief.schema.json",
+        ROOT / "plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json",
     ]
     patterns = []
     slot = json.loads(schema_paths[0].read_text(encoding="utf-8"))

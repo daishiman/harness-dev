@@ -27,9 +27,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "plugins" / "harness-creator" / "skills" / "run-skill-live-trial" / "scripts"
+SCRIPTS = ROOT / "plugins" / "harness-creator" / "skills" / "run-build-skill" / "scripts"
 SCHEMA = (
-    ROOT / "plugins" / "harness-creator" / "skills" / "run-skill-live-trial"
+    ROOT / "plugins" / "harness-creator" / "skills" / "run-build-skill"
     / "schemas" / "live-trial-verdict.schema.json"
 )
 

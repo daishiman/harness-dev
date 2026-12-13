@@ -66,7 +66,7 @@ def _is_target(path: Path) -> bool:
 def _extract_frontmatter(text: str) -> dict | None:
     # YAML frontmatter (--- ... ---) を抽出する。nested list/object は
     # responsibility_refs / responsibilities / goal_seek / feedback_contract で標準利用
-    # されるため、PyYAML 利用可能時は必ず完全 parse する。
+    # されるため、PyYAML を利用できるときは完全に解析する。
     m = re.match(r"^---\s*\n(.*?)\n---\s*\n", text, re.DOTALL)
     if not m:
         return None

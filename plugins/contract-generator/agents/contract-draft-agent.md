@@ -4,7 +4,7 @@ description: 業務委託契約書の下書きを作成したいとき、管理�
 kind: agent
 tools: Read, Bash
 model: sonnet
-isolation: fork
+context_isolation: fork
 phase: draft
 version: 0.2.0
 owner: harness maintainers

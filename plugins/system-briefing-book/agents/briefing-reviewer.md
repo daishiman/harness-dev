@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Glob, Grep, Bash(node *)
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: assign-briefing-evaluator
 responsibility_id: R1-assign

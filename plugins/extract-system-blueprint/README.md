@@ -26,15 +26,14 @@
 
 ### install
 
-marketplace 配布 plugin (`distributable: true`)。導入経路は 3 つ。
+公開目録 `skills` に載っている。Claude Code では次の 2 行で入る。
 
-| 経路 | 手順 |
-|---|---|
-| marketplace | プラグインマーケットプレイスから `extract-system-blueprint` を追加する |
-| CLI | `claude plugin` で marketplace 追加後に本 plugin を install する |
-| Desktop | Desktop アプリのプラグイン設定から `extract-system-blueprint` を有効化する |
+```
+/plugin marketplace add daishiman/harness-dev
+/plugin install extract-system-blueprint@skills
+```
 
-> **現行ステータス**: 配布登録は manual-user-gated で、現在 marketplace/bundles **未登録** (登録は [`ROADMAP.md`](ROADMAP.md) 短期のユーザー承認後作業)。登録完了まで上記 3 経路は使えず、**ローカル導入 (リポジトリ clone + `.claude` symlink)** が現行経路。
+Codex・Antigravity・Grok への入れ方と、clone からの導入・更新・削除は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にある。
 
 install 後の起動名は通常 `/extract-system-blueprint:extract-blueprint` (ローカル開発時は `/extract-blueprint`)。
 

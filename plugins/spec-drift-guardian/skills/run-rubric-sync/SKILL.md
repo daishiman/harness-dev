@@ -90,18 +90,19 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code 以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ最も近い祖先を探し、manifest の `name` が `spec-drift-guardian` であることを確かめて `PLUGIN_ROOT` とする。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
-> **役割**: C01 トリアージで**影響あり**と判定された spec-drift issue に対し、harness-creator 側 rubric/schema/template への**同期を二段階**で行う独立起動 skill (C02)。**propose mode は read-only** で最小 Edit 差分・allowlist・expected pre-image hash を組み立て、**apply mode は apply-gate 条件 (G1-G5) を全充足したときだけ** allowlist 対象へ Edit を適用する。commit / PR / issue close は行わない。plugin root = `$CLAUDE_PLUGIN_ROOT`、artifact は `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/` 起点 (repo-root ハードコード禁止)。
+> **役割**: C01 トリアージで**影響あり**と判定された spec-drift issue に対し、harness-creator 側 rubric/schema/template への**同期を二段階**で行う独立起動 skill (C02)。**propose mode は read-only** で最小 Edit 差分・allowlist・expected pre-image hash を組み立て、**apply mode は apply-gate 条件 (G1-G5) を全充足したときだけ** allowlist 対象へ Edit を適用する。commit / PR / issue close は行わない。plugin root は「Runtime root contract」で解き、artifact は `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/` 起点 (repo-root ハードコード禁止)。
 
 ## Purpose & Output Contract
 
 Issue #17 step3 は「提案作成」ではなく rubric/schema/template の**実更新**を要求する。proposal-only で close 可能になる穴を塞ぐため、**独立監査 (C04) と明示承認を保った二段階実行**で実反映までを半自動化する。
 
 - **入力**: `--issue N`、`--mode propose|apply`。C01 の `triage-report.json` (影響判定) と C03 の `triage-verdict.json` (独立再導出) を read-only 参照。apply では加えて C04 `sync-audit-verdict.json`。
-- **出力**: `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-proposal.json` を `schemas/sync-proposal.schema.json` 準拠で emit。1 issue は複数の rubric/schema/template×軸へ影響しうるため、**`proposals[]` を正本とするコンテナ形**とする。`issue`/`proposal_sha256`/`status`/`approval` は **issue 単位のゲート**、`proposals[]` の各要素 (target_path/axis/before/after/proposed_diff/pre_image_sha256/post_image_sha256/validator_results) は **proposal 単位の適用証跡**。`proposals` は minItems 1。
+- **出力**: `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json` を `schemas/sync-proposal.schema.json` 準拠で emit。1 issue は複数の rubric/schema/template×軸へ影響しうるため、**`proposals[]` を正本とするコンテナ形**とする。`issue`/`proposal_sha256`/`status`/`approval` は **issue 単位のゲート**、`proposals[]` の各要素 (target_path/axis/before/after/proposed_diff/pre_image_sha256/post_image_sha256/validator_results) は **proposal 単位の適用証跡**。`proposals` は minItems 1。
   - propose: `status=proposed` / 各 `proposals[].post_image_sha256=null` / 各 `proposals[].validator_results=[]` / `approval.granted=false`。
   - apply: `status=applied_verified` / 全 `proposals[].post_image_sha256` 非 null / 全 `proposals[].validator_results` 1 件以上かつ全 passed。
 - **完了条件**:
@@ -120,7 +121,7 @@ Issue #17 step3 は「提案作成」ではなく rubric/schema/template の**�
 apply mode は次の**5 条件 (G1-G5) を全て**満たすときに限り Edit を適用する。1 つでも欠けたら**変更 0 件で fail-closed** し、理由を提示する。判定は目視でなく `check-triage-complete.py --mode pre-apply` の exit code で行う:
 
 1. **監査 PASS**: C04 `sync-audit-verdict.json` の `verdict=PASS` かつ `proposal_sha256` が sync-proposal と一致 (別提案の監査を弾く)。
-2. **ユーザー明示承認**: `approval.granted=true` で `by`/`evidence` が埋まっている (発話等の証跡)。承認は AskUserQuestion で取得し、proposer≠approver を保つ。
+2. **ユーザー明示承認**: 承認の取得と `approval` への記録は `prompts/R3-apply.md` の G2 に従い、proposer≠approver を保つ。
 3. **allowlist 内**: `target_path` が `plugins/harness-creator/**/rubric.json`・`plugins/harness-creator/**/templates/**`・`plugins/harness-creator/**/*.schema.json` のいずれかに一致。
 4. **pre-image hash 一致**: 適用直前に実ファイルの sha256 を再計算し、proposal の `pre_image_sha256` と一致 (提案後の drift を検出)。`null` は新規作成提案=対象ファイル不在が一致条件。
 5. **独立 verifier の同意 (対象束縛つき)**: C03 `triage-verdict.json` の `agree==true` かつ `diff_sha256` が C01 `triage-report.diff_sha256` と一致 (agree は特定 diff への同意なので、C01 再実行後に C03 未再実行の旧 verdict を流用させない)。
@@ -155,6 +156,8 @@ allowlist glob 照合・pre/post hash 突合・schema 検証は `references/appl
 - **対象外パス・hash drift・監査不一致・未承認は変更 0 件で fail-closed**。
 - **commit / PR / issue close は本 skill の責務外**。close ゲートは C10 (check-triage-complete.py) と C07 hook が担う。
 - 独立監査は C04 (rubric-sync-auditor)、独立再導出は C03 (spec-impact-verifier) の責務。本 skill はそれらの artifact を消費するだけで、監査主体を兼務しない。
+- C03・C04 の起動順は `commands/rubric-sync.md` の Step2・Step4 に従う。`/rubric-sync` (Antigravity では生成された入口 skill) を経ずに起動したときは、提案・適用前に C03 の verdict を `triage-report.diff_sha256` と、提案確定後に C04 の verdict を `sync-proposal.proposal_sha256` と照合する。対象 issue の verdict が無いか digest が一致しない場合は、本体が対応する独立した子エージェントを起動して verdict の出力を待つ。対象が一致する verdict の不同意・FAIL は差し戻す。
+- 子エージェントへの指示には、解決済みの `PLUGIN_ROOT` の絶対パス、対象 issue 番号、親が解決した `${CLAUDE_PROJECT_DIR:-$PWD}` の値を添え、C03 には突合前の独立再導出に使う C11 の完全 diff も渡す。
 
 ## Gotchas
 
@@ -163,7 +166,7 @@ allowlist glob 照合・pre/post hash 突合・schema 検証は `references/appl
 - **proposal_sha256 の安定性**: digest は container の `issue` と全 `proposals[]` の不変核 (target_path/axis/before/after/proposed_diff/pre_image_sha256) 上で計算し (target_path 昇順連結)、apply 時に付く post/validator/approval で値が動かない。C04 の proposal_sha256 と一致必須。
 - **hash drift は fail-closed**: 提案時と適用時でファイルが変わっていたら (pre-image 不一致) 適用しない。再 propose を促す。
 - **status は 2 値のみ**: `proposed` / `applied_verified`。proposal-only (proposed のまま) では C10/C07 が close を拒否する。
-- **配置非依存**: script は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/`、artifact は `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/` 起点。repo-root 直書き禁止。
+- **配置非依存**: script は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/`、artifact は `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/` 起点。repo-root 直書き禁止。
 - **agent は消費のみ**: C03/C04 の verdict artifact を Read するだけで、本 skill から監査を自作しない (proposer≠approver)。
 
 ## 配置先
@@ -171,7 +174,7 @@ allowlist glob 照合・pre/post hash 突合・schema 検証は `references/appl
 | 用途 | 出力先 |
 |---|---|
 | 本 skill 資産 | `plugins/spec-drift-guardian/skills/run-rubric-sync/` |
-| sync-proposal | `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-proposal.json` |
+| sync-proposal | `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json` |
 | 消費 artifact (read-only) | 同ディレクトリの `triage-report.json`/`triage-verdict.json`/`sync-audit-verdict.json` |
 
 ## 追加リソース

@@ -1,40 +1,70 @@
 {
-  "target": {
-    "plugin": "system-dev-planner",
-    "skill": "assign-system-dev-plan-evaluator",
-    "skill_md_sha256": "7cacd2fc38d985c2ff5397c4549c0261083ee2c9200facc31152251f747c5d4a"
+ "target": {
+  "plugin": "system-dev-planner",
+  "skill": "assign-system-dev-plan-evaluator",
+  "skill_md_sha256": "ca1188b27ddd34c4f726571c8a5b50144092bd88292c5e2f856cd151ddc8bb0a",
+  "reviewed_skill_md_sha256": "ca1188b27ddd34c4f726571c8a5b50144092bd88292c5e2f856cd151ddc8bb0a",
+  "skill_dir_digest": "87790d38e6f1b04c1dcbbad9b4ebe60f4fa642217c7f4b785e0550652f41a7b3"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 2,
+  "dependency_break": 0,
+  "smell": 2
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T03:44:00Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "C1",
+   "C2",
+   "C3",
+   "C4"
+  ],
+  "positive_feedback": [
+   "評価の独立性を手順で守っている。Step 2 で生成時の推論と期待 verdict を渡さずに fork で起動し、禁則と Gotchas で staging を直さない・findings を staging に書かない・周回をこの skill の中で回さないと決めていて、生成と評価の境界が崩れていない。",
+   "digest の扱いを 1 か所に寄せた。evaluated_digest は validator の validated_digest をそのまま写すと決め、評価側で canonical digest を計算し直さない理由 (同じ規則を 2 か所で持たない) まで書いている。",
+   "今回足した pair: run-system-dev-plan は正しい。component-inventory の C02 は C01 (run-system-dev-plan) が staging へ生成した package を評価すると書き、plugin-composition.yaml にも run-system-dev-plan からこの skill への calls の辺があり、本文の Purpose も run-system-dev-plan を名指す。ほかに評価対象を作る skill は無い。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] Steps の 2・3 では、validator を誰がいつ走らせるかが読み取りにくい。Step 2 で system-dev-plan-evaluator を起動したあとに、Step 3 で validator の stdout/exit code を「渡す」と書くが、起動後に渡す経路は無い。workflow-manifest.json は R1-validate (step 1) → R2-evaluate (step 2) の順で、prompts/R4-evaluate.md の E1 は evaluator 自身が validator を先に走らせると書いている。Steps の順はどちらとも合わない。Step 1 も C09 の解決を求めるだけで、scripts/resolve-project-context.py の呼び方を書いていない。直し方の案: Step 2 と 3 を入れ替えて「validator を走らせ、その stdout/exit code を起動の入力に含める」とするか、R4 の E1 に合わせて「起動した evaluator が validator を走らせる」と書く。Step 1 には `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/resolve-project-context.py\" --repo-root <root> --path <staging の repo 相対 path> --json` のような呼び方の例を添える。",
+   "[low / inconsistency] Runtime root contract の 48 行は、manifest を持つ祖先を上へ探すとだけ書き、正本 (harness-creator の skills/ref-cross-platform-runtime/references/runtime-portability.md「product別 plugin root 契約」) が求める「manifest の `name` が一致することを確かめる」を書いていない。pair の相手の run-system-dev-plan と assign-plugin-plan-evaluator はこの確認を書いている。51 行の worker 起動の行は正本の本文を写しているが、正本は「各 Skill はこの読み替えを 1 行で指し、本文を写さない」と書く。また `.codex/agents/system-dev-plan-evaluator.toml` の name は `system_dev_plan_evaluator` (`_` 形) で、run-system-dev-plan はそれを書くが、この skill は書いていない。直し方の案: 48 行を「その manifest の `name` が `system-dev-planner` である祖先」とし、51 行は正本を指す 1 文にする。Codex の name の `_` 形を書くなら、その 1 文に添える。",
+   "[low / smell] responsibility_refs の prompts/R4-evaluate.md に、強調語の「必ず」が 4 か所ある (25・29・59・81 行)。lint-harness-calibration は HC-09 の warn として 4 件を出す。較正の正本 (plugins/harness-creator/references/harness-calibration-canon.md) は、固定手順や強調語を理由で書くよう求めている。直し方の案: 「必ず」を外して普通の文にし、理由が書かれていない箇所には 1 句の理由を足す。",
+   "[low / smell] frontmatter が `disable-model-invocation: true` と `user-invocable: false` を併せ持つ。Claude Code では、モデルの Skill ツールからもスラッシュからもこの skill を起動できない。そのため `context: fork` は効かず、呼び出し側 (run-system-dev-plan) が SKILL.md をファイルとして読み、Step 2 の起動を自分で行う前提になる (run 側の workflow-manifest は resource を `kind: skill` の path で持つ)。この前提は本文に書かれていない。リポジトリの assign-* でこの組み合わせはこの skill だけで、ほかは `disable-model-invocation: false` か未記載。さらに Codex 向けの agents/openai.yaml が無く、scripts/lint-skill-runtime-profiles.py の IMPLICIT_POLICY_BASELINE に入っているので、Codex では暗黙に起動されうる。製品によって起動のされ方が逆になる。直し方の案: ほかの assign と同じく `disable-model-invocation: false` にする。今の組み合わせを残すなら、Purpose & Output Contract に「呼び出し側が本文を読んで Step 2 の起動を行う」と 1 行書き、Codex 側の暗黙起動の扱いも agents/openai.yaml で揃える。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "読んだもの: BRIEF.md、SKILL.md 全文 (72 行)、$PACK の skill.diff・pre.SKILL.md・prev-elegance・prev-rubric・target.json、prompts/R4-evaluate.md、workflow-manifest.json、agents/system-dev-plan-evaluator.md、plugin-plans/system-dev-planner/component-inventory.json (C01・C02)、plugins/system-dev-planner/plugin-composition.yaml、run-system-dev-plan/SKILL.md と run 側の workflow-manifest、scripts/resolve-project-context.py と promote-system-plan.py の引数、.codex/agents/system-dev-plan-evaluator.toml、harness-creator の runtime-portability.md「product別 plugin root 契約」、installers/doc の 09-evaluation-orchestration.md「pair: の設計」、lint-skill-dep-step7.py と lint-skill-runtime-profiles.py。 実在確認: frontmatter と本文が挙げる prompts/R4-evaluate.md、agents/system-dev-plan-evaluator.md、EVALS.json、schemas 2 本 (plan-findings・system-build-handoff)、references/feature-execution-package-contract.md、scripts/resolve-project-context.py・validate-system-plan.py、workflow-manifest.json、pair の相手 run-system-dev-plan はすべて実在する。plugin は .claude-plugin・.codex-plugin・.antigravity-plugin の manifest を持つ。 変更の確認: pre.SKILL.md と今の SKILL.md の差は 17 行目の `pair: run-system-dev-plan` の 1 行だけで、背景の説明どおり。sha は target.json と一致した。前の評価で直ったとされた Runtime root contract の worker 起動の行 (Antigravity・Grok・子の完了を待つ を含む) は崩れていない。 機械検査: lint-skill-dep-step7.py は 2 skill とも全条件 PASS。lint-harness-calibration は error 0・warn 4 (R4-evaluate.md 25・29・59・81 行の HC-09)。render-findings-score の採点は 100/80 で findings 0 件、BD-004 だけを LLM で判定した。 pair: 評価対象 (staging の exact-13 package) を作るのは C01 run-system-dev-plan だけで、正しい。dev-graph は plan-findings を受け取るだけで、run-skill-feedback は無関係なので、ほかに挙げる相手は無い。pair は単一の string (09-evaluation-orchestration.md) で、pair を読む script は lint・依存グラフの抽出・参照の目録・build の生成側だけなので、実行時の起動や周回は変わらない。 安全の境界: 今回の変更は pair の 1 行で、fork による独立性、staging を直さない禁則、promotion の gate は弱まっていない。 4 条件の結論: C1 矛盾なし→PASS (Steps 2・3 の順の読みにくさは low)。C2 漏れなし→PASS (C09 の呼び方が無いのは low)。C3 整合性→PASS (Runtime root contract が正本の name 確認を欠き本文を写す点、frontmatter の起動の組み合わせは low)。C4 依存関係整合→PASS (pair・responsibility_refs・script_refs・schema_refs の相手は実在し、composition の辺と合う)。 4 製品の単独動作: 呼び出し側が本文を読んで worker を起こす。Claude Code は Agent、Codex は .codex/agents/system-dev-plan-evaluator.toml (name は system_dev_plan_evaluator) か spawn_agent、Antigravity は invoke_subagent、Grok は spawn_subagent で起動でき、どの製品でも手順は詰まらない。feedback_contract は無いので criteria_evaluated は C1-C4 とした。BD-004 は PASS。 30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Steps"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "Runtime root contract"
+   ]
   },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-10-11T20:45:16Z",
-  "iterations": 3,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "C1",
-      "C2",
-      "C3",
-      "C4"
-    ],
-    "positive_feedback": [
-      "agent:34・agent:59 (5.4 実行方式の『一巡で完了』)・SKILL.md:60・SKILL.md:68・R4-evaluate.md:17 が、『この skill の中では周回しない、周回は C01 が数える』で一致する。名指しにしたことで、inventory の C02 entry (L142) に残る goal_seek を読んで C02 自身が5周すると取り違える余地が無くなった。",
-      "変更された agent ファイルを --kind agent でも採点した: score 100 / threshold 80、findings 0、required_fixes 0。今回の変更 (L34 と L59 の2文) で落ちた機械判定の rule は無い。",
-      "criteria: frontmatter に feedback_contract が無いので、前回と同じく本文の C1 矛盾なし / C2 漏れなし / C3 整合性あり / C4 依存関係整合 を基準に4件とも評価した。今回の変更は1文の名指しで、4条件のどれも崩していない。"
-    ],
-    "negative_feedback": [],
-    "iteration": 3,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "Steps"
+   ]
   },
-  "notes": "elegance 側: 4条件 (矛盾・漏れ・整合・依存関係) と設計の筋の観点でまとめた。 incremental の focused review (iteration 3、上限3の最後の周回) で、exhaustive の30思考法は実施していない。builder とは別 context の独立レビュアーが、前回 (iteration 2) の negative_feedback の各項目の解消を行番号つきで現物で確かめ、修正と本体からの merge で生じた変更とその周辺について (a)矛盾 (b)漏れ (c)規約整合 (d)依存関係整合 (e)rubric high severity 0 を1回で判定し、同じ結果を elegance と rubric の2ファイルに分けて書いた。作者の修正要約は使わず、git diff HEAD と現物だけで判断した。HEAD には前回のレビュー以降のコミットが無く、差分はすべて作業ツリーの未コミット分で、plugin 側の変化は版の更新と artifact-delivery.json の runner_sha256 だけだった。rubric は render-findings-score.py --rubric-refs rubric.json (1.6.0) --kind skill で機械採点した (stdout だけで、ファイルは書いていない)。テストは pytest -q -p no:cacheprovider (plugins/skill-intake・plugins/system-spec-harness・plugins/system-dev-planner・tests/test_skill_intake_notion_contract.py) で 771 passed、rc=0。対象スキルの本体 (SKILL.md・prompts・references・scripts・agents) は編集していない。 読んだもの: git diff HEAD の SKILL.md (22行)・agents/system-dev-plan-evaluator.md (4行)・prompts/R4-evaluate.md (4行)、agent ファイル全文 (76行)、component-inventory.json の C01・C02 の goal_seek、rubric.json の AG-001〜004 の定義。agent の rubric の件 (判断を人に委ねる): --kind agent の採点は passed=false で、理由は AG-001・AG-002 の checker が未実装なこと (blocking_reason) で、AG-001〜004 は unscored になる。手で確かめると、AG-001 (high) は tools が明示の一覧 (Read, Glob, Grep, Write, Bash(python3 *)) で wildcard が無く満たす。AG-003 (medium) は Phase の番号付けが無く、Layer 1-7 の見出しに重複も無いので該当しない。AG-002 (high、`## Isolation` か `## Context Boundary` の見出し) と AG-004 (medium、`## Handoff` か `## Output Contract` の見出し) は見出しが無く、文字どおりの条件では満たさない。中身は、触らないものが Layer 1 (L17『staged package を変更せず』) と Layer 3 (L30『Write は findings file だけ…評価対象を編集しない』) に、返すものが Layer 2 (L26)・Layer 6 (L63)・Layer 7 (L67) にある。この2件は HEAD の時点から無く、今回の修正 (L34・L59 の2文) で生じたものではない。同じ plugin の architect・elicitor の agent にも無く、repo の agent 70本のうち AG-002 の見出しを持つのは10本、AG-004 は46本。lead の指示『前回 PASS のものは、修正と merge で生じた high・medium が無い限り蒸し返さない』に従い、skill の verdict を止める指摘には数えなかった。agent の rubric をこの verdict の条件に含めるかは人の判断に委ねる。直し方の案: system-dev-planner の agent 3本に `## Context Boundary` と `## Handoff` の見出しを足し、既存の Layer 1・3 と Layer 2・6・7 の文をそこへ寄せる。"
+  "elegance:4": {
+   "sections": [
+    "Runtime root contract",
+    "Purpose & Output Contract"
+   ]
+  }
+ }
 }

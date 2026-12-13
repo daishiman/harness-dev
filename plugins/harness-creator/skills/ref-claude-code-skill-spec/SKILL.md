@@ -11,7 +11,7 @@ owner: team-platform
 since: 2026-05-17
 version: 0.1.0
 # auto-backfilled by backfill-source-tier.py (doc/21)
-source: doc/ClaudeCodeスキルの設計書/
+source: installers/doc/ClaudeCodeスキルの設計書/
 source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
@@ -72,7 +72,7 @@ Claude Code Skills の仕様サマリ。
 
 - **`disable-model-invocation: true` + `user-invocable: true` は意味的に矛盾しないが直感に反する**: ref系を CLI から直接読ませる構成。
 - **`context: fork` を付け忘れると evaluator が本体contextを汚染**（Goodhart）。
-- **`allowed-tools` で `Bash(*)` は危険**: 必ず glob 制限。
+- **`allowed-tools` で `Bash(*)` は危険**: 対象パスの glob を設定して適用範囲を絞る。
 - **trigger は exactly 2**: 03章 hard rule。1個は鍵不足、3個以上は description 肥大化。
 - **subagent の `tools` と `model` は Codex の custom agent に写せない**: sandbox と承認は親を継ぐ。Codex 用は `plugins/harness-creator/scripts/sync-codex-agents.py` で `.codex/agents/<name>.toml` を作り、制限は developer_instructions の文で伝える。
 

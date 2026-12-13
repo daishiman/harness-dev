@@ -15,10 +15,10 @@
 """check-rubric-sync.py — upstream rubric と evaluator 派生 rubric の版ずれ検出.
 
 ref-skill-design-rubric/references/rubric.json (upstream 正本) の SHA-256 と rubric_version
-を計算し、assign-skill-design-evaluator/references/rubric.json と照合する。
+を計算し、run-build-skill/references/rubric.json と照合する。
 
 照合戦略:
-  1. assign 側に `rubric_hash` フィールドがあれば、その値と upstream SHA-256 を
+  1. 派生 rubric（harness-creator の run-build-skill 側）に `rubric_hash` フィールドがあれば、その値と upstream SHA-256 を
      直接比較する（厳密一致モード）。
   2. `rubric_hash` フィールドが無い場合は、`rubric_version` を比較する
      （バージョン同期モード）。
@@ -49,7 +49,7 @@ DERIVED = (
     / "plugins"
     / "harness-creator"
     / "skills"
-    / "assign-skill-design-evaluator"
+    / "run-build-skill"
     / "references"
     / "rubric.json"
 )

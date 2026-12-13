@@ -39,7 +39,7 @@ goal-spec C2 の「component_kind をビルド対象語彙として保持する�
 
 | 値 | 意味 | 分岐先 |
 |---|---|---|
-| `skill` / `sub-agent` / `slash-command` / `hook` / `script` | plugin-dev-planner 側 component_kind と同一語彙 (plugin component 実体を指す場合) | plugin-dev-planner 同様の builder routing (`run-skill-create`/`run-build-skill`/`plugin-scaffold`) |
+| `skill` / `sub-agent` / `slash-command` / `hook` / `script` | plugin-dev-planner 側 component_kind と同一語彙 (plugin component 実体を指す場合) | plugin-dev-planner 同様の builder routing (`run-build-skill`/`plugin-scaffold`) |
 | `application-code` | plugin component ではない一般的な実装コード変更 (frontend コンポーネント・backend サービス・DB migration 等) | task-graph build / capability-build への汎用 handoff |
 
 ## 分岐ルール

@@ -56,7 +56,7 @@ CASES = (
         _replace("kind: ref\n", "kind: ref\ngoal_seek:\n  engine: inline\n"),
     ),
 
-    # --- 4 面 ----------------------------------------------------------------
+    # --- 出力契約の各面 --------------------------------------------------------
     RejectCase(
         "icon-face-missing", "AC-C04-8c",
         _replace("## アイコン規約", "## その他"),
@@ -64,6 +64,21 @@ CASES = (
     RejectCase(
         "writing-face-missing", "AC-C04-8d",
         _replace("## 文章設計の型", "## 付録"),
+    ),
+    RejectCase(
+        "card-nav-face-missing", "AC-C04-8e",
+        _replace("## カードとナビの視覚設計", "## 補足"),
+    ),
+    RejectCase(
+        "diagram-disclosure-face-missing", "AC-C04-8f",
+        _replace("## 関係から選ぶ図解と詳細の開閉", "## 補足"),
+    ),
+    RejectCase(
+        "config-pointer-dangling", "AC-C04-24",
+        _replace(
+            "値を\nこの本文へ書き写さない。",
+            "値を\nこの本文へ書き写さない。上限は `config/handout-no-such.json#nav.max_chars` を読む。",
+        ),
     ),
 
     # --- 責務境界 -------------------------------------------------------------
@@ -125,6 +140,13 @@ CASES = (
         _replace(
             "この skill に実値を書かない。",
             "既定のアクセントは #0b7285 である。",
+        ),
+    ),
+    RejectCase(
+        "text-limit-value-quoted", "AC-C04-16",
+        _replace(
+            "`text_limits.block_body_max_chars` が入る。",
+            "`text_limits.block_body_max_chars` (既定 400) が入る。",
         ),
     ),
     RejectCase(

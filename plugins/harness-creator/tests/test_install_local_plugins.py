@@ -3,8 +3,11 @@ from __future__ import annotations
 import importlib.util
 import json
 import hashlib
+import os
+import runpy
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,7 +21,10 @@ SPEC.loader.exec_module(mod)
 
 
 @pytest.fixture(autouse=True)
-def _isolate_git_provenance(monkeypatch):
+def _isolate_git_provenance(monkeypatch, tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
     # These are CLI/artifact unit tests; temporary copies need no Git provenance.
     monkeypatch.setattr(mod, "_git_snapshot", lambda root: {
         "repository": None, "commit": None, "dirty": None,
@@ -41,7 +47,7 @@ def _write_catalogs(
         (plugin / ".claude-plugin").mkdir(parents=True)
         (plugin / ".codex-plugin").mkdir()
         (plugin / ".claude-plugin" / "plugin.json").write_text(
-            json.dumps({"name": name, "version": "1.0.0"}), encoding="utf-8"
+            json.dumps({"name": name, "version": "1.0.0", "description": "試験用"}), encoding="utf-8"
         )
         (plugin / ".codex-plugin" / "plugin.json").write_text(
             json.dumps({"name": name, "version": "1.0.0"}), encoding="utf-8"
@@ -83,7 +89,8 @@ def _write_catalogs(
 
 
 def _write_runtime_manifest(root: Path, platform: str, name: str, version="1.0.0") -> None:
-    manifest_dir = root / (".claude-plugin" if platform == "claude" else ".codex-plugin")
+    # Grok は Claude Code の manifest をそのまま読む。
+    manifest_dir = root / (".codex-plugin" if platform == "codex" else ".claude-plugin")
     manifest_dir.mkdir(parents=True, exist_ok=True)
     (manifest_dir / "plugin.json").write_text(
         json.dumps({"name": name, "version": version}), encoding="utf-8"
@@ -573,6 +580,8 @@ def test_wrong_existing_marketplace_source_fails_closed(monkeypatch, tmp_path):
 
     def fake_execute(command, *, env, expect_json):
         bare = _bare_command(command)
+        if bare == ["claude", "plugin", "list", "--json"]:
+            return []
         if bare[:4] == ["claude", "plugin", "validate", "--strict"]:
             return "valid"
         if bare == ["claude", "plugin", "marketplace", "list", "--json"]:
@@ -711,7 +720,7 @@ def test_claude_existing_user_install_is_updated(monkeypatch, tmp_path):
 
     assert report["plugin_count"] == 1
     assert plugins[0]["plugin_id"] == "alpha@harness-local"
-    assert list_calls == 2
+    assert list_calls == 3
 
 
 def test_codex_check_verifies_marketplace_and_plugin(monkeypatch, tmp_path):
@@ -918,7 +927,7 @@ def test_main_requires_explicit_all_or_plugin(tmp_path, capsys):
     assert code == 3
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "invalid"
-    assert "--all or --plugin" in payload["error"]
+    assert all(option in payload["error"] for option in ("--all", "--plugin", "--bundle"))
 
 
 def _fake_cli_dir(tmp_path: Path, names: tuple[str, ...]) -> str:
@@ -934,9 +943,12 @@ def _fake_cli_dir(tmp_path: Path, names: tuple[str, ...]) -> str:
 @pytest.mark.parametrize(
     ("present", "chosen", "skipped"),
     [
-        (("claude", "codex"), ("claude", "codex"), []),
-        (("claude",), ("claude",), ["codex"]),
-        (("codex",), ("codex",), ["claude"]),
+        (("claude", "codex", "grok", "agy"), ("claude", "codex", "grok", "antigravity"), []),
+        (("claude", "codex"), ("claude", "codex"), ["grok", "antigravity"]),
+        (("claude",), ("claude",), ["codex", "grok", "antigravity"]),
+        (("codex",), ("codex",), ["claude", "grok", "antigravity"]),
+        (("grok",), ("grok",), ["claude", "codex", "antigravity"]),
+        (("agy",), ("antigravity",), ["claude", "codex", "grok"]),
     ],
 )
 def test_installed_platform_uses_only_clis_on_path(tmp_path, present, chosen, skipped):
@@ -947,16 +959,24 @@ def test_installed_platform_uses_only_clis_on_path(tmp_path, present, chosen, sk
     assert all("not on PATH" in row["reason"] for row in skipped_rows)
 
 
-def test_installed_platform_without_any_cli_points_to_other_products(tmp_path):
-    with pytest.raises(mod.InstallError, match="antigravity-packaging.md"):
+def test_installed_platform_without_any_cli_names_all_four_products(tmp_path):
+    with pytest.raises(mod.InstallError, match="Claude Code・Codex・Grok・Antigravity"):
         mod.select_platforms("installed", _fake_cli_dir(tmp_path, ()))
 
 
 def test_explicit_platform_keeps_its_requirement(tmp_path):
     path = _fake_cli_dir(tmp_path, ())
 
-    assert mod.select_platforms("both", path) == (("claude", "codex"), [])
+    assert mod.select_platforms("claude,codex", path) == (("claude", "codex"), [])
     assert mod.select_platforms("codex", path) == (("codex",), [])
+    # 並べた順によらず、Antigravity は最後に導入する。
+    assert mod.select_platforms("antigravity, grok, claude", path) == (("claude", "grok", "antigravity"), [])
+
+
+@pytest.mark.parametrize("choice", ["both", "", "claude,", "claude,claude", "agy"])
+def test_platform_list_rejects_unknown_empty_or_duplicate_names(tmp_path, choice):
+    with pytest.raises(mod.InstallError, match="comma-separated subset of claude,codex,grok"):
+        mod.select_platforms(choice, _fake_cli_dir(tmp_path, ("claude", "codex", "grok")))
 
 
 def test_main_default_installs_only_the_cli_on_path(tmp_path, monkeypatch, capsys):
@@ -976,7 +996,9 @@ def test_main_default_installs_only_the_cli_on_path(tmp_path, monkeypatch, capsy
     assert code == 0
     assert captured["platforms"] == ("codex",)
     assert json.loads(capsys.readouterr().out)["skipped_platforms"] == [
-        {"platform": "claude", "reason": "claude CLI is not on PATH"}
+        {"platform": "claude", "reason": "claude CLI is not on PATH"},
+        {"platform": "grok", "reason": "grok CLI is not on PATH"},
+        {"platform": "antigravity", "reason": "agy CLI is not on PATH"},
     ]
 
 
@@ -1040,3 +1062,545 @@ def test_main_rejects_all_plus_plugin(tmp_path, capsys):
     ])
     assert code == 3
     assert json.loads(capsys.readouterr().out)["status"] == "invalid"
+
+
+class _FakeGrok:
+    """grok plugin の validate・list・install・uninstall を、導入済みの一覧だけで真似る。
+
+    実物と同じく install は source のコピーを作り、同名がすでに入っていれば失敗する。
+    """
+
+    def __init__(self, runtime_root: Path):
+        self.runtime_root = runtime_root
+        self.entries: dict[str, Path] = {}
+        self.sources: dict[str, Path] = {}
+        self.calls: list[list[str]] = []
+
+    def __call__(self, command, *, env, expect_json):
+        bare = _bare_command(command)
+        self.calls.append(bare)
+        if bare[:3] == ["grok", "plugin", "validate"]:
+            return "valid"
+        if bare == ["grok", "plugin", "list", "--json"]:
+            return [
+                {
+                    "status": "installed",
+                    "name": name,
+                    "repo_key": f"{name}-key",
+                    "version": "1.0.0",
+                    "path": str(path),
+                    "source": str(self.sources[name]),
+                    "marketplace": None,
+                }
+                for name, path in self.entries.items()
+            ]
+        if bare[:3] == ["grok", "plugin", "install"] and bare[4:] == ["--trust"]:
+            source = Path(bare[3])
+            if source.name in self.entries:
+                raise mod.InstallError(f"repo '{source.name}' already installed")
+            runtime = self.runtime_root / f"{source.name}-{len(self.calls)}"
+            shutil.copytree(source, runtime)
+            self.entries[source.name] = runtime
+            self.sources[source.name] = source
+            return ""
+        if bare[:3] == ["grok", "plugin", "uninstall"] and bare[4:] == ["--keep-data"]:
+            self.entries.pop(bare[3])
+            return ""
+        raise AssertionError(command)
+
+    def verbs(self) -> list[str]:
+        return [call[2] for call in self.calls]
+
+
+def _grok_setup(monkeypatch, tmp_path) -> tuple[Path, Path, _FakeGrok]:
+    repo = tmp_path / "repo"
+    _write_catalogs(repo, ("alpha",))
+    _fake_cli_identities(monkeypatch)
+    grok = _FakeGrok(tmp_path / "grok-home" / "installed-plugins")
+    monkeypatch.setattr(mod, "_execute", grok)
+    return repo, (repo / "plugins" / "alpha").resolve(), grok
+
+
+def _grok_install(repo: Path, *, check: bool = False, trust: bool = True) -> dict:
+    return mod.install_local_plugins(
+        repo_root=repo,
+        platforms=("grok",),
+        requested=("alpha",),
+        check=check,
+        claude_config_dir=None,
+        codex_home=None,
+        trust_grok=trust,
+    )
+
+
+def test_grok_without_trust_only_validates_and_returns_the_user_gate(monkeypatch, tmp_path):
+    repo, source, grok = _grok_setup(monkeypatch, tmp_path)
+
+    report = _grok_install(repo, trust=False)
+
+    assert grok.verbs() == ["validate"]
+    assert not grok.entries
+    assert report["status"] == "pending_user_gate"
+    assert report["verified"] is False
+    assert report["platforms"]["grok"]["trust"] == "pending_user_gate"
+    assert report["platforms"]["grok"]["pending_commands"] == [
+        f"/opt/grok/bin/grok plugin install {source} --trust"
+    ]
+    assert report["plugins"][0]["verification_status"] == "pending_user_gate"
+    assert "--trust-grok" in report["next_action"]
+
+
+def test_grok_trusted_install_copies_once_then_reruns_without_mutation(monkeypatch, tmp_path):
+    repo, source, grok = _grok_setup(monkeypatch, tmp_path)
+
+    first = _grok_install(repo)
+
+    assert grok.verbs() == ["validate", "list", "install", "list"]
+    assert ["grok", "plugin", "install", str(source), "--trust"] in grok.calls
+    assert first["status"] == "installed"
+    assert first["verified"] is True
+    assert first["platforms"]["grok"]["trust"] == "verified"
+    (plugin,) = first["plugins"]
+    assert plugin["artifact_mode"] == "copy"
+    assert plugin["source_digest"] == plugin["runtime_digest"]
+    assert plugin["activation"]["trust"] == "verified"
+    assert plugin["repo_key"] == "alpha-key"
+
+    grok.calls.clear()
+    again = _grok_install(repo)
+
+    assert grok.verbs() == ["validate", "list", "list"]
+    assert again["verified"] is True
+
+
+def test_grok_changed_plugin_is_stale_until_reinstalled_with_its_data_kept(
+    monkeypatch, tmp_path
+):
+    repo, source, grok = _grok_setup(monkeypatch, tmp_path)
+    _grok_install(repo)
+    (source / "references" / "new.md").write_text("changed\n", encoding="utf-8")
+
+    grok.calls.clear()
+    checked = _grok_install(repo, check=True)
+
+    assert grok.verbs() == ["validate", "list"]
+    assert checked["status"] == "stale_runtime"
+    assert "Reinstall alpha for Grok" in checked["next_action"]
+    # Grok は導入のたびにコピーするので、版上げを求めない。
+    assert "Bump the version" not in checked["next_action"]
+
+    grok.calls.clear()
+    repaired = _grok_install(repo)
+
+    assert grok.verbs() == ["validate", "list", "uninstall", "install", "list"]
+    assert ["grok", "plugin", "uninstall", "alpha", "--keep-data"] in grok.calls
+    assert repaired["verified"] is True
+
+
+@pytest.mark.parametrize("check", [True, False])
+def test_grok_plugin_from_another_source_fails_before_mutation(monkeypatch, tmp_path, check):
+    repo, source, grok = _grok_setup(monkeypatch, tmp_path)
+    elsewhere = tmp_path / "elsewhere" / "alpha"
+    shutil.copytree(source, elsewhere)
+    grok.entries["alpha"] = elsewhere
+    grok.sources["alpha"] = elsewhere
+
+    with pytest.raises(mod.InstallError, match="different source"):
+        _grok_install(repo, check=check)
+
+    assert not {"install", "uninstall"} & set(grok.verbs())
+
+
+
+class _FakeAntigravity:
+    def __init__(self, runtime: Path, agy: Path):
+        self.runtime = runtime
+        self.agy = agy
+        self.entries = []
+        self.findings = [{"severity": "note"}]
+        self.calls = []
+        self.object_list = False
+        self.corrupt = False
+        self.report_path = False
+        self.omit_from_list = False
+
+    def validate(self, command, **kwargs):
+        if command[0] == "git":
+            return SimpleNamespace(returncode=128)
+        assert command[:5] == [str(self.agy), "plugin", "validate", "--strict", "--json"]
+        assert (Path(command[5]) / ".antigravity-plugin/plugin.json").is_file()
+        self.calls.append("validate")
+        return SimpleNamespace(returncode=0, stdout=json.dumps({"findings": self.findings}))
+
+    def execute(self, command, *, env, expect_json):
+        assert command[0] == str(self.agy)
+        if command[1:] == ["--version"]:
+            raise mod.InstallError("agy does not implement --version")
+        verb = command[2]
+        self.calls.append(verb)
+        if command[1:] == ["plugin", "list", "--json"]:
+            assert expect_json
+            return {"plugins": self.entries} if self.object_list else self.entries
+        if command[1:3] == ["plugin", "install"]:
+            assert not expect_json
+            package = Path(command[3])
+            manifest = json.loads((package / ".antigravity-plugin/plugin.json").read_text())
+            name = manifest["name"]
+            install_path = self.runtime / name
+            shutil.copytree(package, install_path, dirs_exist_ok=True)
+            if self.corrupt:
+                (install_path / "unexpected.txt").write_text("stale", encoding="utf-8")
+            if self.omit_from_list:
+                return "installed"
+            item = {"name": name, "version": manifest["version"]}
+            if self.report_path:
+                item["path"] = str(install_path)
+            self.entries = [entry for entry in self.entries if entry["name"] != name] + [item]
+            return "installed"
+        raise AssertionError(command)
+
+
+@pytest.fixture
+def fake_antigravity(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    _write_catalogs(repo, ("alpha", "beta"), dependencies={"alpha": ["beta"]})
+    path = _fake_cli_dir(tmp_path, ("agy",))
+    fake = _FakeAntigravity(Path.home() / ".gemini/config/plugins", Path(path) / "agy")
+    # --agy が PATH の外でも installed の対象に加わることを確かめる。
+    monkeypatch.setenv("PATH", str(tmp_path / "empty-path"))
+    monkeypatch.setattr(mod.subprocess, "run", fake.validate)
+    monkeypatch.setattr(mod, "_execute", fake.execute)
+    return repo, fake, ["--repo-root", str(repo), "--agy", str(fake.agy)]
+
+
+def test_antigravity_new_install_and_exact_copy_noop(fake_antigravity, capsys):
+    repo, fake, args = fake_antigravity
+    fake.object_list = True
+    fake.report_path = True
+    fake.runtime = repo.parent / "custom-runtime"
+    assert mod.main([*args, "--plugin", "beta"]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert fake.calls == ["validate", "list", "install", "list"]
+    assert receipt["verified"] is True
+    assert list(receipt["platforms"]) == ["antigravity"]
+    assert receipt["platforms"]["antigravity"]["cli_version"] is None
+    artifact, = receipt["plugins"]
+    assert artifact["plugin_id"] == "beta"
+    assert artifact["marketplace"] is None
+    assert artifact["native_validation"] == {"status": "pass", "findings": {"note": 1}}
+    assert artifact["activation"]["trust"] == "pending_user_gate"
+    package = artifact["package"]
+    assert Path(package["path"]) == repo / ".build/antigravity/beta" / package["sha256"]
+    assert artifact["runtime_digest"] == artifact["source_digest"] == package["sha256"]
+    assert Path(artifact["runtime_path"]) == fake.runtime / "beta"
+
+    fake.calls.clear()
+    assert mod.main([*args, "--plugin", "beta"]) == 0
+    assert fake.calls == ["validate", "list"]
+    assert json.loads(capsys.readouterr().out)["verified"] is True
+
+
+def test_antigravity_version_difference_reinstalls_using_default_path(fake_antigravity, capsys):
+    _, fake, args = fake_antigravity
+    fake.entries = [{"name": "beta", "version": "0.1.0"}]
+    assert mod.main([*args, "--plugin", "beta", "--platform", "antigravity"]) == 0
+    artifact, = json.loads(capsys.readouterr().out)["plugins"]
+    assert fake.calls == ["validate", "list", "install", "list"]
+    assert artifact["reported_version"] == "1.0.0"
+    assert Path(artifact["runtime_path"]) == fake.runtime / "beta"
+
+
+def test_antigravity_home_only_changes_agy_child_environment(fake_antigravity, monkeypatch, capsys):
+    repo, fake, _ = fake_antigravity
+    original_home = Path.home().resolve()
+    cli_dir = original_home / ".local/bin"
+    cli_dir.mkdir(parents=True)
+    for cli in ("claude", "codex", "grok", "agy"):
+        (cli_dir / cli).touch(mode=0o755)
+    fake.agy = cli_dir / "agy"
+    isolated_home = original_home / "agy-test"
+    fake.runtime = isolated_home / ".gemini/config/plugins"
+    home_flags = {
+        "CLAUDE_CONFIG_DIR": original_home / "claude-test",
+        "CODEX_HOME": original_home / "codex-test",
+        "GROK_HOME": original_home / "grok-test",
+    }
+    grok = _FakeGrok(home_flags["GROK_HOME"])
+    source = repo / "plugins/beta"
+    calls = []
+
+    def run(command, *, env=None, **kwargs):
+        if command[0] == "git":
+            return SimpleNamespace(returncode=128)
+        cli, *args = _bare_command(command)
+        calls.append((cli, args))
+        assert Path(command[0]) == cli_dir / cli
+        assert env["HOME"] == str(isolated_home if cli == "agy" else original_home)
+        assert {key: env[key] for key in home_flags} == {
+            key: str(path) for key, path in home_flags.items()
+        }
+        assert env["PATH"].split(os.pathsep)[0] == str(cli_dir)
+        if args == ["--version"]:
+            stdout = "test-version"
+        elif cli == "agy" and args[1] == "validate":
+            return fake.validate(command, env=env, **kwargs)
+        elif cli == "agy":
+            expect_json = args[-1] == "--json"
+            result = fake.execute(command, env=env, expect_json=expect_json)
+            stdout = json.dumps(result) if expect_json else result
+        elif cli == "grok":
+            expect_json = args[-1] == "--json"
+            result = grok(command, env=env, expect_json=expect_json)
+            stdout = json.dumps(result) if expect_json else result
+        else:
+            outputs = {
+                ("claude", "list"): [{"id": "beta@harness-local", "scope": "user",
+                                      "enabled": True, "installPath": str(source), "version": "1.0.0"}],
+                ("codex", "list"): {"installed": [{"pluginId": "beta@harness", "installed": True,
+                                                  "enabled": True, "source": {"path": str(source)},
+                                                  "version": "1.0.0"}]},
+                ("claude", "marketplace"): [],
+                ("codex", "add"): {},
+                ("codex", "marketplace"): (
+                    {"marketplaces": []} if args[2] == "list" else {"marketplaceName": "harness"}
+                ),
+            }
+            stdout = json.dumps(outputs[cli, args[1]]) if args[-1] == "--json" else ""
+        return SimpleNamespace(returncode=0, stdout=stdout)
+
+    # _execute を元に戻して、全製品の subprocess 境界で環境を検査する。
+    monkeypatch.setattr(mod, "_execute", runpy.run_path(str(SCRIPT))["_execute"])
+    monkeypatch.setattr(mod.subprocess, "run", run)
+    rc = mod.main([
+        "--repo-root", str(repo), "--plugin", "beta",
+        "--antigravity-home", "~/agy-test/../agy-test",
+        "--claude-config-dir", str(home_flags["CLAUDE_CONFIG_DIR"]),
+        "--codex-home", str(home_flags["CODEX_HOME"]), "--grok-home", str(home_flags["GROK_HOME"]),
+        "--trust-grok",
+    ])
+    receipt = json.loads(capsys.readouterr().out)
+    assert rc == 0, receipt
+    assert list(receipt["platforms"]) == ["claude", "codex", "grok", "antigravity"]
+    assert {cli for cli, args in calls if args == ["--version"]} == {"claude", "codex", "grok", "agy"}
+    assert fake.calls == ["validate", "list", "install", "list"]
+    artifact = next(item for item in receipt["plugins"] if item["platform"] == "antigravity")
+    assert artifact["runtime_path"] == str(fake.runtime / "beta")
+    assert not (original_home / ".gemini").exists()
+
+
+@pytest.mark.parametrize(("check", "listed_name"), [(False, "beta"), (True, "beta"), (True, "alpha")])
+def test_antigravity_home_rejects_list_paths_outside_it(fake_antigravity, capsys, check, listed_name):
+    repo, fake, args = fake_antigravity
+    home = repo.parent / "isolated"
+    fake.report_path = True
+    if check:
+        fake.entries = [{
+            "name": listed_name, "version": "1.0.0", "path": str(fake.runtime / listed_name),
+        }]
+        args += ["--check"]
+    assert mod.main([*args, "--plugin", "beta", "--antigravity-home", str(home)]) == 3
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == "invalid" and receipt["verified"] is False
+    assert "--antigravity-home の外" in receipt["error"]
+    assert receipt["progress"]["phase"] == "verify"
+    assert receipt["progress"]["completed_plugin_commands"] == ([] if check else ["beta"])
+    assert fake.calls == (["validate", "list"] if check else ["validate", "list", "install", "list"])
+
+
+@pytest.mark.parametrize("entries", [
+    {"installed": []},
+    [1],
+    [{"path": "/tmp"}],
+    [{"name": "beta", "version": 1}],
+    [{"name": "beta"}, {"name": "beta"}],
+])
+def test_antigravity_unknown_list_shape_or_duplicate_names_fails_closed(fake_antigravity, entries, capsys):
+    _, fake, args = fake_antigravity
+    fake.entries = entries
+    assert mod.main([*args, "--plugin", "beta"]) == 3
+    receipt = json.loads(capsys.readouterr().out)
+    assert fake.calls == ["validate", "list"]
+    assert receipt["status"] == "invalid" and receipt["verified"] is False
+
+
+def test_antigravity_warning_blocks_before_install(fake_antigravity, capsys):
+    repo, fake, args = fake_antigravity
+    fake.findings = [{"severity": "warning", "file": "plugin.json"}]
+    assert mod.main([*args, "--plugin", "beta"]) == 3
+    receipt = json.loads(capsys.readouterr().out)
+    assert "warning" in receipt["error"]
+    assert fake.calls == ["validate"]
+    assert not (repo / ".build/antigravity/beta").exists()
+
+
+def test_antigravity_digest_mismatch_after_install_is_stale(fake_antigravity, capsys):
+    _, fake, args = fake_antigravity
+    fake.corrupt = True
+    assert mod.main([*args, "--plugin", "beta"]) == 1
+    receipt = json.loads(capsys.readouterr().out)
+    assert fake.calls == ["validate", "list", "install", "list"]
+    assert receipt["status"] == "stale_runtime" and receipt["verified"] is False
+    assert receipt["plugins"][0]["verification_status"] == "stale_runtime"
+    assert "版を上げ" in receipt["next_action"] and "--platform antigravity" in receipt["next_action"]
+
+
+def test_antigravity_version_mismatch_with_matching_digest_is_stale(fake_antigravity, capsys):
+    _, fake, args = fake_antigravity
+    assert mod.main([*args, "--plugin", "beta"]) == 0
+    capsys.readouterr()
+    fake.entries[0]["version"] = "0.1.0"
+    fake.calls.clear()
+
+    assert mod.main([*args, "--plugin", "beta", "--check"]) == 1
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == "stale_runtime" and receipt["verified"] is False
+    artifact, = receipt["plugins"]
+    assert artifact["verification_status"] == "stale_runtime"
+    assert artifact["reported_version"] == "0.1.0"
+    assert artifact["runtime_digest"] == artifact["source_digest"] == artifact["package"]["sha256"]
+    assert fake.calls == ["validate", "list"]
+
+
+def test_antigravity_missing_after_install_preserves_progress(fake_antigravity, capsys):
+    _, fake, args = fake_antigravity
+    fake.omit_from_list = True
+
+    assert mod.main([*args, "--plugin", "beta"]) == 3
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == "invalid" and receipt["verified"] is False
+    assert receipt["error"] == "Antigravity user verification failed: beta"
+    assert receipt["progress"]["phase"] == "verify"
+    assert receipt["progress"]["completed_plugin_commands"] == ["beta"]
+    assert fake.calls == ["validate", "list", "install", "list"]
+
+
+def test_installed_platform_ignores_broken_agy_symlink(tmp_path):
+    path = _fake_cli_dir(tmp_path, ("codex",))
+    (Path(path) / "agy").symlink_to(tmp_path / "missing")
+    assert shutil.which("agy", path=path) is None
+    platforms, skipped = mod.select_platforms("installed", path)
+    assert platforms == ("codex",)
+    assert {"platform": "antigravity", "reason": "agy CLI is not on PATH"} in skipped
+
+
+def _write_bundle(repo, name, members):
+    (repo / ".claude-plugin").mkdir()
+    (repo / ".claude-plugin/bundles.json").write_text(
+        json.dumps({"bundles": [{"name": name, "plugins": members}]}), encoding="utf-8",
+    )
+
+
+def test_bundle_expands_dependency_closure(fake_antigravity, capsys):
+    repo, fake, args = fake_antigravity
+    _write_bundle(repo, "demo", ["alpha"])
+    assert mod.main([*args, "--bundle", "demo"]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["selected_bundle"] == "demo"
+    assert receipt["selected_plugins"] == ["alpha"]
+    assert receipt["install_order"] == ["beta", "alpha"]
+    assert receipt["dependency_closure"] == ["beta"]
+    assert [item["name"] for item in fake.entries] == ["beta", "alpha"]
+
+
+@pytest.mark.parametrize(("selected", "members"), [
+    ("unknown", ["alpha"]), ("demo", ["unknown-plugin"]),
+])
+def test_invalid_bundle_stops_before_cli(fake_antigravity, capsys, selected, members):
+    repo, fake, args = fake_antigravity
+    _write_bundle(repo, "demo", members)
+    assert mod.main([*args, "--bundle", selected]) == 3
+    assert json.loads(capsys.readouterr().out)["verified"] is False
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize("other", [["--all"], ["--plugin", "alpha"]])
+def test_bundle_and_other_selections_are_exclusive(fake_antigravity, capsys, other):
+    _, fake, args = fake_antigravity
+    assert mod.main([*args, "--bundle", "demo", *other]) == 3
+    assert json.loads(capsys.readouterr().out)["status"] == "invalid"
+    assert fake.calls == []
+
+
+def test_claude_other_marketplace_blocks_all_products_before_mutation(monkeypatch, tmp_path, capsys):
+    repo = tmp_path / "repo"
+    _write_catalogs(repo, dependencies={"alpha": ["beta"]})
+    _fake_cli_identities(monkeypatch)
+    calls = []
+
+    def fake_execute(command, *, env, expect_json):
+        calls.append(_bare_command(command))
+        assert calls[-1] == ["claude", "plugin", "list", "--json"]
+        return [{"id": "beta@skills", "enabled": False}, {"id": "alpha@another"}]
+
+    monkeypatch.setattr(mod, "_execute", fake_execute)
+    rc = mod.main([
+        "--repo-root", str(repo), "--plugin", "alpha",
+        "--platform", "antigravity,grok,codex,claude", "--trust-grok",
+    ])
+    assert rc == 1
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == "pending_user_gate" and receipt["verified"] is False
+    assert receipt["conflicting_plugin_ids"] == ["alpha@another", "beta@skills"]
+    assert "claude plugin uninstall beta@skills" in receipt["next_action"]
+    assert len(calls) == 1 and not (repo / ".build").exists()
+
+
+@pytest.mark.parametrize("isolated", [False, True])
+def test_antigravity_check_reads_without_publishing_or_mutating(fake_antigravity, capsys, monkeypatch, isolated):
+    repo, fake, args = fake_antigravity
+    scratch = repo.parent / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    if isolated:
+        home = repo.parent / "isolated"
+        fake.runtime = home / ".gemini/config/plugins"
+        args += ["--antigravity-home", str(home)]
+    source = repo / "plugins/beta"
+    runtime = fake.runtime / "beta"
+    runtime.mkdir(parents=True)
+    manifest = json.loads((source / ".claude-plugin/plugin.json").read_text())
+    builder = runpy.run_path(str(SCRIPT.with_name("build-antigravity-plugin.py")))
+    builder["build_plugin"](source, runtime, manifest)
+    fake.entries = [{"name": "beta", "version": "1.0.0"}]
+    def snapshot():
+        return {
+            p: p.read_bytes() if p.is_file() else None
+            for p in repo.parent.rglob("*") if not p.is_relative_to(scratch)
+        }
+
+    before = snapshot()
+    assert mod.main([*args, "--plugin", "beta", "--check"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "verified"
+    assert fake.calls == ["validate", "list"]
+    assert not (repo / ".build/antigravity").exists()
+    assert snapshot() == before
+
+
+@pytest.mark.parametrize("isolated", [False, True])
+def test_antigravity_check_missing_plugin_is_invalid(fake_antigravity, capsys, isolated):
+    repo, fake, args = fake_antigravity
+    if isolated:
+        args += ["--antigravity-home", str(repo.parent / "isolated")]
+
+    assert mod.main([*args, "--plugin", "beta", "--check"]) == 3
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == "invalid" and receipt["verified"] is False
+    assert receipt["error"] == "Antigravity user verification failed: beta"
+    assert receipt["progress"]["phase"] == "verify"
+    assert receipt["progress"]["completed_plugin_commands"] == []
+    assert fake.calls == ["validate", "list"]
+    assert not (repo / ".build/antigravity").exists()
+
+
+@pytest.mark.parametrize("target", ["directory", "missing", "file"])
+def test_explicit_agy_must_be_executable(tmp_path, capsys, target):
+    repo = tmp_path / "repo"
+    _write_catalogs(repo, ("alpha",))
+    path = tmp_path / target
+    if target == "directory":
+        path.mkdir()
+    if target == "file":
+        path.write_text("", encoding="utf-8")
+    assert mod.main(["--repo-root", str(repo), "--plugin", "alpha", "--agy", str(path)]) == 3
+    assert "実行可能" in json.loads(capsys.readouterr().out)["error"]
+    assert not (repo / ".build").exists()

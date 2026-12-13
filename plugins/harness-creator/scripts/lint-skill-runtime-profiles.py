@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from graphlib import CycleError, TopologicalSorter
 import re
 import sys
 from collections.abc import Iterable
@@ -148,12 +149,7 @@ IMPLICIT_POLICY_BASELINE = frozenset(
         "plugins/contract-generator/skills/run-contract-finalize/SKILL.md",
         "plugins/contract-generator/skills/run-contract-generate/SKILL.md",
         "plugins/contract-generator/skills/run-template-sync/SKILL.md",
-        "plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/SKILL.md",
         "plugins/extract-system-blueprint/skills/run-blueprint-apply/SKILL.md",
-        "plugins/extract-system-blueprint/skills/run-extract-blueprint/SKILL.md",
-        "plugins/skill-intake/skills/run-intake-revise/SKILL.md",
-        "plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md",
-        "plugins/skill-intake/skills/run-skill-intake/SKILL.md",
         "plugins/system-dev-planner/skills/assign-system-dev-plan-evaluator/SKILL.md",
         "plugins/system-spec-harness/skills/ref-system-design-knowledge/SKILL.md",
     }
@@ -559,10 +555,57 @@ def _skill_identity(path: Path, plugins_root: Path) -> tuple[str, str]:
     return relative.parts[0], relative.parts[2]
 
 
+def _mode_manifest_findings(path: Path, payload: dict) -> list[str]:
+    """三モードの入口・完了条件・必要な前後関係を現物に照合する。"""
+    modes = payload.get("modes")
+    if (
+        payload.get("schemaVersion") != 2
+        or "phases" in payload
+        or not isinstance(modes, dict)
+        or set(modes) != {"audit", "improve", "create"}
+    ):
+        return ["manifest は schemaVersion 2 の audit・improve・create を定義する"]
+    headings = set(path.read_text(encoding="utf-8").splitlines())
+    findings: list[str] = []
+    for name, mode in modes.items():
+        if not isinstance(mode, dict):
+            findings.append(f"manifest mode {name} が object でない")
+            continue
+        entrypoint = mode.get("entrypoint")
+        prefix = f"{path.name}#"
+        if (
+            not isinstance(entrypoint, str)
+            or not entrypoint.startswith(prefix)
+            or f"## {entrypoint.removeprefix(prefix)}" not in headings
+        ):
+            findings.append(f"manifest mode {name} の entrypoint が解決できない")
+        completion = mode.get("completion")
+        if not isinstance(completion, list) or not completion or not all(
+            isinstance(item, str) and item.strip() for item in completion
+        ):
+            findings.append(f"manifest mode {name} に有効な completion がない")
+        order = mode.get("requires_before")
+        if not isinstance(order, list) or not all(
+            isinstance(pair, list) and len(pair) == 2
+            and all(isinstance(item, str) and item.strip() for item in pair)
+            for pair in order
+        ):
+            findings.append(f"manifest mode {name} の requires_before が無効")
+            continue
+        graph: TopologicalSorter[str] = TopologicalSorter()
+        for before, after in order:
+            graph.add(after, before)
+        try:
+            graph.prepare()
+        except CycleError:
+            findings.append(f"manifest mode {name} の requires_before が循環する")
+    return findings
+
+
 def _manifest_findings(
     path: Path, frontmatter: str, repo_root: Path, plugin: str
 ) -> list[str]:
-    """workflow manifest の局所依存 DAG と委譲先を検査する。"""
+    """モードの入口と順序、または既存のフェーズ依存と委譲先を検査する。"""
 
     manifest_ref = _top_scalar(frontmatter, "manifest")
     if not manifest_ref:
@@ -582,6 +625,8 @@ def _manifest_findings(
         return [
             f"manifest の top-level が object でない ({type(payload).__name__}): {manifest_ref}"
         ]
+    if payload.get("workflowId") == "run-build-skill":
+        return _mode_manifest_findings(path, payload)
     phases = payload.get("phases")
     if not isinstance(phases, list):
         return [f"manifest.phases が array でない: {manifest_ref}"]

@@ -118,7 +118,7 @@ def _block(message: str, repo_root: Path) -> int:
 def main() -> int:
     try: payload = json.loads(sys.stdin.read() or "{}")
     except json.JSONDecodeError: return 0
-    if payload.get("tool_name") not in {"Bash", "Task"}: return 0
+    if payload.get("tool_name") not in {"Bash", "Task", "Agent"}: return 0  # Task は Agent へ改名された
     c09 = _load_context()
     lock_manager = _load_lock_manager()
     project_dir = os.environ.get("CLAUDE_PROJECT_DIR")

@@ -10,7 +10,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Write
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_layer: 7layer
@@ -120,7 +120,7 @@ Layer 5 出力テンプレートに沿った `visualization-spec.json`（各可�
 # Layer 5: エージェント定義層
 
 ## 5.1 担当 agent
-- `data-visualizer`。オーケストレータ (run-slide-report-generate / run-slide-report-modify / run-cross-deck-review) が Task ツールで独立 context (`isolation: fork`) 起動する自動実行 worker。ワークフロー R2 に位置し、上流 structure-designer → structure-validator（仕様確定ゲート）の後に起動して、下流 d3-diagram-designer の前に `visualization-spec.json` を確定する。
+- `data-visualizer`。オーケストレータ (run-slide-report-generate / run-slide-report-modify / run-cross-deck-review) が Task ツールで独立 context (`context_isolation: fork`) 起動する自動実行 worker。ワークフロー R2 に位置し、上流 structure-designer → structure-validator（仕様確定ゲート）の後に起動して、下流 d3-diagram-designer の前に `visualization-spec.json` を確定する。
 
 ## 5.2 ゴール定義
 - 目的: 数値・テキストデータを分析して最適な可視化手法を選択し、D3コンポーネントで描画可能な `visualization-spec.json` を出力して、後続の図解実装を決定論的に駆動する。

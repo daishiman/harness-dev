@@ -1,6 +1,6 @@
 ---
 name: extract-blueprint
-description: 対象URLからC01のローカルdraft生成を起動し、C02の独立verdict(ローカルdraftの独立品質評価PASS/FAIL)を同一draft_hashで発行する。FAIL時はruntime request budgetをリセットしないまま有界差し戻しする
+description: 対象 URL から C01 のローカル draft 生成を起動する。diagnose 選択後は C02 の独立 verdict を同じ draft_hash で取得し、FAIL 時は runtime request budget をリセットせず有界に停止する。
 kind: command
 version: 0.1.0
 owner: harness maintainers
@@ -13,16 +13,16 @@ entrypoint: run-extract-blueprint
 
 # /extract-blueprint
 
-`$ARGUMENTS` を対象 URL 1 件としてパースし、参考システムのブループリント抽出→独立品質評価を **順序保証つき**で起動する薄いラッパ。品質判定のロジックは持たず、C01 (`run-extract-blueprint`) と C02 (`assign-blueprint-fidelity-evaluator`) の起動順序を強制し、最終判定は C02 verdict の機械層へ委ねる (proposer≠approver をコマンド層でも二重化)。パス解決は `$CLAUDE_PLUGIN_ROOT` 起点。
+`$ARGUMENTS` で指定された URL のブループリントを C01 で生成する。利用者が `diagnose` を選んだ場合は、C01 の完了後に C02 を独立 context で起動し、verdict receipt を照合する。パス解決はプラグインルートの `skills/run-extract-blueprint/SKILL.md` の Runtime root contract に従う。
 Marketplace から install した場合の呼び出し名は通常 `/extract-system-blueprint:extract-blueprint`。
 
 ## 振る舞い
 
 1. **入力パース**: `$ARGUMENTS` の先頭を対象 URL 1 件として取り出す。URL が無ければ argument-hint を表示して停止する。`--crawl-mode single|full_site` (既定 single) と `--resume` は C01 への passthrough として保持する。
 
-2. **Step1 — ローカル draft 生成 (C01)**: `Skill(run-extract-blueprint, args="<url> [--crawl-mode ...] [--resume]")` を起動する。C08 hook の bootstrap は C01 の R1 冒頭の単一 Python 呼び (`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/authz-classify.py" --url <url> ...` が親dirごと原子的に用意する) が正本 — command 層で単独 `mkdir` を先行させることは**禁止** (dir 発見で hook が即アクティブ化し、evidence の唯一の producer である C12 呼び自身が evidence 不在=fail-closed deny で遮断される bootstrap deadlock)。C01 は R1-fetch → R2-analyze → R3-document を回して章別 draft (md/json/5種Mermaid/画面別 layout/design-tokens/site coverage manifest/request ledger) を生成する。screenshot/annotated/overlay/computed-style は browser 不使用のため取得せず observation_gap として記録する。`doc-emit.py [--check-screens]` (screens が空なら check-screens はスキップ) + `mermaid-validate.py` の自己検証 exit0 後に `draft_hash = sha256(canonical)` を固定する。完了レポートが返す **draft ディレクトリ**と **draft_hash** を控える。draft_hash 固定前に C01 が失敗 (決定論チェック fail 等) したら停止する。
+2. **Step1 — ローカル draft 生成 (C01)**。Claude Code では `Skill(run-extract-blueprint, args="<url> [--crawl-mode ...] [--resume]")` を起動する。ほかの製品では同じ引数で上記の C01 を実行する。C08 hook の bootstrap は C01 の R1 冒頭の単一 Python 呼び (`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/authz-classify.py" --url <url> ...` が親dirごと原子的に用意する) が正本 — command 層で単独 `mkdir` を先行させることは**禁止** (dir 発見で hook が即アクティブ化し、evidence の唯一の producer である C12 呼び自身が evidence 不在=fail-closed deny で遮断される bootstrap deadlock)。提示した draft を利用者が `accept-as-is` で受け取った時点で完了する。`diagnose` 選択後は C01 の決定論チェックが通り、draft ディレクトリと固定済み `draft_hash` が返った場合だけ Step2 へ進む。C01 が失敗した場合は理由を提示して停止する。
 
-3. **Step2 — 独立 verdict (C02・ローカル draft の独立品質評価)**: `Skill(assign-blueprint-fidelity-evaluator, args="--draft-dir <Step1 の draft dir>")` を **独立 context (context:fork)** で起動する。C02 は共有決定論ゲート (`doc-emit.py [--check-screens]`=C11 / `mermaid-validate.py`=C10) の再実行 + 非共有 `recount-palette-orphans.py` (common-mode 破り) + R1-evaluate の意味判定 → `emit-verdict.py` で `draft_hash` に束縛した独立品質 verdict (PASS/FAIL) receipt を `${ESB_VERDICT_DIR:-.esb-verdict}/<draft_hash>.verdict.json` へ発行する。C01 自身の自己評価では品質を確定しない (proposer≠approver)。
+3. **Step2 — 独立 verdict (C02)**。プラグインルートの `skills/assign-blueprint-fidelity-evaluator/SKILL.md` の Runtime root contract に従い、`--draft-dir` に Step1 の draft ディレクトリの絶対 path を渡して独立 context で起動する。C02 の完了後、C02 と同じ receipt ディレクトリから `${ESB_VERDICT_DIR:-.esb-verdict}/<draft_hash>.verdict.json` を読む。
 
 4. **Step3 — 独立品質判定 (完結)**:
    - **verdict=PASS かつ draft_hash 一致**のとき、ローカル draft を独立品質評価 PASS として確定する (パイプライン完結)。
@@ -31,8 +31,8 @@ Marketplace から install した場合の呼び出し名は通常 `/extract-sys
 ## 順序保証
 
 ```
-[Step1] C01 → ローカル draft → doc-emit [--check-screens] + mermaid-validate 自己検証 (exit0) → draft_hash 固定
-[Step2] C02 (context:fork) → draft_hash に束縛した独立品質 verdict (PASS/FAIL) を ${ESB_VERDICT_DIR:-.esb-verdict}/<draft_hash>.verdict.json へ発行
+[Step1] C01 → ローカル draft 提示 → accept-as-is で完了 / diagnose で改善・自己検証・draft_hash 固定
+[Step2] diagnose 選択後の draft → C02 (独立 context) → draft_hash に束縛した verdict を発行
 [Step3] verdict=PASS かつ draft_hash 一致 か? ── NO → budget 非リセットで有界差し戻し
                                               └ YES → ローカル draft を独立品質評価 PASS として確定 (完結)
 ```
@@ -50,7 +50,7 @@ Marketplace から install した場合の呼び出し名は通常 `/extract-sys
 ## 失敗時
 
 - URL 未指定: argument-hint を表示して停止。
-- C01 が draft_hash 固定前に失敗: 決定論チェック fail 等を提示し停止。
+- C01 が失敗した場合は、決定論チェックの失敗などの理由を提示して停止する。
 - C02 verdict=FAIL / receipt 不在 / draft_hash 不一致: PASS とせず、budget 非リセットで C02 findings を差し戻し理由として提示 (bounded handback)。
 
 ## 注意

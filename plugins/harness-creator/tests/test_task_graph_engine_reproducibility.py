@@ -19,7 +19,7 @@ def _load(name: str, path: Path):
 
 
 VALIDATE = _load("validate_build_plan_task_graph_test", SKILL_ROOT / "scripts/validate-build-plan.py")
-RENDER = _load("render_combinators_task_graph_test", SKILL_ROOT / "scripts/render-combinators.py")
+RENDER = _load("sync_runtime_assets_test", SKILL_ROOT / "scripts/sync-runtime-assets.py")
 LINT = _load(
     "lint_capability_graph_task_graph_test",
     SKILL_ROOT / "scripts/lint-capability-graph-knowledge.py",
@@ -174,7 +174,7 @@ def test_update_refuses_modified_legacy_asset_and_symlink_destination(
 
     try:
         RENDER.materialize_task_graph_engine(_brief(), skill_dir, SKILL_ROOT / "templates")
-    except RENDER.ComposeError as exc:
+    except RENDER.DeploymentError as exc:
         assert "modified" in str(exc)
     else:
         raise AssertionError("modified legacy asset must fail closed")
@@ -194,7 +194,7 @@ def test_update_refuses_modified_legacy_asset_and_symlink_destination(
     destination.symlink_to(outside)
     try:
         RENDER.materialize_task_graph_engine(_brief(), skill_dir, SKILL_ROOT / "templates")
-    except RENDER.ComposeError as exc:
+    except RENDER.DeploymentError as exc:
         assert "symlink" in str(exc)
     else:
         raise AssertionError("symlink destination must fail closed")
@@ -243,7 +243,7 @@ def test_loop_kind_defaults_to_minimum_sufficient_inline_profile() -> None:
         assert plan["goal_seek_engine"] == "inline", brief
         assert plan["engine_profile"] == ""
         assert plan["full_task_spec_graph"] is None
-        assert RENDER._brief_requests_task_graph(brief) is False
+        assert RENDER._profile_requests_task_graph(brief) is False
         assert not any(
             d.get("type") == "template-copy" for d in plan["required_deliverables"]
         )
@@ -287,13 +287,13 @@ def test_engine_default_does_not_apply_to_non_loop_or_opted_out() -> None:
     # 非 loop kind は対象外。
     ref_plan = VALIDATE.derive_plan({"skill_name": "ref-doc", "kind": "ref"})
     assert ref_plan["goal_seek_engine"] == ""
-    assert RENDER._brief_requests_task_graph({"skill_name": "ref-doc", "kind": "ref"}) is False
+    assert RENDER._profile_requests_task_graph({"skill_name": "ref-doc", "kind": "ref"}) is False
     # 明示 inline は opt-out (defaulting は明示値を上書きしない)。
     inline_brief = {"skill_name": "run-inline", "kind": "run", "goal_seek": {"engine": "inline"}}
     inline_plan = VALIDATE.derive_plan(inline_brief)
     assert inline_plan["goal_seek_engine"] == "inline"
     assert inline_plan["engine_profile"] == ""
-    assert RENDER._brief_requests_task_graph(inline_brief) is False
+    assert RENDER._profile_requests_task_graph(inline_brief) is False
     # --no-goal-seek opt-out 時は goal-seek 配線ごと落ちるため defaulting も不発火。
     no_gs_plan = VALIDATE.derive_plan(
         {"skill_name": "run-nogs", "kind": "run"}, {"no_goal_seek": True}
@@ -324,3 +324,9 @@ def test_lint_requires_assets_per_task_graph_skill_not_elsewhere(tmp_path: Path)
     findings, _warnings, applicable = LINT.lint(tmp_path)
     assert applicable is True
     assert any(str(missing) in finding and "同梱欠落" in finding for finding in findings)
+
+
+def test_worked_example_passes_the_task_graph_lint() -> None:
+    checker = _load("goal_seek_example_lint", SKILL_ROOT / "scripts/lint-goal-seek.py")
+    path = SKILL_ROOT / "examples/task-graph-engine-skill.md"
+    assert checker.main([str(path)]) == 0

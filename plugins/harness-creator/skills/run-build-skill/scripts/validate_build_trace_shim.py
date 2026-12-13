@@ -19,7 +19,7 @@ Python の import はハイフンを許さないため、ハイフン入りフ�
 正規表現 SSOT (LAYER_YAML_PATH_PATTERNS) を再エクスポートする。
 
 二重定義禁止 ([[project_ssot_dedup_mechanism]]): 本ファイルでは正規表現を
-再定義せず、必ず validate-build-trace.py から取得する。
+定義元の validate-build-trace.py から取得する。
 """
 from __future__ import annotations
 

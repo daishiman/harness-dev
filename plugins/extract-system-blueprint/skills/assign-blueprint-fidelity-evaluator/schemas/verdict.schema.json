@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://harness/extract-system-blueprint/verdict.schema.json",
   "title": "blueprint-fidelity-verdict",
-  "description": "assign-blueprint-fidelity-evaluator (C02) が ESB_VERDICT_DIR へ発行する draft_hash 束縛 verdict receipt。C01 (run-extract-blueprint) が周回内の品質ゲート/差し戻し判定で verdict と draft_hash を読む。additionalProperties:false で余剰キーを禁止する。",
+  "description": "assign-blueprint-fidelity-evaluator (C02) が ESB_VERDICT_DIR へ発行する draft_hash 束縛 verdict receipt。`/extract-blueprint` コマンドの Step3 が verdict と draft_hash を読み、FAIL・receipt 不在・hash 不一致を扱う。additionalProperties:false で余剰キーを禁止する。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -23,7 +23,7 @@
     "verdict": {
       "type": "string",
       "enum": ["PASS", "FAIL"],
-      "description": "PASS のときだけ C01 が同一 draft_hash の draft を周回内で受理し次段へ進める。"
+      "description": "`/extract-blueprint` の Step3 が verdict receipt を参照し、PASS かつ draft_hash が一致するときだけ draft を受け入れて次の段へ進める。"
     },
     "draft_hash": {
       "type": "string",

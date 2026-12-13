@@ -1,59 +1,72 @@
 {
-  "target": {
-    "plugin": "system-briefing-book",
-    "skill": "assign-briefing-evaluator",
-    "skill_md_sha256": "3b8276173a561569b2f4354408db891a4b4e2d1a679ff0a6ec8d94edf9b5ea60",
-    "reviewed_skill_md_sha256": "3b8276173a561569b2f4354408db891a4b4e2d1a679ff0a6ec8d94edf9b5ea60",
-    "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ "target": {
+  "plugin": "system-briefing-book",
+  "skill": "assign-briefing-evaluator",
+  "skill_md_sha256": "07e85111d399f4b5f4ee6f738c454a0d0e504255c7df707d18ddc60d30d8ed3e",
+  "reviewed_skill_md_sha256": "07e85111d399f4b5f4ee6f738c454a0d0e504255c7df707d18ddc60d30d8ed3e",
+  "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 2,
+  "dependency_break": 2,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:22:22Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "no-contradiction",
+   "no-omission",
+   "convention-consistency",
+   "dependency-consistency",
+   "rubric-high-severity-zero"
+  ],
+  "positive_feedback": [
+   "差し戻しの理由だった execution-contract.md §1 の書き方が直っている。Runtime root contract (:45) のリンク文が §1 の見出し「1. どのホストでも同じ呼び方」と一致し、§1 のホストの違いが出る所の表の独立レビューの行が Codex の toml/spawn_agent と fork_turns=\"none\"、Antigravity の invoke_subagent を書くようになった。この skill は briefing-reviewer を起動するので worker 起動の行 (:52) を残したのも正しく、briefing-reviewer.md が isolation から context_isolation: fork へ直ったことで :52 の fork_turns=\"none\" の分岐が実際に効く。sync-codex-agents.py --plugin system-briefing-book --check は noop (1/1)。 01:12Z に差し替えた :52 は Grok と Antigravity の起動口と「子の完了を待って最終応答を受け取る」を足し、同時に更新された正本 runtime-portability.md :58-67 と同じ内容になった。",
+   "受け取るもの・深さ・返すもの・手順が表と番号でそろい、render の exit 3 だけを正本 (execution-contract §3) の例外として Gotchas に重ねて書くなど、例外の置き場所がはっきりしている。render-board-png.mjs の --check-only・--allow-warn と validate-briefing-docs.mjs の --stage の値は usage と一致する。",
+   "Key Rules が独立性 (作り手の意図や前の指摘を渡さない)・編集の禁止・指摘を減らさない・外へ上げない、の 4 つに絞られ、briefing-reviewer.md の Layer 4・5 と食い違わない。"
+  ],
+  "negative_feedback": [
+   "[low / dependency_break] 前回からの持ち越し (直っていない)。深さ (:73-79) の「素材との突き合わせ」の列 (light は「見出しと表の先頭だけ」、standard は「名前・数字・列名を抜き取りで」) はこの skill にしか書かれておらず、指摘を作る側に届かない。手順 2 (:112) が渡すのは stage・depth・資料フォルダ・素材フォルダ・終了コード・light の観点だけで、briefing-reviewer.md が決めているのは detailed の「表の全行」(:67) だけ。Codex では briefing-reviewer.md の本文だけを別のエージェントへ渡す (execution-contract.md §1 :36) ので、既定の standard で素材をどこまで突き合わせるかが reviewer ごとに揺れる。揺れるのは時間と見る範囲なので low。直し方の案: この列の中身を briefing-reviewer.md の実行方式の節に移して SKILL.md 側は参照にするか、手順 2 の渡すものに「深さごとの突き合わせの幅」を足す。",
+   "[low / dependency_break] 前回からの持ち越し (直っていない)。手順 1 (:104-108) は render-board-png.mjs --check-only を boards の文の続きで通すだけで、boards 以外で通すかを書いていない。一方、briefing-reviewer.md の Prompt Templates の「検査結果:」の行 (:126) は stage を問わず `render exit=<n>` を求める。requirements・spec でこの行を埋めようとして render を通すと、pages が空なので exit 2 になり、execution-contract.md §3 の exit 2 (直せないときは止まって伝える) に当たって止まりうる。段落の流れから boards だけと読むのが自然なので low。直し方の案: 手順 1 に「render は boards のときだけ通す」と書くか、briefing-reviewer.md :126 の render の部分に「(boards のときだけ)」を付ける。",
+   "[low / inconsistency] Runtime root contract (:45) は execution-contract.md の「1. どのホストでも同じ呼び方」を正本とする。:52 は 01:12Z の差し替えで Grok (spawn_subagent に <plugin名>:<name>) と Antigravity (invoke_subagent) を挙げるようになり、前の版の SKILL.md 側の欠けは直った。ところが正本の execution-contract.md §1 の独立レビューの行 (:36) は、Claude Code 以外として Codex と Antigravity の呼び方しか書かず、Grok の起動名 (system-briefing-book:briefing-reviewer) が無い。冒頭文 (:3) も「Claude Code と Codex」のまま。要点のほうが正本より詳しい状態で、正本だけを読む側 (run-briefing の工程など) からは Grok の呼び方を引けない。直し方の案: :36 に「Grok は spawn_subagent に system-briefing-book:briefing-reviewer を渡す」を足し、:3 を 4 製品にする。",
+   "[low / inconsistency] Claude Code での起動が 2 通りに書かれている。frontmatter は context: fork と agent: briefing-reviewer で、この組み合わせでは本文そのものが briefing-reviewer として fork した context で動く (execution-contract.md :36 の「Skill assign-briefing-evaluator (fork) が briefing-reviewer を動かす」もこの形)。ところが 01:12Z に差し替えた :52 は「Claude Code は `Agent` に name を渡し…どれも子の完了を待って最終応答を受け取る」と、本文から別の子を起こして待つと前より強く書く。allowed-tools も Task を挙げ、手順 2 (:112) も「briefing-reviewer に次だけを渡す」と書く。fork した subagent の中からさらに subagent は起動できないので、Claude Code では手順 2〜4 を誰が行うかを取り違えうる。どちらに読んでも作り手と別の context で指摘が作られる結果は変わらないので low のまま。直し方の案: :52 のあとに「Claude Code ではこの skill 自体が agent: briefing-reviewer で fork して動くので、本文から別に起動しない。手順 2 の渡すものは fork の中の作業範囲として読む」と書き分けるか、frontmatter の context: fork と agent: を外して本文からの起動に一本化する (その場合は execution-contract.md :36 も合わせる)。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "深さ",
+    "手順"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 2,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "手順"
+   ]
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-14T08:37:12Z",
-  "iterations": 2,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "no-contradiction",
-      "no-omission",
-      "convention-consistency",
-      "dependency-consistency",
-      "rubric-high-severity-zero"
-    ],
-    "positive_feedback": [
-      "発動の前提が 4 か所でそろった。description (:3)「確認点で利用者が診断 (diagnose) を選んだあと」、Purpose & Output Contract (:55)「diagnose を選んだときだけ」、受け取るもの (:70)「確認点3 で diagnose が選ばれていたとき」、plugin-composition.yaml:22 の invariant「diagnose を選んだあとだけ動き」。どれも呼び出し元 run-briefing の確認点の手順 3 (:197-204 の 2 択と「深さを聞くための質問は足さない」)・手順 5 (:209)・工程5 (:169) と execution-contract.md §6 (:120-121「深さは診断を選んだあとに決め」「親が渡した深さを使う」) に合い、深さを親が決めて --depth で渡す形とも食い違わない。",
-      "Excel だけの素材の決まりは briefing-reviewer.md の Layer 4 (:47「突き合わせられなかった範囲 (表と行) を low で 1 件にまとめて返す。突き合わせたことにはしない」) に移り、Codex でも briefing-reviewer.md の内容として届く (execution-contract.md §1 の表 :36)。SKILL.md の Gotchas (:126) は参照と「このスキルは finding を足さない (手順 4)」だけになり、R1 の summary (:34「無加工で」)・手順 4 (:114)・Key Rules (:120) と合う。指摘を作る決まりを指摘を作る側に置き、受け渡す側は参照だけにする形は、ほかの assign スキルにも使える。",
-      "手順 1 の括弧書き (:103) は、validate-briefing-docs.mjs で ctx.at(\"all\") に掛かる 3 つ (BOARD-MISSING :1247-1248、ボード本文の言い換え PLAIN-TERM :1323、素材の使い残し MATERIAL-UNUSED の warn :1178・:1444) と過不足なく合う。「まとめ HTML は見ない」も、validate が book を検査しないことと合う。render の exit 3 を「validate を通ったあとなのでブラウザが無いとき」と絞る説明も、validate の exit 3 (Node・しきい値) と render の exit 3 (ブラウザ・Node・しきい値) の定義 (validate-briefing-docs.mjs:21、render-board-png.mjs:24) と合う。"
-    ],
-    "negative_feedback": [
-      "[low / C4 依存関係。改善前からある] 深さ (:72-78) の「素材との突き合わせ」の列 (light は「見出しと表の先頭だけ」、standard は「名前・数字・列名を抜き取りで」) は、このスキルにしか書かれておらず、指摘を作る側に届かない。手順 2 (:111) が渡すのは stage・depth・資料フォルダ・素材フォルダ・終了コード・light の観点だけで、briefing-reviewer.md が決めているのは detailed の「表の全行」(:67・:84) だけである (「抜き取り」「表の先頭」は plugin の中でこの SKILL.md :76-77 にしか無い)。Codex では briefing-reviewer.md の内容だけを別のエージェントへ渡す (execution-contract.md §1 の表 :36) ので、既定の standard で素材をどこまで突き合わせるかが reviewer ごとに揺れる。揺れるのは指摘の正しさではなく、かかる時間と見る範囲なので low。前回の Excel の決まり (elegance:3) と同じ形の届かなさである。直し方: この列の中身を briefing-reviewer.md の 5.3 か 5.4 (実行方式) に移して SKILL.md 側は参照にするか、手順 2 の渡すものに「深さごとの突き合わせの幅」を足す。",
-      "[low / C4 依存関係。改善前からある] 手順 1 (:103-107) は render-board-png.mjs --check-only を boards の文の続きで通すだけで、boards 以外で通すかを書いていない。一方、briefing-reviewer.md の Prompt Templates の「検査結果:」の行 (:126) は stage を問わず `render exit=<n>` を求める (前後の :125・:127 には「(light のときだけ)」「(boards のときだけ)」が付くが、:126 の render の部分には無い)。requirements・spec でこの行を埋めようとして render を通すと、pages が空なので使い方の誤りの exit 2 (render-board-png.mjs:501) になり、execution-contract.md §3 の exit 2 (直せないときは止まって伝える) に当たって止まりうる。pages でもボード HTML がまだ無ければ BOARD-MISSING で exit 1 になる。手順 1 の段落の流れから boards だけと読むのが自然なので low。直し方: 手順 1 に「render は boards のときだけ通す」と書くか、briefing-reviewer.md の :126 の render の部分に「(boards のときだけ)」を付ける。"
-    ],
-    "iteration": 2,
-    "iteration_limit": 2,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "Runtime root contract"
+   ]
   },
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "深さ",
-        "手順"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "手順"
-      ]
-    }
-  },
-  "notes": "前回 (iteration 1, FAIL) の指摘を直したあとの全体の再レビュー (iteration 2)。target は lint-content-review.py --print-target の出力をそのまま写した。読んだもの: 現在の SKILL.md 全体、HEAD との差分、briefing-reviewer.md 全体、execution-contract.md 全体、quality-rules.md の「重さの決め方 (独立レビュー)」、呼び出し元 run-briefing の Pre-choice・Post-choice の節と工程5・確認点の進め方 (:71-77・:163-169・:176-214)、plugin-composition.yaml (invariant と dependencies)、EVALS.json の記録、validate-briefing-docs.mjs の STAGES と ctx.at ごとの検査、render-board-png.mjs の --check-only・loadBoards・終了コード。やり方: content-review-protocol の「incremental: unresolved semantic batch」に沿い、1 つの文脈で C1 矛盾なし / C2 漏れなし / C3 整合性 / C4 依存関係整合を見た。C3 のうち rubric の rule で採点できる規約整合 (FM-005・PD-002 など) は rubric-verdict に任せて重ねていない。rubric は render-findings-score.py で score 100 / threshold 80、機械の high 違反 0、BD-004 は PASS。前回の指摘: elegance:1 (description の前提句、C1 medium) は直った。plugin-composition.yaml:22 もそろった。elegance:2 (手順 1 の括弧書き、C3 low) は直った。elegance:3 (Excel だけの素材の決まり、C4 low) は直った。rubric の FM-005 と PD-002 は機械採点で消えた。EVALS.json:11 は run-briefing の 2026-10-01 の baseline の記録で、ほかの baseline の note (run-briefing-boards の「10 種類のページの型」、今は 7 種類) も当時の状態を残し、変更は 2026-10-02 の updated のように新しい記録を足す形なので、書き換えないのは正しい。今の状態を残したいなら、run-briefing の updated の記録を足す。指摘にしなかったもの: validate の exit 1 の扱いは、手順 1 の「結果の数だけを控える」と手順 2 で reviewer へ渡り、Key Rules の「資料を編集しない」と execution-contract.md §3 :65 の「独立レビューで検査だけするとき」に合うので指摘にしない。手順 3 の「形の誤りの一覧を添えて」と run-briefing:211 の「指摘 JSON の代わりに」は、どちらも保存せずに利用者へ見せる動きになるので指摘にしない。この skill の外で見えたこと (判定には入れていない): validate-briefing-docs.mjs の先頭の説明 (:13) と run-briefing-boards/SKILL.md:165 の括弧書きは、--stage all が足す検査に MATERIAL-UNUSED を挙げていない。判定: PASS。high 0、medium 0、low 2 (どちらも改善前からある C4 で、指摘を作る側への受け渡しの抜け)。"
+  "elegance:4": {
+   "sections": [
+    "Runtime root contract",
+    "手順"
+   ]
+  }
+ },
+ "notes": "読んだもの: SKILL.md の全文 (134 行)、前回の verdict (PASS、iterations 2、low 2)、skill.diff (リンク文を「1. どのホストでも同じ呼び方」に、manifest 探索を 3 製品に、:52 に worker 起動の行を追加)、refs.diff、references の execution-contract.md の全文と diff (§1・§3・§5・§6)、agents/briefing-reviewer.md (frontmatter・Layer 4・5・7・Prompt Templates・Self-Evaluation) と diff (isolation → context_isolation)、quality-rules.md の「重さの決め方 (独立レビュー)」の見出し、plain-language.md の実在、harness-creator の runtime-portability.md :58-67 (01:13:32 JST の更新のあとに読み直した) と harness-calibration-canon.md の委譲の器の行。 実在を確かめたもの: agent_refs・responsibility_refs の briefing-reviewer.md、reference_refs の 3 つ、script_refs の validate-briefing-docs.mjs と render-board-png.mjs、リンク先の節 (execution-contract の 1・3・5 節、briefing-reviewer.md の「Layer 7: UI / 提示層」と Layer 4、quality-rules の「重さの決め方 (独立レビュー)」) はすべて在る。render-board-png.mjs の --check-only・--allow-warn と exit コード (0/1/2/3) は usage どおり。 動かした検査: sync-codex-agents.py --plugin system-briefing-book --check は noop (1/1)。lint-harness-calibration.py は 0 件。お手本の写しで render-board-png.mjs --check-only --allow-warn が exit 0。 直しの確認: execution-contract.md §1 の見出しと :45 のリンク文が一致し、表は 4 製品の書き方になった。:52 の worker 起動の行は残っており、briefing-reviewer.md が context_isolation: fork を持つので fork_turns=\"none\" の分岐が定まる。差し戻しの理由は解消した。残るのは正本 execution-contract.md の Grok の欠け (3 件目) と、Claude Code での起動の書き分け (4 件目) で、どちらも low。 前回の指摘の判定: 1 (深さの「素材との突き合わせ」の列が reviewer に届かない) 直っていない → 1 件目。2 (render を boards のときだけ通すと書かない) 直っていない → 2 件目。前回の run-briefing の verdict の対象外の気づき (description の「深さを選んだあと」) は直っている。 4 条件: C1 矛盾なし。C2 漏れは見つからない。C3 整合性は正本 execution-contract.md の Grok の欠けと、Claude Code での起動の書き分け (どちらも low)。C4 依存関係は briefing-reviewer への受け渡しの 2 件 (low)。 4 製品の単独動作: Claude Code は context: fork と agent: で動き、Codex は :52 と toml (または spawn_agent) で動き、Antigravity は execution-contract §1 の invoke_subagent で動く。Grok は :52 から spawn_subagent の呼び名を引けるが、正本の execution-contract.md §1 には無い (3 件目、low)。 feedback_contract: frontmatter は skip_reason だけで criteria を持たない (assign kind)。そのため前回の verdict と同じ汎用の 5 つ (no-contradiction・no-omission・convention-consistency・dependency-consistency・rubric-high-severity-zero) を criteria_evaluated とし、4 条件と rubric verdict に当てた。rubric の採点にも judgments の criteria_evaluated として同じ 5 つを渡した。high は 0 件。 判定: high 0・medium 0・low 4 なので PASS。30 思考法は実施していない。成果物は編集していない。 結び直し (01:12Z の差し替えのあと): team-lead から、Runtime root contract の worker 起動の行だけを置き換えたと知らせを受けた。今の SKILL.md (sha 07e85111…) の :52 を前の版の行に戻すと sha が前の target の 0c2a48c3… と一致することを確かめ、ほかの行が変わっていないことを機械的に確かめた。skill_dir_digest (e3b0c442…) は変わらない。execution-contract.md は 10:00:28 JST のままで、:3 と :36 は前に読んだとおり。新しい行と、同時に更新された正本 runtime-portability.md :58-67 を読んだうえで判定を今の版に結び直した。target は lint-content-review.py --print-target の出力を $PACK/system-briefing-book__assign-briefing-evaluator.target.json に書いたものを写した (前の target は .target.pre-0112.json に残した)。3 件目は SKILL.md 側の欠けが直り、正本の欠けだけが残るので、omission から inconsistency に付け替えた。4 件目は新しい行でも残り、重さは low のまま。1・2 件目は変わらない。"
 }

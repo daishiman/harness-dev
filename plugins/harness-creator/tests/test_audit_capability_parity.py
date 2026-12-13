@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
+import sys
 import shutil
 from pathlib import Path
 
@@ -38,8 +40,8 @@ RUNTIME_ROOT_CANONICAL_CONTRACT = """\
 ## product別 plugin root 契約
 
 - Claude Code側は `${CLAUDE_PLUGIN_ROOT}` を使う。
-- Codex側はabsolute `SKILL.md` pathから `.codex-plugin/plugin.json` または
-  `.claude-plugin/plugin.json` を持つ祖先を解決する。
+- Claude Code以外はabsolute `SKILL.md` pathから `.codex-plugin/plugin.json`・
+  `.claude-plugin/plugin.json`・`.antigravity-plugin/plugin.json` のいずれかを持つ祖先を解決する。
 - cwd推測とliteral placeholderを禁止し、各shell invocationでrootを決定する。
 - promptはowner Skill契約を継承する。
 """
@@ -311,6 +313,42 @@ def test_composition_is_required_and_matches_public_surfaces(tmp_path):
     assert "composition_surface_drift" in codes(report)
 
 
+
+def test_hook_wired_from_scripts_counts_as_hook_entry_point(tmp_path):
+    # CLI と hook で共用する script は、hooks/ に別名を置かず hooks.json から直接呼ぶ
+    # (symlink の別名は Grok の local install が落とし、Antigravity の変換が拒む)。
+    mod = load_module()
+    plugin = make_plugin(tmp_path, with_command=False)
+    (plugin / "scripts").mkdir()
+    (plugin / "scripts" / "guard.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+    write_json(
+        plugin / "hooks" / "hooks.json",
+        {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+            {"type": "command", "command": 'python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/guard.py" pretool'}
+        ]}]}},
+    )
+    composition = plugin / "plugin-composition.yaml"
+    composition.write_text(
+        composition.read_text(encoding="utf-8").replace(
+            "\ndependencies: []",
+            '\n  - { kind: hook, ref: "hook:PreToolUse-Bash/guard", tier: core }\ndependencies: []',
+        ),
+        encoding="utf-8",
+    )
+
+    report = mod.audit_plugin(tmp_path, plugin)
+    assert any(
+        item["code"] == "entry_point_inventory_drift" and "actual-not-declared=['guard.py']" in item["message"]
+        for item in report["violations"]
+    )
+
+    contract_path = plugin / "references" / "package-contract.json"
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    contract["entry_points"]["hooks"] = ["guard.py"]
+    write_json(contract_path, contract)
+    report = mod.audit_plugin(tmp_path, plugin)
+    assert not {"entry_point_inventory_drift", "composition_surface_drift"} & codes(report)
+
 def test_json_composition_uses_the_same_surface_inventory(tmp_path):
     mod = load_module()
     plugin = make_plugin(tmp_path, with_command=False)
@@ -513,40 +551,37 @@ def test_host_skill_root_resolver_ignores_unset_env_and_foreign_cwd(
         )
 
 
-@pytest.mark.parametrize(
-    "template_name",
-    [
-        "_base.md",
-        "run.md",
-        "ref.md",
-        "assign-generator.md",
-        "assign-evaluator.md",
-        "wrap.md",
-        "delegate.md",
-        "agent-team.md",
-        "orchestrator.md",
-        "hook-integrated.md",
-    ],
-)
-def test_skill_templates_require_host_skill_path_runtime_contract(template_name):
-    template = (
-        Path(__file__).resolve().parents[1]
-        / "skills"
-        / "run-build-skill"
-        / "templates"
-        / template_name
-    ).read_text(encoding="utf-8")
-
-    assert "runtime_root_policy: host-skill-path" in template
-    assert "## 実行時のルートの決め方" in template
-    assert "CLAUDE_PLUGIN_ROOT" in template
-    assert "この `SKILL.md` の絶対パス" in template
-    assert "cwd" in template
-    assert "置き換える前のプレースホルダ" in template
-    assert "シェルを呼ぶたび" in template
-    assert "<!-- runtime-root-contract:v1 -->" in template
-    # Resources are an explicit generation option, never claimed by every template.
-    assert "`prompts/`" not in template
+@pytest.mark.parametrize("language", ["ja", "en"])
+def test_generated_skill_is_portable_from_its_host_path(language, tmp_path):
+    plugin = Path(__file__).resolve().parents[1]
+    render = plugin / "skills/run-build-skill/scripts/render-frontmatter.py"
+    spec = {
+        "name": "run-check-record", "kind": "skill", "output_language": language,
+        "description": "Read a record when a handoff needs a decision.",
+        "goal": "Return the decision and its source.", "why": "The reader can trace the result.",
+        "completion": ["The result includes the source line."],
+        "effort": "inherit",
+        "resources": {
+            "planning_limits": {"time_seconds": 90, "token_limit": None},
+            "hard_limits": {"time_seconds": 120, "token_limit": None},
+            "pace": "use_budget", "avoid_stopping": "omitting the source line",
+        },
+        "verification": {"max_retries": 0},
+    }
+    source = tmp_path / "spec.json"
+    source.write_text(json.dumps(spec), encoding="utf-8")
+    target = tmp_path / "target"
+    rendered = subprocess.run(
+        [sys.executable, "-S", str(render), "--spec", str(source), "--target-dir", str(target)],
+        text=True, capture_output=True, check=False,
+    )
+    assert rendered.returncode == 0, rendered.stderr
+    document = target / json.loads(rendered.stdout)["files"][0]
+    text = document.read_text(encoding="utf-8")
+    mod = load_module()
+    assert mod._frontmatter_value(document, "runtime_root_policy") == "host-skill-path"
+    assert mod._runtime_root_contract_missing(target, text, has_prompts=True) == []
+    assert mod._runtime_root_contract_missing(target, text.replace("`CLAUDE_PLUGIN_ROOT`", ""), has_prompts=True)
 
 
 def test_capability_manifest_declares_host_skill_path_runtime_policy():
@@ -738,22 +773,15 @@ def test_package_contract_schema_rejects_plain_skill_name_alternative():
     assert errors
 
 
-def test_create_update_workflow_runs_capability_parity_gate():
-    workflow = (
-        Path(__file__).resolve().parents[1]
-        / "skills"
-        / "run-skill-create"
-        / "workflow-manifest.json"
-    )
-    payload = json.loads(workflow.read_text(encoding="utf-8"))
-    commands = [
-        command
-        for phase in payload.get("phases", [])
-        for command in phase.get("commands", [])
-        if isinstance(command, str)
-    ]
 
-    assert any("audit-capability-parity.py" in command for command in commands)
+def test_generated_plugin_check_keeps_capability_parity_gate():
+    plugin = Path(__file__).resolve().parents[1]
+    matrix = json.loads((plugin / "references/lint-matrix.json").read_text(encoding="utf-8"))
+    repo = plugin.parents[1]
+    entry = (repo / matrix["consumers"]["generated"]).read_text(encoding="utf-8")
+    assert "check-generated" in entry
+    assert "audit-capability-parity.py" in entry
+    assert 'invocation = {"args": ["--repo-root", "$repo", "--plugin", root.name]}' in entry
 
 
 def test_declared_dependency_cycle_is_reported_as_resolvable_scc(tmp_path):

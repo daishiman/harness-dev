@@ -38,5 +38,5 @@
   "usage_log": "usage-log.jsonl",
   "_comment": "usage_log (usage-log.jsonl) は初回 record_usage.py 実行時に lazy 生成される。ファイル不在は未使用の正常状態 (ROADMAP 短期節 意図的 deferred (5) 参照)。",
   "consult_at": ["build-time"],
-  "consult_note": "run-skill-elicit / run-build-skill が Step 1 で search_knowledge.py --dir plugins/harness-creator/knowledge/ を実行し、brief.consult_build_knowledge=true のとき上位N件を設計判断の参考に提示する。"
+  "consult_note": "run-build-skill の作成で対象固有の知識が必要なときに search_knowledge.py --dir plugins/harness-creator/knowledge/ を実行し、brief.consult_build_knowledge=true のとき上位N件を設計判断の参考に提示する。"
 }

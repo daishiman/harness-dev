@@ -1,9 +1,9 @@
-# 内容 adequacy 検査プロトコル (Step 12 content-review)
+# 内容 adequacy 検査プロトコル
 
 機械 lint だけでは「ひな形通り」だけ確認で内容空虚を素通りさせる欠陥がある。
 本プロトコルは **verification obligation resolver → 必要時だけLLM評価 → verdict互換投影 → 機械検査** で「内容の良さ」を build harness に組み込む。正準の選定・再利用契約は `verification-obligation-protocol.md` であり、本書はcontent-review verdictの互換投影と、それを強制するCI / pre-pushの機械検査を定める。
 
-**位置づけ (証拠の主張型直交)**: 静的レビュー (content-review / elegant-review / rubric) は **design claim (設計 adequacy) の正本**であり、静的設計ゲートの核 (実行 acceptance は Gate D)。behavioral claim (実行挙動: 自走完遂 / 入れ子 Skill / 対話 gate 越え / goal 達成) の受け入れ収束は **Gate D (`run-skill-live-trial`) の実走証拠のみ**を根拠とし、静的 verdict を流用しない (評価縮退の禁止)。ゲート帰属の正本は `$PLUGIN_ROOT/references/orchestrate-gate-pattern.md`。
+**位置づけ (証拠の主張型直交)**: 静的レビュー (content-review / rubric) は **design claim (設計 adequacy) の正本**であり、静的設計ゲートの核 (実行 acceptance は Gate D)。behavioral claim (実行挙動: 自走完遂 / 入れ子 Skill / 対話 gate 越え / goal 達成) の受け入れ収束は **実走の証拠**を根拠とし、静的 verdict を流用しない (評価縮退の禁止)。ゲート帰属の正本は `$PLUGIN_ROOT/references/orchestrate-gate-pattern.md`。
 
 **重要**: `SKILL.md SHAが変わったらreviewを1回起動` はlegacy admissionであり正準cost modelではない。正準はclaim、入力slice、checker契約、上流claim fingerprintに束縛したreceiptである。SHA verdictはCI互換projectionとして残すが、review起動判断は `plan-verification-obligations.py` の `llm_batches[]` だけに従う。
 
@@ -12,7 +12,7 @@
 | 層 | 検査対象 | 実行場所 | 実装 |
 |----|---------|---------|------|
 | 機械層 | ファイル構造 / frontmatter / 命名 / 行数 / symlink drift / **verdict json の存在と PASS** | CI + pre-push | lint 群 + `lint-content-review.py` |
-| LLM 層 | machine proof後にも未解決の **semantic obligation** (意図反映 / 4条件 / rubric 規範) | **ローカル Claude Code / Codex** | incremental=`llm_batches[]` ごとに1 context、exhaustiveのみadversarial audit |
+| LLM 層 | machine proof後にも未解決の **semantic obligation** (意図反映 / 4条件 / rubric 規範) | **利用中の製品で独立した文脈** | incremental=`llm_batches[]` ごとに1 context、exhaustiveのみadversarial audit |
 
 リモート CI で LLM を起動しない (API 課金・所要時間回避)。ローカルで評価して json を commit し、CI は存在のみ機械検査する。
 
@@ -20,7 +20,7 @@
 
 profile は `incremental|exhaustive|build-only` の閉列挙で、無指定は `incremental`。`incremental` はgraph-level contractを解決し、current fingerprintに束縛されたPASS receiptを再利用する。入力または上流proofが変わったsemantic obligationだけを実context byte量でbatch化し、builderと別の evaluatorへ渡す。結果は既存の `elegance-verdict.json` / `rubric-verdict.json` に分離投影し、両ファイルを同obligation receiptのevidenceとして記録する。未達・矛盾・低confidenceはAgentを増やさず `escalate` で停止する。
 
-`exhaustive` を利用者が明示した場合だけ、下記の elegance 30思考法と rubric 評価を独立実行し最大3周する。`build-only` は LLM を起動せず trace へ `not-run(profile=build-only)` を残す (PASS証跡の偽装禁止)。
+`exhaustive` は利用者が明示した場合に、完成物の未解決条件を広い範囲で検査する。`build-only` は LLM を起動せず trace へ `not-run(profile=build-only)` を残す (PASS証跡の偽装禁止)。
 
 ### ループ分類
 
@@ -31,9 +31,9 @@ profile は `incremental|exhaustive|build-only` の閉列挙で、無指定は `
 
 > **"inner" 命名の自己説明** (JSON キー名は数値 SSOT に直結するため変更しない): 同じ "inner" 語が 2 つの別ループを指す。`inner`(=goal-seek の**手順反復**。AI が手順を都度導出する内ループ, 上限5) と `inner_loop`(=content-review の**再評価**反復, 上限3) は別物。前者は「手順」を、後者は「評価」を反復する。
 
-負のフィードバックは findings を減らす方向（C1-C4違反、high severity、rubric低スコア）で該当obligationだけ改善→再評価へ戻す。incrementalは1回で収束しなければ `escalate`、明示exhaustiveだけ最大3周とする。正のフィードバックは良い設計判断・再利用可能パターンを抽出し、outer loop で `run-elegant-review/references/amplified-patterns.json` または対象 skill の references へ横展開候補として残す。どちらも無限周回は禁止し、上限到達時は `INCOMPLETE` + `human_review_required=true` で停止する。
+負のフィードバックは findings を減らす方向（C1-C4違反、high severity、rubric低スコア）で該当obligationだけ改善→再評価へ戻す。incrementalは1回で収束しなければ `escalate`、明示exhaustiveだけ最大3周とする。正のフィードバックは良い設計判断・再利用可能パターンを抽出し、outer loop で 対象 skill の references へ横展開候補として残す。どちらも無限周回は禁止し、上限到達時は `INCOMPLETE` + `human_review_required=true` で停止する。
 
-> **exhaustive有界反復の数値正本 = `run-elegant-review/references/convergence-policy.json` の `loop_bounds`**。有界反復は3つの別ループに分かれる: ① goal-seek 手順反復 `inner_max_loops=5`、② exhaustive content-review の評価→改善 ceiling `inner_loop.max_iterations=3`、③ exhaustive Outer 再評価 `max_iterations=3`。incrementalはこのceilingを使わず1再評価で `escalate` する。**①(5) と ②(3) は別ループの上限であり矛盾ではない**。
+> **exhaustive有界反復の数値正本 = `run-build-skill/references/convergence-policy.json` の `loop_bounds`**。有界反復は3つの別ループに分かれる: ① goal-seek 手順反復 `inner_max_loops=5`、② exhaustive content-review の評価→改善 ceiling `inner_loop.max_iterations=3`、③ exhaustive Outer 再評価 `max_iterations=3`。incrementalはこのceilingを使わず1再評価で `escalate` する。**①(5) と ②(3) は別ループの上限であり矛盾ではない**。
 >
 > **互換入口ゲート（admission_control）**: `skill_md_sha256` 一致はlegacy verdict projectionの高速pre-filterとして維持するが、proof再利用の十分条件ではない。正準resolverはobligation fingerprintとreceipt evidence SHAを照合する。`--force-review` は互換pre-filterを上書きするだけで、正準の依存proof検査を迂回しない。
 
@@ -49,11 +49,11 @@ profile は `incremental|exhaustive|build-only` の閉列挙で、無指定は `
 | 検証主体 | 実行中の AI 自身（自己評価ループ） | inner=lint/script、outer=content-review/elegant-review |
 | 導出方向 | `brief.goal` → Checklist（**先に書く**） | 各停止条件を `verify_by` 付き criterion へ**写像して導出**（**後に書く**） |
 
-**導出方向は Checklist が上流・criteria が下流**。run-build-skill は Step 1 で goal/Checklist を確定し、Step 3.5 で各 Checklist 停止条件を「何で検証するか(`verify_by`)」へ写像して frontmatter + trace に固定する。criteria を先に書いて Checklist を後付けしてはならない（停止条件が検証手段に引きずられ空洞化するため）。
+**導出方向は Checklist が上流・criteria が下流**。[生成](../SKILL.md#生成) の作成仕様で目的と完了条件を決め、既存 brief の handoff では checklist の停止条件を `verify_by` に写して frontmatter と trace に記録する。criteria を先に書いて Checklist を後付けしてはならない（停止条件が検証手段に引きずられ空洞化するため）。
 
 ### incremental: unresolved semantic batch (必要なcontextだけ)
 
-`plan-verification-obligations.py` の各 `llm_batches[]` について、列挙された `obligation_ids` と `context_paths` だけを `assign-skill-design-evaluator` へ渡す。対象外skill、全repository、全route reportは読ませない。30思考法を使用したと申告してはならない。
+`plan-verification-obligations.py` の各 `llm_batches[]` について、列挙された `obligation_ids` と `context_paths` だけを 独立した完了検査へ渡す。対象外の資料は渡さず、既存の有効な証拠を再利用する。
 
 1 context が読み、合否は次元ごとに別の verdict へ書き分ける。1 つの verdict に複数次元の合否を混ぜない (`$PLUGIN_ROOT/references/orchestrate-gate-pattern.md` のアンチパターン)。
 
@@ -65,14 +65,14 @@ profile は `incremental|exhaustive|build-only` の閉列挙で、無指定は `
 rubric verdict は手で書かず、判定ファイルを渡して script に書かせる。
 
 ```bash
-python3 plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py \
+python3 plugins/harness-creator/skills/run-build-skill/scripts/render-findings-score.py \
   --rubric-refs <L0> [<L1> ...] <L2> --target plugins/<plugin>/skills/<skill> \
   --write-rubric-verdict eval-log/<plugin>/<skill>/content-review/rubric-verdict.json \
   --judgments "$SCRATCH/judgments.json"
 ```
 
 ```json
-{"reviewer": "assign-skill-design-evaluator",
+{"reviewer": "elegant-initial-draft-evaluator",
  "judgments": {"BD-004": {"verdict": "PASS", "reason": "trigger 2 つが手順 1・2 に対応する"}},
  "positive_feedback": ["契約の節が先頭にある"]}
 ```
@@ -83,7 +83,7 @@ findings が無ければ 2 verdict を両方receiptへ束縛する。findings �
 
 ### 改善後の再レビュー (3 点に絞る)
 
-初稿診断 (R5) や `run-elegant-review` で選んだ指摘を直したあとに、文書全体を 4 条件と rubric で読み直すと、すでに PASS した節をもう一度読むことになる。改善後に確かめるのは次の 3 点だけである。
+独立完了検査 で選んだ指摘を直したあとに、文書全体を 4 条件と rubric で読み直すと、すでに PASS した節をもう一度読むことになる。改善後に確かめるのは次の 3 点だけである。
 
 1. **選んだ指摘が解消したか**: 読むのは指摘の本文と、その `finding_locations` の節。
 2. **変わった hunk に新しい C1-C4 違反や rubric の high 違反が無いか**: 読むのは、適用前の写しか git との差分の hunk と、その hunk を含む節。rubric の high 違反は読んで判断せず、現在の SKILL.md で `render-findings-score.py` を回して確かめる。
@@ -100,30 +100,9 @@ findings が無ければ 2 verdict を両方receiptへ束縛する。findings �
 
 rubric の指摘 (`render-findings-score.py` が書く `negative_feedback`) は `finding_locations` を持たないので、`--finding-ids rubric:N` では結び直せない。直したら 3 か 4 を使う。
 
-### exhaustive 1: elegance review (30 思考法 × 4 条件)
+### exhaustive
 
-```
-Agent({
-  subagent_type: "run-elegant-review",
-  prompt: "<plugin>/<skill> を Phase1 思考リセット → Phase2 3並列分析 → Phase3 改善で検証。max_iter=3。
-    verdict json を eval-log/<plugin>/<skill>/content-review/elegance-verdict.json に
-    schemas/content-review-verdict.schema.json 準拠で保存すること。"
-})
-```
-
-`elegant-improvement-executor` は Phase 3 専用であり、content-review の入口として直接呼ばない。入口を `run-elegant-review` に固定することで、思考リセットと 30 思考法 coverage を省略しない。
-
-### exhaustive 2: rubric review (規範採点)
-
-```
-Agent({
-  subagent_type: "assign-skill-design-evaluator",
-  prompt: "<plugin>/<skill> を rubric (ref-skill-design-rubric) で採点。
-    機械で採点できない rule の判定を judgments.json に書き、
-    render-findings-score.py --write-rubric-verdict eval-log/<plugin>/<skill>/content-review/rubric-verdict.json
-    --judgments <judgments.json> で verdict を書かせること (verdict JSON を手で書かない)。"
-})
-```
+実測で未解決と分かった条件を追加の対象にし、生成した文脈と分離した同じ完了検査で扱う。機械で証明できた項目の再確認を省く。ルーブリックの機械判定は下の verdict 投影を使う。
 
 ## verdict 成果物 (CI互換projection)
 
@@ -137,7 +116,7 @@ Agent({
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "run-elegant-review",
+  "reviewer": "elegant-initial-draft-evaluator",
   "reviewed_at": "2026-05-26T12:00:00Z",
   "iterations": 2,
   "feedback_loop": {
@@ -156,7 +135,7 @@ Agent({
 }
 ```
 
-`negative_feedback` に指摘を書いたら、`finding_locations` に「その指摘を直すとき触れる節」を `<review_kind>:<n>` ごとに書く。n は `negative_feedback` の 1 始まりの位置。節は SKILL.md の見出しの文字列で、同じ見出しが複数あれば `親 > 子` で一意にする。`#` (文書全体) は挙げられない。指摘が id を持つ所見から来たとき (`/skill-improve` が振る `F-NNNN`、`run-elegant-review` の `findings.json` の `issues[].id`、初稿診断 R5 の id) は、その id を `source_id` に必ず書く。改善側は利用者が選んだ id のまま `--finding-ids F-0003` と渡せ、`<review_kind>:<n>` へ読み替える必要がない。2 verdict に同じ `source_id` があれば、その id 1 つで両方の指摘を使う。`finding_locations` の無い指摘は、修正を当てても結び直せない (次節)。
+`negative_feedback` に指摘を書いたら、`finding_locations` に「その指摘を直すとき触れる節」を `<review_kind>:<n>` ごとに書く。n は `negative_feedback` の 1 始まりの位置。節は SKILL.md の見出しの文字列で、同じ見出しが複数あれば `親 > 子` で一意にする。`#` (文書全体) は挙げられない。指摘が id を持つ所見から来たとき (`run-build-skill audit` の差分案の指摘 ID、初稿診断 R5 の id) は、その id を `source_id` に書く。改善側は利用者が選んだ id のまま `--finding-ids F-0003` と渡せ、`<review_kind>:<n>` へ読み替える必要がない。2 verdict に同じ `source_id` があれば、その id 1 つで両方の指摘を使う。`finding_locations` の無い指摘は、修正を当てても結び直せない (次節)。
 
 ## 機械検査 (CI / pre-push)
 
@@ -180,13 +159,13 @@ plugin / skill の改名で verdict の置き場・`target.plugin` が変わる�
 
 ### レビュー由来の修正後の sha 結び直し
 
-SKILL.md を 1 byte でも変えると `target.skill_md_sha256` がずれ、`lint-content-review.py` は stale-sha で FAIL する。レビューが勧めた修正を当てただけでも stale になるため、「再レビュー → 新しい指摘 → 編集 → また stale」が周回する。stale-sha の判定は変えない。レビュー由来の修正と審査を経ない書き換えの区別は、修正を当てた直後にだけ呼ぶ決定論 script `run-elegant-review/scripts/sync-content-review-sha.py` が受け持ち、lint は script が残した記録が切れずにつながっているか (連鎖) を見る。
+SKILL.md を 1 byte でも変えると `target.skill_md_sha256` がずれ、`lint-content-review.py` は stale-sha で FAIL する。レビューが勧めた修正を当てただけでも stale になるため、「再レビュー → 新しい指摘 → 編集 → また stale」が周回する。stale-sha の判定は変えない。レビュー由来の修正と審査を経ない書き換えの区別は、修正を当てた直後にだけ呼ぶ決定論 script `run-build-skill/scripts/sync-content-review-sha.py` が受け持ち、lint は script が残した記録が切れずにつながっているか (連鎖) を見る。
 
 ```bash
 # 指摘を当てる前に写しを取る (git に適用前の版があれば省いてよい)
 cp plugins/<plugin>/skills/<skill>/SKILL.md "$SCRATCH/before.md"
 # 指摘を当てたあと
-python3 plugins/harness-creator/skills/run-elegant-review/scripts/sync-content-review-sha.py \
+python3 plugins/harness-creator/skills/run-build-skill/scripts/sync-content-review-sha.py \
   --plugin <plugin> --skill <skill> --from-sha <修正前に実ファイルから測った sha256> \
   --finding-ids elegance:1,rubric:2 --from-file "$SCRATCH/before.md" [--dry-run]
 ```
@@ -203,17 +182,17 @@ script は次の 5 条件を**全部**満たすときだけ、両 verdict の `t
 
 **機械的な移行 (`--replay <移行 id>`)**: 内容の意味を変えない決定的な変換か、全 skill 共通の契約の定型語句だけを置き換える決定的な変換を全 skill へ当てたとき (例: `artifact-delivery-v1` = 契約の写しを `artifact_delivery: artifact-delivery-v1` の参照へ置き換える harness-vvd の移行、`diagnostic-choice-2way` = 初回の選択肢を 4 択から `accept-as-is / diagnose` の 2 択へ書き換える harness-znj の移行) は、`--finding-ids` の代わりに `--replay artifact-delivery-v1` を渡す。script は登録済みの変換 (`REPLAYS`。いまは `lint-entrypoint-artifact-first.py` の `rewrite_copied_contract` と `rewrite_diagnostic_choices`) を適用前の SKILL.md に当て直し、結果が現在の SKILL.md と bytes で一致するときだけ結び直す。記録は `finding_ids` の代わりに `replay` を持つ。変換のほかに 1 文字でも変えていれば拒否する。変換を登録するのは、変換の持ち主が「frontmatter の他のキーと本文を変えない」こと、共通契約の定型語句を置き換える変換なら「語句の表の外を 1 文字も変えず、表で直せない書き方が残る SKILL.md には当てない」ことを test で示したものだけ。skill ごとの判断に触れる書き換えは、この経路を使わず再レビューする。
 
-**範囲つき再レビュー (`--scoped-review <JSON>`)**: 指摘を当てたついでに節の外も少し直したときなど、`--finding-ids` の節に収まらない小さな変更を、全体を読み直さずに結び直す。差分の大きさだけで結び直すことはしない。必ず独立 reviewer が変わった節を読む。reviewer は変更した本人以外で、`assign-skill-design-evaluator` か `run-elegant-review` を使う (`root`・`self`・`elegant-improvement-executor` は不可)。reviewer は変わった節だけを「改善後の再レビュー」の 3 点で読み、次の JSON を作業用の場所に書く。rubric の PASS は感想で書かない。現在の SKILL.md で `render-findings-score.py` を回して high 違反が無く、変わった節にかかる判定 rule (BD-004 など) を読み直して PASS のときだけ書く。
+**範囲つき再レビュー (`--scoped-review <JSON>`)**: 指摘を当てたついでに節の外も少し直したときなど、`--finding-ids` の節に収まらない小さな変更を、全体を読み直さずに結び直す。差分の大きさだけで結び直すことはしない。独立 reviewer が変わった節を読む。reviewer は変更した本人以外で、[独立した評価の契約](../../../agents/elegant-initial-draft-evaluator.md) を使う （非独立の評価者は `feedback_contract_ssot.py` の制約で拒否する）。reviewer は変わった節だけを「改善後の再レビュー」の 3 点で読み、次の JSON を作業用の場所に書く。rubric の PASS は感想で書かない。現在の SKILL.md で `render-findings-score.py` を回して high 違反が無く、変わった節にかかる判定 rule (BD-004 など) を読み直して PASS のときだけ書く。
 
 ```json
 {"kind": "scoped-content-review", "plugin": "<plugin>", "skill": "<skill>",
  "from_sha": "<修正前の sha256>", "to_sha": "<現在の sha256>",
  "sections": ["手順 > Step 2"], "verdicts": {"elegance": "PASS", "rubric": "PASS"},
- "negative_feedback": [], "reviewer": "assign-skill-design-evaluator", "reviewed_at": "2026-11-14T12:00:00Z"}
+ "negative_feedback": [], "reviewer": "elegant-initial-draft-evaluator", "reviewed_at": "2026-11-14T12:00:00Z"}
 ```
 
 ```bash
-python3 plugins/harness-creator/skills/run-elegant-review/scripts/sync-content-review-sha.py \
+python3 plugins/harness-creator/skills/run-build-skill/scripts/sync-content-review-sha.py \
   --plugin <plugin> --skill <skill> --from-sha <修正前の sha256> \
   --scoped-review "$SCRATCH/scoped-review.json" --from-file "$SCRATCH/before.md"
 ```
@@ -236,7 +215,7 @@ python3 plugins/harness-creator/skills/run-elegant-review/scripts/sync-content-r
 - `--from-sha` が verdict の sha と一致しない。審査を経ない編集が先に入っている。`sha_rebinds[]` の連鎖が切れている。
 - 指摘の無い verdict (`negative_feedback` が空) しかない。引ける id が無いので、どんな編集も再レビューになる。
 - id が存在しないか、すでに使われている (1 指摘で結び直せるのは 1 回)。使用済みかは指摘本文でも見るので、2 verdict に同じ本文で並ぶ指摘を、片方の id で使ったあともう片方の id で再び使うことはできない。
-- 挙げた指摘に `finding_locations` が無い、節が見つからない・一意に決まらない、または変更がその節の外にある。frontmatter・見出し (追加・削除・改名・並び替え・段の変更)・最初の見出しより前・`#` 直下の前書きの変更は、どの指摘の節にも入らないので必ず再レビューになる。
+- 挙げた指摘に `finding_locations` が無い、節が見つからない・一意に決まらない、または変更がその節の外にある。frontmatter・見出し (追加・削除・改名・並び替え・段の変更)・最初の見出しより前・`#` 直下の前書きの変更は、どの指摘の節にも入らないので再レビューになる。
 - references/ などを変えて `skill_dir_digest` が合わない。
 - 適用前の SKILL.md が `--from-file` にも git にも無い。
 
@@ -252,13 +231,12 @@ content-review は Claude Code hook から発火させず、queue も持たな�
 | pre-push (`.githooks/pre-push` → `scripts/run-ci-checks.sh`) | CI workflow の段をそのまま再生 | push 前に CI と同じ検査を先に行う。`PUSH_SKIP_CI=1` で飛ばしても CI で再検査される |
 | 手元 (`make content-review`) | `lint-content-review.py --all` | 同じ検査を任意に回す。差分だけ見たいときは `--changed-only` |
 
-Codex 委譲の完了も新しい自動実行層を増やさない。`delegate-codex-skill-review` はレスポンス JSON / patch / handoff を artifact として保存し、その artifact を既存の content-review verdict 契約に正規化して評価する。
 
 ## skip / opt-out
 
 - `brief.skip_content_review: true` または CLI `--skip-content-review` を build 時に明示時のみ skip
-- 必ず `trace.layer_decisions` に理由記録 (例: 「typo 修正のみで内容変更なし」)
-- skip した skill は `git diff` で SKILL.md 変更が出ない場合のみ整合 (内容変更があれば必ず評価する)
+- `trace.layer_decisions` に理由記録 (例: 「typo 修正のみで内容変更なし」)
+- skip した skill は `git diff` で SKILL.md 変更が出ない場合のみ整合 (内容変更があれば評価する)
 - ローカルで skip 通そうとしてもリモート CI が成果物不在で block する (二重防御)
 
 ## ループ until pass
@@ -275,6 +253,5 @@ verdict=FAIL の場合:
 - `schemas/verification-{contract,evidence}.schema.json`
 - `schemas/content-review-verdict.schema.json`
 - `/scripts/lint-content-review.py` (top-level)
-- `plugins/harness-creator/skills/run-elegant-review/`
-- `plugins/harness-creator/skills/assign-skill-design-evaluator/`
+- `plugins/harness-creator/skills/run-build-skill/`
 - `ref-skill-design-rubric`

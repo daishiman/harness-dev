@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/08-skill-writing-guidelines.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/08-skill-writing-guidelines.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

@@ -2,8 +2,8 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-elicit",
-    "skill_md_sha256": "f67d4137560699aaf74adfd33026e884fbb6614eaa65ce1c32eac63b5529b3ec",
-    "reviewed_skill_md_sha256": "f67d4137560699aaf74adfd33026e884fbb6614eaa65ce1c32eac63b5529b3ec",
+    "skill_md_sha256": "5570a3e07617fa2be57e4ee07f54bdcd6814f2431044ee7ff3d85f2d8517e780",
+    "reviewed_skill_md_sha256": "5570a3e07617fa2be57e4ee07f54bdcd6814f2431044ee7ff3d85f2d8517e780",
     "skill_dir_digest": "923a579bbe72a28edf468e9d578a8f1f62ab016fac32b54e70ce5719d2052c64"
   },
   "review_kind": "rubric",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-11T04:48:25Z",
+  "reviewed_at": "2026-12-11T09:29:59Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -27,8 +27,7 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "description の 2 つの trigger が、対話で集める局面群と brief を書き出す局面 (brief 生成 (JSON)) の別々の節で受けられている。",
-      "prefix 判定ウィザードの手順 3 (assign) と手順 4 (delegate) が決定木の規則 7 と同じ条件 (親から呼ばれるか、利用者が直接呼ぶか) で分かれ、role_suffix の delegate にも届く。"
+      "key_constraints を「規則（いつ: …／なぜ: …）」の形で集めるようにし、その理由を較正の正本の HC-04 (理由の無い規則) と HC-09 (強調語) に結びつけた。render-frontmatter.py は key_constraints を生成物の「守ること」へ番号付きで写す。そのため、ヒアリングの段で理由を取っておくことが、生成物に固定手順や強調語が入るのを防ぐ最初の手当てになる。schema の key_constraints は文字列の配列のままなので、この形でも schema を通る。"
     ],
     "negative_feedback": [],
     "iteration": 1,

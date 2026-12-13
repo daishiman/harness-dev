@@ -2,7 +2,7 @@
   "target": {
     "plugin": "x-longpost-creator",
     "skill": "run-x-shortpost-optimize",
-    "skill_md_sha256": "3f92ad6bab286f762180a9c8eefe75a5eb1183c55fca6fa692d99a185e8286f0",
+    "skill_md_sha256": "eb716b3f190b7fe71466fd79cd9c6e2d705f0089a98317e012500ae68aa2ad71",
     "reviewed_skill_md_sha256": "3f92ad6bab286f762180a9c8eefe75a5eb1183c55fca6fa692d99a185e8286f0",
     "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
@@ -21,7 +21,12 @@
   "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "OUT1", "OUT2"],
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1",
+      "OUT2"
+    ],
     "positive_feedback": [
       "前回の C3（提示の前に通す検査の一覧が節によって違う）が直った。確定の条件（SKILL.md:86）と Pre-choice usable artifact execution（:100）の両方に「count-chars.js の字数が上限 220字以下」が入り、:100 の「この段階で通すのは…だけ」の列挙にも「字数の上限（count-chars）」が入った。下限 180字に届かないときは確定を止めず届かなかった字数を提示に書き添える、という扱いも Step 5（:227）と同じになり、Pre-choice どおりに読んでも Step 5 どおりに読んでも220字を超えたまま提示しない。書かれた呼び方（:223）で測った境目は 221字 rc=1・220字 rc=0・180字 rc=0・179字 rc=1 で、上限220字の線と一致する",
       "invariant 7（:29）・IN1（:58）・絶対遵守ルール（:148）は check-recent-style（と check-no-emoji）だけを挙げるが、どれも「〜が 0 を返すまで確定しない」「〜が 0 を返すこと」という必要条件の書き方で、確定の条件（:86）がそこへ字数の上限を足しても食い違わない",
@@ -46,8 +51,41 @@
   },
   "notes": "独立評価役 R-short による3回目（iteration 3/3）の判定。前回の verdict（2026-11-29T02:02:30Z、SKILL.md sha256 b80f16fd4b99 への FAIL）の結論は写さず、修正後の SKILL.md（sha256 3f92ad6bab28、290行、HEAD 45302cb1d に未コミットの変更が乗った版）を読み直した。前の版との差分は :86 と :100 の2行だけで（diff rc=1、ほかの行は同じ）、prompts/x-longpost-short-post-optimizer.md は sha256 7f1f9883eea1 のまま（前回の写しと cmp rc=0）。sha は 2026-11-29 11:14:50 JST と 11:18:18 JST に測り、依頼の値と一致した。count-chars の rc は scratchpad の下で 11:16:20 JST に測った（XLP_OUTPUT_DIR・XLP_VAULT_ROOT・XLP_LOG_FILE・CLAUDE_PLUGIN_ROOT・PLUGIN_ROOT を外して回し、05_Project や本物の台帳には書いていない）。sha_rebinds は使っていない。前回の C3（negative_feedback 1番）は直った（positive_feedback 1番）。invariant 7（:29）と IN1（:58）には count-chars を足していないが、必要条件の書き方なので C1〜C4 に数えない（positive_feedback 2番）。新しい C1〜C4 は見つからなかったので PASS。親がいまの限界として残すと決めたもの（count-chars の --check-lines が rc に入らない件、前回の smell 3件）はそのまま残し、smell 3件は negative_feedback 5〜7番に書いた。--check-lines の件（:228「警告だけで終了コードには入らず」）は SKILL.md にそう書かれており実物とも合うので、指摘には立てていない。8番は今回新しく見つけた smell で、C1〜C4 には数えない。human と live-trial の扱いは親の D15 に同意し、main の 2026-09-02 の multipost の先例に合わせて criteria_evaluated に全 ID を載せ、未実施を [medium / 未実施] で書いた。未実施は C1〜C4 に数えず、先例と同じく smell に数えた（smell 8 = 未実施 4 + smell 4）。criteria ごとに確かめたこと: IN1 は negative_feedback 4番、IN2 は1番、OUT1 は3番、OUT2 は2番。1〜4番は未実施の記録で直す節が無く、7番は直す場所が prompts と run-x-longpost-create 側なので、どれも finding_locations を持たない。",
   "finding_locations": {
-    "elegance:5": {"sections": ["実行環境", "Gotchas"]},
-    "elegance:6": {"sections": ["Gotchas"]},
-    "elegance:8": {"sections": ["Purpose & Output Contract", "Pre-choice usable artifact execution", "実行手順 > Step 5: 検証（スクリプト）", "Gotchas"]}
-  }
+    "elegance:5": {
+      "sections": [
+        "実行環境",
+        "Gotchas"
+      ]
+    },
+    "elegance:6": {
+      "sections": [
+        "Gotchas"
+      ]
+    },
+    "elegance:8": {
+      "sections": [
+        "Purpose & Output Contract",
+        "Pre-choice usable artifact execution",
+        "実行手順 > Step 5: 検証（スクリプト）",
+        "Gotchas"
+      ]
+    }
+  },
+  "sha_rebinds": [
+    {
+      "from_sha": "3f92ad6bab286f762180a9c8eefe75a5eb1183c55fca6fa692d99a185e8286f0",
+      "to_sha": "eb716b3f190b7fe71466fd79cd9c6e2d705f0089a98317e012500ae68aa2ad71",
+      "scoped_review": {
+        "sections": [
+          "X短文投稿の最適化 > Runtime root contract"
+        ],
+        "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+        "reviewed_at": "2026-12-12T00:53:21Z",
+        "review_ref": "scoped-reviews/eb716b3f190b7fe71466fd79cd9c6e2d705f0089a98317e012500ae68aa2ad71.json",
+        "review_sha256": "94d5e7ecd5eeba71bfafb753d2d982aa08099875f289e1a079992099ee4dc0c9"
+      },
+      "rebound_at": "2026-12-12T00:59:05Z",
+      "tool": "sync-content-review-sha"
+    }
+  ]
 }

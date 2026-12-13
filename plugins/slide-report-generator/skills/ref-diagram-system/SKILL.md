@@ -26,7 +26,7 @@ completeness_exempt:
 > **役割**: 図解 1 枚を描くときの**手続き知識の索引**。値・閾値・列挙の正本は一切持たない。
 > **パスの読み方**: 裸の `references/...` は**本スキル私有**（`skills/ref-diagram-system/references/`、
 > 全 4 ファイル）を指す。`（plugin root）` 注記のあるものと `vendor/` `schemas/` `scripts/` `assets/`
-> `tests/` は `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}` 起点。
+> `tests/` は `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` 起点。
 
 ## Purpose & Output Contract
 
@@ -135,7 +135,7 @@ completeness_exempt:
 ## Gotchas
 
 - **`references/` は 2 箇所ある**。裸の `references/...` は本スキル私有（4 ファイル）、
-  `（plugin root）` 注記付きは `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/references/`（56 ファイル）。
+  `（plugin root）` 注記付きは `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/references/`（56 ファイル）。
   前者を plugin root 側で探すと 1 件も見つからない。
 - **`resource-map` も 2 つある**。plugin root の `resource-map.md` は共有 reference 層全体の索引、
   本スキル私有の `resource-map.yaml` は本スキル 4 ファイルの読込条件。stem が同じで拡張子だけ違う。

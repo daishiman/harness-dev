@@ -25,11 +25,39 @@ SKILL.md の「ゴールシーク実行」が、未充足のチェックに応�
    生成し、`--check` がその drift も報告する。root を新しく opt-in したときは、Codex が
    `extensions.com.openai` を優先して読むので、`.codex-plugin/plugin.json` と同じ hooks・interface に
    なっていることを差分で確かめる。
-6. 複数pluginを量産した後は、Claude manifestを持つ全pluginを一括生成・検査する。
+6. 5 までが通った後に Antigravity 向けの配布物を足す (2段目)。対象指定は 1 段目とそろえる。
 
    ```bash
+   python3 "$PLUGIN_ROOT/scripts/sync-plugin-platforms.py" \
+       --repo-root . \
+       --plugin "plugins/<plugin-name>" \
+       --antigravity --apply
+   python3 "$PLUGIN_ROOT/scripts/sync-plugin-platforms.py" \
+       --repo-root . \
+       --plugin "plugins/<plugin-name>" \
+       --antigravity --check
+   ```
+
+   対象ごとの `antigravity.path` が配布物の場所、`antigravity.native_validation` が agy の厳格検証の結果である。
+   全件指定の正常時は各結果を出力の `plugins[]` から読む。PATH に `agy` が無いと `native_validation.status=not-run` になるので、検証したいときは両方のコマンドに
+   `--agy <agy の絶対パス>` を足す。exit 3 の扱いは SKILL.md の完了チェックリストにある。
+
+7. 複数pluginを量産した後は、Claude manifestを持つ全pluginを一括生成・検査する。
+   `--all --apply` は削除された plugin の entry も取り除くため、先に `--all --check` の差分を確認してから進む。
+
+   ```bash
+   python3 "$PLUGIN_ROOT/scripts/sync-plugin-platforms.py" \
+     --repo-root . --all --check
    python3 "$PLUGIN_ROOT/scripts/sync-plugin-platforms.py" \
      --repo-root . --all --apply
    python3 "$PLUGIN_ROOT/scripts/sync-plugin-platforms.py" \
      --repo-root . --all --check
+   python3 "$PLUGIN_ROOT/scripts/audit-capability-parity.py" \
+     --repo-root . --all
+
+   # 1 段目の再 check と parity audit が通った後に 2 段目を実行
+   python3 "$PLUGIN_ROOT/scripts/sync-plugin-platforms.py" \
+     --repo-root . --all --antigravity --apply
+   python3 "$PLUGIN_ROOT/scripts/sync-plugin-platforms.py" \
+     --repo-root . --all --antigravity --check
    ```

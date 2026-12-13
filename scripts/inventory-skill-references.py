@@ -13,6 +13,7 @@ Usage:
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -115,24 +116,20 @@ def inventory_skill(skill_dir: Path) -> dict:
 
 
 def main() -> int:
-    args = sys.argv[1:]
-
-    skills_dir_override = None
-    output_path = Path("eval-log/phase0-reference-inventory.json")
-
-    i = 0
-    while i < len(args):
-        if args[i] == "--skills-dir" and i + 1 < len(args):
-            skills_dir_override = Path(args[i + 1])
-            i += 2
-        elif args[i] == "--output" and i + 1 < len(args):
-            output_path = Path(args[i + 1])
-            i += 2
-        else:
-            i += 1
+    parser = argparse.ArgumentParser(
+        description="スキルの外部参照を棚卸しする。", allow_abbrev=False
+    )
+    parser.add_argument("--skills-dir", type=Path, help="対象スキルのディレクトリ")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("eval-log/phase0-reference-inventory.json"),
+        help="棚卸し結果の JSON 出力先",
+    )
+    args = parser.parse_args()
 
     repo_root = Path(".").resolve()
-    skills_base = skills_dir_override or (repo_root / "plugins" / "harness-creator" / "skills")
+    skills_base = args.skills_dir or (repo_root / "plugins" / "harness-creator" / "skills")
     if not skills_base.is_dir():
         print(f"ERROR: skills directory not found: {skills_base}", file=sys.stderr)
         return 2
@@ -142,6 +139,7 @@ def main() -> int:
         if skill_dir.is_dir():
             inventory.append(inventory_skill(skill_dir))
 
+    output_path = args.output
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
         json.dumps(

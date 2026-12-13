@@ -2,8 +2,8 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "delegate-codex-skill-review",
-    "skill_md_sha256": "6bd0596f57f8634b1721e669fd57c9107f989f3a828b064953c5aebf864f45f8",
-    "reviewed_skill_md_sha256": "6bd0596f57f8634b1721e669fd57c9107f989f3a828b064953c5aebf864f45f8",
+    "skill_md_sha256": "b2f4a83ecdac6dc7fef8ecb061924ed913bca1bdd94246e2f790c400689d69a8",
+    "reviewed_skill_md_sha256": "b2f4a83ecdac6dc7fef8ecb061924ed913bca1bdd94246e2f790c400689d69a8",
     "skill_dir_digest": "1d9de3fee9d3e48cec7418dba45d5b96e08fb32990b80b5080d02520e0e78929"
   },
   "review_kind": "rubric",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-11T04:00:50Z",
+  "reviewed_at": "2026-12-11T09:35:20Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -28,8 +28,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "description の 2 つの trigger が、委譲の手順 (局面カタログ) と Sycophancy 回避の根拠 (PARA-001・Gotchas) の別々の節で受けられている。",
-      "codex 未導入時の BLOCK が SKILL.md・R1・R2・codex-connection.md で同じ扱いになっている。"
+      "goal_seek.activation_state: semantic_evaluator_started を足したことで、feedback_contract の activation_state と「Post-choice selected improvement execution」の状態名が 3 か所で揃い、lint-entrypoint-artifact-first.py も通る。",
+      "「内製 vs 委譲の選定根拠 (PARA-001)」の表で、本 skill を標準フローに入れない opt-in の cross-check と位置づけ、Key Rules 4 の「Node / npm / shell / codex CLI を標準依存にしない」と OUT2 が同じ境界を指している。",
+      "codex の実行コマンドに --sandbox read-only を付け、確認や sandbox を飛ばすフラグを付けないと明記し、自動実行しないと書いているので、委譲の境界 (OUT1) が本文で読める。"
     ],
     "negative_feedback": [],
     "iteration": 1,

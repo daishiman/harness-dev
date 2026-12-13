@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: extract-harness-run-metrics
-# purpose: Claude Code の transcript (JSONL) から、harness-creator の 1 回の実行 (既定は capability-build / run-skill-create の起動から完了レポートまで) について、利用者への質問の回数・AI の呼び出しと token (subagent は自分の transcript の累計)・読んだ bytes (yaml-spec-cache は別に)・検査 script を呼んだ回数・所要時間を数えて JSON で出す。区切りが見つからなければ推測で数えずに止める。
+# purpose: Claude Code の transcript (JSONL) から、harness-creator の 1 回の実行 (既定は capability-build / run-build-skill の起動から完了レポートまで) について、利用者への質問の回数・AI の呼び出しと token (subagent は自分の transcript の累計)・読んだ bytes (yaml-spec-cache は別に)・検査 script を呼んだ回数・所要時間を数えて JSON で出す。区切りが見つからなければ推測で数えずに止める。
 # inputs:
 #   - argv: <transcript.jsonl> [--start-skill REGEX] [--end-marker TEXT ...] [--run N] [--subagents-dir DIR] [--out PATH]
 #   - file: subagent の transcript (<transcript の stem>/subagents/agent-<id>.jsonl か、transcript と同じ dir の subagents/。--subagents-dir で上書き)
@@ -55,7 +55,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_START = r"^(harness-creator:)?(capability-build|run-skill-create)$"
+DEFAULT_START = r"^(harness-creator:)?(capability-build|run-build-skill)$"
 DEFAULT_END_MARKERS = ("gates_passed", "build_lint_receipt")
 CHECKER_SCRIPT_RE = re.compile(r"(?:^|/)((?:validate|lint|check)-[A-Za-z0-9_-]+)\.py$")
 PYTHON_RE = re.compile(r"(?:^|/)python(?:\d+(?:\.\d+)*)?$")

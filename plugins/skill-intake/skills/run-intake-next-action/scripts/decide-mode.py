@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """kickoff/purpose/options/summary から mode を機械判定。LLM は呼ばない。
 
-precondition gate (逸脱B封鎖): skill 生成 (run-skill-create) へ進む handoff を確定する前に、
+precondition gate (逸脱B封鎖): skill 生成 (run-build-skill) へ進む handoff を確定する前に、
 Notion 公開完了を必須前提として検証する。`output/<hint>/notion-publish-result.json` が存在し、
 かつ `notion-log.json.status == "published"` でなければ exit 2 で停止し、未公開のまま skill
-生成へ横流れさせない。CI / dry-run 用に `--allow-skip` 明示時のみ gate を緩和する。
+生成へ横流れさせない。CI / dry-run 用に `--allow-skip` と環境変数
+`INTAKE_ALLOW_SKIP_PUBLISH_GATE=1` の両方があるときだけ gate を緩和する。
+
+exit: 0=next-action.json を書いた / 2=precondition gate で停止 / 3=入力の欠落・parse 不能、
+または kickoff.pattern が A-E・P のどれでもない。
+split_candidates は常に [] を返す。分割案の列挙と D→E の格下げは呼び出し側 LLM の後処理で、
+最終形は validate-next-action.py が検査する。
 """
 import argparse, json, os, re, sys
 from pathlib import Path
@@ -99,6 +105,17 @@ def detect_plugin_scale(kick, opts, summ):
     return False, ""
 
 
+# mode-catalog.md の右列は受け手との互換値。現行の run-build-skill のモード名は同じ文書の引き渡し先を参照。
+HANDOFF_PHASE = {
+    "A": "Step 1 (elicit)",
+    "B": "Step 1 (elicit --mode update)",
+    "C": "Step 1 (elicit --mode update, prompt-only)",
+    "D": "Step 1 (elicit, split first)",
+    "E": "P1-kickoff (re-intake)",
+    "P": "R1 (elicit-goal)",
+}
+
+
 def load_json_required(path: str, label: str):
     p = Path(path)
     if not p.exists():
@@ -150,6 +167,9 @@ def main():
     # 簡易判定: plugin 規模徴候 (mode P) を最優先で評価し、無ければ Phase 1 の暫定 pattern を
     # 尊重しつつ、verb 空・分裂検知時のみ E/D に格下げ。
     init = kick.get("pattern", "E")
+    if init not in HANDOFF_PHASE:
+        sys.stderr.write(f"[decide-mode] input invalid: kickoff.pattern={init!r} (A-E・P のどれでもない)\n")
+        sys.exit(3)
     mode = init
     reason = f"kickoff.pattern={init} を採用"
     multi = False
@@ -166,15 +186,6 @@ def main():
         mode = "D"
         multi = True
         reason = "verb_object に複数責務の徴候 (連結語) あり"
-    # 右列文言は references/mode-catalog.md の逐語コピー (drift 防止)。
-    handoff = {
-        "A": "Step 1 (elicit)",
-        "B": "Step 1 (elicit --mode update)",
-        "C": "Step 1 (elicit --mode update, prompt-only)",
-        "D": "Step 1 (elicit, split first)",
-        "E": "P1-kickoff (re-intake)",
-        "P": "R1 (elicit-goal)",
-    }[mode]
     out = {
         "mode": mode,
         "reason": reason,
@@ -182,7 +193,7 @@ def main():
         "split_candidates": splits,
         "confirmed_with_user": False,
         "handoff_target": "plugin-dev-planner" if mode == "P" else "harness-creator",
-        "harness_creator_handoff_phase": handoff,
+        "harness_creator_handoff_phase": HANDOFF_PHASE[mode],
     }
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"mode={mode}")

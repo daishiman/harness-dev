@@ -2,39 +2,41 @@
   "target": {
     "plugin": "plugin-dev-planner",
     "skill": "assign-plugin-plan-evaluator",
-    "skill_md_sha256": "db123e35716c6c330433e4fc98f06728391d448b703e4f3dd0bf2bbd4631f633"
+    "skill_md_sha256": "46c6524b8a200acb05b13244f995293a7efcab6550c5eabfa36e9e5cf3a34a17",
+    "reviewed_skill_md_sha256": "46c6524b8a200acb05b13244f995293a7efcab6550c5eabfa36e9e5cf3a34a17",
+    "skill_dir_digest": "34d1ffb100c28e3efe981647e1f6324c568dfe7fcf76dee651ede226af072e7d"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
-  "reviewer": "focused combined content review (incremental profile, independent evaluator context) の rubric 投影",
-  "reviewed_at": "2026-08-24T11:10:00Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "新設 Key Rule 8 は既存 Key Rules の規約 (太字見出し + 1 行規則 + 正本パス明示) に沿って追記されており、番号順・記述形式の揺れが無い。",
-      "規則 8 の記述は scripts/evaluate-plan.py (STALENESS_RULE・_collect_evaluated_inputs) と prompts/R1-evaluate.md の両実体に裏付けられ、参照ポインタでなく実装済み機構を要約している。",
-      "frontmatter script_refs の scripts/evaluate-plan.py、規則 8 が指す cross-plugin 正本 verification-obligation-protocol.md はいずれも実在し、依存関係破れが無い。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "notes": "elegance 側 verdict と同一の incremental focused combined review (独立 evaluator context・builder 別 context) の rubric 投影。30 思考法は実施しておらず、実施も申告しない。採点の扱いを正確に述べる: ref-skill-design-rubric の全 rule を機械実行して数値 score を算出したのではなく、変更範囲 (Key Rule 8 の 1 行追加) に対して構造規範 (frontmatter 宣言の実在・記述規約整合・正本パスの実在・宣言↔実装 parity) を実読で確認し、combined review の単一判断として medium 以上 finding 0 件を根拠に PASS とした。criteria_evaluated の IN1/IN2/OUT1/OUT2 は pair skill run-plugin-dev-plan の feedback_contract criteria (本 skill は kind=assign で自身の criteria N/A・Gotcha 5) であり、評価器としての整合を確認した。前回 verdict (2026-07-11) の記述は変更前 SHA に束縛された主張のため引き継がず、今回確認した事実のみ記載した。",
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
     "inconsistency": 0,
     "dependency_break": 0,
-    "smell": 0
-  }
+    "smell": 1
+  },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
+  "reviewed_at": "2026-12-12T18:33:37Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "C1",
+      "C2",
+      "C3",
+      "C4"
+    ],
+    "positive_feedback": [
+      "description の 2 つの発動条件が Step 1-3 (評価) と Step 4 (plan-findings.json の出力) に分かれて対応し、どの手順がどの約束を満たすかを追える。"
+    ],
+    "negative_feedback": [
+      "[medium] PD-002: body head 30 lines lack a Key Rule / 禁則 （禁則の指示語または「## 守ること」） (progressive-disclosure)"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "render-findings-score が機械採点 (score 90/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/20) と LLM 判定 1 件 (BD-004) から生成した。 frontmatter に feedback_contract が無い (kind=assign。Gotcha 5) ので、elegance と同じく、このスキルが自分の評価軸として掲げる 4 条件 C1-C4 (SKILL.md「4条件 評価軸」) を評価した criteria として入れた。"
 }

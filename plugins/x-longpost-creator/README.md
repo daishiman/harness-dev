@@ -58,6 +58,8 @@ python3 "$HARNESS_REPO_ROOT/plugins/harness-creator/scripts/install-codex-plugin
   --plugin x-longpost-creator
 ```
 
+公開 marketplace には載らない（[配布方針](#配布方針)）。Claude Code・Antigravity・Grok への clone からの入れ方は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にある。
+
 なお `.codex-plugin/plugin.json` は生成済みだが Codex 上での実行は未検証（`ROADMAP.md` 参照）。
 
 ### 実行前に必要な設定
@@ -170,7 +172,7 @@ x-longpost-creator/
 
 使っていて「ここが違う」と思ったら `run-skill-feedback` で本 plugin の skill への改善要望を起票できる。全 plugin へ同一内容で配備される共通 skill で、正本は harness-creator が所有する。
 
-本 plugin が所有していないが、install 先で実際に到達できる surface なので `entry_points.skills` と `plugin-composition.yaml` の capabilities には載せ、所有者は `runtime_dependencies` に `owned-vendored` として明記する。持ち方は実体コピーである。plugin は marketplace 経由で 1 つずつ install され、install 先には自分の plugin ディレクトリしか展開されないため、正本へ向けた symlink は install 先で必ず切れる。
+本 plugin が所有していないが、install 先で実際に到達できる surface なので `entry_points.skills` と `plugin-composition.yaml` の capabilities には載せ、所有者は `runtime_dependencies` に `owned-vendored` として明記する。持ち方は実体コピーである。plugin は marketplace 経由で 1 つずつ install され、install 先には自分の plugin ディレクトリしか展開されないため、正本へ向けた symlink は install 先で切れる。
 
 ---
 
@@ -182,7 +184,7 @@ x-longpost-creator/
 
 画像生成 (`run-x-visual-generate`) だけは外部コマンド **`codex`** を追加で必要とする。`scripts/generate-images-codex.js` は `XLP_CODEX_BIN`（既定 `codex`）を実行ファイルとして preflight し、shell を介さず `exec` と指示文を argv で渡す。実行不能なら課金 retry へ入らず終了コード2で停止する。長文投稿の生成 (Phase 0〜3.5) は `codex` 無しで完結する。**画像生成は課金される**（標準はサムネイル2枚。図解は明示指定時のみ1枚追加）。
 
-画像は Claude Code / Codex から `codex exec` の imagegen を呼び出し、session の生成物を投稿固有の `XLP_IMAGE_DIR` へ回収する。戻り値の同じ絶対パスを Claude Code は `Read`、Codex は `view_image` で開く。5項目の目視 PASS と画像 SHA256 を review receipt へ記録し、その hash が現物と一致するときだけ投稿に差し込む。
+画像は `codex exec` の imagegen を呼び出し、session の生成物を投稿固有の `XLP_IMAGE_DIR` へ回収する。戻り値の同じ絶対パスを、使っている製品の画像を開く道具で開く（製品と道具の対応は `scripts/lib/presentation-tools.js`）。5項目の目視 PASS と画像 SHA256 を review receipt へ記録し、その hash が現物と一致するときだけ投稿に差し込む。
 
 ### パス解決
 
@@ -219,7 +221,7 @@ export XLP_NETA_FILE="${XLP_VAULT_ROOT}/05_Project/X/<00ネタファイル名>.m
 
 skill 内のパス参照は plugin root 起点で解決する。表記は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` で統一してある（`${XLP_SKILL_DIR}` = その `/skills/run-x-longpost-create`、`${XLP_PROMPTS_DIR}` = その `/prompts`）。
 
-二段構えなのはホストによって与えられる変数が違うためである。Claude Code は `CLAUDE_PLUGIN_ROOT` を渡すが、Codex は渡さない。Codex ではホストが提示した `SKILL.md` の絶対パスから plugin manifest を持つ祖先を上方探索し、解決済みの絶対パスを `PLUGIN_ROOT` に入れてから使う。`cwd` から推測したり、placeholder をそのまま shell へ渡したりしない。
+二段構えなのはホストによって与えられる変数が違うためである。Claude Code は `CLAUDE_PLUGIN_ROOT` を渡すが、Codex は渡さない。Claude Code 以外 (Codex・Antigravity・Grok) ではホストが提示した `SKILL.md` の絶対パスから plugin manifest を持つ祖先を上方探索し、解決済みの絶対パスを `PLUGIN_ROOT` に入れてから使う。`cwd` から推測したり、placeholder をそのまま shell へ渡したりしない。
 
 ---
 

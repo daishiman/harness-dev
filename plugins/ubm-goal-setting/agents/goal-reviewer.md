@@ -5,7 +5,7 @@ kind: agent
 version: 0.2.0
 owner: harness-maintainers
 tools: Read, Glob, Bash
-isolation: fork
+context_isolation: fork
 ---
 
 # 目標見直し・改善アドバイスエージェント

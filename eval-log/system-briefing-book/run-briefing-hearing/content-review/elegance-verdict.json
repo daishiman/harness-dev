@@ -1,59 +1,71 @@
 {
-  "target": {
-    "plugin": "system-briefing-book",
-    "skill": "run-briefing-hearing",
-    "skill_md_sha256": "f2095eb3dbd5614ec560ad742db25f8bd367296408e283165774cf73c2693268",
-    "reviewed_skill_md_sha256": "b16ede2b9356eb0e18b1c43c01399c1e2d8d7fe7f3f8daede03078ec4a9bcdcd"
+ "target": {
+  "plugin": "system-briefing-book",
+  "skill": "run-briefing-hearing",
+  "skill_md_sha256": "a0633473c88ffc28b32ca93ea57fe64041030489a2ad7984d5a15ecec6f68da2",
+  "reviewed_skill_md_sha256": "a0633473c88ffc28b32ca93ea57fe64041030489a2ad7984d5a15ecec6f68da2",
+  "skill_dir_digest": "db24a386406351bea3ab60e0a196d82f5fbf805b4654f579befea84a35ed101c"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 2,
+  "dependency_break": 0,
+  "smell": 2
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:19:24Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "Runtime root contract が 4 製品 (Claude Code・Codex・Antigravity・Grok) と 3 種の manifest を名指しし、execution-contract.md の 1 節の表 (:21-23) と runtime-portability.md の「product別 plugin root 契約」に合う。本文の bash はどれも `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` で呼ぶので、Codex・Antigravity・Grok のどれか1 つだけを使う場合でも、root の決め方で手順が詰まらない (audit-capability-parity.py の違反も 0 件)。",
+   "Post-choice の節 (:62-63) が、このスキルは分離した文脈を使わないこと、独立レビューは呼び出し元が assign-briefing-evaluator へ渡すこと、このスキルは頼まれた行だけを直すことを書く。ほかの 3 つの run-briefing-* に足りない主語が、ここでは書けている。",
+   "followup の返すもの (:132「Q 番号と H 番号の組」) と、run-briefing-docs の answers の受け取るもの (run-briefing-docs/SKILL.md:144) が同じ形で、最後の選択肢を「打ち合わせで聞く」にすること (:128) も IN2 と合う。Additional Resources (:147) は execution-contract.md の使う節 (1・3・6) を名指ししている。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 節「手順 (新しいヒアリング)」。:110 が書き方のお手本とする examples/sample-haisha/打ち合わせ資料/ヒアリング.md の H19 (:44) と H34 (:51) は、hearing-catalog.json では聞く回の無い質問 (round が null) なのに、出どころが 聞き取り になっている。hearing-guide.md:75 の「聞かなかった項目にも固定H行を残す。素材で埋まれば素材、具体的な仮案なら既定案、不明なら未定」と合わない。validate は出どころと round を照らさないので exit 0 になる。3 章の自由入力で、別の質問の答えの中に出たと読めば成り立つので low。前回からの持ち越しで、直っていない。直し方: お手本の H19・H34 を既定案にする。または、ほかの答えの中で出たことを回答の欄に添える。",
+   "[low / smell] 節「frontmatter.description」。規範採点の FM-005 (description の最初の句が動詞で始まらない) に当たる。最初の句は「素材を読んだうえで、使う人や困りごとはあいまいなら促して聞き足し」の形。trigger の意味は本文とそろっているので、意味の判定では low。前回からの持ち越しで、今回の編集では変わっていない。点数は rubric-verdict で機械的に引く。直し方: 最初の句を動詞で始まる形に言い換える。",
+   "[low / smell] 節「Pre-choice usable artifact execution」「Purpose & Output Contract」。規範採点の PD-002 (本文の先頭 30 行に Key Rule・禁則の目印が無い) に当たる。前回は medium だった。中身の禁則は先頭 30 行の中にある (本文 21 行目にあたる :75 の「cwd からplugin rootを推測せず、literal placeholderをshellへ渡さない」) が、目印の語 (MUST・NEVER・禁止・必ず・「## 守ること」) を使っていないので、機械が拾えない。書く範囲の禁則 (:88「ほかのファイルは書かない」) は本文の 34 行目にある。読み手が禁則を見落とすおそれは小さく、目印の決め方そのものが rubric の改訂案 (commit 3c9d2e9df、下書き) で見直し中なので、意味の判定では low とする。点数は rubric-verdict で機械的に引く。直し方: Purpose & Output Contract の先頭に「## 守ること」を置き、書く範囲の禁則と root の禁則をそこへ移す。",
+   "[low / inconsistency] 節「Runtime root contract」。この節が正本とする execution-contract.md の 1 節は、今回の編集で 4 製品 (Claude Code・Codex・Antigravity・Grok) と 3 種の manifest を扱うようになった (execution-contract.md:19-23・:32-37)。しかし同じファイルの 3 行目の前置きは「Claude Code と Codex、Mac と Windows のどれでも」のままで、Antigravity か Grok だけを使う人には、この約束が自分にも当たるのかが冒頭で分からない。このスキルではもう 1 か所、2 の聞き方が指す hearing-guide.md:22 も「Codexでは execution-contract.md のホスト差に従い、同じ問いを文で出す」と Codex だけを名指しする。Antigravity か Grok だけを使う人が AskUserQuestion を探して迷いうる。execution-contract.md の「ホストの違いが出る所」(:35) を読めば 4 製品とも分かるので low。直し方: hearing-guide.md:22 の「Codexでは」を「Claude Code 以外 (Codex・Antigravity・Grok) では」にし、execution-contract.md:3 を「Claude Code・Codex・Antigravity・Grok のどの製品でも、Mac と Windows のどちらでも」にする。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 2,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "読んだもの: SKILL.md 全文 (147 行)、git diff (HEAD との差は Runtime root contract の 2 行だけ)、$PACK の prev-elegance.json と skill.diff、execution-contract.md の 1 節、hearing-guide.md:20-24・:70-80、hearing-catalog.json の H18・H19・H34、お手本の ヒアリング.md の H19・H34。\ntarget について: $PACK/<b>.target.json は 09:41 に作られたが、評価中の 10:01 に SKILL.md が書き換わった (worker の起動の行を外し、Runtime root contract を 4 製品に広げ、正本の節名を「どのホストでも同じ呼び方」にした)。target.json の値を写すと評価した版と合わないので、lint-content-review.py --print-target の今の値を写した (SKILL.md の sha は a0633473c88f、target.json は ee208c51e537)。10:01 から 10:09 まで変わっていないことを確かめてから評価した。\n前回の指摘ごとの判定 (前回の verdict は 2026-10-02、PASS、指摘 1 件): (1) low・お手本の H19 と H34 の出どころと round=null → 直っていない。指摘 1 (catalog の round は今も null)。前回の verdict に無かった規範所見の FM-005 と PD-002 は、機械採点で出るので指摘 2・3 に書いた。新しい指摘は 4 (execution-contract.md:3 と hearing-guide.md:22 が 4 製品に追いついていない) の 1 件。\n4 製品: Runtime root contract と execution-contract.md の 1 節は 4 製品を扱う。質問 (AskUserQuestion) と PNG を目で見る所の読み替えは execution-contract.md の「ホストの違いが出る所」(:30-37) にある。worker の起動: このスキルは agent を起動しない (独立レビューは呼び出し元の run-briefing が assign-briefing-evaluator へ渡す)。10:01 の編集で worker の起動の行を外したのは、runtime-portability.md の「plugin の agents/<name>.md を worker として起動する Skill」に当たらないので正しい。Codex 用の .codex/agents/briefing-reviewer.toml (name は briefing_reviewer) は実在し、execution-contract.md:36 の独立レビューの行は、toml が無ければ spawn_agent に agents/briefing-reviewer.md の本文を fork_turns=\"none\" で渡す (briefing-reviewer.md の context_isolation は fork)、Antigravity は invoke_subagent、と読み替えに合う。ただし子の完了を待つことと Grok の呼び方は書かれていない。これは run-briefing と assign-briefing-evaluator の受け持ちなので、このスキルの指摘には入れない。Runtime root contract の要約は runtime-portability.md:51 の「manifest name 一致を確認」を書いていないが、SKILL.md から上へたどって最初に manifest を持つのは持ち主の plugin なので、取り違えは起きない。指摘にしない。BD-002 と FM-005 と PD-002 は rubric-verdict が機械で採点する。実行していないこと: 30 思考法、スキルの実行と live-trial、PNG の描画、Windows 実機、pytest。\nBD-004: PASS。description の 2 つの trigger は本文の 2 つの入口に対応する。「素材を読んだうえで、使う人や困りごとはあいまいなら促して聞き足し、画面や裏側のしくみと運用は既定案つきで短く聞き取りたいとき」は手順 (新しいヒアリング) の 1・2 (:95-106) に、「確認点で増えた決めることを聞いてヒアリング.md に足したいとき」は手順 (followup) (:123-132) に対応する。description に無い主手順は本文に無い。\ncriteria_evaluated は設計の照合だけで、script と live-trial の基準を実行して確かめたという意味ではない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "手順 (新しいヒアリング)"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 1,
-    "dependency_break": 0,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "frontmatter.description"
+   ]
   },
-  "reviewer": "cr-briefing-kfs-nss-v1 (focused combined content review, incremental profile, 既定の見た目と配色の検査、ヒアリングの組み直しの差分)",
-  "reviewed_at": "2026-10-02T13:56:38Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "質問の正本を assets/data/hearing-catalog.json の 1 つにした (:23、:105、:157)。hearing-catalog.mjs は同じ JSON から HEARING_QUESTIONS と雛形の行 (:14、:23-24) を作る。python で数えると、schema は briefing-hearing-catalog-v1、4 章・36 問で、H01〜H36 がそろい、重複は無い。round 1〜6 に各 4 問、聞かない質問が 12 問。これは IN1 の「固定H01〜H36」と、IN2 の「6 回、1 回 4 問以内」と合う。workflow-manifest.json の hearing-catalog の resource (path ../../assets/data/hearing-catalog.json) も実在する。",
-      "前回の low 3 件が解消した。hearing-guide.md の聞き足しの規則 (:46-60) から例外の列挙がなくなり、B7 との食い違いが消えた。B9 と B11 の答えが食い違ったら未定へ回すと :88 に書いた。document-structure.md の記入先の表 (:186・:188) が H30・H31・H35・H36 を名前で挙げ、お手本の仕様書.md 6 章 (:254) と 7.2 (:267) に写った。",
-      ":78 に「このスキルは分離した文脈を使わない」の 1 文がある。:113・:119・:125・:143・:145 が指す hearing-guide.md の節 (「6. 素材から先に埋めるときの目安」「5. 回の組み方」「7. ヒアリング.md の書き方」「2. 聞き方」「確認点で出た答えの書き方」) はすべて実在する。お手本の写しで --stage all が exit 0、warn 0。test_hearing_catalog.py を含むテストが通った。"
-    ],
-    "negative_feedback": [
-      "[low / 食い違い。持ち越し・未解決] お手本の ヒアリング.md の H19 (:44) と H34 (:51) は、hearing-catalog.json では聞かない質問 (round が null) なのに、出どころが 聞き取り になっている。hearing-guide.md:75 の「聞かなかった項目にも固定H行を残す。素材で埋まれば素材、具体的な仮案なら既定案、不明なら未定」と合わない。validate は出どころと round を照らさないので exit 0 (お手本の写しで確かめた)。3 章の「自由入力」で、別の質問の答えの中に出たと読めば成り立つので low。直し方: お手本の H19・H34 を既定案にする。または、ほかの答えの中で出たことを回答の欄に添える。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 2,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "Pre-choice usable artifact execution",
+    "Purpose & Output Contract"
+   ]
   },
-  "notes": "今回の評価対象は 2 つの差分。1 つは、既定の見た目を jp-web-design の標準カラーにし、配色の正を briefing.json の palette にして、design-tokens.mjs で tokens.css を検査する差分 (TOKENS-MISSING・TOKENS-INVALID のときは init --refresh-css で作り直す)。もう 1 つは、ヒアリングの質問を assets/data/hearing-catalog.json と hearing-catalog.mjs に組み直した差分。前回の verdict (cr-briefing-hearing-coverage-v1、iteration 2) とは別の差分なので、iteration 1 (上限 2) から数える。今の SKILL.md を shasum -a 256 で取り直した (b16ede2b9356eb0e18b1c43c01399c1e2d8d7fe7f3f8daede03078ec4a9bcdcd)。git diff --cached HEAD でこのスキルの差分を読み、SKILL.md がリンクする範囲だけを読んだ。読んだもの: このスキルの差分 (reference_refs の hearing-catalog.json、IN1・IN2・OUT1・OUT2 の文、:78、:104-105、:113、:135、:147、:157)、hearing-guide.md (組み直し後の全体)、assets/data/hearing-catalog.json、scripts/lib/hearing-catalog.mjs、workflow-manifest.json、document-structure.md の記入先の表、お手本の ヒアリング.md と 仕様書.md。やり方: incremental profile の 1 つの文脈で、(a) 矛盾 (b) 漏れ (c) 規約 (d) 依存関係 (e) rubric の high を、差分に関わる点だけ見た。5 つの SKILL.md の Markdown リンクと reference_refs・script_refs を python で全部解き、切れは 0 だった。design-contract.md・hearing-guide.md・document-structure.md・quality-rules.md・workflow.md・page-patterns.md のリンクも切れ 0。コード名と引数は grep と sed で実装の行と照らした。お手本 (examples/sample-haisha) を作業用フォルダに写して validate-briefing-docs.mjs --stage all を回し、exit 0・error 0・warn 0 だった。関係するテスト 211 件 (test_design_tokens、test_hearing_catalog、test_palette、test_build_briefing_scaffold、test_build_briefing_book、test_validate_briefing_docs、test_render_board_png) が pytest で通った。validate-frontmatter.py と lint-skill-description.py も exit 0。判定ファイルのほかは、リポジトリのファイルを変えていない。elegance 投影: (a) 矛盾 (b) 漏れ (d) 依存関係の見方で読んだ結果を、rubric 投影と同じ指摘のまま載せた。判定: PASS。high は 0。前回の low 4 件のうち 3 件 (hearing-guide.md の B7、B9 と B11、document-structure.md とお手本の仕様書の写し) は解消した。残る 1 件 (お手本の H19・H34 の出どころ) は持ち越し・未解決 (findings_summary の inconsistency 1)。新しい指摘は無い。お手本の問いの文が今の catalog と違うことは、hearing-guide.md:110 (過去資料の質問文は当時の記録として残す) で決まっているので、指摘にしない。next_action は none。",
-  "sha_rebinds": [
-    {
-      "from_sha": "b16ede2b9356eb0e18b1c43c01399c1e2d8d7fe7f3f8daede03078ec4a9bcdcd",
-      "to_sha": "0027fb92a55e5cef378c1a7334ea182ada2c6b8a75354b36971410379cc06cfa",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:50Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "0027fb92a55e5cef378c1a7334ea182ada2c6b8a75354b36971410379cc06cfa",
-      "to_sha": "f2095eb3dbd5614ec560ad742db25f8bd367296408e283165774cf73c2693268",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:59Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "Runtime root contract",
+    "手順 (新しいヒアリング)"
+   ]
+  }
+ }
 }

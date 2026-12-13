@@ -31,7 +31,7 @@ Skill 共通プリアンブル (14 章) で次の 1 行を `!` 注入する。
 !`uname -s 2>/dev/null || ver`
 ```
 
-この出力を `<important if="os=...">` 分岐で本文側が読む。Windows の Claude Code は Bash tool を Git Bash で動かすので、`uname -s` は `MINGW64_NT-…` のような文字列を返し、`ver` には落ちない。`MINGW` / `MSYS` / `CYGWIN` で始まる出力を `os=windows` に読むのは `installers/install.sh` の判定と同じ対応である。
+この出力を `<important if="os=...">` 分岐で本文側が読む。Windows の Claude Code は Bash tool を Git Bash で動かすので、`uname -s` は `MINGW64_NT-…` のような文字列を返し、`ver` には落ちない。`MINGW` / `MSYS` / `CYGWIN` で始まる出力は `os=windows` に読む。
 
 script の中の判定は次の雛形を使う (`ref-cross-platform-runtime` の SKILL.md と同じ)。結果は後述「OS 確認プロンプト Skill 例」の Output contract の `os` / `python_cmd` / `python_available` で返す。
 

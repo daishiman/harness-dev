@@ -29,7 +29,7 @@
 
 ## Layer 3: インフラ層
 - **入力**: R2 の C09 影響候補 JSON (commit pair / digest 継承) と、R1 の `source_provenance` (base/source commit・digest・complete)。
-- **出力**: `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json`。schema (`../../schemas/triage-report.schema.json`) の required = `issue` / `base_commit` / `source_commit` / `diff_sha256` / `complete` / `impacts`。`impacts[]` required = `artifact_kind` / `artifact_path` / `axis` / `before` / `after` / `impacted` / `evidence`。`additionalProperties:false` なので余剰キー禁止。
+- **出力**: `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json`。schema (`../../schemas/triage-report.schema.json`) の required = `issue` / `base_commit` / `source_commit` / `diff_sha256` / `complete` / `impacts`。`impacts[]` required = `artifact_kind` / `artifact_path` / `axis` / `before` / `after` / `impacted` / `evidence`。`additionalProperties:false` なので余剰キー禁止。
 - **ツール**: Read (候補 JSON・schema・参照先 artifact の read-only 確認) / Write (triage-report.json の emit) / Bash (schema 検証・digest 照合)。ネットワークなし。
 
 ## Layer 4: 共通ポリシー層

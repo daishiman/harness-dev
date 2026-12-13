@@ -307,7 +307,7 @@ def test_main_no_steps_section_placeholder(tmp_path, monkeypatch, capsys):
         skill_name="nosteps", skill_md=str(skill), output_dir=str(out_dir))
     assert rc == 0
     content = (out_dir / "nosteps-subagent.md").read_text(encoding="utf-8")
-    assert "Refer to the source skill purpose and output contract." in content
+    assert "Return the requested result with traceable evidence" in content
 
 
 def test_main_no_purpose_uses_description_and_placeholder(tmp_path, monkeypatch, capsys):
@@ -320,9 +320,9 @@ def test_main_no_purpose_uses_description_and_placeholder(tmp_path, monkeypatch,
     assert rc == 0
     content = (out_dir / "np-subagent.md").read_text(encoding="utf-8")
     # role 節は purpose が無いので description を採用
-    assert "## Layer 1: Basic definition\n\njust a desc" in content
+    assert "## Goal\n\njust a desc" in content
     # 出力節は purpose 不在の placeholder
-    assert "The output satisfies the purpose and output contract above." in content
+    assert "Report unmet criteria and observations to the parent." in content
 
 
 def test_main_no_description_fallback(tmp_path, monkeypatch, capsys):
@@ -351,7 +351,7 @@ def test_main_no_tools_defaults_to_read(tmp_path, monkeypatch, capsys):
     assert "tools: Read" in content
     assert "tools-inherit" not in content  # 全継承は既定にしない (明示したときだけ)
     # model 行は常にある
-    assert "model: opus" in content
+    assert "model: inherit" in content
 
 
 def test_main_tools_inherit_flag_declares_inherit(tmp_path, monkeypatch, capsys):
@@ -367,7 +367,7 @@ def test_main_tools_inherit_flag_declares_inherit(tmp_path, monkeypatch, capsys)
     content = (out_dir / "inh-subagent.md").read_text(encoding="utf-8")
     assert "tools-inherit: true" in content
     assert "\ntools:" not in content
-    assert "(writer)" in content  # 全ツール継承は書き込みの道具を含むので auto は writer
+    assert "Write only within the parent-authorized scope" in content  # 全ツール継承は書き込みの道具を含むので auto は writer
 
 
 def test_main_tools_inherit_overrides_allowed_tools(tmp_path, monkeypatch, capsys):
@@ -672,7 +672,7 @@ def test_auto_writer_role_and_advisor_rejection_share_normalized_tools(tmp_path,
     assert result.returncode == 0, result.stderr
     content = (tmp_path / 'agents/run-example-subagent.md').read_text()
     assert 'tools: Read, ' in content and ', Bash\n' in content
-    assert '(writer)' in content
+    assert 'Write only within the parent-authorized scope' in content
     result = subprocess.run(args + ['--role', 'advisor'], capture_output=True, text=True)
     assert result.returncode == 2
     assert 'advisor role cannot' in result.stderr
@@ -691,7 +691,7 @@ def test_advisor_rejects_every_write_tool(tmp_path, tools):
     assert r.returncode == 2 and "advisor role cannot" in r.stderr
     r = subprocess.run(base, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert "(writer)" in (tmp_path / "agents/run-x-subagent.md").read_text(encoding="utf-8")
+    assert "Write only within the parent-authorized scope" in (tmp_path / "agents/run-x-subagent.md").read_text(encoding="utf-8")
 
 
 def test_map_tools_space_separated_scalar_keeps_every_tool():
@@ -729,11 +729,11 @@ def test_quoted_description_escapes_are_decoded():
     assert fm["name"] == "it's"
 
 
-def test_layer2_and_layer4_are_not_duplicates():
+def test_derived_read_only_agent_keeps_boundary_and_completion():
     body = BS.render_agent_body("x-subagent", "p", "", "ja", "advisor")
-    l2 = body.split("## Layer 2", 1)[1].split("## Layer 3", 1)[0].split("\n", 1)[1].strip()
-    l4 = body.split("## Layer 4", 1)[1].split("## Layer 5", 1)[0].split("\n", 1)[1].strip()
-    assert l2 != l4
+    assert "読み取り専用" in body
+    assert "## ゴール" in body and "## 完了条件" in body
+    assert "自己採点" not in body
 
 
 def test_header_documents_language_and_role():

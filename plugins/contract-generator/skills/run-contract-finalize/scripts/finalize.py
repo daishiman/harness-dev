@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # /// script
 # name: finalize
-# purpose: run-contract-finalize のエントリ。共有lib(engine)を --phase poll→finalize で呼び、承認検知→PDF生成+Slack共有する。
+# purpose: run-contract-finalize のエントリ。共有lib(engine)を --phase finalize に固定して呼び、draft/approved 行の PDF生成+Slack再共有+台帳completed化を行う。
 # inputs:
 #   - argv: --type --row --config --dry-run (engineへ委譲)
 # outputs:
-#   - 承認検知(approved化) + PDF生成 + Slack再共有 + 台帳completed化
+#   - PDF生成 + Slack再共有 + 台帳completed化(poll の承認検知は行わない)
 # contexts: [C, E]
 # network: true
 # write-scope: google-drive,google-sheets,slack
@@ -14,9 +14,9 @@
 # ///
 """run-contract-finalize(承認+確定責務)のエントリ。
 
-poll(承認検知)→finalize(PDF生成・共有)を順に実行。共有ライブラリ lib を呼ぶ。
-既定はユーザーが Claude Code で確定を明示指示したときに 1 回実行する(pull型)。
-任意で cron 定期起動も可(純Pythonのため LLM トークン費用ゼロ。常駐デプロイの代替)。
+finalize(PDF生成・共有)だけを実行する。poll(承認検知)は回さない。共有ライブラリ lib を呼ぶ。
+利用者が会話で確定を明示的に指示したときに 1 回実行する(pull型)。
+cron などの自動実行では回さない(draft 行も確定するため、利用者が見ていない下書きまで確定する)。
 """
 
 import os
@@ -42,7 +42,7 @@ def _strip_phase(argv):
 
 
 def main():
-    # 既定(pull型): Claude Code 実行が発火条件。finalize で draft 行を直接 PDF 化→completed。
+    # 既定(pull型): 明示指示が発火条件。finalize で draft 行を直接 PDF 化→completed。
     # Slack承認は必須ゲートではないため poll は回さない。
     # 任意で二者承認したい場合のみ `python3 lib/engine.py --phase poll` を別途実行する。
     base_argv = _strip_phase(sys.argv[1:])

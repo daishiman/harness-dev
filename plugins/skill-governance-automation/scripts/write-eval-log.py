@@ -17,7 +17,7 @@
 """Append a single evaluation result to eval-log/<plugin>/<date>-score.jsonl.
 
 self-progression loop (23章) の記録責務を担う唯一の書き込み経路。
-assign-skill-design-evaluator が評価完了時にSTDOUTへ出すJSONを、本スクリプト経由で
+render-findings-score.py が評価完了時に標準出力へ出す JSONを、本スクリプト経由で
 27章の score JSONL schema に正規化して1行=1評価としてappendする。
 
 Sink Contract v1.0 準拠:

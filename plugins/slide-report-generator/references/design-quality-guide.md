@@ -105,7 +105,7 @@ Perfect Fourth (1.333) ベースのスケール。既存の `--fs-*` 変数を�
 
 ### フォントウェイト
 
-**ウェイトは 3 段のみ**（標準 / 中間 / 最も太い段）。段の値・段数・最も太い段の出現回数は `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-generate/references/visual-generation-rules.md` VGCONST_005 が正本で、ここに値を書かない（SR-3-10）。`:root` の `--fw-light` / `--fw-semibold` は CSS トークン実体の差し替えが済むまで残る過渡的定義（定義本体は [theme-style.md](theme-style.md) §4）であり、新しい面では選ばない。
+**ウェイトは 3 段のみ**（標準 / 中間 / 最も太い段）。段の値・段数・最も太い段の出現回数は `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-generate/references/visual-generation-rules.md` VGCONST_005 が正本で、ここに値を書かない（SR-3-10）。`:root` の `--fw-light` / `--fw-semibold` は CSS トークン実体の差し替えが済むまで残る過渡的定義（定義本体は [theme-style.md](theme-style.md) §4）であり、新しい面では選ばない。
 
 ### 使い分け
 

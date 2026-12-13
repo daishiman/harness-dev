@@ -3,7 +3,7 @@
 # name: sync-codex-agents
 # purpose: plugin の Claude subagent 定義 (agents/*.md) から Codex の project custom agent (.codex/agents/<name>.toml) を決定論生成し、check / dry-run / apply する。
 # inputs:
-#   - argv: [--repo-root PATH] [--plugin NAME (既定 harness-creator)] [--target-dir PATH (既定 <repo-root>/.codex/agents)] [--apply|--check|--dry-run (既定 check)] [--json]
+#   - argv: [--repo-root PATH] [--plugin NAME (既定 harness-creator) | --all (agents/*.md を持つ全 plugin)] [--target-dir PATH (既定 <repo-root>/.codex/agents)] [--apply|--check|--dry-run (既定 check)] [--json]
 # outputs:
 #   - stdout: 1 行の要約 (既定) / JSON report (--json)。--dry-run は書く予定の差分も出す。
 #   - write: --apply のときだけ <target-dir>/<agent>.toml。印 `# HARNESS_CODEX_AGENT=<plugin>` の付いたファイルだけを書き、印付きで定義が消えたものは消す。--check/--dry-run は書かない。
@@ -22,7 +22,7 @@ developer_instructions の 3 つ。plugin からは配れないので、repo に
 この script が正本 (`plugins/<plugin>/agents/*.md`) から作る。
 
 写し方は services/plugin-mcp/runtime/runtime.py の `codex_agent_text` と同じ形に
-揃える。ファイル名は Claude の name (`elegant-reset-observer.toml`)、TOML の name は
+揃える。ファイル名は Claude の name (`elegant-initial-draft-evaluator.toml`)、TOML の name は
 `-` を `_` にしたもの (`elegant_reset_observer`)。model・sandbox_mode・approval_policy
 は書かず、親の session から引き継ぐ (custom agent 側では権限を広げない)。
 
@@ -88,6 +88,7 @@ class AgentDef:
     tools: tuple[str, ...]
     model: str
     body: str
+    effort: str = ""
 
     @property
     def codex_name(self) -> str:
@@ -182,7 +183,8 @@ def parse_agent(path: Path, repo_root: Path) -> AgentDef:
             raise ContractError(f"{source}: model は 1 行の文字列で書いてください")
         model = _scalar(raw, key="model", source=source)
     body = text[match.end():].replace("\r\n", "\n")
-    return AgentDef(source, name, description, tools, model, body)
+    effort = required("effort") if "effort" in fields else ""
+    return AgentDef(source, name, description, tools, model, body, effort)
 
 
 # ─────────────────── TOML ───────────────────
@@ -235,12 +237,15 @@ def instruction_header(agent: AgentDef, plugin: str) -> list[str]:
 
 def render_toml(agent: AgentDef, plugin: str) -> str:
     instructions = "\n".join(instruction_header(agent, plugin)) + "\n\n" + agent.body.strip("\n") + "\n"
+    effort = agent.effort if agent.effort in {"minimal", "low", "medium", "high", "xhigh", "max"} else ""
+    setting = f'model_reasoning_effort = "{effort}"\n' if effort else ""
     text = (
         f"{agent_marker(plugin)}\n"
         f"# 正本: {agent.source}。{SCRIPT_REL} --apply で作る (手で直さない)。\n"
         "# model・sandbox_mode・approval_policy は書かず、親の session から引き継ぐ (権限を広げない)。\n"
         f'name = "{toml_string(agent.codex_name)}"\n'
         f'description = "{toml_string(agent.description)}"\n'
+        f"{setting}"
         f'developer_instructions = """\n{toml_string(instructions, multiline=True)}"""\n'
     )
     # escape の誤りで Codex が読めない・別の値になるのを、書く前に読み戻して防ぐ。
@@ -250,6 +255,8 @@ def render_toml(agent: AgentDef, plugin: str) -> str:
         "description": agent.description,
         "developer_instructions": instructions,
     }
+    if effort:
+        expected["model_reasoning_effort"] = effort
     if parsed != expected:
         raise ContractError(f"{agent.source}: 生成した TOML を読み戻すと値が変わります")
     return text
@@ -440,7 +447,9 @@ def run(repo_root: Path, plugin: str, target_dir: Path, mode: str) -> tuple[dict
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo-root", default=".")
-    parser.add_argument("--plugin", default=DEFAULT_PLUGIN)
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--plugin", default=DEFAULT_PLUGIN)
+    scope.add_argument("--all", action="store_true", help="agents/*.md を持つ全 plugin を順に扱う")
     parser.add_argument("--target-dir", help="既定 <repo-root>/.codex/agents")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--apply", action="store_const", const="apply", dest="mode")
@@ -454,35 +463,59 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return args
 
 
+def plugins_with_agents(repo_root: Path) -> list[str]:
+    """agents/*.md を 1 本以上持つ plugin の dir 名 (名前順)。"""
+    root = repo_root / "plugins"
+    return sorted(path.name for path in root.iterdir()
+                  if path.is_dir() and any((path / "agents").glob("*.md"))) if root.is_dir() else []
+
+
+def _run_one(repo_root: Path, plugin: str, target_dir: Path, mode: str) -> tuple[dict, int]:
+    try:
+        return run(repo_root, plugin, target_dir, mode)
+    except ContractError as exc:
+        return {"schema_version": SCHEMA_VERSION, "plugin": plugin, "status": "invalid", "error": str(exc)}, EXIT_INVALID
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     repo_root = Path(args.repo_root).resolve()
     target_dir = Path(args.target_dir).absolute() if args.target_dir else repo_root / ".codex" / "agents"
-    try:
-        report, code = run(repo_root, args.plugin, target_dir, args.mode)
-    except ContractError as exc:
-        report, code = {"schema_version": SCHEMA_VERSION, "status": "invalid", "error": str(exc)}, EXIT_INVALID
+    plugins = plugins_with_agents(repo_root) if args.all else [args.plugin]
+    results = [_run_one(repo_root, plugin, target_dir, args.mode) for plugin in plugins]
+    code = max((result[1] for result in results), default=EXIT_OK)
     if args.json:
-        print(json.dumps(report, ensure_ascii=False, indent=2))
-    else:
-        if report["status"] == "invalid":
-            print(f"codex-agents: status=invalid error={report['error']}")
+        if args.all:
+            statuses = [report["status"] for report, _ in results]
+            worst = next((state for state in ("invalid", "conflict", "drift", "synced") if state in statuses), "noop")
+            print(json.dumps({"schema_version": SCHEMA_VERSION, "mode": args.mode, "status": worst,
+                              "plugins": [report for report, _ in results]}, ensure_ascii=False, indent=2))
         else:
-            counts = {state: sum(1 for row in report["agents"] if row["state"] == state)
-                      for state in ("installed", "outdated", "missing", "conflict")}
-            print(
-                f"codex-agents: status={report['status']} plugin={report['plugin']} "
-                f"target={report['target_dir']} agents={len(report['agents'])} "
-                + " ".join(f"{k}={v}" for k, v in counts.items())
-                + f" stale={len(report['stale'])}"
-            )
-            for line in report["conflicts"]:
-                print(f"conflict: {line}", file=sys.stderr)
-            for line in report["warnings"]:
-                print(f"warning: {line}", file=sys.stderr)
-            if report.get("diff"):
-                sys.stdout.write(report["diff"])
+            print(json.dumps(results[0][0], ensure_ascii=False, indent=2))
+        return code
+    for report, _ in results:
+        _print_summary(report)
     return code
+
+
+def _print_summary(report: dict) -> None:
+    if report["status"] == "invalid":
+        print(f"codex-agents: status=invalid plugin={report.get('plugin', '')} error={report['error']}")
+    else:
+        counts = {state: sum(1 for row in report["agents"] if row["state"] == state)
+                  for state in ("installed", "outdated", "missing", "conflict")}
+        print(
+            f"codex-agents: status={report['status']} plugin={report['plugin']} "
+            f"target={report['target_dir']} agents={len(report['agents'])} "
+            + " ".join(f"{k}={v}" for k, v in counts.items())
+            + f" stale={len(report['stale'])}"
+        )
+        for line in report["conflicts"]:
+            print(f"conflict: {line}", file=sys.stderr)
+        for line in report["warnings"]:
+            print(f"warning: {line}", file=sys.stderr)
+        if report.get("diff"):
+            sys.stdout.write(report["diff"])
 
 
 if __name__ == "__main__":

@@ -2,22 +2,23 @@
   "target": {
     "plugin": "ubm-goal-setting",
     "skill": "run-ubm-goal-setting",
-    "skill_md_sha256": "bf1af2fa20cfa02a17b3adb5eeaf33d408ac583e310f42998f245d8a7596b03c",
-    "reviewed_skill_md_sha256": "6669733741cca3d61c211b3dae091cda35f6843123151f19ffa59a915479dafc"
+    "skill_md_sha256": "3b792226c65d13f8607a011aed0ff311effed2a5d0e96f832f8ea280b2359076",
+    "reviewed_skill_md_sha256": "3b792226c65d13f8607a011aed0ff311effed2a5d0e96f832f8ea280b2359076",
+    "skill_dir_digest": "0f4f4aeeb57adbd25dae0c3973ff6ead681ea4e13999cfb182b325508c9bf5d6"
   },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-11-03T13:30:01Z",
-  "iterations": 1,
-  "human_review_required": false,
+  "review_kind": "rubric",
+  "verdict": "FAIL",
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 1,
+    "inconsistency": 0,
     "dependency_break": 0,
-    "smell": 0
+    "smell": 1
   },
-  "review_kind": "rubric",
-  "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
+  "reviewed_at": "2026-12-12T18:24:57Z",
+  "iterations": 1,
+  "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -28,34 +29,16 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "render-findings-score.py（rubric 1.6.0、--emit-hash）の SKILL.md 採点は score 100、threshold 80、passed true、findings 0、required_fixes 0、high 0。pending_human は BD-004 と KL-002 の2件で、機械採点の指摘ではない。",
-      "description は4層の目標設定と北原さん式の統一ハイブリッド構造での振り返り対話を起動条件にしており、本文の Phase0〜Phase6（4層、公式21ブロック、検証してから Daily を更新する）と対応する。BD-004 は意味判断として不足を見つけなかった。",
-      "手順は内容規則の本文を持たず、共通部品A〜G と validation-gates の見出しへ委譲する。--peer を金額2アンカーに限定した記述は、data-contract の層間一致検査（対象は今期の売上目標と累計売上実績だけ）と validate-goal-output.py の PEER_ANCHORS 2件に合う。IN3 の1年層は --yearly か --no-yearly のどちらか、と validation-gates の「IN3 の1年層の引数」に一本化されている。",
-      "feedback_contract の IN1〜OUT2 はどれも verify_by を持つ（script が3、test、live-trial）。criteria_evaluated はこの5つで重複はない。"
+      "description の 2 つの発動条件が、全体の流れの表の Phase0〜Phase6 と対象種別（4層）の表に対応していて、統一ハイブリッド構造の定義の正本も 1 か所に決めてある。",
+      "knowledge/ の全 1006 件で、6 群のフィールドが欠けなくそろい、intent は「〜こと」の形、source は file と type を持つ。"
     ],
     "negative_feedback": [
-      "[N1 / low / inconsistency / plugins/ubm-goal-setting/skills/run-ubm-goal-setting/references/output-formats.md:212] 何が起きるか: SKILL.md:127 は、月報の提出・管理の同期に output-formats.md の「月報の項目保持と同期」を適用すると書く。その節は、提出用と管理用の項目・数量・単位・期日の一致を `validate-goal-output.py --type month` で検査すると書く。スクリプトの --type の choices は weekly|monthly|quarterly|yearly（bimonthly は別名）だけで、month は内部 kind 名であり引数ではない。そのまま起動すると argparse が拒否し rc=2 になる。SKILL.md:221-225 と validation-gates.md の決定論ゲートは --type monthly で、数量・単位・期日の同期検査はその呼び出しの中で走る。黙って同値検査が抜ける形ではない（止まる側）。直し方の案: 参照節のフラグを monthly に直す。SKILL.md の手順本文は monthly のままなので、この low は PASS を妨げない。"
+      "[judgment] KL-002: FAIL。対象は plugins/ubm-goal-setting/knowledge/ の全 1006 件 (router.json から 129 ファイル)。基準は、本 skill の rubric_refs と plugins/ubm-goal-setting/references/content-review-rubric.md が登録する L1 (plugins/ubm-goal-setting/skills/run-ubm-knowledge-sync/references/rubric.json の KL-002。background だけを差し替え、ほかの 5 群は L0 knowledge-construction.md §4.3 の level 2) とした。この L1 は background に特定の業種と特定の数値を入れないことを求めるが、次の 3 件が破る。principles-business-product.json:283 PR-438 (「年商1億や全国展開」「施術に慣れると」。出典はネイルサロン経営者の回)、principles-business-product.json:331 PR-439 (「全国展開や1000店舗」「各都道府県に1人、1人に3年と置けば5年以内に届く」)、action-guides-goal-locking.json:165 AG-234 (「3〜5年後の目標」)。指示書のコマンドが渡す L0 だけで判定しても、§4.3 の background level 2 (業種・規模・状況のうち2つ以上。決定論的基準は業種・規模・期間・数値のうち2つ以上) を、業種と数値を入れない UBM の書き方の大半が満たさないので、どちらの基準でも FAIL になる。ほかの 5 群は全件を機械で確かめ、欠けは無かった (id、intent の「〜こと」終わり、tags 3 語以上、source の file+type はいずれも 1006/1006。content が 2 文の 6 件 MS-083/084/085・PA-013/014/015 は 1 文の title を持つ)。background の文の数 2〜5 も 1006/1006。未検査: background が原文に根拠を持つかの意味の照合は全件ではしていない (source.file のうち 471 件は repo の外の vault を指す)。"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:ci-stale-sha",
-    "next_action": "none"
+    "hook_trigger": "manual",
+    "next_action": "improve"
   },
-  "notes": "[rubric] rubric 1.6.0 の機械採点と、手順と参照見出しの突き合わせ。render-findings-score.py の結果は score 100、findings 0、high 0、pending_human は BD-004 と KL-002。BD-004 は description と本文の起動条件が対応すると判断した。KL-002 の quality level は knowledge 本文の意味判断で、このレビューの high には数えない。live trial（OUT2 の verify_by: live-trial）はしていない。OUT2 は静的確認だけ。OUT1 の受入テストはこのレビューでは再実行していない。SKILL.md の sha256 は 6669733741cca3d61c211b3dae091cda35f6843123151f19ffa59a915479dafc（python3 の hashlib.sha256 で対象ファイルのバイト列を計算）。判定: (a) 矛盾 0。(b) 漏れ 0。(c) 低い不一致 1件（N1。採点スクリプトの finding ではない）。(d) dependency_break 0。(e) rubric high 0。IN1 は --type の4層と rc の記録先が validation-gates に揃う。IN2 は管理用だけを照合し rc=3 を合格にしない。IN3 は1年層の引数を validation-gates に任せ、--no-yearly のとき未照合件数を記録する。OUT1 は生成物を validate-goal-output で見て5周まで、という手順の対応だけを見た。OUT2 は実走していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "6669733741cca3d61c211b3dae091cda35f6843123151f19ffa59a915479dafc",
-      "to_sha": "9be43dbaf11de84c76368d72ee7f74e56d2438f4f93d9270e90966d86fa8fd4d",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:51Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "9be43dbaf11de84c76368d72ee7f74e56d2438f4f93d9270e90966d86fa8fd4d",
-      "to_sha": "bf1af2fa20cfa02a17b3adb5eeaf33d408ac583e310f42998f245d8a7596b03c",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:43:00Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/21) と LLM 判定 2 件 (BD-004, KL-002) から生成した。 BD-004 と KL-002 の判定は SKILL.md の全文と plugins/ubm-goal-setting/knowledge/ の全件の機械の選別 (一時置き場の cr/kl002/screen.py・screen2.py・src.py) と層別の標本の読みによる。UBM の runner (plugins/ubm-goal-setting/scripts/validate-design-rubric.py。L0+L1+L2) でも score 100・pending_human は同じ 2 件 (composition_hash sha256:4e9de9eb…)。"
 }

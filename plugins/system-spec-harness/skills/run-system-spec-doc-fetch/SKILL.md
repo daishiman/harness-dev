@@ -1,6 +1,6 @@
 ---
 name: run-system-spec-doc-fetch
-description: 対象カテゴリで使う予定のツール・インフラ・フレームワークの最新公式ドキュメントを集めて公式host・version や更新日・確認時刻・参照元を fetched-references.json に記録したいとき、spec-compile 前に公式サイトの現行版で裏取りしたいときに使う。
+description: 取得するのは対象技術の最新公式情報とその出典。ヒアリング中に裏取りを求められたとき、または spec-compile 前に未取得の参照が見つかったときに使う。
 disable-model-invocation: false
 user-invocable: true
 kind: run
@@ -49,7 +49,7 @@ goal_seek:
   max_loops: 5
 completeness_exempt:
   - "manifest: official-source discovery is an inline goal-seek loop selected from unmet targets; the SKILL body is the runtime SSOT."
-feedback_contract: # per-skill 評価基準 (component-inventory.json C02 SSOT)
+feedback_contract: # C02 の評価基準の正本。実行時の出力契約と完了条件はこの SKILL.md の本文を参照する
   activation_state: semantic_evaluator_started
   max_iterations: 5
   criteria:
@@ -80,38 +80,27 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
-- `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
+- Claude Code 以外では、ホストが示したこの `SKILL.md` のabsolute path から上へたどる。`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかに `plugin.json` を持つ最も近い祖先を選び、plugin manifest の `name` が `system-spec-harness` であることを確かめる。
+- plugin root は `cwd` から推測せず、literal placeholder をシェルに渡さない。各shell invocation で解決済みの絶対パスを `PLUGIN_ROOT` に設定する。コマンドは `${SSH_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` を使う。`SSH_ROOT` を指定するときも同じプラグインの絶対パスを渡す。
 - `prompts/` 配下はこのowner Skill契約を継承する。
+- project root は `"${CLAUDE_PROJECT_DIR:-$PWD}"`。`CLAUDE_PROJECT_DIR` が空の場合は、プロジェクトのルートを作業ディレクトリにする。
+- worker の起動は harness-creator の ref-cross-platform-runtime にある runtime-portability.md「product別 plugin root 契約」の「worker の起動」に従う。単独インストールで正本が読めない場合は、ホストの起動手段で同梱の C08 を独立コンテキストで起動し、起動できなければ OUT1 を未確認として返す。
 
 > システム仕様ヒアリングで使う予定の外部技術について、**最新公式ドキュメントの出典記録** `fetched-references.json` を都度取得して組み立てる run skill。起動経路は (a) `spec-compile` (C10) 前の未取得参照検出、(b) `run-system-spec-elicit` (C01) R2 ヒアリング中の裏取り要求の 2 系統。責務の正本は `prompts/R1-identify.md` / `R2-fetch.md` / `R3-record.md` / `R4-audit-doc-freshness.md`。
 
 ## Purpose & Output Contract
 
-**入力**: `spec-state.json` (C01 出力) の`targets[]`、`decisions[].options[].evidence_refs`候補、`knowledge_candidates[]`。ヒアリング/R5意思決定中の裏取りでは比較候補の公式文書・公式価格ページ。seed外knowledgeでは `status=discovered` candidateの一次資料を確認する。
-**出力**: `fetched-references.json` (共有データ契約)。
+**入力**: C01 の `spec-state.json` にある `targets[]`、`decisions[].options[].evidence_refs` の候補、`knowledge_candidates[]`。取得対象一覧の正本とファイルの置き場は [spec-state-contract.md](../run-system-spec-elicit/references/spec-state-contract.md) に従う。
+**出力**: `system-spec/fetched-references.json`。知識候補の出典は `source_refs[]` として C01 に渡す。
+
+**禁則の要約**（詳細は Key Rules）。ホストが提供する Web 検索・URL 取得の道具で公式一次資料を取得する（MCP 対象外）。未取得は理由付きで残し、取得済みの素材から `scripts/build-fetched-references.py` で組み立てる。
 
 意思決定候補の価格/無料枠/制約は変動するため、R5の推奨前に通常の鮮度契約（公式publisher/host、versionまたは更新日、retrieved/latest_checked_at、取得証跡 digest）で再確認する。
 **完了条件**: 下記「完了チェックリスト」を全充足 (IN1 = `validate-source-citation.py` exit0)。
 
-**上流指針 (doctrine anchor)**: 取得対象の技術は `ref-system-design-knowledge/references/doctrine-anchor-registry.json` の concern authority (presentation=Apple HIG / application-architecture・data-access=Clean Architecture / authentication・security=OWASP ASVS+Secrets Management / reliability・operations=Google SRE) が示す上流指針に沿った公式一次資料を優先取得する。取得した参照は IN1 の official_host・時刻・取得証跡検証 (C13 citation gate) と併せて、C14 knowledge graph の位相順 (上位概念→下位概念) で後続 (C01/C03) の参照へ供給する。registry は具体技術を直書きせず上流工程を導くのみで、本 skill の取得対象 (`target_id`) 自体は `spec-state.json` が正本。
+**上流指針 (doctrine anchor)**。`../ref-system-design-knowledge/references/doctrine-anchor-registry.json` が関心領域ごとに示す指針に沿った公式一次資料を優先する。取得した参照は C14 の知識グラフの位相順 (上位概念→下位概念) で後続 (C01/C03) に渡す。
 
-`fetched-references.json` の形状 (厳守):
-
-```json
-{"references": [
-  {"target_id":"react","retrieved_at":"2026-07-11T00:00:00Z",
-   "source_url":"https://react.dev/reference/react","official_publisher":"Meta",
-   "official_host":"react.dev","version":"19.0",
-   "latest_checked_at":"2026-07-11T00:00:00Z",
-   "evidence_ref":"system-spec/retrieval-evidence/react.json",
-   "evidence_sha256":"<sha256>","summary":"..."}
-]}
-```
-
-- 必須: `target_id` / `retrieved_at` / `source_url` / `official_publisher` / `official_host` / `latest_checked_at` / `evidence_ref` / `evidence_sha256` / `summary`、および `version` か `last_updated` のいずれか。`evidence_ref` は project root 相対、`evidence_sha256` はその実ファイルの小文字16進数64桁 SHA-256 とする。
-- 全件対応: `spec-state.targets[]` の各 `target_id` に record が 1 件対応 (欠落 0・重複 0)。
-- host 一致: `source_url` の host が `official_host` と一致する。
+出力の形は `../../schemas/fetched-references.schema.json`、IN1 の検査規則は `prompts/R3-record.md` の Layer 2 を参照する。
 
 ## Key Rules
 
@@ -120,8 +109,8 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 3. **恒久キャッシュ禁止**: `fetched-references.json` は都度生成。ミラーリングや永続キャッシュはしない。
 4. **決定論組み立て**: 記録は `scripts/build-fetched-references.py` で正規化し、`validate-source-citation.py` (IN1) で機械検証する。手書き JSON で緑化しない。
 5. **時刻は実取得値**: `retrieved_at`/`latest_checked_at` は R2 が控えた実時刻をそのまま用いる (壁時計上書きなし = 再現性)。
-6. **鮮度判定は分離**: 現行最新版かの意味判定は本 skill でなく C08 (`system-spec-doc-freshness-auditor`, OUT1) の担当。本 skill は形式・全件・host・時刻・取得証跡一致まで。
-7. **MCP 対象外**: 取得は WebSearch/WebFetch のみで完結する (MCP 連携は `open_issues` GAP-MCP-DOCFETCH で保留)。
+6. **鮮度判定は分離**: 現行最新版かの意味判定は本 skill でなく C08 (`system-spec-doc-freshness-auditor`, OUT1) の担当。本 skill は形式・全件・host・時刻・取得証跡一致まで。frontmatter の `R4-audit-doc-freshness` は C08 が読む責務 prompt で、この skill の context では実行しない。
+7. **取得経路**。ホストが提供する Web 検索・URL 取得の道具を使う。MCP 連携は `open_issues` の GAP-MCP-DOCFETCH で保留。道具が使えない場合の扱いは `prompts/R2-fetch.md` を参照する。
 8. **言語**: 本文は日本語、`target_id`/URL/version/JSON キーは英語のまま。
 9. **Knowledge qualification担当**: C02は`discovered` candidateごとに公式/一次HTTPS資料を取得し、実確認時刻付き`source_refs[]`を作る。C01の単一writer `set-knowledge-candidate` を通してのみ `qualified` へ進める。C02はdeep card作成やcurated昇格を代行しない。
 
@@ -139,46 +128,45 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ### 完了チェックリスト (停止条件)
 
-- [ ] R1 が `spec-state.json` 由来の取得対象一覧 (`target_id` 群) を捏造 0 で確定している
+- [ ] 共有記録の対象が `spec-state.json` の `targets[]` に確定している。未登録の外部技術は C01 に返し、対象が確定するまで共有記録の引き渡しを保留する
 - [ ] R2 が各対象の公式 host を特定し、非公式ソースで穴埋めしていない (未取得は理由付きで明示)
-- [ ] 各 record が必須フィールドを充足し version か `last_updated` のいずれかを持つ
-- [ ] 各 record が実 WebFetch の最小取得証跡を `system-spec/retrieval-evidence/<target_id>.json` に残し、repo 相対 `evidence_ref` と SHA-256 `evidence_sha256` でその内容へ束縛している
-- [ ] `source_url` の host が `official_host` と一致している
-- [ ] 対象一覧と `fetched-references.json` が全件対応 (欠落 0・重複 0)
-- [ ] IN1: `validate-source-citation.py --targets <targets> --references fetched-references.json --repo-root <project-root>` が exit0
+- [ ] 各記録に `system-spec/retrieval-evidence/<target_id>.json` の取得証跡があり、版番号の根拠を `prompts/R3-record.md` の規則で追える
+- [ ] IN1: 下記「検証コマンド」の `validate-source-citation.py` が exit0 (必須フィールド・全件対応・host・時刻・証跡 digest・版の接地をまとめて検査する)
 - [ ] `knowledge_candidates[]` のdiscovered対象は、公式/一次HTTPS `source_refs[]` と実`checked_at`を得たものだけがqualifiedになっている
 
 ### ゴールシークループ
 
-正本 goal-seek-paradigm.md の 6 ステップ (現状評価→手順生成→実行→検証→Anchor Step→反復/差し戻し) に従う。IN1 違反は該当対象を R2 へ差し戻して取り直す。5 反復で埋まらない対象は理由を明示して呼出元 (C10 / C01 / ユーザー) へ差し戻す。
+IN1 で再取得できる不足が見つかったときは、該当対象を R2 へ差し戻す。利用できる取得手段が無い場合や反復上限に達した場合は、未取得の対象と理由を `open_issues` に記録して呼出元 (C10 / C01 / ユーザー) に返す。
 
 ## 局面カタログ (順序は都度判断)
 
-- **取得対象特定 (R1)**: `spec-state.json` の `targets[]` と確定/収集中セルから外部技術を洗い出し `target_id` へ正規化する。詳細 = `prompts/R1-identify.md`。
-- **seed外knowledge qualification (R1/R2)**: `knowledge_candidates[]` のdiscovered対象を取得一覧へ加え、R2が公式/一次HTTPS資料と`checked_at`を取得する。C01の`set-knowledge-candidate`でqualifiedへ遷移する。
-- **公式ドキュメント取得 (R2)**: `WebSearch` で公式 host を特定し `WebFetch` で現行版・要点・更新日を取得する。詳細 = `prompts/R2-fetch.md` / `references/official-source-catalog.md`。
-- **記録・検証 (R3)**: `build-fetched-references.py assemble --records <素材> --targets <targets> --out fetched-references.json` で組み立て、`validate-source-citation.py` で IN1 検証する。詳細 = `prompts/R3-record.md`。
-- **反復差し戻し**: 検証違反・未取得対象を R2 へ戻し、全件緑まで繰り返す。
+- **取得対象特定 (R1)**。`targets[]` と照合し、未登録の技術を C01 に返す。詳細は `prompts/R1-identify.md`。
+- **知識候補の出典確認 (R1/R2)**。`discovered` の候補は R1 が指定する `source_refs[]` の経路で扱う。
+- **公式ドキュメント取得 (R2)**。公式一次資料から現行版・要点・更新日を確認する。詳細は `prompts/R2-fetch.md` と `references/official-source-catalog.md`。
+- **記録・検証 (R3)**。次のコマンドで共有記録を組み立て、IN1 を検査する。素材の契約は `prompts/R3-record.md`。
 
 ## 検証コマンド
 
 ```bash
-# R3 決定論組み立て (全件対応も同時検査)
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-doc-fetch/scripts/build-fetched-references.py" \
-  assemble --records records.json --targets targets.json --out fetched-references.json
-# IN1 ゲート (共有 script)
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-source-citation.py" \
-  --targets targets.json --references fetched-references.json --repo-root "$CLAUDE_PROJECT_DIR"
+# R3 の組み立てが成功したら IN1 で検査する
+python3 "${SSH_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-system-spec-doc-fetch/scripts/build-fetched-references.py" \
+  assemble --records "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/records.json" \
+  --targets "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json" \
+  --out "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json" &&
+python3 "${SSH_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-source-citation.py" \
+  --targets "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json" \
+  --references "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json" \
+  --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}"
 ```
 
 ## Gotchas
 
 1. 公式 host を一意に特定できない対象は「未取得 (要確認)」に倒す。非公式で埋めない。
-2. `source_url` は必ず `official_host` 配下のページにする (host 不一致は IN1 で弾かれる)。
+2. `source_url` は `official_host` 配下のページにする (host が違うと IN1 で落ちる)。
 3. version が数値化されない技術はページ最終更新日を `last_updated` に記録する (version と両欠落は FAIL)。
 4. 同一技術が複数カテゴリに跨っても `target_id` は 1 件に束ねる (重複は FAIL)。
-5. ヒアリング中裏取り (経路 b) では対象をユーザー指定分に絞ってよいが、記録形状と検証は同一。
-6. `version` を更新したら同じ turn で `summary` 先頭領域の版番号も書き換える。末尾に再照合段落だけ足すと `version` は新しいのに散文は旧版を主張する「版ドリフト」になる。過去の照合は `鮮度再照合 (<実照会時刻>):` / `[以下は履歴]` / `[訂正 ...]` のマーカー以降へ置く (書式規約の正本 = `prompts/R3-record.md` Layer 2、機械検査 = assembler の `prose_version_drift()`)。
+5. ヒアリング中の裏取りでは、利用者の指定分を先に調べてよい。共有記録の引き渡しには `targets[]` の全件対応が必要になる。
+6. `version` を更新したら同じ turn で `summary` 先頭領域の版番号も書き換える。末尾に再照合段落だけ足すと `version` は新しいのに散文は旧版を主張する「版ドリフト」になる。過去の照合は履歴マーカー以降へ置く (書式とマーカーの一覧の正本 = `prompts/R3-record.md` Layer 2、機械検査 = assembler の `prose_version_drift()`)。
 
 ## Additional Resources
 

@@ -19,9 +19,11 @@ SKILL.md が使う YAML 部分集合だけを解釈する簡易パーサで読�
 
 from __future__ import annotations
 
+import json
 import re
 from collections import namedtuple
 from pathlib import Path
+from string import ascii_lowercase
 
 Violation = namedtuple("Violation", ["contract_id", "message"])
 
@@ -54,13 +56,8 @@ FORBIDDEN_FRONTMATTER_KEYS = (
     "external_systems",
 )
 
-# skill-brief-C04.json output_contract の 4 面
-REQUIRED_FACES = {
-    "AC-C04-8a": ("部品カタログ", "部品カタログ の構成データ表現"),
-    "AC-C04-8b": ("トークン", "CSS 変数トークン一覧"),
-    "AC-C04-8c": ("アイコン", "アイコン規約"),
-    "AC-C04-8d": ("文章設計", "文章設計の型"),
-}
+# 本文が名指す正本ファイルのキー (`config/<file>.json#a.b.c`)
+CONFIG_POINTER_RE = re.compile(r"`(config/[\w.-]+\.json)#([\w.]+)`")
 
 # RESOLUTION-P03 付記の正本表
 CATALOG_POINTERS = {
@@ -268,6 +265,21 @@ def build_target_dir() -> Path:
     return plugin_root() / "skills" / SKILL_NAME
 
 
+def _load_required_faces() -> dict[str, str]:
+    """ブリーフの各面を宣言順に AC-C04-8a から割り当てる。"""
+    brief = plugin_root().parents[1] / "plugin-plans/guide-doc-generator/briefs/skill-brief-C04.json"
+    with brief.open(encoding="utf-8") as stream:
+        contract = json.load(stream)["output_contract"]
+    faces = contract.removesuffix(" の参照回答").split(" / ")
+    return {
+        f"AC-C04-8{ascii_lowercase[index]}": face.partition(" (")[0]
+        for index, face in enumerate(faces)
+    }
+
+
+REQUIRED_FACES = _load_required_faces()
+
+
 # --------------------------------------------------------------------------
 # 本文の下ごしらえ
 # --------------------------------------------------------------------------
@@ -350,7 +362,7 @@ def check_skill(skill_dir) -> list:
 
     v += _check_identity(fm)
     v += _check_ref_kind(fm)
-    v += _check_faces(head, body)
+    v += _check_faces(head)
     v += _check_boundary(prose)
     v += _check_vocabulary_pointers(prose)
     v += _check_tokens(prose, body)
@@ -359,6 +371,7 @@ def check_skill(skill_dir) -> list:
     v += _check_emoji(prose)
     v += _check_selfcontained(prose)
     v += _check_vendoring(skill_dir, prose)
+    v += _check_config_pointers(skill_dir, body)
     return v
 
 
@@ -425,14 +438,17 @@ def _check_ref_kind(fm) -> list:
     return v
 
 
-def _check_faces(head, body) -> list:
+def _check_faces(head) -> list:
     v = []
-    # AC-C04-8: output_contract の 4 面それぞれに見出しがある
     if not any(h.startswith("## Purpose & Output Contract") for h in head):
         v.append(Violation("AC-C04-8", "本文に `## Purpose & Output Contract` が無い (repo の SKILL.md 骨格)"))
-    for cid, (term, label) in REQUIRED_FACES.items():
-        if not any(term in h for h in head):
-            v.append(Violation(cid, f"output_contract の面「{label}」に対応する見出しが無い ('{term}' を含む ## 見出し)"))
+    titles = {
+        re.sub(r"^面 \d+:\s*", "", heading[3:]).partition(" (")[0]
+        for heading in head if heading.startswith("## ")
+    }
+    for cid, title in REQUIRED_FACES.items():
+        if title not in titles:
+            v.append(Violation(cid, f"output_contract の面「{title}」に対応する ## 見出しが無い"))
     return v
 
 
@@ -522,8 +538,11 @@ def _check_tokens(prose, body) -> list:
     # AC-C04-16: R21 C52 のテーマトークン拡張。値も折り畳み規則も owner は自分ではない
     if "text_limits.block_body_max_chars" not in body:
         v.append(Violation("AC-C04-16", "text_limits.block_body_max_chars の言及が無い (R21 C52)"))
-    if "400" not in body:
-        v.append(Violation("AC-C04-16", "block_body_max_chars の既定 400 が示されていない (R21 C52)"))
+    if re.search(r"block_body_max_chars`?[^\n]{0,20}既定\s*\d", body):
+        v.append(Violation(
+            "AC-C04-16",
+            "block_body_max_chars の既定値を本文へ書き写している。値の正本は assets/tokens/<theme>.json",
+        ))
     if not re.search(r"(スキーマ|schema)[^\n]{0,40}C11", prose):
         v.append(Violation("AC-C04-16", "テーマトークンのスキーマ owner が C11 であると明記していない (R21 C52)"))
     if "CR-TEXT-FOLD" not in prose:
@@ -631,14 +650,32 @@ def _check_vendoring(skill_dir: Path, prose: str) -> list:
     return v
 
 
+def _check_config_pointers(skill_dir: Path, body: str) -> list:
+    """AC-C04-24: 本文が名指す正本ファイルのキーが実在する (参照専用 skill の参照先切れを捕える)。"""
+    v = []
+    plugin_root = skill_dir.parent.parent
+    for rel, key_path in sorted(set(CONFIG_POINTER_RE.findall(body))):
+        target = plugin_root / rel
+        if not target.is_file():
+            v.append(Violation("AC-C04-24", f"名指した正本ファイルが無い: {rel}"))
+            continue
+        node = json.loads(target.read_text(encoding="utf-8"))
+        for key in key_path.split("."):
+            if not isinstance(node, dict) or key not in node:
+                v.append(Violation("AC-C04-24", f"{rel}#{key_path} が正本に無い"))
+                break
+            node = node[key]
+    return v
+
+
 def violation_ids(violations) -> set:
     return {x.contract_id for x in violations}
 
 
 ALL_CONTRACT_IDS = (
     "AC-C04-1", "AC-C04-2", "AC-C04-3", "AC-C04-4", "AC-C04-5", "AC-C04-6",
-    "AC-C04-7", "AC-C04-8", "AC-C04-8a", "AC-C04-8b", "AC-C04-8c", "AC-C04-8d",
+    "AC-C04-7", "AC-C04-8", *REQUIRED_FACES,
     "AC-C04-9", "AC-C04-10", "AC-C04-11", "AC-C04-12", "AC-C04-13", "AC-C04-14",
     "AC-C04-15", "AC-C04-16", "AC-C04-17", "AC-C04-18", "AC-C04-19", "AC-C04-20",
-    "AC-C04-21", "AC-C04-22", "AC-C04-23",
+    "AC-C04-21", "AC-C04-22", "AC-C04-23", "AC-C04-24",
 )

@@ -22,16 +22,17 @@
 役割境界:
   - 機械層: SKILL.md が変更された skill について eval-log/<plugin>/<skill>/content-review/
             配下に elegance-verdict.json + rubric-verdict.json が存在し verdict=PASS であることを検査
-  - LLM 層 (本 lint の対象外): 評価実行自体はローカル Claude Code で run-elegant-review +
-            assign-skill-design-evaluator を SubAgent 起動して行う (リモート CI コスト回避)
+  - LLM 層 (本 lint の対象外): 独立した読み取り専用の文脈で完成物を評価する。機械採点は render-findings-score.py が行う。
 
 ref kind は除外する。harness-creator 自身は自己改善(dogfooding)対象なので CI/pre-push では除外しない
 (dogfooding 境界の SSOT = scripts/feedback_contract_ssot.py:is_content_review_exempt)。
 
 verdict が古くないことの検査 (harness-g67):
   - target.skill_md_sha256 が現在の SKILL.md の sha256 と一致する (stale-sha)。
-  - target.skill_dir_digest があれば、SKILL.md 以外でモデルが読む文書 (references/ など。
+  - target.skill_dir_digest が在り、SKILL.md 以外でモデルが読む文書 (references/ など。
     範囲は FC.CONTENT_REVIEW_DIGEST_EXCLUDE) の digest と一致する (stale-dir-digest)。
+    digest の無い verdict は違反にする (references/ が変わっても古いと分からないため)。
+    --changed-only は SKILL.md か digest の範囲が変わった skill を対象にする。
   - sha_rebinds[] が連鎖している: 最初の from_sha が target.reviewed_skill_md_sha256
     (元のレビューの sha。無い古い verdict は連鎖の内側だけを見る)、各 from_sha が直前の
     to_sha、最後の to_sha が target.skill_md_sha256。各記録は指摘の id・登録済みの移行 id・
@@ -113,33 +114,14 @@ def _git_changed_paths(base):
 
 
 def _git_changed_skills(base):
-    """SKILL.md が変わった skill と、digest の範囲が変わり verdict が digest を持つ skill。"""
+    """SKILL.md か digest の範囲 (SKILL.md 以外でモデルが読む文書) が変わった skill。"""
     skills = set()
     for (plugin, skill), paths in _git_changed_paths(base).items():
-        if "SKILL.md" in paths:
-            skills.add((plugin, skill))
-            continue
-        in_scope = any(not FC._is_excluded(path, FC.CONTENT_REVIEW_DIGEST_EXCLUDE) for path in paths)
-        if in_scope and _has_dir_digest(plugin, skill):
+        if "SKILL.md" in paths or any(
+            not FC._is_excluded(path, FC.CONTENT_REVIEW_DIGEST_EXCLUDE) for path in paths
+        ):
             skills.add((plugin, skill))
     return skills
-
-
-def _has_dir_digest(plugin, skill):
-    """verdict が skill_dir_digest を持つか。在るのに読めない・形の崩れた verdict も検査に回す。"""
-    review_dir = EVAL_LOG / plugin / skill / "content-review"
-    for fname in REQUIRED_VERDICTS:
-        path = review_dir / fname
-        if not path.is_file():
-            continue
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return True
-        target = data.get("target") if isinstance(data, dict) else None
-        if not isinstance(target, dict) or target.get("skill_dir_digest") is not None:
-            return True
-    return False
 
 
 def _all_skills():
@@ -446,12 +428,14 @@ def _check_verdict(path, plugin, skill, fname):
     if recorded_sha != current_sha:
         return f"stale-sha: {recorded_sha} != current {current_sha}"
     recorded_digest = target.get("skill_dir_digest")
-    if recorded_digest is not None:
-        current_digest = _skill_dir_digest(plugin, skill)
-        if current_digest is None:
-            return "stale-dir-digest: cannot read the skill directory"
-        if recorded_digest != current_digest:
-            return f"stale-dir-digest: {recorded_digest} != current {current_digest}"
+    if recorded_digest is None:
+        # digest の無い verdict は references/ などが変わっても古いと分からない。再レビューで結び直す。
+        return "schema: target.skill_dir_digest missing (再レビューし --print-target の target を写す)"
+    current_digest = _skill_dir_digest(plugin, skill)
+    if current_digest is None:
+        return "stale-dir-digest: cannot read the skill directory"
+    if recorded_digest != current_digest:
+        return f"stale-dir-digest: {recorded_digest} != current {current_digest}"
     if not isinstance(data.get("iterations"), int):
         return "schema: iterations must be integer"
     feedback_loop = data.get("feedback_loop")
@@ -601,10 +585,10 @@ def main():
         for v in violations:
             print(f"  - {v}")
         print()
-        print("Fix: ローカル Claude Code で assign-skill-design-evaluator の focused combined review を")
+        print("修正: 独立した文脈で現物をレビューし、render-findings-score.py の機械採点と合わせて")
         print("     1 context 実行してください。4 条件は elegance-verdict.json に書き、rubric-verdict.json は")
         print("     render-findings-score.py --write-rubric-verdict <path> --judgments <判定> に書かせます。")
-        print("     完全な run-elegant-review + rubric evaluator は exhaustive 明示時だけです。")
+        print("     全項目の再レビューは exhaustive が指定されたときに行います。")
         print("     target は --print-target <plugin>/<skill> の出力を写し、指摘には finding_locations を書きます。")
         print("     指摘を当てただけの stale-sha は sync-content-review-sha.py --finding-ids で、節の外の小さな")
         print("     手直しは --scoped-review で結び直せます (rebind-chain は手で直さない)。")

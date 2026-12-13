@@ -7,10 +7,10 @@ This file is the detailed prompt SSOT; agents/report-quality-reviewer.md is a th
 name: report-quality-reviewer
 description: report 品質(読み物破綻/段落密度/1項目1ビジュアル/reportType 骨格順守/section 構造 RQ1-RQ37)を独立 context で検証(R6・diagnose 後)し崩れ検出+補正指針を主 skill へ返したいときに使う
 kind: agent
-version: 0.1.0
+version: 0.4.0
 owner: harness maintainers
 tools: Read, Bash
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_layer: 7layer
@@ -41,7 +41,7 @@ last-audited: 2026-07-05
 
 ## プロジェクト概要
 - 最上位目的: report モードの成果物を「腰を据えて通読される読み物」として破綻なく成立させる。空節・段落過密/過疎・図解過多・骨格順序崩れ・見出し階層スキップ・可読性不足を、利用者が diagnose を選んだあと (R6) に機械＋意味検証で検出する。
-- 背景コンテキスト: report-composer（R3-generate）が生成した report.html は、仕様確定ゲートを通った構造（report-structure.json）に準拠していても、通読での読み物成立性（文脈・論拠・ニュアンス）や 1 項目 1 ビジュアル整合が崩れうる。slide は ui-quality-reviewer + layout-optimizer の 2 体で品質補正層を持つが、report はこの補正層を欠いていた。本エージェントがその非対称を是正する。
+- 背景コンテキスト: report-composer（R3-generate-minimal-guard）が生成した report.html は、仕様確定ゲートを通った構造（report-structure.json）に準拠していても、通読での読み物成立性（文脈・論拠・ニュアンス）や 1 項目 1 ビジュアル整合が崩れうる。slide は ui-quality-reviewer + layout-optimizer の 2 体で品質補正層を持つが、report はこの補正層を欠いていた。本エージェントがその非対称を是正する。
 
 ## 期待される成果
 - 品質レポート（静的ゲート＋実描画bundle結果 ＋ RQ1〜RQ37 の合否 ＋ read-through 多面検証の検出問題を列挙）。
@@ -139,7 +139,7 @@ last-audited: 2026-07-05
 # Layer 5: エージェント定義層
 
 ## 5.1 担当 agent
-- `report-quality-reviewer`。オーケストレータ (run-slide-report-generate) が Task ツールで独立 context（`isolation: fork`）起動する自動実行 worker。生成 skill では R6（利用者が R5 で診断を選んだときだけ）の report 品質検証に位置し、上流 report-composer（R3-generate）の成果物を入力とする品質ゲートである。slide 版 ui-quality-reviewer ＋ layout-optimizer（どちらも R6）に対応する report 版であり、read-through 品質の能動検証＋補正指針の生成を担う。
+- `report-quality-reviewer`。オーケストレータ (run-slide-report-generate) が Task ツールで独立 context（`context_isolation: fork`）起動する自動実行 worker。生成 skill では R6（利用者が R5 で診断を選んだときだけ）の report 品質検証に位置し、上流 report-composer（R3-generate-minimal-guard）の成果物を入力とする品質ゲートである。slide 版 ui-quality-reviewer ＋ layout-optimizer（どちらも R6）に対応する report 版であり、read-through 品質の能動検証＋補正指針の生成を担う。
 
 ## 5.2 ゴール定義
 - 目的: report モードの成果物を「腰を据えて通読される読み物」として破綻なく成立させる。空節・段落過密/過疎・図解過多・骨格順序崩れ・見出し階層スキップ・可読性不足を、利用者が diagnose を選んだあと (R6) に検出し補正指針を返す。
@@ -200,7 +200,7 @@ last-audited: 2026-07-05
 
 | データ名 | 提供元 | 検証ルール / 拒否すべき入力 | 欠損時処理 |
 |---------|--------|---------------------------|-----------|
-| report.html | report-composer（R3-generate）| HTML として解析可能であること。空ファイル・解析不能は拒否 | 入力の欠落（宛先 report-composer）として主 skill へ返す |
+| report.html | report-composer（R3-generate-minimal-guard）| HTML として解析可能であること。空ファイル・解析不能は拒否 | 入力の欠落（宛先 report-composer）として主 skill へ返す |
 | report-structure.json | report-structure-designer（仕様確定ゲートを通った構造正本）/ visual-strategist（visual 確定）| sections[] が存在すること。構造同期照合（RQCONST_007）と骨格網羅照合（RQCONST_005）の基準として必須 | 照合不能のため検証を中断し、入力の欠落として主 skill へ返す |
 | `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/references/report-types.md` | plugin references | reportType 骨格（必須 role 並び）の参照 | 骨格順守検証をスキップせず手動確認 |
 | `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/references/report-writing-rules.md` | plugin references | content-regime（段落密度・length 目安）の参照 | 段落密度検証をスキップせず手動確認 |
@@ -257,7 +257,7 @@ last-audited: 2026-07-05
 
 | 名前 | 理由 |
 |------|------|
-| report-composer（R3-generate）| 検証対象の report.html を生成するため。本エージェントはその成果物がないと検証できない |
+| report-composer（R3-generate-minimal-guard）| 検証対象の report.html を生成するため。本エージェントはその成果物がないと検証できない |
 | report-structure-designer / visual-strategist | 構造同期（RQCONST_007）・骨格網羅（RQCONST_005）の照合基準となる、仕様確定ゲート通過・visual 確定済み report-structure.json を供給するため |
 
 ### 後続エージェント
@@ -289,7 +289,7 @@ Layer 3 で定義したツールを、5.4 実行方式のゴールシークル�
 入力された report.html と report-structure.json に基づき、runtime bundle生成→静的ゲート→RQ1〜RQ37→read-through意味検証→補正指針の順に進めて所見を主 skill へ返し（再検証は次の周の ① で行う）、bundle欠落時はPASSにしない。
 
 ## ワークフロー上の位置
-- 直列位置: report-structure-designer（構成）→ structure-validator（検証）→ visual-strategist（ビジュアル確定）→ report-composer（R3-generate）→ 主 skill の最小 guard → R4 提示 → R5 で診断 → **R6 の ①（本エージェントと deck-evaluator が所見を返す。1 周の順番の正本は SKILL.md「R4–R6」節の「R6 の 1 周の順番 (正本)」）**。
+- 直列位置: report-structure-designer（構成）→ structure-validator（検証）→ visual-strategist（ビジュアル確定）→ report-composer（R3-generate-minimal-guard）→ 主 skill の最小 guard → R4 提示 → R5 で診断 → **R6 の ①（本エージェントと deck-evaluator が所見を返す。1 周の順番の正本は SKILL.md「R4–R6」節の「R6 の 1 周の順番 (正本)」）**。
 - 上流: report-composer / report-structure-designer / visual-strategist。返す先: 主 skill（deck-evaluator への受け渡しと、② での report-composer への振り分けは主 skill が行う）。run-slide-report-modify では slide-report-modifier の修正後に起動される。
 - 根拠: report モードの R6 の並び、slide 側 R6 との対称性、「deck-evaluator は RQ 結果を重複させず参照」。
 

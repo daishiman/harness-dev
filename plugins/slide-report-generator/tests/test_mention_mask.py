@@ -3,23 +3,18 @@
 この型は「剥がす」側なので、**剥がしすぎても静かに緑になる**。だから
   - 剥がした範囲を数として返すこと
   - 剥がした後も残るべきものが残ること
-  - 別実装 (JS 側) と同じ結果を出すこと
-の 3 つを縛る。1 つ目が無いと、全部剥がした状態が「違反 0 件」と同じ見た目になる。
+の 2 つを縛る。1 つ目が無いと、全部剥がした状態が「違反 0 件」と同じ見た目になる。
 """
 
 from __future__ import annotations
 
 import importlib.util
-import json
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 _PLUGIN_ROOT = Path(__file__).resolve().parents[1]
-_LINEBREAK = _PLUGIN_ROOT / "scripts" / "validate-linebreak-position.mjs"
 
 _spec = importlib.util.spec_from_file_location(
     "mention_mask", _PLUGIN_ROOT / "scripts" / "mention_mask.py")
@@ -29,15 +24,15 @@ _spec.loader.exec_module(mm)
 _BR = re.compile(r"<br\s*/?>", re.IGNORECASE)
 
 # 実ファイルで誤検出になった 2 例をそのまま持つ。合成の断片だけで固めると、
-# 「実物に当てたら別の形だった」で漏れる (JS 側の self-test がその欠陥を持っていた)。
+# 「実物に当てたら別の形だった」で漏れる。右端は剥がした後に残る <br> の数。
 _CASES = [
-    ('<script>const P = /([。！？])(?!<br>)/g;</script>', "検査器自身のパターン定義"),
-    ('<script>tpl(`${d.label}<br>${d.value}`)</script>', "テンプレートリテラルの断片"),
-    ('<style>.x::after{content:"<br>"}</style>', "style の content"),
-    ('<!-- 旧実装では 本文です。<br>次 と書いていた -->', "コメント内の記録"),
-    ('<script>x="<br>"</script><p>本文です。<br>次</p>', "剥がした後も後続の本文は残る"),
-    ('<p>本文です。<br>次</p>', "剥がす対象が無い"),
-    ('<SCRIPT>a="<br>"</SCRIPT><p>です。<br>次</p>', "大文字タグでも剥がす"),
+    ('<script>const P = /([。！？])(?!<br>)/g;</script>', "検査器自身のパターン定義", 0),
+    ('<script>tpl(`${d.label}<br>${d.value}`)</script>', "テンプレートリテラルの断片", 0),
+    ('<style>.x::after{content:"<br>"}</style>', "style の content", 0),
+    ('<!-- 旧実装では 本文です。<br>次 と書いていた -->', "コメント内の記録", 0),
+    ('<script>x="<br>"</script><p>本文です。<br>次</p>', "剥がした後も後続の本文は残る", 1),
+    ('<p>本文です。<br>次</p>', "剥がす対象が無い", 1),
+    ('<SCRIPT>a="<br>"</SCRIPT><p>です。<br>次</p>', "大文字タグでも剥がす", 1),
 ]
 
 
@@ -88,26 +83,6 @@ def test_inline_code_in_markdown_is_not_a_reliable_marker():
     assert "`.pagination .dot:nth-child(5n) { background: var(--accent-aqua-vivid);" in spec
 
 
-@pytest.mark.parametrize("html,label", _CASES)
-def test_parity_with_the_js_implementation(html, label, tmp_path):
-    """JS 側 (validate-linebreak-position.mjs) と同じ結果になること。
-
-    突合の相手は JS の checked。あちらは maskNonProse をかけた後に残った <br> を
-    数えるので、こちらの masked から数えた <br> と一致しなければ、どちらかの
-    剥がし方が違う。共通型と言う以上、ここが割れていてはいけない。
-    """
-    p = tmp_path / "case.html"
-    p.write_text(html, encoding="utf-8")
-    r = subprocess.run([_node(), str(_LINEBREAK), str(p), "--json"],
-                       capture_output=True, text=True)
-    assert r.returncode in (0, 1), r.stderr
-    checked = json.loads(r.stdout)["checked"]
-    assert _masked_br(html) == checked, f"{label}: py={_masked_br(html)} js={checked}"
-
-
-def _node() -> str:
-    from shutil import which
-    exe = which("node")
-    if exe is None:
-        pytest.skip("node が無い")
-    return exe
+@pytest.mark.parametrize("html,label,expected", _CASES)
+def test_real_false_positives_are_masked(html, label, expected):
+    assert _masked_br(html) == expected, label

@@ -1,6 +1,6 @@
 # harness-creator 完全解剖 — 何をどう構築し、何が出来上がるのか
 
-> 対象: `plugins/harness-creator/`（version 1.4.73 / skills 31 + agents 7 + commands 6）
+> 対象: `plugins/harness-creator/`（version 1.4.102 / skills 22 + agents 2 + commands 4）
 > 目的: (A) ハーネスをどう構築しているか (B) 出来上がったハーネスがどんな要素で構成されるか — を漏れなく抽出する
 > 位置づけ: 本書は**解説文書**であり正本ではない。正本は各章末の「正本」欄に示すファイル。
 > 配置理由: plugin 配下は `lint-ssot-duplication.py` が正本の再掲を violation 判定するため、解説は `doc/` 配下に置く。
@@ -23,34 +23,16 @@ harness-creator はその harness を作る **メタハーネス**であり、�
 
 # 第1部 入口 — 何を作りたいときにどれを叩くか
 
-| 作りたいもの | 入口 | 主な産物 |
+| 作業 | 入口 | 主な産物 |
 |---|---|---|
-| 構想から plugin 全体の計画 | `/plugin-dev-plan <構想>` | `index.md` + 13 phase ファイル + `component-inventory.json` + handoff |
-| 単体スキルを端から端まで | `/run-skill-create` | `skills/<name>/` 一式 |
-| skill 以外の単一 Capability | `/capability-build <kind> <name> --plugin=<plugin>` | Capability 1 個 |
-| ハーネス総体を束ねる | `/plugin-compose <plugin-name>` | `plugin-composition.yaml` |
-| 出荷前検査 | `/run-plugin-package-check <plugin> --phase all` | PKG-001〜015 verdict |
-| レビュー | `/capability-review <target-path>` | 4 条件 verdict |
-| 改善 | `/skill-improve <capability-path>` | findings を提示し、選んだものだけ最小パッチ + 再検証 |
+| 構想からプラグインを計画する | `/plugin-dev-plan <構想>` | 仕様、部品一覧、handoff |
+| 指示やハーネスを監査する | `/harness-creator:capability-build audit <対象>` | 報告、差分案、測定案 |
+| 合意した変更を試す | `/harness-creator:capability-build improve <対象>` | 差分と前後の観測 |
+| スキルなどの部品を作成する | `/harness-creator:capability-build create <kind> <名前>` | 作成した部品、起動方法、完了検査 |
+| 既存計画から作成する | `/harness-creator:capability-build --handoff <handoff>` | 作成物と依存・受入証拠 |
+| 配布のパッケージを調べる | `run-plugin-package-check` | 該当する PKG 検査結果 |
 
-**標準フロー（全ステップ必須。飛ばすと下流が false green になる）**
-
-```text
-0. 前提: cwd=repo root / make native-surfaces PASS / harness-creator + plugin-dev-planner が有効化・信頼済
-1. /plugin-dev-plan <構想>
-      → index.md + 13 phase + component-inventory.json + handoff(routes[] + task_graph_ref)
-2. /capability-build --handoff <handoff>
-      → 既定は task-graph route モード（並列 dispatch + 2 重ループ）
-2.5 envelope 適用 ← 手動ステップ。省略すると Step4 の PKG-001 が FAIL する
-3. /plugin-compose <plugin-name>
-      → validate-plan-coverage.py が「計画の漏れなさ」を測る唯一の gate
-4. /run-plugin-package-check <plugin-name> --phase all
-      → --phase 省略(=0)は PKG-010〜015 が黙って未検査になる false green
-5. /capability-review plugins/<plugin-name> plugin
-6. /skill-improve <capability-path>
-```
-
-正本: `plugins/harness-creator/README.md`
+各製品からの起動と対象への書込条件は [作成・改善・監査の入口](../../plugins/harness-creator/skills/run-build-skill/SKILL.md) を参照する。
 
 ---
 
@@ -125,49 +107,9 @@ harness 側が task-graph を直接書かないのは 4 つの理由による: �
 
 正本: `plugins/harness-creator/commands/capability-build.md`
 
-## 2.4 生成エンジン — run-build-skill の Step 0〜12.8
+## 2.4 作成仕様と生成器
 
-「どうやって作るか」の実体。全 7 kind の生成本体がここにある。SKILL.md 上の見出しは「局面カタログ（順序は都度判断）」であり、下表は**固定順序の手順表ではなく局面メニュー**。
-
-**usable-first stage（段階は `draft` / `release` の 2 つだけ）**: 無指定の既定は `draft`。draft では生成 + class 別最小 guard（parse/open・secret・不可逆操作・破損）だけを解き、修復は 1 周。7 kind のいずれも `artifact_created → minimal_guard_passed → artifact_presented → user_choice_recorded → semantic_evaluator_started` の順を守り、**現物の path と試し方を提示した後にだけ**診断深度を聞く。`release` / `exhaustive` は明示選択なしに自動昇格しない。
-
-| Step | 内容 | 使う script |
-|---|---|---|
-| **0** | kind 分岐ナビゲーション（kind 確認 → skeleton 選択 → Manifest 検証 → lint hook 連動） | — |
-| **1** | 要求ヒアリング。`$PLUGIN_ROOT`/`$SKILL_DIR`/`$OUT_BASE` 確定、Loop B 蓄積知見の参照、**build-plan の決定論導出** | `resolve-skill-dirs.py` / `search_knowledge.py` / `validate-build-plan.py` |
-| **2** | テンプレ展開。combinator を **kind → flag の順**で適用 | templates/ |
-| **3** | 補助 references 生成 | — |
-| **3.5** | 再現性トレース生成 + RTM(`requirement_coverage[]`) + `prompt_provenance` | → `eval-log/skill-build-trace.json` |
-| **4** | 命名・構造 Lint（14 コマンドの bash ブロック） | 下表参照 |
-| **5** | 出荷用フォーク評価（**release のみ**。draft は起動せず Step 12 の `deferred_to_release` に回す） | `Skill(assign-skill-design-evaluator)` |
-| **6** | ゲート判定 | release は score ≥ 80 かつ high=0、最大 3 周。draft は決定論ゲートと修復 1 周 |
-| **7** | subagent 派生（9 セクション固定構造） | — |
-| **7.5** | prompt-creator ループ（R-id 単位） | — |
-| **8** | evaluator ペア生成 | — |
-| **9** | Hook 配線生成（**自動 merge 禁止**） | — |
-| **10** | ナレッジループ注入（`--with-knowledge` か `brief.knowledge_loop` を指定したときだけ） | knowledge/ 雛形 + 5 script + `## ナレッジループ` 節 |
-| **10.6** | task-graph engine 同梱（brief が `goal_seek.engine: task-graph` を**明示したときだけ**。byte 一致で冪等コピー） | ENG-C01/C02/C06/C07 |
-| **11** | Notion スキル一覧 DB へ upsert | token は Keychain 経由。CI では `INTAKE_ALLOW_ENV_TOKEN=1` 明示時のみ `$NOTION_TOKEN` 可 |
-| **11.5** | feedback-loop 同梱と配備（default-ON。独立した枝で、content-review はこれを待たない） | `run-skill-feedback` を実体コピー。**symlink 禁止** |
-| **12** | 証拠 DAG 解決（verification obligations）。draft は `generate/check` だけを解決 | `derive-verification-contract.py` / `plan-verification-obligations.py` |
-| **12.4** | 全7 kind 共通の usable-draft proof（artifact と validator を sha256 で束縛し、upstream receipt を 1 つだけ DAG provenance 検査する） | `build-usable-draft-proof.py` / `validate-build-trace.py` |
-| **12.45** | 実物の最小 guard（parse・秘密情報・不可逆操作・破損）と利用者への提示（path・開き方・試し方を先に渡す） | — |
-| **12.5** | 提示の後に診断の深さを選ぶ（`accept-as-is` / `light` / `standard` / `detailed`。draft のみ） | — |
-| **12.6** | 選んだときだけ read-only の評価 Agent を1つ起動する（semantic 診断） | `build-improvement-gate.py` → `build-review-launch.py` → `elegant-initial-draft-evaluator` |
-| **12.7** | 利用者が選んだ finding だけを、決めた周回の中で直す（有界改善。phase は `workflow-manifest.json` の `bounded-improvement`） | `elegant-improvement-executor`（引数 `selected_finding_ids` / `max_rounds`） |
-| **12.8** | 改善後の決定論検証（選択集合の閉性・許可 path だけの diff・周回上限・C1-C4） | `validate-improvement-result.py` |
-
-**Key Rules（19 項目のうち構造を決める主要なもの）**
-
-- 本文 300 行以下 / ディレクトリ名 == `name`
-- **Python 標準ライブラリが正本**（`.sh` / `.js` の新規作成禁止）
-- `--mode update` は Edit 差分のみ（全書き換え禁止）
-- 具体値の直書き禁止 / marketplace install 後の配置に非依存であること
-- **評価分離**: 生成本体は自分の成果物を採点しない
-- `lint-matrix.json` が lint 集合の唯一の正本
-- **ゴールシーク必須**（固定手順の羅列は禁止）
-
-正本: `plugins/harness-creator/skills/run-build-skill/SKILL.md`
+`render-frontmatter.py --spec` が [capability spec](../../plugins/harness-creator/skills/run-build-skill/schemas/capability-spec.schema.json) を読み、種別に応じた構造を作る。既存の brief は `--convert-brief` で同じ入力形式に変換する。利用者の完了条件に固有のコードやデータが必要なら、仕様とともに出力を補う。検査の入口は §4.1。
 
 ## 2.5 ゴールシーク・パラダイム（構築思想の中核）
 
@@ -216,15 +158,9 @@ fresh agent 1 体が `original_goal` に対し **PASS | FAIL + blocker 列挙の
 
 既定は親セッション内の `inline`。独立 context が必要な場合だけ SubAgent、独立した並列所有権がある場合だけ Agent Team を明示する。意味評価は生成 context から分離し sycophancy（自分の生成物を自分で甘く評価する）を防ぐが、軽い決定論ループまで常時 fork しない。
 
-### goal_seek.engine 3 変種
+### goal_seek.engine
 
-| engine | 用途 |
-|---|---|
-| `inline` | loop kind の既定。Goal・Checklist・検証契約を自己完結実行 |
-| `run-goal-seek` | 汎用 |
-| `task-graph` | 実在する依存グラフがある場合の明示 profile。ready 集合は最小 id を拘束選択、self-reflect 追記、consumption verifier、`max_loops` は item 数 × 1.5 が目安 |
-
-正本: `plugins/harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md`
+既存スキルが周回を宣言する場合は、実行と記録を [ゴールシークの資料](../../plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md) に照らす。`task-graph` は実際の依存グラフがある場合に使う。
 
 ## 2.6 sub-role prefix — ディレクトリ名が設計規約になっている
 
@@ -237,29 +173,13 @@ fresh agent 1 体が `original_goal` に対し **PASS | FAIL + blocker 列挙の
 | `wrap-*` | 安全ラッパ | — |
 | `lookup-*` / `dispatch-*` | 将来予約 | — |
 
-**依存方向は `run-* → assign-* → ref-*` の一方向のみ**。逆流は lint が検出する。31 個の skill 名を見るだけで責務が判別できるのはこの規約の効果。
+**依存方向は `run-* → assign-* → ref-*` の一方向のみ**。逆流は lint が検出する。22 個の skill 名を見るだけで責務が判別できるのはこの規約の効果。
 
 正本: `plugins/harness-creator/skills/ref-skill-naming-convention/references/prefix-axis-matrix.md`
 
-## 2.7 単体スキルの E2E フロー（run-skill-create）
+## 2.7 単体スキルの作成
 
-```
-[Step 1 elicit]  run-skill-elicit → skill-brief.json ──[Gate 1]──▶
-[Step 2 build]   run-build-skill → skill-build-trace.json
-[Step 3   ] manifest-register  [Gate 2.5]  [Step 3.5] bundle-register
-[Step 3.55/3.56] codex-platform-sync / check
-[Step 3.6 ] local-marketplace-register   [Step 3.7] plugin-release-record
-[Step 4a  ] p0-lint  (create 固有の lint だけ。build と重なる lint は build-trace の lint receipt を再利用。fail→Step 2 へ戻す、最大 3 周) ──[Gate 2: diff]──▶
-[Step 4a.5] pkg-check   [Step 7] report (build の初稿診断 receipt を転記)
-```
-
-C1-C4 の評価は `run-build-skill` の初稿診断 (Step 12.5-12.8) を正本とし、create は評価し直さない。旧 Step 4b (design-evaluate) / 5 (elegant-review) / 6 (governance) は既定の流れから外した。rubric を変更するときだけ、利用者が `run-skill-rubric-governance` を明示的に呼ぶ。
-
-Key Rules: ゲート前で必ず止まる / 子スキルへ委譲 / **context:fork 必須** / handoff 保存 / **lint の自動修正禁止** / 日本語成果物ゲート。
-
-`build-plugin-release.py` は append-only ではないため、Gate 2.5 承認後かつ `--only <plugin>` 必須。
-
-正本: `plugins/harness-creator/skills/run-skill-create/SKILL.md`
+単体スキルも他の種別と同じ [作成の入口](../../plugins/harness-creator/skills/run-build-skill/SKILL.md#生成) を使う。既存の登録や公開先への変更が必要な場合は、操作範囲を確認してから反映する。
 
 ## 2.8 profile × stage の直交 2 軸
 
@@ -339,7 +259,7 @@ artifact_delivery: artifact-delivery-v1   # 成果物の渡し方 (契約 id の
 
 `artifact_delivery` は契約 id を 1 行書くだけで、状態機械は写さない。状態機械の正本は `scripts/lint-entrypoint-artifact-first.py` の定数と `references/artifact-delivery-policy.json` の 2 か所にあり、両者が食い違うと lint が止まる。解決済みの中身は `python3 scripts/lint-entrypoint-artifact-first.py --print-contract` で見られる。以前は 105 本の SKILL.md と 61 本の workflow-manifest.json が同じ状態機械を丸ごと写していた。写しは正本と完全一致しか許されず持ち主ごとの情報が無かったので、参照に置き換えた。
 
-この実例は `rubric_refs` を持たない。`rubric_refs` は採点軸を参照する skill（`assign-skill-design-evaluator` や `run-contract-generate` など）だけが書く任意項目である（§3.2 の commonCore.optional）。
+この実例は `rubric_refs` を持たない。`rubric_refs` は採点軸を参照する skill（`run-contract-generate` など）だけが書く任意項目である（§3.2 の commonCore.optional）。
 
 ## 3.4 feedback_contract（自己評価契約）
 
@@ -362,39 +282,9 @@ feedback_contract:
 
 正本（判定ロジック）: repo-root `scripts/feedback_contract_ssot.py`
 
-## 3.5 SKILL.md 本文の固定構造
+## 3.5 SKILL.md に置く情報
 
-日本語で生成したとき（`--language ja`。新規の既定）は、`render-combinators.py` が `templates/_base.md` に kind ごとの節を合成して、次の順で見出しを出す。
-
-```markdown
-# <name>
-## 目的と出力契約                   ← BD-001（high）・PD-002（冒頭30行）
-   入力 / 出力 / 完了条件
-## （kind ごとの節）                 ← ref は「参照内容」、assign は「生成契約」など
-## 境界
-## 守ること                        ← 禁止事項と不変条件。PD-002 の禁則
-## 評価・改善ループ契約              ← run・wrap・delegate のとき
-## ナレッジループ                    ← knowledge を指定したときだけ
-## 実行時のルートの決め方            ← runtime-root-contract のマーカー付き生成ブロック
-## ゴールシーク実行                  ← lint-goal-seek.py の検査対象
-   ### ゴール
-   ### 目的・背景
-   ### 完了チェックリスト
-   ### ゴールシークループ               ← 「Step N を順に実行」ではない
-## 検証
-## つまずきやすい点                  ← BD-002（medium）
-## 変数化契約
-## 追加リソース
-## セキュリティと権限
-```
-
-run は `### ゴールシークループ` の後に配線と機械検査の小節（`### ゴールシーク配線（実行可能機構）` など）を足す。
-
-英語で生成したとき（`--language en`）は、`## Purpose & Output Contract` / `## Boundary` / `## Key Rules` / `## Runtime root contract` / `## Gotchas` の 5 つだけを英語に置き換え、ほかの見出しはテンプレートの日本語のまま出す。1つのファイルで両方を混ぜないのが原則で、日英の対応表の正本は `run-build-skill/references/ja-contract-policy.md`。
-
-例外として、複合テンプレート（`orchestrator.md`・`agent-team.md`・`hook-integrated.md`）は `render-combinators.py` の合成と見出しの置き換えを通らない。これらは `## 実行時のルートの決め方` を先頭に置き、`## ゴールシーク実行` の中に `### 局面カタログ（順序は都度判断）` を持つ一方で、今も `## Gotchas`・`## Additional Resources`（`orchestrator.md` は `## Security & Permissions` も）を英語で出す。使うときは対応表に合わせて見出しを直す。
-
-**本文は 300 行以下**（BD-003, high）。超える内容は `references/` へ逃がす。
+目的、理由、完了条件、承認と安全の境界を保つ。順序が成果の正しさに効く場合は、操作を始める条件と理由を書く。生成される文章は [共通テンプレート](../../plugins/harness-creator/skills/run-build-skill/templates/capability.md) と対象の作成仕様で確認する。
 
 ## 3.6 skill ディレクトリの構成資産
 
@@ -415,42 +305,15 @@ skills/<name>/
 └── workflow-manifest.json    # phase 定義（workflow kind のとき）
 ```
 
-knowledge を指定したときは、`knowledge/` に選んだパターンの seed（index-search なら `knowledge-index.json` と `knowledge-{{category}}.json`、router-registry なら `registry.json`・`schema.json`・`router.json`）を展開し、`search_knowledge.py`・`build_index.py`・`record_usage.py`・`add_entry.py`・`build-external-intelligence.py` の 5 本を `knowledge/` ではなく `scripts/` へコピーする（正本は `run-build-skill/references/build-steps.md` の H.7）。
+knowledge を指定したときは、`knowledge/` に選んだパターンの seed（index-search なら `knowledge-index.json` と `knowledge-{{category}}.json`、router-registry なら `registry.json`・`schema.json`・`router.json`）を展開し、`search_knowledge.py`・`build_index.py`・`record_usage.py`・`add_entry.py`・`build-external-intelligence.py` の 5 本を `knowledge/` ではなく `scripts/` へコピーする（[ナレッジループの契約](../../plugins/harness-creator/skills/ref-knowledge-loop/SKILL.md)）。
 
-## 3.7 生成時に同梱される 4 機構（既定 ON は 2 つ）
+## 3.7 実行資産を配備する条件
 
-| 機構 | 注入 Step | 既定 | 実体 |
-|---|---|---|---|
-| **goal-seek 配線** | Step 2 | **default-ON**（`--no-goal-seek` が外すのは render 時の配線だけで、lint の合否は変えない。repo 内に入った配線の無い loop 系スキルは、plugin を問わず `lint-goal-seek.py` の ratchet が落とす。通すには配線を戻すか、`### ゴールシーク配線を持たない理由` で理由を宣言する） | `with-goal-seek.patch` combinator |
-| **feedback ループ** | Step 11.5 | **default-ON**（`--no-feedback-loop` か `brief.no_feedback_loop: true` で opt-out） | `run-skill-feedback` を**実体コピー**で冪等配備（symlink 禁止） |
-| **knowledge ループ** | Step 10 | `--with-knowledge` か `brief.knowledge_loop` を**指定したときだけ**（`validate-build-plan.py` は `with_knowledge` を `brief.knowledge_loop` から決める） | `knowledge/` 雛形（curated seed）+ 5 script + `## ナレッジループ` 節 + `consult_at: ["runtime"]` / `runtime_store: external-intelligence-v1` |
-| **task-graph engine** | Step 10.6 | brief が `goal_seek.engine: task-graph` を**明示したときだけ**（無指定の既定は `inline` で、資産を持ち込まない） | ENG-C01/C02/C06/C07 を byte 一致でコピー。`engine_profile: checklist-graph` / `full_task_spec_graph: false` |
+実際の依存グラフを消費するスキルでは `sync-runtime-assets.py --task-graph <skill-dir>` で対応する資産を配備する。フィードバック機構を単独で届けるプラグインでは、配布用の `run-skill-feedback` を明示して同期する。
 
-つまり生成された harness は、既定で**自分で反復し・自己採点できる**状態で出荷される。知見を貯めるループ（knowledge）と並列実行（task-graph engine）は、必要なときに指定して足す。task-graph engine を既定で ON にしないのは、依存グラフが実在しない対象へ engine 資産を持ち込まないため。
+## 3.8 生成の正本
 
-## 3.8 テンプレート体系（templates/）
-
-**skeleton（kind ごとの骨格）**
-`_base.md` / `run.md` / `ref.md` / `delegate.md` / `wrap.md` / `orchestrator.md` /
-`agent-skeleton.md` / `agent-team.md` / `hook-skeleton.md` / `hook-integrated.md` /
-`command-skeleton.md` / `prompt-skeleton.md` / `workflow-skeleton.md` /
-`plugin-composition-skeleton.yaml` / `assign-evaluator.md` / `assign-generator.md`
-
-**combinator（12 個の差分パッチ。kind → flag の順で適用）**
-
-| combinator | 付与するもの |
-|---|---|
-| `with-goal-seek.patch` | ゴールシーク 4 ブロック（default-ON） |
-| `with-feedback-contract.patch` | feedback_contract |
-| `with-knowledge.patch` | ナレッジループ |
-| `with-run.patch` / `with-ref.patch` / `with-wrap.patch` / `with-delegate.patch` | sub-role 固有構造 |
-| `with-assign-evaluator.patch` / `with-assign-generator.patch` / `with-evaluator.patch` | 採点系の配線 |
-| `with-subagent.patch` | subagent 派生 |
-| `with-hooks.patch` | hook 配線 |
-
-**同梱ディレクトリ（4）**: `combinators/`（上記 12 patch + README）、`knowledge-skeleton/`（index-search / router-registry / scripts）、`task-graph-engine/scripts/`（ENG 4 本）、`goal-seek-runtime/scripts/`（`validate-inline-goal-seek-anchor.py` — `inline` engine のアンカー検査）
-
-この「skeleton × combinator」の組合せ設計により、7 kind × 各種フラグの直積を、テンプレート数を線形に保ったまま表現できている。
+作成時は [capability spec](../../plugins/harness-creator/skills/run-build-skill/schemas/capability-spec.schema.json) と [共通テンプレート](../../plugins/harness-creator/skills/run-build-skill/templates/capability.md) を使う。保存済み成果物や実行履歴を検査するときは、その成果物のスキーマを参照する。
 
 ## 3.9 plugin-composition.yaml（ハーネス総体の宣言）
 
@@ -539,45 +402,9 @@ PostToolUseFailure / SessionEnd）。正本
 
 # 第4部 品質を保証する機構
 
-## 4.1 lint 群（lint-matrix.json が唯一の正本）
+## 4.1 生成物の検査
 
-`lint-matrix.json` は 3 つの消費面を持ち、`lint-matrix-sync.py` が消費面との突合を機械検査する。
-
-| consumer | 実体 |
-|---|---|
-| `build-preflight` | `run-build-skill/SKILL.md` Step 4 の bash ブロック |
-| `p0-gate` | `run-skill-create/workflow-manifest.json` の `phases[id=p0-lint].commands`（create 固有の lint だけ。build-preflight と重なる lint は build-trace の lint receipt を再利用する） |
-| `ci` | `.github/workflows/governance-check.yml`, `harness-creator-kit-ci.yml` |
-
-lint-matrix.json の `lints` は 20 件（2026-10-10 時点）。`contexts` 欄がどの消費面で強制されるかを示す。
-
-| lint id | script | 検出するもの | contexts（強制される消費面） |
-|---|---|---|---|
-| skill-name | `lint-skill-name.py` | 命名規約 第1〜5,7 条 | build-preflight / ci |
-| skill-description | `lint-skill-description.py` | trigger phrase 数・内部詳細の漏れ | build-preflight / ci |
-| skill-tree | `lint-skill-tree.py` | ディレクトリ構造 第8〜13 条 | build-preflight / ci |
-| frontmatter | `validate-frontmatter.py` | CapabilityManifest 適合 | build-preflight / ci |
-| script-frontmatter | `lint-script-frontmatter.py` | script の frontmatter | build-preflight / ci |
-| skill-completeness | `lint-skill-completeness.py` | 必須節の欠落 | build-preflight / ci |
-| **goal-seek** | `lint-goal-seek.py` | **固定 `### Step N:` 羅列**（ゴールシーク違反） | build-preflight / ci |
-| feedback-contract | `lint-feedback-contract.py` | criteria の id / verify_by / derived_from | build-preflight / ci |
-| **ssot-duplication** | `lint-ssot-duplication.py` | DUP-SCHEMA-ID / REDIRECT-FAT-BODY / DUP-REQUIRED-SET / DUP-PASSAGE | build-preflight / ci |
-| knowledge-loop | `lint-knowledge-loop.py` | knowledge/ の 6 必須フィールド等 | build-preflight / ci |
-| build-trace | `validate-build-trace.py` | トレースの完全性 | build-preflight / ci |
-| readme-portability | `lint-readme-plugin-root-portability.py` | install 配置依存の混入 | build-preflight / ci |
-| dependency-direction | `lint-dependency-direction.py` | skill 依存グラフの循環と上流参照（`ref-*` → `run-*`/`assign-*` の逆流） | p0-gate / ci |
-| dep-step7 | `lint-skill-dep-step7.py` | 移行した skill の doc/20 Step 7 依存制約 5 条件（`wrap-*` の `base:` / `assign-*-evaluator` の `pair:` 等） | p0-gate / ci |
-| forbidden-deps | `lint-forbidden-deps.py` | `forbidden_dependencies`（ライブラリ追加禁止）の混入 | p0-gate / ci |
-| manifest-contents | `lint-manifest-contents.py` | `plugin.json` の宣言が package 内の実在ファイルを指すか | p0-gate / ci |
-| build-plan | `validate-build-plan.py` | brief→build-plan の決定論導出との drift と成果物突合 | build-preflight（`ci_exclusion_reason` 付き） |
-| capability-graph-knowledge | `lint-capability-graph-knowledge.py` | ENG-C08。engine:task-graph harness の task-graph engine 資産・profile claim と依存グラフ knowledge 利用契約 | build-preflight（`ci_exclusion_reason` 付き） |
-| prompt-placement | `lint-prompt-placement.py` | `skills/*/prompts/*` の配置規約（`prompts/`=7層 SSOT と `agents/`=薄アダプタの配置逆転） | ci |
-| agent-prompt-content | `lint-agent-prompt-content.py` | `agents/*.md` / `skills/*/prompts/*.md` 本文の 7 層（l5-contract v2.0.0）準拠 | ci |
-| （hook 層・matrix 外） | `lint-capability-manifest.py` | PostToolUse:Edit\|Write で常時発火 | — |
-
-**lint の追加・削除は必ず `lint-matrix.json` を先に更新**し、消費面（SKILL.md / manifest / CI）を追従させる。`ci` を持たない lint は `ci_exclusion_reason` が必須。
-
-> script の実体は 1 プラグインに閉じていない。命名・構造・frontmatter・依存系の 10 本は `plugins/skill-governance-lint/scripts/`、生成物固有の 7 本は `plugins/harness-creator/skills/run-build-skill/scripts/`、`lint-agent-prompt-content.py` は `plugins/harness-creator/scripts/`、`lint-feedback-contract.py` と `lint-readme-plugin-root-portability.py` は repo-root `scripts/` にある（Step 4 は `extract-plugin-root.py` で `skill-governance-lint` の root を解決してから起動する）。
+`extract-harness-audit-evidence.py check-generated <出力先> --spec <spec.json>` は、仕様と現物の一致、較正 lint、対象に該当する検査を一度に返す。どの検査を使うかは [lint-matrix](../../plugins/harness-creator/references/lint-matrix.json) が持ち、`lint-matrix-sync.py` が CI の配線と照合する。
 
 ## 4.2 設計 rubric（41 rule / threshold 80 / L0）
 
@@ -641,22 +468,9 @@ phase で段階が分かれる。**`--phase all` を明示しないと 010〜015
 
 正本: `plugins/harness-creator/skills/ref-pkg-contract/SKILL.md`
 
-## 4.4 elegant-review（30 思考法 × 4 条件）
+## 4.4 独立した完了検査
 
-**4 条件**: 矛盾なし / 漏れなし / 整合性あり / 依存関係整合
-
-**3 フェーズ**
-1. **Phase 1 (reset)** … `elegant-reset-observer` が先入観なしで read-only 俯瞰
-2. **Phase 2 (3 並列分析)** … `elegant-logical-structural-analyst`（論理と構造）/ `elegant-system-strategic-analyst`（システム・戦略・価値・根本原因）/ `elegant-meta-divergent-analyst`（メタ・抽象・発想拡張）
-3. **Phase 3 (改善)** … `elegant-improvement-executor` が範囲を絞って実装
-
-**完了チェックリスト**
-- `thought_method_coverage.used + skipped_with_reason == 30`（**スキップは理由付きでのみ許される**）
-- `fail_counts.{contradiction, omission, inconsistency, dependency_break} == 0`
-
-references: `30-paradigms-full.md` / `thought-methods.yaml` / `convergence-policy.json` / `amplified-patterns.json` ほか 7 種（計 11 ファイル）。
-
-正本: `plugins/harness-creator/skills/run-elegant-review/SKILL.md`
+成果物を作った文脈から独立した読み取り専用の文脈で、利用者の完了条件との一致を見る。未達の条件と具体的な証拠を返す。条件を修正した後は、その条件だけを指定上限の範囲で再検査する。[評価役の契約](../../plugins/harness-creator/agents/elegant-initial-draft-evaluator.md)
 
 ## 4.5 二層分離 — 機械層と意味層
 
@@ -690,16 +504,16 @@ references: `30-paradigms-full.md` / `thought-methods.yaml` / `convergence-polic
 |---|---|
 | 入口と標準フロー | `plugins/harness-creator/README.md` |
 | 生成エンジン | `skills/run-build-skill/SKILL.md` |
-| 単体 E2E | `skills/run-skill-create/SKILL.md` |
+| 作成 | `skills/run-build-skill/SKILL.md#生成` |
 | task-graph dispatcher | `commands/capability-build.md` |
 | パイプライン境界 | `references/pipeline-boundary-contract.md` |
-| ゴールシーク | `skills/run-build-skill/references/goal-seek-paradigm.md` |
+| ゴールシーク | `skills/run-skill-feedback/references/goal-seek-paradigm.md` |
 | 宣言スキーマ | `skills/run-build-skill/references/capability-manifest.schema.json` |
 | sub-role 規約 | `skills/ref-skill-naming-convention/references/prefix-axis-matrix.md` |
 | lint 集合 | `references/lint-matrix.json` |
 | 設計 rubric | `skills/ref-skill-design-rubric/references/rubric.json` |
 | PKG 契約 | `skills/ref-pkg-contract/SKILL.md` |
-| レビュー | `skills/run-elegant-review/SKILL.md` |
+| 監査 | `skills/run-build-skill/SKILL.md#監査` |
 | ハーネス総体宣言 | `plugins/harness-creator/plugin-composition.yaml` |
 | feedback_contract 判定 | repo-root `scripts/feedback_contract_ssot.py` |
 | package 契約 | `references/package-contract.json` / `native-surfaces.toml` |

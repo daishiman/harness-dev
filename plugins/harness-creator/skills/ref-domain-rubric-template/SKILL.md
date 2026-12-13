@@ -12,7 +12,7 @@ since: 2026-05-19
 version: 0.1.0
 merge_strategy: deep-merge
 conflict_policy: most-specific-wins
-source: doc/ClaudeCodeスキルの設計書/29-multi-project-rubric-composition.md
+source: installers/doc/ClaudeCodeスキルの設計書/29-multi-project-rubric-composition.md
 source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
@@ -35,7 +35,7 @@ completeness_exempt:
 
 ## Key Rules
 
-1. **L0 を upstream に固定**: 派生 rubric は必ず `upstream: ["plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json"]` を含む。
+1. **L0 を upstream に固定**: 派生 rubric は`upstream: ["plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json"]` を含む。
 2. **layer は L1 固定**: L0 / L2 への混在禁止 (設計書29 §10 アンチパターン)。
 3. **rules は最低1件、ドメイン固有のものに限る**: L0 と重複する rule (FM-001 等) を再記述しない。重複は deep-merge で自動継承される。
 4. **registry 登録必須**: `plugins/skill-governance-config/config/rubric-registry.json` の `rubrics[]` に新エントリを追加する。
@@ -94,5 +94,5 @@ python3 plugins/skill-governance-automation/scripts/compute-rubric-hash.py --rub
 ## Additional Resources
 
 - `references/rubric.json` — L1 抽象テンプレート (変数化済み)
-- 設計書29: `doc/ClaudeCodeスキルの設計書/29-multi-project-rubric-composition.md`
+- 設計書29: `installers/doc/ClaudeCodeスキルの設計書/29-multi-project-rubric-composition.md`
 - 具体例: `plugins/harness-creator/skills/ref-domain-task-spec-rubric/references/rubric.json`

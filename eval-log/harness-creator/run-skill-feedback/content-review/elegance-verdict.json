@@ -2,40 +2,47 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-feedback",
-    "skill_md_sha256": "eb1353f8957db3b20302149a8958d5069d968e30c8c5a5b31a818b72efa8da3f",
-    "reviewed_skill_md_sha256": "eb1353f8957db3b20302149a8958d5069d968e30c8c5a5b31a818b72efa8da3f",
-    "skill_dir_digest": "d00cd538f29424506b429e608d986a45c842edc78181f60aa8d5c899daf3301a"
+    "skill_md_sha256": "8de9fa720326bb17221d6cfe7e136995dcd039f811f17f14d48f943942cbcf4b",
+    "reviewed_skill_md_sha256": "8de9fa720326bb17221d6cfe7e136995dcd039f811f17f14d48f943942cbcf4b",
+    "skill_dir_digest": "723d77180c82c71d2344e6fe6d21833718ac2e5d7e97ab92f31cc83cd89c2cc1"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "reset-observer-independent-doc-integration",
-  "reviewed_at": "2026-11-16T04:56:58Z",
-  "iterations": 1,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
+    "omission": 1,
+    "inconsistency": 2,
     "dependency_break": 0,
     "smell": 0
   },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、これまでの 2 周の評価役とも別)",
+  "reviewed_at": "2026-12-13T11:46:00Z",
+  "iterations": 3,
+  "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "IN3",
-      "OUT1",
-      "OUT2"
-    ],
+    "criteria_evaluated": ["IN1", "IN2", "IN3", "OUT1", "OUT2"],
     "positive_feedback": [
-      "索引のread_whenで必要な設定/失敗調査だけを読む方針を維持している。",
-      "人間ブリッジの説明を平易化し、inline primary gateと補助hook・marker自動生成の役割を変えていない。"
+      "前回 high だった goal-seek lint の回帰は直っている。SKILL.md:214 に hashlib.sha256(goal.encode(\"utf-8\")).hexdigest() の字句が戻り、lint-goal-seek.py は SKILL.md 単体、harness-creator 全体、plugins 全体 (baseline 付き) の 3 通りで exit 0 になった。run-skill-feedback の WARN は 0 件。",
+      "goal-spec の配線を実走で確かめた。paradigm の配線契約の例 (references/goal-seek-paradigm.md:127-136) は goal-spec.schema.json を通る。SKILL.md:214 の形の progress は goal-seek-loop.schema.json を通る。同梱 validator は、正しい証跡なら exit 0、goal-spec の goal を変えると exit 1、goal-spec が壊れた JSON なら exit 2、goal-spec が無いと exit 1 を返す。共有の eval-log/goal-spec.json を置いても判定は変わらない。",
+      "preview を閉じる手順が、accept-as-is、確認なし、execute の失敗、diagnose のすべての分かれ道に書かれている (SKILL.md:110, :112)。guard の cancel の引数 (--project-root, --preview-receipt) とも合っている (build-external-mutation-guard.py:757)。",
+      "IN3 の fail-closed を実装でたどれる。find_plugin_page が未登録を None で返すと、ページ作成 (notion-submit-improvement.py:168) より前の :147-149 で exit 2 になる。API の失敗は exit 3 に分けている (:141-146, :171-177)。SKILL.md:176, :306、notion-submit-contract.md:75-89 の表とも食い違いがない。",
+      "同梱の写しは正本と byte で一致している (lint-vendored-ssot 358 件 OK。goal-seek-paradigm.md は 23 の写しで同じ sha)。大元との差分は、Pre-choice の cancel 2 段落、配線の progress と goal-spec の文、検証の --goal-spec、paradigm の goal-spec パス表記と配線契約の例、validator の --goal-spec に限られている。"
     ],
-    "negative_feedback": [],
-    "iteration": 1,
+    "negative_feedback": [
+      "[low / inconsistency] execute が失敗したときに preview を cancel で閉じる指示は、execute を行わない Pre-choice 節にしか書かれていない。execute を行う Post-choice の canonical flow や、exit 2 のときに「案内して中断」と書く箇所には cancel が出てこない。Post-choice だけを読んで進めると、未登録 (exit 2) で中断したあと pending が残り、他の Bash が hook に拒まれる。拒否文が cancel のコマンドを示し、900 秒で切れるので手詰まりにはならない。根拠: plugins/harness-creator/skills/run-skill-feedback/SKILL.md:110 (cancel の指示)、:143-148 (authorize と execute だけ)、:198 と :295 (案内して中断)。plugins/skill-governance-adapters/scripts/build-external-mutation-guard.py:820-840 (completion receipt は returncode 0 のときだけ書く)。再現: SKILL.md の「Post-choice selected improvement execution」から「改善要望投入」「完了通知」までを読み、execute が exit 2 を返す場面の手順を追う。cancel にたどり着く文がない。直し方の案: 「改善要望投入」の判定の文 (:306) の後に「exit が 0 でないときは、案内の前に Pre-choice 節の cancel で preview を閉じる」を 1 文足す。:118-149 は marker で囲まれた定型なので、その外に書く。",
+      "[low / omission] 同梱 validator は、intermediate の iteration が 0 からの連番であることと、progress の iteration が最後の行の iteration と同じことも検査し、違えば exit 1 を返す。SKILL.md の配線と検証の節は、この 2 つを書いていない。たとえば progress の iteration を周回の始めに進めると、配線の文面どおりに書いても検証で止まる。根拠: plugins/harness-creator/skills/run-skill-feedback/SKILL.md:214 (iteration の値の決め方がない)、:215 (append の時機だけ)、:228 (検査範囲の列挙に iteration の照合がない)。plugins/harness-creator/skills/run-skill-feedback/scripts/validate-inline-goal-seek-anchor.py:75-81 (連番と progress との一致の検査)。references/goal-seek-paradigm.md:83 と :113-120 にも書かれていない。再現: 出力先の tmp/bin/check_wiring_cr7d.py の「progress.iteration と最後の行がずれる」の場合 (progress.iteration=2、最後の行の iteration=1) で exit 1 (「progress の iteration=2 が intermediate の最後の iteration=1 と一致しない」)。直し方の案: :214 に「iteration は最後に append した intermediate 行の iteration と同じ値にする」を足す。:228 の検査範囲に「iteration の連番と progress との一致」を足す。",
+      "[low / inconsistency] 同梱の paradigm は、収束で止める前に fresh agent 1 体が original_goal に対して PASS か FAIL を返す達成判定を求める。一方 SKILL.md は、通常実行に LLM レビューを入れないと書き、この skill で達成判定を行うかどうかを書いていない。diagnose 後の goal-seek で、agent を起こすか省くかを実行者が自分で決めることになる。この記述は大元から変わっていない。根拠: plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md:149-154、plugins/harness-creator/skills/run-skill-feedback/SKILL.md:87、:183、:209。再現: SKILL.md:209 は「正本 6 ステップに従う」とだけ書いている。paradigm の「達成判定 (GOAL VERIFICATION)」節を採るか外すかを書いた文は、SKILL.md に無い。読んで確かめられる。直し方の案: SKILL.md の「ゴールシークループ」に、たとえば「本 skill の達成判定は validator の exit 0 と [CREATED] 行の実在で行い、fresh agent は起こさない」(またはその逆) を 1 文足す。paradigm は 23 の写しで byte が一致しているので、paradigm 側は変えない。"
+    ],
+    "iteration": 3,
     "iteration_limit": 3,
-    "hook_trigger": "manual-incremental-doc-integration-review",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "snapshot aa9c63c09b242ca81714e4357fe78ee9f6a50b66のfull-review PASSとSKILL bytes一致を検証して再利用し、統合後のモデル読込docs差分だけを独立に読んだfresh focused review。scoped CLIは同一SKILL shaでnoopのためdirectory-only変更には不適用。full再読・30分析・liveの主張なし。 対象docsのpatch・hashとC1-C4根拠を同じrun-dirへ保存。自作runtime code/秘密処理/privacy transcriptは再承認・変更していない。"
+  "finding_locations": {
+    "elegance:1": {"sections": ["Pre-choice usable artifact execution", "改善要望投入"]},
+    "elegance:2": {"sections": ["ゴールシーク実行 > ゴールシーク配線", "ゴールシーク実行 > ゴールシーク検証"]},
+    "elegance:3": {"sections": ["ゴールシーク実行 > ゴールシークループ"]}
+  },
+  "notes":"経路 4 の 3 周目 (exhaustive の上限の周)。指摘は low の 3 件だけで、medium 以上の contradiction・omission・inconsistency・dependency_break は無いので PASS とした。target は lint-content-review.py --print-target の出力をそのまま使った。最初と最後の 2 回とも exit 0 で、sha と digest は同じだった。走らせたコマンドと結果 (PY は -I -B。pytest は -p no:cacheprovider): lint-goal-seek.py は SKILL.md 単体、--skills-dir plugins/harness-creator/skills、--skills-dir plugins --baseline scripts/goal-seek-lint-baseline.json の 3 通りとも exit 0。lint-vendored-ssot.py は exit 0 (358 件が byte 一致)。22 の写しを diff -rq -x __pycache__ で比べ、すべて一致した。validate-frontmatter.py は exit 0 (warn 2 件: source-tier が 202 日前、disable-model-invocation と user-invocable の組み合わせ)。lint-feedback-protocol.py --strict は exit 0。lint-entrypoint-artifact-first は exit 0 (124/97/27)。lint-artifact-delivery は exit 0 (23 plugins)。lint-skill-runtime-profiles --plugin harness-creator --skill run-skill-feedback は exit 0 (legacy 1 件。登録済み)。lint-harness-calibration は exit 0 (error 0。warn 2 件: HC-04 SKILL.md:314 の Gotchas 8 項目、HC-09 submit script:39)。pytest は 3 回走らせた。関係する 12 ファイル (lint_goal_seek, lint_vendored_ssot, lint_feedback_protocol, notion_submit_improvement, validate_frontmatter x3, test_validate_goal_seek_anchor, test_feedback_runtime_bundle, test_runtime_feedback_deployment, test_feedback_contract_ssot, artifact_delivery) で 547 passed。tests/criteria/test_all_skills_criteria.py -k run-skill-feedback で 5 passed。lint_ssot_duplication, lint_goal_seek_task_graph, dogfooding_boundary, build_claude_symlinks, lint_script_naming, lint_skill_runtime_profiles で 241 passed。配線の実走 (出力先 tmp/bin/check_wiring_cr7d.py) は 11/11 OK。render-findings-score.py は score 100/80、findings 0、pending_human は BD-004 の 1 件。前回指摘の解消の内訳: cr7c [1] high (hashlib.sha256 の字句が消えて lint-goal-seek が回帰) は解消。cr7c [2] low (diagnose のとき Pre-choice の preview を cancel しない) は SKILL.md:112 で解消。cr7c [3] low (paradigm:125 の表記ゆれ) は解消し、:125 と :138 の表記が揃った。cr7 [1] low (goal-spec の形が schema と合わない)、[2] low (goal-spec を照合する検査が無い)、[3] low (preview を cancel する手順が無い) は、どれも解消したまま戻っていない。[1] と [2] は実走でも確かめた。指摘にしない観察: artifact-delivery-v1 の共通の定型 (SKILL.md:106-116) では、Pre-choice の preview argv を作るのに要る同定と収集が、Post-choice 側の局面カタログにある。cr7 と同じ観察で、共通契約として lint-entrypoint-artifact-first が固定しているので、この skill の指摘にはしない。確かめていないこと: 実 Notion API への投入と、guard の preview→hook-confirm→authorize→execute→cancel の実走 (外部の変更と利用者の確認が要るため。guard はコードを読んで照合しただけ)。Claude Code 以外のホスト (Codex・Antigravity・Grok) での runtime root の解決。22 の配布先 plugin での実際の起動 (byte 一致だけ確かめた)。repo 全体の pytest。秘密を含みうる設定ファイル (.notion-config.json など) は読んでいない。cr7 が観察として残した validate-goal-seek-evidence の docstring の食い違い (run-build-skill 側) は、今回は見ていない。WT と大元は書き換えていない (git status --porcelain の sha は前後で同じ。新しい pyc とキャッシュも無い)。"
 }

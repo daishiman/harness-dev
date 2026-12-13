@@ -16,7 +16,7 @@ import pytest
 
 
 SCRIPT = (Path(__file__).resolve().parents[1] / "plugins/harness-creator/skills/"
-          "run-skill-live-trial/scripts/manage-codex-live-trial.py")
+          "run-build-skill/scripts/manage-codex-live-trial.py")
 
 
 def _external_gate_case(tmp_path):
@@ -383,7 +383,7 @@ def test_operation_read_must_be_the_expected_skill_not_another_source(tmp_path, 
 
 def test_recursive_target_is_rejected_before_any_process_or_state(tmp_path):
     mod = load()
-    cfg = {'run_id':'recursive-test','target_skill':'harness-creator:run-skill-live-trial',
+    cfg = {'run_id':'recursive-test','target_skill':'harness-creator:run-build-skill',
            'skill_dir':str(tmp_path/'provider'),'repo_root':str(tmp_path/'fx'),
            'private_dir':str(tmp_path/'private'),'workdir':str(tmp_path/'evidence'),
            'task_file':str(tmp_path/'task.md'),'scenario_file':str(tmp_path/'scenario.json'),

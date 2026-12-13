@@ -18,12 +18,11 @@
 ### 出力契約
 
 - repository identity、content root、code authorityを分離したreceipt。
-- resume 判定: lineage gate の `checked=0` は新規作成、`checked>=1` かつ exit 0 は取込済み node を保持した再開。
+- resume 判定は [lineage gate](../references/lineage-gate.md) に従う。
 
 ### 責務境界
 
 - symlink元/別repo contentを読まずroot外/broken linkを許容しない。
-- lineage gate が exit 1/2 のときは取込元の付け替えや digest の書換えで辻褄を合わせず、`violations[]` を提示して停止する (artifact_delivery は `artifact_created` に留まる)。
 
 ### 受入条件
 
@@ -32,7 +31,7 @@
 
 ## Layer 3: インフラ層
 
-- 使用資産: resolve-repo-context、`../../scripts/validate-source-lineage.py --repo-root <DEV_GRAPH_ROOT> [--graph <path>] [--node-id <id> ...]` (skill root 起点。副作用なし、exit 0=pass / 1=violation / 2=usage・入力エラー)。
+- 使用資産: `"$PLUGIN_ROOT/scripts/resolve-repo-context.py"`、`"$PLUGIN_ROOT/scripts/validate-source-lineage.py"`。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層

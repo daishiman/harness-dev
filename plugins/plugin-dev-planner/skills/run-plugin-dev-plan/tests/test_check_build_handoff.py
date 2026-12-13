@@ -33,9 +33,9 @@ def _write_plan(tmp_path, overrides: dict | None = None):
                 "name": "run-sample",
                 "spec": "phase-05-implementation.md",
                 "depends_on": [],
-                "builder": "run-skill-create",
+                "builder": "run-build-skill",
                 "build_kind": "skill",
-                "build_args": {"skill_name": "run-sample", "kind": "run"},
+                "build_args": {"skill_name": "run-sample", "kind": "skill"},
                 "build_target": "plugins/sample-plugin/skills/run-sample/",
                 "status": "planned",
             },
@@ -75,7 +75,7 @@ def _write_inventory_for_handoff(tmp_path):
         overrides={
             "name": "run-sample",
             "build_target": "plugins/sample-plugin/skills/run-sample/",
-            "build_args": {"skill_name": "run-sample", "kind": "run"},
+            "build_args": {"skill_name": "run-sample", "kind": "skill"},
         },
     )
     c02 = component_entry(
@@ -122,9 +122,9 @@ def test_inventory_provenance_compares_build_args(tmp_path, handoff):
 
 def test_builder_mismatch_fails(tmp_path, handoff):
     path, data = _write_plan(tmp_path)
-    data["routes"][0]["builder"] = "run-build-skill"
+    data["routes"][0]["builder"] = "parent-skill-build"
     errs = handoff.validate_handoff(data, path)
-    assert any("builder=run-skill-create" in e for e in errs)
+    assert any("builder=run-build-skill" in e for e in errs)
 
 
 def test_build_kind_mismatch_fails(tmp_path, handoff):
@@ -198,7 +198,7 @@ def test_plugin_scaffold_route_needs_script_path(tmp_path, handoff):
 def _skill_with_child_script_routes(parent_ref: str = "C01") -> list[dict]:
     """親 skill C01 と、その build_target 配下に置かれる placement=skill script C09。
 
-    C09 (parent-skill-build) は build_target が C01 (run-skill-create) の dir 配下ゆえ二相 build の
+    C09 (parent-skill-build) は build_target が C01 (run-build-skill) の dir 配下ゆえ二相 build の
     順序逆転が生じる。requires_parent_scaffold で親 skill id を宣言する契約を検証するための fixture。
     """
     script = {
@@ -215,8 +215,8 @@ def _skill_with_child_script_routes(parent_ref: str = "C01") -> list[dict]:
     skill = {
         "id": "C01", "component_kind": "skill", "name": "run-sample",
         "spec": "phase-05-implementation.md", "depends_on": ["C09"],
-        "builder": "run-skill-create", "build_kind": "skill",
-        "build_args": {"skill_name": "run-sample", "kind": "run"},
+        "builder": "run-build-skill", "build_kind": "skill",
+        "build_args": {"skill_name": "run-sample", "kind": "skill"},
         "build_target": "plugins/sample-plugin/skills/run-sample/",
         "status": "planned",
     }
@@ -306,7 +306,7 @@ def test_executor_backed_declared_status_must_match(tmp_path, handoff):
     path, data = _write_plan(tmp_path)
     data["routes"][0]["builder_status"] = "executor-backed"  # 正しい明示宣言は通る
     assert handoff.validate_handoff(data, path) == []
-    data["routes"][0]["builder_status"] = "contract-only"  # run-skill-create と不一致
+    data["routes"][0]["builder_status"] = "contract-only"  # run-build-skill と不一致
     errs = handoff.validate_handoff(data, path)
     assert any("builder_status='executor-backed' を要求" in e for e in errs)
 
@@ -427,7 +427,7 @@ def test_main_invalid_json_returns_usage_error(tmp_path, handoff):
 def test_main_validation_error_returns_one(tmp_path, handoff):
     """検証エラーを持つ handoff は main が stderr へ出力し exit 1 を返す。"""
     path, data = _write_plan(tmp_path)
-    data["routes"][0]["builder"] = "run-build-skill"  # skill は run-skill-create であるべき
+    data["routes"][0]["builder"] = "parent-skill-build"
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     assert handoff.main([str(path)]) == 1
 

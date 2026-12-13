@@ -11,14 +11,14 @@
 | responsibility | R1 |
 | layers_covered | [L2, L4, L5, L6] |
 | inputs | target_paths (array) |
-| outputs | .claude/handoff/migrate-audit-&lt;session&gt;.json (schemas/output.schema.json: input_file/origin/sections/summary) |
-| notes | 評価器接続は現行契約 (`pair: assign-skill-design-evaluator` / `rubric_refs: ref-skill-design-rubric`)。設計評価の採点は下流 run-build-skill 内蔵ゲートが実施し、本 skill は brief 確定で完了 (verdict を待たない) |
+| outputs | .claude/handoff/migrate-audit-&lt;session&gt;.json（schemas/output.schema.json、形式は 5.7） |
+| notes | 生成した SKILL.md は下流 run-build-skill の独立した完了検査で確かめ、本 skill 自身は rubric_refs の ref-skill-design-rubric で測る |
 
 ## Layer 1: 基本定義層
 
 - 最上位目的: 既存資産を 8 区分 (always-on/ref/run/wrap/assign/delegate/hook/docs) に分類し、抽象化欠落 (具体値直書き) を検出する。
 - 背景: 移行前資産には固有名詞 / 固定パス / マジック値が直書きされやすい。
-- 期待成果: `schemas/output.schema.json` 準拠の `.claude/handoff/migrate-audit-<session>.json` (input_file / origin / sections[] / summary)。
+- 期待成果: `schemas/output.schema.json` 準拠の `.claude/handoff/migrate-audit-<session>.json`。単一入力と複数入力の出典は 5.7 の形式で記録する。
 - 成功基準: 対象 path の見出し (section) を全件 8 区分へ分類し、各 section に分類根拠 (rationale) と suggested_skill_name を付与。
 - スコープ
   - 含む: ファイル列挙 / 8 区分分類 / 分類根拠付与 / suggested_skill_name 提案 / JSON 出力
@@ -37,7 +37,7 @@
 - CONST_001: 既存ファイルは Read のみ (書換禁止)。
 - CONST_002: schema 違反は `fatal_exit_code=2` で停止。
 - CONST_003: 除外 `[.git/, node_modules/, eval-log/]`。
-- OUTPUT_CONST: `.claude/handoff/migrate-audit-<session>.json` を `schemas/output.schema.json` 準拠 (input_file/origin/sections/summary) で書く。
+- OUTPUT_CONST: `.claude/handoff/migrate-audit-<session>.json` を `schemas/output.schema.json` と 5.7 の入力数ごとの形式に従って書く。
 
 ## Layer 3: インフラ層
 
@@ -52,7 +52,7 @@
 - 許可: Read / ファイル列挙 / JSON 書出
 - 禁止: Edit / Write (target) / git 操作
 - 入力検証拒否: バイナリ / シンボリックリンク循環
-- 事実確認: findings は必ず `file / line / snippet` を含み、推測には限定詞 (可能性 / 推定 / unknown) を付与。
+- 事実確認: findings は`file / line / snippet` を含み、推測には限定詞 (可能性 / 推定 / unknown) を付与。
 - エスカレーション: 分類不能ファイルが過半 / schema 不整合 → 分類 JSON は書き出さず (schema に未完を表す欄は無い)、理由と対象 path を本 skill の orchestrator へ返す。orchestrator は残項目を引き渡しの提示に `open_issues` として書き、上位 orchestrator へ差し戻す (SKILL.md のゴールシークループ)。
 
 ## Layer 5: エージェント層
@@ -72,16 +72,16 @@
 
 ### 5.4 完了チェックリスト
 - [ ] 未分類 section ゼロ (全 section が 8 区分のいずれかに `classification`)
-- [ ] schema_conformance (output.schema.json validator PASS)
+- [ ] 入力数に対応する `output.schema.json` の分岐で検証が通る
 - [ ] 各 section に分類根拠 (`rationale`) を全件付与
-- [ ] 必須出力フィールド存在 (`input_file / origin / sections / summary`)
+- [ ] 共通の `sections` と `summary`、および 5.7 で定める入力数ごとの出典がある
 - [ ] 曖昧分類は rationale に限定詞 (推測 / 可能性 / unknown) を付与し事実として述べない
 
 ### 5.5 実行方式 (動的生成ループ)
 1. 未充足項目を特定 (列挙 / 分類 / 抽象化チェック / 出力 観点)
 2. 解消手順を立案
 3. 1 ファイルずつ Read し分類と findings を更新
-4. チェックリストで自己評価
+4. 最終出力で完了条件を確かめ、未達と証拠を引き渡しの提示の `open_issues` に記録する。
 5. 全項目充足まで反復 (上限: Layer 4 最大反復回数)
 6. 上限到達 / 未分類過半 / 全バイナリ時は Layer 4 のエスカレーションに従う。
 
@@ -91,12 +91,14 @@
 
 ### 5.7 インターフェース
 - 入力: `target_paths` (配列、各要素が既存 path。非配列 / 不存在は拒否。欠損で fatal_exit_code=2)
-- 出力: `.claude/handoff/migrate-audit-<session>.json` → `run-build-skill`（brief として生成入力。SKILL.md 生成とその設計評価＝`assign-skill-design-evaluator` 採点は run-build-skill 内蔵ゲートが担い、本 R1 は評価器を直接呼ばない）
-  - 形式: `{ "input_file", "origin", "sections", "summary" }` (schemas/output.schema.json 準拠)
+  - ディレクトリがあれば R1 で対象ファイルに展開する。除外を適用し、同じファイルを解決後のパスで一つにまとめ、`audit.py` の `--input <ファイル>` をファイルごとに繰り返す。
+- 出力: `.claude/handoff/migrate-audit-<session>.json` → 分類 JSON を `to-brief.py` へ渡し、SKILL.md の手順で各候補を生成用の brief に整える
+  - 単一入力ではトップレベルに `input_file`、`origin`、`sections`、`summary` を置く。
+  - 複数入力ではトップレベルに `input_files`、`sections`、`summary` を置き、各 section に `input_file` と `origin` を付ける。
 
 ### 5.8 依存関係
 - 前提: なし
-- 後続: `run-build-skill`（brief→SKILL.md 生成。生成 SKILL.md の設計評価＝`assign-skill-design-evaluator` の `target=SKILL.md` 採点は run-build-skill 内蔵の設計評価ゲートが実施する。本 skill は評価器を直接 invoke しない）
+- 後続: `run-build-skill` が各 brief から SKILL.md を生成し、完了条件に照らして独立した完了検査を行う。
 
 ## Layer 6: オーケストレーション層
 
@@ -118,4 +120,4 @@
 
 ## 出力指示
 
-Layer 5 ゴール+完了チェックリストを唯一の停止条件とし、5.5 ループで動的に手順生成・実行・自己評価する。最終出力は `.claude/handoff/migrate-audit-<session>.json` (schemas/output.schema.json 準拠) のみ。前置き・後書き禁止。Layer 4 のエスカレーション時だけは JSON を書かず、理由と対象 path だけを返す。
+Layer 5 ゴール+完了チェックリストを唯一の停止条件とし、5.5 ループで動的に手順生成・実行・最終成果物を完了条件と照合する。最終出力は `.claude/handoff/migrate-audit-<session>.json` (schemas/output.schema.json 準拠) のみ。前置き・後書き禁止。Layer 4 のエスカレーション時だけは JSON を書かず、理由と対象 path だけを返す。

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://harness/plugins/prompt-creator/run-prompt-create/schemas/handoff.schema.json",
   "title": "Prompt Gate Handoff Record",
-  "description": "各 phase の終わりに workflow-manifest.json phases[].handoff の path へ書き出される共通スキーマ。PostCompact hook が復元キーとして利用する。必須 key は run-skill-create と互換。",
+  "description": "各 phase の終わりに workflow-manifest.json phases[].handoff の path へ書き出される共通スキーマ。PostCompact hook が復元キーとして利用する。",
   "type": "object",
   "additionalProperties": false,
   "required": ["step", "timestamp", "gate_id", "approver", "artifacts", "next_phase"],

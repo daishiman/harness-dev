@@ -15,7 +15,7 @@
 | plugin アーキテクチャ比較 | `23-meta-skill-architecture.md` 案D/案D' | 案D' 移行の前提条件と Phase 0-4 接続 |
 | plugin 命名規約 | `06-classification-and-naming.md` 第17条 | 命名ゲート (Phase 0 完了後適用) |
 | plugin 境界 governance | `33-change-governance.md` MECE 表 | 境界違反の分類と強制ルール |
-| classify_change | `scripts/guard-change-category.py` | 実装済み・CI 配線済み（`.github/workflows/governance-check.yml` が `--base origin/main` で実行）。本章は plugin 境界の運用証跡だけを扱う |
+| classify_change | `scripts/guard-change-category.py` | 実装済み・CI 配線済み（`.github/workflows/governance-check.yml` が、PR ではその向き先、push では main を `--base` にして実行）。本章は plugin 境界の運用証跡だけを扱う |
 | eval-log plugin 対応 | `27-rubric-governance-runbook.md` §3.1 | eval-log パスの plugin 拡張（PKG gate 用 `eval-log/<plugin>/pkg-<id>/` も §3.1 に準拠） |
 | plugin package harness | `36-plugin-package-harness-contract.md` | plugin install だけで Skill / Agent / Hook / script / settings を使える同梱契約（PKG-001〜017 の正本） |
 
@@ -49,8 +49,7 @@ plugin 移行前に確認が必要な公式制約を明示する。全て PASS �
 |---|---|---|---|---|
 | `classify_change` CI強制確認 | TODO(human) | `guard-change-category.py` が P0/P1/P2/P3 を分類し、plugin境界変更を保守的に P0 としてCIで止められる | 制約 c | Phase 1 設計完了 + P1 変更の手動分類実績 3 件以上 + solo_operator レビュー承認 |
 | OB-09 `target_path` 配列化 | TODO(human) | `target_path` が配列型を受け付けるようになる | changelog 整合性 | N/A（solo_operator 判断で即着手可） |
-| OB-10 `migrate dry-run` ログ取得 | TODO(human) | `migrate-from-project.sh --dry-run` のログが取得できる | 移行前後の状態把握 | N/A（migrate スクリプト実装後に着手） |
-| 全 SKILL.md 外部参照棚卸し | TODO(human) | 全 SKILL.md の外部参照先が `scripts/lint-external-refs.py` で洗い出されている | 制約 e | N/A（solo_operator 判断で即着手可） |
+| 全 SKILL.md 外部参照棚卸し | TODO(human) | 全 SKILL.md の外部参照先が `plugins/skill-governance-lint/scripts/lint-external-refs.py` で洗い出されている | 制約 e | N/A（solo_operator 判断で即着手可） |
 | メタガバナンス集約レイヤー設計 | TODO(human) | plugin 間の共通基準 (rubric/lint/config) の共有方式が決定している | 制約 b | N/A（solo_operator 判断で即着手可） |
 
 > **注意**: `classify_change` 自体は実装済み。TODO(human) は plugin境界の運用証跡、外部参照棚卸し、CI強制確認に限定する。
@@ -166,7 +165,7 @@ Phase 移行の前にこのチェックリストを確認する。
 
 ### Phase 3 → Phase 4 移行ゲート
 
-- [x] **classify_change CI強制完了**（Phase 4 はCI強制完了を必須条件とする。達成: `governance-check.yml` が pull_request と push で `guard-change-category.py --base origin/main` を流し、承認か cooldown が足りない変更があれば exit 1 で job を落とす。ブランチ保護の必須チェックになっているかは repo の中からは確かめられない）
+- [x] **classify_change CI強制完了**（Phase 4 はCI強制完了を必須条件とする。達成: `governance-check.yml` がすべての pull_request と、どの branch への push でも `guard-change-category.py --base "origin/${GITHUB_BASE_REF:-main}"` を流し、承認か cooldown が足りない変更があれば exit 1 で job を落とす。ブランチ保護の必須チェックになっているかは repo の中からは確かめられない）
 - [ ] marketplace.json レビュー完了
 - [ ] 手動 merge 運用確立
 - [ ] plugin 間依存 governance 機械強制
@@ -260,7 +259,7 @@ Phase 移行の前にこのチェックリストを確認する。
 
 1. plugin 配下 hook を `.claude/settings.json` に**手書きしない**（plugin loader の配布と二重発動する）
 2. `_build_claude_settings` は build CLI の台帳なので手編集しない（34a §6）
-3. 既存の `.claude/settings.creator-kit-hooks.json.example` は `plugins/harness-creator/hooks/` に移植（Phase 0 完了後の Phase 1 で実施。現在は `.claude/` 直下を維持）
+3. hook 設定のひな形は `plugins/skill-governance-config/config/claude-settings-hooks.json.example` の 1 つに寄せた（`.claude/settings.creator-kit-hooks.json.example` は重複のため削除済み）
 4. 35章の `.claude/settings.meta-harness-hooks.json.example` も同様に対応 plugin の `hooks/` へ移植（Phase 0 完了後の Phase 1 で実施。現在は `.claude/` 直下を維持）
 
 ### Phase 0 ゲート（実物理移行の前提、再掲）
@@ -271,7 +270,7 @@ Phase 移行の前にこのチェックリストを確認する。
 - [ ] 全 SKILL.md の外部参照棚卸し完了（`lint-external-refs.py` の CI 検査は harness-creator の skills のみ）
 - [x] `build-claude-symlinks.py` 実装と test（実装済: `scripts/build-claude-symlinks.py` + `tests/test_build_claude_symlinks.py`、CI は `make native-surfaces-check` 経由で `--check`）
 - [x] `build-claude-settings.py` 実装と test（`scripts/build-claude-settings.py` + `tests/test_build_claude_settings.py`。実装は plugin の hook を settings へ投影しない形で、当初の「plugin.json の hooks から生成区間を作る」案ではない。上の § settings.json マージ仕様）
-- [ ] migrate スクリプトの `--dry-run` ログ取得（`installers/harness-creator-kit/migrate-log/` は `.gitkeep` のみ）
+- [x] ~~migrate スクリプトの `--dry-run` ログ取得~~ 取り下げ: 旧 `creator-kit/` 配置へ移す script だったため削除した (2026-12-11)
 - [x] **36章 PKG-001〜009 lint 実装**（package completeness check の P0 セット、Python stdlib 限定。当初予定の `scripts/validate-plugin-package.py` ではなく、PKG-002〜008 は `plugins/harness-creator/skills/assign-plugin-package-evaluator/scripts/validate-plugin-package.py`、PKG-009 は `plugins/harness-creator/skills/run-plugin-package-check/scripts/lint-pkg-009.py`、PKG-001 は下記ラッパーに置いた。repo 全体は `scripts/validate-plugin-packages.py` を `harness-creator-kit-ci.yml` が実行）
 - [ ] **`references/package-contract.json` の schema 整備と validator script の所在明示**（schema 正本: 36章。validator として予定した `scripts/validate-package-contract.py` は未実装で、repo に存在しない）
 - [ ] **`claude plugin validate --strict` の harness 内ラッパー**（ラッパーは `plugins/harness-creator/skills/run-plugin-package-check/scripts/run-plugin-validate-strict.sh` に実装済み。exit code の CI gate への接続は未。PKG-001 と同期）

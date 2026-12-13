@@ -1,5 +1,5 @@
 ---
-description: harness の plugin bundle を 1 コマンドで一括 install する。bundles.json の定義を実在する plugin identity 群へ展開し、各pluginの公式 dependencies と併せて依存閉包を保証する。
+description: 名前付きの harness plugin bundle と依存を Claude Code・Codex・Grok・Antigravity へ一括導入する。
 argument-hint: "<bundle-name>  例: skills-full / skills-intake"
 allowed-tools: Read, Bash
 disable-model-invocation: true
@@ -12,15 +12,13 @@ since: 2026-05-24
 
 # /install-bundle
 
-`$ARGUMENTS` で指定された bundle 名に対応する plugin 群を `.claude-plugin/bundles.json` から解決し、`.claude-plugin/marketplace.json.name` と組み合わせた exact identity `/plugin install <name>@<marketplace>` で導入する。
+`$ARGUMENTS` の bundle 名を対象 clone の `.claude-plugin/bundles.json` で照合し、依存を含む対象と導入先の製品を利用者と確認する。
 
 ## 振る舞い
 
-1. リポジトリルートの `.claude-plugin/bundles.json` を読み、`$ARGUMENTS` と一致する `bundles[].name` を探す。見つからなければ利用可能 bundle 一覧を表示して停止する。
-2. `.claude-plugin/marketplace.json.name` を検証し、一致 bundle の `plugins[]` を順に `/plugin install <plugin>@<marketplace>` で install する。marketplace 名を固定値にしない。
-3. 既に install 済みのものはスキップしたことを報告する。
-4. 全 install 成功後、C01 `sync-native-surfaces.py --apply` → `--check` を実行する。共通 `native-surfaces.toml` は hook delivery と Codex discovery entry を所有し、plugin manifests/marketplace と結合して repo-owned の `.claude/settings.json`、`.codex/hooks.json`、`.codex/config.toml`、`.agents/plugins/marketplace.json` を製品別に同期する。非公式な `.agents/settings.json` は作らない。
-5. 完了後に `/plugin list` と Codex `/hooks` を案内し、欠落 plugin と current hook trust をユーザが確認する。trust は自動承認しない。
+1. 導入が明示されたら、対象 clone の `install-local-plugins.py --bundle <名前>` に `--repo-root <clone の絶対パス>` と確認した `--platform` を渡す。Grok は利用者が hook・MCP・skill を読んで信頼すると答えた場合に `--trust-grok` を付ける。
+2. 導入が exit 0 の場合だけ C01 `sync-native-surfaces.py --apply` → `--check` を実行する。共通契約 `native-surfaces.toml` が、リポジトリ所有の `.claude/settings.json`、`.codex/hooks.json`、`.codex/config.toml`、`.agents/plugins/marketplace.json` の同期を定める。
+3. 導入の receipt と各製品のフックの確認手順を案内する。Antigravity のフックの信頼と有効化は `pending_user_gate` として利用者に引き継ぐ。
 
 ## 引数
 
@@ -31,16 +29,16 @@ since: 2026-05-24
 
 ## 失敗時
 
-- bundle 名不一致: bundles.json の `name` 一覧を表示し停止
-- 個別 plugin install 失敗: 残りの plugin install は継続し、最後に失敗 plugin を集約して再試行コマンドを提示
-- native settings apply/check 失敗: install 成功と settings 同期未完了を分けて報告し、`make native-surfaces` で再試行する。apply だけの成功で完了扱いしない。
-- `.claude-plugin/bundles.json` または `.claude-plugin/marketplace.json` が無い: marketplace ルートに居ない可能性を案内 (`pwd` を実行させる)
+- 未知の bundle 名は exit 3。clone の `.claude-plugin/bundles.json` にある名前を示す。
+- Claude Code に `@skills` など別の目録から同名の plugin が入っていると、導入は全製品で停止する。新しい ID は `@harness-local`。receipt の `conflicting_plugin_ids` と `next_action` を伝え、利用者の判断を待つ。
+- 導入が非 0 で終わった場合は receipt の中断点と成功済みの操作を伝える。設定の同期は導入が成功してから行う。
+- native settings apply/check が失敗したら、導入済みという事実と設定の照合が未完了という状況を伝え、再試行に `make native-surfaces` を案内する。
 
 ## 注意
 
-- Claude Code 公式 `plugin.json.dependencies` が同一marketplaceの依存を自動install・有効化する。本コマンドは依存解決の再実装ではなく、複数の利用目的pluginを一度に選ぶためのbundle展開層である。
-- 配布対象の新規 plugin を追加するときは、`bundles.json` の該当 bundle に登録する（`assign-skill-design-evaluator` の BND-001 で評価される）。非配布の plugin は登録しない（「bundles.json に登録されるのは配布対象 plugin のみ」の項を参照）。
-- **本コマンドは harness-creator に同梱**されており、harness-creator は配布対象外 (`distributable: false`)。そのため `/plugin install` だけで使う配布ユーザは本コマンドを持たない。bundle の一括導入は **repo を clone した開発環境** (本スラッシュコマンド) または `scripts/install-bundle.sh <bundle>` (CLI フォールバック) を使う。配布ユーザは各 plugin を marketplace 正本から解決した `/plugin install <name>@<marketplace>` で個別に導入する。
+- 共通の導入ツールが bundle を展開し、各 plugin の依存も対象に含める。Claude Code も同じ目録から公式 `plugin.json.dependencies` の依存を解決する。
+- 配布対象の新規 plugin を追加するときは、`bundles.json` の該当 bundle に登録する（リポジトリ直下の検査器 `validate-plugin-completeness.py` の BD-001 で検査する）。非配布の plugin は登録しない（「bundles.json に登録されるのは配布対象 plugin のみ」の項を参照）。
+- bundle の導入には対象リポジトリの clone が要る。ターミナルから設定の同期まで行うには `PLATFORMS=<製品のカンマ区切り> scripts/install-bundle.sh <bundle>` を使う。このラッパーも `install-local-plugins.py --bundle` に委ねる。
 - bundles.json に登録されるのは配布対象 plugin のみ。harness-creator / prompt-creator 自体は非配布のため、どの bundle にも含まれない (clone 環境では `.claude/` symlink 経由で利用)。
 - 通常の外部知能runtimeは `skill-governance-adapters` が単一の `UserPromptSubmit` callerとengine/adapterを配布する。全consumer pluginが公式dependenciesで同providerを宣言し、全標準bundleも同pluginを含むため、個別・bundleの両経路でcallerが有効になる。
 - PR 準備では install をやり直さず `make native-surfaces-pr-ready` を使い、repo-owned 設定を apply→check した差分を review 対象に含める。このコマンド自体は commit/push/PR を行わない。

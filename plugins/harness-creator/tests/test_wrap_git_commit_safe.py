@@ -159,22 +159,37 @@ def test_preflight_does_not_deny_other_pushes(command: str) -> None:
 
 @pytest.mark.parametrize("command", [
     "git push -f",
+    "git push --force",
+    "git push -f origin",
+    "git push --force origin HEAD",
+    "git push -u origin @ --force-with-lease",
+    "git push -f -o ci.skip origin",
+    "git push --all --force origin",
+    "git push --mirror origin",
+])
+def test_preflight_asks_when_force_push_target_is_unknown(command: str) -> None:
+    # 押し先を書かない force push は main/master かを決められず、取り消せないので利用者に確かめる
+    r = _preflight(command)
+    assert r.returncode == 0
+    specific = json.loads(r.stdout)["hookSpecificOutput"]
+    assert specific["hookEventName"] == "PreToolUse"
+    assert specific["permissionDecision"] == "ask"
+    assert specific["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("command", [
     "git push --force-with-lease origin feature/x",
     "git push origin +feature/x",
     "git push origin '+HEAD:feature/x'",
+    "git push origin feature/x",
+    "git push origin HEAD",
+    "git add .",
+    "git commit --amend --no-verify -m x",
 ])
-def test_preflight_warns_on_force_push_not_naming_main(command: str) -> None:
+def test_preflight_passes_other_git_commands_silently(command: str) -> None:
+    # 手元で取り消せる操作と、押し先を書いた force push には何も出さない（HC-10）
     r = _preflight(command)
-    assert r.returncode == 0 and json.loads(r.stdout)["decision"] == "warn"
-
-
-def test_preflight_does_not_warn_on_plain_push() -> None:
-    assert _preflight("git push origin feature/x").stdout == ""
-
-
-def test_preflight_warns_on_add_dot_at_end_of_command() -> None:
-    r = _preflight("git add .")
-    assert r.returncode == 0 and json.loads(r.stdout)["decision"] == "warn"
+    assert r.returncode == 0 and r.stdout == ""
 
 
 @pytest.mark.parametrize("command", [

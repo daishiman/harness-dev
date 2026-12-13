@@ -1,43 +1,82 @@
 {
-  "target": {
-    "plugin": "harness-creator",
-    "skill": "delegate-codex-skill-review",
-    "skill_md_sha256": "6bd0596f57f8634b1721e669fd57c9107f989f3a828b064953c5aebf864f45f8",
-    "reviewed_skill_md_sha256": "6bd0596f57f8634b1721e669fd57c9107f989f3a828b064953c5aebf864f45f8",
-    "skill_dir_digest": "1d9de3fee9d3e48cec7418dba45d5b96e08fb32990b80b5080d02520e0e78929"
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "delegate-codex-skill-review",
+  "skill_md_sha256": "b2f4a83ecdac6dc7fef8ecb061924ed913bca1bdd94246e2f790c400689d69a8",
+  "reviewed_skill_md_sha256": "b2f4a83ecdac6dc7fef8ecb061924ed913bca1bdd94246e2f790c400689d69a8",
+  "skill_dir_digest": "1d9de3fee9d3e48cec7418dba45d5b96e08fb32990b80b5080d02520e0e78929"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 2,
+  "dependency_break": 0,
+  "smell": 3
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-11T09:34:59Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "goal_seek.activation_state: semantic_evaluator_started を足したことで、feedback_contract の activation_state と「Post-choice selected improvement execution」の状態名が 3 か所で揃い、lint-entrypoint-artifact-first.py も通る。",
+   "「内製 vs 委譲の選定根拠 (PARA-001)」の表で、本 skill を標準フローに入れない opt-in の cross-check と位置づけ、Key Rules 4 の「Node / npm / shell / codex CLI を標準依存にしない」と OUT2 が同じ境界を指している。",
+   "codex の実行コマンドに --sandbox read-only を付け、確認や sandbox を飛ばすフラグを付けないと明記し、自動実行しないと書いているので、委譲の境界 (OUT1) が本文で読める。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 今回の hunk の文脈行にある frontmatter の effect: none が本文と合わない。本 skill は Write を持ち、Purpose & Output Contract の出力は eval-log/delegate-codex-request.json という file だが、source が指す 06-classification-and-naming.md は none を「状態を変えず、知識や判断だけを返す」(18 行) とし、prefix 表 (128 行) で delegate-* の effect を conversation-output / external-mutation とする。references/artifact-delivery-policy.json でも none の最小 guard は read-only なので、「Pre-choice usable artifact execution」の「effect別の guard」を none で読むと request file を書く出力と食い違う。実行時に強制されていないので分岐は生まない。今回の差分が入れたものではなく前からある状態。直し方の案: 06 章の delegate-* の値に合わせて conversation-output にする (guard は no-target-mutation で、評価対象の SKILL.md を書き換えないという Key Rules 2 と一致する) か、file を書くことを重く見るなら local-artifact にして 06 章との差を書き添える。",
+   "[low / smell] 前回から残る。prompts/R1-delegate.md:119・173 は「stdout に codex 実行コマンド 1 行のみ案内」と書くが、同じ R1 の §4.2 (95 行) は「案内文と codex 実行コマンド 1 行」、§5.3 (125 行) は attachments の欠落を stdout 案内に明記、未導入時 (45・88・123 行) は status: skipped を案内するとしている。直し方の案: 「コマンドは 1 行。欠落と skipped の案内文はその外に添える」と言い直し、「のみ」が他の案内を禁じるように読めないようにする。",
+   "[low / omission] 前回から残る。response の扱いを受け持つ手順が無い。局面カタログの「結果提示」(SKILL.md:144) の「書き出した JSON」が request か response かが読み取れず、references/codex-connection.md:39 は「応答が schema 違反 → verdict=fail として記録」と書くが記録する主体と置き場が無い。R2 の §7.1 (145 行) は「上位 skill が markdown サマリに整形する想定」とする。直し方の案: 結果提示を「ユーザーが -o で書いた response JSON を読み、schema 違反なら fail として示す」と 1 行で決め、3 か所が同じ担当を指すようにする。",
+   "[low / inconsistency] 前回から残る。同じものを指す語が揃っていない。SKILL.md:143 と prompts/R1-delegate.md の CONST_003 (27 行) は「critical axis 全 >=1」と書き、prompts/R2-codex-review.md (26・34・45 行) は「critical rule (rubric rules[].severity=high) が全 PASS」で判定する。直し方の案: R1 CONST_003 の抑制指示を R2 の語 (severity=high の rule) に合わせ、codex に渡す指示と codex の判定基準を同じ語にする。",
+   "[low / smell] 前回から残る。prompts/R2-codex-review.md は codex 自身に渡すプロンプトだが、CONST_001 (21 行) の「codex の応答そのものを根拠とする」、CONST_002 の背景 (26 行) の「再要求が必要」、§2.2 (46 行) の「incomplete として再要求」が、codex が自分の応答を受け取って再要求する形に読める。直し方の案: 「自分の findings を根拠に判定する」「message の無い finding は出さず書き直す」のように codex 自身の動作として書く。",
+   "[low / smell] 前回から残る。prompts/R2-codex-review.md の §2.2 (47〜48 行) と §5.3 (112〜113 行) は findings が全件 severity: info なら sycophancy として見直し、上限を超えると escalation sycophancy-unrecoverable にする。問題の無い target でも上限まで見直した後にこの escalation になり、そのときの verdict が書かれていない。また 113 行は上限を「既定 3」と書くが 48 行は呼び出し側から変えられないとする。直し方の案: 指摘ゼロを正当に返す条件 (例: 各 critical rule に PASS の根拠を 1 行ずつ付ける) を足し、113 行の「既定」を外す。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-incremental-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Pre-choice usable artifact execution",
+    "Purpose & Output Contract"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
-  "reviewed_at": "2026-12-11T03:59:24Z",
-  "iterations": 1,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "OUT1", "OUT2"],
-    "positive_feedback": [
-      "前回の保留 2 件が解消している。R1 §4.2 は 35 章 observable を『本 skill は emit しない』と書き、R2 から observable の行と aggregator の記述が消えた。request と response はどちらも『codex 委譲 I/O 成果物。27 章 §3.1 の score.jsonl / pkg-<id> 規約の対象外』と同じ書き方になり、成果物の扱いが 1 通りに読める。",
-      "codex が未導入のときの扱いが 1 本にそろっている。check-codex-installed.py は shutil.which だけで探して exit 2 を返し、R1 は request を作らずに止まる (45・88・123 行)。R2 §4.1 は skipped を返さないと書き、SKILL.md の Gotchas と Key Rules 4 も codex を起動しない存在確認に限っている。",
-      "SKILL.md 局面カタログ (142 行) の codex exec コマンドは --sandbox read-only を明示し、sandbox を飛ばすフラグを付けない理由まで書く。rubric は R1 が絶対パスにして attachments[] に入れ (R1 46 行)、codex がそこから読むと決めて別フラグで渡さないので、入力の経路が 1 本になっている。",
-      "description の 2 つの trigger が本文で受けられている。『外部 LLM へ委譲』は Key Rules 1〜3 と局面カタログ (存在確認 → target 検証 → コマンド提示) に、『Sycophancy を避ける』は PARA-001 の表・Gotchas『委譲結果を再評価しない』・R1 CONST_003 に対応する。"
-    ],
-    "negative_feedback": [
-      "[low / smell] R1 の出力指示 (173 行) と §5.2 の達成ゴール (119 行) は『stdout に codex 実行コマンド 1 行のみ案内』と書くが、§2.2 (47 行) と §5.3 (125 行) は attachments の欠落を stdout 案内に明記し、§4.2 (95 行) は『案内文と codex 実行コマンド 1 行』、未導入時 (45・88・123 行) は status: skipped を案内する。『コマンドは 1 行。欠落と skipped の案内文はその外に添える』と言い直すと、『のみ』が他の案内を禁じるようには読めなくなる。",
-      "[low / smell] response の扱いを受け持つ手順が無い。SKILL.md 局面カタログの『結果提示』(143 行) の『書き出した JSON』が request か response かが読み取れず、codex-connection.md 39 行は『応答が schema 違反 → verdict=fail として記録』と書くが記録する主体と置き場が無い。R2 §7.1 (145 行) は『上位 skill が markdown サマリに整形する想定』とする。結果提示を『ユーザーが -o で書いた response JSON を読み、schema 違反なら fail として示す』と 1 行で決めると、3 か所が同じ担当を指す。",
-      "[low / smell] 同じものを指す語が揃っていない。SKILL.md 142 行と R1 CONST_003 (27 行) は『critical axis 全 >=1』と書き、R2 (26・34・45 行) は『critical rule (rubric rules[].severity=high) が全 PASS』で判定する。R1 46 行が両者をつないではいるが、R1 CONST_003 の抑制指示を R2 の語 (severity=high の rule) に合わせると、codex に渡す指示と codex の判定基準が同じ語になる。",
-      "[low / smell] R2 は codex 自身に渡すプロンプトだが、整形役だった頃の言い回しが残る。CONST_001 (21 行) の『codex の応答そのものを根拠とする』、CONST_002 の背景 (26 行) の『再要求が必要』、§2.2 (46 行) の『incomplete として再要求』は、codex が自分の応答を受け取って再要求する形に読める。『自分の findings を根拠に判定する』『message の無い finding は出さず書き直す』のように codex 自身の動作として書くと、読み手が主体を取り違えない。",
-      "[low / smell] R2 §5.3 (112〜113 行) は sycophancy を『findings が全件 severity: info』で検出し、上限 (113 行は『既定 3』と書くが §2.2 48 行は呼び出し側から変えられないとする) を超えると escalation sycophancy-unrecoverable にする。問題の無い target でも 3 回見直した後にこの escalation になり、そのときの verdict も書かれていない。指摘ゼロを正当に返す条件 (例: 各 critical rule に PASS の根拠を 1 行ずつ付ける) を足し、113 行の『既定』を外すと、PARA-001 の『Sycophancy リスク 低』の前提が崩れない。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:2": {
+   "sections": [
+    "局面カタログ（順序は都度判断）"
+   ]
   },
-  "finding_locations": {
-    "elegance:1": {"sections": ["局面カタログ（順序は都度判断）"]},
-    "elegance:2": {"sections": ["局面カタログ（順序は都度判断）"]},
-    "elegance:3": {"sections": ["局面カタログ（順序は都度判断）"]},
-    "elegance:4": {"sections": ["Gotchas"]},
-    "elegance:5": {"sections": ["内製 vs 委譲の選定根拠 (PARA-001)"]}
+  "elegance:3": {
+   "sections": [
+    "局面カタログ（順序は都度判断）"
+   ]
   },
-  "notes": "前回の保留 2 件 (R2 の observable と aggregator の記述、request と response の規約の書き方) の直しを手がかりに、SKILL.md の全文、prompts/R1-delegate.md と R2-codex-review.md、schemas/io-contract.schema.json、scripts/check-codex-installed.py、references/codex-connection.md と external-cli-agents-guide.md の codex の節、参照先の rubric.json と goal-seek-paradigm.md を読んだ。C1〜C4 の違反は無い。残りは stdout 案内の言い回し、response の担当、用語、R2 の主体、sycophancy の判定基準の 5 件で、どれも手順の成立を妨げないので smell とした。30 思考法は実施していない (incremental の全体再レビューを 1 context で行った)。"
+  "elegance:4": {
+   "sections": [
+    "局面カタログ（順序は都度判断）"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "Gotchas"
+   ]
+  },
+  "elegance:6": {
+   "sections": [
+    "内製 vs 委譲の選定根拠 (PARA-001)"
+   ]
+  }
+ },
+ "notes": "読んだもの: SKILL.md 全文、cr-pack の skill.diff と refs.diff、前回の elegance verdict。実在を確かめたもの: frontmatter の source が指す installers/doc/ClaudeCodeスキルの設計書/ 配下 (00〜36 章と 34a がすべて実在し、doc/ ディレクトリは無い)、skill ディレクトリ内の installers/doc/ 以外の doc/ 表記 (章の略記で path として解決されないことを確認)。target は lint-content-review.py --print-target の出力と cr-pack の target.json が一致することを確かめてから写した。validate-frontmatter.py はエラー無し (source-tier の last-audited 警告のみ)、lint-entrypoint-artifact-first.py は OK。effect: none については 06 章 (18〜20 行・124〜128 行)、references/artifact-delivery-policy.json の effect ごとの最小 guard、ref-skill-naming-convention/references/prefix-axis-matrix.md (delegate- は write: yes) を読んで確かめた。前回の low 5 件は prompts/R1-delegate.md・prompts/R2-codex-review.md・references/codex-connection.md を読み直して今も当てはまることを確かめ、行番号を今の版に合わせて書き直した。4 条件の結論: C1 矛盾なし (effect の食い違いは強制されない宣言の不整合で low) / C2 漏れは low 1 件 / C3 語の揺れが low / C4 依存関係整合。今回の差分 (activation_state の追加と source の path) は本文と一致し、新しい違反も退行も無い。 30 思考法は実施していない。"
 }

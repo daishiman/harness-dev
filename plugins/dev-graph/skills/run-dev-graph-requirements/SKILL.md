@@ -1,6 +1,6 @@
 ---
 name: run-dev-graph-requirements
-description: 確定 system spec と feature package から実装要件を導出したいとき、readiness 完了時だけ capability-build/task-graph build へ handoff したいときに使う。
+description: 確定 system spec と feature package から実装要件を導出して requirements handoff を生成したいとき、readiness 完了時だけ capability-build/task-graph build へ渡したいときに使う。
 version: 0.1.0
 owner: harness maintainers
 source: plugin-plans/dev-graph/component-inventory.json#C04
@@ -11,9 +11,10 @@ hierarchy: L1
 user-invocable: true
 argument-hint: "[--repo-root PATH] [--feature-id ID] [--package-dir REL] [--receipt REL] [--system-planner-root PATH] [--handoff-target PATH]"
 allowed-tools: [Read, Write, Bash, Skill, AskUserQuestion, Agent]
+runtime_root_policy: host-skill-path
 script_refs: [../../scripts/_common.py, ../../scripts/resolve-repo-context.py, ../../scripts/validate-graph-schema.py, ../../scripts/gh-bridge.py, ../../scripts/register-package.py, ../../scripts/validate-readiness-binding.py, ../../scripts/guard-requirements-handoff.py]
 schema_refs: [../../schemas/graph-node.schema.json, ../../schemas/package-registration-receipt.schema.json]
-reference_refs: [../../templates/template-contract.json, ../../references/feature-execution-package-contract.md, ../../references/prompt-common-layers.md]
+reference_refs: [../../templates/template-contract.json, ../../references/feature-execution-package-contract.md, ../../references/prompt-common-layers.md, ../../agents/dev-graph-requirements-verifier.md]
 responsibility_refs:
   - prompts/R1-elicit.md
   - prompts/R2-plan.md
@@ -65,6 +66,14 @@ feedback_contract:
 artifact_delivery: artifact-delivery-v1
 ---
 
+## Runtime root contract
+
+- `runtime_root_policy: host-skill-path` を適用する。
+- Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持ち、その `name` が `dev-graph` である祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。本文と prompts が名前だけで書く script は `"$PLUGIN_ROOT/scripts/<name>"` で起動する。
+- `prompts/` 配下はこのowner Skill契約を継承する。
+
 ## Pre-choice usable artifact execution
 
 Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
@@ -88,7 +97,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 2. 三 gate の照合は `validate-readiness-binding.py --repo-root <root> --package-dir <published package> --receipt <C02 receipt> [--system-planner-root PATH]` だけが行う。script は C24 (`resolve-repo-context.py --mode read`) で root を固定し、system-dev-planner の `validate-system-plan.py` を起動して `validated_digest` を得る (P01..P13 exact set・13-node DAG・共通 `parent_feature/feature_package_id` の検証は外部 validator のまま。13 task の生成ロジックは複製しない)。
 3. 同じ script が、C02 の registration manifest・promotion receipt・C02 receipt の `source_digest` と `validated_digest` の一致、C11 (`validate-graph-schema.py` の validate) を通した graph の package member の readiness view (`status/confirmation_status/evaluation_status/implementation_readiness/source_digest/evaluated_digest`) の digest と C02 が保存した同じ view の digest の一致、receipt の `graph_revision_after` と同じ revision なら graph 全体の digest と `graph_digest_after` の一致を確かめる。exit 1 なら `violations` (code と node) をそのまま返して止まる。LLM が digest や readiness を読み比べて代わりに判定しない。
 4. handoff 対象の node は `guard-requirements-handoff.py --repo-root <root> --node <id> [--node <id>]... --expect-graph-digest <binding の graph.digest>` に渡す。script は参照 closure (`depends_on/related_nodes/architecture_refs/parent_feature` と package member) をたどり、incomplete/unknown/pending/fail/stale/draft/superseded/tombstoned・参照切れ・C11 violation が1件でもあれば exit 1 (`status: withheld`、`handoff_count: 0`) で、closure 全件の `missing_sections` と各 blocked node の `remediation.owner` を返す。一部の node だけを handoff しない。guard は自分が読んだ graph の `graph.digest` と `graph.graph_revision` を binding と同じ定義 (C02 の canonical digest) で返し、`--expect-graph-digest` と違えば (binding の後に graph が変わった) exit 2 (`status: snapshot_mismatch`、`handoff_count: 0`) で止まる。そのときは binding からやり直す。exit 2 には report の無いもの (usage・C24・IO の例外。stdout は空で、stderr に理由が出る) もある。これも handoff 0件で止め、stderr の例外の内容を止まった理由として返す (binding からやり直すのは `status: snapshot_mismatch` の report があるときだけ)。
-5. `validate-readiness-binding.py` と `guard-requirements-handoff.py` がともに exit 0 で、binding の `graph.digest` と guard の `graph.digest` が一致する (guard の `graph.digest_match: true`) ときだけ、guard の `handoff` に並んだ node について requirements document、graph snapshot digest (binding の `graph.digest`)、package reference、capability-build handoff reference を atomic emit する。
+5. `validate-readiness-binding.py` と `guard-requirements-handoff.py` がともに exit 0 で、binding の `graph.digest` と guard の `graph.digest` が一致する (guard の `graph.digest_match: true`) ときだけ、guard の `handoff` に並んだ node について requirements document、graph snapshot digest (binding の `graph.digest`)、package reference、capability-build handoff reference を atomic emit する。guard の後に graph が進むと古い snapshot を指す handoff が残るので、emit の直前に guard を同じ引数でもう一度走らせ、exit 0 で `graph.digest_match: true` のときだけ書く。exit 2 なら書かずに binding からやり直す。
 
 出力は readiness matrix と handoff package。`run-system-dev-plan` の出力を消費するが dev-graph 自身は task spec を作らない。
 
@@ -116,21 +125,25 @@ frontmatter の `goal_seek.engine: inline` / `fork: subagent` / `max_loops: 5` �
 
 ### ゴールシーク配線
 
-- 開始時に C24 `resolve-repo-context.py --mode read` の JSON receipt を得て、`repo_root` が `content_roots.repository` の realpath と一致する場合だけ `DEV_GRAPH_ROOT=<receipt.repo_root>` に固定する。cwd から再解決しない。
+- 開始時に C24 `resolve-repo-context.py --mode read` の JSON receipt を得て、`repo_root` が `content_roots.repository` の realpath と一致する場合だけ `DEV_GRAPH_ROOT=<receipt.repo_root>`・`DEV_GRAPH_GRAPH=<receipt.local_state_paths.graph>` に固定する。cwd から再解決しない。
 - 元のゴールを `$DEV_GRAPH_ROOT/eval-log/run-dev-graph-requirements-goal-spec.json` へ、各 checklist の status/evidence を `$DEV_GRAPH_ROOT/eval-log/run-dev-graph-requirements-progress.json` へ記録する。
 - 未達 responsibility を担当する `prompts/<R-id>.md` を読み、`Agent` で分離 context に fork する。ユーザー判断が必要な境界だけ `AskUserQuestion` を使う。
+- 必須の独立 verifier は `dev-graph-requirements-verifier` (`../../agents/dev-graph-requirements-verifier.md`。plugin 経由の名前は `dev-graph:dev-graph-requirements-verifier`、Codex の TOML の name は `dev_graph_requirements_verifier`) である。diagnose を記録して `semantic_evaluator_started` へ進んだ run では、R3 の emit の後、capability-build を起こす前に、requirements document・`$DEV_GRAPH_GRAPH` の graph・C19 の import receipt・feature package・build handoff を read-only の fork context に渡し、producer の推論や期待 verdict は渡さない。返った verdict は progress.json の `independent_verifier` に `{agent, verdict, graph_digest}` として写す。`graph_digest` は、verifier が渡された graph から C02 の canonical digest (`register-package.py` の `_canonical_digest`) で計算して返した値をそのまま写す。capability-build を Skill で起こすのは、verdict が PASS で、`graph_digest` が emit した snapshot digest と同じときだけとする。FAIL なら missing requirements と boundary violations を R2b・R3 へ戻す。
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 - 各周回末に `$DEV_GRAPH_ROOT/eval-log/run-dev-graph-requirements-intermediate.jsonl` へ `original_goal`、`original_goal_hash`、`current_goal_snapshot`、`delta_from_original`、`merged_directive_for_next`、`drift_signal` を append-only で記録する。次周回は直前の `merged_directive_for_next` を必須入力にする。
-- 5周到達時に未達が残れば完了扱いせず、progress と blocker を親へ handoff する。全 checklist と `feedback_contract.criteria` が PASS のときだけ完了する。
+- 5周到達時に未達が残れば完了扱いせず、progress と blocker を親へ handoff する。内ループは、全 checklist、inner criterion (`IN1`)、独立 verifier の verdict が PASS のときだけ完了する。skill の完了は、そのうえで外ループの outer criterion (`OUT1`・`OUT2`) と content-review も PASS になったときとする。
 
 ### ゴールシーク検証
 
-各周回後に次の検査を実行し、中間成果物の欠落・goal drift・hash 不一致を fail-closed にする。
+各周回後に次の検査を実行し、中間成果物の欠落・goal drift・hash 不一致・独立 verifier の欠落・verifier が今の graph を監査していないことを fail-closed にする。
 
 ```bash
-python3 - "$DEV_GRAPH_ROOT/eval-log/run-dev-graph-requirements-goal-spec.json" "$DEV_GRAPH_ROOT/eval-log/run-dev-graph-requirements-intermediate.jsonl" <<'PY'
+python3 - "$DEV_GRAPH_ROOT/eval-log/run-dev-graph-requirements-goal-spec.json" "$DEV_GRAPH_ROOT/eval-log/run-dev-graph-requirements-intermediate.jsonl" "$DEV_GRAPH_ROOT/eval-log/run-dev-graph-requirements-progress.json" "$DEV_GRAPH_GRAPH" <<'PY'
 import hashlib, json, sys
 goal = json.load(open(sys.argv[1], encoding='utf-8'))
 rows = [json.loads(line) for line in open(sys.argv[2], encoding='utf-8') if line.strip()]
+progress = json.load(open(sys.argv[3], encoding='utf-8'))
+graph = json.load(open(sys.argv[4], encoding='utf-8'))
 required_keys = {'original_goal','original_goal_hash','current_goal_snapshot','delta_from_original','merged_directive_for_next','drift_signal'}
 expected = hashlib.sha256(goal['original_goal'].encode('utf-8')).hexdigest()
 assert rows, 'intermediate.jsonl is empty'
@@ -138,6 +151,11 @@ for row in rows:
     assert required_keys <= row.keys(), required_keys - row.keys()
     assert row['original_goal'] == goal['original_goal']
     assert row['original_goal_hash'] == expected
+digest = 'sha256:' + hashlib.sha256(json.dumps(graph, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+verifier = progress.get('independent_verifier') or {}
+assert verifier.get('agent') in {'dev-graph-requirements-verifier', 'dev-graph:dev-graph-requirements-verifier'}, 'independent verifier not run'
+assert verifier.get('verdict') in {'PASS', 'FAIL'}, verifier
+assert verifier.get('graph_digest') == digest, f'verifier audited {verifier.get("graph_digest")}, not the current graph {digest}'
 PY
 ```
 

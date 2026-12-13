@@ -34,7 +34,9 @@ scripts:
   # 本スキルは wrapper のため独自 scripts/ を持たない。
   # 実体は plugins/skill-intake/scripts/ の共有 pipeline を委譲呼び出しする。
   - path: ../../scripts/intake_publish_pipeline.py
-    invoked_by: R1 (republish-dispatch) — 唯一の発火点
+    invoked_by: R1 (republish-dispatch) — 唯一の発火点 (内部で verify_assets → render → fidelity_guard → quality_gate → publish)
+  - path: ../../hooks/pre-publish-secret-scrub.sh
+    invoked_by: R1 precheck (output/ の秘密情報走査。Claude Code では PreToolUse hook としても走る)
   - path: ../../scripts/validate-notion-ready.py
     invoked_by: R1 precheck (Keychain / Notion API 接続検査。exit 44 で Keychain セットアップ案内)
   - path: ../../scripts/verify_notion_schema.py

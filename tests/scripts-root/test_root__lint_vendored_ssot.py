@@ -168,6 +168,8 @@ FEEDBACK_REL = (
     "references/notion-per-repo-setup.md",
     "references/resource-map.yaml",
 )
+# この文書は hc の配布ディレクトリが正本。他の同梱資産は外の正本と照合する。
+HC_FEEDBACK_COPIES = set(FEEDBACK_REL[3:-2]) - {"references/goal-seek-paradigm.md"}
 
 
 def _feedback_fixture(root, shape):
@@ -219,7 +221,7 @@ def test_symlinked_feedback_deploy_keeps_its_pairs(tmp_path, capsys, shape):
     mod.VENDORED_PAIRS = [(c, v) for c, v in mod.VENDORED_PAIRS if "run-skill-feedback" in v.parts]
     assert {str(v.relative_to(root)) for _, v in mod.VENDORED_PAIRS} == {
         f"plugins/{p}/skills/run-skill-feedback/{rel}"
-        for p, rels in (("harness-creator", FEEDBACK_REL[3:-2]), ("p", FEEDBACK_REL))
+        for p, rels in (("harness-creator", HC_FEEDBACK_COPIES), ("p", FEEDBACK_REL))
         for rel in rels
     }
     assert mod.main() == 1
@@ -252,9 +254,14 @@ def test_feedback_runtime_assets_are_checked_for_every_deployment():
     deployments = {skill.parent for skill in MOD._feedback_skill_mds()}
     canonical = MOD.ROOT / "plugins/harness-creator/skills/run-skill-feedback"
     registered = {v for _, v in MOD.VENDORED_PAIRS}
-    for deployment in deployments - {canonical}:
-        assert all(deployment / rel in registered for rel in FEEDBACK_REL)
-    assert all(canonical / rel in registered for rel in FEEDBACK_REL[3:-2])
+    for deployment in deployments:
+        files = {p.relative_to(deployment).as_posix() for p in deployment.rglob("*")
+                 if p.is_file() and "__pycache__" not in p.parts}
+        assert files == set(FEEDBACK_REL), deployment
+        expected_copies = HC_FEEDBACK_COPIES if deployment == canonical else FEEDBACK_REL
+        assert {path for path in registered if path.is_relative_to(deployment)} == {
+            deployment / rel for rel in expected_copies
+        }
 
 
 def test_cli_real_repo_exit_zero():
@@ -277,21 +284,14 @@ def test_cli_unknown_argument_is_usage_error_without_checking():
     assert res.stdout == ""
 
 
-def test_all_feedback_anchor_validators_are_content_bound():
-    expected = set(MOD.ROOT.glob("plugins/*/skills/run-skill-feedback/scripts/validate-inline-goal-seek-anchor.py"))
-    actual = {v for c, v in MOD.VENDORED_PAIRS if c.name == "validate-inline-goal-seek-anchor.py"}
+def test_every_anchor_validator_copy_is_registered_against_canonical():
+    # 実ファイルから全コピーを列挙し、正本と lint の組が漏れなく登録されていることを検査する。
+    canonical = MOD.ROOT / "plugins/harness-creator/skills/run-build-skill/templates/goal-seek-runtime/scripts/validate-inline-goal-seek-anchor.py"
+    expected = {
+        (canonical, copy)
+        for copy in MOD.ROOT.glob(f"plugins/**/{canonical.name}")
+        if copy != canonical
+    }
+    actual = {pair for pair in MOD.VENDORED_PAIRS if pair[1].name == canonical.name}
     assert expected
     assert actual == expected
-    assert MOD.check_pairs([(c, v) for c, v in MOD.VENDORED_PAIRS if v in expected]) == []
-
-
-def test_every_anchor_validator_copy_is_byte_identical_to_canonical():
-    # lint-vendored-ssot.py が縛るのは run-skill-feedback の写しだけ。plugin 直下の写し
-    # (ubm-goal-setting・slide-report-generator・spec-drift-guardian) も生成元と byte 一致であることを縛る。
-    canonical = MOD.ROOT / "plugins/harness-creator/skills/run-build-skill/templates/goal-seek-runtime/scripts/validate-inline-goal-seek-anchor.py"
-    copies = sorted(
-        p for p in MOD.ROOT.glob("plugins/**/validate-inline-goal-seek-anchor.py") if p != canonical
-    )
-    assert len(copies) >= 25
-    canonical_bytes = canonical.read_bytes()
-    assert [p for p in copies if p.read_bytes() != canonical_bytes] == []

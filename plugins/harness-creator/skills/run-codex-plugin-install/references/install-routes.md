@@ -8,12 +8,12 @@
 - 対象plugin集合は、指定したpluginと、その依存closure (`dependency_closure`) である。closureは各pluginの
   `references/package-contract.json` の `depends_on` を、同じmarketplace/sourceの中で推移的にたどって求める
   (fileが無いpluginは依存なし)。どちらのhelperもこの集合を依存の順 (`install_order`) で入れる。
-  `--all` ではcatalogの全pluginが対象になる。
-- closureを読む場所: local全件routeは `<repo>/plugins/<name>/references/package-contract.json`、
+  `--all` は catalog の全 plugin、`--bundle <name>` は `.claude-plugin/bundles.json` のメンバーを指定する。
+- closureを読む場所: local clone routeは `<repo>/plugins/<name>/references/package-contract.json`、
   単一local routeは `<source>/.agents/plugins/marketplace.json` の各entryの `source.path` の下。
-  どちらも読むだけでinstall前に求まる。`--check` は未installのpluginをexit 3で落とすので、closureの下見には使わない。
-- previewとguardの `<TARGET_SCOPE>` には対象plugin集合の全名・source/ref・platformを書き、
-  `<SIDE_EFFECT_SUMMARY>` にはmarketplace登録と各pluginのinstallで変わるuser-global marketplace/cache/configを書く。
+  どちらも読むだけでinstall前に求まる。依存の下見には、導入済みかを確かめる `--check` とは別に、catalog・bundle・依存宣言を読む。
+- previewとguardの `<TARGET_SCOPE>`・`<SIDE_EFFECT_SUMMARY>` に書く中身 (製品ごとの副作用を含む) は、SKILL.mdの
+  Post-choice selected improvement executionを正とする。
 - 実行の後、receiptの `install_order` が承認した集合と同じことを確かめる。違えば成功にせず、
   承認していないpluginの名前をユーザーに伝える。uninstallは別のuser-global変更なので、ユーザーが決める。
 - 単一local/Git routeでは、承認した集合を `--approved-plugin <name>` (集合の名前ごとに繰り返す) でhelperにも渡す。
@@ -21,17 +21,24 @@
   この照合の確かめ直しで、承認していないpluginが入るのを防ぐ役はhelperの事前照合が担う。
 - Git sourceはsnapshotがmarketplace登録の後にしか無いので、下の「Git sourceの2段の承認」で入れる。
 
-## local全件route (`scripts/install-local-plugins.py`)
+## local clone route (`scripts/install-local-plugins.py`)
 
-- 引数: `--repo-root <source>` (絶対path)、`--all` か `--plugin <name>` (複数指定可) のどちらか1つ、
-  任意の `--platform claude|codex|both` (既定 `both`)、read-onlyにする `--check`。
-  隔離した環境で試すときだけ `--claude-config-dir` / `--codex-home` を渡す。
+- 引数: `--repo-root <source>` (絶対path)、`--all`・`--plugin <name>` (複数指定可)・`--bundle <name>` のうち 1 種類、
+  任意の `--platform` (既定 `installed` は実行の時点でPATHにCLIがある製品だけを選び、外した製品をreportの
+  `skipped_platforms` に残す。`claude,codex,grok,antigravity` からカンマで並べると指定した製品の CLI を必須にする。実行可能なファイルを `--agy` で指定した場合も、既定の `installed` は Antigravity を選ぶ。
+  skillは既定に任せず、previewの前に入れる製品を決めて並べる。決め方はSKILL.mdの「入力」)、Grokへの信頼を示す `--trust-grok`、read-onlyにする `--check`。
+  隔離導入には製品に対応する `--claude-config-dir` / `--codex-home` / `--grok-home` / `--antigravity-home` を渡す。Antigravity は専用の環境変数がないため、観測した挙動に基づき agy を呼ぶときだけ `HOME` を変更する。
 - 登録するmarketplace root: Claude側は `<repo>/marketplaces/local`、Codex側は `<repo>` を、
   それぞれ別の絶対marketplace rootとして登録する。`--platform` に関係なく両方のcatalogを先に読み、
-  読めなければCLI状態を変えずにexit 3で止まる。
+  読めなければCLI状態を変えずにexit 3で止まる。Grokはmarketplaceを使わず、plugin dirを
+  `grok plugin validate` で確かめてから `grok plugin install <plugin dir> --trust` で入れる。導入は
+  その時点のcopyで、`grok plugin update` はlocal導入を更新しないため、中身が変わったpluginは
+  `grok plugin uninstall <name> --keep-data` の後に入れ直す。`--trust-grok` が無ければGrokには何も書かない。
 - installの範囲: 上の対象plugin集合を依存の順 (`install_order`) で入れる。reportの
-  `selected_plugins` が指定した名前、`dependency_closure` が依存で加わった名前になる。
-- `--check`: CLI状態を変えずに、installと同じ選択引数の対象を検証する。repository外cwdから回し、
+  `selected_plugins` が指定した名前、`dependency_closure` が依存で加わった名前になる。bundle 名は `selected_bundle` に残る。
+- Claude Code の導入前に、選んだ plugin と依存が別の marketplace から入っていないかを確認する。競合があれば全製品の導入を中断し、`conflicting_plugin_ids` と対応を返す。
+- Antigravity は依存順に配布物を準備して厳格検証し、`agy plugin list --json` の名前・版とコピー先 (既定は `<--antigravity-home または ~>/.gemini/config/plugins`) の digest が一致する場合は再導入を省く。receipt の `package` に配布物と SHA-256、`native_validation` に厳格検証結果が載る。
+- `--check`: プラグインやリポジトリを書き換えずに、導入と同じ対象・製品・`--agy`・隔離先で照合する。リポジトリの外から実行し、
   `status=verified` を確認する。
 - statusとexit code:
 
@@ -39,12 +46,14 @@
 |---|---|---|
 | `installed` | 0 | installを実行し、全対象をCLI実測で確認した |
 | `verified` | 0 | `--check` で全対象をCLI実測で確認した |
-| `pending_user_gate` | 1 | CLI実測が成功条件を満たしていない。成功として扱わない |
-| `stale_runtime` | 1 | versionが同じままsourceの中身が変わり、cacheに古いcopyが残っている。`scripts/build-plugin-release.py` でversionを上げてから入れ直す |
-| `invalid` | 3 | 選択引数・catalog・CLI・artifactの契約違反 |
+| `pending_user_gate` | 1 | Claude Code の一覧の `errors`、Claude Code・Codex で同じ hook の多重有効化、Grok の導入時に信頼が未確認、または Claude Code で別の marketplace から同名 plugin が導入済み。各 plugin の照合で `stale_runtime` が出た場合はそちらが優先 |
+| `stale_runtime` | 1 | 導入先が配布物と一致しない。Claude Code・Codex は版を上げてから入れ直す。Grok は同じ版で入れ直せる。変わった中身を示して信頼の答えを取り直し、信頼すると答えたときだけ `--trust-grok` を付ける (SKILL.md の「入力」)。Antigravity は導入先を確認し、更新が必要なら版を上げて入れ直す |
+| `invalid` | 3 | 選択引数・catalog・CLI・artifactの契約違反、照合で対象が一覧に無い (未導入。Claude Code はユーザースコープ)、Claude Code・Codex の `--check` で marketplace が未登録、Claude Code・Codex で対象が無効、または Codex・Grok で対象が導入済みの状態でない |
 
-- reportの `hook_trust` は常に `user-review-required`。`next_action` はhookの確認と、
-  新しいClaude Code/Codex sessionの開始を求める。
+- reportのtop-levelの `hook_trust` は常に `user-review-required` で、Claude Code・Codex・Antigravity のフックについての値である。Antigravity の `activation.trust` と `activation.enabled` は `pending_user_gate` として残る。
+  Grokへ入れたpluginは、`plugins[]` の各要素の `activation.trust` が `verified` になる。`next_action` は、
+  未達が無ければhookの確認と各製品の新しいsessionの開始を、未達があればその直し方 (版上げ・`--trust-grok` で
+  再実行) を書く。`--trust-grok` を付けるかはユーザーの答えで決め、`next_action` の文言では決めない。
 
 ## 単一local/Git route (`scripts/install-codex-plugin.py`)
 
@@ -88,7 +97,7 @@
 |---|---|---|
 | `installed` | 0 | 全対象をCLI実測で確認し、runtimeの中身がsourceと同じ |
 | `pending_user_gate` | 1 | 同じhook digestの多重activationなどで未検証。成功として扱わない (同名でhookが違う多重activationはここに来ない。下の「同名多重activation」) |
-| `stale_runtime` | 1 | versionが同じまま、runtimeの中身がsourceと違う。`scripts/build-plugin-release.py` でversionを上げてから入れ直す |
+| `stale_runtime` | 1 | versionが同じまま、runtimeの中身がsourceと違う。repository rootの `scripts/build-plugin-release.py` でversionを上げてから入れ直す |
 | (argparseの誤り) | 2 | 必須引数の欠け、1回だけの引数の重複、空の `--codex-home` |
 | `invalid` | 3 | 引数の組み合わせ・source・CLI・artifactの契約違反 |
 
@@ -152,10 +161,8 @@ snapshot cacheの変更で、2段めの `<SIDE_EFFECT_SUMMARY>` に含める。r
 
 ## 同名多重activation (両route共通)
 
-どちらのhelperも、各pluginのreceiptに `activation_collisions` (CLI listで同じplugin名を持つ候補。1件だけなら空) と
-`same_hook_multiple_activation` を載せる。単一local/Git routeは `artifacts[]`、local全件routeは `plugins[]` の
-各要素にある。helperが `verified` を落とすのは、enabledな候補のhook digestが同じときだけである。同名のpluginが
-別のmarketplace (Claude側は別のscopeも) でもenabledなら、hookが違っても無くても、helperはexit 0・`installed`・
-`verified=true` を返し、`activation_collisions` に候補が載るだけになる。skillは、`activation_collisions` に
+Claude Code・Codex の照合では、各 plugin の receipt に `activation_collisions` (CLI listで同じplugin名を持つ候補。1件だけなら空) と
+`same_hook_multiple_activation` を載せる。単一local/Git routeは `artifacts[]`、local clone routeは `plugins[]` の
+各要素にある。helperが `verified` を落とすのは、enabledな候補のhook digestが同じときだけである。Claude Code の導入前は別 marketplace の同名を `conflicting_plugin_ids` として扱う。`--check` と Codex の両 route では、hook が異なる同名候補も `activation_collisions` に載る。skill は`activation_collisions` に
 `enabled=true` の候補が2つ以上あれば成功にせず、候補の `plugin_id`・`marketplace`・`enabled` をユーザーに
 伝える。どれを無効にするかはユーザーが決める (対象の外のpluginのdisableは、このskillの範囲の外である)。

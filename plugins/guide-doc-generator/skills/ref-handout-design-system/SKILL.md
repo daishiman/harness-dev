@@ -1,6 +1,6 @@
 ---
 name: ref-handout-design-system
-description: 資料の部品カタログ・デザイントークンの値を確認したいとき、アイコン規約を引きたいときに読む。
+description: 資料の部品カタログ・デザイントークンの値・アイコン規約を参照するとき、文章設計の型・冒頭カードとナビ・図解の選び方・詳細の開閉を確認するときに読む。
 owner: harness maintainers
 source-tier: internal
 disable-model-invocation: false
@@ -31,13 +31,12 @@ guide-doc-generator が生成する資料のデザイン言語について、問
 6. 関係から選ぶ図解と詳細の開閉
 
 デザイン言語の出所は jp-web-design のモードB「Pop・親しみ」である。実行時に
-plugin の外を読まないため、採用した規範は `assets/jp-web-design-mode-b.md` へ
-vendoring した。回答の組み立て方は `references/answer-patterns.md` に置く。
+plugin の外を読まないため、採用した規範と回答の型は「参照の正本表」に示す同梱ファイルを読む。
 ユーザーグローバル資産 (`~/.claude` 配下など) と絶対パスは参照しない。
 
-## 責務境界 (Boundary)
+## 責務境界と禁則 (Boundary)
 
-- 入力 = 部品またはトークンについての問い合わせ。出力 = 規範の引用。
+- 入力 = 上記の各面についての問い合わせ。出力 = 規範の引用。
 - HTML の生成とレンダリングはしない。単独 writer は C11 `render-handout.py` で
   あり、CSS・部品テンプレート・トークン展開・入場アニメーションを書くのはその
   1 本だけである。
@@ -49,22 +48,23 @@ vendoring した。回答の組み立て方は `references/answer-patterns.md` �
   フォントを前提とする設計回答をしない。取得を発生させる参照が違反かどうかの判定
   規則の正本は C16 `verify-handout-selfcontained.py` の CR-EXT であり、この skill
   はその所在を示すだけで自分では判定しない。
-- 規範と実装が食い違って見えるときは、描画の実装 (C11) が正本である。この skill
-  は参照回答であって仕様の決定主体ではない。
 
 ## 参照の正本表
+
+表と各面で示すパスは plugin root からの相対パス。
 
 | 問い合わせ | 読むファイル | owner |
 |---|---|---|
 | 部品の id と属性 | `config/handout-parts.json` | C11 |
 | 用途の語彙とプリセット | `config/handout-purposes.json` | C23 |
 | セクション種別 | `config/handout-sections.json` | C12 (writer) |
-| 冒頭カード・ナビの閾値と見出し語 | `config/handout-visual-policy.json` | C12 (閾値解決) |
-| カードの CSS クラス名と DOM 構造 | C11 `render-handout.py` のブリーフ | C11 |
-| 外部参照ゼロの判定規則 | C16 `verify-handout-selfcontained.py` の CR-EXT | C16 |
+| 冒頭カードの並び順・ナビの閾値と置き場所 | `config/handout-visual-policy.json` | C12 (閾値解決) |
+| 冒頭カードとリストの見出し語・前提コネクタの表示語 | `config/handout-vocabulary.json` | C12 |
+| カードとナビの CSS クラス名と DOM 構造 | `scripts/render-handout.py` | C11 |
+| 外部参照ゼロの判定規則 | `scripts/verify-handout-selfcontained.py` の CR-EXT | C16 |
 | テーマトークンの実値 | `assets/tokens/<theme>.json` | C11 (スキーマ owner は C11) |
-| 採用したデザイン言語 | `assets/jp-web-design-mode-b.md` | C04 (vendoring 実体) |
-| 回答の型 | `references/answer-patterns.md` | C04 |
+| 採用したデザイン言語 | `skills/ref-handout-design-system/assets/jp-web-design-mode-b.md` | C04 (vendoring 実体) |
+| 回答の型 | `skills/ref-handout-design-system/references/answer-patterns.md` | C04 |
 
 ## 面 1: 部品カタログの構成データ表現
 
@@ -138,10 +138,10 @@ body {
   JavaScript を使わない形で成立させる。段差の上限は C11 が決める。
 - `prefers-reduced-motion: reduce` では animation と scroll-behavior と transition
   を無効化する。
-- テーマトークンには `text_limits.block_body_max_chars` (既定 400) が入る。この
-  スキーマの owner は C11 であり、上限を超えた本文の折り畳み規則は C12 の
-  CR-TEXT-FOLD が正本である。この skill は既定値を引用するだけで、値も規則も
-  決めない。
+- テーマトークンには `text_limits.block_body_max_chars` が入る。このスキーマの owner は C11 であり、
+  上限を超えた本文の折り畳み規則は C12 の CR-TEXT-FOLD が正本である。値は
+  `assets/tokens/<theme>.json` を開いて答え、この本文へ書き写さない。書き写した
+  値は改定に追随しない。
 
 ## 面 3: アイコン規約
 
@@ -180,7 +180,7 @@ viewBox を混ぜない。
    (lead-line) と具体部品を置く。
 4. 抽象を出したら具体例を続け、最後に判断軸を一文で締める。判断軸が無い節は
    読み手が自分の状況へ当てはめられない。
-5. 専門用語には必ず括弧書きの言い換えを添える。初出で言い換えなかった語は以降も
+5. 専門用語には括弧書きの言い換えを添える。初出で言い換えなかった語は以降も
    通じない。
 6. 一文を短くする。補足文はおおむね 20 から 45 字に収める。
 7. 断定できないことは「未確定」と書く。推測を事実の形で書かない。
@@ -194,21 +194,22 @@ viewBox を混ぜない。
 ための導線である。この面で返すのは「どこに正本があるか」であって、閾値の実値
 でも DOM の写しでもない。値も構造もこの本文へ複製しない。
 
-- 冒頭を hero-card 化する対象フィールドと、そこで用いる見出し語は
-  `config/handout-visual-policy.json` の `#opening.hero_card_fields.layout` /
-  `#opening.list_headings.headings` / `#opening.connector_card.heading` を
-  読んで答える。
-- nav 項目のラベル上限は同じファイルの `#micro_copy.roles` のうち
-  `role="label"` のエントリ (`fields` に `nav_item` を含むもの) を読む。
-  上限の数値をこの本文へ書き写さない。
-- nav の置き場所 (左の柱か上の帯か)・柱の幅・帯へ戻す画面幅は同じファイルの
-  `#nav.layout` / `#nav.sidebar_width_px` / `#nav.collapse_below_px` を読む。
+- 冒頭をカードにするフィールドとその並び順は
+  `config/handout-visual-policy.json#opening.hero_card_fields.order` を読む。
+  カードの見出し語・冒頭リストの見出し語・前提コネクタの表示語は
+  `config/handout-vocabulary.json#hero_card_labels` /
+  `config/handout-vocabulary.json#hero_list_headings` /
+  `config/handout-vocabulary.json#connectors` を読んで答える。
+- ナビ項目のラベル上限は `config/handout-visual-policy.json#nav.max_chars` を読む。
+  ナビのラベルは `sections[].heading` から導出されるので、`micro_copy.roles` の
+  対象には入らない。
+- ナビの置き場所 (左の柱か上の帯か)・柱の幅・帯へ戻す画面幅は
+  `config/handout-visual-policy.json#nav.layout` /
+  `config/handout-visual-policy.json#nav.sidebar_width_px` /
+  `config/handout-visual-policy.json#nav.collapse_below_px` を読む。
   どちらの置き場所でも sticky は維持する (スクロールしても目次は消えない)。
-  柱では札を縦に積み、行頭を左で揃える。値をこの本文へ書き写さない。
-- CSS クラス名と DOM 構造の正本は C11 `render-handout.py` のブリーフにある
-  `block_to_component_map` の冒頭ブロックのエントリである。`.hero-card-grid` /
-  `.hero-card` / `.hero-card-label` / `.hero-card-body` / `.section-card` と
-  いった名前はそこで決まる。この skill は所在を示すだけで複製しない。
+  柱では札を縦に積み、行頭を左で揃える。
+- CSS クラス名と DOM 構造は「参照の正本表」の描画実装 (C11) を読む。
 - 冒頭の分量が上限を超えているかの判定 (W-HERO-LONG / W-HERO-HEAVY) は C12
   `validate-handout-config.py` の責務である。この skill は値を読まないし
   判定もしない。
@@ -221,8 +222,15 @@ viewBox を混ぜない。
 `config/handout-visual-policy.json#diagram_selection`、候補・入力例は
 `config/handout-diagrams.json`。図中の最小表示文字・接続・配色は同 policy の
 `diagram_presentation`、トグルは `disclosure` を読む。
-参考HTMLの観察と採否の根拠は `references/reference-handout-analysis.md` にある。
+参考 HTML の観察と採否の根拠は
+`skills/ref-handout-design-system/references/reference-handout-analysis.md` にある。
 
 図で伝えられる関係が長文だけに残る、矢印が本文と異なる、箱や文字へ線が重なる、
 縮小で文字が読めない、テーマから色が外れる場合は、図の有無に関わらず読める状態ではない。
-具体的な意味判断の確認項目は `references/visual-expression-review.md`、実表示の取得・委譲・未確認の扱いは `references/visual-evidence-contract.md` を参照する。
+意味と見た目の確認項目は `skills/ref-handout-design-system/references/visual-expression-review.md`、
+実表示の取得・委譲・未確認の扱いは `skills/ref-handout-design-system/references/visual-evidence-contract.md` を参照する。
+
+## Gotchas
+
+- 描画の規範と実装が食い違って見えるときは、その箇所を回答に示す。現在の描画を答えるときは
+  「参照の正本表」の描画実装 (C11) を正本とする。

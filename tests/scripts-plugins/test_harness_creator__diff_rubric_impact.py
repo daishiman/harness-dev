@@ -54,8 +54,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DESIGN_DOCS = ROOT / "installers" / "doc" / "ClaudeCodeスキルの設計書"
-if not DESIGN_DOCS.is_dir():
-    DESIGN_DOCS = ROOT / "doc" / "ClaudeCodeスキルの設計書"
 SKILL = ROOT / "plugins" / "harness-creator" / "skills" / "run-skill-rubric-governance"
 SCRIPT = SKILL / "scripts" / "diff-rubric-impact.py"
 

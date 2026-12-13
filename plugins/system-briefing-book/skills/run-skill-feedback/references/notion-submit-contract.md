@@ -41,7 +41,7 @@ argv に置いてはいけない理由は ps 可視性だけではない — **`
 - ただし **`skill-list` の db_id だけは `require_or_skip` の検査対象外**で、
   欠けていると `[SKIP] skill-list / improvement-request db_id missing` を出して
   **exit 0 で終わる** (投入も存在確認もされないまま成功扱い)。要望が Notion に
-  入っていないのに緑を見る唯一の経路なので、完了通知は必ず標準出力の
+  入っていないのに緑を見る唯一の経路なので、完了通知は標準出力の
   `[CREATED]` 行の有無で判定する。
 
 ## 3. `--dry-run` の実際の意味
@@ -53,7 +53,7 @@ if args.dry_run:
 
 **引数を JSON で印字して即 return するだけで、Notion へは一切アクセスしない。**
 `find_plugin_page()` は非 dry-run 経路 (`require_or_skip` の後) からしか呼ばれない。
-したがって `--dry-run` は「スキル一覧 DB への登録確認」には**使えない** (未登録でも必ず成功する)。
+したがって `--dry-run` は「スキル一覧 DB への登録確認」には**使えない** (Notion に触れないので未登録でも成功する)。
 
 存在確認の実体は本投入の途中にある:
 

@@ -1,36 +1,51 @@
 {
-  "target": {
-    "plugin": "harness-creator",
-    "skill": "run-goal-seek",
-    "skill_md_sha256": "b451e268c4eb4506d7b743a4476573f14b1589292d78db49023ce38fa98f07ec",
-    "reviewed_skill_md_sha256": "b451e268c4eb4506d7b743a4476573f14b1589292d78db49023ce38fa98f07ec",
-    "skill_dir_digest": "a671a274a568ff9322690cb1ff9550e0a1ab1a430b433b08e8a4a2f15bb3a32f"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
-  "reviewed_at": "2026-12-11T02:48:44Z",
-  "iterations": 1,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "OUT1", "OUT2"],
-    "positive_feedback": [
-      "progress と intermediate の項目表を references/loop-records.md へ切り出し、SKILL.md 本文は「いつ書くか」と停止条件だけを持つ形にしたことで、本文と記録形式の二重記述が無くなっている。",
-      "周回の上限 max_loops=5 と、content-review の再評価上限 max_iterations=3 が別ループであることを frontmatter と本文で取り違えておらず、convergence-policy.json の goal_seek_inner=5 / content_review_outer_reeval=3 にそろっている。",
-      "「つまずきやすい点」で paradigm の「2 周連続で縮まらなければ切り替える」との差 (本 skill は 2 周停滞で止めるため 1 周早く切り替える) を理由つきで書いており、正本からの逸脱が意図として読める。"
-    ],
-    "negative_feedback": [
-      "[low / smell] references/loop-records.md の「本 skill が必ず書く項目」の表に、goal-seek-loop.schema.json が required とする skill と goal が無い。表の直前で schema を形の正本と書いているので矛盾ではないが、表だけを見て progress を書くと schema 検査で落ちる。表に 2 行足すか、「schema の required に加えて」と一言添えると読み違えを防げる。",
-      "[low / smell] 「検証」節のコメントは inline 版と「同型」で「これに加えて drift_signal の enum も検査する」と書くが、bash 本体には inline 版 (render-combinators.py) が持つ entry[\"iteration\"] == i の連続検査が無い。engine 本体が inline 版の上位集合になるよう iteration の照合を足すか、コメントの「同型」を実態に合わせて直すとよい。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "finding_locations": {
-    "elegance:1": {"sections": ["Purpose & Output Contract"]},
-    "elegance:2": {"sections": ["検証"]}
-  },
-  "notes": "SKILL.md 全文 (206 行) と新規の references/loop-records.md、../run-build-skill/schemas/goal-seek-loop.schema.json、../run-build-skill/scripts/render-combinators.py の inline 版アンカー検査、goal-seek-paradigm.md、../run-elegant-review/references/convergence-policy.json の loop_bounds を読み、参照 path と節は ls・grep で実在を確かめた。C1 (周回上限 5 と再評価上限 3 を別ループとして扱い食い違いなし)、C2 (progress・intermediate の記録時点と停止条件がそろう)、C3 (fork_context と drift_signal の値が schema の enum と一致し、旧表記 isolation: fork は無い)、C4 (archive 移動・lint-goal-seek の SSOT 参照が実在) に違反は無く、smell 2 件を記した。30 思考法は実施していない。"
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "run-goal-seek",
+  "skill_md_sha256": "77781a270e303c346519389e5437991b5d06dc492715075490eca0f859ebf2f4",
+  "reviewed_skill_md_sha256": "77781a270e303c346519389e5437991b5d06dc492715075490eca0f859ebf2f4",
+  "skill_dir_digest": "a671a274a568ff9322690cb1ff9550e0a1ab1a430b433b08e8a4a2f15bb3a32f"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-11T09:30:27Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "守ること 6 の「重い周回として Skill(run-goal-seek) に委譲した場合」を「この skill に委譲した場合」に書き換え、委譲の呼び方を Claude Code の Skill ツールに縛らなかった。fork の基準 (既定 inline・明示指定を優先・二重に fork しない) と fork_context の記録は変えておらず、OUT1 はそのまま満たす。",
+   "source を installers/doc/ClaudeCodeスキルの設計書/ に直し、そのディレクトリは実在する。"
+  ],
+  "negative_feedback": [
+   "[low / smell] 書き換えた守ること 6 の同じ bullet は、まだ「`Agent` ツールで専用 SubAgent に fork する」と書き、ゴールシークループ節も「子 Skill を `Skill()` で起動する」と書く。どちらも Claude Code のツール名で、Codex・Antigravity・Grok だけの環境では、較正の正本の「エージェント別の対応表」の委譲の器 (Codex の .codex/agents/*.toml、Antigravity の invoke_subagent、Grok の spawn_subagent) に読み替える必要がある。既定は inline なので実行は壊れない。直し方: 守ること 6 に「fork の器は製品ごとに較正の正本の対応表に従う」と 1 行足す。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-incremental-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "守ること",
+    "ゴールシークループ"
+   ]
+  }
+ },
+ "notes": "読んだもの: SKILL.md 全文、skill.diff (frontmatter の source を installers/doc へ書き換え、守ること 6 の「Skill(run-goal-seek) に委譲」を「この skill に委譲」へ書き換え)、refs.diff (空)、references/loop-records.md、plugins/harness-creator/references/harness-calibration-canon.md のエージェント別の対応表。実在の確認: installers/doc/ClaudeCodeスキルの設計書/ は在り、旧 doc/ は無い。loop-records.md の fork_context の行は守ること 6 を指しており、書き換え後も対応する。lint-harness-calibration.py は error 0 (warn 3・keep 1 は今回の hunk の外。ゴールシークループ節に資源の条件が無いという HC-08 は keep で、今回の変更の外)、lint-entrypoint-artifact-first.py は OK、lint-content-review.py --print-target の出力は pack の target.json と一致した。4 条件の結論: C1 矛盾なし PASS。C2 漏れなし PASS。C3 整合性 PASS (Claude Code のツール名が残るのは smell)。C4 依存関係整合 PASS。feedback_contract の IN1・IN2・OUT1・OUT2 は今回の差分で崩れていない (文言の書き換えだけで、fork の基準・記録・検証の bash は変わっていない)。BD-004 は description の 2 つの trigger (固定手順なしでの遂行 / 完了チェックリスト全充足までの反復) が Purpose・守ること 1〜4・ゴールシーク実行節に 1:1 で対応する。30 思考法は実施していない。"
 }

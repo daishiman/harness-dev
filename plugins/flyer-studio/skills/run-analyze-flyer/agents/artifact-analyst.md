@@ -5,7 +5,7 @@ kind: agent
 version: 1.3.2
 owner: harness maintainers
 tools: Read, Glob, Grep, Write, Bash(python3 *), Agent
-isolation: inherit
+context_isolation: inherit
 ---
 
 # 現物の分析担当

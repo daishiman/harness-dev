@@ -2,8 +2,8 @@
   "target": {
     "plugin": "extract-system-blueprint",
     "skill": "run-extract-blueprint",
-    "skill_md_sha256": "f3a7d1f84e1ce2cbbf509c5ccc52fd049c87aa387c9849a42cbd877bde75ce52",
-    "reviewed_skill_md_sha256": "f3a7d1f84e1ce2cbbf509c5ccc52fd049c87aa387c9849a42cbd877bde75ce52",
+    "skill_md_sha256": "cdb15a8aca70cbb83bab0dcc1785040d5e262de05a6a3a80670816aaad6a454b",
+    "reviewed_skill_md_sha256": "cdb15a8aca70cbb83bab0dcc1785040d5e262de05a6a3a80670816aaad6a454b",
     "skill_dir_digest": "ad3861788f12727a1bb7b0451095d355abac1c57a8d0e493a92782de68bcc6b8"
   },
   "review_kind": "rubric",
@@ -13,10 +13,10 @@
     "omission": 0,
     "inconsistency": 0,
     "dependency_break": 0,
-    "smell": 1
+    "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-16T02:22:29Z",
+  "reviewed_at": "2026-12-12T02:23:30Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -26,16 +26,15 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "description の 2 つの trigger (ローカルでの章別ブループリント生成と、独立 verdict による忠実性評価) が、Purpose & Output Contract・R1-R3 の責務と、Key Rules 2・ハンドオフの C02 にそのまま対応している。",
-      "入力の行で `--resume` を『前 run の site coverage manifest から crawl を続ける新しい run』と定め、goal-seek の intermediate と progress を引き継がないと明記したので、R1-fetch の `--coverage-manifest-in` の責務と goal-seek の run の境目が同じ語で読める。"
+      "goal-spec・progress・intermediate・ready-set の script 呼び出しが、すべて project root `${CLAUDE_PROJECT_DIR:-$PWD}` から組んだ絶対 path になった。ESB_RUNTIME_ROOT を使う 3 つの bash ブロックも同じ式で、1 回目の「git toplevel・plugin root・cwd の 3 通り」が 1 つにまとまった。",
+      "Runtime root contract の worker の行が、正本 runtime-portability.md の「worker の起動」と同じく 4 製品の起動口と「子の完了を待つ」を持つようになった。SKILL.md 本文の「Task」「Agent Team」も「独立 context の worker として起動する」という製品に依らない語に替わった。",
+      "Purpose & Output Contract が H1 の直後に戻り、Pre-choice・Post-choice・外部変更の receipt flow はその後ろへ移った。移した receipt flow の本文は 1 文字も変わっておらず、preview→hook-confirm→authorize→execute の人の承認の境界は保たれている。"
     ],
-    "negative_feedback": [
-      "[medium] PD-002: body head 30 lines lack '## Purpose' / '## Output Contract' (or '## 目的と出力契約') (progressive-disclosure)"
-    ],
+    "negative_feedback": [],
     "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "render-findings-score が機械採点 (score 90/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。"
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。"
 }

@@ -1,70 +1,94 @@
 {
-  "target": {
-    "plugin": "dev-graph",
-    "skill": "run-dev-graph-init",
-    "skill_md_sha256": "3580eb96c28513d6bffadfa58c052e85ee6c822651b72fc713ed54c5a9d43995",
-    "reviewed_skill_md_sha256": "03c93563a963879f379dd75e2d2e4dc03f983746fbba56c1a8e3b4133e834808"
+ "target": {
+  "plugin": "dev-graph",
+  "skill": "run-dev-graph-init",
+  "skill_md_sha256": "3580eb96c28513d6bffadfa58c052e85ee6c822651b72fc713ed54c5a9d43995",
+  "reviewed_skill_md_sha256": "3580eb96c28513d6bffadfa58c052e85ee6c822651b72fc713ed54c5a9d43995",
+  "skill_dir_digest": "24157f1631c2e71980a5d70fc2333f8e4e721b2012fa7f1428d48513154a8bff"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 4,
+  "inconsistency": 3,
+  "dependency_break": 1,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:01:02Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1",
+   "OUT2",
+   "OUT3",
+   "OUT4",
+   "OUT5"
+  ],
+  "positive_feedback": [
+   "preflight (validate-harness-link.py) を build-init-scaffold.py の中に閉じ込め、省く option も外で実行した結果を受け取る口も持たせないので、skill の手順を飛ばしても書込み 0 で止まることを script が保証している (Execution contract の L115・L122)。手順の順序を文書でなく実装で強制する型として、ほかの skill にも広げられる。",
+   "test_acceptance_gaps_a1.py の without_bytecode_env (L789-792) が PYTHONPYCACHEPREFIX も外すようになった。harness の bytes 不変を確かめる検査が、呼出し側の環境に左右されなくなった (前回 N1 が直った)。"
+  ],
+  "negative_feedback": [
+   "[low / omission] 前回 N2・直っていない。手順 0 (L115) は preflight を「手順 1-3 と 5 の実装本体 build-init-scaffold.py」の中に置くので、手順 4 (L119・L128、build-project-hook-fallback.py) の前の preflight が本文に無い。build-project-hook-fallback.py は今も validate-harness-link.py を呼ばない。そのため手順 4 の前の検査は prompts/R5-hooks.md (L29・L56) の手順だけに頼り、L122 の「skill の手順を飛ばしても init は検査を通らずに書けない」は手順 4 には当たらない。直し方: L128 に「R5 が先に validate-harness-link.py --hook-source project-fallback を単独で起動する」と書くか、build-project-hook-fallback.py にも同じ preflight を入れる。",
+   "[low / dependency_break] 前回 N3・直っていない。prompts/R1-elicit.md の L29 と 5.3 checklist の L56 は、R3 の build-init-scaffold.py が実行する preflight の pass を R1 の停止条件にしている。一方で L33 は R1 が preflight を起動しないとし、L61 は R1 の context receipt を R2・R3 へ渡す。R1 の完了が後段 R3 の結果に依存するので、ゴールシーク配線で R1 を分離 context に fork すると、その context では L56 を確かめられない (自己申告になる)。直し方: この項目を R3 の 5.3 へ移すか、「R1 は preflight を起動しない (R3 の script が最初に実行する)」という R1 の中で確かめられる項目にする。",
+   "[low / inconsistency] 前回 N4・直っていない。receipt の記述が script の出力とずれる点が 2 つある。(1) L126 は routing_policy の無い既存 config を「同じ値として読んで receipt に記録し」とする。しかし既存 repo を再 init すると作るものが無く status=noop になり、新しい receipt を書かない。routing_policy と migration_preview は stdout の report にだけ出る。(2) L130 は receipt の preflight を「status・link_state・in_use だけ」とするが、build-init-scaffold.py (L85) は validator も入れる。直し方: L126 を「report (applied のときは receipt にも) に記録し」にし、L130 に validator を足す。",
+   "[low / omission] 前回 N5・直っていない。Why (L140) は「初期化レポートには gh CLI 認証状態も含める」と書く。しかし report・receipt・build-init-scaffold.py のどれも gh の認証状態を出さず、完了チェックリストと Criteria acceptance にも無い。直し方: Why から外すか、report に gh の認証状態 (token 本体は持たない) を足して checklist に入れる。",
+   "[low / omission] 前回 N6・直っていない。frontmatter の argument-hint (L13) に --config が無い。手順 0 の L122、手順 1-3・5 の L124、手順 4 の L128 はどれも [--config <path>] を受け、L122 は preflight に同じ config を渡す理由まで書く。直し方: argument-hint に [--config PATH] を足す。",
+   "[low / inconsistency] 前回 N7・直っていない (render と同じ根)。L161 の「全 checklist と feedback_contract.criteria が PASS のときだけ完了する」は、5 周の内ループの完了か skill の完了かを書き分けない。OUT1-OUT5 は loop_scope=outer で OUT1 は live trial なので、内ループの完了に含めると読むと終わらない。ゴールシークループ (L151-153) も inner と outer の扱いを書かない。直し方: run-dev-graph-status の L116 と同じく、内ループの完了は全 checklist と IN1、skill の完了はそのうえで OUT1-OUT5 と content-review の PASS、と書き分ける。",
+   "[low / omission] 前回 N8・直っていない (render と同じ根)。semantic_evaluator_started に入った後で分離 context の評価役を Agent で起こし、init の report・receipt と repo の状態 (6 root・config の routing_policy・二回目の noop・preflight の status) を独立に照合させる配線が無い。L157 は未達 responsibility の fork だけを書く。直し方: run-dev-graph-status の L114 と同じ bullet を足す。",
+   "[low / inconsistency] 前回 N9・直っていない (plan と EVALS 側)。inventory C01 の deterministic_checks は validate-graph-schema.py だけで、validate-harness-link.py・build-init-scaffold.py が無い。plugin-composition.yaml も run-dev-graph-init からの辺は validate-graph-schema.py と resolve-repo-context.py だけで、build-init-scaffold.py・validate-harness-link.py・build-project-hook-fallback.py への辺が無い。EVALS.json の C01 の marker は OUT1 に routing policy、OUT3 に preflight と bytecode cache を含まないので、これらが Criteria acceptance から消えても criteria test は落ちない。直し方: plugin-dev-planner の update の流れで C01 と plan の文書をそろえ、EVALS.json の C01 OUT1・OUT3 に marker を足す。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "読んだもの: SKILL.md 全文、frontmatter の criteria、$PACK の skill.diff・refs.diff・前回の elegance/rubric verdict、runtime-portability.md (L41-66) の Runtime root contract と worker 起動の読み替え、harness-calibration-canon.md の委譲の器 (L108)、plugin-composition.yaml、package-contract.json、agents/*.md の 4 本、.codex/agents/ の dev-graph の TOML。 実在を確かめたもの: build-init-scaffold.py (L85 の preflight に validator)、build-project-hook-fallback.py (validate-harness-link を呼ばない)、prompts/R1-elicit.md の L29・L33・L56・L61、prompts/R5-hooks.md の L29・L56、plugin-composition.yaml の init の辺 (L108・L134 の 2 本だけ)、test_acceptance_gaps_a1.py の L789-792 と L1086-1092。init の SKILL.md は前回レビューした版から差分が無い。 前回の指摘: N1 (without_bytecode_env が PYTHONPYCACHEPREFIX を残す) は直った (test の L789-792)。N2〜N9 は直っていない。どれも low なので持ち越した。 4 条件: C1 矛盾なし (本文どうしで逆のことを言う箇所は無い)。C2 は low の漏れが 4 件 (手順 4 の preflight、gh の認証状態、argument-hint の --config、評価役の配線)。C3 は low の不整合が 3 件 (receipt の記述、完了の書き分け、plan 側)。C4 は low の依存の破れが 1 件 (R1 の停止条件が R3 に依存)。high と medium は 0 件なので PASS。 4 製品 (Claude Code・Codex・Antigravity・Grok) での単独動作と BD-004 も見た。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Execution contract"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "cr-dg4 (independent focused combined reviewer; not the SKILL.md author)",
-  "reviewed_at": "2026-10-12T13:09:21Z",
-  "iterations": 3,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 4,
-    "inconsistency": 3,
-    "dependency_break": 1,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "Execution contract"
+   ]
   },
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1",
-      "OUT2",
-      "OUT3",
-      "OUT4",
-      "OUT5"
-    ],
-    "positive_feedback": [
-      "2回目の low N1 が解消した。R1-elicit の Layer 3 (L33) が `python3 -B ../../scripts/resolve-repo-context.py --mode write` になり、SKILL.md の L131・L172 と同じ skill root 起点の書き方にそろった。手順1 (L131) の注は、scaffold の外で C24 を単独に起動する場面を「ゴールシーク配線で DEV_GRAPH_ROOT を固定するとき」(L172) と「fork した R1 が context receipt を R2・R3 へ渡すとき」(R1 L33・L61、fork は L174) の2つとし、R1 の使用資産と食い違わなくなった。「C24 はどちらでも write しない」は resolve-repo-context.py の header (`write-scope: none`) と一致する (`--mode` は read|write の検査の種類で、file は書かない)。",
-      "2回目の low N2 が解消した。手順4の委譲 (L143) が、古い形と今の形が両方あるときの返り値を `status=rejected`・`code=merge_not_additive` (`duplicates=N`、write 0、exit 1) と書き、利用者がどちらかの group を消してから再実行する、という直し方を示す。script の側は、_verify (L287) が manifest の create-only (L319) より前に走り、拒否は main の except (L381-384) で `status: rejected`・`code`・`error` (`changed=0 duplicates=N`)・`write_count: 0` を返す。test_build_project_hook_fallback の新しい test は code・write_count・exit 1・settings の bytes 不変を確かめる。L134・L143 の `duplicate_registration` (他 scope の dev-graph hook) とは別の code だと読み分けられるようになった。",
-      "2回目の low N3 が解消した。test_no_bytecode_in_harness の starts_python (L71-76) は、`sys.executable` で始まる list に加えて、先頭が文字列 \"python3\" の list も2番目に `-B` を求める。利用者に示す修復手順の argv も、静的に守られるようになった (exp13 で、validate-harness-link.py の L126 から `-B` を外した写しでは `scripts/validate-harness-link.py:126` を名指しして落ちる)。test_acceptance_gaps_a1 は without_bytecode_env (L581-583) を足し、Harness.run (L612)・repair の再実行 (L663)・alt config の再実行 (L870) のどれも PYTHONDONTWRITEBYTECODE を外した環境で起こす。Harness の docstring (L589-591「PYTHONDONTWRITEBYTECODE は外から渡さず」) と食い違わなくなった。",
-      "1回目の medium F の解消と、前の回の medium D・E (bytecode cache) の解消を保っている。build-project-hook-fallback.py・validate-harness-link.py・hooks/hooks.json・hooks contract は2回目から sha が変わっていない。_wiring (L123-128) で 0.1.17 の配線を同じ配線とみなして `legacy_wiring: true` を付け、古い形と今の形が両方あれば書込み 0 で止める。全 entry script は、sibling を import するものがどれも import より前に `sys.dont_write_bytecode = True` を置き、`sys.executable` で起こす子24か所 (14 file) と修復手順の \"python3\" argv は、どれも2番目に `-B` を渡す。hooks.json の4本・codex/hooks.json の3本・templates/claude-settings.example.json の4本は `python3 -B` で起動する。11本の test で 146 passed。"
-    ],
-    "negative_feedback": [
-      "smell (low、今回の直しで残った。test の範囲。Beads 行き): test_acceptance_gaps_a1.py の without_bytecode_env (L581-583) は PYTHONDONTWRITEBYTECODE だけを外し、PYTHONPYCACHEPREFIX は残す。a1 は harness の bytes 不変 (tree_bytes、写しは __pycache__ を除いて作る) で bytecode の書込みも数えるが、呼出し側に PYTHONPYCACHEPREFIX があると .pyc はその prefix の下へ書かれるので、script が自分で止めていなくても a1 は通る (Harness の docstring L589-591「script が自分で cache を止めていることを確かめる」が空回りする)。正本の test_no_bytecode_in_harness (L111) は両方を外しているので、harness 全体の保証は欠けていない。今の環境には PYTHONPYCACHEPREFIX が無く、実害は無い。直し方: without_bytecode_env で PYTHONPYCACHEPREFIX も外す (test_no_bytecode_in_harness と同じ組にする)。",
-      "omission (low、前のループから残る。Beads 行き): 手順0 (L130) は preflight を「手順 1-3 と 5 の実装本体 build-init-scaffold.py」の中に置くので、手順4 (L134・L143、build-project-hook-fallback.py) の前の preflight が本文に無い。build-project-hook-fallback.py は validate-harness-link.py を呼ばない (link が plugin source を指す plain symlink かは自分で確かめるが、切れた hop と remediation は返さない) ので、手順4の前の検査は R5-hooks.md (L29・L56) の手順だけに頼り、L137 の「skill の手順を飛ばしても…書けない」は手順4には当たらない。直し方: L143 に「R5 が先に validate-harness-link.py --hook-source project-fallback を単独で起動する」と書くか、build-project-hook-fallback.py にも同じ preflight を入れる。",
-      "dependency_break (low、前のループから残る。Beads 行き): R1-elicit の受入条件 (L29) と 5.3 checklist (L56) は「R3 の build-init-scaffold.py が自ら実行する preflight が pass」を R1 の停止条件にしているが、Layer 3 (L33) は R1 が preflight を起動しないとし、Layer 6 (L61) は R1 の context receipt を R2・R3 へ渡す。R1 の完了が後段 R3 の結果に依存するので、配線 L174 で R1 を分離 context に fork すると、その context では L56 を確かめられない (自己申告になる)。直し方: この項目は R3 の 5.3 に任せて R1 から外すか、「R1 は preflight を起動しない (R3 の script が最初に実行する)」という R1 の中で確かめられる項目にする。",
-      "inconsistency (low、前のループから残る。Beads 行き): receipt の記述が script の出力とずれる (2点)。(1) L141 は routing_policy の無い既存 config を「同じ値として読んで receipt に記録し」とするが、既存 repo を新しい plugin で再 init すると作るものが無く status=noop になり、新しい receipt を書かない (build-init-scaffold.py L246-247 は既存の receipt_path を返すだけ)。routing_policy と migration_preview は stdout の report にだけ出る。(2) L145 は receipt の preflight を「status・link_state・in_use だけ」とするが、script (L85) は validator も入れる。絶対 path を持たない点はどちらも合っている。直し方: L141 を「report (applied のときは receipt にも) に記録し」に、L145 に validator を足す。",
-      "omission (low、前のループから残る。Beads 19): Why (L155) の「初期化レポートにはgh CLI認証状態も含める」を、report・receipt・build-init-scaffold.py のどれも出さず、checklist (L159-164) と Criteria acceptance にも無い。直し方: Why から外すか、report に gh の認証状態 (token 本体は持たない) を足して checklist に入れる。",
-      "omission (low、前のループから残る。Beads 行き): argument-hint (L13) に --config が無い。手順0 の L137、手順1-3・5 の L139、手順4 の L143 はどれも [--config <path>] を受け、L137 は preflight と同じ config を渡す理由まで書く。直し方: argument-hint に [--config PATH] を足す。",
-      "inconsistency (low、前のループから残る。render と同じ根。Beads 行き): 配線 L176 の「全 checklist と `feedback_contract.criteria` が PASS のときだけ完了する」は、5周の内ループの完了か skill の完了かを書き分けていない。OUT1-OUT5 は loop_scope=outer で OUT1 は live-trial なので、内ループの完了に含めると読むと終わらない。L166-168 のループ節も inner と outer の扱いを書かない。直し方: 内ループの完了は全 checklist と IN1、skill の完了はそのうえで OUT1-OUT5 と content-review の PASS、と書き分ける。",
-      "omission (low、前のループから残る。render と同じ根。Beads 行き): semantic_evaluator_started に入った後で、分離 context の評価役を `Agent` で起こし、init の report・receipt と repo の状態 (6 root・config の routing_policy・二回目の noop・preflight の status) を独立に照合させる配線が無い (L174 は未達 responsibility の fork だけ)。直し方: status の skill と同じ bullet を足す。",
-      "inconsistency (low、plan と EVALS 側。前のループから残る。Beads 行き): inventory C01 の deterministic_checks は validate-graph-schema.py だけで、validate-harness-link.py・build-init-scaffold.py が無い。plan の index.md・phase-04・phase-12・goal-spec.json・templates/README.md は、link 切断の検出主体を host launcher/installer preflight のまま書く。plugin-composition.yaml にも run-dev-graph-init から build-init-scaffold.py・validate-harness-link.py・build-project-hook-fallback.py への辺が無い。EVALS.json の C01 の marker は OUT1 に routing policy、OUT3 に preflight と bytecode cache を含まないので、これらが Criteria acceptance から消えても criteria test は落ちない。直し方: plugin-dev-planner の update の流れで C01 と plan の文書をそろえ、EVALS.json の C01 OUT1・OUT3 に marker を足す。"
-    ],
-    "iteration": 3,
-    "iteration_limit": 3,
-    "hook_trigger": "manual: team-lead request for iteration 3/3 of the init content-review after fixing the three low findings of iteration 2 (N1: R1-elicit Layer 3 uses ../../scripts/resolve-repo-context.py and step 1 names both standalone C24 starts; N2: step 4 names status=rejected / code=merge_not_additive for old+new wiring together and how to recover; N3: the static bytecode test also checks argv lists starting with \"python3\", and the a1 harness drops PYTHONDONTWRITEBYTECODE for Harness.run and both reruns); new loop by user decision, 3rd pass of the new loop; incremental focused combined review",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "Execution contract"
+   ]
   },
-  "notes": "4条件 (矛盾なし・漏れなし・規約整合・依存関係整合) の判定。high と medium の矛盾・依存の切れは0件で、low の findings は negative_feedback に場所と直し方を残した。判定方法: incremental の focused combined review を1つの context で行い、矛盾なし・漏れなし・規約整合・依存関係整合・rubric high severity 0 を一度に判定した (30思考法は使っていない)。回数の数え方: 前のループ (7c9b95b8 の版) は3回目に PASS した。その続きとして OUT3 (共有 harness の bytecode cache) を直した版 (cd74c3d4) の review で medium D・E を挙げ、利用者の判断で、回数を新しいループ (iteration_limit 3) に切り替えた。新しいループの1回目 (43960b48 の版) は medium F (0.1.17 の配線で手順4の再実行が duplicate_registration で止まる) を挙げ、verdict を書かずに team-lead へ報告した。2回目 (34cd5265 の版) は F の解消を確かめて PASS (rubric 94) とし、新しい low N1-N3 を Beads 行きとして返した。N1-N3 は、作者とは別の修正役 (team-lead) がこの PR で直した。今回はその3回目で、iteration=3 と記録する。対象は SKILL.md の全文 (2回目からの変更は L131 と L143)、prompts/R1-elicit.md の全文、resolve-repo-context.py の write-scope と引数、build-project-hook-fallback.py の _verify と拒否の出力 (L287・L381-384)、test_no_bytecode_in_harness.py の全文、test_acceptance_gaps_a1.py の without_bytecode_env と Harness・repair・alt config の起動である。read-only で回したもの (03c93563 の版): test_build_project_hook_fallback・test_init_preflight_gate・test_acceptance_gaps_a1・test_no_bytecode_in_harness・test_build_init_scaffold・test_c25_lifecycle_hook_contract・test_semantic_contract_boundaries_c10_c11_c24・test_semantic_c25_c28・test_runtime_coverage・test_skill_criteria_contracts・test_skill_mass_production_contracts (11本で 146 passed)、lint-skill-name / lint-skill-tree (ok)、render-findings-score (94、scored 19/20、pending_human は BD-004 だけ)。init の behavior closure を live-trial-verdict.py の skill_dir_tree_sha で計算し直して 6765b1769c225fc53d680feca733400a10f55cfd63b7b62f3c533b6b6c14d7c6 を得た (修正役の申告と一致。closure は44 file で、test は入らない)。写しでの実験 (cr-dg4 の scratch の下。rm も git の書込みも使っていない): exp13 は validate-harness-link.py の L126 (remediation の fallback argv) から `-B` だけを外した写しで、test_every_python_child_is_started_with_minus_b が `scripts/validate-harness-link.py:126` を名指しして落ちる (今の版では通る)。script の側 (build-project-hook-fallback.py・validate-harness-link.py・hooks.json・hooks contract) は2回目から sha が変わっていないので、2回目の exp9 (外側の -B と PYTHONDONTWRITEBYTECODE を外して全 script と hook を起こしても .pyc 0件) と exp10 (HEAD の fallback で F が再現) の結果はそのまま使える。この review の操作は、2つの verdict のほかに作業ツリーを変えていない。verify_by=live-trial の OUT1 は、受入条件と script/test の対応を静的に評価しただけで、実機の host 対話はこの verdict の対象外である。low は team-lead の決定で直さずに Beads に回す。",
-  "sha_rebinds": [
-    {
-      "from_sha": "03c93563a963879f379dd75e2d2e4dc03f983746fbba56c1a8e3b4133e834808",
-      "to_sha": "a43ebb0e4ec3c2373826e5df8e8f2606908e3c0c0394d5eccbdcbb6d7726d189",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:44Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "a43ebb0e4ec3c2373826e5df8e8f2606908e3c0c0394d5eccbdcbb6d7726d189",
-      "to_sha": "3580eb96c28513d6bffadfa58c052e85ee6c822651b72fc713ed54c5a9d43995",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:52Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "目的・背景 (Why)"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "Input / output"
+   ]
+  },
+  "elegance:6": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
+  },
+  "elegance:7": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
+  },
+  "elegance:8": {
+   "sections": [
+    "Criteria acceptance"
+   ]
+  }
+ }
 }

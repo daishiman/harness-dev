@@ -25,6 +25,7 @@
           "enum": ["committed", "aborted-secret", "aborted-hook-bypass", "aborted-unscanned-args", "aborted-scan-error", "skipped"],
           "description": "skipped は index に変更が無く (git diff --cached --quiet が exit 0) --allow-empty も無いので commit しなかったとき"
         },
+        "reason": {"type": "string", "description": "保護条件の照合を終えられなかったとき、未確認の項目と停止理由を記す。"},
         "commit_sha": {"type": ["string", "null"]},
         "scan_findings": {
           "type": "array",

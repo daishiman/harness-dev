@@ -1,0 +1,15 @@
+# resource-map.yaml — ref-handout-design-system の references 索引
+# 必要なときだけ開く。値の正本は config/ と assets/ にあり、ここの資料は判断の根拠と問いを持つ。
+resources:
+  - file: answer-patterns.md
+    topic: 問い合わせを SKILL.md の面へ割り当て、正本を読んでから答える回答の型
+    read_when: この skill へ参照の問い合わせが来たとき
+  - file: reference-handout-analysis.md
+    topic: 参考HTMLの観察と、情報設計・操作の採否の根拠
+    read_when: 構成や部品の採否の理由を確かめたいとき
+  - file: visual-expression-review.md
+    topic: 図解の意味と見た目を独立レビューで確かめる問い
+    read_when: 図が本文と食い違う・読めない疑いがあるとき
+  - file: visual-evidence-contract.md
+    topic: 実表示の取得・委譲・未確認の扱い (C01 が取り C03 が結び付け C06 が判定する)
+    read_when: 実表示の証跡を作る・読むとき

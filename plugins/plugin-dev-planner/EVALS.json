@@ -19,7 +19,7 @@
     ],
     "llm_eval": [
       "assign-plugin-plan-evaluator (kind=assign, context:fork) checks 4 conditions via plugin-dev-plan-evaluator agent",
-      "run-elegant-review C1-C4 all PASS before promotion"
+      "昇格前に独立した完了検査で C1-C4 を照合する"
     ],
     "threshold": 80,
     "threshold_note": "threshold:80 は生成 plan の各 buildable component (component-inventory.json) が携帯する harness_coverage{min:80} (= check-spec-gates.py が機械検証する component scope の床) を指す宣言値。plugin 自身の行カバレッジ閾値は CI の per-plugin pytest が担い、本 harness 内に 80 と比較する plugin-local スコアラは持たない。",
@@ -38,7 +38,7 @@
   ],
   "surfaces_enforced_by": {
     "skills": "governance-check.yml plugin-dev-planner conformance block (validate-frontmatter/name/description/completeness) + harness-creator-kit-ci.yml per-plugin pytest",
-    "agents": "tests/test_plugin_surfaces.py (owner_skill/responsibility_id/isolation を機械固定)",
+    "agents": "tests/test_plugin_surfaces.py (owner_skill/responsibility_id/context_isolation を機械固定)",
     "commands": "tests/test_plugin_surfaces.py (存在 + frontmatter 契約)",
     "hooks": "plugin.json PostToolUse 配線 + tests/test_plugin_surfaces.py",
     "scripts": "tests/ 機能テスト (行カバレッジ≥80) + check-spec-matrix-coverage --self-test",

@@ -244,8 +244,8 @@ def _derive(units: list[dict], repo_root: Path, subject: str) -> tuple[dict, lis
             audit_inputs[entry["path"]] = entry
 
     obligations.append({
-        "id": "audit:30-paradigm-adversarial-coverage",
-        "claim": "An explicit exhaustive audit uses the 30 thought methods as a coverage catalog and reports a finding or skip reason for every method without multiplying normal runtime review sessions.",
+        "id": "audit:completion-criteria",
+        "claim": "明示された広範な検査では、未解決の完了条件ごとに現物の観測結果か未検査の理由を残す。",
         "kind": "audit",
         "risk": "medium",
         "activation": "exhaustive",

@@ -11,7 +11,7 @@ owner: team-platform
 since: 2026-05-18
 version: 0.1.0
 # auto-backfilled by backfill-source-tier.py (doc/21)
-source: doc/ClaudeCodeスキルの設計書/
+source: installers/doc/ClaudeCodeスキルの設計書/
 source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly

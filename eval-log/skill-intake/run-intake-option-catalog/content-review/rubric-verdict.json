@@ -2,8 +2,9 @@
   "target": {
     "plugin": "skill-intake",
     "skill": "run-intake-option-catalog",
-    "skill_md_sha256": "231cd17c6962bd3a97ed62b06fd577c5c56bd6256dafb4fb6dd6a59bebac7656",
-    "reviewed_skill_md_sha256": "cd803910229783d72ae2f08bd32019a3e73a8932b8c8f9b4fd22f7f521b033dd"
+    "skill_md_sha256": "ed107beb8607578b1b292cf62bd9f5d7a75a740a8c0e24559e9f82c0d279e066",
+    "reviewed_skill_md_sha256": "ed107beb8607578b1b292cf62bd9f5d7a75a740a8c0e24559e9f82c0d279e066",
+    "skill_dir_digest": "535597641459d392ff48457963208fdd8aef7a76e9c156f53aaabd076936caac"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -14,8 +15,8 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-08-24T00:00:00Z",
+  "reviewer": "assign-skill-design-evaluator",
+  "reviewed_at": "2026-12-12T02:43:35Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -27,29 +28,15 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "rubric観点でも確認: 外部候補の読込・ユーザー選択・options.json生成を同一contextで扱う責務にinline/inlineが整合し、agent-teamやtask-graph資産を追加していない。resource-mapとprompt refは解決する。"
+      "plugin 共有の integration-catalog.md に id 列 (13 件) を足して正本にし、出力例・tier-criteria.md・Gotchas の id をそれにそろえた。validate-options-json.py も同じ表を読むので、カタログと検査が 1 つの表を共有している。",
+      "Gotchas 1 が、カタログ外の id を似た id に書き換えて通すことを禁じ、要望として返すよう書いている。validator を通すためだけの書き換えを防いでいる。",
+      "exit 1 (直して再実行) と exit 2 (止めて返す) の次の動きを表で分け、prompts/R1-search-summarize.md 4.1 と一致している。"
     ],
     "negative_feedback": [],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "current bytes/diff/criteria/resource mapをfresh review。runtime-profile/frontmatter/tree lintはexit 0。legacy goal-seekのfull wiring warning 3件はexit 0。 high/medium findingは0。incremental focused reviewであり、exhaustive 30思考法は実施していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "cd803910229783d72ae2f08bd32019a3e73a8932b8c8f9b4fd22f7f521b033dd",
-      "to_sha": "cda0ab251906deba3509a73dbde5b2e3889016fa29605feddf62cb25feac4e69",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:49Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "cda0ab251906deba3509a73dbde5b2e3889016fa29605feddf62cb25feac4e69",
-      "to_sha": "231cd17c6962bd3a97ed62b06fd577c5c56bd6256dafb4fb6dd6a59bebac7656",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:57Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。"
 }

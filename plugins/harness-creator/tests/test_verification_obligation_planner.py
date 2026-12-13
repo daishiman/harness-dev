@@ -1237,7 +1237,7 @@ BUDGET = _load(
     "run_model_budget_for_planner_test",
     BUILD_SKILL / "scripts" / "validate-run-model-budget.py",
 )
-BUDGET_POLICY = ROOT / "skills" / "run-elegant-review" / "references" / "convergence-policy.json"
+BUDGET_POLICY = ROOT / "skills" / "run-build-skill" / "references" / "convergence-policy.json"
 
 
 def _generation_contract(count: int) -> dict:

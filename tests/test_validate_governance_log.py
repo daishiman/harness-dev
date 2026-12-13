@@ -314,5 +314,6 @@ def test_current_repo_log_passes_with_defaults():
 
 
 def test_governance_check_workflow_runs_the_validator():
+    """PR ならその向き先、push と手元では main と比べる。式 (${{ }}) にすると手元の CI 再現が段を飛ばす。"""
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "python3 scripts/validate-governance-log.py --base origin/main" in text
+    assert 'python3 scripts/validate-governance-log.py --base "origin/${GITHUB_BASE_REF:-main}"' in text

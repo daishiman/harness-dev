@@ -6,7 +6,7 @@
 #          recount/reconstruction) へ決定論規則を適用して PASS/FAIL を確定し、draft_hash に束縛した
 #          verdict receipt を ESB_VERDICT_DIR へ書く。採点者が恣意的に verdict を決めず、gate 結果と
 #          findings から機械規則で導出する (anti-Goodhart)。fail-fast != silent-fail: FAIL でも receipt
-#          を必ず書き出し C01 (run-extract-blueprint) の品質ゲート/差し戻し判定が理由を読めるようにする。
+#          を発行し、`/extract-blueprint` の Step3 が FAIL の理由を読めるようにする。
 # inputs:
 #   - argv: --assessment ASSESSMENT_JSON --draft-hash HEX64 --out-dir DIR [--evaluated-at ISO8601]
 # outputs:

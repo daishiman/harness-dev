@@ -3,4 +3,6 @@ read_when:
   - file: references/template-pointer.md
     when: Jinja2 テンプレ / schema の正本パスを確認するとき
   - file: references/validation-flow.md
-    when: render → quality_gate → cross_check の順序と失敗戻り先を確認するとき
+    when: 検証の順序と差し戻し先 (retry_phase) を確かめるとき
+  - file: scripts/record-finalize-gates.py
+    when: convert の後に検証を走らせ validation を書き戻すとき

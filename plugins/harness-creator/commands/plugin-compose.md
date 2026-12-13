@@ -1,6 +1,6 @@
 ---
 description: plugin-composition.yaml を編集または新規生成する。capabilities[] / dependencies を対話的に組み立て、ref-skill-design-rubric の構成評価に通る最小構成を出力する。
-argument-hint: "<plugin-name> [--antigravity]  例: harness-creator / skill-intake / prompt-creator"
+argument-hint: "<plugin-name>  例: harness-creator / skill-intake / prompt-creator"
 allowed-tools: Read, Write, Edit, Bash
 name: plugin-compose
 kind: command
@@ -11,7 +11,7 @@ since: 2026-05-24
 
 # /plugin-compose
 
-`$ARGUMENTS` をプラグイン名と任意の `--antigravity` に分け、対象の `plugin-composition.yaml` の capabilities と dependencies を編集または新規生成する。
+`$ARGUMENTS` のプラグイン名から、対象の `plugin-composition.yaml` の capabilities と dependencies を編集または新規生成する。
 
 ## 振る舞い
 
@@ -28,15 +28,14 @@ since: 2026-05-24
 3. yaml の `capabilities[]` と差分を提示し、追加/削除/更新を確定。
 4. `dependencies` (他 plugin への参照) は `.claude-plugin/bundles.json` と整合を取る。ただし bundle 登録そのものは行わず、必要な manual 登録箇所を差分として報告する。
 5. `dependencies` の DAG を topological sort で確認し、循環があれば保存前に停止する。
-6. 保存後に yaml lint と `ref-skill-design-rubric` の最小チェック、次に走らせる `/run-plugin-package-check <plugin-name>` と `/capability-review plugins/<plugin-name> plugin` を案内する。
-7. `--antigravity` が指定されていれば、[4 製品向けの配布手順](../references/antigravity-packaging.md)で構成確認済みのハーネスをパッケージ化し、生成先と検証結果を提示する。
+6. 保存後に yaml lint と `ref-skill-design-rubric` の最小チェック、次に走らせる `/run-plugin-package-check <plugin-name>` と `capability-build audit plugins/<plugin-name>` を案内する。
+7. 保存した構成で、[4 製品向けの配布手順](../references/antigravity-packaging.md)の 2 段同期を行う。Claude Code（Grok も読む）・Codex 向けを揃えてから Antigravity 向けを足し、製品ごとの生成先と検証結果を提示する。Antigravity 向けが定義不足で止まったときは、不足する部品を並べて報告し、他の製品の結果は取り消さない。
 
 ## 引数
 
 | 引数 | 説明 |
 |---|---|
 | `plugin-name` | 対象 plugin ディレクトリ名 (必須) |
-| `--antigravity` | 共通資産から Claude Code（Grok も読む）・Codex・Antigravity 向けのローカル配布物を生成 |
 
 ## 失敗時
 

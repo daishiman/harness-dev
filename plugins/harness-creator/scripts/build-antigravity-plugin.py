@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # /// script
 # name: build-antigravity-plugin
-# purpose: harness-creator、単体スキル、または複数部品を持つハーネスを Antigravity 用にパッケージ化する。
+# purpose: harness-creator の初稿作成入口、またはプラグインにまとめたハーネスを Antigravity 用にパッケージ化する。
 # inputs:
-#   - argv: (--creator | --skill SKILL_DIR | --plugin SOURCE_DIR) --out PLUGIN_DIR
+#   - argv: (--creator | --plugin SOURCE_DIR) --out PLUGIN_DIR
 # outputs:
-#   - stdout: 配布先、名前、版、およびスキルの検証結果の JSON
+#   - stdout: 配布先、名前、版の JSON
 #   - stderr: 入力または出力に関するエラー
 # requires-python: ">=3.10"
 # dependencies: []
@@ -18,19 +18,19 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import runpy
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = Path(".antigravity-plugin/plugin.json")
 BUILDER = Path("skills/run-build-skill")
-ENTRY = Path("skills/capability-build")
 VALIDATOR = Path("scripts/validate-build-trace.py")
 NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
 SKILL_BYTES = 24_000
@@ -42,6 +42,7 @@ SHARED_RESOURCES = (
 NATIVE_COMPONENTS = ("skills", "agents", "rules", "hooks.json", "mcp_config.json")
 SCHEMA_URL = "https://antigravity.google/schemas/v1/plugin.json"
 DESCRIPTION_CHARS = 1024
+LOCAL_INTELLIGENCE_PROVIDER = "skill-governance-adapters"
 # 以下の値の集合は https://antigravity.google/docs/build-plugins と hooks / rules / mcp の各ページに合わせる。
 AGENT_MODELS = {"inherit", "flash_lite", "flash", "pro"}
 COMMAND_POLICIES = {"off", "auto", "eager", "sandbox"}
@@ -54,6 +55,12 @@ HOOK_ROOT_VARIABLE = re.compile(r"\$\{?(?:CLAUDE_PLUGIN_(?:ROOT|DATA)|PLUGIN_ROO
 SECRET_REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}\Z")
 SPDX_EXPRESSION = re.compile(r"[A-Za-z0-9.+-]+(?: (?:AND|OR|WITH) [A-Za-z0-9.+-]+)*\Z")
 FRONTMATTER = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
+# Claude の道具から Antigravity の道具への写し (antigravity-runtime.md の対応表と同じ)。
+AGENT_TOOLS = {"Read": "read_file", "Write": "write_file", "Edit": "edit_file", "MultiEdit": "edit_file", "Bash": "run_command"}
+WRITING_TOOLS = {"write_file", "edit_file", "run_command"}
+HOOK_BRIDGE = "antigravity-hook-bridge.py"
+AGENT_PARSER = "sync-codex-agents.py"
+CONTINUED_SKILL = "SKILL-continued.md"
 TOP_KEY = re.compile(r"([A-Za-z][\w-]*):(?:[ \t]+(.*))?\Z")
 
 
@@ -69,17 +76,19 @@ def read_manifest(path: Path) -> dict:
     return data
 
 
-def copy_asset(source: Path, target: Path, *, omit: tuple[str, ...] = ()) -> None:
+def copy_asset(
+    source: Path, target: Path, *, omit: tuple[str, ...] = (), keep: Callable[[Path], bool] | None = None,
+) -> None:
     if source.is_symlink():
         raise ValueError(f"シンボリックリンクを配布できません: {source}")
     if source.is_dir():
         target.mkdir(parents=True, exist_ok=True)
         for item in sorted(source.iterdir()):
-            if item.name in IGNORED or item.name in omit:
+            if item.name in IGNORED or item.name in omit or (keep is not None and not keep(item)):
                 continue
             if item.name.startswith("."):
                 raise ValueError(f"隠しファイルまたは隠しディレクトリを配布できません: {item}")
-            copy_asset(item, target / item.name)
+            copy_asset(item, target / item.name, keep=keep)
     elif source.is_file():
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
@@ -91,34 +100,28 @@ def exists(path: Path) -> bool:
     return path.exists() or path.is_symlink()
 
 
-def build_creator(stage: Path) -> dict:
-    source = read_manifest(ROOT / ".claude-plugin/plugin.json")
-    manifest = {
-        "$schema": SCHEMA_URL,
-        "name": source["name"],
-        "displayName": "Harness Creator",
-        "version": source["version"],
-        "description": "スキルや複数部品を持つハーネスを作り、導入用プラグインにまとめます。",
-        **portable_manifest_fields(source),
-    }
-    copy_asset(ROOT / "assets/antigravity/capability-build", stage / ENTRY)
-    copy_asset(Path(__file__), stage / "scripts" / Path(__file__).name)
-    copy_asset(ROOT / "scripts/sync-plugin-platforms.py", stage / "scripts/sync-plugin-platforms.py")
-    for resource in (
-        VALIDATOR,
-        Path("references/capability-manifest.schema.json"),
-        Path("templates/ref.md"),
-        Path("templates/run.md"),
-    ):
-        copy_asset(ROOT / BUILDER / resource, stage / ENTRY / "resources" / resource)
-    return manifest
+def distributed(source: Path) -> Callable[[Path], bool] | None:
+    """git が配布に数える path (版管理下と、未追跡だが ignore されていないもの) だけを通す判定。
+
+    sync-plugin-platforms.py の _distributed_paths と同じ数え方。vendor/node_modules や
+    手元の生成物 (.claude/handoff など) は .gitignore にあるので配らない。git の work tree で
+    なければ None を返し、呼び手はすべてを配布の候補にする。"""
+    try:
+        listed = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "."],
+            cwd=source, capture_output=True, text=True, check=False,
+        )
+    except OSError:
+        return None
+    if listed.returncode != 0:
+        return None
+    files = {source / relative for relative in listed.stdout.split("\0") if relative}
+    folders = {parent for path in files for parent in path.parents}
+    return lambda path: path in files or path in folders
 
 
 def load_validator() -> dict:
-    validator_root = ROOT / BUILDER
-    if not (validator_root / VALIDATOR).is_file():
-        validator_root = ROOT / ENTRY / "resources"
-    return runpy.run_path(str(validator_root / VALIDATOR))
+    return runpy.run_path(str(ROOT / BUILDER / VALIDATOR))
 
 
 def read_skill(skill_file: Path, validator: dict) -> dict:
@@ -316,26 +319,156 @@ def portable_manifest_fields(claude: dict) -> dict:
     return fields
 
 
-def build_skill(source: Path, stage: Path) -> tuple[dict, dict]:
-    if source.is_symlink() or not source.is_dir():
-        raise ValueError(f"実在するスキルのディレクトリを指定してください: {source}")
-    bundled = stage / "skills" / source.name
-    copy_asset(source, bundled)
-    skill_file = bundled / "SKILL.md"
-    validator = load_validator()
-    data = read_skill(skill_file, validator)
-    valid, kind, findings = validator["validate_manifest"](data, manifest_path=skill_file)
-    if not valid or kind != "skill":
-        raise ValueError("スキルの CapabilityManifest 検証に失敗しました: " + ", ".join(findings))
-    manifest = {"$schema": SCHEMA_URL, **{key: data[key] for key in ("name", "version", "description")}}
-    receipt = {
-        "validator": "validate-build-trace.py --manifest",
-        "valid": True,
-        "kind": kind,
-        "skill": skill_file.relative_to(stage).as_posix(),
-        "sha256": hashlib.sha256(skill_file.read_bytes()).hexdigest(),
-    }
-    return manifest, receipt
+def _yaml_string(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def split_oversized_skill(skill_file: Path) -> None:
+    """本文が SKILL_BYTES を超える SKILL.md は、## の節の切れ目で後半を同じ skill の
+    SKILL-continued.md へ移し、SKILL.md の末尾に移した節の一覧と「先に読む」指示を置く。
+
+    正本の SKILL.md は 1 つのまま変えない (Claude Code と Codex には上限が無い)。移した文書は
+    SKILL.md と同じディレクトリに置くので、本文の相対リンクはそのまま辿れる。"""
+    text = skill_file.read_text(encoding="utf-8")
+    frontmatter = FRONTMATTER.match(text)
+    if frontmatter is None or len(text[frontmatter.end():].encode("utf-8")) <= SKILL_BYTES:
+        return
+    head, body = text[:frontmatter.end()], text[frontmatter.end():]
+    continued = skill_file.with_name(CONTINUED_SKILL)
+    if exists(continued):
+        raise ValueError(f"{skill_file.parent.name}: {CONTINUED_SKILL} は組み立てが作るので、配布元に置かないでください。")
+    starts, fence, offset = [], "", 0
+    for line in body.splitlines(keepends=True):
+        stripped = line.lstrip()
+        if stripped.startswith(("```", "~~~")):
+            marker = stripped[:3]
+            fence = "" if fence == marker else (fence or marker)
+        elif not fence and line.startswith("## "):
+            starts.append(offset)
+        offset += len(line)
+    for cut in reversed(starts[1:] if starts and starts[0] == 0 else starts):
+        moved = [line[3:].strip() for line in body[cut:].splitlines() if line.startswith("## ")]
+        note = (
+            "\n## 続き\n\nこの skill の本文は Antigravity の上限 "
+            f"({SKILL_BYTES:,} バイト) を超えるため、配布物を組み立てるときに次の節を "
+            f"[{CONTINUED_SKILL}]({CONTINUED_SKILL}) へ移した。手順を始める前に、その文書を最後まで読む。\n\n"
+            + "".join(f"- {title}\n" for title in moved)
+        )
+        kept = body[:cut].rstrip("\n") + "\n" + note
+        if len(kept.encode("utf-8")) <= SKILL_BYTES:
+            skill_file.write_text(head + kept, encoding="utf-8")
+            continued.write_text(
+                f"# {skill_file.parent.name} (SKILL.md の続き)\n\n" + body[cut:], encoding="utf-8")
+            return
+    raise ValueError(f"{skill_file.parent.name}: ## の節で分けても SKILL.md の本文が {SKILL_BYTES} バイトに収まりません。")
+
+
+def project_agents(source: Path, native: Path, stage: Path) -> None:
+    """Claude の agents/*.md を Antigravity のカスタムエージェントへ写す。
+
+    model は Claude の名前を Antigravity に写せないので inherit にする。書く道具を持つ agent は
+    親のフック (ガード) を引き継ぎ、コマンドは sandbox で実行させる。Antigravity に無い道具の
+    代わりと、Claude 側の制約は本文の前に指示として書く (sync-codex-agents.py と同じ考え方)。
+    """
+    parse_agent = None
+    for original in sorted((source / "agents").glob("*.md")):
+        if original.name.lower() == "readme.md" or exists(native / "agents" / original.name):
+            continue
+        if parse_agent is None:
+            parse_agent = runpy.run_path(str(Path(__file__).with_name(AGENT_PARSER)))["parse_agent"]
+        if original.is_symlink():
+            raise ValueError(f"シンボリックリンクを配布できません: {original}")
+        try:
+            agent = parse_agent(original, source)
+        except Exception as error:  # noqa: BLE001 - 読めない定義は配布を止める理由として返す
+            raise ValueError(str(error)) from error
+        if agent.name != original.stem:
+            raise ValueError(f"{agent.source}: name をファイル名と揃えてください。")
+        base = {tool.split("(", 1)[0].strip() for tool in agent.tools}
+        tools = sorted({AGENT_TOOLS[name] for name in base if name in AGENT_TOOLS})
+        writes = bool(set(tools) & WRITING_TOOLS) or not agent.tools
+        lines = [
+            "---",
+            f"name: {agent.name}",
+            f"description: {_yaml_string(agent.description)}",
+            "model: inherit",
+            "mainAgent: false",
+            "subagent: true",
+            "inheritMcp: false",
+            f"inheritCustomizations: {'true' if writes else 'false'}",
+            f"commandExecutionPolicy: {'sandbox' if 'run_command' in tools or not agent.tools else 'off'}",
+        ]
+        if agent.tools:
+            lines.append(f"tools: {json.dumps(tools)}")
+        note = [
+            f"この定義は組み立て時に `{agent.source}` (Claude Code の subagent) から写した。"
+            "本文の `${CLAUDE_PLUGIN_ROOT}`・`${PLUGIN_ROOT}` は、このプラグインの配布先のルート (このファイルの 2 つ上) を指す。"
+            "親が渡した絶対パスと成果物契約を使い、結果は親に返す。別のエージェントは起動しない。",
+        ]
+        missing = sorted(base - set(AGENT_TOOLS))
+        if {"Glob", "Grep"} & set(missing):
+            note.append("Glob・Grep は無いので、run_command が使えればその中の検索で、使えなければ親が渡したファイル一覧で代え、足りなければ親に求める。")
+        if {"WebFetch", "WebSearch"} & set(missing):
+            note.append("WebFetch・WebSearch は無いので、同梱の取得 script を run_command で使うか、取得を親に頼む。")
+        if "AskUserQuestion" in missing:
+            note.append("利用者への質問は自分で聞かず、質問の文面を親に返して親から聞いてもらう。")
+        patterns = [tool[5:-1] for tool in agent.tools if tool.startswith("Bash(") and tool.endswith(")")]
+        if patterns and "Bash" not in agent.tools:
+            note.append(f"run_command は {' / '.join(patterns)} の形のコマンドだけに使う。")
+        if agent.tools and not writes:
+            note.append("この役は読むだけで、ファイルを作る・直す・消すことはしない。必要になったら親に返す。")
+        text = "\n".join(lines) + "\n---\n\n" + "\n".join(note) + "\n\n" + agent.body.strip("\n") + "\n"
+        target = stage / "agents" / original.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+
+def project_commands(source: Path, native: Path, stage: Path) -> None:
+    """commands/*.md ごとに、同梱した元の手順へ案内する入口スキルを作る。"""
+    for command in sorted((source / "commands").glob("*.md")):
+        if source.name == "harness-creator" and command.stem == "capability-build":
+            # 共有スキルを直接起動する製品には、Claude 用ラッパーの入口を増やさない。
+            continue
+        if command.name.lower() == "readme.md" or exists(native / "skills" / command.stem / "SKILL.md"):
+            continue
+        target = stage / "skills" / command.stem / "SKILL.md"
+        if exists(target.parent):
+            raise ValueError(
+                f"コマンド {command.stem} と同じ名前のスキルがあります。"
+                f".antigravity-plugin/skills/{command.stem}/SKILL.md で入口を書いてください。"
+            )
+        fields = frontmatter_keys(command)
+        description = fields.get("description", "").strip()
+        if not description:
+            raise ValueError(f"{command}: frontmatter に description が必要です。")
+        hint = fields.get("argument-hint", "").strip()
+        body = [
+            f"# /{command.stem}",
+            "",
+            f"利用者が `/{command.stem}` を呼んだときの入口。手順の正本は"
+            f" [元のコマンド定義](../../references/source-commands/{command.name}) で、その本文に従う。",
+            "",
+            "- 本文の `$ARGUMENTS` は、利用者が呼び出しに続けて書いた引数を指す。" + (f" 引数の形: `{hint}`" if hint else ""),
+            "- `${CLAUDE_PLUGIN_ROOT}`・`${PLUGIN_ROOT}` は、このプラグインの配布先のルート (このファイルの 3 つ上) を指す。",
+            "- 本文の `!` で始まる埋め込みコマンドは自動では動かないので、要るときは run_command で実行する。",
+            "- Skill・Task の呼び出しは、同梱のスキルを読む・invoke_subagent で同梱のエージェントを起動する、に読み替える。",
+        ]
+        target.parent.mkdir(parents=True)
+        target.write_text(
+            f"---\nname: {command.stem}\ndescription: {_yaml_string(description)}\n---\n\n" + "\n".join(body) + "\n",
+            encoding="utf-8",
+        )
+
+
+def bundle_hook_bridge(stage: Path) -> None:
+    """hooks.json が汎用の橋渡しを使うときだけ、配布物の scripts/ に同梱する。"""
+    hooks = stage / "hooks.json"
+    if not hooks.is_file() or f"./scripts/{HOOK_BRIDGE}" not in hooks.read_text(encoding="utf-8"):
+        return
+    target = stage / "scripts" / HOOK_BRIDGE
+    if exists(target):
+        raise ValueError(f"配布先が重複しています: scripts/{HOOK_BRIDGE}")
+    copy_asset(Path(__file__).with_name(HOOK_BRIDGE), target)
 
 
 def preserve_source_contracts(source: Path, native: Path, stage: Path) -> None:
@@ -387,18 +520,21 @@ def preserve_source_contracts(source: Path, native: Path, stage: Path) -> None:
                 combined = projected.read_text(encoding="utf-8").rstrip() + "\n\n" + text[header.end():].lstrip()
                 projected.write_text(combined, encoding="utf-8")
     if local_intelligence:
-        provider = source.parent / "skill-governance-adapters"
-        if provider.is_symlink():
-            raise ValueError(f"シンボリックリンクを依存プラグインに指定できません: {provider}")
+        # install 先では <root>/.. が兄弟 plugin に届かないため、同梱の解決器で探す。
+        # 解決器は manifest の name が一致した実 dir を返す (cache では dir 名が version になる)。
+        resolve = runpy.run_path(str(Path(__file__).with_name("extract-plugin-root.py")))["resolve"]
+        provider = resolve(LOCAL_INTELLIGENCE_PROVIDER, source)
+        if provider is None:
+            raise ValueError(f"依存プラグインが見つかりません: {LOCAL_INTELLIGENCE_PROVIDER}")
         identity = read_manifest(provider / ".claude-plugin/plugin.json")
-        if identity.get("name") != provider.name or not isinstance(identity.get("version"), str):
+        if identity.get("name") != LOCAL_INTELLIGENCE_PROVIDER or not isinstance(identity.get("version"), str):
             raise ValueError(f"依存プラグインの名前と版を確認できません: {provider}")
-        bundled = stage / "vendor" / provider.name
+        bundled = stage / "vendor" / LOCAL_INTELLIGENCE_PROVIDER
         if exists(bundled):
             raise ValueError(f"配布先が重複しています: {bundled}")
         for filename in ("build-external-intelligence.py", "build-external-intelligence-runtime.py"):
             copy_asset(provider / "scripts" / filename, bundled / "scripts" / filename)
-        write_json(bundled / "plugin.json", {"name": provider.name, "version": identity["version"]})
+        write_json(bundled / "plugin.json", {"name": LOCAL_INTELLIGENCE_PROVIDER, "version": identity["version"]})
 
 
 def build_plugin(source: Path, stage: Path, claude: dict) -> dict:
@@ -411,15 +547,9 @@ def build_plugin(source: Path, stage: Path, claude: dict) -> dict:
     native = source / ".antigravity-plugin"
     if native.is_symlink():
         raise ValueError(f"シンボリックリンクを配布元に指定できません: {native}")
+    # agent と command は Claude の定義から写す (project_agents・project_commands)。手で書いた
+    # .antigravity-plugin/ の定義があればそちらを使う。写せない hook と MCP は定義を求める。
     required = []
-    for command in sorted((source / "commands").glob("*.md")):
-        if command.name.lower() != "readme.md":
-            required.append(Path("skills") / command.stem / "SKILL.md")
-    for agent in sorted((source / "agents").glob("*.md")):
-        if agent.name.lower() != "readme.md":
-            required.append(Path("agents") / agent.name)
-    for agent in sorted((source / "agents").glob("*/agent.md")):
-        required.append(agent.relative_to(source))
     legacy_hooks = source / "hooks/hooks.json"
     hook_definition = claude.get("hooks")
     if hook_definition == "./hooks/hooks.json" or hook_definition is None:
@@ -433,9 +563,10 @@ def build_plugin(source: Path, stage: Path, claude: dict) -> dict:
     if missing:
         raise ValueError("実行形式が異なる部品の Antigravity 定義が必要です: " + ", ".join(missing))
 
+    keep = distributed(source)
     for name in (*SHARED_RESOURCES, "skills"):
-        if exists(source / name):
-            copy_asset(source / name, stage / name)
+        if exists(source / name) and (keep is None or keep(source / name)):
+            copy_asset(source / name, stage / name, keep=keep)
     # Antigravity はルートの workflows/ を読み込まず、厳格検証でも警告する。
     # 共有手順はスキルから参照できる資料として配布する。
     for original, destination in (
@@ -446,12 +577,15 @@ def build_plugin(source: Path, stage: Path, claude: dict) -> dict:
         if exists(source / original):
             if exists(stage / destination):
                 raise ValueError(f"{source / original} の配布先が重複しています: {destination}")
-            copy_asset(source / original, stage / destination)
+            copy_asset(source / original, stage / destination, keep=keep)
     if exists(source / "hooks"):
-        copy_asset(source / "hooks", stage / "hooks", omit=("hooks.json", "codex-hooks.json"))
+        copy_asset(source / "hooks", stage / "hooks", omit=("hooks.json", "codex-hooks.json"), keep=keep)
     for name in NATIVE_COMPONENTS:
         if exists(native / name):
-            copy_asset(native / name, stage / name)
+            copy_asset(native / name, stage / name, keep=keep)
+    project_agents(source, native, stage)
+    project_commands(source, native, stage)
+    bundle_hook_bridge(stage)
     preserve_source_contracts(source, native, stage)
     if (stage / "hooks.json").is_file():
         check_hooks(stage / "hooks.json", str(native / "hooks.json"))
@@ -462,6 +596,7 @@ def build_plugin(source: Path, stage: Path, claude: dict) -> dict:
     manifest = {"$schema": SCHEMA_URL, **manifest, **portable_manifest_fields(claude)}
     validator = load_validator()
     for skill_file in sorted((stage / "skills").glob("*/SKILL.md")):
+        split_oversized_skill(skill_file)
         read_skill(skill_file, validator)
     write_json(stage / MANIFEST, manifest)
     return manifest
@@ -470,8 +605,7 @@ def build_plugin(source: Path, stage: Path, claude: dict) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     targets = parser.add_mutually_exclusive_group(required=True)
-    targets.add_argument("--creator", action="store_true", help="harness-creator から初稿作成入口を出力する")
-    targets.add_argument("--skill", type=Path, help="SKILL.md を含む単体スキルを出力する")
+    targets.add_argument("--creator", action="store_true", help="共通の harness-creator を Antigravity 形式で出力する")
     targets.add_argument("--plugin", type=Path, help="共通資産から Antigravity 用のハーネスを出力する")
     parser.add_argument("--out", type=Path, required=True, help="新規の配布ディレクトリ")
     args = parser.parse_args()
@@ -479,26 +613,18 @@ def main() -> int:
     try:
         if out.exists() or out.is_symlink():
             raise ValueError(f"出力先はすでに存在します: {out}")
-        source_arg = args.skill or args.plugin
-        source = source_arg.absolute() if source_arg is not None else None
-        if source is not None and out.resolve().is_relative_to(source.resolve()):
-            raise ValueError("スキルの配下を配布先に指定できません。")
+        source = ROOT if args.creator else args.plugin.absolute()
+        if out.resolve().is_relative_to(source.resolve()):
+            raise ValueError("配布元のプラグインの配下を配布先に指定できません。")
         if args.creator and (ROOT / MANIFEST).is_file():
             raise ValueError("--creator は harness-creator のソースから実行してください。")
         out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".antigravity-", dir=out.parent) as temporary:
             stage = Path(temporary) / "plugin"
             stage.mkdir()
-            if args.creator:
-                manifest = build_creator(stage)
-                receipt = None
-            elif args.plugin:
-                if source.is_symlink():
-                    raise ValueError(f"シンボリックリンクを配布元に指定できません: {source}")
-                manifest = build_plugin(source, stage, read_manifest(source / ".claude-plugin/plugin.json"))
-                receipt = None
-            else:
-                manifest, receipt = build_skill(source, stage)
+            if source.is_symlink():
+                raise ValueError(f"シンボリックリンクを配布元に指定できません: {source}")
+            manifest = build_plugin(source, stage, read_manifest(source / ".claude-plugin/plugin.json"))
             write_json(stage / MANIFEST, manifest)
             lock = out.with_name(f".{out.name}.antigravity-lock")
             lock.touch(exist_ok=False)
@@ -508,10 +634,7 @@ def main() -> int:
                 stage.rename(out)
             finally:
                 lock.unlink()
-        result = {**manifest, "path": str(out)}
-        if receipt is not None:
-            result["capability_validation"] = receipt
-        print(json.dumps(result, ensure_ascii=False))
+        print(json.dumps({**manifest, "path": str(out)}, ensure_ascii=False))
     except (KeyError, OSError, ValueError) as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 1

@@ -241,4 +241,4 @@ Do not:
 - use it as a security decision by itself
 ```
 
-> **OSプリアンブル自動挿入**: 量産フローでは `skill-brief-schema.json` の `cross_platform: true` かつ `os_preamble_required: true` を制御信号とし、`scripts/render-frontmatter.py` が ``!`uname -s 2>/dev/null || ver` `` を本文先頭付近へ挿入する。正本契約と lint 条件は [14 章 §量産フローへの自動組込](./14-dynamic-context-injection.md#量産フローへの自動組込) に集約する。
+> **OSプリアンブル自動挿入**: 量産フローでは `skill-brief-schema.json` の `cross_platform: true` かつ `os_preamble_required: true` を制御信号とし、`plugins/harness-creator/skills/run-build-skill/scripts/render-frontmatter.py` が ``!`uname -s 2>/dev/null || ver` `` を本文先頭付近へ挿入する。正本契約と lint 条件は [14 章 §量産フローへの自動組込](./14-dynamic-context-injection.md#量産フローへの自動組込) に集約する。

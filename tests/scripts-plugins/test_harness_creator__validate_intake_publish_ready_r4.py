@@ -1,5 +1,5 @@
 """Genuine functional tests (scripts4) for
-plugins/harness-creator/skills/run-skill-create/scripts/validate-intake-publish-ready.py.
+plugins/harness-creator/skills/run-build-skill/scripts/validate-intake-publish-ready.py.
 
 このスクリプトは run-skill-create の Gate 1。skill-intake が Notion publish 済みである
 ことを **ローカルの証拠ファイル** (notion-publish-result.json / notion-log.json /
@@ -19,7 +19,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = (
-    REPO / "plugins" / "harness-creator" / "skills" / "run-skill-create"
+    REPO / "plugins" / "harness-creator" / "skills" / "run-build-skill"
     / "scripts" / "validate-intake-publish-ready.py"
 )
 

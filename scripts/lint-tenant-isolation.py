@@ -11,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCAN_ROOTS = ("plugins", "scripts", "installers", ".claude-plugin")
 SKIP_PARTS = {"__pycache__", ".pytest_cache", ".git"}
+# installers/doc/ は repo の設計の記録 (元は repo 直下の doc/ で、走査の外だった)。配布物ではないので見ない。
+SKIP_PREFIXES = ("installers/doc/",)
 TEXT_SUFFIXES = {
     ".json", ".jsonc", ".md", ".py", ".sh", ".ps1", ".yaml", ".yml",
     ".toml", ".txt", ".html", ".js", ".ts", ".tsx", ".xml", ".ini", "",
@@ -64,6 +66,8 @@ def main() -> int:
             if path.suffix.lower() not in TEXT_SUFFIXES:
                 continue
             rel = path.relative_to(ROOT).as_posix()
+            if rel.startswith(SKIP_PREFIXES):
+                continue
             if rel in {
                 "scripts/lint-tenant-isolation.py",
                 "scripts/tenant-isolation-allowlist.json",

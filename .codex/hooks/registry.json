@@ -129,24 +129,6 @@
       ]
     },
     {
-      "id": "guide-doc-generator:PostToolUse:0:0",
-      "plugin": "guide-doc-generator",
-      "event": "PostToolUse",
-      "tool_scoped": true,
-      "matcher": {
-        "claude": "Write|Edit",
-        "codex": "apply_patch|Write|Edit"
-      },
-      "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/guard-handout-external-ref.py\"",
-      "timeout": 10,
-      "async": false,
-      "products": [
-        "claude",
-        "codex"
-      ]
-    },
-    {
       "id": "harness-creator:PostToolUse:0:0",
       "plugin": "harness-creator",
       "event": "PostToolUse",
@@ -254,35 +236,17 @@
       ]
     },
     {
-      "id": "plugin-dev-planner:PostToolUse:0:0",
-      "plugin": "plugin-dev-planner",
-      "event": "PostToolUse",
-      "tool_scoped": true,
-      "matcher": {
-        "claude": "Edit|Write",
-        "codex": "apply_patch|Edit|Write"
-      },
-      "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-validate-plugin-plan.py\"",
-      "timeout": 10000,
-      "async": false,
-      "products": [
-        "claude",
-        "codex"
-      ]
-    },
-    {
       "id": "plugin-dev-planner:PreToolUse:0:0",
       "plugin": "plugin-dev-planner",
       "event": "PreToolUse",
       "tool_scoped": true,
       "matcher": {
-        "claude": "Bash|Task",
-        "codex": "Bash"
+        "claude": "Bash|Task|Agent",
+        "codex": "Bash|Agent"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/enforce-provenance-chain.py\"",
-      "timeout": 10000,
+      "timeout": 10,
       "async": false,
       "products": [
         "claude",
@@ -299,7 +263,7 @@
         "codex": "Bash"
       },
       "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/build-external-mutation-guard.py\" pretool",
+      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/build-external-mutation-guard.py\" pretool",
       "timeout": 8,
       "async": false,
       "products": [
@@ -335,7 +299,7 @@
         "codex": ".*"
       },
       "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/build-external-mutation-guard.py\" hook-confirm",
+      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/build-external-mutation-guard.py\" hook-confirm",
       "timeout": 8,
       "async": false,
       "products": [
@@ -344,42 +308,7 @@
       ]
     },
     {
-      "id": "skill-intake:PostToolUse:0:0",
-      "plugin": "skill-intake",
-      "event": "PostToolUse",
-      "tool_scoped": true,
-      "matcher": {
-        "claude": "Skill",
-        "codex": ""
-      },
-      "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-guard-skillgen.py\"",
-      "timeout": null,
-      "async": false,
-      "products": [
-        "claude"
-      ]
-    },
-    {
       "id": "skill-intake:PreToolUse:0:0",
-      "plugin": "skill-intake",
-      "event": "PreToolUse",
-      "tool_scoped": true,
-      "matcher": {
-        "claude": "Bash",
-        "codex": "Bash"
-      },
-      "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-guard-skillgen.py\"",
-      "timeout": null,
-      "async": false,
-      "products": [
-        "claude",
-        "codex"
-      ]
-    },
-    {
-      "id": "skill-intake:PreToolUse:0:1",
       "plugin": "skill-intake",
       "event": "PreToolUse",
       "tool_scoped": true,
@@ -397,7 +326,7 @@
       ]
     },
     {
-      "id": "skill-intake:PreToolUse:0:2",
+      "id": "skill-intake:PreToolUse:0:1",
       "plugin": "skill-intake",
       "event": "PreToolUse",
       "tool_scoped": true,
@@ -407,98 +336,6 @@
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/pre-publish-schema-validate.py\"",
-      "timeout": null,
-      "async": false,
-      "products": [
-        "claude",
-        "codex"
-      ]
-    },
-    {
-      "id": "skill-intake:PreToolUse:1:0",
-      "plugin": "skill-intake",
-      "event": "PreToolUse",
-      "tool_scoped": true,
-      "matcher": {
-        "claude": "Skill|Task",
-        "codex": ""
-      },
-      "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-guard-skillgen.py\"",
-      "timeout": null,
-      "async": false,
-      "products": [
-        "claude"
-      ]
-    },
-    {
-      "id": "skill-intake:PreToolUse:1:0:codex-skill-invocation",
-      "plugin": "skill-intake",
-      "event": "UserPromptSubmit",
-      "tool_scoped": false,
-      "matcher": {
-        "claude": "",
-        "codex": ".*"
-      },
-      "scope": {
-        "skills": [
-          "*"
-        ]
-      },
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-guard-skillgen.py\"",
-      "timeout": null,
-      "async": false,
-      "products": [
-        "codex"
-      ],
-      "derived_from": "skill-intake:PreToolUse:1:0"
-    },
-    {
-      "id": "skill-intake:SessionEnd:0:0",
-      "plugin": "skill-intake",
-      "event": "SessionEnd",
-      "tool_scoped": false,
-      "matcher": {
-        "claude": ".*",
-        "codex": ""
-      },
-      "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-guard-skillgen.py\"",
-      "timeout": null,
-      "async": false,
-      "products": [
-        "claude"
-      ]
-    },
-    {
-      "id": "skill-intake:SessionEnd:0:0:codex-timeout",
-      "plugin": "skill-intake",
-      "event": "SessionEnd",
-      "tool_scoped": false,
-      "matcher": {
-        "claude": "",
-        "codex": ".*"
-      },
-      "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-guard-skillgen.py\"",
-      "timeout": 3,
-      "async": false,
-      "products": [
-        "codex"
-      ],
-      "derived_from": "skill-intake:SessionEnd:0:0"
-    },
-    {
-      "id": "skill-intake:Stop:0:0",
-      "plugin": "skill-intake",
-      "event": "Stop",
-      "tool_scoped": false,
-      "matcher": {
-        "claude": ".*",
-        "codex": ".*"
-      },
-      "scope": {},
-      "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-guard-skillgen.py\"",
       "timeout": null,
       "async": false,
       "products": [
@@ -517,7 +354,7 @@
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/hook-postgen-eval.py\"",
-      "timeout": 45,
+      "timeout": 10,
       "async": false,
       "products": [
         "claude",
@@ -535,7 +372,7 @@
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/guard-spec-drift-close.py\"",
-      "timeout": 10000,
+      "timeout": 10,
       "async": false,
       "products": [
         "claude",
@@ -548,12 +385,12 @@
       "event": "PreToolUse",
       "tool_scoped": true,
       "matcher": {
-        "claude": "Bash|Task",
-        "codex": "Bash"
+        "claude": "Bash|Task|Agent",
+        "codex": "Bash|Agent"
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/guard-implementation-readiness.py\"",
-      "timeout": 10000,
+      "timeout": 10,
       "async": false,
       "products": [
         "claude",
@@ -625,7 +462,7 @@
       },
       "scope": {},
       "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/ubm-write-path-guard.py\"",
-      "timeout": 10000,
+      "timeout": 10,
       "async": false,
       "products": [
         "claude",
@@ -661,14 +498,6 @@
         "Task"
       ],
       "projected": true
-    },
-    {
-      "id": "skill-intake:PostToolUse:0:0",
-      "reason": "no-codex-tool-equivalent",
-      "tools": [
-        "Skill"
-      ],
-      "projected": false
     },
     {
       "id": "system-dev-planner:PreToolUse:0:0",

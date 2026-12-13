@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "spec-drift-guardian",
+  "skill": "run-spec-drift-triage",
+  "from_sha": "1df0308042b2aaefd138165abde2bcee5d6386f154915c2df99f0b696a994b8f",
+  "to_sha": "221b4220d08157a571f3c2541d608d31f91c15f2ed2c2d82b25ee9ffa8f5245f",
+  "sections": [
+    "run-spec-drift-triage > Runtime root contract"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T01:36:51Z"
+}

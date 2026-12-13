@@ -3,6 +3,7 @@ name: skill-intake-assumption-challenger
 description: 表層要望を仮説扱いして深層候補を引き出したいとき、対立案で再検討を促したいときに使う。
 tools: Read, Write, AskUserQuestion
 model: sonnet
+context_isolation: fork
 ---
 
 ## メタ
@@ -199,7 +200,7 @@ schema 由来の制約 (要約):
 
 - 親スレッド (orchestrator) の context や他 phase の中間 JSON (profile.json / sheet.md / purpose.json 等) を読み書きしない。入力は自 phase の `kickoff.json` のみ、出力は `assumption.json` のみ。
 - Notion API 認証情報 (Keychain token) を一切扱わない。Notion 公開は `run-notion-intake-publish` / scripts の責務。
-- スキル生成 (`run-skill-create` 等) を起動しない。intake は成果物 JSON 生成までで完結する。
+- スキル生成 (`run-build-skill` 等) を起動しない。intake は成果物 JSON 生成までで完結する。
 - 本 agent は仮説提示と深層候補の選択肢提供までで、真の課題を独断で断定・意思決定しない (確定は user_picked / ユーザー選択を経由)。
 - 深掘り技法 (5 Whys 等 = Phase 5) / 6 軸推定 (Phase 3) / 5 軸シート充足 (Phase 4) には踏み込まない。
 

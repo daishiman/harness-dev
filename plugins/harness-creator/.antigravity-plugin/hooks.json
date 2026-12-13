@@ -3,7 +3,7 @@
     "PreToolUse": [
       {
         "matcher": "run_command",
-        "hooks": [{"command": "python3 -B ./scripts/antigravity-hooks.py git", "timeout": 6}]
+        "hooks": [{"command": "python3 -B ./scripts/manage-antigravity-hooks.py git", "timeout": 6}]
       }
     ]
   },
@@ -11,16 +11,16 @@
     "PostToolUse": [
       {
         "matcher": "run_command|read_file|write_file|edit_file",
-        "hooks": [{"command": "python3 -B ./scripts/antigravity-hooks.py observe", "timeout": 15}]
+        "hooks": [{"command": "python3 -B ./scripts/manage-antigravity-hooks.py observe", "timeout": 15}]
       }
     ],
     "PreInvocation": [
-      {"command": "python3 -B ./scripts/antigravity-hooks.py notices", "timeout": 5}
+      {"command": "python3 -B ./scripts/manage-antigravity-hooks.py notices", "timeout": 5}
     ]
   },
   "aggregate-evals": {
     "Stop": [
-      {"command": "python3 -B ./scripts/antigravity-hooks.py aggregate", "timeout": 6}
+      {"command": "python3 -B ./scripts/manage-antigravity-hooks.py aggregate", "timeout": 6}
     ]
   }
 }

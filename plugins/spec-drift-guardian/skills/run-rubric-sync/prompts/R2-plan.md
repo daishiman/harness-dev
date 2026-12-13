@@ -19,13 +19,13 @@
 
 ### 1.1 不変ルール
 - **propose mode は read-only**: 実ファイル (rubric/schema/template) を一切 Edit しない。生成するのは `sync-proposal.json` (status=proposed) のみ。
-- 出力先は `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-proposal.json`、`schemas/sync-proposal.schema.json` 準拠。
+- 出力先は `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json`、`schemas/sync-proposal.schema.json` 準拠。
 - `target_path` は `references/apply-gate-policy.md` §1 の allowlist glob 内**のみ**。外は提案に含めない。
 - 決定論部分 (target×axis 裏取り・pre-image hash・proposal_sha256) は Bash/script、意味判断 (最小差分の文面) のみ LLM。
 
 ### 1.2 倫理ガード
 - Edit 差分は**最小**に留める (影響軸に無関係な整形・並べ替えを混ぜない=過剰変更を C04 に FAIL されないため)。
-- 対象ファイル現状を必ず Read してから before/pre-image を確定する (記憶で hash を捏造しない)。
+- 対象ファイル現状を Read してから before/pre-image を確定する (pre-image hash は実ファイルから取り、記憶で組み立てない)。
 
 ## Layer 2: ドメイン層 (本質ロジック)
 
@@ -132,4 +132,4 @@
 ## 出力指示
 
 LLM は R1 の解決済み候補ごとに、対象ファイル現状を Read し、`map-field-impact.py` で target×axis を独立再確認し、当該 axis の before→after を反映する**最小** `proposed_diff` を組み立て、`pre_image_sha256` (apply-gate-policy §3) を算出し、各候補を `post_image_sha256=null`・`validator_results=[]` の `proposals[]` 要素として作る。container は `status="proposed"`・`approval.granted=false` とし、`proposal_sha256` (apply-gate-policy §4・全 proposals[]) を算出する。
-allowlist 外・軸再確認不可の候補は proposals に含めず理由を提示する。結果を `schemas/sync-proposal.schema.json` 準拠のコンテナ (proposals[] minItems 1) として `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-proposal.json` へ emit する。実ファイルは一切 Edit しない。余計な前置き・思考過程出力は禁止。
+allowlist 外・軸再確認不可の候補は proposals に含めず理由を提示する。結果を `schemas/sync-proposal.schema.json` 準拠のコンテナ (proposals[] minItems 1) として `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json` へ emit する。実ファイルは一切 Edit しない。余計な前置き・思考過程出力は禁止。

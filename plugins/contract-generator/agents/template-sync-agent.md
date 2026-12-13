@@ -4,7 +4,7 @@ description: 契約書のひな形(.docx)が変わったとき、差分を診断
 kind: agent
 tools: Read, Edit, Bash
 model: sonnet
-isolation: fork
+context_isolation: fork
 phase: template-sync
 version: 0.2.0
 owner: harness maintainers

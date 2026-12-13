@@ -19,7 +19,7 @@
 
 ### 1.1 不変ルール
 - **read-only**: 本責務は一切ファイルを書き換えない (Edit/Write を実行しない)。参照先の解決までが担当。
-- artifact 起点は `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/`、plugin 資産は `$CLAUDE_PLUGIN_ROOT/` 起点 (repo-root 直書き禁止)。
+- artifact 起点は `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/`、plugin 資産は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/` 起点で、root の決め方は SKILL.md「Runtime root contract」に従う (repo-root 直書き禁止)。
 - 入力の完全性を証明できないとき (triage-report が `complete≠true`) は proposal を作らず fail-closed。
 - output_language=ja、パラメーター名/JSON キー/CLI 引数は英語のまま。
 
@@ -45,8 +45,8 @@
 |---|---|---|---|
 | issue | integer | yes | 対象 GitHub issue 番号 |
 | mode | string | no | propose(既定) / apply |
-| triage-report | path | yes | `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json` |
-| triage-verdict | path | yes | `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-verdict.json` |
+| triage-report | path | yes | `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json` |
+| triage-verdict | path | yes | `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json` |
 | allowlist policy | path | yes | `references/apply-gate-policy.md` §1 |
 
 ### 2.4 出力契約
@@ -58,8 +58,8 @@
 ### 3.1 参照リソース
 | id | path | when_to_read |
 |---|---|---|
-| triage-report | `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json` | 影響抽出時 |
-| triage-verdict | `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-verdict.json` | agree/findings 確認時 |
+| triage-report | `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json` | 影響抽出時 |
+| triage-verdict | `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json` | agree/findings 確認時 |
 | allowlist policy | `references/apply-gate-policy.md` | allowlist 分類時 |
 | field-impact-map | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/references/field-impact-map/field-impact-map.json` | target×axis 裏取り (R2 と共有) |
 | target files | 各 impact の `artifact_path` | 実在確認 (Glob/Read) |
@@ -127,5 +127,5 @@
 
 ## 出力指示
 
-LLM は `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json` と `triage-verdict.json` を読み、影響あり (`impacted=true`) かつ `artifact_kind ∈ {rubric, schema, template}` の impact を抽出し、`references/apply-gate-policy.md` §1 の allowlist glob で内/外に分類し、内側候補の `artifact_path` 実在を確認し、mode を確定して R2 へ渡す解決済み入力集合を提示する。
+LLM は `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json` と `triage-verdict.json` を読み、影響あり (`impacted=true`) かつ `artifact_kind ∈ {rubric, schema, template}` の impact を抽出し、`references/apply-gate-policy.md` §1 の allowlist glob で内/外に分類し、内側候補の `artifact_path` 実在を確認し、mode を確定して R2 へ渡す解決済み入力集合を提示する。
 `complete≠true` / triage-verdict 不一致 / agree=false かつ未解消 findings のときは proposal を作らず理由を提示して停止する。実ファイルは一切書き換えない。余計な前置き・思考過程出力は禁止。

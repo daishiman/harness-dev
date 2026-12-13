@@ -27,12 +27,11 @@ from jsonschema import Draft7Validator
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = REPO_ROOT / "plugins" / "harness-creator"
-SCRIPT = PLUGIN / "skills" / "run-elegant-review" / "scripts" / "sync-content-review-sha.py"
+SCRIPT = PLUGIN / "skills" / "run-build-skill" / "scripts" / "sync-content-review-sha.py"
 SCHEMA = PLUGIN / "skills" / "run-build-skill" / "schemas" / "content-review-verdict.schema.json"
 LINT = REPO_ROOT / "scripts" / "lint-content-review.py"
 ENTRYPOINT_LINT = REPO_ROOT / "scripts" / "lint-entrypoint-artifact-first.py"
 SSOT = REPO_ROOT / "scripts" / "feedback_contract_ssot.py"
-AGENT = PLUGIN / "agents" / "elegant-improvement-executor.md"
 PROTOCOL = PLUGIN / "skills" / "run-build-skill" / "references" / "content-review-protocol.md"
 
 PLUGIN_NAME, SKILL_NAME = "p1", "run-x"
@@ -92,8 +91,12 @@ def _make_repo(root: Path, before: str, after: str) -> dict:
         "rubric": review_dir / "rubric-verdict.json",
     }
     sha_before = _sha(before)
+    # verdict は skill ディレクトリの digest を持つ (無いものは結び直せない)
+    digest = _load_module(SSOT, "feedback_contract_ssot_for_sync_fixture").content_review_dir_digest(md.parent)
     for kind, negative in (("elegance", ["[low] 指摘 A", "[low] 指摘 B"]), ("rubric", ["[low] 指摘 A'"])):
-        text = json.dumps(_verdict(kind, sha_before, negative), ensure_ascii=False, indent=2) + "\n"
+        data = _verdict(kind, sha_before, negative)
+        data["target"]["skill_dir_digest"] = digest
+        text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
         paths[kind].write_text(text, encoding="utf-8")
     # 編集前に写しを取る (executor の手順と同じ)
     copy = root / "before.md"
@@ -359,6 +362,12 @@ def test_reference_change_after_review_is_rejected_when_the_digest_is_recorded(r
     (skill_dir / "references" / "guide.md").write_text("レビューした版\n", encoding="utf-8")
     assert _run(repo).returncode == 0
     _assert_lint_passes(repo, monkeypatch)
+
+
+def test_verdict_without_a_digest_is_not_rebound(repo):
+    # digest の無い verdict を結び直すと、lint が digest の欠落で落とす記録ができるだけ。先に断る
+    _edit_verdicts(repo, lambda kind, data: data["target"].pop("skill_dir_digest"))
+    _expect_reject(repo, "skill_dir_digest がありません")
 
 
 def test_broken_chain_is_rejected(repo):
@@ -1030,14 +1039,13 @@ def test_non_utf8_reviewed_copy_is_an_input_error(repo, replay):
 
 # ---------- 配線 ----------
 
-def test_executor_and_protocol_point_to_the_script():
-    agent = AGENT.read_text(encoding="utf-8")
+def test_protocol_points_to_the_script_and_protects_review_evidence():
     protocol = PROTOCOL.read_text(encoding="utf-8")
-    for text in (agent, protocol):
-        assert "sync-content-review-sha.py" in text
-        assert "--finding-ids" in text
-        assert "--from-file" in text
-        assert "finding_locations" in text
-    assert "要再レビュー" in agent
+    assert "sync-content-review-sha.py" in protocol
+    assert "--finding-ids" in protocol
+    assert "--from-file" in protocol
+    assert "finding_locations" in protocol
+    assert "要再レビュー" in protocol
+    assert "verdict JSON を手で書き換えず" in protocol
     assert "--replay" in protocol
     assert "--print-target" in protocol

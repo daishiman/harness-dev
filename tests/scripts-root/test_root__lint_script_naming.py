@@ -100,7 +100,7 @@ def test_classify_violation_disallowed_verb():
 
 
 # ── 動詞リスト: 28章 §4.1 が正本。写しと寄せた別名を固定する ─────────────────
-DOC_28 = ROOT / "doc" / "ClaudeCodeスキルの設計書" / "28-script-execution-model.md"
+DOC_28 = ROOT / "installers" / "doc" / "ClaudeCodeスキルの設計書" / "28-script-execution-model.md"
 CONVENTIONS = ROOT / "installers" / "harness-creator-kit" / "CONVENTIONS.md"
 STATE_VERBS = {"sync", "install", "record", "manage", "migrate"}  # 28章 §4.1.1
 

@@ -36,7 +36,7 @@
 ## Layer 3: インフラ層
 
 - 使用資産: `guard-requirements-handoff.py --repo-root <root> --node <id> [--node <id>]... --expect-graph-digest <binding の graph.digest>`、WriteとSkill capability-buildへのhandoff。
-- Write と Skill は、`validate-readiness-binding.py` と `guard-requirements-handoff.py` がともに exit 0 (guard の `handoff_count` が scope 全件) で、binding の `graph.digest` と guard の `graph.digest` が一致するときだけ使う。guard が exit 1 (`status: withheld`) なら何も書かず、`missing_sections` と `remediation` をそのまま返して止まる。guard が exit 2 (`status: snapshot_mismatch`。binding の後に graph が変わった) なら何も書かず、binding からやり直す。report の無い exit 2 (usage・C24・IO の例外) も何も書かず、stderr の例外の内容を止まった理由として返して止まる。closure の一部だけを handoff しない。
+- Write と Skill は、`validate-readiness-binding.py` と `guard-requirements-handoff.py` がともに exit 0 (guard の `handoff_count` が scope 全件) で、binding の `graph.digest` と guard の `graph.digest` が一致するときだけ使う。Write の直前には guard を同じ引数で取り直す (SKILL.md の手順 5)。post-choice の run では、Skill capability-build は SKILL.md のゴールシーク配線の独立 verifier が PASS を返した後に起こす。guard が exit 1 (`status: withheld`) なら何も書かず、`missing_sections` と `remediation` をそのまま返して止まる。guard が exit 2 (`status: snapshot_mismatch`。binding の後に graph が変わった) なら何も書かず、binding からやり直す。report の無い exit 2 (usage・C24・IO の例外) も何も書かず、stderr の例外の内容を止まった理由として返して止まる。closure の一部だけを handoff しない。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層

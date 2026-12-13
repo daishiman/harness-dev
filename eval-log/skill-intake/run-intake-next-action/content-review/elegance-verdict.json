@@ -1,54 +1,57 @@
 {
-  "target": {
-    "plugin": "skill-intake",
-    "skill": "run-intake-next-action",
-    "skill_md_sha256": "498953729d301c90226ce12facb654dbe8c0392ee6884460a03d4e70957a2acf",
-    "reviewed_skill_md_sha256": "c42dde530f7871b585f941d26c688e397dce66a3c02f1d3dc8eb4941c84a2228"
+ "target": {
+  "plugin": "skill-intake",
+  "skill": "run-intake-next-action",
+  "skill_md_sha256": "64bdb8f4d49344900839a9a31bc24fe7722ec52fc23fd225907b014e9a1018d2",
+  "reviewed_skill_md_sha256": "64bdb8f4d49344900839a9a31bc24fe7722ec52fc23fd225907b014e9a1018d2",
+  "skill_dir_digest": "c1943390072f59b2afbc1473495ed90617f9eea4c84377fcf06bcb3b8395a017"
+ },
+ "review_kind": "elegance",
+ "verdict": "FAIL",
+ "findings_summary": {
+  "contradiction": 1,
+  "omission": 1,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:43:28Z",
+ "iterations": 2,
+ "human_review_required": true,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "decide-mode.py の後に LLM がする後処理 (分割案の列挙・D→E の格下げ・追認) を Key Rule 3 と「スクリプトの呼び出し」の文で明示し、その最終形を validate-next-action.py (schema・mode-catalog.md の右列との照合・mode=D の空の分割案) で検査する分担にした。script が決める部分と LLM が足す部分の境目がはっきりした。",
+   "Key Rule 7 が、--allow-skip には環境変数 INTAKE_ALLOW_SKIP_PUBLISH_GATE=1 が要ることを書いた。Notion 公開を前提として確かめる仕組みを弱めずに、CI がなぜ止まるのかを説明している。",
+   "decide-mode.py が未知の kickoff.pattern を exit 3 で止め、validator が HANDOFF_PHASE と mode-catalog.md の右列の一致を照合するので、phase の文言が drift しても検査で見つかる。"
+  ],
+  "negative_feedback": [
+   "[medium / contradiction] validate-next-action.py の exit 1 の扱いが 2 通りに読める。「スクリプトの呼び出し」の表 (119 行)、prompts/R1-main.md 4.1、出力指示は「stderr の FAIL: を直して再検査する」と書き、R1 4.4 の上限 3 周も「最終形の検査の往復」を数える。一方、今回 workflow-manifest.json の P4-emit の fatal_exit_codes を [2,3] から [1,2] に変えたので、「ゴールシークループ」(145 行) の「各局面の fatal_exit_codes が出たら止め、未充足項目を stderr に並べて呼び出し元へ返す」に従うと、validator が最初に FAIL を返した時点で直さずに返すことになる。mode=D の分割案の漏れや phase の写し違いのように、その場で直せる違反でも止まる。直し方の案: P4-emit の fatal_exit_codes を [2] にして、exit 1 を「直して再検査する」合図にする。ループの文には「validate-next-action.py の exit 1 は直して再検査し、3 周で通らなければ未充足項目を添えて返す」と書く。",
+   "[low / omission] Key Rule 2 の追認は AskUserQuestion で 1 問出すと書く。しかし AskUserQuestion という名前の tool が無い製品 (Codex・Antigravity・Grok) での聞き方と、人が答えられない無人実行で追認が取れないときの扱い (mode を変えずに confirmed_with_user=false のまま返すのか) が書かれていない。直し方の案: Key Rule 2 に「AskUserQuestion の無い製品では、同じ問いを本文で 1 問出して回答を待つ。無人実行では追認せず、mode は decide-mode.py の値のまま残し、未確認であることを完了レポートに書く」を足す。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "human_review"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "スクリプトの呼び出し",
+    "ゴールシークループ"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-08-24T00:00:00Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "summaryからA/B/C/D/E/Pを決定論判定して推奨を返し生成skillを起動しない軽量責務にinline/inlineが適合する。P11 delegate refとoutput schemaは実在する。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
-  },
-  "notes": "現行全文、diff、manifest/prompt/schema、composition P11 edge、criteriaをfresh review。runtime-profile/frontmatter/tree lintはexit 0。legacy wiring warning 3件は非ブロッキング。 high/medium findingは0。incremental focused reviewであり、exhaustive 30思考法は実施していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "c42dde530f7871b585f941d26c688e397dce66a3c02f1d3dc8eb4941c84a2228",
-      "to_sha": "db50412ae6999c25c603ae388f400c8225f4d19568bb25888c2eae98f6d912a6",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:49Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "db50412ae6999c25c603ae388f400c8225f4d19568bb25888c2eae98f6d912a6",
-      "to_sha": "498953729d301c90226ce12facb654dbe8c0392ee6884460a03d4e70957a2acf",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:57Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:2": {
+   "sections": [
+    "Key Rules"
+   ]
+  }
+ },
+ "notes": "読んだもの: SKILL.md 全文 (163 行、sha 64bdb8f4…)、fx-pack の prev-elegance・prev-rubric・skill.diff・refs.diff・skill-intake.plugin.diff、fix-before の写し、prompts/R1-main.md、workflow-manifest.json、schemas/output.schema.json、references/mode-catalog.md・pattern-recognition-rules-pointer.md・resource-map.yaml、scripts/decide-mode.py・validate-next-action.py、run-skill-intake/schemas/phase5-purpose.schema.json (true_purpose.verb_object の形)、直し役の報告 fx-intake.md。 実在確認: 「スクリプトの呼び出し」の 2 script、manifest の resource (script-decide-mode・script-validate-next-action を含む)、IN2 が挙げる tests/scripts-plugins/test_skill_intake__decide_mode.py と plugins/skill-intake/tests/test_next_action_validator.py はすべて実在する。2 つの test は合わせて 61 passed。SKILL.md と R1 に next-action-advisor の記述は残っていない。 1 回目の指摘の判定: 1 (validate-next-action の実体が無い) は直った。validate-next-action.py が実在し、P4-emit の exitHook と resource が一致した。2 (起動の形と Runtime root contract が無い) は直った。3 (INTAKE_ALLOW_SKIP_PUBLISH_GATE の欠け) は直った (Key Rule 7・R1 4.1・IN2)。4 (@next-action-advisor) は直った。5 (split_candidates と格下げの担い手) は直った (Key Rule 3・R1 2.2・validator の mode=D 検査)。 「Key Rule 6 の warning 降格は未実装」の件: 今の SKILL.md の Key Rule 6 は「推奨を出して止まる」で、warning への降格を約束する文は SKILL.md・prompts/R1-main.md・references のどこにも無いことを grep で確かめた。よって SKILL.md の約束と実装の食い違いとしては指摘しない。 4 条件: C1 矛盾なし は validator の exit 1 の扱い (medium) で欠ける。C2 漏れなし は AskUserQuestion の無い製品と無人実行の扱い (low) を除き満たす。C3 整合性・C4 依存関係整合 は満たす。 4 製品: Claude Code は通る。ほかの製品は追認を会話で聞けば進む (low)。 BD-004 は PASS。medium が 1 件あるので verdict は FAIL。2 回目で最後の評価なので human_review_required=true、next_action=human_review。30 思考法は実施していない。"
 }

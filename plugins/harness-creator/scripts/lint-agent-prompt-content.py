@@ -153,7 +153,10 @@ def lint_file(path: Path, mode: str) -> list[str]:
     rel = _rel(path)
     violations: list[str] = []
     text = path.read_text(encoding="utf-8")
-    fm, _body = split_frontmatter(text)
+    fm, body = split_frontmatter(text)
+    completion_contract = re.search(r"(?m)^prompt_format:\s*completion-contract\s*$", fm or "")
+    if mode == "prompt":
+        completion_contract = body.startswith("<!-- prompt_format: completion-contract -->\n")
 
     if mode == "agent":
         if fm is None:
@@ -181,6 +184,11 @@ def lint_file(path: Path, mode: str) -> list[str]:
                 "Markdown であること (subagent-hybrid-format.md 差分表)"
             )
 
+    if completion_contract:
+        for japanese, english in (("ゴール", "Goal"), ("完了条件", "Completion criteria")):
+            if not re.search(rf"(?m)^## (?:{japanese}|{english})\n\s*\S", body):
+                violations.append(f"COMPLETION-CONTRACT {rel}: {japanese} の記述が必要")
+        return violations
     ok, detail = verify_body_7layer(path)
     if not ok:
         violations.append(f"BODY-7LAYER {rel}: 本文が l5-contract v2.0.0 非準拠 — {detail}")

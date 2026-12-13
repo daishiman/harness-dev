@@ -120,7 +120,7 @@ def test_build_script_route_rejects_non_script_route(tmp_path, monkeypatch, scri
         "component_kind": "skill",
         "name": "run-a",
         "depends_on": [],
-        "builder": "run-skill-create",
+        "builder": "run-build-skill",
         "build_kind": "skill",
         "build_target": f"plugins/{SLUG}/skills/run-a/",
     }
@@ -169,7 +169,7 @@ def test_build_script_route_validates_parent_skill_contract(tmp_path, monkeypatc
         "component_kind": "skill",
         "name": "run-a",
         "depends_on": [],
-        "builder": "run-skill-create",
+        "builder": "run-build-skill",
         "build_kind": "skill",
         "build_target": f"plugins/{SLUG}/skills/run-a/",
     }

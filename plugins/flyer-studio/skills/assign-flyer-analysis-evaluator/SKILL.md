@@ -7,6 +7,7 @@ owner: harness maintainers
 version: 1.3.2
 effect: local-artifact
 role_suffix: evaluator
+pair: run-analyze-flyer
 user-invocable: false
 context: fork
 manifest: workflow-manifest.json
@@ -22,7 +23,7 @@ reference_refs:
 
 # 分析と改善案を別の担当が検証する
 
-実行担当は[stage agent](agents/analysis-evaluator.md)、判断の基準は[stage contract](references/evaluation-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に必ず従う。
+実行担当は[stage agent](agents/analysis-evaluator.md)、判断の基準は[stage contract](references/evaluation-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に従う。
 
 ## Purpose & Output Contract（目標と入出力）
 
@@ -33,7 +34,7 @@ reference_refs:
 
 ## ゴールシーク実行
 
-未達の判定項目から次の行動を選ぶ。進め方は [共通の判断手順](../../references/stage-common.md#共通の判断手順)。この担当では最初に元画像を実見し、提案の観察・保持点・採否理由と照合して、制作へ渡してよいかを判断する。候補の作り直しは診断担当へ返す。
+未達の判定項目から次の行動を選ぶ。進め方は [共通の判断手順](../../references/stage-common.md#共通の判断手順)。この担当では最初に元画像を実見し（開けないときは[画像の実見](../../references/stage-common.md#画像の実見)どおり判定を書かずに返す）、提案の観察・保持点・採否理由と照合して、制作へ渡してよいかを判断する。候補の作り直しは診断担当へ返す。
 
 ## Gotchas（完了判定と戻り）
 
@@ -43,7 +44,7 @@ FIX は[診断担当](../run-analyze-flyer/SKILL.md)へ、PASS は呼出側へ�
 
 ## 実行への接続
 
-テンプレートの生成・再発行は呼出元の run-analyze-flyer が行う。評価担当は生成済み台帳を記入し、PLUGIN_ROOT で読取検査だけを実行する。FIX の記録や退避は次の呼出側処理へ渡す。
+テンプレートの生成・再発行は呼出元の run-analyze-flyer が行う。評価担当は生成済み台帳を記入し、PLUGIN_ROOT で読取検査だけを実行する。FIX の記録や退避は次の呼出側処理へ渡す。記入するのは、呼出側が[独立性](../../references/stage-common.md#独立性)の読み替えどおり提案者と別の context で起こしたときだけで、提案者と同じ context で呼ばれたら記入せずに返す。
 
 ```text
 python3 scripts/build-flyer.py analysis-review-validate --project <DIR>

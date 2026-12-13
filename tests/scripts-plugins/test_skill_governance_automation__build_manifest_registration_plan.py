@@ -43,12 +43,12 @@ MOD = _load_module()
 @pytest.mark.parametrize(
     "name,expected",
     [
-        ("run-skill-create", "orchestrator"),
+        ("run-site-orchestrator", "orchestrator"),
         ("run-build-skill", "generator"),
-        ("run-skill-elicit", "generator"),
+        ("run-build-brief", "generator"),
         ("run-skill-rename", "generator"),
         ("assign-skill-design-evaluator", "evaluator"),
-        ("run-elegant-review", "evaluator"),
+        ("assign-release-review", "evaluator"),
         ("run-skill-rubric-governance", "governance"),
         ("ref-output-routing", "reference"),
         ("run-goal-seek", "workflow"),
@@ -316,7 +316,7 @@ def test_main_plugin_format_returns_ok(tmp_path, monkeypatch, capsys):
     assert out["format"] == "plugin"
 
 
-# ---- main() --plugin: 渡した plugin を調べる (run-skill-create Step 3 の経路) ----
+# ---- main() --plugin: 渡した plugin を調べる (run-site-orchestrator Step 3 の経路) ----
 def _run_cli(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
 

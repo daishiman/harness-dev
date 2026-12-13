@@ -20,10 +20,6 @@ def _manifest(relative: str) -> dict:
     return json.loads((ROOT / relative).read_text(encoding="utf-8"))
 
 
-def _phase_index(manifest: dict, phase_id: str) -> int:
-    return [phase["id"] for phase in manifest["phases"]].index(phase_id)
-
-
 def _lint_module():
     spec = importlib.util.spec_from_file_location(
         "lint_entrypoint_artifact_first_for_phase3", ROOT / "scripts/lint-entrypoint-artifact-first.py"
@@ -60,25 +56,12 @@ def test_all_owned_workflows_publish_the_same_delivery_event_order():
     assert canonical["exhaustive"] == "explicit-only"
 
 
-def test_harness_creator_presents_before_choice_and_optional_30_method_review():
-    manifest = _manifest(
-        "plugins/harness-creator/skills/run-build-skill/workflow-manifest.json"
-    )
-    ids = [
-        "usable-draft-proof",
-        "artifact-present-handoff",
-        "diagnostic-choice",
-        "initial-draft-review",
-        "bounded-improvement",
-    ]
-    assert [_phase_index(manifest, value) for value in ids] == sorted(
-        _phase_index(manifest, value) for value in ids
-    )
-    phases = {phase["id"]: phase for phase in manifest["phases"]}
-    assert phases["initial-draft-review"]["default_on"] is False
-    assert "diagnostic-choice" in phases["initial-draft-review"]["dependsOn"]
-    assert "explicit" in phases["initial-draft-review"]["trigger"].lower()
-    assert phases["diagnostic-choice"]["accept_as_is_evaluator_contexts"] == 0
+def test_harness_creator_records_order_only_for_real_dependencies():
+    manifest = _manifest("plugins/harness-creator/skills/run-build-skill/workflow-manifest.json")
+    modes = manifest["modes"]
+    assert set(modes) == {"audit", "improve", "create"}
+    assert ["適用範囲を確認する", "対象へ書き込む"] in modes["improve"]["requires_before"]
+    assert ["現物を揃える", "完了検査に渡す"] in modes["create"]["requires_before"]
 
 
 def test_slide_heavy_review_is_post_choice_and_not_a_handoff_dependency():
@@ -122,30 +105,25 @@ def test_prompt_handoff_does_not_depend_on_semantic_or_governance_review():
     assert phases["diagnostic-choice"]["accept_as_is_improver_contexts"] == 0
 
 
-def test_goal_seek_ssot_and_generated_combinator_share_delivery_invariant():
-    ssot = (
-        ROOT / "plugins/harness-creator/skills/run-goal-seek/SKILL.md"
-    ).read_text(encoding="utf-8")
-    script_path = (
-        ROOT
-        / "plugins/harness-creator/skills/run-build-skill/scripts/render-combinators.py"
-    )
-    spec = importlib.util.spec_from_file_location("phase3_render_combinators", script_path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    generated = module.GOAL_SEEK_WIRING_SECTION
-    event_sequence = (
-        "`artifact_created` → `minimal_guard_passed` → `artifact_presented` → "
-        "`user_choice_recorded` → `semantic_evaluator_started`"
-    )
-    for text in (ssot, generated):
-        assert event_sequence in text
-        assert "evaluator_contexts=0" in text
-        assert "improver_contexts=0" in text
+def test_harness_creator_presents_real_artifact_before_acceptance_choice():
+    path = ROOT / "plugins/harness-creator/skills/run-build-skill/SKILL.md"
+    text = path.read_text(encoding="utf-8")
+    before_choice = text.split("## 選ぶ前の実成果物の作成", 1)[1].split("\n## ", 1)[0]
+    after_choice = text.split("## 選んだ深さでの改善の実行", 1)[1].split("\n## ", 1)[0]
+    present = before_choice.index("最小の安全検査を通した現物と試し方を先に提示")
+    recorded = before_choice.index("利用者の選択を記録する", present)
+    assert present < recorded
+    assert "`--handoff`" in before_choice and "`--handoff`" in after_choice
+    assert "../../references/capability-build-runtime-contract.md#build-stage---stage-draftrelease" in before_choice
+    contract = ROOT / "plugins/harness-creator/references/capability-build-runtime-contract.md"
+    stage = contract.read_text(encoding="utf-8").split("## build stage", 1)[1].split("\n## ", 1)[0]
+    assert stage.index("artifact-presentation-receipt.schema.json") < stage.index("pre-diagnostic-choice-event.schema.json")
+    assert "利用者が現状で試すか診断するかを答えた後" in stage
+    assert "`--artifact-presentation-receipt` と `--pre-diagnostic-choice-event`" in stage
+    assert "state に記録された利用者の選択範囲で改善" in after_choice
 
 
-def test_slide_postgen_hook_prompts_presentation_and_choice_not_auto_evaluator(
+def test_slide_postgen_hook_is_silent_on_pass_and_never_starts_the_evaluator(
     monkeypatch, tmp_path
 ):
     script = ROOT / "plugins/slide-report-generator/hooks/hook-postgen-eval.py"
@@ -156,15 +134,16 @@ def test_slide_postgen_hook_prompts_presentation_and_choice_not_auto_evaluator(
     artifact = tmp_path / "index.html"
     artifact.write_text("<!doctype html><html><body>draft</body></html>", encoding="utf-8")
     context, guard_status = module.build_context("slide", str(tmp_path))
+    # 提示と選択の順は SKILL.md の R4/R5 が持つ。PASS の書込には何も差し込まない。
     assert guard_status == "pass"
-    assert "artifact_presented" in context
-    assert "user_choice_recorded" in context
+    assert context == ""
+
+    artifact.write_bytes(b"<html>\x00</html>")
+    context, guard_status = module.build_context("slide", str(tmp_path))
+    assert guard_status == "fail"
+    assert "corrupt" in context
     assert "deck-evaluator" not in context
     assert "30 種思考法" not in context
-    assert "accept-as-is / diagnose" in context
-    assert "light" not in context
-    assert "focused" not in context
-    assert "release" not in context.split("user_choice_recorded:", 1)[1].splitlines()[0]
 
 
 def test_slide_hook_is_subprocess_free_minimal_guard_only():
@@ -196,7 +175,7 @@ def test_slide_runtime_docs_composition_and_workflow_share_post_choice_contract(
     )
     phases = {phase["id"]: phase for phase in manifest["phases"]}
 
-    assert "最小guard・成果物提示・利用者選択を促すadvisory" in readme
+    assert "最小guard。落ちたときだけ知らせる" in readme
     assert "生成後評価の自動起動" not in readme
     assert "利用者選択後のみ" in reference
     assert "自動起動(フック)" not in reference

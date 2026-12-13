@@ -1,6 +1,6 @@
 {
   "name": "extract-system-blueprint",
-  "version": "0.2.23",
+  "version": "0.2.34",
   "dependencies": [
     "skill-governance-adapters"
   ],

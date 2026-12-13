@@ -2,8 +2,8 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-goal-elicit",
-    "skill_md_sha256": "da20a8c0f26bc88673a3733e7ebc04e3b7084f9e0e56c78915a6611530cdff49",
-    "reviewed_skill_md_sha256": "da20a8c0f26bc88673a3733e7ebc04e3b7084f9e0e56c78915a6611530cdff49",
+    "skill_md_sha256": "178cdec0427b8130e6a7ae2df34fc0b1573c18e47dc0730d7b317f680d6454a5",
+    "reviewed_skill_md_sha256": "178cdec0427b8130e6a7ae2df34fc0b1573c18e47dc0730d7b317f680d6454a5",
     "skill_dir_digest": "668927a0ed58ef4df2d40bfa9d778b653df7a128ec5bebcb8a076d8fc1860653"
   },
   "review_kind": "rubric",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-11T02:50:56Z",
+  "reviewed_at": "2026-12-11T09:35:21Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -27,7 +27,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "description の発動条件が「入力の推定」「仮想ヒアリング」「goal-spec.json への確定」の 3 段に分かれ、本文の Purpose・守ること・ゴールシークループ・検証にそのまま辿れる。"
+      "goal_seek.activation_state: semantic_evaluator_started を足したことで、feedback_contract の activation_state と「Post-choice selected improvement execution」の状態名が 3 か所で揃い、lint-entrypoint-artifact-first.py も通る。",
+      "「境界」節で手順の実行を run-goal-seek に渡し、run-skill-elicit との使い分け (checklist の型が構造化 object か文字列配列か) まで書いているので、OUT1 の責務分離が本文で読める。",
+      "「守ること」1・4 で追加質問をせず、不足は constraints / open_questions に仮定として残すと決めており、OUT2 のユーザー負担最小化がそのまま手順になっている。"
     ],
     "negative_feedback": [],
     "iteration": 1,

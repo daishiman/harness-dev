@@ -1,5 +1,79 @@
 # 変更履歴
 
+## [Unreleased]
+
+## 0.1.47 — 2026-12-13
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- フィードバックのゴールシークで固定目標の hash を算出し、診断へ進む前に古い preview を閉じる手順と schema の参照先を揃えた。
+
+## 0.1.46 — 2026-12-13
+
+- 同梱のフィードバック受付で relation を確認し、ゴールシークの記録先と schema 参照を整えた。
+
+## 0.1.45 — 2026-12-13
+
+- 同梱のゴールシーク文書から周回状態 schema の正本を引けるようにした。
+
+## 0.1.44 — 2026-12-13
+
+- 同梱の改善手順に、ハンドオフ生成器はローカルの findings だけを受け取る境界を反映した。
+
+## 0.1.43 — 2026-12-12
+
+### Changed
+
+- harness-creator と共通のフィードバックスキルと、単独導入向けの同梱資産を同期した。
+
+## 0.1.42 — 2026-12-12
+
+- harness-creator の入口統合に伴い、同梱のフィードバックと較正資料の参照を更新した。
+
+## 0.1.41 — 2026-12-12
+
+### Fixed (2026-12-12 MCP の配布物で解けない参照を直した)
+
+- **run-dev-graph-system-spec**: Antigravity の配布物で composition を移す先を文で示し、MCP の配布物で解けない参照を解消した。
+
+## 0.1.40 — 2026-12-12
+
+### Fixed (2026-12-12 content-review の指摘を直した)
+
+- **run-dev-graph-node**: Claude Code の worker 起動説明を実際に使う `Agent` の表記に揃え、余分な空白を削除した。
+- **run-dev-graph-sync**:
+  - R4 が GitHub Issue の close/delete の判定結果を差分計画から受け取り、ローカルに取り込むことを明記した。
+  - Beads 同期の完了条件に open 残置と孤立参照の棚卸しを組み込み、利用者の処分判断を記録し、独立検証に両方の出力を渡すようにした。Beads の起票と ready が同じ正本グラフを参照するようにした。
+- **run-dev-graph-system-spec**:
+  - 仕様取込の事前検査で、同梱の resolver を使って `system-spec-harness` を先に特定し、未導入や版の不一致を検出した時点で停止するようにした。
+  - 周回検証で coverage・citation・schema の結果と実行時刻を個別に記録し、当該周回の証跡で IN1 を判定するようにした。再開時と取込後の lineage 停止条件を参照文書に集約した。
+- **`validate-goal-seek-round.py`**: C19 の周回検証スクリプトを改名し、参照とテストの配置を命名規則に合わせた。
+
+### Fixed (2026-12-12 worker の起動の行と本文の食い違い)
+
+- run-dev-graph-node: この skill は root の契約を持たない。そのため worker の起動の行で、plugin root を「この SKILL.md から `../..`」と明示した。
+
+### Changed (2026-12-12 重複と過剰な仕組みの見直し・4 製品の読み替え)
+
+- **plugin root の探し方**: `scripts/extract-plugin-root.py` と run-skill-feedback の写しを harness-creator の正本 0.3.0 に合わせた。`.antigravity-plugin/plugin.json` だけを持つ Antigravity の配布物も plugin root と認める。 run-skill-feedback の `notion_config.py` も 3 製品の `plugin.json` から plugin の名前を読み、Claude Code 以外だけを入れた環境でも設定の置き場を plugin root に決める。
+- **4 製品の読み替え**: SKILL.md の plugin root の行を、Claude Code 以外 (Codex・Antigravity・Grok) では 3 製品の manifest のどれかを持つ祖先を探す形にした。project root は `${CLAUDE_PROJECT_DIR:-$PWD}` で書き、Claude Code の外でも止まらないようにした。agent を起動する skill には、起動口の読み替え (Claude Code は `Agent` に name、Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` へ `agents/<name>.md` の本文、Antigravity は同名 subagent を `invoke_subagent`、Grok は `spawn_subagent` に `<plugin名>:<name>`) と、子の完了を待ってから結果を受け取ることを 1 行で書いた。読み替えの中身は harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` に置き、ここでは 1 行で指す。
+- **`scripts/lint-orphan-external-ref.py` を消した**: 判定の `lib/orphan_external_ref.py`、test 2 本とその共有 fixture の `tests/conftest.py` も消した。起動する経路が無く、消えた node の bd issue の突合は `bd-bridge.py --op orphan-audit` が持つ。`references/execution-tracker-contract.md` の棚卸しの説明も orphan-audit 1 本に直した。
+- **`lint-open-residue.py` を配線した**: どこからも呼ばれていなかったので、run-dev-graph-sync の同期の最後に orphan-audit と並べて当てる段に置いた (graph・md・bd の status と `completion_evidence` の食い違いを exit 2 で返す)。
+- **live-trial の記録**: repo の `eval-log/dev-graph/*/live-trial/` には、受理に使う run (receipt が指す run)・最新の run・ほかの追跡ファイルが名指しする run だけを残し、ほかは git の履歴に任せた。残す規則は `lib/live_trial_evidence_selection.py` の docstring に書いた。
+
+### Added (2026-12-11 Antigravity から hook を呼ぶ)
+
+- **Antigravity の hook**: `.antigravity-plugin/hooks.json` を足し、Claude Code 用の hook を harness-creator の `antigravity-hook-bridge.py` 経由で Antigravity からも呼ぶようにした。graph の schema の guard (run_command・write_file・edit_file)、SessionStart と run_command の後の task lifecycle の照合、authority drift の監査を写した。`TaskCompleted` は Antigravity に無いので写せない。PostToolUse は終了コードを渡せないので、run_command の後の照合は実質なにもしない (SessionStart の照合で拾う)。
+
+- agents 4 本の frontmatter で文脈の分け方を書くキーを `isolation: fork|inherit` から `context_isolation: fork|inherit` へ移した。Claude Code の公式の `isolation` は `worktree` だけを取るので、旧キーのままだと公式の意味とぶつかる。skill-governance-lint の validate-frontmatter は旧キーを warn、両方あると error にする。
+
+## 0.1.39 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 0.1.40 までの変更は 0.1.40 の節にまとめて書いた。
+
+## 0.1.38 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 0.1.40 までの変更は 0.1.40 の節にまとめて書いた。
+
 ## 0.1.37 — 2026-11-16
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。

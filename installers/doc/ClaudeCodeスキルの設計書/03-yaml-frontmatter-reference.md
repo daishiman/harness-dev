@@ -349,26 +349,26 @@ Claude Code 公式が `kind:` / `pair:` に当たるフィールドを採用し�
 | `handoff` | 6 | 4 | 2 | 0 | なし |
 | `spec` | 1 | 1 | 0 | 0 | なし |
 
-path の key（`progress`・`intermediate`・`handoff`・`spec`）は、コードが読まない。本文が値をそのまま書くなら、frontmatter の写しは誰も読まない。そのため `plugins/harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md` の規則どおり、path は本文の `### ゴールシーク配線` に書き、frontmatter には重ねない。frontmatter に残すのは、本文が `goal_seek.<key>` の名前で値を読ませる skill だけである。例は ubm-goal-setting の 6 本で、run-ubm-consult は `{{session_id}}` を含む path を、名前で引いて展開させる。
+path の key（`progress`・`intermediate`・`handoff`・`spec`）は、コードが読まない。本文が値をそのまま書くなら、frontmatter の写しは誰も読まない。そのため `plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md` の規則どおり、path は本文の `### ゴールシーク配線` に書き、frontmatter には重ねない。frontmatter に残すのは、本文が `goal_seek.<key>` の名前で値を読ませる skill だけである。例は ubm-goal-setting の 6 本で、run-ubm-consult は `{{session_id}}` を含む path を、名前で引いて展開させる。
 
-- **生成で書くコード:** `validate-build-plan.py` は brief の `goal_seek` から、生成する SKILL.md が持つべき値（`engine_profile`・`full_task_spec_graph` を含む）を決める。`render-combinators.py` と plugin-dev-planner の `specfm.py` が書き込む。どれも、出来上がった SKILL.md の値は読まない。
+- **実行資産の配備:** `validate-build-plan.py` は既存計画の `goal_seek` から資産と `engine_profile`・`full_task_spec_graph` の期待値を導く。依存順のワークフローは `sync-runtime-assets.py --task-graph <skill-dir>` で現物を揃える。開発計画の対応項目は planner の `specfm.py` が出力する。
 - **`lint-goal-seek.py`:** `engine`・`fork`・`max_loops` について見るのは、生成器の雛形と schema の既定値の食い違いで、各 SKILL.md の値ではない。
 - **`artifact_delivery`:** `scripts/lint-artifact-delivery.py` と `scripts/lint-entrypoint-artifact-first.py` だけが読む。
 
 名前だけで書いている skill は次のとおり。
 
-- `max_loops`: run-handout-build・run-skill-iter-improve（式 `1 + 8 × max_iter` だけを書き、値 41 は書かない）
+- `max_loops`: run-handout-build・旧改善スキル（式 `1 + 8 × max_iter` だけを書き、値 41 は書かない）
 - `progress`: run-ubm-challenge・run-ubm-journal・run-ubm-youtube-ingest・run-ubm-consult（「進捗ファイル（`progress`）」）
 - `intermediate`: run-ubm-challenge
 - `handoff`: run-ubm-challenge・run-ubm-journal
 
 ### 判断と残る課題
 
-- **誰も読まない path の key を消した。** 本文が値を書き、名前では読ませていない 8 本（run-codex-plugin-install・run-codex-plugin-package・run-elegant-review・run-plugin-dev-plan・run-skill-intake・run-slide-report-status・run-spec-drift-triage・run-blueprint-apply）から、`spec` 7 件・`progress` 8 件・`intermediate` 5 件・`plan_dir` 1 件を消した（2026-11-15〜16）。run-blueprint-apply は、本文に goal-spec の path が無かったので、先に本文へ書き足してから消した。残る path の key には、それぞれ理由がある。
+- **誰も読まない path の key を消した。** 本文が値を書き、名前では読ませていない 8 本（run-codex-plugin-install・run-codex-plugin-package・旧監査スキル・run-plugin-dev-plan・run-skill-intake・run-slide-report-status・run-spec-drift-triage・run-blueprint-apply）から、`spec` 7 件・`progress` 8 件・`intermediate` 5 件・`plan_dir` 1 件を消した（2026-11-15〜16）。run-blueprint-apply は、本文に goal-spec の path が無かったので、先に本文へ書き足してから消した。残る path の key には、それぞれ理由がある。
   - ubm-goal-setting の 6 本: 本文が名前で読ませる（上の規則の例外）。
   - run-extract-blueprint: 計画の正本（`plugin-plans/extract-system-blueprint/component-inventory.json` の C01）と、それを確かめる test が持つ。goal-spec を skill ごとに持つか共有するかを決める follow-up で、計画ごと扱う。
-  - run-skill-iter-improve: test が frontmatter の path を読む。同じ follow-up の後に、test ごと替える。
+  - 旧改善スキル: test が frontmatter の path を読む。同じ follow-up の後に、test ごと替える。
 - **engine・fork・max_loops などは lint が読むので残す。** 誰も読まないものではない。
 - **名前だけの参照は、Claude Code では値が届かない。** 上の規則の例外（ubm-goal-setting の 6 本）も同じで、モデルが SKILL.md を開き直さない限り path を知らない。run-ubm-challenge の `references/handoff-format.md` のように「`SKILL.md` の `goal_seek.handoff` を解決する」と読む先まで書けば届くが、「進捗ファイル（`goal_seek.progress`）」だけでは届かない。本文に値も書くか、読む先を書くかを決め、lint で検査する。epic harness-r44 の follow-up で扱う。
 - **値を導けるのに手で写しているフィールドがある。** `activation_state` は `phase_activation` から、`engine_profile` と `full_task_spec_graph` は `engine` から導ける。lint が導いてフィールドを消すのが本筋である。41 本と 5 本を書き換えるので、follow-up で扱う。
-- **live-trial は宣言した path を読まない。** `run-skill-live-trial` の `validate-goal-seek-evidence.py` は、評価用 dir で `<name>-goal-spec.json`・`<name>-progress.json`・`<name>-intermediate.jsonl` という固定の名前を探し、frontmatter の `spec`・`progress`・`intermediate` も本文も読まない。固定の名前の 3 file が揃わない skill は 9 本ある。frontmatter で別の path を宣言するのが 8 本（ubm-goal-setting の 6 本・run-extract-blueprint・run-skill-iter-improve）。run-blueprint-apply は goal-spec を持たない（本文が `spec_ref` を `inferred` にし、共有の `eval-log/goal-spec.json` も読まない。progress と intermediate は固定の名前と同じ）。この 9 本は、live-trial にかけると証跡なしと判定される。検査側が宣言を読むか、9 本を固定の名前に揃えるか（goal-spec を持たない skill をどう扱うかも含む）を、follow-up で決める。
+- **live-trial は宣言した path を読まない。** `run-build-skill` 同梱の `validate-goal-seek-evidence.py` は、評価用 dir で `<name>-goal-spec.json`・`<name>-progress.json`・`<name>-intermediate.jsonl` という固定の名前を探し、frontmatter の `spec`・`progress`・`intermediate` も本文も読まない。固定の名前の 3 file が揃わない skill は 9 本ある。frontmatter で別の path を宣言するのが 8 本（ubm-goal-setting の 6 本・run-extract-blueprint・旧改善スキル）。run-blueprint-apply は goal-spec を持たない（本文が `spec_ref` を `inferred` にし、共有の `eval-log/goal-spec.json` も読まない。progress と intermediate は固定の名前と同じ）。この 9 本は、live-trial にかけると証跡なしと判定される。検査側が宣言を読むか、9 本を固定の名前に揃えるか（goal-spec を持たない skill をどう扱うかも含む）を、follow-up で決める。

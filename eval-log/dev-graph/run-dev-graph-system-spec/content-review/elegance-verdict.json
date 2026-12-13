@@ -1,57 +1,71 @@
 {
-  "target": {
-    "plugin": "dev-graph",
-    "skill": "run-dev-graph-system-spec",
-    "skill_md_sha256": "bfabcc221ea2295fdf78cbaf197eac7d4a0a302d057770b4c4c3188767c1e68d",
-    "reviewed_skill_md_sha256": "10b54fd1e3070f57a8a02de2a31fb93a57940e15ab108e6df96947836812f049"
+ "target": {
+  "plugin": "dev-graph",
+  "skill": "run-dev-graph-system-spec",
+  "skill_md_sha256": "970169746c960e78d289d8fcf25f492ae2d2521bd103d2b494f796ff6dea178d",
+  "reviewed_skill_md_sha256": "970169746c960e78d289d8fcf25f492ae2d2521bd103d2b494f796ff6dea178d",
+  "skill_dir_digest": "44638fc92db96f988a79c17cecedfe7798818e171d980873a7b632e2c2081be2"
+ },
+ "review_kind": "elegance",
+ "verdict": "FAIL",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 2,
+  "dependency_break": 1,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:16:33Z",
+ "iterations": 2,
+ "human_review_required": true,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "前回の low (R2-delegate の :-$PWD の fallback) は、export の直後に [ -n \"$CLAUDE_PROJECT_DIR\" ] を置き、cd と照合を \"$CLAUDE_PROJECT_DIR\" で直接行う形に直っている。値が空のまま cwd へ落ちて照合が素通りする穴が閉じ、R2 の 5.3 の checklist も同じ条件にそろえた。",
+   "前回の low (gate の exit と時刻を照合しない) は、progress.json の gate_runs に {round, gate, exit, ran_at} を足す決まりと、時刻の逆行・前の周回への遡り・今の周回で 3 gate が exit 0 でない IN1 の PASS を止める assert で直っている。「R3 で後から通った結果を前の周回へ遡及しない」が機械で確かめられるようになった。",
+   "前回の medium のうち、monorepo の literal な path (plugins/system-spec-harness/.claude-plugin/plugin.json) は消え、composition は plugin-composition.yaml、無ければ references/source-plugin-composition.yaml を読むと書いた。後者は build-antigravity-plugin.py (L601) が写す先と一致する。DEV_GRAPH_CODE_ROOT も PLUGIN_ROOT に寄せ、禁則の文を本文の 30 行以内に上げて PD-002 も通っている。"
+  ],
+  "negative_feedback": [
+   "[medium / dependency_break] 前回の medium・一部だけ直った。節は Runtime root contract と Purpose & Output Contract。SYSTEM_SPEC_ROOT を「ホストが示した run-system-spec-elicit の SKILL.md の absolute path から上へたどる」で決めるとしたが、R1 (手順 2) は R2 で elicit を Skill で呼ぶより前に、その root の下の manifest・version・entry point を確かめる手順である。Claude Code は skill の一覧に名前と説明だけを出し、SKILL.md の場所は Skill を読み込んだときに初めて示す (この会話の skill 一覧でも path は出ていない)。そのため Claude Code だけの環境では R1 の時点で root が決まらず、手順が詰まるか、版を確かめる前に elicit を読み込む順の逆転が起きる。pre-choice の最小成果物 (R0/R1 の preflight report) も同じ所で止まる。dev-graph には兄弟 plugin の root を install の配置によらず返す scripts/extract-plugin-root.py (自分自身、repo と marketplace の兄弟の配置、Claude の installed_plugins.json、Claude と Codex の cache の順に候補を挙げ、3 種のどれかの manifest の name が一致した最初の候補を返し、見つからなければ exit 1 で止める) が同梱されていて、register-package.py の _default_system_root (L747 から) は system-dev-planner をこれで解決している。直し方の案: Runtime root contract の SYSTEM_SPEC_ROOT の行を「python3 \"$PLUGIN_ROOT/scripts/extract-plugin-root.py\" system-spec-harness --from \"$PLUGIN_ROOT\" の出力とし、exit 1 なら fallback せず止める。ホストが elicit の SKILL.md の path を示す製品では、その祖先と一致することを確かめる」に置き換え、script_refs に ../../scripts/extract-plugin-root.py を足す。",
+   "[low / inconsistency] 節は ゴールシーク検証。3 つの gate は && でつないだ 1 つのコマンドとして書かれ、coverage が非 0 なら citation と schema は走らない。一方で本文は「graph が未更新の周回も schema gate を省略しない」とし、新しく gate ごとに {round, gate, exit, ran_at} を gate_runs へ足すよう求めている。書かれたコマンドのままでは gate ごとの exit と時刻が取れず、schema gate も飛ばされる。直し方の案: 3 つの gate を別々に走らせ、それぞれの exit と ran_at を gate_runs に足してから IN1 を決める形に書き換える (たとえば 1 gate ずつの呼び出しを 3 つ並べ、&& は使わない)。",
+   "[low / inconsistency] 節は Resume と lineage gate と Runtime root contract。本文は `../../scripts/validate-source-lineage.py --repo-root <DEV_GRAPH_ROOT> ...` を skill からの相対 path のまま書き、prompts の R0・R3 は「skill root 起点」と添えている。けれども Runtime root contract は cwd に頼らないとしていて、R0・R3 の Bash の cwd は skill root ではない (R2 では caller repo の root へ移る)。相対 path をそのまま shell に渡すと cwd から解決されてしまい、skill root を絶対 path にする書き方は契約に無い。run-dev-graph-requirements の Runtime root contract には「本文と prompts が名前だけで書く script は \"$PLUGIN_ROOT/scripts/<name>\" で起動する」の 1 行があるが、この skill の契約には無く、兄弟 skill の間で書き方がそろっていない。直し方の案: Runtime root contract に「本文と prompts の ../../scripts/<name> は \"$PLUGIN_ROOT/scripts/<name>\"、scripts/<name> は \"$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/<name>\" で起動する」と 1 行足し、Gotchas の \"<skill root>/scripts/build-evaluation-context.py\" もこの書き方にそろえる。",
+   "[low / smell] 節は ゴールシーク検証 と Resume と lineage gate。本文は 136 行で PD-001 が残る。直し役が直さなかった理由「共有の references は plugin 直下の references/ 1 か所に置き、../../references/ から指す」は、prompt-common-layers.md を 9 skill が指していることから設計としては正しい。ただしこの skill が plugin 直下から指すのはその 1 本だけで、長いのは 2 つの検証の bash (約 33 行) と Resume と lineage gate の節であり、PD-001 が求める「長い本文を外へ出す」は果たされていない。直し方の案: 2 つの検証の bash を skill の scripts/ (build-evaluation-context.py と同じ置き場) の 1 本にまとめて 1 行で起動する。Resume と lineage gate の exit ごとの扱いは ../../references/ の契約文書へ移し、本文には要点と参照だけを残す。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "human_review"
+ },
+ "notes": "読んだもの: SKILL.md 全文 (sha 970169746c... が target と一致)、frontmatter の criteria (IN1・OUT1)、$PACK の skill.diff・refs.diff (R1-preflight と R2-delegate)・前回の elegance/rubric verdict、dev-graph.plugin.diff のファイル一覧 (scripts/ と agents/ に変更は無い)、prompts/R1-preflight.md の Layer 2-3、R2-delegate.md の root と Skill の行、R0・R3 の使用資産の行、runtime-portability.md の「product別 plugin root 契約」(L41-67)、scripts/extract-plugin-root.py の docstring と manifest の定義 (L1-75)、run-dev-graph-requirements の Runtime root contract L74、register-package.py の _default_system_root (L747 から)、harness-creator の build-antigravity-plugin.py (L585-625)。 実在を確かめたもの: scripts/build-evaluation-context.py (skill 直下)、../../scripts/ の _common.py・resolve-repo-context.py・validate-graph-schema.py・validate-source-lineage.py・extract-plugin-root.py、../../schemas/graph-node.schema.json、../../references/prompt-common-layers.md。build-antigravity-plugin.py が plugin-composition.yaml を references/source-plugin-composition.yaml へ写すこと (L601)。.claude-plugin と .codex-plugin の plugin.json の name が dev-graph であること。 前回の指摘: 1 (medium / 外部 plugin の root と manifest の探し方) は一部だけ直った (literal な path と composition の置き場は直ったが、SYSTEM_SPEC_ROOT の決め方が Claude Code では R1 の時点で使えない) ので、medium のまま持ち越した。2 (low / R2-delegate の fallback) は直った。3 (low / gate の exit と時刻) は直った。前回の rubric の PD-002 (medium) と FM-005 (low) は今回の機械採点で消えた。 PD-001 を直さなかった理由は一部だけ正しい。 4 条件: C1 矛盾なし。C2 漏れなし。C3 は low の不整合が 2 件 (gate の && と gate ごとの記録、script の相対 path の書き方)。C4 は medium の依存の破れが 1 件 (SYSTEM_SPEC_ROOT の決め方が、R1 の時点の Claude Code では使えない host の情報に頼っている)。medium が 1 件あるので FAIL。 4 製品: Codex は skill の一覧に SKILL.md の path を出すので今の書き方で決まる。Claude Code は上のとおり R1 で詰まる。Antigravity と Grok は skill の path を事前に示すかをこの repo からは確かめられなかったので、同梱の resolver を正にする直し方を勧めた。worker の起動の行が正本の本文を写している点は全 skill 共通の変更なので指摘にしていない。 BD-004: description の 2 つの trigger (system-spec-harness の正規フローで仕様を生成する、確定した仕様・architecture を source lineage 付きで取り込む) は、手順 1-3 と R0-R2、手順 4 と R3 および Resume と lineage gate に 1:1 で対応するので PASS。 30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Runtime root contract",
+    "Purpose & Output Contract"
+   ]
   },
-  "reviewer": "review_c19_name（独立 incremental rename reviewer）",
-  "reviewed_at": "2026-10-31T21:53:18.742906Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "verdict": "PASS",
-  "review_kind": "elegance",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "ゴールシーク検証"
+   ]
   },
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "親の明示委譲: C19 helperの非許可動詞prepareをdoc28許可動詞buildへ変更した限定差分の独立incremental rename review。baseline fdaf4c06085c6d5c52be40f990f7166c1f9a1437",
-    "next_action": "none",
-    "positive_feedback": [
-      "git show baselineとの正規化比較でSKILL/R2/testはprepare-evaluation→build-evaluation-context置換だけ。helperはname headerだけ変更しAST・CLI・安全境界は同一。rename-measurements.json/source-manifest.jsonに現物と照合結果を保存。",
-      "dev-graph配下に旧参照0、新script_refs全件実在。新helperは同じskill-local directory深度でowner plugin resolverを解決し、network:false/write-scope:noneを維持。buildはdoc28許可動詞でJSON context生成の責務に合う。",
-      "IN1/OUT1の定義・verify_by・閾値は不変。IN1の3 canonical gateとOUT1の委譲/C02/lineage契約を弱めるsource差分がない。追加pytestによるcwd/root/identity/symlink拒否の結果はpytest-output.txt。"
-    ],
-    "negative_feedback": [
-      "既存low制約を継続: 6キー/hash検査自体は各gateのexit/時刻を自動照合しない。本文の実測記録要求と独立Agent検証で運用する。renameで追加退行はない。"
-    ]
+  "elegance:3": {
+   "sections": [
+    "Resume と lineage gate",
+    "Runtime root contract",
+    "Gotchas"
+   ]
   },
-  "notes": "incremental rename reviewとして4条件PASS。30思考法full reviewを再走したという主張ではなく、baselineからの限定rename差分の意味不変と安全境界を確認した。smell1は既存制約の継続。IN1/OUT1は変更影響の評価であり、今回host live-trial再走/OUT1実走PASSや過去周回IN1の証明ではない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "10b54fd1e3070f57a8a02de2a31fb93a57940e15ab108e6df96947836812f049",
-      "to_sha": "a55b203a6f293b42965401e1f90bebd98a5435a4587ad2469576a0747e51f746",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:45Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "a55b203a6f293b42965401e1f90bebd98a5435a4587ad2469576a0747e51f746",
-      "to_sha": "bfabcc221ea2295fdf78cbaf197eac7d4a0a302d057770b4c4c3188767c1e68d",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:53Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "ゴールシーク検証",
+    "Resume と lineage gate"
+   ]
+  }
+ }
 }

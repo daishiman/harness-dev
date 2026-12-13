@@ -91,7 +91,7 @@ RUNTIME_ROOT_CONTRACT_SECTION = f"""{RUNTIME_ROOT_CONTRACT_HEADING}
 
 - `runtime_root_policy: {RUNTIME_ROOT_POLICY}` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
 """
@@ -100,7 +100,7 @@ RUNTIME_ROOT_CONTRACT_SECTION_JA = f"""{RUNTIME_ROOT_CONTRACT_HEADING_JA}
 
 - `runtime_root_policy: {RUNTIME_ROOT_POLICY}` を適用する。
 - Claude Code では、プラグインのルートとして `CLAUDE_PLUGIN_ROOT` を使う。
-- Codex では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.codex-plugin/plugin.json` か `.claude-plugin/plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
+- Claude Code 以外（Codex・Antigravity・Grok）では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のどれかの `plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
 - 作業ディレクトリ（`cwd`）からプラグインのルートを推測しない。置き換える前のプレースホルダをそのままシェルへ渡さない。シェルを呼ぶたびに、その中で解決済みの絶対パスを `PLUGIN_ROOT` に入れる。
 - `prompts/` の下のファイルも、このスキルの決まりに従う。
 """
@@ -108,6 +108,11 @@ RUNTIME_ROOT_CONTRACT_SECTIONS = {
     "en": RUNTIME_ROOT_CONTRACT_SECTION,
     "ja": RUNTIME_ROOT_CONTRACT_SECTION_JA,
 }
+# 正規形の旧版の行。移行で旧節から捨てる (skill 固有の文として残さない)。Codex だけを挙げていた版。
+RUNTIME_ROOT_CONTRACT_LEGACY_LINES = frozenset({
+    "- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。",
+    "- Codex では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.codex-plugin/plugin.json` か `.claude-plugin/plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。",
+})
 EXPECTED_EXTERNAL_MUTATION_RUNTIME = {
     "contract_id": "external-mutation-guard-v1",
     "runner_ref": "plugin:skill-governance-adapters/scripts/build-external-mutation-guard.py",
@@ -974,7 +979,7 @@ def _runtime_root_extra_text(section: str) -> str:
         for section_text in RUNTIME_ROOT_CONTRACT_SECTIONS.values()
         for line in section_text.splitlines()[1:]
         if line.strip()
-    }
+    } | RUNTIME_ROOT_CONTRACT_LEGACY_LINES
     kept: list[tuple[str, bool]] = []
     # 行の切り方は旧実装 (splitlines) に合わせる (\r\n などの改行の扱いを変えない)。
     for _, line, inside in _fence_lines("\n".join(section.splitlines())):

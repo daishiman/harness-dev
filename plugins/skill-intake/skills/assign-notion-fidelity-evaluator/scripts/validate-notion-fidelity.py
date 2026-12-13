@@ -235,9 +235,9 @@ def _render_markdown(report: dict, verdict: str, thresholds: dict) -> str:
         )
     lines.append("")
     if verdict == "fail":
-        lines.append("> verdict=fail: render_notion_page.py を停止し handoff へ差し戻してください。")
+        lines.append("> verdict=fail: 公開 pipeline はここで止まります。score の低い section を intake 側へ差し戻して埋めてから、公開をやり直してください。")
     elif verdict == "warn":
-        lines.append("> verdict=warn: 公開は可だが canonical 再生成を検討してください。")
+        lines.append("> verdict=warn: 公開 pipeline は pass 以外では止まります。section を埋めるか、canonical を変えた後なら canonical 再生成を検討してください (snapshot の作り直し)。")
     else:
         lines.append("> verdict=pass: Notion 公開を続行してよい状態です。")
     return "\n".join(lines) + "\n"

@@ -36,7 +36,7 @@
 | `cross_check.py` | intake.md と intake.json の整合検証。 |
 | `detect_contradictions.py` | SubAgent 出力間の矛盾検出。 |
 | `extract_open_questions.py` | 未解決質問の抽出。 |
-| `quality_gate.py` | 5 次元ルブリック自己採点 PASS/FAIL 判定。 |
+| `quality_gate.py` | validate / completeness / contradictions と blocks の被覆をまとめて PASS/FAIL 判定。 |
 | `measure_value_realized.py` | v2 `sections.6_five_axes_summary` と可視化数・未解決質問から正規化スコア (0-1) を post-finalize 計測。 |
 | `lint_subagent_seven_layer.py` | SubAgent prompt の 7 層構造遵守を静的検査。 |
 | `analyze_user_intent.py` | ユーザ入力から意図カテゴリを推定し question-bank 適用順を決める。 |

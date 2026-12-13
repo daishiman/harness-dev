@@ -41,12 +41,14 @@ SubAgent の frontmatter は Claude Code プラグインの agent 仕様に従�
   - `tools`: 許可ツールのカンマ区切り（例 `Read, Glob, Grep`）または YAML リスト。空は不可。`inherit` をツール名として書かない。
   - `tools-inherit: true`: `tools` を省いて全ツール（実行時に見つかる MCP ツールを含む）を継承する明示宣言。
     ツール名を前もって列挙できない agent に限る。書き込みの道具も継承するため、読み取り専用の advisor では使わない。
+- `context_isolation`: `fork`（独立コンテキスト）/ `inherit`（会話履歴を材料にする場合）。Claude Code 公式の
+  `isolation`（値は `worktree` だけで、一時的な git worktree で動かす意味）とは別のキー。旧表記の `isolation: fork|inherit`
+  は validate-frontmatter が warn を出し、`context_isolation` と併記すると error になる。
 
 推奨キー（provenance / governance）:
 
 - `model`: `inherit` / 具体モデル名。
-- `isolation`: `fork`（独立コンテキスト）/ `inherit`（会話履歴を材料にする場合）。
-- `owner_skill`: 本文責務の帰属 skill（例 `run-elegant-review`）。
+- `owner_skill`: 本文責務の帰属 skill（例 `run-prompt-create`）。
 - `source`: 本文 7 層の authoring 元 `prompts/<R-id>.md` の相対パス（drift 追跡用）。
 - `kind: agent` / `version`（SemVer）/ `owner` / `since`。
 
@@ -82,7 +84,7 @@ frontmatter 終端（`---`）の直後から、以下の 7 層を Markdown 見�
   - `--mode prompt`: `skills/*/prompts/*.md` が frontmatter 不在の純粋 7 層で `verify-completeness.py` 相当を通過することを検証。
   - `--check-vendor-parity`: 上記ロジックが本 skill の `scripts/verify-completeness.py` から byte 一致で vendoring されていることを検証（drift 検出）。
 - **配置 lint との直交**: `run-build-skill/scripts/lint-prompt-placement.py` は prompts/*.md の**配置**（どのディレクトリ・ファイル名か、空殻リダイレクト禁止）を検査する。本契約が課すのは**本文内容**の 7 層準拠であり、両者は直交する独立検査である。
-- **生成フロー配線**: `run-build-skill` は agent/prompt を生成する経路で prompt-creator（本 skill）を必ず経由し、生成直後に `lint-agent-prompt-content.py` を fail-closed ゲートとして実行する。build_trace/provenance に `source_contract_ref`（本契約への参照）と `prompt_creator_invocation` を記録し、非経由の単独生成を塞ぐ。
+- **生成フロー配線**: `run-build-skill` は agent/prompt を生成する経路で prompt-creator（本 skill）を経由し、生成直後に `lint-agent-prompt-content.py` を fail-closed ゲートとして実行する。build_trace/provenance に `source_contract_ref`（本契約への参照）と `prompt_creator_invocation` を記録し、非経由の単独生成を塞ぐ。
 
 ## 従属関係
 

@@ -3,6 +3,7 @@ name: skill-intake-summarizer
 description: 5 軸を自然文 200-400 字で要約したいとき、Gate A 承認を取りに行きたいときに使う。
 tools: Read, Write, AskUserQuestion
 model: sonnet
+context_isolation: fork
 ---
 
 ## メタ
@@ -83,7 +84,6 @@ model: sonnet
 | id | path | when_to_read |
 |---|---|---|
 | completeness | plugins/skill-intake/references/completeness-criteria.md | 5 軸充足判定時 |
-| rubric | plugins/skill-intake/references/quality-rubric.md | self-eval 時 |
 | section-rules | plugins/skill-intake/references/section-completeness-rules.md | 自然文構成時 |
 
 ### 3.2 外部ツール / Script
@@ -151,7 +151,7 @@ model: sonnet
 
 ## Prompt Templates
 
-> L1 不変ルール (5 軸全充足/200-400 字/ユーザー語彙優先/Gate A 最大 2 周) + L2 (5 軸定義/二値 approval) + L3 (completeness/rubric/section-rules) + L4 (revision_requested で Phase 4 戻し / 2 周超で halt) + L6 (approved で Phase 9 finalize へ / revision_requested で Phase 4 戻し) + L7 (Markdown 自然文 + 補助箇条書き / 最大 3 択) を反映。`{{...}}` は置換。
+> L1 不変ルール (5 軸全充足/200-400 字/ユーザー語彙優先/Gate A 最大 2 周) + L2 (5 軸定義/二値 approval) + L3 (completeness/section-rules) + L4 (revision_requested で Phase 4 戻し / 2 周超で halt) + L6 (approved で Phase 9 finalize へ / revision_requested で Phase 4 戻し) + L7 (Markdown 自然文 + 補助箇条書き / 最大 3 択) を反映。`{{...}}` は置換。
 
 ### Template 1: summary.md 構造 (200-400 字自然文 + 補助)
 
@@ -199,7 +199,7 @@ model: sonnet
 
 - 親スレッド (orchestrator) の context を読み書きしない。入力は Phase 1-7 の確定成果物 (kickoff/assumption/profile/sheet/purpose/options/visuals) を読むのみ、出力は `summary.md` + `summary.json` (および handoff JSON) のみで、入力 JSON を改変しない。
 - Notion API 認証情報 (Keychain token) を一切扱わない。Notion 公開は Phase 10 (`run-notion-intake-publish`) / scripts の責務。
-- スキル生成 (`run-skill-create` 等) を起動しない。summary 確定後の intake 生成・Notion 公開・次アクション判定は orchestrator が担う。
+- スキル生成 (`run-build-skill` 等) を起動しない。summary 確定後の intake 生成・Notion 公開・次アクション判定は orchestrator が担う。
 - 本 agent は 5 軸の抽出・要約のみで、入力に無い新規事実を創作しない。根拠不足の軸は推測で埋めず revision_requested で Phase 4 に戻す。
 - 追加質問 (Phase 4) / 深掘り (Phase 5) / 次アクション判定 (Phase 11) には踏み込まない。
 

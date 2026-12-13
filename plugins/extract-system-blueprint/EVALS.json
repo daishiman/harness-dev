@@ -14,7 +14,7 @@
     "llm_eval": [
       "assign-blueprint-fidelity-evaluator (C02 kind=assign, context:fork) が C01 生成 blueprint を proposer≠approver で独立評価し、fact/inference/observation_gap 分離・evidence_refs+confidence 接地・layout/observation_gap completeness (screenshot 等レンダリング必須 field は browser-render 取得時は fact・ブラウザ不在時は observation_gap 記録で検査)・5 種 Mermaid・essence 章の忠実性を verdict(PASS/FAIL)で確定する",
       "reconstruction-rehearsal (C01.OUT1×C02 配線の LLM-eval): 生成 blueprint から最小スカフォールド骨子を試導出し、事実/推測/確度の必須フィールド欠落 0 と AI 追加質問なし着手可を逆テストする",
-      "run-extract-blueprint(C01)の feedback_contract criteria を各 buildable component の昇格前ゲートとして実行し、run-elegant-review C1-C4 all PASS を要求する"
+      "run-extract-blueprint(C01)の feedback_contract criteria を各 buildable component の昇格前ゲートとして実行し、完成物の独立検査で C1-C4 を照合する"
     ],
     "llm_evals": [
       {

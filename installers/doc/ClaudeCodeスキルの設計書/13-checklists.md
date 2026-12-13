@@ -148,7 +148,7 @@ P0 は 4条件を機械判定へ近づける最小ゲートである。P0 が未
 - [ ] **P0**: `scripts/lint-skill-name.{sh,py}` が第1〜5,7条を検出する
 - [ ] **P0**: `scripts/lint-skill-tree.{sh,py}` が第8〜13条を検出する
 - [ ] **P0**: `scripts/lint-skill-tree.py` の `check_os_preamble` が、`cross_platform: true` または `os_preamble_required: true` の Skill に ``!`uname -s 2>/dev/null || ver` `` があることを検出する
-- [ ] **P0/P1**: `scripts/validate-build-trace.py` が `eval-log/skill-build-trace.json` の `doc_coverage.ch14_dynamic_injection` / `ch15_official_spec_checked` / `ch16_frontmatter_spec` を検出する
+- [ ] **P0/P1**: `plugins/harness-creator/skills/run-build-skill/scripts/validate-build-trace.py` が `eval-log/skill-build-trace.json` の `doc_coverage.ch14_dynamic_injection` / `ch15_official_spec_checked` / `ch16_frontmatter_spec` を検出する
 - [ ] **P1**: PreToolUse hook が evaluator から rubric.* への Write を deny する
 - [ ] **P1**: PreCompact hook が handoff file を生成する
 - [ ] **P1**: `lint-skill-description.py R6` が `assign-*` evaluator の `rubric_refs` 欠落を検出する
@@ -180,7 +180,7 @@ P0 は 4条件を機械判定へ近づける最小ゲートである。P0 が未
 - [ ] `[人]` **aliases 更新**: 破壊的変更（frontmatter.name 変更）がある場合は `run-skill-rename` を使う
 - [ ] `[人]` **CHANGELOG 更新**: 重要な変更は `references/CHANGELOG.md` に記録する
 - [ ] `[Lint]` **lint 再検証**: 更新後に Step 4 の lint を必ず再実行する
-- [ ] `[人]` **評価再実行**: score 変動の可能性がある更新は `assign-skill-design-evaluator` を再実行する
+- [ ] `[人]` **評価再実行**: score 変動の可能性がある更新は 機械採点と必要な独立検査をやり直す
 
 ## 運用強化ゲート（P1/P2 追加）
 

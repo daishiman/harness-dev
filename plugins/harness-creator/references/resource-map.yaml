@@ -17,6 +17,17 @@ version: 1
 plugin: harness-creator
 
 references:
+  - id: harness-calibration-canon
+    path: references/harness-calibration-canon.md
+    kind: reference
+    read_when:
+      - "監査・改善・作成で対象の実行条件や完了条件を判定する時"
+      - "製品別の設定と配置を確認する時"
+    produced_by: team-platform
+    consumed_by:
+      - run-build-skill
+    relates_to: [pipeline-boundary-contract]
+
   - id: orchestrate-gate-pattern
     path: references/orchestrate-gate-pattern.md
     kind: pattern
@@ -27,8 +38,6 @@ references:
     produced_by: team-platform
     consumed_by:
       - run-plugin-package-check
-      - run-elegant-review
-      - assign-skill-design-evaluator
     relates_to: []
 
   - id: ssot-dedup-procedure
@@ -42,8 +51,6 @@ references:
     produced_by: team-platform
     consumed_by:
       - run-build-skill
-      - run-elegant-review
-      - run-skill-create
     relates_to: [orchestrate-gate-pattern]
 
   - id: pipeline-boundary-contract
@@ -56,7 +63,6 @@ references:
     produced_by: team-platform
     consumed_by:
       - run-build-skill
-      - run-elegant-review
       - run-skill-feedback
       - run-plugin-package-check
     relates_to: [feedback-to-improvement-runbook, orchestrate-gate-pattern]
@@ -65,13 +71,13 @@ references:
     path: references/capability-build-runtime-contract.md
     kind: reference
     read_when:
-      - "/capability-build が入力を明示・単一 route・task-graph route のいずれかへ分岐した後"
+      - "run-build-skill の create が handoff の単一 route または task graph を受け取った時"
       - "選択した stage/profile の実コマンド、証跡 shape、停止・完了順序を確認する時"
       - "TG-C01〜TG-C09 の内外ループ、stall handback、native repair を実行する時"
       - "user-owned runtime node を保留して終えるため build-runtime-evidence-ledger.py で runtime-evidence-ledger.json を書く時"
     produced_by: team-platform
     consumed_by:
-      - capability-build
+      - run-build-skill
     relates_to: [pipeline-boundary-contract]
 
   - id: feedback-to-improvement-runbook
@@ -83,7 +89,6 @@ references:
     produced_by: team-platform
     consumed_by:
       - run-skill-feedback
-      - run-elegant-review
     relates_to: [pipeline-boundary-contract]
 
 read_policy:

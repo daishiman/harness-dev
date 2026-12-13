@@ -1,6 +1,6 @@
 ---
 name: run-dev-graph-system-spec
-description: system-spec-harness の正規フローで仕様を作りたいとき、確定した仕様・architecture を source lineage 付きで dev-graph に取り込みたいときに使う。
+description: system-spec-harness の正規フローで仕様を生成したいとき、確定した仕様・architecture を source lineage 付きで dev-graph に取り込みたいときに使う。
 version: 0.1.0
 owner: harness maintainers
 source: plugin-plans/dev-graph/component-inventory.json#C19
@@ -11,9 +11,10 @@ hierarchy: L1
 user-invocable: true
 argument-hint: "[--repo-root PATH] [--resume]"
 allowed-tools: [Read, Bash, Skill, Agent, AskUserQuestion]
-script_refs: [scripts/build-evaluation-context.py, ../../scripts/_common.py, ../../scripts/resolve-repo-context.py, ../../scripts/validate-graph-schema.py, ../../scripts/validate-source-lineage.py]
+runtime_root_policy: host-skill-path
+script_refs: [scripts/build-evaluation-context.py, scripts/validate-goal-seek-round.py, ../../scripts/_common.py, ../../scripts/extract-plugin-root.py, ../../scripts/resolve-repo-context.py, ../../scripts/validate-graph-schema.py, ../../scripts/validate-source-lineage.py]
 schema_refs: [../../schemas/graph-node.schema.json]
-reference_refs: [../../references/prompt-common-layers.md]
+reference_refs: [../../references/prompt-common-layers.md, references/lineage-gate.md]
 responsibility_refs:
   - prompts/R0-context.md
   - prompts/R1-preflight.md
@@ -61,6 +62,17 @@ feedback_contract:
 artifact_delivery: artifact-delivery-v1
 ---
 
+## Runtime root contract
+
+- `runtime_root_policy: host-skill-path` を適用する。
+- Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持ち、その `name` が `dev-graph` である祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
+- `prompts/` 配下はこのowner Skill契約を継承する。
+- 本文と prompts が挙げる `../../scripts/<name>` と plugin 直下の script 名は `"$PLUGIN_ROOT/scripts/<name>"`、skill 同梱の `scripts/<name>` は `"$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/<name>"` で起動する。
+- R1 の最初に、C24 receipt の caller repo を作業ディレクトリとして `python3 "$PLUGIN_ROOT/scripts/extract-plugin-root.py" system-spec-harness --from "$PLUGIN_ROOT"` を実行する。exit 0 の標準出力を `SYSTEM_SPEC_ROOT` に設定し、非 0 なら診断を示して停止する。ホストが elicit の `SKILL.md` の絶対パスを事前に示す場合は、そこから見て plugin manifest を持つ最も近い祖先と一致することも確認する。
+- 版の範囲を書いた composition は `$PLUGIN_ROOT/plugin-composition.yaml` から読む。Antigravity の配布物では、build がこのファイルを plugin の references の下へ source-plugin-composition.yaml の名前で移すので、そちらを読む。
+
 ## Pre-choice usable artifact execution
 
 Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
@@ -79,10 +91,10 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - 完了条件: system-spec-harness の required 4 entry points、coverage/source-citation/evaluator gate が PASS し、dev-graph 内の同等生成ロジック複製が0である。
 - 選択前の最小成果物: caller root・入力のpath/digest・依存版/4 entry points・lineageの検査結果を示す実際のpreflight report。R0/R1がPASSのときだけ提示して深さを記録する。確定nodeは評価後の最終成果物であり、この時点では作らない。
 
-本 skill は仕様生成ロジックを持たない。system-spec-harness を起動し、確定成果物の検証と C02 取込だけを担う。
+仕様生成ロジックを dev-graph に複製することは禁止する (正本は system-spec-harness)。本 skill は system-spec-harness を起動し、確定成果物の検証と C02 取込だけを担う。
 
 1. C24 で caller repo の `system-spec/` を解決し、plugin source/別 repo の content を拒否する。
-2. `plugins/system-spec-harness/.claude-plugin/plugin.json` の name が一致し、version が `plugin-composition.yaml` の `external_dependencies.system-spec-harness.version` の範囲に入り、かつ `references/package-contract.json#entry_points.skills` が `run-system-spec-elicit`, `run-system-spec-doc-fetch`, `run-system-spec-compile`, `assign-system-spec-completeness-evaluator` を持つことを確認する。公式manifestへharness専用キーを混在させず、不在/不一致は fallback を実装せず停止する。版の範囲の正本は composition で、frontmatter の R1 の summary にある `>=0.1.0` は計画時の値である。
+2. R1 で Runtime root contract に従って `SYSTEM_SPEC_ROOT` を解決し、[R1 の受入条件](prompts/R1-preflight.md#受入条件)で依存の版と 4 つの入口を検査する。R2 へは PASS の結果と検証済みの root を渡す。
 3. Skill 呼出しで elicit → 必要時 doc-fetch → compile → completeness evaluator を順に委譲する。開始時の C24 receipt を JSON ファイルで保存して R2 へ渡す。委譲先の Bash は呼出しごとに receipt の `repo_root` を `CLAUDE_PROJECT_DIR` に export し、その固定 root へ移ってから書込む。evaluator には `scripts/build-evaluation-context.py` が receipt を再検証して出力した絶対パスの args を渡す。Skill の読込や fork で cwd が変わっても評価対象を変えない (R2)。
 4. confirmed 章と evaluator PASS だけを C02 に渡し、`source_lineage={origin_kind,plugin,path,version,digest,imported_at}`, confirmation evidence, readiness を specification/architecture node に保存する。
 
@@ -90,18 +102,13 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ## Resume と lineage gate
 
-`../../scripts/validate-source-lineage.py --repo-root <DEV_GRAPH_ROOT> [--graph <path>] [--node-id <id> ...]` を R0 (resume) と R3 (C02 import の後) の決定論 gate にする。`origin_kind=system-spec-harness` の node だけを対象に、`source_path` が repo 内の通常ファイルとして実在し、その生 bytes の sha256 が `source_digest` と一致するかを副作用なしで検査し、`{status, checked, checked_node_ids, violations[]}` を返す (exit 0=pass、1=violation、2=usage/入力エラー)。C02 (`build-graph-node.py add`) も同じ関数で登録前に検査し、解決しない lineage は `source_lineage_unverified` で拒否される。
-
-- R0 の resume は「取込済み node の lineage が今の `system-spec/` に解決するか」の確認である。`checked=0` (system-spec 由来の node がまだ無い。`system-spec/` 未作成を含む) は再開する対象が無いので、新規作成として手順 3 へ進む。`checked>=1` で exit 0 なら、取込済み node を保持したまま続きから再開する。
-- exit 1 (取込元の削除・移動・編集で lineage が解決しない) と exit 2 は fail-closed にする。取込元の付け替えや digest の書換えで辻褄を合わせず、診断 JSON (`violations[]` の node/code/detail) をそのまま提示して停止する。
-- この fail-closed は最小成果物を作る前の停止なので、artifact_delivery は初期状態 `artifact_created` に留まり `minimum_guard_pass` を発火しない。`artifact_presented`/`user_choice_recorded` へ進まず、semantic evaluator・Agent fork も起動しない。利用者が取込元を戻すか再取込を選んだ後に R0 からやり直す。
-- R3 の import 後に同じ gate が exit 0 にならなければ、import report を完成扱いにせず、同じく診断を提示して停止する。
+R0 の再開時と R3 の取込後は [lineage gate](references/lineage-gate.md) で取込元の実在と digest を照合する。非 0 なら診断を示して停止する。
 
 ## ゴールシーク実行
 
 ### ゴール (Goal)
 
-仕様書・アーキテクチャをplugins/system-spec-harness/の正規フローで構築し、出典・確定状態・上位目的traceを保ったままdev-graphのspecification/architectureノードへ取り込んだ状態になっている
+仕様書・アーキテクチャをsystem-spec-harnessの正規フローで構築し、出典・確定状態・上位目的traceを保ったままdev-graphのspecification/architectureノードへ取り込んだ状態になっている
 
 ### 目的・背景 (Why)
 
@@ -110,7 +117,7 @@ system-spec-harnessが既に持つヒアリング、カテゴリ×platform matri
 ### 完了チェックリスト
 
 - [ ] system_spec content root が caller repo 内で repository_id/common-dir と一致する
-- [ ] system-spec-harness が `plugin-composition.yaml` の version の範囲と required 4 entry points を満たす
+- [ ] system-spec-harness が composition の version の範囲と required 4 entry points を満たす
 - [ ] elicit/条件付き doc-fetch/compile/evaluator が system-spec-harness Skill 経由だけで実行される
 - [ ] coverage/source-citation/evaluator gate が全て PASS である
 - [ ] C02 登録 node の source_lineage/confirmation/evaluator evidence/readiness が欠落0である
@@ -128,40 +135,16 @@ frontmatter の `goal_seek.engine: inline` / `fork: subagent` / `max_loops: 5` �
 - 上記3つの C19 集約ログは親 context が単独で更新する。責務 Agent には固定 C24 receipt・元の goal/hash・直前の次指示・担当 prompt を渡し、artifact/receipt と checklist の結果を返させる。Agent 自身の周回記録は `eval-log/run-dev-graph-system-spec/<R-id>/` に分け、集約 intermediate に別形状の行を混ぜない。親は各結果を6必須キーの周回記録へ統合して検証する。
 - 各周回末に `$DEV_GRAPH_ROOT/eval-log/run-dev-graph-system-spec-intermediate.jsonl` へ `original_goal`、`original_goal_hash`、`current_goal_snapshot`、`delta_from_original`、`merged_directive_for_next`、`drift_signal` を append-only で記録する。次周回は直前の `merged_directive_for_next` を必須入力にする。
 - 周回は親が未達checklistに対する操作と検証をまとめた区間で、責務名やSkill呼出しが変わるたびに増やすものではない。次周回の新規操作を開始する前に直前の `merged_directive_for_next` を入力する。同一周回内の既に開始した操作とread-only検証は並行できる。
-- progress.json の `checklist` には、完了チェックリストの各項目を順に書き、status を `achieved` か `not_achieved` にして `evidence` を添える。`feedback_criteria` には IN1 と OUT1 を1回ずつ書き、IN1 には各周回の検証結果を status に書く。OUT1 は、この run の後の live trial が判定するので、run の中では PASS と書かず `status: external_pending` と書く。
+- progress.json の `checklist` には、完了チェックリストの各項目を順に書き、status を `achieved` か `not_achieved` にして `evidence` を添える。`feedback_criteria` は `{id, status}` の配列で、IN1 と OUT1 を1回ずつ書き、IN1 には各周回の検証結果を status に書く。OUT1 は、この run の後の live trial が判定するので、run の中では PASS と書かず `status: external_pending` と書く。
 - 5周到達時に未達が残れば完了扱いせず、progress と blocker を親へ handoff する。全 checklist が `achieved` で、IN1 が PASS のときだけ完了する。
 
 ### ゴールシーク検証
 
-各周回を閉じる前に、次の3ゲートを実行する。graphが未更新の周回もschema gateを省略しない。3つすべてexit 0のときだけ、その周回のIN1をPASSとしてprogressへ記録する。未実施・非0・実施待ちは `not_achieved` とし、残るゲートと次の操作を記録する。R3で後から通った結果を前の周回へ遡及しない。
+各周回で開始時の C24 receipt の絶対パスを `CONTEXT_RECEIPT`、次に追記する intermediate の周回番号を `ROUND` に設定し、R1 で確定した `SYSTEM_SPEC_ROOT` を使う。
 
-```bash
-DEV_GRAPH_ROOT='<開始時の receipt の repo_root>'
-SYSTEM_SPEC_ROOT='<R1で検証した system-spec-harness plugin の絶対root>'
-DEV_GRAPH_CODE_ROOT='<このSKILLを所有する dev-graph plugin の絶対root>'
-SYSTEM_SPEC_DIR='<開始時receiptのcontent_roots.system_spec>'
-GRAPH_PATH='<開始時receiptのlocal_state_paths.graph>'
-python3 -B "$SYSTEM_SPEC_ROOT/scripts/validate-coverage-matrix.py" --matrix "$SYSTEM_SPEC_DIR/spec-state.json" --require-complete --require-basis --require-foundation &&
-python3 -B "$SYSTEM_SPEC_ROOT/scripts/validate-source-citation.py" --targets "$SYSTEM_SPEC_DIR/spec-state.json" --references "$SYSTEM_SPEC_DIR/fetched-references.json" --state "$SYSTEM_SPEC_DIR/spec-state.json" --repo-root "$DEV_GRAPH_ROOT" &&
-python3 -B "$DEV_GRAPH_CODE_ROOT/scripts/validate-graph-schema.py" --graph "$GRAPH_PATH" --repo-root "$DEV_GRAPH_ROOT" --strict-artifact-readiness
-```
-
-この実結果をprogressと6必須キーのintermediateへ記録した後、次の検査で中間成果物の欠落・goal drift・hash不一致をfail-closedにする。
-
-```bash
-DEV_GRAPH_ROOT='<開始時の receipt の repo_root>' && python3 - "$DEV_GRAPH_ROOT/eval-log/run-dev-graph-system-spec-goal-spec.json" "$DEV_GRAPH_ROOT/eval-log/run-dev-graph-system-spec-intermediate.jsonl" <<'PY'
-import hashlib, json, sys
-goal = json.load(open(sys.argv[1], encoding='utf-8'))
-rows = [json.loads(line) for line in open(sys.argv[2], encoding='utf-8') if line.strip()]
-required_keys = {'original_goal','original_goal_hash','current_goal_snapshot','delta_from_original','merged_directive_for_next','drift_signal'}
-expected = hashlib.sha256(goal['original_goal'].encode('utf-8')).hexdigest()
-assert rows, 'intermediate.jsonl is empty'
-for row in rows:
-    assert required_keys <= row.keys(), required_keys - row.keys()
-    assert row['original_goal'] == goal['original_goal']
-    assert row['original_goal_hash'] == expected
-PY
-```
+1. `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/validate-goal-seek-round.py" run-gates --context-receipt "$CONTEXT_RECEIPT" --system-spec-root "$SYSTEM_SPEC_ROOT" --round "$ROUND"` で coverage・citation・schema を実行する。終了コードが非 0 のゲートがあっても残りを実行し、graph が未更新の周回も同じ 3 ゲートを通す。
+2. `run-gates` が exit 1 を返した場合も、標準出力の JSON 配列にある `{round, gate, exit, ran_at}` をそのまま progress.json の `gate_runs` へ追記する。その周回の 3 ゲートがすべて exit 0 のときだけ IN1 を PASS にする。未実施・非 0・実施待ちは `not_achieved` とし、残るゲートと次の操作を記録する。R3 の結果は実行した周回にだけ反映する。
+3. 記録後に `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/validate-goal-seek-round.py" check-records --context-receipt "$CONTEXT_RECEIPT"` を実行する。検査の実装はスクリプトの `required_keys` と `hashlib.sha256` を参照する。記録の欠落、元ゴールや hash の不一致、ゲート順序の逆行、当該周回の証跡を欠く IN1 の PASS があれば、周回の完了を保留する。
 
 ## Criteria acceptance
 
@@ -173,7 +156,7 @@ PY
 - system-spec-harness 不在や version/entry-point 不一致時に、簡易 fallback を dev-graph 内へ実装しない。
 - plugin source 側や別 repo の `system-spec/` を読まず、C24 receipt の caller repo だけを content authority にする。
 - evaluator PASS と confirmed の両方が揃わない章を C02 へ登録しない。evaluator の report が PASS になる前に、取込の入力を書いたり C02 の Skill を起動したりもしない (R3)。
-- evaluator の起動前に `python3 -B "<skill root>/scripts/build-evaluation-context.py" --context-receipt "<開始時の C24 receipt の絶対パス>" --output eval-log/system-spec-completeness-report.json` を実行する。exit 0 の JSON の `skill_args` をそのまま Skill に渡す。helper は固定 receipt と現在の C24 identity/content root を照合し、repo 外・symlink 経由の書き先を拒否する。失敗時は `evaluation_context_invalid` で止め、手書き args で回避しない。
+- evaluator の起動前に、[R2 の出力契約](prompts/R2-delegate.md#出力契約)に従って `"$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/build-evaluation-context.py"` で評価先を検証する。exit 0 の JSON の `skill_args` をそのまま Skill に渡す。
 - evaluator の `--spec-dir`・`--output` と report の `spec_dir` は、helper が得た絶対パスに揃える。これは当該実走の評価先を固定するローカル証跡であり、移動して再利用しない。C02 の `evidence_ref` と source lineage は repo 相対のまま保つ。report の評価先が取込元と違えば手で書き換えず、R2 の検証を通した新しい評価を1回だけ行う。それでも違えば FAIL。dry-run にも確定と同じ payload (`confirmation_evidence` を含む) を渡す (R2・R3)。
 - 委譲先の SKILL.md と責務 prompt は、出力を作る前に全文を読む。一部の Layer だけを読んで委譲先の出力を作らない (R2)。
 - feature に仕様本文を複製せず、`architecture_refs` と source lineage で参照する。

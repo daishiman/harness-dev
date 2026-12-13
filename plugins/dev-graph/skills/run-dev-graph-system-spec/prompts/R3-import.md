@@ -29,11 +29,11 @@
 ### 受入条件
 
 - 全node正規kind、lineage全field/evidence/readiness欠落0になる。
-- import 後の lineage gate が exit 0 になる (exit 1/2 なら import report を完成扱いにせず診断を提示して停止する)。
+- import 後の [lineage gate](../references/lineage-gate.md) が exit 0 になる。
 
 ## Layer 3: インフラ層
 
-- 使用資産: Skill run-dev-graph-nodeとvalidate-graph-schema、`../../scripts/validate-source-lineage.py --repo-root <DEV_GRAPH_ROOT> --node-id <imported id> ...` (skill root 起点。exit 0=pass / 1=violation / 2=usage・入力エラー)。C02 の add も同じ検査で `source_lineage_unverified` を返す。
+- 使用資産: Skill `run-dev-graph-node`、`"$PLUGIN_ROOT/scripts/validate-graph-schema.py"`、`"$PLUGIN_ROOT/scripts/validate-source-lineage.py"`。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層

@@ -1,8 +1,8 @@
 # x-longpost-creator 設計ノート
 
 X (旧 Twitter) の長文投稿を作り、その投稿に添えるサムネイルまで通す plugin の設計記録。
-利用手順は [plugins/x-longpost-creator/README.md](../plugins/x-longpost-creator/README.md)、
-変更履歴は [CHANGELOG.md](../plugins/x-longpost-creator/CHANGELOG.md) が正本である。
+利用手順は [plugins/x-longpost-creator/README.md](../../plugins/x-longpost-creator/README.md)、
+変更履歴は [CHANGELOG.md](../../plugins/x-longpost-creator/CHANGELOG.md) が正本である。
 本ノートは「なぜその形にしたか」だけを残す。
 
 ## 1. 何を解く plugin か

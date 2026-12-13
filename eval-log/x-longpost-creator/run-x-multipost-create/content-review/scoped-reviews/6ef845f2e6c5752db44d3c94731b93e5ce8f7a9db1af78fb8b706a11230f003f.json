@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "x-longpost-creator",
+  "skill": "run-x-multipost-create",
+  "from_sha": "e6f5b732aa17135718fb7b2b778de51550f2d516606076b7895081ad69055db0",
+  "to_sha": "6ef845f2e6c5752db44d3c94731b93e5ce8f7a9db1af78fb8b706a11230f003f",
+  "sections": [
+    "X短文投稿 8本作成 > Runtime root contract"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T00:53:21Z"
+}

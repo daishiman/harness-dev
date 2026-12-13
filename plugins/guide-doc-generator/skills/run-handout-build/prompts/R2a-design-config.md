@@ -102,7 +102,7 @@
 
 ### 5.1 担当 agent
 
-- handout-content-architect。`isolation: fork` で起動し、親会話の文脈を引き継がない。
+- handout-content-architect。`context_isolation: fork` で起動し、親会話の文脈を引き継がない。
 
 ### 5.2 ゴール定義
 

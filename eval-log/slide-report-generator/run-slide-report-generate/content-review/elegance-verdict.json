@@ -1,98 +1,88 @@
 {
-  "target": {
-    "plugin": "slide-report-generator",
-    "skill": "run-slide-report-generate",
-    "skill_md_sha256": "52f55b7928d6108df22447f6dd5975ba48b2268b9b36a9f199c6f4647ba51c08",
-    "reviewed_skill_md_sha256": "9f2b7adae3367523cf5235319da0ed28a04543509fa5253757e14f372382ac86",
-    "skill_dir_digest": "33f74c3ee034f70e63504cae29278ef910953799d55e6bbcc63a3fbd88c8c57d"
+ "target": {
+  "plugin": "slide-report-generator",
+  "skill": "run-slide-report-generate",
+  "skill_md_sha256": "54c148c52234243af2c7b510ea720671d1e2272272d6c18a99655a7c49ed0d49",
+  "reviewed_skill_md_sha256": "c975b057cf18eeadf53a7effd73dd2123a9f9b842ccd6e88e347930c0c1b4949",
+  "skill_dir_digest": "428c47617f4a74c193a23741250de93e68df924399a5e2d0c95af55e48800aaa"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 1,
+  "omission": 1,
+  "inconsistency": 1,
+  "dependency_break": 1,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T00:56:27Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "前回の medium (Codex で worker を起動できない) を 2 つの手で塞いだ。sync-codex-agents.py で .codex/agents に 17 本の TOML を作り、Runtime root contract (95 行目) に TOML が無いときの読み替え (`agents/<name>.md` の本文を `spawn_agent` に渡す。fork の agent だけ `fork_turns=\"none\"`) を書き、Gotchas (287 行目) に plugin だけを入れた Codex では TOML が無い理由を書いた。",
+   "agents/*.md 17 本と prompts の context_isolation・owner_skill・tools・prompt_ref・Phase がすべて一致し (hearing-facilitator だけ inherit)、Phase は workflow-manifest.json の phase id とも食い違わない。manifest の vendor script 20 本は「追加リソース」の列挙と 1 本も違わない。",
+   "「R6 の 1 周の順番 (正本)」に ai-image-diagram-producer の宛先が入り、prompts/R1-orchestrate.md 97 行目は並びを写さずに正本の節を指す。正本を 1 か所に置き、ほかは指すだけにする形が R6 で守られている。"
+  ],
+  "negative_feedback": [
+   "[low / omission] Runtime root contract の「worker の起動」(95 行目) は Claude Code と Codex の 2 製品しか書かず、Antigravity と Grok の起動の仕方が無い。ワークフロー節の冒頭 (122 行目) は製品ごとの読み替えをこの行に任せ、R1〜R3・R6 は `Task` で起動させる。そのため Grok で動かす読み手は、この行から自分の起動の仕方を引けない。Gotchas「agent は name 参照」(287 行目) は Antigravity には触れるが、Grok には触れない。runtime-portability.md の 58 行目以降と harness-calibration-canon.md 110 行目の読み替えは 4 製品ぶんある。しかし Gotchas の「配置非依存」(281 行目) が兄弟 plugin への参照を禁じるので、指す代わりに写すなら 4 製品をそろえる必要がある。Antigravity は build が agents/*.md を写し、Grok は agents/*.md を spawn_subagent で起動できるので、手順は詰まらない。そのため low。前回の medium の残り。直し方: 95 行目に「Antigravity は build が写した同名 subagent を `invoke_subagent` で、Grok は `spawn_subagent` に `slide-report-generator:<name>` を渡して起動する」を足す。287 行目にも Grok を足す。",
+   "[low / contradiction] prompts/R1-orchestrate.md の 2.4 出力契約 (63 行目) は、生成レポートを「generation-report.schema.json 準拠」と書く。一方で項目は output_mode / route / artifacts / open_instructions / assumptions[] / user_choice だけで、status と checks が無い。さらに「diagnose のときだけ findings[] を加える」と書く。Purpose & Output Contract の「出力」(105 行目) は今回 status・checks[]・findings[] を足して schema の required (output_mode, route, status, artifacts, open_instructions, assumptions, checks, findings。additionalProperties false) と揃った。しかし SKILL.md が「完全駆動の実行契約」と呼ぶ orchestrate だけが古いまま残った。orchestrate どおりに書くと status と checks が欠け、accept-as-is では findings も欠ける。生成レポートを schema で検査する script は無いので low。前回の low は一部だけ直った (SKILL.md は直り、orchestrate は直っていない)。直し方: 63 行目の列挙を SKILL.md 105 行目と同じにする。または「項目は SKILL.md の Purpose & Output Contract と schema を正とする」と 1 行で指し、列挙を消す。",
+   "[low / inconsistency] hearing-facilitator の description が「ヒアリングを独立 context で行い…」のままで、`context_isolation: inherit` (会話履歴を保持する) と食い違う。この文は agents/hearing-facilitator.md の 3 行目、prompts/R1-agent-hearing-facilitator.md の 8 行目、それを写した .codex/agents/hearing-facilitator.toml にある。ワークフロー節 (122 行目) と R1 (126 行目) は「hearing-facilitator だけ inherit」「会話履歴を保持」と正しく書くので、SKILL.md を読む人は取り違えにくい。ただ、agent の一覧で description だけを見て選ぶ場面では、fork の worker と読まれうる。前回の low (独立 context と isolation) は一部だけ直った。SKILL.md 122 行目と orchestrate 26・207 行目は直り、この description が残った。直し方: 2 か所の description を「会話履歴を引き継いだ context でヒアリングし…」に直し、sync-codex-agents.py --plugin slide-report-generator --apply で TOML を作り直す。",
+   "[low / dependency_break] 旧形の root 式 `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}` が vendor/assets に 6 件残る。vendor/assets/gas-deploy-guide.md の 81・94・113・121・132 行目 (build-image-manifest.js・build-single-html.js・build-deck-html.js・validate-ai-image-assets.js の起動行) と、vendor/assets/structure-template.md の 400 行目 (全面画像生成で必須とする validate-ai-image-assets.js) である。これらは prompts/R3-agent-html-generator.md (244・261・322・323 行目) と R3-agent-slide-renderer.md (116 行目) が読み、gas-deploy-guide.md は deploy-guide.md として成果物へ写る。Claude Code 以外では CLAUDE_PLUGIN_ROOT が空なので、写した行のままでは `/vendor/scripts/…` を指して失敗する。Gotchas の「配置非依存」(281 行目) が求める式とも食い違う。worker は SKILL.md の決定論チェックの式も持ち、失敗は見える形で起きるので low。直し方: 6 行を `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` に揃える。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Runtime root contract",
+    "Gotchas"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 2,
-    "omission": 1,
-    "inconsistency": 0,
-    "dependency_break": 1,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "Purpose & Output Contract"
+   ]
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-14T21:57:42Z",
-  "iterations": 3,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1"
+  "elegance:3": {
+   "sections": [
+    "ワークフロー (R1 → R2 → R3 生成/guard → R4 提示 → R5 選択 → R6 optional review)",
+    "R1: ヒアリングと mode 確定"
+   ]
+  },
+  "elegance:4": {
+   "sections": [
+    "Gotchas"
+   ]
+  }
+ },
+ "notes": "読んだもの: SKILL.md 全文 (331 行。sha256 は target.json と一致)、前回の elegance verdict (FAIL。medium 1・low 6) と rubric verdict (PASS 90。PD-002 medium)、skill.diff と refs.diff (基準 HEAD)、prompts/R1-orchestrate.md、R1-agent-hearing-facilitator.md、R2-agent-structure-validator.md、R3-agent-html-generator.md、R3-agent-slide-renderer.md、R3-agent-report-composer.md、R3-agent-report-quality-reviewer.md、R3-agent-ui-quality-reviewer.md、workflow-manifest.json、schemas/generation-report.schema.json、agents/*.md 17 本、.codex/agents の slide-report-generator 分 17 本、.codex-plugin/plugin.json、runtime-portability.md 41〜66 行目、harness-calibration-canon.md 95〜135 行目。実在確認: SKILL.md が挙げる script・hook・schema・reference・assets を ls で全件確かめた (欠け 0)。manifest の resources 70 件の path は全件解決し、vendor script 20 本は「追加リソース」の列挙と一致した。agents 17 本と prompts の context_isolation・owner_skill・tools・prompt_ref・Phase は一致した。削除された lint・hook・script (lint-vendor-parity.py、validate-linebreak-position.mjs、hook-* ほか) への参照は、3 skill・agents・commands から 0 件だった (references/known-unfixed.md の削除の記録だけ)。plugin 全体の grep (CHANGELOG を除く): 旧形の root 式は vendor/assets の 2 ファイルに 6 件、旧キー `isolation: fork|inherit` は 0 件。前回指摘の判定: (1) medium の Codex の worker 起動 → 直った (.codex/agents に 17 本、95 行目、287 行目)。Antigravity・Grok の書き分けが残る → elegance:1 (low)。(2) 生成レポートと schema → 一部だけ直った (SKILL.md 105 行目は直り、R1-orchestrate.md 63 行目は古い) → elegance:2。(3) R6 ② の ai-image-diagram-producer → 直った (180 行目。orchestrate 97 行目は正本を指す)。(4) html-generator の read_only → 直った (修正履歴の節への追記だけを許す)。(5) sync-checker.js と R6 の phaseIds → 直った (manifest に vendor-sync-checker。再生成で読む資源の phaseIds に R6)。(6) 旧名と版 → 直った (structure-validator の Phase 名、R3-generate-minimal-guard、ui-quality-reviewer 2.4.0・report-quality-reviewer 0.4.0 が changelog と一致。agents の adapter は一律 0.1.0 で、別の版として扱う)。(7) 「独立 context (isolation)」→ 一部だけ直った (122 行目と orchestrate 26・207 行目は直り、hearing-facilitator の description が残る) → elegance:3。rubric の PD-002 → 103 行目の「**禁止**:」が本文の先頭 30 行に入った (rubric verdict で確かめる)。新しい指摘: vendor/assets の旧形の root 式 → elegance:4。4 条件: C1 は orchestrate 2.4 と schema の食い違い (elegance:2、low)。C2 は Antigravity・Grok の起動の書き分けの欠け (elegance:1、low)。C3 は hearing-facilitator の description (elegance:3、low)。C4 は vendor/assets の root 式 (elegance:4、low) で、ほかの参照は全件解決する。4 製品: Claude Code と Codex は手順どおり起動できる。Antigravity は build が agents を写し、Grok は agents/*.md を spawn_subagent で起動できるので、詰まらない。feedback_contract: IN1 (validate-output-mode.py) と IN2 (validate-information-priority.py) は script が実在し、決定論チェックに入っている。OUT1 は R6 の deck-evaluator が確かめ、本文 269 行目も (outer・evaluator) で frontmatter と一致する。BD-004 は PASS。high と medium は 0 件なので PASS (iteration 2)。30 思考法は実施していない。",
+ "sha_rebinds": [
+  {
+   "from_sha": "c975b057cf18eeadf53a7effd73dd2123a9f9b842ccd6e88e347930c0c1b4949",
+   "to_sha": "54c148c52234243af2c7b510ea720671d1e2272272d6c18a99655a7c49ed0d49",
+   "scoped_review": {
+    "sections": [
+     "run-slide-report-generate > Runtime root contract",
+     "run-slide-report-generate > Gotchas"
     ],
-    "positive_feedback": [
-      "R6 の起動順の正本を SKILL.md の「R6 の 1 周の順番 (正本)」1 か所に置き、R1-orchestrate.md (97・203 行目)・layout-optimizer (30・145・155 行目)・slide-renderer・html-generator (343 行目)・ui-quality-reviewer・report-quality-reviewer・deck-evaluator・ai-image-diagram-producer がそこを参照する形にそろえた。「生成担当が先、layout-optimizer が最後」「custom.css を新しく置いた周と HTML を直す所見が出た周だけ、同じ周の中で生成担当を 1 回だけ追加起動し、周回数に数えない」は、layout-optimizer 145 行目・slide-renderer の R6 節 (custom.css の追加起動では structure.json を変えずに再 render する)・html-generator の R6 節 (styles.css の link の直後に custom.css の link を入れる) と一致する。追加起動は同じ周の ② の中の 1 回で、① → ② → ③ を 1 周と数えて R6 全体で共有する規則と矛盾しない。並びを写さずに参照させる形は、他の多 agent skill にも横展開できる。",
-      "評価と修正を分けた。reviewer 3 本と deck-evaluator は read_only で所見 (違反 ID・対象・宛先・補正指針) を返すだけになり、deck-evaluator から Edit が消え、ui-quality-reviewer は S1〜S26 違反を経路ごとの宛先 (LLM 経路は html-generator、決定論経路は slide-renderer) を付けて返し、report-quality-reviewer は上流起因を宛先付きの所見として返す。修正履歴は ② で実際に直した担当だけが書き、書き先を structure.md / report-structure.md の `## 修正履歴` 節に限って structure.json / report-structure.json には書かない理由 (schema の additionalProperties:false) まで書いた。道具も合う: html-generator は Edit を外して「Read で読んでから全体を Write で書き直す」、slide-renderer は Bash (node -e と JSON.stringify) で structure.json を直し、mktemp -d に控えて exit 2 なら戻し、render-slide.cjs が作り直す structure.md の修正履歴を Read で控えて Bash で書き戻す。layout-optimizer は custom.css と修正履歴への `>>` 追記だけで、index.html を書かない。",
-      "仮定一覧が端から端までつながった。R1/R2/R3 の生成系 worker の返答に「項目・置いた値・根拠」の仮定一覧があり、R1-orchestrate.md (63・164・184・206・212・242 行目) が R2 の WARN と合わせて集め、R4 で提示し、生成レポートの assumptions[] (item / value / basis / source_worker、required) に入れる。structure-validator と reviewer が仮定一覧を持たないのは、R2 の WARN を主 skill が直接集め、reviewer は所見を返す側なので筋が通る。成果物前に承認を取らない代わりに仮定を R4 で見せる、という前々回の修正の前提がこれで成り立つ。",
-      "R6 の周回の中から、利用者への承認の要求・slide-report-modifier への受け渡し・reviewer による直接の修正が消えた。slide-report-modifier は run-slide-report-modify の文脈 (ui-quality-reviewer 266 行目、report-quality-reviewer、layout-optimizer 29・155・330 行目) にだけ残り、R6 では主 skill が宛先ごとに振り分ける。CONST_003 の二重の意味は、deck-evaluator 207 行目と ui-quality-reviewer の「run-slide-report-modify の CONST_003「承認必須」(本 rubric の CONST_003 とは別)」の注記と、references/deck-evaluation-rubric.md 42 行目の「R6 の周回上限 (0〜3 周・R6 全体で共有)。周回の途中で利用者に聞かない」で解けた。vendor の旧い P 段の挙動 (workflow-manager.js の P2→P3 の `.approved`) は vendor を書き換えずに SKILL.md 側で読み替えている。"
-    ],
-    "negative_feedback": [
-      "low (C1 矛盾・前回 elegance:1 の残り): 生成レポートの書き方が schema の required とまだ揃っていない。SKILL.md の出力 (103 行目) と prompts/R1-orchestrate.md の 2.4 出力契約 (63 行目) は今回「schemas/generation-report.schema.json 準拠」と書き、出力を output_mode / route / artifacts / open_instructions / assumptions[] / user_choice とし、「diagnose のときだけ … 未達指摘一覧 (findings[]) も加える」とする。しかし schema の required は [output_mode, route, status, artifacts, open_instructions, assumptions, checks, findings] で、トップレベルは additionalProperties:false。status (PASS/WARN/FAIL) と checks ({id, status, command, reason}) を書く手順がどこにも無く、findings は accept-as-is のときも必須なので「diagnose のときだけ加える」と食い違う。仮定一覧の連鎖 (前回の中心) は直ったが、「SKILL.md の出力どおりに書くと schema に通らない」状態は status / checks / findings について残る。生成レポートを schema で検査する script は無く、R3 の最小 guard の結果を checks に写せば埋まるので、既定経路の成果物と利用者の判断には響かない。low とした。修正案: 103 行目と R1-orchestrate.md 63 行目の列挙に status (最小 guard の総合判定) と checks (最小 guard と、diagnose のときは R6 の決定論チェックの結果) を足し、findings は「accept-as-is のときは空配列、diagnose のときは未達指摘一覧」と書く。",
-      "low (C2 漏れ・R6 の起動順の正本): 「R6 の 1 周の順番 (正本)」の ② の宛先に ai-image-diagram-producer が無い。prompts/R1-orchestrate.md 3.2 (97 行目) は R6 で「所見を受けて直す」担当に「画像明示時は ai-image-diagram-producer」を挙げ、R3-agent-ai-image-diagram-producer.md (26・38・127・217 行目) と manifest の R6 resourceIds (prompt-R3-agent-ai-image-diagram-producer・vendor-build-image-prompts ほか) も R6 の ② での起動を前提にしている。しかし正本の節は「prompts と references はここを参照し、並びを写さない」と宣言しながら、画像の所見をどの宛先に振り、生成担当・layout-optimizer との前後をどうするか (画像を差し替えた面に layout-optimizer の寸法合わせを当てるなら画像担当が先) を持たない。画像を明示した回だけの経路なので low。修正案: ② の宛先に「画像の所見 (利用者が画像生成を明示していたときだけ) → ai-image-diagram-producer」を足し、「生成担当 → ai-image-diagram-producer → layout-optimizer」の順を 1 行で書く。",
-      "low (C1 矛盾・道具と書き込み範囲): R3-agent-html-generator.md の Layer 4 データアクセス (86 行目) は「`structure.md`（入力）は read_only」とするが、同じ表の 84 行目は structure.md の生成・更新を許可し、R6 節 (338〜345 行目) と SKILL.md「R6 の 1 周の順番 (正本)」の修正履歴の段落は、② で直した html-generator が structure.md の `## 修正履歴` 節に行を足すことを求める。86 行目は今回の変更より前からある記述だが、R6 で修正履歴を書く担当に html-generator を入れたことで食い違いが表に出た。修正案: 86 行目を「structure.md は structure-designer の構成部分を read_only とし、`## 修正履歴` 節への追記だけを許す」(layout-optimizer 106 行目と同じ書き方) に直す。",
-      "low (C4 依存関係・manifest と追加リソースの取りこぼし): (a) SKILL.md の修正履歴の段落は書式の理由に `sync-checker.js` を挙げ、slide-renderer の R6 節も書き戻しのあと sync-checker.js で確かめる手順を持つが、vendor/scripts/sync-checker.js は workflow-manifest.json の resources にも、追加リソース節の vendor script 19 本の列挙にも無い (追加リソース節は「この列挙は manifest の vendor script 全件と一致させる」と書くので、両方から抜けると照合でも見つからない)。(b) R6 の ② で html-generator / slide-renderer を再起動するのに、生成で読む ref-slide-frame-contract・ref-diagram-skeleton-slide / ref-diagram-skeleton-report・vendor-mermaid-render・vendor-build-single-html の phaseIds は R3 だけのまま (前回 elegance:8 で挙げた 5 本は R6 に入った)。修正案: sync-checker.js を manifest の resources (phaseIds に R6) と追加リソース節の列挙に足す。R6 の再生成で読む上の資源の phaseIds に R6 を足すか、「R6 の再生成は R3 の resource をそのまま使う」と manifest の R6 に一言書く。",
-      "low (smell・旧名と版の残り): (a) R2-agent-structure-validator.md 198 行目は「ワークフローの Phase 2.5（仕様確定ゲート）に位置し、Phase 2（structure-designer）と Phase 3（html-generator / slide-renderer）の間」と、R1–R6 の段名への読み替えの注記なしで旧 phase 名を残す (同じファイルの 79 行目の P3.5 の表には vendor のラベルと注記がある)。(b) R3-agent-report-quality-reviewer.md 292 行目は「report-composer（R3-generate）」と manifest に無い段 id を書く (正しくは R3-generate-minimal-guard)。(c) ui-quality-reviewer と report-quality-reviewer の frontmatter の version は 0.1.0 のままで、changelog はそれぞれ 2.4.0 と 0.4.0。(d) agents/*.md の R2 系 worker の定型文「規定周回で未達なら上位 orchestrator に差し戻す」は R6 に関わらず、主 skill へ返す意味に読めるので害は小さい。(e) prompts のファイル名の `R3-` が R6 で使われる点は、各 prompt に「起動段の正本は manifest の phaseIds」と注記があるので命名の軽微な不一致として扱う。修正案: (a) に R2 の後半・R2→R3 の間と読み替えを書く。(b) を R3-generate-minimal-guard に直す。(c) frontmatter の version を changelog の最新に揃える。"
-    ],
-    "iteration": 3,
-    "iteration_limit": 3,
-    "hook_trigger": "manual-incremental-content-review",
-    "next_action": "none"
-  },
-  "notes": "feedback loop の iteration 3 (上限 3)。iteration 2 (reviewed sha b9fe6b55…、FAIL・medium 1 / low 8) の後に作者が当てた修正を、incremental profile の focused combined review として独立 evaluator context で 1 回読み、現在の文書全体 (SKILL.md sha 9f2b7ada…、skill_dir_digest 33f74c3e…) に対して C1 矛盾 / C2 漏れ / C3 整合性 / C4 依存関係整合を判定した。rubric で採点できる記述規約は elegance 側に重ねていない。30 思考法は実施しておらず、実施したとも申告しない。全体の再レビューなので sha_rebinds は持たない。iteration 2 の指摘の状況: elegance:1 (仮定一覧の連鎖) 直った。schema との突き合わせのうち status / checks / findings の扱いだけが残り、今回 elegance:1 (low) に下げた / elegance:2 (layout-optimizer) 直った。precheck-layout / layout-calculator を Bash で回し、書き込みは custom.css と修正履歴の追記だけ、`<br>` は所見として返し、R6 の ② で最後に起動される / elegance:3 (deck-evaluator の Edit) 直った / elegance:4 (report-quality-reviewer の直接差し戻し) 直った / elegance:5 (CONST_003) 直った。references/deck-evaluation-rubric.md 42 行目も R6 の周回上限に直った / elegance:6 (ui-quality-reviewer の差し戻しと誤った並び) 直った / elegance:7 (R1 の駆動契約) 直った。正本を参照し、4 つの規則が 203 行目にある / elegance:8 (manifest の R6) 直った。挙げた 5 本の phaseIds に R6 が入り、precheck-layout / layout-calculator / check-consistency も載った。sync-checker.js と R3 だけの資源が残り、今回 elegance:4 (low) / elegance:9 (旧 phase 名) 直った。agents/*.md の Phase は実在する id になり、ai-image-diagram-producer の Phase 3.2 / 3.5 は消えた。structure-validator 198 行目などの残りは今回 elegance:5 (smell)。今回の修正で生まれた食い違い: elegance:1 (schema 準拠を謳ったことで status / checks の欠けが表に出た) と elegance:3 (修正履歴を書く担当に html-generator を入れたことで 86 行目の read_only が食い違った)。いずれも low。判定: 残る 5 件はすべて low (C1 2 件・C2 1 件・C4 1 件・smell 1 件) で、既定経路の成果物と利用者の判断を変えるものは無く、medium 以上の違反は残っていないので PASS とし、5 件を改善提案として negative_feedback に残す。",
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "Purpose & Output Contract"
-      ],
-      "source_id": "elegance:1 (iteration 2)"
-    },
-    "elegance:2": {
-      "sections": [
-        "R6 の 1 周の順番 (正本)"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "R6 の 1 周の順番 (正本)"
-      ]
-    },
-    "elegance:4": {
-      "sections": [
-        "追加リソース",
-        "R6 の 1 周の順番 (正本)"
-      ],
-      "source_id": "elegance:8 (iteration 2)"
-    },
-    "elegance:5": {
-      "sections": [
-        "R4–R6: 提示、選択、選択後評価",
-        "R2: 構成設計と仕様確定ゲート"
-      ],
-      "source_id": "elegance:9 (iteration 2)"
-    }
-  },
-  "sha_rebinds": [
-    {
-      "from_sha": "9f2b7adae3367523cf5235319da0ed28a04543509fa5253757e14f372382ac86",
-      "to_sha": "52f55b7928d6108df22447f6dd5975ba48b2268b9b36a9f199c6f4647ba51c08",
-      "scoped_review": {
-        "sections": [
-          "R2: 構成設計と仕様確定ゲート",
-          "追加リソース"
-        ],
-        "reviewer": "assign-skill-design-evaluator",
-        "reviewed_at": "2026-11-15T08:55:04Z",
-        "review_ref": "scoped-reviews/52f55b7928d6108df22447f6dd5975ba48b2268b9b36a9f199c6f4647ba51c08.json",
-        "review_sha256": "3d25346ec3cdb4d317194bd0d5f1ff51800ffd1967092b49796e3dfb2ec6cc93"
-      },
-      "rebound_at": "2026-11-15T08:57:39Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+    "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+    "reviewed_at": "2026-12-12T01:36:51Z",
+    "review_ref": "scoped-reviews/54c148c52234243af2c7b510ea720671d1e2272272d6c18a99655a7c49ed0d49.json",
+    "review_sha256": "0c68c012cd259b677bfd97244ae9e3f34ee6ff7560d6606caf6a982a3a25945d"
+   },
+   "rebound_at": "2026-12-12T01:51:32Z",
+   "tool": "sync-content-review-sha"
+  }
+ ]
 }

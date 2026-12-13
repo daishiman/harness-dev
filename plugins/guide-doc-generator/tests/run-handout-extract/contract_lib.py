@@ -498,8 +498,8 @@ def check_skill(skill_dir) -> list:
         if dep not in depends:
             v.append(Violation("AC-C02-21", f"frontmatter depends_on に {dep} が無い"))
 
-    # AC-C02-22: allowed-tools
-    tools = [str(x) for x in _as_list(fm.get("allowed-tools"))]
+    # AC-C02-22: allowed-tools。`Bash(python3 *)` のように範囲を絞った指定も Bash と数える
+    tools = {str(x).split("(", 1)[0].strip() for x in _as_list(fm.get("allowed-tools"))}
     for tool in ("Read", "Write", "Bash"):
         if tool not in tools:
             v.append(Violation("AC-C02-22", f"allowed-tools に {tool} が無い"))

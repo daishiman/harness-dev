@@ -22,8 +22,8 @@
 
 | 責務                     | 成果物                     |
 | ------------------------ | -------------------------- |
-| X サムネイル（5:2）のプロンプト | `x-thumb.prompt.txt`       |
-| note サムネイル（1280x670）のプロンプト | `note-thumb.prompt.txt` |
+| X サムネイルのプロンプト | `x-thumb.prompt.txt`       |
+| note サムネイルのプロンプト | `note-thumb.prompt.txt` |
 | 2枚の画風の一致           | 同一の STYLE / TYPOGRAPHY / NEGATIVE ブロック |
 
 ---
@@ -32,11 +32,11 @@
 
 | ID | 制約 |
 |----|------|
-| TP-C01 | プロンプトの**地の文は英語**、画像に描く文字は**日本語を引用符で囲って**そのまま埋め込む。5ブロック（STYLE / LAYOUT / CONTENT / TYPOGRAPHY / NEGATIVE）をこの順で必ず全て書く。出力は `.prompt.txt`（`.md` にしない） |
+| TP-C01 | プロンプトの**地の文は英語**、画像に描く文字は**日本語を引用符で囲って**そのまま埋め込む。5ブロック（STYLE / LAYOUT / CONTENT / TYPOGRAPHY / NEGATIVE）をこの順で全て書く。出力は `.prompt.txt`（`.md` にしない） |
 | TP-C02 | STYLE / TYPOGRAPHY / NEGATIVE は**2枚のサムネイル間で完全に同一の文字列**を使い、**図解プロンプトからは複写しない**。差し替えるのは LAYOUT と CONTENT だけである（TS-12） |
 | TP-C03 | 主文は `thumbnails.{x,note}.main` を一字一句そのまま使う。6〜24字の範囲外なら構造解析へ差し戻す（ここで勝手に変えない） |
 | TP-C04 | 図形要素は**3個以内**。矢印つきの連鎖は note 版で1本まで、X 版では作らない（TS-07） |
-| TP-C05 | 四辺に 5% 以上の余白と、枠線で囲まない指示を LAYOUT に必ず含める（TS-08） |
+| TP-C05 | 四辺に 5% 以上の余白と、枠線で囲まない指示を LAYOUT に含める（TS-08） |
 | TP-C06 | NEGATIVE に、人物禁止（TS-03）・透過背景とアルファチャンネルの禁止（TS-02）・[`thumbnail-style-canon.md` §3](../skills/run-x-visual-generate/references/thumbnail-style-canon.md) の情報商材的意匠**6分類すべて**を書く |
 | TP-C07 | STYLE には palette の3色を**hex 値で**書く。色名だけで指定しない（生成のたびに色味が動くため） |
 
@@ -137,7 +137,7 @@ No huge numbers promising results, no circled numbers, no price figures.
 No diagonal band splitting the canvas, no decorative rule, no cluttered composition,
 no more than three arrows. No photographic elements, no photorealistic rendering.
 Do NOT render garbled, distorted, or invented Japanese characters.
-Do NOT include the characters 僕 or 私 anywhere in the image.
+Do NOT include any Japanese first-person pronoun (boku, watashi) anywhere in the image.
 ```
 
 この列挙は「派手さの禁止」ではなく、**中身ではなく強調記号そのもので注意を引く手法**の禁止である。インパクトは §2 ではなく [`thumbnail-style-canon.md` §2](../skills/run-x-visual-generate/references/thumbnail-style-canon.md) の4手段（余白・要素を1つ・主文を極大・色を1箇所）で作る。
@@ -168,6 +168,7 @@ Do NOT include the characters 僕 or 私 anywhere in the image.
 | 絵文字・禁止語を含まないか（TS-10） | TL-10 |
 | 主文・補助句が `visual-structure.json` と一字一句一致するか（TP-C03） | TL-11 |
 | 2本の STYLE / TYPOGRAPHY / NEGATIVE が完全一致するか（TP-C02） | TL-12 |
+| 引用符の外（地の文）が英語だけか（TP-C01。日本語の否定は TL-04〜TL-06 の語句で拾えないため） | TL-13 |
 | 図形が3個以内で、X 版に矢印連鎖が無いか（TP-C04） | 目視 |
 | 生成物に人物・情報商材化・図解化・アクセント散乱が無いか | 目視（生成後） |
 
@@ -175,14 +176,14 @@ Do NOT include the characters 僕 or 私 anywhere in the image.
 
 ## 9. 次への接続
 
-これは標準成功で必ず実行する **thumbnails-only** 手順である。図解は optional であり、サムネイル2種の完成条件にしない。
+これは標準成功で実行する **thumbnails-only** 手順である。図解は optional であり、サムネイル2種の完成条件にしない。
 
 1. 2本の `.prompt.txt` を書く
 2. `node scripts/lint-thumbnail-prompt.js --image-dir "${XLP_IMAGE_DIR}" --structure "${XLP_IMAGE_DIR}/visual-structure.json"` — **exit 0 でなければ生成へ進まない**
 3. `build-visual-prompts.js` / `generate-images-codex.js` に `--only x-thumb,note-thumb` を付けて2枚だけ生成する
 4. `validate-visual-assets.js --only x-thumb,note-thumb` で比率・PNG 署名・背景の不透明性・背景色を機械検証する
 5. `thumbnail-style-canon.md` §5 の退化が無いか2枚とも目視する
-6. 2枚を Read / view_image で開き、5項目の PASS receipt を記録してから `--only x-thumb,note-thumb` で embed する
+6. 2枚を製品の画像を開く道具（[`run-x-visual-generate` Step 2](../skills/run-x-visual-generate/SKILL.md) の一覧）で開き、5項目の PASS receipt を記録してから `--only x-thumb,note-thumb` で embed する
 
 ## 10. ワークフロー内の位置づけ
 

@@ -16,6 +16,7 @@ kind: run
 combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 goal_seek:
+  activation_state: semantic_evaluator_started
   max_loops: 5
   engine: inline
   fork: inline
@@ -23,7 +24,7 @@ owner: team-platform
 since: 2026-05-18
 version: 0.1.0
 # doc/21 source-traceability
-source: doc/ClaudeCodeスキルの設計書/06-classification-and-naming.md
+source: installers/doc/ClaudeCodeスキルの設計書/06-classification-and-naming.md
 source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: source-update
@@ -72,7 +73,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - 改名済みディレクトリ `$OUT_BASE/<new-name>/`
 - SKILL.md frontmatter の `name:` 更新
 - `aliases:` に旧名を追加
-- 改名後の skill の `references/CHANGELOG.md`（`$OUT_BASE/$NEW_NAME/references/CHANGELOG.md`）に改名エントリを追加する。無ければ、本 skill の `references/CHANGELOG.template.md` の形で作る
+- 改名後の skill の `<改名先>/references/CHANGELOG.md`（`$OUT_BASE/$NEW_NAME/references/CHANGELOG.md`）に改名エントリを追加する。無ければ、本 skill の `references/CHANGELOG.template.md` の形で作る
 - 参照元スキルの `pair:` / `Skill()` 記述を新名に更新
 - 検証結果 `eval-log/rename-verify.json`（`schemas/output.schema.json` 準拠。workflow-manifest.json の `verify` 工程の成果物）
 
@@ -84,7 +85,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 1. **ディレクトリ名 == frontmatter.name**: 第7条。改名後は両方を同時更新。
 2. **alias必須**: 旧名を `aliases:` に登録して参照切れを防ぐ（第15条。旧名の猶予期間は最低 14 日）。
-3. **CHANGELOG必須**: 改名エントリを改名後の skill の `references/CHANGELOG.md` に追加（設計書 06章 第6条。articles-full の第15条は alias と猶予期間だけを定める）。
+3. **CHANGELOG必須**: 改名エントリを改名後の skill の `<改名先>/references/CHANGELOG.md` に追加（設計書 06章 第6条。articles-full の第15条は alias と猶予期間だけを定める）。
 4. **参照元更新**: `pair:` / `Skill()` の旧名参照を新名に更新する。担当外の skill で編集してよいのはこの置き換えだけ。
 5. **gitの履歴保持**: `git mv` を使い、ファイル移動の履歴を残す。
 
@@ -105,17 +106,19 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - [ ] git mv の前に、新名を `../ref-skill-naming-convention/references/articles-full.md` の第1〜6・16条に照らして確かめた（`lint-skill-name.py` は SKILL.md のパスか `--skills-dir` しか受けないので、機械検査は git mv の後の `lint-skill-name.py "$OUT_BASE/$NEW_NAME/SKILL.md"` に一本化する）
 - [ ] ディレクトリが `git mv` で改名され git 履歴が保持されている (rm+mkdir 禁止)
 - [ ] 新 SKILL.md frontmatter の `name:` が `$NEW_NAME` に更新され、`aliases:` に `$OLD_NAME` が登録されている (第15条、参照切れ防止)
-- [ ] 改名後の skill の `references/CHANGELOG.md` に改名エントリ (date / 旧→新 / Reason / aliases) が追記されている (設計書 06章 第6条)
+- [ ] 改名後の skill の `<改名先>/references/CHANGELOG.md` に改名エントリ (date / 旧→新 / Reason / aliases) が追記されている (設計書 06章 第6条)
 - [ ] `pair:` / `Skill()` の旧名参照を `$OUT_BASE/` 配下 SKILL.md 全体から検索し、ヒット各所が新名へ更新されている（旧名が残ってよいのは新 skill の `aliases:` と CHANGELOG の改名エントリだけ）
 - [ ] `lint-skill-name.py`・`lint-skill-tree.py`・`validate-frontmatter.py` (新 SKILL.md) が全て exit 0
 
 ### ゴールシークループ
 
-正本 `../run-build-skill/references/goal-seek-paradigm.md` の 6 ステップ (現状評価→手順生成→実行→検証→Anchor Step→反復/差し戻し) に従う。本スキル固有の差分:
+開始時刻を記録し、広い参照検索では経過時間を見て呼出元の上限に収める。改名と照合が収まらない場合は、反映済みの範囲と未検査の参照を返す。[実行時の資源](../../references/harness-calibration-canon.md#実行時の資源) に沿って実行する。
+
+正本 `../run-skill-feedback/references/goal-seek-paradigm.md` の 6 ステップ (現状評価→手順生成→実行→検証→Anchor Step→反復/差し戻し) に従う。本スキル固有の差分:
 
 - **対象パス**: `$OUT_BASE` は `resolve-skill-dirs.py` 出力。入出力は `$OUT_BASE/$OLD_NAME` → `$OUT_BASE/$NEW_NAME`。
-- **不可分セット**: ディレクトリ改名・frontmatter.name・aliases は必ずひとまとめで満たす (どれか欠けると参照不整合)。
-- **検証コマンド**: `lint-skill-name.py "$OUT_BASE/$NEW_NAME/SKILL.md"` / `lint-skill-tree.py "$OUT_BASE/$NEW_NAME"` / `validate-frontmatter.py`。いずれか非 0 なら frontmatter/参照更新へ差し戻す。
+- **不可分セット**: ディレクトリ改名・frontmatter.name・aliases はひとまとめで満たす (どれか欠けると参照不整合)。
+- **検証コマンド**: `lint-skill-name.py "$OUT_BASE/$NEW_NAME/SKILL.md"` / `lint-skill-tree.py "$OUT_BASE/$NEW_NAME"` / `validate-frontmatter.py "$OUT_BASE/$NEW_NAME/SKILL.md"`。いずれか非 0 なら frontmatter/参照更新へ差し戻す。
 - 参照元検索: Grep ツールで、`$OUT_BASE/` 配下の `SKILL.md`（glob `**/SKILL.md`）から `$OLD_NAME` を含むファイルを列挙する（output_mode は `files_with_matches`）。git 管理外の skill も拾える。
 
 ## Gotchas
@@ -123,7 +126,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - **git mv 省略禁止**: `rm` + `mkdir` で移動すると git 履歴が途切れる。
 - **alias 追加忘れ**: alias なしで旧名参照があると呼び出し先が消える。
 - **CHANGELOG 省略禁止**: 設計書 06章 第6条違反。改名エントリの抜けを検出する lint や CI は無い。完了前に `$OUT_BASE/$NEW_NAME/references/CHANGELOG.md` を開き、改名エントリがあることを目で確かめる。
-- **部分更新**: ディレクトリ名だけ or frontmatter だけの更新は不整合を生む。改名・frontmatter.name・aliases は必ずセットで満たす。
+- **部分更新**: ディレクトリ名だけ or frontmatter だけの更新は不整合を生む。改名・frontmatter.name・aliases はセットで満たす。
 
 ## Additional Resources
 

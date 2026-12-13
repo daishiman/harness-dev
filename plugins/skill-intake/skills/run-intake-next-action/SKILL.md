@@ -1,10 +1,10 @@
 ---
 name: run-intake-next-action
-description: harness-creator / plugin-dev-planner への引き渡しモードを判定したいとき、summary.json から A/B/C/D/E/P のいずれかを決定論的に確定したいときに使う。
+description: intake の結果から harness-creator か plugin-dev-planner への引き渡しモードを判定して next-action.json を生成したいとき、Notion 公開の完了を確かめてから A/B/C/D/E/P のどれかを決定論的に確定したいときに使う。
 allowed-tools:
   - Read
   - Write
-  - Bash
+  - Bash(python3 *)
   - AskUserQuestion
 kind: run
 goal_seek:
@@ -34,18 +34,48 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
   criteria:
     - id: IN1
       loop_scope: inner
-      text: scripts/decide-mode.py が references/mode-catalog.md 判定表から mode を決定論導出し、同一 4 入力(summary/purpose/options/kickoff)で 2 回連続実行した next-action.json の (mode, reason) が完全一致かつ reason に引いた mode / 判定条件を文字列で含み、schemas/output.schema.json(additionalProperties:false)で検証 exit 0 になる
+      text: scripts/decide-mode.py が LLM・乱数・時刻を使わずに references/mode-catalog.md の条件で mode を導出し、同じ 4 入力(summary/purpose/options/kickoff)から同じ (mode, reason) を返し、reason に判定条件を文字列で含む。LLM の後処理を加えた最終形の next-action.json が scripts/validate-next-action.py で exit 0 (schemas/output.schema.json・mode-catalog.md の phase・mode=D の分割案) になる
       verify_by: script
     - id: IN2
       loop_scope: inner
-      text: handoff 確定前に Notion 公開完了 precondition(notion-publish-result.json 存在 + notion-log.json.status=='published' + page_id 有り)を assert し不成立は exit 2 で停止(逸脱B封鎖)、入力欠落は exit 3、mode=D で split_candidates 空なら mode=E へ格下げし reason に理由を残す、を機械検証できる
-      verify_by: lint
+      text: decide-mode.py が handoff 確定前に Notion 公開完了 precondition(notion-publish-result.json 存在 + notion-log.json.status=='published' + page_id の一致)を確かめて不成立は exit 2 で停止し(逸脱B封鎖)、--allow-skip は INTAKE_ALLOW_SKIP_PUBLISH_GATE=1 が無ければ exit 2、入力の欠落・parse 不能と未知の kickoff.pattern は exit 3 になる。mode=D で split_candidates が空の最終形は validate-next-action.py が exit 1 にする。tests/scripts-plugins/test_skill_intake__decide_mode.py と plugins/skill-intake/tests/test_next_action_validator.py が確かめる
+      verify_by: test
     - id: OUT1
       loop_scope: outer
-      text: 本スキルが mode 判定と next-action.json 生成のみに責務を絞り、run-skill-create/run-build-skill 等のスキル生成スキルを起動せず(allowed-tools に Skill/Task を持たない)mode/handoff_phase を後続への推奨情報に留め、Notion 公開は実行せず完了を検証するだけ、Phase1 pattern 不一致時のみ AskUserQuestion を直列 1 問で追認する設計になっている
+      text: 本スキルが mode 判定と next-action.json 生成のみに責務を絞り、run-build-skill の作成 等のスキル生成スキルを起動せず(allowed-tools に Skill/Task を持たない)mode/handoff_phase を後続への推奨情報に留め、Notion 公開は実行せず完了を検証するだけ、Phase1 pattern 不一致時のみ対話で 1 問の追認を取る設計になっている
       verify_by: elegant-review
 artifact_delivery: artifact-delivery-v1
+runtime_root_policy: host-skill-path
 ---
+
+# run-intake-next-action
+
+## Runtime root contract
+
+- `runtime_root_policy: host-skill-path` を適用する。
+- Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
+- `prompts/` 配下はこのowner Skill契約を継承する。
+
+## Purpose & Output Contract
+
+intake の Phase 11 (呼び出し元は `run-skill-intake`)。Notion 公開の完了を確かめてから、4 つの intake JSON で引き渡しモードを決め、`next-action.json` に推奨として残す。mode A-E は `run-build-skill` 向け (`handoff_target="harness-creator"`)、mode P は `run-plugin-dev-plan` 向けの plugin 規模構想 (`handoff_target="plugin-dev-planner"`)。後続 skill の起動と Notion 公開そのものは行わない。
+
+- 入力: `output/<hint>/` の `summary.json`・`purpose.json`・`options.json`・`kickoff.json` と、同じ directory の `notion-publish-result.json`・`notion-log.json`。
+- 出力: `output/<hint>/next-action.json` (`schemas/output.schema.json` 準拠。形は「出力 JSON 形式」)。
+- 完了: 「完了チェックリスト」がすべて満たされ、`validate-next-action.py` が exit 0。
+- 完了レポート: 次に実行する 1 コマンドを添える。mode P は `/plugin-dev-plan "<構想要約>" --intake-json output/<hint>/intake.json --next-action-json output/<hint>/next-action.json`、mode A-E は `harness_creator_handoff_phase` に対応する `run-build-skill` の作成の起動案内。handoff 先の skill が環境に無い単独 install では「Notion ページ共有までが完了形。推奨アクションは開発環境 (repo clone) 用」の 1 行を入れる (実行できない推奨を完了形と取り違えさせないため)。
+
+## Key Rules
+
+1. mode は `scripts/decide-mode.py` が決める (条件の正本は `references/mode-catalog.md`)。LLM が mode を変えるのは、Rule 3 の後処理と、Rule 2 の追認で利用者が別の mode を選んだときだけで、そのときは `reason` に理由を書き足す。
+2. 追認は不一致のときだけ 1 問。`kickoff.json.pattern` と mode が一致すれば `confirmed_with_user=false` のまま。不一致なら [質問ツールの読み替え](../../references/execution-contract.md#質問ツールの読み替え) に従い、利用者が mode を確認または選択したら `confirmed_with_user=true` とする。mode P は pattern (A-E) の外にあるため追認の対象になる。無人実行で追認が必要なら `decide-mode.py` の mode と `confirmed_with_user=false` を保持し、追認が未完了であることをレポートに明記する。
+3. decide-mode.py は `split_candidates` を空で返す。mode=D なら LLM が `purpose.json`・`summary.json` から分割案 (`name`・`responsibility`) を列挙し、挙げられなければ mode=E へ格下げして `reason` に理由を残す。Rule 2 で追認を保留する場合は、格下げも保留する。利用者が分割せずに単一スキルを選んだら、`multi_skill_suspicion=true` のまま A/B/C に確定し直す。mode P の `split_candidates` は planner R2 へ渡す任意の初期候補で、空でも格下げしない。
+4. mode を変えたら `harness_creator_handoff_phase` を `references/mode-catalog.md` の右列に合わせる。validator がこの対応を照合する。mode P で渡す § は plugin 共通の `../../references/handoff-contract.md`「plugin-dev-planner 分岐 (mode P)」が正本。
+5. `split_candidates[*].responsibility` に個人名・社名・固有プロダクト名を書かない (variable_abstraction)。
+6. 推奨を出して止まる: `run-build-skill` の作成・`run-plugin-dev-plan` を起動しない (allowed-tools に Skill・Task が無い)。生成を始めるのは利用者の別の操作。
+7. Notion 公開の完了は前提として確かめる: decide-mode.py は `notion-publish-result.json` があり、`notion-log.json.status=="published"` で、page_id が log・result・`intake.json` の `notion_target` と食い違わないときだけ進み、それ以外は exit 2 で止まる。`--allow-skip` は CI・dry-run 用で、環境変数 `INTAKE_ALLOW_SKIP_PUBLISH_GATE=1` が無いと効かない。利用者の intake では使わず、公開を先に済ませる。
 
 ## Pre-choice usable artifact execution
 
@@ -55,15 +85,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
 
-
-# run-intake-next-action
-
-## Purpose & Output Contract
-
-Phase 11 担当。`summary.json` / `purpose.json` / `options.json` / `kickoff.json` と Notion 公開ログから、引き渡しモード A/B/C/D/E (`run-skill-create` 向け) / P (`run-plugin-dev-plan` 向け plugin 規模構想) を **決定論的に**確定し、後続アクション (handoff_target + handoff phase) を確定する単一責務スキル。判定表 (`references/mode-catalog.md`) で引いた mode と判定条件を `reason` に必ず残し、Phase 1 暫定 `kickoff.json.pattern` と一致しない場合のみ AskUserQuestion で 1 問追認する。
-
-**入力**: `output/<hint>/summary.json` / `purpose.json` / `options.json` / `kickoff.json`
-**出力**: `output/<hint>/next-action.json` (`schemas/output.schema.json` 準拠、`additionalProperties:false`)
+## 出力 JSON 形式
 
 ```json
 {
@@ -77,70 +99,65 @@ Phase 11 担当。`summary.json` / `purpose.json` / `options.json` / `kickoff.js
 }
 ```
 
-**完了条件**: `mode` 確定 + `reason` に判定根拠 (引いた mode / 判定条件) 含む + (`pattern` 不一致時) `confirmed_with_user=true` + schema 検証 exit 0。
+`split_candidates` 以外は必須。制約の正本は `schemas/output.schema.json`。
 
-**完了レポートの人間向け次アクション (出力契約)**: `next-action.json` は schema 互換のため mode / handoff_target / phase のみを持つ。人間向け完了レポートには、次に実行する 1 コマンドを必ず併記する。mode P は `/plugin-dev-plan "<構想要約>" --intake-json output/<hint>/intake.json --next-action-json output/<hint>/next-action.json`、mode A-E は `harness_creator_handoff_phase` に対応する `run-skill-create` / `run-build-skill` 起動案内を出す。handoff 先 skill (`run-skill-create` / `run-plugin-dev-plan`) が実行環境に存在しない単独 install 時は、完了レポートに「Notion ページ共有までが完了形。推奨アクションは開発環境 (repo clone) 用」の 1 行を必ず含める (推奨が実行不能な環境で完了形を誤認させない)。
+## スクリプトの呼び出し
 
-**必須前提 (precondition gate)**: skill 生成 (`run-skill-create`) へ進む handoff を確定する前に、**Notion 公開完了が必須前提**である。`scripts/decide-mode.py` は `output/<hint>/notion-publish-result.json` が存在し `notion-log.json.status=="published"` (かつ `page_id` 有り) であることを assert し、不成立なら **exit 2** で停止して未公開のまま skill 生成へ横流れさせない (逸脱B封鎖)。CI / dry-run のみ `--allow-skip` で緩和可。
+`PLUGIN_ROOT` は Runtime root contract のとおり解決し、`H=output/<hint>` とする。decide-mode.py の後に Rule 2・3 の後処理をしてから、validate-next-action.py で最終形を検査する。
 
-## Key Rules
+```bash
+python3 "$PLUGIN_ROOT/skills/run-intake-next-action/scripts/decide-mode.py" \
+  --kickoff "$H/kickoff.json" --purpose "$H/purpose.json" \
+  --options "$H/options.json" --summary "$H/summary.json" \
+  --out "$H/next-action.json"
+python3 "$PLUGIN_ROOT/skills/run-intake-next-action/scripts/validate-next-action.py" "$H/next-action.json"
+```
 
-1. **決定論判定**: `scripts/decide-mode.py` が `references/mode-catalog.md` 判定表から `mode` を導出する。LLM 勘の介在禁止。同点時のみタイブレークで LLM が選び `reason` に記録。
-2. **Phase 1 突合の追認は不一致時のみ**: `kickoff.json.pattern` と一致なら AskUserQuestion 省略、不一致なら 1 問のみ (並列禁止)。mode P は pattern 軸 (A-E enum) の外のため常に不一致となり、追認 1 問を必発とする (意図済み)。
-3. **D 格下げ規則**: `mode=D` で `split_candidates` が空のままなら `mode=E` に格下げし、`reason` に格下げ理由を残す。
-4. **E は再ヒアリング扱い**: `mode=E` 確定時は `harness_creator_handoff_phase="P1-kickoff (re-intake)"` を必ず指定。
-4b. **P は plugin-dev-planner 行き**: `mode=P` (plugin 規模構想: `plugin_scale=true` 宣言 / `component_requests[]` に hook/command 等の非 skill 種別 / skill 系 2 件以上、正本は `references/mode-catalog.md`「mode P 判定条件」) は `handoff_target="plugin-dev-planner"` とし、intake.json を `run-plugin-dev-plan` R1 の構想材料として推奨する (渡す § は plugin-root 正本 `plugins/skill-intake/references/handoff-contract.md`「plugin-dev-planner 分岐 (mode P)」参照)。P の `split_candidates[]` は planner R2 へ渡す任意の初期候補であり、空でも D のような格下げはしない。mode A-E は `handoff_target="harness-creator"`。
-5. **固有名詞の非転記**: `split_candidates[*].responsibility` に個人名・社名・固有プロダクト名を残さない (variable_abstraction)。
-6. **schema 準拠**: 出力は `schemas/output.schema.json` の `additionalProperties:false` を満たす。前置き・後書き禁止。
-7. **責務単一・生成は起動禁止**: 本スキルは mode 判定と `next-action.json` 生成のみ。`run-skill-create` / `run-build-skill` / `capability-build` 等のスキル生成スキルを **起動しない (allowed-tools に Skill/Task を持たないので構造的にも不可)**。`mode` / `harness_creator_handoff_phase` は後続への**推奨情報**であり、本スキルや呼び出し元がそれを自動実行することは意図しない (実行はユーザーの明示的な別アクション)。ただし Notion 公開「完了」は推奨を出す必須前提として **検証** する (Rule 8、公開の実行はしないが未公開での横流れは封じる)。
-8. **Notion 公開完了の precondition 検証**: `decide-mode.py` は handoff 確定前に `output/<hint>/notion-publish-result.json` 存在 + `notion-log.json.status=="published"` + `page_id` 有りを assert する。不成立なら exit 2 で停止 (逸脱B封鎖)。CI/dry-run のみ `--allow-skip` で緩和。
+| script | exit 0 | その他の exit と扱い |
+|---|---|---|
+| `decide-mode.py` | `next-action.json` を書き、`mode=<X>` を出す | 2: Notion 公開の前提が無い (stderr の BLOCK 理由を見て公開を先に済ませる)。3: 入力の欠落・parse 不能、または `kickoff.pattern` が A-E・P 以外 |
+| `validate-next-action.py` | 最終形が通った | 1: schema・phase の対応・mode=D の分割案の違反 (stderr の `FAIL:` をすべて直す)。2: 引数・ファイル・JSON の誤り |
 
 ## ゴールシーク実行
 
 ### ゴール (Goal)
 
-4 つの intake JSON から引き渡すモード A/B/C/D/E (`run-skill-create` 向け) / P (`run-plugin-dev-plan` 向け) が決定論的に確定し、`reason` (引いた mode / 判定条件) と `handoff_target` と `confirmed_with_user` が機械検証可能な `next-action.json` が schema 準拠で出力された状態になっている。
+Notion 公開の完了を確かめたうえで、4 つの intake JSON から決めた mode・`reason`・`handoff_target`・`confirmed_with_user` を持つ `next-action.json` があり、`validate-next-action.py` が exit 0 の状態。
 
 ### 目的・背景 (Why)
 
-モードが曖昧なまま後続 `run-skill-create` が起動すると、責務分割 (D) と生成パス (A/B/C) が破綻する。判定の属人化を `references/mode-catalog.md` 判定表 + `scripts/decide-mode.py` で機構的に防ぎ、Phase 1 の暫定 pattern と乖離した場合のみユーザー追認を取ることで、再現可能性と意図上書き防止を両立する。固定手順では入力欠落・判定表ヒットなし・split 候補欠落など実行時文脈に脆いため、未達条件を都度埋めるゴールシーク方式を採る。
+mode が曖昧なまま後続の `run-build-skill` に進むと、責務分割 (D) と生成パス (A/B/C) が崩れる。判定を `references/mode-catalog.md` と `scripts/decide-mode.py` に置いて属人化を防ぎ、Phase 1 の暫定 pattern と食い違うときだけ利用者に追認を取って、再現性と利用者の意図の両方を守る。
 
 ### 完了チェックリスト (Checklist)
 
-- [ ] **Notion 公開完了 precondition を充足**: `output/<hint>/notion-publish-result.json` 存在 + `notion-log.json.status=="published"` + `page_id` 有り。不成立なら exit 2 で停止し skill 生成へ進めていない (CI/dry-run のみ `--allow-skip` 緩和)
-- [ ] `summary.json` / `purpose.json` / `options.json` / `kickoff.json` の 4 入力を Read 済みで、欠落時は exit 3 を返している
-- [ ] `scripts/decide-mode.py` が `references/mode-catalog.md` の判定表 1 行から `mode` を導出し、`reason` にその引いた mode / 判定条件を文字列で含めている
-- [ ] `kickoff.json.pattern` と `mode` が一致時は AskUserQuestion を発行せず `confirmed_with_user=false` のまま、不一致時は AskUserQuestion 1 問で `confirmed_with_user=true` を埋めている
-- [ ] `mode=D` のとき `split_candidates[]` の各要素に `name` と `responsibility` 文字列が存在する。空のまま残ったら `mode=E` に格下げし `reason` に格下げ理由を追記している
-- [ ] `mode=E` のとき `harness_creator_handoff_phase` が `P1-kickoff (re-intake)` になっている
-- [ ] `handoff_target` が mode P で `plugin-dev-planner`、mode A-E で `harness-creator` になっている (schema の allOf 条件)
-- [ ] handoff 先 skill が環境に存在しない単独 install 時、完了レポートに「Notion ページ共有までが完了形。推奨アクションは開発環境 (repo clone) 用」の 1 行を含めている
-- [ ] 完了レポートに人間がそのまま実行できる次アクションを 1 コマンドで併記している (mode P は `/plugin-dev-plan "<構想要約>" --intake-json output/<hint>/intake.json --next-action-json output/<hint>/next-action.json`)
-- [ ] `split_candidates[*].responsibility` に個人名・社名・固有プロダクト名が転記されていない
-- [ ] `output/<hint>/next-action.json` が `schemas/output.schema.json` で検証 exit 0 (manifest `P4-emit` の `validate-next-action` hook)
-- [ ] 同一入力 4 ファイルで 2 回連続実行した `next-action.json` の `(mode, reason)` が完全一致 (determinism)
+- [ ] `decide-mode.py` が exit 0 (exit 2 なら Notion 公開を先に済ませ、`--allow-skip` で迂回していない)
+- [ ] `reason` に判定条件が文字列で入っている
+- [ ] Rule 2 に従って `confirmed_with_user` を記録し、必要な追認が未完了ならレポートに明記した
+- [ ] mode=D は分割案を列挙したか、mode=E へ格下げした (Rule 3)
+- [ ] `split_candidates[*].responsibility` に固有名詞が無い
+- [ ] `validate-next-action.py` が exit 0
+- [ ] 完了レポートに次の 1 コマンドを添え、単独 install なら完了形の 1 行を入れた
 
 ### ゴールシークループ
 
-未充足チェック項目を特定 → 該当局面の解消手順を立案 → 実行 → チェックリストで自己評価 → 全項目充足まで反復。固定の Step 順序は持たない。`workflow-manifest.json` の `phases[]` (`P1-load` / `P2-mode-decide` / `P3-confirm-if-diff` / `P4-emit`) は局面カタログ (順序は都度判断) として扱う。逸脱時は `prompts/R1-main.md` Layer 4.1 の exit code 規約 (exit 2=Notion 公開 precondition 未充足、exit 3=入力欠落・不正) に従いエスカレーション。最大反復回数は親オーケストレーター (`run-skill-intake`) のループ上限に従う。
+資源の条件: 判定は script が行う。主スレッドは Rule 2・3 の後処理と最終形の検査を行い、公開の前提と追認の扱いは Key Rules に従う。
+
+`workflow-manifest.json` の `fatal_exit_codes` に該当したら止め、未充足項目を stderr に示して呼び出し元へ返す。`validate-next-action.py` が exit 1 を返した場合は、stderr の `FAIL:` を直して再検査する。追認済みの回答は再利用し、質問を繰り返さない。最初の検査を含めて 3 周で通らなければ止め、残った違反を呼び出し元へ返す。
 
 ## Gotchas
 
-1. **判定表ヒットなしでも停止しない (decide-mode.py 実挙動)**: 該当行なしでも exit せず `kickoff.pattern` を既定採用する (verb_object 空→E / 連結語→D / plugin 徴候→P で上書き)。A-E/P 以外の未知 pattern は handoff 表引きの KeyError で異常終了する。exit 2 は Notion 公開 precondition 未充足時のみで、「ヒットなし→exit 2 / stderr 欠落条件」の停止は未実装。
-2. **AskUserQuestion 並列禁止**: 不一致追認は 1 問ずつ。複数項目を 1 回でまとめない。
-3. **schema 違反は exit 3**: `additionalProperties:false` を満たさない追加キーを出力に混ぜない。
-4. **D の split は提案であり強制ではない**: ユーザーが単一スキル維持を選んだ場合は `multi_skill_suspicion=true` のまま `mode` を `A/B/C` に確定し直し、`reason` に上書き理由を残す。
-5. **後続 phase 文言の固定**: `harness_creator_handoff_phase` は `references/mode-catalog.md` の右列文言を逐語コピー (drift 防止)。
-6. **再ヒアリングループ防止**: `mode=E` が 2 回連続で出た場合は親 aggregator に escalate (本スキル単独でループしない)。
+1. 判定表に当たる条件が無くても decide-mode.py は止まらない: `kickoff.pattern` をそのまま採り、verb_object が空なら E、連結語 (` と `・`+`) があれば D、plugin 規模の徴候があれば P で上書きする。止まるのは公開前提 (exit 2) と入力の不備 (exit 3) だけ。
+2. mode=E が 2 回続いたら、親の `run-skill-intake` に返す。本スキルだけで再ヒアリングを回すと、同じ問いが繰り返される。
 
 ## Additional Resources
 
-- `workflow-manifest.json` — `P1-load` / `P2-mode-decide` / `P3-confirm-if-diff` / `P4-emit` の機械可読定義 (`dependsOn` / `exitHook` / `fatal_exit_codes`)
-- `prompts/R1-main.md` — R1-deterministic-mode-decision 責務プロンプト (7 層構造、`@next-action-advisor` agent)
-- `schemas/output.schema.json` — `next-action.json` 出力契約 (`additionalProperties:false`)
-- `references/mode-catalog.md` — A/B/C/D/E/P と handoff_target / handoff phase の対応表 (drift 防止の正本)
-- `references/pattern-recognition-rules-pointer.md` — Phase 1 pattern 突合ルール集約 pointer
+- `workflow-manifest.json` — `P1-load`・`P2-mode-decide`・`P3-confirm-if-diff`・`P4-emit` の機械可読定義 (`dependsOn`・`exitHook`・`fatal_exit_codes`)
+- `prompts/R1-main.md` — R1-deterministic-mode-decision 責務プロンプト (7 層構造。実行するのは主スレッドの LLM)
+- `schemas/output.schema.json` — `next-action.json` の出力契約
+- `references/mode-catalog.md` — A/B/C/D/E/P と handoff_target・handoff phase の対応表 (正本)
+- `references/pattern-recognition-rules-pointer.md` — Phase 1 pattern 突合ルールへの pointer
 - `references/resource-map.yaml` — 参照ファイル一覧 (先読み用)
-- `scripts/decide-mode.py` — 決定論判定ロジック (`--kickoff` / `--purpose` / `--options` / `--summary` / `--out` / `--allow-skip`)。冒頭で Notion 公開完了 precondition gate を実行 (不成立=exit 2)
+- `scripts/decide-mode.py` — 公開前提の確認と mode の判定
+- `scripts/validate-next-action.py` — 最終形の検査 (P4-emit の exitHook)
 - 親スキル: `run-skill-intake` (P11 委譲元。phase id は workflow-manifest.json の P11-next-action が正本)
-- 後続スキル: `run-skill-create` (mode A-E) / `run-plugin-dev-plan` (mode P) — 本スキル出力 `next-action.json` の `mode` / `handoff_target` を受領
+- 後続スキル: `run-build-skill` (mode A-E)・`run-plugin-dev-plan` (mode P)

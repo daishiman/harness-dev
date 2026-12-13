@@ -78,7 +78,7 @@ DEFAULT_ALLOWED_PREFIXES = (
 )
 
 PATH_RE = re.compile(
-    r"(?P<path>(?:(?:\.\./)+|(?:\.claude|scripts|doc|references|eval-log|plugins|skills)/)"
+    r"(?P<path>(?:(?:\.\./)+|(?:\.claude|scripts|installers|doc|references|eval-log|plugins|skills)/)"
     r"[A-Za-z0-9_\-./㐀-鿿々ぁ-んァ-ヶー]+)"
 )
 PLUGIN_NAME_RE = re.compile(r"^[a-z][a-z0-9-]*[a-z0-9]$")

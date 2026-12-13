@@ -1,0 +1,27 @@
+{
+  "pre-publish": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PreToolUse hooks/pre-publish-secret-scrub.sh",
+            "timeout": 10
+          },
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PreToolUse hooks/pre-publish-schema-validate.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "notices": {
+    "PreInvocation": [
+      {
+        "command": "python3 -B ./scripts/antigravity-hook-bridge.py notices",
+        "timeout": 5
+      }
+    ]
+  }
+}

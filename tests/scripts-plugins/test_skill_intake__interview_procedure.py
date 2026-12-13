@@ -247,6 +247,37 @@ def test_validate_iv_procedure_overview_fallback_passes(tmp_path):
     assert proc.returncode == 0, proc.stderr
 
 
+@pytest.mark.parametrize(("axis", "expected_exit"), [
+    ("output", 0),
+    ("source", 0),
+    ("share", 0),
+    ("true-pain", 0),
+    ("knowledge-asset", 0),
+    ("procedure", 1),
+    ("出力先", 1),
+])
+def test_validate_iv_abstract_answers_uses_five_axis_keys(tmp_path, axis, expected_exit):
+    interview = _complete_interview()
+    interview["abstract_answers"] = [{"axis": axis, "answer": "いい感じに", "reason": "抽象語"}]
+    interview["needs_excavation"] = True
+
+    proc = _run_validate_iv(tmp_path, interview)
+
+    assert proc.returncode == expected_exit, proc.stderr
+    if expected_exit == 1:
+        assert "abstract_answers.0.axis" in proc.stderr
+
+
+def test_validate_iv_unresolved_answer_prevents_completion(tmp_path):
+    interview = _complete_interview()
+    interview["unresolved"] = ["procedure.overview.frequency"]
+
+    proc = _run_validate_iv(tmp_path, interview)
+
+    assert proc.returncode == 1
+    assert "unresolved must be empty" in proc.stderr
+
+
 def test_validate_iv_procedure_bad_step_fails_schema(tmp_path):
     # detailed なのに steps 要素が action 欠落 -> schema FAIL (returncode 1)
     proc = _run_validate_iv(tmp_path, _complete_interview(procedure={

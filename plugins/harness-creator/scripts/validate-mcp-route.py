@@ -77,6 +77,7 @@ import os
 import posixpath
 import re
 import stat
+import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -777,9 +778,28 @@ def runtime_needs(script_paths: list[str], hook_commands: list[str], extra: list
     return sorted(needs, key=_js_key)
 
 
+def git_ignored(pdir: Path) -> frozenset[str]:
+    """git が無視する未追跡のファイルと dir (dir は末尾に /)。build-bundles の gitIgnored と同じ。
+
+    手元にだけある生成物を、CI の checkout と同じく数えないため。git が無い・repo の外なら空 (何も外さない)。
+    """
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(pdir), "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z", "--", "."],
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return frozenset()
+    if r.returncode != 0:
+        return frozenset()
+    return frozenset(os.fsdecode(p) for p in r.stdout.split(b"\0") if p)
+
+
 def walk_plugin(pdir: Path, slug: str) -> tuple[list[tuple[str, bytes, bool]], list[str]]:
     """build-bundles の walk と同じ順で歩く。(rel, bytes, 実行 bit) の一覧と、build が止まる問題。"""
     root_real = os.path.realpath(pdir)
+    ignored = git_ignored(pdir)
     out: list[tuple[str, bytes, bool]] = []
     problems: list[str] = []
 
@@ -790,6 +810,8 @@ def walk_plugin(pdir: Path, slug: str) -> tuple[list[tuple[str, bytes, bool]], l
         full = str(pdir) if rel == "" else os.path.join(pdir, rel)
         for name in sorted(os.listdir(full), key=_js_key):
             child_rel = name if rel == "" else f"{rel}/{name}"
+            if child_rel in ignored or f"{child_rel}/" in ignored:
+                continue  # CI の checkout に無いもの
             if child_rel == PACK_META_DIR:
                 problems.append(f"{slug}: {PACK_META_DIR} は runtime pack の予約の名前です")
                 continue

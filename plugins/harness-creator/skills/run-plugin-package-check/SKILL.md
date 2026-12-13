@@ -20,13 +20,14 @@ combinators: [with-goal-seek, with-feedback-contract]
 prefix: run
 effect: local-artifact
 goal_seek:
+  activation_state: semantic_evaluator_started
   max_loops: 5
   engine: inline
   fork: inline
 owner: team-platform
 since: 2026-05-23
 version: 0.1.0
-source: doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md
+source: installers/doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md
 source-tier: internal
 last-audited: 2026-05-23
 audit-trigger: quarterly
@@ -66,7 +67,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       verify_by: lint
     - id: OUT1
       loop_scope: outer
-      text: 契約適合検査を elegance lint や rubric 採点と責務直交に保ち PKG 定義は ref-pkg-contract に委ね PKG-002〜008/014 は evaluator へ fork 委譲する設計を崩さない
+      text: PKG 定義は ref-pkg-contract に従い、集約には機械検査と独立した評価者の判定を反映する。
       verify_by: elegant-review
 artifact_delivery: artifact-delivery-v1
 ---
@@ -84,7 +85,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ## Purpose & Output Contract
 
-36章 Plugin Package Harness Contract の PKG-001〜015 gate を **plugin 単位で一括実行する orchestrator**（PKG-016/017 は `ref-pkg-contract` の予約 ID で、判定の対象外）。25章 §runbook の Step 5（PKG completeness check）として `run-build-skill` 直後・`run-elegant-review` 直前に挟まる。
+36章 Plugin Package Harness Contract の PKG-001〜015 gate を **plugin 単位で一括実行する orchestrator**（PKG-016/017 は `ref-pkg-contract` の予約 ID で、判定の対象外）。公開や配布の対象になったパッケージに当て、公開の前提を確かめる。
 
 **入力**:
 ```yaml
@@ -105,23 +106,23 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 - Phase 0 = PKG-001〜009 全 pass / not_applicable
 - Phase 1 = + PKG-010 pass
 - Phase 2 = + PKG-011〜015 pass
-- 1 件でも `fail` なら exit 1、`run-skill-create` パイプライン側で停止
+- 1 件でも `fail` なら exit 1。公開に必要な検査が失敗した場合は公開を止める
 - `skip`（claude CLI が無い環境の PKG-001 だけ）は fail に数えず exit 1 にしないが、pass にも数えない。phase の判定は PASS にしてよいが、PKG-001 は未検証の gate として R2 判定の `exemptions[]` に理由を出し、報告にも書く
 
 ## Key Rules
 
 1. **PKG ID 定義は ref-pkg-contract 経由**: 本 skill で再定義しない
-2. **PKG-002〜008 / PKG-014 は assign-plugin-package-evaluator に委譲**: Skill tool 経由で `context: fork`
+2. PKG-002〜008 / PKG-014 は `../assign-plugin-package-evaluator/scripts/validate-plugin-package.py` で実行する
 3. **PKG-001/009/010〜013/015 は本 skill が直接実装**: 各 scripts を sub-process で実行
 4. **`package_mode: skill-only` plugin に対する適用範囲**: PKG-002/004 のみ実行、それ以外は `not_applicable`
-5. **eval-log パス独自定義禁止**: 27章 §3.1 規約厳守
+5. **eval-log パス独自定義禁止**: 27章 §3.1 の配置を使用
 6. **35章 observable 配線**: `verdict.fail > 0` のとき `pkg_check_failed` を `.claude/logs/` に 1 行 append（schema は 35章 §observables）
 7. **`dry_run=true` でも計画 JSON は出力**: 副作用なし、stdout に実行予定 PKG ID 列挙
-8. **PKG-013 は単独実行不可**: 必ず 013a/b/c/d 4 件に展開
+8. **PKG-013 は単独実行不可**: 013a/b/c/d 4 件に展開
 
 ## ゴールシーク実行
 
-固定手順は書かず、ゴール+チェックリストへ向け都度手順を生成・反復する。正本: `../run-build-skill/references/goal-seek-paradigm.md`。
+固定手順は書かず、ゴール+チェックリストへ向け都度手順を生成・反復する。正本: `../run-skill-feedback/references/goal-seek-paradigm.md`。
 
 ### ゴール (Goal)
 
@@ -134,14 +135,16 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 ### 完了チェックリスト (Checklist)
 
 - [ ] phase に対応する PKG gate を全件評価した（Phase0=001〜009 / Phase1=+010 / Phase2=+011〜015）
-- [ ] PKG-002〜008・014 は `assign-plugin-package-evaluator` へ `context: fork` で委譲済み
+- [ ] PKG-002〜008・014 の機械検査の記録と、対象となる PKG-003・006・008 の最終判定または未検査の理由が同じ run の集約に入っている
 - [ ] PKG-013 を 013a〜d の 4 件へ展開して集約した
 - [ ] 各 PKG ログを `eval-log/<plugin>/pkg-<id>/<date>-<run>.json`（27章 §3.1）へ append-only 保存した
 - [ ] pkg-summary JSON が `schemas/run-report.schema.json` を通過する
 - [ ] `verdict.fail > 0` のとき `pkg_check_failed` を `.claude/logs/` に 1 行だけ emit した
-- [ ] fail が 1 件でもあれば exit 1、fail が無ければ exit 0（PKG-001 の `skip` は完了条件のとおり報告に明記）
+- [ ] fail が 1 件でもあれば exit 1、fail が無ければ exit 0（未検査の理由は報告に記す。公開可否は R2 で判定する）
 
 ### ゴールシークループ
+
+開始時刻と長い検査の経過時間は stdout の報告に記す。周回上限または呼出元の上限に達したら、未達の検査名と停止理由も同じ報告に記す。[実行時の資源](../../references/harness-calibration-canon.md#実行時の資源) に沿って実行する。
 
 正本 6 ステップ（現状評価→手順生成→実行→検証→Anchor Step→反復、既定 5 周）に従う。未達チェック項目を埋める最短手順をその場で生成する。下記「局面カタログ」は順序固定ではなく、その周回で未達な gate に応じて都度選ぶ。
 
@@ -154,8 +157,8 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 [pkg-001] PKG-001 公式 CLI strict validate
    │     scripts/run-plugin-validate-strict.sh
    ▼
-[pkg-002-008] PKG-002〜008 委譲
-   │     Skill(assign-plugin-package-evaluator, target_plugin=<name>, context=fork)
+[pkg-002-008] PKG-002〜008 静的検査
+   │     workflow-manifest.json の pkg-002-008 にある Python コマンド
    │     → eval-log/<name>/pkg-batch/<date>-<run>.json（PKG ID ごとの pkg_checks を 1 ファイルに束ねる）
    ▼
 [pkg-009] PKG-009 外部参照ゼロ
@@ -172,11 +175,13 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
    │     scripts/validate-plugin-permissions.py --plugin <name> --check 013a,013b,013c,013d
    ▼
 [pkg-014] PKG-014 runtime contract
-   │     assign-plugin-package-evaluator (delegated, --check pkg-014)
+   │     workflow-manifest.json の pkg-014 にある Python コマンド
    ▼
 [pkg-015] PKG-015 rubric 違反率
    │     scripts/run-pkg-015.py --plugin <name> --log-dir eval-log/<name> --out eval-log/<name>/pkg-015/<date>-<run>.json
    │     (履歴 bootstrap 中は明示 not_applicable、違反率が閾値を超えた breach 時は fail、それ以外は pass へ正規化)
+   ▼
+[完了検査] 対象となる PKG-003・006・008 の意味判定を評価者へまとめて渡す
    ▼
 [aggregate] findings 集約 + observable 配線
    │     scripts/aggregate-pkg-findings.py --plugin <name> --run <date>-<run> --phase <phase> [--pkg <PKG ID,...>]
@@ -187,19 +192,13 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 [report] run-report.json 生成 + verdict markdown 出力
 ```
 
-局面のラベルは `workflow-manifest.json` の `phases[].id`（`[report]` だけは manifest に無い出力局面）。各局面がどの phase で走るかは同じ entry の `phase_gate` を参照。
+局面のラベルは `workflow-manifest.json` の `phases[].id`（完了検査と `[report]` はオーケストレーターが扱う）。各局面がどの phase で走るかは同じ entry の `phase_gate` を参照。
 
-## 役割直交（Step 5 / 5.5 / 6）
+## 評価者による完了検査
 
-25章 runbook での位置づけ:
+機械検査が揃ったら、対象となる PKG-003・006・008 を [assign-plugin-package-evaluator](../assign-plugin-package-evaluator/SKILL.md) にまとめて渡し、独立した読み取り専用の文脈で最後に 1 回、契約への適合を確かめる。製品別の起動は [正本の「完了検査」行](../../references/harness-calibration-canon.md#製品別の設定と配置) に従う。
 
-| Step | 役割 | 担当 skill |
-|---|---|---|
-| 5 | **契約適合**: PKG-001〜015 機械検査 | **本 skill** |
-| 5.5 | **設計 elegance**: 30 思考法 × 4 条件 lint | `run-elegant-review` v2 |
-| 6 | **規範採点**: rubric 適合度 | `assign-skill-design-evaluator` |
-
-3 つは責務直交。本 skill は規範ではなく契約準拠を見る。
+意味判定が必要な ID の script の pass は、その ID の最終 pass として扱わない。機械検査で pass した ID について、評価結果を同じ run の各 `pkg-<id>/` のログに記す。判定が得られない ID は「未検査」として `status: skip` と理由を記録し、公開判定では未検査の gate として扱う。機械検査で出た fail は集約に残す。
 
 ## Gotchas
 
@@ -224,6 +223,6 @@ output_dir: "eval-log/<plugin>/"               # 既定値、27章 §3.1 規約
 - `scripts/lint-pkg-009.py` — skill-governance-lint の外部参照 lint を resolver 経由で起動 (PKG-009)
 - `scripts/run-pkg-015.py` — rubric lint の bootstrap/breach を PKG status へ正規化
 - `scripts/aggregate-pkg-findings.py` — `[aggregate]` 局面の集約
-- 子 skill: `assign-plugin-package-evaluator` (PKG-002〜008, PKG-014)
+- 評価者による判定の契約は [評価者による完了検査](#評価者による完了検査) を参照する。
 - 参照 skill: `ref-pkg-contract`
 - 設計書: 36章（正本）、27章 §3.1/§4.1、34章 Phase 0/1/2、35章 observables、34a §4

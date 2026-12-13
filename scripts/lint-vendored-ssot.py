@@ -48,11 +48,15 @@ FEEDBACK_RUNTIME_SOURCES = {
     "scripts/notion_config.py": "plugins/harness-creator/scripts/notion_config.py",
     "scripts/tenant_runtime.py": "scripts/tenant_runtime.py",
     "scripts/extract-plugin-root.py": "plugins/harness-creator/scripts/extract-plugin-root.py",
-    "schemas/skill-list.schema.json": "doc/notion-schema/skill-list.schema.json",
-    "schemas/improvement-request.schema.json": "doc/notion-schema/improvement-request.schema.json",
-    "references/goal-seek-paradigm.md": "plugins/harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md",
+    "schemas/skill-list.schema.json": "installers/doc/notion-schema/skill-list.schema.json",
+    "schemas/improvement-request.schema.json": "installers/doc/notion-schema/improvement-request.schema.json",
     "references/feedback-to-improvement-runbook.md": "plugins/harness-creator/references/feedback-to-improvement-runbook.md",
 }
+
+ANCHOR_VALIDATOR_SOURCE = ROOT / (
+    "plugins/harness-creator/skills/run-build-skill/templates/goal-seek-runtime/"
+    "scripts/validate-inline-goal-seek-anchor.py"
+)
 
 # (canonical 正本, vendored 複製) のペア。byte 一致を強制する runtime/build-time SSOT と、
 # localize せず正本と同一であることを要件とする doc/schema。
@@ -63,17 +67,29 @@ VENDORED_PAIRS = [
     ],
     # ガバナンスのローカル/配布実行面は同じ承認・cooldown境界を検査する。
     (ROOT / "scripts/guard-change-category.py", ROOT / "plugins/skill-governance-automation/scripts/guard-change-category.py"),
+    # repo の hook が呼ぶ写し。__file__ から repo root を決めるので symlink にできない (symlink だと plugin の dir が root になる)。
+    (ROOT / "plugins/skill-governance-automation/scripts/extract-session-events.py", ROOT / "scripts/extract-session-events.py"),
     # 共通フィードバックのアンカー validator。新規配備は skill ディレクトリごとコピーし、
     # 既存配備も同じ生成元と byte 一致を強制する。兄弟 plugin への実行時依存は増やさない。
     *[
         (
-            ROOT / "plugins/harness-creator/skills/run-build-skill/templates/goal-seek-runtime/scripts/validate-inline-goal-seek-anchor.py",
+            ANCHOR_VALIDATOR_SOURCE,
             skill.parent / "scripts/validate-inline-goal-seek-anchor.py",
         )
         for skill in _feedback_skill_mds()
     ],
+    # プラグイン直下で使う同梱版も、共通の生成元と照合する。
+    *[
+        (ANCHOR_VALIDATOR_SOURCE, ROOT / "plugins" / plugin / "scripts" / ANCHOR_VALIDATOR_SOURCE.name)
+        for plugin in (
+            "extract-system-blueprint",
+            "spec-drift-guardian",
+            "slide-report-generator",
+            "ubm-goal-setting",
+        )
+    ],
     # run-skill-feedback 本体は harness-creator を正本に、量産先へ実体コピーで配備される
-    # (render-combinators.py apply_feedback_loop / feedback_contract_ssot.py の
+    # (sync-runtime-assets.py apply_feedback_loop / feedback_contract_ssot.py の
     # is_feedback_deploy_exempt が正本側を除外する)。lint-feedback-protocol.py R7 は配備の
     # 「存在」しか見ないため、コピー後の drift を止めるのは本 lint だけ。runtime一式は量産先ごとに
     # localize せず正本と同一であることを要件とするので、doc でも byte 一致を強制する。
@@ -90,6 +106,7 @@ VENDORED_PAIRS = [
             "SKILL.md",
             "workflow-manifest.json",
             "references/notion-submit-contract.md",
+            "references/goal-seek-paradigm.md",
             *FEEDBACK_RUNTIME_SOURCES,
             "references/notion-per-repo-setup.md",
             "references/resource-map.yaml",
@@ -111,8 +128,13 @@ VENDORED_PAIRS = [
         ROOT / "plugins" / "harness-creator" / "scripts" / "notion_config.py",
         ROOT / "plugins" / "skill-intake" / "scripts" / "notion_config.py",
     ),
+    # Keychain の案内は run-skill-intake の単独配布にも同梱する。
+    (
+        ROOT / "plugins/skill-intake/references/keychain-setup.md",
+        ROOT / "plugins/skill-intake/skills/run-skill-intake/references/keychain-setup.md",
+    ),
     # harness-creator 単独 install 用に同梱した feedback_contract 境界 SSOT。
-    # build-time validator (render-combinators.py ほか) が import-time に
+    # build-time validator (sync-runtime-assets.py ほか) が import-time に
     # 解決するため、plugin 外 repo-root への依存を断ち plugin 内へ vendoring する。
     (
         ROOT / "scripts" / "feedback_contract_ssot.py",
@@ -147,7 +169,14 @@ VENDORED_PAIRS = [
         ROOT / "plugins" / "system-dev-planner" / "references" / "feature-execution-package-contract.md",
         ROOT / "plugins" / "dev-graph" / "references" / "feature-execution-package-contract.md",
     ),
-    # assign-skill-design-evaluator の render-findings-score.py が subprocess で起動する rubric 合成器。
+    # extract-system-blueprint の run-extract-blueprint・run-blueprint-apply が progress の準拠先にする
+    # goal-seek の schema。正本は harness-creator の run-build-skill だが、install 先では兄弟に届かない。
+    # localize せず同じ契約を読ませたいので、$id も含めて byte 一致を強制する。
+    (
+        ROOT / "plugins" / "harness-creator" / "skills" / "run-build-skill" / "schemas" / "goal-seek-loop.schema.json",
+        ROOT / "plugins" / "extract-system-blueprint" / "schemas" / "goal-seek-loop.schema.json",
+    ),
+    # render-findings-score.py が subprocess で起動する rubric 合成器。
     # harness-creator は skill-governance-automation に依存しない配布 plugin なので、stdlib-only の
     # 正本を byte 一致で同梱する。
     (

@@ -29,14 +29,14 @@
 ### 1.2 倫理ガード
 
 - 未知 ID への hallucination 禁止。catalog 不在は `error: unknown_pkg_id` で停止
-- PKG-016/017 は予約 ID として `warn: reserved_unresolved` を必ず併記
+- PKG-016/017 は予約 ID として `warn: reserved_unresolved` を併記
 
 ## Layer 2: ドメイン層 (本質ロジック)
 
 ### 2.1 責務 (Single Responsibility)
 
 - 担当: PKG ID 1 件のメタデータ（phase / script / severity / eval-log path / 関連章）を圧縮返答
-- 非担当: PKG check の実行（assign-plugin-package-evaluator）、phase 完了判定（run-plugin-package-check/R2）、契約改廃 governance（run-skill-rubric-governance）
+- 非担当: PKG check の実行（assign-plugin-package-evaluator）、phase 完了判定（run-plugin-package-check の prompts/R2-gate-decide.md）、契約改廃 governance（run-skill-rubric-governance）
 
 ### 2.2 ドメインルール
 
@@ -81,8 +81,8 @@ errors:
 |---|---|---|
 | catalog | `references/pkg-id-catalog.yaml` | 全 query で必読（一次情報） |
 | schema | `schemas/package-contract.schema.json` | `pkg_checks` の key の形を確かめるとき（schema の pattern は 013 を a〜d に展開した形だけを受ける。`query.pkg_id` の検証は §2.3 の正規表現で行い、素の PKG-013 は §2.2 で展開する） |
-| chap36 | `doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md` | 齟齬検出時の参照（read-only） |
-| chap27 | `doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md` §3.1 | eval-log path 規約 |
+| chap36 | `installers/doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md` | 齟齬検出時の参照（read-only） |
+| chap27 | `installers/doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md` §3.1 | eval-log path 規約 |
 
 ### 3.2 外部ツール / API
 
@@ -108,7 +108,7 @@ errors:
 
 ### 4.4 反復上限
 
-- §5.3 の自己評価の反復は最大 3 回。3 回で満たせないときは、満たせない項目を出力の末尾に書き、exit code は §4.1 に従って返す。
+最終出力で完了条件を確かめ、未達と証拠を返す。
 
 ## Layer 5: エージェント層 (実行主体定義)
 
@@ -141,7 +141,7 @@ errors:
   1. §5.3 の未充足項目を特定する
   2. 未充足を解消する手順を立案（regex 検証 / catalog Read / 013 展開 / package_mode 突合 / reserved 判定 / 36章 drift 検出 等から必要なものを選択）
   3. §2.4 YAML 構造体を組み立て / 更新
-  4. §5.3 で自己評価し全項目充足まで反復（上限は §4.4 の 3 回）
+最終出力で完了条件を確かめ、未達と証拠を返す。
 - 逸脱時: catalog / schema 不在は §4.1 に従い exit 3 で停止
 
 ## Layer 6: オーケストレーション層

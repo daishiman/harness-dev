@@ -2,7 +2,7 @@
 
 設計書（`doc/ClaudeCodeスキルの設計書/` の番号付き章。現在 41 本）自身を artifact とみなし、Skill と同じ考え方（生成役と評価役を分ける・基準で採点する）で検査する。目指すのは「Skill の作り方を書いた文書」と「Skill を作る Skill」と「採点する Skill」が同じ基準で評価される閉ループである。
 
-ただし、閉ループのうち **設計書を `assign-skill-design-evaluator` で機械採点する経路は未実装（計画）** である。今動いているのは、独立レビューの結果を coverage 記録として残し、率が下がったら CI で止める経路だけである（§現行の手順）。
+ただし、閉ループのうち **設計書を 専用の機械採点で設計書を検査する経路は未実装（計画）** である。今動いているのは、独立レビューの結果を coverage 記録として残し、率が下がったら CI で止める経路だけである（§現行の手順）。
 
 ## なぜ必要か
 
@@ -18,7 +18,7 @@
 |---|---|---|
 | Generator（生成役） | 設計書の著者 (人間 or Claude) | 同左 |
 | Artifact（成果物） | `doc/**/*.md`（外部参考資料を除く。集計範囲は `scripts/validate-harness-coverage.py` の `measure_docs`） | 同左 |
-| Evaluator（評価役） | 著者とは別の独立レビュー Agent。正確さ・漏れ・整合・実行可能性を見て `eval-log/coverage/docs/<slug>.json` に記録する | `assign-skill-design-evaluator` を context: fork で起動 |
+| Evaluator（評価役） | 著者とは別の独立レビュー Agent。正確さ・漏れ・整合・実行可能性を見て `eval-log/coverage/docs/<slug>.json` に記録する | 読み取り専用の独立した文脈で評価 |
 | Rubric（評価基準） | high / medium の指摘が 1 件でもあれば FAIL、score は 100 から減点（high -20 / medium -10 / low -2〜-4） | 設計書用の kind（または rubric プロファイル）を `ref-skill-design-rubric/references/rubric.json` に追加する。改正は 27章の governance 経由 |
 
 ### 現行の手順
@@ -67,7 +67,7 @@ rubric の中から、設計書にも適用可能なルールを抜粋（現行�
 docs (artifact)
    │
    ▼
-独立レビュー（計画: assign-skill-design-evaluator を fork で起動）
+読み取り専用の独立レビュー
    │
    ▼
 findings: "10 と 17 で SubAgent 説明が重複 (DRY違反)"

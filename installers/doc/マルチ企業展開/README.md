@@ -209,8 +209,7 @@ core plugin の改善が「どこへ・どの機構で・いつ・どのゲー�
 | Keychain 名前空間化 | `scripts/build-notion-config.py`(git slug → `notion-api-key.<slug>`) | harness に現存 | 全業務 plugin DB・全 Keychain へ拡張 |
 | 「有効 plugin 集合」= 配布目録 | `.claude-plugin/bundles.json` + `.claude-plugin/marketplace.json` + `scripts/validate-plugin-completeness.py`(MK/BD, `NEVER_DISTRIBUTE`) | harness に旧版が現存(MK 系のみ・`NEVER_DISTRIBUTE` 未実装の stale)。現行実装は xl-skills にあり Phase 1 で取り込む | 企業別 bundle を tenant から生成 |
 | 焼き込み config の版束縛 | `config-version-lock.json` + `scripts/lint-config-version-sync.py` | **xl-skills にあり Phase 1 で取り込む**(現 harness に不在) | placeholder 化に伴う version bump に使用(Phase 1 取込が前提) |
-| vendored 配布の同期規約 | `scripts/lint-intake-vendored-ssot.py`(SSOT 1 実装 + 各 plugin への vendored 配置 + drift 検出 lint) | harness に現存 | Phase 2-1 の resolver 一元化はこの方式を踏襲(単一ファイルへの物理集約はしない) |
-| overlay 配備エンジンの型 | `installers/install.sh` + `installers/manifest.json`(symlink/copy, OS 分岐, 衝突ポリシ) | harness に現存 | tenant 有効化機構の参考 |
+| vendored 配布の同期規約 | `scripts/lint-vendored-ssot.py`(SSOT 1 実装 + 各 plugin への vendored 配置 + drift 検出 lint) | harness に現存 | Phase 2-1 の resolver 一元化はこの方式を踏襲(単一ファイルへの物理集約はしない) |
 | 企業別カスタマイズの思想 | [`29-multi-project-rubric-composition.md`](../ClaudeCodeスキルの設計書/29-multi-project-rubric-composition.md) / [`03-yaml-frontmatter-reference.md`](../ClaudeCodeスキルの設計書/03-yaml-frontmatter-reference.md) / [`23-meta-skill-architecture.md`](../ClaudeCodeスキルの設計書/23-meta-skill-architecture.md) の `L0 company → L1 project → L2 task` 注入(`ref-company-*-rules`) | harness に現存 | tenant の品質/セキュリティ差の吸収層 |
 | setup 検証 | 各 plugin の doctor(`company_master.py doctor` / `mfk_doctor.py` / `setup_doctor.py`) | `contract-generator/lib/setup_doctor.py` のみ現存。他は xl-skills にあり Phase 1 で取り込む | `tenant-doctor` で統合実行 |
 | 三層モデル(層A/B/C, 層A-internal) | `CONVENTIONS.md` | harness に現存 | 「企業A固有 vs 企業B固有」テナント軸を**新設追記** |
@@ -257,7 +256,7 @@ core plugin の改善が「どこへ・どの機構で・いつ・どのゲー�
 | doctor | 設定・接続・契約の充足を検査する診断スクリプト群。`tenant-doctor` が統合実行する。 |
 | bundle | `.claude-plugin/bundles.json` に定義する配布用 plugin 集合。企業側マシンへは版固定アーカイブで提供する。 |
 | marketplace | Claude Code の plugin 配布目録(`.claude-plugin/marketplace.json`)。企業 repo は企業固有 plugin 用の独立 marketplace を持てる。 |
-| vendored | SSOT 1 実装を各 plugin 内へ複製配置し、同期 lint(`lint-intake-vendored-ssot.py` 方式)で drift を検出する配置方式。 |
+| vendored | SSOT 1 実装を各 plugin 内へ複製配置し、同期 lint(`lint-vendored-ssot.py` 方式)で drift を検出する配置方式。 |
 | SSOT | Single Source of Truth。唯一の正本実装・正本定義。 |
 | MK/BD | `validate-plugin-completeness.py` の検査系列 ID。MK = marketplace 登録整合(MK-001..004)、BD = bundle 登録整合(BD-001)。 |
 | `MASTER_LINK_SET` | 同一マシンで harness 正本を symlink 引用するユーザー指定11 plugin。業務テンプレ6本は含まない。 |

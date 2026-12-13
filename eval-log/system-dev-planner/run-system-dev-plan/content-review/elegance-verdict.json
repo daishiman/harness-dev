@@ -2,64 +2,52 @@
   "target": {
     "plugin": "system-dev-planner",
     "skill": "run-system-dev-plan",
-    "skill_md_sha256": "3e353d00256247ba9c28d249b1fe08a84ccd7d9bdfcb3b69bbc3efea7c3b7c55",
-    "reviewed_skill_md_sha256": "9870d77941cadc2fbe41e18336f1bc93593f0e79afbae188b4be127ec0bcec5b"
+    "skill_md_sha256": "162f73e27d70855c57c1132f455277fb0b93139e98368485354a19acc2995f28",
+    "reviewed_skill_md_sha256": "162f73e27d70855c57c1132f455277fb0b93139e98368485354a19acc2995f28",
+    "skill_dir_digest": "e2fc7e334bc4fae54c9a1113422fca1e408eb490b1d898f4e4076a180dce6fa6"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 0,
+    "inconsistency": 2,
     "dependency_break": 0,
-    "smell": 3
+    "smell": 1
   },
-  "reviewer": "cr-run-system-dev-plan (independent focused combined reviewer; not the SKILL.md author)",
-  "reviewed_at": "2026-10-29T12:51:55Z",
-  "iterations": 2,
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
+  "reviewed_at": "2026-12-12T18:26:07Z",
+  "iterations": 1,
   "human_review_required": false,
+  "notes": "content-review protocol の経路 4 (全体の再レビュー) として、文書全体を読み直して作り直した。前回の verdict は参考として読んだだけで、結論は写していない。前回の指摘と同じ箇所を挙げたものは、今回あらためて現物で確かめた。target は `python3 scripts/lint-content-review.py --print-target system-dev-planner/run-system-dev-plan` の出力をそのまま写した。\n\n[差分] `git diff --no-index --stat /Users/dm/orca/workspaces/harness/main-2/plugins/system-dev-planner/skills/run-system-dev-plan plugins/system-dev-planner/skills/run-system-dev-plan` は SKILL.md の 1 行だけ。frontmatter の OUT1 の text が「run-elegant-review の C1-C4 を全 PASS する」から「独立した完了検査で C1-C4 を満たす」に変わった。`verify_by: elegant-review` はそのまま。\n\n[読んだもの] SKILL.md 全文 (154 行)、assign-system-dev-plan-evaluator/SKILL.md の worker 起動の行 (51 行) と evaluator の起動手順 (56 行)、promote-system-plan.py の 391-500 行 (_package_slug・_previous_generation・_supersedes_locator・_validate_handoff_boundary)、validate-generation-lineage.py の header、references/feature-execution-package-contract.md の §2.2・§2.3 の見出し、plugins/dev-graph/skills/run-dev-graph-node/SKILL.md の argument-hint と 103 行。\n\n[確かめたこと]\n- frontmatter の prompts (R1-elicit・R2-decompose・R3-emit)、agents 3 つ、schemas 4 つ、references 3 つ、scripts 10 本 (resolve-project-context・check-implementation-readiness・init-project-layout・manage-system-plan-lock・build-system-handoff・validate-system-plan・promote-system-plan・extract-plugin-root・validate-generation-lineage・build-task-projection-rerun)、hooks/guard-implementation-readiness.py、plugin-plans/system-dev-planner/component-inventory.json は `test -e` ですべて実在する。\n- 102 行の assign-system-dev-plan-evaluator は plugins/system-dev-planner/skills/ に実在し、56 行で system-dev-plan-evaluator を fork context で起こす。\n- promote-system-plan.py の `_package_slug` (391 行) と `_previous_generation` (419 行) は実在し、_previous_generation は本文 133 行のとおり `<state>/current/<slug>.json` を先に読む。validate-generation-lineage.py は `--write-markers` を持ち、header に create-only と書く。§2.2・§2.3 は契約に実在する。\n- dev-graph の run-dev-graph-node は argument-hint に register-package を持ち、scripts/register-package.py を script_refs に挙げる。\n- harness-creator の reporter: `extract-plugin-root.py harness-creator` は絶対パスを返して exit 0。plugins/harness-creator/scripts/project-task-status.py と render-spec-browser.py は実在し、`--help` はどちらも exit 0。\n- 45 行の SSOT の参照先 plugins/harness-creator/scripts/feedback_contract_ssot.py は実在する (scripts/feedback_contract_ssot.py と同じ大きさ)。\n- 消された名前を skill dir で grep し、当たったのは 60 行の `verify_by: elegant-review` だけ。feedback_contract_ssot.py:35 の CRITERIA_VERIFY_BY に今もある有効な値なので違反にしない。OUT1 の書き換えで消えた run-elegant-review の名前は残っていない。\n- 前の世代の registration receipt: promote-system-plan.py の _supersedes_locator (437-443 行) は pointer の published_path・published_digest・receipt が文字列であることだけを見て、published_path の下の dev-graph-registration-receipt.json の有無は見ない。_validate_handoff_boundary (456-484 行) が見るのは今回の handoff の registration_receipt の宣言 (status not-emitted) だけである。\n- render-findings-score は score 100・findings 無し。rubric で採点できる規約は rubric verdict に任せた。\n\n[判定] medium 以上の矛盾・漏れ・依存の破れは無く、low だけなので PASS。OUT1 の「全 PASS」→「満たす」は C1-C4 の 4 条件すべてを求める点で同じ意味で、独立した検査という要求も残っている。\n\n[未検査] prompts/R1-3 と agents 3 つの本文、scripts の実際の実行 (validate-system-plan・promote-system-plan・validate-generation-lineage を fixture で流すこと)、hooks/guard-implementation-readiness.py の登録先、live-trial (OUT3) は確かめていない。",
+  "finding_locations": {
+    "elegance:1": {
+      "sections": ["Purpose & Output Contract"]
+    },
+    "elegance:2": {
+      "sections": ["Runtime root contract"]
+    },
+    "elegance:3": {
+      "sections": ["`plan`"]
+    }
+  },
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2",
-      "OUT3"
-    ],
+    "criteria_evaluated": ["IN1", "IN2", "OUT1", "OUT2", "OUT3"],
     "positive_feedback": [
-      "iteration 1 の high 2 件 (dependency_break と contradiction) が解消した。SKILL.md:107 の完了条件から build-task-projection-rerun.py が外れ、外す理由も書かれた。理由は、task projection が dev-graph による registration request の適用後に初めて作られることと、これが §2.3 の旧世代 (契約 1.3.0 未満) を移行する別運用であること。workflow-manifest.json:32 の R5 も title と resourceIds から projection rerun が外れ、resource `script-projection-rerun` も消えた。IN1 (L52) と OUT3 (L68) は lineage だけの文にそろい、references/feature-execution-package-contract.md:60 (§2.3) も『planner の 1 feature run の完了条件に含めない (未登録の新規 feature では対象 0 件)』と同じ範囲を書いている。4 か所の適用範囲が一致した。",
-      "残した lineage ゲートは、実際の promote-system-plan.py の出力に対して到達できることを再現で確かめた。新規 feature の初回 promotion 直後、`validate-generation-lineage.py --repo-root <root> --package <slug>` (書込なし) は exit 0 で、violations は [] だった。旧世代に registration receipt があれば、supersede 直後は marker 欠落で exit 2 になり、`--write-markers` で exit 0 (SUPERSEDED.json を作成)、書込なしの再確認も exit 0 だった。SKILL.md:107 が書く是正の手順 (create-only で marker を作り、書込なしで再確認) が実装どおりに動く。",
-      "SKILL.md:107 のコマンド例に必須の `--repo-root <repo-root>` が入った。`<package-slug>` も『C11 が書いた feature 別 current pointer のファイル名』と定義された。lineage script は pointer の stem (拡張子を除いたファイル名) で照合する (validate-generation-lineage.py:197)。promote は `<state_root>/current/<slug>.json` に書く (promote-system-plan.py:422)。定義の主軸がこの 2 つと一致する。",
-      "prompts/R3-emit.md:76 の exit code の説明が実装と一致した。validate-system-plan.py の main() (L467-492) は、pass で 0、fail と fail-closed な例外で 2、c09.UsageError で 1 を返す。`--staging` / `--feature-package` の相互排他 group の引数欠落は、argparse により 2 になる (tests/test_rerun_command_resolution.py:94-99)。",
-      "`--write-markers` の表現が create-only (欠落時だけ作り、既存は上書きしない) にそろった。references/feature-execution-package-contract.md の L48 と L51、validate-generation-lineage.py の docstring L36-38 が、既存 marker を束縛し直さない実装 (L293-295) と一致する。",
-      "1 feature run の完了スコープを対象 feature に絞り、全件の移行・監査と旧世代の projection 移行を別運用に分けた。この方針が SKILL.md:107 と reference §2.3 で同じ言葉で書かれ、並行 run を巻き込まない境界がはっきりした。"
+      "frontmatter と本文が名指す prompts・agents・schemas・references・scripts・hook・兄弟 skill (assign-system-dev-plan-evaluator)・関数 (_package_slug・_previous_generation)・dev-graph の register-package がすべて実在し、参照の切れが無い (IN1・IN2 の検査経路が成り立つ)。",
+      "完了条件 (91 行) が、C12 の決定論検査・fork evaluator・C11 の receipt・二回目実行の不変・対象 feature だけに絞った validate-generation-lineage の書込なし実行までを 1 つの文で閉じ、task projection の移行を完了範囲から外す理由も契約の §2.3 で示している (IN1・OUT3)。",
+      "harness-creator の reporter を `${PLUGIN_ROOT}/..` から推測せず extract-plugin-root.py で解決し、非 0 なら skip と決めている。実際に extract-plugin-root.py harness-creator は exit 0 で、reporter 2 本の --help も exit 0 だった。",
+      "OUT1 の書き換えは、消えた run-elegant-review の名前を外しつつ、C1-C4 の 4 条件と独立した検査の要求を保っている。"
     ],
     "negative_feedback": [
-      "[medium / smell] (iteration 1 から持ち越し。今回再現で確認) 旧世代が dev-graph に未登録のまま再計画すると、SKILL.md:107 の完了条件に届かない。旧世代を promote したあと、dev-graph が registration request を適用する前に source drift で再計画すると、新世代の promote は成功する (再現で rc 0)。しかし lineage は旧世代 directory に registration receipt を要求し (validate-generation-lineage.py:262、:132-147)、無ければ `V6-superseded-digest` の violation で exit 2 になる。`--write-markers` も同じ理由で exit 2 のままで是正できない (再現: scratchpad/cr/run-system-dev-plan/repro_lineage_e2e.py のケース C2・C3)。SKILL.md:107 は『marker 欠落は --write-markers で是正』しか書いておらず、この経路の扱いが無い。violation の check id が V6 (digest 不一致の名前) なので、原因も読み取りにくい。fail-closed (誤って PASS にはならない) で、通常順序 (登録してから再計画) では到達できるため、medium とした。直し方は次のどちらか。(1) 『前世代の registration receipt が無い状態での再計画は R1 で拒否する』と禁則か R1 の preflight に書く。(2) 未登録の旧世代を marker が受けられるように script と §2.2 を変え、receipt 欠落は専用の check id で報告する。旧世代を後から dev-graph に登録できるかは未確認。",
-      "[low / smell] frontmatter の script_refs (SKILL.md:43) に build-task-projection-rerun.py が残っている。workflow-manifest からは消え、本文 (SKILL.md:107) では『本 run の完了条件に含めない』と明記されているので、script_refs だけを読むと本 run で実行する script に見える。この別運用 (旧世代 projection の移行) を誰がどの入口で実行するかは reference §2.3 にしか無く、実行の入口となる skill は無い。直し方: script_refs から外すか、残すなら本文に『参照のみ。本 run では実行しない』と対応づける。",
-      "[low / smell] SKILL.md:107 の slug の説明『feature_package_id の英数字・`.`・`_`・`-` 以外を `-` に置換した値』は、`_package_slug` (promote-system-plan.py:391-392 の `re.sub(r\"[^A-Za-z0-9._-]+\", \"-\", ...).strip(\"-\")`) の 2 点を落としている。連続する対象文字を 1 つの `-` にまとめることと、両端の `-` を除くこと。例えば 'a//b' は 'a-b' になり 'a--b' にはならない。主たる定義は『current pointer のファイル名』なので実害は小さい。直し方: 『連続は 1 つの `-` にまとめ、両端の `-` を除く』と添えるか、置換規則の文を削ってファイル名による定義だけにする。"
+      "[low / inconsistency] frontmatter の OUT1 は「独立した完了検査で C1-C4 を満たす」と書くが、何の検査かを名指ししない。本文で C1-C4 を独立に見るものとして書かれているのは Purpose & Output Contract の 91 行の「fork evaluator C1..C4」だけで、これは OUT2 (verify_by: evaluator、system-dev-plan-evaluator) の担当である。一方 OUT1 の verify_by は elegant-review (content-review 側) のままなので、OUT1 と OUT2 のどちらがどの検査で確かめられるかの境目が読み取りにくくなった。直し方の案: 「content-review の独立した完了検査で C1-C4 を満たす」のように、verify_by と同じ側を名指しする。",
+      "[low / inconsistency] Runtime root contract の 101 行は「Claude Code は `Agent` に name を渡す」と書くが、frontmatter の allowed-tools (14 行) は `Task` のままである。兄弟の assign-system-dev-plan-evaluator/SKILL.md:51 は同じ行に「`Agent` (旧名 `Task`。本文と allowed-tools の `Task` も同じ道具)」と添えていて、同じ plugin の 2 skill で書き方がそろっていない。読み手は allowed-tools に無い `Agent` を使ってよいのか迷う。直し方の案: assign 側と同じ括弧を添えるか、allowed-tools を `Agent` に替える。",
+      "[low / smell] `plan` の 133 行は、前の世代を supersede する前に published_path の下に registration receipt がちょうど 1 つあることを確かめよと書くが、この確認は本文の手順だけで、promote-system-plan.py (C11) は見ない (_supersedes_locator の 437-443 行は pointer のキーが文字列であることだけを確かめる)。手順を飛ばすと、本文自身が書くとおり --write-markers でも直らない状態が作られ、完了条件で V6 として初めて見つかる。また promote の直前の確認では周回は済んでいるので、「周回も promote も始めずに止め」の「周回も」は diagnose の直後にだけ当てはまる。直し方の案: C11 で前の世代の receipt を確かめて専用の理由で exit 2 にし、本文はその exit を受けて同じ案内を返す。文面は「diagnose の直後なら周回を、promote の直前なら promote を始めずに止める」に分ける。"
     ],
-    "iteration": 2,
+    "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
-  },
-  "notes": "elegance 側。incremental の focused combined review、iteration 2 (再評価)。exhaustive な 30 思考法は使っていない。SKILL.md の作者とは別の、独立した reviewer として判定した。作者の修正要約は手がかりにとどめ、判断は現物だけで行った。SKILL.md の sha256 は審査開始時と書込直前の 2 回 `shasum -a 256` で測り、どちらも 9870d779…c5b で、coordinator が伝えた値と一致した (iteration 1 は 81c71db2…fbc4b)。iteration 1 の skill ディレクトリの差分 (scratchpad/cr/run-system-dev-plan.skilldir.diff) と、今回の `git -C INT diff d46ca8ad -- plugins/system-dev-planner/skills/run-system-dev-plan` を突き合わせた。変わったのは IN1 (L52)、OUT3 (L68)、SKILL.md:107、R3-emit.md:76、workflow-manifest の R5 と resource の削除だけで、coordinator の修正説明と一致した。そのほか references/feature-execution-package-contract.md の L48・L51・L60 と、validate-generation-lineage.py の docstring L28-38 を読んだ。検証のために読んだもの: validate-generation-lineage.py の L100-147 と L193-270 (V1-V7、registration receipt の要求)、promote-system-plan.py:391-394 と :422 (slug と pointer path)、validate-system-plan.py:467-492 (exit code)、dev-graph の register-package.py:382-470 (receipt は --receipt 引数の path に作成)、build-system-handoff.py:452 と promote-system-plan.py:479 (registration receipt の正準 path は package 直下の dev-graph-registration-receipt.json)、references/atomic-promotion-contract.md の L17-27 と §6、tests/test_generation_lineage.py (fixture は手で組んだ package)。実行したコマンドと結果: (1) `python3 -m pytest -q -p no:cacheprovider plugins/system-dev-planner/tests` で 197 passed、3 skipped (scratchpad から実行)。(2) `scripts/validate-frontmatter.py SKILL.md` は exit 0 (ok)、`scripts/lint-skill-tree.py <skill dir>` も exit 0 (ok)。(3) scratchpad/cr/run-system-dev-plan/repro_lineage_e2e.py で、tests の test_runtime.make_repo、make_fixture、PROMOTER.main を使い、一時 repo に実際の promotion を作った。C1 (初回 promotion 直後の lineage、書込なし) は exit 0。C2 (supersede 直後、書込なし) と C3 (--write-markers) は、旧世代に registration receipt が無いため V6 で exit 2。C4 (旧世代に receipt を置いて --write-markers) は exit 0 で marker を作成し、C5 (書込なしの再確認) も exit 0。INT への書込はこの 2 つの verdict ファイルだけで、plugin 配下に untracked ファイルが増えていないことは git status で確かめた。範囲外: plugins/system-dev-planner/skills/run-skill-feedback/workflow-manifest.json にも作業ツリーの変更 (collect の title だけ) があるが、別 skill の変更なので審査していない。判定: iteration 1 の high 2 件は解消した。新たな high も、(a) 矛盾・(b) 漏れ・(c) 規約・(d) 依存の違反も無い。残るのは medium 1 件と low 2 件の smell で、ブリーフの規則では PASS を妨げないので PASS とした。ただし medium の 1 件 (未登録の旧世代を supersede した後の lineage 未到達) は、作者側で次の周回に直すことを勧める。未確認: 旧世代を後から dev-graph に登録すれば是正できるか (register-package.py を superseded 世代に対して実行する経路) は試していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "9870d77941cadc2fbe41e18336f1bc93593f0e79afbae188b4be127ec0bcec5b",
-      "to_sha": "b7661d3a629ac535c7098b88e7c18eccc7a532f02d0cab97a87d5aa5bf88fcc4",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:51Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "b7661d3a629ac535c7098b88e7c18eccc7a532f02d0cab97a87d5aa5bf88fcc4",
-      "to_sha": "3e353d00256247ba9c28d249b1fe08a84ccd7d9bdfcb3b69bbc3efea7c3b7c55",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:59Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  }
 }

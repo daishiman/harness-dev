@@ -2,15 +2,12 @@
   "target": {
     "plugin": "prompt-creator",
     "skill": "run-prompt-creator-7layer",
-    "skill_md_sha256": "2f70fc3cfcd6322d8b2e68977120ed812caa39f51abb35cf1c267957dbadb852",
-    "reviewed_skill_md_sha256": "71a5bdc0875660cdb4e8c482d7c1bed01a4de8820b75a175e7030eb6e4ba2209"
+    "skill_md_sha256": "61a78752460c9ef0a901355ce3e1aabf1126a67fa72be79db9eb8d2694f7b302",
+    "reviewed_skill_md_sha256": "61a78752460c9ef0a901355ce3e1aabf1126a67fa72be79db9eb8d2694f7b302",
+    "skill_dir_digest": "aa6fa7b4cf985c91ac15b17b05663cfaf0f3b171ccfb1a86c7ed2b2a16ca720b"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
-  "reviewer": "/root/reset_observer (independent logical/structural analyst)",
-  "reviewed_at": "2026-10-09T14:53:49.784119+00:00",
-  "iterations": 1,
-  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
@@ -18,6 +15,10 @@
     "dependency_break": 0,
     "smell": 0
   },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:46:32Z",
+  "iterations": 1,
+  "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -26,30 +27,13 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "Schema-owned structural identity plus language-inherited display headings avoids duplication and keeps JA/EN consumer parity.",
-      "Conditional owner-agent checks retain full standalone prompt validation while enforcing post-injection verification."
+      "description の 2 つの発動条件が、Steps の表の Phase 行 (生成・更新は 1-5、注入は 4-D) と不変契約の節に 1 対 1 で対応している。"
     ],
     "negative_feedback": [],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual: final Cycle3 independent frontend-postfix focused reassessment",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "PASS is the current incremental static-design content-review projection. Raw rubric=100 findings=0; BD-004 trigger/body mapping was independently judged. All actual feedback IDs assessed at design-contract level. Per-target 30-method audit, real generated full build, live behavioral trial and human approval trial were not performed or claimed; repository method provenance remains separate. Current frontend postfix independently reread and public gate rerun; other source identity confirmed by192 full hashes. UBM criteria approval remains pending, outside review and incomplete.",
-  "sha_rebinds": [
-    {
-      "from_sha": "71a5bdc0875660cdb4e8c482d7c1bed01a4de8820b75a175e7030eb6e4ba2209",
-      "to_sha": "6599526e64bca6cf3530fb8f35226041bfa1445ae7804d7d7322bd59718a93a9",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:47Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "6599526e64bca6cf3530fb8f35226041bfa1445ae7804d7d7322bd59718a93a9",
-      "to_sha": "2f70fc3cfcd6322d8b2e68977120ed812caa39f51abb35cf1c267957dbadb852",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:56Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/20) と LLM 判定 1 件 (BD-004) から生成した。"
 }

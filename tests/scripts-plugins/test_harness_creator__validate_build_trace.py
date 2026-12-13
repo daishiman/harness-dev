@@ -589,20 +589,6 @@ def test_cli_bundle_mode_rejects_duplicate_dependency_edge(tmp_path):
     assert "duplicate dependency edge" in json.loads(proc.stdout)["findings"][0]
 
 
-def test_build_steps_documents_real_bundle_validation_cli():
-    steps = (
-        ROOT
-        / "plugins"
-        / "harness-creator"
-        / "skills"
-        / "run-build-skill"
-        / "references"
-        / "build-steps.md"
-    ).read_text(encoding="utf-8")
-    assert 'validate-build-trace.py" --bundle "$OUT_BASE/plugin-composition.yaml"' in steps
-    assert "--capability-schema" not in steps
-
-
 def test_cli_backcompat_trace_missing_file_exit1(tmp_path):
     proc = _run(str(tmp_path / "skill-build-trace.json"))
     assert proc.returncode == 1

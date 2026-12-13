@@ -1,88 +1,95 @@
 {
-  "target": {
-    "plugin": "system-briefing-book",
-    "skill": "run-briefing",
-    "skill_md_sha256": "385bd4c31b784f0d9e97c47feb66c893b21d29deaeff58b5d3bcdea1b36f975b",
-    "reviewed_skill_md_sha256": "385bd4c31b784f0d9e97c47feb66c893b21d29deaeff58b5d3bcdea1b36f975b",
-    "skill_dir_digest": "c60a0fdfff815b689e3554f1b03000d7b2384dac8e8a9ee097fb7b1e936fe6f4"
+ "target": {
+  "plugin": "system-briefing-book",
+  "skill": "run-briefing",
+  "skill_md_sha256": "c2cb4f231243803169d0127776e3fa0cad000a3059f7559195364a682926901d",
+  "reviewed_skill_md_sha256": "c2cb4f231243803169d0127776e3fa0cad000a3059f7559195364a682926901d",
+  "skill_dir_digest": "c60a0fdfff815b689e3554f1b03000d7b2384dac8e8a9ee097fb7b1e936fe6f4"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 1,
+  "omission": 4,
+  "inconsistency": 2,
+  "dependency_break": 1,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:13:20Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "IN3",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "差し戻しの理由だった execution-contract.md §1 の書き方が直っている。見出しが「1. どのホストでも同じ呼び方」になり、Runtime root contract (:84) のリンク文と一致する。PLUGIN_ROOT の決め方とホストの違いが出る所の表は「Claude Code 以外 (Codex・Antigravity・Grok)」になり、manifest の探索も 3 つの plugin.json を挙げる。run-briefing は agent を直接起動せず Skill assign-briefing-evaluator に任せるので、worker 起動の行を消したのも正しい。",
+   "工程表 (:113-121) が担当・止まるか・通す検査を 1 行ずつ決め、各工程の節がその検査名 (--stage hearing/requirements/spec/pages/all) と担当スキルを一貫して使う。validate-briefing-docs.mjs の --stage の値、build-briefing-scaffold.mjs init の --materials・--title・--data-policy、compare-briefing-profile.mjs の --dir はどれも script の usage と一致する。",
+   "お手本 examples/sample-haisha を作業用の場所へ写して validate-briefing-docs.mjs --stage all を回すと error 0・warn 0・exit 0 で、render-board-png.mjs --check-only --allow-warn も exit 0 だった。IN1 の検査の筋道が今も通る。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 前回からの持ち越し (直っていない)。2 択にしたあとも、旧い「深さを選ぶ」言い方が 2 か所に残る。報告 (:247) の「選んだ確認の深さ」と、workflow-manifest.json の P2〜P4 の title「確認点N で現物を見せて深さを記録する」。いま利用者が選ぶのは accept-as-is か diagnose で、深さは diagnose のときだけ決まる (:204・:207)。直し方の案: :247 を「確認点ごとの選択 (accept-as-is / diagnose) と、診断したときの深さ」にし、manifest の 3 つの title を「…現物を見せて選択を記録する」にする (manifest は skill_dir_digest に入るので、直すと再評価が要る)。",
+   "[low / omission] 前回からの持ち越し (直っていない)。確認点の進め方 の手順 3 (:204) の「利用者が「軽く」と書き添えたら light、「詳しく」と書き添えたら detailed」が、どこにいつ書き添えるのかを書いていない。2 択の AskUserQuestion には深さの選択肢が無いので書き添える先は自由入力しかないが、:206 は自由入力を「直したい点」として扱い、担当スキルで直して同じ確認点を見せ直す。「詳しく見て」とだけ書かれたとき、diagnose + detailed か直したい点かを決められない。直し方の案: 書き添える経路を 1 つ決め (例: 自由入力に「詳しく」「軽く」だけが書かれたときは diagnose とみなす)、:206 の直したい点と分けて書く。",
+   "[low / omission] 前回からの持ち越し (直っていない)。手順 5 (:211) で形の誤りの一覧が返り利用者が accept-as-is を選んだとき、_check/choices.json をどうするかが書かれていない。手順 3 (:207) で diagnose と深さを記録済みなので、そのままだと「diagnose なのに review-<確認点>.json が無い」状態が残り、IN2 と食い違う。直し方の案: :211 に「accept-as-is にしたら choices.json のその確認点を accept-as-is で上書きする (形の誤りがあったことは notes に書く)」を足し、「見直す」を選んだときに 3 回の数に入るかも書く。",
+   "[low / contradiction] 前回からの持ち越し (直っていない)。Purpose & Output Contract (:104) は「このスキルが自分で書くのは 変更点.md、_check/choices.json、_check/review-<確認点>.json だけ」とするが、工程0 (:133) は briefing.json の data_policy を直すよう指示し、workflow.md の書いてよいスキルの表は briefing.json の palette と data_policy の持ち主を run-briefing にしている。工程5 (:169) の保存先 _check/review-boards.json も、boards は確認点ではない (assign-briefing-evaluator/SKILL.md :71) ので「review-<確認点>」に入らない。直し方の案: :104 を「変更点.md、briefing.json の palette と data_policy、_check/choices.json、_check/review-<stage>.json (stage は 3 つの確認点と boards)」にし、workflow.md の表と同じ言葉にそろえる。",
+   "[low / omission] 前回からの持ち越し (直っていない)。工程5 (:165-169) は run-briefing-boards から返るもの (残った error と warn、9 章に無い 決めること、仕様書の足りない章) を受けるが、run-briefing-boards/SKILL.md :176 の「案件の色が要るときは、そのことを呼び出し元へ返す (palette を書いて init を回し直すのは run-briefing)」は受けない。この SKILL.md には palette・--refresh-css の語が今も 0 件。手順は design-contract.md と workflow.md の表からたどれるので low。直し方の案: 工程5 に「boards が案件の色が要ると返したら、色を変えるかを利用者に聞き、変えるなら design-contract.md のとおりに briefing.json の palette を直して、工程0 の 3 と同じ引数に --refresh-css を付けて init を回し直し、boards を通し直す」を足す。",
+   "[low / omission] 前回からの持ち越し (直っていない)。再現の測り方 (:109) は、参考を再現するときの版・全機能の対応・初版範囲・画像比較の結果を「既存の確認点と最終報告に残す」とする。最終報告は :244 にあるが、確認点の進め方 の手順 1 (:181-190) の見せるものにその行が無い。直し方の案: 手順 1 に「参考を再現するときは、どの確認点でも workflow.md の「再現の測り方」のうち、その工程で分かったもの (確認点1・2 は参考版と対応表、確認点3 は画面のボードの対応) を添える」を足す。",
+   "[low / dependency_break] 前回からの持ち越し (直っていない)。run-briefing-boards/SKILL.md :98 の「仕様書に足りない章や画面があれば、その章と画面番号を呼び出し元へ返す」は Purpose 節にあり pages モードにも掛かるが、工程4 (:160-161) が受けるのは「ボード:」行の番号のずれだけで、足りない章の受け手は工程5 (:168) にしか無い。直し方の案: 工程4 に「pages が仕様書の足りない章と画面番号を返したら、Skill run-briefing-docs にその箇所だけ書き足してもらい、pages を通し直してから確認点3 へ進む」を足す (工程5 の :168 と同じ頼み方)。",
+   "[low / inconsistency] Runtime root contract (:84) が正本とする execution-contract.md の冒頭文 (:3) が、今も「Claude Code と Codex、Mac と Windows のどれでも、同じスクリプトを…」と 2 製品だけを挙げる。§1 の 2 つの表は今回 4 製品 (Claude Code 以外 = Codex・Antigravity・Grok) に直ったので、同じ文書の中で対象のホストの数がそろっていない。直し方の案: :3 を「Claude Code・Codex・Antigravity・Grok、Mac と Windows のどれでも」にする (reference の直しなので SKILL.md の sha は変わらない)。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "報告"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 1,
-    "omission": 4,
-    "inconsistency": 1,
-    "dependency_break": 1,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "確認点の進め方"
+   ]
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-14T07:26:56Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "IN3",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "確認点の選択を accept-as-is と diagnose の 2 択にした変更が、本文 (確認点の進め方の手順 3、:197-207)、Post-choice 節 (:77)、frontmatter の IN2、workflow-manifest.json の description、execution-contract.md 6節、workflow.md の出力フォルダの表 (:40)、assign-briefing-evaluator の Purpose (:55) でそろっている。旧い 4 択の選択肢の値 (light / standard / detailed を選ばせる表) は本文に残っていない。",
-      "深さを聞く質問を足さず、diagnose の深さを既定の standard に寄せた設計は、確認点で止まる回数を増やさない。choices.json の例 (:207) も diagnose のときだけ depth を持つ形で、IN2 の「diagnose を選んだ確認点だけ深さが残る」と合う。工程5 の :169 で boards のレビューを確認点3 と同じ深さで続ける決まりも、boards を確認点にしない assign-briefing-evaluator:70 と合う。",
-      "工程0〜6 と revise の呼び方、--stage の名前、スクリプトの引数、compare-briefing-profile の 3 行のラベルは、各担当スキルの SKILL.md と実装に合う。お手本の写しで validate-briefing-docs.mjs --stage all が exit 0 (error 0、warn 0)。SKILL.md のリンクと reference_refs・script_refs・responsibility_refs の切れは 0。前回の low (resource-map.yaml に design-contract.md が無い) は解消した。"
-    ],
-    "negative_feedback": [
-      "[low / C3 不整合] 2 択にしたあとも、旧い「深さを選ぶ」言い方が 2 か所に残る。報告 (:247) の「選んだ確認の深さ」と、workflow-manifest.json の P2〜P4 の title「確認点N で現物を見せて深さを記録する」。いま利用者が選ぶのは accept-as-is か diagnose で、深さは diagnose のときだけ決まる (:204・:207)。直し方: :247 を「確認点ごとの選択 (accept-as-is / diagnose) と、診断したときの深さ」にし、manifest の 3 つの title を「…現物を見せて選択を記録する」にする (manifest は skill_dir_digest に入るので、直すと再評価が要る)。",
-      "[low / C2 漏れ] :204 の「利用者が「軽く」と書き添えたら light、「詳しく」と書き添えたら detailed」が、どこにいつ書き添えるのかを書いていない。AskUserQuestion の 2 択には深さの選択肢が無いので、書き添える先は自由入力しかない。ところが :206 は、自由入力に書かれたものを「直したい点」として扱い、担当スキルで直して同じ確認点を見せ直す。「詳しく見て」とだけ書かれたとき、diagnose + detailed なのか直したい点なのかを決められない。直し方: 書き添える経路を 1 つ決める (例: 「診断する」を選んだときのメモ欄、または自由入力で「詳しく」「軽く」だけが書かれたときは diagnose とみなす) と書き、:206 の直したい点と分ける。",
-      "[low / C2 漏れ] 手順 5 (:211) で形の誤りの一覧が返り、利用者が accept-as-is を選んだとき、_check/choices.json をどうするかが書かれていない。手順 3 (:207) ですでに diagnose と深さが記録されているので、そのままだと「diagnose なのに review-<確認点>.json が無い」状態が残り、IN2 (diagnose を選んだ確認点だけ深さと review が残る) と食い違う。直し方: :211 に「accept-as-is にしたら choices.json のその確認点を accept-as-is で上書きする (形の誤りがあったことは depth を消して残すか、notes に書く)」を足す。「見直す」を選んだときに 3 回の数に入るかも書く。",
-      "[low / C1 矛盾] :104 は「このスキルが自分で書くのは 変更点.md、_check/choices.json、_check/review-<確認点>.json だけ」とするが、同じ文書の :133 は briefing.json の data_policy を直すよう指示し、workflow.md:35 は briefing.json の palette と data_policy の持ち主を run-briefing にしている。また :169 の保存先 _check/review-boards.json は、boards が確認点ではない (assign-briefing-evaluator/SKILL.md:70) ので「review-<確認点>」に入らない。直し方: :104 を「変更点.md、briefing.json の palette と data_policy、_check/choices.json、_check/review-<stage>.json (stage は 3 つの確認点と boards)」にし、workflow.md の表 (:35・:40) と同じ言葉にそろえる。",
-      "[low / C2 漏れ。前回 medium の持ち越し、一部解消] 工程5 (:165-169) は run-briefing-boards から返るもの (残った error と warn、9 章に無い 決めること、仕様書の足りない章) を受けるが、run-briefing-boards/SKILL.md:176 の「案件の色が要るときは、そのことを呼び出し元へ返す (palette を書いて init を回し直すのは run-briefing)」は受けない。この SKILL.md には palette・--refresh-css の語が無い (grep で 0 件)。TOKENS-MISSING・TOKENS-INVALID の担当は run-briefing-book/SKILL.md:100 で run-briefing になり手順も書かれたので、前回の medium のうちその部分は解消した。残りは色の返事の受け手だけで、手順は design-contract.md からたどれるので low にした。直し方: 工程5 に「boards が案件の色が要ると返したら、色を変えるかを利用者に聞き、変えるなら design-contract.md のとおりに palette を直して、工程0 の 3 と同じ引数に --refresh-css を付けて init を回し直し、boards を通し直す」を足す。",
-      "[low / C2 漏れ。持ち越し・未解決] 再現の測り方 (:109) は、参考を再現するときの版・全機能の対応・初版範囲・画像比較の結果を「既存の確認点と最終報告に残す」とする。最終報告は :244 にあるが、確認点の手順 1 (:181-190) の見せるものにその行が無い。直し方: 手順 1 に「参考を再現するときは、どの確認点でも workflow.md の「再現の測り方」の 1〜4 のうち、その工程で分かったもの (確認点1・2 は参考版と対応表、確認点3 は画面のボードの対応) を添える」を足す。",
-      "[low / C4 依存関係。持ち越し・未解決] run-briefing-boards/SKILL.md:98 の「仕様書に足りない章や画面があれば、その章と画面番号を呼び出し元へ返す」は Purpose 節にあり、pages モードにも掛かる。しかし工程4 (:160-161) が受けるのは「ボード:」行の番号のずれだけで、足りない章の受け手は工程5 (:168) にしか無い。直し方: 工程4 に「pages が仕様書の足りない章と画面番号を返したら、Skill run-briefing-docs にその箇所だけ書き足してもらい、pages を通し直してから確認点3 へ進む」を足す (工程5 の :168 と同じ頼み方)。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "確認点の進め方"
+   ]
   },
-  "notes": "reviewer は assign-skill-design-evaluator。content-review-protocol.md の「incremental: unresolved semantic batch」に従い、focused combined review を incremental profile の 1 context で行った。frontmatter の criteria の文言が変わったので範囲つき再レビューは使わず、現在の SKILL.md 全体 (sha 385bd4c3…) を読んで全体を判定し直した。前回の版の写しは差分の手がかりにだけ使った。 読んだもの: この SKILL.md の全文、workflow-manifest.json、references の workflow.md・execution-contract.md 6節・design-contract.md・quality-rules.md の該当節・resource-map.yaml、担当スキル (run-briefing-hearing・run-briefing-docs・run-briefing-boards・run-briefing-book・assign-briefing-evaluator) の SKILL.md の受け渡しの節、scripts の build-briefing-scaffold.mjs と compare-briefing-profile.mjs の引数と出力。 確かめた手段: お手本 examples/sample-haisha を作業用フォルダに写して validate-briefing-docs.mjs --stage all を回し exit 0 (error 0、warn 0)。validate-frontmatter.py は ok、lint-skill-description.py は VIOLATION 0、artifact-first の lint は OK。リンクは python で全部解いて切れ 0。語の有無は grep で確かめた。 判定: PASS。high・medium は 0、low 7 (矛盾 1、漏れ 4、不整合 1、依存関係 1)。そのうち 3 件 (5〜7) は前回からの持ち越しで、前回の medium は TOKENS の部分が解消して low に下げた。C3 のうち rubric で採点できる規約 (PD-001 references/ が空、PD-002 冒頭 30 行に禁則が無い) は rubric verdict に任せ、ここには重ねていない。 対象外の気づき (この verdict では採点しない): assign-briefing-evaluator/SKILL.md の description (:3) に「確認点で利用者が見る深さを選んだあと」が残り、2 択化の後の言い方とずれている。 判定ファイルのほかは、リポジトリのファイルを変えていない。指摘を直すとこの SKILL.md の sha (manifest を直すときは skill_dir_digest) が変わり、再評価が要る。",
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "報告"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "確認点の進め方"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "確認点の進め方"
-      ]
-    },
-    "elegance:4": {
-      "sections": [
-        "Purpose & Output Contract"
-      ]
-    },
-    "elegance:5": {
-      "sections": [
-        "工程5 ボードと PNG (自動)"
-      ]
-    },
-    "elegance:6": {
-      "sections": [
-        "確認点の進め方"
-      ]
-    },
-    "elegance:7": {
-      "sections": [
-        "工程4 ページ構成 → 確認点3"
-      ]
-    }
+  "elegance:4": {
+   "sections": [
+    "Purpose & Output Contract"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "工程5 ボードと PNG (自動)"
+   ]
+  },
+  "elegance:6": {
+   "sections": [
+    "確認点の進め方",
+    "再現の測り方"
+   ]
+  },
+  "elegance:7": {
+   "sections": [
+    "工程4 ページ構成 → 確認点3"
+   ]
+  },
+  "elegance:8": {
+   "sections": [
+    "Runtime root contract"
+   ]
   }
+ },
+ "notes": "読んだもの: SKILL.md の全文 (264 行)、workflow-manifest.json (P0〜P7 の title)、前回の verdict (PASS、iterations 1、low 7)、skill.diff (Runtime root contract のリンク文を「1. どのホストでも同じ呼び方」に、manifest 探索を 3 製品に、worker 起動の行は無し)、refs.diff (空)、references の execution-contract.md 全文と diff、workflow.md の出力フォルダの表、quality-rules.md・document-structure.md の見出し、run-briefing-boards/SKILL.md :98・:115・:136・:176、run-briefing-book/SKILL.md :85・:99-106、assign-briefing-evaluator/SKILL.md 全文。 実在を確かめたもの: SKILL.md の相対リンク 8 つはすべて解ける。リンク先の節 (execution-contract の「1. どのホストでも同じ呼び方」「4. Mac と Windows」「5. 守ること」「6. 通常生成と確認の選択所有」、quality-rules の「1. シンプルさ」「名前と値の扱い (data_policy)」「重さの決め方 (独立レビュー)」、workflow.md の「出力フォルダ」「再現の測り方」、document-structure.md の「変更点.md」) はすべて在る。scripts の build-briefing-scaffold.mjs・validate-briefing-docs.mjs・compare-briefing-profile.mjs・render-board-png.mjs と、引数 (--materials・--title・--data-policy・--refresh-css、--stage hearing|requirements|spec|pages|all、--dir) は usage と一致する。commands の briefing-build.md・briefing-revise.md、担当スキル 5 つと run-skill-feedback が在る。vendored の extract-plugin-root.py は repo 直下の正本と byte 一致で .antigravity-plugin を認める。 動かした検査: examples/sample-haisha を scratchpad に写して validate-briefing-docs.mjs --stage all が error 0・warn 0・exit 0、render-board-png.mjs --check-only --allow-warn が exit 0 (切り出し画像が未生成の warn 8 は写しに PNG が無いため)。lint-harness-calibration.py は HC-09 warn 1 件 (:228「後に書くと必ず止まる」)。これは検査の振る舞いを述べる記述で命令ではないため、誤検知として指摘に入れていない。 直しの確認: execution-contract.md §1 の見出しと SKILL.md :84 のリンク文が一致し、§1 の表は 4 製品になった。worker 起動の行は無く、この skill は agent を直接起動しない (独立レビューは Skill assign-briefing-evaluator 経由)。差し戻しの理由は解消した。残る食い違いは execution-contract.md の冒頭文 (:3) の 2 製品の書き方で、8 件目にした。 前回の指摘の判定: 1 (報告と manifest の「深さ」) 直っていない → 1 件目。2 (「軽く」「詳しく」の経路) 直っていない → 2 件目。3 (形の誤りの後の choices.json) 直っていない → 3 件目。4 (:104 の書くファイルの一覧) 直っていない → 4 件目。5 (palette と --refresh-css の受け手) 直っていない → 5 件目。6 (再現の測り方を手順 1 に) 直っていない → 6 件目。7 (工程4 の足りない章の受け手) 直っていない → 7 件目。今回の直しは Runtime root contract と execution-contract §1 だけで、7 件の本文はどれも前回のまま。 4 条件: C1 は :104 と :133・workflow.md の書いてよいファイルの食い違い 1 件 (low)。C2 漏れは確認点の進め方と工程5 の受け手で 4 件 (low)。C3 整合性は「深さ」の旧い言い方と execution-contract の冒頭文の 2 件 (low)。C4 依存関係は run-briefing-boards の pages モードの返事の受け手 1 件 (low)。high と medium は無い。 4 製品の単独動作: root は CLAUDE_PLUGIN_ROOT か SKILL.md からの上方探索で解ける。AskUserQuestion の無い製品は execution-contract §1 の「質問」の行 (同じ形の質問を文で出す) で読み替えられ、独立レビューは assign-briefing-evaluator に任せるので、この skill の手順はどの製品でも詰まらない。 feedback_contract の criteria: IN1 はお手本で検査の筋道を確かめた。IN2 は手順 3 の 2 択と choices.json の書き方があり満たすが、形の誤りの後の扱い (3 件目) が抜けている。IN3 は工程 (revise) の手順 3・4 と document-structure.md の「変更点.md」で満たす。OUT1・OUT2 は briefing-reviewer と live-trial で確かめる criteria で、本文にはそのための手順 (quality-rules の「1. シンプルさ」、compare-briefing-profile と報告の差の表) がそろっている。 rubric で機械が採点する規約 (PD-001 skill の references/ が空、PD-002 冒頭 30 行に禁則が無い) は rubric verdict に任せ、ここには重ねていない。 判定: high 0・medium 0・low 8 なので PASS。30 思考法は実施していない。成果物は編集していない。"
 }

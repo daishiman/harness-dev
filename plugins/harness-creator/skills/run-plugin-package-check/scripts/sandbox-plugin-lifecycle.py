@@ -178,7 +178,7 @@ def uninstall(name: str, sandbox: Path) -> dict:
     for relative in registration.get("surfaces", []):
         _remove(sandbox / relative)
     # settings 断片は plugin 名の名前空間ディレクトリへ置いたので、断片の link を消した後に
-    # ディレクトリごと消す (空ディレクトリが残ると下の残留検査で必ず fail になる)
+    # ディレクトリごと消す (空ディレクトリが残ると下の残留検査で失敗する)
     _remove(sandbox / ".claude" / "settings" / name)
     installed = sandbox / "installed-plugins" / name
     _remove(installed)

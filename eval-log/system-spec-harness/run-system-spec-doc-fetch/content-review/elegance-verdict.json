@@ -1,73 +1,71 @@
 {
-  "target": {
-    "plugin": "system-spec-harness",
-    "skill": "run-system-spec-doc-fetch",
-    "skill_md_sha256": "5892b5ad7fd9a934f42ac3c758db0c0fdcd6f14a4560646abe22de4681bb1732",
-    "reviewed_skill_md_sha256": "7920435214136422aa1741cc06381482e7f3aefd7419fe3c0b806a58f37e9637"
+ "target": {
+  "plugin": "system-spec-harness",
+  "skill": "run-system-spec-doc-fetch",
+  "skill_md_sha256": "cea84284b3441a399113f7502ec64da222c4f235c157c6ae5336c868564674a8",
+  "reviewed_skill_md_sha256": "cea84284b3441a399113f7502ec64da222c4f235c157c6ae5336c868564674a8",
+  "skill_dir_digest": "536613cc9cc31397838cacd9bcaf999ea2e16e69638878c3e9952b9249c33a1e"
+ },
+ "review_kind": "elegance",
+ "verdict": "FAIL",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 2,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:47:08Z",
+ "iterations": 2,
+ "human_review_required": true,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "1 回目の 13 件が、テストつきで直っている。assembler の version_derived_from の往復、負例が理由 1 つだけで落ちること、空白なしの版表記が、どれも tests (52 passed) で固定された。",
+   "IN1 が検査する規則 (必須・全件・孤児・host・版の接地) の正本を R3 Layer 2 の 1 か所にまとめ、SKILL.md からはそこを指すだけにした。規則の写しが散らばらない。",
+   "Key Rule 6 で、R4 は C08 が読む責務 prompt で、この skill の context では実行しないと明記した。frontmatter の responsibilities と実行の境界の食い違いが解けた。"
+  ],
+  "negative_feedback": [
+   "[medium / inconsistency] 「検証コマンド」と「局面カタログ」の R3 の手順は、`--out fetched-references.json`・`--references fetched-references.json`・`--targets targets.json` を cwd 相対で書いている。受け手の正本は `${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json` で (spec-state-contract.md:7、commands/spec-compile.md:53、run-system-spec-compile SKILL.md:150、assign-system-spec-completeness-evaluator の resume-receipt schema)、spec-state-contract.md:7 は置き場の前提を component ごとに持つことを禁じている。cwd を project root にして検証コマンドをそのまま走らせる再現では、assemble と IN1 は exit 0 になるが、compile の入口ゲートは references が無いので exit 2 になった。cwd を system-spec/ にすると、こんどは `CLAUDE_PROJECT_DIR` が空のときに `--repo-root` がずれ、証跡 (`system-spec/retrieval-evidence/...`) が解決できない。どちらの cwd でもそのままでは渡せない。さらに targets.json は「取得対象一覧」とされていて、局面カタログは discovered の knowledge candidate をこの一覧に加えると書く。ところが compile は spec-state.targets[] で突合し、R3:57 は candidate の素材を fetched-references.json に入れないと書く。このため、candidate を targets.json に入れると doc-fetch の IN1 で参照欠落になり、R1 がセルから見つけた targets[] の外の対象は compile で孤児になる。直し方の案: `--out` と `--references` を `\"${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json\"` にする。`--targets` には compile と同じ `\"${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json\"` を渡す (assembler と validator はどちらも `targets` キーを読むのでそのまま使える)。または、targets.json は spec-state.targets[] の写しだと 1 行で書く。あわせて、R1 が targets[] に無い技術を見つけたら C01 の set-targets へ返すこと、candidate は targets に入れず source_refs の経路だけで扱うことを書く。compile が fail-closed で止まり、誤った結果は後ろへ流れないので、high ではなく medium とした。",
+   "[low / omission] 4 製品のどれか 1 つだけの環境で取得の道具が詰まる。Key Rule 7 と「禁則の要約」は、取得を「WebSearch と WebFetch だけ」に限っている。これは Claude Code の道具名である。Antigravity には WebFetch が無く (harness-creator の antigravity-packaging.md:17,39)、Grok は web_search / web_fetch に読み替える。字面どおりに読むと、Claude Code 以外では取得を始められない。直し方の案: 「各製品の web 検索と URL 取得の道具に読み替える (MCP は使わない)」の 1 句を Key Rule 7 に足し、「禁則の要約」もその表現に合わせる。",
+   "[low / smell] Runtime root contract の worker 起動の行 (:87) は、4 製品の読み替えの本文を写している。正本の runtime-portability.md の「product別 plugin root 契約」は「各 Skill はこの読み替えを 1 行で指し、本文を写さない」と書いている。plugin の CHANGELOG [Unreleased] の「4 製品の読み替え」も「ここでは 1 行で指す」と書いているが、この行は正本の path を指していない。今は内容が正本と合っているが、正本が変わると食い違う。直し方の案: 正本 (harness-creator の skills/ref-cross-platform-runtime/references/runtime-portability.md「worker の起動」) を指す 1 行にする。plugin だけを入れた環境では正本が読めないという理由で写しを残すなら、写しの出所 (正本の path) を添え、CHANGELOG の「1 行で指す」をその方針に合わせる。",
+   "[low / inconsistency] main が C02 の IN1 と responsibilities を直した後も、component-inventory.json の C02 の checklist・output_contract・boundary には request_id・resume_token・freshness_policy・status・pending_evidence が残っている。これらは SKILL.md・prompts・schema のどこにも無い。frontmatter の `source:` は inventory を指すが、:52 のコメントは feedback_contract だけをこの frontmatter に寄せている。そのため、出力契約と完了条件の正本がどちらなのかが読み手には決まらない。直し方の案: inventory の C02 の残り欄を今の SKILL.md (Purpose & Output Contract・完了チェックリスト) に合わせる。または、:52 のコメントで正本の範囲を出力契約と完了条件まで広げる。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "human_review"
+ },
+ "notes": "読んだもの: BRIEF-fix-review.md、SKILL.md 全文 (189 行)、prompts/R1-identify.md・R2-fetch.md・R3-record.md・R4-audit-doc-freshness.md、scripts/build-fetched-references.py、plugin の scripts/validate-source-citation.py、schemas/fetched-references.schema.json、tests と fixtures、references/official-source-catalog.md・resource-map.yaml、agents/system-spec-doc-freshness-auditor.md、plugin-plans/system-spec-harness/component-inventory.json の C02、run-system-spec-elicit/references/spec-state-contract.md、run-system-spec-compile/SKILL.md、commands/spec-compile.md、harness-creator の runtime-portability.md と antigravity-packaging.md、Grok の skills 文書、$PACK の skill.diff・refs.diff・plugin.diff・prev-elegance・prev-rubric・target.json。 実在確認: SKILL.md が指す prompts 4 本・scripts・schema・validator・official-source-catalog.md・resource-map.yaml・doctrine-anchor-registry.json・C08 agent はすべて実在する。tests は 52 passed。harness 較正の lint は error 0・warn 0・keep 1 (HC-08: ゴールシークループに資源の条件が無い)。rubric は 97/80 で PASS し、FM-003 と PD-002 は消えた。$PACK/E-df2-loc で検証コマンドをそのまま実行し、assemble と IN1 は exit 0、compile の入口ゲート (`$SPEC_DIR/fetched-references.json`) は exit 2 になることを確かめた (指摘 1)。 1 回目の指摘の判定: #1 version_derived_from が OUTPUT_FIELD_ORDER に無い→直った (往復テストあり)。#2 F7 と孤児の規則→直った (R2:26、R3:35-36、SKILL.md:116・:146)。#3 inventory の C02 との逆転→直った (main が IN1 と R4 を合わせた。checklist などの残りのずれは新しい指摘 4 として別に挙げた)。#4 project root の書き方と引用符→直った (:86、R3:49、R4:29・:44)。#5 worker 起動に Antigravity と Grok が無い→直った (:87。ただし本文を写した点を指摘 3 とした)。#6 description の trigger→直った (2 つに絞られ、FM-003 は消えた。新しく FM-005 low が rubric に出た)。#7 PD-002→直った (「禁則の要約」が入り、rubric から PD-002 が消えた)。#8 major の例外とマーカーの数→直った (R3:40・:42、Gotcha 6 は R3 を指す)。#9 records.json と targets.json の書き手→直った (R3:50)。ただし置き場と targets の正本は指摘 1 で挙げた。#10 AUDIT_DISPATCH の echo→直った (R4:84)。#11 負例 fixture→直った (負例は理由 1 つで落ちるテストつき)。#12 SEMVER の後読みと「最新安定版」→直った。#13 Key Rule 6 と R4→直った。持ち越しは無い。 4 条件の結論: C1 矛盾なし→PASS。C2 漏れなし→low 1 件 (製品ごとの取得道具)。C3 整合性→FAIL (medium: 出力と targets の置き場が plugin の正本とずれる。low: inventory の残り)。C4 依存関係整合→指摘 1 が compile への受け渡しを壊すので FAIL 側に数える。BD-004 は PASS (trigger 2 つが経路 (a)(b) と 1:1)。 30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "検証コマンド",
+    "局面カタログ (順序は都度判断)",
+    "Purpose & Output Contract"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 3,
-    "inconsistency": 6,
-    "dependency_break": 0,
-    "smell": 3
+  "elegance:2": {
+   "sections": [
+    "Key Rules",
+    "Purpose & Output Contract"
+   ]
   },
-  "reviewer": "cr-run-system-spec-doc-fetch (independent focused combined reviewer; not the SKILL.md author)",
-  "reviewed_at": "2026-10-29T12:38:05Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "SKILL.md:12 の frontmatter `source` を、実在する plugin-plans/system-spec-harness/component-inventory.json に直した。基準 d46ca8ad の plugins/... のパスは実在しなかった。",
-      "取得証跡の契約が7か所で一貫している。evidence_ref は repo 相対パス、evidence_sha256 は小文字16進64桁。そろっている場所は SKILL.md:58・127・160、prompts/R2-fetch.md:26・57、schemas/fetched-references.schema.json:19-20・36-37、build-fetched-references.py:50-59 の REQUIRED_INPUT_FIELDS と SHA256_HEX、validate-source-citation.py の digest 突合。fixture-references-valid.json の react digest bb970acf… は examples/fixture-evidence/react.md の実測値と一致した。",
-      "`--repo-root` を各所へ一貫して足した。足した場所は SKILL.md:163・186、R3:48、R4:44、adapter の agents/system-spec-doc-freshness-auditor.md:36・88・121。validator は references が空でないのに --repo-root が無いと exit 2 で止まる（fail-closed＝不確かなときは通さない）。--repo-root を省いた場合と \"\" を渡した場合の両方で、exit 2 になることを実測した。",
-      "前回 verdict の low 指摘のうち2点が解消している。1点目は allowed-tools に Write が無かった件で、今回の差分の SKILL.md:20 で足し、R2:26 で用途を証跡 JSON の保存に限った。2点目は retrieved_at の取り方が書かれていなかった件で、R2:25 に python3 の datetime で取ると書かれている（これは基準 d46ca8ad の時点で既に入っていた）。",
-      "版ドリフト（version だけ新しく、summary の散文は旧版のままになる状態）を、運用の注意ではなく assembler の prose_version_drift()（build-fetched-references.py:167-）で機械的に止める設計にした。SKILL.md:196 の Gotcha 6 と R3:39-42 の書式規約がその正本を指している。",
-      "R4 の output_schema を『schema 無し・自然文レポート＋最終行 AUDIT_VERDICT の1行 marker』に直した（R4:14・84）。hook の record-audit-fork.py が読む正規表現 `^AUDIT_VERDICT: (PASS|FAIL|INDETERMINATE)\\s*$` と、R4 本文中で重複させない規則が一致している。",
-      "official-source-catalog.md の GitHub org releases の規則を、新しい test_freshness_prompt_contract.py が契約テスト（文書の約束がコードから外れないよう固定するテスト）で押さえた。pytest は 43 passed。",
-      "rubric 1.6.0 の high は0件。今回の差分で新しく増えた rubric 違反も無い。"
-    ],
-    "negative_feedback": [
-      "[medium / inconsistency] assembler が version_derived_from を出力から落とす。この欄は今回の差分で schema（schemas/fetched-references.schema.json:30）と validator の F7 派生解決（validate-source-citation.py:321-357）に足されたが、build-fetched-references.py:62-74 の OUTPUT_FIELD_ORDER には入っていない。:135 は OUTPUT_FIELD_ORDER にある欄だけを残すので、入力にあっても消える。SKILL.md:136 の Key Rule 4 は手書き JSON を禁じているため、版番号を持たない how-to ページを派生元の版で記録すると IN1 を通る経路が無い。e2e で実証した（scratchpad/cr/run-system-spec-doc-fetch/e2e）。assemble は exit 0 だが version_derived_from が消え、validator は exit 1（F7）になる。同じ内容で欄を残した hand.json は exit 0 だった。結果は fail-closed なので偽の緑化は起きないが、validator の docstring（:31-37）が正当と認めている経路が、skill 自身の組み立て手順では使えない。直し方: OUTPUT_FIELD_ORDER の version の直後に version_derived_from を足し、派生 record が assemble→validate で exit 0 になるテストを test_build_fetched_references.py に足す。",
-      "[medium / omission] F7（version の版番号が証跡本文か source_url に現れること。現れない場合は version_derived_from で派生元を示し、派生元の証跡で裏付けること）と orphan 禁止（取得対象一覧に無い record を置かない、validate-source-citation.py:369-372）は、IN1 の合否を左右する。それなのに SKILL.md:58・127・163、R2:24-26、R3 のどこにも書かれていない。取得担当の R2 が版番号を証跡 JSON に残さないと、F7 で初めて落ちる。直し方: R2:26 の取得証跡の項に『記録する version 文字列（版番号）を証跡本文に必ず含める』と書き、SKILL.md:127 か R3 に version_derived_from の使いどころと orphan 禁止を1行ずつ足す。",
-      "[medium / inconsistency・実行環境] SKILL.md:186、R4:44、adapter の :36・88・121 は `--repo-root $CLAUDE_PROJECT_DIR` に頼っている。ところが SKILL.md:163 と R3:48 は `<project-root>` と書いていて、表記がそろっていない。Runtime root contract（SKILL.md:94-99）にも、Codex で project root をどう決めるかの規則が無い。この reviewer の Bash 環境では CLAUDE_PROJECT_DIR が未設定だった（実測）。その場合 SKILL.md:186 は `--repo-root \"\"` となって exit 2 で止まる。R4 と adapter は引用符が無いので引数そのものが消え、同じく exit 2 になり、結果は INDETERMINATE（判定不能）に倒れる。どちらも fail-closed で、run-system-spec-elicit・compile・assign-system-spec-completeness-evaluator にも同じ書き方があり plugin 全体の問題なので medium にした。Claude Code のメインセッションの Bash でこの変数が設定されるかは未確認。直し方: Runtime root contract に『project root は CLAUDE_PROJECT_DIR、無ければ git rev-parse --show-toplevel 相当で解決した絶対パス』という規則を足し、5か所を同じ表記にそろえる。",
-      "[medium / inconsistency] SKILL.md:52 は component-inventory.json の C02 を feedback_contract の SSOT（正本）としている。しかし今回の差分では、plugin-plans/system-spec-harness/component-inventory.json の C02 IN1 text（:238）に evidence_ref・evidence_sha256・時刻検査が入っておらず、responsibilities（:222-）にも R4 が無い。SKILL.md:58 と :39-41 のほうが先に進んでいて、正本と写しが逆転している。直し方: C02 の IN1 text と responsibilities を SKILL.md に合わせて更新するか、SKILL.md:52 の SSOT 表記を見直す。",
-      "[medium / inconsistency・差分前から] rubric FM-003: description の trigger 句（いつ使うかを示す句）が7個あり、2〜3個という hard rule（必須規則）を超えている。直し方: 発動条件を2〜3個に絞り、残りは本文へ移す。",
-      "[medium / inconsistency・差分前から] rubric PD-002: 本文の先頭30行に Key Rule や禁則が無い。直し方: Key Rule 4（手書き JSON で緑化しない）と Key Rule 7（取得は WebSearch と WebFetch だけ）を本文の先頭近くへ出す。",
-      "[low / inconsistency] R3:41 は『検査は version と同じ major の版番号だけを見る』と書いているが、実装（build-fetched-references.py:148 の CURRENT_VERSION_CLAIM）は、『現行』『現行安定版』『最新パッチ』のように現行版を明示する主張では major をまたいで照合する。実際に『現行 20.11.0 の Node…』という別製品の版を、版ドリフトとして誤検出した。また :140 の HISTORY_MARKERS にある `[C08 ` と `[apps/` は、R3:39 の列挙（3種類）にも SKILL.md:196 にも書かれていない。直し方: R3:41 に例外（現行を明示した主張は major をまたいで照合する）を書き、R3:39 のマーカー列挙をコードとそろえる。",
-      "[low / omission] records.json と targets.json を誰が書くかが決まっていない。R2:26 の Write は証跡 JSON の保存だけに限られ、R3:49 の書込先は fetched-references.json だけになっている。一方 SKILL.md:182-186 の組み立てと検証は、この2つの通常ファイルを前提にしている。前回 verdict の low 指摘のうち、この部分だけが残っている。直し方: R3:49 の書込先に records.json と targets.json の作業ファイルを足すか、R2 の Write の用途に足す。",
-      "[low / omission] R4:84 は AUDIT_VERDICT を最終行に書く規則だけで、AUDIT_DISPATCH を echo する規則（hook の record-audit-fork.py が受領書を結びつけるのに使う）が無い。adapter の agents/system-spec-doc-freshness-auditor.md には書かれている。adapter が起動経路の正本なので実害は小さいが、SKILL.md:200 は『差分があれば prompt 側を優先』としていて、この規則が prompt 側では欠けていることになる。直し方: R4:84 に adapter と同じ AUDIT_DISPATCH の echo 規則を足す。",
-      "[low / smell] 負例 fixture が、意図した理由以外の理由でも失敗する。fixture-references-missing.json:12 と fixture-references-host-mismatch.json:12 の react digest 693e53c9… は古く、実ファイルは bb970acf…。さらに host-mismatch.json:5 と :17 の retrieved_at が同一（2026-07-11T00:00:00Z）で、重複検査にも引っかかる。実測では host-mismatch は host 不一致・digest 不一致・retrieved_at 一致の3件で exit 1、missing は digest 不一致と postgres 欠落で exit 1 だった。このため、テストが落ちる理由を絞り込めていない。直し方: 負例 fixture の digest を bb970acf… に直し、retrieved_at を別々の値にして、各 fixture が狙った1つの違反だけで落ちるようにする。",
-      "[low / smell] SEMVER の後読み `(?<![\\w.-])`（build-fetched-references.py:144）は日本語の文字も \\w として扱う。そのため『最新安定版は11.16.0』や『pnpm11.16.0』のように空白を挟まない版表記を検出しない（実測で None）。また『最新安定版』は CURRENT_VERSION_CLAIM に入っていない。SKILL.md:196 の Gotcha 6 と R3:42 は『機械検査で防ぐ』と言い切っているが、日本語の散文では見逃しがある。直し方: 後読みを `(?<![0-9A-Za-z.-])` に変え、空白なしと『最新安定版』のテストを足す。",
-      "[smell] SKILL.md:138 の Key Rule 6 は『意味判定（鮮度判定）は本 skill でなく C08 の担当』としているのに、:39-41 では R4（C08 の鮮度監査）を本 skill の responsibilities に入れている。:200 で『R4 は独立 context で C08 が担う』と説明されているので矛盾ではないが、初めて読む人は迷う。直し方: Key Rule 6 に『R4 は C08 用の責務 prompt で、本 skill の context では実行しない』と1文足す。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "Runtime root contract"
+   ]
   },
-  "notes": "incremental の focused combined review として、builder とは別 context の独立 reviewer が (a)矛盾 (b)漏れ (c)規約整合 (d)依存関係整合 (e)rubric high 0 を1回で判定し、同じ結果を elegance と rubric の2ファイルに分けて書いた。重点は基準 d46ca8ad からの差分（git diff --stat で、skill ディレクトリ 14 ファイルと plugin root の schemas/fetched-references.schema.json・scripts/validate-source-citation.py の計 16 ファイル、+540/-48。ほかに adapter の agents/system-spec-doc-freshness-auditor.md）が持ち込んだ主張を、実物の script・schema・test と照らし合わせること。 読んだもの: SKILL.md 全文（205行、shasum -a 256 = 7920435214136422aa1741cc06381482e7f3aefd7419fe3c0b806a58f37e9637 でブリーフの期待値と一致）。scratchpad/cr/run-system-spec-doc-fetch.skilldir.diff。prompts/R2-fetch.md・R3-record.md・R4-audit-doc-freshness.md。references/official-source-catalog.md・resource-map.yaml。scripts/build-fetched-references.py。plugin root の scripts/validate-source-citation.py（446行）と schemas/fetched-references.schema.json。agents/system-spec-doc-freshness-auditor.md。hooks/hooks.json（guard と record-audit-fork.py）。tests/ 一式と examples/fixture-evidence/。plugin-plans/system-spec-harness/component-inventory.json の C02。前回 verdict（sha 93a6437c…、2026-10-11、PASS）。 実行したコマンドと結果: (1) pytest tests/（PYTHONDONTWRITEBYTECODE=1、-p no:cacheprovider、cwd は scratchpad）→ 43 passed。(2) validate-source-citation.py を fixture に対して実行: valid → exit 0。missing → exit 1（digest 不一致と postgres 欠落）。host-mismatch → exit 1（host 不一致・digest 不一致・retrieved_at 一致の3件）。--repo-root 省略と --repo-root \"\" → どちらも exit 2。(3) prose_version_drift の探り: 『最新安定版は 11.16.0。』→ 検出。『最新安定版は11.16.0』と『pnpm11.16.0』→ None（見逃し）。『現行安定版は11.16.0』→ 検出。『現行 20.11.0 の Node…』→ 誤検出。(4) e2e（scratchpad/cr/run-system-spec-doc-fetch/e2e）: version_derived_from を付けた records を assemble → exit 0 だが出力から欄が消え、validator → exit 1（F7）。欄を残した hand.json → exit 0。(5) この Bash 環境で env を確認 → CLAUDE_PROJECT_DIR と CLAUDE_PLUGIN_ROOT はどちらも未設定。(6) git -C <INT> show d46ca8ad で、version_derived_from と evidence_sha256 が基準時点の schema・validator・assembler のどれにも無いこと（今回の差分で入ったこと）を確認。 BD-004（description の trigger と本文の手順が1対1で対応しているか。機械採点では pending_human＝人の判断待ち）は reviewer が判定した。description の2つの起動経路は、局面カタログ（R1〜R3）・起動経路 (a)/(b)・Gotcha 5 に対応しているので満たしていると判断した。 判定: high と critical は0件、dependency_break と contradiction も0件。medium の4件（version_derived_from が落ちる件、F7 と orphan が書かれていない件、project root の解決規則が無い件、inventory が追随していない件）は、いずれも fail-closed 側（不確かなときは落とす側）の不整合か、ドキュメントの未追随。偽の緑化や SKILL.md の記述と実装の正面からの食い違いではないので、ブリーフの規定（smell・low・medium は PASS を妨げない）に従って PASS とした。ただし version_derived_from の件は、skill 自身の script の間の不整合で e2e による再現もあるので、作者側で先に直すことを勧める。 未確認: Claude Code のメインセッションの Bash に CLAUDE_PROJECT_DIR が渡されるか（この subagent の Bash では未設定を実測）。実際の WebFetch を使った live の取得経路（このレビューでは fixture と e2e 合成データだけで確かめた）。",
-  "sha_rebinds": [
-    {
-      "from_sha": "7920435214136422aa1741cc06381482e7f3aefd7419fe3c0b806a58f37e9637",
-      "to_sha": "0507f0d4e72d1e913833cf11f83c4044cdfdfdacbd46455545021854c761741a",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:51Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "0507f0d4e72d1e913833cf11f83c4044cdfdfdacbd46455545021854c761741a",
-      "to_sha": "5892b5ad7fd9a934f42ac3c758db0c0fdcd6f14a4560646abe22de4681bb1732",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:59Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "Purpose & Output Contract",
+    "完了チェックリスト (停止条件)"
+   ]
+  }
+ }
 }

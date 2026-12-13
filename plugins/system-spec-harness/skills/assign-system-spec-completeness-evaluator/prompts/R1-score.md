@@ -140,4 +140,4 @@
 
 ## 出力指示
 
-最初に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "$CLAUDE_PROJECT_DIR" --print-artifact-snapshot` を実行し (`--repo-root` は `spec_dir` の親 dir)、その JSON が表す入力だけを評価する。`references/scoring-rubric.json` と `aspect-criteria.md` に従い、R2-delegateの独立監査に加えてfoundation/decision/deep-knowledge/prompt-qualityを自前評価し、JSONを `artifact_snapshot` に改変なく含むschema準拠レポートを出力する。総合判定は`aggregate_verdict`の再導出値と一致させる。機械gateのexit codeを一次根拠とし、仕様書は書き換えない。入力が変わった場合は旧評価を継続せず再実行する。
+最初に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}" --print-artifact-snapshot` を実行し (`--repo-root` は `spec_dir` の親 dir)、その JSON が表す入力だけを評価する。`references/scoring-rubric.json` と `aspect-criteria.md` に従い、R2-delegateの独立監査に加えてfoundation/decision/deep-knowledge/prompt-qualityを自前評価し、JSONを `artifact_snapshot` に改変なく含むschema準拠レポートを出力する。総合判定は`aggregate_verdict`の再導出値と一致させる。機械gateのexit codeを一次根拠とし、仕様書は書き換えない。入力が変わった場合は旧評価を継続せず再実行する。

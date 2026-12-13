@@ -63,10 +63,15 @@ intake・analyze・create・learn は、選ぶ前の実成果物を見せてか�
 
 - 提案者と提案評価者、制作者と完成評価者は、別 context（独立した作業単位）の別担当にする。評価者は評価対象（analysis・brief・scene・画像）を変えない。全担当の結果が揃うまで修正しない。
 - 返却は画像領域・観察事実・要求との対応・理由・戻り先で書き、決まり文句の褒め言葉を根拠にしない。役名や別名だけで独立を装わず、実際の担当 ID を記録する。
+- 別 context の担当は、harness-creator の ref-cross-platform-runtime（runtime-portability.md の worker の起動）の読み替えで起こし、どの製品でも子の完了を待って最終応答を受け取る。Claude Code では評価の assign skill の `context: fork` が別 context を作り、専門レンズ（plugin 直下の `agents/`）は読み替えどおり名前で呼ぶ。ほかの製品は `context: fork` を解釈せず、`skills/<stage>/agents/` の担当は subagent として登録されない。そこで評価の assign skill と `context_isolation: fork` の担当は、同じ起動口（Codex は `spawn_agent` に `fork_turns="none"`、Antigravity は `invoke_subagent`、Grok は `spawn_subagent`）で汎用の子を起こし、その SKILL.md と agent の本文・評価の材料だけを渡して、親の会話は渡さない。別 context を起こせないときは同じ context で評価を書かず、未判定のまま人の独立レビューへ返す。
+
+## 画像の実見
+
+元画像・完成画像・参照画像は、観察する担当が 1 枚ずつ開いて見る。開く道具はホストごとに違う（Claude Code は `Read`、Codex は `view_image`、Grok は `read_file`、Antigravity はホストの画像を読む道具）。開けない画像があれば、観察を brief・説明・一覧・機械検査の数値で埋めず、その画像に依る成果（analysis.json・評価の判定・実見フラグの true）を書かない。開けなかった画像のパスと理由を返却文に書いて呼出側へ返し、評価なら未判定のまま人の独立レビューへ渡す。
 
 ## 専門レンズの共通規則
 
 - 構図・文字・色の専門レンズ（[構図](../agents/flyer-composition-reviewer.md)・[文字](../agents/flyer-typography-reviewer.md)・[色](../agents/flyer-color-reviewer.md)）は既定では呼ばない。完成評価で呼ぶ条件は [review-rubric の評価コストの原則](review-rubric.md#評価コストの原則)。他の stage は同じ知見を自分で読み、呼ぶときは確かめたい本質条項を記録する（R3）。
-- 呼ぶ側は stage・案 ID・同じ snapshot（固定した時点の入力と画像）・適用要求・担当 criterion・必要な指針 ID を渡し、レンズは受け取った内容を最初に確認する。
-- stage=analysis では元画像の観察・保持点・候補の根拠を分析担当へ、stage=analysis-review では提案の妥当性・欠落・保持リスクを評価担当へ返す。この 2 stage では完成画像の visual-review を作らない。stage=create では候補の利点と保持リスクを制作担当へ返し、独立した完成合格を出さない。完成評価では review-contract の「統合」に従う。
+- 呼ぶ側は stage・案 ID・同じ snapshot（固定した時点の入力と画像）・適用要求・担当 criterion・必要な指針 ID を渡し、レンズは受け取った内容を最初に確認する。画像を開けないレンズは、[画像の実見](#画像の実見)どおり所見を書かずに返す。
+- stage=analyze では元画像の観察・保持点・候補の根拠を分析担当へ、stage=analysis-review では提案の妥当性・欠落・保持リスクを評価担当へ返す。この 2 stage では完成画像の visual-review を作らない。stage=create では候補の利点と保持リスクを制作担当へ返し、独立した完成合格を出さない。完成評価では review-contract の「統合」に従う。
 - レンズからさらに SubAgent を起動せず、所見を返すだけにする。全用途に固定するフォント・pt・配色・回転を指示しない。

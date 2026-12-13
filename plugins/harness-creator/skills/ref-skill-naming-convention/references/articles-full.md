@@ -10,7 +10,7 @@ Skill 名は kebab-case とする。英小文字 (a-z)、数字 (0-9)、ハイ�
 誤: `RunBuildSkill`, `run--build`, `1-skill`
 
 ## 第2条（prefix）
-以下 5 prefix のいずれかを必ず持つ:
+以下 5 prefix のいずれかを持つ:
 
 - `run-` … workflow / 実行可能
 - `ref-` … reference / 参照辞書

@@ -35,13 +35,17 @@
  *
  * 実行ファイルは XLP_CODEX_BIN（既定: codex）で指定する。shell alias は解決しない。
  * 課金ループへ入る前に実在・実行可能性を検査し、失敗時は一度も retry せず exit 2。
+ * --check-codex はその検査と `codex login status` だけを行い、画像は作らない（課金なし）。
+ * どの製品から呼んでも画像生成は codex exec を通るので、Step 1 の前にこれで止める。
  *
  * 使用例:
+ *   node scripts/generate-images-codex.js --check-codex
  *   node scripts/generate-images-codex.js --image-dir /path/to/images --dry-run
  *   node scripts/generate-images-codex.js --image-dir /path/to/images
  *   node scripts/generate-images-codex.js --image-dir /path/to/images --only diagram
  *
- * 終了コード: 0 = 全件成功（dry-run 含む） / 1 = 1件以上失敗 / 2 = 引数・入出力エラー
+ * 終了コード: 0 = 全件成功（dry-run・--check-codex の合格を含む） / 1 = 1件以上失敗 /
+ *             2 = 引数・入出力エラー、codex が無いかログインしていない
  */
 
 const fs = require("fs");
@@ -68,6 +72,7 @@ function parseArgs(argv) {
     else if (argv[i] === "--dry-run") args.dryRun = true;
     else if (argv[i] === "--source") args.source = argv[++i];
     else if (argv[i] === "--require-reference-images") args.requireReferences = true;
+    else if (argv[i] === "--check-codex") args.checkCodex = true;
   }
   return args;
 }
@@ -379,8 +384,45 @@ function updateMetaSource(metaPath, sourceName, references, provenance) {
   return true;
 }
 
+/**
+ * XLP_CODEX_BIN（既定: codex）を解決する。見つからなければ課金の前に exit 2。
+ * 本処理と --check-codex が同じ検査を使う。
+ */
+function requireCodexExecutable() {
+  const configuredCodex = process.env.XLP_CODEX_BIN || "codex";
+  const codexExecutable = resolveCodexExecutable(configuredCodex);
+  if (!codexExecutable) {
+    console.error(JSON.stringify({
+      ok: false,
+      error: "codex-not-found",
+      executable: configuredCodex,
+      hint: "codex CLI を導入して PATH に追加するか、XLP_CODEX_BIN に実行可能ファイルを指定してください",
+    }, null, 2));
+    process.exit(2);
+  }
+  return codexExecutable;
+}
+
+/** 画像を作らずに、codex の実在とログインだけを確かめる。出力にアカウント情報は載せない。 */
+function checkCodex() {
+  const executable = requireCodexExecutable();
+  const login = spawnSync(executable, ["login", "status"], { stdio: "ignore", timeout: 30000 });
+  if (login.status !== 0) {
+    console.error(JSON.stringify({
+      ok: false,
+      error: "codex-not-logged-in",
+      executable,
+      hint: "codex login を実行してから、もう一度 --check-codex を走らせてください",
+    }, null, 2));
+    process.exit(2);
+  }
+  console.log(JSON.stringify({ ok: true, executable }, null, 2));
+  process.exit(0);
+}
+
 function main() {
   const args = parseArgs(process.argv);
+  if (args.checkCodex) checkCodex();
   if (!args.imageDir) {
     console.error(JSON.stringify({ error: "--image-dir <dir> を指定してください" }));
     process.exit(2);
@@ -403,17 +445,7 @@ function main() {
 
   // --dry-run も明示された実行ファイルの契約を検査する。ただし実行はしない。
   // 実行不能なら課金 retry ループへ一度も入らず、呼び出し環境エラーとして exit 2。
-  const configuredCodex = process.env.XLP_CODEX_BIN || "codex";
-  const codexExecutable = resolveCodexExecutable(configuredCodex);
-  if (!codexExecutable) {
-    console.error(JSON.stringify({
-      ok: false,
-      error: "codex-not-found",
-      executable: configuredCodex,
-      hint: "XLP_CODEX_BIN に実行可能ファイルを指定するか、codex を PATH に追加してください",
-    }, null, 2));
-    process.exit(2);
-  }
+  const codexExecutable = requireCodexExecutable();
 
   // meta.source には実際に生成したバックエンドの実体名を記録する。
   // codex は呼び出し起点であって画像生成器ではないため、plain "codex" は使わない。

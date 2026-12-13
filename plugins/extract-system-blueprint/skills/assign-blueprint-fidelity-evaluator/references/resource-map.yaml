@@ -47,7 +47,7 @@ shared_gates:   # plugin-root 共有 (C01 自己検証と同一ロジック=基�
     when_to_read: screenshot/layout/palette 孤児/pending 無言欠落を再検証するとき
 
 downstream:
-  - id: c01-quality-gate
-    path: $CLAUDE_PLUGIN_ROOT/skills/run-extract-blueprint/SKILL.md
+  - id: command-step3-verdict
+    path: $CLAUDE_PLUGIN_ROOT/commands/extract-blueprint.md
     reads: ${ESB_VERDICT_DIR:-.esb-verdict}/<draft_hash>.verdict.json
-    when_to_read: verdict を C01 が周回内の品質ゲート/差し戻し判定で消費する契約を確認するとき
+    when_to_read: コマンドの Step3 が verdict receipt を参照して受入可否を判定する契約を確認するとき

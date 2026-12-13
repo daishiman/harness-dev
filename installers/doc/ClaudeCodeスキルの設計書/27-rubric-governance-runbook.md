@@ -12,7 +12,7 @@ rubric 改正手続きを「**自動検出 → 招集 → 評価 → 猶予 → 
 - 改正提案テンプレ（実装は `run-skill-rubric-governance` の `templates/proposal.json`。§5 の YAML は素案）
 - 影響評価 script（過去の score ログに提案を当てて合否の変動を見積もる。§6）
 - deprecation warning パターン（evaluator 側は未実装（計画）。§7）
-- `eval-log/rubric-versions.md` 発効記録（まだ無い。最初の発効で作る。§8.3）
+- 発効の記録（2 つの governance log と CHANGELOG。§8.3）
 
 ### 禁則
 
@@ -44,7 +44,7 @@ rubric 改正手続きを「**自動検出 → 招集 → 評価 → 猶予 → 
 | 06 第15条 | 命名規約専用手続き | 提案/影響評価/猶予 |
 | **27（本章）** | 実装 Runbook | script・JSON設定・Hook・CI の具体形、責務分担表 |
 
-23 章既定値（`連続3×20%`、凍結 `N=10, M%=5%`）を継承し、調整可能パラメータとして repo root の `references/governance-params.json` に外出しする（まだ無い。§11）。06 章との接続は §3.3。
+23 章既定値（`連続3×20%`、凍結 `N=10, M%=5%`）を継承し、調整可能パラメータとして repo root の `references/governance-params.json` に外出しする（`.gitignore` の対象で repo には無い。§11）。06 章との接続は §3.3。
 
 ---
 ## 2. governance 自動化アーキテクチャ
@@ -72,7 +72,7 @@ rubric 改正手続きを「**自動検出 → 招集 → 評価 → 猶予 → 
         猶予期間: 旧ルールを warning (severity→low) に下げて残す  (§7。旧/新の併走採点は未実装)
               │ 期間満了
               ▼
-        発効: version bump + compute-rubric-hash.py + eval-log/rubric-versions.md / CHANGELOG  (§8)
+        発効: version bump + compute-rubric-hash.py + governance log / CHANGELOG  (§8)
 ```
 
 縦軸が時間。人手 / 自動の境界は §9 で表化する。script の置き場は、`lint-rubric-violation.py` が `plugins/skill-governance-lint/scripts/`、`notify-if-governance-trigger.py` と `compute-rubric-hash.py` が `plugins/skill-governance-automation/scripts/`、`diff-rubric-impact.py` が `plugins/harness-creator/skills/run-skill-rubric-governance/scripts/`。
@@ -87,7 +87,7 @@ rubric 改正手続きを「**自動検出 → 招集 → 評価 → 猶予 → 
 ```json
 { "timestamp": "2026-05-17T09:00:00Z", "release": "2026.05.0",
   "plugin": "core",
-  "skill_name": "run-build-skill", "evaluator": "assign-skill-design-evaluator",
+  "skill_name": "run-build-skill", "evaluator": "elegant-initial-draft-evaluator",
   "rubric": {"rubric_id": "skill-design", "rubric_version": "1.2.0", "rubric_hash": "sha256:..."},
   "score": 82, "passed": true, "threshold": 80,
   "findings": [ {"rubric_item_id": "fm-description-length", "severity": "medium",
@@ -297,9 +297,9 @@ LLM 採点は別 process、本 script は JSON Lines の差分だけを決定論
 ---
 ## 7. 猶予期間運用（Skill 側 deprecation warning）
 
-猶予期間中、evaluator は **旧/新 rubric_version の両方で採点**し、新で fail / 旧で pass の Skill に warning を出す設計である。この二重採点は未実装（計画）で、`assign-skill-design-evaluator` に `grace_period` を読む処理は無い。evaluator の採点で落ちる CI の job も無い（rubric に関わる CI は §9 の表）。今の猶予は、`run-skill-rubric-governance` の手順どおり、厳格化した旧ルールの severity を low に下げて warning として残し、その記録を governance log に書く形で行う。
+猶予期間中、evaluator は **旧/新 rubric_version の両方で採点**し、新で fail / 旧で pass の Skill に warning を出す設計である。この二重採点は未実装（計画）で、機械採点に `grace_period` を読む処理は無い。evaluator の採点で落ちる CI の job も無い（rubric に関わる CI は §9 の表）。今の猶予は、`run-skill-rubric-governance` の手順どおり、厳格化した旧ルールの severity を low に下げて warning として残し、その記録を governance log に書く形で行う。
 
-実装するときの `assign-skill-design-evaluator/SKILL.md` の抜粋パターン（計画）:
+実装するときの 将来の採点器の配線例（計画）:
 
 ```markdown
 ## 猶予期間運用
@@ -332,13 +332,13 @@ references/rubric.json に grace_period: がある場合:
 
 ### 8.2 hash 算出
 
-evaluator は `rubric_hash` を出力に含める（09 章踏襲）。その値は rubric.json のファイルの sha256 である（`assign-skill-design-evaluator/scripts/render-findings-score.py`）。
+evaluator は `rubric_hash` を出力に含める（09 章踏襲）。その値は rubric.json のファイルの sha256 である（`run-build-skill/scripts/render-findings-score.py`）。
 
-発効時に記録する hash は、これとは別に `plugins/skill-governance-automation/scripts/compute-rubric-hash.py --rubric <rubric.json>` が出す。この script は `rubric_hash` を除いた rubric.json を正規化 JSON（キーを並べ替え、区切りの空白なし）にして `hashlib.sha256` を取り、rubric.json の `rubric_hash` に書き戻し、同じディレクトリに `rubric.normalized.json` を書く（22 章準拠で yaml は import しない）。`rubric.normalized.json` は commit しておらず repo に無い。この変換を CI で回す job も無く（未実装）、発効の手順で人が回す。正規化 JSON の hash を `eval-log/rubric-versions.md` に記録する（§8.3）。
+発効時に記録する hash は、これとは別に `plugins/skill-governance-automation/scripts/compute-rubric-hash.py --rubric <rubric.json>` が出す。この script は `rubric_hash` を除いた rubric.json を正規化 JSON（キーを並べ替え、区切りの空白なし）にして `hashlib.sha256` を取り、rubric.json の `rubric_hash` に書き戻し、同じディレクトリに `rubric.normalized.json` を書く（22 章準拠で yaml は import しない）。`rubric.normalized.json` は commit しておらず repo に無い。この変換を CI で回す job も無く（未実装）、発効の手順で人が回す。正規化 JSON の hash は rubric.json の `rubric_hash` に残る。版ごとの hash を並べた一覧は発効では作らない（§8.3）。
 
-### 8.3 rubric-versions.md 追記
+### 8.3 発効の記録と版の一覧（rubric-versions.md）
 
-`eval-log/rubric-versions.md`。まだ無く、最初の発効で版の節を追記したときに作る。複数の rubric の版を1つのファイルに並べ、各節の `rubric_id` 行で区別する（`run-skill-rubric-governance` の発効手順と `rollback-to-stable.py --versions-md` がこのパスを使う）。ひな形（§5 の素案の厳格化を発効した例なので major）:
+発効は 2 つの governance log（`run-skill-rubric-governance/log/governance-log.jsonl` と `.claude/changelog/governance-log.jsonl`）と、`ref-skill-design-rubric/references/CHANGELOG.md` に記録する。版ごとの hash と違反率を並べる一覧（`eval-log/rubric-versions.md`）は発効では書かない。これは `rollback-to-stable.py --versions-md` が読む形で、巻き戻しを考える時点で候補の版の節を手で書いて渡す（書き方は `run-skill-rubric-governance` の SKILL.md「巻き戻し」）。複数の rubric の版を1つのファイルに並べ、各節の `rubric_id` 行で区別する。ひな形（§5 の素案の厳格化を発効した例なので major）:
 
 ```markdown
 ## 2.0.0 (2026-06-01)
@@ -348,8 +348,6 @@ evaluator は `rubric_hash` を出力に含める（09 章踏襲）。その値�
 - grace_period: from 1.2.0, 2026-05-17 → 2026-06-01
 - impact: affected=12, newly_failing_at_announce=4, at_enactment=0
 ```
-
-CHANGELOG.md にも同 release エントリを追加する。
 
 実例（2026-10-09、日本語の正規見出し）:
 
@@ -376,7 +374,7 @@ CHANGELOG.md にも同 release エントリを追加する。
 
 ### 8.5 elegant-review v2 governance-log: 範囲外 finding のスキップ記録 (2026-05-23 セッション)
 
-`run-elegant-review` v2 改善実行で **規模・新規実装リスク** から本セッションで未着手とした finding を記録する。再評価条件と次セッション開始時の必須確認項目を明示し、永久 deferral を防止する。
+過去の独立した完了検査を受けた改善で **規模・新規実装リスク** から本セッションで未着手とした finding を記録する。再評価条件と次セッション開始時の必須確認項目を明示し、永久 deferral を防止する。
 
 | ID | 概要 | スキップ理由 | trade-off | 再評価条件 | 次セッション必須確認 | deadline |
 |---|---|---|---|---|---|---|
@@ -404,11 +402,10 @@ CHANGELOG.md にも同 release エントリを追加する。
 | 猶予期間長確定 | ○ 承認者 | – | – | – |
 | 猶予中 warning | 旧ルールの severity を low に下げる | 未実装（evaluator の二重採点は計画。§7） | – | 未実装 |
 | 発効（version bump） | ○ 承認者（merge） | `compute-rubric-hash.py` | `PostToolUse`（`.claude/settings.json` の `re-evaluate-on-rubric-bump.py --post-tool-use`） | `harness-creator-kit-ci.yml` の job `governance`: `check-rubric-sync.py`（L0/L2 の版ずれで fail）と `re-evaluate-on-rubric-bump.py`（major bump の再評価対象は通知だけで、対象があっても exit 0。入力を読めないときだけ fail） |
-| `rubric-versions.md` 追記 | ○ 提案者 | –（§8.3 のひな形を手で書く） | – | 未実装（lint は無い） |
 | 安定版凍結判定 | 数える | 未実装（`lint-rubric-violation.py` に凍結の判定は無い。数え方は `run-skill-rubric-governance/references/governance-board.md`） | – | 未実装 |
 | 自動 rollback（計画） | 回す | `rollback-to-stable.py`（巻き戻しの計画を出すだけで、書き込まない） | `PostToolUse`（計画。未実装で、hook にはつないでいない） | 未実装 |
 
-**人手判断は 5 箇所のみ**（提案 / リスク評価 / 期間確定 / merge / versions 追記）。残りは決定論または LLM 採点の集計。ただし「未実装」の欄を自動化するまでは、人の欄に「回す」「数える」と書いたステップも、`run-skill-rubric-governance` の手順で人が script を回すか数える。script の置き場は §2 の図の下に書いた（`write-eval-log.py` と `rollback-to-stable.py` は `plugins/skill-governance-automation/scripts/`）。
+**人手判断は 4 箇所のみ**（提案 / リスク評価 / 期間確定 / merge）。残りは決定論または LLM 採点の集計。ただし「未実装」の欄を自動化するまでは、人の欄に「回す」「数える」と書いたステップも、`run-skill-rubric-governance` の手順で人が script を回すか数える。script の置き場は §2 の図の下に書いた（`write-eval-log.py` と `rollback-to-stable.py` は `plugins/skill-governance-automation/scripts/`）。
 
 ---
 ## 10. アンチパターン集（Goodhart（評価基準を都合よく歪める罠） / 濫用防止）
@@ -431,7 +428,7 @@ CHANGELOG.md にも同 release エントリを追加する。
 ---
 ## 11. パラメータ正本（governance-params.json）
 
-repo root の `references/governance-params.json`（`rollback-to-stable.py --params` の既定。作業ディレクトリ基準）。このファイルはまだ無い。ひな形は同じディレクトリの `references/governance-params.json.example` で、作るときはこれを写す。無いあいだ `rollback-to-stable.py` は警告を出して既定の ceiling 0.05 を使う。形（`solo_operator_mode` の条件文と `note` は example を参照）:
+repo root の `references/governance-params.json`（`rollback-to-stable.py --params` の既定。作業ディレクトリ基準）。このファイルは `.gitignore` の対象で repo には無い。ひな形は同じディレクトリの `references/governance-params.json.example` で、使う作業環境ごとにこれを写して作る。無いあいだ `rollback-to-stable.py` は警告を出して既定の ceiling 0.05 を使う。形（`solo_operator_mode` の条件文と `note` は example を参照）:
 
 ```json
 {
@@ -476,7 +473,7 @@ repo root の `references/governance-params.json`（`rollback-to-stable.py --par
 ---
 ## 13. solo_operator_mode（A1/C1, CD-009 パッチ）
 
-1人運用環境では提案者と承認者の兼任が構造上不可避になる。repo root の `references/governance-params.json`（まだ無い。§11）で `solo_operator_mode.enabled` を `true` にし、下記3条件をすべて満たす場合に限り自己承認を許可する。
+1人運用環境では提案者と承認者の兼任が構造上不可避になる。repo root の `references/governance-params.json`（`.gitignore` の対象で、作業環境ごとに example から作る。§11）で `solo_operator_mode.enabled` を `true` にし、下記3条件をすべて満たす場合に限り自己承認を許可する。
 
 ### 自己承認条件
 
@@ -522,6 +519,6 @@ repo root の `references/governance-params.json`（`rollback-to-stable.py --par
 2. `13-checklists.md` の rubric 参照
 3. `24-meta-skill-templates.md` の rubric 参照
 4. `25-meta-skill-runbook.md` の rubric 参照
-5. 旧 rubric (`assign-skill-design-evaluator/references/rubric.json`) に deprecation 記録
+5. 旧 rubric (`run-build-skill/references/rubric.json`) に deprecation 記録
 
 TODO(human): 昇格時の更新対象リストを PR checklist として `.github/PULL_REQUEST_TEMPLATE.md` に追加すること。

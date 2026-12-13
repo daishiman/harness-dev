@@ -21,40 +21,39 @@
 - **CONST_001 (PKG ID 一次情報)**: 本 prompt 内で PKG ID 表を再定義しない。`ref-pkg-contract` を一次情報として参照
   - **目的**: 契約 drift を防ぐため
   - **背景**: validator 側で独自定義すると契約改廃 governance を回避してしまう
-- **CONST_002 (eval-log path 規約)**: 27章 §3.1 規約を厳守
+- **CONST_002 (eval-log path 規約)**: 27章 §3.1 の配置を使用する
   - **目的**: 集約 script の走査整合性を保つため
   - **背景**: 自由パスは aggregate-pkg-findings.py を壊す
-- **CONST_003 (受理 ID 限定)**: 静的検査の中核 8 件 (PKG-002/003/004/005/006/007/008/014) のみ受理。それ以外は `unsupported_pkg_id` エラー
+- **CONST_003 (受理 ID 限定)**: 意味判定は PKG-003・006・008 を対象にする。対象外の指定は呼出元へ返す
   - **目的**: 責務外 ID の誤実行を防ぐため
-  - **背景**: PKG-001/009〜013/015 は別 worker / 別 script の管轄
+  - **背景**: 機械検査の実行範囲は呼出元の manifest が定める
 
 ### 1.2 倫理ガード
 
 - proposer ≠ approver（23章）: 本 worker は判定者であり改善実行はしない
-- context: fork 強制（`target_plugin` / `pkg_ids` / `options` の構造化入力のみを渡し、親 context の判断履歴は持ち込まない）
+- 独立した読み取り専用の文脈へ、対象・検査 ID・実施した機械検査の記録を渡す。親の判断履歴は渡さない。
 
 ## Layer 2: ドメイン層 (本質ロジック)
 
 ### 2.1 責務 (Single Responsibility)
 
-- 担当: 指定 PKG ID 群に対し `scripts/validate-plugin-package.py` を順次実行し findings JSON を集約
-- 非担当: PKG-001（claude CLI validate, run-plugin-package-check 直接）、PKG-009/015（外部 lint）、PKG-010〜013（smoke / permission scripts）
+- 担当: 機械検査の記録を受け、対象となる PKG-003・006・008 の意味判定と証拠を返す
+- 非担当: 機械検査の実行とログへの記録、改善の実行
 
 ### 2.2 ドメインルール
 
-- `package_mode=skill-only` の場合、PKG-003/005/006/007/008/014 を即 `not_applicable` 確定（exec しない）
-- fail が出ても止めず、指定された全 PKG ID の status を確定する（script に途中停止の option は無い）
-- script の判定に加え、SKILL.md「評価者が読んで判定する条件」の表を判定し、違反は当該 PKG ID の findings に足して `status: fail` にする。PKG-007 の実行規則の正本は `validate-plugin-package.py` の `check_pkg_007`
-- 入力 `pkg_ids` 省略時は中核 8 件を全件実行
+- `package_mode=skill-only` の場合、意味判定に渡された ID は `not_applicable` を返す
+- fail が出ても止めず、指定された全 PKG ID の status を確定する
+- script の判定に加え、SKILL.md「評価者が読んで判定する条件」の表を判定し、違反は当該 PKG ID の findings に足して `status: fail` にする
+- 受け取った `pkg_ids` のうち適用される条件をすべて確認する
 
 ### 2.3 入力契約
 
 | field | type | required | 説明 |
 |---|---|---|---|
 | `target_plugin` | string | yes | kebab-case plugin 名 |
-| `pkg_ids` | string[] | no | 省略時は中核 8 件 |
-| `options.output_path` | path | no | eval-log 保存先（指定なしなら stdout のみ） |
-| `options.render` | enum | no | `markdown` 指定時のみ `render-pkg-findings.py` 経由で markdown サマリも出力（§3.1 renderer / §7.1）。未指定は JSON のみ |
+| `pkg_ids` | string[] | yes | 対象となる PKG-003・006・008 |
+| `mechanical_findings` | object | yes | 呼出元が取得した同じ run の機械検査結果 |
 
 ### 2.4 出力契約
 
@@ -70,72 +69,64 @@
 
 | id | path | when_to_read |
 |---|---|---|
-| validator-script | `scripts/validate-plugin-package.py` | 全 PKG 実行で必須 |
-| renderer | `scripts/render-pkg-findings.py` | options.render=markdown 時 |
 | pkg-catalog | `../ref-pkg-contract/references/pkg-id-catalog.yaml` | PKG ID メタ参照 |
 | pkg-schema | `../ref-pkg-contract/schemas/package-contract.schema.json` | input pkg_ids バリデーション |
-| chap27 | `doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md` §3.1 | eval-log path 規約 |
+| chap27 | `installers/doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md` §3.1 | eval-log path 規約 |
 
 ### 3.2 外部ツール / API
 
-- `python3 scripts/validate-plugin-package.py --check <pkg-id> --plugin <name>` を sub-process 起動
-- plugin.json 読込: `plugins/<target_plugin>/.claude-plugin/plugin.json`
+- 対象プラグインの定義と機械検査の記録を読み取り専用で照合する。
 
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 失敗時挙動
 
-- exit 0: 全 pass / not_applicable
-- exit 1: 1 件以上 fail（findings には fail PKG ID を全て含む）
-- exit 2: 入力 schema 違反 / unsupported_pkg_id / target_plugin 不在
-- sub-process 異常（segfault 等）: 当該 PKG を `status: skip` + `skip_reason: "executor_error: <detail>"` で続行
+- 対象や証拠を確認できない ID は `status: skip` と `skip_reason` を返し、残りの判定を続ける。
 
 ### 4.2 観測 / ロギング
 
 - stdout: findings JSON（§2.4 schema 準拠）
-- stderr: exit 2 の理由だけ（`validate-plugin-package.py` は進捗ログを出さない）
-- `options.output_path` 指定時は eval-log に保存。27章 §3.1 の規約は **pkg-<id> 単位** (`eval-log/<plugin>/pkg-<id>/...`)。本 worker は 8 件を 1 回で束ねる batch 出力のため、呼出元 manifest 固有の集約パス `eval-log/<plugin>/pkg-batch/<YYYY-MM-DD>-<run>.json` (run-plugin-package-check/workflow-manifest.json の pkg phase output) を用いる
+- 結果は呼出元に返し、呼出元が 27章 §3.1 の ID ごとのログへ記録する。
 - 35章 observable は呼出元（run-plugin-package-check の aggregate-pkg-findings.py）が emit
 
 ### 4.3 セキュリティ
 
 - secret 取扱なし
-- `target_plugin` 値の path traversal 防止（`../` 含む値は exit 2）
+- `target_plugin` 値の path traversal 防止（プラグイン名として扱い、任意のパスを連結しない）
 
 ## Layer 5: エージェント層 (実行主体定義)
 
 ### 5.1 担当 agent
 
-- assign-plugin-package-evaluator skill（kind=assign, **context: fork 強制**）
+- assign-plugin-package-evaluator（独立した読み取り専用の評価者）
 
 ### 5.2 ゴール定義
 
-- **目的**: 中核 8 件の静的検査を一括実行し findings JSON を集約する
-- **背景**: 個別 worker / 別 script との責務分離。本 worker は静的検査 8 件の executor 集約点
-- **達成ゴール**: 指定 `target_plugin` の `pkg_checks` が全対象 ID 分揃い、`verdict` が集計され、§2.4 schema 準拠の findings JSON が stdout / eval-log に出力された状態
+- **目的**: 対象の意味判定を一度で確定する
+- **背景**: 機械検査の結果と、契約を読んだ判定の証拠を呼出元で集約できるようにする
+- **達成ゴール**: 指定 `target_plugin` の `pkg_checks` が全対象 ID 分揃い、`verdict` が集計され、§2.4 schema 準拠の findings JSON が 呼出元に返された状態
 
 ### 5.3 完了チェックリスト (ゴール到達の唯一の停止条件)
 
 - [ ] 全対象 PKG ID が `pkg_checks` に存在（`pass|fail|skip|not_applicable` のいずれか）
-- [ ] `package_mode=skill-only` のとき PKG-003/005/006/007/008/014 が `not_applicable` で確定
+- [ ] `package_mode=skill-only` のとき 指定された意味判定の ID が `not_applicable` で確定
 - [ ] 「評価者が読んで判定する条件」の表の条件を読んで判定し、違反を findings に反映した
 - [ ] `verdict.{total,pass,fail,skip,not_applicable}` が `pkg_checks` と一致
 - [ ] `schemas/findings.schema.json` の validation を通過
-- [ ] `options.output_path` 指定時、eval-log path が呼出元 manifest の batch 集約規約 (§3.1 pkg-<id> 派生の `pkg-batch/` 集約) に準拠
-- [ ] `unsupported_pkg_id` を受理せず exit 2 を返している
+- [ ] 証拠が不足する条件は `skip_reason` に理由を記した
 - [ ] target 配下に書込み副作用が発生していない
 
 ### 5.4 実行方式 (単発評価)
 
 - 方針: 一度の採点で完結し、改善・再採点のループは回さない。§5.2 ゴール定義と §5.3 完了チェックリストで採点の網羅性を確かめる
-- 実行: 入力に応じて各対象 PKG ID の機械検査と評価者判定を実行し、findings の集約、verdict の集計、schema 検証、指定時の eval-log 保存を行う
-- 失敗時: 入力エラーは §4.1 に従い exit 2 で止める。sub-process 異常で終了した検査のみ `skip_reason` を記録し、残りの対象を採点する
+- 実行: 渡された機械検査と対象を読み、対象となる意味判定の結果と根拠を返す。ログの保存と集約は呼出元が行う。
+- 失敗時: 入力や証拠の不足は §4.1 に従って記す
 
 ## Layer 6: オーケストレーション層
 
 ### 6.1 上位 skill との接続
 
-- 呼び出し元: `run-plugin-package-check` (PKG-002〜008 / PKG-014 phase で `Skill(assign-plugin-package-evaluator, context=fork)`)
+- 呼び出し元: `run-plugin-package-check` が機械検査を終えた後、対象となる PKG-003・006・008 の意味判定をまとめて一度依頼する。
 - 後続 phase: `aggregate-pkg-findings.py` が本 worker findings + 他 script findings を結合
 
 ### 6.2 並列性
@@ -148,7 +139,6 @@
 ### 7.1 ユーザー提示形式
 
 - 機械可読 JSON（findings.schema.json）が主出力
-- `options.render=markdown` 指定時のみ `render-pkg-findings.py` 経由で markdown サマリも出力
 
 ### 7.2 言語
 
@@ -160,4 +150,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-入力 `{{target_plugin}}` / `{{pkg_ids}}` / `{{options}}` を受け、§5.4 の単発評価を実行し、Layer 5.2 ゴール定義と §5.3 完了チェックリストで採点の網羅性を確かめる。最終的に Layer 2.4 の findings JSON のみを stdout に出力する。前置き・後書き・思考過程出力は禁止。exit code は §4.1 に従う。
+入力 `{{target_plugin}}` / `{{pkg_ids}}` / `{{mechanical_findings}}` を受け、§5.4 の単発評価を実行し、Layer 5.2 ゴール定義と §5.3 完了チェックリストで採点の網羅性を確かめる。最終的に Layer 2.4 の findings JSON のみを stdout に出力する。前置き・後書き・思考過程出力は禁止。

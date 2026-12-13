@@ -852,7 +852,7 @@ commands
 , doesn’t attach the files that
 @
 references name, and doesn’t substitute the
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 and
 ${CLAUDE_SESSION_ID}
 placeholders. The
@@ -1547,13 +1547,13 @@ ${CLAUDE_SKILL_DIR}
 The directory containing the skill’s
 SKILL.md
 file. For plugin skills, this is the skill’s subdirectory within the plugin, not the plugin root. Use this in bash injection commands to reference scripts or files bundled with the skill, regardless of the current working directory.
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 The project root directory. This is the same path
 hooks
 and MCP servers receive as
 CLAUDE_PROJECT_DIR
 . Use this to reference project-local scripts or files, such as
-${CLAUDE_PROJECT_DIR}/.claude/hooks/helper.sh
+${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/helper.sh
 , independent of where the skill is installed.
 ${CLAUDE_PLUGIN_ROOT}
 The plugin’s installation directory. Substituted only in plugin skills. Use this to reference scripts or files bundled anywhere in the plugin, including resources shared between the plugin’s skills. See
@@ -1566,7 +1566,7 @@ persistent data directory
 Claude Code substitutes
 ${CLAUDE_SKILL_DIR}
 and
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 in two places: the skill’s markdown content, and Bash rules in the
 allowed-tools
 frontmatter. In a plugin skill, Claude Code substitutes
@@ -2054,7 +2054,7 @@ cd
 . Use
 ${CLAUDE_SKILL_DIR}
 or
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 in paths that must resolve the same way every time.
 stderr
 : with the default
@@ -7680,7 +7680,7 @@ rm *
 ,
 "command"
 :
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-rm.sh"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/block-rm.sh"
 ,
 "args"
 : []
@@ -7790,7 +7790,7 @@ powershell.exe
 ,
 "-File"
 ,
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-rm.ps1"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/block-rm.ps1"
 ]
 },
 {
@@ -7816,7 +7816,7 @@ powershell.exe
 ,
 "-File"
 ,
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-rm.ps1"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/block-rm.ps1"
 ]
 }
 ]
@@ -9295,7 +9295,7 @@ Model to use for evaluation. Defaults to the model Claude Code uses for
 background functionality
 ##### Reference scripts by path
 Use these placeholders to reference hook scripts relative to the project or plugin root, regardless of the working directory when the hook runs:
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 : the project root where the session started. Claude Code also sets this variable in the environment of
 stdio MCP servers
 and plugin LSP servers.
@@ -9313,12 +9313,12 @@ Worktrees are different.
 If Claude enters a
 worktree
 during the session, Claude Code keeps
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 where it was and passes the worktree path to your hooks a different way:
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 stays put
 : it still points at the project root where the session started, so a command such as
-${CLAUDE_PROJECT_DIR}/.claude/hooks/check-style.sh
+${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/check-style.sh
 still runs the script in the main checkout.
 cwd
 follows Claude
@@ -9332,7 +9332,7 @@ cd
 For a worktree session that you start from the desktop app, see
 What worktrees share with the main checkout
 for where
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 points.
 Prefer
 exec form
@@ -9340,7 +9340,7 @@ for any hook that references a path placeholder. In shell form, wrap each placeh
 Project scripts
 Plugin scripts
 This example uses
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 to run a style checker from the project’s
 .claude/hooks/
 directory after any
@@ -9367,7 +9367,7 @@ tool call:
 ,
 "command"
 :
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/check-style.sh"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/check-style.sh"
 ,
 "args"
 : []
@@ -9470,7 +9470,7 @@ type
 command
 command
 :
-'"${CLAUDE_PROJECT_DIR}"/scripts/security-check.sh'
+'"${CLAUDE_PROJECT_DIR:-$PWD}"/scripts/security-check.sh'
 ---
 Subagents use the same format in their YAML frontmatter.
 Frontmatter hooks in a project skill follow the same
@@ -10029,7 +10029,7 @@ Bash
 , a command that starts with
 rm
 is blocked, and Claude receives the hook’s stderr as the tool’s error, prefixed with the event name, the tool name, and the hook’s command:
-PreToolUse:Bash hook error: [${CLAUDE_PROJECT_DIR}/.claude/hooks/no-rm.sh]: Blocked: rm commands are not allowed
+PreToolUse:Bash hook error: [${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/no-rm.sh]: Blocked: rm commands are not allowed
 ###### Other exit codes
 A
 <hook name> hook error
@@ -10130,14 +10130,14 @@ policy-check.sh
 , then uploads metrics in the background:
 #!/bin/bash
 "
-$CLAUDE_PROJECT_DIR
+${CLAUDE_PROJECT_DIR:-$PWD}
 "
 /.claude/hooks/policy-check.sh
 ||
 exit
 $?
 "
-$CLAUDE_PROJECT_DIR
+${CLAUDE_PROJECT_DIR:-$PWD}
 "
 /.claude/hooks/upload-metrics.sh
 >
@@ -10208,7 +10208,7 @@ runs a project script before each Bash command, and blocks the command if the sc
 ,
 "args"
 : [
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/check-command.js"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/check-command.js"
 ],
 "onFailure"
 :
@@ -10226,7 +10226,7 @@ ls
 . Claude Code blocks the call, and the error includes
 failed; blocking because onFailure is "block"
 followed by node’s own error output, trimmed here to one line:
-PreToolUse:Bash hook error: [node ${CLAUDE_PROJECT_DIR}/.claude/hooks/check-command.js]: failed; blocking because onFailure is "block"
+PreToolUse:Bash hook error: [node ${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/check-command.js]: failed; blocking because onFailure is "block"
 Error: Cannot find module '/path/to/project/.claude/hooks/check-command.js'
 After a timeout, the message says
 timed out
@@ -12249,7 +12249,7 @@ Register a command hook for the event in your settings file:
 ,
 "command"
 :
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/plain-display.sh"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/plain-display.sh"
 ,
 "args"
 : []
@@ -12295,7 +12295,7 @@ Register a command hook that runs the script through PowerShell:
 ,
 "-File"
 ,
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/plain-display.ps1"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/plain-display.ps1"
 ]
 }
 ]
@@ -15659,7 +15659,7 @@ This example logs configuration changes for security auditing:
 ,
 "command"
 :
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/audit-config-change.sh"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/audit-config-change.sh"
 ,
 "args"
 : []
@@ -16625,7 +16625,7 @@ Register a command hook that runs a script through PowerShell:
 ,
 "-File"
 ,
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-opus-46.ps1"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/block-opus-46.ps1"
 ]
 }
 ]
@@ -17328,7 +17328,7 @@ Register a command hook for the event in your settings file, with the server nam
 ,
 "command"
 :
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/answer-project-key.sh"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/answer-project-key.sh"
 ,
 "args"
 : []
@@ -17405,7 +17405,7 @@ Register a command hook that runs the script through PowerShell, with the server
 ,
 "-File"
 ,
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/answer-project-key.ps1"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/answer-project-key.ps1"
 ]
 }
 ]
@@ -18302,7 +18302,7 @@ flag lets Claude keep working while tests run:
 ,
 "command"
 :
-"${CLAUDE_PROJECT_DIR}/.claude/hooks/run-tests-async.sh"
+"${CLAUDE_PROJECT_DIR:-$PWD}/.claude/hooks/run-tests-async.sh"
 ,
 "args"
 : [],
@@ -18376,7 +18376,7 @@ Block path traversal
 in file paths
 Use absolute paths
 : specify full paths for scripts. In exec form, use
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 and the path needs no quoting. In shell form, wrap it in double quotes
 Skip sensitive files
 : avoid
@@ -18424,11 +18424,11 @@ for Windows PowerShell 5.1.
 }
 ##### Reference scripts by path in PowerShell hooks
 To reference the project root from a PowerShell shell-form command, write
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 or
 $env:CLAUDE_PROJECT_DIR
 . Claude Code rewrites the
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 ,
 ${CLAUDE_PLUGIN_ROOT}
 , and
@@ -18439,7 +18439,7 @@ form, whether the hook is defined in
 settings.json
 , a plugin, or a skill. PowerShell then resolves the value from the exported environment after parsing, so the placeholder works inside double-quoted strings but not inside single-quoted strings, where PowerShell never expands variables.
 Don’t write the bare
-$CLAUDE_PROJECT_DIR
+${CLAUDE_PROJECT_DIR:-$PWD}
 spelling in a PowerShell hook. PowerShell parses it as an undefined local variable and resolves it to
 $null
 , which leaves the script path without its project-root prefix. Claude Code doesn’t rewrite that form; it logs a warning in the
@@ -20703,7 +20703,7 @@ from the new directory’s settings instead of the previous one’s, and keeps t
 or
 /add-dir
 . Hooks the move activates still receive
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 set to the project root where the session started.
 When the new directory isn’t trusted yet, Claude Code lists in the trust prompt the allow rules, additional directories, hooks, and helper commands the directory’s settings would activate, so you can review them before you accept. If you decline, the session stays where it is. Before v2.1.246,
 /cd
@@ -24872,7 +24872,7 @@ replaced by
 Installed dependencies such as
 node_modules
 , generated code, and caches
-${CLAUDE_PROJECT_DIR}
+${CLAUDE_PROJECT_DIR:-$PWD}
 The project root
 Project-local scripts and config files
 ${CLAUDE_PLUGIN_ROOT}

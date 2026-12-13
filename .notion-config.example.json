@@ -11,5 +11,5 @@
     "hearing-sheet":       {"db_id": "<your-hearing-sheet-db-id>"},
     "improvement-request": {"db_id": "<your-improvement-request-db-id>"}
   },
-  "schema_dir": "doc/notion-schema"
+  "schema_dir": "installers/doc/notion-schema"
 }

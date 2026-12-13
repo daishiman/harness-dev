@@ -41,7 +41,7 @@ script_refs:
   - scripts/notion_config.py
   - scripts/tenant_runtime.py
   - scripts/extract-plugin-root.py
-source: doc/ClaudeCodeスキルの設計書/
+source: installers/doc/ClaudeCodeスキルの設計書/
 source-tier: internal
 last-audited: 2026-05-25
 audit-trigger: on-change
@@ -98,7 +98,7 @@ artifact_delivery: artifact-delivery-v1
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - SKILL_ROOT は host が提示する本 SKILL.md の絶対ディレクトリとし、実行 script はその配下から解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
@@ -106,6 +106,10 @@ artifact_delivery: artifact-delivery-v1
 ## Pre-choice usable artifact execution
 
 Purpose & Output Contractの最小の実成果物またはremote mutation previewをmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方またはpreview receiptを提示してからaccept-as-is/diagnoseを記録する。accept-as-isはmutationを実行せずhandoff完了とし、後続sectionを実行しない。
+
+`accept-as-is` を選んだとき、利用者の確認が得られず処理を終えるとき、または `execute` が失敗したときは、handoff や他の Bash コマンドの前に、preview を作った同じ guard の `cancel`（`--project-root "$PWD" --preview-receipt "<PREVIEW_RECEIPT_PATH>"`）で閉じる。completion か cancellation の receipt が付くか、preview から 900 秒たつまで pending が残る。
+
+`diagnose` を選んだときも、Post-choice の validator や新しい preview を実行する前に、Pre-choice の preview を同じ `cancel` で閉じる。
 
 ## Post-choice selected improvement execution
 
@@ -167,9 +171,9 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 
 ## Key Rules
 
-1. **SSOT 厳守**: 発火条件・同定フロー・対話項目は `schemas/skill-list.schema.json` の `feedback_protocol` を唯一の正本とし、本 SKILL.md / スクリプト / Notion 本文の三者は派生のみ。
-2. **目的逆算同定を必ず先行させる**: `plugin` 引数があっても identification_step を省略しない。目的確認と現状仕様の提示を経てから要望収集へ進むこと (孤児・文脈ズレ防止)。
-3. **存在確認は本投入内の fail-closed に委ねる**: 未登録プラグインは `find_plugin_page()` が改善要望ページ作成**前**に exit 2 で止めるため孤児レコードは出ない。**`--dry-run` は引数を印字して return するだけで Notion に触れないので登録確認には使えない** (未登録でも必ず成功する)。exit 2 (未登録) を見たら 開発担当による対象プラグインの Notion 登録を案内して中断。**exit 3 は別事象**で、登録操作では解決しない — token の有効期限・integration の DB 共有・ネットワークを確認させる。切り分けは query か create かではなく**原因が誰の手元にあるか**: exit 2 = 入力が Notion 側の実体と噛み合っていない (未登録・config 不在) ので利用者が直せる、exit 3 = API へ到達/認可できない (401/403/5xx・curl 失敗) ので直せない。**改善要望ページ作成 (`POST /v1/pages`) の失敗も exit 3** に入る。詳細は `references/notion-submit-contract.md` §3-§4。
+1. **正本は schema**: 発火条件・同定フロー・対話項目は `schemas/skill-list.schema.json` の `feedback_protocol` を正本とし、本 SKILL.md / スクリプト / Notion 本文の三者はその派生として書く (正本の外で変えると三者が食い違うため)。
+2. 対象の目的と現状仕様を提示してから要望を集める。未登録や別のスキルへの紐づけを避けるため。
+3. **存在確認は本投入内の fail-closed に委ねる**: 未登録プラグインは `find_plugin_page()` が改善要望ページ作成**前**に exit 2 で止めるため孤児レコードは出ない。**`--dry-run` は引数を印字して return するだけで Notion に触れないので登録確認には使えない** (未登録でも終了コード 0 を返す)。exit 2 (未登録) を見たら 開発担当による対象プラグインの Notion 登録を案内して中断。**exit 3 は別事象**で、登録操作では解決しない — token の有効期限・integration の DB 共有・ネットワークを確認させる。切り分けは query か create かではなく**原因が誰の手元にあるか**: exit 2 = 入力が Notion 側の実体と噛み合っていない (未登録・config 不在) ので利用者が直せる、exit 3 = API へ到達/認可できない (401/403/5xx・curl 失敗) ので直せない。**改善要望ページ作成 (`POST /v1/pages`) の失敗も exit 3** に入る。詳細は `references/notion-submit-contract.md` §3-§4。
 4. **token / DB ID は notion-config SSOT 経由**: `scripts/notion_config.py` が解決順を一元管理する。token は **Keychain 既定** (env `NOTION_TOKEN` は `INTAKE_ALLOW_ENV_TOKEN=1` 明示時のみ)、DB ID は key 別 env (`NOTION_DB_SKILL_LIST` / `NOTION_DB_IMPROVEMENT_REQUEST`) > `.notion-config.json`、config path は env `NOTION_CONFIG_PATH` > repo-root > plugin-root。**CLI 引数で token / DB ID を渡す経路は無い**。token / DB ID をコンテキストに乗せない。詳細は `references/notion-submit-contract.md` §1。
 5. **重複除去は人手**: 時系列ログ性質を保つため AI は重複判定せず投入する。
 6. **people 型は UI で人手追加**: API 経由でメール宛指定不可のため起票者/担当者は完了通知時に案内。
@@ -180,7 +184,7 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 
 ### ゴール (Goal)
 
-利用者の「こう直してほしい」要望が、`schemas/improvement-request.schema.json` 準拠の構造化フィードバックとして Notion 改善要望 DB にプッシュされ、スキル一覧 DB の `未対応要望数` rollup が更新され、起票完了通知 (ページ URL + 人手追加項目案内) がユーザーに返された状態になっている。
+利用者の「こう直してほしい」要望が、`schemas/improvement-request.schema.json` 準拠の構造化フィードバックとして Notion 改善要望 DB に登録され、スキル一覧 DB の対象プラグインに紐付いている。起票完了通知（ページ URL と人手で追加する項目の案内）が利用者に返っている。
 
 ### 目的・背景 (Why)
 
@@ -193,33 +197,35 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 - [ ] `feedback_protocol` の必須項目 (要望タイトル / 要望種別 / やってほしいこと) が収集済み。任意項目は利用者が示した値だけ保持し、未指定の優先度・重要度は中を使用
 - [ ] 本投入が exit 0 かつ `[CREATED]` 行を出している (exit 2 + `[ERR] スキル一覧に ... 存在しません` なら未登録。案内して中断)
 - [ ] Notion 改善要望 DB に 1 ページが新規作成され `[CREATED]` の page id から URL を組み立てて提示できている
-- [ ] スキル一覧 DB との N:1 relation が貼られ `未対応要望数` rollup が増分している
+- [ ] `[CREATED]` の行と、対象プラグインの page 行で、relation 付きの作成を確かめた
 - [ ] 完了通知に「起票者・担当者は Notion UI で人手追加」案内が含まれている
 - [ ] token / DB ID は `notion_config.require_or_skip()` 経由 (token=Keychain 既定 / DB ID=key 別 env > `.notion-config.json`) で取得しており context に露出していない
 - [ ] `[SKIP] skill-list / improvement-request db_id missing` (exit 0 の fail-open) を成功と誤読していない
 
 ### ゴールシークループ
 
+起票に必要な事実を呼出元の時間とトークンの上限まで使って揃える。開始時刻と長い実行の経過を確認し、環境や上限で起票できないときは試したことと未起票を返す。
+
 正本 6 ステップ (現状評価→手順生成→実行→検証→Anchor Step→反復) に従う。Anchor Step では各周回末に中間成果物スナップショットを eval-log に記録し、original_goal からのドリフトを検知する。本スキル固有差分: 未達評価の単位はチェックリスト項目。投入失敗 (404/401/schema 違反) 時は原因を `feedback_protocol` SSOT に照らして特定し再実行。下記局面は順序固定ではなく未達条件から都度選ぶ。
 
 ### ゴールシーク配線
 
 - **ルート**: host の作業ディレクトリを絶対 `project_root` として固定する。`SKILL_ROOT` は host が示した本 SKILL.md の実在する絶対ディレクトリから解決し、環境変数が空なら連結しない。
-- **progress**: `project_root/eval-log/run-skill-feedback-progress.json`。初回に空でない依頼文 `original_goal` を固定し、UTF-8 の `hashlib.sha256(original_goal.encode("utf-8")).hexdigest()` を `original_goal_hash` に保存する。目標の変更や hash の取り直しで検査を通さない。
+- **progress**: `project_root/eval-log/run-skill-feedback-progress.json`。`skill`、`goal`、`iteration`、`checklist`（各項目は `id`、`text`、`status`）、`status` を周回状態の schema に従って記録する。初回に goal-spec の `goal` から `hashlib.sha256(goal.encode("utf-8")).hexdigest()` を計算し、`original_goal_hash` に固定する。目標の変更や hash の取り直しで検査を通さない。
 - **中間成果物**: `project_root/eval-log/run-skill-feedback-intermediate.jsonl`。初回 iteration=0 と各周回末に append する。`required_keys` は同梱 validator の `REQUIRED_KEYS`（`iteration`, `original_goal`, `current_goal_snapshot`, `delta_from_original`, `merged_directive_for_next`, `drift_signal`）が正本。
-- **goal-spec**: `project_root/eval-log/goal-spec.json`。初回の依頼とチェックリストを記録する。各周回の手順生成には初回の `original_goal` と直前の `merged_directive_for_next` を必須入力として渡し、単独で再導出しない。
+- **goal-spec**: `project_root/eval-log/run-skill-feedback-goal-spec.json` に [配線契約の例](references/goal-seek-paradigm.md#配線契約) に従って `purpose`、`background`、`goal`、`checklist` を書く。固定した `goal` を各中間成果物の `original_goal` に同じ文で写す。共有の goal-spec `eval-log/goal-spec.json` は読みも書きもしない。各周回の手順生成には初回の `original_goal` と直前の `merged_directive_for_next` を必須入力として渡し、単独で再導出しない。
 - **コンテキスト分離**: 必要に応じ SubAgent へ fork し、同じルートとアンカー入力を渡す（allowed-tools: Agent）。
-- **打ち切り**: `max_loops: 5` で必ず停止する。未達条件は progress の `open_issues` に記録しユーザーへ返す。未達を完了として扱わない。
+- **打ち切り**: `max_loops: 5` で止める。未達条件は progress の `open_issues` に記録しユーザーへ返す。未達を完了と数えない (利用者が登録済みと誤解するため)。
 
 ### ゴールシーク検証
 
-毎周回末と完了報告前に、上のルートから絶対 `progress_path` / `intermediate_path` を解決して以下を実行する。validator は生成元と byte 一致で同梱される（配布前の vendored SSOT lint が一致を強制する）。実行時は兄弟プラグインの存在に依存しない。
+毎周回末と完了報告前に、上のルートから絶対 `progress_path` / `intermediate_path` / `goal_spec_path` を解決し、以下を実行する。validator は生成元と byte 一致で同梱される（配布前の vendored SSOT lint が一致を強制する）。実行時は兄弟プラグインの存在に依存しない。
 
 ```bash
-python3 "$SKILL_ROOT/scripts/validate-inline-goal-seek-anchor.py" "$progress_path" "$intermediate_path"
+python3 "$SKILL_ROOT/scripts/validate-inline-goal-seek-anchor.py" "$progress_path" "$intermediate_path" --goal-spec "$goal_spec_path"
 ```
 
-検査範囲は証跡の実在・非空JSONL・全行の必須キー・original_goalの不変性・固定SHA-256一致。本文品質・Notion投入・周回上限・受領書の整合は本スキルの固有検証で確認する。終了コード0だけをアンカー合格とし、1は契約違反、2はIO/JSON/引数の誤りとして停止する。検査を実行せずに合格を宣言しない。
+検査範囲は証跡の実在・非空JSONL・全行の必須キー・goal-spec の `goal` と `original_goal` の一致・周回を通じた不変性・固定SHA-256一致。本文品質・Notion投入・周回上限・受領書の整合は本スキルの固有検証で確認する。終了コード0だけをアンカー合格とし、1は契約違反、2はIO/JSON/引数の誤りとして停止する。検査を実行せずに合格を宣言しない。
 
 ## 局面カタログ (順序は都度判断)
 
@@ -284,7 +290,7 @@ python3 "$SKILL_ROOT/scripts/notion-submit-improvement.py" --plugin <plugin> --d
   --title "<title>" --type <type> --desire "<desire>"
 ```
 
-**これは登録確認ではない** (未登録プラグインでも必ず成功する)。スキル一覧 DB への登録有無は
+これは登録確認ではない (dry-run は Notion に触れないので、未登録プラグインでも成功する)。スキル一覧 DB への登録有無は
 次の本投入が `find_plugin_page()` で判定し、未登録ならページ作成前に exit 2 で止まる。
 その時に 開発担当に対象プラグインの Notion 登録を依頼する旨を案内して中断する。
 
@@ -305,19 +311,19 @@ script は `[CREATED] ... -> <page_id>` を印字する (URL は出さない)。
 
 ## Gotchas
 
-1. **identification_step を省略しない**: `plugin` 引数が渡されていても、目的確認と現状仕様提示を必ず実施する。省略すると「文脈ズレのフィードバック」や「誤ったスキルへの紐付け」が発生する。
+1. **identification_step を省略しない**: `plugin` 引数が渡されていても、目的確認と現状仕様提示を行う。省略すると「文脈ズレのフィードバック」や「誤ったスキルへの紐付け」が発生する。
 2. **`--dry-run` を存在確認と誤用しない**: 実装は引数を印字して return するだけで Notion に触れないため、未登録プラグインでも通る。孤児レコードを防いでいるのは本投入内の `find_plugin_page()` → exit 2 (ページ作成前) であって dry-run ではない。
 3. **token / DB ID を context に乗せない**: スクリプト内で `notion_config.require_or_skip()` (token=Keychain 既定、env は `INTAKE_ALLOW_ENV_TOKEN=1` 時のみ / DB ID=key 別 env > `.notion-config.json`) 経由で取得し、Claude の応答や log に出力しない。**lint が守るのはソース側の 5 点だけ** (`lint-feedback-protocol.py` R8: 秘密を受ける CLI 引数の不在 / `NOTION_*` env 直読みの不在 / `-H "Authorization: …"` を argv へ載せないこと / 出力呼び出し (`print`・`*.write`・logging) へ token の**値**を渡さないこと (AST 走査なので複数行 print や stderr も対象) / `notion_config` の解決順を実呼び出しで pin)。**argv 禁止は「ps から見える」以上の理由がある** — `CalledProcessError.__str__()` が cmd 全体を含むため、例外を `{e}` で整形する print が一つあるだけで token が stdout へ出る (実際に踏んだ)。だから `curl --config -` で stdin から渡す。**実行時に Claude が応答へ書き写す経路は機械検査の外**なので、値そのものを会話へ引用しないのは実行者の責務として残る (lint 緑=秘密が漏れていない、と読み替えない)。
 4. **重複除去を AI 判定しない**: 似た要望でも別レコードとして投入する (時系列ログ性質を破壊しない)。
 5. **people 型を API で埋めない**: 起票者・担当者は UI 側案内のみ。API でメール宛指定はサポート外。
 6. **発火条件・同定フロー追加は schema 経由**: `feedback_protocol` 直接編集 → lint 通過 → 派生物同期の順。SKILL.md / triggers の先行編集禁止。
 7. **rollup 更新は Notion 側非同期**: 完了通知時に「rollup は数秒〜数分遅延あり」と添える。
-8. **exit 0 = 投入成功ではない**: `require_or_skip` が検査するのは `improvement-request` の db_id だけで、`skill-list` の db_id 欠落は `[SKIP] ...` を出して **exit 0** で抜ける (唯一の fail-open 経路)。完了通知は必ず `[CREATED]` 行の実在で判定する。
+8. **exit 0 = 投入成功ではない**: `require_or_skip` が検査するのは `improvement-request` の db_id だけで、`skill-list` の db_id 欠落は `[SKIP] ...` を出して **exit 0** で抜ける (唯一の fail-open 経路)。完了通知は `[CREATED]` 行の実在で判定する。
 
 ## Additional Resources
 
 - 上流: 利用者の口頭・Slack・PR コメントなど任意の発火源
-- 下流 (人間ブリッジ): スキル一覧 DB の `未対応要望数` rollup は**人間の優先度判断シグナル**。着手要望を改善計画へ橋渡しする手順は `references/feedback-to-improvement-runbook.md` (E3 人間ブリッジ = Stage 2→3→6)。**本 skill / rollup は改善着手を自動発火せず、`/skill-improve` も Notion / rollup を読まない** (機械の自動 read-back は goal-spec 制約6 で意図的に回避)。
+- 下流 (人間ブリッジ): スキル一覧 DB の `未対応要望数` rollup は**人間の優先度判断シグナル**。着手要望を改善計画へ橋渡しする手順は `references/feedback-to-improvement-runbook.md` (E3 人間ブリッジ = Stage 2→3→6)。**本 skill / rollup は改善着手を自動発火せず、`run-build-skill` の改善 も Notion / rollup を読まない** (機械の自動 read-back は goal-spec 制約6 で意図的に回避)。
 - スキーマ正本: `schemas/improvement-request.schema.json`
 - 物理スクリプト: `scripts/notion-submit-improvement.py`
 - 設定ローダー: `scripts/notion_config.py`（token/DB ID 解決 SSOT）

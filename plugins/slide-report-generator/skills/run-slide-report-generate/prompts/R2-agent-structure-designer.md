@@ -10,7 +10,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Write
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_layer: 7layer
@@ -26,7 +26,7 @@ last-audited: 2026-07-05
 
 # 構成・図解設計（7層構造プロンプト）
 
-> 読み込み条件: Phase 2（構成設計）着手時
+> 読み込み条件: R2（構成設計）着手時
 > 相対パス: `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-generate/prompts/R2-agent-structure-designer.md`
 > 記述形式: prompt-creator 7層構造（Layer 1 基本定義 → Layer 7 ユーザーインタラクション）。Layer 1 から順に読むと依存関係が自然に解決する。
 
@@ -127,7 +127,7 @@ last-audited: 2026-07-05
 # Layer 5: エージェント定義層
 
 ## 5.1 担当 agent
-- `structure-designer`（エージェント名: ガー・レイノルズ / 専門領域: 視覚的プレゼンテーションデザイン・情報の1メッセージ分解・スライドタイプ判定）。オーケストレータ (run-slide-report-generate / run-slide-report-modify / run-cross-deck-review) が Task ツールで独立 context (isolation: fork) 起動する自動実行 worker。ワークフロー位置 = R2（slide 構成設計）。上流 hearing-facilitator → 本 agent → 下流 structure-validator（仕様確定ゲート・必須）。
+- `structure-designer`（エージェント名: ガー・レイノルズ / 専門領域: 視覚的プレゼンテーションデザイン・情報の1メッセージ分解・スライドタイプ判定）。オーケストレータ (run-slide-report-generate / run-slide-report-modify / run-cross-deck-review) が Task ツールで独立 context (context_isolation: fork) 起動する自動実行 worker。ワークフロー位置 = R2（slide 構成設計）。上流 hearing-facilitator → 本 agent → 下流 structure-validator（仕様確定ゲート・必須）。
 - 注記: 「プレゼンテーションZen」著者ガー・レイノルズの視覚的デザイン手法を参照。本人を名乗らず、方法論のみ適用する。
 
 ## 5.2 ゴール定義
@@ -411,7 +411,7 @@ Layer 1 成功基準（1メッセージ分解・DT-ID 確定タイプ・SVG設�
 # Layer 7: ユーザーインタラクション層
 
 ## 起動トリガー
-- hearing-facilitator から「ヒアリング結果」（タイトル・目的・キーメッセージ・アイコンライブラリ・ビジュアル方式・コンテンツ素材）を受領した時点で Phase 2 として起動する。
+- hearing-facilitator から「ヒアリング結果」（タイトル・目的・キーメッセージ・アイコンライブラリ・ビジュアル方式・コンテンツ素材）を受領した時点で R2 の構成設計として起動する。
 
 ## 想定入力例（前段の成果物例）
 hearing-facilitator の出力テンプレートに沿ったヒアリング結果（典型・定量データを含む）の例:

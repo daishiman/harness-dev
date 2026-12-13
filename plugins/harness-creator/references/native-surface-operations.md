@@ -3,7 +3,9 @@
 この runbook は `harness-creator` の capability を Claude Code と Codex の native
 surface へ公開するときの運用正本である。surface の機械契約は
 `native-surface-contract.md`、desired-set の唯一の owner は
-`scripts/sync-native-surfaces.py` (C01) とする。
+`scripts/sync-native-surfaces.py` (C01) とする。Grok は plugin を Claude Code 用の
+`.claude-plugin/` のまま読み、Antigravity は `.build/antigravity/` の変換物を読むので、
+この runbook の対象外とし、配布は `antigravity-packaging.md` を正とする。
 
 ## Part 1 — 初めて使う人向け
 
@@ -33,8 +35,7 @@ build や hook が代行してはならない。未実行の runtime 操作は�
 
 - local projection desired-set: C01 が `repo-present ∩ project-enabled` から一度だけ導出する。
   install / hook trust は製品側の runtime activation gate として分離し、`pending_user_gate` で記録する。
-- local repair: C01 `--apply` → 同じ C01 `--check`。旧
-  `sync-skills-to-claude.sh --apply` を前後に混ぜない。
+- local repair: C01 `--apply` → 同じ C01 `--check`。
 - CI: C01 `--check` のみ。CI 内で `--apply` しない。
 - repo-owned writes: `.claude` managed projection、repo marketplace、plugin manifest など
   contract が許可した path のみ。
@@ -314,7 +315,7 @@ product lifecycle はどちらもユーザー承認 gate であり、本 runbook
 
 #### Release file inventory (source / gate / docs / tests)
 
-- root integration: `Makefile`, `.github/workflows/governance-check.yml`,
+- root integration: `Makefile`, `.github/workflows/harness-creator-kit-ci.yml`,
   `.agents/plugins/marketplace.json`, `scripts/build-claude-settings.py`,
   `scripts/build-claude-symlinks.py`, `tests/test_build_claude_settings.py`,
   `tests/test_build_claude_symlinks.py`

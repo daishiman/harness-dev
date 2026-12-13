@@ -232,7 +232,7 @@ def test_builder_for_maps_placement(specfm_mod):
     assert specfm_mod.builder_for("script", "plugin-root") == "plugin-scaffold"
     assert specfm_mod.builder_for("script", "skill") == "parent-skill-build"
     assert specfm_mod.builder_for("script") == "parent-skill-build"  # 既定 skill
-    assert specfm_mod.builder_for("skill", "plugin-root") == "run-skill-create"  # 非 script は無関係
+    assert specfm_mod.builder_for("skill", "plugin-root") == "run-build-skill"  # 非 script は無関係
     assert specfm_mod.builder_for("hook") == "run-build-skill"
 
 
@@ -519,7 +519,7 @@ def _skill_component(specfm_mod, **over) -> dict:
             {"id": "OUT1", "loop_scope": "outer", "text": "二回同期で差分0を検証", "verify_by": "test"},
         ]},
         "depends_on": [], "build_target": "plugins/x/skills/run-x/",
-        "builder": "run-skill-create", "build_kind": "skill",
+        "builder": "run-build-skill", "build_kind": "skill",
         "quality_gates": {
             "p0_lint": list(specfm_mod.P0_LINT_BY_KIND["skill"]),
             "build_trace": "required",
@@ -549,7 +549,7 @@ def test_validate_inventory_component_missing_build_target(specfm_mod):
 
 
 def test_validate_inventory_component_builder_mismatch(specfm_mod):
-    comp = _skill_component(specfm_mod, builder="run-build-skill")
+    comp = _skill_component(specfm_mod, builder="parent-skill-build")
     assert any("builder" in e and "不整合" in e for e in specfm_mod.validate_inventory_component(comp))
 
 
@@ -562,8 +562,8 @@ def test_validate_inventory_component_loop_needs_criteria(specfm_mod):
 def test_install_defaults_derive_from_constants_and_are_fresh(specfm_mod):
     first = specfm_mod.default_install_contract()
     second = specfm_mod.default_install_contract()
-    assert first["platforms"] == list(specfm_mod.INSTALL_PLATFORMS)
-    assert first["registries"] == [specfm_mod.INSTALL_REGISTRY_BY_PLATFORM[p] for p in specfm_mod.INSTALL_PLATFORMS]
+    assert first["platforms"] == list(specfm_mod.INSTALL_PLATFORMS) == ["claude", "codex", "antigravity", "grok"]
+    assert first["registries"] == list(specfm_mod.INSTALL_REGISTRY_BY_PLATFORM.values())
     assert first["codex_manifest"] == specfm_mod.INSTALL_CODEX_MANIFEST
     assert first["release"] == specfm_mod.INSTALL_RELEASE_ORDER
     rendered = specfm_mod.parse_frontmatter(specfm_mod.render_minimal_index())
@@ -573,11 +573,68 @@ def test_install_defaults_derive_from_constants_and_are_fresh(specfm_mod):
     assert second["platforms"] and second["verify"]["live"] is True
 
 
+def test_p13_default_contract_installs_where_the_cli_exists(specfm_mod):
+    install = specfm_mod.default_install_contract()
+    clauses = specfm_mod.install_release_obligations(install, "demo")
+    text = specfm_mod.render_minimal_phase(13, plugin_slug="demo", install=install)
+    assert "--platform installed`" in clauses["live"] and "--platform both" not in text
+    assert "--platform claude,codex,grok,antigravity " in clauses["isolated"]
+    assert "--platform installed" not in clauses["isolated"]
+    assert "対象外" not in clauses["isolated"]
+    assert ("--claude-config-dir <tmp-claude> --codex-home <tmp-codex> "
+            "--grok-home <tmp-grok> --antigravity-home <tmp-agy-home>") in text
+    assert "skipped_platforms" in clauses["live"] and "4 製品の CLI" in clauses["live"]
+    assert "--trust-grok" in text
+    assert "--repo-root . --plugin plugins/demo --antigravity --apply" in text
+    assert 'grok plugin validate "$PWD/plugins/demo"' in text
+
+
+def test_p13_clauses_follow_the_chosen_products(specfm_mod):
+    """1 製品だけの plan では、その製品の分の条項だけが出る。"""
+    def clauses(platforms):
+        inst = specfm_mod.default_install_contract()
+        inst["platforms"] = platforms
+        inst["excluded_platforms"] = {
+            p: "使わない" for p in specfm_mod.INSTALL_PLATFORMS if p not in platforms
+        }
+        return specfm_mod.install_release_obligations(inst, "demo")
+
+    grok_only = "\n".join(clauses(["grok"]).values())
+    assert "--platform grok " in grok_only and "--grok-home <tmp-grok>" in grok_only
+    assert "--claude-config-dir" not in grok_only and "--antigravity" not in grok_only
+    # 利用者が信頼しないと答えても Grok だけの環境で作業を終えられるよう、未実施として残す道を書く。
+    assert "Grok を未実施と理由として open_issues に残す" in grok_only
+    # 製品を並べる形で CLI がどれも無いときも、実行せずに未実施として残す道がある。
+    assert "並びが空になれば実行せず" in grok_only
+    # 隔離と実環境は task-graph で辺の無い別の leaf になるので、条項ごとに信頼の道を持つ。
+    for inst_platforms in (["grok"], list(specfm_mod.INSTALL_PLATFORMS)):
+        per_leaf = clauses(inst_platforms)
+        for key in ("isolated", "live"):
+            assert "--trust-grok" in per_leaf[key] and "Grok を未実施と理由として" in per_leaf[key], key
+    agy_only = clauses(["antigravity"])
+    assert "--antigravity --apply" in agy_only["antigravity"]
+    assert "`--check` が exit 0" in agy_only["antigravity"]
+    assert "native_validation.status" in agy_only["antigravity"]
+    assert "install-local-plugins.py" in agy_only["live"]
+    assert "--platform antigravity`" in agy_only["live"] and "verified=true" in agy_only["live"]
+    assert all("agy plugin install" not in clause for clause in agy_only.values())
+    assert "install-local-plugins.py" in agy_only["isolated"]
+    assert "--platform antigravity --antigravity-home <tmp-agy-home>" in agy_only["isolated"]
+    assert "verified=true" in agy_only["isolated"] and "対象外" not in agy_only["isolated"]
+    assert all(flag not in agy_only["isolated"] for flag in ("--grok-home", "--codex-home", "--claude-config-dir"))
+
+    without_agy = clauses(["claude", "codex", "grok"])
+    assert "--platform claude,codex,grok`" in without_agy["live"]
+    assert "--platform installed" not in without_agy["live"]
+    assert "--platform claude,codex,grok " in without_agy["isolated"]
+    assert "--antigravity-home" not in without_agy["isolated"]
+
+
 def test_p13_skeleton_cli_propagates_opt_out(tmp_path, skeleton, specfm_mod, capsys):
     import json
     inst = specfm_mod.default_install_contract()
     inst["platforms"] = ["claude"]
-    inst["excluded_platforms"] = {"codex": "runtime not needed"}
+    inst["excluded_platforms"] = {p: "runtime not needed" for p in ("codex", "antigravity", "grok")}
     inst["verify"] = {"isolated": True, "live": False, "live_skip_reason": "CI"}
     contract = tmp_path / "install.json"
     contract.write_text(json.dumps(inst), encoding="utf-8")
@@ -585,7 +642,7 @@ def test_p13_skeleton_cli_propagates_opt_out(tmp_path, skeleton, specfm_mod, cap
     text = capsys.readouterr().out
     for clause in specfm_mod.install_release_obligations(inst, "demo").values():
         assert "- [ ] " + clause in text
-    assert "--platform claude" in text and "--platform both" not in text
+    assert "--platform claude " in text and "--platform installed" not in text
     del inst["verify"]["live_skip_reason"]
     contract.write_text(json.dumps(inst), encoding="utf-8")
     assert skeleton.main(["--phase", "13", "--install-contract", str(contract)]) == 2

@@ -6,7 +6,7 @@ type: reference
 
 # 問い設計技法カタログ（8 技法）
 
-`skill-intake-interviewer` / `skill-intake-purpose-excavator` SubAgent がここから技法を選択して対話を組み立てる。各技法は「目的・適用条件・問いかけ例・期待回答・誤用」を明示する。サンプルは `google-forms-generator` を題材にする。
+`skill-intake-purpose-excavator` が深掘りの問いに合う技法を選ぶ。各技法は「目的・適用条件・問いかけ例・期待回答・誤用」を明示する。サンプルは `google-forms-generator` を題材にする。
 
 ## 技法一覧
 

@@ -6,7 +6,7 @@ version: 0.1.0
 owner: harness maintainers
 tools: Read, Write
 model: sonnet
-isolation: fork
+context_isolation: fork
 owner_skill: run-extract-blueprint
 responsibility_id: R2-analyze
 lane: inference
@@ -108,7 +108,7 @@ last-audited: 2026-07-11
 ## Layer 5: エージェント定義層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `content-intent-analyzer`。`isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、C03 fact だけを根拠にコンテンツ伝達意図の推論を独立 context で行う。
+- `content-intent-analyzer`。`context_isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、C03 fact だけを根拠にコンテンツ伝達意図の推論を独立 context で行う。
 
 ### 5.2 ゴール定義
 - 目的: C03 の content fact から、コンテンツが伝えたいこと (価値提案/キーメッセージ/情報階層/想定読者/トーン&ボイス/CTA意図) と本質的問題(JTBD)仮説を、根拠+確度つき inference として導出した状態にする。
@@ -151,7 +151,7 @@ last-audited: 2026-07-11
 - content_intent inference records JSON (項目別 claim + evidence_refs + confidence(high|medium|low) + lens_source)。本文は日本語、schema key / evidence anchor / locale コード / JSON-LD 種別名等は原文のまま表記する。
 
 ### 7.3 レンズ分析構造 (必須セクション)
-推論を深めるため、以下の順で各推論を記述する。全て evidence_refs+confidence 付き inference に限定し、新規 fact を書かない。
+出力には各推論を次の節でこの順に置く。全て evidence_refs+confidence 付き inference に限定し、新規 fact を書かない。
 
 #### Observations
 - C03 content fact (見出し階層・verbatim コピー・CTA・microcopy・meta/OGP/JSON-LD・locale) のうち推論根拠に使う fact を列挙し、各項目に fact record id / locator の provenance を付す。ここは fact の**引用**であり、新規観測・再測定を書かない。

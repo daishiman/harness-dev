@@ -28,7 +28,7 @@ phase ファイルは build_target/depends_on を**再記述しない** (正規�
 
 | 項目 | 規約 |
 |---|---|
-| **既定パス** | repo-root (`$CLAUDE_PROJECT_DIR`/cwd) 相対の **`plugin-plans/<plugin-slug>/`** (可視・永続の tracked deliverable・捨て置き scratch でない) |
+| **既定パス** | repo-root (`${CLAUDE_PROJECT_DIR:-$PWD}`/cwd) 相対の **`plugin-plans/<plugin-slug>/`** (可視・永続の tracked deliverable・捨て置き scratch でない) |
 | **`<plugin-slug>`** | 対象プラグインの **ASCII kebab フォルダ名** (例 `notion-task-sync`)。**R1 が `goal-spec.json` の `target_plugin_slug` に固定し全 goal-seek 周回で不変** (中間成果物アンカーと同じ不変アンカー原則=ループが何周しても出力先がブレない)。R1 は構想自由文でなく確定済みの target plugin kebab 名を渡す (日本語主体の自由文は ASCII 以外が脱落し別構想と slug 衝突しうるため) |
 | **slug 導出** | 決定論: 小文字化 → 英数とハイフン以外を `-` → 連続ハイフン圧縮 → 前後 `-` 除去 (`specfm.plan_slug` が正本実装) |
 | **上書き** | `--out-dir <path>` 明示指定で既定を上書き (相対は repo-root 基準)。指定値も `goal-spec` に固定 |
@@ -36,10 +36,10 @@ phase ファイルは build_target/depends_on を**再記述しない** (正規�
 | **phase ファイル命名** | `phase-<NN>-<kebab>.md` (NN=ゼロ埋め 2 桁 phase_number・kebab は `specfm.PHASE_NAMES` の 13 enum。例 `phase-03-design-review.md`)。id は frontmatter が正本 (`verify-index-topsort.py`/`detect-unassigned.py` は frontmatter `id` (P01..P13) で突合する)。`index.md`(main) の名は据え置き。buildable 実体は phase ファイルでなく `component-inventory.json` の `components[]` (id `C<NN>`) が持つ |
 | **PLAN_DIR** | 検証 core 5 scripts / 6 invocations、build handoff gate、R4 evaluator はこの出力先を `PLAN_DIR` 引数に取る。plugin-dev-planner 自身の dogfood は別途 `check-plugin-surface-audit.py --plugins-dir plugins --strict-manifest --expect-plan-ready plugin-dev-planner` で現物 surface を横断棚卸しする。`specfm.plan_output_dir(name, out_dir)` が解決の正本 (第 1 引数は生 plugin 名でも `plan_slug` 済 slug でも可=冪等。戻り値は repo-root 相対で、絶対化は呼び出し側が repo-root 基準で行う) |
 | **component kind 検討証跡** | `considered_component_kinds` は 5 種 (`skill`/`sub-agent`/`slash-command`/`hook`/`script`) を全列挙する。これは「全種を検討した」証跡であり、「全種を必ず生成する」要求ではない。生成対象は `components[]` に必要最小で列挙する。`check-surface-inventory.py` がこの分離を機械検査する |
-| **L3→L4 追跡 (`build_target`)** | 各コンポーネント (inventory / index) は run-skill-create が実体を置く L4 パスを `build_target` に記録する (例 skill→`plugins/<plugin-slug>/skills/<skill>/`、sub-agent→`plugins/<plugin-slug>/agents/<name>.md`、hook→`plugins/<plugin-slug>/hooks/<name>.py`、slash-command→`plugins/<plugin-slug>/commands/<name>.md`、script→親 skill の `scripts/<name>.py`)。計画(L3)は専用 dir に分離しつつ「どの仕様書がどこで実体化するか」を追跡可能にする (co-location せずトレーサビリティ確保)。**`detect-unassigned.py` が object 形式 `component-inventory.json` の各 component に `build_target` 非空を機械検査**し、doc-only に留まらせない (欠落で exit1)。hook→`plugins/<slug>/hooks/<name>.py` は**量産先の既定配置**で、harness-creator 自身のように hook を所有 skill の `scripts/` へ co-locate する hand-built plugin は本 taxonomy の対象外 (`placement_scope` を持たない意図的例外・生成される plan の component ではない) |
-| **非生成 / 追跡** | 実プラグインディレクトリ (`plugins/<plugin-slug>/`) は本スキルでは作らない (計画のみ・L4 は run-skill-create が生成)。`plugin-plans/<plugin-slug>/` の deliverable (index/13 phase files/inventory/handoff/goal-spec/plan-findings/envelope-draft) は tracked (可視・永続)。goal-seek の transient 作業ログ (progress/intermediate/`.goal-seek/`) のみ gitignore 対象 |
+| **L3→L4 追跡 (`build_target`)** | 各コンポーネント (inventory / index) は run-build-skill が実体を置く L4 パスを `build_target` に記録する (例 skill→`plugins/<plugin-slug>/skills/<skill>/`、sub-agent→`plugins/<plugin-slug>/agents/<name>.md`、hook→`plugins/<plugin-slug>/hooks/<name>.py`、slash-command→`plugins/<plugin-slug>/commands/<name>.md`、script→親 skill の `scripts/<name>.py`)。計画(L3)は専用 dir に分離しつつ「どの仕様書がどこで実体化するか」を追跡可能にする (co-location せずトレーサビリティ確保)。**`detect-unassigned.py` が object 形式 `component-inventory.json` の各 component に `build_target` 非空を機械検査**し、doc-only に留まらせない (欠落で exit1)。hook→`plugins/<slug>/hooks/<name>.py` は**量産先の既定配置**で、harness-creator 自身のように hook を所有 skill の `scripts/` へ co-locate する hand-built plugin は本 taxonomy の対象外 (`placement_scope` を持たない意図的例外・生成される plan の component ではない) |
+| **非生成 / 追跡** | 実プラグインディレクトリ (`plugins/<plugin-slug>/`) は本スキルでは作らない (計画のみ・L4 は run-build-skill が生成)。`plugin-plans/<plugin-slug>/` の deliverable (index/13 phase files/inventory/handoff/goal-spec/plan-findings/envelope-draft) は tracked (可視・永続)。goal-seek の transient 作業ログ (progress/intermediate/`.goal-seek/`) のみ gitignore 対象 |
 
-- **後段接続**: 各 inventory component → `run-skill-create`(L1) / `run-build-skill` → L4 build。本スキルは投入も build もしない。
+- **後段接続**: 各 inventory component → `run-build-skill` の作成 → L4 build。本スキルは投入も build もしない。
 
 ### phase ファイル frontmatter 契約 (§2・PHASE_REQUIRED projection・parity test 対象)
 
@@ -68,13 +68,13 @@ phase ファイルは build_target/depends_on を**再記述しない** (正規�
 
 | component_kind | 構造的必須キー (kind 固有) | 後段ルーティング |
 |---|---|---|
-| **skill** | skill-brief **base required 14**(実 schema 逐語): `skill_name`/`prefix`/`kind`(=run/ref/wrap/assign/delegate)/`hierarchy_level`/`trigger_conditions`/`output_contract`/`boundary`/`placement_candidates`/`cli_tools`/`deterministic_checks`/`external_systems`/`mcp_tools`/`needs_independent_context`/`needs_lifecycle_enforcement`。**条件付き**(allOf): kind∈{run,wrap,assign,delegate}→`goal`/`purpose_background`/`checklist`、kind∈{run,assign}→`responsibilities`、wrap→`base_skill`、delegate→`delegate_agent`。`output_language`/`mass_production_profile` は任意 property | `run-skill-create`(L1) へ 1 本ずつ投入 |
+| **skill** | skill-brief **base required 14**(実 schema 逐語): `skill_name`/`prefix`/`kind`(=run/ref/wrap/assign/delegate)/`hierarchy_level`/`trigger_conditions`/`output_contract`/`boundary`/`placement_candidates`/`cli_tools`/`deterministic_checks`/`external_systems`/`mcp_tools`/`needs_independent_context`/`needs_lifecycle_enforcement`。**条件付き**(allOf): kind∈{run,wrap,assign,delegate}→`goal`/`purpose_background`/`checklist`、kind∈{run,assign}→`responsibilities`、wrap→`base_skill`、delegate→`delegate_agent`。`output_language`/`mass_production_profile` は任意 property | `run-build-skill`(L1) へ 1 本ずつ投入 |
 | **sub-agent** | `name`/`description`/`tools`(最小権限)/`independent_context: true`/`responsibility_anchor`(prompts 参照)/(任意)`evaluator_pair` | 親 skill build 内 `run-build-skill --with-subagent` |
 | **slash-command** | `name`/`description`/`argument-hint`/`allowed-tools`/`disable-model-invocation` | 親 skill build 内 run-build-skill kind=command dispatch |
 | **hook** | `event`(PreToolUse\|PostToolUse\|Stop\|UserPromptSubmit\|SessionEnd)/`matcher`/`exit_semantics`(fail-closed は exit2)/`settings_wiring`/`fail_closed: true` | 親 skill build 内 `run-build-skill --with-hooks` |
 | **script** | `/// script` 相当 (`script_name`/`purpose`/`inputs`/`outputs`/`exit_codes`/`network`/`write_scope`) + `stdlib_only: true` + `tests_min: 12 以上` (本数の床=specfm.SCRIPT_TESTS_MIN。網羅性は harness_coverage.min の 80%) | 親 skill build の scripts/ + tests/ |
 
-`run-skill-create` は **skill 専用**。非 skill 4 種は単独投入せず、親 skill の build フロー (run-build-skill の kind dispatch / `--with-*`) で生成される。
+`run-build-skill` の作成は `build_kind` に対応する spec を受け取る。skill の既存 brief は spec へ変換し、他種別と同じ生成器へ渡す。
 
 ### phase ファイル本文 section 契約 (§5・宣言型 8 節・正本=`specfm.PHASE_BODY_SECTIONS`)
 
@@ -95,7 +95,7 @@ frontmatter は specfm が厳格に operationalize する一方、本文 (prose)
 
 ### build handoff 契約 (L3 計画 → L4 実 build の橋)
 
-`handoff-run-plugin-dev-plan.json` は、plan が「後段で build できる粒度か」を機械検証するための routing artifact。routes[] は **`component-inventory.json` の `components[]` から導出**する (phase からではない=build は component 単位)。run-plugin-dev-plan 自身は L4 実 build を実行しないが、後段 `run-skill-create` / `run-build-skill` / 将来の scaffold executor が消費できるよう次を必須にする。**旧 top-level の本数論争フィールドは per-phase 転換で削除した** (13 固定はフェーズ数で、buildable 実体数は inventory 件数)。
+`handoff-run-plugin-dev-plan.json` は、plan が「後段で build できる粒度か」を機械検証するための routing artifact。routes[] は **`component-inventory.json` の `components[]` から導出**する (phase からではない=build は component 単位)。run-plugin-dev-plan 自身は L4 実 build を実行しないが、後段 `run-build-skill` の作成 / 将来の scaffold executor が消費できるよう次を必須にする。**旧 top-level の本数論争フィールドは per-phase 転換で削除した** (13 固定はフェーズ数で、buildable 実体数は inventory 件数)。
 
 | field | 要件 |
 |---|---|
@@ -106,7 +106,7 @@ frontmatter は specfm が厳格に operationalize する一方、本文 (prose)
 | `routes[]` | inventory DAG の top-sort 順。各 route は `id` / `component_kind` / `name` / `spec` / `depends_on` / `builder` / `build_kind` / `build_args` / `build_target` を持つ (inventory component 由来) |
 | `routes[].status` | **plan-time 宣言のみ** (`planned` 等)。build 後も据置が正 — 実行状態の正本は consumer 側 `task-state.json` / route-build-report で、live 可視化は `task-graph-status.json` (TG-C09 投影)。consumer は handoff を書かない (単一 writer)。この値を実行状態として読まないこと (harness 側正本 = `references/pipeline-boundary-contract.md` 同旨) |
 | `routes[].spec` | 参照する phase ファイル (任意)。**推奨: 当該 component が実装される Phase05 ファイル `phase-05-implementation.md`** (トレース用)。build は component 単位ゆえ phase 参照は必須でない |
-| `routes[].builder` | skill→`run-skill-create`、sub-agent/slash-command/hook→`run-build-skill`、script→`parent-skill-build` (既定 `placement_scope=skill`)。**共有 script (`placement_scope=plugin-root`) は `plugin-scaffold`** で `plugins/<slug>/scripts/` へ hoist する。写像は `specfm.builder_for(component_kind, placement_scope)` が SSOT (route/inventory 両辺で `placement_scope` を一致させる) |
+| `routes[].builder` | skill/sub-agent/slash-command/hook→`run-build-skill`、script→`parent-skill-build` (既定 `placement_scope=skill`)。**共有 script (`placement_scope=plugin-root`) は `plugin-scaffold`** で `plugins/<slug>/scripts/` へ hoist する。写像は `specfm.builder_for(component_kind, placement_scope)` が SSOT (route/inventory 両辺で `placement_scope` を一致させる) |
 | `routes[].build_kind` | skill→`skill`、sub-agent→`agent`、slash-command→`command`、hook→`hook`、script→`script` (`specfm.BUILD_KIND_BY_KIND` が SSOT)。`run-build-skill` の Capability 7 kind へ渡す実行 kind を明示する |
 | `routes[].placement_scope` | (script のみ・任意/既定 `skill`) `skill` = 親 skill 配下に畳む / `plugin-root` = `plugins/<slug>/scripts/` へ hoist した共有 script。inventory component の `placement_scope` と一致させる |
 | `routes[].build_args` | 後段 builder へ渡す最小引数。`run-build-skill` route では `kind == build_kind` を必須にする。`plugin-scaffold` route (plugin-root script) は `script_path` 非空必須 (親 skill 不要) |
@@ -121,7 +121,7 @@ frontmatter は specfm が厳格に operationalize する一方、本文 (prose)
 
 | builder | builder_status | 実行手段 |
 |---|---|---|
-| `run-skill-create` | executor-backed | skill component を 1 本ずつ L4 build (`build_args.brief_path` の skill-brief を投入) |
+| `run-build-skill` | executor-backed | skill component を 1 本ずつ L4 build (`build_args.brief_path` の skill-brief を投入) |
 | `run-build-skill` | executor-backed | sub-agent/slash-command/hook を Capability kind dispatch で build |
 | `parent-skill-build` | contract-only | 親 skill 配下 script の routing 語彙。L4 では `/capability-build` が `build-script-route.py` に委譲し、親 skill ディレクトリ配下へ配置する (`gap_ref` 必須) |
 | `plugin-scaffold` | contract-only | plugin-root 共有 script hoist / envelope scaffold の routing 語彙。script route は L4 で `build-script-route.py` が `plugins/<slug>/scripts/` へ配置する (`gap_ref` 必須) |
@@ -190,14 +190,14 @@ plugin_meta:
     enabled: true            # 配備しない構想は {enabled: false, reason: <非空>} の明示 opt-out のみ許す
     notion_sink:
       config_key: <DB キー名>   # plan が宣言するのはキーのみ (DB ID は書かない・設置先 .notion-config.json が供給)
-      schema_ref: doc/notion-schema/improvement-request.schema.json  # B5 受け皿 schema (パス参照・複製しない)
+      schema_ref: installers/doc/notion-schema/improvement-request.schema.json  # B5 受け皿 schema (パス参照・複製しない)
       resolution: notion_config  # B4 解決器の名前参照 (実体 plugins/harness-creator/scripts/notion_config.py)
     portability: repo-bundled  # repo-bundled | vendored。distributable:true → vendored 強制
-  install:                   # Claude Code / Codex 両 platform への install 契約・コア(常に必須)
-    platforms: [claude, codex]                 # 実導入対象。claude は必須、codex を外すなら excluded_platforms: {codex: <理由>}
+  install:                   # 4 製品への install 契約・コア(常に必須)。意味は references/plugin-creator-contract.md
+    platforms: [claude, codex, antigravity, grok]  # 実導入対象。外す製品は excluded_platforms: {<製品>: <理由>}
     codex_manifest: .codex-plugin/plugin.json  # 常時必須。sync-plugin-platforms.py が投影 (手書きしない)
     registries: [harness-local, codex-repo]    # 両登録先を常時維持。公開 marketplace は distribution.marketplace
-    strict_validate: true                      # claude plugin validate --strict (hook command の plugin root はクォート)
+    strict_validate: true                      # claude plugin validate --strict (claude CLI が無ければ grok plugin validate)
     release: changelog-then-bump               # CHANGELOG 先行 → build-plugin-release.py --only <slug> → --check drift 0
     verify: {isolated: true, live: true}       # install-local-plugins.py の receipt verified=true。live:false は live_skip_reason 必須
   # 条件付き 3 キー (pkg_contract/governance/ssot_dedup) は該当しない構想では
@@ -206,7 +206,7 @@ plugin_meta:
   # 空 dict / 欠落は不可 (省略は必ず根拠付き明示=plugin_level_surfaces.<surface>.omitted_reason 原則と同型)。
 ```
 
-`check-spec-gates.py` が plugin_meta を**値域検証**する (存在チェックでない): `manifest.path` は `.claude-plugin/plugin.json`、`manifest.validate_plugin` は true。`marketplace.policy.installation` は `NOT_AVAILABLE` / `AVAILABLE` / `INSTALLED_BY_DEFAULT`、`marketplace.policy.authentication` は `ON_INSTALL` / `ON_USE`、`category` は非空。`distributable` は bool 必須。`distributable:false` なら `bundles` は空 (=非登録を明示) かつ `marketplace` は false/不在 (公開側の非配布整合。local catalog は維持)。`distributable:true` なら `bundles` に最低 1 件。**コア** `manifest`/`marketplace`/`ci`/`feedback_deploy`/`install` は常に非空 dict (正本 `specfm.PLUGIN_META_CORE_DICTS`)。`install` は `platforms` が claude を含み、含まない platform は `excluded_platforms.<platform>` に理由を要する。実導入対象から codex を除いても `codex_manifest==.codex-plugin/plugin.json` と両登録先 (`harness-local` / `codex-repo`) は常時必須で、`strict_validate:true`、`release==changelog-then-bump`、`verify.isolated:true`、`verify.live` は bool で false なら `live_skip_reason` 非空 (値域の正本 `specfm.INSTALL_*`、既定値の生成元 `specfm.default_install_contract()`)。`platforms` は実導入の対象だけを表し、P13 の installer argv は両製品なら `--platform both`、Codex 除外時は `--platform claude` を明示する。P13 の必須義務は `specfm.install_release_obligations(install, plugin_slug)` から導出する。index の `shape_marker` が `fixed-13-phase` なら P13 チェックリスト、`task-graph-derived` なら P13 direct-task の `acceptance_criterion` へ原文条項を焼く。`check-spec-gates.py` は既存 producer の `derive()` が生成する P13 実行 leaf と保存済み graph の両方を index 宣言と突合し、欠落・古い条項・component に帰属した条項 (P13 の `entities_covered` が非空、または task-spec に `entity_ref`) を検出する。条項の slug は goal-spec の `target_plugin_slug` (正本) から読み、handoff にも slug があれば一致を要求する。P13 policy 本文への記載だけでは実行 leaf への到達を満たさない。`feedback_deploy` は enabled:true なら `notion_sink` 値域 (config_key 非空 / schema_ref パス / resolution==`notion_config`) + `portability`∈{repo-bundled, vendored} を検証し、**`distributable:true` → `portability==vendored` を強制**、opt-out は `{enabled: false, reason: <非空>}` のみ許す。**条件付き** `pkg_contract`/`governance`/`ssot_dedup` は非空 dict だが、該当しない構想では `{applicable: false, reason: <非空>}` で明示 N/A 可 (reason 空はエラー)。matrix-coverage は焼き先スロットの addressed (空コンテナ・`{applicable:false}` 含む)、gates は値域、と責務分離する。
+`check-spec-gates.py` が plugin_meta を**値域検証**する (存在チェックでない): `manifest.path` は `.claude-plugin/plugin.json`、`manifest.validate_plugin` は true。`marketplace.policy.installation` は `NOT_AVAILABLE` / `AVAILABLE` / `INSTALLED_BY_DEFAULT`、`marketplace.policy.authentication` は `ON_INSTALL` / `ON_USE`、`category` は非空。`distributable` は bool 必須。`distributable:false` なら `bundles` は空 (=非登録を明示) かつ `marketplace` は false/不在 (公開側の非配布整合。local catalog は維持)。`distributable:true` なら `bundles` に最低 1 件。**コア** `manifest`/`marketplace`/`ci`/`feedback_deploy`/`install` は常に非空 dict (正本 `specfm.PLUGIN_META_CORE_DICTS`)。`install` は `platforms` に最低 1 製品を持ち、含まない製品は `excluded_platforms.<製品>` に理由を要する。製品を除いても `codex_manifest==.codex-plugin/plugin.json` と両登録先 (`harness-local` / `codex-repo`) は常時必須で、`strict_validate:true`、`release==changelog-then-bump`、`verify.isolated:true`、`verify.live` は bool で false なら `live_skip_reason` 非空 (値域の正本 `specfm.INSTALL_*`、既定値の生成元 `specfm.default_install_contract()`)。各値の意味と `--platform` の決め方は `references/plugin-creator-contract.md` の install 契約に従い、P13 の必須義務は `specfm.install_release_obligations(install, plugin_slug)` から導出する。index の `shape_marker` が `fixed-13-phase` なら P13 チェックリスト、`task-graph-derived` なら P13 direct-task の `acceptance_criterion` へ原文条項を焼く。`check-spec-gates.py` は既存 producer の `derive()` が生成する P13 実行 leaf と保存済み graph の両方を index 宣言と突合し、欠落・古い条項・component に帰属した条項 (P13 の `entities_covered` が非空、または task-spec に `entity_ref`) を検出する。条項の slug は goal-spec の `target_plugin_slug` (正本) から読み、handoff にも slug があれば一致を要求する。P13 policy 本文への記載だけでは実行 leaf への到達を満たさない。`feedback_deploy` は enabled:true なら `notion_sink` 値域 (config_key 非空 / schema_ref パス / resolution==`notion_config`) + `portability`∈{repo-bundled, vendored} を検証し、**`distributable:true` → `portability==vendored` を強制**、opt-out は `{enabled: false, reason: <非空>}` のみ許す。**条件付き** `pkg_contract`/`governance`/`ssot_dedup` は非空 dict だが、該当しない構想では `{applicable: false, reason: <非空>}` で明示 N/A 可 (reason 空はエラー)。matrix-coverage は焼き先スロットの addressed (空コンテナ・`{applicable:false}` 含む)、gates は値域、と責務分離する。
 
 ### plugin-level surface: notion_config (per-project Notion DB の解決宣言・B4/B5)
 
@@ -225,7 +225,7 @@ notion_config:
 
 ## §10 検証・完了条件 (harness 接続 / Markdown evidence)
 
-対象スキル(L2)が `run-skill-create` 完了時に満たす条件 (詳細強制内容は harness-creator-spec-reflection.md):
+対象スキル(L2)が `run-build-skill` 完了時に満たす条件 (詳細強制内容は harness-creator-spec-reflection.md):
 
 | 接続先 | 検証 |
 |---|---|
@@ -234,17 +234,17 @@ notion_config:
 | **content-review** | `scripts/lint-content-review.py` verdict=PASS (独立 SubAgent で genuine 生成・sha 一致) |
 | **harness-coverage** | `validate-harness-coverage.py` / `make coverage-gate`。run=loop パス: criteria 検証テスト(inner/outer) + content-review verdict + 同梱 scripts 機能テスト ≥80% |
 | **schema parity** | 各 skill component が `skill-brief.schema.json` 主要フィールドへ無加工で写せる |
-| **evaluator** | `assign-skill-design-evaluator`(fork) score≥80 / high=0 |
+| **evaluator** | 機械採点 score≥80 / high=0 と独立した完了検査 |
 | **elegant-review** | 新規/30 行超で C1-C4 全 PASS (`phase-output.schema.json` convergence_status enum 準拠) |
 | **feedback_contract** | criteria を `feedback_contract_ssot.py`(SSOT) 制約に適合・content-review の criteria_evaluated と突合 |
 
 **Markdown 主体プラグインの evidence 定義 (スクショ代替)**: lint exit0 ログ + schema parity + build-trace coverage 全 PASS + content-review verdict(PASS) + `eval-log/coverage/skills/<plugin>__<skill>.json`(mechanical/llm_eval)。**ランタイムスクショは取得しない** (取得不要を確定明記。対象=Claude Code の skill/plugin/hook/script=GUI ランタイム非保有の Markdown/CLI 主体ゆえ、視覚受入証跡でなく lint/test/coverage 等のテキスト受入証跡で完了を証明する)。
 
-**本文トラスト境界 (L3 が保証する範囲・skeleton 不要の根拠)**: 本スキル(L3 計画)が**機械的に保証するのは (i) inventory component の shape (specfm/lint) と (ii) 評価基準=criteria の携帯、(iii) 13 phase ファイルの frontmatter+section 床**であり、**phase 本文 prose の最終的な内容品質は下流 L1 `run-skill-create` の再ヒアリング (`run-skill-elicit`) と build 時 evaluator の意味判定で確定する**。L3 の責務は「shape + criteria を運べる粒度 + §5 phase 本文の床 (空セクションを弾く)」までで、完成された本文ではない。ゆえに本スキルが渡す価値 (criteria を携帯した component) は inventory エントリに宿り、phase 本文穴埋め skeleton を新設しても搬送価値は増えない (skeleton 不要の構造的根拠)。中心問い「ひな形を持つべきか」は、この境界の明示により「shape=specfm/lint/例で既にひな形相当・phase 本文=床付き自由記述で下流が仕上げる」へ解消される。
+**本文トラスト境界 (L3 が保証する範囲・skeleton 不要の根拠)**: 本スキル(L3 計画)が**機械的に保証するのは (i) inventory component の shape (specfm/lint) と (ii) 評価基準=criteria の携帯、(iii) 13 phase ファイルの frontmatter+section 床**であり、**phase 本文 prose の最終的な内容品質は下流 L1 の作成仕様と独立した完了検査で確定する**。L3 の責務は「shape + criteria を運べる粒度 + §5 phase 本文の床 (空セクションを弾く)」までで、完成された本文ではない。ゆえに本スキルが渡す価値 (criteria を携帯した component) は inventory エントリに宿り、phase 本文穴埋め skeleton を新設しても搬送価値は増えない (skeleton 不要の構造的根拠)。中心問い「ひな形を持つべきか」は、この境界の明示により「shape=specfm/lint/例で既にひな形相当・phase 本文=床付き自由記述で下流が仕上げる」へ解消される。
 
-**成果物評価の境界 (purpose-acceptance は委譲しない)**: 本スキルが下流へ委譲するのは**phase 本文 prose の仕上げ**であって、**成果物が当初 purpose を満たすかの受入基準 (purpose-acceptance) の定義ではない**。「build しない」を「評価基準も焼かない」と過剰一般化しない。purpose-acceptance は (i) 各 skill loop component の `feedback_contract.criteria` を当該 component の goal/checklist から導いて焼く (汎用品質ゲートの言い換えに退化させない・`validate_inventory_component` が purpose-traceability を機械検証)、(ii) index(main) に「受入確認 (build 後の見方)」章を持たせ goal-spec.purpose 由来の受入観点と平易語の確認の見方を記す、(iii) `EVALS.json` の `llm_eval` で受入が評価系に配線されていることを宣言する、の 3 点で **plan が契約として焼く**。実行 (criteria-test の実走) は build フェーズ (L4 `run-skill-create` の harness) が担い、planner は build しない原則と両立する (契約として焼く ≠ 実行する)。これにより「各 component が品質ゲートを携帯する」だけでなく「組み上がった実プラグインが purpose を満たしたか」を build 後に確認できる trace が通る。意味の正否 (criterion が purpose を正しく受入検証するか) は evaluator の意味判定に残す (機械層は語彙ゼロ参照の退化のみ検出=二層分離)。
+**成果物評価の境界 (purpose-acceptance は委譲しない)**: 本スキルが下流へ委譲するのは**phase 本文 prose の仕上げ**であって、**成果物が当初 purpose を満たすかの受入基準 (purpose-acceptance) の定義ではない**。「build しない」を「評価基準も焼かない」と過剰一般化しない。purpose-acceptance は (i) 各 skill loop component の `feedback_contract.criteria` を当該 component の goal/checklist から導いて焼く (汎用品質ゲートの言い換えに退化させない・`validate_inventory_component` が purpose-traceability を機械検証)、(ii) index(main) に「受入確認 (build 後の見方)」章を持たせ goal-spec.purpose 由来の受入観点と平易語の確認の見方を記す、(iii) `EVALS.json` の `llm_eval` で受入が評価系に配線されていることを宣言する、の 3 点で **plan が契約として焼く**。実行 (criteria-test の実走) は build フェーズ (L4 `run-build-skill` の harness) が担い、planner は build しない原則と両立する (契約として焼く ≠ 実行する)。これにより「各 component が品質ゲートを携帯する」だけでなく「組み上がった実プラグインが purpose を満たしたか」を build 後に確認できる trace が通る。意味の正否 (criterion が purpose を正しく受入検証するか) は evaluator の意味判定に残す (機械層は語彙ゼロ参照の退化のみ検出=二層分離)。
 
-**PR / feature→main は本スキルの焼き先対象外 (soft note)**: `phase-lifecycle.md` §8 P13 (release) のとおり PR 作成・`make validate`・`pytest` 緑化は **build 完了後の repo git 操作**で、本スキル(L3 計画)/`run-skill-create`(L1 build)いずれの責務でもない。`quality_gates`/§10 検証表/検査スクリプトに PR キーは設けない (operationalize しない=ユーザー意図「PR/Cloudflare/IPC は今回スコープ外」と整合)。Phase13 が言及する場合も「下流で人手が feature→main する」旨の soft note に留め、評価ゲート化しない。
+**PR / feature→main は本スキルの焼き先対象外 (soft note)**: `phase-lifecycle.md` §8 P13 (release) のとおり PR 作成・`make validate`・`pytest` 緑化は **build 完了後の repo git 操作**で、本スキル(L3 計画)/`run-build-skill`(L1 build)いずれの責務でもない。`quality_gates`/§10 検証表/検査スクリプトに PR キーは設けない (operationalize しない=ユーザー意図「PR/Cloudflare/IPC は今回スコープ外」と整合)。Phase13 が言及する場合も「下流で人手が feature→main する」旨の soft note に留め、評価ゲート化しない。
 
 ## 配布・.claude 反映・install 携帯性 (F8)
 

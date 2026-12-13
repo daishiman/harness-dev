@@ -1,6 +1,8 @@
 ---
 name: intake-publish
 description: 既存 intake を指定 Notion ページへ再公開 (run-notion-intake-publish) — ヒアリングはやり直さず Notion API PATCH のみ
+allowed-tools:
+  - Skill
 argument-hint: "<skill-name-hint> [--page-url <notion-page-url>|--page-id <notion-page-id>] [--database-id <notion-db-id>]"
 ---
 

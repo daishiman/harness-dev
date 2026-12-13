@@ -1,6 +1,6 @@
 {
   "name": "guide-doc-generator",
-  "version": "0.1.32",
+  "version": "0.1.41",
   "dependencies": [
     "skill-governance-adapters"
   ],

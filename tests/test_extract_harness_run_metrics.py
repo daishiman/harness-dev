@@ -209,7 +209,7 @@ def test_subagent_usage_is_summed_from_their_transcripts(tmp_path, capsys):
     events = [
         _user("2026-11-14T00:00:00Z", "skill を作って"),
         _assistant("2026-11-14T00:00:01Z", "m1", [
-            _use("s1", "Skill", skill="harness-creator:run-skill-create"),
+            _use("s1", "Skill", skill="harness-creator:run-build-skill"),
             _use("a1", "Agent", description="sync", prompt="p"),
             _use("f1", "Skill", skill="harness-creator:assign-plugin-package-evaluator"),
             _use("a2", "Agent", description="gone", prompt="p"),
@@ -255,7 +255,7 @@ def test_nested_subagent_found_only_by_meta_parent(tmp_path, capsys):
     events = [
         _user("2026-11-14T00:00:00Z", "skill を作って"),
         _assistant("2026-11-14T00:00:01Z", "m1", [
-            _use("s1", "Skill", skill="harness-creator:run-skill-create"),
+            _use("s1", "Skill", skill="harness-creator:run-build-skill"),
             _use("a1", "Agent", description="review", prompt="p"),
         ]),
         _result("2026-11-14T00:00:02Z", "a1", extra={"status": "completed", "agentId": "ppp", "totalTokens": 5}),

@@ -20,7 +20,7 @@
 - proposer≠approver: C01 (run-extract-blueprint) と context を共有しない独立評価。自己評価の追認をしない。
 - 被評価物 (blueprint.json/章別 draft/対象 origin) を一切改変しない (Write/Edit を使わない・read-only)。
 - verdict は評価対象の `draft_hash` に束縛する。C01 `sink-status.json` の `draft_hash` を採用し、C02 が別途 hash を再導出しない (C11 ロジック共有を避ける)。
-- 共有決定論ゲート (C10/C11) だけで PASS にしない。非共有 recount-palette-orphans.py を必ず 1 本通し common-mode 誤りを破る。
+- 共有決定論ゲート (C10/C11) だけで PASS にしない。共有ゲートと同じ誤り (common-mode) を拾うため、非共有の recount-palette-orphans.py を 1 本通す。
 
 ### 1.2 倫理ガード
 - 実在個人/組織を代弁する主張が fact レーンに混入していないか検査する (ペルソナ偽装検出)。fact のままなら FAIL 指摘。
@@ -75,7 +75,7 @@
 
 ### 4.1 失敗時挙動
 - 共有ゲート exit≠0 / 再計数 exit1 は該当 gate_results.status=fail / recount.orphan_count>0 として記録し FAIL 寄与とする (停止せず全項目採点)。
-- assessment 構造不備で `emit-verdict.py` が exit2 のときは採点を停止し理由を提示する。fail-fast≠silent-fail: FAIL でも receipt を必ず書く。
+- assessment 構造不備で `emit-verdict.py` が exit2 のときは採点を停止し理由を提示する。FAIL でも receipt を書く (receipt が無いと、`/extract-blueprint` の Step3 は評価済みの FAIL と未評価を区別できない)。
 
 ### 4.2 観測 / ロギング
 - stdout に verdict サマリ (verdict/draft_hash/fail_reasons/finding_counts)。receipt は `${ESB_VERDICT_DIR:-.esb-verdict}/<draft_hash>.verdict.json`。
@@ -86,11 +86,11 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `assign-blueprint-fidelity-evaluator` 本体 (context:fork の独立評価器)。runtime loop は回さない (一発 read-only 採点)。
+- `assign-blueprint-fidelity-evaluator` 本体 (独立 context の評価器)。runtime loop は回さない (一発 read-only 採点)。
 
 ### 5.2 ゴール定義
 - 目的: C01 draft が事実と根拠つき推測を相互排他で区別し、追加ヒアリングなしで自社版スカフォールドへ着手できる粒度であることを独立に判定し draft_hash 束縛 verdict を発行する。
-- 背景: 生成者と同一 context の自己評価は fact/推測の混同・粒度不足・被覆漏れを見落とす。proposer≠approver で忠実でない draft を C01 の周回内で受理させない。
+- 背景: 生成者と同一 context の自己評価は fact/推測の混同・粒度不足・被覆漏れを見落とす。忠実でない draft の受入を防ぐため、proposer≠approver で評価し、`/extract-blueprint` の Step3 が verdict receipt を参照して受入可否を判定する。
 - 達成ゴール: 完了チェックリスト全項目を採点した assessment JSON が組み立てられ、共有ゲート再実行結果・非共有再計数・意味判定 findings が揃い、`emit-verdict.py` が draft_hash 束縛 verdict を ESB_VERDICT_DIR へ書き出した状態。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
@@ -111,12 +111,12 @@
 ## Layer 6: オーケストレーション層 (ゴールシーク制御)
 
 ### 6.1 上位 skill との接続
-- 呼び出し元: `assign-blueprint-fidelity-evaluator` SKILL の採点フロー局面 (C07 command が C01 draft→C02 評価→C01 の周回内受理 (PASS 時) の順で起動)。
+- 呼び出し元は `/extract-blueprint` の Step2。利用者が `diagnose` を選んだ場合に C02 を独立 context で起動する。
 - 前提 phase: C01 (run-extract-blueprint) の R3-document が draft と draft_hash を固定済み。
 
 ### 6.2 ハンドオフ / 並列性
 - 提供元: C01 draft (blueprint.json/章別 md/design-tokens.json/sink-status.json/request ledger) + C03-C06/C13 実プロンプト。
-- 受領先: `emit-verdict.py` → `ESB_VERDICT_DIR` の verdict receipt → C01 (品質ゲート/差し戻し判定) + (PASS 時) C14 run-blueprint-apply。
+- 受領先は `/extract-blueprint` の Step3。`emit-verdict.py` が `ESB_VERDICT_DIR` に発行した verdict receipt を参照して受入可否を判定する。Step3 で PASS と確定した draft は `run-blueprint-apply` (C14) の入力に使える。
 - 並列性: 同一 draft_hash への verdict 発行は 1 本 (排他)。
 
 ## Layer 7: UI / 提示層

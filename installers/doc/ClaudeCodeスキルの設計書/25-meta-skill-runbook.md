@@ -1,76 +1,28 @@
 # 25. メタSkill Runbook
 
-`run-build-skill` を使ってユーザー要求から動作する Skill を 1 本仕上げるまでの実行手順。MVP は `run-build-skill` と `assign-skill-design-evaluator` の 2 Skill で開始し、rubric（評価基準）は evaluator 配下の `references/rubric.json` として扱う。
+メタスキルを作業で使う場合の配布と承認の条件を記す。作成の手順と出力は [作成・改善・監査の入口](../../../plugins/harness-creator/skills/run-build-skill/SKILL.md) が持つ。
 
 ## creator-kit を使うE2E運用
 
-別プロジェクトでメタSkill基盤を使う場合は、個別Skillを手でコピーせず harness-creator-kit（旧 `creator-kit/`。今の置き場所は `installers/` と `plugins/` で、[32章](./32-creator-kit-implementation-ledger.md) 冒頭の注記のとおり）を配布単位にする。配布形態は git submodule、単純コピー、同一マシン内 symlink の3つで、詳細手順は `installers/harness-creator-kit/README.md` に委譲する。
+別プロジェクトでメタSkill基盤を使う場合は、個別Skillを手でコピーせず `plugins/<plugin>/` の plugin package を配布単位にし、`/plugin install <plugin>` で入れる（[36章](./36-plugin-package-harness-contract.md)）。以前の `installers/install.sh` による git submodule・単純コピー・symlink の配り方は、2026-12-11 に installer ごと削除した。
 
-### 配布レイヤーの時系列分離（manifest 二義性の解消）
+### 配布単位と manifest
 
-本 runbook で `manifest` が指す対象は時系列で2層あり、混同しないこと。詳細は [36-plugin-package-harness-contract.md](./36-plugin-package-harness-contract.md) §`package_mode` を正本とする。
+配布単位は `plugins/<plugin-name>/` の plugin package で、本 runbook で `manifest` と書くときは Claude Code 公式 plugin manifest `plugins/<plugin-name>/.claude-plugin/plugin.json` を指す。`name:` は kebab-case の Skill 名のみで、plugin 名は配置パスで表す（06章第17条）。詳細は [36-plugin-package-harness-contract.md](./36-plugin-package-harness-contract.md) §`package_mode` を正本とする。kit 内の Skill 収録目録だった `installers/manifest.json` は、2026-12-11 に installer とともに削除した。
 
-| フェーズ | 配布単位 | `manifest` が指す実体 | `name:` 表記 |
-|---|---|---|---|
-| 現行（creator-kit 配布 = `skill-only` 相当の移行期表現） | harness-creator-kit（旧 `creator-kit/`） | `installers/manifest.json`（kit 内の Skill 収録目録） | kebab-case の Skill 名（plugin 名は不在） |
-| Phase 2 以降（36章 `package_mode != skill-only`） | `plugins/<plugin-name>/` plugin package | `plugins/<plugin-name>/.claude-plugin/plugin.json`（Claude Code 公式 plugin manifest） | kebab-case の Skill 名のみ。plugin 名は配置パスで表現（06章第17条） |
+ユーザーは `/plugin install <plugin>` だけで必要な Skill / Agent / Hook / script / settings を利用できる状態を完了条件とする。どの component を同梱するか、どの検査を package completeness check とするかは [36-plugin-package-harness-contract.md](./36-plugin-package-harness-contract.md) を正本とする。`skill-only` は legacy / dev-only / migration exception 扱いであり（36章 §`skill-only`）、新規量産では選択しない。
 
-Phase 2 以降の標準運用では、配布単位は harness-creator-kit ではなく `plugins/<plugin-name>/` の plugin package になる。ユーザーは `/plugin install <plugin>` だけで必要な Skill / Agent / Hook / script / settings を利用できる状態を完了条件とする。どの component を同梱するか、どの検査を package completeness check とするかは [36-plugin-package-harness-contract.md](./36-plugin-package-harness-contract.md) を正本とする。`skill-only` は legacy / dev-only / migration exception 扱いであり（36章 §`skill-only`）、新規量産では選択しない。
+標準の入口は [作成・改善・監査の入口](../../../plugins/harness-creator/skills/run-build-skill/SKILL.md)。製品ごとのパッケージの配置と検査は [配布手順](../../../plugins/harness-creator/references/antigravity-packaging.md) を参照する。
 
-標準のE2E入口は `run-skill-create` である。`run-skill-create` は要望から完成までを、`run-skill-elicit` → `run-build-skill` (生成と、利用者が選んだときだけの初稿診断) → creator-kit登録判定 → create 固有の P0 lint (build と重複する lint は build の lint receipt を再利用) → Gate 2 → package 検査 → 完了レポートの順でゲート付きに連鎖させる。評価は build の初稿診断 1 回に一本化し、`assign-skill-design-evaluator` / `run-elegant-review` / governance は利用者が明示的に呼んだときだけ走らせる。新規作成と更新のどちらもこの入口から開始し、途中でユーザー判断が必要な箇所だけ gate template に従って確認する。
+既存プロジェクトを kit 化する移行 script (旧 `installers/migrate-from-project.sh`) は、旧 `creator-kit/` の配置（kit 直下の `skills/`・`scripts/`・`config/`）へ移す作りのまま今の `plugins/` の配置に合わなかったため削除した。今は `plugins/<plugin>/` を正本とし、`.claude/` などへの投影は `make native-surfaces` で作る。kit 由来 symlink だけを uninstall 対象とし、プロジェクト固有 Skill や業務設計書は移動しない。`xl-skills` 本体の symlink 配置は完了しており、`.claude/skills/` の大半は `plugins/*/skills/*` への symlink である（32章冒頭の注記）。C4 は 32 章の残課題が閉じるまで暫定PASSとして扱う。
 
-既存プロジェクトを kit 化する場合は、まず `bash installers/migrate-from-project.sh --dry-run` で移動対象を確認し、問題なければ本実行する。ただしこの script は旧 `creator-kit/` の配置（kit 直下の `skills/`・`scripts/`・`config/`）へ移す作りのままで、今の `plugins/` の配置には移さない。`--dry-run` でも `installers/` の下に空の dir を作る。kit 由来 symlink だけを uninstall 対象とし、プロジェクト固有 Skill や業務設計書は移動しない。`xl-skills` 本体の symlink 配置は完了しており、`.claude/skills/` の大半は `plugins/*/skills/*` への symlink である（32章冒頭の注記）。ただし `migrate-from-project.sh` の正式実行ログは未取得であり、C4は暫定PASSとして扱う (32章参照)。
+## 起動と完了条件
 
-## 自動フロー (全体図)
-
-phase の正本は `plugins/harness-creator/skills/run-skill-create/workflow-manifest.json`。利用者に確認するのは `gate_order` の 3 か所 (Gate 1 → Gate 2.5 → Gate 2) と、build が現物を見せた後の診断深度の選択だけ。
-
-```text
-[User] "○○する Skill を作って"
-   │
-   ▼
-[elicit] 要求ヒアリング → eval-log/skill-brief.json
-   │     Gate 1: brief を見せて承認 (要件の確認はここで 1 回だけ)
-   ▼
-[build] run-build-skill がスキルを生成
-   │     Step 4 lint (lint-matrix の build-preflight) → 現物を提示
-   │     Step 12.5 診断深度の選択 (accept-as-is / light / standard / detailed)
-   │       └ accept-as-is 以外を選んだときだけ、初稿診断 1 回と選んだ finding だけの改善
-   ▼
-[manifest-register] Gate 2.5: plugin / marketplace 登録判定 (承認後だけ apply)
-   │     3.5 bundle 登録 / 3.55-3.56 Codex 同期 (plugin.json がある場合)
-   │     3.6 local marketplace 再生成 / 3.7 fingerprint 記録・version 採番
-   ▼
-[p0-lint] create 固有の P0 lint
-   │     build の lint receipt が PASS で SKILL.md の sha256 も一致すれば、重なる lint は再実行しない
-   │     Gate 2: diff と build-trace を見せて承認
-   ▼
-[pkg-check] plugin-composition か新規 plugin のときだけ PKG completeness check
-   │
-   ▼
-[report] 完了レポート
-         C1-C4 は build の診断 receipt を転記する (評価し直さない。未診断ならそう書く)
-         build_stage と deferred_to_release (draft で後回しにした release 検証) も書く
-```
-
-## ステップ別: 参照ドキュメント・テンプレ
-
-| phase | 参照する設計書 | 使うテンプレ/asset |
-|---|---|---|
-| elicit | 06-classification-and-naming | `run-skill-elicit` / `schemas/skill-brief.schema.json` |
-| build: frontmatter | 03-yaml-frontmatter-reference | `run-build-skill/templates/<kind>.md` |
-| build: 本文 | 07 / 08 / 11 | `examples/*.md` |
-| build: scripts | 22-cross-platform-runtime | `scripts/render-frontmatter.py`（ps1 版は計画） |
-| build: lint | 13-checklists | `references/lint-matrix.json` |
-| build: 診断 (選んだときだけ) | 09-evaluation-orchestration | `elegant-initial-draft-evaluator` |
-| manifest-register | 23 / 28 / 32 / 36 | `scripts/build-manifest-registration-plan.py` |
-| p0-lint | 13 | `workflow-manifest.json` の `phases[id=p0-lint]` |
-| pkg-check | 36-plugin-package-harness-contract | `run-plugin-package-check` |
-| 失敗時 | 19-troubleshooting | 失敗した lint の出力 |
+[作成・改善・監査の入口](../../../plugins/harness-creator/skills/run-build-skill/SKILL.md) の製品別の例を使う。作成は [作成仕様](../../../plugins/harness-creator/skills/run-build-skill/schemas/capability-spec.schema.json) を入力にして、現物と完了条件を照合する。既存の登録や公開先の変更は承認を得てから行う。
 
 ## creator-kit登録ゲート
 
-`run-skill-create` は自然言語の依頼から、追加物が横展開対象かを判定する。判定基準:
+`run-build-skill の作成` は自然言語の依頼から、追加物が横展開対象かを判定する。判定基準:
 
 | 追加物 | creator-kit登録 |
 |---|---|
@@ -80,22 +32,21 @@ phase の正本は `plugins/harness-creator/skills/run-skill-create/workflow-man
 | 特定プロジェクトだけの業務Skill | 登録しない |
 | 業務Skillから抽出した共通ルール | `ref-*` / `assign-*` / `scripts/lint-*` として登録候補 |
 
-登録候補がある場合:
+登録候補がある場合、`.claude-plugin/plugin.json` の plugin はルートの `marketplace.json` / `bundles.json` へ次で登録する（append-only・冪等で、人間は PR diff で承認する）。
 
 ```bash
-python3 scripts/build-manifest-registration-plan.py
-```
-
-この出力をユーザーに提示し、承認後のみ次を実行する。
-
-```bash
-python3 scripts/build-manifest-registration-plan.py --apply
+python3 scripts/validate-plugin-completeness.py --fix
 python3 scripts/lint-manifest-contents.py
 ```
 
-承認なしに `manifest.json` を更新しない。登録しない場合も、完了レポートに `creator_kit_registration: skipped` と理由を残す。
+legacy `manifest.json` を持つ plugin だけは、登録案をユーザーに提示し、承認後のみ `--apply` する。
 
-ここで `manifest.json` が指すのは `installers/manifest.json`（kit 収録目録）であり、Claude Code 公式 plugin manifest（`plugins/<plugin-name>/.claude-plugin/plugin.json`）とは別物である。Phase 2 以降の plugin package mode では、本ゲートは PKG completeness check（36章フロー[5]、PKG-001〜010）に置き換わる。本 runbook で「manifest」と書かれた箇所は、文脈が creator-kit 配布なら前者、plugin package 配布なら後者を指す。
+```bash
+python3 scripts/build-manifest-registration-plan.py --plugin plugins/<plugin>
+python3 scripts/build-manifest-registration-plan.py --plugin plugins/<plugin> --apply
+```
+
+承認なしに legacy `manifest.json` を更新しない。登録しない場合も、完了レポートに `creator_kit_registration: skipped` と理由を残す。登録のあとの package 検査は PKG completeness check（36章フロー[5]、PKG-001〜010）が受け持つ。
 
 ## 失敗時の扱い
 
@@ -104,7 +55,7 @@ python3 scripts/lint-manifest-contents.py
 | 条件 | 動作 |
 |---|---|
 | lint・Gate が fail | build へ自動で戻さない。失敗した lint と根本原因を見せて止まり、利用者が修正と再実行を選んだときだけ build から 1 回やり直す |
-| 初稿診断で finding が出た | 利用者が選んだ finding だけを、指定した round 数の中で改善する (`elegant-improvement-executor`) |
+| 初稿診断で finding が出た | 利用者が選んだ finding だけを、指定した round 数の中で改善する（同じ入口の `improve`） |
 | evaluator 自体が落ちた | 中断し、stderr を `eval-log/` に残す |
 
 `references/rubric.json` の `threshold: 80` は、`build_stage=release` の出荷評価 (score>=80 かつ high=0) で使う。draft の build では出荷評価を走らせず、`deferred_to_release` に記録する。
@@ -160,7 +111,7 @@ python .claude\skills\run-build-skill\scripts\render-frontmatter.py `
 evaluator は既定の流れでは起動しない。`build_stage=release` の出荷評価か、利用者が明示したときだけ次を呼ぶ。
 
 ```bash
-/skill assign-skill-design-evaluator .claude/skills/run-foo
+/harness-creator:capability-build audit .claude/skills/run-foo
 ```
 
 evaluator 出力 JSON は `eval-log/` に保存する。
@@ -214,14 +165,10 @@ Opus モデル + 全30章 + SubAgent 生成を同一コンテキストで実行�
 
 この値は run-build-skill が各 Step で参照章数を制御する際の上限として使う。`build-subagent.py` のデフォルトモデルは opus（PF-F3-001）。
 
-### 段階ロード指針
+### 資料の読み方
 
-| Step | 読む章 |
+| 作業 | 最初に読む資料 |
 |---|---|
-| Step 1 要求ヒアリング | 06章のみ |
-| Step 2 テンプレ展開 | 11章のみ |
-| Step 3 補助ファイル | 07/08章（どちらか一方） |
-| Step 4 Lint | 13章のみ |
-| Step 5 creator-kit登録判定 | 23章または32章のみ |
-| Step 12.6 診断 (選んだときだけ) | 09章のみ |
-| Step 7 SubAgent生成 | references/build-steps.md のみ |
+| 監査 | [部位とシグナル](../../../plugins/harness-creator/references/harness-calibration-canon.md#x1-監査で見る部位) |
+| 改善 | [前後の測定条件](../../../plugins/harness-creator/references/harness-calibration-canon.md#測定) |
+| 作成 | [共通仕様](../../../plugins/harness-creator/skills/run-build-skill/schemas/capability-spec.schema.json) |

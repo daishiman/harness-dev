@@ -30,7 +30,7 @@
           {
             "type": "command",
             "command": "python3 ${HB_ROOT:-$CLAUDE_PLUGIN_ROOT}/hooks/guard-handout-external-ref.py --scope handout-output-html",
-            "timeout": 10000
+            "timeout": 10
           }
         ]
       }

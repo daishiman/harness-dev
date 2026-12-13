@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -16,18 +17,17 @@ SPEC.loader.exec_module(mod)
 OVERRIDE_NAME = mod.OVERRIDE_FILE
 
 
-def test_skill_create_packages_for_antigravity_only_after_quality_gates():
-    manifest = SCRIPT.parents[1] / "skills/run-skill-create/workflow-manifest.json"
-    phases = {phase["id"]: phase for phase in json.loads(manifest.read_text())["phases"]}
-    path = (
-        "plugin-release-record", "p0-lint", "pkg-check",
-        "antigravity-platform-package", "report",
-    )
-    for previous, following in zip(path, path[1:]):
-        assert phases[previous]["transition"]["on_pass"] == following
-        assert phases[previous]["transition"]["on_fail"] == "abort"
-        assert phases[following]["dependsOn"] == [previous]
-    assert "--antigravity" in phases["antigravity-platform-package"]["condition"]
+
+def test_create_includes_antigravity_projection_after_the_scope_is_approved():
+    root = SCRIPT.parents[1]
+    skill = (root / "skills/run-build-skill/SKILL.md").read_text(encoding="utf-8")
+    create = skill.split("## 生成", 1)[1].split("## 実行後の聞き取り", 1)[0]
+    projection = next(line for line in create.splitlines() if "/scripts/sync-plugin-platforms.py" in line)
+    assert "--antigravity" in projection
+    assert projection.index("--check") < projection.index("--apply") < projection.rindex("--check")
+    assert "書込範囲" in projection
+    packaging = (root / "references/antigravity-packaging.md").read_text(encoding="utf-8")
+    assert "Antigravity の定義不足" in packaging or "blocked" in packaging
 
 
 def make_plugin(repo: Path, name: str, *, existing_codex: bool) -> Path:
@@ -211,7 +211,7 @@ def test_antigravity_uses_shared_assets_and_native_definitions_in_one_projection
     assert (package / "references/workflows/meeting.md").read_text() == "作成後に点検する。\n"
 
 
-@pytest.mark.parametrize("missing", ["skills/check-record/SKILL.md", "agents/record-reviewer.md", "hooks.json"])
+@pytest.mark.parametrize("missing", ["hooks.json"])
 def test_missing_native_component_stops_all_three_outputs(tmp_path, missing):
     repo = tmp_path / "repo"
     plugin = make_harness(repo)
@@ -223,6 +223,25 @@ def test_missing_native_component_stops_all_three_outputs(tmp_path, missing):
     assert not (plugin / ".codex-plugin/plugin.json").exists()
     assert not (repo / ".agents").exists()
     assert not list((repo / ".build/antigravity").iterdir())
+
+
+@pytest.mark.parametrize("missing", ["skills/check-record/SKILL.md", "agents/record-reviewer.md"])
+def test_missing_native_agent_or_skill_is_projected_from_claude_definition(tmp_path, monkeypatch, missing):
+    """agent と command は Claude の定義から写せるので、手書きの Antigravity 定義が無くても止めない。"""
+    repo = tmp_path / "repo"
+    plugin = make_harness(repo)
+    (plugin / "agents/record-reviewer.md").write_text(
+        "---\nname: record-reviewer\ndescription: 議事録を読む。\ntools: Read, Grep\n---\n議事録を読む。\n",
+        encoding="utf-8",
+    )
+    native = plugin / ".antigravity-plugin" / missing
+    native.unlink()
+    if native.parent.name == "check-record":
+        native.parent.rmdir()  # 空のディレクトリが残ると、写す先が埋まっているとして止まる
+    monkeypatch.setattr(mod.shutil, "which", lambda name: None)
+    report, code = mod.run(repo=repo, plugin=plugin, intent=None, mode="apply", marketplace_name=None, antigravity=True)
+    assert code == 0
+    assert (Path(report["antigravity"]["path"]) / missing).is_file()
 
 
 def test_native_publish_failure_rolls_back_other_products(tmp_path, monkeypatch):
@@ -353,6 +372,25 @@ def test_native_validation_follows_documented_findings(tmp_path, payload, passes
     with pytest.raises(mod.PlatformSyncError, match="Antigravity の"):
         mod.run(**args, mode="apply")
     assert not (plugin / ".codex-plugin/plugin.json").exists()
+
+
+@pytest.mark.parametrize("isolated", [False, True])
+def test_validate_antigravity_uses_explicit_environment_or_inherits_it(tmp_path, monkeypatch, isolated):
+    original_home = tmp_path / "original"
+    isolated_home = tmp_path / "isolated"
+    monkeypatch.setenv("HOME", str(original_home))
+    agy = tmp_path / "agy"
+    agy.write_text(
+        f"#!{sys.executable}\nimport os\n"
+        f"assert os.environ['HOME'] == {str(isolated_home if isolated else original_home)!r}\n"
+        "print('{\"findings\": []}')\n",
+        encoding="utf-8",
+    )
+    agy.chmod(0o755)
+    env = {"HOME": str(isolated_home)} if isolated else None
+
+    assert mod._validate_antigravity(tmp_path, agy, env=env) == {"status": "pass", "findings": {}}
+    assert Path.home() == original_home
 
 
 def test_plugin_must_be_inside_repo_plugins_directory(tmp_path):
@@ -842,14 +880,21 @@ def test_codex_distribution_false_is_not_added_to_marketplace(tmp_path):
         )
 
 
-def test_plugin_tree_cannot_contain_symlink_escaping_distribution_root(tmp_path):
+@pytest.mark.parametrize("points_inside", [True, False])
+def test_plugin_tree_cannot_contain_any_symlink(tmp_path, points_inside):
+    # Grok の install は symlink を落とし、Antigravity の変換は拒む。plugin の中を指す
+    # symlink も、どの製品でも同じ部品が届くとは限らないので外を指すものと同じく止める。
     repo = tmp_path / "repo"
     plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    (plugin / "skills" / "escape").symlink_to(outside, target_is_directory=True)
+    if points_inside:
+        target = plugin / "hooks" / "hooks.json"
+        (plugin / "skills" / "linked.json").symlink_to(target)
+    else:
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        (plugin / "skills" / "escape").symlink_to(outside, target_is_directory=True)
 
-    with pytest.raises(mod.PlatformSyncError, match="symlink escapes plugin root"):
+    with pytest.raises(mod.PlatformSyncError, match="plugin に symlink を置けません"):
         mod.run(
             repo=repo,
             plugin=plugin,
@@ -857,6 +902,65 @@ def test_plugin_tree_cannot_contain_symlink_escaping_distribution_root(tmp_path)
             mode="apply",
             marketplace_name="fixture-marketplace",
         )
+    assert not (plugin / ".codex-plugin").exists()
+
+
+def test_gitignored_symlink_is_not_part_of_the_distribution(tmp_path):
+    # 配布物の範囲は build-plugin-release.py の fingerprint と同じ git ls-files の和で決める。
+    # npm install や playwright が作る gitignore 済みの symlink は配られないので止めない。
+    # 同じ symlink でも ignore を外せば配布物に入るので、止まることも併せて確かめる。
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    link = plugin / "vendor" / "cache" / "tool"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(plugin / "hooks" / "hooks.json")
+    (plugin / ".gitignore").write_text("vendor/cache/\n", encoding="utf-8")
+
+    mod._assert_plugin_has_no_symlinks(plugin)
+
+    (plugin / ".gitignore").write_text("", encoding="utf-8")
+    with pytest.raises(mod.PlatformSyncError, match="vendor/cache/tool"):
+        mod._assert_plugin_has_no_symlinks(plugin)
+
+
+@pytest.mark.parametrize("key", ["hooks", "mcpServers", "permissionMode"])
+def test_plugin_agent_frontmatter_rejects_keys_no_product_honors(tmp_path, key):
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    (plugin / "agents").mkdir()
+    (plugin / "agents" / "reviewer.md").write_text(
+        f"---\nname: reviewer\ndescription: Review.\n{key}: x\n---\nBody mentions {key}: in prose.\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(mod.PlatformSyncError, match=f"agents/reviewer.md: .*{key}"):
+        mod.run(
+            repo=repo,
+            plugin=plugin,
+            intent="create",
+            mode="check",
+            marketplace_name="fixture-marketplace",
+        )
+
+
+def test_plugin_agent_body_may_name_the_keys_outside_frontmatter(tmp_path):
+    repo = tmp_path / "repo"
+    plugin = make_plugin(repo, "sample-plugin", existing_codex=False)
+    (plugin / "agents").mkdir()
+    (plugin / "agents" / "reviewer.md").write_text(
+        "---\nname: reviewer\ndescription: Review.\n---\nhooks: are configured by the plugin.\n",
+        encoding="utf-8",
+    )
+
+    report, code = mod.run(
+        repo=repo,
+        plugin=plugin,
+        intent="create",
+        mode="apply",
+        marketplace_name="fixture-marketplace",
+    )
+    assert code == 0 and report["status"] == "synced"
 
 
 def test_apply_rolls_back_earlier_outputs_when_later_write_fails(tmp_path, monkeypatch):
@@ -903,6 +1007,55 @@ def test_all_inventory_contains_every_claude_plugin(tmp_path):
         )
 
     assert mod.discover_codex_plugins(repo) == [excluded.resolve(), included.resolve()]
+
+
+def test_all_antigravity_builds_and_checks_every_package(tmp_path, monkeypatch, capsys):
+    repo = tmp_path / "repo"
+    for name in ("first-plugin", "second-plugin"):
+        plugin = make_plugin(repo, name, existing_codex=False)
+        _write(plugin, "skills/run-example/SKILL.md", "---\nname: run-example\ndescription: Example.\n---\n使い方。\n")
+    monkeypatch.setattr(mod.shutil, "which", lambda name: None)
+    argv = ["--repo-root", str(repo), "--all", "--antigravity"]
+
+    assert mod.main([*argv, "--check"]) == 1
+    assert json.loads(capsys.readouterr().out)["status"] == "drift"
+    assert not (repo / ".build").exists()
+
+    assert mod.main([*argv, "--apply"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "synced"
+    assert [row["plugin"] for row in report["plugins"]] == ["first-plugin", "second-plugin"]
+    for row in report["plugins"]:
+        native = row["antigravity"]
+        assert native["status"] == "synced"
+        assert native["native_validation"]["status"] == "not-run"
+        package = Path(native["path"])
+        assert package == repo / ".build/antigravity" / row["plugin"] / native["sha256"]
+        assert (package / ".antigravity-plugin/plugin.json").is_file()
+
+    assert mod.main([*argv, "--check"]) == 0
+    checked = json.loads(capsys.readouterr().out)
+    assert checked["paths"] == []
+    for previous, current in zip(report["plugins"], checked["plugins"]):
+        assert current["status"] == current["antigravity"]["status"] == "noop"
+        assert current["antigravity"]["sha256"] == previous["antigravity"]["sha256"]
+
+
+@pytest.mark.parametrize("mode", ["--check", "--apply"])
+def test_all_antigravity_fails_if_one_package_cannot_be_built(tmp_path, monkeypatch, capsys, mode):
+    repo = tmp_path / "repo"
+    first = make_plugin(repo, "first-plugin", existing_codex=False)
+    make_plugin(repo, "second-plugin", existing_codex=False)  # 本文が空で Antigravity の生成時に失敗する。
+    _write(first, "skills/run-example/SKILL.md", "---\nname: run-example\ndescription: Example.\n---\n使い方。\n")
+    monkeypatch.setattr(mod.shutil, "which", lambda name: None)
+
+    assert mod.main(["--repo-root", str(repo), "--all", "--antigravity", mode]) == 3
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "invalid"
+    assert "second-plugin" in report["error"] and "本文" in report["error"]
+    assert not (first / ".codex-plugin").exists()
+    assert not (repo / ".agents").exists()
+    assert list((repo / ".build/antigravity").glob("*")) == []
 
 
 def test_all_fails_closed_when_any_plugin_explicitly_disables_codex(tmp_path):
@@ -1021,14 +1174,14 @@ def test_repository_fleet_is_complete_self_contained_and_excludes_retired_plugin
     assert discovered_names == codex_names == marketplace_names
     assert retired.isdisjoint(discovered_names)
     for plugin in discovered:
-        mod._assert_plugin_symlinks_confined(plugin)
+        mod._assert_plugin_has_no_symlinks(plugin)
+        mod._assert_plugin_agents_portable(plugin)
 
 
 HOOKED_PLUGINS = {
     "contract-generator",
     "dev-graph",
     "extract-system-blueprint",
-    "guide-doc-generator",
     "harness-creator",
     "plugin-dev-planner",
     "skill-governance-adapters",

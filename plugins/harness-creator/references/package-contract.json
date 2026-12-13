@@ -5,8 +5,6 @@
   "entry_points": {
     "skills": [
       "assign-plugin-package-evaluator",
-      "assign-skill-design-evaluator",
-      "delegate-codex-skill-review",
       "ref-claude-code-skill-spec",
       "ref-cross-platform-runtime",
       "ref-domain-rubric-template",
@@ -22,36 +20,22 @@
       "run-build-skill",
       "run-codex-plugin-install",
       "run-codex-plugin-package",
-      "run-elegant-review",
-      "run-goal-elicit",
-      "run-goal-seek",
       "run-migrate-audit",
       "run-plugin-package-check",
-      "run-skill-create",
-      "run-skill-elicit",
       "run-skill-feedback",
-      "run-skill-iter-improve",
-      "run-skill-live-trial",
       "run-skill-rename",
       "run-skill-rubric-governance",
       "wrap-git-commit-safe"
     ],
     "agents": [
-      "elegant-improvement-executor",
       "elegant-initial-draft-evaluator",
-      "elegant-logical-structural-analyst",
-      "elegant-meta-divergent-analyst",
-      "elegant-reset-observer",
-      "elegant-system-strategic-analyst",
       "run-build-skill-subagent"
     ],
     "commands": [
       "capability-build",
-      "capability-review",
       "install-bundle",
       "marketplace-register",
-      "plugin-compose",
-      "skill-improve"
+      "plugin-compose"
     ],
     "hooks": [
       "aggregate-evals.py",
@@ -83,26 +67,19 @@
   "mcp_distribution": {
     "route": "included",
     "guide": {
-      "summary": "Claude Code の skill とプラグインを、品質の検査を通しながら作り、直し、出荷前に検査する。",
+      "summary": "同じ入口からハーネスの指示と実装を監査し、測定に基づく改善や新規作成を行う。",
       "examples": [
         {
-          "prompt": "harness-creator の run-skill-create で、会議メモから議事録を作る skill を新しく作って。",
-          "skill": "run-skill-create"
+          "prompt": "run-build-skill でこのリポジトリのハーネスを監査して。",
+          "skill": "run-build-skill"
         },
         {
-          "prompt": "作りたい skill の要望を、run-skill-elicit で聞き取りながら brief.json にまとめて。",
-          "skill": "run-skill-elicit"
+          "prompt": "run-build-skill で監査の変更を一件だけ試し、前後の測定を比べて。",
+          "skill": "run-build-skill"
         },
         {
-          "prompt": "plugins/ の中の自分のプラグインを run-plugin-package-check で出荷前に検査して、落ちた項目と直し方を教えて。",
-          "skill": "run-plugin-package-check"
-        },
-        {
-          "prompt": "既存の skill を run-skill-iter-improve で実際に動かしながら改善して。",
-          "skill": "run-skill-iter-improve"
-        },
-        {
-          "prompt": "harness-creator でできることを一覧にして、いまの作業に合うものを教えて。"
+          "prompt": "run-build-skill で会議メモから議事録を作るスキルを作って。",
+          "skill": "run-build-skill"
         }
       ]
     },
@@ -115,35 +92,35 @@
   ],
   "repo_refs": [
     {
-      "ref": "doc/ClaudeCodeスキルの設計書/",
+      "ref": "installers/doc/ClaudeCodeスキルの設計書/",
       "match": "prefix",
       "reason": "skill の出典 (source) と本文の章の引用。設計書は repo の clone の中にだけあり、plugin には入れない。"
     },
     {
       "ref": "doc/21",
       "match": "exact",
-      "target": "doc/ClaudeCodeスキルの設計書/21-source-traceability.md",
+      "target": "installers/doc/ClaudeCodeスキルの設計書/21-source-traceability.md",
       "reason": "frontmatter の source-tier の注記 (backfill-source-tier.py が書く) が 21 章を章番号で呼ぶ。"
     },
     {
       "ref": "doc/20",
       "match": "exact",
-      "target": "doc/ClaudeCodeスキルの設計書/20-migration-path.md",
+      "target": "installers/doc/ClaudeCodeスキルの設計書/20-migration-path.md",
       "reason": "run-migrate-audit の本文が 20 章の 8 区分を章番号で呼ぶ。"
     },
     {
       "ref": "doc/20の8区分",
       "match": "exact",
-      "target": "doc/ClaudeCodeスキルの設計書/20-migration-path.md",
+      "target": "installers/doc/ClaudeCodeスキルの設計書/20-migration-path.md",
       "reason": "run-migrate-audit の frontmatter の完了条件が 20 章を章番号で呼ぶ (path の抽出が後ろの語まで続けて読む)。"
     },
     {
-      "ref": "doc/notion-schema/",
+      "ref": "installers/doc/notion-schema/",
       "match": "prefix",
       "reason": "run-skill-feedback と run-build-skill が Notion の改善要望 schema を名指しする。repo の clone の中にだけある。"
     },
     {
-      "ref": "doc/harness-coverage-spec.md",
+      "ref": "installers/doc/harness-coverage-spec.md",
       "match": "exact",
       "reason": "run-build-skill が coverage の仕様を名指しする。repo の clone の中にだけある。"
     },
@@ -174,20 +151,7 @@
     }
   ],
   "requirements": {
-    "external_clis": [
-      {
-        "name": "tmux",
-        "reason": "runtime=claudeの場合だけ必要なlive-trial輸送層。tmux不在はClaude試行をBLOCKEDにする。runtime=codexでは要求しない",
-        "required_for": [
-          "run-skill-live-trial"
-        ]
-      },
-      {
-        "name": "codex",
-        "reason": "利用者がruntime=codexを明示選択した場合だけ必要なnative実走CLI。Claude既定フローの必須依存にはしない。絶対実行pathと実CLI版を検査する",
-        "required_for": ["run-skill-live-trial"]
-      }
-    ]
+    "external_clis": []
   },
   "pkg_checks": {},
   "runtime_dependencies": [],
@@ -195,64 +159,38 @@
     "commands": {
       "capability-build": {
         "relation": "orchestrated-by",
-        "purpose": "Expose Claude command capability-build through the owning Codex skill route.",
+        "purpose": "capability-build に対応する Codex の経路。",
         "arguments": {
           "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
+          "notes": "利用者の依頼を維持し、製品固有の呼出し方を合わせる。"
         },
         "effect": {
           "policy": "orchestrated",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
+          "notes": "登録された入口から同じ結果を得る。"
         },
         "discovery": {
           "kind": "skill",
           "entry_points": [
-            "run-build-skill",
-            "run-skill-create"
+            "run-build-skill"
           ]
         },
         "owner_route": {
           "plugin": "harness-creator",
           "entry_points": [
-            "run-build-skill",
-            "run-skill-create"
-          ]
-        }
-      },
-      "capability-review": {
-        "relation": "semantic-equivalent",
-        "purpose": "Expose Claude command capability-review through the owning Codex skill route.",
-        "arguments": {
-          "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
-        },
-        "effect": {
-          "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
-        },
-        "discovery": {
-          "kind": "skill",
-          "entry_points": [
-            "run-elegant-review"
-          ]
-        },
-        "owner_route": {
-          "plugin": "harness-creator",
-          "entry_points": [
-            "run-elegant-review"
+            "run-build-skill"
           ]
         }
       },
       "install-bundle": {
         "relation": "semantic-equivalent",
-        "purpose": "Expose Claude command install-bundle through the owning Codex skill route.",
+        "purpose": "install-bundle に対応する Codex の経路。",
         "arguments": {
           "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
+          "notes": "利用者の依頼を維持し、製品固有の呼出し方を合わせる。"
         },
         "effect": {
           "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
+          "notes": "登録された入口から同じ結果を得る。"
         },
         "discovery": {
           "kind": "skill",
@@ -269,14 +207,14 @@
       },
       "marketplace-register": {
         "relation": "semantic-equivalent",
-        "purpose": "Expose Claude command marketplace-register through the owning Codex skill route.",
+        "purpose": "marketplace-register に対応する Codex の経路。",
         "arguments": {
           "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
+          "notes": "利用者の依頼を維持し、製品固有の呼出し方を合わせる。"
         },
         "effect": {
           "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
+          "notes": "登録された入口から同じ結果を得る。"
         },
         "discovery": {
           "kind": "skill",
@@ -293,14 +231,14 @@
       },
       "plugin-compose": {
         "relation": "semantic-equivalent",
-        "purpose": "Expose Claude command plugin-compose through the owning Codex skill route.",
+        "purpose": "plugin-compose に対応する Codex の経路。",
         "arguments": {
           "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
+          "notes": "利用者の依頼を維持し、製品固有の呼出し方を合わせる。"
         },
         "effect": {
           "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
+          "notes": "登録された入口から同じ結果を得る。"
         },
         "discovery": {
           "kind": "skill",
@@ -312,71 +250,21 @@
           "plugin": "harness-creator",
           "entry_points": [
             "run-plugin-package-check"
-          ]
-        }
-      },
-      "skill-improve": {
-        "relation": "semantic-equivalent",
-        "purpose": "Expose Claude command skill-improve through the owning Codex skill route.",
-        "arguments": {
-          "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
-        },
-        "effect": {
-          "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
-        },
-        "discovery": {
-          "kind": "skill",
-          "entry_points": [
-            "run-skill-iter-improve"
-          ]
-        },
-        "owner_route": {
-          "plugin": "harness-creator",
-          "entry_points": [
-            "run-skill-iter-improve"
           ]
         }
       }
     },
     "agents": {
-      "elegant-improvement-executor": {
-        "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent elegant-improvement-executor through the owning Codex skill route.",
-        "arguments": {
-          "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
-        },
-        "effect": {
-          "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
-        },
-        "discovery": {
-          "kind": "skill",
-          "entry_points": [
-            "run-build-skill",
-            "run-elegant-review"
-          ]
-        },
-        "owner_route": {
-          "plugin": "harness-creator",
-          "entry_points": [
-            "run-build-skill",
-            "run-elegant-review"
-          ]
-        }
-      },
       "elegant-initial-draft-evaluator": {
         "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent elegant-initial-draft-evaluator through the owning Codex skill route.",
+        "purpose": "elegant-initial-draft-evaluator に対応する Codex の経路。",
         "arguments": {
           "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
+          "notes": "利用者の依頼を維持し、製品固有の呼出し方を合わせる。"
         },
         "effect": {
           "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
+          "notes": "登録された入口から同じ結果を得る。"
         },
         "discovery": {
           "kind": "skill",
@@ -388,115 +276,19 @@
           "plugin": "harness-creator",
           "entry_points": [
             "run-build-skill"
-          ]
-        }
-      },
-      "elegant-logical-structural-analyst": {
-        "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent elegant-logical-structural-analyst through the owning Codex skill route.",
-        "arguments": {
-          "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
-        },
-        "effect": {
-          "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
-        },
-        "discovery": {
-          "kind": "skill",
-          "entry_points": [
-            "run-elegant-review"
-          ]
-        },
-        "owner_route": {
-          "plugin": "harness-creator",
-          "entry_points": [
-            "run-elegant-review"
-          ]
-        }
-      },
-      "elegant-meta-divergent-analyst": {
-        "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent elegant-meta-divergent-analyst through the owning Codex skill route.",
-        "arguments": {
-          "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
-        },
-        "effect": {
-          "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
-        },
-        "discovery": {
-          "kind": "skill",
-          "entry_points": [
-            "run-elegant-review"
-          ]
-        },
-        "owner_route": {
-          "plugin": "harness-creator",
-          "entry_points": [
-            "run-elegant-review"
-          ]
-        }
-      },
-      "elegant-reset-observer": {
-        "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent elegant-reset-observer through the owning Codex skill route.",
-        "arguments": {
-          "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
-        },
-        "effect": {
-          "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
-        },
-        "discovery": {
-          "kind": "skill",
-          "entry_points": [
-            "run-elegant-review"
-          ]
-        },
-        "owner_route": {
-          "plugin": "harness-creator",
-          "entry_points": [
-            "run-elegant-review"
-          ]
-        }
-      },
-      "elegant-system-strategic-analyst": {
-        "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent elegant-system-strategic-analyst through the owning Codex skill route.",
-        "arguments": {
-          "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
-        },
-        "effect": {
-          "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
-        },
-        "discovery": {
-          "kind": "skill",
-          "entry_points": [
-            "run-elegant-review"
-          ]
-        },
-        "owner_route": {
-          "plugin": "harness-creator",
-          "entry_points": [
-            "run-elegant-review"
           ]
         }
       },
       "run-build-skill-subagent": {
         "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent run-build-skill-subagent through the owning Codex skill route.",
+        "purpose": "run-build-skill-subagent に対応する Codex の経路。",
         "arguments": {
           "policy": "preserve",
-          "notes": "Preserve the user request and translate only host-specific invocation syntax."
+          "notes": "利用者の依頼を維持し、製品固有の呼出し方を合わせる。"
         },
         "effect": {
           "policy": "equivalent",
-          "notes": "Reach the same user-visible capability through the declared Codex entry point set."
+          "notes": "登録された入口から同じ結果を得る。"
         },
         "discovery": {
           "kind": "skill",

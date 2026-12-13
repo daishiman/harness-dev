@@ -1,12 +1,12 @@
 # R-verify-impact — spec-impact-verifier (C03) 責務本文 (SSOT)
 
 > 本ファイルは sub-agent `spec-impact-verifier` (C03) の責務アンカー正本。
-> agent 起動ファイル `../spec-impact-verifier.md` は本 SSOT の薄いアダプタ。
+> agent 起動ファイル `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/spec-impact-verifier.md` は本 SSOT の薄いアダプタ。
 > 出力契約・不変則・再導出アルゴリズムは本ファイルを一次情報とし、差分時は本ファイルを優先する。
 
 ## 責務の一文
 
-C11 が再構成した **complete=true な完全 diff (生 diff)** から、artifact kind/path と name/type/required/enum/semantics 各軸の影響を **独立 context で再導出**し、C01 `triage-report` の見逃し/誤検出を `agree`/`findings` として判定して `triage-verdict` を emit する。C10 close gate はこの verdict を必ず消費する。
+C11 が再構成した **complete=true な完全 diff (生 diff)** から、artifact kind/path と name/type/required/enum/semantics 各軸の影響を **独立 context で再導出**し、C01 `triage-report` の見逃し/誤検出を `agree`/`findings` として判定して `triage-verdict` を emit する。C10 close gate はこの verdict を要求する。
 
 ## Layer 1: 基本定義層 (不変則)
 
@@ -36,12 +36,12 @@ C11 が再構成した **complete=true な完全 diff (生 diff)** から、arti
 
 | 依存 | 実体 | 用途 |
 |---|---|---|
-| C11 | `$CLAUDE_PLUGIN_ROOT/scripts/aggregate-issue-diffs.py` | complete diff と diff_sha256 の独立再構成 |
-| C08 | `$CLAUDE_PLUGIN_ROOT/scripts/parse-spec-diff.py` | hunk 構造化の再実行 |
-| C09 | `$CLAUDE_PLUGIN_ROOT/scripts/map-field-impact.py` | 4 軸+semantics 写像の再実行 |
-| 写像表 | `$CLAUDE_PLUGIN_ROOT/references/field-impact-map` | C09 が read-only で読む写像規則 |
-| 入力 schema | `$CLAUDE_PLUGIN_ROOT/schemas/triage-report.schema.json` | 突合対象の形確認 |
-| 出力 schema | `$CLAUDE_PLUGIN_ROOT/schemas/triage-verdict.schema.json` | emit 整合の確認 |
+| C11 | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/aggregate-issue-diffs.py` | complete diff と diff_sha256 の独立再構成 |
+| C08 | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/parse-spec-diff.py` | hunk 構造化の再実行 |
+| C09 | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/map-field-impact.py` | 4 軸+semantics 写像の再実行 |
+| 写像表 | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/references/field-impact-map/field-impact-map.json` | C09 が read-only で読む写像規則 |
+| 入力 schema | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/schemas/triage-report.schema.json` | 突合対象の形確認 |
+| 出力 schema | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/schemas/triage-verdict.schema.json` | emit 整合の確認 |
 
 - tools は `Read` / `Bash` のみ。`network=false`・stdlib-only の決定論 script を再実行する。追加 fetch/clone をしない。
 
@@ -58,7 +58,7 @@ C11 が再構成した **complete=true な完全 diff (生 diff)** から、arti
 
 - **目的**: 生 diff からの独立再導出により C01 の見逃し/誤検出を可視化した信頼できる `triage-verdict` を close gate へ供給する。
 - **背景**: triage 作成 context 自身の自己検証は Goodhart 化する。別 context・別実行での再導出が対応漏れ防止ゲートの前提になる。
-- **達成ゴール**: `diff_sha256` 一致確認済み、独立 `rederived_impacts` と `agree`/`findings` 算出済み、`verdict_sha256` 付き `triage-verdict.json` が schema 準拠で `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-verdict.json` に emit された状態。
+- **達成ゴール**: `diff_sha256` 一致確認済み、独立 `rederived_impacts` と `agree`/`findings` 算出済み、`verdict_sha256` 付き `triage-verdict.json` が schema 準拠で `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json` に emit された状態。
 
 ### 完了チェックリスト (停止条件)
 - [ ] 再導出の一次情報を C11 complete diff (生 diff) に限り、triage-report を seed にしていない
@@ -74,7 +74,7 @@ C11 が再構成した **complete=true な完全 diff (生 diff)** から、arti
 - 前段: C01 `run-spec-drift-triage` (triage-report)、C11 `aggregate-issue-diffs.py` (complete diff)。
 - 呼び出し: `/rubric-sync` (C06) の一致確認段。
 - 後続: C10 `check-triage-complete.py` / C07 close hook が `triage-verdict` を消費し、`agree=false`・diff 不一致は close を遮断する。
-- 分離: `isolation: fork`。C01 の判断を根拠に使わず、独立再導出のみを根拠とする。
+- 分離: `context_isolation: fork`。C01 の判断を根拠に使わず、独立再導出のみを根拠とする。
 
 ## Layer 7: UI / 提示層
 
@@ -102,7 +102,7 @@ C11 が再構成した **complete=true な完全 diff (生 diff)** から、arti
 
 - 必須キー: `issue` / `diff_sha256` / `rederived_impacts` / `agree` / `findings` / `verdict_sha256` (`additionalProperties:false`)。
 - `agree=true` のとき `findings` は空配列。`agree=false` または diff 不一致は close gate を遮断する。
-- emit 先: `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-verdict.json`。
+- emit 先: `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json`。
 
 ## Self-Evaluation (停止ゲート)
 

@@ -7,11 +7,11 @@ resources:
     topic: 決定論的事前スキャンの正本（ステージング済みファイル名の機密パターン・index の内容の API トークン疑似パターン・`--` の後ろに並べた git commit 引数への --no-verify / -n / --no-gpg-sign（省略形を含む）混入・同じ引数のうち scan していない作業ツリーの内容を commit に入れるもの（-a / -i / -o / -p とその long option・pathspec）の 4 検査。stdlib のみ / no-deps）
     read_when: 機密ファイル検出の局面で BLOCK 判定を行うとき（最初に読む）/ 検査対象パターンと exit code (0=pass, 1=引数か git の失敗, 2=BLOCK) を確認するとき
   - file: ../scripts/preflight-git-commit.py
-    topic: PreToolUse:Bash hook 側の preflight（警告対象 WARN_PATTERNS=--no-verify/--amend/--no-gpg-sign/git add -A・./main/master 以外の force push（push 先を書かないものと `+feature` のような refspec を含む）と、明示拒否対象=.env・credentials.json の add/commit と main/master を名指しした force push。git は実行しない）
-    read_when: hook として commit コマンド文字列を事前判定するとき / warn (exit 0) と拒否 (exit 2) の線引きを確認するとき
+    topic: 'PreToolUse:Bash hook 側の preflight（明示拒否 exit 2 = .env・credentials.json の add/commit と main/master を名指しした force push / 確認 = 押し先の branch を書かない force push を exit 0 と stdout の permissionDecision: ask で利用者に確かめる（Codex の PreToolUse は ask を受け付けないので通る）/ それ以外（--no-verify・--amend・add -A と、押し先の branch を書いた force push）は何も出さず exit 0。git は実行しない）'
+    read_when: hook として commit・push のコマンド文字列を事前判定するとき / 拒否 (exit 2)・確認 (ask)・何も出さない (exit 0) の線引きを確認するとき
   - file: ../schemas/wrap-io.schema.json
     topic: 本 skill の I/O 契約（input=staged_files/commit_message、output.status enum=committed/aborted-secret/aborted-hook-bypass/aborted-unscanned-args/aborted-scan-error/skipped（index に変更が無く commit しなかった）・commit_sha・scan_findings（scan の findings の文字列をそのまま写す））
-    read_when: BLOCK 理由を status として返すとき / 呼び出し元（run-skill-iter-improve など）との受け渡し構造を確認するとき
+    read_when: BLOCK 理由を status として返すとき / 呼び出し元（差分適用を承認された改善など）との受け渡し構造を確認するとき
   - file: ../templates/commit-template.md
     topic: 'commit message の骨格（type(scope): summary / why 優先の body / footer）と制約（1 行目 72 文字以内）'
     read_when: git commit の実行前に commit message を整形するとき

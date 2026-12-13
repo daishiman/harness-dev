@@ -111,7 +111,7 @@ creator-kit と本プロジェクトの script は、言語を完全統一せず
 
 | Layer | 言語 | 役割 | 例 |
 |---|---|---|---|
-| L1 Lifecycle / Provisioning | Bash (`.sh`) | ディレクトリ作成、symlink、mv、chmod、git操作、OS標準CLI呼び出し | `install.sh`, `uninstall.sh`, `migrate-from-project.sh` |
+| L1 Lifecycle / Provisioning | Bash (`.sh`) | ディレクトリ作成、symlink、mv、chmod、git操作、OS標準CLI呼び出し | `scripts/install-git-hooks.sh`, `scripts/install-bundle.sh` |
 | L2 Logic / Tooling | Python (`.py`) | JSON解析、validation、lint、hook、adapter、secrets管理 | `sink_*.py`, `lint-*.py`, `keychain_helper.py`, `audit_secret_leak.py` |
 
 Bash はファイルシステムとプロセス起動に限定する。構造化データ、HTTP応答、validation、secret処理を扱うなら Python に切り出す。

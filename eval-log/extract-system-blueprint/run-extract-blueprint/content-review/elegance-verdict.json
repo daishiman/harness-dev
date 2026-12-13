@@ -1,78 +1,66 @@
 {
-  "target": {
-    "plugin": "extract-system-blueprint",
-    "skill": "run-extract-blueprint",
-    "skill_md_sha256": "f3a7d1f84e1ce2cbbf509c5ccc52fd049c87aa387c9849a42cbd877bde75ce52",
-    "reviewed_skill_md_sha256": "f3a7d1f84e1ce2cbbf509c5ccc52fd049c87aa387c9849a42cbd877bde75ce52",
-    "skill_dir_digest": "ad3861788f12727a1bb7b0451095d355abac1c57a8d0e493a92782de68bcc6b8"
+ "target": {
+  "plugin": "extract-system-blueprint",
+  "skill": "run-extract-blueprint",
+  "skill_md_sha256": "cdb15a8aca70cbb83bab0dcc1785040d5e262de05a6a3a80670816aaad6a454b",
+  "reviewed_skill_md_sha256": "cdb15a8aca70cbb83bab0dcc1785040d5e262de05a6a3a80670816aaad6a454b",
+  "skill_dir_digest": "ad3861788f12727a1bb7b0451095d355abac1c57a8d0e493a92782de68bcc6b8"
+ },
+ "review_kind": "elegance",
+ "verdict": "FAIL",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 1,
+  "dependency_break": 1,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:23:30Z",
+ "iterations": 2,
+ "human_review_required": true,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "goal-spec・progress・intermediate・ready-set の script 呼び出しが、すべて project root `${CLAUDE_PROJECT_DIR:-$PWD}` から組んだ絶対 path になった。ESB_RUNTIME_ROOT を使う 3 つの bash ブロックも同じ式で、1 回目の「git toplevel・plugin root・cwd の 3 通り」が 1 つにまとまった。",
+   "Runtime root contract の worker の行が、正本 runtime-portability.md の「worker の起動」と同じく 4 製品の起動口と「子の完了を待つ」を持つようになった。SKILL.md 本文の「Task」「Agent Team」も「独立 context の worker として起動する」という製品に依らない語に替わった。",
+   "Purpose & Output Contract が H1 の直後に戻り、Pre-choice・Post-choice・外部変更の receipt flow はその後ろへ移った。移した receipt flow の本文は 1 文字も変わっておらず、preview→hook-confirm→authorize→execute の人の承認の境界は保たれている。"
+  ],
+  "negative_feedback": [
+   "[high / dependency_break] frontmatter の `disable-model-invocation: true` のため、plugin の入口 `/extract-blueprint` (commands/extract-blueprint.md) の Step1 `Skill(run-extract-blueprint, ...)` が Claude Code で止められる。公式仕様 (ref-yaml-spec-fetcher の yaml-spec-cache.md「Control who invokes a skill」) は「利用者の発言に `/run-extract-blueprint` が無いのに Claude が呼ぶと Claude Code はその呼び出しを止める」と書く。`lint-skill-dep-step7.py --skills-dir plugins/extract-system-blueprint/skills` も検査 (6) で `extract-blueprint.md: Skill target run-extract-blueprint rejects model invocation` を error として出す (CI はこの lint を harness-creator にしか当てていないので見逃されている)。HEAD でも true で、直し役が入れたものではない。直し方の案: `disable-model-invocation: false` にする。本 skill は `<!-- external-mutation-guard-cli:v1 -->` の正規の受領 flow を持ち、lint の検査 (4) の例外 (`_guarded_external_workflow` が True) に当たるので false が許される。preview→hook-confirm→authorize→execute の人の確認と C08 hook の fail-closed は残るので、安全の境界は弱まらない。Step2 が呼ぶ C02 (assign-blueprint-fidelity-evaluator) も同じ理由で止まるので、C02 の `disable-model-invocation: false` と同時に直す。",
+   "[medium / inconsistency] C02 の verdict を誰が取りに行くのかが 2 通りに読める。本 skill は「選択後の改善完了条件: C02 が同 digest の verdict を発行する」(Purpose & Output Contract) と「C02 FAIL なら R1-R3 の該当局面へ戻す (最大 5 周)」(ゴールシークループ) と書き、C01 が周回の中で C02 を起こすように読める。一方、ハンドオフは「次工程が C02」とし、commands/extract-blueprint.md は C01 が返ったあとの Step2 で C02 を起こし、FAIL なら Step3 で「有界に停止」して戻らない。command 経由では C01 の周回が C02 FAIL を受け取る場面は来ない。`/run-extract-blueprint` を直接使った場合は、C02 をどう起こすか (C02 の Runtime root contract の行) を本 skill は指していないので、実行する人は C02 を起こすのか、どの起動口で起こすのかを決められない。これは 1 回目の elegance:2 の後半「C02 (skill) を独立 context で呼ぶ製品ごとの手段が無い」の持ち越しでもある。直し方の案: 持ち主を 1 つに決める。command を持ち主にするなら、ゴールシークループの差し戻しから「または C02 FAIL」を外し、Purpose & Output Contract の選択後の完了条件を「draft_hash を固定して C02 へ渡す」までにし、C02 FAIL の扱いは command の Step3 に任せると書く。C01 を持ち主にするなら、C02 の起こし方として C02 の Runtime root contract を 1 行で指し、command の Step3 を「C01 の周回へ戻す」にそろえる。",
+   "[low / consistency] SKILL.md の本文は製品に依らない語になったが、R2 の責務 prompt である prompts/R2-analyze.md の 59 行目 (3.2 外部ツール) と 117 行目 (Layer 4 の指示) は「Task ツールで各 analyzer を独立 context (fork) 起動する」のまま。frontmatter の allowed-tools も `Task` で、Runtime root contract が Claude Code の起動口として書く `Agent` と名前が違う。prompts はこの Skill の契約を継承する (Runtime root contract) と書かれているので読み替えはできるが、R2 を進める人が最初に読む prompt に Claude Code の道具名が残る。直し方の案: R2-analyze.md の 2 か所を「独立 context の worker として起動する (起動口は SKILL.md の Runtime root contract)」に替え、allowed-tools を `Agent` に替える (旧名を残すなら併記)。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "human_review"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Purpose & Output Contract",
+    "ハンドオフ"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 5
+  "elegance:2": {
+   "sections": [
+    "Purpose & Output Contract",
+    "ゴールシークループ",
+    "Key Rules",
+    "ハンドオフ"
+   ]
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-16T02:25:22Z",
-  "iterations": 3,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "前回の medium (elegance:1: `--resume` の run で前の run の行が今回の選択の穴を隠す) は解けた。ゴールシーク配線の箇条 2 が `--resume` を含むどの run も最初の周回の前に 2 つの file を archive へ移すと定めたので、consumption 検査が読む file には今回の run の行しか無い。SKILL.md から取り出した移す処理と埋め込み検査で再現すると、移さない旧配線で `--resume` の run が C1 を飛ばした場合は exit 0 (task-graph consumption OK: 5 traced iterations) で穴が隠れたが、新しい配線では今回の file が exit 1 (iteration 0: dependency not previously selected for C2) になり、archive の dir は exit 0、正しく C1 を選んだ `--resume` の run は exit 0 だった。",
-      "移す先の dir を `os.mkdir` で新しく作れたときだけ移す方式は、POSIX の `os.rename` が移す先を黙って上書きする道を閉じている。移す処理の 3 通りは、(i) file が無いと exit 0 で何も作らない (archive の root も作らない)、(ii) 2 つの file があると exit 0 で両方が `run-extract-blueprint-archive/<UTC>/` へ移る、(iii) 移す先の dir が既にあると exit 1 (archive dir already exists; not starting loops) で、live の file も既存の archive も触られない。archive の root が file のときも exit 1 になる。止まる道はどれも周回の前に効くので fail-closed で、ゲートを緩める方向の変更は無い。",
-      "移す処理を『original_goal を決めたあと、post-choice の最初の周回の前』に置き、accept-as-is (周回 0 回) はどちらの file にも触れないと書いたので、pre-choice と post-choice の境目と run の境目が一致する。C1 の done trace (提示済み digest と guard receipt の選択・照合) は必ず新しい file の最初の周回に入り、『選択証跡なきdone を作らない』と矛盾しない。",
-      "外した『`--resume` の run で既存の 1 行目と original_goal を比べる』規則で、不変の性質は失われていない。validator が守る『1 file = 1 つの original_goal』は run ごとに file を分けたことで構造的に保たれ (validate() を直接呼んだ再現で、移したあとの新しい run、ゴールを変えた `--resume` の run、同じゴールの `--resume` の run のどれも、今回の file と archive の両方が exit 0)、goal-seek-paradigm の『original_goal は全周回で不変』も 1 つの loop の中の性質である。失ったのは、`--resume` の run の間でゴールが変わったことを機械で止める働きだけで、本文にこれに依る主張は無い (変更前の基準 before.md にもこの比較は無かった)。",
-      "`--resume` の意味を、Purpose & Output Contract の入力の行、ゴールシーク配線の箇条 2、R1-fetch の責務 (`--coverage-manifest-in` への再投入)、Key Rules 3 の multi-run resume で同じ語 (前 run の site coverage manifest から crawl を続ける新しい run) にそろえた。共有の goal-spec を読み取りだけにし、一致しないときは skill のゴール文と `spec_ref=inferred` を使う設計は、goal-seek-loop.schema.json の spec_ref と goal-seek-paradigm の iteration=0 の推定の規定に合う。progress の iteration を 0 から数え直し、original_goal_hash を今回の original_goal から求める規則も schema の定義と合う。",
-      "前回の low のうち、elegance:2 (`--resume` の入力契約と止まったあとの戻り方、accept-as-is の扱い)、elegance:7 (archive が溜まる件。`.gitignore` に `eval-log/run-extract-blueprint-archive/` を足し、残す理由を監査、消す主体を利用者と書いた) は解け、elegance:3 (決定論の不足) も移す処理を本文の python の block にしたことで実質解けた。"
-    ],
-    "negative_feedback": [
-      "[low / 差分由来・採否の判定] url の照合で、`goal` か `purpose` の文中から url を取り出す境目が決まっていない。再現では、『https://a.example.com/の章別…』や『対象は「https://a.example.com」。』は、空白で区切って取り出すと今回の url と一致せず、ASCII の url 文字だけで取り出すと一致した。既定 port (`https://a.example.com:443/`) はどちらの取り出し方でも一致しない。一致しないときは黙って `spec_ref=inferred` に倒れ、goal-spec の `constraints` と `forbidden_loosening` が落ちる (禁則と Key Rules の面では安全側)。`purpose` の文中の url での一致は、今回の url を比べる相手として挙げただけの別の依頼のゴールを採る余地も残す (前回 elegance:4 の残り)。取り出し方 (例: `https?://` から非 ASCII か空白の手前までを取り、末尾の句読点を除く) と既定 port の除去を書くか、goal-spec に対象 url の欄を持たせて比べる。一致しなかったことを完了レポートに書くとよい。",
-      "[low / 差分由来・言い方の狭さ] goal-spec の `constraints` と `forbidden_loosening` を『足すだけで、上の禁則・Key Rules 3 の低負荷不変を緩める根拠にはしない』と書いているが、守る対象として挙げているのは禁則と Key Rules 3 だけである。Key Rules 1・2・4 (fact ≠ inference ≠ gap、proposer ≠ approver、認可外へ egress しない) と完了チェックリストの gate も緩めない対象であることは文脈から読めるが、書かれていない。『本 skill の禁則・Key Rules・完了チェックリストのどれも緩める根拠にしない』と書くとよい。",
-      "[low / 差分由来・run の境目の運用] (a) 同じ root で 2 つの run が並行すると、後の run が先の run の live の file を移し、先の run はその後、新しい file へ追記するので trace が混ざる。変更前の『すべて同じ file へ追記』でも壊れていたので退行ではないが、『1 つの root で同時に動かす run は 1 つ』の前提を書くか、lock を置くとよい。(b) 2 つ目の rename だけが失敗すると (再現: OSError で exit 1)、本文どおり止まるので live の file に混ざった trace はできないが、やり直すと 1 つの run の 2 つの file が別の dir に分かれる (監査のときに対応がたどりにくい)。(c) 周回の途中で止まった run をやり直すと、その run の trace も archive へ移り、iteration は 0 から始まる。goal-seek-loop.schema.json の `last_consumed_intermediate_iteration` の説明にある crash recovery の道を本 skill では取らないことを、1 文書くとよい。",
-      "[low / 差分由来 + 差分外の既存 (前回 elegance:5)] root の決め方が節によって違う。移す処理と consumption 検査は `ESB_RUNTIME_ROOT` (`git -C PLUGIN_ROOT rev-parse --show-toplevel`、だめなら PLUGIN_ROOT) を使い、goal anchor の節は `--intermediate eval-log/...` を相対 path で渡し、validator は cwd の git で root を決める (repo でなければ cwd)。repo の中の plugin を repo の中で使う今の配置では一致するが、install した plugin (PLUGIN_ROOT が利用者の repo の外) では、goal-spec・archive・consumption 検査が plugin 側の eval-log を、goal anchor が cwd 側の eval-log を見て食い違いうる。箇条 1・2 の『repo-root (非 repo 環境では plugin-root)』の repo がどの repo かも決まっていない。あわせて、移す処理の block の 1 行目 `ESB_RUNTIME_ROOT=\"$(git …)\"` は `Bash(python3 *)` の pattern の外なので、許可の確認が出うる (consumption 検査と同じ形)。作者は follow-up に回した。",
-      "[low / 差分外の既存・判定外 (前回 elegance:6)] validate-goal-seek-anchor.py は REQUIRED_KEYS を確かめる前に `rows[0][\"original_goal\"]` を読むので、1 行目に original_goal が無いと KeyError の traceback で落ちる (非 0 なので止まりはするが、本文の『exit 1=配線バグ扱い』とは出方が違う)。0 行の file は『OK: 0 rows』で exit 0 になる。今回の配線では、移したあと最初の追記より前に goal anchor 検査を走らせると file 不在で exit 1 になるので『必ず追記後に起動する』は守られるが、空の file を作ってしまった場合は通る。作者は follow-up に回した。"
-    ],
-    "iteration": 3,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:full-rereview-after-scoped-finding",
-    "next_action": "none"
-  },
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "ゴールシーク配線"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "ゴールシーク配線"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "ゴールシーク配線"
-      ]
-    },
-    "elegance:4": {
-      "sections": [
-        "ゴールシーク配線",
-        "ゴールシーク検証（task-graph consumption）",
-        "ゴールシーク検証（goal anchor）"
-      ]
-    },
-    "elegance:5": {
-      "sections": [
-        "ゴールシーク検証（goal anchor）"
-      ]
-    }
-  },
-  "notes": "【profile=incremental / focused combined review / 全体の再レビュー】iteration 2 の FAIL (medium 1 件) を作者が直したあとの全体の再レビューで、feedback_loop.iteration は 3 (iteration_limit 3 の最後の回)。変更を書いた本人とは別の context の評価者として、SKILL.md の全文 (347 行) を 1 context で読み、結果を elegance (C1-C4) と rubric (render-findings-score.py が書く) の 2 verdict に分けて書いた。sha_rebinds は書いていない (全体の再レビューなので連鎖は始まり直す)。 【target】lint-content-review.py --print-target の出力をそのまま写した。skill_md_sha256 f3a7d1f8… は shasum -a 256 で測った値と一致した。 【読んだもの】SKILL.md 全文と SP/scoped-eb/before.md (sha256 0a2a0f01…) との diff (入力の行、ゴールシーク配線の箇条 1・2 と移す処理の block、consumption 検査の冒頭の 1 文)、git diff -- .gitignore、goal-seek-paradigm.md、goal-spec.schema.json、goal-seek-loop.schema.json (iteration・original_goal_hash・spec_ref・last_consumed_intermediate_iteration)、validate-goal-seek-anchor.py、同じ SKILL.md の task-graph consumption 検査と goal anchor 検査、prompts/R1-fetch.md、component-inventory.json の C01 の goal_seek、run-blueprint-apply の ゴールシーク配線、frontmatter の allowed-tools と feedback_contract.criteria (IN1・OUT1 を全件 criteria_evaluated に入れた)。 【C1 矛盾なし】`--resume` の意味が入力の行・箇条 2・R1-fetch・Key Rules 3 で一致する。consumption 検査の冒頭の『今回の run の trace だけ』と goal anchor の『初回』は、箇条 2 の 1 file = 1 run と、progress の original_goal_hash を今回の original_goal から求める規則に合う。 【C2 漏れなし】run の境目 (いつ移すか、止まる条件、止まったあとの戻り方、accept-as-is、archive の残し方、progress の数え直し) が書かれた。残る抜けは url の取り出し方、並行 run と中断した run の扱いで、いずれも low。 【C3 整合性】goal-seek-loop.schema.json (iteration 0 始まり、spec_ref の inferred、original_goal_hash) と goal-seek-paradigm (goal アンカーは単一系、iteration=0 の推定) に合う。rubric rule で採点できる規約整合 (PD-002 など) は rubric 側に任せ、ここに重ねて書いていない。 【C4 依存関係整合】test の _task_graph_verifier() が取り出す consumption 検査の block と、validator への path の渡し方は変わっていない。新しい block の python は Bash(python3 *) の範囲で動き、C08 hook (matcher Bash|WebFetch) は URL を含まない Bash を通す。 【再現】/private/tmp/claude-501/-Users-dm-orca-workspaces-harness-harness-creator---/f6429ecb-7e3e-4750-b72b-ebfe022771f9/scratchpad/scoped-eb/full3/cases-20261116T021922Z-581000/results.json (scratch の sim3.py が SKILL.md から移す処理と consumption 検査を取り出し、validator の validate() を import して回した)。移す処理: (i) file 無し exit 0・何も作らない、(ii) 2 file exit 0・両方が同じ dir へ、(iii) 移す先あり exit 1・live と既存 archive は無傷、(iv) progress だけ exit 0・1 つ移す、(v) 2 つ目の rename 失敗 exit 1・やり直すと別の dir、(vi) archive の root が file exit 1。consumption: 旧配線で C1 を飛ばした `--resume` の run exit 0 (穴が隠れる)、新配線の今回の file exit 1、archive exit 0、正しく選んだ `--resume` の run exit 0。validator: (a) 移したあとの新しい run は今回の file・archive とも exit 0、(b) ゴールを変えた `--resume` の run (移す) は両方 exit 0、同じゴールも exit 0、(c) 移さなかった場合はゴールが変わると exit 1 (original_goal_hash drift)、同じゴールだと exit 0 で consumption も exit 0 になり穴が隠れる。 【前回 7 件の行方】1 (medium) 解消、2 解消、3 実質解消、4 一部解消 (残りを elegance:1 へ)、5 未対応 (elegance:4 へ)、6 未対応 (elegance:5 へ)、7 解消。 【判定】C1-C4 に medium 以上の違反は無く、残る指摘は 5 件とも low なので PASS。rubric verdict は score 90 / threshold 80 で PASS、high 違反 0 (medium の PD-002 は差分外の既存で、前回の rubric verdict にもあった)。"
+  "elegance:3": {
+   "sections": [
+    "Runtime root contract",
+    "局面: 分析への fan-out (R2-analyze)"
+   ]
+  }
+ },
+ "notes": "読んだもの: 現在の SKILL.md 全文 (348 行)、prev-elegance.json (negative 3 件と finding_locations)、skill.diff (1 回目にレビューした版との差。Pre-choice・Post-choice・receipt flow の移動、root の式、worker の行、Task・Agent Team の語の置き換え)、refs.diff (skills/ の下の変更は .pytest_cache だけ)、plugin.diff (CHANGELOG の 2 行と .pytest_cache)、直す前の写し (fix-before)、prompts/R1-fetch.md・R2-analyze.md・R3-document.md、references/resource-map.yaml、workflow-manifest.json、commands/extract-blueprint.md、hooks/pre-fetch-authz-guard.py の状態置き場の探索順 (ESB_AUTHZ_DIR → $CLAUDE_PROJECT_DIR/.esb-authz → cwd/.esb-authz)、assign-blueprint-fidelity-evaluator の emit-verdict.py の既定 out-dir、harness-creator の runtime-portability.md の「worker の起動」、yaml-spec-cache.md の「Control who invokes a skill」、lint-skill-dep-step7.py の検査 (4)〜(6)。\n実在確認: script_refs の 4 本 (skills/run-extract-blueprint/scripts/ の下)、prompts 3 本、references/resource-map.yaml、workflow-manifest.json、tests/ を ls で確かめた。plugin root の scripts (authz-classify.py・fetch-snapshot.py・browser-render.py・doc-emit.py・mermaid-validate.py・extract-plugin-root.py・validate-inline-goal-seek-anchor.py)、agents の 5 体、hooks/pre-fetch-authz-guard.py、schemas の 3 本も実在する。prompts が名指しする seven-layer-format.md は plugins/prompt-creator/skills/run-prompt-creator-7layer/references/ に実在し、repo の 57 本の prompt が同じ出典表記を使うので指摘にしない。較正 lint は error 0 / warn 0 / keep 1 (HC-08、SKILL.md:168 のゴールシークループ。反復上限 5 周があるので keep は正しい)。`python3 scripts/lint-vendored-ssot.py` は「OK: vendored SSOT 358 件が正本と byte 一致」で、ESB の validator の写しは ANCHOR_VALIDATOR_SOURCE の組に入っている。lint-skill-dep-step7 は検査 (6) の error 1 件 (high の指摘)。`_guarded_external_workflow` は本 SKILL.md について True を返すことを確かめた。skill dir の .pytest_cache は .gitignore で無視されるので指摘にしない。\n1 回目の指摘の判定: elegance:1 (状態の置き場の決め方が 3 通り) 直った。(a) ESB_RUNTIME_ROOT は 3 か所とも `${CLAUDE_PROJECT_DIR:-$PWD}`、配線の 2 箇条も「project root (`${CLAUDE_PROJECT_DIR:-$PWD}`) 直下」。(b) ready-set の呼び出しは plugin root と project root の絶対 path になった。(c) `.esb-authz` は hook が ESB_AUTHZ_DIR・CLAUDE_PROJECT_DIR・cwd の順に探すので、どちらに置いても読まれる。`.esb-verdict` は cwd 起点であることを Gotchas が明記し、C01・C02・run-blueprint-apply が同じ `${ESB_VERDICT_DIR:-.esb-verdict}` を使うので、置き場を取り違える余地は残っていない。receipt flow の `--project-root \"$PWD\"` は repo 共通の external-mutation-guard-cli:v1 の定型の写しなので、この skill の指摘にはしない。elegance:2 (worker の行の製品漏れと Claude Code の語) 一部だけ直った。worker の行は 4 製品と完了待ちになり、SKILL.md 本文の Task・Agent Team も消えた。残りは 2 つ。(i) C02 を独立 context で起こす手段を本 skill が指していない。今回は command の Step2・Step3 との持ち主の食い違いも見つかったので、medium として持ち越す。(ii) prompts/R2-analyze.md の「Task ツール」2 か所と allowed-tools の Task を low として持ち越す。elegance:3 (validator の写しが VENDORED_PAIRS に無い) 直った (管理側による)。root の scripts/lint-vendored-ssot.py に組が入り、lint は byte 一致で通る。直し役の「担当外なので管理側が直す」という理由は正しかった。\n1 回目の範囲の外で見つけたもの: 起動制御の high。HEAD から `disable-model-invocation: true` で、1 回目は指摘されていなかった。C02 の verdict (assign-blueprint-fidelity-evaluator の elegance:1) にも同じ仕組みの high を書いたので、2 つを同時に直す必要がある。\n製品ごとの詰まり: plugin root (manifest の祖先探索)・project root・worker の起動口は 4 製品とも書かれている。Claude Code では command 経由の起動が上の high で止まる。利用者が `/run-extract-blueprint` を直接打てば到達できる。この high は Claude Code の公式仕様に基づく詰まりである。Codex は dmi を読まず、`agents/openai.yaml` の `allow_implicit_invocation: false` で暗黙起動だけを止める形 (run-build-skill の templates/ref.md) で、Antigravity・Grok も含めて command からの呼び方が違うため、ほかの製品で同じように止まるかは確かめていない。安全の境界: 禁則 (認証必須領域・認可外スクレイピング・並列 1 と budget を緩めない)、Key Rules 3・4、C08 の fail-closed、外部変更の receipt flow は 1 回目の版から弱まっていない。\n4 条件: C1 矛盾なし は medium の 1 件 (C02 の持ち主が SKILL.md と command で食い違う) で満たさない。C2 漏れなし は C02 の起こし方が無いことで一部欠ける。C3 整合性 は root・verdict の置き場・worker の語は一致したが、R2 の prompt と allowed-tools に旧名が残る (low)。C4 依存関係整合 は command → C01 の Skill 呼び出しが frontmatter で止まる (high) ので満たさない。high 1・medium 1・low 1 で FAIL。\n30 思考法は実施していない。"
 }

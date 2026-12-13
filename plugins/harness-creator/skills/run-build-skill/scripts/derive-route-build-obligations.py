@@ -40,7 +40,7 @@ from pathlib import Path
 # 特に P04 (受入テストを赤で固定する) は component 数と同じだけの direct-task を持ち、
 # 厳格 TDD の下では「全 component 分の赤を書き終えるまで実装を 1 行も書かない」直列区間
 # になる。実物が無い状態で払うこの待ち時間が、利用者の言う「使えるまで何もできない時間」
-# の主因であり、stage を分ける動機そのものである。release で必ず回収する。
+# の主因であり、stage を分ける動機そのものである。release で回収する。
 DRAFT_PHASES = frozenset({"P01", "P02", "P05"})
 DRAFT_STAGE = "draft"
 RELEASE_STAGE = "release"

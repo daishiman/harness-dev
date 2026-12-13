@@ -20,7 +20,7 @@ check 式の正本は `rubric.json`。この文書は人が読むための理由
 - **Source**: 08章
 
 ## FM-004 動作詳細混入なし（medium）
-- **Why**: description は invocation 判定のためにモデルが必ず読む箇所。動作詳細を書くとtoken浪費 + Goodhart(invocation詳細でスコア稼ぎ)を誘発。
+- **Why**: description は invocation 判定のためにモデルが読む箇所。動作詳細を書くとtoken浪費 + Goodhart(invocation詳細でスコア稼ぎ)を誘発。
 - **Source**: 08, 09章
 
 ## FM-005 動詞始まり（low）
@@ -63,7 +63,7 @@ check 式の正本は `rubric.json`。この文書は人が読むための理由
 ## PD-002 冒頭の目的・契約・禁則（medium）
 - **Why**: 02章 §設計判断4 の「冒頭30行に目的・出力契約・禁則を集約する」規則を機械検査する。冒頭で読むのをやめても、何を返し何をしてはいけないかが伝わる。
 - **BD-001 との関係**: BD-001 は契約節の存在だけを見る。PD-002 はその位置（冒頭30行）と禁則の有無を見るので、互いに独立している。31行目以降の契約節や、冒頭の禁則の欠落は PD-002 だけが落とす。
-- **見出し**: 英語の目的見出しは従来の部分一致、日本語の `## 目的と出力契約` は行全体の一致（1.4.0）。禁則は MUST・NEVER・禁止・禁則・必ず・Key Rule のいずれか、または行全体が一致する `## 守ること`（1.5.0）。本文の単語「守ること」だけでは合格にしない。
+- **見出し**: 英語の目的見出しは従来の部分一致、日本語の `## 目的と出力契約` は行全体の一致（1.4.0）。禁則は `MUST`・`NEVER`・禁止・禁則・``・Key Rule のいずれか、または行全体が一致する `## 守ること`（1.5.0）。本文の単語「守ること」だけでは合格にしない。
 - **Source**: 02章 / 07章
 
 ## RG-001 rubric_hash（low、`*`）
@@ -101,7 +101,7 @@ check 式の正本は `rubric.json`。この文書は人が読むための理由
 ## WF-001〜003 Workflow（kind=workflow）
 - **WF-001 phase の順序番号（high）**: 順序が曖昧だと、orchestrator の状態機械を定義できない。
 - **WF-002 遷移の gate 条件（high）**: gate の無い遷移は、無限ループや早すぎる終了の原因になる。
-- **WF-003 max_iterations の安全弁（medium）**: 発散を止める安全弁。run-elegant-review の convergence-policy と整合する。
+- **WF-003 max_iterations の安全弁（medium）**: 発散を止める安全弁。run-build-skill の convergence-policy と整合する。
 
 ## KL-001〜005 Knowledge Loop（`*`、1.3.0）
 - **存在ゲート**: knowledge/ ディレクトリか frontmatter.knowledge_loop があるときだけ検査する。knowledge-loop を組み込まないものは無条件 PASS（誤った減点を防ぐ）。

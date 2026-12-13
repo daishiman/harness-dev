@@ -1,7 +1,7 @@
 # 生成後評価サブシステム（正本）
 
 > 実artifactの提示後、**利用者選択後のみ**、`diagnose` が選ばれた場合に「成果物が仕様通り・要望通り・エレガントか」を多角的に評価する仕組みの SSoT。
-> 機械評価 `vendor/scripts/evaluate-deck.js` ＋ LLM評価 `agents/deck-evaluator.md`（思考リセット後30種思考法）で構成する。`hooks/hook-postgen-eval.py` は評価系の一部ではなく、最小guard・提示・選択を促すfail-soft advisoryである。
+> 機械評価 `vendor/scripts/evaluate-deck.js` ＋ LLM評価 `agents/deck-evaluator.md`（思考リセット後30種思考法）で構成する。`hooks/hook-postgen-eval.py` は評価系の一部ではなく、最小guardが落ちたときだけ知らせるfail-soft hookである。提示と選択は SKILL.md の R4/R5 が持つ。
 
 ## 1. 全体像
 
@@ -73,7 +73,7 @@
 **静的検証のみで継続**（exit を落とさない）。導入手順:
 
 ```bash
-python3 "${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/scripts/setup-playwright.py" --install
+python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/setup-playwright.py" --install
 ```
 
 ## 4. 30種思考法マッピング（deck-evaluator が全件評価・省略禁止）

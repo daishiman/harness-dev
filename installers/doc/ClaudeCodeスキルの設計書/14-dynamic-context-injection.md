@@ -274,7 +274,7 @@ Skill 本文側はこの出力を踏まえ、以下を続ける。
 | `cross_platform` | boolean | `false` | `true` のとき render-frontmatter.py が OSプリアンブルを挿入対象とマーク |
 | `os_preamble_required` | boolean | `false` | `true` のとき ``!`uname -s 2>/dev/null || ver` `` を本文先頭付近へ自動挿入 |
 
-`scripts/render-frontmatter.py` は brief を読み込み、`cross_platform=true` かつ `os_preamble_required=true` の場合に OS プリアンブル 1 行を生成 SKILL.md の `## OS preamble` セクションへ挿入する。
+`plugins/harness-creator/skills/run-build-skill/scripts/render-frontmatter.py` は brief を読み込み、`cross_platform=true` かつ `os_preamble_required=true` の場合に OS プリアンブル 1 行を生成 SKILL.md の `## OS preamble` セクションへ挿入する。
 
 **no-deps 原則との整合**: 自動挿入されるコマンド `uname -s 2>/dev/null || ver` は OS 標準同梱のみを使用し、外部ライブラリに依存しない（22 章ホワイトリスト準拠）。`!` 構文の決定論的情報注入の原則とも矛盾しない。
 

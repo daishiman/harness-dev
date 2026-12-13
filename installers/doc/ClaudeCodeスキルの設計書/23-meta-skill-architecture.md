@@ -29,9 +29,9 @@
 
 メタSkillの構造には複数の選択肢があり、フェーズ・規模・governance要求に応じて使い分ける。以下6案を比較する。
 
-### 案A: 現状（generator + evaluator + rubric埋込）
+### 案A: 初期案（generator + evaluator + rubric埋込）
 
-`run-build-skill` + `assign-skill-design-evaluator` + `assign.../references/rubric.json`。rubric（評価基準）は evaluator 配下に埋め込み。MVP の標準形。
+`run-build-skill` + 機械採点と独立の完了検査 + `assign.../references/rubric.json`。rubric（評価基準）は evaluator 配下に埋め込み。MVP の標準形。
 
 - 長所: Skill数最小（2）、依存単純、立ち上げが速い
 - 短所: rubric が evaluator にロックインされ、共有・独立 versioning が難しい
@@ -107,7 +107,7 @@ rubric を yaml ではなく JSON Schema ベースの「契約」として `.cla
 
 | 構成 | 内容 | 採用条件 |
 |---|---|---|
-| MVP | `run-build-skill` + `assign-skill-design-evaluator` + `assign.../references/rubric.json` | 最初の2スキル構築。依存を最小化する |
+| MVP | `run-build-skill` + 機械採点と独立の完了検査 + `assign.../references/rubric.json` | 最初の2スキル構築。依存を最小化する |
 | 昇格版 | MVP + `ref-skill-design-rubric` | 複数 evaluator が同じ rubric を共有する、または rubric を独立管理したい |
 | 簡易版 | `run-build-skill` + CI/lint | forked evaluator が不要な軽量運用 |
 
@@ -116,7 +116,7 @@ Skill を構築する Skill (= メタSkill) は、標準運用では Generator�
 | Skill 名 | 種別 | 役割 |
 |---|---|---|
 | `run-build-skill` | run (workflow) | ユーザー要求 → `SKILL.md` + 補助ファイルを生成 |
-| `assign-skill-design-evaluator` | assign (forked evaluator) | 生成された Skill の設計書品質を rubric で採点 |
+| 機械採点と独立の完了検査 | assign (forked evaluator) | 生成された Skill の設計書品質を rubric で採点 |
 | `ref-skill-design-rubric` | ref (dictionary) | 昇格版のみ。評価基準・公式仕様準拠チェックリスト・命名規則の共有正本 |
 
 ### rubric 正本の昇格条件
@@ -125,7 +125,7 @@ rubric の正本は段階で変わる。
 
 | 段階 | rubric 正本 | 採用条件 |
 |---|---|---|
-| MVP | `assign-skill-design-evaluator/references/rubric.json` | evaluator が 1 つだけ |
+| MVP | `run-build-skill/references/rubric.json` | evaluator が 1 つだけ |
 | 昇格版 | `ref-skill-design-rubric` | 複数 evaluator が同じ rubric を参照する、または rubric を独立 versioning したい |
 | 軽量例外 | CI/lint の設定 + 人間レビュー記録 | forked evaluator 不要な低リスク Skill |
 
@@ -133,11 +133,11 @@ rubric の正本は段階で変わる。
 
 ## creator-kit への配布形態
 
-creator-kit（harness-creator-kit。旧 `creator-kit/`。今の置き場所は `installers/` と `plugins/` で、[32章](./32-creator-kit-implementation-ledger.md) 冒頭の注記のとおり）は、本章で定義するメタSkill群を別repoで再利用するための配布単位である。新しいアーキテクチャ案ではなく、案A/案Bの実装物を portable kit として束ねたものとして扱う。
+creator-kit（harness-creator-kit。旧 `creator-kit/`）は、本章で定義するメタSkill群を別repoで再利用するための配布単位の呼び名である。今の実体は `plugins/<plugin>/` の plugin package で、別repoでは `/plugin install <plugin>` で入れる（[36章](./36-plugin-package-harness-contract.md)）。新しいアーキテクチャ案ではなく、案A/案Bの実装物を plugin package として束ねたものとして扱う。
 
-`installers/manifest.json` を kit 構成の正本とし、含めるものは「複数プロジェクトで同じものを使う」メタSkill、rubric/reference、lint/hook scripts、出力routing/adapter、設定雛形に限定する。業務workflow skill、プロジェクト固有設計書、分析ログ、具体的な routing 設定値は kit 外に置く。
+各 plugin の `.claude-plugin/plugin.json` と `plugins/<plugin>/` 配下の配置を構成の正本とし、含めるものは「複数プロジェクトで同じものを使う」メタSkill、rubric/reference、lint/hook scripts、出力routing/adapter、設定雛形に限定する。業務workflow skill、プロジェクト固有設計書、分析ログ、具体的な routing 設定値は kit 外に置く。
 
-現行 kit は `run-skill-create` を E2E オーケストレーターとして持ち、`run-skill-elicit` → `run-build-skill` (生成と、利用者が選んだときだけの初稿診断) → creator-kit登録判定 → create 固有の P0 lint (build と重複する lint は build の lint receipt を再利用) → Gate 2 → package 検査 → 完了レポートの順にゲート付きで連鎖する。評価は build の初稿診断 1 回に一本化し、`assign-skill-design-evaluator` / `run-elegant-review` / governance は利用者が明示的に呼んだときだけ走る。独立した出力先や秘密管理は 31 章の `ref-output-routing` と adapter scripts に委譲し、Bash/Python 規約は 28 章に委譲する。
+現行の入口は [作成・改善・監査の入口](../../../plugins/harness-creator/skills/run-build-skill/SKILL.md)。作成・監査・改善の実行条件と完了条件は当該スキルを参照する。出力先と秘密の扱いは31章の `ref-output-routing`、実行時の設計は28章を参照する。
 
 ### creator-kit登録判定
 
@@ -145,48 +145,13 @@ creator-kit（harness-creator-kit。旧 `creator-kit/`。今の置き場所は `
 
 1. 追加物が複数プロジェクトで再利用される共通基盤か判定する。
 2. 共通基盤なら `plugins/<plugin>/skills/`、`plugins/<plugin>/scripts/`、`plugins/skill-governance-config/config/` のいずれかへ配置する。
-3. `scripts/build-manifest-registration-plan.py` で `manifest.json` 登録案を生成する。
-4. 登録案をユーザーに提示し、承認後だけ `--apply` で `manifest.json` を更新する。
+3. `scripts/validate-plugin-completeness.py --fix` でルートの `marketplace.json` / `bundles.json` に登録する（append-only・冪等。人間は PR diff で承認する）。
+4. legacy `manifest.json` を持つ plugin だけは `build-manifest-registration-plan.py --plugin plugins/<plugin>` の登録案をユーザーに提示し、承認後だけ `--apply` で更新する。`.claude-plugin/plugin.json` の plugin には登録案は出ない。
 5. `lint-manifest-contents.py`、`lint-forbidden-deps.py`、`audit_secret_leak.py` を通す。
 
 プロジェクト固有Skillは `creator-kit` に入れない。プロジェクト固有Skillから共通化できる基準・hook・lint・adapter が見つかった場合は、`ref-*`、`assign-*`、`scripts/lint-*` などへ抽出してから登録候補にする。
 
-3 点セットの依存関係:
-
-```text
-            ┌──────────────────────────────────┐
-            │     User request (要件)           │
-            └────────────────┬─────────────────┘
-                             │
-                             ▼
-              ┌──────────────────────────┐
-              │     run-build-skill      │  (generator / workflow)
-              │  - 設計書 01-21 を必要分参照│
-              │  - templates/ から雛形展開 │
-              │  - scripts/ で frontmatter整形│
-              └──────┬──────────────────┘
-                     │ artifact: SKILL.md + assets
-                     ▼
-        ┌────────────────────────────────────┐
-        │  assign-skill-design-evaluator      │  (forked, context: fork)
-        │  - Read references/rubric.json      │
-        │  - or ref-skill-design-rubric       │
-        │  - score / findings / required_fixes│
-        └──────┬──────────────────────────────┘
-               │ JSON {score, passed, ...}
-               ▼
-        ┌──────────────────┐  fail  ┌─────────────────┐
-        │ score >= threshold├──────►│ retry generator │
-        └────────┬─────────┘        └─────────────────┘
-                 │ pass
-                 ▼
-            installed Skill
-                 │
-                 ▼
-        ┌──────────────────────────┐
-        │  ref-skill-design-rubric │ (read-only, Goodhart（評価基準を都合よく歪める罠）対策)
-        └──────────────────────────┘
-```
+依存は作成仕様と成果物を介してつなぐ。現物が揃った段階で、作成した文脈から離れた読み取り専用の文脈に完了条件を渡す。パッケージや目録の変更は公開前の承認範囲に従う。[作成の入口](../../../plugins/harness-creator/skills/run-build-skill/SKILL.md#生成)
 
 ## 最小 Skill 数で拡張する依存設計
 
@@ -195,7 +160,7 @@ Skill を増やしすぎないため、役割を「実行エンジン」と「�
 | 役割 | 推奨数 | 例 | 増やす条件 |
 |---|---:|---|---|
 | workflow engine | 少数 | `run-build-skill`, `run-execute-task` | 手順や副作用の種類が根本的に違う |
-| evaluator engine | 少数 | `assign-generic-artifact-evaluator`, `assign-skill-design-evaluator` | 評価対象の artifact 種別が違う |
+| evaluator engine | 少数 | `assign-generic-artifact-evaluator`, 機械採点と独立の完了検査 | 評価対象の artifact 種別が違う |
 | reference / rubric | domain ごと | `ref-skill-design-rubric`, `ref-security-rules`, `ref-marketing-quality-rubric` | 基準・用語・禁止事項が違う |
 | deterministic script | check ごと | `lint-skill-name.py`, `validate-frontmatter.py` | 機械判定できる規則が増えた |
 
@@ -209,7 +174,7 @@ Skill を増やしすぎないため、役割を「実行エンジン」と「�
 
 ```text
 run-build-skill
-  -> assign-skill-design-evaluator
+  -> render-findings-score.py
   -> ref-skill-design-rubric
   -> scripts/lint-skill-*.*
 
@@ -242,7 +207,7 @@ run-execute-task
 run-build-skill ──生成──► <新Skill>
                             │
                             ▼
-                  assign-skill-design-evaluator
+                  render-findings-score.py
                             │
                 rubric違反検出 │
                             ▼
@@ -256,7 +221,7 @@ run-build-skill ──生成──► <新Skill>
 
 ## ドッグフーディング原則
 
-設計書 01-21 と本 23-26 自体を「artifact」とみなし、`assign-skill-design-evaluator` の forked 実行で採点する。
+設計書 01-21 と本 23-26 自体を「artifact」とみなし、機械採点と独立の完了検査 の forked 実行で採点する。
 
 - 設計書が rubric を満たさなければ、メタSkill が生成する Skill も満たさない (推移律)
 - rubric を Read-only にすることで、書き手が rubric を緩める Goodhart（評価基準を都合よく歪める罠）を防ぐ (09 参照)
@@ -322,7 +287,7 @@ rubric（評価基準）は read-only でも「永久不変」ではない。Goo
 |---|---|---|
 | `xl-skills/eval-log/<date>-score.jsonl` | 各 Skill の score 履歴 | evaluator 実行ごと |
 | `xl-skills/eval-log/violation-rate.csv` | rubric 項目別 違反率の時系列 | release ごと |
-| `xl-skills/eval-log/rubric-versions.md` | rubric 改正履歴 | 改正発効時 |
+| `run-skill-rubric-governance/log/governance-log.jsonl` | rubric 改正の承認と発効の台帳 | 承認時と発効時 |
 
 ## 命名規約との連動
 
@@ -356,39 +321,17 @@ rubric（評価基準）は read-only でも「永久不変」ではない。Goo
 
 ---
 
-## メタスキルと既存スキルの責務マトリクス（B1/C2 パッチ）
+## メタスキルの責務
 
-既存スキルとの責務重複を防ぐため、各スキルの責務境界を以下のマトリクスで管理する。
+| 部品 | 責務 |
+|---|---|
+| `run-build-skill` | 監査、改善、作成。手順と入力は [スキル本文](../../../plugins/harness-creator/skills/run-build-skill/SKILL.md) を参照する。 |
+| `elegant-initial-draft-evaluator` | 完成物と完了条件の独立した読み取り専用検査 |
+| `run-skill-rename` | 承認されたスキルの改名と参照の追従 |
+| `ref-skill-design-rubric` | 評価基準の参照 |
+| `run-skill-rubric-governance` | 既存の承認と改正手順の適用 |
 
-| スキル | 主責務 | 入力 | 出力 | 呼ぶもの | 呼ばれるもの |
-|---|---|---|---|---|---|
-| `run-build-skill` | Skill新規作成・更新ワークフロー | skill_name, kind, mode | SKILL.md + assets | assign-skill-design-evaluator, build-subagent.py | ユーザー, run-skill-elicit |
-| `run-skill-elicit` | 要求ヒアリング・brief生成 | topic (任意) | skill-brief.md | (なし) | ユーザー, run-build-skill |
-| `run-skill-rename` | スキル安全改名 | old_name, new_name | 改名済みディレクトリ + CHANGELOG | lint scripts | ユーザー |
-| `assign-skill-design-evaluator` | スキル設計品質採点 | SKILL.md パス | JSON {score, findings, passed} | rubric.json | run-build-skill (fork) |
-| `ref-skill-design-rubric` | 評価基準正本 (昇格版) | (Read-only) | rubric.json の内容 | (なし) | assign-skill-design-evaluator |
-| `run-skill-rubric-governance` | rubric改正 Runbook | proposal.json + governance-params.json | rubric.json PR + governance log | lint-rubric-violation.py, diff-rubric-impact.py | ユーザー |
-| `run-elegant-review` | 30パラダイム×4条件 レビュー | target path | findings.json + review-*.md | 3 analyst subagents, elegant-improvement-executor | ユーザー |
-| `ref-yaml-spec-fetcher` | 公式YAML仕様キャッシュ参照 | (Read-only) | yaml-spec-cache.md の内容 | (なし) | run-build-skill, validate-frontmatter.py |
-| `elegant-reset-observer` | 30パラダイム評価の思考リセット・俯瞰 | target path | 俯瞰レポート（全体像・第一印象） | (なし) | run-elegant-review |
-| `elegant-logical-structural-analyst` | 論理分析系+構造分解系9思考法による検証 | target + reset レポート | 論理・構造検証結果 | (なし) | run-elegant-review |
-| `elegant-meta-divergent-analyst` | メタ・抽象系+発想・拡張系9思考法による検証 | target + reset レポート | メタ・発想分析結果 + 代替案 | (なし) | run-elegant-review |
-| `elegant-system-strategic-analyst` | システム系+戦略系+問題解決系12思考法による検証 | target + reset レポート | システム・戦略・問題解決分析結果 | (なし) | run-elegant-review |
-| `elegant-improvement-executor` | 3アナリスト結果を統合し4条件PASSまで改善実行・検証 | 3アナリスト結果 | 改善後artifact + 4条件判定 | lint scripts, write-eval-log.py | run-elegant-review |
-
-### 責務分割の原則
-
-- `run-build-skill` は**新規作成・更新**のみ。改名は `run-skill-rename` に委譲する。
-- `run-skill-elicit` は**ヒアリングのみ**。SKILL.md を書かない。
-- `assign-*` は評価のみ。生成・改名・改正を行わない（Goodhart対策）。
-- `ref-*` は Read-only。Write/Edit を実行しない。
-- governance は `run-skill-rubric-governance` 経由のみ。直接 rubric.json を編集しない。
-
-### 重複・兼任の禁止ルール
-
-1. ヒアリング (`run-skill-elicit`) と生成 (`run-build-skill`) の同一コンテキスト実行は可（sequential）。
-2. 生成 (`run-build-skill`) と評価 (`assign-skill-design-evaluator`) は必ず分離コンテキスト（context: fork）。
-3. 改名 (`run-skill-rename`) と評価は独立。改名後に評価が必要な場合は別途 `assign-skill-design-evaluator` を呼ぶ。
+完成物の作者と評価役は文脈を分ける。rubric の変更は改正手順を経て承認を得る。
 
 ## § X-1 prefix 別内部構造規約 (23a 参照)
 

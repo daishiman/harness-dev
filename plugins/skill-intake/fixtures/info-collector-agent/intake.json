@@ -179,7 +179,7 @@
     "9_handoff_contract": {
       "recommended_next": {"mode": "fast-track", "skip_to_phase": "Phase 2", "reason": "5軸全 verified・設計選択(O1/T3/S3)確定済み・要件定義スキップ可"},
       "intake_json_path": ".claude/skills/skill-intake-interviewer/output/info-collector-agent/intake.json",
-      "starting_command": "/run-skill-create --from .claude/skills/skill-intake-interviewer/output/info-collector-agent/intake.json --skip-to-phase 2"
+      "starting_command": "/harness-creator:capability-build create skill <skill-name>"
     },
     "10_self_updater": {
       "metrics": {"candidates_detected": 3, "candidates_applied": 3, "skipped_duplicates": 0, "value_realized_score_estimate": 88},

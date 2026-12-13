@@ -51,7 +51,7 @@ describe("readMcpRoute: 返す値と文", () => {
   });
 
   it("guide は知っているキーだけを写して返す (summary は書いたときだけ)", () => {
-    const guide = { summary: "skill を作る", examples: [{ prompt: "新しい skill を作りたい", skill: "run-skill-create" }, { prompt: "直したい" }] };
+    const guide = { summary: "skill を作る", examples: [{ prompt: "新しい skill を作りたい", skill: "run-build-skill" }, { prompt: "直したい" }] };
     const text = JSON.stringify({ mcp_distribution: { route: "included", guide } });
     expect(readMcpRoute(text, "sample")).toStrictEqual({ route: "included", guide });
     const bare = JSON.stringify({ mcp_distribution: { route: "included", guide: { examples: [{ prompt: "直したい" }] } } });

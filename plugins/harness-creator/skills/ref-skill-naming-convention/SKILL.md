@@ -11,7 +11,7 @@ owner: team-platform
 since: 2026-05-17
 version: 0.1.0
 # auto-backfilled by backfill-source-tier.py (doc/21)
-source: doc/ClaudeCodeスキルの設計書/
+source: installers/doc/ClaudeCodeスキルの設計書/
 source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
@@ -38,7 +38,7 @@ Skill 命名規約の正本サマリ（第1〜17条）。
 5. **第5条 60文字以下**: prefix含む合計。
 6. **第6条 予約語回避**: `skill`, `claude`, `anthropic` 単独使用禁止。
 7. **第7条 ディレクトリ名 == frontmatter.name**.
-8. **第8〜13条 構造**: `templates/`, `references/`, `scripts/`, `examples/` 配下のファイル命名。
+8. **第8〜13条 構造**: 対象スキルの templates、references、scripts、examples 配下のファイル命名。
 9. **第14条 多言語**: description は日本語推奨。動詞ベースのトリガー条件をちょうど 2 個含むこと（`validate-frontmatter.py` が 2 個以外を違反にする。本文も日本語可）。
 10. **第15条 改名は alias 経由**: `aliases: [old-name]` で猶予期間。
 11. **第16条 forbidden**: `test-` / `tmp-` / `wip-` prefix は本番投入禁止。
@@ -60,13 +60,12 @@ Skill 命名規約の正本サマリ（第1〜17条）。
 ## Gotchas
 
 - **assign- は user-invocable: false が原則**: 第2条 + 04章。
-- **ref- の disable-model-invocation は既定 true**: 新しい ref の生成テンプレート (`run-build-skill/templates/ref.md`) の値で、必須ではない (`references/prefix-axis-matrix.md` の「重要組み合わせ」)。本 plugin の ref 12 本は false で、自動ロードを許している。true にするなら `user-invocable: false` と組み合わせない (到達できなくなる。`lint-skill-dep-step7.py` の検査 (5))。Codex では同じ skill dir の `<skill>/agents/openai.yaml` に `policy.allow_implicit_invocation: false` を置いて揃える (`lint-skill-runtime-profiles.py` が検査)。
-- **改名は破壊的変更**: 第15条 alias を必ず付ける（後方互換）。
+- **ref- の disable-model-invocation は既定 true**: ref の起動方針に応じて選ぶ値 (`references/prefix-axis-matrix.md` の「重要組み合わせ」)。本 plugin の ref 12 本は false で、自動ロードを許している。true にするなら `user-invocable: false` と組み合わせない (到達できなくなる。`lint-skill-dep-step7.py` の検査 (5))。Codex では同じ skill dir の `<skill>/agents/openai.yaml` に `policy.allow_implicit_invocation: false` を置いて揃える (`lint-skill-runtime-profiles.py` が検査)。
+- **改名は破壊的変更**: 第15条 alias を付ける（後方互換）。
 
 ## Additional Resources
 
 - `references/articles-full.md` — 第1〜16条全文
 - `references/decision-table.md` — 主要8ケース裁定表
 - `references/prefix-axis-matrix.md` — 5 prefix × 4軸
-- `../run-skill-elicit/SKILL.md#onboarding-mode初学者向け3問` — 初学者向け Onboarding mode（Q1/Q2/Q3 から prefix を自動推定）
-- lint: `scripts/lint-skill-name.py`
+- lint: `plugins/skill-governance-lint/scripts/lint-skill-name.py`

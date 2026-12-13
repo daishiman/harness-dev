@@ -4,6 +4,10 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
+
+from jsonschema import Draft7Validator
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -43,6 +47,43 @@ def test_valid_anchor_passes(tmp_path: Path) -> None:
     code, message = MODULE.validate(progress, intermediate)
     assert code == 0
     assert "PASS" in message
+
+
+def test_feedback_goal_spec_example_and_runtime_anchor(tmp_path: Path) -> None:
+    feedback = ROOT / "plugins/harness-creator/skills/run-skill-feedback"
+    documentation = (feedback / "references/goal-seek-paradigm.md").read_text(encoding="utf-8")
+    wiring = documentation.split("### 配線契約\n", 1)[1]
+    goal_spec = json.loads(wiring.split("```json\n", 1)[1].split("\n```", 1)[0])
+    schema_dir = SCRIPT.parents[3] / "schemas"
+    progress_value = {
+        "skill": "run-skill-feedback",
+        "goal": goal_spec["goal"],
+        "iteration": 0,
+        "checklist": [{"id": item["id"], "text": item["criterion"], "status": "pending"}
+                      for item in goal_spec["checklist"]],
+        "status": "in_progress",
+        "original_goal_hash": hashlib.sha256(goal_spec["goal"].encode()).hexdigest(),
+    }
+    for schema_name, instance in (("goal-spec.schema.json", goal_spec), ("goal-seek-loop.schema.json", progress_value)):
+        Draft7Validator(json.loads((schema_dir / schema_name).read_text(encoding="utf-8"))).validate(instance)
+
+    progress, intermediate, _ = _fixture(tmp_path)
+    progress.write_text(json.dumps(progress_value), encoding="utf-8")
+    row = json.loads(intermediate.read_text())
+    row["original_goal"] = goal_spec["goal"]
+    intermediate.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    goal_spec_path = tmp_path / "run-skill-feedback-goal-spec.json"
+    goal_spec_path.write_text(json.dumps(goal_spec), encoding="utf-8")
+    command = [sys.executable, "-I", str(feedback / "scripts" / SCRIPT.name),
+               str(progress), str(intermediate), "--goal-spec", str(goal_spec_path)]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+
+    goal_spec["goal"] = "周回後に書き換えたゴール"
+    goal_spec_path.write_text(json.dumps(goal_spec), encoding="utf-8")
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    assert result.returncode == 1
+    assert "goal-spec の goal が original_goal と一致しない" in result.stderr
 
 
 def test_missing_hash_fails_closed(tmp_path: Path) -> None:
@@ -173,8 +214,7 @@ def test_missing_file_is_contract_violation_not_io_error(tmp_path: Path) -> None
     progress, intermediate, _goal = _fixture(tmp_path)
     assert MODULE.validate(tmp_path / "missing.json", intermediate)[0] == 1
     assert MODULE.validate(progress, tmp_path)[0] == 1
-    header = SCRIPT.read_text(encoding="utf-8").split('"""', 1)[0]
-    assert "どちらかが無い" in header
+    assert MODULE.validate(progress, intermediate, tmp_path / "missing-goal-spec.json")[0] == 1
 
 
 def test_progress_iteration_must_match_last_row(tmp_path: Path) -> None:

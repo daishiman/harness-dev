@@ -7,10 +7,9 @@
             criteria receipt が live-trial PASS を指すときはその verdict を受理証跡にする。
             辞書順で新しい BLOCKED/DEGRADED/FAIL は、receipt が採用した current PASS を
             隠さない。receipt が無い skill だけ最新 run-id を見る。
-  - 実走層 (本 lint の対象外): trial 実行はローカル claude + tmux で run-skill-live-trial
-            を起動して行う (リモート CI での LLM/tmux 実行は D14 で却下済み)
+  - 実走層 (本 lint の対象外): 試験は対象製品の独立した文脈で実行し、実走の証拠を保存する。
 
-検証実装は run-skill-live-trial 同梱の validate_schema / skill_dir_tree_sha を
+検証実装は run-build-skill 同梱の validate_schema / skill_dir_tree_sha を
 importlib で再利用する (SSOT: 生成側と検査側の実装乖離を排除)。
 
 D13 パイロットゲート: verdict **不在** は FAIL にしない (record-only WARN + 件数出力)。
@@ -54,7 +53,7 @@ EVAL_LOG = ROOT / "eval-log"
 # tmp へ差し替えても SSOT 実装のロード元は実 repo のまま)
 HARNESS_SKILL_DIR = (
     Path(__file__).resolve().parent.parent
-    / "plugins" / "harness-creator" / "skills" / "run-skill-live-trial"
+    / "plugins" / "harness-creator" / "skills" / "run-build-skill"
 )
 EVIDENCE_SELECTION = (
     Path(__file__).resolve().parent.parent
@@ -438,7 +437,7 @@ def run_lint(plugin_filter=None, enforce=False):
             print(f"  - {v}")
         print()
         print("Fix: 違反行の挙動差分 path に対し、指定 runtime（Claude Code / Codex）で")
-        print("     run-skill-live-trial を実行し、その PASS の verdict.json を保存する。")
+        print("     対象製品で独立した実走を行い、合格した試験の verdict.json を保存する。")
         print("     criteria receipt の ref はその run へ更新する。sha の手書きは証拠の偽装になる。")
         return 1
     if enforce and missing:
@@ -507,7 +506,7 @@ def self_test():
         expect("downgraded", lambda d: (d.__setitem__("tier", "fork"),
                                         d.__setitem__("downgrade_reason", "tmux 不在")), "downgraded")
         expect("extra-key", lambda d: d.__setitem__("score", 95), "schema")
-        expect("deny-subject", lambda d: d.__setitem__("target_skill", "x:run-skill-iter-improve"),
+        expect("deny-subject", lambda d: d.__setitem__("target_skill", "x:run-build-skill"),
                "denylist-subject")
         vpath.write_text("{broken", encoding="utf-8")
         errs = check_verdict(vpath, "demo-plugin", "run-demo", verdict_mod, backend_mod, schema)

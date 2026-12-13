@@ -70,8 +70,9 @@ def _iter_errors(instance: Any, schema: Any, root: dict, path: tuple[Any, ...]):
     for subschema in schema.get("allOf", []) or []:
         yield from _iter_errors(instance, subschema, root, path)
 
-    if "if" in schema and _matches(instance, schema["if"], root):
-        yield from _iter_errors(instance, schema.get("then", {}), root, path)
+    if "if" in schema:
+        branch = "then" if _matches(instance, schema["if"], root) else "else"
+        yield from _iter_errors(instance, schema.get(branch, {}), root, path)
 
     if "const" in schema and instance != schema["const"]:
         yield ValidationError(f"{instance!r} is not equal to const {schema['const']!r}", path)
