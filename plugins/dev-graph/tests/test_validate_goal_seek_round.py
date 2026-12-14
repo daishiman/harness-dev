@@ -23,6 +23,7 @@ def context(tmp_path):
     receipt = tmp_path / "context.json"
     receipt.write_text(json.dumps({
         "mode": "write",
+        "repository_id": "fixture",
         "repo_root": str(root),
         "content_roots": {"repository": str(root), "system_spec": str(root / "my specs")},
         "local_state_paths": {"graph": str(root / "my graph.json")},
@@ -37,8 +38,10 @@ def invoke(script, receipt, command, *args):
     )
 
 
-@pytest.mark.parametrize(("statuses", "expected_exit"), [((4, 3, 0), 1), ((0, 0, 0), 0)])
-def test_all_gates_run_and_report_their_own_exit_and_time(tmp_path, context, statuses, expected_exit):
+@pytest.mark.parametrize(("statuses", "expected_exit", "imported"), [
+    ((4, 3, 0), 1, []), ((0, 0, 0), 0, ["spec-auth", "arch-store"]),
+])
+def test_all_gates_run_and_report_their_own_exit_and_time(tmp_path, context, statuses, expected_exit, imported):
     root, receipt = context
     system = tmp_path / "installed spec plugin"
     plugin = tmp_path / "installed graph plugin"
@@ -55,7 +58,8 @@ def test_all_gates_run_and_report_their_own_exit_and_time(tmp_path, context, sta
          ["--targets", state, "--references", str(root / "my specs/fetched-references.json"),
           "--state", state, "--repo-root", str(root)]),
         (plugin / "scripts/validate-graph-schema.py",
-         ["--graph", str(root / "my graph.json"), "--repo-root", str(root), "--strict-artifact-readiness"]),
+         ["--graph", str(root / "my graph.json"), "--repo-root", str(root),
+          *[value for node in sorted(imported) for value in ("--require-ready-node", node)]]),
     ]
     for (script, args), status in zip(commands, statuses):
         script.write_text(
@@ -63,7 +67,22 @@ def test_all_gates_run_and_report_their_own_exit_and_time(tmp_path, context, sta
             encoding="utf-8",
         )
 
-    result = invoke(installed_script, receipt, "run-gates", "--system-spec-root", str(system), "--round", "2")
+    inputs = []
+    if imported:
+        applied = root / "receipts" / "node-r000001-add.json"
+        applied.parent.mkdir()
+        payload = {"repository_id": "fixture", "graph_path": "my graph.json",
+                   "owner": "C02/run-dev-graph-node", "operation": "add", "status": "applied",
+                   "receipt_path": applied.relative_to(root).as_posix(), "node_ids": imported,
+                   "applied_count": len(imported)}
+        applied.write_text(json.dumps({**payload, "status": "preview"}), encoding="utf-8")
+        inputs.extend(("--import-receipt", str(applied)))
+        refused = invoke(installed_script, receipt, "run-gates", "--system-spec-root", str(system),
+                         "--round", "2", *inputs)
+        assert refused.returncode == 2 and "C02" in refused.stderr
+        applied.write_text(json.dumps(payload), encoding="utf-8")
+
+    result = invoke(installed_script, receipt, "run-gates", "--system-spec-root", str(system), "--round", "2", *inputs)
 
     assert result.returncode == expected_exit, result.stderr
     assert result.stderr.splitlines() == [script.name for script, _ in commands]
@@ -73,7 +92,7 @@ def test_all_gates_run_and_report_their_own_exit_and_time(tmp_path, context, sta
     ]
     timestamps = [datetime.strptime(run["ran_at"], "%Y-%m-%dT%H:%M:%SZ") for run in runs]
     assert timestamps == sorted(timestamps)
-    assert not list(root.iterdir())
+    assert [p.name for p in root.iterdir()] == (["receipts"] if imported else [])
 
 
 @pytest.fixture

@@ -14,7 +14,9 @@
 ### 入力契約
 
 - confirmed chapters、evaluator PASS、origin lineage、readiness。
-- evaluator の report の絶対パス `spec_dir` が、取込元の章の実ディレクトリと一致すること。C02 が `invalid_confirmation_evidence` で拒んだ場合も report を手で書き換えず、R2 の helper を同じ開始時 receipt で通したうえで evaluator を1回だけ回し直す。それでも一致しなければ FAIL とし、report と実引数を添えて契約の課題を報告する。helper の `evaluation_context_invalid` は再評価で回避せず、evaluator を起動しない。
+- evaluator の report の絶対パス `spec_dir` が、C24 で固定した system-spec のディレクトリと一致すること。章はその配下に置く。C02 が `invalid_confirmation_evidence` で拒んだ場合も report を手で書き換えず、R2 の helper を同じ開始時 receipt で通したうえで evaluator を1回だけ回し直す。それでも一致しなければ FAIL とし、report と実引数を添えて契約の課題を報告する。helper の `evaluation_context_invalid` は再評価で回避せず、evaluator を起動しない。
+
+- 既存ノードの source digest が変わった場合は [lineage gate](../references/lineage-gate.md) の再取込形式を使う。評価レポートが評価した入力は C02 が artifact_snapshot で照合する。
 
 ### 出力契約
 
@@ -56,8 +58,8 @@
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 
 - [ ] 全node正規kind、lineage全field/evidence/readiness欠落0になる
-- [ ] import した node id を渡した `validate-source-lineage.py` が exit 0 になる
-- [ ] C02 の dry-run と確定の add に、`confirmation_evidence` を含む同じ payload を渡している
+- [ ] 全グラフに対する `validate-source-lineage.py` が exit 0 になり、C02 の取込 receipt を渡した周回ゲートが全て成功する
+- [ ] C02 の dry-run と確定の add または reimport-spec に、`confirmation_evidence` を含む同じ payload を渡している
 - [ ] 取込の入力を書いたのも C02 の Skill を起動したのも、evaluator の PASS の report ができた後である
 
 ## Layer 6: オーケストレーション層

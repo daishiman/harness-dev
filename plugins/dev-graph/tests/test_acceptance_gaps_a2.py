@@ -490,12 +490,22 @@ if argv[:2] == ["api", "graphql"]:
         fail_if("project-item-add", var["content"])
         item = {"id": f"PVTI_{len(state['items']) + 1}", "project": var["project"], "content": var["content"], "fields": {}}
         state["items"].append(item)
+        fail_if("project-item-add-response", var["content"])
         out({"data": {"addProjectV2ItemById": {"item": {"id": item["id"]}}}})
     if "updateProjectV2ItemFieldValue" in query:
         item = next(i for i in state["items"] if i["id"] == var["item"])
         fail_if("project-item-edit", item["content"])
         item["fields"][var["field"]] = var["option"]
         out({"data": {"updateProjectV2ItemFieldValue": {"projectV2Item": {"id": var["item"]}}}})
+    if "fieldValues(first:100" in query:
+        item = next((i for i in state["items"] if i["id"] == var["id"]), None)
+        if item is None:
+            out({"data": {"node": None}})
+        values = [{"name": option["name"], "field": {"name": field["name"]}}
+                  for field in state["project"]["fields"]["nodes"]
+                  for option in field.get("options", [])
+                  if item["fields"].get(field["id"]) == option["id"]]
+        out({"data": {"node": {"id": item["id"], "fieldValues": {"nodes": values}}}})
     if "items(first:100" in query:
         fail_if("project-item-find")
         nodes = [{"id": i["id"], "content": {"id": i["content"]}} for i in state["items"] if i["project"] == var["id"]]
@@ -547,6 +557,26 @@ class ProjectionFailureRetryTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(PROJECTION), "--repo-root", str(self.root), *extra],
                               text=True, capture_output=True, check=False, env=env)
 
+    def test_retry_recovers_item_when_add_succeeded_but_response_was_lost(self):
+        graph = self.output.read_bytes()
+        self.change_state(fail=[{
+            "op": "project-item-add-response", "key": "I_3", "times": 1, "message": RATE_LIMIT,
+        }])
+        first = self.project("--report", "projection-report.json")
+        self.assertEqual(first.returncode, 3, first.stdout + first.stderr)
+        pending = json.loads(first.stdout)["pending_retry"]
+        self.assertEqual([(row["graph_node_id"], row["operation"]) for row in pending],
+                         [("task-P03", "project-item-add")])
+        item_id = next(item["id"] for item in self.state()["items"] if item["content"] == "I_3")
+        before = len(self.state()["calls"])
+        retry = self.project("--retry-from", "projection-report.json")
+        self.assertEqual(retry.returncode, 0, retry.stdout + retry.stderr)
+        entry = json.loads(retry.stdout)["projected"][0]
+        self.assertEqual(entry["projects"][0]["item_id"], item_id)
+        self.assertEqual(mutations(self.state()["calls"][before:]),
+                         {"issue-create": 0, "project-item-add": 0, "project-item-edit": 1})
+        self.assert_promotion_kept(graph)
+
     def assert_promotion_kept(self, graph: bytes) -> None:
         """C14 は graph を書かない: exact-13 task の bytes も package key も binding も promotion 直後のまま。"""
         self.assertEqual(self.output.read_bytes(), graph)
@@ -592,15 +622,21 @@ class ProjectionFailureRetryTest(unittest.TestCase):
             ("Status field deleted", {"project": without_status}, "has no Status option In Progress"),
             ("Status option renamed", {"project": renamed}, "has no Status option In Progress"),
         )
-        for name, change, expected in cases:
+        for index, (name, change, expected) in enumerate(cases):
             with self.subTest(name):
                 self.change_state(**change)
                 before = len(self.state()["calls"])
                 retry = self.project("--retry-from", "projection-report.json", "--report", "retry-report.json")
-                self.assertEqual(retry.returncode, 2, retry.stdout + retry.stderr)
-                self.assertIn(expected, retry.stderr)
+                if index == 0:
+                    self.assertEqual(retry.returncode, 2, retry.stdout + retry.stderr)
+                    self.assertIn(expected, retry.stderr)
+                    self.assertFalse((self.root / "retry-report.json").exists())
+                else:
+                    self.assertEqual(retry.returncode, 3, retry.stdout + retry.stderr)
+                    remaining = json.loads((self.root / "retry-report.json").read_text())["pending_retry"]
+                    self.assertEqual([row["graph_node_id"] for row in remaining], ["task-P03", "task-P07"])
+                    self.assertTrue(all(expected in row["detail"] for row in remaining))
                 self.assertEqual(mutations(self.state()["calls"][before:]), NO_MUTATION)
-                self.assertFalse((self.root / "retry-report.json").exists())
                 self.assertEqual((self.root / "projection-report.json").read_bytes(), saved)
                 self.assert_promotion_kept(graph)
                 self.change_state(fail=[], project=PROJECTION_PROJECT)

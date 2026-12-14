@@ -1,7 +1,7 @@
 name: dev-graph
 description: macro feature graph、tracker projection、worktree lifecycleを構成するときに使うlocal-first plugin bundle。
 kind: plugin-composition
-version: 0.1.47
+version: 0.1.48
 owner: harness maintainers
 
 contract:
@@ -48,6 +48,9 @@ capabilities:
   - {kind: script, ref: scripts/schedule-graph.py, tier: core}
   - {kind: script, ref: scripts/register-package.py, tier: core}
   - {kind: script, ref: scripts/build-graph-node.py, tier: core}
+  - {kind: script, ref: scripts/build-github-projection.py, tier: core}
+  - {kind: script, ref: scripts/validate-source-lineage.py, tier: core}
+  - {kind: script, ref: scripts/extract-plugin-root.py, tier: core}
   - {kind: script, ref: scripts/build-parity-manifest.py, tier: core}
   - {kind: script, ref: scripts/build-merged-graph.py, tier: core}
   - {kind: script, ref: scripts/lint-open-residue.py, tier: core}
@@ -100,6 +103,7 @@ dependencies:
   - {from: commands/dev-graph.md, to: scripts/manage-worktree-lease.py, type: calls}
   - {from: skills/run-dev-graph-decompose, to: skills/run-dev-graph-node, type: calls}
   - {from: skills/run-dev-graph-decompose, to: scripts/resolve-repo-context.py, type: calls}
+  - {from: skills/run-dev-graph-decompose, to: scripts/build-github-projection.py, type: calls}
   - {from: skills/run-dev-graph-decompose, to: scripts/validate-graph-schema.py, type: calls}
   - {from: skills/run-dev-graph-decompose, to: scripts/gh-bridge.py, type: calls}
   - {from: skills/run-dev-graph-decompose, to: scripts/bd-bridge.py, type: calls}
@@ -120,6 +124,7 @@ dependencies:
   - {from: skills/run-dev-graph-status, to: scripts/validate-graph-schema.py, type: calls}
   - {from: skills/run-dev-graph-sync, to: scripts/resolve-repo-context.py, type: calls}
   - {from: skills/run-dev-graph-sync, to: scripts/gh-bridge.py, type: calls}
+  - {from: skills/run-dev-graph-sync, to: scripts/build-github-projection.py, type: calls}
   - {from: skills/run-dev-graph-sync, to: scripts/bd-bridge.py, type: calls}
   - {from: skills/run-dev-graph-sync, to: scripts/reconcile-github-lifecycle.py, type: calls}
   - {from: skills/run-dev-graph-sync, to: scripts/validate-graph-schema.py, type: calls}
@@ -135,7 +140,11 @@ dependencies:
   - {from: skills/run-dev-graph-node, to: scripts/validate-graph-schema.py, type: calls}
   - {from: skills/run-dev-graph-node, to: scripts/register-package.py, type: calls}
   - {from: skills/run-dev-graph-node, to: scripts/build-graph-node.py, type: calls}
+  - {from: skills/run-dev-graph-node, to: scripts/validate-source-lineage.py, type: calls}
   - {from: skills/run-dev-graph-system-spec, to: scripts/resolve-repo-context.py, type: calls}
+  - {from: skills/run-dev-graph-system-spec, to: scripts/validate-source-lineage.py, type: calls}
+  - {from: skills/run-dev-graph-system-spec, to: scripts/extract-plugin-root.py, type: calls}
+  - {from: skills/run-dev-graph-system-spec, to: skills/run-dev-graph-node, type: calls}
   - {from: skills/run-dev-graph-system-spec, to: scripts/validate-graph-schema.py, type: calls}
   - {from: "hook:PreToolUse-BashWriteEditMultiEditNotebookEdit/guard-graph-schema", to: scripts/resolve-repo-context.py, type: calls}
   - {from: "hook:SessionStart-startupresume/reconcile-task-lifecycle", to: scripts/reconcile-github-lifecycle.py, type: calls}

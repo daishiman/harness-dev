@@ -27,7 +27,7 @@
 ### 受入条件
 
 - system_spec realpathがcaller repo内でrepository_id/common-dir一致になる。
-- lineage gate が exit 0 で、resume か新規作成かが `checked` から一意に決まる。
+- lineage gate が exit 0 なら resume か新規作成かが `checked` から一意に決まる。digest 不一致だけの場合は再取込候補を診断に含める。
 
 ## Layer 3: インフラ層
 
@@ -54,7 +54,7 @@
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 
 - [ ] system_spec realpathがcaller repo内でrepository_id/common-dir一致になる
-- [ ] `validate-source-lineage.py` が exit 0 で、`checked` に応じて新規作成か再開かを決めた
+- [ ] `validate-source-lineage.py` の結果から、新規作成・再開・再取込候補の提示・停止のいずれかを決めた
 
 ## Layer 6: オーケストレーション層
 

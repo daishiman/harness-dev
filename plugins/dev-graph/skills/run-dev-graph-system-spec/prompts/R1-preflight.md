@@ -1,12 +1,12 @@
 # Prompt: R1-preflight
 
-> system-spec-harness versionが>=0.1.0 <1.0.0でrequired 4 entry pointsを持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
+> system-spec-harness の版が composition の依存範囲にあり、必須の4つの入口を持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
 
 ## Layer 1: 基本定義層
 
 - `responsibility_id`: `R1-preflight`
 - `skill`: `run-dev-graph-system-spec`
-- 不変目的: system-spec-harness versionが>=0.1.0 <1.0.0でrequired 4 entry pointsを持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
+- 不変目的: system-spec-harness の版が composition の依存範囲にあり、必須の4つの入口を持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
 - 成功条件は Layer 2 の受入条件と Layer 5 の二値 checklist の同時充足とする。
 
 ## Layer 2: ドメイン層
@@ -14,7 +14,7 @@
 ### 入力契約
 
 - C24 receipt と dev-graph の plugin root。最初に [Runtime root contract](../SKILL.md#runtime-root-contract) の resolver で `SYSTEM_SPEC_ROOT` を解決する。resolver が成功した場合だけ依存先の manifest と entry points を読む。
-- 版の範囲は dev-graph の composition の `external_dependencies.system-spec-harness.version` を正本にする。不変目的と frontmatter にある `>=0.1.0` は計画時の値である。
+- 版の範囲は dev-graph の composition の `external_dependencies.system-spec-harness.version` を正本にする。
 
 ### 出力契約
 
@@ -47,7 +47,7 @@
 
 ### 5.2 ゴール定義
 
-- 目的: system-spec-harness versionが>=0.1.0 <1.0.0でrequired 4 entry pointsを持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
+- 目的: system-spec-harness の版が composition の依存範囲にあり、必須の4つの入口を持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
 - 達成ゴール: version rangeとrequired 4 entry pointのavailability receiptが生成され、受入条件を満たした状態になっている。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)

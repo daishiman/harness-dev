@@ -35,7 +35,7 @@
       "name": "dev-graph",
       "source": "./plugins/dev-graph",
       "description": "ローカル task graph と Markdown を正本に、feature orchestration、tracker 投影、複数 worktree 実行を管理する開発グラフ harness。",
-      "version": "0.1.47",
+      "version": "0.1.48",
       "category": "development-planning",
       "tags": [
         "task-graph",
@@ -89,7 +89,7 @@
       "name": "harness-creator",
       "source": "./plugins/harness-creator",
       "description": "スキルやハーネスの作成・改善・評価を支援し、Claude Code、Codex、Google Antigravity、Grok 向けにプラグインを配布する。",
-      "version": "1.4.106",
+      "version": "1.4.107",
       "category": "development-tools",
       "tags": [
         "capability-build",

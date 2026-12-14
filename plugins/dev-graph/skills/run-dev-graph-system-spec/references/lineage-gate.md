@@ -1,10 +1,16 @@
-# 再開時と取込後の lineage gate
+# 取込時の出典検証と再取込
 
-開始時の C24 receipt の `repo_root` を `DEV_GRAPH_ROOT`、`local_state_paths.graph` を `GRAPH_PATH` に設定する。[Runtime root contract](../SKILL.md#runtime-root-contract) で解決した `PLUGIN_ROOT` を使い、`python3 -B "$PLUGIN_ROOT/scripts/validate-source-lineage.py" --repo-root "$DEV_GRAPH_ROOT" --graph "$GRAPH_PATH"` を実行する。R0 の再開時は全ノードを対象にし、R3 の取込後は登録したノード ID ごとに `--node-id` を付ける。
+開始時の C24 receipt の `repo_root` を `DEV_GRAPH_ROOT`、`local_state_paths.graph` を `GRAPH_PATH` に設定する。[Runtime root contract](../SKILL.md#runtime-root-contract) で解決した `PLUGIN_ROOT` を使う。
 
-検査対象は `origin_kind=system-spec-harness` のノード。repo 内の通常ファイルとして `source_path` が実在し、元ファイルの SHA-256 が `source_digest` と一致するかを読み取り専用で確かめる。JSON は `status`、`checked`、`checked_node_ids`、`violations[]` を返す。C02 の `build-graph-node.py add` も同じ検査を登録前に通し、解決できない lineage を `source_lineage_unverified` で拒否する。
+`python3 -B "$PLUGIN_ROOT/scripts/validate-source-lineage.py" --repo-root "$DEV_GRAPH_ROOT" --graph "$GRAPH_PATH"` を R0 と R3 で実行する。両方でグラフ全体を検査する。system-spec-harness 由来のノードは repo 内の通常ファイルと SHA-256 が一致する必要がある。
 
-- **exit 0** は通過。R0 では `checked=0` なら新規作成に進み、`checked>=1` なら取込済みノードを保持して再開する。R3 では取込後の検査結果を report の証跡に使う。
-- **exit 1** は lineage 違反、**exit 2** は引数または入力のエラー。診断 JSON の `violations[]` の `node`・`code`・`detail`、または `error` を提示して停止する。取込元の付け替えや digest の書換えによる回避は禁止する。
-- R0 で停止した場合、`artifact_delivery` は `artifact_created` に留まる。`minimum_guard_pass` を発火せず、`artifact_presented` や `user_choice_recorded` に進まず、semantic evaluator と独立エージェントの起動も止める。利用者が取込元を戻すか再取込を選んだ後に R0 からやり直す。
-- R3 で停止した場合は取込 report を未完了として扱う。
+- exit 0 なら R0 の `checked` が 0 の場合は新規に進み、1 以上なら再開する。
+- exit 1 で違反が `lineage_digest_mismatch` だけなら、同じ取込元を新しい内容で再評価する候補を提示する。選択前はグラフを変更しない。
+- その他の違反または exit 2 では、診断を提示して停止する。取込元の復元が必要な場合は元のパスを報告する。
+
+## 改訂した章を再取込する
+
+1. 利用者が再取込を選んだら R1 と R2 を通し、現在の仕様の完全性を独立した文脈で評価する。評価結果の `artifact_snapshot` に含まれるファイルすべてを固定する。
+2. C02 の `build-graph-node.py reimport-spec` を dry-run で呼ぶ。入力は `reimports` 配列。各行に `graph_node_id`、既存ノードの `expected_source_digest`、新しい照合値を持つ `confirmation_evidence`、必要な本文差分を `set_sections` として渡す。違反のあるノードをすべて同じバッチに含める。
+3. プレビューで示した `graph_revision_before` を `expected_graph_revision` に指定し、C02 の通常の書込経路で適用する。同じ ID、配置パス、依存関係を保ち、評価・出典・本文をひとつの transaction で更新する。C02 の receipt に新旧の出典と新しい評価を記録する。
+4. R3 でグラフ全体の出典検証をやり直し、exit 0 のときに取込を完了とする。

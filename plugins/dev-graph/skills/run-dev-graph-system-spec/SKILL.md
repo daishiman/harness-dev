@@ -28,7 +28,7 @@ responsibilities:
   - id: R1-preflight
     name: preflight
     prompt_required: true
-    summary: "system-spec-harness versionが>=0.1.0 <1.0.0でrequired 4 entry pointsを持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする"
+    summary: "system-spec-harness の版が composition の依存範囲にあり、必須の4つの入口を持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする"
   - id: R2-delegate
     name: delegate
     prompt_required: true
@@ -89,12 +89,12 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - 入力: C24 で caller repo 内に固定した `system-spec/`、system-spec-harness manifest/entry points、任意の resume state。
 - 出力: confirmed specification/architecture node、C02 import report、version/digest/imported_at を含む source lineage。
 - 完了条件: system-spec-harness の required 4 entry points、coverage/source-citation/evaluator gate が PASS し、dev-graph 内の同等生成ロジック複製が0である。
-- 選択前の最小成果物: caller root・入力のpath/digest・依存版/4 entry points・lineageの検査結果を示す実際のpreflight report。R0/R1がPASSのときだけ提示して深さを記録する。確定nodeは評価後の最終成果物であり、この時点では作らない。
+- 選択前の最小成果物: caller root・入力のpath/digest・依存版/4 entry points・lineageの検査結果を示す実際のpreflight report。R0/R1 が PASS、または R0 が同じ取込元の digest 差分を特定して再取込できる状態で R1 が PASS のときに提示し、深さを記録する。確定nodeは評価後の最終成果物であり、この時点では作らない。
 
 仕様生成ロジックを dev-graph に複製することは禁止する (正本は system-spec-harness)。本 skill は system-spec-harness を起動し、確定成果物の検証と C02 取込だけを担う。
 
-1. C24 で caller repo の `system-spec/` を解決し、plugin source/別 repo の content を拒否する。
-2. R1 で Runtime root contract に従って `SYSTEM_SPEC_ROOT` を解決し、[R1 の受入条件](prompts/R1-preflight.md#受入条件)で依存の版と 4 つの入口を検査する。R2 へは PASS の結果と検証済みの root を渡す。
+1. C24 で caller repo の `system-spec/` を解決し、plugin source/別 repo の content を拒否する。利用者が `--repo-root PATH` を指定したら C24 に同じ引数を渡す。`--resume` は取込済みノードを前提に lineage を照合し、対象がない場合は preflight の結果を返す。
+2. R1 で Runtime root contract に従って `SYSTEM_SPEC_ROOT` を解決し、[R1 の受入条件](prompts/R1-preflight.md#受入条件)で依存の版と 4 つの入口を検査する。開始時の receipt を `scripts/build-evaluation-context.py --context-receipt "$CONTEXT_RECEIPT" --preflight` に渡し、委譲先が書く caller repo 直下の `system-spec/` と C24 の設定が一致することを、elicit より前に確かめる。R2 へは PASS の結果と検証済みの root を渡す。
 3. Skill 呼出しで elicit → 必要時 doc-fetch → compile → completeness evaluator を順に委譲する。開始時の C24 receipt を JSON ファイルで保存して R2 へ渡す。委譲先の Bash は呼出しごとに receipt の `repo_root` を `CLAUDE_PROJECT_DIR` に export し、その固定 root へ移ってから書込む。evaluator には `scripts/build-evaluation-context.py` が receipt を再検証して出力した絶対パスの args を渡す。Skill の読込や fork で cwd が変わっても評価対象を変えない (R2)。
 4. confirmed 章と evaluator PASS だけを C02 に渡し、`source_lineage={origin_kind,plugin,path,version,digest,imported_at}`, confirmation evidence, readiness を specification/architecture node に保存する。
 
@@ -102,7 +102,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ## Resume と lineage gate
 
-R0 の再開時と R3 の取込後は [lineage gate](references/lineage-gate.md) で取込元の実在と digest を照合する。非 0 なら診断を示して停止する。
+R0 の再開時と R3 の取込後は [lineage gate](references/lineage-gate.md) に従って全取込元を照合する。改訂で digest が変わった章は preflight で提示し、利用者が再取込を選んだら新しい評価を経て同じノード ID を C02 で更新する。最終的な PASS は全取込元の照合後に確定する。
 
 ## ゴールシーク実行
 
@@ -142,7 +142,7 @@ frontmatter の `goal_seek.engine: inline` / `fork: subagent` / `max_loops: 5` �
 
 各周回で開始時の C24 receipt の絶対パスを `CONTEXT_RECEIPT`、次に追記する intermediate の周回番号を `ROUND` に設定し、R1 で確定した `SYSTEM_SPEC_ROOT` を使う。
 
-1. `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/validate-goal-seek-round.py" run-gates --context-receipt "$CONTEXT_RECEIPT" --system-spec-root "$SYSTEM_SPEC_ROOT" --round "$ROUND"` で coverage・citation・schema を実行する。終了コードが非 0 のゲートがあっても残りを実行し、graph が未更新の周回も同じ 3 ゲートを通す。
+1. `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/validate-goal-seek-round.py" run-gates --context-receipt "$CONTEXT_RECEIPT" --system-spec-root "$SYSTEM_SPEC_ROOT" --round "$ROUND"` で coverage・citation・schema を実行する。終了コードが非 0 のゲートがあっても残りを実行する。R3 で取込後は C02 が保存した取込 receipt の絶対パスを `--import-receipt` に渡す。複数の receipt はこの引数を繰り返す。receipt に含まれる全ノードの本文の準備状態と、グラフ全体の構造を確認する。
 2. `run-gates` が exit 1 を返した場合も、標準出力の JSON 配列にある `{round, gate, exit, ran_at}` をそのまま progress.json の `gate_runs` へ追記する。その周回の 3 ゲートがすべて exit 0 のときだけ IN1 を PASS にする。未実施・非 0・実施待ちは `not_achieved` とし、残るゲートと次の操作を記録する。R3 の結果は実行した周回にだけ反映する。
 3. 記録後に `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/validate-goal-seek-round.py" check-records --context-receipt "$CONTEXT_RECEIPT"` を実行する。検査の実装はスクリプトの `required_keys` と `hashlib.sha256` を参照する。記録の欠落、元ゴールや hash の不一致、ゲート順序の逆行、当該周回の証跡を欠く IN1 の PASS があれば、周回の完了を保留する。
 

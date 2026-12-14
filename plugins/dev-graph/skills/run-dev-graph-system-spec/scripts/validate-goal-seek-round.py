@@ -2,7 +2,7 @@
 # /// script
 # name: validate-goal-seek-round
 # purpose: C19 の 3 ゲートを実行し、当該周回の判定と記録を照合する。
-# inputs: ["argv: run-gates --context-receipt PATH --system-spec-root PATH --round N", "argv: check-records --context-receipt PATH"]
+# inputs: ["argv: run-gates --context-receipt PATH --system-spec-root PATH --round N [--import-receipt PATH]", "argv: check-records --context-receipt PATH"]
 # outputs: ["run-gates stdout: JSON [{round, gate, exit, ran_at}]", "stderr: ゲート出力または検査診断"]
 # requires-python = ">=3.10"
 # dependencies: []
@@ -55,7 +55,29 @@ def load_context(receipt_path: Path) -> tuple[Path, dict]:
     return root, receipt
 
 
-def run_gates(root: Path, receipt: dict, system_root: Path, round_number: int) -> int:
+def imported_node_ids(root: Path, context: dict, graph: Path, paths: list[Path]) -> list[str]:
+    ids = set()
+    for path in paths:
+        path = within(path, root)
+        applied = read_json(path)
+        nodes = applied["node_ids"]
+        if (path.parent != graph.parent / "receipts"
+                or applied.get("receipt_path") != path.relative_to(root).as_posix()
+                or applied.get("owner") != "C02/run-dev-graph-node"
+                or applied.get("repository_id") != context["repository_id"]
+                or applied.get("graph_path") != graph.relative_to(root).as_posix()
+                or applied.get("operation") not in {"add", "reimport-spec"}
+                or applied.get("status") != "applied"
+                or not isinstance(nodes, list) or not nodes
+                or not all(isinstance(node, str) and node.startswith(("spec-", "arch-")) for node in nodes)
+                or len(set(nodes)) != len(nodes)
+                or applied.get("applied_count") != len(nodes)):
+            raise ValueError(f"C02 の確定取込 receipt が必要です: {path}")
+        ids.update(nodes)
+    return sorted(ids)
+
+
+def run_gates(root: Path, receipt: dict, system_root: Path, round_number: int, import_receipts: list[Path]) -> int:
     if round_number < 1:
         raise ValueError("周回番号には 1 以上を指定してください")
     scripts = absolute(system_root) / "scripts"
@@ -74,9 +96,11 @@ def run_gates(root: Path, receipt: dict, system_root: Path, round_number: int) -
         ],
         "schema": [
             PLUGIN_ROOT / "scripts/validate-graph-schema.py", "--graph", graph,
-            "--repo-root", root, "--strict-artifact-readiness",
+            "--repo-root", root,
         ],
     }
+    for node_id in imported_node_ids(root, receipt, graph, import_receipts):
+        commands["schema"].extend(("--require-ready-node", node_id))
     runs = []
     for gate, command in commands.items():
         ran_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -142,13 +166,14 @@ def main() -> int:
     run.add_argument("--context-receipt", type=Path, required=True)
     run.add_argument("--system-spec-root", type=Path, required=True)
     run.add_argument("--round", type=int, required=True)
+    run.add_argument("--import-receipt", action="append", default=[], type=Path, help="該当周回に C02 が保存した取込 receipt の絶対パス")
     check = subcommands.add_parser("check-records", help="記録を照合する。不整合があれば exit 1")
     check.add_argument("--context-receipt", type=Path, required=True)
     args = parser.parse_args()
     try:
         root, receipt = load_context(args.context_receipt)
         if args.command == "run-gates":
-            return run_gates(root, receipt, args.system_spec_root, args.round)
+            return run_gates(root, receipt, args.system_spec_root, args.round, args.import_receipt)
         check_records(root)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
         print(f"周回検証エラー: {exc}", file=sys.stderr)

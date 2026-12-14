@@ -232,7 +232,20 @@ def test_gh_bridge_helpers_and_operations(common, tmp_path, monkeypatch, capsys)
         ("--op", "project-item-edit", "--project-id", "P", "--item-id", "I", "--field-id", "F", "--option-id", "O"),
     ):
         assert call_main(mod, monkeypatch, capsys, *argv)[0] == 0
-    _, out = call_main(mod, monkeypatch, capsys, "--op", "issue-create", "--repo", "o/r", "--dry-run")
+    def forbidden_run(*args, **kwargs):
+        pytest.fail(f"unexpected GitHub call: {args}")
+    monkeypatch.setattr(mod, "run", forbidden_run)
+    for args in (
+        ("issue-create", "--repo", "o/r"),
+        ("issue-update", "--repo", "o/r", "--number", "1"),
+        ("issue-close", "--repo", "o/r", "--number", "-1"),
+        ("project-item-add", "--project-id", "P"),
+    ):
+        for flags in ((), ("--dry-run",)):
+            with pytest.raises(common.ContractError):
+                call_main(mod, monkeypatch, capsys, "--op", *args, *flags)
+    _, out = call_main(mod, monkeypatch, capsys, "--op", "issue-create", "--repo", "o/r",
+                       "--title", "T", "--dry-run")
     assert out["mutation_suppressed"] is True
 
     edits = []

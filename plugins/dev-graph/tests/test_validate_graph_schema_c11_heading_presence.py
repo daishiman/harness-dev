@@ -103,3 +103,29 @@ def test_heading_missing_is_reported_by_default_and_enforced_only_when_strict(tm
     promoted = {item["detail"] for item in strict["violations"] if item["code"] == "heading_missing"}
     assert promoted == set(required[1:])
     assert strict["valid"] is False
+
+
+def test_required_readiness_can_be_scoped_while_unrelated_draft_is_reported(tmp_path):
+    draft, required, artifact, frontmatter = _specification_fixture(tmp_path)
+    artifact.write_text(frontmatter + f"# {required[0]}\n\n本文。\n", encoding="utf-8")
+    ready = {**draft, "graph_node_id": "spec-ready", "file_path": "specs/ready.md"}
+    sections = "\n".join(f"## {section}\n\n実装・検証済みの具体的内容。" for section in required)
+    (tmp_path / ready["file_path"]).write_text(
+        frontmatter.replace(draft["graph_node_id"], ready["graph_node_id"])
+        .replace(draft["file_path"], ready["file_path"]) + sections + "\n", encoding="utf-8",
+    )
+
+    def run(node_id):
+        return subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), "--graph", "-", "--repo-root", str(tmp_path),
+             "--require-ready-node", node_id], input=json.dumps([draft, ready]),
+            capture_output=True, text=True, check=False,
+        )
+
+    passed_scope = json.loads(run("spec-ready").stdout)
+    assert passed_scope["artifact_readiness"]["enforced_node_ids"] == ["spec-ready"]
+    assert {row["node"] for row in passed_scope["artifact_readiness"]["findings"]} == {draft["graph_node_id"]}
+    assert not any(row["code"] == "heading_missing" for row in passed_scope["violations"])
+    assert any(row["code"] == "heading_missing" for row in json.loads(run(draft["graph_node_id"]).stdout)["violations"])
+    unknown = run("spec-unknown")
+    assert unknown.returncode != 0 and "spec-unknown" in unknown.stderr

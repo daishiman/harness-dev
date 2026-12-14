@@ -34,9 +34,30 @@ EDIT_VALUES = {"option_id": ("option", "String!", "singleSelectOptionId"), "text
                "date": ("date", "Date!", "date"), "iteration_id": ("iteration", "String!", "iterationId")}
 
 
+ITEM_QUERY = ("query($id:ID!){node(id:$id){... on ProjectV2Item{id fieldValues(first:100){nodes{"
+              "... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2FieldCommon{name}}} "
+              "... on ProjectV2ItemFieldTextValue{text field{... on ProjectV2FieldCommon{name}}} "
+              "... on ProjectV2ItemFieldNumberValue{number field{... on ProjectV2FieldCommon{name}}} "
+              "... on ProjectV2ItemFieldDateValue{date field{... on ProjectV2FieldCommon{name}}} "
+              "... on ProjectV2ItemFieldIterationValue{title field{... on ProjectV2FieldCommon{name}}}}}}}}")
+
+
+def project_item_values(item_id: str) -> dict[str, Any] | None:
+    """Read the observed item field values. None denotes a missing item."""
+    node = (graphql(ITEM_QUERY, {"id": item_id}).get("data") or {}).get("node")
+    if node is None:
+        return None
+    values = {}
+    for value in node["fieldValues"]["nodes"]:
+        name = (value.get("field") or {}).get("name")
+        if name:
+            values[name] = next((value[k] for k in ("name", "text", "number", "date", "title") if k in value), None)
+    return values
+
+
 def retry_classification(op: str) -> str:
     """Describe how a caller may repeat an operation after an uncertain result."""
-    if op in {"issue-fetch", "lifecycle-facts", "project-resolve", "project-item-find"}:
+    if op in {"issue-fetch", "lifecycle-facts", "project-resolve", "project-item-find", "project-item-values"}:
         return "safe_read"
     if op in {"issue-create", "project-item-add"}:
         return "verify_before_retry"
@@ -156,31 +177,35 @@ def lifecycle_facts(repo: str, number: int) -> dict[str, Any]:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(); p.add_argument("--op", required=True, choices=("issue-fetch", "issue-create", "issue-update", "issue-close", "lifecycle-facts", "project-resolve", "project-item-find", "project-item-add", "project-item-edit"))
+    p = argparse.ArgumentParser(); p.add_argument("--op", required=True, choices=("issue-fetch", "issue-create", "issue-update", "issue-close", "lifecycle-facts", "project-resolve", "project-item-find", "project-item-values", "project-item-add", "project-item-edit"))
     p.add_argument("--repo"); p.add_argument("--number", type=int); p.add_argument("--title"); p.add_argument("--body")
     p.add_argument("--owner"); p.add_argument("--project-number", type=int); p.add_argument("--content-id"); p.add_argument("--project-id"); p.add_argument("--item-id"); p.add_argument("--field-id"); p.add_argument("--option-id"); p.add_argument("--dry-run", action="store_true")
     p.add_argument("--text"); p.add_argument("--number-value", type=float); p.add_argument("--date"); p.add_argument("--iteration-id"); p.add_argument("--clear", action="store_true", default=None)
     a = p.parse_args(); op = a.op
     if (op.startswith("issue-") or op == "lifecycle-facts") and not a.repo: raise ContractError("--repo required")
-    edit = item_edit_request(a) if op == "project-item-edit" else None  # an invalid edit fails before its dry-run preview too
+    if op in {"issue-fetch", "issue-update", "issue-close", "lifecycle-facts"} and (a.number is None or a.number < 1):
+        raise ContractError("--number must be positive")
+    if op == "issue-create" and not (a.title and a.title.strip()):
+        raise ContractError("--title required")
+    if op == "issue-update" and not (a.title or a.body is not None):
+        raise ContractError("--title or --body required")
+    if op in {"project-item-add", "project-item-find"} and not (a.project_id and a.content_id):
+        raise ContractError("--project-id and --content-id required")
+    edit = item_edit_request(a) if op == "project-item-edit" else None
     if a.dry_run and op in MUTATIONS:
         dump({"op": op, "dry_run": True, "mutation_suppressed": True,
               "preview": {k: v for k, v in vars(a).items() if v is not None and k != "dry_run"}}); return 0
     if op == "issue-fetch":
-        if not a.number: raise ContractError("--number required")
         result = normalize_issue(gh_json(["issue", "view", str(a.number), "--repo", a.repo, "--json", ISSUE_FIELDS]))
     elif op == "lifecycle-facts":
-        if not a.number: raise ContractError("--number required")
         result = lifecycle_facts(a.repo, a.number)
     elif op == "issue-create":
-        if not a.title: raise ContractError("--title required")
         created_ref = gh_text(["issue", "create", "--repo", a.repo, "--title", a.title, "--body", a.body or ""])
         created_url = next((line.strip() for line in reversed(created_ref.splitlines()) if "/issues/" in line), "")
         if not created_url:
             raise ContractError("gh issue create did not return a created issue URL")
         result = normalize_issue(gh_json(["issue", "view", created_url, "--repo", a.repo, "--json", ISSUE_FIELDS]))
     elif op in {"issue-update", "issue-close"}:
-        if not a.number: raise ContractError("--number required")
         argv = ["issue", "edit" if op == "issue-update" else "close", str(a.number), "--repo", a.repo]
         if op == "issue-update":
             if a.title: argv += ["--title", a.title]
@@ -198,7 +223,6 @@ def main() -> int:
         if len(names) != len(set(names)): raise ContractError("project field aliases are not unique")
         result = project
     elif op == "project-item-find":
-        if not a.project_id or not a.content_id: raise ContractError("--project-id and --content-id required")
         query = "query($id:ID!,$cursor:String){node(id:$id){... on ProjectV2{items(first:100,after:$cursor){nodes{id content{... on Issue{id number url}}} pageInfo{hasNextPage endCursor}}}}}"
         cursor = ""; found = []; pages = 0
         while True:
@@ -208,8 +232,10 @@ def main() -> int:
             if not items["pageInfo"]["hasNextPage"]: break
             cursor = items["pageInfo"]["endCursor"]
         result = {"items": found, "pages": pages}
+    elif op == "project-item-values":
+        if not a.item_id: raise ContractError("--item-id required")
+        result = project_item_values(a.item_id)
     elif op == "project-item-add":
-        if not a.project_id or not a.content_id: raise ContractError("--project-id and --content-id required")
         q = "mutation($project:ID!,$content:ID!){addProjectV2ItemById(input:{projectId:$project,contentId:$content}){item{id}}}"
         result = graphql(q, {"project": a.project_id, "content": a.content_id})
     else:

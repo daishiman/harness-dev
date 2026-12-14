@@ -14,7 +14,12 @@
 
 For every node with tracker_binding=github and an issue_linkage it compares the local title and state (status
 done / closed / tombstoned reads "closed", any other "open") with the Issue, and settles a difference by
-updated_at (the node's updated_at against the Issue's updatedAt):
+the last values equal on both sides (issue_linkage.field_snapshot) when available. A field changed
+on one side only propagates from that side; two edits require a decision bound to the observed base
+and both values. Existing linkages without a snapshot retain their timestamp reconciliation until the
+two sides agree. Only an observed equality can seed or advance a snapshot, through C02 link-github.
+
+For a field without a base, the timestamp policy is:
 
 * the node is newer: export through gh-bridge (issue-update for the title, issue-close for the state);
 * the Issue is newer: import through C02 update (the title, or status=closed);
@@ -137,6 +142,7 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
     missing: list[dict[str, Any]] = []
     deleted: list[dict[str, Any]] = []
     used: set[tuple[str, str]] = set()
+    snapshots = []
     for node, repo, number in linked_issues(graph, github):
         node_id = node.get("graph_node_id")
         issue = issues.get(f"{repo}#{number}")
@@ -159,28 +165,45 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
             continue
         local_at, remote_at = _instant(node.get("updated_at")), _instant(issue.get("updated_at"))
         local_state = "closed" if node.get("status") in CLOSED else "open"
+        link = node["issue_linkage"]
+        base = link.get("field_snapshot") or {}
+        equal = {}
         for field, local, remote_value in (("title", node.get("title"), issue.get("title")),
                                            ("state", local_state, str(issue.get("state") or "").lower())):
-            if local == remote_value:
-                continue
             row = {"graph_node_id": node_id, "repo": repo, "issue_number": number, "field": field, "local": local,
                    "remote": remote_value, "local_updated_at": node.get("updated_at"), "remote_updated_at": issue.get("updated_at")}
+            if (field == "state" and remote_value not in {"open", "closed"}) or (
+                field == "title" and (not isinstance(remote_value, str) or not remote_value.strip())
+            ):
+                conflicts.append({**row, "kind": "invalid-remote-value"})
+                continue
+            if local == remote_value:
+                if field not in base or base[field] != local:
+                    equal[field] = local
+                continue
             if package_member:
                 side, kind = "local", "local-authority"
-            elif local_at is None or remote_at is None:
+            elif field in base and (local == base[field] or remote_value == base[field]):
+                row["base"] = base[field]
+                side, kind = ("remote", "remote-only") if local == base[field] else ("local", "local-only")
+            elif field not in base and (local_at is None or remote_at is None):
                 conflicts.append({**row, "kind": "no-updated-at"})
                 continue
-            elif local_at != remote_at:
+            elif field not in base and local_at != remote_at:
                 side, kind = ("local", "local-newer") if local_at > remote_at else ("remote", "remote-newer")
             else:
+                conflict_kind = "both-changed" if field in base else "same-time"
+                if field in base:
+                    row["base"] = base[field]
+                keys = (*BOUND_KEYS, "base") if field in base else BOUND_KEYS
                 decision = decisions.get((node_id, field))
-                if decision is None or any(decision.get(key) != row[key] for key in BOUND_KEYS):
+                if decision is None or any(key not in decision or decision[key] != row[key] for key in keys):
                     if decision is not None:
                         stale.append({**row, "decision": decision})
-                    confirmations.append({**row, "kind": "same-time", "adopted": "remote", "display_value": remote_value})
+                    confirmations.append({**row, "kind": conflict_kind, "adopted": "remote", "display_value": remote_value})
                     continue
                 used.add((node_id, field))
-                side, kind = decision["choose"], "decided-same-time"
+                side, kind = decision["choose"], f"decided-{conflict_kind}"
             if side == "local":
                 if field == "title":
                     args = ["--op", "issue-update", "--repo", repo, "--number", str(number), f"--title={local}"]
@@ -194,6 +217,8 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
                 imports.append({**row, "kind": kind, "node_patch": {"title": remote_value} if field == "title" else {"status": "closed"}})
             else:
                 conflicts.append({**row, "kind": "remote-reopen", "cause": kind})  # a closed node is reopened by a human
+        if equal:
+            snapshots.append({"graph_node_id": node_id, "issue_linkage": {**link, "field_snapshot": equal}})
     revision = graph.get("graph_revision")
     patches: dict[str, dict[str, Any]] = {}
     for entry in imports:
@@ -201,12 +226,15 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
     update_input = ({"expected_graph_revision": revision,
                      "updates": [{"graph_node_id": node_id, "node_patch": patch} for node_id, patch in sorted(patches.items())]}
                     if patches else None)
+    # An import advances the revision, so preview again before applying any snapshot alongside it.
+    link_input = ({"expected_graph_revision": revision, "links": snapshots}
+                  if snapshots and not imports else None)
     unused = [{"graph_node_id": key[0], "field": key[1]} for key in sorted(set(decisions) - used)]
     changes = len(exports) + len(imports)
     unresolved = len(confirmations) + len(conflicts) + len(missing)
     return {"schema_version": "1.0.0", "graph_revision": revision, "exports": exports, "imports": imports,
             "confirmations": confirmations, "conflicts": conflicts, "stale_decisions": stale, "unused_decisions": unused,
-            "missing_issues": missing, "deleted_issues": deleted, "update_input": update_input,
+            "missing_issues": missing, "deleted_issues": deleted, "update_input": update_input, "link_input": link_input,
             "counts": {"exports": len(exports), "imports": len(imports), "confirmations": len(confirmations),
                        "conflicts": len(conflicts), "missing_issues": len(missing), "deleted_issues": len(deleted),
                        "tombstones": sum(entry["kind"] == "remote-deleted" for entry in imports)},

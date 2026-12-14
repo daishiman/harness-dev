@@ -58,12 +58,6 @@ from _common import ContractError, atomic_json, contained, dump, is_package_memb
 
 BRIDGE = Path(__file__).resolve().parent / "gh-bridge.py"
 UNLINKED_STATES = {"unlinked", "pending_retry", "detached"}
-ITEM_QUERY = ("query($id:ID!){node(id:$id){... on ProjectV2Item{id fieldValues(first:100){nodes{"
-              "... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2FieldCommon{name}}} "
-              "... on ProjectV2ItemFieldTextValue{text field{... on ProjectV2FieldCommon{name}}} "
-              "... on ProjectV2ItemFieldNumberValue{number field{... on ProjectV2FieldCommon{name}}} "
-              "... on ProjectV2ItemFieldDateValue{date field{... on ProjectV2FieldCommon{name}}} "
-              "... on ProjectV2ItemFieldIterationValue{title field{... on ProjectV2FieldCommon{name}}}}}}}}")
 ABSENT = object()  # a field_snapshot key never observed, as opposed to an observed empty value (null)
 ISSUE_ROWS = ("exports", "imports", "confirmations", "conflicts", "missing_issues")  # unsettled rows of an Issue plan
 
@@ -143,15 +137,9 @@ def fetch_remote(targets: dict[str, tuple[dict[str, Any], set[str]]]) -> dict[st
         project = json.loads(cp.stdout)["result"]
         items = {}
         for item_id in sorted(item_ids):
-            node = (gh.graphql(ITEM_QUERY, {"id": item_id}).get("data") or {}).get("node")
-            if node is None:
-                continue  # deleted from the project: reported as a missing item
-            values = {}
-            for value in node["fieldValues"]["nodes"]:
-                name = (value.get("field") or {}).get("name")
-                if name:
-                    values[name] = next((value[k] for k in ("name", "text", "number", "date", "title") if k in value), None)
-            items[item_id] = values
+            values = gh.project_item_values(item_id)
+            if values is not None:
+                items[item_id] = values
         remote[alias] = {"id": project.get("id"), "fields": project.get("fields") or {"nodes": []}, "items": items}
     return {"projects": remote}
 

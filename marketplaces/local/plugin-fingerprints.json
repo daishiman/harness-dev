@@ -7,8 +7,8 @@
       "fingerprint": "742af99fccde5accf6f4a2893299574e59aa4cda389cc6af260ff4ccec011039"
     },
     "dev-graph": {
-      "version": "0.1.47",
-      "fingerprint": "bbdc29bc95d023199b0d6d199657fb1fb4425b7ecb67e1aa24e344d02192e10f"
+      "version": "0.1.48",
+      "fingerprint": "6164f74b0b0ddb77c6990c203bb1cf2ad74f9a5c5737d7e2f2c97b9f08fece7f"
     },
     "extract-system-blueprint": {
       "version": "0.2.34",
@@ -23,8 +23,8 @@
       "fingerprint": "2508c9c65ccbdb2c82d0a49e9d81862901114ddbbb8e3d125500ddaac5621af4"
     },
     "harness-creator": {
-      "version": "1.4.106",
-      "fingerprint": "54f6fdb459ce0ffc1cacc333a8e1b3da006edae253e10a7d0eb41279e0b6bd80"
+      "version": "1.4.107",
+      "fingerprint": "2bad5063dbb64e60c0e99877ca651c1fbe4de1417d5e2355333b4e4d2a65326d"
     },
     "plugin-dev-planner": {
       "version": "0.1.46",

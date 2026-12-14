@@ -103,3 +103,28 @@ def test_rejects_symlink_escape(evaluation_repo, tmp_path, link):
 def test_rejects_conflicting_project_environment(evaluation_repo, tmp_path):
     evaluation_repo[2]["CLAUDE_PROJECT_DIR"] = str(tmp_path)
     assert run_prepare(evaluation_repo, tmp_path).returncode != 0
+
+
+def test_preflight_checks_writer_location_before_spec_creation(evaluation_repo):
+    root, receipt, env = evaluation_repo
+    (root / "system-spec/index.md").unlink()
+    (root / "system-spec").rmdir()
+
+    def preflight():
+        return subprocess.run([sys.executable, "-B", str(PREPARE), "--context-receipt", str(receipt), "--preflight"],
+                              cwd=root, env=env, capture_output=True, text=True, check=False)
+
+    before = preflight()
+    assert before.returncode == 0, before.stderr
+    assert not (root / "system-spec").exists()
+    assert run_prepare(evaluation_repo, root).returncode != 0
+
+    config = root / ".dev-graph/config.json"
+    config.parent.mkdir(exist_ok=True)
+    config.write_text(json.dumps({"content_roots": {"system_spec": "private/specifications"}}))
+    changed = subprocess.run([sys.executable, "-B", str(RESOLVE), "--repo-root", str(root), "--mode", "write"],
+                             env=env, check=True, capture_output=True, text=True)
+    receipt.write_text(changed.stdout)
+    failure = preflight()
+    assert failure.returncode == 1 and "<repo-root>/system-spec" in failure.stderr
+    assert not (root / "private").exists()
