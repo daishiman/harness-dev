@@ -7,8 +7,8 @@
   "sections": [
     {
       "type": "scripts",
-      "count": 448,
-      "physical_count": 599,
+      "count": 442,
+      "physical_count": 593,
       "vendored_copies": 151,
       "mechanical": {
         "instrumented": true,
@@ -18,15 +18,15 @@
       },
       "llm_eval": {
         "instrumented": true,
-        "coverage_pct": 67.4,
+        "coverage_pct": 67.0,
         "met": false,
         "note": "code-review verdict(eval-log/coverage/scripts) PASS の script 割合 (lint-vendored-ssot の byte 一致の写しは正本で 1 回だけ評価)"
       }
     },
     {
       "type": "skills",
-      "count": 111,
-      "physical_count": 133,
+      "count": 102,
+      "physical_count": 124,
       "owned_vendored_copies": 22,
       "mechanical": {
         "instrumented": true,
@@ -36,30 +36,30 @@
       },
       "llm_eval": {
         "instrumented": true,
-        "coverage_pct": 73.9,
+        "coverage_pct": 71.6,
         "met": false,
         "note": "非ref=content-review verdict / ref=ref-review verdict(source-traceability) PASS 率 (owned-vendored byte 一致コピーは owner で 1 回だけ評価)"
       }
     },
     {
       "type": "agents",
-      "count": 70,
+      "count": 65,
       "mechanical": {
         "instrumented": true,
-        "coverage_pct": 82.9,
+        "coverage_pct": 81.5,
         "met": true,
         "note": "agents: tests 参照 or coverage レコード mechanical=true の割合"
       },
       "llm_eval": {
         "instrumented": true,
-        "coverage_pct": 65.7,
+        "coverage_pct": 64.6,
         "met": false,
         "note": "agents: coverage レコード llm_eval verdict=PASS の割合"
       }
     },
     {
       "type": "commands",
-      "count": 31,
+      "count": 29,
       "mechanical": {
         "instrumented": true,
         "coverage_pct": 100.0,
@@ -68,7 +68,7 @@
       },
       "llm_eval": {
         "instrumented": true,
-        "coverage_pct": 67.7,
+        "coverage_pct": 65.5,
         "met": false,
         "note": "commands: coverage レコード llm_eval verdict=PASS の割合"
       }

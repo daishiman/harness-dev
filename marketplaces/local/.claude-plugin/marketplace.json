@@ -23,7 +23,7 @@
       "name": "contract-generator",
       "source": "./plugins/contract-generator",
       "description": "tenant業務委託契約書を台帳×Driveひな形から黄色維持で半自動量産 (draft/finalize/sync の3 skill構成)。改善要望は `/run-skill-feedback contract-generator` で投入可能 (SSOT: harness-creator/skills/run-skill-feedback、symlink 配備)。",
-      "version": "0.1.33",
+      "version": "0.1.34",
       "category": "development-tools",
       "tags": [
         "contracts",
@@ -89,7 +89,7 @@
       "name": "harness-creator",
       "source": "./plugins/harness-creator",
       "description": "スキルやハーネスの作成・改善・評価を支援し、Claude Code、Codex、Google Antigravity、Grok 向けにプラグインを配布する。",
-      "version": "1.4.103",
+      "version": "1.4.104",
       "category": "development-tools",
       "tags": [
         "capability-build",
@@ -131,7 +131,7 @@
       "name": "skill-governance-automation",
       "source": "./plugins/skill-governance-automation",
       "description": "skill governance の定期実行・自動化スクリプト群。スキル一覧の rollup 更新、未対応要望の集計、cron トリガで走る監査ジョブをまとめる。改善要望は `/run-skill-feedback skill-governance-automation` で投入可能 (SSOT: harness-creator/skills/run-skill-feedback、symlink 配備)。",
-      "version": "0.1.32",
+      "version": "0.1.33",
       "category": "development-tools",
       "tags": [
         "skill-governance",
@@ -275,7 +275,7 @@
       "name": "system-spec-harness",
       "source": "./plugins/system-spec-harness",
       "description": "カテゴリ×プラットフォームの網羅マトリクス、公式出典、独立完成度評価を用いてシステム仕様書を生成するハーネス plugin。",
-      "version": "0.1.43",
+      "version": "0.1.44",
       "category": "productivity",
       "tags": [
         "spec",

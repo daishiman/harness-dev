@@ -201,7 +201,7 @@ Claude 側の tools (Read, Write, AskUserQuestion) と model (sonnet) は Codex 
 
 - 親スレッド (orchestrator) の context を読み書きしない。入力は Phase 1-7 の確定成果物 (kickoff/assumption/profile/sheet/purpose/options/visuals) を読むのみ、出力は `summary.md` + `summary.json` (および handoff JSON) のみで、入力 JSON を改変しない。
 - Notion API 認証情報 (Keychain token) を一切扱わない。Notion 公開は Phase 10 (`run-notion-intake-publish`) / scripts の責務。
-- スキル生成 (`run-skill-create` 等) を起動しない。summary 確定後の intake 生成・Notion 公開・次アクション判定は orchestrator が担う。
+- スキル生成 (`run-build-skill` 等) を起動しない。summary 確定後の intake 生成・Notion 公開・次アクション判定は orchestrator が担う。
 - 本 agent は 5 軸の抽出・要約のみで、入力に無い新規事実を創作しない。根拠不足の軸は推測で埋めず revision_requested で Phase 4 に戻す。
 - 追加質問 (Phase 4) / 深掘り (Phase 5) / 次アクション判定 (Phase 11) には踏み込まない。
 

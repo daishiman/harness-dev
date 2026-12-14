@@ -3,8 +3,8 @@
   "marketplace": "harness-local",
   "plugins": {
     "contract-generator": {
-      "version": "0.1.33",
-      "fingerprint": "892961a8e2142a539c4cabb67ed45e9c3443819344f9f952a9642410cf7574b8"
+      "version": "0.1.34",
+      "fingerprint": "2df925abcec4735174ee847e777ff3a0b1ed0d0304ebf185b572f58818e1bd29"
     },
     "dev-graph": {
       "version": "0.1.47",
@@ -23,8 +23,8 @@
       "fingerprint": "2508c9c65ccbdb2c82d0a49e9d81862901114ddbbb8e3d125500ddaac5621af4"
     },
     "harness-creator": {
-      "version": "1.4.103",
-      "fingerprint": "cb84215f08a1129ef82d14d8b6a50776907f8e3ca73acd93ce39a87df37802f5"
+      "version": "1.4.104",
+      "fingerprint": "c18e2facecaa0065729c13ce6ca1e7cd70d130582a0507bd4c8e853a11b8519d"
     },
     "plugin-dev-planner": {
       "version": "0.1.45",
@@ -39,8 +39,8 @@
       "fingerprint": "95dcd7b12f74866117a3e164ce3c156cba6eae4d89536860fd93f870ccc61074"
     },
     "skill-governance-automation": {
-      "version": "0.1.32",
-      "fingerprint": "6de554d31e7adaf3327e3af092b971cb915e01b459d59f93e9c72c4f9603caf3"
+      "version": "0.1.33",
+      "fingerprint": "d39e5910b56dea044b6c21ffb57fc96f9beb7c2cf5828f694496350410538475"
     },
     "skill-governance-config": {
       "version": "0.1.30",
@@ -83,8 +83,8 @@
       "fingerprint": "5ac4bc0b9a918d95c4730995378335af2f6b595a705f50f756612b308c6bb7d1"
     },
     "system-spec-harness": {
-      "version": "0.1.43",
-      "fingerprint": "1b1484b332b6477e8b39b4efea91909be9b5b1ad50f024405ce55d9b1f4f768a"
+      "version": "0.1.44",
+      "fingerprint": "7d74af84111ade7edb439cb7832377ed468a18608f2ca4e4a8a50307bcef8038"
     },
     "ubm-goal-setting": {
       "version": "0.9.16",

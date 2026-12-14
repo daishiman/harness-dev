@@ -2615,7 +2615,7 @@ def dump_state(state: dict) -> str:
     return json.dumps(state, ensure_ascii=False, indent=2) + "\n"
 
 
-def _emit(state: dict, out: str | None) -> None:
+def _emit(state: dict, out: str | None, *, replace: bool = True) -> None:
     """state を stdout か out へ書く。out は同じディレクトリの一時ファイルから置き換える。
 
     spec-state.json はこの writer だけが書く正本なので、書込の途中で落ちても (容量不足・
@@ -2642,13 +2642,20 @@ def _emit(state: dict, out: str | None) -> None:
             fh.flush()
             os.fsync(fh.fileno())
         os.chmod(tmp, mode)
-        os.replace(tmp, target)
-    except BaseException:
+        if replace:
+            os.replace(tmp, target)
+        else:
+            try:
+                os.link(tmp, target)
+            except FileExistsError as exc:
+                raise TransitionError(
+                    f"出力先が既に存在する: {out}。初期化する bootstrap は --state で指定する"
+                ) from exc
+    finally:
         try:
             os.unlink(tmp)
         except FileNotFoundError:
             pass
-        raise
 
 
 def _validate_candidate_required_info(state: dict, catalog_path: str | None) -> None:
@@ -2831,11 +2838,14 @@ def main(argv: list[str]) -> int:
 
     try:
         if args.cmd == "bootstrap":
-            _emit(bootstrap_state(args.schema_version or LEGACY_STATE_SCHEMA_VERSION), args.out)
+            _emit(bootstrap_state(args.schema_version or LEGACY_STATE_SCHEMA_VERSION), args.out, replace=False)
         elif args.cmd == "init":
             existing = load_state(args.state) if args.state else None
             state = init_state(load_json(args.taxonomy), existing, args.schema_version)
-            _emit(state, args.out)
+            in_place = bool(
+                args.state and args.out and Path(args.state).resolve() == Path(args.out).resolve()
+            )
+            _emit(state, args.out, replace=in_place)
         elif args.cmd == "add-category":
             state = load_state(args.state)
             add_category(state, load_json_arg(args.category))

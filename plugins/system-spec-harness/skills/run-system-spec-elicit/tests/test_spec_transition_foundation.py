@@ -76,6 +76,27 @@ def _set_confirmed_foundation(state, foundation: dict | None = None) -> None:
 # --------------------------------------------------------------------------- #
 # requirements_foundation (上位概念・要件 C9) の set-foundation op              #
 # --------------------------------------------------------------------------- #
+def test_init_cli_protects_bootstrap_and_can_initialize_it(tmp_path, capsys):
+    state_path = tmp_path / "spec-state.json"
+    taxonomy_path = tmp_path / "taxonomy.json"
+    taxonomy_path.write_text(json.dumps(_taxonomy()), encoding="utf-8")
+    state = mod.bootstrap_state()
+    state["requirements_foundation"]["purpose"] = "承認済みの目的を保持する"
+    state_path.write_text(mod.dump_state(state), encoding="utf-8")
+    before = state_path.read_bytes()
+
+    assert mod.main(["bootstrap", "--out", str(state_path)]) == 1
+    init_args = ["init", "--taxonomy", str(taxonomy_path), "--out", str(state_path)]
+    assert mod.main(init_args) == 1
+    assert state_path.read_bytes() == before
+    assert "既に存在する" in capsys.readouterr().err
+
+    assert mod.main([*init_args, "--state", str(state_path)]) == 0
+    initialized = json.loads(state_path.read_bytes())
+    assert initialized["requirements_foundation"] == state["requirements_foundation"]
+    assert initialized["matrix"]
+
+
 def test_init_state_has_empty_foundation():
     state = mod.init_state(_taxonomy())
     rf = state["requirements_foundation"]

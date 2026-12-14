@@ -77,6 +77,7 @@ def test_classify_review_snapshot_separately_from_active_rubric():
     archive = "eval-log/task/08/claude-skills.before/ref-skill-design-rubric/references/rubric.json"
     active = "plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json"
     assert G.classify_change(archive, "D") == "P2_content"
+    assert G.classify_change(archive.replace("/references/", "/"), "D") == "P2_content"
     assert G.classify_change(active, "D") == "P1_structural"
 
 

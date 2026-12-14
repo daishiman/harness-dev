@@ -45,7 +45,7 @@
   - `question`
   - `status`: `needs_guidance` / `recommended_pending_confirmation` / `confirmed`
   - `options[]`: `id`、`label`、`cost_model`、`free_tier_limits`、`goal_fit`、`security_fit`、`pros`、`cons`、`risks`、`lock_in`、`ops_burden`、`evidence_refs`
-  - `recommendation`: `option_id`、`rationale`、`caveats`、`confidence`、`latest_checked_at`
+  - `recommendation`: `option_id`、`rationale`、`caveats`、`confidence`、`latest_checked_at`、`comparison_basis` (goal_fit、tco、security、operations、lock_in の5軸の根拠)
   - `serves_goals`
   - `user_decision`: ユーザー確認前はnull、確認後のみ`option_id`と`confirmed_at`
 

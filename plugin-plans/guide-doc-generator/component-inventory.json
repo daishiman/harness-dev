@@ -1094,6 +1094,8 @@
         "C16"
       ],
       "build_target": "plugins/guide-doc-generator/hooks/guard-handout-external-ref.py",
+      "superseded_by": "C16",
+      "supersession_reason": "外部参照と絵文字の検査を成果物の自己完結性ゲートに集約した。C16 は制作・抽出の両方から利用し、旧 PostToolUse フックの配布を終了した。",
       "builder": "run-build-skill",
       "build_kind": "hook",
       "quality_gates": {

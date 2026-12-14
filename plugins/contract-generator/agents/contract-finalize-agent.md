@@ -1,6 +1,6 @@
 ---
 name: contract-finalize-agent
-description: 利用者が契約書の確定を明示的に指示したとき、確定対象と遷移予定を読み取り専用で確認し、確定用の引数を親の会話へ返す。
+description: 利用者が契約書の確定を明示的に指示したとき、確定対象と遷移予定を読み取り専用で確認し、引数を親の会話へ返すために起動する。
 kind: agent
 tools: Read, Bash
 model: sonnet

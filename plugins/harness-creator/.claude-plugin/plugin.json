@@ -1,6 +1,6 @@
 {
   "name": "harness-creator",
-  "version": "1.4.103",
+  "version": "1.4.104",
   "dependencies": [
     "skill-governance-adapters"
   ],

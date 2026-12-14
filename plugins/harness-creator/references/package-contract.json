@@ -92,6 +92,11 @@
   ],
   "repo_refs": [
     {
+      "ref": "plugins/skill-governance-secrets/scripts/secrets/README.md",
+      "match": "exact",
+      "reason": "出力先の参照資料で紹介する Keychain の導入ガイド。ハーネスの実行時依存には含めない。"
+    },
+    {
       "ref": "installers/doc/ClaudeCodeスキルの設計書/",
       "match": "prefix",
       "reason": "skill の出典 (source) と本文の章の引用。設計書は repo の clone の中にだけあり、plugin には入れない。"
@@ -113,16 +118,6 @@
       "match": "exact",
       "target": "installers/doc/ClaudeCodeスキルの設計書/20-migration-path.md",
       "reason": "run-migrate-audit の frontmatter の完了条件が 20 章を章番号で呼ぶ (path の抽出が後ろの語まで続けて読む)。"
-    },
-    {
-      "ref": "installers/doc/notion-schema/",
-      "match": "prefix",
-      "reason": "run-skill-feedback と run-build-skill が Notion の改善要望 schema を名指しする。repo の clone の中にだけある。"
-    },
-    {
-      "ref": "installers/doc/harness-coverage-spec.md",
-      "match": "exact",
-      "reason": "run-build-skill が coverage の仕様を名指しする。repo の clone の中にだけある。"
     },
     {
       "ref": "plugins/skill-governance-lint/",

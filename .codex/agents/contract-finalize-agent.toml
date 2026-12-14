@@ -2,7 +2,7 @@
 # 正本: plugins/contract-generator/agents/contract-finalize-agent.md。plugins/harness-creator/scripts/sync-codex-agents.py --apply で作る (手で直さない)。
 # model・sandbox_mode・approval_policy は書かず、親の session から引き継ぐ (権限を広げない)。
 name = "contract_finalize_agent"
-description = "利用者が契約書の確定を明示的に指示したとき、確定対象と遷移予定を読み取り専用で確認し、確定用の引数を親の会話へ返す。"
+description = "利用者が契約書の確定を明示的に指示したとき、確定対象と遷移予定を読み取り専用で確認し、引数を親の会話へ返すために起動する。"
 developer_instructions = """
 この custom agent は Claude Code の subagent「contract-finalize-agent」を Codex 向けに写したものです。正本は plugins/contract-generator/agents/contract-finalize-agent.md で、plugins/harness-creator/scripts/sync-codex-agents.py --apply で作り直します (この TOML を直接直さない)。
 本文の path は repo root から数えます。skill 名で始まる path (例: run-build-skill/scripts/…) は plugins/contract-generator/skills/ の下、${CLAUDE_PLUGIN_ROOT} と ${PLUGIN_ROOT} は plugins/contract-generator です。

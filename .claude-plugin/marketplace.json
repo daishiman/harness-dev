@@ -29,7 +29,7 @@
       "name": "contract-generator",
       "source": "./plugins/contract-generator",
       "description": "企業別の業務委託契約書を、Drive上の.docxひな形(個人/法人)と管理台帳(Google Sheets)を照合して半自動生成。python-docxで差込・法人別紙生成、Slack承認2フェーズ、ひな形変更追従に対応。認証情報はOS資格情報ストアで管理。",
-      "version": "0.1.33",
+      "version": "0.1.34",
       "category": "productivity",
       "tags": [
         "contract",
@@ -83,7 +83,7 @@
       "name": "skill-governance-automation",
       "source": "./plugins/skill-governance-automation",
       "description": "rubric 合成・eval 記録・変更カテゴリガード・ドキュメント→スキル変換など、ガバナンス自動化スクリプト群を提供するプラグイン。",
-      "version": "0.1.32",
+      "version": "0.1.33",
       "category": "governance",
       "tags": [
         "governance",
@@ -136,7 +136,7 @@
       "name": "system-spec-harness",
       "source": "./plugins/system-spec-harness",
       "description": "システム構築(Web/モバイル/タブレット/デスクトップ横断)に必要な仕様情報を、ユーザーとの往復ヒアリングでカテゴリ×プラットフォームの網羅マトリクスとして漏れなく収集し、設計知識 (クリーンアーキテクチャ/デザインパターン/API デザインパターン/セキュアバイデザイン/DDD/クリーンコード) の参照と最新公式ドキュメントの出典記録を添えて、章立て複数 Markdown ファイル + index の仕様書ドキュメントセットへまとめるハーネス plugin。ヒアリングは5周ごとに状態保存+resume で継続し未収集セルを完了扱いしない。収集マトリクス網羅性 (validate-coverage-matrix.py) と出典記録 (validate-source-citation.py) を決定論ゲートで検証し、独立 context の完成度評価 (assign-system-spec-completeness-evaluator) と 3 監査 sub-agent (hearing/matrix/doc-freshness) で網羅性を担保する。確定済み章は fail-closed hook で誤上書きを防ぐ。改善要望は `/run-skill-feedback system-spec-harness` で投入可能。",
-      "version": "0.1.43",
+      "version": "0.1.44",
       "category": "productivity",
       "tags": [
         "spec",

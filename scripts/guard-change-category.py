@@ -183,7 +183,7 @@ _P1_DOC_PATHS = (
     "installers/doc/ClaudeCodeスキルの設計書/33-change-governance",
 )
 _P3_SUFFIXES = (".gitignore", ".editorconfig")
-_ARCHIVED_RUBRIC_RE = re.compile(r"^eval-log/task/[0-9]+/claude-skills[.]before/[^/]+/references/rubric[.]json$")
+_ARCHIVED_RUBRIC_RE = re.compile(r"^eval-log/task/[0-9]+/claude-skills[.]before/[^/]+/(?:references/)?rubric[.]json$")
 
 
 def _frontmatter_name(lines: list[str]) -> str | None:
