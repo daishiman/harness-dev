@@ -3,7 +3,11 @@
 
 ## ゴール
 
-入力は [launch request](../schemas/review-launch-request.schema.json) と利用者の完了条件。読取専用で [完了検査の担当](../../../agents/elegant-initial-draft-evaluator.md) の指示に従い、[結果の schema](../schemas/initial-draft-review.schema.json) を返す。
+入力は [launch request](../schemas/review-launch-request.schema.json) と利用者の完了条件。現物を読み取り専用で検査し、[結果の schema](../schemas/initial-draft-review.schema.json) に従って根拠と判定を返す。
+
+## 実行担当
+
+[完了検査の担当](../../../agents/elegant-initial-draft-evaluator.md) がこの契約を実行する。
 
 ## 完了条件
 

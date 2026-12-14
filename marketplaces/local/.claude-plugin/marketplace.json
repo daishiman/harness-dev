@@ -89,7 +89,7 @@
       "name": "harness-creator",
       "source": "./plugins/harness-creator",
       "description": "スキルやハーネスの作成・改善・評価を支援し、Claude Code、Codex、Google Antigravity、Grok 向けにプラグインを配布する。",
-      "version": "1.4.104",
+      "version": "1.4.105",
       "category": "development-tools",
       "tags": [
         "capability-build",

@@ -148,6 +148,25 @@ def verify_body_7layer(path: Path) -> tuple[bool, str]:
     return proc.returncode == 0, detail
 
 
+COMPLETION_CONTRACT_MARKER = "<!-- prompt_format: completion-contract -->"
+
+
+def missing_completion_sections(body: str) -> list[str]:
+    """実行用の短い契約にも、ゴールと検証可能な完了条件を本文で要求する。"""
+    sections = re.split(r"(?m)^##[ \t]+([^\n]+)(?:\n|$)", body)
+    content = {title.strip(): text for title, text in zip(sections[1::2], sections[2::2])}
+    missing = []
+    for japanese, english in (("ゴール", "Goal"), ("完了条件", "Completion criteria")):
+        text = content.get(japanese, content.get(english, ""))
+        text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+        if not any(
+            line.strip() and not line.lstrip().startswith("#") and "agents/" not in line
+            for line in text.splitlines()
+        ):
+            missing.append(japanese)
+    return missing
+
+
 def lint_file(path: Path, mode: str) -> list[str]:
     """1 ファイルの内容違反メッセージ一覧を返す (空=OK)。mode ∈ {agent, prompt}。"""
     rel = _rel(path)
@@ -156,7 +175,7 @@ def lint_file(path: Path, mode: str) -> list[str]:
     fm, body = split_frontmatter(text)
     completion_contract = re.search(r"(?m)^prompt_format:\s*completion-contract\s*$", fm or "")
     if mode == "prompt":
-        completion_contract = body.startswith("<!-- prompt_format: completion-contract -->\n")
+        completion_contract = body.startswith(COMPLETION_CONTRACT_MARKER + "\n")
 
     if mode == "agent":
         if fm is None:
@@ -185,9 +204,8 @@ def lint_file(path: Path, mode: str) -> list[str]:
             )
 
     if completion_contract:
-        for japanese, english in (("ゴール", "Goal"), ("完了条件", "Completion criteria")):
-            if not re.search(rf"(?m)^## (?:{japanese}|{english})\n\s*\S", body):
-                violations.append(f"COMPLETION-CONTRACT {rel}: {japanese} の記述が必要")
+        for section in missing_completion_sections(body):
+            violations.append(f"COMPLETION-CONTRACT {rel}: {section} の記述が必要")
         return violations
     ok, detail = verify_body_7layer(path)
     if not ok:
@@ -285,7 +303,7 @@ def _run_mode(mode: str, plugins_dir: Path) -> int:
             sys.stderr.write(f"  - {v}\n")
         sys.stderr.write(f"\nscanned={len(targets)} violations={len(violations)}\n")
         return 1
-    print(f"OK content-lint (--mode {mode}): scanned={len(targets)} files 全て 7 層準拠 "
+    print(f"OK content-lint (--mode {mode}): scanned={len(targets)} files の本文契約を確認 "
           f"(l5-contract v2.0.0) under {_rel(plugins_dir)}")
     return 0
 

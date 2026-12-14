@@ -27,6 +27,10 @@ responsibilities:
 
 prompt-creator が brief.responsibilities[] ごとに生成する 7 層 Markdown を、**各 skill のサブディレクトリ** に格納する規約。再現性 (同 brief → 同パス → 同 sha256) を機械検証できる形に固定する。
 
+実行時に使う完了契約は、先頭の `<!-- prompt_format: completion-contract -->` で宣言する。
+ゴールと完了条件に実際の指示を書く。CI の本文検査と配置検査は両方の記述を確認する。
+本文をエージェント定義へ移すためのリダイレクトには使わない。
+
 ## 配置パス
 
 正規パスパターン:
