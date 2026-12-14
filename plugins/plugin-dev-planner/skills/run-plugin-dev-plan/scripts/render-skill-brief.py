@@ -29,7 +29,7 @@ handoff routes[].build_args.brief_path (plan_dir 相対・推奨 briefs/skill-br
       standalone を stderr へ情報開示する (fail-open の明示)
 
 skill-brief の語彙は実 schema を正本とする引用形連携で、harness-creator の解決ロジックは
-再実装しない (base required 14 の複製は specfm.SKILL_BRIEF_FIELDS として二重保持台帳に登録済・
+再実装しない (通常の計画で必要な 14 項目は specfm.PLANNED_SKILL_BRIEF_FIELDS として二重保持台帳に登録済・
 本 script はそれを import する)。ここで必須キーと余剰キーを照合する。
 後段は `render-frontmatter.py --convert-brief` で変換した仕様の形を検査する。
 """
@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -74,7 +75,7 @@ def find_schema_path() -> Path | None:
 def project_brief(comp: dict, user_request: str | None = None) -> dict:
     """skill component を brief dict へ決定論射影する (planner キー除去 + skill_kind→kind)。
 
-    キー順は base required 14 (specfm.SKILL_BRIEF_FIELDS 順) → 残余キー辞書順で安定させる
+    キー順は 通常の計画で必要な 14 項目 (specfm.PLANNED_SKILL_BRIEF_FIELDS 順) → 残余キー辞書順で安定させる
     (同一 inventory → byte 同一 brief の再現性)。user_request は goal-spec の
     user_request_verbatim で、component 自身が持たないときだけ brief へ入れる。
     """
@@ -91,7 +92,7 @@ def project_brief(comp: dict, user_request: str | None = None) -> dict:
     if user_request and "user_request_verbatim" not in passthrough:
         passthrough["user_request_verbatim"] = user_request
     brief: dict = {}
-    for field in specfm.SKILL_BRIEF_FIELDS:
+    for field in specfm.PLANNED_SKILL_BRIEF_FIELDS:
         if field == "kind":
             brief["kind"] = kind
         elif field in passthrough:
@@ -101,19 +102,23 @@ def project_brief(comp: dict, user_request: str | None = None) -> dict:
 
 
 def _if_matches(brief: dict, if_clause: dict) -> bool:
-    """allOf の if 節 (properties const/enum [+ required]) を最小評価する。
+    """allOf の if 節の required・properties・not を評価する。
 
     property 欠落は JSON Schema 意味論どおり vacuously true (if は成立し then が適用される)。
     """
     for key in if_clause.get("required", []):
         if key not in brief:
             return False
+    if "not" in if_clause and _if_matches(brief, if_clause["not"]):
+        return False
     for key, cond in if_clause.get("properties", {}).items():
         if key not in brief:
             continue
         if "const" in cond and brief[key] != cond["const"]:
             return False
         if "enum" in cond and brief[key] not in cond["enum"]:
+            return False
+        if "pattern" in cond and isinstance(brief[key], str) and not re.search(cond["pattern"], brief[key]):
             return False
     return True
 
@@ -131,10 +136,13 @@ def validate_against_schema(brief: dict, schema: dict) -> list[str]:
             f"実 schema properties 外の余剰キーが残る (additionalProperties:false で reject される): {extras}"
         )
     for clause in schema.get("allOf", []):
-        if not isinstance(clause, dict) or not _if_matches(brief, clause.get("if", {})):
+        if not isinstance(clause, dict) or "if" not in clause:
             continue
-        for key in clause.get("then", {}).get("required", []):
-            if key not in brief or brief[key] in (None, "", []):
+        branch = "then" if _if_matches(brief, clause["if"]) else "else"
+        for key in clause.get(branch, {}).get("required", []):
+            if key not in brief or (
+                key not in specfm.SKILL_BRIEF_PRESENCE_ONLY and brief[key] in (None, "", [])
+            ):
                 errors.append(f"実 schema allOf 条件付き required 欠落: {key}")
     return errors
 

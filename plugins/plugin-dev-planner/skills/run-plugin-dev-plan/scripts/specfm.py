@@ -30,7 +30,7 @@ import re
 # | 定数 / 値 | 相手 (upstream パス or projection 先) | parity test |
 # |---|---|---|
 # | CRITERIA_ID_RE / CRITERIA_VERIFY_BY / LOOP_SCOPES / REQUIRED_CRITERION_KEYS / FEEDBACK_LOOP_SKILL_KINDS | plugins/harness-creator/scripts/feedback_contract_ssot.py | tests/test_schema_parity.py |
-# | SKILL_BRIEF_FIELDS / SKILL_BRIEF_PRESENCE_ONLY / skill_conditional_required | plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json | tests/test_schema_parity.py |
+# | SKILL_BRIEF_FIELDS / PLANNED_SKILL_BRIEF_FIELDS / SKILL_BRIEF_PRESENCE_ONLY / skill_conditional_required | plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json | tests/test_schema_parity.py |
 # | SKILL_P0_LINTS | plugins/skill-governance-lint/scripts/*.py (実体 glob) | tests/test_schema_parity.py |
 # | evaluator threshold>=80 / high_max==0 (validate_component_quality_gates) | plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json | tests/test_matrix_doc_integrity.py |
 # | HARNESS_MIN_REQUIRED=80 | installers/doc/harness-coverage-spec.md | tests/test_matrix_doc_integrity.py |
@@ -84,11 +84,10 @@ PLUGIN_LEVEL_SURFACES = (
 )
 
 # --- component_kind 別の構造的必須 frontmatter キー (kind 別分岐) ---
-# skill は skill-brief.schema.json の base required 14 と逐語一致 (schema parity の正本)。
-# 旧版は言い換えで 6 フィールド(cli_tools/deterministic_checks/external_systems/mcp_tools/
-# needs_independent_context/needs_lifecycle_enforcement)を欠落し「無加工で写せる」が偽だった。
-# 実 schema: plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json#required
-SKILL_BRIEF_FIELDS = (
+# skill-brief.schema.json の required は共通 4 項目。通常の plan は
+# origin_heading がないため、最初の allOf の else で設計項目 10 件も要求される。
+SKILL_BRIEF_FIELDS = ("skill_name", "kind", "trigger_conditions", "output_contract")
+PLANNED_SKILL_BRIEF_FIELDS = (
     "skill_name", "prefix", "kind", "hierarchy_level", "trigger_conditions",
     "output_contract", "boundary", "placement_candidates",
     "cli_tools", "deterministic_checks", "external_systems", "mcp_tools",
@@ -100,7 +99,7 @@ SKILL_BRIEF_PRESENCE_ONLY = frozenset({
     "needs_independent_context", "needs_lifecycle_enforcement",
 })
 STRUCTURAL_REQUIRED = {
-    "skill": SKILL_BRIEF_FIELDS,
+    "skill": PLANNED_SKILL_BRIEF_FIELDS,
     "sub-agent": ("name", "description", "tools", "independent_context", "responsibility_anchor"),
     "slash-command": ("name", "description", "argument-hint", "allowed-tools", "disable-model-invocation"),
     "hook": ("event", "matcher", "exit_semantics", "settings_wiring", "fail_closed"),

@@ -4,16 +4,16 @@
   "pins": [
     {
       "path": "plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json",
-      "sha256": "dcdf6dc12fbf47456b8326337128823342e54c55d2ba107e70955dec362ce11f",
-      "verified_at": "2026-12-12",
+      "sha256": "d3b68b766bd0c457a371706031e8eafe8d2ab02180ac9e05d3f935c8d0a37957",
+      "verified_at": "2026-12-14",
       "matrix_rows": [
         "E1"
       ]
     },
     {
       "path": "plugins/harness-creator/scripts/feedback_contract_ssot.py",
-      "sha256": "fcd76b07861598ea82eb1a76deb8516142170671ff2ee96e359f251070576384",
-      "verified_at": "2026-12-12",
+      "sha256": "1ea5e2b99661cf2565c9787e0bc074954b0c15444250ee844a8d47cde1c58fb9",
+      "verified_at": "2026-12-14",
       "matrix_rows": [
         "B1"
       ]
@@ -28,16 +28,16 @@
     },
     {
       "path": "plugins/harness-creator/skills/run-build-skill/references/convergence-policy.json",
-      "sha256": "33254a33031dd7cf317a04fa09e4b3318a237b63997226fb6cce7b52686140cc",
-      "verified_at": "2026-12-12",
+      "sha256": "2033f3158b37e7863d7569981691f7c8637ef381f7fdd70455cb036cd554cc10",
+      "verified_at": "2026-12-14",
       "matrix_rows": [
         "A4"
       ]
     },
     {
       "path": "plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md",
-      "sha256": "a7d559e6a41c4d2183a2cc1970172e0d139508d49787fb2ee1e3b6c265ffb23a",
-      "verified_at": "2026-12-12",
+      "sha256": "103382e724d10bffc7794fe6dd95cd9a4cf443baddb69ed31c65fe2baf107120",
+      "verified_at": "2026-12-14",
       "matrix_rows": [
         "D1"
       ]

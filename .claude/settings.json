@@ -6,7 +6,6 @@
   "permissions": {
     "ask": [],
     "deny": [
-      "Write(.claude/skills/ref-skill-design-rubric/**)",
       "Edit(.claude/skills/ref-skill-design-rubric/**)",
       "Bash(rm -rf*)",
       "Bash(git push --force*)",

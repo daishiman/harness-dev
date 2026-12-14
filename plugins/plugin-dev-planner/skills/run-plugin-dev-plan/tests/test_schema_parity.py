@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+from itertools import chain
 from pathlib import Path
 from types import ModuleType
 
@@ -52,6 +53,18 @@ def test_skill_brief_base_required_parity(specfm_mod):
         f"schema parity drift: 実required-plan={sorted(real_required - declared)} "
         f"plan-実required={sorted(declared - real_required)}"
     )
+
+
+def test_planned_skill_brief_required_parity(specfm_mod):
+    """通常の計画にはスキーマ共通の必須項目と移行以外の分岐の必須項目を要求する。"""
+    schema = _real_schema()
+    normal_branch, = [
+        clause["else"] for clause in schema["allOf"]
+        if clause.get("if") == {"required": ["origin_heading"]} and "else" in clause
+    ]
+    required = set(chain(schema["required"], normal_branch["required"]))
+    assert set(specfm_mod.PLANNED_SKILL_BRIEF_FIELDS) == required
+    assert set(specfm_mod.STRUCTURAL_REQUIRED["skill"]) == required
 
 
 def test_presence_only_fields_are_real_properties(specfm_mod):

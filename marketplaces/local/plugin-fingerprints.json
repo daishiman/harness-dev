@@ -23,12 +23,12 @@
       "fingerprint": "2508c9c65ccbdb2c82d0a49e9d81862901114ddbbb8e3d125500ddaac5621af4"
     },
     "harness-creator": {
-      "version": "1.4.102",
-      "fingerprint": "87a5a314951926193ac0674df176298d07e11d3a8e7bb9ad165d1bb5f3484fc8"
+      "version": "1.4.103",
+      "fingerprint": "cb84215f08a1129ef82d14d8b6a50776907f8e3ca73acd93ce39a87df37802f5"
     },
     "plugin-dev-planner": {
-      "version": "0.1.44",
-      "fingerprint": "3b0de8ecae50c5e8852c481b0d907f6fb711bc6fd50adf6055833d47df068d7d"
+      "version": "0.1.45",
+      "fingerprint": "b9b60811c3c3bc61d2d610b25931809cd7d9a745655cc39622ada92702b0b46e"
     },
     "prompt-creator": {
       "version": "2.1.30",
@@ -39,8 +39,8 @@
       "fingerprint": "95dcd7b12f74866117a3e164ce3c156cba6eae4d89536860fd93f870ccc61074"
     },
     "skill-governance-automation": {
-      "version": "0.1.31",
-      "fingerprint": "1c606eeec19fd97c3f61b6682b71dae57f38246f7f9c350908ca209f460187e1"
+      "version": "0.1.32",
+      "fingerprint": "6de554d31e7adaf3327e3af092b971cb915e01b459d59f93e9c72c4f9603caf3"
     },
     "skill-governance-config": {
       "version": "0.1.30",

@@ -124,8 +124,31 @@ def test_project_brief_removes_planner_keys_and_renames_kind(skill_brief, specfm
     assert "couples_with" not in brief
     assert not set(brief) & (skill_brief.PLANNER_ONLY_KEYS | {"skill_kind"})
     assert [f for f in specfm_mod.SKILL_BRIEF_FIELDS if f not in brief] == []
-    # キー順は base required 14 が先頭 (byte 再現性の安定順)
-    assert list(brief)[: len(specfm_mod.SKILL_BRIEF_FIELDS)] == list(specfm_mod.SKILL_BRIEF_FIELDS)
+    # 通常の計画で必要な 14 項目が先頭 (byte 再現性の安定順)
+    assert list(brief)[: len(specfm_mod.PLANNED_SKILL_BRIEF_FIELDS)] == list(specfm_mod.PLANNED_SKILL_BRIEF_FIELDS)
+
+
+def test_validate_against_schema_distinguishes_plan_and_migration(skill_brief):
+    schema_path = skill_brief.find_schema_path()
+    assert schema_path is not None
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    brief = {
+        "skill_name": "assign-sample",
+        "kind": "assign",
+        "trigger_conditions": ["依頼を受けたとき"],
+        "output_contract": "判定を返す",
+    }
+
+    normal_errors = skill_brief.validate_against_schema(brief, schema)
+    assert any(error.endswith(": prefix") for error in normal_errors)
+    assert any(error.endswith(": responsibilities") for error in normal_errors)
+
+    migration = {**brief, "origin_heading": "移行する節"}
+    migration_errors = skill_brief.validate_against_schema(migration, schema)
+    assert any(error.endswith(": source_tier") for error in migration_errors)
+    assert not any(error.endswith((": prefix", ": responsibilities", ": pair")) for error in migration_errors)
+    evaluator = {**migration, "skill_name": "assign-sample-evaluator"}
+    assert any(error.endswith(": pair") for error in skill_brief.validate_against_schema(evaluator, schema))
 
 
 def test_validate_against_schema_detects_missing_and_extras(skill_brief):

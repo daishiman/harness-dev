@@ -14,13 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  change-category-guard:
+  category-approval:
     runs-on: ubuntu-latest
-    # 段の if は、その段自身の env を読めない (job と workflow の env だけを読む)。Notion の 2 段が
-    # 段の if は自分の env を読めない。if に要るのは token の有無だけなので、
-    # job には真偽だけを置き、token そのものは使う 2 段にだけ渡す。
-    env:
-      HAS_NOTION_TOKEN: ${{ secrets.NOTION_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,16 +23,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # このジョブは長く stdlib だけで足りていたが、artifact-delivery の
-      # generator/lint が YAML frontmatter を読むため PyYAML を必要とする。
-      # 依存は requirements-dev.txt を正本にし、job 側で個別 pin しない。
-      - name: install python dependencies
-        run: python3 -m pip install --quiet -r requirements-dev.txt
-      # 比べる相手は、PR ならその向き先 (dev 向けなら origin/dev)、push と手で回すときと手元では main。
-      # GITHUB_BASE_REF は Actions が PR のときだけ入れる。${{ }} の式にしないのは、手元の CI 再現
-      # (scripts/extract-ci-workflow-steps.py) が式を含む段を飛ばすため。fetch-depth: 0 で全 branch を取る。
+      # PR は向き先、push と手動実行は main と照合する。
       - name: guard change category (P0/P1 proposal gate)
         run: python3 scripts/guard-change-category.py --base "origin/${GITHUB_BASE_REF:-main}"
+
+  governance-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # artifact-delivery などの依存はテストと同じ正本から導入する。
+      - name: install python dependencies
+        run: python3 -m pip install --quiet -r requirements-dev.txt
       # 60 行目から先の行に policy の change_log.required_fields が揃っているか。1〜59 行目は欠けを WARN で出すだけ。
       # 前の行の削除・書き換え・並べ替えも止める。境目の理由は script の LEGACY_ROWS に書いてある。
       - name: validate governance-log (33章 change_log required_fields・追記だけ)
@@ -65,15 +66,19 @@ jobs:
         run: python3 scripts/lint-prompt-contract-drift.py --all
         continue-on-error: false
       - name: notion schema drift check (3DB SSOT vs Notion)
-        if: ${{ env.HAS_NOTION_TOKEN == 'true' }}
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-        run: python3 scripts/sync-notion-schema.py --check
+        run: |
+          if [ -n "$NOTION_TOKEN" ]; then
+            python3 scripts/sync-notion-schema.py --check
+          fi
       - name: notion relation invariants (1:1 hearing↔plugin / N:1 request→plugin / TITLE 重複なし)
-        if: ${{ env.HAS_NOTION_TOKEN == 'true' }}
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-        run: python3 scripts/lint-notion-relations.py
+        run: |
+          if [ -n "$NOTION_TOKEN" ]; then
+            python3 scripts/lint-notion-relations.py
+          fi
       - name: check plugin external refs (PKG-009)
         # 正本は skill-governance-lint の lint-external-refs.py。許可は各 plugin の
         # references/package-contract.json (depends_on・owned-vendored・repo_refs) から読み、
@@ -344,3 +349,20 @@ jobs:
         continue-on-error: false
       # prompt-placement(正本の向き: prompts=7層SSOT / agents=骨格。逆転禁止)は
       # harness-creator-kit-ci.yml が canonical lint で全PR・全プラグインを走査するため本workflowでは重複させない。
+
+  # 既存のチェック名は両方の成否を集約する。承認待ちでも検査の詳細は同時に取得できる。
+  change-category-guard:
+    if: always()
+    needs:
+      - category-approval
+      - governance-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require approval and governance validation
+        env:
+          CATEGORY_RESULT: ${{ needs.category-approval.result }}
+          VALIDATION_RESULT: ${{ needs.governance-validation.result }}
+        run: |
+          echo "category-approval=$CATEGORY_RESULT governance-validation=$VALIDATION_RESULT"
+          test "$CATEGORY_RESULT" = success
+          test "$VALIDATION_RESULT" = success

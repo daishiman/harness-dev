@@ -83,7 +83,7 @@
       "name": "skill-governance-automation",
       "source": "./plugins/skill-governance-automation",
       "description": "rubric 合成・eval 記録・変更カテゴリガード・ドキュメント→スキル変換など、ガバナンス自動化スクリプト群を提供するプラグイン。",
-      "version": "0.1.31",
+      "version": "0.1.32",
       "category": "governance",
       "tags": [
         "governance",
