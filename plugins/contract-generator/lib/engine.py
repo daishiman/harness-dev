@@ -388,7 +388,8 @@ def main():
     print(f"\n=== 完了 {done}/{len(results)} ===")
     for r in results:
         if r["status"] == "completed":
-            print(f"  ✅ {r['type']} row{r['row']}: {r['doc_url']}")
+            artifact_url = r.get("doc_url") or r["pdf_url"]
+            print(f"  ✅ {r['type']} row{r['row']}: {artifact_url}")
         elif r["status"] != "dry-run":
             print(f"  ⚠️ {r['type']} row{r['row']}: {r['status']} {r.get('note') or r.get('errors') or ''}")
 

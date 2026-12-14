@@ -446,6 +446,42 @@ def test_main_derive_writes_file(tmp_path, capsys):
     assert (tmp_path / "task-graph.json").is_file()
 
 
+def test_fixed_shape_rederives_accepted_discovered_leaf(tmp_path):
+    _fixture_plan(tmp_path)
+    graph = DTG.derive(tmp_path)
+    source = next(n for n in graph["nodes"] if n["execution_kind"] != "phase-gate")
+    proposed = {
+        "id": "DISCOVERED-CI-01",
+        "title": "既存の計画が漏らした受入条件を確かめる",
+        "phase_ref": source["phase_ref"],
+        "entity_ref": None,
+        "write_scope": "eval-log/discovered.json",
+        "state": "pending",
+        "acceptance_criterion": "discovered.json に判定の根拠がある",
+    }
+    spec = importlib.util.spec_from_file_location("accept_discovered_task", Path(DTG.__file__).with_name("accept-discovered-task.py"))
+    assert spec is not None and spec.loader is not None
+    accept = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(accept)
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    form_path = inbox / "task.json"
+    form_path.write_text(json.dumps({
+        "change_level": "additive",
+        "discovering_task_id": source["id"],
+        "reason": "検査条件の漏れ",
+        "discovered_at_artifact": "eval-log/receipt.json",
+        "proposed_node": proposed,
+    }), encoding="utf-8")
+
+    accepted, result = accept.drain_inbox(inbox, graph, plan_dir=tmp_path)
+    assert result["accepted"], result.get("validation_failed", result)
+    assert DTG.canonical_json(DTG.derive(tmp_path)) == DTG.canonical_json(accepted)
+    assert DTG.main([str(tmp_path)]) == 0
+    assert json.loads(form_path.read_text(encoding="utf-8"))["status"] == "accepted"
+    assert DTG.graph_hash(json.loads((tmp_path / "task-graph.json").read_text())) == DTG.graph_hash(accepted)
+
+
 def test_main_print_graph_hash(tmp_path, capsys):
     _fixture_plan(tmp_path)
     DTG.main([str(tmp_path)])

@@ -29,7 +29,7 @@
       "name": "contract-generator",
       "source": "./plugins/contract-generator",
       "description": "企業別の業務委託契約書を、Drive上の.docxひな形(個人/法人)と管理台帳(Google Sheets)を照合して半自動生成。python-docxで差込・法人別紙生成、Slack承認2フェーズ、ひな形変更追従に対応。認証情報はOS資格情報ストアで管理。",
-      "version": "0.1.34",
+      "version": "0.1.35",
       "category": "productivity",
       "tags": [
         "contract",

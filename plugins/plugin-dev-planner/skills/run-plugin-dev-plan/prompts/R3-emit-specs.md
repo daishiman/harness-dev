@@ -147,7 +147,7 @@
 ## Layer 6: オーケストレーション層 (ゴールシーク制御)
 
 ### 6.1 上位 skill との接続
-- 呼び出し元: run-plugin-dev-plan (Phase03-Phase12 の成果物生成)
+- 呼び出し元: run-plugin-dev-plan (P01-P13 の成果物生成)
 - 後続 phase: R4-verify-traceability
 
 ### 6.2 ハンドオフ / 並列性

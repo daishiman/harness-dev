@@ -284,6 +284,7 @@ python3 "$SKILL_DIR/scripts/derive-task-graph.py" "$PLAN_DIR"                   
 python3 "$SKILL_DIR/scripts/verify-index-topsort.py" "$PLAN_DIR"
 python3 "$SKILL_DIR/scripts/detect-unassigned.py" --inventory "$PLAN_DIR/component-inventory.json" --specs-dir "$PLAN_DIR"
 python3 "$SKILL_DIR/scripts/check-spec-frontmatter.py" --specs-dir "$PLAN_DIR"   # component_kind 別構造 + core 規律
+python3 "$SKILL_DIR/scripts/check-requirements-coverage.py" "$PLAN_DIR"             # 利用者の完了条件が index と検査へつながること
 python3 "$SKILL_DIR/scripts/check-spec-gates.py" --specs-dir "$PLAN_DIR"          # quality_gates + harness 深掘り + plugin_meta 値域 + P13 install 義務の到達 (slug は goal-spec が正本・handoff と一致必須)
 python3 "$SKILL_DIR/scripts/check-spec-matrix-coverage.py" --self-test            # 46 行 table drift
 python3 "$SKILL_DIR/scripts/check-spec-matrix-coverage.py" "$PLAN_DIR"            # 適用行の焼き先反映 + OP/conditional/N-A 内訳
@@ -348,7 +349,7 @@ routes[] は `component-inventory.json` の `components[]` から導出する (p
 - **PR / feature→main は本スキルの責務外 (下流の人手操作)**: 計画(L3)も `run-build-skill`(L1 build)も PR を作らない。Phase13 (release) が `phase-lifecycle.md` §7 P13 を言及する場合も「build 完了後に人手が feature→main する (`make validate` + `pytest` 緑が前提)」という soft note に留め、評価ゲート化しない (`references/io-contract.md` §10 と整合・ユーザー意図「PR/Cloudflare/IPC は今回スコープ外」)。
 - `<PLAN_DIR>/handoff-run-plugin-dev-plan.json` に**解決済み `PLAN_DIR`** (= `specfm.plan_output_dir`)・**`task_graph_ref`** (`{path: "task-graph.json", schema_version: "1.0"}`・**常時付与**して build を task-graph mode で駆動)・**`component-inventory.json` の `components[]` から導出した** routes[] (component_kind 別ルーティング・各 component の **`builder` / `build_kind` / `build_args` / `build_target`**: skill→`run-build-skill`/`build_kind=skill`、sub-agent→`run-build-skill`/`build_kind=agent`、slash-command→`run-build-skill`/`build_kind=command`、hook→`run-build-skill`/`build_kind=hook`、script→`parent-skill-build`(skill 配下) または `plugin-scaffold`(placement_scope=plugin-root の共有 script)/`build_kind=script`)・envelope owner (Phase02)・draft_path・gap/approval reason・達成チェックリストを出力する。`routes[].spec` は当該 component が実装される Phase05 ファイル `phase-05-implementation.md` を参照 (トレース用・任意)。`scripts/check-build-handoff.py` が routes↔inventory の id/component_kind/name/depends_on/builder/build_kind/build_args/build_target 一致・spec (phase ファイル) 実在・top-sort・manifest draft 実在/JSON/name/TODO 禁止・envelope gap reason・**`task_graph_ref` 実在** を検証する。これにより計画(L3)と実体(L4)は分離しつつ「どの component がどこで実体になるか」を追跡できる。本スキルは投入も build もしない。
 
-## 注意 (Gotchas)
+## Gotchas
 
 - **実プラグインを作らない**: 成果物は計画 (index + 13 phase ファイル + component-inventory.json) のみ。実コード/実プラグイン生成と混同しない (build は `run-build-skill` へ委譲)。
 - **cwd 前提**: lint・同梱スクリプト起動は repo-root cwd 前提。skill 資産は self-relative / `$CLAUDE_PLUGIN_ROOT` で参照し、具体値を直書きしない。

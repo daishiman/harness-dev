@@ -37,6 +37,8 @@ def _strip_phase(argv):
         if x == "--phase":
             skip = True
             continue
+        if x.startswith("--phase="):
+            continue
         out.append(x)
     return out
 
