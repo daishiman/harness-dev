@@ -597,6 +597,15 @@ class BuildGraphNodeTest(unittest.TestCase):
         merged = self.pub_node()["github_project_linkages"][0]
         self.assertEqual((merged["field_snapshot"], merged["sync_state"], merged["linked_at"]),
                          ({"status": "Todo", "priority": "P1"}, "synced", STAMP))
+        pending = roadmap_link(project_id=None, item_id=None, sync_state="pending_retry", field_snapshot={},
+                               linked_at=None, last_synced_at=None, last_error_code="gh_bridge_exit_1")
+        code, report = self.run_cli("link-github", {"links": [
+            {"graph_node_id": "issue-pub", "github_project_linkages": [pending]}]})
+        self.assertEqual(code, 0, report)
+        pending = self.pub_node()["github_project_linkages"][0]
+        self.assertEqual((pending["sync_state"], pending["last_error_code"]), ("pending_retry", "gh_bridge_exit_1"))
+        for field in ("project_id", "item_id", "last_synced_at", "linked_at", "field_snapshot"):
+            self.assertEqual(pending[field], merged[field])
         refused = {
             "issue_linkage_conflict": {"issue_linkage": {"issue_number": 13, "repo": "acme/web"}},
             "unknown_project_alias": {"github_project_linkages": [roadmap_link(project_alias="other")]},

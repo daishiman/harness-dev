@@ -1278,6 +1278,14 @@ def _plan_link_github(payload: dict[str, Any], nodes: list[dict[str, Any]], root
                 if any(link.get(key) != project.get(key) for key in ("owner_type", "owner_login", "project_number")):
                     raise WriterError("project_identity_mismatch", f"{label}: {alias} owner/project_number differs from github.projects")
                 previous = merged.get(alias) or {}
+                if link.get("sync_state") == "pending_retry":
+                    link = {**link}
+                    # A read failure leaves these observations unknown. Keep the existing linkage.
+                    for key in ("project_id", "item_id", "last_synced_at"):
+                        if link.get(key) is None:
+                            link[key] = previous.get(key)
+                if previous.get("project_id") and link.get("project_id") != previous["project_id"]:
+                    raise WriterError("project_identity_mismatch", f"{label}: {alias} is already linked to project {previous['project_id']}")
                 if previous.get("item_id") and link.get("item_id") != previous["item_id"]:
                     raise WriterError("project_item_conflict", f"{label}: {alias} is already linked to item {previous['item_id']}")
                 snapshot = link.get("field_snapshot", {})

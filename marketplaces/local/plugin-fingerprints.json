@@ -7,8 +7,8 @@
       "fingerprint": "742af99fccde5accf6f4a2893299574e59aa4cda389cc6af260ff4ccec011039"
     },
     "dev-graph": {
-      "version": "0.1.48",
-      "fingerprint": "6164f74b0b0ddb77c6990c203bb1cf2ad74f9a5c5737d7e2f2c97b9f08fece7f"
+      "version": "0.1.49",
+      "fingerprint": "cea72d02e2df0a6d1f4cf7deb3005a859f9482b240ebc219b6dfa2edfc06df14"
     },
     "extract-system-blueprint": {
       "version": "0.2.34",
