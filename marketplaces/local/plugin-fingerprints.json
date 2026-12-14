@@ -23,8 +23,8 @@
       "fingerprint": "6e20d76fa173c6f0673331597c577ec477b906b69e984dcc74600e822446ff51"
     },
     "harness-creator": {
-      "version": "1.4.73",
-      "fingerprint": "bc5ad5da9b5df5ac4e571b3437a9794751c823b1d30ffcceaa145a76481fbb1e"
+      "version": "1.4.74",
+      "fingerprint": "c5286e6f7075ef56dd6440f63db925fcff04f2c42e6e258ba15b2396635d87f6"
     },
     "plugin-dev-planner": {
       "version": "0.1.31",

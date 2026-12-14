@@ -1,6 +1,94 @@
 # Spec Diff History
 
 このファイルは `.github/workflows/update-yaml-spec.yml` が週次自動更新する。最新が上。
+## 2026-12-14T12:23:38Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -129,7 +129,7 @@
+ auto mode
+ your default permission mode and to
+ pre-approve
+-read-only commands that you frequently deny
++read-only commands that keep getting denied
+ Usage
+ : on a Pro, Max, Ultra, Team, or Enterprise plan, the
+ changes
+@@ -689,22 +689,30 @@
+ : a check runs about every 10 minutes.
+ While the session is idle
+ : a check runs about every 40 minutes. When you type in the session again, Claude Code checks within a few minutes if the last check was more than 10 minutes ago.
+-The sync never delays startup, because Claude waits for a skill’s download only when it invokes that skill. A short
++A short
+ non-interactive
+-run can therefore finish before a newly added skill downloads, in which case a later session downloads it. To make a non-interactive run download your skills and wait for the list before it answers the prompt, set
++run can finish before a newly added skill downloads, in which case a later session downloads it. To make a non-interactive run download your skills and wait for the list before it answers the prompt, set
+ CLAUDE_CODE_SYNC_SKILLS
+ to
+ 1
+-. Before v2.1.273, terminal sessions downloaded them only in a
+--p
+-run with this variable set.
+-To sync without
++.
++To sync skills without
+ CLAUDE_CODE_SYNC_SKILLS
+-, a terminal session must
+-fetch feature flags
+-and have a claude.ai
++, a terminal session needs both of these:
++A
+ /login
+-. That automatic sync is off when a
++sign-in with your claude.ai account
++Feature-flag fetching
++. If you set only
++DISABLE_TELEMETRY
++or
++DO_NOT_TRACK
++, which turn fetching off, you can still sync on v2.1.341 or later. You can’t sync if you also point
++ANTHROPIC_BASE_URL
++at a host other than Anthropic’s
++Without
++CLAUDE_CODE_SYNC_SKILLS
++, a terminal session doesn’t sync skills when a
+ profile or federation credential
+ ranks above your login or you set
+ ANTHROPIC_AUTH_TOKEN
+@@ -739,7 +747,6 @@
+ If you sign in with
+ /login
+ during a session, restart Claude Code to start syncing.
+-Skills that an earlier session synced stay on disk. Claude Code loads them in later sessions signed in to the same account, even when it can’t reach claude.ai.
+ Claude Code downloads synced skills and never uploads them. If you or Claude edit a file under
+ ~/.claude/skills/synced/
+ , the change isn’t saved to your claude.ai account, and a later sync can overwrite or remove it. To change a synced skill, update it on claude.ai; the next sync downloads the new version.
+@@ -753,20 +760,21 @@
+ and
+ xlsx
+ , always sync. For the rest, turn a skill on or off in your skills settings on claude.ai to change whether it syncs.
+-To stop syncing on a machine, set
++###### Turn off skill sync
++To stop downloading your claude.ai skills in a machine’s terminal sessions, set
+ syncClaudeAiSkills
+ to
+ false
+-in your user settings. Claude Code stops downloading, and the next time it starts it moves the skills it already synced to
+-~/.claude/skills/.trash/
+-and no longer loads them. Your organization can turn syncing off for everyone by turning off Skills on claude.ai. To stop syncing while leaving Skills on, it can set the same key in
++in your user settings. An organization can set the same key in
+ managed settings
+ .
+-If your organization turns Skills off on claude.ai, Claude Code removes the downloaded skills and they stop loading. The removed skills move to
++To stop syncing for everyone, an organization can turn off the
++Plugins and skills
++setting on claude.ai. The downloaded skills then stop loading and move to
+... (2930 more lines)
+```
+
 ## 2026-12-07T06:08:20Z
 
 実仕様ページに変更を検知。
