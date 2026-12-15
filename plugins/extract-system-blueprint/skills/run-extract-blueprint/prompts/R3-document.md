@@ -18,7 +18,7 @@
 
 ### 1.1 不変ルール
 - 章別 draft (md/json) は同一 shape・同一 draft_hash から導出する。
-- screenshot/rendered DOM は R1 の browser-render(C15)が取得し C03 が fact 化する。C11(doc-emit)自身は raster を撮らず md/json/SVG/manifest/検査のテキスト演算に責務を限定する (stdlib_only)。browser-render がブラウザ不在だった観測は observation_gap として記録され、その場合 screens[] は空になる。
+- screenshot/rendered DOM は R1 の browser-render(C15)が取得し C03 が fact 化する。C11(doc-emit)自身は raster を撮らず md/json/SVG/manifest/検査のテキスト演算に責務を限定する (stdlib_only)。再描画で取得できなかった観測は理由付き observation_gap として記録され、その場合 screens[] は空になる。
 - text 系 (layout.json/verbatim 等) の PII・認証後情報・機微は emit 時に redact し redaction_applied を記録する。
 
 ### 1.2 倫理ガード
@@ -42,7 +42,7 @@
 
 ### 2.4 出力契約
 - schema: `system-blueprint.schema.json` 準拠の md + json。screens[] がある場合は各 screenshot_ref がローカル実在 (screens が空なら任意)。
-- 出力: 章別 draft + 5 種 Mermaid + 画面別 layout.json + design-tokens.json + site coverage manifest + draft_hash (screenshot/rendered DOM は browser-render 取得時に screens へ、ブラウザ不在時は observation_gap)。
+- 出力: 章別 draft + 5 種 Mermaid + 画面別 layout.json + design-tokens.json + site coverage manifest + draft_hash (screenshot/rendered DOM は browser-render 取得時に screens へ、未取得項目は理由付き observation_gap)。
 
 ## Layer 3: インフラ層 (外部依存)
 
@@ -68,7 +68,7 @@
 - stdout に生成パス一覧 + draft_hash + check-screens/mermaid-validate 結果。
 
 ### 4.3 セキュリティ
-- emit 時 text redact-on-emit。C11(doc-emit) 自身は画像実体を取得せず (screenshot/rendered DOM は R1 browser-render(C15) が取得・ブラウザ不在時のみ observation_gap)、画像側 redaction は対象外で C11 は text 系 emit の redaction_applied のみ記録する。
+- emit 時 text redact-on-emit。C11(doc-emit) 自身は画像実体を取得せず (screenshot/rendered DOM は R1 browser-render(C15) が取得・未取得項目は理由付き observation_gap)、画像側 redaction は対象外で C11 は text 系 emit の redaction_applied のみ記録する。
 
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
@@ -81,7 +81,7 @@
 - 達成ゴール: `doc-emit.py --check-screens` と `mermaid-validate.py` が exit0 で、screenshot/layout 参照整合・観測色 palette 孤児 0・5 種図種網羅が満たされ、draft_hash が固定された状態。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
-- [ ] `doc-emit.py` で章別 draft (md/json) + 5 種 Mermaid + 画面別 layout.json + design-tokens.json + site coverage manifest を生成した (screenshot/annotated/overlay は browser-render(C15) 取得時に screens[] へ・ブラウザ不在時のみ observation_gap)
+- [ ] `doc-emit.py` で章別 draft (md/json) + 5 種 Mermaid + 画面別 layout.json + design-tokens.json + site coverage manifest を生成した (screenshot/annotated/overlay は browser-render(C15) 取得時に screens[] へ・未取得項目は理由付き observation_gap)
 - [ ] `doc-emit.py --check-screens` が exit0 (参照整合・観測色 palette 孤児 0・pending 無言欠落なし。screens が空のときも palette と site coverage manifest を検査する)
 - [ ] `mermaid-validate.py` が exit0 (5 種図種網羅 + 構文妥当)
 - [ ] text 系 PII/認証後情報を redact し redaction_applied を記録した
@@ -114,4 +114,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-`doc-emit.py` で fact/inference/gap 区別済み抽出結果を `system-blueprint.schema.json` 準拠の章別 md/json + 5 種 Mermaid + 画面別 layout.json + 合成 design-tokens.json + site coverage manifest へ確定する (screenshot/annotated/overlay/computed-style は R1 browser-render(C15) 取得時に screens[] へ、ブラウザ不在時のみ observation_gap として記録)。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>` と `mermaid-validate.py --docs-dir <dir>` を exit0 まで通す。screens が空のときも被覆台帳を検査する。最後に `doc-emit.py --verify-draft <dir>` の標準出力を生成時の draft_hash と照合する。text 系 PII/認証後情報は redact する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成パス一覧・draft_hash・検査結果サマリのみ、前置き禁止。
+取得台帳を `--request-ledger` に指定する。C15 の PNG は source_url の取得画像をそのまま draft へ写し、加工画像は別に指定する。`doc-emit.py` で fact/inference/gap 区別済み抽出結果を `system-blueprint.schema.json` 準拠の章別 md/json + 5 種 Mermaid + 画面別 layout.json + 合成 design-tokens.json + site coverage manifest へ確定する (screenshot/annotated/overlay/computed-style は R1 browser-render(C15) 取得時に screens[] へ、未取得項目は理由付き observation_gap として記録)。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>` と `mermaid-validate.py --docs-dir <dir>` を exit0 まで通す。screens が空のときも被覆台帳を検査する。最後に `doc-emit.py --verify-draft <dir>` の標準出力を生成時の draft_hash と照合する。text 系 PII/認証後情報は redact する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成パス一覧・draft_hash・検査結果サマリのみ、前置き禁止。

@@ -1,26 +1,20 @@
 #!/usr/bin/env python3
 # /// script
 # name: browser-render
-# purpose: MCP 非依存でブラウザがレンダリングした情報 (JS 実行後 DOM・viewport screenshot) を取得する
-#          決定論ユーティリティ。ローカルの headless Chrome/Chromium バイナリを subprocess (CLI) で
-#          起動する = MCP サーバー接続ではない。C12(authz-classify) の AuthzEvidence と request budget を
-#          必須入力に取り、allow 以外 (deny/unknown/期限切れ) は取得を一切行わず fail-closed する
-#          (判定ロジックは C12 を import 共有し重複実装しない)。ブラウザバイナリが解決できない環境では
-#          exit 3 + status=browser-unavailable を返し、呼び出し側 (C03) は該当観測を observation_gap
-#          (blocked, reason=browser-unavailable) として記録して静的 HTTP 観測へ縮退する (graceful)。
-#          瞬間負荷レバー: 1 起動 = 1 navigation・min_interval 尊重・subprocess timeout・remote font 由来の
-#          ハング回避 (--disable-remote-fonts --virtual-time-budget)。budget 消費は ledger へ記録する。
+# purpose: C09 が取得した HTML を digest で照合し、ローカル headless Chrome/Chromium で
+#          オフライン再描画する。認可を C12 と共有する。外部資源に依存する観測は欠測とし、
+#          ブラウザまたは再描画可能な snapshot がないときは exit 3 を返す。
 # inputs:
 #   - argv: --url URL --out-dir DIR --authz-evidence FILE --request-budget FILE
-#           [--screenshot] [--viewport WxH] [--timeout SEC] [--browser-bin PATH]
+#           --snapshot-index FILE [--screenshot] [--viewport WxH] [--timeout SEC] [--browser-bin PATH]
 #           [--request-ledger FILE] [--self-test]
 #   - env: ESB_BROWSER_BIN (明示バイナリパス。--browser-bin より優先度低)
 # outputs:
 #   - stdout: JSON {url, status, browser_bin, rendered_dom_path, screenshot_path, notes}
 #   - stderr: deny|unknown / バイナリ不在 / 起動失敗 等の violation
-#   - exit: 0=OK / 1=認可外・起動失敗 / 2=usage / 3=browser-unavailable (graceful 縮退シグナル)
+#   - exit: 0=OK / 1=認可外・起動失敗 / 2=usage / 3=ブラウザまたは snapshot が利用不可
 # contexts: [C, E]
-# network: true
+# network: false
 # write-scope: --out-dir 配下および --request-ledger で指定した PLAN 成果物ファイルのみ
 # dependencies: []
 # requires-python: ">=3.10"
@@ -41,11 +35,13 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -68,7 +64,6 @@ _BROWSER_CANDIDATES = (
 _COMMON_FLAGS = (
     "--headless=new",
     "--disable-gpu",
-    "--no-sandbox",
     "--disable-remote-fonts",
     "--hide-scrollbars",
 )
@@ -141,17 +136,9 @@ def _authorize(url: str, evidence_path: str, budget_path: str) -> None:
         raise AuthzDenied(f"AuthzEvidence が allow でない ({decision}): {reason}")
     if budget.get("granted") is not True:
         raise AuthzDenied("request budget が granted=true でない")
-
-
-def _min_interval_sleep(budget_path: str) -> None:
-    """budget の min_interval_ms を尊重して瞬間負荷レバーを緩めない。"""
-    try:
-        budget = json.loads(Path(budget_path).read_text(encoding="utf-8"))
-        ms = int(((budget.get("load_policy") or {}).get("min_interval_ms")) or 0)
-    except (OSError, json.JSONDecodeError, TypeError, ValueError):
-        ms = 0
-    if ms > 0:
-        time.sleep(min(ms, 5000) / 1000.0)
+    origin = _AUTHZ._origin_of(url)
+    if not origin or budget.get("origin") != origin or evidence.get("origin") != origin:
+        raise AuthzDenied("URL と対象 origin の認可が一致しません")
 
 
 def _run_browser(bin_path: str, extra: list[str], url: str, timeout: int) -> subprocess.CompletedProcess:
@@ -159,6 +146,36 @@ def _run_browser(bin_path: str, extra: list[str], url: str, timeout: int) -> sub
         [bin_path, *_COMMON_FLAGS, "--virtual-time-budget=4000", *extra, url],
         capture_output=True, text=True, timeout=timeout,
     )
+
+
+def _snapshot_body(path: Path, url: str) -> tuple[bytes, str]:
+    index = json.loads(path.read_text(encoding="utf-8"))
+    entries = [row for row in index["snapshots"] if row.get("url") == url]
+    if len(entries) != 1 or entries[0].get("truncated") or entries[0].get("http_status") != 200:
+        raise ValueError("描画に使えるスナップショットが一件に確定しません")
+    row = entries[0]
+    source = Path(row["body_path"]).resolve()
+    if not source.is_relative_to(path.parent.resolve()):
+        raise ValueError("スナップショット本体が取得ディレクトリにありません")
+    data = source.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != row["body_sha256"]:
+        raise ValueError("取得時のスナップショット digest と一致しません")
+    return data, digest
+
+
+def _run_snapshot_browser(bin_path, extra, html, timeout):
+    with tempfile.TemporaryDirectory(prefix="blueprint-offline-") as directory:
+        source = Path(directory) / "snapshot.html"
+        source.write_bytes(html)
+        return _run_browser(
+            bin_path, [*extra, "--disable-background-networking", "--disable-quic",
+                       "--disable-extensions", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+                       "--host-resolver-rules=MAP * ~NOTFOUND",
+                       "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>",
+                       f"--user-data-dir={Path(directory) / 'profile'}"],
+            source.as_uri(), timeout,
+        )
 
 
 def render(args) -> int:
@@ -174,6 +191,7 @@ def render(args) -> int:
         payload = {
             "url": args.url,
             "status": "browser-unavailable",
+            "reason": "browser-unavailable",
             "browser_bin": None,
             "rendered_dom_path": None,
             "screenshot_path": None,
@@ -186,17 +204,25 @@ def render(args) -> int:
     out_dir = Path(args.out_dir)
     (out_dir / "rendered").mkdir(parents=True, exist_ok=True)
     host = urlsplit(args.url).hostname or "page"
-    slug = host.replace(".", "_")
+    page_key = hashlib.sha256(args.url.encode("utf-8")).hexdigest()[:24]
+    slug = f"{host.replace('.', '_')}-{page_key}"
 
-    _min_interval_sleep(args.request_budget)
     notes: list[str] = []
+    try:
+        if not getattr(args, "snapshot_index", None):
+            raise ValueError("C09 のスナップショット索引がありません")
+        html, snapshot_sha256 = _snapshot_body(Path(args.snapshot_index), args.url)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(json.dumps({"status": "browser-unavailable", "reason": "snapshot-unavailable",
+                          "notes": str(exc)}, ensure_ascii=False))
+        return 3
     started = time.monotonic()
 
     # (1) JS 実行後 DOM を dump-dom で取得。
     dom_rel = f"rendered/{slug}.rendered.html"
     dom_path = out_dir / dom_rel
     try:
-        dom = _run_browser(bin_path, ["--dump-dom"], args.url, args.timeout)
+        dom = _run_snapshot_browser(bin_path, ["--dump-dom"], html, args.timeout)
     except subprocess.TimeoutExpired:
         sys.stderr.write(f"browser dump-dom timeout ({args.timeout}s): {args.url}\n")
         return 1
@@ -207,16 +233,17 @@ def render(args) -> int:
 
     # (2) screenshot (任意)。
     shot_rel = None
+    shot_digest = None
     if args.screenshot:
         w, h = _parse_viewport(args.viewport)
         shot_rel = f"rendered/{slug}.screenshot.png"
         shot_path = out_dir / shot_rel
-        _min_interval_sleep(args.request_budget)
+        shot_path.unlink(missing_ok=True)
         try:
-            shot = _run_browser(
+            shot = _run_snapshot_browser(
                 bin_path,
                 [f"--screenshot={shot_path}", f"--window-size={w},{h}"],
-                args.url, args.timeout,
+                html, args.timeout,
             )
         except subprocess.TimeoutExpired:
             sys.stderr.write(f"browser screenshot timeout ({args.timeout}s): {args.url}\n")
@@ -225,10 +252,12 @@ def render(args) -> int:
             sys.stderr.write(f"browser screenshot 失敗 (exit {shot.returncode}): {shot.stderr.strip()[:400]}\n")
             shot_rel = None
             notes.append("screenshot 取得に失敗 (DOM は取得済み)")
+        else:
+            shot_digest = hashlib.sha256(shot_path.read_bytes()).hexdigest()
 
     elapsed_ms = int((time.monotonic() - started) * 1000)
 
-    # budget ledger へ navigation 消費を追記 (再試行で非リセット)。
+    # リモート通信を伴わない再描画を、C09 が許可範囲で取得した本文に結び付ける。
     if args.request_ledger:
         ledger_path = Path(args.request_ledger)
         try:
@@ -236,7 +265,9 @@ def render(args) -> int:
         except (OSError, json.JSONDecodeError):
             ledger = {}
         entry = ledger.setdefault("browser_render", [])
-        entry.append({"url": args.url, "rendered": True, "screenshot": bool(shot_rel), "elapsed_ms": elapsed_ms})
+        entry.append({"url": args.url, "rendered": True, "screenshot": bool(shot_rel), "elapsed_ms": elapsed_ms,
+                      "mode": "snapshot-offline", "snapshot_sha256": snapshot_sha256,
+                      "screenshot_sha256": shot_digest})
         ledger_path.parent.mkdir(parents=True, exist_ok=True)
         ledger_path.write_text(json.dumps(ledger, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -244,6 +275,7 @@ def render(args) -> int:
         "url": args.url,
         "status": "ok",
         "browser_bin": bin_path,
+        "source_mode": "snapshot-offline",
         "rendered_dom_path": dom_rel,
         "screenshot_path": shot_rel,
         "elapsed_ms": elapsed_ms,
@@ -300,15 +332,23 @@ def _self_test() -> int:
             encoding="utf-8",
         )
         fake.chmod(0o755)
+        body = tmp / "body.html"
+        body.write_text("<html><body>fixture</body></html>", encoding="utf-8")
+        snapshot = tmp / "snapshot-index.json"
+        snapshot.write_text(json.dumps({"snapshots": [{
+            "url": url, "http_status": 200, "body_path": str(body),
+            "body_sha256": hashlib.sha256(body.read_bytes()).hexdigest(),
+        }]}), encoding="utf-8")
         ns2 = argparse.Namespace(
             url=url, out_dir=str(tmp / "out2"), authz_evidence=str(ev_path),
             request_budget=str(bud_path), screenshot=True, viewport="1280x900",
             timeout=30, browser_bin=str(fake), request_ledger=str(tmp / "ledger.json"),
+            snapshot_index=str(snapshot),
         )
         rc2 = render(ns2)
         check("偽ブラウザで dump-dom+screenshot → exit 0", rc2 == 0)
-        check("rendered DOM が保存される", (tmp / "out2" / "rendered" / "example_com.rendered.html").is_file())
-        check("screenshot が保存される", (tmp / "out2" / "rendered" / "example_com.screenshot.png").is_file())
+        check("rendered DOM が保存される", len(list((tmp / "out2" / "rendered").glob("*.rendered.html"))) == 1)
+        check("screenshot が保存される", len(list((tmp / "out2" / "rendered").glob("*.screenshot.png"))) == 1)
         check("ledger に browser_render が記録される",
               "browser_render" in json.loads((tmp / "ledger.json").read_text()))
 
@@ -352,6 +392,7 @@ def _parse_args(argv):
     ap.add_argument("--timeout", type=int, default=30)
     ap.add_argument("--browser-bin", default=None, help="指定した実行ファイルが使えなければ exit 3")
     ap.add_argument("--request-ledger", default=None)
+    ap.add_argument("--snapshot-index", default=None, help="C09 が発行した snapshot-index.json")
     ap.add_argument("--self-test", action="store_true")
     return ap.parse_args(argv)
 

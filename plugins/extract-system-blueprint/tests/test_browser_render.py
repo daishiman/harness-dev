@@ -15,7 +15,10 @@ from __future__ import annotations
 # ///
 
 import argparse
+import hashlib
 import json
+
+import pytest
 
 
 def test_browser_render_self_test(browser_render, capsys):
@@ -62,10 +65,17 @@ def test_browser_unavailable_is_graceful_exit3(browser_render, authz, tmp_path, 
 
 def test_render_with_fake_browser_captures_dom_and_screenshot(browser_render, authz, tmp_path, write_json, capsys):
     url, ev, bud = _authz(authz, tmp_path, write_json)
+    body = tmp_path / "body.html"
+    body.write_text("<html><body>fixture</body></html>", encoding="utf-8")
+    index = write_json(tmp_path / "snapshot-index.json", {"snapshots": [{
+        "url": url, "http_status": 200, "body_path": str(body),
+        "body_sha256": hashlib.sha256(body.read_bytes()).hexdigest(),
+    }]})
     ns = argparse.Namespace(
         url=url, out_dir=str(tmp_path / "out"), authz_evidence=ev, request_budget=bud,
         screenshot=True, viewport="1024x768", timeout=30,
         browser_bin=_fake_chrome(tmp_path), request_ledger=str(tmp_path / "ledger.json"),
+        snapshot_index=str(index),
     )
     assert browser_render.render(ns) == 0
     out = json.loads(capsys.readouterr().out)
@@ -73,6 +83,26 @@ def test_render_with_fake_browser_captures_dom_and_screenshot(browser_render, au
     assert (tmp_path / "out" / out["rendered_dom_path"]).is_file()
     assert (tmp_path / "out" / out["screenshot_path"]).is_file()
     assert "browser_render" in json.loads((tmp_path / "ledger.json").read_text())
+    other = "https://example.com/other"
+    snapshots = json.loads(index.read_text())
+    snapshots["snapshots"].append({**snapshots["snapshots"][0], "url": other})
+    index.write_text(json.dumps(snapshots))
+    ns.url = other
+    assert browser_render.render(ns) == 0
+    next_page = json.loads(capsys.readouterr().out)
+    assert next_page["screenshot_path"] != out["screenshot_path"]
+    assert next_page["rendered_dom_path"] != out["rendered_dom_path"]
+
+
+
+def test_offline_snapshot_rejects_changed_body(browser_render, tmp_path, write_json):
+    body = tmp_path / "body.html"
+    body.write_text("changed", encoding="utf-8")
+    index = write_json(tmp_path / "snapshot-index.json", {"snapshots": [
+        {"url": "https://example.com/", "http_status": 200, "body_path": str(body), "body_sha256": "a" * 64}
+    ]})
+    with pytest.raises(ValueError, match="digest"):
+        browser_render._snapshot_body(index, "https://example.com/")
 
 
 def test_render_denied_evidence_fail_closed(browser_render, authz, tmp_path, write_json):

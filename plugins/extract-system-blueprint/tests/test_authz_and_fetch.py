@@ -133,6 +133,17 @@ def test_authz_full_site_budget_override_and_resume(authz):
     assert "ignored" in ignored["per_run_override_note"]
 
 
+def test_full_site_resume_starts_next_run_with_fresh_per_run_limit(authz):
+    origin = "https://example.com"
+    coverage = {"run_index": 1, "request_ledger": {
+        origin: {"requests": 200, "pages": 20, "bytes": 15_000_000},
+    }}
+    budget = authz.build_budget(origin, "full_site", {}, {}, coverage, True)
+    assert budget["remaining"]["requests_per_run"] == 200
+    assert budget["remaining"]["pages_per_run"] == 20
+    assert budget["budget_reset_on_retry"] is False
+
+
 def test_fetch_snapshot_formal_self_test(fetch_snapshot, capsys):
     assert fetch_snapshot.main(["--self-test"]) == 0
     assert "self-test: PASS" in capsys.readouterr().out
@@ -183,6 +194,67 @@ def test_fetch_snapshot_cross_origin_redirect_blocked(fetch_snapshot, authz, tmp
     assert not (out_dir / "bodies").exists()  # 別 origin の応答本文はディスクに残らない
 
 
+def test_fetch_snapshot_records_external_sitemap_without_request(fetch_snapshot, authz, tmp_path, write_json):
+    url, origin = "https://example.com/", "https://example.com"
+    ev_path, bg_path = _fetch_inputs(authz, tmp_path, write_json, url, origin)
+    evidence = json.loads(ev_path.read_text())
+    external = "https://outside.example/sitemap.xml"
+    evidence["robots"]["raw_excerpt"] = f"User-agent: *\nSitemap: {external}"
+    ev_path.write_text(json.dumps(evidence))
+    fixtures = write_json(tmp_path / "fx.json", {
+        url: {"status": 200, "headers": {"content-type": "text/html"}, "body": "<html></html>"},
+        external: {"status": 403, "headers": {}, "body": ""},
+    })
+    out_dir = tmp_path / "out"
+    rc, _ = fetch_snapshot.run([
+        "--url", url, "--out-dir", str(out_dir), "--authz-evidence", str(ev_path),
+        "--request-budget", str(bg_path), "--discover-urls", "--no-assets", "--fixture-map", str(fixtures),
+    ])
+    ledger = json.loads((out_dir / "request-ledger.json").read_text())
+    assert rc == 0 and ledger["network_requests"] == 1
+    assert {"url": external, "action": "excluded", "reason": "scope-blocked"} in ledger["events"]
+
+
+def test_discovery_and_scope_share_the_run_budget(fetch_snapshot, authz, tmp_path, write_json):
+    origin = "https://example.com"
+    url = f"{origin}/"
+    first = f"{origin}/first"
+    second = f"{origin}/second"
+    ev_path, bg_path = _fetch_inputs(authz, tmp_path, write_json, url, origin)
+    original_budget = json.loads(bg_path.read_text())
+    original_budget["remaining"]["requests"] = 3
+    bg_path.write_text(json.dumps(original_budget))
+    fixtures = write_json(tmp_path / "fixture.json", {
+        url: {"status": 200, "headers": {"content-type": "text/html"},
+              "body": '<a href="/first">First</a><a href="/second">Second</a>'},
+        f"{origin}/sitemap.xml": {"status": 404, "headers": {}, "body": ""},
+        first: {"status": 200, "headers": {"content-type": "text/html"}, "body": "<h1>First</h1>"},
+        second: {"status": 200, "headers": {"content-type": "text/html"}, "body": "<h1>Second</h1>"},
+    })
+    out_dir = tmp_path / "out"
+    state = out_dir / "crawl-resume-state.json"
+    common = ["--url", url, "--out-dir", str(out_dir), "--authz-evidence", str(ev_path),
+              "--request-budget", str(bg_path), "--no-assets", "--fixture-map", str(fixtures),
+              "--coverage-manifest-out", str(state)]
+    rc, _ = fetch_snapshot.run([*common, "--discover-urls"])
+    assert rc == 0
+    discovery = json.loads(state.read_text())
+    assert discovery["current_run"]["network_requests"] == 2
+    scope = authz.build_scope_manifest(url, origin, "full_site", {}, None, discovery)
+    assert scope["resume"]["this_run"] == [first, second]
+    scope_path = write_json(tmp_path / "scope.json", scope)
+    rc, _ = fetch_snapshot.run([*common, "--coverage-manifest-in", str(state),
+                               "--scope-manifest-in", str(scope_path), "--continue-run"])
+    assert rc == 0
+    finished = json.loads(state.read_text())
+    ledger = finished["current_run"]
+    assert finished["run_index"] == discovery["run_index"]
+    assert ledger["network_requests"] == ledger["consumed_this_run"]["requests"] == 3
+    assert ledger["remaining_after"]["requests"] == 0
+    assert ledger["stopped"]["reason"] == "budget-exhausted"
+    assert first in finished["covered"] and second in finished["pending"]
+
+
 def test_fetch_snapshot_same_origin_redirect_followed(fetch_snapshot, authz, tmp_path, write_json):
     """同一 origin redirect は従来どおり追従し snapshot が保存される。"""
     url, origin = "https://example.com/", "https://example.com"
@@ -204,13 +276,27 @@ def test_fetch_snapshot_same_origin_redirect_followed(fetch_snapshot, authz, tmp
     assert (out_dir / "bodies").exists()
 
 
-def test_fetch_snapshot_redirect_handler_enforces_same_origin(fetch_snapshot):
-    """RealFetcher が組み込む urllib handler 層でも cross-origin redirect を追従前に拒否する。"""
-    handler = fetch_snapshot._SameOriginRedirectHandler("https://example.com")
+def test_fetch_snapshot_redirect_handler_leaves_redirects_to_the_budget_loop(fetch_snapshot):
+    """urllib がリクエストを予算検査の外で送らない。"""
+    handler = fetch_snapshot._ExplicitRedirectHandler()
     req = urllib.request.Request("https://example.com/")
     headers = email.message_from_string("")
-    with pytest.raises(fetch_snapshot.CrossOriginRedirect) as exc_info:
-        handler.redirect_request(req, None, 301, "Moved Permanently", headers, "https://www.example.com/")
-    assert exc_info.value.target_origin == "https://www.example.com"
-    followed = handler.redirect_request(req, None, 302, "Found", headers, "https://example.com/next")
-    assert followed is not None and followed.full_url == "https://example.com/next"
+    for target in ("https://www.example.com/", "https://example.com/next"):
+        assert handler.redirect_request(req, None, 302, "Found", headers, target) is None
+
+
+def test_fetch_snapshot_charges_each_retry_and_redirect_before_request(fetch_snapshot):
+    fetcher = fetch_snapshot.FixtureFetcher({
+        "https://example.com/": {"status": 302, "headers": {"location": "/next"}},
+        "https://example.com/next": {"status": 429, "headers": {"retry-after": "0"}, "body": "busy"},
+    }, min_interval_ms=0, backoff={}, honor_retry_after=True, max_retries=2, max_body_bytes=100)
+    budget = fetch_snapshot.Budget({
+        "granted": True, "remaining": {"requests": 2, "bytes": 100, "pages": 1},
+    }, None)
+    fetcher.budget = budget
+    with pytest.raises(fetch_snapshot.StopFetching) as exc:
+        fetcher.fetch("https://example.com/")
+    assert exc.value.reason == "budget-exhausted"
+    assert [attempt["status"] for attempt in fetcher.attempts] == [302, 429]
+    assert fetcher.attempts[-1]["retry_after_ms"] == 0
+    assert budget.consumed == {"requests": 2, "bytes": 4, "pages": 0}

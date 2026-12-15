@@ -46,11 +46,11 @@ install 後の起動名は通常 `/extract-system-blueprint:extract-blueprint` (
 
 ### setup (任意): ブラウザ情報取得 (headless Chrome — MCP ではない)
 
-JS 実行後 DOM・viewport screenshot など**ブラウザがレンダリングした情報**は、**ローカルにインストールされた headless Chrome/Chromium を Bash 経由 subprocess で起動**する `scripts/browser-render.py` (CLI) で取得する。本 plugin は **MCP サーバー接続を一切持たない** — ブラウザ取得は「Bash 経由 headless Chrome CLI」であって MCP ではない。これは上記の静的観測 (stdlib/WebFetch) の上に載る **progressive enhancement** で、あれば rendered fact が増え、無ければ静的観測のみで続行する。
+JS 実行後 DOM・viewport screenshot など**ブラウザがレンダリングした情報**は、**ローカルにインストールされた headless Chrome/Chromium を Bash 経由 subprocess で起動**する `scripts/browser-render.py` (CLI) で取得する。本 plugin は **MCP サーバー接続を一切持たない** — ブラウザ取得は「Bash 経由 headless Chrome CLI」であって MCP ではない。これは上記のC09 の静的観測 の上に載る **progressive enhancement** で、あれば rendered fact が増え、無ければ静的観測のみで続行する。
 
 - **用意 (任意依存)** — OS の一般的な入手経路で Chrome/Chromium バイナリを導入する (macOS の Homebrew `chromium`、Linux の `chromium` / `google-chrome` パッケージ、公式ビルド等)。バイナリは `--browser-bin <path>` または env `ESB_BROWSER_BIN` で明示でき、未指定時は PATH 上の `chromium` / `google-chrome` 等を探索する。
-- **無い場合の graceful 縮退** — バイナリを解決できない環境 (CI・最小コンテナ等) では browser-render は **exit 3 (browser-unavailable)** を返し、該当観測は `observation_gap` (`observation_status: blocked`, reason=`browser-unavailable`) として記録され、plugin は静的 HTTP 観測 (WebFetch + `urllib` snapshot) のみで続行する。
-- **認可・低負荷は不変** — browser-render の URL を含む Bash 呼びも C08 fetch-authz hook の認可境界で捕捉され、browser-render 自身も C12 (`authz-classify.py`) の `decide()` を import 共有して二重に fail-closed。低負荷レバー (対象 origin 並列 1・最小間隔 2000ms・timeout・`Retry-After` 尊重) は静的観測と共通で不変。remote font 由来の headless ハングは `--disable-remote-fonts --virtual-time-budget` で回避する。出力は `rendered/<host>.rendered.html` (JS 実行後 DOM) と `rendered/<host>.screenshot.png` (viewport screenshot)。起動例・exit コードは [`references/runbook.md`](references/runbook.md) を正本とする。
+- **無い場合の graceful 縮退** — バイナリを解決できない環境 (CI・最小コンテナ等) では browser-render は **exit 3 (browser-unavailable)** を返し、該当観測は `observation_gap` (`observation_status: blocked`, reason=`browser-unavailable`) として記録され、plugin はC09 の静的 HTTP 観測 のみで続行する。
+- **認可・低負荷は不変** — browser-render の URL を含む Bash 呼びも C08 fetch-authz hook の認可境界で捕捉され、browser-render 自身も C12 (`authz-classify.py`) の `decide()` を import 共有して二重に fail-closed。C09 の snapshot-index で HTML を照合し、外部資源を取得せずに開く。外部 CSS や JavaScript に依存する観測は理由付きで欠測にする。remote font 由来の headless ハングは `--disable-remote-fonts --virtual-time-budget` で回避する。出力は `rendered/<host>-<url-digest>.rendered.html` (JS 実行後 DOM) と `rendered/<host>-<url-digest>.screenshot.png` (viewport screenshot)。起動例・exit コードは [`references/runbook.md`](references/runbook.md) を正本とする。
 
 ---
 

@@ -2,9 +2,9 @@
   "target": {
     "plugin": "skill-intake",
     "skill": "run-intake-finalize",
-    "skill_md_sha256": "c6d93573bcd8861874965fc87b1ad491fdaf9211393d606d369ff5a1c778dad8",
-    "reviewed_skill_md_sha256": "c6d93573bcd8861874965fc87b1ad491fdaf9211393d606d369ff5a1c778dad8",
-    "skill_dir_digest": "083cf0635fdd5b2a08b34a8875228e866e70d6b3750656c25c7cfd6d8c6eade5"
+    "skill_md_sha256": "bb769ab5e1113621eca55f9b3cc3d9d7b5a8e0976349dc9dd4d5f5d98c9e759c",
+    "reviewed_skill_md_sha256": "bb769ab5e1113621eca55f9b3cc3d9d7b5a8e0976349dc9dd4d5f5d98c9e759c",
+    "skill_dir_digest": "3e0b52b10ff0b1a685bfecffdc5f695d8ae20c960640229f30e6d228fb93f0f2"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "codex-subagent:intake_review",
-  "reviewed_at": "2026-12-15T06:20:49Z",
+  "reviewed_at": "2026-12-15T12:44:55Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -29,8 +29,10 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "Phase 1 の Notion 出力先を維持し、context の指定と食い違う場合はレンダリング前に停止する。",
-      "完成済みの合成入力を使い、Markdown の決定論的生成と不足時の拒否を確認した。"
+      "C1 PASS。Phase 7で両種類の図解を用意し、Phase 9が検証済みの図解と素材台帳をPhase 10へ渡す。",
+      "C2 PASS。欠落した入力には対応フェーズを示し、確定済みの結果を単独で改変した場合も検出する。",
+      "C3 PASS。同じ入力から再生成した成果物が一致し、旧形式の同内容を矛盾と誤判定しない。",
+      "C4 PASS。公開候補の本文と画像の検証が通常経路につながり、承認済みの改訂候補も同じ入口で検証できる。"
     ],
     "negative_feedback": [],
     "iteration": 1,
@@ -38,5 +40,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。 独立した読み取り専用の試行で、Phase 9 の実入力に相当する合成 JSON と Phase 10 への型の受け渡しを確認。既成 context の再現テストは通る。Notion への実公開は未実走。"
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。 独立の通信遮断テスト79件と合成CLIで、Phase 5 skipの根拠、PNG欠落・改変、決定論的再生成、通常の公開準備と候補画像を確認。Notionの実サービスには書き込んでいない。"
 }

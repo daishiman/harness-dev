@@ -4,7 +4,7 @@
     "skill": "run-intake-revise",
     "skill_md_sha256": "d7a17a47afc66b8b7b66b3a80413438226eac9f7dbdd7f636843de0d54952d44",
     "reviewed_skill_md_sha256": "d7a17a47afc66b8b7b66b3a80413438226eac9f7dbdd7f636843de0d54952d44",
-    "skill_dir_digest": "3553521abcc24004276686da1ac38ff32c5e0be416676ee54ebf2c5b2d7abdc0"
+    "skill_dir_digest": "d575cfb29d31c27f71a6fff8cee119ae1b1352edf9aea9d03b923b4c99ee428f"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "codex-subagent:intake_review",
-  "reviewed_at": "2026-12-15T11:45:39+00:00",
+  "reviewed_at": "2026-12-15T12:44:55+00:00",
   "iterations": 2,
   "human_review_required": false,
   "feedback_loop": {
@@ -27,10 +27,10 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "C1 PASS。候補の署名を提示してから Gate R で比較し、外部変更の確認を別に取得する。",
-      "C2 PASS。元のプロパティとブロックを保存してから更新し、途中失敗後の復元結果を照合する。",
-      "C3 PASS。R1、ワークフロー、公開入口の引数が同一候補に束縛されている。",
-      "C4 PASS。既存の再公開と、改訂のハッシュ検査をそれぞれの入口から確認した。"
+      "C1 PASS。差分の承認に使用した候補JSONとMarkdownが同じ内容であることを確認する。",
+      "C2 PASS。読取済みの候補を固定し、本文だけの差し替えや送信ブロックの不足を拒否する。",
+      "C3 PASS。新形式の本文の照合と旧形式のテンプレート再描画が各入力に対応する。",
+      "C4 PASS。実行前の確認と既存ページへの更新、復元経路の引数に変更後の候補を引き継ぐ。"
     ],
     "negative_feedback": [],
     "iteration": 2,
@@ -38,5 +38,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "合成APIで追加途中・退避途中の復元、中断ジャーナル、公開後の確定バイトの受け渡しを確認した。Notion の実サービスは未操作。"
+  "notes": "通常候補のdry-runでfidelity 100と元のMarkdown保全を確認。旧資料の粒度不足と混同しないよう、旧形式の照合試験だけ閾値を変えて、正しい候補と本文・ブロックの差し替えを判別した。製品の閾値は従来値。実ページの変更は未実施。"
 }

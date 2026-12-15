@@ -143,6 +143,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--intake', required=False)
     parser.add_argument('--intake-sha256', help='承認済み改訂 JSON の SHA-256')
+    parser.add_argument('--intake-markdown', help='承認済み改訂 Markdown')
     parser.add_argument('--manifest')
     parser.add_argument('--blocks-out', dest='blocks_out')
     parser.add_argument('--gate-out', dest='gate_out')
@@ -170,6 +171,9 @@ def main():
         return 2
 
     out_dir = os.path.dirname(intake_path)
+    if args.intake_markdown and (not args.revise or not args.intake_sha256):
+        print('--intake-markdown には --revise と承認済み JSON の SHA-256 が必要です', file=sys.stderr)
+        return 2
     if not args.revise or (not args.intake_sha256 and not args.rollback_out):
         return publish_pipeline(args, intake_path, out_dir)
     if not args.intake_sha256 and args.dry_run:
@@ -182,11 +186,26 @@ def main():
     if args.intake_sha256 != hashlib.sha256(source).hexdigest():
         print('承認済み改訂 JSON の SHA-256 が必要です。入力が変わった場合は変更内容を再確認してください。', file=sys.stderr)
         return 2
+    candidate_markdown = None
+    if args.intake_markdown:
+        try:
+            approved_input = json.loads(source)
+            candidate_markdown = Path(args.intake_markdown).read_bytes()
+            projection = approved_input.get('publication') or approved_input.get('legacy_publication')
+            if projection and projection['markdown_sha256'] != hashlib.sha256(candidate_markdown).hexdigest():
+                raise ValueError('承認済み JSON に記録した Markdown の SHA-256 と一致しません')
+        except (OSError, ValueError, KeyError, AttributeError) as exc:
+            print(f'改訂 Markdown を検証できません: {exc}', file=sys.stderr)
+            return 2
     with tempfile.TemporaryDirectory(prefix='approved-intake-') as directory:
         staged_input = Path(directory) / 'intake.json'
         staged_blocks = Path(directory) / 'notion-blocks.json'
         staged_input.write_bytes(source)
-        status = publish_pipeline(args, str(staged_input), out_dir, blocks_override=str(staged_blocks))
+        staged_markdown = Path(directory) / 'intake.md'
+        if candidate_markdown is not None:
+            staged_markdown.write_bytes(candidate_markdown)
+        status = publish_pipeline(args, str(staged_input), out_dir, blocks_override=str(staged_blocks),
+                                  markdown_override=staged_markdown if candidate_markdown is not None else None)
         if staged_blocks.is_file():
             destination = Path(args.blocks_out or os.path.join(out_dir, 'notion-blocks.json'))
             shutil.copyfile(staged_blocks, destination)
@@ -205,7 +224,7 @@ def main():
         return status
 
 
-def publish_pipeline(args, intake_path, out_dir, blocks_override=None):
+def publish_pipeline(args, intake_path, out_dir, blocks_override=None, markdown_override=None):
     blocks_path = os.path.abspath(blocks_override or args.blocks_out or os.path.join(out_dir, 'notion-blocks.json'))
     gate_path = os.path.abspath(args.gate_out) if args.gate_out else None
     # publish 結果の永続先 (page_id idempotency-key)。gate の page_id 一貫性検査でも参照するため前倒し定義。
@@ -286,15 +305,20 @@ def publish_pipeline(args, intake_path, out_dir, blocks_override=None):
     if not args.skip_assets:
         manifest_path = os.path.abspath(args.manifest) if args.manifest \
             else os.path.join(out_dir, 'notion-manifest.json')
-        if not os.path.exists(manifest_path):
-            sys.stderr.write(f'manifest not found: {manifest_path}\n')
-            _write_log(log_path, url_path, 'failed', 2, 'manifest_missing')
-            return 2
-        assets_status = run('verify_assets', SCRIPT_DIR / 'verify_notion_assets.py', [manifest_path])
-        if assets_status != 0:
-            sys.stderr.write(f'[pipeline] verify_assets failed (exit {assets_status})\n')
-            _write_log(log_path, url_path, 'failed', assets_status, 'verify_assets')
-            return assets_status
+        try:
+            has_bound_visuals = "publication" in _read_json(intake_path)
+        except (OSError, ValueError, TypeError):
+            has_bound_visuals = False
+        if not has_bound_visuals or args.manifest:
+            if not os.path.exists(manifest_path):
+                sys.stderr.write(f'manifest not found: {manifest_path}\n')
+                _write_log(log_path, url_path, 'failed', 2, 'manifest_missing')
+                return 2
+            assets_status = run('verify_assets', SCRIPT_DIR / 'verify_notion_assets.py', [manifest_path])
+            if assets_status != 0:
+                sys.stderr.write(f'[pipeline] verify_assets failed (exit {assets_status})\n')
+                _write_log(log_path, url_path, 'failed', assets_status, 'verify_assets')
+                return assets_status
 
     # Step 1: render
     # render の出力先は常に --out (= blocks_path)。manifest は参考入力であり、
@@ -315,7 +339,10 @@ def publish_pipeline(args, intake_path, out_dir, blocks_override=None):
         SCRIPT_DIR.parent / 'skills' / 'assign-notion-fidelity-evaluator'
         / 'scripts' / 'validate-notion-fidelity.py'
     )
-    fidelity_status = run('fidelity_guard', fidelity_script, [intake_path, '--out-dir', out_dir])
+    fidelity_argv = [intake_path, '--out-dir', out_dir, '--blocks', blocks_path]
+    if markdown_override:
+        fidelity_argv += ['--markdown', str(markdown_override)]
+    fidelity_status = run('fidelity_guard', fidelity_script, fidelity_argv)
     if fidelity_status != 0:
         sys.stderr.write(f'[pipeline] fidelity_guard failed (exit {fidelity_status})\n')
         _write_log(log_path, url_path, 'failed', 2, 'fidelity_guard')
@@ -343,7 +370,7 @@ def publish_pipeline(args, intake_path, out_dir, blocks_override=None):
 
     # Step 3: publish (stdout に publish 結果 JSON を出すので捕捉して result ファイルへ書き戻す)
     pub_argv = ['--intake', intake_path, '--blocks', blocks_path,
-                '--result-out', result_path]
+                '--result-out', result_path, '--artifact-dir', out_dir]
     if args.database_id:
         pub_argv += ['--database-id', args.database_id]
     # 出力先 page_id を publish へ伝搬 (指定ページへの確実な出力)。

@@ -73,7 +73,7 @@ headless Chrome/Chromium を Bash 経由 subprocess で起動**する `scripts/b
   しない)。低負荷レバー (対象 origin 並列 **1**・最小間隔 **2000ms**・`timeout`・`Retry-After` 尊重) は
   静的観測と共通で不変。remote font 由来の headless ハングは `--disable-remote-fonts --virtual-time-budget`
   で回避する。budget 消費は request ledger へ記録する。
-- **出力**: `rendered/<host>.rendered.html` (JS 実行後 DOM) と `rendered/<host>.screenshot.png`
+- **出力**: `rendered/<host>-<url-digest>.rendered.html` (JS 実行後 DOM) と `rendered/<host>-<url-digest>.screenshot.png`
   (viewport screenshot、`--screenshot` 指定時)。
 
 起動例:
@@ -84,6 +84,7 @@ python3 "$CLAUDE_PLUGIN_ROOT/scripts/browser-render.py" \
   --out-dir <dir> \
   --authz-evidence <dir>/authz.json \
   --request-budget <dir>/budget.json \
+  --snapshot-index <dir>/snapshot-index.json \
   --screenshot \
   --request-ledger <ledger>
 ```
@@ -95,7 +96,7 @@ exit コード:
 | `0` | 取得成功 (rendered DOM、`--screenshot` 指定時は screenshot も) | rendered fact として記録 |
 | `1` | 認可外 (C12 が allow 以外) / ブラウザ起動失敗 | fail-closed。gap として記録し静的観測で続行 |
 | `2` | usage エラー (必須引数不足) | 呼び出し側を修正 |
-| `3` | `browser-unavailable` (バイナリ解決不能) | **graceful 縮退**。`observation_gap` (blocked, reason=`browser-unavailable`) を記録し、静的 HTTP (WebFetch + `urllib` snapshot) 観測のみで続行 |
+| `3` | `browser-unavailable` (バイナリ解決不能) | **graceful 縮退**。`observation_gap` (blocked, reason=`browser-unavailable`) を記録し、静的 HTTP (C09 `urllib` snapshot) 観測のみで続行 |
 
 ## 3. run
 
@@ -116,9 +117,9 @@ exit コード:
 - **scope 分類 (C12 が SSOT)**: C09 が discovery した URL 群を、system 関連 (same-origin + 明示承認 related
   origin) = `in_scope`、アフィリエイト/広告/外部 SNS/トラッカー/utm 付き外部リンク = `excluded` (reason 付き) に
   **fail-closed 分類**する (判定不能は `excluded`)。
-- **multi-run resume**: full_site は 1 run で全部取り切らず、per-run 有界予算内で観測し、未到達 URL を site
-  coverage manifest の `pending` に残す。再開 run は `--resume` で前 run の manifest を C12 `--coverage-manifest-in`
-  へ渡し、`pending` と未分類 discovered を分類対象へ再投入する (writer=C11 / reader=C12)。
+- **multi-run resume**: full_site は 1 run で全部取り切らず、per-run 有界予算内で観測し、未到達 URL を C09 の
+  `crawl-resume-state.json` の `pending` に残す。再開 run は同じ状態を C12 と C09 の `--coverage-manifest-in`
+  に渡す。同一 run の discovery 後は C12 の分類結果と `--continue-run` を指定して残りの予算で取得する。
 - **瞬間負荷レバーは両モード不変**: 対象 origin 並列 **1**・最小間隔 **2000ms**・`Retry-After` 尊重・有界
   backoff・停止条件 (429/403/robots-deny/budget-exhausted/unstable-response) を single/full_site で緩めない。
   per-run 既定予算の**引き上げはユーザー承認対象**。
@@ -147,7 +148,7 @@ C03 は主要画面ごとに、以下の **visual formation カテゴリ**を pr
 > **静的 baseline の限界と browser-render 補完**: 上表のうちレンダリング/JS 実行/computed style を要する
 > field (`geometry` の `bounding_box (px)`・`state` の hover/focus/active・`motion` の実 animation・実ピクセル
 > 描画) は stdlib 静的経路では取得できないが、**任意の headless Chrome 経路 (2.3) が使える環境では
-> browser-render が rendered fact 化する**。ブラウザ不在時のみ `observation_gap` (`observation_status: blocked`,
+> browser-render が rendered fact 化する**。再描画できない場合は `observation_gap` (`observation_status: blocked`,
 > reason=`browser-unavailable`。純静的 baseline のみの gap は reason=`static-analysis-only`) として記録する。
 > CWV は field/RUM 計測必須でいずれの経路でも取得できず gap のまま残す。宣言由来で取れる field
 > (tag/role/accessible_name・宣言色・font トークン・宣言 layout プロパティ・a11y semantic 等) は静的

@@ -14,7 +14,7 @@ Phase 9 は当該試行を停止し、`validation.failures[].retry_phase` に復
 
 | where | 失敗の中身 | retry_phase |
 |--|--|--|
-| render | render-intake-final.py が非 0 (intake.json は作らない) | 入力が欠けた phase (output/<hint>/ 直下の per-phase JSON を見て決める) |
+| render | render-intake-final.py が非 0 (intake.json は作らない) | 描画時に返された retry_phase (P1〜P8)。描画処理自体の不調は P9 |
 | input | interview.json が無い・読めない | P4 |
 | input | purpose.json が無い・読めない | P5 |
 | quality_gate.procedure_gate | missing_procedure / missing_procedure_validation / to_be_contamination_detected | P4 |

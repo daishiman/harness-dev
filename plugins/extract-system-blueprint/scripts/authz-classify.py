@@ -48,6 +48,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 import urllib.robotparser
@@ -57,7 +58,7 @@ from urllib.parse import urlsplit
 
 SCHEMA_VERSION = "1.0.0"
 DEFAULT_POLICY_VERSION = "esb-authz-1.0.0"
-USER_AGENT = "extract-system-blueprint-authz/1.0"
+USER_AGENT = "harness-extract-system-blueprint/1.0"
 PREFLIGHT_TIMEOUT_SECONDS = 10
 
 # ---------------------------------------------------------------------------
@@ -216,22 +217,44 @@ def _host_of(url: str) -> str | None:
 # ---------------------------------------------------------------------------
 # preflight + AuthzEvidence
 # ---------------------------------------------------------------------------
-def _fetch_robots(origin: str) -> dict:
-    """robots.txt を1リクエストで取得する。副作用: ネットワーク。
+class _NoRobotsRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
-    返り値は http_status(int|None)・text(str|None)・error(str|None)。呼び出し側で
-    ステータスに応じ allow/restricted/no_robots/unknown を判定する。
-    """
+
+def _fetch_robots(origin: str) -> dict:
+    """対象 origin の robots.txt に対する 1 回の通信と、その記録を返す。"""
     url = origin.rstrip("/") + "/robots.txt"
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    attempt = {"origin": origin, "started_ms": time.monotonic() * 1000, "bytes": 0}
+    result = {"http_status": None, "text": None, "error": None, "network_attempt": attempt}
     try:
-        with urllib.request.urlopen(req, timeout=PREFLIGHT_TIMEOUT_SECONDS) as resp:
-            raw = resp.read(1_000_000)  # robots は小さい。上限で暴走防止。
-            return {"http_status": resp.status, "text": raw.decode("utf-8", "replace"), "error": None}
+        opener = urllib.request.build_opener(_NoRobotsRedirect())
+        with opener.open(req, timeout=PREFLIGHT_TIMEOUT_SECONDS) as resp:
+            result["http_status"] = resp.status
+            raw = resp.read(1_000_001)
+            attempt["bytes"] = len(raw)
+            if len(raw) > 1_000_000:
+                result["error"] = "robots response exceeds the read limit"
+            else:
+                result["text"] = raw.decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
-        return {"http_status": exc.code, "text": None, "error": f"http {exc.code}"}
+        with exc:
+            result.update(http_status=exc.code, error=f"http {exc.code}")
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        return {"http_status": None, "text": None, "error": str(exc)}
+        result["error"] = str(exc)
+    attempt.update(status=result["http_status"], ended_ms=time.monotonic() * 1000)
+    return result
+
+
+def path_rules(evidence: dict) -> urllib.robotparser.RobotFileParser | None:
+    robots = evidence.get("robots") or {}
+    text = robots.get("rules_text", robots.get("raw_excerpt", ""))
+    if not text:
+        return None
+    parser = urllib.robotparser.RobotFileParser()
+    parser.parse(text.splitlines())
+    return parser
 
 
 def _robots_evidence(origin: str, target_url: str, policy: dict, offline: bool) -> tuple[dict, int]:
@@ -282,6 +305,8 @@ def _robots_evidence(origin: str, target_url: str, policy: dict, offline: bool) 
                 "target_path_allowed": bool(allowed),
                 "crawl_delay_ms": int(delay * 1000) if delay is not None else None,
                 "raw_excerpt": fetched["text"][:2000],
+                "rules_text": fetched["text"],
+                "network_attempt": fetched.get("network_attempt"),
                 "status": "allow" if allowed else "restricted",
             },
             1,
@@ -290,10 +315,11 @@ def _robots_evidence(origin: str, target_url: str, policy: dict, offline: bool) 
         # robots 自体が要認証/禁止 = 制限あり扱い。
         return ({"source": "network", "http_status": status_code, "target_path_allowed": False,
                  "crawl_delay_ms": None, "raw_excerpt": "", "status": "restricted"}, 1)
-    if status_code is not None and 400 <= status_code < 500:
+    if status_code is not None and 400 <= status_code < 500 and status_code != 429:
         # 404/410 等 = robots 不在 = 制限なし (RFC 慣行: allow all)。
         return ({"source": "network", "http_status": status_code, "target_path_allowed": True,
-                 "crawl_delay_ms": None, "raw_excerpt": "", "status": "no_robots"}, 1)
+                 "crawl_delay_ms": None, "raw_excerpt": "", "status": "no_robots",
+                 "network_attempt": fetched.get("network_attempt")}, 1)
     # 5xx / タイムアウト / 接続不能 = 一時的に判定不能 → unknown。
     return ({"source": "network", "http_status": status_code, "target_path_allowed": None,
              "crawl_delay_ms": None, "raw_excerpt": "", "status": "unknown",
@@ -434,6 +460,10 @@ def build_budget(origin: str, crawl_mode: str, policy: dict, evidence: dict,
     granted=False で全 remaining=0 を発行し、path は必ず存在させる(監査可能に)。
     """
     ledger = _ledger_for_origin(coverage, origin)
+    run_index = coverage.get("run_index") if isinstance(coverage, dict) else None
+    if crawl_mode == "full_site" and type(run_index) is int and run_index > 0:
+        # 完了済み run の累積値は監査に持ち越す。新しい run は独立した枠を使う。
+        ledger = {}
     budget: dict = {
         "schema_version": SCHEMA_VERSION,
         "policy_version": evidence.get("policy_version", DEFAULT_POLICY_VERSION),
@@ -590,7 +620,7 @@ def build_scope_manifest(target_url: str, target_origin: str, crawl_mode: str, p
     prior_run_index = 0
     if isinstance(coverage, dict):
         covered = [u for u in _extract_urls({"urls": coverage.get("covered", [])})]
-        prior_pending = _extract_urls({"pending": coverage.get("pending", [])})
+        prior_pending = _extract_urls({"pending": coverage.get("pending", []), "discovered": coverage.get("discovered", [])})
         prior_ledger = coverage.get("request_ledger")
         prior_run_index = coverage.get("run_index", 0) if isinstance(coverage.get("run_index"), int) else 0
 
@@ -687,6 +717,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--discovered-urls", default=None)
     ap.add_argument("--coverage-manifest-in", default=None)
     ap.add_argument("--scope-manifest-out", default=None)
+    ap.add_argument("--reuse-evidence", action="store_true", help="取得済み同一 origin の認可で範囲を分類する")
     return ap.parse_args(argv)
 
 
@@ -717,7 +748,9 @@ def run(argv: list[str]) -> tuple[int, dict]:
         discovered_raw = _load_json_file(args.discovered_urls, "--discovered-urls")
 
     cached_evidence = coverage.get("evidence") if isinstance(coverage, dict) and isinstance(coverage.get("evidence"), dict) else None
-    evidence, _req = build_authz_evidence(args.url, origin, policy, offline, cached_evidence)
+    if args.reuse_evidence and (not cached_evidence or cached_evidence.get("origin") != origin):
+        raise UsageError("再利用する同一 origin の認可証拠がありません")
+    evidence, _req = build_authz_evidence(args.url, origin, policy, offline or args.reuse_evidence, cached_evidence)
     decision, reason = decide(evidence, policy)
     evidence["decision"] = decision
     evidence["decision_reason"] = reason

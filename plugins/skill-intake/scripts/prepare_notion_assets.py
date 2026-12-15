@@ -12,6 +12,23 @@ from typing import Any
 ALLOWED = {'.png', '.svg', '.jpg', '.jpeg', '.gif'}
 
 
+def read_visual_png(visuals_dir: Path, reference: str) -> tuple[Path, bytes]:
+    """Phase 7 の workspace 相対参照を、今回の図解ディレクトリ内で検査する。"""
+    root = visuals_dir.resolve()
+    relative = Path(reference)
+    if (not root.is_relative_to(visuals_dir.parent.resolve()) or relative.is_absolute()
+            or ".." in relative.parts or "visuals" not in relative.parts):
+        raise ValueError(f"不正な図解パス: {reference}")
+    relative = Path(*relative.parts[relative.parts.index("visuals") + 1:])
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root) or path.suffix != ".png" or not path.is_file():
+        raise ValueError(f"図解 PNG がありません: {reference}")
+    data = path.read_bytes()
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError(f"PNG を読み取れません: {reference}")
+    return relative, data
+
+
 def walk(dir_: Path) -> list[Path]:
     if not dir_.exists():
         return []

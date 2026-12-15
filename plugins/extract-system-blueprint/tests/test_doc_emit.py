@@ -56,9 +56,28 @@ def test_verdict_rejects_invalid_assessment_instead_of_issuing_pass(tmp_path, wr
         "reconstruction": {"top_level_missing": 0, "open_questions": 0, "scaffold_derivable": True},
     }
     schema = Path(emitter.__file__).resolve().parents[1] / "schemas/verdict.schema.json"
-    verdict = emitter.build_receipt(assessment, "a" * 64, "2026-12-15T00:00:00+09:00")
+    ledger = {
+        "origin": "https://example.com", "synthetic": False, "min_interval_ms": 2000, "required_interval_ms": 2000,
+        "budget_reset_on_retry": False, "network_requests": 1, "snapshot_digests": {"https://example.com/": "b" * 64}, "preflight": {"requests": 0},
+        "network_attempts": [{"origin": "https://example.com", "started_ms": 100, "ended_ms": 130,
+                              "bytes": 12, "status": 200, "retry_after_ms": None}],
+        "consumed_this_run": {"requests": 1, "bytes": 12, "pages": 1},
+        "cumulative": {"requests": 1, "bytes": 12, "pages": 1},
+        "limits": {"requests": 2, "bytes": 24, "pages": 2},
+        "remaining_after": {"requests": 1, "bytes": 12, "pages": 1},
+    }
+    verdict = emitter.build_receipt(assessment, "a" * 64, "2026-12-15T00:00:00+09:00", ledger)
     Draft7Validator(json.loads(schema.read_text())).validate(verdict)
     assert verdict["verdict"] == "PASS"
+    assert emitter.decide(assessment)[0] == "FAIL"
+    assert emitter.decide(assessment, {**ledger, "snapshot_digests": {}})[0] == "FAIL"
+    ledger["browser_render"] = [{"mode": "snapshot-offline", "url": "https://example.com/", "snapshot_sha256": "b" * 64}]
+    assert emitter.decide(assessment, ledger)[0] == "PASS"
+    ledger["browser_render"][0]["snapshot_sha256"] = "c" * 64
+    assert emitter.decide(assessment, ledger)[0] == "FAIL"
+    ledger["browser_render"] = []
+    ledger["stopped"] = {"reason": "429", "attempt_count": 0}
+    assert emitter.decide(assessment, ledger)[0] == "FAIL"
 
     for invalid in (
         {"findings": [{"id": "f", "severity": "HIGH", "loc": "draft", "reason": "missing", "criterion": "CL-1"}]},
@@ -252,7 +271,9 @@ def test_doc_emit_cli_and_generated_contract(doc_emit, tmp_path, write_json, cap
     assert capsys.readouterr().out.strip() == sink_status["draft_hash"]
     assert doc_emit.main(["--verify-draft", str(out), "--with-blueprint"]) == 0
     verified = json.loads(capsys.readouterr().out)
-    assert verified == {"blueprint": blueprint, "draft_hash": sink_status["draft_hash"]}
+    assert verified["blueprint"] == blueprint
+    assert verified["draft_hash"] == sink_status["draft_hash"]
+    assert "screens/home.png" in verified["visual_files"]
     recommendations = write_json(tmp_path / "recommendations.json", {"recommendations": [{
         "kind": "inference", "category": "adopt", "claim": "fixture", "own_context_ref": "fixture",
         "confidence": {"level": "high", "rationale": "fixture"}, "evidence_refs": ["metadata"],

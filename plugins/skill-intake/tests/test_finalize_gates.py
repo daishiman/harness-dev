@@ -3,7 +3,9 @@ procedure か true_purpose が欠けた入力では PASS にしない契約 (run
 
 from __future__ import annotations
 
+import base64
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -68,6 +70,93 @@ def test_complete_inputs_pass_and_match_schema(tmp_path: Path) -> None:
     assert intake["sections"]["6_five_axes_summary"]["procedure"] == INTERVIEW["procedure"]
     assert intake["sections"]["3_purpose_excavator"]["true_purpose"] == "朝の報告をまとめる"
     Draft7Validator(json.loads(OUTPUT_SCHEMA.read_text(encoding="utf-8"))).validate(intake)
+
+
+def test_phase_artifacts_render_and_handoff_to_notion_without_later_phases(tmp_path: Path) -> None:
+    legacy = json.loads(SMOKE_MD.with_name("context.json").read_text(encoding="utf-8"))
+    axes = {
+        key: row["content"]
+        for key, row in zip(("output_target", "info_source", "share_target", "true_problem", "knowledge_assets"),
+                            legacy["five_axes"]["rows"])
+    }
+    axes["knowledge_assets"] = [axes["knowledge_assets"]]
+    interview = {
+        "filled_ratio": 1, "five_axes_complete": True, "unresolved": [], "needs_excavation": False,
+        "abstract_answers": [],
+        "five_axes": {key: legacy["five_axes"][key] for key in ("rows", "pipeline")},
+        "intent_contract": legacy["five_axes"]["intent_contract"], "pending_probes": [],
+        "qa_log": [{"qid": "Q01", "axis": "output", "question_text": "出力先は", "selected_option": "",
+                    "raw_answer": axes["output_target"], "normalized_answer": axes["output_target"]}],
+        "procedure": INTERVIEW["procedure"],
+    }
+    phase_inputs = {
+        "kickoff": {"pattern": "A", "depth": "standard", "skill_name_hint": "test-intake",
+                    "pain_ranking": [{"task": "集計", "frequency_per_week": 5, "minutes_per_run": 30}],
+                    "initial_utterance": "集計手順を整理したい", "timestamp": "2026-12-15T09:45:00+09:00",
+                    "qa_log": [{"question": "対象は", "answer": "報告の集計"}]},
+        "assumption": {"surface_request": "集計をまとめたい",
+                       "deep_candidates": [{"id": "D1", "label": "集計の確認", "reason": "転記に時間がかかる"}],
+                       "user_picked": "D1", "confirmed_deep_problem": "報告準備に時間がかかる"},
+        "profile": {"dimensions": [{"dim": row["name"], "value": row["value"], "confidence": row["confidence"]}
+                                   for row in legacy["profile"]["dimensions"]], "vocabulary_tier": "expert"},
+        "interview": interview, "purpose": PURPOSE,
+        "options": {"selected_integrations": [{"id": "slack", "name": "Slack", "tier": "required"}], "rejected": []},
+        "visuals": {"catalog_version": "1", "sections": {f"§{i}": [
+            {"figure_id": f"figure-{i}", "type": "mermaid", "png_path": f"visuals/{i}.png"}
+        ] for i in range(12)}},
+        "summary": {"five_axes": axes, "approval_status": "approved"},
+    }
+    for name, value in phase_inputs.items():
+        (tmp_path / f"{name}.json").write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "visuals").mkdir()
+    pixel = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/8ioAAAAASUVORK5CYII=")
+    for index in range(12):
+        (tmp_path / "visuals" / f"{index}.png").write_bytes(pixel)
+    (tmp_path / "summary.md").write_text("確認済み。朝の報告をまとめるために既存の入出力と手順を用いる。", encoding="utf-8")
+    subprocess.run([sys.executable, str(SCRIPTS / "render-intake-final.py"), str(tmp_path)], check=True)
+    shutil.copyfile(tmp_path / "intake-final.md", tmp_path / "intake.md")
+    subprocess.run([sys.executable, str(SCRIPTS / "convert_md_to_json.py"),
+                    str(tmp_path / "intake.md"), str(tmp_path / "intake.json")], check=True)
+    rc, intake = apply_gates(tmp_path)
+    assert rc == 0, intake["validation"]
+    assert "publication" in intake
+    assert not (tmp_path / "next-action.json").exists()
+    assert not (tmp_path / "self-update.json").exists()
+    rendered = tmp_path / "notion-blocks.json"
+    subprocess.run([sys.executable, str(SCRIPTS / "render_notion_page.py"),
+                    "--ctx", str(tmp_path / "intake.json"), "--out", str(rendered)], check=True)
+    children = json.loads(rendered.read_text())["children"]
+    assert sum(block["type"] == "heading_2" for block in children) == 12
+    assert any(block["type"] == "code" for block in children)
+    assert sum(block["type"] == "image" for block in children) == 12
+    fidelity = PLUGIN_ROOT / "skills/assign-notion-fidelity-evaluator/scripts/validate-notion-fidelity.py"
+    subprocess.run([sys.executable, str(fidelity), str(tmp_path / "intake.json"),
+                    "--blocks", str(rendered)], check=True)
+    intake_path = tmp_path / "intake.json"
+    intact = intake_path.read_bytes()
+    db = "12345678-1234-1234-1234-123456789abc"
+    subprocess.run([sys.executable, str(SCRIPTS / "intake_publish_pipeline.py"),
+                    "--intake", str(intake_path), "--database-id", db,
+                    "--allow-create", "--dry-run"], check=True, cwd=tmp_path,
+                   env={**os.environ, "INTAKE_NOTION_DATABASE_ID": db})
+    assert not (tmp_path / "notion-publish-result.json").exists()
+    intake["publication"]["sections"]["0. エグゼクティブサマリ"] = "変更後の本文"
+    intake_path.write_text(json.dumps(intake, ensure_ascii=False), encoding="utf-8")
+    subprocess.run([sys.executable, str(SCRIPTS / "render_notion_page.py"),
+                    "--ctx", str(intake_path), "--out", str(rendered)], check=True)
+    rejected = subprocess.run([sys.executable, str(fidelity), str(intake_path), "--blocks", str(rendered)], check=False)
+    assert rejected.returncode != 0
+    intake_path.write_bytes(intact)
+
+    # 既に検査済みの出力があっても、入力が欠けた試行は FAIL に戻る。
+    (tmp_path / "purpose.json").unlink()
+    rc, intake = apply_gates(tmp_path)
+    assert rc == 1 and intake["validation"]["quality_gate"] == "FAIL"
+    assert any(failure["retry_phase"] == "P5" for failure in intake["validation"]["failures"])
+    (tmp_path / "kickoff.json").unlink()
+    missing = subprocess.run([sys.executable, str(SCRIPTS / "render-intake-final.py"), str(tmp_path)],
+                             capture_output=True, text=True)
+    assert missing.returncode == 1 and "retry_phase=P1" in missing.stderr
 
 
 def test_output_schema_allows_existing_notion_target(tmp_path: Path) -> None:

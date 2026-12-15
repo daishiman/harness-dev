@@ -78,7 +78,7 @@ C01 draft (blueprint.json + 章別 md + 5 種 Mermaid + (取得された場合) 
 1. **proposer ≠ approver**: 生成者の見落としを検出するため、Runtime root contract に従って C01 から独立した context で評価する。
 2. **verdict は draft_hash 束縛**: 別の draft への承認の流用を防ぐため、receipt に評価対象の `draft_hash` を含める。照合は「ハンドオフ」の受入判定に従う。
 3. **共有ゲート + 非共有再計数の二経路**: C10/C11 は C01 自己検証と同一ロジック (基準統一)。ただし共有は common-mode 誤りを排除しないため、`recount-palette-orphans.py` が blueprint.json を C11 と**独立の走査経路**で再計数し観測色 palette 孤児 0 を照合する。共有ゲートが 0 でも再計数が孤児を検出したら FAIL (C11 の見落とし捕捉)。
-4. **anti-overfit (実名 prompt 構造検査)**: C03-C06/C13 の実プロンプトに inventory.prompt_contract の実名見出し・cross-lens conflicts・neutral synthesis・非模倣/非推薦 guard が存在するかを構造検査する。ただし名前の出現だけで PASS にせず、レンズ由来推測が evidence_refs+confidence で接地し fact へ混入せず、high 主張が複数の直接根拠を持つことを判定する。
+4. **anti-overfit (実名 prompt 構造検査)**: 同梱の `../../references/expert-lens-roster.md` を照合元に、C03-C06/C13 の実プロンプトで実名見出し・cross-lens conflicts・neutral synthesis・非模倣/非推薦を確認する。レンズ由来推測の evidence_refs+confidence、fact との分離、high 主張の複数直接根拠も確認する。
 5. **fact ≠ inference ≠ gap の相互排他**: fact は provenance 必須でレンズ解釈を含めない。inference は claim+evidence_refs(≥1)+confidence 必須。observation_gap は not_observed|blocked+reason で inference へ昇格させない。この三値が混同されていたら FAIL。
 6. **ペルソナ偽装 → inference or FAIL**: 実在個人/組織を代弁する主張 (「〜氏はこう設計する」等) が fact レーンに混入していたら、根拠つき inference へ落ちているか (evidence_refs+confidence) を確認し、fact のままなら FAIL。
 7. **決定論優先・改変禁止**: 判定は script (C10/C11/recount/emit-verdict) を先に通し、LLM 意味判断はその後。被評価物を一切書き換えない (Goodhart 対策)。verdict の PASS/FAIL は emit-verdict.py が gate 結果と findings へ決定論規則を適用して出す (採点者が恣意的に決めない)。
@@ -98,7 +98,7 @@ C01 draft の章別ドキュメント群が、事実と根拠つき推測を相�
 ### 完了チェックリスト (Checklist)
 
 - [ ] top-level が `system-blueprint.schema.json` 準拠で必須項目を欠かず、重要 fact 欠測 0・未回答質問 0 で、最小スカフォールド骨子が導出可能である <!-- CL-1 -->
-- [ ] 主要画面の visual formation 全カテゴリ (identity/geometry/layout/paint(caret/accent/selection/scrollbar/text-decoration 色・色値の正準表現)/typography(font provider/src)/media/effects/pseudo-elements/state(cursor)/motion/responsive/a11y/tokens) と画面→region→主要 element の coverage manifest が (WebFetch+C09 静的 snapshot および取得できた C15 browser-render の範囲で) 網羅され、screenshot・番号付き注釈 overlay・computed layout は browser-render 取得時のみ評価し、ブラウザ不在時は observation_gap+reason=browser-unavailable として妥当で、未取得 field が無言欠落でなく not_observed+reason で、鍵画面が取得手段の範囲で観測されている <!-- CL-2 -->
+- [ ] 主要画面の visual formation 全カテゴリ (identity/geometry/layout/paint(caret/accent/selection/scrollbar/text-decoration 色・色値の正準表現)/typography(font provider/src)/media/effects/pseudo-elements/state(cursor)/motion/responsive/a11y/tokens) と画面→region→主要 element の coverage manifest が (C09 静的 snapshot および取得できた C15 browser-render の範囲で) 網羅され、screenshot・番号付き注釈 overlay・computed layout は browser-render 取得時のみ評価し、再描画できない場合は observation_gap と返却された reason として妥当で、未取得 field が無言欠落でなく not_observed+reason で、鍵画面が取得手段の範囲で観測されている <!-- CL-2 -->
 - [ ] 合成 design-tokens.json (palette + type/spacing/radius/shadow(elevation)/breakpoint/z-layer scale + theme 別 color set + document brand 色) が観測色を漏れなく被覆 (観測色の palette 孤児 0)、light/dark 両テーマ対応時は両 color set が揃い、色値が正準表現 (hex8+gamut) で保持されている <!-- CL-3 -->
 - [ ] content/essence 被覆: verbatim コピー fact (見出し/CTA/本文/meta・OGP) の欠落が理由付き gap であり、C13 content-intent 推測 (価値提案/キーメッセージ/想定読者/トーン&ボイス/CTA 意図/JTBD 仮説) が全て evidence_refs+confidence で接地し、C06 essence 章 (本質的問題(JTBD)/読者/価値提案/キーメッセージ/トーン/positioning) が fact と区別されている <!-- CL-4 -->
 - [ ] tech/nonfunctional 被覆: tech_signals と nonfunctional_baseline が既取得 response からの fact として observed_scope 付きで記録され未観測が理由付き gap であり、tech_stack.identified[] の named 同定が全て signal fact への evidence_refs+confidence で接地し fact レーンへ混入していない <!-- CL-5 -->
@@ -135,10 +135,10 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-blueprint-fidelity-
 
 ### 局面: verdict 発行 (draft_hash 束縛)
 
-評価の開始時と verdict 発行直前に `doc-emit.py --verify-draft <draft-dir>` を実行し、両方の終了コードと標準出力の hash が一致するときだけ続行する。gate 結果 + 再計数 + findings を集約 assessment JSON にまとめ、`emit-verdict.py` が決定論規則で PASS/FAIL を確定して receipt を書く。
+評価の開始時と verdict 発行直前に `doc-emit.py --verify-draft <draft-dir>` を実行し、両方の終了コードと標準出力の hash が一致するときだけ続行する。gate 結果・再計数・findings を assessment にまとめる。`emit-verdict.py` は draft hash を再照合して `blueprint.request_ledger` を読み、観測した試行と予算から負荷の判定を計算する。ブラウザログの欠落を含め、必要な記録を確認できない場合は FAIL を出す。
 
 ```bash
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py" --assessment <assessment.json> \
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py" --assessment <assessment.json> --draft-dir <draft-dir> \
   --draft-hash "<検証済み draft_hash>" \
   --out-dir "${ESB_VERDICT_DIR:-.esb-verdict}"
 ```

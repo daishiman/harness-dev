@@ -32,7 +32,9 @@
 
 ### 2.2 ドメインルール
 - `--crawl-mode single` は入口周辺、`full_site` は全 in-scope URL 被覆。full_site は per-run 有界予算 + cache/ledger による multi-run resume で全 URL へ到達する。
-- 再開 run は前 run の site coverage manifest を C12 `--coverage-manifest-in` へ渡し、pending と未分類 discovered を分類対象へ再投入する (writer=C11 / reader=C12 を両辺契約化)。
+- C09 は `--coverage-manifest-out <dir>/crawl-resume-state.json` で run 番号・残量・履歴・snapshot 索引を保存する。C12 と C09 の `--coverage-manifest-in` にその状態を渡す。C11 の `site-coverage-manifest.json` は文書側の被覆表示に使う。
+- 最初に C09 を `--discover-urls --no-assets` で実行する。C12 の `--reuse-evidence --coverage-manifest-in` で通信せずに候補を再分類し、`--scope-manifest-out <dir>/scope-manifest.json` に分類結果を書き、必須の `--evidence-out` と `--budget-out` は `scope-authz.json` と `scope-budget.json` に出す。最初に発行した authz/budget を保持する。C09 に同じ authz/budget、直前の状態と `--continue-run --scope-manifest-in` を渡し、今 run の対象を順次取得する。別 origin は別の C12 認可・台帳を使う。
+- 利用者が `--resume` で開始した次の run には前 run の状態を渡し、`--continue-run` は discovery 後の同一 run 内で使う。完了 run の履歴は累積し、今回の予算残量は run 中の再試行で増やさない。
 
 ### 2.3 入力契約
 | field | type | required | 説明 |
@@ -56,8 +58,8 @@
 
 ### 3.2 外部ツール / API
 - `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/authz-classify.py" --url <url> --evidence-out <dir>/authz.json --budget-out <dir>/budget.json [--crawl-mode full_site --discovered-urls <f> --coverage-manifest-in <f> --scope-manifest-out <f>]`
-- `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/fetch-snapshot.py" --url <url> --out-dir <dir> --authz-evidence <dir>/authz.json --request-budget <dir>/budget.json [--discover-urls --discovered-urls-out <f>]`
-- 対象システムの公開 URL (WebFetch + 静的 HTTP snapshot)。
+- `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/fetch-snapshot.py" --url <url> --out-dir <dir> --authz-evidence <dir>/authz.json --request-budget <dir>/budget.json [--discover-urls --discovered-urls-out <f>] --coverage-manifest-out <dir>/crawl-resume-state.json`
+- 対象システムの公開 URL (C09 静的 HTTP snapshot)。
 
 ## Layer 4: 共通ポリシー層
 
@@ -74,7 +76,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- 決定論 script (authz/fetch) 主体。取得は静的 HTTP (WebFetch + C09 fetch-snapshot.py) と、任意で browser-render (C15) の 2 経路。browser-render は MCP 非依存でローカル headless Chrome を Bash 経由 CLI 起動して JS 実行後 DOM + screenshot を取り、バイナリ不在時は exit 3 (browser-unavailable) で該当観測のみ observation_gap へ縮退する (静的観測は続行)。
+- 決定論 script (authz/fetch) 主体。対象への通信は静的 HTTP (C09 fetch-snapshot.py) に集約する。C15 はその取得結果をオフラインで再描画する。browser-render は MCP 非依存でローカル headless Chrome を Bash 経由 CLI 起動して JS 実行後 DOM + screenshot を取り、バイナリ不在時は exit 3 (browser-unavailable) で該当観測のみ observation_gap へ縮退する (静的観測は続行)。
 
 ### 5.2 ゴール定義
 - 目的: 認可された範囲内で、全 in-scope 画面の観測入力 (静的 HTTP snapshot + discovery) を低負荷で揃える。
@@ -85,7 +87,7 @@
 - [ ] C12 が `allow` を返し AuthzEvidence/request budget/crawl_profile を発行した
 - [ ] C09 discovery → C12 scope 分類で in_scope/excluded(+reason) 台帳を作った
 - [ ] 全 in-scope 画面の静的 HTTP snapshot を budget 内で取得した (並列 1・budget 超過 0)
-- [ ] 鍵画面で browser-render (C15) による rendered DOM/screenshot 取得を試み、成功時は fact 化・ブラウザ不在時のみ observation_gap(reason=browser-unavailable) として記録した
+- [ ] 鍵画面で browser-render (C15) による rendered DOM/screenshot 取得を試み、成功時は fact 化・再描画できない場合は observation_gap と返却された reason として記録した
 - [ ] `--resume` 時は前 run の coverage manifest を `--coverage-manifest-in` へ再投入した
 - [ ] 認可外 URL・認証必須領域へフェッチしていない
 
@@ -117,6 +119,6 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-`authz-classify.py` で AuthzEvidence/request budget/crawl_profile を確定し (`unknown` は deny)、allow のときだけ `fetch-snapshot.py` で全 in-scope 画面の静的 HTTP snapshot + URL discovery を取る (WebFetch + 静的 HTTP snapshot)。鍵画面では加えて browser-render で rendered DOM/screenshot 取得を試みる (MCP 非依存の headless Chrome を Bash 経由 CLI 起動・不在時は exit 3 で observation_gap 縮退):
-`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/browser-render.py" --url <url> --out-dir <dir> --authz-evidence <dir>/authz.json --request-budget <dir>/budget.json --screenshot --request-ledger <ledger>`
-evidence/budget を `ESB_AUTHZ_DIR` へ配置し、全 fetch (browser-render の Bash 起動を含む) を C08 の fail-closed 境界内で走らせる。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。対象 origin 並列 1・budget・Retry-After・停止条件を緩めない。出力は件数・coverage サマリのみ、前置き禁止。
+`authz-classify.py` で AuthzEvidence/request budget/crawl_profile を確定し (`unknown` は deny)、allow のときだけ `fetch-snapshot.py` で全 in-scope 画面の静的 HTTP snapshot + URL discovery を取る (C09 静的 HTTP snapshot)。Layer 2.2 の取得状態を使って認可、発見、分類、取得を順に実行する。鍵画面では加えて browser-render で rendered DOM/screenshot 取得を試みる (MCP 非依存の headless Chrome を Bash 経由 CLI 起動・不在時は exit 3 で observation_gap 縮退):
+`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/browser-render.py" --url <url> --out-dir <dir> --authz-evidence <dir>/authz.json --request-budget <dir>/budget.json --snapshot-index <dir>/snapshot-index.json --screenshot --request-ledger <ledger>`
+C15 の再描画は取得済み HTML をオフラインで開く。外部資源に依存する表示や挙動は欠測として記録する。evidence/budget を `ESB_AUTHZ_DIR` へ配置し、全 fetch (browser-render の Bash 起動を含む) を C08 の fail-closed 境界内で走らせる。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。対象 origin 並列 1・budget・Retry-After・停止条件を緩めない。出力は件数・coverage サマリのみ、前置き禁止。

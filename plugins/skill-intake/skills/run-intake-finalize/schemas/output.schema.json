@@ -34,6 +34,57 @@
       "type": "object",
       "description": "intake.md front-matter の生 key/value マップ。"
     },
+    "publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["markdown_sha256", "sections", "visuals", "meta", "notion_db_properties"],
+      "properties": {
+        "markdown_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sections": {
+          "type": "object", "minProperties": 12, "maxProperties": 12,
+          "additionalProperties": {"type": "string", "minLength": 1}
+        },
+        "visuals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sections", "catalog_version"],
+          "properties": {
+            "catalog_version": {"type": "string"},
+            "sections": {
+              "type": "object", "minProperties": 12, "maxProperties": 12,
+              "patternProperties": {
+                "^§(0|1|2|3|4|5|6|7|8|9|10|11)$": {
+                  "type": "array", "minItems": 1, "maxItems": 3,
+                  "items": {
+                    "type": "object", "additionalProperties": false,
+                    "required": ["figure_id", "type", "png_path", "sha256"],
+                    "properties": {
+                      "figure_id": {"type": "string", "minLength": 1},
+                      "type": {"enum": ["mermaid", "svg"]},
+                      "png_path": {"type": "string", "pattern": "^visuals/.+[.]png$"},
+                      "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                      "caption": {"type": "string"}
+                    }
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "meta": {"type": "object"},
+        "notion_db_properties": {"type": "object"}
+      }
+    },
+    "legacy_publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["markdown_sha256", "legacy_context"],
+      "properties": {
+        "markdown_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "legacy_context": {"type": "object"}
+      }
+    },
     "notion_target": {
       "type": "object",
       "description": "呼び出し元から引き継ぐ既存の Notion 出力先。公開前の出力先検査はプラグインの references/intake.schema.json に従う。"

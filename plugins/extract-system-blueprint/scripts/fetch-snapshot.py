@@ -88,7 +88,7 @@ import urllib.error
 import urllib.request
 
 SCHEMA_VERSION = "1.0.0"
-USER_AGENT = "extract-system-blueprint-fetch/1.0"
+USER_AGENT = "harness-extract-system-blueprint/1.0"
 FETCH_TIMEOUT_SECONDS = 15
 
 # component-inventory C09.load_policy の焼き込みミラー (正本 = C12 発行 budget file の
@@ -691,6 +691,7 @@ class Budget:
         prior = prior_ledger if isinstance(prior_ledger, dict) else {}
         self.prior_ledger = dict(prior)  # 他 consumer (C03 静的観測等) のキーを保全
         self.prior = {need: _safe_int(prior.get(_LEDGER_KEY[need])) for need in self.NEEDS}
+        self.limits = {need: self.prior[need] + self.remaining[need] for need in self.NEEDS}
         self.consumed = {need: 0 for need in self.NEEDS}
 
     def ensure(self, *needs: str) -> None:
@@ -762,20 +763,12 @@ def _check_redirect_origin(allowed_origin: str | None, current_url: str, newurl:
         raise CrossOriginRedirect(current_url, newurl, target_origin, status)
 
 
-class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """same_origin_redirects_only=true (C09 load_policy) を urllib redirect 層で施行する。
-
-    urllib 既定の HTTPRedirectHandler は cross-origin redirect も黙って追従するため、
-    redirect_request で追従前に origin を検査し、不一致なら CrossOriginRedirect で拒否する。
-    同一 origin redirect は urllib 既定どおり追従 (上限 max_redirections も既定のまま)。
-    """
-
-    def __init__(self, allowed_origin: str | None) -> None:
-        self.allowed_origin = allowed_origin
+class _ExplicitRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """urllib の自動転送を無効にして、各ホップを取得ループで検査する。"""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        _check_redirect_origin(self.allowed_origin, req.full_url, newurl, code)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        # 各ホップは Fetcher.fetch で送信前に予算・間隔を検査する。
+        return None
 
 
 class Fetcher:
@@ -791,11 +784,25 @@ class Fetcher:
         self._last_monotonic: float | None = None
         self.network_requests = 0
         self.retries_used = 0
+        self.budget: Budget | None = None
+        self.url_allowed = None
+        self.attempts: list[dict] = []
 
     def fetch(self, url: str) -> FetchResult:
-        self._respect_interval()
+        original_origin = _origin_of(url)
         attempt = 0
+        hops = 0
         while True:
+            if self.url_allowed is not None and not self.url_allowed(url):
+                raise StopFetching("scope-blocked", url)
+            self._respect_interval()
+            if self.budget:
+                self.budget.ensure("requests", "bytes")
+                self.budget.consume("requests")
+            self.network_requests += 1
+            event = {"origin": _origin_of(url), "started_ms": time.monotonic() * 1000,
+                     "bytes": 0, "status": None, "retry_after_ms": None}
+            self.attempts.append(event)
             try:
                 res = self._do_request(url)
             except _TransientError as exc:
@@ -805,11 +812,26 @@ class Fetcher:
                     self._sleep(self._backoff_seconds(attempt))
                     continue
                 raise StopFetching("unstable-response", f"{url}: {exc}")
+            finally:
+                self._last_monotonic = time.monotonic()
+                event["ended_ms"] = self._last_monotonic * 1000
             status = res.status
+            event.update(status=status, bytes=len(res.body))
+            if self.budget:
+                self.budget.consume("bytes", len(res.body))
+            if status in _REDIRECT_STATUSES and res.headers.get("location"):
+                redirect = urljoin(url, res.headers["location"])
+                _check_redirect_origin(original_origin, url, redirect, status)
+                hops += 1
+                if hops > 10:
+                    raise StopFetching("unstable-response", "redirect limit")
+                url = redirect
+                continue
             if status == 403:
                 raise StopFetching("403", url)
             if status == 429:
                 retry_after = _parse_retry_after(res.headers) if self.honor_retry_after else None
+                event["retry_after_ms"] = retry_after * 1000 if retry_after is not None else None
                 cap = self.backoff.get("max_ms", DEFAULT_BACKOFF["max_ms"]) / 1000.0
                 if attempt < self.max_retries and retry_after is not None and retry_after <= cap:
                     attempt += 1
@@ -850,27 +872,26 @@ class Fetcher:
 
 class RealFetcher(Fetcher):
     def _do_request(self, url: str) -> FetchResult:
-        self.network_requests += 1
-        opener = urllib.request.build_opener(_SameOriginRedirectHandler(_origin_of(url)))
+        opener = urllib.request.build_opener(_ExplicitRedirectHandler())
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
         try:
             with opener.open(req, timeout=FETCH_TIMEOUT_SECONDS) as resp:
                 result = self._read(resp, resp.status, resp.geturl())
         except urllib.error.HTTPError as exc:
             # 403/429/5xx は status を持つ応答として返し、fetch() の停止/再試行分岐へ委ねる。
-            result = self._read(exc, exc.code, url)
+            with exc:
+                result = self._read(exc, exc.code, url)
         except (urllib.error.URLError, OSError, ValueError) as exc:
             raise _TransientError(str(exc))
-        finally:
-            self._last_monotonic = time.monotonic()
         return result
 
     def _read(self, resp, status: int, final_url: str) -> FetchResult:
-        raw = resp.read(self.max_body_bytes + 1) if hasattr(resp, "read") else b""
-        truncated = len(raw) > self.max_body_bytes
-        body = raw[: self.max_body_bytes]
         msg = getattr(resp, "headers", None)
         headers = {k.lower(): v for k, v in (msg.items() if msg else [])}
+        limit = min(self.max_body_bytes, self.budget.remaining["bytes"]) if self.budget else self.max_body_bytes
+        redirect = status in _REDIRECT_STATUSES and headers.get("location")
+        body = resp.read(limit) if not redirect and hasattr(resp, "read") else b""
+        truncated = len(body) == limit and _safe_int(headers.get("content-length"), limit + 1) > limit
         set_cookies = list(msg.get_all("Set-Cookie") or []) if msg else []
         return FetchResult(status, headers, set_cookies, body, truncated, final_url)
 
@@ -882,34 +903,23 @@ class FixtureFetcher(Fetcher):
     cross-origin redirect の拒否分岐を network 無しでテストできる。
     """
 
-    _MAX_REDIRECTS = 10  # urllib HTTPRedirectHandler.max_redirections と同値
-
     def __init__(self, fixtures: dict, **kwargs) -> None:
         super().__init__(**kwargs)
         self.fixtures = fixtures if isinstance(fixtures, dict) else {}
 
     def _do_request(self, url: str) -> FetchResult:
-        self.network_requests += 1
-        self._last_monotonic = time.monotonic()
-        allowed_origin = _origin_of(url)
-        current = url
-        for _hop in range(self._MAX_REDIRECTS):
-            entry = self.fixtures.get(current)
-            if entry is None:
-                raise _TransientError(f"no fixture: {current}")
-            status = _safe_int(entry.get("status"), 200)
-            headers = {str(k).lower(): str(v) for k, v in (entry.get("headers") or {}).items()}
-            if status in _REDIRECT_STATUSES and headers.get("location"):
-                newurl = urljoin(current, headers["location"])
-                _check_redirect_origin(allowed_origin, current, newurl, status)
-                current = newurl
-                continue
-            set_cookies = [str(c) for c in (entry.get("set_cookie") or [])]
-            body_raw = entry.get("body", "")
-            body = body_raw.encode("utf-8") if isinstance(body_raw, str) else bytes(body_raw or b"")
-            truncated = len(body) > self.max_body_bytes
-            return FetchResult(status, headers, set_cookies, body[: self.max_body_bytes], truncated, current)
-        raise _TransientError(f"redirect loop: {url}")
+        entry = self.fixtures.get(url)
+        if entry is None:
+            raise _TransientError(f"no fixture: {url}")
+        status = _safe_int(entry.get("status"), 200)
+        headers = {str(k).lower(): str(v) for k, v in (entry.get("headers") or {}).items()}
+        set_cookies = [str(c) for c in (entry.get("set_cookie") or [])]
+        body_raw = entry.get("body", "")
+        body = body_raw.encode("utf-8") if isinstance(body_raw, str) else bytes(body_raw or b"")
+        limit = min(self.max_body_bytes, self.budget.remaining["bytes"]) if self.budget else self.max_body_bytes
+        if status in _REDIRECT_STATUSES and headers.get("location"):
+            body = b""
+        return FetchResult(status, headers, set_cookies, body[:limit], len(body) > limit, url)
 
     def _respect_interval(self) -> None:  # fixture は無負荷 → interval 不要
         return
@@ -932,6 +942,7 @@ class Run:
         self.evidence = evidence
         self.budget = budget
         self.fetcher = fetcher
+        fetcher.budget = budget
         self.coverage_in = coverage_in if isinstance(coverage_in, dict) else {}
         self.cache_ttl = cache_ttl
         self.bodies_dir = out_dir / "bodies"
@@ -944,19 +955,31 @@ class Run:
         self.observation_gaps: list[dict] = []
         self.stopped: dict | None = None
         self._prior_snapshots = self.coverage_in.get("snapshots") if isinstance(self.coverage_in.get("snapshots"), dict) else {}
+        self.fetcher.url_allowed = self._url_allowed
+        self.robots = _AUTHZ.path_rules(evidence)
+
+    def _url_allowed(self, url: str) -> bool:
+        return _origin_of(url) == self.origin and (self.robots is None or self.robots.can_fetch(USER_AGENT, url))
 
     # -- cache -------------------------------------------------------------
-    def _cached(self, url: str) -> dict | None:
+    def _cached(self, url: str) -> tuple[dict, bytes] | None:
         entry = self._prior_snapshots.get(url)
         if not isinstance(entry, dict):
             return None
         fetched = _parse_iso(str(entry.get("fetched_at", "")))
         if fetched is None or (_now() - fetched).total_seconds() > self.cache_ttl:
             return None
-        body_path = entry.get("body_path")
-        if not body_path or not Path(body_path).is_file():
+        body_path, expected = entry.get("body_path"), entry.get("body_sha256")
+        if not isinstance(body_path, str) or not isinstance(expected, str):
             return None
-        return entry
+        try:
+            body = Path(body_path).read_bytes()
+        except OSError:
+            return None
+        if hashlib.sha256(body).hexdigest() != expected:
+            self.events.append({"url": url, "action": "cache_invalid", "reason": "digest-mismatch"})
+            return None
+        return entry, body
 
     # -- fetch -------------------------------------------------------------
     def fetch(self, url: str, *, is_page: bool) -> tuple[FetchResult | None, dict]:
@@ -965,30 +988,31 @@ class Run:
         cache hit 時は budget を消費しない。cross-origin redirect 拒否時は result=None・
         record は observation_gap (本文非保存・requests のみ消費)。
         """
+        if not self._url_allowed(url):
+            raise StopFetching("scope-blocked", url)
         cached = self._cached(url)
         if cached is not None:
-            body = Path(cached["body_path"]).read_bytes()
-            snap = dict(cached)
-            snap["from_cache"] = True
+            entry, body = cached
+            self.bodies_dir.mkdir(parents=True, exist_ok=True)
+            body_path = self.bodies_dir / f"{_url_key(url)}.body"
+            if body_path.resolve() != Path(entry["body_path"]).resolve():
+                body_path.write_bytes(body)
+            snap = {**entry, "url": url, "body_path": body_path.as_posix(), "from_cache": True}
             self.snapshots.append(snap)
             if url not in self.covered:
                 self.covered.append(url)
             self.events.append({"url": url, "action": "cache_hit"})
-            return FetchResult(_safe_int(cached.get("http_status"), 200),
-                               cached.get("headers") or {}, cached.get("set_cookie") or [],
-                               body, bool(cached.get("truncated")), url), snap
+            return FetchResult(_safe_int(entry.get("http_status"), 200),
+                               entry.get("headers") or {}, entry.get("set_cookie") or [],
+                               body, bool(entry.get("truncated")), url), snap
 
         needs = ("requests", "bytes", "pages") if is_page else ("requests", "bytes")
         self.budget.ensure(*needs)
         try:
             result = self.fetcher.fetch(url)   # StopFetching を投げうる
         except CrossOriginRedirect as exc:
-            # same_origin_redirects_only 施行: 初回 request は発生済みなので requests のみ
-            # 消費し、別 origin の応答本文は保存しない (bytes/pages 非消費)。
-            self.budget.consume("requests", 1)
+            # 別 origin への転送は発行しない。同一 origin 側の試行は取得側で計上済み。
             return None, self._record_observation_gap(url, exc)
-        self.budget.consume("requests", 1)
-        self.budget.consume("bytes", len(result.body))
         if is_page:
             self.budget.consume("pages", 1)
 
@@ -1088,6 +1112,9 @@ class Run:
             if fetched >= MAX_SITEMAPS_PER_RUN or not self.budget.has("requests") or not self.budget.has("bytes"):
                 break
             self._add_discovered(sm, "sitemap_ref")
+            if not self._url_allowed(sm):
+                self.events.append({"url": sm, "action": "excluded", "reason": "scope-blocked"})
+                continue
             try:
                 res, _snap = self.fetch(sm, is_page=False)
             except StopFetching as stop:
@@ -1103,13 +1130,13 @@ class Run:
         """primary HTML が参照する same-origin static asset を予算内で snapshot する。"""
         if max_assets <= 0:
             return
-        _links, assets = _parse_html(self.url, primary.body)
+        _links, assets = _parse_html(primary.final_url, primary.body)
         seen: set[str] = set()
         count = 0
         for asset_url, _kind in assets:
             if count >= max_assets:
                 break
-            if asset_url in seen or _origin_of(asset_url) != self.origin:
+            if asset_url in seen or not self._url_allowed(asset_url):
                 continue
             seen.add(asset_url)
             if not self.budget.has("requests") or not self.budget.has("bytes"):
@@ -1187,7 +1214,11 @@ def _levers(budget_doc: dict, evidence: dict) -> dict:
     levers = budget_doc.get("instant_load_levers")
     levers = levers if isinstance(levers, dict) else {}
     rate = evidence.get("rate_policy") if isinstance(evidence.get("rate_policy"), dict) else {}
+    robots = _AUTHZ.path_rules(evidence)
+    crawl_delay_ms = (robots.crawl_delay(USER_AGENT) or 0) * 1000 if robots else 0
     min_interval = max(
+        crawl_delay_ms,
+        DEFAULT_MIN_INTERVAL_MS,
         _safe_int(levers.get("min_interval_ms"), DEFAULT_MIN_INTERVAL_MS),
         _safe_int(rate.get("min_interval_ms"), 0),
     )
@@ -1227,6 +1258,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--discovered-urls-out", default=None)
     ap.add_argument("--coverage-manifest-in", default=None)
     ap.add_argument("--coverage-manifest-out", default=None)
+    ap.add_argument("--scope-manifest-in", default=None, help="C12 が分類した今回の対象一覧")
+    ap.add_argument("--continue-run", action="store_true", help="直前の取得で残った今回の予算を使う")
     ap.add_argument("--max-assets", type=int, default=DEFAULT_MAX_ASSETS)
     ap.add_argument("--no-assets", action="store_true")
     ap.add_argument("--fixture-map", default=None)
@@ -1284,19 +1317,49 @@ def run(argv: list[str]) -> tuple[int, dict]:
         coverage_in = loaded
 
     budget = Budget(budget_doc, _prior_ledger_for_origin(coverage_in, origin))
+    previous_stage = None
+    if args.continue_run:
+        previous_stage = (coverage_in or {}).get("current_run")
+        if (not isinstance(previous_stage, dict) or previous_stage.get("origin") != origin
+                or previous_stage.get("budget_sha256") != hashlib.sha256(Path(args.request_budget).read_bytes()).hexdigest()):
+            raise UsageError("--continue-run には直前の取得状態と同じ認可予算が必要です")
+        previous_remaining = previous_stage.get("remaining_after") or {}
+        for key in budget.NEEDS:
+            value = previous_remaining.get(key)
+            if type(value) is not int or value < 0:
+                raise UsageError("直前の取得状態に残量がありません")
+            budget.remaining[key] = min(value, budget.remaining[key])
+            budget.limits[key] = budget.prior[key] + budget.remaining[key]
     levers = _levers(budget_doc, evidence)
     fetcher = _build_fetcher(args, levers, budget_doc)
+    if evidence.get("source") == "network":
+        authorization_attempt = (evidence.get("robots") or {}).get("network_attempt")
+        if isinstance(authorization_attempt, dict):
+            fetcher._last_monotonic = authorization_attempt["ended_ms"] / 1000
+    stage_attempts = previous_stage.get("network_attempts", []) if previous_stage else []
+    if stage_attempts and isinstance(stage_attempts[-1].get("ended_ms"), (int, float)):
+        fetcher._last_monotonic = max(fetcher._last_monotonic or 0, stage_attempts[-1]["ended_ms"] / 1000)
     cache_ttl = _safe_int(evidence.get("ttl_seconds"), DEFAULT_CACHE_TTL_SECONDS)
 
     out_dir = Path(args.out_dir)
     run_state = Run(url=args.url, origin=origin, out_dir=out_dir, evidence=evidence, budget=budget,
                     fetcher=fetcher, coverage_in=coverage_in, cache_ttl=cache_ttl)
 
+    scope = {}
+    if args.scope_manifest_in:
+        classified = _load_json_file(args.scope_manifest_in, "--scope-manifest-in")
+        scope = classified.get("resume") if isinstance(classified, dict) else None
+        if not isinstance(scope, dict) or classified.get("target_origin") != origin or not isinstance(scope.get("this_run"), list):
+            raise UsageError("C12 の対象一覧が取得 origin と一致しません")
+        if not all(isinstance(url, str) for url in scope["this_run"]):
+            raise UsageError("C12 の対象一覧に URL 以外が含まれます")
+
     # (2) primary 取得。停止/失敗は exit 1 (fetch失敗) だが outputs は書いて監査可能にする。
     primary_failed: str | None = None
     primary: FetchResult | None = None
     try:
-        budget.ensure("requests", "pages")
+        if previous_stage and previous_stage.get("stopped"):
+            raise UsageError("直前の取得が停止したため、この run で追加通信できません")
         primary, _snap = run_state.fetch(args.url, is_page=True)
     except StopFetching as stop:
         run_state.stopped = {"reason": stop.reason, "detail": stop.detail, "phase": "primary"}
@@ -1313,8 +1376,26 @@ def run(argv: list[str]) -> tuple[int, dict]:
         if not args.no_assets and run_state.stopped is None:
             run_state.fetch_assets(primary, args.max_assets)
 
-    # (4) outputs を書き出す。
-    result = _emit_outputs(args, run_state, evidence, budget, decision, primary_failed)
+    # (4) C12 で分類済みの対象を、同じ間隔と残量で順次取得する。
+    for page in scope.get("this_run", []):
+        if not primary or run_state.stopped:
+            break
+        if page in run_state.covered:
+            continue
+        if not run_state._url_allowed(page):
+            run_state.events.append({"url": page, "action": "excluded", "reason": "scope-blocked"})
+            continue
+        try:
+            res, _ = run_state.fetch(page, is_page=True)
+        except StopFetching as stop:
+            run_state.stopped = {"reason": stop.reason, "detail": stop.detail, "phase": "scope"}
+            break
+        if res is not None and not args.no_assets:
+            run_state.fetch_assets(res, args.max_assets)
+
+    # (5) outputs を書き出す。
+    result = _emit_outputs(args, run_state, evidence, budget, decision, primary_failed,
+                           previous_stage=previous_stage, scope=scope)
 
     if primary_failed:
         return 1, result
@@ -1322,7 +1403,8 @@ def run(argv: list[str]) -> tuple[int, dict]:
 
 
 def _emit_outputs(args: argparse.Namespace, run_state: Run, evidence: dict, budget: Budget,
-                  decision: str, primary_failed: str | None) -> dict:
+                  decision: str, primary_failed: str | None, *,
+                  previous_stage: dict | None = None, scope: dict | None = None) -> dict:
     out_dir = run_state.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1349,19 +1431,35 @@ def _emit_outputs(args: argparse.Namespace, run_state: Run, evidence: dict, budg
         "facts": run_state.security,
     })
 
+    previous_stage = previous_stage or {}
+    previous_consumed = previous_stage.get("consumed_this_run", {})
+    attempts = previous_stage.get("network_attempts", []) + run_state.fetcher.attempts
     ledger_doc = {
         "schema_version": SCHEMA_VERSION,
         "origin": run_state.origin,
         "crawl_mode": budget.crawl_mode,
         "generated_at": _iso(_now()),
+        "budget_sha256": hashlib.sha256(Path(args.request_budget).read_bytes()).hexdigest(),
         "budget_reset_on_retry": budget.reset_on_retry,
-        "consumed_this_run": budget.consumed,
+        "consumed_this_run": {key: previous_consumed.get(key, 0) + budget.consumed[key] for key in budget.NEEDS},
         "cumulative": budget.cumulative_ledger(),
         "remaining_after": dict(budget.remaining),
+        "limits": dict(budget.limits),
         "retries_used": run_state.fetcher.retries_used,
-        "network_requests": run_state.fetcher.network_requests,
-        "events": run_state.events,
-        "stopped": run_state.stopped,
+        "network_requests": len(attempts),
+        "network_attempts": attempts,
+        "snapshot_digests": {**previous_stage.get("snapshot_digests", {}),
+                             **{record["url"]: record["body_sha256"] for record in run_state.snapshots}},
+        "preflight": {
+            "requests": evidence.get("preflight_requests_used", 0),
+            "attempt": (evidence.get("robots") or {}).get("network_attempt"),
+            "reused": evidence.get("source") == "reused_cached",
+        },
+        "min_interval_ms": run_state.fetcher.min_interval_ms,
+        "required_interval_ms": max(DEFAULT_MIN_INTERVAL_MS, int((evidence.get("rate_policy") or {}).get("min_interval_ms", 0))),
+        "synthetic": isinstance(run_state.fetcher, FixtureFetcher),
+        "events": previous_stage.get("events", []) + run_state.events,
+        "stopped": {**run_state.stopped, "attempt_count": len(attempts)} if run_state.stopped else None,
     }
     ledger_path = _write_json(out_dir / "request-ledger.json", ledger_doc)
 
@@ -1378,7 +1476,8 @@ def _emit_outputs(args: argparse.Namespace, run_state: Run, evidence: dict, budg
     coverage_out_path = None
     if args.coverage_manifest_out:
         coverage_out_path = _write_json(Path(args.coverage_manifest_out),
-                                        _build_coverage_out(run_state, evidence, budget))
+                                        _build_coverage_out(run_state, evidence, budget, ledger_doc, scope or {},
+                                                            continued=args.continue_run))
 
     return {
         "url": run_state.url,
@@ -1400,7 +1499,8 @@ def _emit_outputs(args: argparse.Namespace, run_state: Run, evidence: dict, budg
     }
 
 
-def _build_coverage_out(run_state: Run, evidence: dict, budget: Budget) -> dict:
+def _build_coverage_out(run_state: Run, evidence: dict, budget: Budget, ledger_doc: dict, scope: dict, *,
+                        continued: bool) -> dict:
     """次 run の C12 が resume に使う coverage manifest を組む。
 
     request_ledger[origin] は cumulative (prior+this run)、evidence は cache 再利用用、
@@ -1427,7 +1527,8 @@ def _build_coverage_out(run_state: Run, evidence: dict, budget: Budget) -> dict:
         }
 
     covered = list(dict.fromkeys([str(u) for u in prior_covered] + run_state.covered))
-    discovered_urls = sorted(run_state.discovered.keys())
+    discovered_urls = sorted(set(coverage.get("discovered", [])) | run_state.discovered.keys())
+    pending = scope.get("pending", []) + scope.get("this_run", []) if scope else coverage.get("pending", [])
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -1435,10 +1536,11 @@ def _build_coverage_out(run_state: Run, evidence: dict, budget: Budget) -> dict:
         "target_origin": run_state.origin,
         "crawl_mode": budget.crawl_mode,
         "generated_at": _iso(_now()),
-        "run_index": prior_run_index + 1,
+        "run_index": prior_run_index if continued else prior_run_index + 1,
         "request_ledger": ledger,
         "covered": covered,
-        "pending": coverage.get("pending", []) if isinstance(coverage.get("pending"), list) else [],
+        "pending": list(dict.fromkeys(url for url in pending if url not in covered)),
+        "current_run": ledger_doc,
         "evidence": evidence,
         "snapshots": snapshots_index,
         "discovered": discovered_urls,

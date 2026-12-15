@@ -56,11 +56,11 @@ runtime_root_policy: host-skill-path
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
+main context で収集済みの Phase 1〜8 の入力を検証し、`intake.md` と `intake.json` を生成して検証結果を記録する。現物の path・digest・開き方と検証状態を提示してから accept-as-is または diagnose を記録する。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+診断を選んだ場合だけ失敗箇所の診断を行い、検証が示した入力フェーズへ差し戻す。release/exhaustive は別の明示イベントを必要とする。
 
 
 # run-intake-finalize
@@ -77,13 +77,13 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 Phase 9 担当。Phase 1-8 の成果物を統合し、`intake.md` (人間向け) と `intake.json` (harness-creator 入力) を LLM を呼ばずに作る。harness-creator 引き渡し用の `next-action.json` は Notion 公開後の Phase 11 で作る。
 
-- **入力**: Phase 1-8 の全成果物 (interview.json・purpose.json を含む) + `intake-final-template.md.tmpl` + `intake-final-schema.json`
+- **入力**: 各担当フェーズが出した kickoff / assumption / profile / interview / purpose / options / visuals / summary の JSON と承認済み `summary.md`。既存の完成済み `context.json` は旧テンプレートから再描画できる。
 - **出力**: `output/<hint>/intake.md` と `output/<hint>/intake.json` (`schemas/output.schema.json` 準拠。`validation` は必須で、`sections.6_five_axes_summary.procedure` と `validation.procedure_completeness` を含む)
 - **完了条件**は `scripts/record-finalize-gates.py` の終了コード 0。検査内容と失敗時の返却値は [検証の流れ](references/validation-flow.md) に従う。
 
 ## Key Rules
 
-1. **LLM は呼ばない**: render は Jinja2、検証は決定論 script だけ。
+1. **決定論で生成する**。現行のフェーズ成果物は生成元のスキーマで検査して文書へ写す。既存の context は Jinja2 で描画する。自己評価と引き渡しモードは実際に計算する後段で扱う。
 2. **schema/template の正本**: 旧 aggregator references を参照する (`references/template-pointer.md`)。Phase C で物理移管予定。
 3. **失敗時の引き継ぎ**は [検証の流れ](references/validation-flow.md) に従う。
 4. **検証順序**は render → convert → `record-finalize-gates.py`。変換後の JSON を検査し、最後に結果を原子的に書き戻す。
@@ -92,14 +92,14 @@ Phase 9 担当。Phase 1-8 の成果物を統合し、`intake.md` (人間向け)
 ## ゴールシーク実行
 
 ### Goal
-Phase 1-8 の全成果物を決定論的に統合し、`schemas/output.schema.json` 準拠の `intake.md` / `intake.json` を bit-identical な再現性で生成し、`validation.render` / `validation.quality_gate` / `validation.cross_check` が全 PASS、または FAIL 時に `failures[].retry_phase` が埋まった validation が intake.json に書き戻されている状態。
+Phase 1-8 の全成果物を決定論的に統合し、`schemas/output.schema.json` 準拠の `intake.md` / `intake.json` を bit-identical な再現性で生成し、`validation.render` / `validation.quality_gate` / `validation.cross_check` が全 PASS かつ failures が空、または FAIL 時に `failures[].retry_phase` が埋まった validation が intake.json に書き戻されている状態。
 
 ### Why
 LLM 推論を混入させると同入力で差分が出て、後段 (`run-notion-intake-publish` 公開・diff 監査) が破綻する。検証の順序が変わると、procedure の写し込み前に quality_gate が走るなどして偽陽性・偽陰性が混入する。
 
 ### 完了チェックリスト (停止条件)
-- [ ] Phase 1-8 の成果物 (JSON / sheet.md / visuals.json) がそろっている。欠けは推測で補わず FAIL として返している
-- [ ] LLM 推論を呼ばず、Jinja2 と script だけで済ませた
+- [ ] Phase 1-8 の成果物 (各 JSON、承認済み summary.md、各節の図解 PNG) がそろっている。欠けは推測で補わず FAIL として返している
+- [ ] LLM 推論を呼ばず、決定論の script だけで生成した
 - [ ] render・convert の後に `record-finalize-gates.py` を 1 回走らせ、`intake.json.validation` の render / quality_gate / cross_check が PASS か FAIL になっている (PENDING が残っていない)
 - [ ] FAIL 時に `validation.failures[]` の各項目に `where` / `reason` / `retry_phase` がある
 - [ ] `record-finalize-gates.py` が書き戻し前に `schemas/output.schema.json` で検査し、適合を含む全条件を満たした場合だけ終了コード 0 を返している
@@ -108,9 +108,8 @@ LLM 推論を混入させると同入力で差分が出て、後段 (`run-notion
 ### 参考: 主要 script 起動例
 
 ```bash
-# render: output/<hint>/context.json があれば読み、無い場合は直下の per-phase JSON を集約する。
-# Phase 1 の intake.json に notion_target がある場合は同じ値を使う。
-# Jinja2 で intake-final.md を生成する (引数は output_dir 1 つ)。
+# 各フェーズの実成果物から intake-final.md と図解の SHA-256 を含む公開候補と Notion の素材台帳を生成する。
+# 既存 context.json がある場合は従来の描画形式を使う。
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/render-intake-final.py" output/<hint>/
 cp output/<hint>/intake-final.md output/<hint>/intake.md
 

@@ -26,11 +26,11 @@
 ## Layer 2: ドメイン層 (本質ロジック)
 
 ### 2.1 責務 (Single Responsibility)
-- 担当: sheet.md / purpose.json を入力に各セクションへ 1-3 図を配置し、SVG を PNG 化する。
+- 担当: sheet.md / purpose.json を入力に各セクションへ 1-3 図を配置し、Mermaid と SVG を PNG 化する。
 - 非担当: ヒアリング、quality 採点、Notion 公開。
 
 ### 2.2 ドメインルール
-- SVG は Notion 互換性のため必ず PNG 化する。
+- Mermaid と SVG は Notion へ添付する PNG を必ず用意する。
 - 1 セクション当たり図数は 1-3 (4 以上禁止、過剰可視化抑制)。
 
 ### 2.3 入力契約
@@ -59,7 +59,7 @@
 - `plugins/skill-intake/scripts/render_to_image.py` (Mermaid→PNG + SVG 同梱 PNG 配置、aggregator 共有正本)。位置引数は入力 (`.mmd` か `.svg`) と出力 `.png` の2つ。`.svg` は入力と同じ dir の `<stem>.png` (同梱 PNG) を出力先へコピーし、`.mmd` は `mmdc` で PNG 化する。exit 0=成功 / 2=入力が無い / 3=依存不足 (`mmdc` 不在、または同梱 PNG と cairosvg が両方無い)。`--allow-placeholder` は CI/テスト専用で、通常運用では付けない。
   - SVG の例: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/render_to_image.py" "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/assets/cvis-comparison-table.svg" output/<hint>/visuals/<section>-<figure_id>.png`
   - Mermaid の例: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/render_to_image.py" <Mermaid 原稿の .mmd> output/<hint>/visuals/<section>-<figure_id>.png`
-- `scripts/verify-visuals.py <visuals.json> <out_dir>` (網羅性検証。引数必須: `output/<hint>/visuals.json output/<hint>/visuals/`。両方必須で欠くと IndexError)
+- `scripts/verify-visuals.py <visuals.json> <out_dir>` (網羅性検証。引数必須: `output/<hint>/visuals.json output/<hint>/visuals/`。欠けていれば exit 2)
 
 ## Layer 4: 共通ポリシー層
 
@@ -89,7 +89,7 @@
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 - [ ] `visuals.json` が `schemas/output.schema.json` に validate (additionalProperties:false 含む)
 - [ ] 全 12 セクション (§0-§11) に 1-3 図が配置 (4 図以上ゼロ、ゼロ図ゼロ)
-- [ ] SVG が全て PNG 化されて Notion 互換 (拡張子 `.png`、参照パスは workspace 相対)
+- [ ] Mermaid と SVG がすべて PNG 化されて Notion 互換 (拡張子 `.png`、参照パスは workspace 相対)
 - [ ] visuals.json の figure_id が Mermaid 12 + SVG 8 アセットカタログの id 集合に包含 (新規創作ゼロ)
 - [ ] verify-visuals.py が PASS (網羅性 / 整合性)
 - [ ] 同 sheet + purpose で 2 回連続実行し visuals.json の (section → figure_id) が完全一致 (determinism)
@@ -127,7 +127,7 @@ visuals.json 生成後に以下を自己確認する。未達があれば対応 
 |---|---|---|
 | 網羅性 | 全 12 セクション (§0-§11) に 1-3 図が配置されている | PASS/FAIL |
 | カタログ遵守 | 全 figure_id が Mermaid 12 + SVG 8 カタログの id 集合に包含されている | PASS/FAIL |
-| PNG 化完了 | 全 SVG が PNG 化され Notion 互換パスで記録されている | PASS/FAIL |
+| PNG 化完了 | すべての Mermaid と SVG が PNG 化され Notion 互換パスで記録されている | PASS/FAIL |
 | verify 通過 | verify-visuals.py が PASS | PASS/FAIL |
 | 事実注入なし | sheet.md にない事実を図に注入していない | PASS/FAIL |
 
@@ -137,4 +137,4 @@ visuals.json 生成後に以下を自己確認する。未達があれば対応 
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-`{{sheet_path}}` と `{{purpose_path}}` を読み、`section-figure-mapping.md` に従いカタログから各セクション 1-3 図を選択せよ。SVG は `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/render_to_image.py" <入力 .svg> output/<hint>/visuals/<section>-<figure_id>.png` で PNG 化し、結果を `visuals.json` (schemas/output.schema.json 準拠) として書き出せ。最後に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-intake-visualize/scripts/verify-visuals.py" output/<hint>/visuals.json output/<hint>/visuals/` を実行し PASS を確認すること。出力は JSON のみ、前置き禁止。
+`{{sheet_path}}` と `{{purpose_path}}` を読み、`section-figure-mapping.md` に従いカタログから各セクション 1-3 図を選択せよ。PNG は Mermaid と SVG の両方で用意する。各原稿に対して `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/render_to_image.py" <入力 .mmd または .svg> output/<hint>/visuals/<section>-<figure_id>.png` で PNG 化し、結果を `visuals.json` (schemas/output.schema.json 準拠) として書き出せ。最後に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-intake-visualize/scripts/verify-visuals.py" output/<hint>/visuals.json output/<hint>/visuals/` を実行し PASS を確認すること。出力は JSON のみ、前置き禁止。

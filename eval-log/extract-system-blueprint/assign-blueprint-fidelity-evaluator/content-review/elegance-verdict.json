@@ -1,48 +1,41 @@
 {
- "target": {
-  "plugin": "extract-system-blueprint",
-  "skill": "assign-blueprint-fidelity-evaluator",
-  "skill_md_sha256": "06366436fff4d7c122f25ad1702385286d1ab4efee1bba1560bda3f78404981b",
-  "reviewed_skill_md_sha256": "06366436fff4d7c122f25ad1702385286d1ab4efee1bba1560bda3f78404981b",
-  "skill_dir_digest": "d8c3aa9c994f4f6e38e14210efb5e89fc4f03c2001249cca7c758c23e3051e47"
- },
- "review_kind": "elegance",
- "verdict": "FAIL",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 0,
-  "inconsistency": 0,
-  "dependency_break": 1,
-  "smell": 0
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T02:15:01Z",
- "iterations": 2,
- "human_review_required": true,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "独立 context の作り方を Runtime root contract の 1 行にまとめ、冒頭の要約・Key Rules 1・Gotchas 5 がその行を指す形にそろえた。Claude Code の `context: fork` は手段の 1 つという位置になり、Codex・Antigravity・Grok でも「呼び出し側が親の会話を渡さずに起こし、子の完了を待ってから receipt を読む」という要件が読める。",
-   "Key Rules 2 と prompts/R1-evaluate.md の 4.1 は、強調語を外して理由で書き直した (draft_hash の無い receipt は評価していない draft の承認に流用されうる、receipt が無いと評価済みの FAIL と未評価を区別できない)。較正 lint は error 0 / warn 0 になった。"
-  ],
-  "negative_feedback": [
-   "[high / dependency_break] frontmatter の `disable-model-invocation: true` と `user-invocable: false` の組では、Claude Code の中からこの skill を起こせない。公式仕様の写し (plugins/harness-creator/skills/ref-yaml-spec-fetcher/references/yaml-spec-cache.md の「Control who invokes a skill」) では、`disable-model-invocation: true` の skill は利用者の発言に `/<name>` が無いかぎり Claude からの呼び出しが止められる。`user-invocable: false` は、利用者が直接起動する道も閉じる。commands/extract-blueprint.md の Step2 は `Skill(assign-blueprint-fidelity-evaluator, args=\"--draft-dir ...\")` で起こすが、利用者の発言は `/extract-blueprint <url>` なので呼び出しは止まる。その結果 receipt が書かれず、C01 の品質ゲートは毎回「receipt が無いので PASS にしない」に落ちる。直し役が足した Runtime root contract の「Claude Code では frontmatter の `context: fork` が作る」は、この起動が通ることを前提にしているので、Claude Code だけの環境で手順が詰まる。正本の ref-skill-naming-convention/SKILL.md:63 も「true にするなら `user-invocable: false` と組み合わせない (到達できなくなる)」と書いている。repo のほかの assign-* 11 本のうち 10 本は、`disable-model-invocation` を false にするか書いていない。この session の skill 一覧にも、同じ plugin の command はあるのに本 skill は出ていない。直し方: `disable-model-invocation: false` にする (`user-invocable: false` はそのまま)。本 skill は Write・Edit を持たない read-only の採点器で、外への変更を持たないので、モデルからの起動を許しても安全の境界は弱まらない。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "human_review"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "Runtime root contract"
-   ]
-  }
- },
- "notes": "読んだもの: SKILL.md 全文 (171 行)、prev-elegance.json・prev-rubric.json、skill.diff、refs.diff、extract-system-blueprint.plugin.diff、prompts/R1-evaluate.md、references/resource-map.yaml、workflow-manifest.json、commands/extract-blueprint.md、runtime-portability.md の「product別 plugin root 契約」と「worker の起動」、ref-skill-naming-convention/SKILL.md:63、ref-claude-code-skill-spec/references/frontmatter-fields.md、yaml-spec-cache.md の「Control who invokes a skill」、plugins/skill-governance-lint/scripts/lint-skill-dep-step7.py の検査 (5)(6)。\n実在確認: prompts/R1-evaluate.md、references 2 本、schemas/verdict.schema.json、scripts/emit-verdict.py・recount-palette-orphans.py、plugin の scripts/mermaid-validate.py・doc-emit.py (`--check-screens` は書き込まない検査だけの経路であることを doc-emit.py:1295 で確認)、plugin の schemas/system-blueprint.schema.json・fact-inference-confidence.schema.json、installers/doc/ClaudeCodeスキルの設計書/。\n1 回目の指摘の判定: elegance:1 (独立性を `context: fork` だけに頼る) → 直った。Runtime root contract に製品ごとの起こし方の行が入り、Key Rules 1・冒頭・Gotchas 5・R1-evaluate.md 5.1 から `context: fork` 前提の言い方が消えた。指摘の後半「C01 側の委譲の行も同じ参照にする」は C01 (run-extract-blueprint) の verdict の elegance:2 で判定する。elegance:2 (HC-09 の強調語) → 直った。SKILL.md と R1-evaluate.md の該当行は理由つきの文になり、較正 lint は error 0 / warn 0 / keep 0。\n今回の新しい指摘: frontmatter の起動制御の組み合わせで、Claude Code から到達できない (elegance:1、high)。1 回目は frontmatter を見たうえで矛盾なしとしていたが、公式仕様と正本の到達条件に照らすと起動の道が無い。同じ plugin の commands/extract-blueprint.md は lint-skill-dep-step7.py (6) で「Skill target run-extract-blueprint rejects model invocation」の error も出ている (run-* だけが検査の対象なので、本 skill は lint に掛からない)。\n4 条件: C1 矛盾 — 新しい行の「Claude Code では `context: fork` が作る」と frontmatter の到達不能が食い違う (elegance:1)。C2 漏れなし。C3 整合性あり (receipt の置き場 `${ESB_VERDICT_DIR:-.esb-verdict}` は C01 と同じ)。C4 依存関係 — command → 本 skill の起動が切れている (elegance:1)。\n4 製品: Claude Code だけの環境では、起動制御のため command から本 skill に届かない (elegance:1)。Codex・Antigravity・Grok だけの環境では、Runtime root contract の行のとおり呼び出し側が汎用の子として起こせば手順は進む。\nfeedback_contract.criteria: IN1 は局面「共有決定論ゲートの再実行」「非共有の再計数」で、OUT1 は局面「意味判定」「verdict 発行」で満たす。どちらも、起動さえできれば手順に落ちている。\n較正 lint (plugins/harness-creator/scripts/lint-harness-calibration.py): error 0 / warn 0 / keep 0。\nBD-004: PASS (judgments.json の理由のとおり)。\n30 思考法は実施していない。"
+  "target": {
+    "plugin": "extract-system-blueprint",
+    "skill": "assign-blueprint-fidelity-evaluator",
+    "skill_md_sha256": "17dccaa0f9d8a879d355056bc06e2b5437eead2f3b149323ef46370084d403f1",
+    "reviewed_skill_md_sha256": "17dccaa0f9d8a879d355056bc06e2b5437eead2f3b149323ef46370084d403f1",
+    "skill_dir_digest": "6b5cd7b4f995313e8fb583f39f4c153d64c54fa271731a1358839b56b913f69d"
+  },
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "reviewer": "codex-subagent:blueprint_review",
+  "reviewed_at": "2026-12-15T12:43:33+00:00",
+  "iterations": 2,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "C1 PASS。必要な取得間隔を満たし、停止理由が最後の応答に対応することを確認する。",
+      "C2 PASS。回数・バイト数・停止理由の判定は検証した成果物の台帳を用いる。",
+      "C3 PASS。画面のURLとPNGのハッシュを取得元スナップショットに結び付けて照合する。",
+      "C4 PASS。C11が確認した資料と画像のハッシュを同じdraft hashの入力として受ける。"
+    ],
+    "negative_feedback": [],
+    "iteration": 2,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "独立側で、10秒間隔指定と短い実績の拒否、最後の応答と停止理由の照合を合成入力で検証した。実サイトと製品上の診断起動は未実施。"
 }

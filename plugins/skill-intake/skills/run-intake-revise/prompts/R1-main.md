@@ -59,7 +59,7 @@
 ### 3.2 外部ツール / API
 - `validate-notion-ready.py --check-api` (PATCH 前提の Notion 疎通検証。exit 0 なら API キー / トークン再質問禁止、exit 44 のみ `keychain-setup.md` を案内し停止)
 - `analyze_user_intent.py` (internal-analysis 再生成)
-- `intake_publish_pipeline.py --intake <候補 JSON> --intake-sha256 <候補の SHA-256> --manifest <notion-manifest.json> --revise --page-id <既存 ID> --rollback-out <復元記録>`。外部変更の argv を SKILL.md の Canonical external mutation receipt flow (`preview` → 利用者の確認 → `authorize` → `execute`) に渡す。
+- `intake_publish_pipeline.py --intake <候補 JSON> --intake-sha256 <候補の SHA-256> --intake-markdown <候補 Markdown> --manifest <notion-manifest.json> --revise --page-id <既存 ID> --rollback-out <復元記録>`。外部変更の argv を SKILL.md の Canonical external mutation receipt flow (`preview` → 利用者の確認 → `authorize` → `execute`) に渡す。
 - `update_question_bank.py --diff <question-bank-update.json> --hint <hint>` (question-bank 追記候補の dry-run。結果提示と別承認後だけ `--apply`)
 - AskUserQuestion (差分ヒアリング / Gate R)
 
@@ -153,7 +153,7 @@ revision-log.jsonl 追記後に以下を自己確認する。未達があれば�
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-引数 `{{hint}}` を受け取り、`output/{{hint}}/` の既存4ファイルを読み込む。revision_no が5を超える場合は exit 60。対象章、変更内容、変更理由を聞き取り、`analyze_user_intent.py` の内部解析は利用者には直接示さない。合意候補を元の公開入力と同じ形式の `intake-revision-<rev>.json` と Markdown に反映する。正本との差分、要約、候補の JSON と Markdown の SHA-256 を提示して Gate R の apply / re-revise / cancel を取得する。
+引数 `{{hint}}` を受け取り、`output/{{hint}}/` の既存4ファイルを読み込む。revision_no が5を超える場合は exit 60。対象章、変更内容、変更理由を聞き取り、`analyze_user_intent.py` の内部解析は利用者には直接示さない。合意候補を元の公開入力と同じ形式の `intake-revision-<rev>.json` と Markdown に反映する。候補 JSON に `publication` があるときは、候補 Markdown の本文と digest を対応させる。`legacy_publication` があるときはその `legacy_context` を編集して旧形式で Markdown を再描画し、同じ候補の digest を記録する。正本との差分、要約、候補の JSON と Markdown の SHA-256 を提示して Gate R の apply / re-revise / cancel を取得する。
 
 apply の場合、候補が Gate R で示した両方の SHA-256 と一致することを再確認する。不一致なら差分提示まで戻る。一致した候補への Layer 3 の引数を正規の receipt flow に渡し、外部変更の承認は Gate R とは別に取得する。公開成功時の `intake_published_path` と `intake_sha256` を承認時の値に照合し、公開した JSON の写しと同時に確認した Markdown を正本へ昇格する。Markdown の内容が変わった場合は正本への反映を止める。スキーマに沿う revision-log を1行追記する。失敗時は復元記録の有無と状態を返す。
 

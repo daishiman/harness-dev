@@ -19,20 +19,20 @@
 
 ## CL-2 visual formation 全カテゴリ + coverage manifest
 
-- 取得は WebFetch + C09 静的 snapshot (常時 baseline) + 任意の browser-render (C15 headless Chrome) の rendered
+- 取得は C09 静的 snapshot (常時 baseline) + 任意の browser-render (C15 headless Chrome) の rendered
   enhancement の両方併用。静的 CSS/HTML から得られる identity/geometry/paint
   (caret/accent/selection/scrollbar/text-decoration 色・色値の正準表現)/typography (font provider/src)/media/effects/
   pseudo-elements/state (cursor)/motion/responsive/a11y/tokens を、取得された範囲で網羅 (computed/rendered カテゴリは
   browser-render 取得時のみ fact、ブラウザ不在時は observation_gap で妥当)。
 - 画面→region→主要 element の coverage manifest が揃う。screenshot・番号付き注釈 overlay・computed layout は browser 依存の
   ため **取得された場合のみ評価し、未取得は observation_gap として妥当** (FAIL 要因にしない)。
-- 未取得 field は無言欠落でなく not_observed+reason。鍵画面が取得手段 (WebFetch/静的 snapshot/browser-render) の
+- 未取得 field は無言欠落でなく not_observed+reason。鍵画面が取得手段 (静的 snapshot/オフライン再描画) の
   範囲でまったく観測できていない場合のみ high。`observation_completeness` へ記録。
 
 ## CL-3 合成 design-tokens 被覆 (palette 孤児 0)
 
 - palette + type/spacing/radius/shadow(elevation)/breakpoint/z-layer scale + theme 別 color set + document brand 色。
-  観測は WebFetch 静的 CSS からで、**取得された場合のみ完全性を評価し、未取得カテゴリは observation_gap として妥当**。
+  観測は C09 静的 CSS からで、**取得された場合のみ完全性を評価し、未取得カテゴリは observation_gap として妥当**。
 - 観測色の palette 孤児 0 (C11 --check-screens + 非共有 recount 両方で確認)。light/dark 両対応時は両 color set。
 - 色値が正準表現 (hex8+gamut) で保持。孤児>0 (観測色が palette に不在) は high。`recount` の agrees_with_gate=true を必須とする。
 
@@ -59,7 +59,7 @@
 
 ## CL-7 実名 prompt 構造検査 (anti-overfit)
 
-- C03-C06/C13 実プロンプトに inventory.prompt_contract の実名見出し・cross-lens conflicts・neutral synthesis・
+- 同梱の `../../../references/expert-lens-roster.md` を基準に、C03-C06/C13 実プロンプトの実名見出し・cross-lens conflicts・neutral synthesis・
   非模倣/非推薦 guard が存在する。
 - **名前出現だけで PASS にしない**: レンズ由来推測が evidence_refs+confidence で接地し fact 非混入で、
   high 主張が複数の直接根拠を持つことを判定する。名前はあるが接地が無い/high が単一根拠なら high finding。
@@ -79,5 +79,7 @@
 ## CL-10 低負荷 policy + verdict 発行
 
 - request ledger が対象 origin 並列 1・最小間隔・request/byte budget・Retry-After・停止条件を満たす。
-  `load_policy_result` へ within_budget/concurrency_ok を記録 (screenshot 専用 budget は設けないため screenshot_budget_ok は任意。負荷は request/byte/pages budget + min_interval で有界)。
+  確認済み draft の `blueprint.request_ledger` を使い、`emit-verdict.py` が within_budget/concurrency_ok を記録する。C15 のオフライン描画は保存済み C09 snapshot の digest と照合する。ブラウザによる対外通信を前提にした記録は受理しない。
 - `emit-verdict.py` が assessment へ決定論規則を適用し draft_hash 束縛 verdict receipt を ESB_VERDICT_DIR へ発行。
+
+C12 の robots 事前確認は取得台帳の preflight 欄で確認する。画面の source_url と PNG の SHA-256 は同じ C15 行に照合する。

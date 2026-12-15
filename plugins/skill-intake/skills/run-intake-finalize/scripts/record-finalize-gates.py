@@ -137,6 +137,9 @@ def copy_sources(intake: dict[str, Any], interview: Any, purpose: Any) -> None:
         sections["3_purpose_excavator"] = {
             "true_purpose": tp["verb_object"],
             "underlying_motivation": tp.get("underlying_motivation", ""),
+            "techniques_used": purpose.get("techniques_used", []),
+            "rounds": len(purpose.get("rounds", [])),
+            "agreement_loop_detected": purpose.get("agreement_loop_detected", False),
         }
 
 
@@ -202,7 +205,7 @@ def main(argv: list[str]) -> int:
     write_json_atomic(intake_json, intake)
 
     rc, qg, err = run_script("quality_gate.py", "--require-procedure", intake_json)
-    validation["quality_gate"] = "PASS" if rc == 0 else "FAIL"
+    validation["quality_gate"] = "PASS" if rc == 0 and not failures else "FAIL"
     if rc != 0:
         found = gate_failures(qg.get("checks", {}))
         failures.extend(found or [failure("quality_gate", err or f"exit {rc}", RENDER_PHASE)])

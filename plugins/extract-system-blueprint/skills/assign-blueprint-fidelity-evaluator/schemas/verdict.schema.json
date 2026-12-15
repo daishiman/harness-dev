@@ -69,7 +69,7 @@
       "properties": {
         "within_budget": {"type": "boolean", "description": "request/byte budget を全周で満たしたか。"},
         "concurrency_ok": {"type": "boolean", "description": "対象 origin 並列 1 を守ったか。"},
-        "screenshot_budget_ok": {"type": "boolean", "description": "C15 browser-render 実行時に screenshot budget を満たしたか (未実行時は省略可、値がある場合のみ評価)。"},
+        "screenshot_budget_ok": {"type": "boolean", "description": "旧 receipt との互換用。現行の発行器は取得全体の予算に画面取得を含める。"},
         "notes": {"type": "string"}
       }
     },

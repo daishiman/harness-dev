@@ -2,6 +2,7 @@
 """Convert intake.md (front-matter + sections) to intake.json."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -156,6 +157,12 @@ def convert(md: str) -> dict[str, Any]:
     }
 
 
+def phase_publication_sections(markdown: str) -> list[tuple[str, str]]:
+    """番号付き H2 を境界にし、要約や説明内の下位見出しも残す。"""
+    parts = re.split(r"^## (\d+\. [^\n]+)\n", markdown, flags=re.MULTILINE)
+    return [(label, body.strip()) for label, body in zip(parts[1::2], parts[2::2])]
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 1:
         sys.stderr.write('usage: convert_md_to_json.py <intake.md> [intake.json]\n')
@@ -165,6 +172,19 @@ def main(argv: list[str]) -> int:
     try:
         md = Path(file).resolve().read_text(encoding='utf-8')
         j = convert(md)
+        publication = Path(file).resolve().with_name("intake-publication.json")
+        if publication.is_file():
+            payload = json.loads(publication.read_text(encoding="utf-8"))
+            if not isinstance(payload, dict) or payload.get("markdown_sha256") != hashlib.sha256(md.encode("utf-8")).hexdigest():
+                raise ValueError("公開用の内容が intake.md と一致しません")
+            if "legacy_context" in payload:
+                j["legacy_publication"] = payload
+            else:
+                canonical_sections = phase_publication_sections(md)
+                sections = payload.get("sections")
+                if not isinstance(sections, dict) or list(sections.items()) != canonical_sections:
+                    raise ValueError("公開用のセクションと intake.md の本文が一致しません")
+                j["publication"] = payload
         destination = Path(out_file).resolve() if out_file else None
         if destination is not None and destination.exists():
             existing = json.loads(destination.read_text(encoding='utf-8'))

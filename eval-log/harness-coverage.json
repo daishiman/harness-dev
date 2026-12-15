@@ -36,7 +36,7 @@
       },
       "llm_eval": {
         "instrumented": true,
-        "coverage_pct": 88.2,
+        "coverage_pct": 89.2,
         "met": true,
         "note": "非ref=content-review verdict / ref=ref-review verdict(source-traceability) PASS 率 (owned-vendored byte 一致コピーは owner で 1 回だけ評価)"
       }

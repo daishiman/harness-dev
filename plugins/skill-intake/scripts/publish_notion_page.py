@@ -2,11 +2,13 @@
 """intake.json と blocks.json を入力に Notion DB へページを投稿する。"""
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -83,7 +85,7 @@ def build_properties(intake, args):
     """
     from render_notion_page import project_db_properties
 
-    ndp = intake.get('notion_db_properties')
+    ndp = (intake.get('publication') or {}).get('notion_db_properties') or intake.get('notion_db_properties')
     if not isinstance(ndp, dict):
         ndp = {}
     # 名前が空なら日本語タイトル導出 → skill_name_hint へフォールバック (空 title 禁止)。
@@ -417,6 +419,61 @@ def _replace_page_contents(fetch, page_id, current, body, batch_size, rollback_p
         raise
 
 
+def verified_local_images(children, artifact_dir):
+    root = (artifact_dir / "visuals").resolve()
+    if not root.is_relative_to(artifact_dir.resolve()):
+        raise ValueError("図解ディレクトリが成果物の外にあります")
+    images = {}
+    for block in children:
+        image = block.get("image") or {}
+        if image.get("type") != "local_png":
+            continue
+        source = image["local_png"]
+        relative = Path(source["path"])
+        path = (artifact_dir / relative).resolve()
+        if relative.is_absolute() or not path.is_relative_to(root) or path.suffix.lower() != ".png":
+            raise ValueError("公開図解のパスが不正です")
+        digest = source["sha256"]
+        if relative.as_posix() not in images:
+            with path.open("rb") as file:
+                data = file.read(20_000_001)
+            if not 0 < len(data) <= 20_000_000 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError(f"Notion に送信できる PNG が必要です: {relative}")
+            images[relative.as_posix()] = (hashlib.sha256(data).hexdigest(), data)
+        if images[relative.as_posix()][0] != digest:
+            raise ValueError(f"公開候補に記録した図解と一致しません: {relative}")
+    return images
+
+
+def attach_local_images(children, images, fetch):
+    uploaded = {}
+    for relative, (digest, data) in images.items():
+        if digest in uploaded:
+            continue
+        filename = f"{digest}.png"
+        upload = fetch("/file_uploads", method="POST", body={"filename": filename, "content_type": "image/png"})
+        upload_id = str(uuid.UUID(upload["id"]))
+        boundary = uuid.uuid4().hex
+        header = (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+            "Content-Type: image/png\r\n\r\n"
+        ).encode("ascii")
+        result = fetch(
+            f"/file_uploads/{upload_id}/send", method="POST",
+            body=header + data + f"\r\n--{boundary}--\r\n".encode("ascii"),
+            content_type=f"multipart/form-data; boundary={boundary}",
+        )
+        if result.get("status") != "uploaded" or result.get("id") != upload_id:
+            raise ValueError(f"Notion の画像受領を確認できません: {relative}")
+        uploaded[digest] = upload_id
+    for block in children:
+        image = block.get("image") or {}
+        if image.get("type") == "local_png":
+            local = image.pop("local_png")
+            image.update(type="file_upload", file_upload={"id": uploaded[local["sha256"]]})
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--intake', required=False)
@@ -434,6 +491,7 @@ def main():
                         help='明示された初回作成だけ許可する。既定は create 禁止')
     parser.add_argument('--dry-run', dest='dry_run', action='store_true')
     parser.add_argument('--rollback-out', type=Path)
+    parser.add_argument('--artifact-dir', type=Path, help='検証済み図解の出力ディレクトリ')
     args = parser.parse_args()
 
     if not args.intake:
@@ -534,6 +592,11 @@ def main():
               file=sys.stderr)
         return 51
 
+    try:
+        images = verified_local_images(body["children"], args.artifact_dir or Path(args.intake).resolve().parent)
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f'[publish_notion_page] 図解を検証できません: {e}', file=sys.stderr)
+        return 2
     if args.dry_run:
         out = {
             'dry_run': True,
@@ -563,12 +626,14 @@ def main():
                       '指定 DB と page_id の組み合わせを確認してください。',
                       file=sys.stderr)
                 return 52
+            attach_local_images(all_children, images, notion_fetch)
             res = _replace_page_contents(notion_fetch, page_id, current, body, MAX_FIRST, args.rollback_out)
             page_url = res.get('url')
             out = {'id': page_id, 'url': page_url, 'mode': 'update',
                    'last_edited_time': res.get('last_edited_time')}
         else:
             # ===== create mode: POST /pages → page_id を result へ書き戻し永続化 =====
+            attach_local_images(all_children, images, notion_fetch)
             body['children'] = all_children[:MAX_FIRST]
             remaining = all_children[MAX_FIRST:]
             res = notion_fetch('/pages', method='POST', body=body)
@@ -598,7 +663,7 @@ def main():
     except NotionHttpError as e:
         print(f'[publish_notion_page] {e}', file=sys.stderr)
         return 44 if e.status == 401 else 1
-    except (RuntimeError, ValueError, OSError) as e:
+    except (RuntimeError, ValueError, OSError, KeyError, TypeError) as e:
         print(f'[publish_notion_page] {e}', file=sys.stderr)
         return 1
 

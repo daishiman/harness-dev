@@ -12,7 +12,7 @@
     },
     "extract-system-blueprint": {
       "version": "0.2.35",
-      "fingerprint": "4d0458de75b8821620e2ae9937b4a9f6136e50bb502194e9c96a355d9d0497c7"
+      "fingerprint": "f4373345dee7f7cab8749bbb938ff3d7bb9d22358c360196b8d28fa43b4a6fd0"
     },
     "flyer-studio": {
       "version": "1.3.16",
@@ -64,7 +64,7 @@
     },
     "skill-intake": {
       "version": "0.1.40",
-      "fingerprint": "459297f3d9e13003ca5d813e5326aad9ffe8ff6faa41760fbcd2520e11f2280a"
+      "fingerprint": "d904b01eb2d731ac36977af5060d73bca7e296d95ce2e12a9ad0deebc5e07c82"
     },
     "slide-report-generator": {
       "version": "0.1.49",

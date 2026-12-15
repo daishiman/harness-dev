@@ -69,7 +69,7 @@ Claude 側の tools (Read, Bash) と model (sonnet) は Codex では強制され
 ### 2.4 出力契約
 - schema: `schemas/triage-verdict.schema.json` (`additionalProperties:false`)。必須キー `issue` / `diff_sha256` / `rederived_impacts` / `agree` / `findings` / `verdict_sha256`。
 - emit 先: `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json`。
-- `diff_sha256` は検証対象 diff の digest で `triage-report.diff_sha256` と一致必須。`verdict_sha256` は本 verdict の正規化 (sorted-key・`verdict_sha256` 自身を除外) JSON の sha256。
+- `diff_sha256` は検証対象 diff の digest で `triage-report.diff_sha256` と一致必須。`verdict_sha256` はそのキー自身を除いた verdict を `json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(\",\", \":\")).encode(\"utf-8\")` で正規化したバイト列の SHA-256。
 - `agree=false` (findings 非空) または diff 不一致は、C10 close gate を遮断する事実として明示する。
 
 ## Layer 3: インフラ層 (外部依存)

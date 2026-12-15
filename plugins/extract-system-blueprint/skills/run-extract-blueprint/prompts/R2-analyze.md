@@ -67,7 +67,7 @@
 - 各 analyzer の coverage manifest (対象数/抽出数/not_observed 数) を集約し stdout にサマリ。
 
 ### 4.3 セキュリティ
-- analyzer は追加 network なしで既取得 fact (C09 の静的 HTTP 観測 fact=DOM 構造/宣言スタイル等、および browser-render(C15)取得時は JS 実行後 DOM/rendered screenshot fact) から採取する。browser-render がブラウザ不在(exit 3)だった観測のみ observation_gap(reason=browser-unavailable)であり fact へ昇格させない。C04/C05/C13 は tools=Read, Write (Write は分離 JSON の PLAN 成果物ディレクトリへの直接書出に必須) のみを持ち、write_scope は PLAN 成果物ディレクトリ配下に限る。network・新規観測・write_scope 外への書出へ越境しない。
+- analyzer は追加 network なしで既取得 fact (C09 の静的 HTTP 観測 fact=DOM 構造/宣言スタイル等、および browser-render(C15)取得時は JS 実行後 DOM/rendered screenshot fact) から採取する。ブラウザの再描画は取得済み HTML に限定する。再描画不可や外部資源に依存する観測は observation_gap に理由を記録する。C04/C05/C13 は tools=Read, Write (Write は分離 JSON の PLAN 成果物ディレクトリへの直接書出に必須) のみを持ち、write_scope は PLAN 成果物ディレクトリ配下に限る。network・新規観測・write_scope 外への書出へ越境しない。
 
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 

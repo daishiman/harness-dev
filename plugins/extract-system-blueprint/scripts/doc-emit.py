@@ -1192,7 +1192,7 @@ def draft_hash(chapters: dict, blueprint: dict, design_tokens: dict, coverage: d
     return _sha256_text(_canonical_json(basis))
 
 
-def read_verified_draft(out_dir: Path) -> tuple[str, dict]:
+def read_verified_draft(out_dir: Path) -> tuple[str, dict, dict[str, str]]:
     blueprint = _load_json(out_dir / "blueprint.json")
     design_tokens = blueprint.get("design_tokens") or {}
     if _load_json(out_dir / "design-tokens.json") != {**design_tokens, "notice": NOTICE}:
@@ -1207,7 +1207,7 @@ def read_verified_draft(out_dir: Path) -> tuple[str, dict]:
     current = draft_hash(chapters, blueprint, design_tokens, coverage, visual_files=visual_files if version == 2 else None)
     if sink.get("draft_hash") != current:
         raise UsageError("draft_hash が現行成果物と一致しない")
-    return current, blueprint
+    return current, blueprint, visual_files
 
 
 def run_emit(args) -> int:
@@ -1363,7 +1363,7 @@ def run_check_apply(args) -> int:
     else:
         if source.name != "blueprint.json":
             raise UsageError("--expected-draft-hash には draft の blueprint.json が必要")
-        current, blueprint = read_verified_draft(source.parent)
+        current, blueprint, _visual_files = read_verified_draft(source.parent)
         if current != args.expected_draft_hash:
             raise UsageError("推奨の確定前に R1 が受理した draft_hash と現行 draft が不一致")
     violations = check_apply(recs, blueprint)
@@ -1402,8 +1402,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.expected_draft_hash is not None and not args.check_apply:
             raise UsageError("--expected-draft-hash は --check-apply と共に指定する")
         if args.verify_draft is not None:
-            current, blueprint = read_verified_draft(args.verify_draft)
-            print(_canonical_json({"draft_hash": current, "blueprint": blueprint}) if args.with_blueprint else current)
+            current, blueprint, visual_files = read_verified_draft(args.verify_draft)
+            details = {"draft_hash": current, "blueprint": blueprint, "visual_files": visual_files}
+            print(_canonical_json(details) if args.with_blueprint else current)
             return 0
         if args.check_apply:
             return run_check_apply(args)

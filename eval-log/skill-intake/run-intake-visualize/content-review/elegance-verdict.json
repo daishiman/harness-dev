@@ -1,103 +1,42 @@
 {
- "target": {
-  "plugin": "skill-intake",
-  "skill": "run-intake-visualize",
-  "skill_md_sha256": "c5f75e34f663d57ea25b8c0bf6f6bcea05d7b16ffa64e5071b9ef1757fbb047b",
-  "reviewed_skill_md_sha256": "cfcbd53d3ec35a6a7c6d7aedc9b08dbf739e546b4c5188f7e766142f7cbc0f89",
-  "skill_dir_digest": "71ccebdd4724418fa18a1647ad20f9457233bc52547ff840166f113b003bf343"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 0,
-  "inconsistency": 2,
-  "dependency_break": 1,
-  "smell": 1
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T00:57:18Z",
- "iterations": 1,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "render_to_image.py の位置引数・exit code・SVG と Mermaid の起動例を prompts/R1-main.md 3.2 に書き足し、前回指摘 1 (起動形が無い) を解消している。",
-   "カタログ外の図を作らず exit 2 で差し戻す、sheet.md に無い事実を図に入れない、という禁則が Key Rules・チェックリスト・ゴールシークループで一貫している。",
-   "PNG の書き出し先を `<section>-<figure_id>.png` で一意にし、png_path を workspace 相対に固定して、並列書き込みの衝突と絶対 path の漏れを防いでいる。"
-  ],
-  "negative_feedback": [
-   "[low / smell] (前回指摘 2 の持ち越し。rubric PD-002) 本文の先頭 30 行に Key Rule (禁則) が無い。Pre-choice/Post-choice と Runtime root contract の後に、Purpose (69 行目) と Key Rules (80 行目) が来る。前回は medium だったが、elegance では low に付け直す。Purpose と Key Rules は近い位置にまとまっており、取り違えにはつながらないからである (rubric の medium は rubric-verdict に残る)。直し方の案: Runtime root contract を Additional Resources の前などへ移し、Purpose と Key Rules を本文の先頭 30 行に入れる。",
-   "[low / inconsistency] Runtime root contract の最後の行 (今回足された worker 起動の読み替え) は、この skill が起動しない worker のための文になっている。Key Rule 6 は「context-fork 不要」と書き、allowed-tools に Agent・Task は無い。さらに、読み替えのうち Claude Code と Codex だけを写し、Antigravity (invoke_subagent) と Grok (spawn_subagent) が抜けている。runtime-portability.md は「各 Skill はこの読み替えを 1 行で指し、本文を写さない」と定めているので、部分的な転記は正本とずれる。直し方の案: worker を起動しない skill なので、この行を消す。残すなら、ref-cross-platform-runtime の runtime-portability.md「worker 起動の読み替え」を指す 1 行の pointer にする。",
-   "[low / inconsistency] 完了チェックリストの verify-visuals.py の起動式 `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}}` は、両方の変数が無いと cwd 相対へ落ちる。これは Runtime root contract の「cwd から plugin root を推測せず」と食い違う。prompts/R1-main.md 140 行目は fallback の無い `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` で、両者の形も違う。Key Rule 2・Gotchas 5 の `plugins/skill-intake/scripts/render_to_image.py` も repo 相対で、plugin だけの環境ではそのまま使えない。直し方の案: 起動式を `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` にそろえ、render_to_image.py は `<PLUGIN_ROOT>/scripts/render_to_image.py` と書く。",
-   "[low / dependency_break] prompts/R1-main.md 82 行目の `@visualizer` は、plugins/skill-intake/agents/ にも .codex/agents/ にも無い。2 つめの指摘の worker 起動の行と並ぶと、Codex などで存在しない agent を起動しようとする読み手が出うる。直し方の案: 役割名であると明記するか、記述を消す。"
-  ],
-  "iteration": 1,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "Purpose & Output Contract",
-    "Key Rules"
-   ]
+  "target": {
+    "plugin": "skill-intake",
+    "skill": "run-intake-visualize",
+    "skill_md_sha256": "b398a6dd4b698aab70971378ab22197b032ad5359b20f3075395230a0a9d7c45",
+    "reviewed_skill_md_sha256": "b398a6dd4b698aab70971378ab22197b032ad5359b20f3075395230a0a9d7c45",
+    "skill_dir_digest": "a6af75aad77ce2ae2b99eff8d23e26eeb9e12937c7e6e7e454e50b39274c553f"
   },
-  "elegance:2": {
-   "sections": [
-    "Runtime root contract"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "完了チェックリスト (Checklist)",
-    "Key Rules",
-    "Gotchas"
-   ]
-  },
-  "elegance:4": {
-   "sections": [
-    "Additional Resources"
-   ]
-  }
- },
- "notes": "読んだもの: SKILL.md 全文 (141 行)、pack の prev-elegance・prev-rubric・skill.diff (Runtime root contract の Codex 行の変更と、worker 起動の行 67 行目の追加)・refs.diff (差分なし)・target.json、prompts/R1-main.md (3.2 と 140 行目)、references/resource-map.yaml・section-figure-mapping.md・visualization-mandatory-pointer.md、ref-cross-platform-runtime の runtime-portability.md 58 行目以降、canon の委譲の器の表。実在確認: scripts/verify-visuals.py、plugins/skill-intake/scripts/render_to_image.py、plugins/skill-intake/assets/ は実在する。`@visualizer` は agents/ に無い。前回指摘: (1) render_to_image.py の起動形が無い件は直った (R1-main.md 59〜61 行目)。(2) PD-002 は直っていない (low に付け直して持ち越す)。(3) FM-005 は直った (今の機械採点で出ていない)。criteria: IN1・IN2・OUT1 は SKILL.md とチェックリストの上で充足している (verify-visuals.py の内部までは確かめていない)。4 条件: C1 (矛盾なし) は、起動式の cwd fallback と契約に軽い食い違いがある。C2 (漏れなし) は保たれている。C3 (整合性) は、worker 行が正本の読み替えを部分的に写している (low)。C4 (依存関係) は存在しない @visualizer を指している (low)。指摘は low だけなので PASS。4 製品: Runtime root contract は Claude Code 以外の 3 製品と 3 種の manifest を挙げている。worker 起動の行は Antigravity と Grok を欠くが、この skill は worker を起動しないので、手順は詰まらない。BD-004 は PASS。機械採点は score 90、PD-002 medium。追加の観点: 消した Stop hook・post-publish-notify.sh・sync-intake-vendored.sh・lint-intake-vendored-ssot と、消した references/quality-rubric.md への参照を SKILL.md・prompts・references で grep し、0 件を確認した (plugins/skill-intake/hooks/hooks.json にも Stop は無い)。Codex 用 agent は .codex/agents/ に skill-intake-{assumption-challenger,purpose-excavator,summarizer,user-profiler}.toml の 4 本があり plugins/skill-intake/agents/*.md と名前が一致することを確認した。30 思考法は実施していない。",
- "sha_rebinds": [
-  {
-   "from_sha": "cfcbd53d3ec35a6a7c6d7aedc9b08dbf739e546b4c5188f7e766142f7cbc0f89",
-   "to_sha": "54bc24b4f7f1e77ab5a246a88c0217ec3bfc00351a993acbaafbccdeb97670c9",
-   "scoped_review": {
-    "sections": [
-     "run-intake-visualize > Runtime root contract"
+  "reviewer": "codex-subagent:elicit_review",
+  "reviewed_at": "2026-12-15T12:58:06+00:00",
+  "iterations": 2,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1"
     ],
-    "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
-    "reviewed_at": "2026-12-12T01:36:51Z",
-    "review_ref": "scoped-reviews/54bc24b4f7f1e77ab5a246a88c0217ec3bfc00351a993acbaafbccdeb97670c9.json",
-    "review_sha256": "1128bd18d5ec89ee67b6231ede4ae6292af031449102cf14e6e5f5276721cc58"
-   },
-   "rebound_at": "2026-12-12T01:51:31Z",
-   "tool": "sync-content-review-sha"
-  },
-  {
-   "from_sha": "54bc24b4f7f1e77ab5a246a88c0217ec3bfc00351a993acbaafbccdeb97670c9",
-   "to_sha": "c5f75e34f663d57ea25b8c0bf6f6bcea05d7b16ffa64e5071b9ef1757fbb047b",
-   "scoped_review": {
-    "sections": [
-     "run-intake-visualize > ゴールシーク実行 > 完了チェックリスト (Checklist)"
+    "positive_feedback": [
+      "C1 PASS。MermaidとSVGの両種でPNGを渡す条件がスキル本文・実行プロンプト・検査で一致する。",
+      "C2 PASS。12節に各1〜3図を置く条件を保持し、欠落や使い方の誤りは終了コードに表れる。",
+      "C3 PASS。Phase 7とPhase 9が共通のPNG検証を使い、正常・欠落・誤階層・偽PNG・外部参照の結果が一致する。",
+      "C4 PASS。共通処理は同じプラグイン内にあり、同梱SVGとMermaidの描画手順および失敗時の引き渡しが一致する。"
     ],
-    "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
-    "reviewed_at": "2026-12-12T02:48:29Z",
-    "review_ref": "scoped-reviews/c5f75e34f663d57ea25b8c0bf6f6bcea05d7b16ffa64e5071b9ef1757fbb047b.json",
-    "review_sha256": "96ff76fb590e2c8898f20bee9eb8c78ae74d333083225a804eb0967a6422633c"
-   },
-   "rebound_at": "2026-12-12T02:50:20Z",
-   "tool": "sync-content-review-sha"
-  }
- ]
+    "negative_feedback": [],
+    "iteration": 2,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "独立の関連45件と合成入力5種が合格。同じ入力での計画再生成、Mermaidの実描画、ホスト・Notion実走は未実施。カタログ固定と創作禁止は設計確認。既存の採点指摘PD-002は機械採点に残る。"
 }

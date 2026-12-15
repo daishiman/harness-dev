@@ -236,7 +236,8 @@ def gate(intake, requested_db_id=None, result_path=None, prev_page_id=None,
          require_procedure=False):
     v = validate(intake)
     c = check(intake)
-    d = detect(intake)
+    # 公開用の投影は正本の内容を複製している。意味の整合性は正本側で判定する。
+    d = detect({key: value for key, value in intake.items() if key not in ('publication', 'legacy_publication')})
     pc = check_property_completeness(intake)
     dbm = check_db_match(intake, requested_db_id)
     pid = check_page_id_consistency(result_path, prev_page_id)

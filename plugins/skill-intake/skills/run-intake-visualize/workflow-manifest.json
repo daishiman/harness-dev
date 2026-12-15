@@ -48,7 +48,7 @@
       "entryHook": null,
       "exitHook": "verify-visuals",
       "resourceIds": ["schema-visuals"],
-      "fatal_exit_codes": [2, 3]
+      "fatal_exit_codes": [1, 2, 3]
     }
   ],
   "resources": [

@@ -27,14 +27,16 @@ PASS の必要十分条件 (全て成立で PASS、1 つでも欠ければ FAIL)
   3. recount.orphan_count == 0 かつ recount.agrees_with_gate == true (非共有再計数=common-mode 破り)
   4. findings に severity=="high" が 0 件                    (意味判定の致命指摘なし)
   5. observation_completeness.silent_gaps == 0 かつ key_screen_gaps == 0 (無言欠落/鍵画面 gap なし)
-  6. load_policy_result.within_budget / concurrency_ok が全 true (screenshot_budget_ok は C15 browser-render を実行した場合のみ評価)
+  6. 検証済み draft の台帳が request/byte/pages・取得間隔・停止条件の順守を示す
   7. reconstruction.top_level_missing == 0 / open_questions == 0 / scaffold_derivable == true
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -104,7 +106,107 @@ def _validate_assessment(assessment):
     _require_fields(assessment["reconstruction"], {"top_level_missing": int, "open_questions": int, "scaffold_derivable": bool}, "reconstruction")
 
 
-def decide(assessment: dict) -> tuple[str, list[str]]:
+def audit_network(ledger: dict) -> dict:
+    rejected = {"within_budget": False, "concurrency_ok": False, "notes": "完全な取得台帳がありません"}
+    if not isinstance(ledger, dict):
+        return rejected
+    attempts = ledger.get("network_attempts")
+    origin = ledger.get("origin")
+    if not isinstance(origin, str) or not isinstance(attempts, list) or ledger.get("synthetic") is not False:
+        return rejected
+    browser_rows = ledger.get("browser_render", [])
+    if not isinstance(browser_rows, list):
+        return rejected
+    snapshot_digests = ledger.get("snapshot_digests")
+    if not isinstance(snapshot_digests, dict) or not snapshot_digests or any(
+        not isinstance(digest, str) or not _HEX64_RE.fullmatch(digest) for digest in snapshot_digests.values()
+    ):
+        return rejected
+    for capture in browser_rows:
+        if (
+            not isinstance(capture, dict) or capture.get("mode") != "snapshot-offline"
+            or not isinstance(capture.get("snapshot_sha256"), str)
+            or capture["snapshot_sha256"] != snapshot_digests.get(capture.get("url"))
+        ):
+            return {**rejected, "notes": "ブラウザ再描画元の取得記録を照合できません"}
+    consumed, cumulative, limits, remaining = (
+        ledger.get(key) for key in ("consumed_this_run", "cumulative", "limits", "remaining_after")
+    )
+    keys = ("requests", "bytes", "pages")
+    for totals in (consumed, cumulative, limits, remaining):
+        if not isinstance(totals, dict) or any(type(totals.get(key)) is not int or totals[key] < 0 for key in keys):
+            return rejected
+    if any(consumed[key] > cumulative[key] or cumulative[key] + remaining[key] != limits[key] for key in keys):
+        return rejected
+    interval = ledger.get("min_interval_ms")
+    required_interval = ledger.get("required_interval_ms")
+    if (type(required_interval) is not int or required_interval < 2000 or type(interval) is not int
+            or interval < required_interval or ledger.get("budget_reset_on_retry") is not False):
+        return rejected
+    count = len(attempts)
+    stopped = ledger.get("stopped")
+    if stopped is not None and (
+        not isinstance(stopped, dict) or stopped.get("attempt_count") != count
+        or stopped.get("reason") not in ("budget-exhausted", "unstable-response", "scope-blocked", "403", "429")
+    ):
+        return rejected
+    within_budget = count == consumed["requests"] == ledger.get("network_requests")
+    static_bytes = 0
+    next_allowed = None
+    preflight = ledger.get("preflight")
+    if not isinstance(preflight, dict) or type(preflight.get("requests")) is not int or preflight["requests"] not in (0, 1):
+        return rejected
+    if preflight["requests"] == 1:
+        check = preflight.get("attempt")
+        if not isinstance(check, dict) or check.get("origin") != origin:
+            return rejected
+        start, end = check.get("started_ms"), check.get("ended_ms")
+        if not all(type(tick) in (int, float) and math.isfinite(tick) for tick in (start, end)) or start > end:
+            return rejected
+        if (type(check.get("bytes")) is not int or not 0 <= check["bytes"] <= 1_000_000
+                or type(check.get("status")) is not int or check["status"] in (401, 403, 429)
+                or not (check["status"] == 200 or 400 <= check["status"] < 500)):
+            return rejected
+        if not preflight.get("reused"):
+            next_allowed = end + interval
+    concurrency_ok = True
+    for entry in attempts:
+        if not isinstance(entry, dict) or entry.get("origin") != origin:
+            return rejected
+        start, end, size = (entry.get(key) for key in ("started_ms", "ended_ms", "bytes"))
+        if not all(type(tick) in (int, float) and math.isfinite(tick) for tick in (start, end)):
+            return rejected
+        if end < start or type(size) is not int or size < 0:
+            return rejected
+        if next_allowed is not None and start < next_allowed:
+            concurrency_ok = False
+        delay = entry.get("retry_after_ms")
+        if delay is not None and (type(delay) not in (int, float) or not math.isfinite(delay) or delay < 0):
+            return rejected
+        status = entry.get("status")
+        if status is not None and (type(status) is not int or not 100 <= status <= 599):
+            return rejected
+        if status == 403 or (status == 429 and delay is None):
+            next_allowed = math.inf
+        else:
+            next_allowed = end + max(interval, delay or 0)
+        static_bytes += size
+    if stopped and stopped["reason"] == "budget-exhausted" and all(remaining[key] > 0 for key in keys):
+        return rejected
+    if stopped and stopped["reason"] in ("403", "429") and (
+        not attempts or str(attempts[-1]["status"]) != stopped["reason"]
+    ):
+        return rejected
+    if attempts and attempts[-1]["status"] in (None, 403, 429) and not stopped:
+        return rejected
+    within_budget = within_budget and static_bytes == consumed["bytes"] and consumed["pages"] <= count
+    return {
+        "within_budget": within_budget, "concurrency_ok": concurrency_ok,
+        "notes": "検証済み draft の取得台帳について件数・バイト数・間隔を照合した",
+    }
+
+
+def decide(assessment: dict, ledger: dict | None = None) -> tuple[str, list[str]]:
     """PASS/FAIL と FAIL 理由リストを決定論で返す。"""
     _validate_assessment(assessment)
     reasons: list[str] = []
@@ -136,16 +238,13 @@ def decide(assessment: dict) -> tuple[str, list[str]]:
     if oc.get("key_screen_gaps"):
         reasons.append(f"鍵画面 gap {oc.get('key_screen_gaps')} 件")
 
-    lp = assessment["load_policy_result"]
+    lp = audit_network(ledger)
     for flag, label in (
         ("within_budget", "request/byte budget"),
         ("concurrency_ok", "対象 origin 並列 1"),
     ):
         if lp.get(flag) is not True:
             reasons.append(f"低負荷 policy 違反: {label} 未充足")
-    # screenshot budget は C15 browser-render 実行時のみ必須。assessment にキーが在り False のとき FAIL 寄与とする。
-    if "screenshot_budget_ok" in lp and lp.get("screenshot_budget_ok") is False:
-        reasons.append("低負荷 policy 違反: screenshot budget 未充足")
 
     rec = assessment["reconstruction"]
     if rec.get("top_level_missing"):
@@ -158,8 +257,8 @@ def decide(assessment: dict) -> tuple[str, list[str]]:
     return ("FAIL" if reasons else "PASS"), reasons
 
 
-def build_receipt(assessment: dict, draft_hash: str, evaluated_at: str) -> dict:
-    verdict, _ = decide(assessment)
+def build_receipt(assessment: dict, draft_hash: str, evaluated_at: str, ledger: dict | None = None) -> dict:
+    verdict, _ = decide(assessment, ledger)
     return {
         "schema_version": SCHEMA_VERSION,
         "verdict": verdict,
@@ -168,7 +267,7 @@ def build_receipt(assessment: dict, draft_hash: str, evaluated_at: str) -> dict:
         "evaluator": EVALUATOR,
         "findings": assessment["findings"],
         "observation_completeness": assessment["observation_completeness"],
-        "load_policy_result": assessment["load_policy_result"],
+        "load_policy_result": audit_network(ledger),
         "gate_results": assessment["gate_results"],
         "recount": assessment["recount"],
         "reconstruction": assessment["reconstruction"],
@@ -180,10 +279,32 @@ def run(args) -> int:
     if not _HEX64_RE.match(draft_hash):
         raise UsageError(f"--draft-hash が 64 桁 hex でない: {args.draft_hash}")
     assessment = _load(Path(args.assessment))
+    doc_emit = Path(__file__).resolve().parents[3] / "scripts" / "doc-emit.py"
+    verified = subprocess.run(
+        [sys.executable, str(doc_emit), "--verify-draft", args.draft_dir, "--with-blueprint"],
+        capture_output=True, text=True, check=False,
+    )
+    if verified.returncode:
+        raise UsageError(verified.stderr.strip() or "draft を検証できません")
+    source = json.loads(verified.stdout)
+    if source.get("draft_hash") != draft_hash:
+        raise UsageError("draft の検証 hash と評価対象が一致しません")
+    ledger = source["blueprint"].get("request_ledger")
+    if isinstance(ledger, dict):
+        captures = {
+            (row.get("url"), row.get("screenshot_sha256"))
+            for row in ledger.get("browser_render", []) if isinstance(row, dict)
+            and isinstance(row.get("url"), str) and isinstance(row.get("screenshot_sha256"), str)
+        }
+        for screen in source["blueprint"].get("screens", []):
+            screenshot = source["visual_files"].get(screen.get("screenshot_ref"))
+            if screenshot and (screen.get("source_url"), screenshot) not in captures:
+                ledger = {**ledger, "browser_render": [{}]}
+                break
 
     evaluated_at = args.evaluated_at or datetime.now(JST).isoformat(timespec="seconds")
-    receipt = build_receipt(assessment, draft_hash, evaluated_at)
-    verdict, reasons = decide(assessment)
+    receipt = build_receipt(assessment, draft_hash, evaluated_at, ledger)
+    verdict, reasons = decide(assessment, ledger)
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -224,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--assessment", required=True, help="R1-evaluate が組み立てた集約 assessment JSON")
     ap.add_argument("--draft-hash", required=True, help="評価対象の draft_hash (C01 sink-status.json の値)")
+    ap.add_argument("--draft-dir", required=True, help="台帳を含む blueprint draft のディレクトリ")
     ap.add_argument("--out-dir", default=".esb-verdict", help="ESB_VERDICT_DIR (既定 .esb-verdict)")
     ap.add_argument("--evaluated-at", default=None, help="ISO8601 (既定は実行時刻 JST)")
     try:

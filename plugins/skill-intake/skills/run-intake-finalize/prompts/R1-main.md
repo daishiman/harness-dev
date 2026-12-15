@@ -26,7 +26,7 @@
 ## Layer 2: ドメイン層 (本質ロジック)
 
 ### 2.1 責務 (Single Responsibility)
-- 担当: Phase 1-8 全成果物を template で render し、quality_gate と cross_check を通して intake.md / intake.json を生成。
+- 担当: Phase 1-8 の成果物を各生成元のスキーマで検査して render し、quality_gate と cross_check を通して intake.md / intake.json を生成。
 - 非担当: ヒアリング、Notion 公開、図解生成。
 
 ### 2.2 ドメインルール
@@ -37,8 +37,8 @@
 
 | field | type | required | 説明 |
 |---|---|---|---|
-| all-phase-outputs | resource://intake | yes | Phase 1-8 の全 JSON / sheet.md / visuals.json |
-| template-pointer | resource://run-intake-finalize/references/template-pointer.md | yes | Jinja2 template の場所 |
+| all-phase-outputs | resource://intake | yes | Phase 1-8 の各 JSON と承認済み summary.md |
+| template-pointer | resource://run-intake-finalize/references/template-pointer.md | yes | 旧 context を再描画する Jinja2 template の場所 |
 | validation-flow | resource://run-intake-finalize/references/validation-flow.md | yes | 検証順序と差し戻し先 (retry_phase) の正本 |
 
 ### 2.4 出力契約
@@ -51,11 +51,11 @@
 
 | id | path | when_to_read |
 |---|---|---|
-| template-pointer | references/template-pointer.md | render 前 |
+| template-pointer | references/template-pointer.md | 既存 context.json の再描画前 |
 | validation-flow | references/validation-flow.md | 検証順序と差し戻し先を確かめるとき |
 
 ### 3.2 外部ツール / API
-- `render-intake-final.py` (Jinja2 render)
+- `render-intake-final.py` (フェーズ成果物を描画。旧 context に限り Jinja2 で再描画)
 - `convert_md_to_json.py` (intake.md → intake.json 変換。validation は PENDING)
 - `record-finalize-gates.py` (決定論の検査と validation の書き戻し)
 
@@ -118,4 +118,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-Phase 1-8 の全成果物を確認し、`render-intake-final.py` で intake.md を生成後 `convert_md_to_json.py` で intake.json に変換し、続けて `record-finalize-gates.py output/<hint>/` を実行せよ。validation の書き戻しと failures[].retry_phase はこの script が行う。親へは intake.md/json パス・validation サマリ・exit code を返す。
+Phase 1-8 の全成果物を確認し、`render-intake-final.py` で intake-final.md と intake-publication.json を生成し、intake-final.md を intake.md にコピー後 `convert_md_to_json.py` で intake.json に変換し、続けて `record-finalize-gates.py output/<hint>/` を実行せよ。validation の書き戻しと failures[].retry_phase はこの script が行う。親へは intake.md/json パス・validation サマリ・exit code を返す。
