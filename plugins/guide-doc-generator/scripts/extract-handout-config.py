@@ -1849,8 +1849,6 @@ def run(args):
                   extractor.heuristic_parts, unrecoverable))
     if roundtrip["compared"]:
         summary += " roundtrip=%s" % ("EQUIVALENT" if roundtrip["equivalent"] else "DIFFERENT")
-    else:
-        summary += " roundtrip=NOT_COMPARED"
     sys.stdout.write(summary + "\n")
 
     emit(diagnostics)

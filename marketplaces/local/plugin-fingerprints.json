@@ -12,7 +12,7 @@
     },
     "extract-system-blueprint": {
       "version": "0.2.35",
-      "fingerprint": "a9de0baf27fc6fce0600060707c54c62e2ac765b7c551598a9194676127a8fe9"
+      "fingerprint": "a19141f116fb254cb35c4d2ba927c7c7eb2db990b59a2a8436b70968b8120fc1"
     },
     "flyer-studio": {
       "version": "1.3.16",
@@ -20,7 +20,7 @@
     },
     "guide-doc-generator": {
       "version": "0.1.42",
-      "fingerprint": "d6d831ed222aedf444a3c6761f0c3faa2d036727fee39a65a915c83f3401c3ae"
+      "fingerprint": "9fc5750dbb8d64103172a8e6640f19f5f63b61ec5948dbc5e4d126a3fd63e4f2"
     },
     "harness-creator": {
       "version": "1.4.107",
@@ -68,7 +68,7 @@
     },
     "slide-report-generator": {
       "version": "0.1.49",
-      "fingerprint": "4a0f81bdc4ee31a7c1c850863d8291c7e29f9e8747a887fe54be31352e7219d7"
+      "fingerprint": "333f4123ec5bb30f96855278c060e14b1b2e0b0f3439e7a24d2ea1c5cbb33fb4"
     },
     "spec-drift-guardian": {
       "version": "0.1.31",

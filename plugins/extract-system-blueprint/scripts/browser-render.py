@@ -101,15 +101,13 @@ class AuthzDenied(Exception):
 
 
 def resolve_browser_bin(explicit: str | None) -> str | None:
-    """ブラウザバイナリを --browser-bin → env ESB_BROWSER_BIN → PATH 探索の順で解決する。"""
-    for cand in (explicit, os.environ.get("ESB_BROWSER_BIN")):
-        if cand:
-            p = Path(cand)
-            if p.is_file() and os.access(p, os.X_OK):
-                return str(p)
-            found = shutil.which(cand)
-            if found:
-                return found
+    """明示したバイナリが無ければ起動を中止し、省略時だけ既定候補を探索する。"""
+    candidate = explicit or os.environ.get("ESB_BROWSER_BIN")
+    if candidate:
+        path = Path(candidate)
+        if path.is_file() and os.access(path, os.X_OK):
+            return str(path)
+        return shutil.which(candidate)
     for name in _BROWSER_CANDIDATES:
         found = shutil.which(name)
         if found:
@@ -284,7 +282,6 @@ def _self_test() -> int:
         bud_path.write_text(json.dumps(budget), encoding="utf-8")
 
         # (1) バイナリ不在 → browser-unavailable (exit 3) で graceful 縮退
-        os.environ.pop("ESB_BROWSER_BIN", None)
         ns = argparse.Namespace(
             url=url, out_dir=str(tmp / "out"), authz_evidence=str(ev_path),
             request_budget=str(bud_path), screenshot=False, viewport="1280x900",
@@ -353,7 +350,7 @@ def _parse_args(argv):
     ap.add_argument("--screenshot", action="store_true")
     ap.add_argument("--viewport", default="1280x900")
     ap.add_argument("--timeout", type=int, default=30)
-    ap.add_argument("--browser-bin", default=None)
+    ap.add_argument("--browser-bin", default=None, help="指定した実行ファイルが使えなければ exit 3")
     ap.add_argument("--request-ledger", default=None)
     ap.add_argument("--self-test", action="store_true")
     return ap.parse_args(argv)

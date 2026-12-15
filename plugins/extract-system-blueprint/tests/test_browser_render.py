@@ -87,7 +87,10 @@ def test_render_denied_evidence_fail_closed(browser_render, authz, tmp_path, wri
         browser_render.render(ns)
 
 
-def test_resolve_browser_bin_prefers_explicit(browser_render, tmp_path):
+def test_resolve_browser_bin_prefers_explicit(browser_render, tmp_path, monkeypatch):
     fake = _fake_chrome(tmp_path)
+    monkeypatch.setattr(browser_render.shutil, "which", lambda name: fake if name == "google-chrome" else None)
+    monkeypatch.delenv("ESB_BROWSER_BIN", raising=False)
+    assert browser_render.resolve_browser_bin(None) == fake
     assert browser_render.resolve_browser_bin(fake) == fake
-    assert browser_render.resolve_browser_bin(str(tmp_path / "nope")) in (None, browser_render.resolve_browser_bin(None))
+    assert browser_render.resolve_browser_bin(str(tmp_path / "nope")) is None

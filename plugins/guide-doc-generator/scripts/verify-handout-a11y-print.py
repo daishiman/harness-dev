@@ -1273,8 +1273,9 @@ def build_parser():
 
 def run(html_path, html_text):
     doc = DocParser()
-    doc.feed(html_text)
-    doc.close()
+    if html_text:
+        doc.feed(html_text)
+        doc.close()
 
     css = CssModel()
     for blob in doc.styles:

@@ -31,7 +31,7 @@ C20 の script にある。診断行の `<理由>` や `<内容>` には入力 H
 ## `--compare` つきの起動
 
 `--compare` を省略した逆抽出では、レポートに `roundtrip.compared=false` と
-`roundtrip.equivalent=null` を記録する。標準出力には `roundtrip=NOT_COMPARED` が出る。
+`roundtrip.equivalent=null` を記録する。標準出力の比較結果は比較したときに出る。
 構成データを比較した起動では、`roundtrip.equivalent` に比較結果の真偽値を記録する。
 
 `--compare` を付けた起動は、round-trip 不一致のときに `--out` を書かない。R2 の作業台として
