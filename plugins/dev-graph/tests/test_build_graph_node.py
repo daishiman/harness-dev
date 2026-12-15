@@ -462,9 +462,10 @@ class BuildGraphNodeTest(unittest.TestCase):
             self.assertEqual((code, report["code"]), (1, "invalid_section_key"), repr(key))
         code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": "要約\u2028## 偽の見出し"}}]})
         self.assertEqual(report["code"], "section_contains_heading")
-        code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": "```\nopen fence"}}]})
-        self.assertEqual(report["code"], "section_unbalanced_fence")
-        code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": "```\n## inside fence\n```"}}]})
+        for text in ("```\nopen fence", "```\nopen fence\n~~~", "````\nopen fence\n```", "```\nopen fence\n```info"):
+            code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": text}}]})
+            self.assertEqual((code, report["code"]), (1, "section_unbalanced_fence"), text)
+        code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": "````md\n```\n## inside fence\n```\n````"}}]})
         self.assertEqual(code, 0, report)
 
     # ------------------------------------------------------------ tracker and subtypes (M4/M5)
@@ -791,8 +792,12 @@ class BuildGraphNodeTest(unittest.TestCase):
         first = self.plan_issues(synced)
         self.assertEqual(first["link_input"]["links"][0]["issue_linkage"]["field_snapshot"],
                          {"title": original, "state": "open"})
+        self.assertEqual((first["changes"], first["converged"], first["next"]),
+                         (0, False, "apply link_input, then plan again"))
         self.apply_plan(first)
-        self.assertIsNone(self.plan_issues(synced)["link_input"])
+        settled = self.plan_issues(synced)
+        self.assertIsNone(settled["link_input"])
+        self.assertTrue(settled["converged"])
         # A local scheduling edit changes updated_at but does not change the title's base.
         self.assertEqual(self.run_cli("update", {"updates": [
             {"graph_node_id": "issue-pub", "node_patch": {"priority": "high"}}
@@ -842,15 +847,22 @@ class BuildGraphNodeTest(unittest.TestCase):
         self.assertEqual([(row["kind"], row["node_patch"]) for row in report["imports"]], [("decided-same-time", {"title": "Edited on GitHub"})])
         self.apply_plan(report)
         report = self.plan_issues(remote)
-        self.assertEqual((report["counts"]["confirmations"], report["changes"], report["next"]), (0, 0, "converged"))
+        self.assertEqual((report["counts"]["confirmations"], report["changes"], report["next"]),
+                         (0, 0, "apply link_input, then plan again"))
+        self.apply_plan(report)
+        self.assertTrue(self.plan_issues(remote)["converged"])
         # Choosing local exports instead; once GitHub carries it, the next sync has no flag and no change.
         self.assertEqual(self.run_cli("update", {"updates": [{"graph_node_id": "issue-pub", "node_patch": {"title": "Local wording"}}]})[0], 0)
         remote = issue_remote("GitHub wording", self.pub_node()["updated_at"])
         row = self.plan_issues(remote)["confirmations"][0]
-        report = self.plan_issues(remote, [{**decision, "choose": "local", **{key: row[key] for key in ("local", "remote", "local_updated_at", "remote_updated_at")}}])
-        self.assertEqual([(row["kind"], row["bridge_args"][-1]) for row in report["exports"]], [("decided-same-time", "--title=Local wording")])
-        report = self.plan_issues(issue_remote("Local wording", LATER))
-        self.assertEqual((report["counts"]["confirmations"], report["changes"], report["next"]), (0, 0, "converged"))
+        report = self.plan_issues(remote, [{**row, "choose": "local"}])
+        self.assertEqual([(row["kind"], row["bridge_args"][-1]) for row in report["exports"]], [("decided-both-changed", "--title=Local wording")])
+        agreed = issue_remote("Local wording", LATER)
+        report = self.plan_issues(agreed)
+        self.assertEqual((report["counts"]["confirmations"], report["changes"], report["next"]),
+                         (0, 0, "apply link_input, then plan again"))
+        self.apply_plan(report)
+        self.assertTrue(self.plan_issues(agreed)["converged"])
 
     def test_project_field_import_waits_while_the_linked_issue_is_unsettled(self) -> None:
         # A Projects import is a C02 update and moves the updated_at the Issue planner compares. Applied first it would
@@ -874,6 +886,11 @@ class BuildGraphNodeTest(unittest.TestCase):
         decision = {"graph_node_id": "issue-pub", "field": "title", "choose": "remote",
                     **{key: row[key] for key in ("local", "remote", "local_updated_at", "remote_updated_at")}}
         self.apply_plan(self.plan_issues(issues, [decision]))
+        snapshot = self.plan_issues(issues)
+        self.assertEqual(snapshot["next"], "apply link_input, then plan again")
+        held = self.reconcile(projects, issue_plan=snapshot)
+        self.assertEqual([row["reason"] for row in held["held"]], ["issue-unsettled"])
+        self.apply_plan(snapshot)
         settled = self.plan_issues(issues)
         self.assertEqual(settled["next"], "converged")
         report = self.reconcile(projects, issue_plan=settled)
@@ -1093,6 +1110,21 @@ class BuildGraphNodeTest(unittest.TestCase):
         result = self.validate()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+        args = ["validate-spec-import", "--repo-root", str(self.root), "--graph", str(self.graph),
+                "--spec-dir", str(source.parent), "--node-id", "spec-system"]
+        verified = subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True)
+        self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
+        graph = self.graph_state()
+        graph["nodes"][0]["evaluation_status"] = "stale"
+        self.graph.write_text(json.dumps(graph))
+        stale = subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True)
+        self.assertEqual(json.loads(stale.stdout)["code"], "spec_import_not_confirmed")
+        graph["nodes"][0]["evaluation_status"] = "pass"
+        self.graph.write_text(json.dumps(graph))
+        source.write_text("# 改訂された仕様書\n", encoding="utf-8")
+        modified = subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True)
+        self.assertEqual(json.loads(modified.stdout)["code"], "source_lineage_unverified")
+
     def test_reimport_rechecks_evaluator_snapshot_and_preserves_id_and_edges(self) -> None:
         sources = [self.root / "system-spec" / file for file in ("auth.md", "sections/store.md")]
         sources[1].parent.mkdir()
@@ -1130,6 +1162,10 @@ class BuildGraphNodeTest(unittest.TestCase):
         self.spec_report("eval-log/revised.json")
         for item in updates:
             item["confirmation_evidence"]["evidence_ref"] = "eval-log/revised.json"
+        updates[0]["source_version"] = "0.1.45"
+        invalid = {**updates[0], "source_version": " "}
+        code, report = self.run_cli("reimport-spec", {"reimports": [invalid, updates[1]]})
+        self.assertEqual((code, report["code"]), (1, "invalid_input"), report)
         code, report = self.run_cli("reimport-spec", {"reimports": updates[:1]})
         self.assertEqual((code, report["code"]), (1, "source_lineage_unverified"), report)
         self.assertEqual(self.graph.read_bytes(), original)
@@ -1149,6 +1185,8 @@ class BuildGraphNodeTest(unittest.TestCase):
         nodes = {row["graph_node_id"]: row for row in self.graph_state()["nodes"]}
         self.assertEqual(nodes["spec-store"]["depends_on"], ["spec-auth"])
         self.assertEqual(nodes["spec-auth"]["source_lineage"]["source_digest"], updates[0]["confirmation_evidence"]["evaluated_digest"])
+        self.assertEqual(nodes["spec-auth"]["source_lineage"]["source_version"], "0.1.45")
+        self.assertEqual(nodes["spec-store"]["source_lineage"]["source_version"], "0.1.44")
         self.assertEqual(nodes["spec-auth"]["evaluation_status"], "pass")
         check = subprocess.run([sys.executable, str(PLUGIN / "scripts/validate-source-lineage.py"),
                                 "--repo-root", str(self.root)], capture_output=True, text=True)

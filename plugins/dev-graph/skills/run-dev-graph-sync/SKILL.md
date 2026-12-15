@@ -33,7 +33,7 @@ responsibilities:
   - id: R2-plan
     name: plan
     prompt_required: true
-    summary: "Issueはid+updated_at、Projects custom fieldsはfield value updatedAtを競合hint、last-synced snapshotを削除/renameを含むcanonical baseとする3-way diffで同期計画を作る。Statusはlocal_to_project固定でremote変更を完了authorityにしない"
+    summary: "Issue と Projects の項目ごとの前回一致値を基準に同期計画を作る。Status はローカルから Projects に反映し、完了は PR のマージ証跡で判定する"
   - id: R3-sync
     name: sync
     prompt_required: true
@@ -49,7 +49,7 @@ responsibilities:
   - id: R6-confirm
     name: confirm
     prompt_required: true
-    summary: "id+updated_at 同時競合で立てた手動確認フラグを次回同期の入力として読み取り、利用者の確認結果を反映した上で当該ノードのフラグを解消する"
+    summary: "項目の競合を比較時の値とともに利用者へ示し、再同期でその値に対する確認結果を適用してから手動確認フラグを解消する"
   - id: R7-lifecycle
     name: lifecycle
     prompt_required: true
@@ -106,7 +106,7 @@ feedback_contract:
       verify_by: test
     - id: OUT8
       loop_scope: outer
-      text: "permission/rate-limit/field削除/option rename/pagination/途中失敗fixtureでローカルtask promotionを維持し、未完了Project writeだけpending_retryとして再実行できる"
+      text: "permission/rate-limit/field削除/option rename/pagination/途中失敗fixtureでローカルtask promotionを維持し、初期投影の未完了writeをpending_retryに残し、通常同期は再観測・再計画で残りだけ再実行できる"
       verify_by: test
     - id: OUT9
       loop_scope: outer
@@ -186,11 +186,11 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
    - `bd-bridge.py --op ready --graph "$DEV_GRAPH_GRAPH" --repo-root "$DEV_GRAPH_ROOT"` で、正準の `build-parity-manifest.py` がメモリ内でlinkageから組み立てたprovenance付きの期待値と bd の status・`blocks` の parity が confirmed (`conflicts` が0件) であることを確かめる。`unmapped` は bd ready の候補のうち graph の linkage に無い issue で、Beads の DB を graph の外の作業と共有していれば出るので、0件を条件にしない (graph の node が `unmapped` に出ていないことを確かめる)。bd ready の候補は開いた blocker の無い issue だけなので、依存の鎖の後ろの node の parity は create の receipt の `parity[]` で確かめる。
    - ready の parity が対象に含めない閉じた issue や graph 外の参照は、読み取り専用の棚卸しで拾う。`lint-open-residue.py --repo-root "$DEV_GRAPH_ROOT" --graph "$DEV_GRAPH_GRAPH"` は graph・md・bd の status と `completion_evidence` の食い違いを返す。exit 2 のときは JSON の `violation_count` と `beads_axis` から、違反と Beads の読取不能をそれぞれ報告する。`bd-bridge.py --op orphan-audit --scan-refs --repo-root "$DEV_GRAPH_ROOT"` は repo config の `local_state.graph` と Beads を突合し、消えた node を指す issue を返す。`--scan-refs` により、ほかの ref にだけある node を `merge_pending` に分ける。検出事項の処分は利用者が決める。
 3. Issue と Project field は項目ごとの前回一致値を基準にする。Issue の基準がない項目は updated_at で比較する。Status は local→Project 一方向で、remote Status を done authority にしない。exact-13 package member は内容を system-dev-planner が持ち C02 `update` が拒否するので、Issue も Project field も local 側を採り import しない。
-   - Issue の計画は `diff-github-issues.py` が title と state の `issue_linkage.field_snapshot` を基準に作る。片側だけの変更を伝播し、双方の変更は基準値と現在値に束縛した決定を `--decisions` で受ける。初回同期で基準が無い項目は既存の時刻比較を使う。両側で一致した項目は、ほかの未解決行があっても `link_input` を C02 `link-github` で記録する。取込がある場合は C02 `update` を先に行って再計画する。記録後に最新 revision の Issue 計画を Projects 側に渡す。reopen は運用側に判断を渡す。
+   - Issue の計画は `diff-github-issues.py` が title と state の `issue_linkage.field_snapshot` を基準に作る。片側だけの変更を伝播し、双方の変更は基準値と現在値に束縛した決定を `--decisions` で受ける。初回同期で基準が無い項目は既存の時刻比較を使う。両側で一致した項目は、ほかの未解決行があっても `link_input` を C02 `link-github` で記録する。取込がある場合は C02 `update` を先に行って再計画する。記録後に最新 revision の Issue 計画を Projects 側に渡す。GitHub が `REOPENED` と返した closed の task は、項目の比較で GitHub 側を採用したときに active に戻す。done・tombstoned の reopen は競合に残す。PR マージが必要なノードで `COMPLETED` の Issue close を取込む前に、C26 の PR 証跡を確認する。
    - 読めない Issue は同じ計画が gh の失敗文で分ける。削除 (linked number が解決しない・HTTP 410) は `kind: remote-deleted` の import (C02 `update` の status=tombstoned) になり、当てた後の計画では `deleted_issues` (解決済み) に移って missing を残さず収束する。一時的な失敗 (rate limit・HTTP 429/5xx・timeout) は `missing_issues` の `action: retry`、権限・repository・HTTP 404 など削除と言い切れない失敗は `action: investigate` に残し、どちらも tombstone にしない。package member の削除は C02 が拒否するので `remote-deleted` の conflict (local-authority) に残す。
    - Projects field の計画は `diff-github-project-fields.py` (read-only) が `github_project_linkages[].field_snapshot` を base に作る。双方変更は自動上書きせず manual conflict。export は計画の `bridge_args` (型ごとの値か値を消す `--clear`) で gh-bridge `project-item-edit`、import は C02 `update` で反映し、計画し直して両側一致を観測した値だけを C02 `link-github` で snapshot に記録する。manual conflict は R6 の decision (conflict 行の base/local/remote を写したもの) を `--decisions` に渡したときだけ export/import に変わる。field の option や iteration に無い名前は書けないので `unsupported-export` の conflict に残る。その `cause` が manual 由来 (no-base/both-changed と decided-*) なら remote を採る decision (import) で、local-only/local-authority なら Project field に option/iteration を足す (次の計画で export になる) か local を戻すと解消する。
-   - 順序は Issue が先。Projects の import も C02 `update` なので node の updated_at を進め、Issue の新旧比較を傾ける。Issue の計画を反映して計画し直し、その計画を `diff-github-project-fields.py --issue-plan` に渡す。Issue 側に行 (差分・確認フラグ・conflict・取得できない Issue) が残る node への Projects import は `held` に保留され、Issue 側が片付いた次の計画で import になる。`--issue-plan` が無ければ Issue linkage を持つ node の import はすべて保留、別の graph_revision で作った Issue の計画は拒否される。
-4. close/delete は node 物理削除でなく tombstone/status transition。どちらも `diff-github-issues.py` の計画 (close は status=closed、削除は status=tombstoned) を C02 `update` に渡して反映し、LLM が削除かどうかを判定しない。部分的な Project failure は local promotion を戻さず alias 単位 `pending_retry`。
+   - 順序は Issue が先。Projects の import も C02 `update` なので node の updated_at を進め、Issue の新旧比較を傾ける。Issue の計画を反映して計画し直し、その計画を `diff-github-project-fields.py --issue-plan` に渡す。Issue 側の差分、未保存の同期基準、確認フラグ、競合、取得失敗が残る node への Projects import は `held` に保留され、Issue 側が片付いた次の計画で import になる。`--issue-plan` が無ければ Issue linkage を持つ node の import はすべて保留、別の graph_revision で作った Issue の計画は拒否される。
+4. close/delete は node 物理削除でなく tombstone/status transition。どちらも `diff-github-issues.py` の計画 (反映対象の close は status=closed、削除は status=tombstoned) を C02 `update` に渡して反映し、LLM が削除かどうかを判定しない。初期投影で一部の Project への反映が失敗した場合も local promotion を維持し、その alias を `pending_retry` にする。通常のフィールド反映で一部が失敗した場合は、各操作の適用・失敗・応答不明を記録し、Issue と Projects の現値を再取得してから残りだけを計画する。
    - `--retry-from` は C14 が書いた repo 内の投影レポートを指定する。 `build-github-projection.py --repo-root "$DEV_GRAPH_ROOT" --retry-from "$RETRY_REPORT" --dry-run` で失敗した node と alias の再実行を提示し、承認後は上記の mutation wrapper で実行する。書込み済み item は現在値を読み、目的値と異なる初期化フィールドだけを更新する。新しいレポートの linkage を C02 に記録し、未解決の行は次回の `--retry-from` に渡す。
 5. `--reconcile-lifecycle` は C26 の `reconcile-github-lifecycle.py --mode drain-pending --repo-root "$DEV_GRAPH_ROOT"` で保留イベントと transaction を読み、各候補の graph node・repo・PR を束縛して `--mode check` または `--dry-run` で確認する。default branch の clean worktree で条件が揃い、実行を承認されたものを `--mode reconcile` に渡す。未merge、証跡不足、feature worktree の候補は保留する。
 
@@ -255,13 +255,13 @@ PY
 
 - `criteria:IN1`: `validate-graph-schema.py` と `gh-bridge.py` の送信前検証で必須キー欠落が0件である。
 - `criteria:OUT1`: 同一状態を二回同期し、2回目のimports/exportsは`changes=0`、両GitHub計画は`converged=true`になる。
-- `criteria:OUT2`: Issue の項目ごとの前回一致値で片側変更を取り込み、双方変更は手動確認に残す。前回一致値がない項目は `updated_at` を使い、同時刻は GitHub 値を表示して手動確認に残す。
+- `criteria:OUT2`: Issue の項目ごとの前回一致値で片側変更を反映し、双方変更は前回一致値と両側の現在値に結びついた手動確認に残す。前回一致値がない項目は `updated_at` が新しい側を採用する。同時刻は GitHub 値を表示して手動確認を待つ。
 - `criteria:OUT3`: close/deleteは物理削除せず`tombstone/status`遷移として反映する。削除は`diff-github-issues.py`がC02 `update`のstatus=tombstoned計画にし、当てた後の再計画は`missing_issues`0件で`converged=true`になる。rate limitや5xxは`retry`に残してtombstoneにしない。
 - `criteria:OUT4`: `--dry-run`ではGitHub/Beadsを含む外部write 0件である。
 - `criteria:OUT5`: 手動確認フラグは確認結果を適用した再同期で解消する。
 - `criteria:OUT6`: Project itemは重複0件でitem IDが安定し、aliasごとに1 itemだけを保持する。
 - `criteria:OUT7`: Project fieldの双方変更は3-way snapshotでmanual conflict、片側変更だけを同期してsnapshotを更新する。
-- `criteria:OUT8`: permission、rate-limit、field削除、option rename、pagination、途中失敗でもlocal task promotionを維持し、未完了操作だけを`pending_retry`へ残す。
+- `criteria:OUT8`: permission、rate-limit、field削除、option rename、pagination、途中失敗でもlocal task promotionを維持し、初期投影は未完了操作を `pending_retry` に残し、通常同期は現値の再観測と再計画で未反映操作だけを再実行する。
 - `criteria:OUT9`: PR closed未mergeはdoneにせず、default branch mergeだけを採用し、feature worktreeではpending eventへ送る。durable task spec/graph更新はclean default worktreeだけで行う。
 
 ## Gotchas
@@ -270,4 +270,4 @@ PY
 - Project Status の remote 変更を local done authority として逆流させない。
 - close/delete を物理削除に変換せず、`tombstone/status` transition として保存する。
 - `--dry-run` では local/Beads/GitHub/Projects write をすべて0にする。
-- 部分的な remote 失敗で local promotion を戻さず、未完了 operation だけを `pending_retry` に残す。
+- 部分的な remote 失敗でも local promotion を維持する。初期投影は `pending_retry` を再試行し、通常同期は新しい plan を作る。

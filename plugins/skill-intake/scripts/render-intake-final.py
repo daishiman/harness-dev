@@ -53,22 +53,38 @@ AUTO_MERGE_KEYS = [
     "handoff",
     "self_update",
     "artifacts",
+    "section_diagrams",
+    "notion_target",
+    "notion_db_properties",
 ]
 
 
 def load_context(output_dir: Path) -> dict:
     ctx_path = output_dir / "context.json"
-    if ctx_path.exists():
-        return json.loads(ctx_path.read_text(encoding="utf-8"))
-
     merged: dict = {}
-    for json_file in sorted(output_dir.glob("*.json")):
-        data = json.loads(json_file.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            continue
-        for key, value in data.items():
-            if key in AUTO_MERGE_KEYS and key not in merged:
-                merged[key] = value
+    if ctx_path.exists():
+        merged = json.loads(ctx_path.read_text(encoding="utf-8"))
+        if not isinstance(merged, dict):
+            raise ValueError("context.json は JSON object が必要")
+    else:
+        for json_file in sorted(output_dir.glob("*.json")):
+            data = json.loads(json_file.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                continue
+            for key, value in data.items():
+                if key in AUTO_MERGE_KEYS and key not in merged:
+                    merged[key] = value
+
+    intake_path = output_dir / "intake.json"
+    if intake_path.is_file():
+        intake = json.loads(intake_path.read_text(encoding="utf-8"))
+        if not isinstance(intake, dict):
+            raise ValueError("intake.json は JSON object が必要")
+        if "notion_target" in intake:
+            known_target = intake["notion_target"]
+            context_target = merged.setdefault("notion_target", known_target)
+            if context_target != known_target:
+                raise ValueError("context の notion_target が Phase 1 の intake.json と一致しない")
     return merged
 
 

@@ -164,13 +164,23 @@ def main(argv: list[str]) -> int:
     out_file = argv[1] if len(argv) > 1 else None
     try:
         md = Path(file).resolve().read_text(encoding='utf-8')
-    except Exception as e:
+        j = convert(md)
+        destination = Path(out_file).resolve() if out_file else None
+        if destination is not None and destination.exists():
+            existing = json.loads(destination.read_text(encoding='utf-8'))
+            if not isinstance(existing, dict):
+                raise ValueError('既存の intake.json は JSON object が必要')
+            if 'notion_target' in existing:
+                target = existing['notion_target']
+                if not isinstance(target, dict):
+                    raise ValueError('既存の notion_target は JSON object が必要')
+                j['notion_target'] = target
+    except (OSError, ValueError) as e:
         sys.stderr.write(f'input error: {e}\n')
         return 2
-    j = convert(md)
     text = json.dumps(j, ensure_ascii=False, indent=2)
-    if out_file:
-        Path(out_file).resolve().write_text(text + '\n', encoding='utf-8')
+    if destination is not None:
+        destination.write_text(text + '\n', encoding='utf-8')
     else:
         sys.stdout.write(text + '\n')
     return 0

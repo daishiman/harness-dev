@@ -94,15 +94,15 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - **apply-recommendation shape** (SSOT = `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py --check-apply`): 各項目は `kind:"inference"` / `category ∈ {adopt, avoid, differentiate}` / `claim` (非空) / `own_context_ref` (自社コンテキスト接地キー・非空) / `evidence_refs:[...]` (≥1・全て blueprint 実在 anchor へ解決) / `confidence:{level ∈ {high,medium,low}, rationale}` を必須とする。ルート形状は `{"recommendations": [...]}`。この契約は独立 schema を持たず `--check-apply` を唯一の機械 SSOT とする。`--check-apply` は C01 が blueprint を書く `doc-emit.py` に apply 用の検査モードとして同居する (C01/C02 が呼ぶのは `--check-screens` で、検査の中身は共有しない)。
 - **blueprint anchor**: evidence_refs は blueprint.json の `anchor|id|screen_id|element_id|record_id|ref` 値・top-level `anchors[]`・top-level 章キー (`screens`/`design_tokens`/`tech_stack`/`essence`/`nonfunctional_baseline` 等) のいずれかへ解決する。解決できない ref は無根拠主張として `--check-apply` が exit1 で遮断する。
 - **責務 (詳細は `prompts/R1-R3`)**:
-  - **R1-ground** (`prompts/R1-ground.md`): `blueprint_dir` の `blueprint.json` と `sink-status.json` を読み、C02 verdict receipt (`--verdict-dir` 既定 `${ESB_VERDICT_DIR:-.esb-verdict}`) が `verdict=PASS` かつ `sink-status.json` の draft_hash と一致することを fail-closed に検証する (不在/FAIL/hash 不一致は拒否)。自社コンテキストを技術スタック/リソース制約/既存資産/対象ユーザーの 4 面へ構造化して取り込む。対象 origin へアクセスしない。
+  - **R1-ground** (`prompts/R1-ground.md`): `blueprint_dir` の `blueprint.json` と `sink-status.json` を読み、C02 verdict receipt (`--verdict-dir` 既定 `${ESB_VERDICT_DIR:-.esb-verdict}`) が `verdict=PASS` で、`doc-emit.py --verify-draft <blueprint_dir>` が照合した現行 draft_hash と receipt の hash が一致することを検証する (不在/FAIL/hash 不一致は拒否)。自社コンテキストを技術スタック/リソース制約/既存資産/対象ユーザーの 4 面へ構造化して取り込む。対象 origin へアクセスしない。
   - **R2-recommend** (`prompts/R2-recommend.md`): blueprint の fact/inference (essence 章・design tokens・tech_stack・nonfunctional_baseline 含む) と自社コンテキストを突合し、採用/回避/差別化機会の 3 分類 recommendations を導出する。各項目は blueprint 実在 anchor への evidence_refs + confidence 必須の inference で、blueprint に無い事実を新規主張しない。重い突合・導出は **独立 context の worker** に任せ、親へは recommendations JSON と要約のみ返す。
-  - **R3-emit** (`prompts/R3-emit.md`): `apply-recommendations.json` + `.md` を shape 準拠でローカル `--out-dir` へ書き、`doc-emit.py --check-apply <recommendations.json> --blueprint <blueprint.json>` で schema 適合・evidence anchor 実在・fact 新規主張 0・3 分類のみを自己検証する (exit0)。blueprint 本体へは書き込まない。
+  - **R3-emit** (`prompts/R3-emit.md`): `apply-recommendations.json` + `.md` を shape 準拠でローカル `--out-dir` へ書き、`doc-emit.py --check-apply <recommendations.json> --blueprint <blueprint.json> --expected-draft-hash <R1-draft_hash>` で現行 draft の同一性と schema 適合・evidence anchor 実在・fact 新規主張 0・3 分類のみを自己検証する (exit0)。blueprint 本体へは書き込まない。
 
 ### 入力受理と自己検証の順序 (fail-closed)
 
 ```
-[R1] blueprint_dir/blueprint.json と sink-status.json を読み込み → sink-status.json の draft_hash で C02 verdict receipt を verdict-dir から解決
-  → verdict=PASS かつ receipt の draft_hash == sink-status.json の draft_hash を確認 (不一致/FAIL/不在は拒否して停止)
+[R1] --verify-draft --with-blueprint で blueprint JSON と draft_hash を取得 → hash で C02 verdict receipt を verdict-dir から解決
+  → doc-emit.py --verify-draft の成功を確認 → verdict=PASS かつ receipt の draft_hash == 現行 draft_hash を確認 (不一致/FAIL/不在は拒否して停止)
   → own_context を 4 面 (技術スタック/制約/既存資産/対象ユーザー) へ構造化
 [R2] blueprint fact/inference × own_context を突合 → adopt/avoid/differentiate の 3 分類 recommendations 導出
   → 各項目 kind=inference + evidence_refs(blueprint anchor) + confidence + own_context_ref
@@ -166,7 +166,7 @@ validator `../../scripts/validate-inline-goal-seek-anchor.py` は harness-creato
 
 ### 局面: 接地と受理検証 (R1-ground)
 
-`blueprint_dir/blueprint.json` と `sink-status.json` を読み込み、`sink-status.json` の draft_hash で C02 verdict receipt を `--verdict-dir` (既定 `${ESB_VERDICT_DIR:-.esb-verdict}`) の `<draft_hash>.verdict.json` として開き、`verdict=PASS` かつ receipt の draft_hash 一致を確認する (`sink-status.json` や receipt の不在/FAIL/hash 不一致は受理拒否し停止)。自社コンテキスト (own_context の文書パスは Read、自然文はそのまま) を技術スタック/リソース制約/既存資産/対象ユーザーの 4 面へ構造化する。対象 origin へアクセスしない。
+最初に `doc-emit.py --verify-draft <blueprint_dir> --with-blueprint` を実行し、現在のファイル群と `sink-status.json` の hash を照合する。終了コード0のとき出力 JSON の `blueprint` を R2 に固定し、同じ出力の draft_hash で C02 verdict receipt を `--verdict-dir` (既定 `${ESB_VERDICT_DIR:-.esb-verdict}`) の `<draft_hash>.verdict.json` として開き、`verdict=PASS` かつ receipt の draft_hash 一致を確認する (`sink-status.json` や receipt の不在/FAIL/hash 不一致は受理拒否し停止)。自社コンテキスト (own_context の文書パスは Read、自然文はそのまま) を技術スタック/リソース制約/既存資産/対象ユーザーの 4 面へ構造化する。対象 origin へアクセスしない。
 
 ### 局面: 3 分類導出 (R2-recommend)
 
@@ -174,7 +174,7 @@ blueprint の fact/inference (essence 章・design tokens・tech_stack・nonfunc
 
 ### 局面: emit と自己検証 (R3-emit)
 
-`apply-recommendations.json` (`{"recommendations":[...]}`) と `.md` を `--out-dir` へ書き、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out-dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json` で自己検証する (exit0)。fail は該当項目を R2 へ差し戻す。blueprint 本体へは書き込まない。
+`apply-recommendations.json` (`{"recommendations":[...]}`) と `.md` を `--out-dir` へ書き、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out-dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json --expected-draft-hash <R1-draft_hash>` で自己検証する (exit0)。exit 1 の項目違反は R2 へ差し戻す。exit 2 の版不一致・入力不備では確定を止め R1 に戻る。blueprint 本体へは書き込まない。
 
 ## Key Rules
 
@@ -199,6 +199,6 @@ blueprint の fact/inference (essence 章・design tokens・tech_stack・nonfunc
 
 ## Additional Resources
 
-- `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py` (C11) — `--check-apply <recommendations.json> --blueprint <blueprint.json>` の共有決定論検査 entrypoint
+- `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py` (C11) — `--check-apply <recommendations.json> --blueprint <blueprint.json> --expected-draft-hash <R1-draft_hash>` の共有決定論検査 entrypoint
 - `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/schemas/system-blueprint.schema.json` — 入力 blueprint の top-level shape 正本 (anchor 解決の参照元)
 - `prompts/R1-ground.md`〜`R3-emit.md` — 責務プロンプト (7 層)

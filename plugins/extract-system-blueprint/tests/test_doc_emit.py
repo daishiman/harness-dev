@@ -14,6 +14,62 @@ from __future__ import annotations
 # ///
 
 import json
+from pathlib import Path
+
+
+def test_independent_palette_recount_uses_observed_color_properties(recount, doc_emit):
+    draft = {"screens": [{
+        "viewport": {"color_scheme": "light"}, "description": "リンク先の #abc は観測色ではない",
+        "visual_formation_tree": {
+            "paint": {"border_width_style_color": {"width": "1px", "style": "solid", "color": "#123"},
+                      "box_shadow": [{"color": "rgba(12, 34, 56, 1)", "offset_x": "1px"}]},
+            "typography": {"color": {"exact": "#fff", "provenance": "from style"}},
+        },
+    }], "design_tokens": {
+        "palette": ["#112233", "#0c2238"], "theme_variants": [{"colors": ["#ffffff"]}],
+        "brand": {"colors": ["#abc"]},
+    }}
+    assert recount.recount(draft) == {"observed_count": 3, "palette_count": 3, "orphan_count": 0, "orphans": []}
+
+    draft["screens"][0]["visual_formation_tree"]["paint"]["foreground_color"] = "#abc"
+    assert recount.recount(draft)["orphans"] == ["#aabbccff"]
+    draft["screens"][0]["visual_formation_tree"]["pseudo_elements"] = {
+        "selection": {"background_color": "#aabbcc", "typography": {"color": "#456"}},
+        "placeholder": {"observation_status": "not_observed", "reason": "fixture", "color": "#e00"},
+    }
+    assert recount.recount(draft)["orphans"] == ["#445566ff", "#aabbccff"]
+    observed = doc_emit._observed_colors(draft["screens"][0]["visual_formation_tree"])
+    assert {"#445566ff", "#aabbccff"} <= observed
+    assert "#ee0000ff" not in observed
+
+
+
+def test_verdict_rejects_invalid_assessment_instead_of_issuing_pass(tmp_path, write_json, emitter):
+    from jsonschema import Draft7Validator
+
+    assessment = {
+        "findings": [],
+        "observation_completeness": {"silent_gaps": 0, "key_screen_gaps": 0, "reasoned_gaps": 0},
+        "load_policy_result": {"within_budget": True, "concurrency_ok": True, "notes": "fixture"},
+        "gate_results": {key: {"status": "pass", "exit_code": 0} for key in ("mermaid_validate", "doc_emit_check_screens")},
+        "recount": {"orphan_count": 0, "agrees_with_gate": True, "observed_count": 1, "palette_count": 1},
+        "reconstruction": {"top_level_missing": 0, "open_questions": 0, "scaffold_derivable": True},
+    }
+    schema = Path(emitter.__file__).resolve().parents[1] / "schemas/verdict.schema.json"
+    verdict = emitter.build_receipt(assessment, "a" * 64, "2026-12-15T00:00:00+09:00")
+    Draft7Validator(json.loads(schema.read_text())).validate(verdict)
+    assert verdict["verdict"] == "PASS"
+
+    for invalid in (
+        {"findings": [{"id": "f", "severity": "HIGH", "loc": "draft", "reason": "missing", "criterion": "CL-1"}]},
+        {"observation_completeness": {**assessment["observation_completeness"], "silent_gaps": None}},
+        {"gate_results": {**assessment["gate_results"], "mermaid_validate": {"status": "pass", "exit_code": 2}}},
+        {"recount": {**assessment["recount"], "orphan_count": False}},
+    ):
+        candidate = write_json(tmp_path / "assessment.json", {**assessment, **invalid})
+        out_dir = tmp_path / "verdict"
+        assert emitter.main(["--assessment", str(candidate), "--draft-hash", "a" * 64, "--out-dir", str(out_dir)]) == 2
+        assert not out_dir.exists()
 
 
 def extraction_fixture():
@@ -192,9 +248,39 @@ def test_doc_emit_cli_and_generated_contract(doc_emit, tmp_path, write_json, cap
     assert blueprint["request_ledger"] == {"https://example.com": {"requests": 1}}
     sink_status = json.loads((out / "sink-status.json").read_text())
     assert set(sink_status["sinks"]) == {"local_draft"}
+    assert doc_emit.main(["--verify-draft", str(out)]) == 0
+    assert capsys.readouterr().out.strip() == sink_status["draft_hash"]
+    assert doc_emit.main(["--verify-draft", str(out), "--with-blueprint"]) == 0
+    verified = json.loads(capsys.readouterr().out)
+    assert verified == {"blueprint": blueprint, "draft_hash": sink_status["draft_hash"]}
+    recommendations = write_json(tmp_path / "recommendations.json", {"recommendations": [{
+        "kind": "inference", "category": "adopt", "claim": "fixture", "own_context_ref": "fixture",
+        "confidence": {"level": "high", "rationale": "fixture"}, "evidence_refs": ["metadata"],
+    }]})
+    check = ["--check-apply", str(recommendations), "--blueprint", str(out / "blueprint.json"),
+             "--expected-draft-hash", verified["draft_hash"]]
+    assert doc_emit.main(check) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "pass"
+    write_json(out / "blueprint.json", {**blueprint, "unreviewed_change": True})
+    assert doc_emit.main(check) == 2
+    write_json(out / "blueprint.json", blueprint)
+    capsys.readouterr()
+
+
 
     assert doc_emit.main(["--check-screens", "--extraction", str(out / "blueprint.json"), "--out-dir", str(out)]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "pass"
+    for name in ("blueprint.json", "00-overview.md", "design-tokens.json", "site-coverage-manifest.json",
+                 "layout/home.layout.json", "screens/home.png", "screens/home-annotated.png"):
+        artifact = out / name
+        original = artifact.read_bytes()
+        if name.endswith(".json"):
+            write_json(artifact, {**json.loads(original), "unreviewed_change": True})
+        else:
+            artifact.write_bytes(original + b"unreviewed change\n")
+        assert doc_emit.main(["--verify-draft", str(out)]) == 2
+        assert not capsys.readouterr().out
+        artifact.write_bytes(original)
 
 
 def test_doc_emit_empty_screens_is_normal(doc_emit, tmp_path, write_json, capsys):

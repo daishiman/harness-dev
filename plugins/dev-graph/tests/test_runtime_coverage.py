@@ -266,6 +266,33 @@ def test_gh_bridge_helpers_and_operations(common, tmp_path, monkeypatch, capsys)
     monkeypatch.setattr(mod, "graphql", lambda q, v: {"data": {"user": {"projectV2": {"id": "P", "fields": {"nodes": [{"name": "Status"}]}}}, "organization": {"projectV2": None}}})
     _, out = call_main(mod, monkeypatch, capsys, "--op", "project-resolve", "--owner", "o", "--project-number", "1")
     assert out["result"]["id"] == "P"
+    calls = []
+    def paged_fields(query, variables):
+        calls.append(variables.get("cursor"))
+        assert "fields(first:100,after:$cursor)" in query
+        first = variables.get("cursor") is None
+        connection = {"nodes": [{"name": "Status" if first else "Priority"}],
+                      "pageInfo": {"hasNextPage": first, "endCursor": "next" if first else None}}
+        return {"data": {"user": {"projectV2": {"id": "P", "fields": connection}}}}
+
+    monkeypatch.setattr(mod, "graphql", paged_fields)
+    _, out = call_main(mod, monkeypatch, capsys, "--op", "project-resolve", "--owner", "o", "--project-number", "1")
+    assert calls == [None, "next"]
+    assert [field["name"] for field in out["result"]["fields"]["nodes"]] == ["Status", "Priority"]
+
+    calls.clear()
+    def item_pages(query, variables):
+        calls.append(variables.get("cursor"))
+        assert "fieldValues(first:100,after:$cursor)" in query
+        first = variables.get("cursor") is None
+        value = {"name": "P1", "field": {"name": "Priority"}} if first else {
+            "date": "2026-12-15", "field": {"name": "Target date"}}
+        return {"data": {"node": {"fieldValues": {"nodes": [value],
+                                                  "pageInfo": {"hasNextPage": first, "endCursor": "next" if first else None}}}}}
+
+    monkeypatch.setattr(mod, "graphql", item_pages)
+    assert mod.project_item_values("I") == {"Priority": "P1", "Target date": "2026-12-15"}
+    assert calls == [None, "next"]
     pages = iter([
         {"data": {"node": {"items": {"nodes": [], "pageInfo": {"hasNextPage": True, "endCursor": "next"}}}}},
         {"data": {"node": {"items": {"nodes": [{"id": "X", "content": {"id": "C"}}], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}},

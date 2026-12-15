@@ -453,6 +453,7 @@ def test_fixed_shape_rederives_accepted_discovered_leaf(tmp_path):
     proposed = {
         "id": "DISCOVERED-CI-01",
         "title": "既存の計画が漏らした受入条件を確かめる",
+        "task_spec_ref": "task-specs/candidate.md",
         "phase_ref": source["phase_ref"],
         "entity_ref": None,
         "write_scope": "eval-log/discovered.json",

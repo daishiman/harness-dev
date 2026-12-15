@@ -12,7 +12,7 @@ exit: 0=next-action.json を書いた / 2=precondition gate で停止 / 3=入力
 split_candidates は常に [] を返す。分割案の列挙と D→E の格下げは呼び出し側 LLM の後処理で、
 最終形は validate-next-action.py が検査する。
 """
-import argparse, json, os, re, sys
+import argparse, json, os, sys
 from pathlib import Path
 
 
@@ -21,17 +21,24 @@ NOTION_LOG_NAME = "notion-log.json"
 INTAKE_JSON_NAME = "intake.json"
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from notion_config import canonical_notion_id as _shared_notion_id
+
+
 def canonical_notion_id(value):
-    if not value:
+    if not isinstance(value, str):
         return ""
-    compact = re.sub(r"[^0-9a-fA-F]", "", str(value)).lower()
-    if len(compact) == 32:
-        return f"{compact[0:8]}-{compact[8:12]}-{compact[12:16]}-{compact[16:20]}-{compact[20:32]}"
-    token = str(value).split("?")[0].rstrip("/").split("/")[-1].split("-")[-1]
-    if re.fullmatch(r"[0-9a-fA-F]{32}", token):
-        compact = token.lower()
-        return f"{compact[0:8]}-{compact[8:12]}-{compact[12:16]}-{compact[16:20]}-{compact[20:32]}"
-    return ""
+    try:
+        return _shared_notion_id(value) or ""
+    except ValueError:
+        return ""
+
+
+def load_json_object(path: Path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("JSON object が必要")
+    return data
 
 
 def check_publish_precondition(out_path: Path):
@@ -45,31 +52,37 @@ def check_publish_precondition(out_path: Path):
     if not log_path.exists():
         return False, f"{log_path} が存在しない (publish ログ未生成)"
     try:
-        log = json.loads(log_path.read_text(encoding="utf-8"))
-    except Exception as e:
+        log = load_json_object(log_path)
+    except (OSError, ValueError) as e:
         return False, f"{log_path} 読込失敗: {e}"
     status = log.get("status")
     if status != "published":
         return False, f"notion-log.json.status={status!r} (期待: 'published')"
     try:
-        result = json.loads(result_path.read_text(encoding="utf-8"))
-    except Exception as e:
+        result = load_json_object(result_path)
+    except (OSError, ValueError) as e:
         return False, f"{result_path} 読込失敗: {e}"
     if not (result.get("page_id") or result.get("id")):
         return False, f"{result_path} に page_id が無い (公開未確定)"
-    result_page_id = result.get("page_id") or result.get("id")
+    result_page_id = canonical_notion_id(result.get("page_id") or result.get("id"))
+    if not result_page_id:
+        return False, f"{result_path} の page_id が不正"
     log_page_id = log.get("page_id")
-    if log_page_id and canonical_notion_id(log_page_id) != canonical_notion_id(result_page_id):
+    if "page_id" in log and canonical_notion_id(log_page_id) != result_page_id:
         return False, "notion-log.json.page_id と notion-publish-result.json.page_id が一致しない"
     intake_path = out_dir / INTAKE_JSON_NAME
     if intake_path.exists():
         try:
-            intake = json.loads(intake_path.read_text(encoding="utf-8"))
-        except Exception as e:
+            intake = load_json_object(intake_path)
+        except (OSError, ValueError) as e:
             return False, f"{intake_path} 読込失敗: {e}"
-        target = intake.get("notion_target") if isinstance(intake, dict) else None
-        target_page_id = canonical_notion_id((target or {}).get("page_id") or (target or {}).get("page_url"))
-        if target_page_id and canonical_notion_id(result_page_id) != target_page_id:
+        target = intake.get("notion_target")
+        if target is not None and not isinstance(target, dict):
+            return False, "intake.json.notion_target が JSON object でない"
+        target = target or {}
+        target_id = target.get("page_id") or target.get("page_url")
+        target_page_id = canonical_notion_id(target_id)
+        if target_id and target_page_id != result_page_id:
             return False, (
                 "notion_target.page_id と publish result page_id が一致しない "
                 f"(target={target_page_id}, result={result_page_id})"
@@ -122,8 +135,8 @@ def load_json_required(path: str, label: str):
         sys.stderr.write(f"[decide-mode] input missing: {label}={p}\n")
         sys.exit(3)
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except Exception as e:
+        return load_json_object(p)
+    except (OSError, ValueError) as e:
         sys.stderr.write(f"[decide-mode] input invalid: {label}={p}: {e}\n")
         sys.exit(3)
 
@@ -163,11 +176,15 @@ def main():
     purp = load_json_required(a.purpose, "purpose")
     _opts = load_json_required(a.options, "options")
     summ = load_json_required(a.summary, "summary")
-    verb = purp.get("true_purpose", {}).get("verb_object", "")
+    purpose = purp.get("true_purpose", {})
+    verb = purpose.get("verb_object", "") if isinstance(purpose, dict) else None
+    if not isinstance(verb, str):
+        sys.stderr.write("[decide-mode] input invalid: true_purpose.verb_object が文字列でない\n")
+        sys.exit(3)
     # 簡易判定: plugin 規模徴候 (mode P) を最優先で評価し、無ければ Phase 1 の暫定 pattern を
     # 尊重しつつ、verb 空・分裂検知時のみ E/D に格下げ。
     init = kick.get("pattern", "E")
-    if init not in HANDOFF_PHASE:
+    if not isinstance(init, str) or init not in HANDOFF_PHASE:
         sys.stderr.write(f"[decide-mode] input invalid: kickoff.pattern={init!r} (A-E・P のどれでもない)\n")
         sys.exit(3)
     mode = init

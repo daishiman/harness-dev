@@ -38,7 +38,9 @@ An import is a C02 update, which moves the node's updated_at, and the Issue plan
 title / state by that updated_at. So an import into a node linked to an Issue waits in ``held`` until the Issue side
 is settled: ``--issue-plan`` takes the Issue plan made against this same graph_revision (apply it and plan the
 Issues again first), and a node still carrying any row there (a difference, a confirmation flag, a conflict or an
-unread Issue) keeps its imports held. Without ``--issue-plan`` every such import is held. Exports never touch the node.
+unread Issue) keeps its imports held. Without ``--issue-plan`` every such import is held. A field with an import candidate is
+withheld from exports across all Projects until a new plan observes the resulting local value.
+Exports never touch the node.
 """
 from __future__ import annotations
 
@@ -129,19 +131,25 @@ def fetch_remote(targets: dict[str, tuple[dict[str, Any], set[str]]]) -> dict[st
     gh = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gh)
     remote: dict[str, Any] = {}
+    errors: dict[str, dict[str, Any]] = {}
     for alias, (config, item_ids) in sorted(targets.items()):
         cp = run([sys.executable, "-B", str(BRIDGE), "--op", "project-resolve", "--owner", config["owner_login"],
                   "--project-number", str(config["project_number"])], check=False)
         if cp.returncode:
-            raise ContractError(f"project-resolve {alias} failed: {(cp.stderr or cp.stdout).strip()}")
+            errors[alias] = {"project": (cp.stderr or cp.stdout).strip()}
+            continue
         project = json.loads(cp.stdout)["result"]
         items = {}
         for item_id in sorted(item_ids):
-            values = gh.project_item_values(item_id)
+            try:
+                values = gh.project_item_values(item_id)
+            except (ContractError, OSError, KeyError, TypeError, ValueError) as exc:
+                errors.setdefault(alias, {}).setdefault("items", {})[item_id] = str(exc)
+                continue
             if values is not None:
                 items[item_id] = values
         remote[alias] = {"id": project.get("id"), "fields": project.get("fields") or {"nodes": []}, "items": items}
-    return {"projects": remote}
+    return {"projects": remote, "errors": errors}
 
 
 def _decisions(path: Path | None) -> dict[tuple[str, str, str], dict[str, Any]]:
@@ -155,10 +163,10 @@ def _decisions(path: Path | None) -> dict[tuple[str, str, str], dict[str, Any]]:
 
 def _bound(decision: dict[str, Any], base: Any, local: Any, remote: Any) -> bool:
     """A decision applies only to the very values the user saw; any later change makes it stale."""
-    if ("base" in decision) != (base is not ABSENT):
+    if ("base" in decision) != (base is not ABSENT) or not {"local", "remote"} <= decision.keys():
         return False
-    return (base is ABSENT or _same(decision["base"], base)) and _same(decision.get("local"), local) \
-        and _same(decision.get("remote"), remote)
+    return (base is ABSENT or _same(decision["base"], base)) and _same(decision["local"], local) \
+        and _same(decision["remote"], remote)
 
 
 def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
@@ -167,6 +175,8 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
     projects = {project["alias"]: project for project in github.get("projects") or []}
     unsettled = None if issue_plan is None else {
         row.get("graph_node_id") for key in ISSUE_ROWS for row in issue_plan.get(key) or []}
+    if issue_plan is not None and (link_input := issue_plan.get("link_input")):
+        unsettled.update(row.get("graph_node_id") for row in link_input["links"])
     exports: list[dict[str, Any]] = []
     imports: list[dict[str, Any]] = []
     held: list[dict[str, Any]] = []
@@ -176,6 +186,7 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
     used: set[tuple[str, str, str]] = set()
     stale: list[dict[str, Any]] = []
     candidates: list[tuple[str, dict[str, Any], dict[str, Any], bool]] = []
+    unobserved_import_fields: set[tuple[str, str]] = set()
     for node in sorted(graph.get("nodes") or [], key=lambda n: str(n.get("graph_node_id"))):
         node_id = node.get("graph_node_id")
         if node.get("tracker_binding") != "github":
@@ -197,7 +208,15 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
             project = (remote.get("projects") or {}).get(alias) or {}
             item = (project.get("items") or {}).get(item_id)
             if item is None:
-                missing_items.append({"graph_node_id": node_id, "project_alias": alias, "item_id": item_id})
+                errors = (remote.get("errors") or {}).get(alias, {})
+                detail = errors.get("project") or (errors.get("items") or {}).get(item_id)
+                if not package_member:
+                    unobserved_import_fields.update(
+                        (node_id, mapping["local_field"])
+                        for mapping in config.get("field_mappings") or [] if mapping["direction"] == "bidirectional"
+                    )
+                missing_items.append({"graph_node_id": node_id, "project_alias": alias, "item_id": item_id,
+                                      **({"fetch_error": detail} if detail else {})})
                 continue
             fields = {str(f.get("name", "")).casefold(): f for f in (project.get("fields") or {}).get("nodes", [])}
             values = {str(name).casefold(): value for name, value in item.items()}
@@ -271,10 +290,15 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
                 candidates.append((node_id, link, observed, in_conflict))
     # Multiple Projects may mirror one local field. Join their imports before making a C02 patch.
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    blocked_links = {(row["graph_node_id"], row["project_alias"]) for row in held}
     for entry in imports:
-        grouped.setdefault((entry["graph_node_id"], entry["local_field"]), []).append(entry)
+        field = (entry["graph_node_id"], entry["local_field"])
+        if field in unobserved_import_fields:
+            held.append({**entry, "reason": "same-field-project-unobserved"})
+            blocked_links.add((entry["graph_node_id"], entry["project_alias"]))
+        else:
+            grouped.setdefault(field, []).append(entry)
     imports = []
-    blocked_links: set[tuple[str, str]] = set()
     for (_, local_field), rows in sorted(grouped.items()):
         rows.sort(key=lambda row: (row["project_alias"], row["item_id"]))
         value = rows[0]["node_patch"][local_field]
@@ -287,6 +311,18 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
         else:
             # Keep all origins when equal candidates become one semantic update.
             imports.append({**rows[0], "source_projects": [row["project_alias"] for row in rows]})
+    # Other Projects mirroring this local field must see the result of the import
+    # before they receive any writes. Conflicting or held imports also freeze the field.
+    pending_fields = grouped.keys() | unobserved_import_fields | {
+        (row["graph_node_id"], row["local_field"]) for row in held
+    }
+    settled_exports = []
+    for row in exports:
+        if (row["graph_node_id"], row["local_field"]) in pending_fields:
+            blocked_links.add((row["graph_node_id"], row["project_alias"]))
+        else:
+            settled_exports.append(row)
+    exports = settled_exports
     revision = graph.get("graph_revision")
     update_input = None
     if imports:
@@ -319,7 +355,7 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
             "changes": changes, "unresolved_count": unresolved, "converged": changes == 0 and unresolved == 0,
             "next": ("apply exports and imports, then plan again" if exports or imports
                      else "apply link_input" if link_input
-                     else "retry missing Project items, then plan again" if missing_items
+                     else "re-fetch missing Project items, then plan again" if missing_items
                      else "resolve the reported Project conflicts (R6), then plan again" if conflicts
                      else "resolve skipped Project linkages (C14), then plan again" if skipped
                      else "settle the linked Issues (apply the Issue plan or confirm its flags), then plan again with the new --issue-plan"

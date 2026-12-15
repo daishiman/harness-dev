@@ -27,12 +27,12 @@
 ## Layer 2: ドメイン層 (本質ロジック)
 
 ### 2.1 責務 (Single Responsibility)
-- 担当: `doc-emit.py` で章別 draft + 5 種 Mermaid + 画面別 layout.json + 合成 design-tokens.json + site coverage manifest を確定し、completeness/構文を自己検証する。screenshot/rendered DOM は R1 の browser-render(C15)が取得済みで、C11 は raster を撮らずその参照整合を検査する (取得できなかった観測は observation_gap)。
+- 担当: `doc-emit.py` で章別 draft + 5 種 Mermaid + 画面別 layout.json + 合成 design-tokens.json + site coverage manifest を確定し、completeness/構文を自己検証する。screenshot/rendered DOM は R1 の browser-render(C15)が取得済みで、C11 は raster を撮らずその参照整合を検査する。確定版から参照する取得済みの画像を draft ディレクトリ内へ置き、参照はその実体を指すようにする (取得できなかった観測は observation_gap)。
 - 非担当: 観測 (R1)、分析 (R2)。
 
 ### 2.2 ドメインルール
 - 5 種 Mermaid 必須図種: 全体構成/事実↔推測区別レイヤ/画面遷移/データフロー sequence/データモデル。harness-meta 図は製品出力契約から除外。
-- `doc-emit.py --check-screens` は screenshot が存在する場合の screenshot/layout 参照整合・観測色の palette 孤児 0・site coverage manifest の pending 無言欠落なしを検査する (screens が空なら check-screens はスキップ)。
+- `doc-emit.py --check-screens` は screenshot が存在する場合の screenshot/layout 参照整合・観測色の palette 孤児 0・site coverage manifest の pending 無言欠落なしを検査する。screens が空のときも palette と site coverage manifest を検査する。
 
 ### 2.3 入力契約
 | field | type | required | 説明 |
@@ -54,7 +54,8 @@
 | blueprint schema | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/schemas/system-blueprint.schema.json` | top-level shape 正本 |
 
 ### 3.2 外部ツール / API
-- `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --extraction <json> --out-dir <dir> --request-ledger <f> [--check-screens]`
+- 生成: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --extraction <json> --out-dir <dir> --request-ledger <f>`
+- 検査: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>`
 - `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/mermaid-validate.py" --docs-dir <dir>`
 - network なし (C11 は書き込みのみ)。
 
@@ -81,7 +82,7 @@
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 - [ ] `doc-emit.py` で章別 draft (md/json) + 5 種 Mermaid + 画面別 layout.json + design-tokens.json + site coverage manifest を生成した (screenshot/annotated/overlay は browser-render(C15) 取得時に screens[] へ・ブラウザ不在時のみ observation_gap)
-- [ ] `doc-emit.py --check-screens` が exit0 (参照整合・観測色 palette 孤児 0・pending 無言欠落なし。screens が空なら check-screens はスキップ)
+- [ ] `doc-emit.py --check-screens` が exit0 (参照整合・観測色 palette 孤児 0・pending 無言欠落なし。screens が空のときも palette と site coverage manifest を検査する)
 - [ ] `mermaid-validate.py` が exit0 (5 種図種網羅 + 構文妥当)
 - [ ] text 系 PII/認証後情報を redact し redaction_applied を記録した
 
@@ -113,4 +114,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-`doc-emit.py` で fact/inference/gap 区別済み抽出結果を `system-blueprint.schema.json` 準拠の章別 md/json + 5 種 Mermaid + 画面別 layout.json + 合成 design-tokens.json + site coverage manifest へ確定する (screenshot/annotated/overlay/computed-style は R1 browser-render(C15) 取得時に screens[] へ、ブラウザ不在時のみ observation_gap として記録)。`doc-emit.py [--check-screens]` (screens が空なら check-screens はスキップ) と `mermaid-validate.py --docs-dir` を exit0 まで通し、draft_hash を固定する。text 系 PII/認証後情報は redact する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成パス一覧・draft_hash・検査結果サマリのみ、前置き禁止。
+`doc-emit.py` で fact/inference/gap 区別済み抽出結果を `system-blueprint.schema.json` 準拠の章別 md/json + 5 種 Mermaid + 画面別 layout.json + 合成 design-tokens.json + site coverage manifest へ確定する (screenshot/annotated/overlay/computed-style は R1 browser-render(C15) 取得時に screens[] へ、ブラウザ不在時のみ observation_gap として記録)。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>` と `mermaid-validate.py --docs-dir <dir>` を exit0 まで通す。screens が空のときも被覆台帳を検査する。最後に `doc-emit.py --verify-draft <dir>` の標準出力を生成時の draft_hash と照合する。text 系 PII/認証後情報は redact する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成パス一覧・draft_hash・検査結果サマリのみ、前置き禁止。

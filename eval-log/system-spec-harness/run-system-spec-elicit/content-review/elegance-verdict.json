@@ -1,73 +1,45 @@
 {
- "target": {
-  "plugin": "system-spec-harness",
-  "skill": "run-system-spec-elicit",
-  "skill_md_sha256": "ee8db548d37d3114881bba9ab2dc7931dfb5c63ca12325021f049cad0ce06bcb",
-  "reviewed_skill_md_sha256": "fc6c6bf2d9fa04bcc629c4fa42a18976465df654d52c9c487a49b883318ff921",
-  "skill_dir_digest": "0856b7e9cddbe787cefd2a87576c8f7b5658e4ef1c8c13b7b612836dc5149735"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 1,
-  "dependency_break": 0,
-  "smell": 0
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T00:51:56Z",
- "iterations": 2,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "OUT1",
-   "OUT2"
-  ],
-  "positive_feedback": [
-   "project root の決め方を 1 通りにした。Runtime root contract に「各 shell で `${CLAUDE_PROJECT_DIR:-$PWD}` と書き、commands と hook も環境変数→cwd の順で解く」という 1 行を足し、完了条件・上位概念 anchor の bootstrap・IN1 の validate-design-knowledge-refs・使い方の注記と bootstrap・R5 行、references/spec-state-contract.md の正本位置節・set-decision 例・検証節、prompts/R5-decision-guide.md、commands の spec-hearing-start.md と spec-compile.md を、すべてこの式で書きそろえた。hook 側も guard-confirmed-chapter-overwrite.py の project_root() と record-audit-fork.py が同じ順で解く。CLAUDE_PROJECT_DIR を外した sandbox で、bootstrap (exit 0。ファイルが作られた) と validate-design-knowledge-refs (exit 0) が書いたとおりに動くことを確かめた。",
-   "references/resource-map.yaml の validate-design-knowledge-refs の項目が、役目の広がりに追いついた。topic に `decisions[].knowledge_refs` を足し、read_when に「set-decision で決定を書いた後」を足したので、R5 で knowledge_refs を書いた後に読む場面が索引から引ける。言い方は Additional Resources・IN1・R5 行とそろっている。",
-   "Runtime root contract の上方探索の行を、Claude Code 以外の 3 製品 (Codex・Antigravity・Grok) と 3 種の manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/`) に広げた。これは ref-cross-platform-runtime の runtime-portability.md「product別 plugin root 契約」と同じ言い方で、この plugin が今回 .antigravity-plugin/hooks.json を足して Antigravity にも配るようになったことと釣り合っている。"
-  ],
-  "negative_feedback": [
-   "[low / inconsistency] feedback-contract の IN1 の箇条で、書き方が 2 通り混ざっている。validate-coverage-matrix.py の 2 つのコマンドは `--matrix spec-state.json` (cwd 相対の短縮形) のまま。一方、同じ箇条の validate-design-knowledge-refs.py は `--matrix \"${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json\"` と完全な path で書かれている。正本は project root の直下ではなく system-spec/ の下にある。そのため短縮形を project root から書いたとおりに実行すると、exit 2 (matrix ファイルが存在しない) で止まる (sandbox で CLAUDE_PROJECT_DIR を外して確かめた)。「以下のパス例はこの正本を指す」という注記は使い方の節の冒頭にあり、それより上にある IN1 には掛からない。ただ、止まり方は exit 2 で目に見え、正本の場所も同じ箇条から読み取れる。そのため low とする。直し方の案: IN1 の coverage-matrix の 2 つのコマンドも `--matrix \"${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json\"` に書きそろえる。prompts と references に広く残る `--state spec-state.json` の短縮形は、各ファイルの冒頭に、使い方と同じ注記を 1 行置けば足りる。",
-   "[low / omission] Runtime root contract の worker の起動の行が、runtime-portability.md「product別 plugin root 契約」の読み替えのうち、Claude Code と Codex の部分だけを写している。この plugin は今回 .antigravity-plugin/hooks.json を足し、Antigravity にも配るようになった。それなのに Antigravity の `invoke_subagent` が抜けている (canon の対応表にある Grok の `spawn_subagent` も無い)。正本は「各 Skill はこの読み替えを 1 行で指し、本文を写さない」としており、写した部分だけが製品の追加に取り残される形になっている。elicit 自身は名前付きの agent を起動しない (agent_refs が無く、Task は goal-seek の fork だけ) ので、実害は小さい。直し方の案: この行を「worker の起動は ref-cross-platform-runtime の runtime-portability.md『product別 plugin root 契約』の読み替えに従う」の 1 行に縮める。名前付きの agent を起動しないなら、行ごと外す。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "notes": "読んだもの: SKILL.md 全文 (221 行)、前回の verdict ($PACK の prev-elegance.json。FAIL・指摘 2 件)、skill.diff と refs.diff (前回の版 6676f57a… は git に無く、diff は HEAD との差)。ほかに references/spec-state-contract.md の正本位置・decisions・検証の節、references/resource-map.yaml、prompts/R0〜R7、commands/spec-hearing-start.md と spec-compile.md、hooks/hooks.json と .antigravity-plugin/hooks.json、hook 2 本 (guard-confirmed-chapter-overwrite.py・record-audit-fork.py) の project root の解き方、agents 3 本、CHANGELOG の [Unreleased]、ref-cross-platform-runtime の runtime-portability.md「product別 plugin root 契約」、harness-calibration-canon.md のエージェント別の対応表、harness-creator の antigravity-runtime.md と antigravity-packaging.md、build-antigravity-plugin.py の入口スキル生成。\n実在の確認: frontmatter の responsibility_refs・reference_refs・script_refs・schema_refs・deterministic_checks を全部 ls で確かめ、すべて実在した。prompts の改名は、git log -M --diff-filter=R (直近 600 commit) にも作業ツリーにも見つからない。plugin・.codex/agents・repo 全体から集めた `run-system-spec-elicit/prompts/R*.md` の参照 (R0〜R7 の 8 本) と、plugin の中で言及される R*-*.md の名前は、どれも実在する。参照の切れは無い。削除された scripts/validate-spec-doc-sync.py への参照は、system-spec-harness の中に 0 件。\n裸の CLAUDE_PROJECT_DIR: plugin 全体を grep した。hook の外の shell で `$CLAUDE_PROJECT_DIR`・`${CLAUDE_PROJECT_DIR}` を裸で使う箇所は 0 件。当たったのは hook の中のコメント 1 件と、hook-guard-protection-scope.md の文書上の placeholder `<CLAUDE_PROJECT_DIR>` だけ。\n前回の指摘の判定: (1) [medium / dependency_break] 裸の $CLAUDE_PROJECT_DIR がどの製品でも空になる件は「直った」。完了条件・上位概念 anchor・IN1・使い方・R5 行、spec-state-contract.md の 3 か所、R5 prompt、commands 2 本、agents はすべて `${CLAUDE_PROJECT_DIR:-$PWD}` になった。hook は環境変数→cwd の順で解き、Runtime root contract に規則の 1 行が足された。project root の決め方は、SKILL.md・references・prompts・commands・hooks で 1 通りにそろった。sandbox ($PACK/E-sandbox を cwd にし、CLAUDE_PROJECT_DIR を unset) で、bootstrap (exit 0) と validate-design-knowledge-refs (exit 0) を確かめた。validate-coverage-matrix は完全な path で exit 1 だった。これは空の state で categories が無いという、期待どおりの違反。(2) [low / inconsistency] resource-map.yaml の topic と read_when の件は「直った」。topic は decisions[].knowledge_refs と解決規則を、read_when は set-decision の後と fix-qa-knowledge-ref の場面を持つ。今回の low 2 件 (IN1 の短縮形の混在、worker の起動の行の欠け) は、どちらも新しく見つけたもの。\n4 条件の結論: C1 矛盾なし。C2 漏れは 1 件 (low): worker の起動の行に Antigravity が無い。C3 整合性は 1 件 (low): IN1 の箇条の中で path の書き方が混ざっている。C4 依存関係: CLI・validator・schema・agents・hooks は実在し、そろっている。\n4 製品の単独動作: 前回は .antigravity-plugin が無かったので Antigravity を対象外にした。今回は .antigravity-plugin/hooks.json があるので Antigravity も見た。plugin root は、Claude Code では CLAUDE_PLUGIN_ROOT、Codex・Antigravity・Grok では SKILL.md の path から manifest を上へたどって決まる。project root は 4 製品とも `${CLAUDE_PROJECT_DIR:-$PWD}` で cwd に戻る。Antigravity の hook は bridge 経由で CLAUDE_PROJECT_DIR を受け取る。SubagentStop は Antigravity に無いので、verdict の印は付かない。これは CHANGELOG に明記されており、指摘にしない。AskUserQuestion は、Antigravity では antigravity-runtime.md の対応表 (ask_question か会話) で読み替えられる。Codex では会話で問えば足りる。どちらも以前からあるので指摘にしない。commands/spec-hearing-start.md の `--status` の plugin root は `${CLAUDE_PLUGIN_ROOT:-plugins/system-spec-harness}` のまま。ただ、Antigravity の入口スキルを生成するときに「`${CLAUDE_PLUGIN_ROOT}`・`${PLUGIN_ROOT}` は配布先のルートを指す」と注記が入るので、指摘にはせず観察に留める。\nfeedback_contract: IN1 では、validator と writer の CLI が実在し、文書と挙動が一致する (短縮形の件は指摘 1)。OUT1 では、skill の tests と plugin の tests を pytest で実行し、819 passed (cwd は $PACK、-p no:cacheprovider、PYTHONDONTWRITEBYTECODE=1)。OUT2 (live-trial) は条件が変わっていないので、再実行していない。\nlint-harness-calibration (SKILL.md): error 0、warn 1、keep 1。warn は以前からある「必ず」で、指摘にしない。\nmedium 以上は 0 件なので、2 回目の評価で PASS とし、human_review_required は false。\n30 思考法は実施していない。",
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "feedback-contract (with-feedback-contract)"
-   ]
+  "target": {
+    "plugin": "system-spec-harness",
+    "skill": "run-system-spec-elicit",
+    "skill_md_sha256": "ac44958bb5c6c542101e1bf2706f49345aed5c68134527b4745f0a4764e0dd39",
+    "reviewed_skill_md_sha256": "ac44958bb5c6c542101e1bf2706f49345aed5c68134527b4745f0a4764e0dd39",
+    "skill_dir_digest": "9a2d60e348734de9e3df1952de4e2aea16d5a88c0d293db2d391f4c4e94ef0a9"
   },
-  "elegance:2": {
-   "sections": [
-    "Runtime root contract"
-   ]
-  }
- },
- "sha_rebinds": [
-  {
-   "from_sha": "fc6c6bf2d9fa04bcc629c4fa42a18976465df654d52c9c487a49b883318ff921",
-   "to_sha": "ee8db548d37d3114881bba9ab2dc7931dfb5c63ca12325021f049cad0ce06bcb",
-   "scoped_review": {
-    "sections": [
-     "run-system-spec-elicit > Runtime root contract"
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 1,
+    "inconsistency": 1,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "reviewer": "codex-subagent:elicit_review",
+  "reviewed_at": "2026-12-15T06:00:17+00:00",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1",
+      "OUT2"
     ],
-    "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
-    "reviewed_at": "2026-12-12T01:36:51Z",
-    "review_ref": "scoped-reviews/ee8db548d37d3114881bba9ab2dc7931dfb5c63ca12325021f049cad0ce06bcb.json",
-    "review_sha256": "fdef4926c0f30696cc87c1c2f47f20b642699c21170d4e305cfeab30d8f7f64a"
-   },
-   "rebound_at": "2026-12-12T01:51:33Z",
-   "tool": "sync-content-review-sha"
-  }
- ]
+    "positive_feedback": [
+      "C1 PASS。SKILL の成果物作成・診断、R0 の foundation 確定、R1 の matrix 検証の順序が揃う。",
+      "C2 PASS。R1 と writer が必須カテゴリ、対象外、再開、進捗を保護し、R5 が比較5軸を明記する。",
+      "C3 PASS。正本パス、required-info の終了・接地・stderr 契約が SKILL・状態契約・質問バンクで一致する。",
+      "C4 PASS。4製品の起動口と root、R1 の CLI 実体と引数を確認した。"
+    ],
+    "negative_feedback": [
+      "[low / omission] 製品別の起動経路の一覧から共通契約への参照がない。",
+      "[low / inconsistency] bootstrap の引数例はプロジェクトパスに空白がある場合に引用符が必要。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "IN1・OUT1 の決定論テスト10件と未着手状態の移行を独立コンテキストで検証。OUT2 の手順は静的に確認し、最新版の実対話は未実走。"
 }

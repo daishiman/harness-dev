@@ -1,6 +1,6 @@
 {
   "name": "slide-report-generator",
-  "version": "0.1.48",
+  "version": "0.1.49",
   "dependencies": [
     "skill-governance-adapters"
   ],

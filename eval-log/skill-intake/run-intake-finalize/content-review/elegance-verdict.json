@@ -1,67 +1,70 @@
 {
- "target": {
-  "plugin": "skill-intake",
-  "skill": "run-intake-finalize",
-  "skill_md_sha256": "fb4152e639074e55869bc0757e01b9b6f21053bd76a8a4cb452b85d65a6c928d",
-  "reviewed_skill_md_sha256": "fb4152e639074e55869bc0757e01b9b6f21053bd76a8a4cb452b85d65a6c928d",
-  "skill_dir_digest": "083cf0635fdd5b2a08b34a8875228e866e70d6b3750656c25c7cfd6d8c6eade5"
- },
- "review_kind": "elegance",
- "verdict": "FAIL",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 1,
-  "dependency_break": 1,
-  "smell": 0
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T04:00:26Z",
- "iterations": 2,
- "human_review_required": true,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "OUT1",
-   "IN3",
-   "OUT2"
-  ],
-  "positive_feedback": [
-   "「2 回まで」の上限を SKILL.md・validation-flow.md・R1-main.md の 3 か所から消した。停止と再開は呼び出し元の Key Rule 5 と「失敗からの再開」に任せた。P9-finalize には retryOn も無いので、Phase 9 が自分で再実行を回す道も、際限なく繰り返す道も無い。",
-   "record-finalize-gates.py は書き戻しの前に schemas/output.schema.json で検査する。不適合なら render=FAIL・where=output_schema・retry_phase=P9 を記録し、終了コード 1 を返す。完了条件を終了コード 0 の 1 点にまとめたので、検査 FAIL の intake.json が PASS のまま下流へ進む道は無い。tests/test_finalize_gates.py は 8 件すべて通った。",
-   "validation-flow.md の「差し戻し先 (retry_phase の正本)」に、where ごとの retry_phase の表を置いた。Phase 番号と manifest ID の対応 (P3→P3-profile・P4→P4-interview・P5→P5-excavation・P9→P9-finalize) もそこに書いた。Gotchas 2 も、この skill の中だけで意味が通る定義になった。"
-  ],
-  "negative_feedback": [
-   "[high / dependency_break] Purpose & Output Contract の入力と、参考: 主要 script 起動例の render のコメントが、render-intake-final.py の実際の入力と合わない。書かれた手順どおりに進めると、Phase 9 の render は必ず落ちる。(a) 111 行のコメントは「per-phase JSON (無ければ context.json)」だが、script の load_context は context.json があればそれを正本として使い、無いときだけ per-phase JSON をマージする (docstring 7 行・59-72 行)。優先順位が逆になっている。(b) per-phase の経路は AUTO_MERGE_KEYS にある key しか拾わない。一方、references/intake-final-schema.json の required には AUTO_MERGE_KEYS に無い section_diagrams・notion_target・notion_db_properties がある。そのため jsonschema.validate が必ず失敗し、捕まえない例外で非 0 終了する。(c) required の handoff は next-action.json (Phase 11)、self_update と meta.value_realized_score は self-update.json (P9-finalize の exitHook。finalize の後) から来る (intake-final-source-map.yaml)。入力の「Phase 1-8 の全成果物」ではそろわない。(d) context.json を作る phase や script は、skill-intake の workflow のどこにも無い。intake-final-prompts.yaml に LLM で埋める案内があるだけで、どの phase が使うかは定められていない。artifacts も「render が自動充填する候補」とされるが、render は充填しない。このため validation-flow.md の render 行の retry_phase「入力が欠けた phase」は、戻り先を決められない。欠けているのが Phase 9 より後の成果物か、作り手の無い項目だからである。IN2 の「同一 Phase 1-8 入力で再生成」も成り立たない。fail-closed なので、安全の境界は破れていない。前からある問題で、pre.SKILL.md の 115 行にも同じコメントがある。render を手順どおりの per-phase 出力から通す test も無い (test_finalize_gates.py は fixture の intake-final.md を使う)。直し方の案: (1) 入力に context.json (intake-final-source-map.yaml に従って組んだもの) を明記し、作り手を呼び出し元かこの skill の決定論 script に定める。111 行のコメントは「context.json があれば正本、無ければ per-phase JSON をマージ」に直す。(2) または render のマージを source-map に合わせる。Phase 9 より後に決まる handoff・self_update・value_realized_score と、作り手の無い section_diagrams・notion_db_properties・artifacts は、Phase 9 の render では任意にした schema で検査する。どちらの案でも、手順どおりの per-phase 出力から render を通す test を 1 件足す。",
-   "[medium / omission] Purpose & Output Contract の出力と schemas/output.schema.json の説明が食い違っている。notion_target を Phase 9 の後へ引き継ぐ担当も無い。output.schema.json の最上位の説明は「Phase 9 出力。…呼び出し元が保持する Notion 出力先…を含む」と書き、今回 notion_target を任意項目として足した。しかし convert_md_to_json.py は intake.md から intake.json を丸ごと作り直して上書きする (173 行)。intake-final-template.md.tmpl・convert_md_to_json.py・record-finalize-gates.py のどれも notion_target を出さない。呼び出し元 run-skill-intake は、Notion の指定を「Phase 1 から notion_target として trace / intake.json に残し、Phase 10 へ同じ値を渡す」と書く (204 行)。完了チェックリスト (184 行) でも intake.json.notion_target の存在を求める。ところが Phase 1 で intake.json に入れた値は、Phase 9 の convert で消える。notion_target を許す test は convert と gates の間に値を手で差し込んでおり、手順に無い書き込みを前提にしている。下流の run-intake-next-action の decide-mode.py は、notion_target が無いと page_id の照合をせずに通す。これは前からの fail-open で、今回の変更で弱まったのではない。直し方の案: (1) record-finalize-gates.py が trace か convert 前の intake.json から notion_target を写し込む。Purpose & Output Contract の入力と出力に notion_target を書き、test を手順どおりの流れに直す。(2) または output.schema.json の説明から Notion 出力先を外す。そのうえで、Phase 9 の後に intake.json へ notion_target を書く担当を呼び出し元に決め、そのことを Purpose & Output Contract に書く。",
-   "[low / inconsistency] validation-flow.md の「差し戻し先 (retry_phase の正本)」の表と、record-finalize-gates.py が実際に出す where が合っていない。3 つの flag のどれにも出ない失敗もある。(a) validate-procedure-completeness.py が 0・1 以外で終わるか JSON を出さないと、where=\"validate-procedure-completeness\"・retry_phase=P4 を記録する (200 行)。表にこの行は無い。(b) この失敗と where=input の失敗は、render・quality_gate・cross_check のどの flag も FAIL にしない。そのため 3 つとも PASS なのに、終了コード 1 になることがある (例: purpose.json が無く、§3 は intake.md に既にある)。この状態は Goal の「全 PASS」とも「FAIL 時に failures[].retry_phase が埋まった」とも読める。終了コード 1 で呼び出し元は止まるので、安全の境界は保たれている。直し方の案: 表に validate-procedure-completeness の行 (P4) を足す。Goal と完了チェックリストの完了の定義は「終了コード 0 (failures が空)」にそろえる。または、input 系の失敗では quality_gate か render を FAIL にする。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "human_review"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "Purpose & Output Contract",
-    "参考: 主要 script 起動例"
-   ]
+  "target": {
+    "plugin": "skill-intake",
+    "skill": "run-intake-finalize",
+    "skill_md_sha256": "c6d93573bcd8861874965fc87b1ad491fdaf9211393d606d369ff5a1c778dad8",
+    "reviewed_skill_md_sha256": "c6d93573bcd8861874965fc87b1ad491fdaf9211393d606d369ff5a1c778dad8",
+    "skill_dir_digest": "083cf0635fdd5b2a08b34a8875228e866e70d6b3750656c25c7cfd6d8c6eade5"
   },
-  "elegance:2": {
-   "sections": [
-    "Purpose & Output Contract",
-    "参考: 主要 script 起動例"
-   ]
+  "review_kind": "elegance",
+  "verdict": "FAIL",
+  "findings_summary": {
+    "contradiction": 1,
+    "omission": 1,
+    "inconsistency": 1,
+    "dependency_break": 1,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "Goal",
-    "完了チェックリスト (停止条件)"
-   ]
-  }
- },
- "notes": "読んだもの: SKILL.md (sha256 fb4152e6… で target と一致)、$PACK の skill.diff・pre.SKILL.md・前回の elegance と rubric の verdict、references/validation-flow.md、prompts/R1-main.md、workflow-manifest.json、schemas/output.schema.json、scripts/record-finalize-gates.py、tests/test_finalize_gates.py。plugin 共通の scripts は render-intake-final.py・convert_md_to_json.py・quality_gate.py・cross_check.py・validate-procedure-completeness.py・_jsonschema_compat.py・Notion 公開の pipeline を読んだ。references は intake-final-schema.json・intake-final-source-map.yaml・intake-final-prompts.yaml を読んだ。ほかに run-skill-intake の SKILL.md・workflow-manifest.json・workflow-sequence.md、run-intake-next-action の decide-mode.py も読んだ。script は実行していない (--help も実行していない)。pytest -p no:cacheprovider で tests/test_finalize_gates.py を流し、8 passed。作業役の申告 4 件は、すべて source どおりだった。elegance:1 の「2 回まで」は SKILL.md の Key Rule 6・チェックリスト、validation-flow.md、R1-main.md の再実行ループから消えている。elegance:2 の Gotchas 2 は、ここで完結する定義になっている。elegance:3 では output.schema.json の検査を record-finalize-gates.py に入れ、test を 2 件足し、notion_target を任意項目にした。elegance:4 では retry_phase の対応表を validation-flow.md に置き、Additional Resources の C02/C04 に「skill-intake 更新計画の部品 ID」の注記を付けた。criteria の新しい文は、本文と script の動きに合っている。IN1 は failures が空のときだけ 0 を返す。IN3 は validation-flow.md と quality_gate --require-procedure の対応のとおり。OUT2 は parametrize 3 件で、終了コード 1 と quality_gate=FAIL を確かめている。IN2 は negative_feedback 1 のとおり、render が Phase 1-8 の入力だけでは通らないので満たしていない。OUT1 は満たしている。安全の境界は弱まっていない。検査 FAIL の intake.json が PASS として publish や run-skill-create へ進む新しい道は無い。P9 は exit 1 で止まり、呼び出し元は Key Rule 5 で停止する。Notion 公開の pipeline も quality_gate を再実行する。上限を消したことによる無限の繰り返しも無い。P9-finalize に retryOn は無く、再開はそのたびに利用者が原因を解消して attempt+1 で行う。4 製品の単独動作は問題ない。Runtime root contract は Claude Code・Codex・Antigravity・Grok の PLUGIN_ROOT の解き方を定め、script は __file__ から root を解く。BD-004 は PASS (judgments に根拠)。4 条件の結論は次のとおり。C1 矛盾: 111 行のコメントと render の優先順位が食い違う (指摘 1 の a)。C2 漏れ: notion_target の引き継ぎ担当が無い (指摘 2)。C3 整合性: retry_phase の表に validate-procedure-completeness が無く、3 つの flag と終了コードが食い違うことがある (指摘 3)。C4 依存関係: render の入力が Phase 9 より後の成果物と作り手の無い項目に依存する (指摘 1)。指摘 1 と 2 は前からある問題で、今回の変更で入ったものではない。対象の外として見たこと (この verdict の判定には入れていない): run-skill-intake の完了チェックリスト 185・186 行は quality_gate と cross_check の PASS だけを見て、render と failures を見ていない。decide-mode.py は notion_target が無いと page_id の照合を何もせず通す。30 思考法は実施していない。"
+  "reviewer": "codex-subagent:intake_review",
+  "reviewed_at": "2026-12-15T06:20:48+00:00",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1",
+      "IN3",
+      "OUT2"
+    ],
+    "positive_feedback": [
+      "Phase 1 の Notion 出力先を維持し、context の指定と食い違う場合はレンダリング前に停止する。",
+      "完成済みの合成入力を使い、Markdown の決定論的生成と不足時の拒否を確認した。"
+    ],
+    "negative_feedback": [
+      "[high / contradiction] Phase 9 の schema が Phase 11 の handoff と Phase 9 終了時の自己計測を必須にし、通常の工程順で初回の描画が成立しない。",
+      "[high / omission] 各工程が実際に書く JSON から meta などの完全な context を作る処理が無い。完成済み fixture の分割では検出できない。",
+      "[medium / inconsistency] validation-flow と実装の失敗条件が一致しない。手順検証の失敗により3項目が PASS でも終了コード1を返す。",
+      "[high / dependency_break] Phase 9 の intake.json は sections/5_axes を持つ。Phase 10 の Notion レンダラーは同じファイルに meta/executive_summary 等を要求する。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "revise"
+  },
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Purpose & Output Contract",
+        "参考: 主要 script 起動例"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "参考: 主要 script 起動例"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "完了チェックリスト (停止条件)"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "Purpose & Output Contract"
+      ]
+    }
+  },
+  "notes": "独立した読み取り専用の試行で、Phase 9 の実入力に相当する合成 JSON と Phase 10 への型の受け渡しを確認。既成 context の再現テストは通る。Notion への実公開は未実走。"
 }

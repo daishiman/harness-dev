@@ -38,7 +38,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       verify_by: lint
     - id: IN2
       loop_scope: inner
-      text: 抽象回答と個人情報の扱いが機構で担保される——5 軸で abstract-answer-patterns.md に該当する回答は abstract_answers[] に {axis,answer,reason} で印付けし needs_excavation=true を立てて最終確定せず Phase 5 に委ね、社名・個人名は interview.json 本文に直書きせず {{var_*}} へ変数化されていることが schema/script で検査できること。
+      text: 抽象回答と個人情報の扱いが機構で担保される——5 軸で abstract-answer-patterns.md に該当する回答は abstract_answers[] に {axis,answer,reason} で印付けし needs_excavation=true を立てて最終確定せず Phase 5 に委ね、ヒアリング中に把握した社名・個人名を {{var_*}} へ変数化し、既知の綴りと法人格のパターンが interview.json に残っていないことを script で検査できること。
       verify_by: script
     - id: OUT1
       loop_scope: outer
@@ -96,11 +96,11 @@ intake の Phase 4 (呼び出し元は `run-skill-intake`)。「何を入力し�
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
+「ゴールシーク実行」の停止条件に沿ってヒアリングと完了検査を行い、最小の実成果物を main context で作成する。現物 path・digest・開き方を提示してから accept-as-is/diagnose を記録する。accept-as-is は提示した成果物の引き渡しで終了する。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+提出済みの成果物に対する独立評価と、その所見に基づく改善は diagnose が記録されて `semantic_evaluator_started` へ遷移した場合に実行する。release/exhaustive には別の明示 event が必要。
 
 ## スクリプトの呼び出し
 
@@ -117,10 +117,13 @@ python3 "$S/scripts/build-questions.py" --plan "$S/references/question-plan.json
 python3 "$S/scripts/validate-answer-abstraction.py" --patterns "$S/references/abstract-answer-patterns.md" --answer "<回答>" --axis "<axis>"
 # 出力の生成と検査
 python3 "$S/scripts/build-sheet-json.py" "$H/sheet.md" --depth "<depth>" --out "$H/sheet.json"
-python3 "$S/scripts/validate-interview-json.py" "$H/interview.json"
+# 標準入力から非公開の社名・個人名リストを JSON 配列で渡す
+python3 "$S/scripts/validate-interview-json.py" "$H/interview.json" --known-names-stdin
 python3 "$S/scripts/check-five-axes-coverage.py" "$H/sheet.md"
 python3 "$PLUGIN_ROOT/scripts/validate-procedure-completeness.py" --interview "$H/interview.json"
 ```
+
+質問への回答を記録する前に社名・個人名を変数化する。会話で把握した氏名・社名と表記違いを `--known-names-stdin` の標準入力に JSON 文字列配列で渡す。該当が無い場合は `[]` を渡す。照合用の値は成果物・コマンド引数・診断ログへ書き出さない。機械検査の範囲は受け取った名前と法人格のパターン。
 
 | script | exit と扱い |
 |---|---|
@@ -173,7 +176,7 @@ python3 "$PLUGIN_ROOT/scripts/validate-procedure-completeness.py" --interview "$
 5 軸ヒアリング完了後に、`references/question-plan.json` の `procedure_axis` を参照して 6 本目の as-is procedure 軸を起動する (goal-spec C1/C2/C6/C7/C8)。
 
 1. detailed 経路 (既定): `procedure_axis.detailed_questions` を使い、ユーザーが実際に行っている手順を 1 ステップずつ順番に聞き取り、各ステップの `action`/`input`/`output`/`tool`/`frequency` を固有名詞・実例で埋める。回答ごとに `validate-answer-abstraction.py` を `--axis procedure` で走らせる。
-2. overview_fallback 経路 (決定論切替): procedure 軸の exit 3 (抽象判定または未回答) は連続回数を数えるために使う。`abstract_answers[]` と `needs_excavation` は 5 軸の判定結果を保持する。閾値 `procedure_axis.fallback_threshold.consecutive_abstract_or_unanswered` (2 回) に達したら `procedure_axis.overview_fallback_questions` へ切り替え、`difficulty_flag=true` を立てて `overview` (`step_count_estimate`/`participants`/`frequency`) を聞き取る。
+2. overview_fallback 経路 (決定論切替): `--axis procedure` の判定には、2 問目から直前の procedure 回答を `--previous-procedure-answer` で渡す (未回答なら空文字)。前回と今回の両方が exit 3 相当のときに script が `procedure_mode=overview_fallback` を返す。`abstract_answers[]` と `needs_excavation` は 5 軸の判定結果を保持する。`procedure_mode=overview_fallback` を受け取ったら `procedure_axis.overview_fallback_questions` へ切り替え、`difficulty_flag=true` を立てて `overview` (`step_count_estimate`/`participants`/`frequency`) を聞き取る。
 3. interview.json への格納: 収集した手順を `interview.json.procedure` に格納する (mode=detailed の `steps[]`、または mode=overview_fallback の `difficulty_flag`+`overview`)。`sheet.md` には「## 現状手順 (procedure)」節を追記し、同じ procedure ブロックを ```json フェンスで埋め込む (`build-sheet-json.py` が `sheet.json.procedure` へ additive に転記する)。
 4. as-is 忠実性 (平均回帰の防止): 抽象的・一般論的な回答が来ても正規化・要約せず、「具体的にはどのツール/頻度/関与者か」と追加質問で具体化を促す。ユーザーが自発的に述べた改善提案・理想手順 (to-be) は `procedure.*` や真の課題 content へ記録しない。to-be 語彙の混入は `validate-procedure-completeness.py` の contamination check (`references/to-be-vocabulary-patterns.md` 参照) が検出し、検出時は Phase 9 (`run-intake-finalize`) が Phase 4 へ差し戻す。
 5. 完全性と to-be 語彙の検査は「完了チェックリスト」に従う。

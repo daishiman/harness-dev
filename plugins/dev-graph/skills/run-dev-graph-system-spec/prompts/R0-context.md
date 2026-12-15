@@ -13,7 +13,7 @@
 
 ### 入力契約
 
-- caller context、repo-local system-spec root、plugin source。
+- caller context、repo-local system-spec root、plugin source、任意の `--resume`。
 
 ### 出力契約
 
@@ -27,7 +27,7 @@
 ### 受入条件
 
 - system_spec realpathがcaller repo内でrepository_id/common-dir一致になる。
-- lineage gate が exit 0 なら resume か新規作成かが `checked` から一意に決まる。digest 不一致だけの場合は再取込候補を診断に含める。
+- lineage gate が exit 0 なら `checked` と `--resume` の指定から再開・新規作成・preflight 結果の返却を決める。digest 不一致だけの場合は再取込候補を診断に含める。
 
 ## Layer 3: インフラ層
 

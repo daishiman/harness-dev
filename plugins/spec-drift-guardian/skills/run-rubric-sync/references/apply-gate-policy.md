@@ -55,7 +55,7 @@ def in_allowlist(path: str) -> bool:
 
 | # | 条件 | 検証 | fail 時 |
 |---|---|---|---|
-| G1 | **監査 PASS** | C04 `sync-audit-verdict.json` の `verdict=="PASS"` かつ `proposal_sha256==sync-proposal.proposal_sha256` (container digest) | 変更 0 件・「監査不一致/未 PASS」で停止 |
+| G1 | **監査 PASS** | C04 `sync-audit-verdict.json` の `verdict=="PASS"` かつ `proposal_sha256==sync-proposal.proposal_sha256` (container digest)。C10 が提案本文から §4 の digest を再計算し、監査対象のパス・軸が提案と一致し、監査指摘が空であることを確認する | 変更 0 件・「監査不一致/未 PASS」で停止 |
 | G2 | **明示承認** | container の `approval.granted==true` かつ `by`/`evidence` が非 null | 変更 0 件・「未承認」で停止 |
 | G3 | **allowlist 内** | 全 `proposals[].target_path` が §1 の glob に一致 | 変更 0 件・「対象外パス」で停止 |
 | G4 | **pre-image 一致** | 各 proposal の適用直前に実ファイル sha256 を再計算し `proposals[].pre_image_sha256` と一致 (`pre_image_sha256=null` は新規作成提案=対象ファイル不在が正) | 変更 0 件・「hash drift」で停止 |
@@ -87,7 +87,7 @@ shasum -a 256 "$TARGET" | cut -d' ' -f1
 sha256sum "$TARGET" | cut -d' ' -f1
 ```
 
-- **pre_image_sha256** = propose 時点の対象ファイル内容 hash。apply 直前に再計算して照合 (G4)。
+- **pre_image_sha256** = propose 時点の対象ファイル内容 hash。apply 直前に再計算して照合 (G4)。対象パスに親ディレクトリ参照またはシンボリックリンクがある場合は G3 で停止する。
 - **post_image_sha256** = Edit 適用**後**の対象ファイル内容 hash。status=applied_verified では非 null 必須。
 - 対象ファイルが存在しない場合の hash は `null` とし、新規作成提案かどうかを before=null で表す。存在しないのに before≠null なら fail-closed。
 

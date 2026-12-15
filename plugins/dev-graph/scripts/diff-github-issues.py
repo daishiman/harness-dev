@@ -32,10 +32,11 @@ Any other C02 update moves the node's updated_at and would tip this comparison, 
 plan again, and pass that plan to diff-github-project-fields.py --issue-plan, which holds its imports into every node
 still carrying a row here.
 
-gh-bridge has no reopen and a closed node is not reopened from GitHub unasked, so a reopen either way stays a
-conflict. exact-13 package members belong to system-dev-planner (C02 update refuses them), so their local side
-always wins. A missing or unreadable timestamp is a conflict, never a guess. The remote is read with gh-bridge
-issue-fetch (read-only) unless ``--remote`` supplies {issues: {"OWNER/REPO#N": {title, state, updated_at}}}.
+An explicit remote reopen can reactivate a closed task. A completed or tombstoned node still requires lifecycle
+reconciliation. A remote close as COMPLETED is held when the node requires a merged PR. Local reopen remains a
+conflict because gh-bridge has no reopen write operation. Exact-13 members use the package owner's writer.
+A missing or unreadable timestamp is a conflict. The remote is read with gh-bridge issue-fetch (read-only) unless
+``--remote`` supplies {issues: {"OWNER/REPO#N": {title, state, state_reason?, updated_at}}}.
 
 An Issue that cannot be read is classified by the error kept for it (``errors`` of the remote snapshot):
 
@@ -67,6 +68,7 @@ from _common import ContractError, atomic_json, contained, dump, is_package_memb
 
 BRIDGE = Path(__file__).resolve().parent / "gh-bridge.py"
 CLOSED = {"done", "closed", "tombstoned"}
+PR_COMPLETION_POLICIES = {"linked_pr_merged_all", "linked_pr_merged_any"}
 BOUND_KEYS = ("local", "remote", "local_updated_at", "remote_updated_at")
 DELETED_NUMBER = re.compile(r"Could not resolve to an issue or pull request with the number of (\d+)")
 DELETED_GONE = re.compile(r"\bHTTP 410\b")
@@ -168,10 +170,13 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
         link = node["issue_linkage"]
         base = link.get("field_snapshot") or {}
         equal = {}
+        state_reason = issue.get("state_reason")
         for field, local, remote_value in (("title", node.get("title"), issue.get("title")),
                                            ("state", local_state, str(issue.get("state") or "").lower())):
             row = {"graph_node_id": node_id, "repo": repo, "issue_number": number, "field": field, "local": local,
                    "remote": remote_value, "local_updated_at": node.get("updated_at"), "remote_updated_at": issue.get("updated_at")}
+            if field == "state" and isinstance(state_reason, str) and state_reason:
+                row["remote_reason"] = state_reason.upper()
             if (field == "state" and remote_value not in {"open", "closed"}) or (
                 field == "title" and (not isinstance(remote_value, str) or not remote_value.strip())
             ):
@@ -196,6 +201,8 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
                 if field in base:
                     row["base"] = base[field]
                 keys = (*BOUND_KEYS, "base") if field in base else BOUND_KEYS
+                if "remote_reason" in row:
+                    keys = (*keys, "remote_reason")
                 decision = decisions.get((node_id, field))
                 if decision is None or any(key not in decision or decision[key] != row[key] for key in keys):
                     if decision is not None:
@@ -213,10 +220,23 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
                     conflicts.append({**row, "kind": "unsupported-export", "cause": kind})  # gh-bridge cannot reopen
                     continue
                 exports.append({**row, "kind": kind, "bridge_args": args})
-            elif field == "title" or remote_value == "closed":
-                imports.append({**row, "kind": kind, "node_patch": {"title": remote_value} if field == "title" else {"status": "closed"}})
+            elif field == "title":
+                imports.append({**row, "kind": kind, "node_patch": {"title": remote_value}})
+            elif remote_value == "closed":
+                policy = (node.get("completion_evidence") or {}).get("policy")
+                trigger = (github.get("completion_policy") or {}).get("trigger")
+                expects_pr = policy in PR_COMPLETION_POLICIES or (
+                    node.get("artifact_kind") == "task" and trigger == "linked_pr_merged"
+                )
+                if row.get("remote_reason") == "COMPLETED" and expects_pr:
+                    conflicts.append({**row, "kind": "remote-close-awaiting-pr", "cause": kind})
+                else:
+                    imports.append({**row, "kind": kind, "node_patch": {"status": "closed"}})
+            elif (row.get("remote_reason") == "REOPENED" and node.get("artifact_kind") == "task"
+                  and node.get("status") == "closed"):
+                imports.append({**row, "kind": kind, "node_patch": {"status": "active"}})
             else:
-                conflicts.append({**row, "kind": "remote-reopen", "cause": kind})  # a closed node is reopened by a human
+                conflicts.append({**row, "kind": "remote-reopen", "cause": kind})
         if equal:
             snapshots.append({"graph_node_id": node_id, "issue_linkage": {**link, "field_snapshot": equal}})
     revision = graph.get("graph_revision")
@@ -238,12 +258,14 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
             "counts": {"exports": len(exports), "imports": len(imports), "confirmations": len(confirmations),
                        "conflicts": len(conflicts), "missing_issues": len(missing), "deleted_issues": len(deleted),
                        "tombstones": sum(entry["kind"] == "remote-deleted" for entry in imports)},
-            "changes": changes, "unresolved_count": unresolved, "converged": changes == 0 and unresolved == 0,
+            "changes": changes, "unresolved_count": unresolved,
+            "converged": changes == 0 and unresolved == 0 and link_input is None,
             "next": ("apply exports and imports, then plan again" if exports or imports
                      else "retry missing Issues, then plan again" if any(row["action"] == "retry" for row in missing)
                      else "check access to the missing Issues (R6), then plan again" if missing
                      else "resolve the reported conflicts (R6), then plan again" if conflicts
-                     else "confirm each flagged row (R6), then plan again with --decisions" if confirmations else "converged")}
+                     else "confirm each flagged row (R6), then plan again with --decisions" if confirmations
+                     else "apply link_input, then plan again" if link_input else "converged")}
 
 
 def main(argv: list[str] | None = None) -> int:

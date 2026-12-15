@@ -249,6 +249,46 @@ class RegisterPackageTest(unittest.TestCase):
         self.assertIn("digest mismatch", result.stdout)
         self.assertFalse(self.receipt.exists())
 
+    def test_canonical_registration_checks_published_bytes_before_writing(self) -> None:
+        extra = ["workstream-inventory.json", "task-graph.json", "system-build-handoff.json"]
+        for path in extra:
+            self.write(self.root / path, {})
+        contents = {path: (self.root / path).read_bytes() for path in [self.package.name, *extra, *SPEC_PATHS]}
+        payload = b"".join(path.encode() + b"\0" + contents[path] + b"\0" for path in sorted(contents))
+        digest = hashlib.sha256(payload).hexdigest()
+        files = {name: hashlib.sha256(content).hexdigest() for name, content in contents.items()}
+        manifest = self.root / "staging-manifest.json"
+        self.write(manifest, {"files": files})
+        promotion = json.loads(self.promotion.read_text())
+        registration = json.loads(self.registration.read_text())
+        self.write(self.promotion, {**promotion, "generation_id": "example", "published_digest": "sha256:" + digest})
+        registration["source_digest"] = "sha256:" + digest
+        for node in registration["nodes"]:
+            node["source_lineage"]["source_digest"] = digest
+        self.write(self.registration, registration)
+
+        before = self.output.read_bytes()
+        spec = SPEC_PATHS[0]
+        changed = contents[spec] + b"changed after promotion\n"
+        (self.root / spec).write_bytes(changed)
+        result = self.invoke()
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("input digest mismatch", result.stdout)
+        self.assertEqual(self.output.read_bytes(), before)
+        self.assertFalse(self.receipt.exists())
+
+        self.write(manifest, {"files": {**files, spec: hashlib.sha256(changed).hexdigest()}})
+        result = self.invoke()
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("generation digest does not match", result.stdout)
+        self.assertEqual(self.output.read_bytes(), before)
+
+        (self.root / spec).write_bytes(contents[spec])
+        self.write(manifest, {"files": files})
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)["applied_count"], 13)
+
     def test_rejects_non_forward_dependency(self) -> None:
         registration = json.loads(self.registration.read_text())
         registration["nodes"][0]["depends_on"] = ["task-P02"]

@@ -3,32 +3,32 @@
   "marketplace": "harness-local",
   "plugins": {
     "contract-generator": {
-      "version": "0.1.35",
-      "fingerprint": "742af99fccde5accf6f4a2893299574e59aa4cda389cc6af260ff4ccec011039"
+      "version": "0.1.36",
+      "fingerprint": "f6f792da71321717efc5beae9165b47d7f0b9325d96c1c60560c471e31776ea5"
     },
     "dev-graph": {
-      "version": "0.1.49",
-      "fingerprint": "cea72d02e2df0a6d1f4cf7deb3005a859f9482b240ebc219b6dfa2edfc06df14"
+      "version": "0.1.50",
+      "fingerprint": "c8b30af1a3ac7eba9a3257b503ac62a244f530dea01cb8f85f7e01823c1d06e0"
     },
     "extract-system-blueprint": {
-      "version": "0.2.34",
-      "fingerprint": "c66ff5f7cafbac4ad8da0fd0cde9b21d6e5100c9308c1a28024ae5579c4a59be"
+      "version": "0.2.35",
+      "fingerprint": "a9de0baf27fc6fce0600060707c54c62e2ac765b7c551598a9194676127a8fe9"
     },
     "flyer-studio": {
       "version": "1.3.16",
       "fingerprint": "8603340e682f198479bc800b56b1e0bd540d159f4fc4f570401727e3025ad7f8"
     },
     "guide-doc-generator": {
-      "version": "0.1.41",
-      "fingerprint": "2508c9c65ccbdb2c82d0a49e9d81862901114ddbbb8e3d125500ddaac5621af4"
+      "version": "0.1.42",
+      "fingerprint": "d6d831ed222aedf444a3c6761f0c3faa2d036727fee39a65a915c83f3401c3ae"
     },
     "harness-creator": {
       "version": "1.4.107",
       "fingerprint": "2bad5063dbb64e60c0e99877ca651c1fbe4de1417d5e2355333b4e4d2a65326d"
     },
     "plugin-dev-planner": {
-      "version": "0.1.46",
-      "fingerprint": "6436e5c715ad3581e5be6f91f89c5b0e91b6f49c968df6d041db02ba00f2b9c1"
+      "version": "0.1.47",
+      "fingerprint": "74fde31d287aac70d2b88bbbb818d6904309b50664ce12053670a6db727ab7bf"
     },
     "prompt-creator": {
       "version": "2.1.30",
@@ -63,16 +63,16 @@
       "fingerprint": "52763e2510605554a34d9cffa373c3e183a4f29c01c1ea5691aa83020663c365"
     },
     "skill-intake": {
-      "version": "0.1.39",
-      "fingerprint": "fbb9cbe1687cc14c55b56dd4497778035e507db6a334a6f8ed5822f2ad9f39ae"
+      "version": "0.1.40",
+      "fingerprint": "751b80dcb674c7068f10b65feb4bcddaba684a0df249d14114335fb9820a9795"
     },
     "slide-report-generator": {
-      "version": "0.1.48",
-      "fingerprint": "c02a32b7b421ee3480ed1754040994e9df2662f9a7229c132351e8344bb68b81"
+      "version": "0.1.49",
+      "fingerprint": "4a0f81bdc4ee31a7c1c850863d8291c7e29f9e8747a887fe54be31352e7219d7"
     },
     "spec-drift-guardian": {
-      "version": "0.1.30",
-      "fingerprint": "6ee9c05617ca3c6b1ae4232dd0d358ceeb83da098fcb493a38a6af084d889fce"
+      "version": "0.1.31",
+      "fingerprint": "9d0751ef727621f3cd88c57b553a789e625bf2e061877ebd76838de6730be1fb"
     },
     "system-briefing-book": {
       "version": "0.2.26",
@@ -83,12 +83,12 @@
       "fingerprint": "5ac4bc0b9a918d95c4730995378335af2f6b595a705f50f756612b308c6bb7d1"
     },
     "system-spec-harness": {
-      "version": "0.1.44",
-      "fingerprint": "7d74af84111ade7edb439cb7832377ed468a18608f2ca4e4a8a50307bcef8038"
+      "version": "0.1.45",
+      "fingerprint": "f48ecc551f68cb6a2f65adf613235058fd366575cf07d43bbf01bb5d6497a10a"
     },
     "ubm-goal-setting": {
-      "version": "0.9.16",
-      "fingerprint": "bbfa52c249bc5508c21305a4875cbb422afade7fbfda013b0e52181030b79ffe"
+      "version": "0.9.17",
+      "fingerprint": "69195e5a9d1990d390b9e60db839c6047e5c393eb520a6855b6c6f27b6b2149a"
     },
     "x-longpost-creator": {
       "version": "1.4.9",

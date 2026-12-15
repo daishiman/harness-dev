@@ -7,7 +7,9 @@
       "python3 plugins/extract-system-blueprint/hooks/pre-fetch-authz-guard.py --self-test",
       "python3 plugins/skill-governance-lint/scripts/lint-plugin-composition.py plugins/extract-system-blueprint/plugin-composition.yaml",
       "python3 plugins/extract-system-blueprint/scripts/mermaid-validate.py --docs-dir <blueprint-run-dir>",
-      "python3 plugins/extract-system-blueprint/scripts/doc-emit.py --extraction <extraction.json> --out-dir <run-dir> --request-ledger <ledger.json> --check-screens",
+      "python3 plugins/extract-system-blueprint/scripts/doc-emit.py --extraction <extraction.json> --out-dir <run-dir> --request-ledger <ledger.json>",
+      "python3 plugins/extract-system-blueprint/scripts/doc-emit.py --check-screens --extraction <run-dir>/blueprint.json --out-dir <run-dir>",
+      "python3 plugins/extract-system-blueprint/scripts/doc-emit.py --verify-draft <run-dir>",
       "python3 plugins/extract-system-blueprint/scripts/doc-emit.py --check-apply <apply-recommendations.json> --blueprint <blueprint.json>"
     ],
     "mechanical_note": "fetch-snapshot.py --self-test と pre-fetch-authz-guard.py --self-test は fixture/オフラインで単独 PASS する決定論 self-test。lint-plugin-composition.py は本 plugin-composition.yaml surface の構造ゲート (capabilities 重複/実在 + hooks↔.claude-plugin/plugin.json 配線 1:1) で、manifest surface (.claude-plugin/plugin.json) の build 後に PASS が確定する。mermaid-validate.py / doc-emit.py --check-screens / --check-apply は実 draft(<...>=run-dir/extraction/apply-recommendations)を必須入力とし単独 self-test を持たないため、C01 R3(自己検証)と C02(独立評価)/C14(--check-apply)が実行時に走らせる共有 entrypoint として配線する。",

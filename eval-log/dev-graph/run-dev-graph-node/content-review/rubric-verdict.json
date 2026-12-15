@@ -2,9 +2,9 @@
   "target": {
     "plugin": "dev-graph",
     "skill": "run-dev-graph-node",
-    "skill_md_sha256": "290a33e069b9e286823d9d1524dfc8b0be693629b73ed150a650e32a5070d648",
-    "reviewed_skill_md_sha256": "290a33e069b9e286823d9d1524dfc8b0be693629b73ed150a650e32a5070d648",
-    "skill_dir_digest": "c0eb077c72d978523faac4cfd6085deca28a324ff1e267aee20a9912129c9e85"
+    "skill_md_sha256": "05321263a68f20041f1a4fd6d6d1336a8efb8d2f73825fbc41f05e8bc169e233",
+    "reviewed_skill_md_sha256": "05321263a68f20041f1a4fd6d6d1336a8efb8d2f73825fbc41f05e8bc169e233",
+    "skill_dir_digest": "574e04a9a5f0784d39d0a340e97cc1039e19e39b6183c730e0a8f9691a093dc0"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -15,8 +15,8 @@
     "dependency_break": 0,
     "smell": 2
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-12T02:16:15Z",
+  "reviewer": "codex-subagent:sync_evidence",
+  "reviewed_at": "2026-12-15T04:39:50Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -28,9 +28,7 @@
       "OUT3"
     ],
     "positive_feedback": [
-      "worker の起動の行 (L176) は、この skill が Runtime root contract を持たないことを踏まえて書き直してある。plugin root を「この SKILL.md から ../..」と定めたので、本文と prompts が使う ../../scripts/・../../agents/ (skill root 起点) の相対 path と、同じ起点の約束になる。4 製品の起動口と子の完了待ちもそろい、前回の不採用の理由 (指す先の無い Task の括弧と、余計な空白) も消えている。",
-      "独立 verifier の digest の束縛が 3 か所で同じ計算に揃っている。3 か所とは、SKILL.md L175 の canonical digest の式、agents/dev-graph-integrity-auditor.md の Layer 2 の出力契約、writer の _canonical_digest (build-graph-node.py・register-package.py) である。snippet の L210 が verifier の graph_digest と今の graph を照合するので、古い graph を監査した verdict では完了できない。",
-      "checklist の not_applicable を id ごとに限定列挙している (L150-155)。snippet は、writer receipt と食い違う not_applicable と、containment・schema の not_applicable を機械で止める (L223-230)。機械で止める範囲と、evidence を読んで判断する範囲 (L184) の境目も本文に書いてある。"
+      "description の分類付きの登録・更新は R1〜R3 の分類、テンプレート合成、writer に対応。外部計画の受入は package 登録と C14 の macro 受け入れ手順に対応。"
     ],
     "negative_feedback": [
       "[low] FM-005: description first phrase 'dev-graph' is not a verb (frontmatter.description)",
@@ -41,5 +39,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "render-findings-score が機械採点 (score 94/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。"
+  "notes": "render-findings-score が機械採点 (score 94/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。 R2/R3 と C19 lineage gate を再照合。IN1・OUT2・OUT3 の静的根拠を確認。OUT1 の5種類の作成と更新は既存テスト設計を確認した。現行版の native live trial は未検査。"
 }

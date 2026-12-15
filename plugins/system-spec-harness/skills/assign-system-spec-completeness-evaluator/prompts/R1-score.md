@@ -48,7 +48,7 @@
 | spec_dir | no | 評価する仕様書ディレクトリ (引数。レポートの `spec_dir` にそのまま書く) |
 | output | no | レポート出力先 (省略時 `eval-log/` 配下) |
 
-- `spec_dir` の省略時は `system-spec` (repo root 相対) とする。
+- `spec_dir` の省略時は `system-spec` とする。その絶対パスを `SPEC_INPUT_DIR`、親を `SPEC_REPO_ROOT` とし、`$SPEC_REPO_ROOT/system-spec` と評価入力が同じことを照合する。決定論ゲートには `SPEC_INPUT_DIR` 配下の `spec-state.json` と `fetched-references.json` の絶対パスを渡す。
 
 - 相対の `spec_dir` と `output` は、この skill を起動した cwd から解決する。評価の入力の読み込み、4.3 の書き出し、2.4 の `--report <output> --spec-dir <spec_dir>` の検証は、どれも同じ cwd を基準にする。
 
@@ -102,7 +102,7 @@
 - [ ] 評価結果が `scoring-rubric.json` と `aspect-criteria.md` の全観点を被覆している
 - [ ] C07/C08/C06 の独立監査結果が根拠付きで存在し、C06 は matrix_coverage の sub-input に限定されている
 - [ ] C06 の sub-input 判定が `aggregate-completeness.py --hearing ... --state ...` の再導出値と一致し、注記と閉じた検出が findings[] に残っている (gaps には入れていない)
-- [ ] matrix_coverage verdict が `validate-coverage-matrix.py --require-complete` の exit code と一致する
+- [ ] matrix_coverage は `validate-coverage-matrix.py --require-complete` の exit が非0なら FAIL、exit 0 でも C07/C06 の監査結果を合わせて判定する
 - [ ] design_knowledge_reflection verdict が、ポインタ存在ではなく確定セルへの具体適用を根拠にしている
 - [ ] doc_freshness verdict が形式検査と公式サイト上の内容鮮度判定の両方を反映している
 - [ ] scoring-rubricの全aspectsが verdict(PASS/FAIL/INDETERMINATE) + auditor + component + summary で埋まっている
@@ -140,4 +140,4 @@
 
 ## 出力指示
 
-最初に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}" --print-artifact-snapshot` を実行し (`--repo-root` は `spec_dir` の親 dir)、その JSON が表す入力だけを評価する。`references/scoring-rubric.json` と `aspect-criteria.md` に従い、R2-delegateの独立監査に加えてfoundation/decision/deep-knowledge/prompt-qualityを自前評価し、JSONを `artifact_snapshot` に改変なく含むschema準拠レポートを出力する。総合判定は`aggregate_verdict`の再導出値と一致させる。機械gateのexit codeを一次根拠とし、仕様書は書き換えない。入力が変わった場合は旧評価を継続せず再実行する。
+最初に `spec_dir` の絶対パスから親ディレクトリを求め、各 Bash 呼出しで `SPEC_REPO_ROOT` に同じ値を代入する。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "$SPEC_REPO_ROOT" --print-artifact-snapshot` を実行し (`--repo-root` は `spec_dir` の親 dir)、その JSON が表す入力だけを評価する。`references/scoring-rubric.json` と `aspect-criteria.md` に従い、R2-delegateの独立監査に加えてfoundation/decision/deep-knowledge/prompt-qualityを自前評価し、JSONを `artifact_snapshot` に改変なく含むschema準拠レポートを出力する。総合判定は`aggregate_verdict`の再導出値と一致させる。機械gateのexit codeを一次根拠とし、仕様書は書き換えない。レポートを書き出す直前に同じ root で snapshot を再取得し、最初の JSON と一致する場合だけ発行する。入力が変わった場合は Step 0 から再実行する。

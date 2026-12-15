@@ -284,8 +284,8 @@ def init_state(
     (object でない・platforms/categories が id/label を持つ object の配列でない) ときも
     traceback ではなく TransitionError にする。
 
-    existing_state は matrix 未着手の bootstrap state に限る。確定セルを含む state を
-    init し直すと matrix が未収集へ戻り、R4-reopen を経ずに確定を巻き戻せてしまう。
+    existing_state は matrix 未初期化の bootstrap state に限る。
+    全セルが初期状態のままの明示的な 1.1 への版移行にも対応する。
     schema_version は既存 state の版を引き継ぎ、``schema_version="1.1"`` を明示したときだけ
     1.0 から 1.1 へ移す (1.1 から 1.0 へは戻さない)。
     """
@@ -319,17 +319,19 @@ def init_state(
         if not isinstance(existing_state, dict):
             raise TransitionError("既存 state は object 必須")
         prior = existing_state
-        if any(
-            isinstance(cell, dict) and cell.get("state") == "確定"
-            for row in (prior.get("matrix") or {}).values()
-            if isinstance(row, dict)
-            for cell in row.values()
-        ):
-            raise TransitionError(
-                "init --state は matrix 未着手の bootstrap state 専用。"
-                "確定セルを含む state の再初期化は R4-reopen を迂回するため拒否"
-            )
         prior_version = _existing_schema_version(prior)
+        prior_matrix = prior.get("matrix")
+        pristine_upgrade = (
+            prior_version == LEGACY_STATE_SCHEMA_VERSION
+            and schema_version == CURRENT_STATE_SCHEMA_VERSION
+            and prior_matrix == matrix
+            and (prior.get("hearing_progress") or {}).get("loop_count", 0) == 0
+        )
+        if prior_matrix != {} and not pristine_upgrade:
+            raise TransitionError(
+                "init --state は matrix 未初期化の bootstrap state 専用。"
+                "作成済みの matrix は既存 state から再開する"
+            )
     target_version = prior_version if schema_version is None else _require_schema_version(schema_version)
     if prior_version == CURRENT_STATE_SCHEMA_VERSION and target_version != CURRENT_STATE_SCHEMA_VERSION:
         raise TransitionError(

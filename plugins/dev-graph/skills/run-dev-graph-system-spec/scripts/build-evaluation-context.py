@@ -2,7 +2,7 @@
 # /// script
 # name: build-evaluation-context
 # purpose: 開始時の C24 receipt を検証し、cwd に依存しない evaluator args を出力する。
-# inputs: ["argv: --context-receipt PATH (--preflight | --output eval-log/REPORT.json)"]
+# inputs: ["argv: --context-receipt PATH (--preflight | --new-report | --output eval-log/REPORT.json)"]
 # outputs: ["stdout: JSON {skill_args, spec_dir, output, evidence_ref, context_sha256}"]
 # requires-python = ">=3.10"
 # dependencies: []
@@ -19,6 +19,7 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 sys.dont_write_bytecode = True
 
@@ -76,8 +77,8 @@ def prepare(receipt_path: Path, report_ref: str | None) -> dict:
             raise ValueError("report path must not traverse symlinks")
     output = output.resolve()
     output.relative_to(root / "eval-log")
-    if output.exists() and not output.is_file():
-        raise ValueError("report path is not a regular file")
+    if output.exists():
+        raise ValueError("report path already exists; choose a new report path")
     return {**context, "skill_args": shlex.join(["--spec-dir", str(spec), "--output", str(output)]),
             "output": str(output), "evidence_ref": relative.as_posix()}
 
@@ -87,10 +88,13 @@ def main() -> int:
     parser.add_argument("--context-receipt", type=Path, required=True)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--output")
+    action.add_argument("--new-report", action="store_true")
     action.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
+    report_ref = (f"eval-log/system-spec-completeness-{uuid4().hex}.json"
+                  if args.new_report else args.output)
     try:
-        result = prepare(args.context_receipt, args.output)
+        result = prepare(args.context_receipt, report_ref)
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
         print(f"evaluation_context_invalid: {exc}", file=sys.stderr)
         return 1

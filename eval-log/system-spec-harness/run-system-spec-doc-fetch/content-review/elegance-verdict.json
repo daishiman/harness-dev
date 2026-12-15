@@ -1,71 +1,41 @@
 {
- "target": {
-  "plugin": "system-spec-harness",
-  "skill": "run-system-spec-doc-fetch",
-  "skill_md_sha256": "cea84284b3441a399113f7502ec64da222c4f235c157c6ae5336c868564674a8",
-  "reviewed_skill_md_sha256": "cea84284b3441a399113f7502ec64da222c4f235c157c6ae5336c868564674a8",
-  "skill_dir_digest": "536613cc9cc31397838cacd9bcaf999ea2e16e69638878c3e9952b9249c33a1e"
- },
- "review_kind": "elegance",
- "verdict": "FAIL",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 2,
-  "dependency_break": 0,
-  "smell": 1
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T01:47:08Z",
- "iterations": 2,
- "human_review_required": true,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "1 回目の 13 件が、テストつきで直っている。assembler の version_derived_from の往復、負例が理由 1 つだけで落ちること、空白なしの版表記が、どれも tests (52 passed) で固定された。",
-   "IN1 が検査する規則 (必須・全件・孤児・host・版の接地) の正本を R3 Layer 2 の 1 か所にまとめ、SKILL.md からはそこを指すだけにした。規則の写しが散らばらない。",
-   "Key Rule 6 で、R4 は C08 が読む責務 prompt で、この skill の context では実行しないと明記した。frontmatter の responsibilities と実行の境界の食い違いが解けた。"
-  ],
-  "negative_feedback": [
-   "[medium / inconsistency] 「検証コマンド」と「局面カタログ」の R3 の手順は、`--out fetched-references.json`・`--references fetched-references.json`・`--targets targets.json` を cwd 相対で書いている。受け手の正本は `${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json` で (spec-state-contract.md:7、commands/spec-compile.md:53、run-system-spec-compile SKILL.md:150、assign-system-spec-completeness-evaluator の resume-receipt schema)、spec-state-contract.md:7 は置き場の前提を component ごとに持つことを禁じている。cwd を project root にして検証コマンドをそのまま走らせる再現では、assemble と IN1 は exit 0 になるが、compile の入口ゲートは references が無いので exit 2 になった。cwd を system-spec/ にすると、こんどは `CLAUDE_PROJECT_DIR` が空のときに `--repo-root` がずれ、証跡 (`system-spec/retrieval-evidence/...`) が解決できない。どちらの cwd でもそのままでは渡せない。さらに targets.json は「取得対象一覧」とされていて、局面カタログは discovered の knowledge candidate をこの一覧に加えると書く。ところが compile は spec-state.targets[] で突合し、R3:57 は candidate の素材を fetched-references.json に入れないと書く。このため、candidate を targets.json に入れると doc-fetch の IN1 で参照欠落になり、R1 がセルから見つけた targets[] の外の対象は compile で孤児になる。直し方の案: `--out` と `--references` を `\"${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json\"` にする。`--targets` には compile と同じ `\"${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json\"` を渡す (assembler と validator はどちらも `targets` キーを読むのでそのまま使える)。または、targets.json は spec-state.targets[] の写しだと 1 行で書く。あわせて、R1 が targets[] に無い技術を見つけたら C01 の set-targets へ返すこと、candidate は targets に入れず source_refs の経路だけで扱うことを書く。compile が fail-closed で止まり、誤った結果は後ろへ流れないので、high ではなく medium とした。",
-   "[low / omission] 4 製品のどれか 1 つだけの環境で取得の道具が詰まる。Key Rule 7 と「禁則の要約」は、取得を「WebSearch と WebFetch だけ」に限っている。これは Claude Code の道具名である。Antigravity には WebFetch が無く (harness-creator の antigravity-packaging.md:17,39)、Grok は web_search / web_fetch に読み替える。字面どおりに読むと、Claude Code 以外では取得を始められない。直し方の案: 「各製品の web 検索と URL 取得の道具に読み替える (MCP は使わない)」の 1 句を Key Rule 7 に足し、「禁則の要約」もその表現に合わせる。",
-   "[low / smell] Runtime root contract の worker 起動の行 (:87) は、4 製品の読み替えの本文を写している。正本の runtime-portability.md の「product別 plugin root 契約」は「各 Skill はこの読み替えを 1 行で指し、本文を写さない」と書いている。plugin の CHANGELOG [Unreleased] の「4 製品の読み替え」も「ここでは 1 行で指す」と書いているが、この行は正本の path を指していない。今は内容が正本と合っているが、正本が変わると食い違う。直し方の案: 正本 (harness-creator の skills/ref-cross-platform-runtime/references/runtime-portability.md「worker の起動」) を指す 1 行にする。plugin だけを入れた環境では正本が読めないという理由で写しを残すなら、写しの出所 (正本の path) を添え、CHANGELOG の「1 行で指す」をその方針に合わせる。",
-   "[low / inconsistency] main が C02 の IN1 と responsibilities を直した後も、component-inventory.json の C02 の checklist・output_contract・boundary には request_id・resume_token・freshness_policy・status・pending_evidence が残っている。これらは SKILL.md・prompts・schema のどこにも無い。frontmatter の `source:` は inventory を指すが、:52 のコメントは feedback_contract だけをこの frontmatter に寄せている。そのため、出力契約と完了条件の正本がどちらなのかが読み手には決まらない。直し方の案: inventory の C02 の残り欄を今の SKILL.md (Purpose & Output Contract・完了チェックリスト) に合わせる。または、:52 のコメントで正本の範囲を出力契約と完了条件まで広げる。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "human_review"
- },
- "notes": "読んだもの: BRIEF-fix-review.md、SKILL.md 全文 (189 行)、prompts/R1-identify.md・R2-fetch.md・R3-record.md・R4-audit-doc-freshness.md、scripts/build-fetched-references.py、plugin の scripts/validate-source-citation.py、schemas/fetched-references.schema.json、tests と fixtures、references/official-source-catalog.md・resource-map.yaml、agents/system-spec-doc-freshness-auditor.md、plugin-plans/system-spec-harness/component-inventory.json の C02、run-system-spec-elicit/references/spec-state-contract.md、run-system-spec-compile/SKILL.md、commands/spec-compile.md、harness-creator の runtime-portability.md と antigravity-packaging.md、Grok の skills 文書、$PACK の skill.diff・refs.diff・plugin.diff・prev-elegance・prev-rubric・target.json。 実在確認: SKILL.md が指す prompts 4 本・scripts・schema・validator・official-source-catalog.md・resource-map.yaml・doctrine-anchor-registry.json・C08 agent はすべて実在する。tests は 52 passed。harness 較正の lint は error 0・warn 0・keep 1 (HC-08: ゴールシークループに資源の条件が無い)。rubric は 97/80 で PASS し、FM-003 と PD-002 は消えた。$PACK/E-df2-loc で検証コマンドをそのまま実行し、assemble と IN1 は exit 0、compile の入口ゲート (`$SPEC_DIR/fetched-references.json`) は exit 2 になることを確かめた (指摘 1)。 1 回目の指摘の判定: #1 version_derived_from が OUTPUT_FIELD_ORDER に無い→直った (往復テストあり)。#2 F7 と孤児の規則→直った (R2:26、R3:35-36、SKILL.md:116・:146)。#3 inventory の C02 との逆転→直った (main が IN1 と R4 を合わせた。checklist などの残りのずれは新しい指摘 4 として別に挙げた)。#4 project root の書き方と引用符→直った (:86、R3:49、R4:29・:44)。#5 worker 起動に Antigravity と Grok が無い→直った (:87。ただし本文を写した点を指摘 3 とした)。#6 description の trigger→直った (2 つに絞られ、FM-003 は消えた。新しく FM-005 low が rubric に出た)。#7 PD-002→直った (「禁則の要約」が入り、rubric から PD-002 が消えた)。#8 major の例外とマーカーの数→直った (R3:40・:42、Gotcha 6 は R3 を指す)。#9 records.json と targets.json の書き手→直った (R3:50)。ただし置き場と targets の正本は指摘 1 で挙げた。#10 AUDIT_DISPATCH の echo→直った (R4:84)。#11 負例 fixture→直った (負例は理由 1 つで落ちるテストつき)。#12 SEMVER の後読みと「最新安定版」→直った。#13 Key Rule 6 と R4→直った。持ち越しは無い。 4 条件の結論: C1 矛盾なし→PASS。C2 漏れなし→low 1 件 (製品ごとの取得道具)。C3 整合性→FAIL (medium: 出力と targets の置き場が plugin の正本とずれる。low: inventory の残り)。C4 依存関係整合→指摘 1 が compile への受け渡しを壊すので FAIL 側に数える。BD-004 は PASS (trigger 2 つが経路 (a)(b) と 1:1)。 30 思考法は実施していない。",
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "検証コマンド",
-    "局面カタログ (順序は都度判断)",
-    "Purpose & Output Contract"
-   ]
+  "target": {
+    "plugin": "system-spec-harness",
+    "skill": "run-system-spec-doc-fetch",
+    "skill_md_sha256": "2e4845fb6dabe74ddc55e5924aeca67b115db9b15d85a0b41634b2659e4a0710",
+    "reviewed_skill_md_sha256": "2e4845fb6dabe74ddc55e5924aeca67b115db9b15d85a0b41634b2659e4a0710",
+    "skill_dir_digest": "52884c5554d4eeb6b8dcae82439280de258f2d88a2b727ace98c9de1ef2f5caa"
   },
-  "elegance:2": {
-   "sections": [
-    "Key Rules",
-    "Purpose & Output Contract"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "Runtime root contract"
-   ]
+  "reviewer": "codex-subagent:ubm_delta_review",
+  "reviewed_at": "2026-12-15T04:33:50+00:00",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "C1: spec-state.targets[] が組立・検査・compile の正本。候補知識の source_refs は別入力。",
+      "C2: Web 取得が利用可能な場合の読取経路と利用不能時の保留がある。",
+      "C3: inventory の旧トークン指定を除去し、出力と停止を SKILL の契約に揃えた。",
+      "C4: 評価器から渡る固定絶対パスを優先し、doc-fetch から直接起動する場合の標準入力を維持。"
+    ],
+    "negative_feedback": [],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
   },
-  "elegance:4": {
-   "sections": [
-    "Purpose & Output Contract",
-    "完了チェックリスト (停止条件)"
-   ]
-  }
- }
+  "notes": "初回の4指摘に対する現行版の独立静的再評価。IN1 と OUT1 の手順を照合した。現在の公式サイトを利用する OUT1 の実走は範囲外。"
 }

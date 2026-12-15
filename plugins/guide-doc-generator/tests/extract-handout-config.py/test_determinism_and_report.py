@@ -105,6 +105,8 @@ class ReportShape(H.C20TestCase):
     def test_report_roundtrip_block_says_not_compared(self):
         rep = self._report()
         self.assertFalse(rep["roundtrip"]["compared"])
+        self.assertIsNone(rep["roundtrip"]["equivalent"])
+        self.assertIn("roundtrip=NOT_COMPARED", self.res.stdout)
 
     def test_report_roundtrip_block_records_diffs(self):
         res, html = self.extract()

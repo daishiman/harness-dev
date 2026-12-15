@@ -66,3 +66,27 @@ with patch.object(sys, "argv", ["finalize", "--phase=legacy", "--phase", "all", 
 """)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "['--phase', 'finalize', '--dry-run']"
+
+
+def test_clean_copy_preserves_template_highlight_other_than_yellow():
+    proc = _run_local("""
+import sys
+from types import SimpleNamespace
+from unittest.mock import patch
+sys.path.insert(0, "lib")
+import docx_fill
+runs = [SimpleNamespace(font=SimpleNamespace(highlight_color=value)) for value in ("yellow", "cyan", None)]
+with patch.object(docx_fill, "_iter_paragraphs", return_value=[SimpleNamespace(runs=runs)]):
+    docx_fill.strip_highlights(object())
+assert [run.font.highlight_color for run in runs] == [None, "cyan", None]
+""")
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_finalize_rejects_abbreviated_phase_before_loading_configuration():
+    proc = subprocess.run(
+        [sys.executable, str(PLUGIN / "skills/run-contract-finalize/scripts/finalize.py"), "--phas=legacy"],
+        cwd=PLUGIN, text=True, capture_output=True,
+    )
+    assert proc.returncode == 2, proc.stderr
+    assert "--phas=legacy" in proc.stderr

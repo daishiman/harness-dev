@@ -106,7 +106,7 @@ C01 draft の章別ドキュメント群が、事実と根拠つき推測を相�
 - [ ] C03-C06/C13 実プロンプトに実名見出し・cross-lens conflicts・neutral synthesis・非模倣/非推薦 guard が存在し、名前出現だけで PASS せずレンズ由来推測が evidence_refs+confidence・fact 非混入・high の複数直接根拠を満たす (anti-overfit) <!-- CL-7 -->
 - [ ] ペルソナ偽装 fact が inference へ落ちている (evidence_refs+confidence) <!-- CL-8 -->
 - [ ] 共有決定論ゲート (mermaid-validate.py=C10 / doc-emit.py --check-screens=C11) が exit0 で、非共有 recount-palette-orphans.py が観測色 palette 孤児 0 を C11 と独立経路で再計数し一致した (common-mode 破り) <!-- CL-9 -->
-- [ ] request ledger が低負荷 policy (対象 origin 並列 1・最小間隔・request/screenshot/byte budget・Retry-After・停止条件) を満たし、`emit-verdict.py` が draft_hash 束縛 verdict (PASS/FAIL) を ESB_VERDICT_DIR へ発行した <!-- CL-10 -->
+- [ ] request ledger が低負荷 policy (対象 origin 並列 1・最小間隔・request/byte/pages budget・Retry-After・停止条件) を満たし、`emit-verdict.py` が draft_hash 束縛 verdict (PASS/FAIL) を ESB_VERDICT_DIR へ発行した <!-- CL-10 -->
 
 ### 採点フロー (局面カタログ・順序は都度判断)
 
@@ -135,17 +135,17 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-blueprint-fidelity-
 
 ### 局面: verdict 発行 (draft_hash 束縛)
 
-gate 結果 + 再計数 + findings を集約 assessment JSON にまとめ、`emit-verdict.py` が決定論規則で PASS/FAIL を確定して receipt を書く。
+評価の開始時と verdict 発行直前に `doc-emit.py --verify-draft <draft-dir>` を実行し、両方の終了コードと標準出力の hash が一致するときだけ続行する。gate 結果 + 再計数 + findings を集約 assessment JSON にまとめ、`emit-verdict.py` が決定論規則で PASS/FAIL を確定して receipt を書く。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py" --assessment <assessment.json> \
-  --draft-hash "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["draft_hash"])' <draft-dir>/sink-status.json)" \
+  --draft-hash "<検証済み draft_hash>" \
   --out-dir "${ESB_VERDICT_DIR:-.esb-verdict}"
 ```
 
 ## Gotchas
 
-1. **draft_hash の出所**: 評価対象 hash は C01 の `sink-status.json` の `draft_hash`。C02 が別途 hash を再導出すると C11 のロジックを共有してしまうため、C01 が固定した hash に束縛する (照合の非共有性は palette 再計数で担保)。
+1. **draft_hash の出所**: C11 の `--verify-draft` が現行の Markdown、blueprint、design tokens、被覆台帳と観測画面の layout・overlay・スクリーンショットの実体を `sink-status.json` の hash と照合する。照合中に不一致があれば再評価へ差し戻す。palette の独立再計数は C11 と別経路で行う。
 2. **共有ゲートだけで PASS にしない**: C10/C11 が exit0 でも、非共有 recount が孤児を検出したら FAIL。common-mode 誤り (両者同一バグ) を破るのが再計数の唯一の目的。
 3. **改変禁止**: Write/Edit を持たず、blueprint/draft を書き換えない。指摘は findings に載せる。
 4. **FAIL の扱い**: verdict と findings を発行した時点で評価を終える。差し戻しの扱いは「ハンドオフ」を参照する。

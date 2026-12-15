@@ -46,7 +46,7 @@
     },
     {
       "id": "R1-preflight",
-      "summary": "system-spec-harness versionが>=0.1.0 <1.0.0でrequired 4 entry pointsを持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする",
+      "summary": "system-spec-harness の版が composition の依存範囲にあり、必須の4つの入口を持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする",
       "prompt_required": true
     },
     {

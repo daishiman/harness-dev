@@ -65,13 +65,13 @@ intake の Phase 11 (呼び出し元は `run-skill-intake`)。Notion 公開の�
 - 入力: `output/<hint>/` の `summary.json`・`purpose.json`・`options.json`・`kickoff.json` と、同じ directory の `notion-publish-result.json`・`notion-log.json`。
 - 出力: `output/<hint>/next-action.json` (`schemas/output.schema.json` 準拠。形は「出力 JSON 形式」)。
 - 完了: 「完了チェックリスト」がすべて満たされ、`validate-next-action.py` が exit 0。
-- 完了レポート: 次に実行する 1 コマンドを添える。mode P は `/plugin-dev-plan "<構想要約>" --intake-json output/<hint>/intake.json --next-action-json output/<hint>/next-action.json`、mode A-E は `harness_creator_handoff_phase` に対応する `run-build-skill` の作成の起動案内。handoff 先の skill が環境に無い単独 install では「Notion ページ共有までが完了形。推奨アクションは開発環境 (repo clone) 用」の 1 行を入れる (実行できない推奨を完了形と取り違えさせないため)。
+- 完了レポート: 次に実行する 1 コマンドを添える。mode P は `/plugin-dev-plan "<構想要約>" --intake-json output/<hint>/intake.json --next-action-json output/<hint>/next-action.json`、mode A-D は `harness_creator_handoff_phase` に対応する `run-build-skill` の起動案内。mode E は `/run-skill-intake` の P1 から再ヒアリングする案内。handoff 先の skill が環境に無い単独 install では「Notion ページ共有までが完了形。推奨アクションは開発環境 (repo clone) 用」の 1 行を入れる (実行できない推奨を完了形と取り違えさせないため)。
 
 ## Key Rules
 
 1. mode は `scripts/decide-mode.py` が決める (条件の正本は `references/mode-catalog.md`)。LLM が mode を変えるのは、Rule 3 の後処理と、Rule 2 の追認で利用者が別の mode を選んだときだけで、そのときは `reason` に理由を書き足す。
-2. 追認は不一致のときだけ 1 問。`kickoff.json.pattern` と mode が一致すれば `confirmed_with_user=false` のまま。不一致なら [質問ツールの読み替え](../../references/execution-contract.md#質問ツールの読み替え) に従い、利用者が mode を確認または選択したら `confirmed_with_user=true` とする。mode P は pattern (A-E) の外にあるため追認の対象になる。無人実行で追認が必要なら `decide-mode.py` の mode と `confirmed_with_user=false` を保持し、追認が未完了であることをレポートに明記する。
-3. decide-mode.py は `split_candidates` を空で返す。mode=D なら LLM が `purpose.json`・`summary.json` から分割案 (`name`・`responsibility`) を列挙し、挙げられなければ mode=E へ格下げして `reason` に理由を残す。Rule 2 で追認を保留する場合は、格下げも保留する。利用者が分割せずに単一スキルを選んだら、`multi_skill_suspicion=true` のまま A/B/C に確定し直す。mode P の `split_candidates` は planner R2 へ渡す任意の初期候補で、空でも格下げしない。
+2. 追認は不一致のときだけ 1 問。`kickoff.json.pattern` と mode が一致すれば `confirmed_with_user=false` のまま。不一致なら [質問ツールの読み替え](../../references/execution-contract.md#質問ツールの読み替え) に従い、利用者が mode を確認または選択したら `confirmed_with_user=true` とする。mode P は pattern (A-E) の外にあるため追認の対象になる。無人実行で追認が必要なら Rule 3 の後処理を済ませた暫定 mode と `confirmed_with_user=false` を保存し、追認が未完了であることをレポートに明記する。
+3. decide-mode.py は `split_candidates` を空で返す。mode=D なら LLM が `purpose.json`・`summary.json` から分割案 (`name`・`responsibility`) を列挙し、挙げられなければ mode=E へ格下げして `reason` に理由を残す。分割案の補完と E への格下げは追認の前に行い、無人実行でも有効な推奨を残す。利用者が分割せずに単一スキルを選んだら、`multi_skill_suspicion=true` のまま A/B/C に確定し直す。mode P の `split_candidates` は planner R2 へ渡す任意の初期候補で、空でも格下げしない。
 4. mode を変えたら `harness_creator_handoff_phase` を `references/mode-catalog.md` の右列に合わせる。validator がこの対応を照合する。mode P で渡す § は plugin 共通の `../../references/handoff-contract.md`「plugin-dev-planner 分岐 (mode P)」が正本。
 5. `split_candidates[*].responsibility` に個人名・社名・固有プロダクト名を書かない (variable_abstraction)。
 6. 推奨を出して止まる: `run-build-skill` の作成・`run-plugin-dev-plan` を起動しない (allowed-tools に Skill・Task が無い)。生成を始めるのは利用者の別の操作。
@@ -79,11 +79,11 @@ intake の Phase 11 (呼び出し元は `run-skill-intake`)。Notion 公開の�
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
+Key Rules と「スクリプトの呼び出し」に従い、公開確認・候補の後処理・必要な追認・最終検査を行った next-action.json を main context で作成する。現物 path・digest・開き方を提示してから accept-as-is/diagnose を記録する。accept-as-is は提示した成果物の引き渡しで終了する。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+提出済みの成果物に対する独立評価と、その所見に基づく改善は diagnose が記録されて `semantic_evaluator_started` へ遷移した場合に実行する。release/exhaustive には別の明示 event が必要。
 
 ## 出力 JSON 形式
 

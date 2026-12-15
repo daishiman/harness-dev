@@ -347,7 +347,7 @@ def _run_phase(token, cfg, mapping, a, phase):
 
 
 def main():
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(allow_abbrev=False)
     p.add_argument("--type", choices=["individual", "corporate", "all"], default="all")
     p.add_argument("--phase", choices=["draft", "poll", "finalize", "legacy", "all"],
                    help="状態マシン: draft(Docs+通知)/poll(承認検知)/finalize(PDF+共有)/"

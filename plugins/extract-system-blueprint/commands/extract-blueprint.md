@@ -24,7 +24,7 @@ Marketplace から install した場合の呼び出し名は通常 `/extract-sys
 
 3. **Step2 — 独立 verdict (C02)**。プラグインルートの `skills/assign-blueprint-fidelity-evaluator/SKILL.md` の Runtime root contract に従い、`--draft-dir` に Step1 の draft ディレクトリの絶対 path を渡して独立 context で起動する。C02 の完了後、C02 と同じ receipt ディレクトリから `${ESB_VERDICT_DIR:-.esb-verdict}/<draft_hash>.verdict.json` を読む。
 
-4. **Step3 — 独立品質判定 (完結)**:
+4. **Step3 — 独立品質判定 (完結)**: `doc-emit.py --verify-draft <draft-dir>` の標準出力を Step1 の `draft_hash` と C02 receipt の `draft_hash` の両方に照合する。終了コードが非0、または3値の不一致は再評価に戻す。
    - **verdict=PASS かつ draft_hash 一致**のとき、ローカル draft を独立品質評価 PASS として確定する (パイプライン完結)。
    - **verdict=FAIL / verdict receipt 不在 / draft_hash 不一致**なら **PASS としない**。runtime request budget を **リセットせず** (既消費分を引き継ぐ)、C02 の `findings[]` を差し戻し理由として提示して**有界に停止**する (bounded handback)。budget 非リセットの保証 scope は**同一 out-dir (同一 run-dir) 内**: 同一 run-dir で再抽出する限り既消費分を引き継ぎ初期化されない (別 out-dir は per-run 予算が新規に始まる)。瞬間負荷レバー (並列 1・最小間隔・Retry-After・停止条件) は out-dir 非依存で常に不変。
 

@@ -195,27 +195,27 @@ runtime_root_policy: host-skill-path
 正本責務は `prompts/R1-score.md` (スコアリング) と `prompts/R2-delegate.md` (監査 fork 集約)。要約:
 
 ### Step 0: 評価入力を固定
-監査を始める前に次を実行し、stdout の JSON 全体を保持する。この後に入力が変わった場合は継続せず、Step 0 から新しい評価 run を開始する。snapshot は `<repo-root>/system-spec` 配下を読むため、`--repo-root` には `spec_dir` の親 dir を渡す (既定の `spec_dir=system-spec` を repo root から起動したなら `${CLAUDE_PROJECT_DIR:-$PWD}`)。
+最初に `spec_dir` の絶対パスを `SPEC_INPUT_DIR`、その親の絶対パスを `SPEC_REPO_ROOT` に固定する。各 Bash 呼出しでこの2値を明示的に代入する。マトリクス、出典、章、独立監査の入力はすべて `SPEC_INPUT_DIR` 配下に固定する。監査を始める前に次を実行し、stdout の JSON 全体を保持する。この後に入力が変わった場合は継続せず、Step 0 から新しい評価 run を開始する。snapshot は `<repo-root>/system-spec` を読むので、解決した `SPEC_INPUT_DIR` がこのパスと一致することを照合する。
 
 ```bash
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}" \
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "$SPEC_REPO_ROOT" \
   --print-artifact-snapshot
 ```
 
 ### Step 1: 観点別監査を独立 context で集約 (R2-delegate)
-現行 `Agent` tool で監査 sub-agent (`system-spec-matrix-auditor` (C07) / `system-spec-hearing-auditor` (C06) / `system-spec-doc-freshness-auditor` (C08)) をそれぞれ fork する (`Task` は legacy 互換のみ)。PostToolUse 自体は per-call だが、正式 evaluator 運用は fresh live-trial で schema 1.2 の end-to-end 帰属を実証するまで **1 message = 1 foreground fork** で直列実行する。C07 は matrix_coverage、C08 は doc_freshness の一次根拠。C06 はヒアリング品質を監査し matrix_coverage の sub-input として併せる。C06 の verdict はそのまま使わず、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/aggregate-completeness.py" --hearing <C06 出力> --state <spec-state.json>` で sub-input の判定を導く (注記と閉じた検出は findings に残し gaps に入れない。C06 出力を `hearing-audit.json` へ保存する手順は `prompts/R2-delegate.md` 2.4)。design_knowledge_reflection は独立 auditor を立てず Step 3 で C05 自身が評価する。
+現行 `Agent` tool で固定した絶対入力パスと `SPEC_REPO_ROOT` を監査の入力に明記し、監査 sub-agent (`system-spec-matrix-auditor` (C07) / `system-spec-hearing-auditor` (C06) / `system-spec-doc-freshness-auditor` (C08)) をそれぞれ fork する (`Task` は legacy 互換のみ)。PostToolUse 自体は per-call だが、正式 evaluator 運用は fresh live-trial で schema 1.2 の end-to-end 帰属を実証するまで **1 message = 1 foreground fork** で直列実行する。C07 は matrix_coverage、C08 は doc_freshness の一次根拠。C06 はヒアリング品質を監査し matrix_coverage の sub-input として併せる。C06 の verdict はそのまま使わず、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/aggregate-completeness.py" --hearing <C06 出力> --state "$SPEC_INPUT_DIR/spec-state.json"` で sub-input の判定を導く (注記と閉じた検出は findings に残し gaps に入れない。C06 出力を `hearing-audit.json` へ保存する手順は `prompts/R2-delegate.md` 2.4)。design_knowledge_reflection は独立 auditor を立てず Step 3 で C05 自身が評価する。
 
 ### Step 2: マトリクス網羅性の決定論ゲート
 ```bash
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/aggregate-completeness.py" --matrix <spec-state.json> --require-complete
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/aggregate-completeness.py" --matrix "$SPEC_INPUT_DIR/spec-state.json" --require-complete
 ```
 exit0 をマトリクス網羅性観点の一次根拠にする (内部で `validate-coverage-matrix.py --require-complete` を実行し、結果を `G-matrix` の gate_result として出す)。
 
-続けて出典記録の決定論ゲート (`G-source-citation`。receipt writer と同じ `validate-source-citation.py --targets <spec-state.json> --references <fetched-references.json> --state <spec-state.json> --repo-root <repo-root>` を実行する) を回収する。
+続けて出典記録の決定論ゲート (`G-source-citation`。receipt writer と同じ `validate-source-citation.py --targets <spec-state.json> --references <fetched-references.json> --state "$SPEC_INPUT_DIR/spec-state.json" --repo-root <repo-root>` を実行する) を回収する。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/aggregate-completeness.py" \
-  --source-citation <fetched-references.json> --state <spec-state.json> --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}"
+  --source-citation "$SPEC_INPUT_DIR/fetched-references.json" --state "$SPEC_INPUT_DIR/spec-state.json" --repo-root "$SPEC_REPO_ROOT"
 ```
 
 続けて C13-C16 の機械層ゲートを `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/aggregate-completeness.py" --knowledge-graph` (出荷 3 カタログを `validate-knowledge-graph.py` の knowledge/doctrine/required-info/cross 4 profile で独立再実行) の全 exit0 で確認する。C13/C14/C15 は design_knowledge_reflection (Step 3)、C16 は matrix_coverage の追加評価次元として意味層採点に併せる。
@@ -226,6 +226,8 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-complet
 C05 R1-score が `system-spec/` 配下の全 Markdown (`Path.rglob("*.md")`) を直接読み、`ref-system-design-knowledge/references/resource-map.yaml` 由来の設計知識ポインタの (1) 存在 (機械層) と (2) その原則が確定セル要件へ具体適用されているか (意味層) を評価する。**存在確認だけで PASS にしない** (compile が機械注入するポインタを自己循環で肯定しない = Goodhart 防止)。汎用ポインタ (resource-map 索引) のみで具体適用が無い章は medium 以上で拾う。C06 のヒアリング品質監査は本観点でなく matrix_coverage の sub-input として使う。
 
 ### Step 4: レポート出力と整合検査
+レポートを書き出す直前に Step 0 と同じコマンドで snapshot を再取得し、JSON のキーと値の完全一致を検査する。違いがあればレポートを発行せず Step 0 から再評価する。
+
 `schemas/completeness-findings.schema.json` 準拠で評価レポートを出力し、Step 0 の JSON を `artifact_snapshot` へ改変せず格納し、Step 1 で実際に fork した監査を `audit_delegations[]` へ receipt として記録する。schema 1.2 台帳を使う receipt は hook 観測の `tool_use_id` も `dispatch` へ転記する。
 - 相対の `spec_dir` と `output` は、この skill を起動した cwd から解決する。評価の入力の読み込み、レポートの書き出し、下の `--report <output> --spec-dir <spec_dir>` の検証は、どれも同じ cwd を基準にする。repo 相対の値を渡す呼び出し側 (dev-graph の C19 など) は、起動の前に cwd が repo root と同じことを確かめる。
 - `spec_dir` には引数 `spec_dir` の値をそのまま書く (相対パスなら相対のまま)。説明や注記を足さない。
@@ -235,7 +237,7 @@ C05 R1-score が `system-spec/` 配下の全 Markdown (`Path.rglob("*.md")`) を
 総合 PASS で、呼び出し側が再利用 receipt を求めた場合だけ、同じ report・fork ledger・具体的 session を production writer へ渡す。writer が受け付ける report は canonical の `system-spec/completeness-report.json` だけ (`schemas/resume-receipt.schema.json` の `evaluator.report_path`) なので、この場合に限り、呼び出し側は `output` にそのパスを渡し、レポートをそこへ書く (`output` を `system-spec/` の外に置く規則の唯一の例外。別のパスのまま receipt を求められたら、書かずに差し戻す。`.json` を文字列のリテラルで書けば guard は通す)。writer は `G-matrix` / `G-source-citation` / `G-knowledge-graph` (4 profile) を自分で再実行し、report の `gate_results` の exit 0 と ledger の response/session 帰属を検査してから、report digest を束縛した receipt を atomic に生成する。手書き receipt や test fixture の producer を実行時に使わない。
 
 ```bash
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}" \
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "$SPEC_REPO_ROOT" \
   --report system-spec/completeness-report.json \
   --fork-ledger eval-log/system-spec-harness/audit-fork-ledger.jsonl \
   --session <current-evaluator-session> \

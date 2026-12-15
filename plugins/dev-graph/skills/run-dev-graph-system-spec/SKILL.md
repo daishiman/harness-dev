@@ -130,12 +130,12 @@ frontmatter の `goal_seek.engine: inline` / `fork: subagent` / `max_loops: 5` �
 ### ゴールシーク配線
 
 - 開始時に C24 `resolve-repo-context.py --mode write` の JSON receipt を得て、`repo_root` が `content_roots.repository` の realpath と一致する場合だけ `DEV_GRAPH_ROOT=<receipt.repo_root>` に固定する。cwd から再解決しない。shell 変数は Bash の呼出しをまたいで残らないので、後の呼出しでは、開始時の receipt の `repo_root` の値をそのまま書いて代入する (`pwd` や C24 の再実行から作らない)。
-- 元のゴールを `$DEV_GRAPH_ROOT/eval-log/run-dev-graph-system-spec-goal-spec.json` へ、各 checklist の status/evidence を `$DEV_GRAPH_ROOT/eval-log/run-dev-graph-system-spec-progress.json` へ記録する。
+- 実行ごとに `$DEV_GRAPH_ROOT/eval-log/run-dev-graph-system-spec/` 直下に一意のディレクトリを作り、絶対パスを `C19_RUN_DIR` に固定する。再開時は対象の実行ディレクトリを再利用する。元のゴールを `$C19_RUN_DIR/goal-spec.json` へ、各 checklist の status/evidence を `$C19_RUN_DIR/progress.json` へ記録する。
 - 親が正規Skillの呼出しとwriter操作を調整し、責務ごとのchecklistを閉じる前に `prompts/<R-id>.md` を全文渡した独立 `Agent` でreceipt・実成果・受入条件を検証する。R0/R1/R2/R3それぞれの検証結果を必要とし、親の自己申告だけで閉じない。Agentが本処理を担当する場合も同じ正規経路と境界を守る。ユーザー判断が必要な境界だけ `AskUserQuestion` を使う。
-- 上記3つの C19 集約ログは親 context が単独で更新する。責務 Agent には固定 C24 receipt・元の goal/hash・直前の次指示・担当 prompt を渡し、artifact/receipt と checklist の結果を返させる。Agent 自身の周回記録は `eval-log/run-dev-graph-system-spec/<R-id>/` に分け、集約 intermediate に別形状の行を混ぜない。親は各結果を6必須キーの周回記録へ統合して検証する。
-- 各周回末に `$DEV_GRAPH_ROOT/eval-log/run-dev-graph-system-spec-intermediate.jsonl` へ `original_goal`、`original_goal_hash`、`current_goal_snapshot`、`delta_from_original`、`merged_directive_for_next`、`drift_signal` を append-only で記録する。次周回は直前の `merged_directive_for_next` を必須入力にする。
+- 上記3つの C19 集約ログは親 context が単独で更新する。責務 Agent には固定 C24 receipt・元の goal/hash・直前の次指示・担当 prompt を渡し、artifact/receipt と checklist の結果を返させる。Agent 自身の周回記録は `$C19_RUN_DIR/<R-id>/` に分け、集約 intermediate に別形状の行を混ぜない。親は各結果を6必須キーの周回記録へ統合して検証する。
+- 各周回末に `$C19_RUN_DIR/intermediate.jsonl` へ `original_goal`、`original_goal_hash`、`current_goal_snapshot`、`delta_from_original`、`merged_directive_for_next`、`drift_signal` を append-only で記録する。次周回は直前の `merged_directive_for_next` を必須入力にする。
 - 周回は親が未達checklistに対する操作と検証をまとめた区間で、責務名やSkill呼出しが変わるたびに増やすものではない。次周回の新規操作を開始する前に直前の `merged_directive_for_next` を入力する。同一周回内の既に開始した操作とread-only検証は並行できる。
-- progress.json の `checklist` には、完了チェックリストの各項目を順に書き、status を `achieved` か `not_achieved` にして `evidence` を添える。`feedback_criteria` は `{id, status}` の配列で、IN1 と OUT1 を1回ずつ書き、IN1 には各周回の検証結果を status に書く。OUT1 は、この run の後の live trial が判定するので、run の中では PASS と書かず `status: external_pending` と書く。
+- progress.json の `checklist` には、完了チェックリストの各項目を順に `{item, status, evidence}` で書く。`item` はチェックリストと同じ文言、`status` は `achieved` または `not_achieved`、`evidence` は判定根拠を表す文字列とする。`feedback_criteria` は `{id, status}` の配列で、IN1 と OUT1 を1回ずつ書く。IN1 は `PASS` または `not_achieved` とする。OUT1 はこの実行の後に live trial が判定するため `external_pending` とする。
 - 5周到達時に未達が残れば完了扱いせず、progress と blocker を親へ handoff する。全 checklist が `achieved` で、IN1 が PASS のときだけ完了する。
 
 ### ゴールシーク検証
@@ -143,8 +143,8 @@ frontmatter の `goal_seek.engine: inline` / `fork: subagent` / `max_loops: 5` �
 各周回で開始時の C24 receipt の絶対パスを `CONTEXT_RECEIPT`、次に追記する intermediate の周回番号を `ROUND` に設定し、R1 で確定した `SYSTEM_SPEC_ROOT` を使う。
 
 1. `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/validate-goal-seek-round.py" run-gates --context-receipt "$CONTEXT_RECEIPT" --system-spec-root "$SYSTEM_SPEC_ROOT" --round "$ROUND"` で coverage・citation・schema を実行する。終了コードが非 0 のゲートがあっても残りを実行する。R3 で取込後は C02 が保存した取込 receipt の絶対パスを `--import-receipt` に渡す。複数の receipt はこの引数を繰り返す。receipt に含まれる全ノードの本文の準備状態と、グラフ全体の構造を確認する。
-2. `run-gates` が exit 1 を返した場合も、標準出力の JSON 配列にある `{round, gate, exit, ran_at}` をそのまま progress.json の `gate_runs` へ追記する。その周回の 3 ゲートがすべて exit 0 のときだけ IN1 を PASS にする。未実施・非 0・実施待ちは `not_achieved` とし、残るゲートと次の操作を記録する。R3 の結果は実行した周回にだけ反映する。
-3. 記録後に `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/validate-goal-seek-round.py" check-records --context-receipt "$CONTEXT_RECEIPT"` を実行する。検査の実装はスクリプトの `required_keys` と `hashlib.sha256` を参照する。記録の欠落、元ゴールや hash の不一致、ゲート順序の逆行、当該周回の証跡を欠く IN1 の PASS があれば、周回の完了を保留する。
+2. `run-gates` が exit 1 を返した場合も、標準出力の JSON 配列をそのまま progress.json の `gate_runs` へ追記する。取込後の schema 行には、実際に渡した取込 receipt のパス `import_receipts` と検査対象の `ready_node_ids` が入る。その周回の 3 ゲートがすべて exit 0 のときだけ IN1 を PASS にする。未実施・非 0・実施待ちは `not_achieved` とし、残るゲートと次の操作を記録する。R3 の結果は実行した周回にだけ反映する。
+3. 記録後に `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/validate-goal-seek-round.py" check-records --context-receipt "$CONTEXT_RECEIPT" --system-spec-root "$SYSTEM_SPEC_ROOT" --run-dir "$C19_RUN_DIR"` を実行する。検査器は `required_keys` と `hashlib.sha256` で元ゴールの記録を照合し、チェックリスト、評価条件、当該周回のゲート結果を確認する。全項目を達成として閉じる場合は、schema 行と C02 の取込 receipt が検査対象ノードについて一致することを確認し、現行入力で3ゲートを再実行し、C02 が現在のノード状態、全章の lineage、および対象ノードの独立評価 report と評価時の入力 digest を検査する。
 
 ## Criteria acceptance
 

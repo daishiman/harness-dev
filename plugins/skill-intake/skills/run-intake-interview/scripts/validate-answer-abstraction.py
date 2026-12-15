@@ -106,7 +106,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--patterns", required=True)
     ap.add_argument("--answer", required=True)
     ap.add_argument("--axis", default=None)
+    ap.add_argument("--previous-procedure-answer")
     args = ap.parse_args(argv)
+    if args.previous_procedure_answer is not None and args.axis != "procedure":
+        ap.error("--previous-procedure-answer には --axis procedure が必要")
 
     try:
         ptext = Path(args.patterns).read_text(encoding="utf-8")
@@ -117,6 +120,12 @@ def main(argv: list[str]) -> int:
     res = judge(args.answer, action_words, vague_words, args.axis)
     if args.axis:
         res["axis"] = args.axis
+    if args.axis == "procedure":
+        previous = args.previous_procedure_answer
+        fallback = res["abstract"] and previous is not None and judge(
+            previous, action_words, vague_words, args.axis
+        )["abstract"]
+        res["procedure_mode"] = "overview_fallback" if fallback else "detailed"
     sys.stdout.write(json.dumps(res, ensure_ascii=False) + "\n")
     return 3 if res["abstract"] else 0
 

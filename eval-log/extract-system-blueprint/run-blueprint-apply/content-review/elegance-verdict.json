@@ -2,24 +2,23 @@
   "target": {
     "plugin": "extract-system-blueprint",
     "skill": "run-blueprint-apply",
-    "skill_md_sha256": "320d12324f28c1d6356089df02207c178390f73d6e5402b5e940efbd3afe1e43",
-    "reviewed_skill_md_sha256": "320d12324f28c1d6356089df02207c178390f73d6e5402b5e940efbd3afe1e43",
-    "skill_dir_digest": "c4fc0138948a182843d0b1ad04ce85f064e9063f80f0d591a8c0256d8c4631bf"
+    "skill_md_sha256": "d9ffb5b609b5f37ef68845ed973308b7459c4440ee6c67c39e22a39f07543a5e",
+    "reviewed_skill_md_sha256": "d9ffb5b609b5f37ef68845ed973308b7459c4440ee6c67c39e22a39f07543a5e",
+    "skill_dir_digest": "9ff0535b1de7a93d51ad725e29df309560800b39a73ea3d2410b4a11be6cbdd2"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
-    "contradiction": 1,
+    "contradiction": 0,
     "omission": 0,
-    "inconsistency": 1,
+    "inconsistency": 2,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
-  "reviewed_at": "2026-12-12T18:28:20Z",
+  "reviewer": "codex-subagent:ubm_delta_review",
+  "reviewed_at": "2026-12-15T04:49:50+00:00",
   "iterations": 1,
   "human_review_required": false,
-  "notes": "経路 4 (全体の再レビュー) として新しく評価した。前回の verdict は参考に読んだだけで、結論は写していない。 target は `python3 scripts/lint-content-review.py --print-target extract-system-blueprint/run-blueprint-apply` の出力をそのまま写した。 差分は `git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/extract-system-blueprint/skills/run-blueprint-apply plugins/extract-system-blueprint/skills/run-blueprint-apply` で見た (exit 1 = 差分あり)。 変わったのは SKILL.md の 116 行目だけ (正本パスを run-build-skill/references/ から run-skill-feedback/references/ へ)。skill_dir_digest は前回と同じ値。 読んだもの: SKILL.md 全文 204 行 (frontmatter の feedback_contract.criteria IN1/OUT1 を含む)、prompts/R1-ground.md・R2-recommend.md・R3-emit.md の全文、workflow-manifest.json、references/resource-map.yaml、tests/test_blueprint_apply_criteria_coverage.py、scripts/doc-emit.py の check_apply (1083-1125・1309-1342 行)、hc の run-skill-feedback/references/goal-seek-paradigm.md (39・81・104・113 行)。 実在の確認 (test -e): plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md と同 SKILL.md、plugins/extract-system-blueprint/scripts/doc-emit.py・scripts/validate-inline-goal-seek-anchor.py・schemas/system-blueprint.schema.json・schemas/goal-seek-loop.schema.json、skills/assign-blueprint-fidelity-evaluator/SKILL.md、skills/run-extract-blueprint/SKILL.md、installers/doc/ClaudeCodeスキルの設計書 → すべて OK。 写しの一致 (shasum -a 256): validate-inline-goal-seek-anchor.py は plugin・hc の run-build-skill/templates/goal-seek-runtime・hc の run-skill-feedback の 3 つが c79a1c86... で一致。goal-seek-loop.schema.json は plugin と hc の run-build-skill/schemas が 7702581c... で一致。161 行目の『goal-seek-runtime 正本を byte 一致で写したもの』は事実どおり。 137 行目の『6 ステップ (現状評価/手順生成/実行/検証/Anchor Step/反復)』は paradigm:39 の 6 ステップの名前と一致。147 行目の `schemas/goal-seek-loop.schema.json` は plugin root 起点で実在する。 消された名前の検索: `grep -n 'run-goal-seek\\|run-elegant-review\\|thought-methods\\|run-build-skill/references' SKILL.md prompts/* workflow-manifest.json references/*` は 116 の新しいパス (実在) 以外に当たりなし。 test: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider plugins/extract-system-blueprint/skills/run-blueprint-apply/tests` → 3 passed。roster の検査 (tests/criteria/test_all_skills_criteria.py の該当分) も passed。 較正の lint (`python3 plugins/harness-creator/scripts/lint-harness-calibration.py --plugin-root plugins/extract-system-blueprint plugins/extract-system-blueprint/skills/run-blueprint-apply`): error 0 / warn 0 / keep 1 (HC-08 at 135)。 指摘 2 (R2 の『3 分類が全て空でない』) は今回の差分の外にある、以前からの文。 未検査: 実 blueprint と C02 receipt を使った R1〜R3 の通しの実行、独立 context の worker の起動 (Agent / spawn_agent など) の実挙動。 判定: 指摘は low の 2 件だけで medium 以上は無いので PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -27,25 +26,19 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "116 行目の正本パスを移動先の run-skill-feedback に直し、「出典表記。本 plugin には同梱しない」と明記した。そのうえで周回の上限 (frontmatter max_loops 3、141 行目の最大 3 周)、iteration の 0 起点と original_goal_hash の固定 (147)、行の schema (plugin 同梱の schemas/goal-seek-loop.schema.json、hc 正本と sha256 一致)、validator (plugin 同梱、hc 正本と sha256 一致) を本文と同梱物で自足させており、配布先で正本に届かなくても手順が止まらない。contract-generator の 2 skill が倣うべき形。",
-      "fail-closed の受理 (R1 の C02 verdict と draft_hash の照合) と決定論ゲート (--check-apply の shape・anchor・分類) の責務を Gotchas (196) で分け、決定論ゲートだけで未評価の blueprint を受理しないと明示している。",
-      "IN1・OUT1 を実ゲートを起動する test で被覆している (tests/test_blueprint_apply_criteria_coverage.py、3 passed)。",
-      "goal-spec を持たず、共有の eval-log/goal-spec.json を読まない理由 (ゴールの基準が 2 つになる) を書いており (146)、ゴール改竄の検出 (152) と合わせて周回のアンカーが 1 つに決まる。"
+      "C1: R1 の拒否分岐と R3 の版不一致時の再検証が明記されている。",
+      "C2: PASS receipt と現行添付を入口で照合し、同じ JSON を R2 の判断へ渡す。",
+      "C3: SKILL と R1/R2/R3 の入力契約・コマンドで R1 hash が一致する。",
+      "C4: C11 の read_verified_draft が R1 と R3 で同一内容を検証する。R3 の版不一致は exit 2 で止まる。"
     ],
     "negative_feedback": [
-      "[low / inconsistency] frontmatter の allowed-tools (SKILL.md:12) が `Task` のままで、Runtime root contract (SKILL.md:82) は Claude Code の起動口を `Agent` と書く。workflow-manifest.json:23 の R2 の title も「(Task fork)」。同じ道具を 2 つの名前で呼んでいる。どちらかにそろえる (今の Claude Code の名前は Agent)。",
-      "[low / contradiction] prompts/R2-recommend.md:46 の出力契約「3 分類が全て空でない」は、同じ行の「根拠なき捏造で埋めない」と両立しないことがある。blueprint に、ある分類 (例: differentiate) の根拠が無いとき、空にすれば前者に反し、埋めれば後者に反する。SKILL.md は『3 分類のみ』(71・94・132 行) しか求めず、doc-emit.py の check_apply (1115-1119 行) も全体が空でないことだけを見る。R2 の完了チェックリストを唯一の停止条件とする書き方なので、根拠の無い分類があると上限まで回ることになる。直し方: 「根拠がある分類だけ載せ、空の分類はその理由を md に書く」のように、R2 の出力契約を SKILL.md と check_apply に合わせる。"
+      "[low / inconsistency] allowed-tools と manifest の Task 表記は Runtime で案内する Agent と語が異なる。",
+      "[low / inconsistency] R2-recommend:46 の3分類を全て埋める条件は、根拠のない補完を禁止する条件と競合し得る。"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual-full-content-review",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "Runtime root contract"
-      ]
-    }
-  }
+  "notes": "C14 の現行境界を独立静的再検査。C11 の検証済み Blueprint JSON を R2 へ固定し、R3 が同じ hash を再検証する。版不一致の exit 2 は R1 に戻す。実 blueprint と独立 worker の実走は未検査。"
 }

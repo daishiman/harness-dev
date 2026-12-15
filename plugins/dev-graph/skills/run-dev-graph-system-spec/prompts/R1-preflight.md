@@ -13,12 +13,12 @@
 
 ### 入力契約
 
-- C24 receipt と dev-graph の plugin root。最初に [Runtime root contract](../SKILL.md#runtime-root-contract) の resolver で `SYSTEM_SPEC_ROOT` を解決する。resolver が成功した場合だけ依存先の manifest と entry points を読む。
+- 開始時に保存した C24 receipt の絶対パス `CONTEXT_RECEIPT` と dev-graph の plugin root。最初に [Runtime root contract](../SKILL.md#runtime-root-contract) の resolver で `SYSTEM_SPEC_ROOT` を解決する。resolver が成功した場合だけ依存先の manifest と entry points を読む。
 - 版の範囲は dev-graph の composition の `external_dependencies.system-spec-harness.version` を正本にする。
 
 ### 出力契約
 
-- 検証済み `SYSTEM_SPEC_ROOT`、版の範囲と 4 つの entry points の availability receipt。
+- 検証済み `SYSTEM_SPEC_ROOT`、生成元の版、4 つの entry points の確認結果、委譲先が書く仕様ディレクトリの検査結果。
 
 ### 責務境界
 
@@ -27,10 +27,11 @@
 ### 受入条件
 
 - manifest の `name` が `system-spec-harness` で、`version` が composition の範囲に入る。entry points は `$SYSTEM_SPEC_ROOT/references/package-contract.json#entry_points.skills` で確認し、`run-system-spec-elicit`、`run-system-spec-doc-fetch`、`run-system-spec-compile`、`assign-system-spec-completeness-evaluator` が実在する場合に通過とする。
+- elicit の前に `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/build-evaluation-context.py" --context-receipt "$CONTEXT_RECEIPT" --preflight` を実行する。委譲先が書く仕様ディレクトリと C24 が固定した取込元が一致し、exit 0 であることを確認する。
 
 ## Layer 3: インフラ層
 
-- 使用資産: `"$PLUGIN_ROOT/scripts/extract-plugin-root.py"`、manifest、package contract。
+- 使用資産: `"$PLUGIN_ROOT/scripts/extract-plugin-root.py"`、`scripts/build-evaluation-context.py`、manifest、package contract。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層
@@ -53,6 +54,7 @@
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 
 - [ ] version が composition の範囲に入り、かつ elicit/doc-fetch/compile/evaluator 実在になる
+- [ ] C24 receipt に対する preflight が exit 0 になり、委譲先の書込先と取込元が一致している
 
 ## Layer 6: オーケストレーション層
 

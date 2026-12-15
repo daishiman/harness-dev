@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## 0.9.17 - 2026-12-15
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+
 ## 0.9.16 - 2026-12-13
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。

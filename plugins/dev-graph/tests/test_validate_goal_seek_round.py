@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -92,6 +93,11 @@ def test_all_gates_run_and_report_their_own_exit_and_time(tmp_path, context, sta
     ]
     timestamps = [datetime.strptime(run["ran_at"], "%Y-%m-%dT%H:%M:%SZ") for run in runs]
     assert timestamps == sorted(timestamps)
+    if imported:
+        assert runs[-1]["ready_node_ids"] == sorted(imported)
+        assert runs[-1]["import_receipts"] == [applied.relative_to(root).as_posix()]
+    else:
+        assert "import_receipts" not in runs[-1]
     assert [p.name for p in root.iterdir()] == (["receipts"] if imported else [])
 
 
@@ -118,10 +124,15 @@ def records(context):
     return receipt, paths, runs
 
 
-def write_progress(path, runs, status="PASS"):
+def write_progress(path, runs, status="PASS", *, completed=False):
+    skill = (SCRIPT.parents[1] / "SKILL.md").read_text(encoding="utf-8")
+    section = skill.split("\n### 完了チェックリスト\n", 1)[1].split("\n### ", 1)[0]
+    items = re.findall(r"^- \[ \] (.+)$", section, re.MULTILINE)
     path.write_text(json.dumps({
         "gate_runs": runs,
         "feedback_criteria": [{"id": "IN1", "status": status}, {"id": "OUT1", "status": "external_pending"}],
+        "checklist": [{"item": item, "status": "achieved" if completed else "not_achieved", "evidence": "fixture"}
+                      for item in items],
     }), encoding="utf-8")
 
 
@@ -133,6 +144,78 @@ def test_accepts_pass_for_current_round_and_unfinished_round(records):
     write_progress(paths["progress"], runs[:3], status="not_achieved")
     result = invoke(SCRIPT, receipt, "check-records")
     assert result.returncode == 0, result.stderr
+
+
+def test_records_for_distinct_goals_coexist(records):
+    receipt, paths, runs = records
+    write_progress(paths["progress"], runs)
+    log = paths["goal-spec"].parent / PREFIX
+    for identifier, goal in (("first", "仕様を確定する"), ("second", "別の仕様を確定する")):
+        directory = log / identifier
+        directory.mkdir(parents=True)
+        row = json.loads(paths["intermediate"].read_text().splitlines()[0])
+        row.update(original_goal=goal, original_goal_hash=hashlib.sha256(goal.encode()).hexdigest())
+        (directory / "goal-spec.json").write_text(json.dumps({"original_goal": goal}))
+        (directory / "intermediate.jsonl").write_text((json.dumps(row) + "\n") * 2)
+        shutil.copyfile(paths["progress"], directory / "progress.json")
+    for identifier in ("first", "second"):
+        result = invoke(SCRIPT, receipt, "check-records", "--run-dir", str(log / identifier))
+        assert result.returncode == 0, result.stderr
+    result = invoke(SCRIPT, receipt, "check-records", "--run-dir", str(receipt.parent))
+    assert result.returncode == 1 and "配下" in result.stderr
+
+
+def test_completion_requires_import_evidence_and_current_gate_results(records, context, tmp_path):
+    receipt, paths, runs = records
+    root, _ = context
+    write_progress(paths["progress"], runs, completed=True)
+    missing = invoke(SCRIPT, receipt, "check-records")
+    assert missing.returncode == 1 and "C02 の取込 receipt" in missing.stderr
+
+    ref = "receipts/node-r000001-add.json"
+    applied = root / ref
+    applied.parent.mkdir()
+    applied.write_text(json.dumps({
+        "repository_id": "fixture", "graph_path": "my graph.json", "owner": "C02/run-dev-graph-node",
+        "operation": "add", "status": "applied", "receipt_path": ref,
+        "node_ids": ["spec-auth"], "applied_count": 1,
+    }), encoding="utf-8")
+    schema = {**runs[-1], "import_receipts": [ref], "ready_node_ids": ["spec-other"]}
+    write_progress(paths["progress"], [*runs[:-1], schema], completed=True)
+    mismatch = invoke(SCRIPT, receipt, "check-records")
+    assert mismatch.returncode == 1 and "検査したノード" in mismatch.stderr
+
+    schema["ready_node_ids"] = ["spec-auth"]
+    write_progress(paths["progress"], [*runs[:-1], schema], completed=True)
+    missing_system = invoke(SCRIPT, receipt, "check-records")
+    assert missing_system.returncode == 1 and "--system-spec-root" in missing_system.stderr
+
+    system = tmp_path / "system plugin"
+    plugin = tmp_path / "graph plugin"
+    installed_script = plugin / "skills" / PREFIX / "scripts" / SCRIPT.name
+    installed_script.parent.mkdir(parents=True)
+    shutil.copyfile(SCRIPT, installed_script)
+    shutil.copyfile(SCRIPT.parents[1] / "SKILL.md", installed_script.parents[1] / "SKILL.md")
+    (system / "scripts").mkdir(parents=True)
+    (plugin / "scripts").mkdir()
+    for gate in [system / "scripts/validate-coverage-matrix.py", system / "scripts/validate-source-citation.py",
+                 plugin / "scripts/validate-graph-schema.py"]:
+        gate.write_text("raise SystemExit(0)\n", encoding="utf-8")
+    writer = plugin / "scripts/build-graph-node.py"
+    writer.write_text(
+        'import sys\nassert sys.argv[1] == "validate-spec-import"\nassert sys.argv[-2:] == ["--node-id", "spec-auth"]\n',
+        encoding="utf-8",
+    )
+    accepted = invoke(installed_script, receipt, "check-records", "--system-spec-root", str(system))
+    assert accepted.returncode == 0, accepted.stderr
+
+    writer.write_text("raise SystemExit(1)\n", encoding="utf-8")
+    rejected = invoke(installed_script, receipt, "check-records", "--system-spec-root", str(system))
+    assert rejected.returncode == 1 and "C02 の現行取込証拠" in rejected.stderr
+
+    (system / "scripts/validate-source-citation.py").write_text("raise SystemExit(2)\n", encoding="utf-8")
+    stale = invoke(installed_script, receipt, "check-records", "--system-spec-root", str(system))
+    assert stale.returncode == 1 and "現行入力で再検証したゲートが未達です: citation" in stale.stderr
 
 
 @pytest.mark.parametrize(("change", "diagnostic"), [

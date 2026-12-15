@@ -28,31 +28,88 @@ sys.dont_write_bytecode = True
 from _common import ContractError, dump, run
 
 MUTATIONS = {"issue-create", "issue-update", "issue-close", "project-item-add", "project-item-edit"}
-ISSUE_FIELDS = "id,number,title,state,url,updatedAt"
+ISSUE_FIELDS = "id,number,title,state,stateReason,url,updatedAt"
 # project-item-edit value flags -> (GraphQL variable, its type, ProjectV2FieldValue key); --number-value and --clear are apart.
 EDIT_VALUES = {"option_id": ("option", "String!", "singleSelectOptionId"), "text": ("text", "String!", "text"),
                "date": ("date", "Date!", "date"), "iteration_id": ("iteration", "String!", "iterationId")}
 
 
-ITEM_QUERY = ("query($id:ID!){node(id:$id){... on ProjectV2Item{id fieldValues(first:100){nodes{"
-              "... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2FieldCommon{name}}} "
-              "... on ProjectV2ItemFieldTextValue{text field{... on ProjectV2FieldCommon{name}}} "
-              "... on ProjectV2ItemFieldNumberValue{number field{... on ProjectV2FieldCommon{name}}} "
-              "... on ProjectV2ItemFieldDateValue{date field{... on ProjectV2FieldCommon{name}}} "
-              "... on ProjectV2ItemFieldIterationValue{title field{... on ProjectV2FieldCommon{name}}}}}}}}")
+PAGE_INFO = "pageInfo{hasNextPage endCursor}"
+ITEM_QUERY = (
+    "query($id:ID!,$cursor:String){node(id:$id){... on ProjectV2Item{id fieldValues(first:100,after:$cursor){nodes{"
+    "... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2FieldCommon{name}}} "
+    "... on ProjectV2ItemFieldTextValue{text field{... on ProjectV2FieldCommon{name}}} "
+    "... on ProjectV2ItemFieldNumberValue{number field{... on ProjectV2FieldCommon{name}}} "
+    "... on ProjectV2ItemFieldDateValue{date field{... on ProjectV2FieldCommon{name}}} "
+    "... on ProjectV2ItemFieldIterationValue{title field{... on ProjectV2FieldCommon{name}}}} "
+    + PAGE_INFO + "}}}}"
+)
+PROJECT_FIELDS = (
+    "fields(first:100,after:$cursor){nodes{... on ProjectV2FieldCommon{id name} "
+    "... on ProjectV2SingleSelectField{id name options{id name}} "
+    "... on ProjectV2IterationField{id name configuration{iterations{id title} completedIterations{id title}}}} "
+    + PAGE_INFO + "}"
+)
+
+
+def project_pages(query: str, variables: dict[str, str], select, connection: str):
+    seen = set()
+    while True:
+        data = graphql(query, variables).get("data") or {}
+        result = select(data)
+        if result is None:
+            if seen:
+                raise ContractError(f"GitHub project disappeared while reading {connection}")
+            return
+        page = result[connection]
+        yield result, page["nodes"]
+        info = page.get("pageInfo") or {}
+        if not info.get("hasNextPage"):
+            return
+        cursor = info.get("endCursor")
+        if not isinstance(cursor, str) or not cursor or cursor in seen:
+            raise ContractError(f"GitHub returned an invalid {connection} cursor")
+        seen.add(cursor)
+        variables = {**variables, "cursor": cursor}
 
 
 def project_item_values(item_id: str) -> dict[str, Any] | None:
-    """Read the observed item field values. None denotes a missing item."""
-    node = (graphql(ITEM_QUERY, {"id": item_id}).get("data") or {}).get("node")
-    if node is None:
-        return None
-    values = {}
-    for value in node["fieldValues"]["nodes"]:
-        name = (value.get("field") or {}).get("name")
-        if name:
-            values[name] = next((value[k] for k in ("name", "text", "number", "date", "title") if k in value), None)
+    """Read all observed item fields. None denotes a missing item."""
+    values = None
+    for _, rows in project_pages(ITEM_QUERY, {"id": item_id}, lambda data: data.get("node"), "fieldValues"):
+        if values is None:
+            values = {}
+        for value in rows:
+            name = (value.get("field") or {}).get("name")
+            if name:
+                values[name] = next((value[k] for k in ("name", "text", "number", "date", "title") if k in value), None)
     return values
+
+
+def resolve_project(owner: str, number: int) -> dict[str, Any]:
+    query = (
+        "query($login:String!,$number:Int!,$cursor:String){"
+        f"user(login:$login){{projectV2(number:$number){{id title {PROJECT_FIELDS}}}}} "
+        f"organization(login:$login){{projectV2(number:$number){{id title {PROJECT_FIELDS}}}}}}}"
+    )
+
+    def select(data):
+        candidates = [owner["projectV2"] for key in ("user", "organization")
+                      if (owner := data.get(key)) and owner.get("projectV2")]
+        if len(candidates) != 1:
+            raise ContractError(f"default project must resolve exactly once, got {len(candidates)}")
+        return candidates[0]
+
+    project, fields = {}, []
+    for page, rows in project_pages(query, {"login": owner, "number": str(number)}, select, "fields"):
+        if project and page["id"] != project["id"]:
+            raise ContractError("project identity changed during pagination")
+        project = page
+        fields.extend(rows)
+    names = [field["name"].casefold() for field in fields]
+    if len(names) != len(set(names)):
+        raise ContractError("project field aliases are not unique")
+    return {**project, "fields": {"nodes": fields}}
 
 
 def retry_classification(op: str) -> str:
@@ -70,7 +127,7 @@ def normalize_issue(value: Any) -> dict[str, Any]:
     missing = [key for key in ("id", "number", "url") if value.get(key) is None]
     if missing:
         raise ContractError(f"gh issue result missing fields: {', '.join(missing)}")
-    return {
+    issue = {
         "id": value["id"],
         "number": value["number"],
         "title": value.get("title", ""),
@@ -78,6 +135,9 @@ def normalize_issue(value: Any) -> dict[str, Any]:
         "url": value["url"],
         "updated_at": value.get("updatedAt"),
     }
+    if value.get("stateReason") is not None:
+        issue["state_reason"] = value["stateReason"]
+    return issue
 
 
 def gh_json(argv: list[str]) -> Any:
@@ -213,15 +273,7 @@ def main() -> int:
         run([os.environ.get("DEV_GRAPH_GH", "gh"), *argv]); result = {"number": a.number, "state": "closed" if op == "issue-close" else "updated"}
     elif op == "project-resolve":
         if not a.owner or not a.project_number: raise ContractError("--owner and --project-number required")
-        fields = ("fields(first:100){nodes{... on ProjectV2FieldCommon{id name} ... on ProjectV2SingleSelectField{id name options{id name}} "
-                  "... on ProjectV2IterationField{id name configuration{iterations{id title} completedIterations{id title}}}}}")
-        query = f"query($login:String!,$number:Int!){{user(login:$login){{projectV2(number:$number){{id title {fields}}}}} organization(login:$login){{projectV2(number:$number){{id title {fields}}}}}}}"
-        data = graphql(query, {"login": a.owner, "number": str(a.project_number)}).get("data", {})
-        candidates = [x.get("projectV2") for x in (data.get("user") or {}, data.get("organization") or {}) if x.get("projectV2")]
-        if len(candidates) != 1: raise ContractError(f"default project must resolve exactly once, got {len(candidates)}")
-        project = candidates[0]; names = [x.get("name", "").casefold() for x in project.get("fields", {}).get("nodes", [])]
-        if len(names) != len(set(names)): raise ContractError("project field aliases are not unique")
-        result = project
+        result = resolve_project(a.owner, a.project_number)
     elif op == "project-item-find":
         query = "query($id:ID!,$cursor:String){node(id:$id){... on ProjectV2{items(first:100,after:$cursor){nodes{id content{... on Issue{id number url}}} pageInfo{hasNextPage endCursor}}}}}"
         cursor = ""; found = []; pages = 0

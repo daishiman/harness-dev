@@ -132,3 +132,35 @@ def test_missing_intake_md_is_usage_error(tmp_path: Path) -> None:
     proc = subprocess.run([sys.executable, str(GATES), str(tmp_path)],
                           capture_output=True, text=True, check=False)
     assert proc.returncode == 2
+
+
+def test_render_accepts_complete_phase_artifacts_and_preserves_destination(tmp_path):
+    context_path = SMOKE_MD.with_name("context.json")
+    context = json.loads(context_path.read_text(encoding="utf-8"))
+    consolidated = tmp_path / "consolidated"
+    consolidated.mkdir()
+    shutil.copyfile(context_path, consolidated / "context.json")
+    phases = tmp_path / "phases"
+    phases.mkdir()
+    for name, value in context.items():
+        filename = "intake.json" if name == "notion_target" else f"{name}.json"
+        (phases / filename).write_text(json.dumps({name: value}, ensure_ascii=False), encoding="utf-8")
+    for directory in (consolidated, phases):
+        result = subprocess.run([sys.executable, str(SCRIPTS / "render-intake-final.py"), str(directory)],
+                                check=False, capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+    phase_output = (phases / "intake-final.md").read_bytes()
+    assert phase_output == (consolidated / "intake-final.md").read_bytes()
+    assert b"- **update**: weekly" in phase_output
+
+
+def test_render_refuses_disagreement_with_kickoff_page_before_writing(tmp_path):
+    source = SMOKE_MD.with_name("context.json").read_text(encoding="utf-8")
+    (tmp_path / "context.json").write_text(source, encoding="utf-8")
+    target = {"mode": "update", "page_id": "12345678-1234-1234-1234-123456789abc"}
+    (tmp_path / "intake.json").write_text(json.dumps({"notion_target": target}), encoding="utf-8")
+    result = subprocess.run([sys.executable, str(SCRIPTS / "render-intake-final.py"), str(tmp_path)],
+                            check=False, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "context の notion_target が Phase 1 の intake.json と一致しない" in result.stderr
+    assert not (tmp_path / "intake-final.md").exists()

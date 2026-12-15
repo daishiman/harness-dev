@@ -13,7 +13,7 @@
 
 ### 入力契約
 
-- containment receipt、classification decision (bind-github・link-github・link-beads・confirm-feature では不要)、artifact・feature package・bind-github の `bindings[]`・link-github と link-beads の `links[]`・confirm-feature の `confirmations[]` のいずれか、R2 preview の `graph_revision_before`。apply の入力 JSON には必ず `expected_graph_revision` として渡し、省略しない (省略すると writer が `missing_expected_graph_revision` で拒否する)。
+- containment receipt、classification decision (reimport-spec・bind-github・link-github・link-beads・confirm-feature では不要)、artifact・feature package・reimport-spec の `reimports[]`・bind-github の `bindings[]`・link-github と link-beads の `links[]`・confirm-feature の `confirmations[]` のいずれか、R2 preview の `graph_revision_before`。apply の入力 JSON には必ず `expected_graph_revision` として渡し、省略しない (省略すると writer が `missing_expected_graph_revision` で拒否する)。
 
 ### 出力契約
 
@@ -30,7 +30,7 @@
 
 ## Layer 3: インフラ層
 
-- 使用資産: 通常 artifact の add/update と、確定済み issue/task の GitHub への切り替え (bind-github) と GitHub linkage・`field_snapshot` の記録 (link-github) と Beads の起票結果の記録 (link-beads) と package を根拠にした feature の確定 (confirm-feature) は`build-graph-node.py`、exact-13 package は`register-package.py`、両者の書込み前検証は`validate-graph-schema.py`。bind-github も R2 preview の `graph_revision_before` を `expected_graph_revision` に渡す。
+- 使用資産: 通常 artifact の add/update、[C19 が確定評価した既存章の再取込](../../run-dev-graph-system-spec/references/lineage-gate.md) (reimport-spec) と、確定済み issue/task の GitHub への切り替え (bind-github) と GitHub linkage・`field_snapshot` の記録 (link-github) と Beads の起票結果の記録 (link-beads) と package を根拠にした feature の確定 (confirm-feature) は`build-graph-node.py`、exact-13 package は`register-package.py`、両者の書込み前検証は`validate-graph-schema.py`。bind-github も R2 preview の `graph_revision_before` を `expected_graph_revision` に渡す。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層

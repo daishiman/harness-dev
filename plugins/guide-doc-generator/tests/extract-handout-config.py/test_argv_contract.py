@@ -81,6 +81,18 @@ class ArgvContract(H.C20TestCase):
         self.assert_exit(res, 2)
         self.assertEqual(before, path.read_bytes())
 
+    def test_out_and_report_must_have_distinct_destinations(self):
+        path = self.write_html()
+        self.assert_exit(self.run_cli("--html", path, "--out", self.out, "--report", self.out), 2)
+        self.assert_not_written(self.out)
+        original = b"previous report"
+        self.out.write_bytes(original)
+        alias = self.tmp / "alias.json"
+        os.link(self.out, alias)
+        self.assert_exit(self.run_cli("--html", path, "--out", self.out, "--report", alias), 2)
+        self.assertEqual(original, self.out.read_bytes())
+        self.assertEqual(original, alias.read_bytes())
+
     # ---- 出力先の親ディレクトリ -------------------------------------------
 
     def test_out_parent_missing_is_exit2(self):

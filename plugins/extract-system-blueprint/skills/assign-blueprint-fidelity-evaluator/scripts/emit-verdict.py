@@ -68,52 +68,75 @@ def _load(path: Path):
         raise UsageError(f"入力 JSON を読めない: {path}: {exc}") from exc
 
 
-def _require_keys(obj, keys, ctx):
+def _require_fields(obj, fields, ctx, *, optional=None):
     if not isinstance(obj, dict):
         raise UsageError(f"{ctx} が object でない")
-    missing = [k for k in keys if k not in obj]
-    if missing:
-        raise UsageError(f"{ctx} に必須キーが欠落: {', '.join(missing)}")
+    optional = optional or {}
+    missing = fields.keys() - obj.keys()
+    extra = obj.keys() - fields.keys() - optional.keys()
+    if missing or extra:
+        raise UsageError(f"{ctx} の項目が不正: 欠落 {sorted(missing)}、余分 {sorted(extra)}")
+    for key, value in obj.items():
+        expected = (fields | optional)[key]
+        if type(value) is not expected:
+            raise UsageError(f"{ctx}.{key} は {expected.__name__} が必要")
+        if expected is int and key != "exit_code" and value < 0:
+            raise UsageError(f"{ctx}.{key} は 0 以上が必要")
+
+
+def _validate_assessment(assessment):
+    _require_fields(assessment, {key: list if key == "findings" else dict for key in _REQUIRED}, "assessment")
+    for index, finding in enumerate(assessment["findings"]):
+        _require_fields(finding, dict.fromkeys(("id", "severity", "loc", "reason", "criterion"), str), f"findings[{index}]")
+        if finding["severity"] not in {"high", "medium", "low"} or not re.fullmatch(r"CL-[0-9]+", finding["criterion"]):
+            raise UsageError(f"findings[{index}] の severity または criterion が不正")
+    gates = assessment["gate_results"]
+    _require_fields(gates, {"mermaid_validate": dict, "doc_emit_check_screens": dict}, "gate_results")
+    for key, gate in gates.items():
+        _require_fields(gate, {"status": str, "exit_code": int}, key, optional={"violations": list})
+        if (gate["status"] not in {"pass", "fail"} or (gate["status"] == "pass") != (gate["exit_code"] == 0)
+                or any(not isinstance(item, str) for item in gate.get("violations", []))):
+            raise UsageError(f"{key} の status と exit_code、または violations が不正")
+    _require_fields(assessment["observation_completeness"], dict.fromkeys(("silent_gaps", "key_screen_gaps", "reasoned_gaps"), int), "observation_completeness")
+    _require_fields(assessment["load_policy_result"], {"within_budget": bool, "concurrency_ok": bool, "notes": str},
+                    "load_policy_result", optional={"screenshot_budget_ok": bool})
+    _require_fields(assessment["recount"], {"orphan_count": int, "agrees_with_gate": bool, "observed_count": int, "palette_count": int}, "recount")
+    _require_fields(assessment["reconstruction"], {"top_level_missing": int, "open_questions": int, "scaffold_derivable": bool}, "reconstruction")
 
 
 def decide(assessment: dict) -> tuple[str, list[str]]:
     """PASS/FAIL と FAIL 理由リストを決定論で返す。"""
+    _validate_assessment(assessment)
     reasons: list[str] = []
 
     gates = assessment["gate_results"]
-    _require_keys(gates, ("mermaid_validate", "doc_emit_check_screens"), "gate_results")
     for gate_key, label in (
         ("mermaid_validate", "C10 mermaid-validate"),
         ("doc_emit_check_screens", "C11 doc-emit --check-screens"),
     ):
         gate = gates[gate_key]
-        if not isinstance(gate, dict) or gate.get("status") != "pass":
-            reasons.append(f"{label} が pass でない (status={_get(gate, 'status')})")
+        if gate["status"] != "pass":
+            reasons.append(f"{label} が pass でない (exit_code={gate['exit_code']})")
 
     rc = assessment["recount"]
-    _require_keys(rc, ("orphan_count", "agrees_with_gate"), "recount")
     if rc.get("orphan_count") != 0:
         reasons.append(f"非共有再計数で palette 孤児 {rc.get('orphan_count')} 件検出")
     if rc.get("agrees_with_gate") is not True:
         reasons.append("非共有再計数が C11 判定と不一致 (common-mode 誤りの疑い)")
 
     findings = assessment["findings"]
-    if not isinstance(findings, list):
-        raise UsageError("findings が配列でない")
-    highs = [f for f in findings if isinstance(f, dict) and f.get("severity") == "high"]
+    highs = [f for f in findings if f["severity"] == "high"]
     if highs:
         ids = ", ".join(str(f.get("id") or f.get("criterion") or "?") for f in highs)
         reasons.append(f"high severity finding {len(highs)} 件 ({ids})")
 
     oc = assessment["observation_completeness"]
-    _require_keys(oc, ("silent_gaps", "key_screen_gaps"), "observation_completeness")
     if oc.get("silent_gaps"):
         reasons.append(f"無言欠落 {oc.get('silent_gaps')} 件 (not_observed+reason でない未取得 field)")
     if oc.get("key_screen_gaps"):
         reasons.append(f"鍵画面 gap {oc.get('key_screen_gaps')} 件")
 
     lp = assessment["load_policy_result"]
-    _require_keys(lp, ("within_budget", "concurrency_ok"), "load_policy_result")
     for flag, label in (
         ("within_budget", "request/byte budget"),
         ("concurrency_ok", "対象 origin 並列 1"),
@@ -125,7 +148,6 @@ def decide(assessment: dict) -> tuple[str, list[str]]:
         reasons.append("低負荷 policy 違反: screenshot budget 未充足")
 
     rec = assessment["reconstruction"]
-    _require_keys(rec, ("top_level_missing", "open_questions", "scaffold_derivable"), "reconstruction")
     if rec.get("top_level_missing"):
         reasons.append(f"最小スカフォールド逆テスト: top-level 必須欠落 {rec.get('top_level_missing')} 件")
     if rec.get("open_questions"):
@@ -134,10 +156,6 @@ def decide(assessment: dict) -> tuple[str, list[str]]:
         reasons.append("最小スカフォールド骨子を追加ヒアリングなしで導出できない")
 
     return ("FAIL" if reasons else "PASS"), reasons
-
-
-def _get(obj, key):
-    return obj.get(key) if isinstance(obj, dict) else None
 
 
 def build_receipt(assessment: dict, draft_hash: str, evaluated_at: str) -> dict:
@@ -162,7 +180,6 @@ def run(args) -> int:
     if not _HEX64_RE.match(draft_hash):
         raise UsageError(f"--draft-hash が 64 桁 hex でない: {args.draft_hash}")
     assessment = _load(Path(args.assessment))
-    _require_keys(assessment, _REQUIRED, "assessment")
 
     evaluated_at = args.evaluated_at or datetime.now(JST).isoformat(timespec="seconds")
     receipt = build_receipt(assessment, draft_hash, evaluated_at)

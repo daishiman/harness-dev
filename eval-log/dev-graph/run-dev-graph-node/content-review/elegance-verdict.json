@@ -1,71 +1,66 @@
 {
- "target": {
-  "plugin": "dev-graph",
-  "skill": "run-dev-graph-node",
-  "skill_md_sha256": "290a33e069b9e286823d9d1524dfc8b0be693629b73ed150a650e32a5070d648",
-  "reviewed_skill_md_sha256": "290a33e069b9e286823d9d1524dfc8b0be693629b73ed150a650e32a5070d648",
-  "skill_dir_digest": "c0eb077c72d978523faac4cfd6085deca28a324ff1e267aee20a9912129c9e85"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 1,
-  "dependency_break": 0,
-  "smell": 2
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T02:15:14Z",
- "iterations": 2,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "OUT1",
-   "OUT2",
-   "OUT3"
-  ],
-  "positive_feedback": [
-   "worker の起動の行 (L176) は、この skill が Runtime root contract を持たないことを踏まえて書き直してある。plugin root を「この SKILL.md から ../..」と定めたので、本文と prompts が使う ../../scripts/・../../agents/ (skill root 起点) の相対 path と、同じ起点の約束になる。4 製品の起動口と子の完了待ちもそろい、前回の不採用の理由 (指す先の無い Task の括弧と、余計な空白) も消えている。",
-   "独立 verifier の digest の束縛が 3 か所で同じ計算に揃っている。3 か所とは、SKILL.md L175 の canonical digest の式、agents/dev-graph-integrity-auditor.md の Layer 2 の出力契約、writer の _canonical_digest (build-graph-node.py・register-package.py) である。snippet の L210 が verifier の graph_digest と今の graph を照合するので、古い graph を監査した verdict では完了できない。",
-   "checklist の not_applicable を id ごとに限定列挙している (L150-155)。snippet は、writer receipt と食い違う not_applicable と、containment・schema の not_applicable を機械で止める (L223-230)。機械で止める範囲と、evidence を読んで判断する範囲 (L184) の境目も本文に書いてある。"
-  ],
-  "negative_feedback": [
-   "[low / smell] 1 回目の N1・直っていない。「ゴールシーク配線」の 2 つ目の項目 (L173) の「単発の node 操作 1 件だけを依頼された場合でも、この配線成果物 (goal-spec / progress / intermediate) の書き出しは省略しない」は、post-choice に進んだ run だけに効く。節の置き場 (L83 の後) で範囲は決まるが、文の中に範囲が無い。そのため、L79 の accept-as-is (その場で handoff を完了し、後続 section を実行しない) を上書きすると読まれうる。単発の node 操作は、pre-choice の最小の成果物そのものになりやすいので、取り違えやすい。直し方: 文頭に「post-choice に進んだ run では、」を足す。あわせて「accept-as-is の run は配線成果物を作らない」と 1 文で添える。",
-   "[low / smell] 1 回目の N2・直っていない。「完了チェックリスト」の L157-160 の規則は機械では確かめない。対象は 3 つで、pre-choice の receipt で判定する項目を not_applicable にしないこと、最後の pre-choice の receipt の graph_revision_after・graph_digest_after が graph_baseline と一致すること、2 回以上 commit したときに receipt が鎖になることである。L184 は「evidence を読んで判断する」と限界を明示している。しかし「ゴールシーク検証」の snippet (L186-235) は pre-choice の receipt を読まないので、baseline の取り違えは人の読みでしか止まらない。直し方: progress.json に pre-choice の receipt の path を並べる field (例: pre_choice_receipts) を足す。snippet はその field で、receipt どうしの鎖と、最後の receipt と graph_baseline の一致を、writer_receipts と同じ形で照合する。",
-   "[low / omission] 1 回目の N3・一部だけ直った。「ゴールシーク配線」の worker の起動の行 (L176) は、4 製品の起動口と子の完了待ちを書いた。root を「この SKILL.md から ../..」と明示したので、指す先の無い「解決済み root」も消えた。残るのは次の 2 点。(a) Codex で .codex/agents/dev-graph-integrity-auditor.toml がある環境では、起動名が TOML の name の dev_graph_integrity_auditor (snake_case) になる。L175 は progress.json の independent_verifier.agent にどの名前を写すかを書かない。一方、「ゴールシーク検証」の snippet の L208 は dev-graph-integrity-auditor と dev-graph:dev-graph-integrity-auditor だけを受け付ける。起動名を写すと、verifier が走ったのに 'independent verifier not run' で止まる (fail-closed の向きなので安全は保たれる)。(b) L174 は prompts/<R-id>.md を、agents/ に定義の無い子として fork する。しかし L176 は name で起こす agent の読み替えしか書かない。Grok の <plugin名>:<name> と Antigravity の同名 subagent には、渡す名前が無い。正本 (runtime-portability.md の「worker の起動」) は、定義を持たない子を同じ起動口の汎用の子として起こし、親の会話を渡さないと書く。L176 はその文を写していない。直し方: (a) は L175 に「agent には L175 の名前を写す (Codex の TOML の name では写さない)」と足すか、L208 の集合に dev_graph_integrity_auditor を加える。(b) は L176 の末尾に「定義を持たない prompts/<R-id>.md の fork は、同じ起動口で汎用の子を起こし、prompt の本文を指示に渡す (Codex は fork_turns=\"none\")」を足すか、正本の段落を指す 1 行にする。",
-   "[low / inconsistency] 新規。直しの過程で生まれた記録の食い違い。plugins/dev-graph/CHANGELOG.md の「Fixed (2026-12-12 worker の起動の行と本文の食い違い)」は、run-dev-graph-node について「`Agent` の旧名が `Task` であることも書いた」と記録している。しかし、範囲つきの再評価で不採用になったので、今の SKILL.md の worker の起動の行 (「ゴールシーク配線」の L176) からはその括弧が外れている。本文にも prompts にも `Task` は無い。そのため CHANGELOG は、今の SKILL.md に無い変更を記録している。手順は壊れないが、変更の履歴を読む人が、この skill に Task の読み替えがあると取り違える。直し方: CHANGELOG のその文を削り、「plugin root を『この SKILL.md から ../..』と明示した」だけを残す。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "ゴールシーク配線"
-   ]
+  "target": {
+    "plugin": "dev-graph",
+    "skill": "run-dev-graph-node",
+    "skill_md_sha256": "05321263a68f20041f1a4fd6d6d1336a8efb8d2f73825fbc41f05e8bc169e233",
+    "reviewed_skill_md_sha256": "05321263a68f20041f1a4fd6d6d1336a8efb8d2f73825fbc41f05e8bc169e233",
+    "skill_dir_digest": "574e04a9a5f0784d39d0a340e97cc1039e19e39b6183c730e0a8f9691a093dc0"
   },
-  "elegance:2": {
-   "sections": [
-    "完了チェックリスト",
-    "ゴールシーク検証"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 1,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 2
   },
-  "elegance:3": {
-   "sections": [
-    "ゴールシーク配線",
-    "ゴールシーク検証"
-   ]
+  "reviewer": "codex-subagent:sync_evidence",
+  "reviewed_at": "2026-12-15T04:39:50+00:00",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1",
+      "OUT2",
+      "OUT3"
+    ],
+    "positive_feedback": [
+      "C1: reimport-spec の分類免除、入力と停止条件がプレビュー・適用に渡る。",
+      "C2: 既存章には現在ノードのリビジョンと新しい独立評価証跡を要求する。",
+      "C3: R2 の reimports[] と revision が R3 の apply および C02 の入力に一致する。",
+      "C4: C19 の lineage gate と C02 の writer を使い、同じ根拠を別手順で作り直さない。"
+    ],
+    "negative_feedback": [
+      "[low / smell] SKILL.md:174。単発の操作でゴールシーク成果物を作る指示の適用範囲は節の位置と post-choice の宣言に依存する。",
+      "[low / smell] SKILL.md:158–163,185,202–207。Pre-choice receipt の連鎖と baseline の一致は、明記された手動照合に依存する。",
+      "[low / omission] SKILL.md:175–177,208–211。Codex verifier の起動名から進捗の正規名への変換と、名前付き定義のない責務プロンプトを起動する手順を明示できる余地がある。起動名をそのまま転記した場合は検査で停止する。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
   },
-  "elegance:4": {
-   "sections": [
-    "ゴールシーク配線"
-   ]
+  "notes": "R2/R3 と C19 lineage gate を再照合。IN1・OUT2・OUT3 の静的根拠を確認。OUT1 の5種類の作成と更新は既存テスト設計を確認した。現行版の native live trial は未検査。",
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "ゴールシーク配線"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "完了チェックリスト",
+        "ゴールシーク検証"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "ゴールシーク配線",
+        "ゴールシーク検証"
+      ]
+    }
   }
- },
- "notes": "全体の再評価 (範囲つきの再評価が 2 回不採用になった後の最後の 1 回)。読んだもの: SKILL.md 全文 (sha256 290a33e0…、target.json と一致)、frontmatter の feedback_contract.criteria、$PACK の prev-elegance.json・prev-rubric.json・skill.diff (変更は L176 の worker の起動の行だけ)・refs.diff (空)・dev-graph.plugin.diff (CHANGELOG と references/execution-tracker-contract.md。後者はこの skill の手順に関わらない)、runtime-portability.md の「product別 plugin root 契約」と「worker の起動」の段落、harness-calibration-canon.md (HC 規則表と委譲の器の対応表)、references/prompt-common-layers.md の Layer 5、prompts/R0-R4 の root 参照、agents/dev-graph-integrity-auditor.md、同じ worker の起動の行を持つほかの skill の書き方 (比較のため)。実在を確かめたもの: script_refs の 6 本、schema_refs の 2 本、reference_refs (templates/template-contract.json、references/feature-execution-package-contract.md、references/prompt-common-layers.md、agents/dev-graph-integrity-auditor.md)、本文が挙げる reconcile-github-lifecycle.py・bd-bridge.py・build-parity-manifest.py、prompts/R0-R4、plugin-plans/dev-graph/component-inventory.json。register-package.py の register・preflight・materialize・execution-context の subcommand、build-graph-node.py の 6 verb と apply-lifecycle-request。本文が挙げるコード 46 個 (拒否コードと、receipt・返り値に出る値) は、すべて scripts/ か lib/ にあった。receipt の field (operation・artifacts[].classification.decision・feature_package_id・graph_revision_before/after・graph_digest_after) は、writer の実装と package-registration-receipt.schema.json にあった。snippet は Python として構文が通る。.codex/agents/dev-graph-integrity-auditor.toml の name は dev_graph_integrity_auditor だった。消えた lint-orphan-external-ref.py と lib/orphan_external_ref.py を、この skill が指していないことも確かめた。lint-harness-calibration.py は error 0・warn 3 (L130・L180・R3-write の HC-09 強調語)・keep 2。warn は止めない規則で、前回からある。1 回目の指摘の判定: N1 (L173 の範囲) は直っていない。N2 (snippet が pre-choice の receipt を見ない) も直っていない。どちらも low として持ち越した。N3 (L176 が 2 製品だけを書く) は一部だけ直った。4 製品・完了待ち・root の指す先は直り、Codex の TOML の snake_case の name と、定義を持たない子の起こし方が残る。low として持ち越した。team-lead の補足にあった 2 回目の範囲つきの再評価の不採用の理由 (Task の括弧と「起動は この」の空白) は、今の L176 で直っていた。新規: CHANGELOG が、外した Task の括弧をまだ記録している (low)。4 条件: C1 矛盾なし。C2 漏れは low が 1 件 (N3 の残り)。C3 整合性は low が 3 件 (N1・N2 の smell と CHANGELOG の食い違い)。C4 依存の破れなし (path・script・schema・agent・拒否コードはすべて実在する)。4 製品の単独動作: 本文と prompts は skill root 起点の相対 path で統一され、L176 が plugin root を同じ起点で定めている。どの製品だけの環境でも、script と agent 本文の場所が決まる。起動口は 4 製品とも書いてあり、取れない分岐は無い。Codex の TOML の起動名だけが snippet の名前の集合とずれうるが、止まる向き (fail-closed) なので low とした。外への変更・秘密・取り消せない操作・評価の独立性・人の承認の境界を、直しが弱めた箇所は無い。feedback_contract の IN1・OUT1-OUT3 は「Criteria acceptance」と progress.json の feedback_criteria の規則 (L177) と snippet (L216-219) に 1 対 1 で対応し、outer は external_pending に固定されている。BD-004 は PASS。description の 2 つの trigger (artifact の atomic 追加・差分更新、exact-13 package の all-or-none 登録) は、「Classification and write」と「Exact-13 package gate」に 1 対 1 で対応する。bind-github・link-*・confirm-feature は既存 node の差分更新の verb で、apply-lifecycle-request と Execution-context consumer は C26・C27 の内部 consumer なので、利用者の trigger ではない。high と medium は 0 件なので PASS。30 思考法は実施していない。"
 }

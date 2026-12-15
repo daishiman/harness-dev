@@ -48,6 +48,7 @@ import fnmatch
 import hashlib
 import json
 import sys
+from collections import Counter
 from pathlib import Path, PurePosixPath
 
 # --- schema enum 定数 (schemas/*.schema.json と一致) ---
@@ -56,6 +57,8 @@ AXES = {"name", "type", "required", "enum", "semantics"}
 FINDING_KINDS = {"missed", "false-positive", "mismatch"}
 PROPOSAL_STATUS = {"proposed", "applied_verified"}
 AUDIT_VERDICTS = {"PASS", "FAIL"}
+PROPOSAL_CORE = ("target_path", "axis", "before", "after", "proposed_diff", "pre_image_sha256")
+IMPACT_CORE = ("artifact_kind", "artifact_path", "axis", "before", "after", "impacted")
 
 # --- allowlist glob (references/apply-gate-policy.md §1 と一致) ---
 ALLOWLIST = [
@@ -138,6 +141,8 @@ def _validate_impacts(items: object, label: str, errors: list[str]) -> None:
             errors.append(f"{label}[{i}].artifact_kind={it.get('artifact_kind')!r} が enum 外")
         if it.get("axis") not in AXES:
             errors.append(f"{label}[{i}].axis={it.get('axis')!r} が enum 外")
+        if not isinstance(it["artifact_path"], str) or not it["artifact_path"]:
+            errors.append(f"{label}[{i}].artifact_path が非空文字列でない")
         if not _is_bool(it.get("impacted")):
             errors.append(f"{label}[{i}].impacted が boolean でない")
 
@@ -255,6 +260,8 @@ def validate_sync_audit_verdict(d: object, errors: list[str]) -> None:
         for i, it in enumerate(targets):
             if not _require(it, ["target_path", "axis"], f"{label}.audited_targets[{i}]", errors):
                 continue
+            if not isinstance(it["target_path"], str) or not it["target_path"]:
+                errors.append(f"{label}.audited_targets[{i}].target_path が非空文字列でない")
             if it.get("axis") not in AXES:
                 errors.append(f"{label}.audited_targets[{i}].axis={it.get('axis')!r} が enum 外")
     for arr_key in ("omissions", "excesses", "allowlist_violations"):
@@ -264,6 +271,74 @@ def validate_sync_audit_verdict(d: object, errors: list[str]) -> None:
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def proposal_digest(proposal: dict) -> str:
+    """apply-gate-policy §4 に従い、編集内容を含む不変フィールドを署名対象にする。"""
+    digest = hashlib.sha256()
+    rows = [{"issue": proposal["issue"]}]
+    rows.extend(
+        {key: item[key] for key in PROPOSAL_CORE}
+        for item in sorted(proposal["proposals"], key=lambda item: item["target_path"])
+    )
+    for row in rows:
+        digest.update(json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    return digest.hexdigest()
+
+
+def audit_binding_errors(proposal: dict, audit: dict) -> list[str]:
+    reasons = []
+    if audit["verdict"] != "PASS":
+        reasons.append(f"G1 sync_audit_verdict.verdict={audit['verdict']!r} が PASS でない")
+    if audit["proposal_sha256"] != proposal["proposal_sha256"]:
+        reasons.append("G1 sync_audit_verdict.proposal_sha256 が sync_proposal.proposal_sha256 と不一致 (別提案の監査)")
+    if proposal_digest(proposal) != proposal["proposal_sha256"]:
+        reasons.append("G1 sync_proposal.proposal_sha256 が提案本文の再計算値と不一致")
+    proposed = Counter((row["target_path"], row["axis"]) for row in proposal["proposals"])
+    audited = Counter((row["target_path"], row["axis"]) for row in audit["audited_targets"])
+    if audited != proposed:
+        reasons.append("G1 sync_audit_verdict.audited_targets が提案の対象パス・軸と不一致")
+    if any(audit[key] for key in ("omissions", "excesses", "allowlist_violations")):
+        reasons.append("G1 sync_audit_verdict に監査の指摘が残っている")
+    return reasons
+
+
+def resolve_target(root: Path, target: str) -> Path:
+    relative = normalize_target_path(target)
+    if relative is None or ".." in PurePosixPath(target).parts or not in_allowlist(relative):
+        raise ValueError(f"target_path={target!r} が allowlist 外")
+    path = root
+    for part in relative.split("/"):
+        path /= part
+        if path.is_symlink():
+            raise ValueError(f"target_path={target!r} がシンボリックリンクを含む: {path}")
+    return path
+
+
+def triage_binding_errors(report: dict, verdict: dict) -> list[str]:
+    def impact_rows(impacts: list[dict]) -> Counter:
+        return Counter(
+            json.dumps({key: item[key] for key in IMPACT_CORE}, sort_keys=True)
+            for item in impacts
+        )
+
+    if verdict["findings"] or impact_rows(report["impacts"]) != impact_rows(verdict["rederived_impacts"]):
+        return ["G5 triage_report.impacts が独立検証の影響内容と不一致"]
+    return []
+
+
+def proposal_impact_errors(proposal: dict, verdict: dict) -> list[str]:
+    approved_changes = {
+        (item["artifact_path"], item["axis"]): (item["before"], item["after"])
+        for item in verdict["rederived_impacts"] if item["impacted"]
+    }
+    proposed_changes = {
+        (item["target_path"], item["axis"]): (item["before"], item["after"])
+        for item in proposal["proposals"]
+    }
+    if proposed_changes != approved_changes or len(proposed_changes) != len(proposal["proposals"]):
+        return ["G5 提案の対象・軸・変更値が独立検証で確定した影響と不一致"]
+    return []
 
 
 def evaluate_pre_apply(
@@ -299,15 +374,13 @@ def evaluate_pre_apply(
             "triage_verdict.diff_sha256 が triage_report.diff_sha256 と不一致 "
             "(別 diff への agree を流用不可・C01 再実行後は C03 も再実行する)"
         )
+    reasons.extend(triage_binding_errors(report, verdict))
+    reasons.extend(proposal_impact_errors(proposal, verdict))
     for name, art in (("triage_report", report), ("triage_verdict", verdict)):
         if art.get("issue") != issue:
             reasons.append(f"{name}.issue={art.get('issue')!r} が --issue={issue} と不一致")
 
-    # G1: 監査 PASS + container digest 一致 (別提案の監査を流用させない)。
-    if audit.get("verdict") != "PASS":
-        reasons.append(f"G1 sync_audit_verdict.verdict={audit.get('verdict')!r} が PASS でない")
-    if audit.get("proposal_sha256") != proposal.get("proposal_sha256"):
-        reasons.append("G1 sync_audit_verdict.proposal_sha256 が sync_proposal.proposal_sha256 と不一致 (別提案の監査)")
+    reasons.extend(audit_binding_errors(proposal, audit))
     for name, art in (("sync_proposal", proposal), ("sync_audit_verdict", audit)):
         if art.get("issue") != issue:
             reasons.append(f"{name}.issue={art.get('issue')!r} が --issue={issue} と不一致")
@@ -322,18 +395,15 @@ def evaluate_pre_apply(
     for idx, p in enumerate(proposal.get("proposals") or []):
         p = p if isinstance(p, dict) else {}
         target_rel = str(p.get("target_path") or "")
-        # G3: allowlist 内。正規化できない (repo-root を escape する) path も不許可。
-        if not in_allowlist(target_rel):
-            reasons.append(f"G3 sync_proposal.proposals[{idx}].target_path={target_rel!r} が allowlist 外")
+        try:
+            actual_file = resolve_target(target_root, target_rel)
+        except (ValueError, OSError) as exc:
+            reasons.append(f"G3 sync_proposal.proposals[{idx}]: {exc}")
+            continue
         # G4: pre-image 一致。null は「対象ファイル不在=新規作成提案」を表す。
-        # 実ファイルは正規化後の path で解決する (未正規化のまま join すると target_root の外を見る)。
         pre = p.get("pre_image_sha256")
-        safe_rel = normalize_target_path(target_rel)
-        if safe_rel is None:
-            continue  # G3 で既に不許可を記録済み。escape path の実ファイルは触らない
-        actual_file = target_root / safe_rel
         if pre is None:
-            if actual_file.is_file():
+            if actual_file.exists():
                 reasons.append(
                     f"G4 sync_proposal.proposals[{idx}] pre_image_sha256=null (新規作成提案) だが対象ファイルが実在する: {actual_file}"
                 )
@@ -370,8 +440,8 @@ def evaluate(
     # 2. cross-artifact digest 整合。
     if verdict.get("diff_sha256") != report.get("diff_sha256"):
         global_reasons.append("triage_verdict.diff_sha256 が triage_report.diff_sha256 と不一致 (別 diff の検証)")
-    if audit.get("proposal_sha256") != proposal.get("proposal_sha256"):
-        global_reasons.append("sync_audit_verdict.proposal_sha256 が sync_proposal.proposal_sha256 と不一致 (別提案の監査)")
+    global_reasons.extend(triage_binding_errors(report, verdict))
+    global_reasons.extend(audit_binding_errors(proposal, audit))
 
     # 対象 issue の一貫性 (4 artifact + --issue)。
     for name, art in (
@@ -388,16 +458,12 @@ def evaluate(
     if agree is not True:
         global_reasons.append("triage_verdict.agree が true でない (独立 verifier が triage に不同意)")
 
-    # 4. 独立 auditor の verdict。
-    if audit.get("verdict") != "PASS":
-        global_reasons.append(f"sync_audit_verdict.verdict={audit.get('verdict')!r} が PASS でない")
-
     # 5. close 経路。
     impacts = report.get("impacts") or []
     has_impact = any(isinstance(i, dict) and i.get("impacted") is True for i in impacts)
 
     # --- applied_verified 経路 (issue 単位ゲート + 全 proposal の適用証跡) ---
-    applied_reasons: list[str] = []
+    applied_reasons = proposal_impact_errors(proposal, verdict)
     status_val = proposal.get("status")
     if status_val != "applied_verified":
         applied_reasons.append(f"sync_proposal.status={status_val!r} が applied_verified でない (proposal-only は close 不可)")
@@ -409,24 +475,22 @@ def evaluate(
     for idx, p in enumerate(proposals):
         p = p if isinstance(p, dict) else {}
         target_rel = str(p.get("target_path") or "")
-        if not in_allowlist(target_rel):
-            applied_reasons.append(f"sync_proposal.proposals[{idx}].target_path={target_rel!r} が allowlist 外")
+        try:
+            actual_file = resolve_target(target_root, target_rel)
+        except (ValueError, OSError) as exc:
+            applied_reasons.append(f"sync_proposal.proposals[{idx}]: {exc}")
+            continue
         post = p.get("post_image_sha256")
-        safe_rel = normalize_target_path(target_rel)
         if not post:
             applied_reasons.append(f"sync_proposal.proposals[{idx}].post_image_sha256 が null/空 (未適用)")
-        elif safe_rel is None:
-            pass  # allowlist 外として記録済み。escape path の実ファイルは触らない
+        elif not actual_file.is_file():
+            applied_reasons.append(f"sync_proposal.proposals[{idx}] post-image 対象ファイルが存在しない: {actual_file}")
         else:
-            actual_file = target_root / safe_rel
-            if not actual_file.is_file():
-                applied_reasons.append(f"sync_proposal.proposals[{idx}] post-image 対象ファイルが存在しない: {actual_file}")
-            else:
-                actual = sha256_file(actual_file)
-                if actual != post:
-                    applied_reasons.append(
-                        f"sync_proposal.proposals[{idx}] 実ファイル post-image sha256 が post_image_sha256 と不一致 (drift): actual={actual} expected={post}"
-                    )
+            actual = sha256_file(actual_file)
+            if actual != post:
+                applied_reasons.append(
+                    f"sync_proposal.proposals[{idx}] 実ファイル post-image sha256 が post_image_sha256 と不一致 (drift): actual={actual} expected={post}"
+                )
         vr = p.get("validator_results") or []
         if not vr:
             applied_reasons.append(f"sync_proposal.proposals[{idx}].validator_results が空 (適用後 validator 未実行)")

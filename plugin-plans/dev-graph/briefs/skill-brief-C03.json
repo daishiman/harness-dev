@@ -9,7 +9,7 @@
     "タスクグラフ双方向同期"
   ],
   "output_contract": "同期レポート (Issue取込/反映、Project item add/edit、project/field別snapshot、manual conflict、pending retry、tombstone件数)。--dry-run時は外部write 0件の差分preview",
-  "boundary": "入力=ローカルgraph、repo-local GitHub設定、GitHub Issues/Projects v2/出力=双方向反映済みgraph、issue_linkage、github_project_linkages、同期ledger。追加token管理と環境固有node IDの設定正本化はしない。ローカルpromotionをGitHub部分失敗でrollbackせずpending_retry化する。close/deleteはtombstone/status遷移としgraph_node_idを維持する",
+  "boundary": "入力=ローカルgraph、repo-local GitHub設定、GitHub Issues/Projects v2/出力=双方向反映済みgraph、issue_linkage、github_project_linkages、同期ledger。追加token管理と環境固有node IDの設定正本化はしない。GitHub部分失敗でもローカルpromotionを維持する。初期投影の未完了はpending_retryとし、通常同期は再観測と再計画で未反映操作を復帰する。close/deleteはtombstone/status遷移としgraph_node_idを維持する",
   "placement_candidates": [
     "Skill"
   ],
@@ -36,7 +36,7 @@
     "linked PR merged判定",
     "複数Project item冪等追加",
     "custom field mapping同期",
-    "Issue updated_at競合解決",
+    "Issue の項目別競合と手動確認",
     "Project field 3-way競合解決",
     "worktree event収束",
     "scheduled reconciliation",
@@ -61,7 +61,7 @@
     },
     {
       "id": "R2-plan",
-      "summary": "Issueはid+updated_at、Projects custom fieldsはfield value updatedAtを競合hint、last-synced snapshotを削除/renameを含むcanonical baseとする3-way diffで同期計画を作る。Statusはlocal_to_project固定でremote変更を完了authorityにしない",
+      "summary": "Issue と Projects の項目ごとの前回一致値を基準に同期計画を作る。Status はローカルから Projects に反映し、完了は PR のマージ証跡で判定する",
       "prompt_required": true
     },
     {
@@ -71,7 +71,7 @@
     },
     {
       "id": "R4-tombstone",
-      "summary": "GitHub Issue の close/delete を検知し、C02 経由でローカルグラフノードを物理削除せず tombstone/status 遷移 (open→closed 等) として双方向伝播する",
+      "summary": "diff-github-issues.py の計画から GitHub Issue の close/delete の判定結果を受け取り、C02 の update でローカルグラフノードを保持したまま tombstone/status 遷移を反映する",
       "prompt_required": true
     },
     {
@@ -81,7 +81,7 @@
     },
     {
       "id": "R6-confirm",
-      "summary": "id+updated_at 同時競合で立てた手動確認フラグを次回同期の入力として読み取り、利用者の確認結果を反映した上で当該ノードのフラグを解消する",
+      "summary": "項目の競合を比較時の値とともに利用者へ示し、再同期でその値に対する確認結果を適用してから手動確認フラグを解消する",
       "prompt_required": true
     },
     {

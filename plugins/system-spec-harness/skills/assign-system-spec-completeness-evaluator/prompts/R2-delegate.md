@@ -58,12 +58,14 @@ Claudeの委譲規約:
 ### 2.3 入力契約
 | field | required | 説明 |
 |---|---|---|
+| spec_repo_root | yes | Step 0 で固定した `SPEC_REPO_ROOT` の絶対パス。C08 へ明示する |
 | spec_state | yes | `spec-state.json` (C07 の主入力 + C06 の hearing 監査入力) |
 | fetched_refs | yes | `fetched-references.json` (C08 の主入力) |
 | targets | yes | 取得対象 target 一覧 (C08 の欠落突合用、`spec-state.json` の `targets[]`) |
 | spec_docs | yes | `system-spec/` 配下の全 Markdown (`Path.rglob("*.md")`)。R1-score の design_knowledge 自前評価へ透過する (監査 sub-agent へは渡さない。C06 は読めない) |
 
 ### 2.4 出力契約
+- 各監査への task に Step 0 の絶対入力パスを明記する。C08 の `repo_root` には Step 0 の `SPEC_REPO_ROOT` を渡し、形式検査の起点を親と一致させる。
 - matrix/doc-freshnessの独立監査とC06 sub-inputを渡す。foundation/decision/design-knowledge/prompt-qualityは機械evidenceと入力をR1へ透過し、R1がrubric全aspectsを組み立てる。
 - あわせて実 fork の receipt 3 件 (`matrix_coverage/primary`=C07 / `matrix_coverage/sub_input`=C06 / `doc_freshness/primary`=C08) を `audit_delegations[]` として R1 へ渡す。schema 1.2 台帳由来の receipt は hook 観測の `tool_use_id` を必須とする。C05 自前評価の 4 観点に `primary` receipt を付けてはならない (虚偽の独立性主張として機械層が拒否する)。
 - C06 の Agent 結果 JSON は、無改変のまま評価出力先 (R1 の `output` の置き場。省略時 `eval-log/` 配下・仕様書ディレクトリ外) の固定名ファイル `hearing-audit.json` へ保存し (R1 の `output` が canonical の `system-spec/completeness-report.json` のときは、その隣ではなく `eval-log/` 配下に置く)、そのパスを R1 へ渡す (`aggregate-completeness.py --hearing` はファイルパスを取り、C06 は Read のみで自分では書けないため)。この skill の allowed-tools に Write は無く、`aggregate-completeness.py` にも保存のオプションは無いので、`Bash(python3 *)` の範囲で python3 に書かせる。`<評価出力先>` は解決済みの absolute path に置き換える。

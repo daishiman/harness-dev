@@ -108,12 +108,13 @@ LLM 推論を混入させると同入力で差分が出て、後段 (`run-notion
 ### 参考: 主要 script 起動例
 
 ```bash
-# render: output/<hint>/ 直下の per-phase JSON (無ければ context.json) を集約し
+# render: output/<hint>/context.json があれば読み、無い場合は直下の per-phase JSON を集約する。
+# Phase 1 の intake.json に notion_target がある場合は同じ値を使う。
 # Jinja2 で intake-final.md を生成する (引数は output_dir 1 つ)。
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/render-intake-final.py" output/<hint>/
 cp output/<hint>/intake-final.md output/<hint>/intake.md
 
-# intake.md → intake.json (front-matter + sections を JSON 化。validation は PENDING)
+# intake.md → intake.json (既存の notion_target を保持し、validation は PENDING)
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/convert_md_to_json.py" \
   output/<hint>/intake.md output/<hint>/intake.json
 

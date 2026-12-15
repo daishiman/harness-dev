@@ -1,84 +1,46 @@
 {
- "target": {
-  "plugin": "skill-intake",
-  "skill": "run-intake-interview",
-  "skill_md_sha256": "0583dd8193a82418d609dcacc5488da8f0b8c62af40981d737d599c1667e396c",
-  "reviewed_skill_md_sha256": "0583dd8193a82418d609dcacc5488da8f0b8c62af40981d737d599c1667e396c",
-  "skill_dir_digest": "aa14a9e23b8898fd135d0b3cc04edc0672c40279782b0f3e2dcc86d51e89d3e7"
- },
- "review_kind": "elegance",
- "verdict": "FAIL",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 2,
-  "dependency_break": 1,
-  "smell": 1
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T02:43:28Z",
- "iterations": 2,
- "human_review_required": true,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "OUT1",
-   "IN3",
-   "IN4",
-   "OUT2",
-   "OUT3"
-  ],
-  "positive_feedback": [
-   "script の呼び出しの形と exit の意味を「スクリプトの呼び出し」節の 1 か所にまとめ、ほかの節と prompts/R1-main.md は script 名で指すだけにした。呼び出しの式が節ごとに散らばって食い違う余地が減った。",
-   "build-intent.py・build-questions.py・validate-answer-abstraction.py の必須引数 (位置引数 answers・--table・--plan・--bank・--patterns・--answer) が実際の argparse と合い、allowed-tools に Bash(python3 *) が入り、PLUGIN_ROOT の cwd への fallback も消えた。",
-   "資源の条件で、律速が利用者の回答であること・使い切る側であること・上限 14 問・避けたい止まり方 (抽象回答が続いたときに空欄のまま終えること) を 1 段落で示している。"
-  ],
-  "negative_feedback": [
-   "[medium / dependency_break] 「スクリプトの呼び出し」の exit の表 (129 行) と完了チェックリスト (153 行) は、validate-answer-abstraction.py が exit 3 を返した回答を条件なしに `abstract_answers[]` へ `{axis, answer, reason}` で足せと書き、107 行は `<axis>` を「5 軸名か `procedure`」とする。しかし schemas/output.schema.json の `abstract_answers[].axis` の enum は output・source・share・true-pain・knowledge-asset の 5 つだけで、`procedure` も日本語の軸名 (出力先など) も入らない。procedure 軸の抽象回答は overview_fallback に切り替える条件 (161 行と「現状手順 (procedure) 軸の抽出」の 2) なので、実行のたびに起こりうる。axis=procedure と axis=出力先 の要素を入れた interview.json を validate-interview-json.py に通すと、どちらも `abstract_answers.0.axis: ... is not one of [...]` で exit 1 になった (axis=output なら exit 0)。手順どおりに進めると完了の検査が通らない。直し方の案: procedure 軸の exit 3 は overview_fallback への切り替えの数を数えるのにだけ使い、`abstract_answers[]` には入れない、と exit の表と「現状手順 (procedure) 軸の抽出」に書く (または schema の enum に procedure を足す)。`<axis>` には build-questions.py が返す `questions[].axis` の英語のキー (output・source・share・true-pain・knowledge-asset) を渡す、と書く。",
-   "[medium / inconsistency] 「ゴールシークループ」の資源の条件 (168 行) に今回足された「AskUserQuestion が使えない実行では埋めずに `unresolved[]` に残して返す」は、Codex・Antigravity・Grok のように AskUserQuestion という名前の tool が無い製品では文字どおり当てはまる。読み手は 1 問も聞かずに unresolved を返すことになり、その interview.json は validate-interview-json.py (unresolved が空であることを見る) で必ず落ちる。plugins/harness-creator/references/antigravity-runtime.md 11 行の読み替え (確認が要ることは ask_question か会話で利用者に返し、無人実行のときだけ未完了のゲートを報告する) とも食い違う。直し方の案: 「AskUserQuestion の無い製品では、同じ問いと選択肢を本文で 1 問ずつ出して回答を待つ。人が答えられない無人実行 (hook・CI・--print など) のときだけ、聞かずに `unresolved[]` に残して呼び出し元へ返す」と 2 つに分けて書く。",
-   "[low / smell] 「Purpose & Output Contract」の完了 (83 行) とゴール (136 行) は「『スクリプトの呼び出し』節の検査がすべて exit 0」と書く。しかし同じ節の validate-answer-abstraction.py は exit 3 が正常な抽象判定で、build-intent.py は pending があると exit 1 を返す途中経過の script である。完了にどの script の exit 0 が要るのかが文から決まらない。また exit の表 (130 行) は build-sheet-json.py を「2=引数かファイルの誤り」の組に入れるが、実際には入力ファイルが無いときも exit 1 を返す (argparse の誤りだけが 2)。直し方の案: 完了の条件を「build-sheet-json.py・validate-interview-json.py・check-five-axes-coverage.py・validate-procedure-completeness.py が exit 0」と名指しし、build-sheet-json.py の行を実際の exit に合わせる。",
-   "[low / inconsistency] 「Purpose & Output Contract」(79 行)・Gotchas 1 (184 行)・「Additional Resources」(202 行) は Phase 5 の担当を `purpose-excavator` と書くが、実在する agent は plugins/skill-intake/agents/skill-intake-purpose-excavator.md (名前は skill-intake-purpose-excavator) である。この skill は worker を起動しないので実害は小さいが、読み手は存在しない名前を探す。直し方の案: `skill-intake-purpose-excavator` にそろえる。",
-   "[low / omission] 「ゴールシークループ」(170 行) は workflow-manifest.json の phase 順 P1-load-sheet → … → P5-emit に従えと書く。しかし manifest には現状手順 (procedure) の phase も validate-procedure-completeness.py の hook も無く、P5-emit の exitHook は validate-interview-json と check-five-axes-coverage だけである。manifest に従うと、procedure 軸の抽出と完全性の検査をどこで行うかが決まらない。直し方の案: manifest に procedure の phase (exitHook は validate-procedure-completeness) を P5-emit の前に足すか、ループの文に「P4 の後に『現状手順 (procedure) 軸の抽出』を行い、P5-emit で validate-procedure-completeness.py も走らせる」と書く。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "human_review"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "スクリプトの呼び出し",
-    "完了チェックリスト (Checklist)",
-    "現状手順 (procedure) 軸の抽出"
-   ]
+  "target": {
+    "plugin": "skill-intake",
+    "skill": "run-intake-interview",
+    "skill_md_sha256": "d0c88df4331ff6eeba51f5e8590243f7753b824e9a422b72b07b0bfcb503a027",
+    "reviewed_skill_md_sha256": "d0c88df4331ff6eeba51f5e8590243f7753b824e9a422b72b07b0bfcb503a027",
+    "skill_dir_digest": "d3d002217bd136e14d9db1f1dfa3f9f764c55f009596dcf132bad4d5952a1c02"
   },
-  "elegance:2": {
-   "sections": [
-    "ゴールシークループ"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "Purpose & Output Contract",
-    "スクリプトの呼び出し",
-    "ゴール (Goal)"
-   ]
+  "reviewer": "codex-subagent:intake_review",
+  "reviewed_at": "2026-12-15T06:06:25+00:00",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1",
+      "IN3",
+      "IN4",
+      "OUT2",
+      "OUT3"
+    ],
+    "positive_feedback": [
+      "C1 PASS。初回提示前に対話と4本の完了検査を配置する。",
+      "C2 PASS。英語5軸の抽象フラグと、連続する抽象・未回答時の手順の概要分岐がそれぞれ実行できる。",
+      "C3 PASS。完了宣言と実データ、既知の氏名・社名、現状手順を用途に応じて検証する。",
+      "C4 PASS。P5/P6、実行コマンド、schema の依存が一致する。"
+    ],
+    "negative_feedback": [],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
   },
-  "elegance:4": {
-   "sections": [
-    "Purpose & Output Contract",
-    "Gotchas",
-    "Additional Resources"
-   ]
-  },
-  "elegance:5": {
-   "sections": [
-    "ゴールシークループ"
-   ]
-  }
- },
- "notes": "読んだもの: SKILL.md 全文 (202 行、sha 0583dd81…)、fx-pack の prev-elegance・skill.diff・refs.diff・skill-intake.plugin.diff、fix-before の写し、prompts/R1-main.md、workflow-manifest.json、schemas/output.schema.json、references/question-plan.json・resource-map.yaml・question-bank-pointer.md・abstract-answer-patterns.md、scripts/build-intent.py・build-questions.py・validate-answer-abstraction.py・build-sheet-json.py・validate-interview-json.py・check-five-axes-coverage.py・validate-procedure-completeness.py、直し役の報告 fx-intake.md。 実在確認: 「スクリプトの呼び出し」節の script・reference・schema はすべて実在し、必須引数は argparse と合う。manifest の resource もすべて実在。agents/skill-intake-purpose-excavator.md は実在 (略名 purpose-excavator は実在しない)。 試した検査: 完了した interview.json に abstract_answers を 1 件入れて validate-interview-json.py に通した。axis=procedure と axis=出力先 は exit 1 (schema の enum 違反)、axis=output は exit 0。 1 回目の指摘の判定: 1 (build-intent.py・build-questions.py の呼び出しの不備) は直った。2 (allowed-tools に Bash が無い) は直った。3 (R1 の分離 context と --patterns の欠け) は直った。4 (cwd への fallback と skill 相対の path) は直った。 4 条件: C1 矛盾なし は満たす。C2 漏れなし は procedure の phase が manifest に無い点 (low) を除き満たす。C3 整合性 は AskUserQuestion の無い製品での扱い (medium) と完了条件の書き方 (low) で欠ける。C4 依存関係整合 は abstract_answers の axis と schema の enum (medium) で欠ける。 4 製品: Claude Code は通る。Codex・Antigravity・Grok では 168 行の文を文字どおり読むと聞かずに終わる (medium の 2)。 BD-004 は PASS。medium が 2 件あるので verdict は FAIL。2 回目で最後の評価なので human_review_required=true、next_action=human_review。30 思考法は実施していない。"
+  "notes": "合成入力でプレースホルダー、空白、既知名や法人格の残存の拒否、通常語の受理、連続抽象での概要切替を独立コンテキストで検証。OUT3 は質問設計と記録方針を評価し、実対話の具体性は未検証。"
 }

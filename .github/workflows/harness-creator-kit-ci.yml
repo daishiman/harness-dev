@@ -13,8 +13,10 @@ on:
 jobs:
   # 全 plugin test-root は governance 検査と独立なため、別 job で同時実行する。
   # 検査範囲は削らず、待ち時間だけを max(governance, plugin-tests) にする。
+  # OS 固有の実機を必要としない検査は Ubuntu LTS で実行する。
+  # PR #93 では macOS arm64 の割り当てが得られず、両方の検査が開始前にキャンセルされた。
   plugin-tests:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +28,21 @@ jobs:
         with:
           python-version: '3.11'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # 描画テストが依存不足で skip される環境を CI で作らない。
+      - name: Prepare Chrome and PDF tools for plugin rendering tests
+        if: runner.os == 'Linux'
+        run: |
+          google-chrome --version
+          if ! command -v pdftoppm >/dev/null || ! command -v pdfinfo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          python3 plugins/slide-report-generator/scripts/setup-playwright.py --install
+
       # governance job と同じ理由で、bytecode をツリーの外へ出す。
       - name: Keep bytecode caches outside the checkout
         run: echo "PYTHONPYCACHEPREFIX=$RUNNER_TEMP/pycache" >> "$GITHUB_ENV"
@@ -36,16 +53,22 @@ jobs:
           python3 scripts/validate-plugin-test-roots.py --workers 4
 
   governance:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      # macos-latest の system python3 は PEP 668 で externally-managed のため
-      # 素の `pip install` が exit 1 で落ちる (CI が pytest install 段階で腐る)。
-      # setup-python で分離された解釈系を用意し pip install を健全化する。
+      # pytest と lint は両 job とも同じ Python 3.11 を使う。
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
+      - name: Install tmux for live-trial harness tests
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v tmux >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends tmux
+          fi
 
       # 後続の lint は checkout したツリーを内容 hash で比べる (run-skill-feedback の配布コピー判定 =
       # scripts/feedback_contract_ssot.py の is_vendored_feedback_skill)。py_compile や pytest の import が

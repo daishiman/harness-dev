@@ -26,6 +26,8 @@
 
 ## Layer 2: ドメイン層 (本質ロジック)
 
+成果物の確定前に `--check-apply` の `--expected-draft-hash` に R1 の hash を渡す。現物再照合に失敗した場合は出力を確定せず、R1 の評価済み版からやり直す。
+
 ### 2.1 責務 (Single Responsibility)
 - 担当: recommendations の md/json emit、`doc-emit.py --check-apply` による決定論自己検証。
 - 非担当: 受理検証 (R1)、推奨導出 (R2)。
@@ -39,11 +41,12 @@
 |---|---|---|---|
 | recommendations | json | yes | R2 が導出した 3 分類 recommendations |
 | blueprint | json | yes | anchor 解決の参照元 (`<blueprint_dir>/blueprint.json`) |
+| draft_hash | string | yes | R1 が受理した版の hash。再計算結果に置き換えず `--expected-draft-hash` へ渡す |
 | out_dir | path | no | 出力先。既定 `apply-recommendations/` |
 
 ### 2.4 出力契約
 - `<out_dir>/apply-recommendations.json` (`{"recommendations":[...]}`) + `<out_dir>/apply-recommendations.md`。
-- `doc-emit.py --check-apply <out_dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json` が exit0 (`{"check":"apply","status":"pass"}`)。
+- `doc-emit.py --check-apply <out_dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json --expected-draft-hash <R1-draft_hash>` が exit0 (`{"check":"apply","status":"pass"}`)。
 
 ## Layer 3: インフラ層 (外部依存)
 
@@ -54,13 +57,13 @@
 | blueprint 正本 | `<blueprint_dir>/blueprint.json` | evidence anchor 解決の参照元 |
 
 ### 3.2 外部ツール / API
-- `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out_dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json`
+- `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out_dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json --expected-draft-hash <R1-draft_hash>`
 - Write (apply-recommendations.md/json のローカル出力) のみ。network なし・blueprint 非書込。
 
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 失敗時挙動
-- `--check-apply` が exit1 なら violations を読み、該当項目 (無効 anchor/kind=fact 混入/分類逸脱/confidence 欠落/own_context_ref 欠落) を R2 へ差し戻して再導出する。最大反復回数: 3。
+- `--check-apply` が exit1 なら violations を読み、該当項目 (無効 anchor/kind=fact 混入/分類逸脱/confidence 欠落/own_context_ref 欠落) を R2 へ差し戻して再導出する。exit 2 の版不一致・入力不備は成果物を確定せず R1 に戻す。最大反復回数: 3。
 
 ### 4.2 観測 / ロギング
 - stdout に生成パス・3 分類件数・`--check-apply` の pass/fail サマリ。周回状態は `eval-log/run-blueprint-apply-intermediate.jsonl` へ追記する。
@@ -113,4 +116,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-R2 が導出した recommendations を `<out_dir>/apply-recommendations.json` (`{"recommendations":[...]}`) と `<out_dir>/apply-recommendations.md` (3 分類ごとに claim/根拠 anchor/確度/自社接地先を提示する読み物・冒頭へ参考/学習目的限定注記) へ emit する。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out_dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json` を exit0 (`status:pass`) まで通す。exit1 の violations は該当項目 (無効 anchor/kind=fact 混入/分類逸脱/confidence・own_context_ref 欠落) を R2 へ差し戻して再導出する。blueprint 本体へ書き込まず対象 origin へアクセスしない。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成パス・3 分類件数・check-apply サマリのみ、前置き禁止。
+R2 が導出した recommendations を `<out_dir>/apply-recommendations.json` (`{"recommendations":[...]}`) と `<out_dir>/apply-recommendations.md` (3 分類ごとに claim/根拠 anchor/確度/自社接地先を提示する読み物・冒頭へ参考/学習目的限定注記) へ emit する。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out_dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json --expected-draft-hash <R1-draft_hash>` を exit0 (`status:pass`) まで通す。exit1 の violations は該当項目 (無効 anchor/kind=fact 混入/分類逸脱/confidence・own_context_ref 欠落) を R2 へ差し戻して再導出する。exit 2 なら版と入力を R1 で確かめ直す。blueprint 本体へ書き込まず対象 origin へアクセスしない。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成パス・3 分類件数・check-apply サマリのみ、前置き禁止。

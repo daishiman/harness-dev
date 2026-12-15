@@ -1,12 +1,12 @@
 # Prompt: R6-confirm
 
-> id+updated_at 同時競合で立てた手動確認フラグを次回同期の入力として読み取り、利用者の確認結果を反映した上で当該ノードのフラグを解消する
+> 項目の競合を比較時の値とともに利用者へ示し、再同期でその値に対する確認結果を適用してから手動確認フラグを解消する
 
 ## Layer 1: 基本定義層
 
 - `responsibility_id`: `R6-confirm`
 - `skill`: `run-dev-graph-sync`
-- 不変目的: id+updated_at 同時競合で立てた手動確認フラグを次回同期の入力として読み取り、利用者の確認結果を反映した上で当該ノードのフラグを解消する
+- 不変目的: 項目の競合を比較時の値とともに利用者へ示し、再同期でその値に対する確認結果を適用してから手動確認フラグを解消する
 - 成功条件は Layer 2 の受入条件と Layer 5 の二値 checklist の同時充足とする。
 
 ## Layer 2: ドメイン層
@@ -25,11 +25,11 @@
 
 ### 受入条件
 
-- decisionがsnapshotに束縛されC02適用後の次回同期でflagが消える。
+- decision が比較時の値に結び付いている。GitHub 側を採用したときは C02 で取込み、ローカル側を採用したときは承認された GitHub 操作で反映する。適用後の再計画で、両側の一致と確認フラグの解消を確かめる。
 
 ## Layer 3: インフラ層
 
-- 使用資産: AskUserQuestionとSkill run-dev-graph-node。手動確認フラグは `diff-github-issues.py` の confirmations 行で、その decision は行の local/remote/local_updated_at/remote_updated_at と、存在するときは base を写して `--decisions` に渡す。Projects field の decision は conflict 行の base/local/remote を写して `diff-github-project-fields.py --decisions` に渡す。どちらも値が変わった decision は stale として使わない。`unsupported-export` は field の option/iteration に無い値なので、local を採っても書けない。`cause` が no-base/both-changed/decided-* なら remote を採る decision を、local-only/local-authority なら Project field に option/iteration を足すか local を戻す手順を提示する。 Issue 計画の `missing_issues` のうち `action: investigate` (権限・repository・HTTP 404) と、package member の `remote-deleted` conflict は自動で tombstone にしないので、利用者に access の確認か system-dev-planner 側の対応を求める。
+- 使用資産: AskUserQuestionとSkill run-dev-graph-node。手動確認フラグは `diff-github-issues.py` の confirmations 行で、その decision は行の local/remote/local_updated_at/remote_updated_at と、存在するときは base と remote_reason も写して `--decisions` に渡す。Projects field の decision は conflict 行の base/local/remote を写して `diff-github-project-fields.py --decisions` に渡す。どちらも値が変わった decision は stale として使わない。`unsupported-export` は field の option/iteration に無い値なので、local を採っても書けない。`cause` が no-base/both-changed/decided-* なら remote を採る decision を、local-only/local-authority なら Project field に option/iteration を足すか local を戻す手順を提示する。 Issue 計画の `missing_issues` のうち `action: investigate` (権限・repository・HTTP 404) と、package member の `remote-deleted` conflict は自動で tombstone にしないので、利用者に access の確認か system-dev-planner 側の対応を求める。`remote-close-awaiting-pr` は C26 へ回し、マージ証跡を確認する。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層
@@ -46,12 +46,12 @@
 
 ### 5.2 ゴール定義
 
-- 目的: id+updated_at 同時競合で立てた手動確認フラグを次回同期の入力として読み取り、利用者の確認結果を反映した上で当該ノードのフラグを解消する
+- 目的: 項目の競合を比較時の値とともに利用者へ示し、再同期でその値に対する確認結果を適用してから手動確認フラグを解消する
 - 達成ゴール: 採用値、decision evidence、解消flagを持つrequestが生成され、受入条件を満たした状態になっている。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 
-- [ ] decisionがsnapshotに束縛されC02適用後の次回同期でflagが消える
+- [ ] 比較時の値に結び付いた decision を採用方向に応じて適用し、再計画で両側の一致と確認フラグの解消を確認した
 
 ## Layer 6: オーケストレーション層
 

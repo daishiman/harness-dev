@@ -19,7 +19,7 @@
 ### 1.1 不変ルール
 - proposer≠approver: C01 (run-extract-blueprint) と context を共有しない独立評価。自己評価の追認をしない。
 - 被評価物 (blueprint.json/章別 draft/対象 origin) を一切改変しない (Write/Edit を使わない・read-only)。
-- verdict は評価対象の `draft_hash` に束縛する。C01 `sink-status.json` の `draft_hash` を採用し、C02 が別途 hash を再導出しない (C11 ロジック共有を避ける)。
+- verdict は評価対象の `draft_hash` に束縛する。評価開始時と verdict 発行直前に C11 `doc-emit.py --verify-draft {{draft_dir}}` を実行し、現行成果物から照合した hash が同一の場合だけ発行する。
 - 共有決定論ゲート (C10/C11) だけで PASS にしない。共有ゲートと同じ誤り (common-mode) を拾うため、非共有の recount-palette-orphans.py を 1 本通す。
 
 ### 1.2 倫理ガード
@@ -101,7 +101,7 @@
 - [ ] E5: C03-C06/C13 実プロンプトの実名見出し・cross-lens conflicts・neutral synthesis・非模倣/非推薦 guard を構造検査し、名前出現だけで PASS せず high 主張の複数直接根拠を確認した (anti-overfit)
 - [ ] E6: ペルソナ偽装 fact が inference へ落ちている (evidence_refs+confidence)
 - [ ] E7: 最小スカフォールド逆テストで top-level 必須欠落 0・未回答質問 0・scaffold_derivable=true を確認した
-- [ ] E8: request ledger が低負荷 policy (並列 1・request/screenshot/byte budget・Retry-After・停止条件) を満たすことを確認した
+- [ ] E8: request ledger が低負荷 policy (並列 1・request/byte/pages budget・Retry-After・停止条件) を満たすことを確認した
 - [ ] E9: assessment JSON が `schemas/verdict.schema.json` の 6 サブセットキーを満たし `emit-verdict.py` が draft_hash 束縛 verdict receipt を書いた
 
 ### 5.4 実行方式
@@ -133,4 +133,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-`{{draft_dir}}` の `blueprint.json`・章別 md・`design-tokens.json`・`sink-status.json`・request ledger と、`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/` の C03-C06/C13 実プロンプトを Read (改変禁止・read-only) せよ。次を実施する: (1) 共有ゲート `mermaid-validate.py --docs-dir {{draft_dir}}` と `doc-emit.py --check-screens --extraction {{draft_dir}}/blueprint.json --out-dir {{draft_dir}}` を再実行し exit code を `gate_results` へ記録。(2) 非共有 `recount-palette-orphans.py --blueprint {{draft_dir}}/blueprint.json` を実行し `recount`(orphan_count/observed_count/palette_count/agrees_with_gate=C11 判定との一致) を記録。(3) 三値排他・レンズ主張の evidence_refs+confidence 接地と fact 非混入・ペルソナ偽装・verbatim/content-intent/essence/tech/nonfunctional/R5 被覆・実名 prompt 構造 (anti-overfit)・最小スカフォールド逆テストを判定し `findings[]`(id/severity/loc/reason/criterion=CL-1..CL-10)・`observation_completeness`・`load_policy_result`・`reconstruction` を組み立てる。(4) これら 6 キーの assessment JSON を一時ファイルへ書き、`emit-verdict.py --assessment <file> --draft-hash <sink-status.json の draft_hash> --out-dir ${ESB_VERDICT_DIR:-.esb-verdict}` で draft_hash 束縛 verdict を発行する。出力は verdict サマリのみ、前置き禁止。判定は `schemas/verdict.schema.json` と `references/evaluation-rubric.md` に準拠する。
+`{{draft_dir}}` の `blueprint.json`・章別 md・`design-tokens.json`・`sink-status.json`・request ledger と、`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/` の C03-C06/C13 実プロンプトを Read (改変禁止・read-only) せよ。C11 `doc-emit.py --verify-draft {{draft_dir}}` で開始時の hash を固定してから次を実施する: (1) 共有ゲート `mermaid-validate.py --docs-dir {{draft_dir}}` と `doc-emit.py --check-screens --extraction {{draft_dir}}/blueprint.json --out-dir {{draft_dir}}` を再実行し、exit code と判定（0 は pass、0 以外は fail）を `gate_results` へ記録。(2) 非共有 `recount-palette-orphans.py --blueprint {{draft_dir}}/blueprint.json` を実行し、`recount` に orphan_count、observed_count、palette_count の 3 値と、C11 の palette 孤児の有無と一致したかを示す agrees_with_gate を記録。診断用の orphans 一覧は転記しない。(3) 三値排他・レンズ主張の evidence_refs+confidence 接地と fact 非混入・ペルソナ偽装・verbatim/content-intent/essence/tech/nonfunctional/R5 被覆・実名 prompt 構造 (anti-overfit)・最小スカフォールド逆テストを判定し `findings[]`(id/severity/loc/reason/criterion=CL-1..CL-10)・`observation_completeness`・`load_policy_result`・`reconstruction` を組み立てる。(4) `--verify-draft` を再実行し、開始時からの変更がないことを照合する。これら 6 キーの assessment JSON を一時ファイルへ書き、`emit-verdict.py --assessment <file> --draft-hash <検証済み draft_hash> --out-dir ${ESB_VERDICT_DIR:-.esb-verdict}` で draft_hash 束縛 verdict を発行する。出力は verdict サマリのみ、前置き禁止。判定は `schemas/verdict.schema.json` と `references/evaluation-rubric.md` に準拠する。

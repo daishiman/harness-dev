@@ -344,13 +344,18 @@ class SyncIssueTombstoneTest(C02Fixture, unittest.TestCase):
         return node
 
     def test_out3_github_close_is_imported_as_status_closed_and_the_node_is_kept(self) -> None:
-        self.remote({"12": {"title": "I", "state": "CLOSED", "updatedAt": LATER}})
+        self.remote({"12": {"title": "I", "state": "CLOSED", "stateReason": "NOT_PLANNED", "updatedAt": LATER}})
         plan = self.sync_plan()
         self.assertEqual([(row["field"], row["kind"], row["node_patch"]) for row in plan["imports"]],
                          [("state", "remote-newer", {"status": "closed"})])
+        self.assertEqual(plan["imports"][0]["remote_reason"], "NOT_PLANNED")
+        self.assertIn("stateReason", self.remote_state()["calls"][0][-1].split(","))
         self.assertEqual((plan["exports"], plan["missing_issues"]), ([], []))
         self.apply_plan(plan)  # C02 update
         self.assert_kept("closed")
+        snapshot = self.sync_plan()
+        self.assertFalse(snapshot["converged"])
+        self.apply_plan(snapshot)
         again = self.sync_plan()
         self.assertEqual((again["converged"], again["changes"], again["next"]), (True, 0, "converged"))
         self.assertEqual({tuple(call[:2]) for call in self.remote_state()["calls"]}, {("issue", "view")})  # 計画は読むだけ
@@ -370,6 +375,7 @@ class SyncIssueTombstoneTest(C02Fixture, unittest.TestCase):
         self.assertEqual(remote["issues"]["12"]["state"], "CLOSED")
         self.assertIn(["issue", "close", "12", "--repo", "acme/web"], remote["calls"])
         self.assert_kept("tombstoned")
+        self.apply_plan(self.sync_plan())
         again = self.sync_plan()
         self.assertEqual((again["converged"], again["changes"], again["next"]), (True, 0, "converged"))
 
@@ -420,11 +426,15 @@ class SyncIssueTombstoneTest(C02Fixture, unittest.TestCase):
                 self.assertEqual((plan["imports"], plan["exports"], plan["update_input"], plan["deleted_issues"]), ([], [], None, []))
                 self.assertEqual((plan["converged"], plan["next"]), (False, "retry missing Issues, then plan again"))
                 self.assertEqual(self.graph.read_bytes(), graph)
-        # 回復した後の再試行は、node を tombstone にせずそのまま収束する。
+        # 回復した後の再試行は、node の status を保ったまま同期基準を記録する。
         self.remote({"12": {"title": "I", "state": "OPEN", "updatedAt": EARLIER}})
-        again = self.sync_plan()
-        self.assertEqual((again["missing_issues"], again["converged"], again["next"]), ([], True, "converged"))
+        snapshot = self.sync_plan()
+        self.assertEqual((snapshot["missing_issues"], snapshot["converged"], snapshot["next"]),
+                         ([], False, "apply link_input, then plan again"))
         self.assertEqual((self.node("issue-pub")["status"], self.graph.read_bytes()), ("draft", graph))
+        self.apply_plan(snapshot)
+        self.assertEqual(self.node("issue-pub")["status"], "draft")
+        self.assertTrue(self.sync_plan()["converged"])
 
     def test_out3_permission_and_unresolved_repository_errors_are_never_read_as_deletion(self) -> None:
         unclassified = {"permission (HTTP 403)": PERMISSION,
@@ -726,8 +736,11 @@ class SyncProjectFieldFailureTest(C02Fixture, unittest.TestCase):
         # 読取り自体が権限不足・rate limit で失敗しても、planner は推測で埋めずに止まるか未取得として残す。
         cp = subprocess.run([sys.executable, str(FIELDS), "--repo-root", str(self.root)], text=True, capture_output=True,
                             env=self.failing_gh(PERMISSION), check=False)
-        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
-        self.assertIn("HTTP 403", cp.stderr)
+        self.assertEqual(cp.returncode, 0, cp.stderr)
+        blocked = json.loads(cp.stdout)
+        self.assertFalse(blocked["converged"])
+        self.assertEqual((blocked["exports"], blocked["imports"]), ([], []))
+        self.assertIn("HTTP 403", blocked["missing_items"][0]["fetch_error"])
         code, report = self.run_cli("link-github", {"links": [{"graph_node_id": "issue-pub", "issue_linkage": {
             "issue_number": 12, "repo": "acme/web", "linked_at": nodes_base.STAMP}}]})
         self.assertEqual(code, 0, report)

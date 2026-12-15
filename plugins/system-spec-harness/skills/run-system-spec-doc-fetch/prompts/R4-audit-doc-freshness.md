@@ -39,7 +39,7 @@
 - **非担当 (境界)**: ヒアリングの進め方は C06 (`system-spec-hearing-auditor`)、マトリクス状態の妥当性は C07 (`system-spec-matrix-auditor`)、収集完了の最終ゲートは C05 (completeness-evaluator)。本責務は「取得済みドキュメントが公式かつ現行版か」だけを見る。
 
 ## Layer 3: インフラ層
-- **C13 実行形**。[SKILL.md の検証コマンド](../SKILL.md#検証コマンド) のうち、`spec-state.json` と `fetched-references.json` を渡す `validate-source-citation.py` の呼び出しだけを実行する。
+- **C13 実行形**。[SKILL.md の検証コマンド](../SKILL.md#検証コマンド) のうち、`validate-source-citation.py` の呼び出しを用いる。監査の呼出し元が `repo_root` と入力の絶対パスを渡した場合はそれらを `--repo-root`、`--state`、`--targets`、`--references` の入力に使う。C05 からは固定済みの `spec-state.json` を `--state` と `--targets` の両方に渡す。直接起動の場合は doc-fetch の標準入力を使う。
 - **ツール**。ローカルでは読み取りと C13 の検査を行う。公式サイトの照合には [SKILL.md の Key Rules](../SKILL.md#key-rules) の取得経路を読み取り専用で使う。
 
 ## Layer 4: 共通ポリシー層

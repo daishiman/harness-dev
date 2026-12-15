@@ -32,7 +32,7 @@ from typing import Any, Callable, Iterator
 sys.dont_write_bytecode = True
 
 from _common import (PACKAGE_KEYS, ContractError, ParentNotDirectoryError, atomic_bytes, atomic_json, contained,
-                     dump, frontmatter_block, is_package_member, json_bytes, load_json, utc_now)
+                     dump, frontmatter_block, is_package_member, json_bytes, load_json, markdown_fence_after, utc_now)
 
 HERE = Path(__file__).resolve().parent
 PLUGIN_ROOT = HERE.parent
@@ -47,7 +47,6 @@ ARCH_SUBTYPES = SUBTYPE_ORDER[:5]
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 OPERATION = re.compile(r"^[A-Za-z0-9_.:/ -]{1,80}$")
 HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*$")
-FENCE = re.compile(r"^\s*(```|~~~)")
 FRONT_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*)[ \t]*:")
 LIST_MARK = re.compile(r"^(?:[-*+>]\s+|\d+[.)]\s+)?(?:\[[ xX]\]\s+)?")
 # mask 後の placeholder の前に付いた `ラベル:` (`メモ: \0`、`N/A: \0`)。ラベルだけでは slot は埋まらない。
@@ -78,7 +77,7 @@ ADD_KEYS = {
 # C19 R3: the only evaluator whose PASS may confirm a system-spec-harness import (the harness completeness evaluator).
 SPEC_EVALUATOR = "system-spec-harness:assign-system-spec-completeness-evaluator"
 SPEC_IMPORT_KINDS = {"specification", "architecture"}
-REIMPORT_KEYS = {"graph_node_id", "expected_source_digest", "confirmation_evidence", "set_sections"}
+REIMPORT_KEYS = {"graph_node_id", "expected_source_digest", "source_version", "confirmation_evidence", "set_sections"}
 # The planner's fork evaluator whose PASS on a promoted exact-13 package confirms the feature it was planned from.
 FEATURE_EVALUATOR = "system-dev-planner:assign-system-dev-plan-evaluator"
 PLAN_EVALUATOR_NAME = FEATURE_EVALUATOR.split(":", 1)[1]
@@ -177,15 +176,15 @@ def _sha256(data: bytes) -> str:
 
 # ---------------------------------------------------------------- markdown model
 
-def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
-    fenced = False
+def _unfenced(lines: list[str], *, section_label: str | None = None) -> Iterator[tuple[int, str]]:
+    fence = None
     for index, raw in enumerate(lines):
         text = raw.rstrip("\r\n")
-        if FENCE.match(text):
-            fenced = not fenced
-            continue
-        if not fenced:
+        previous, fence = fence, markdown_fence_after(text, fence)
+        if previous is None and fence is None:
             yield index, text
+    if fence is not None and section_label is not None:
+        raise WriterError("section_unbalanced_fence", f"{section_label}: an open code fence would hide every later heading")
 
 
 def _headings(lines: list[str]) -> list[dict[str, Any]]:
@@ -246,10 +245,8 @@ def _section_text(value: Any, label: str) -> str:
     if SECRET.search(value):
         raise WriterError("secret_like_content", label)
     # Check the text the way it is read back (splitlines), not the way it is written ("\n").
-    rows = value.splitlines()
-    if sum(1 for row in rows if FENCE.match(row)) % 2:
-        raise WriterError("section_unbalanced_fence", f"{label}: an open code fence would hide every later heading")
-    if any(HEADING.match(text) for _, text in _unfenced(rows)):
+    visible = list(_unfenced(value.splitlines(), section_label=label))
+    if any(HEADING.match(text) for _, text in visible):
         raise WriterError("section_contains_heading", f"{label}: section text must not contain markdown headings")
     return value.strip("\n")
 
@@ -945,6 +942,8 @@ def _plan_update(payload: dict[str, Any], nodes: list[dict[str, Any]], root: Pat
             node[field] = value
         if patch.get("status") in {"closed", "tombstoned"} and before_node.get("status") != patch["status"]:
             node["closed_at"] = now
+        elif patch.get("status") == "active" and before_node.get("status") == "closed":
+            node["closed_at"] = None
         macro_patch = entry.get("macro_patch")
         if macro_patch is not None:
             if kind != "feature":
@@ -1119,11 +1118,16 @@ def _plan_reimport(payload: dict[str, Any], nodes: list[dict[str, Any]], root: P
         evidence = entry.get("confirmation_evidence")
         expected_digest = evidence.get("evaluated_digest") if isinstance(evidence, dict) else None
         lineage = {**old_lineage, "source_digest": expected_digest}
+        if "source_version" in entry:
+            version = entry["source_version"]
+            if not isinstance(version, str) or not version.strip() or version != version.strip():
+                raise WriterError("invalid_input", f"{label}.source_version must be a non-empty version string")
+            lineage["source_version"] = version
         findings = LINEAGE.lineage_findings([{**before, "source_lineage": lineage}], root)
         if findings:
             raise WriterError("source_lineage_unverified", f"{label}: re-evaluate the present source file", findings)
         approved = _spec_confirmation(evidence, kind, lineage, root, Path(ctx["content_roots"]["system_spec"]), label)
-        if expected_digest != old_lineage["source_digest"]:
+        if lineage != old_lineage:
             lineage["imported_at"] = now
         reimports[node_id] = {"source_lineage": lineage, "confirmation_evidence": approved,
                               "status": "done", "confirmation_status": "confirmed", "evaluation_status": "pass"}
@@ -1831,9 +1835,34 @@ PLANNERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
     "link-beads": _plan_link_beads, "confirm-feature": _plan_confirm_feature}
 
 
+def _validate_spec_import(args: argparse.Namespace) -> dict[str, Any]:
+    root = Path(args.repo_root).resolve(strict=True)
+    spec_root = contained(Path(args.spec_dir), root)
+    graph_path = contained(Path(args.graph), root)
+    nodes = VGS.nodes_of(load_json(graph_path))
+    if nodes is None:
+        raise WriterError("graph_invalid", "graph must contain nodes[]")
+    lineage = LINEAGE.lineage_findings(nodes, root)
+    if lineage:
+        raise WriterError("source_lineage_unverified", "current system-spec inputs changed", lineage)
+    by_id = {node.get("graph_node_id"): node for node in nodes}
+    for node_id in args.node_id:
+        node = by_id.get(node_id, {})
+        if (node.get("status"), node.get("confirmation_status"), node.get("evaluation_status"),
+                (node.get("implementation_readiness") or {}).get("status")) != ("done", "confirmed", "pass", "complete"):
+            raise WriterError("spec_import_not_confirmed", f"{node_id}: current graph node is not a confirmed, complete import")
+        _spec_confirmation(node.get("confirmation_evidence"), node.get("artifact_kind"),
+                           node.get("source_lineage") or {}, root, spec_root, node_id)
+    return {"valid": True, "node_ids": sorted(set(args.node_id)), "write_count": 0}
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="C02 single writer for ordinary dev-graph artifacts")
     sub = parser.add_subparsers(dest="command", required=True)
+    validate = sub.add_parser("validate-spec-import", help="verify current source and confirmation evidence without writing")
+    for key in ("--repo-root", "--graph", "--spec-dir"):
+        validate.add_argument(key, required=True)
+    validate.add_argument("--node-id", action="append", required=True)
     for name in PLANNERS:
         command = sub.add_parser(name)
         command.add_argument("--repo-root", required=True)
@@ -1858,7 +1887,13 @@ def main(argv: list[str] | None = None) -> int:
     lifecycle = any(arg == "--operation" or arg.startswith("--operation=") for arg in raw)
     args = (_lifecycle_parser() if lifecycle else _parser()).parse_args(raw)
     try:
-        dump(_apply_lifecycle(args) if lifecycle else _transact(args, PLANNERS[args.command]))
+        if lifecycle:
+            result = _apply_lifecycle(args)
+        elif args.command == "validate-spec-import":
+            result = _validate_spec_import(args)
+        else:
+            result = _transact(args, PLANNERS[args.command])
+        dump(result)
         return 0
     except WriterError as exc:
         broken = exc.code == "rollback_incomplete"

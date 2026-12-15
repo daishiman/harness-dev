@@ -328,6 +328,16 @@ def _observed_colors(node: dict) -> set[str]:
     tok = _canonical_color(typo.get("color"))
     if tok:
         colors.add(tok)
+    pseudo = node.get("pseudo_elements")
+    if isinstance(pseudo, dict):
+        for styles in pseudo.values():
+            if not isinstance(styles, dict) or styles.get("observation_status") in {"not_observed", "blocked"}:
+                continue
+            colors |= _observed_colors({key: styles[key] for key in ("paint", "typography") if key in styles})
+            for key in ("color", "foreground_color", "background_color", "caret_color", "accent_color",
+                        "text_decoration_color", "outline_color", "border_color"):
+                if token := _canonical_color(styles.get(key)):
+                    colors.add(token)
     return colors
 
 
@@ -1157,6 +1167,49 @@ def check_apply(recommendations_data, blueprint) -> list[str]:
 # --------------------------------------------------------------------------- #
 # オーケストレーション
 # --------------------------------------------------------------------------- #
+def _draft_visual_files(blueprint: dict, out_dir: Path) -> dict[str, str]:
+    """Fingerprint files the reviewer can inspect through an observed screen."""
+    resources = {}
+    for screen in blueprint.get("screens") or []:
+        if _screen_status(screen) in ("not_observed", "blocked"):
+            continue
+        for key in ("layout_ref", "layout_overlay_ref", "screenshot_ref", "annotated_screenshot_ref"):
+            ref = screen.get(key)
+            if not ref:
+                raise UsageError(f"画面 {screen.get('screen_id')} の {key} が無い")
+            if ref not in resources:
+                path = _resolve_ref(ref, out_dir).resolve()
+                if not path.is_relative_to(out_dir.resolve()) or not path.is_file():
+                    raise UsageError(f"画面成果物が draft 内の通常ファイルではない: {ref}")
+                resources[ref] = _sha256_bytes(path.read_bytes())
+    return resources
+
+
+def draft_hash(chapters: dict, blueprint: dict, design_tokens: dict, coverage: dict, *, visual_files=None) -> str:
+    basis = {"chapters": chapters, "blueprint": blueprint, "design_tokens": design_tokens, "coverage": coverage}
+    if visual_files is not None:
+        basis["visual_files"] = visual_files
+    return _sha256_text(_canonical_json(basis))
+
+
+def read_verified_draft(out_dir: Path) -> tuple[str, dict]:
+    blueprint = _load_json(out_dir / "blueprint.json")
+    design_tokens = blueprint.get("design_tokens") or {}
+    if _load_json(out_dir / "design-tokens.json") != {**design_tokens, "notice": NOTICE}:
+        raise UsageError("design-tokens.json と blueprint.json のデザイントークンが一致しない")
+    chapters = {name: (out_dir / name).read_text(encoding="utf-8") for name in CHAPTERS}
+    coverage = _load_json(out_dir / "site-coverage-manifest.json")
+    sink = _load_json(out_dir / "sink-status.json")
+    version = sink.get("draft_hash_version", 1)
+    visual_files = _draft_visual_files(blueprint, out_dir)
+    if version not in (1, 2) or (version == 1 and visual_files):
+        raise UsageError("この draft の画面成果物は既存の hash に束縛されていない。再生成して評価する")
+    current = draft_hash(chapters, blueprint, design_tokens, coverage, visual_files=visual_files if version == 2 else None)
+    if sink.get("draft_hash") != current:
+        raise UsageError("draft_hash が現行成果物と一致しない")
+    return current, blueprint
+
+
 def run_emit(args) -> int:
     out_dir = Path(args.out_dir)
     extraction = _load_json(Path(args.extraction))
@@ -1195,7 +1248,7 @@ def run_emit(args) -> int:
         redaction_hits += r
         rel_svg = _emit_overlay_svg(sc, numbered, out_dir)
         sc["layout_overlay_ref"] = rel_svg  # 参照整合のため blueprint へ焼き戻す
-        sc.setdefault("layout_ref", rel_layout)
+        sc["layout_ref"] = rel_layout
         generated += [rel_layout, rel_svg]
 
     # 章別 Markdown (Mermaid 埋込)。
@@ -1246,27 +1299,6 @@ def run_emit(args) -> int:
         }) + "\n")
         return 1
 
-    # draft_hash = 章別 md + blueprint + design-tokens + coverage の canonical 束縛。
-    draft_basis = {
-        "chapters": chapters,
-        "blueprint": blueprint,
-        "design_tokens": design_tokens,
-        "coverage": manifest,
-    }
-    draft_hash = _sha256_text(_canonical_json(draft_basis))
-
-    # sink-status (ローカル成果物のみ。外部公開 sink は持たない)。
-    sink_status = {
-        "upsert_key": upsert_key,
-        "draft_hash": draft_hash,
-        "sinks": {
-            "local_draft": "success",
-        },
-    }
-    sink_status_rel = "sink-status.json"
-    _write_json(out_dir / sink_status_rel, sink_status)
-    generated.append(sink_status_rel)
-
     # emit 時 completeness 検査 (--check-screens と同一ロジック)。
     violations = check_screens(extraction, out_dir)
     if violations:
@@ -1275,11 +1307,26 @@ def run_emit(args) -> int:
         sys.stdout.write(_canonical_json({"status": "fail", "stage": "emit-check", "violations": violations}) + "\n")
         return 1
 
+    current_hash = draft_hash(chapters, blueprint, design_tokens, manifest, visual_files=_draft_visual_files(blueprint, out_dir))
+
+    # sink-status (ローカル成果物のみ。外部公開 sink は持たない)。
+    sink_status = {
+        "upsert_key": upsert_key,
+        "draft_hash": current_hash,
+        "draft_hash_version": 2,
+        "sinks": {
+            "local_draft": "success",
+        },
+    }
+    sink_status_rel = "sink-status.json"
+    _write_json(out_dir / sink_status_rel, sink_status)
+    generated.append(sink_status_rel)
+
     result = {
         "status": "ok",
         "out_dir": str(out_dir),
         "generated_paths": sorted(generated),
-        "draft_hash": draft_hash,
+        "draft_hash": current_hash,
         "upsert_key": upsert_key,
         "sink_status_path": str(out_dir / sink_status_rel),
         "redaction_applied": redaction_applied,
@@ -1310,7 +1357,15 @@ def run_check_apply(args) -> int:
     if not args.blueprint:
         raise UsageError("--check-apply には --blueprint が必須")
     recs = _load_json(Path(args.check_apply))
-    blueprint = _load_json(Path(args.blueprint))
+    source = Path(args.blueprint)
+    if args.expected_draft_hash is None:
+        blueprint = _load_json(source)
+    else:
+        if source.name != "blueprint.json":
+            raise UsageError("--expected-draft-hash には draft の blueprint.json が必要")
+        current, blueprint = read_verified_draft(source.parent)
+        if current != args.expected_draft_hash:
+            raise UsageError("推奨の確定前に R1 が受理した draft_hash と現行 draft が不一致")
     violations = check_apply(recs, blueprint)
     if violations:
         for msg in violations:
@@ -1329,15 +1384,27 @@ def _parse_args(argv):
     ap.add_argument("--extraction")
     ap.add_argument("--out-dir")
     ap.add_argument("--request-ledger")
-    ap.add_argument("--check-screens", action="store_true")
-    ap.add_argument("--check-apply")
+    checks = ap.add_mutually_exclusive_group()
+    checks.add_argument("--check-screens", action="store_true")
+    checks.add_argument("--check-apply")
+    checks.add_argument("--verify-draft", type=Path, metavar="DRAFT_DIR")
     ap.add_argument("--blueprint")
+    ap.add_argument("--with-blueprint", action="store_true", help="--verify-draft で同じ hash に束縛した blueprint も JSON で返す")
+    ap.add_argument("--expected-draft-hash", help="--check-apply で R1 が受理した draft を再照合する")
     return ap.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(list(sys.argv[1:] if argv is None else argv))
     try:
+        if args.with_blueprint and args.verify_draft is None:
+            raise UsageError("--with-blueprint は --verify-draft と共に指定する")
+        if args.expected_draft_hash is not None and not args.check_apply:
+            raise UsageError("--expected-draft-hash は --check-apply と共に指定する")
+        if args.verify_draft is not None:
+            current, blueprint = read_verified_draft(args.verify_draft)
+            print(_canonical_json({"draft_hash": current, "blueprint": blueprint}) if args.with_blueprint else current)
+            return 0
         if args.check_apply:
             return run_check_apply(args)
         if args.check_screens:
@@ -1355,7 +1422,7 @@ def main(argv: list[str] | None = None) -> int:
         if missing:
             raise UsageError("emit モードに必須の引数が欠落: " + ", ".join(missing))
         return run_emit(args)
-    except UsageError as exc:
+    except (UsageError, OSError, ValueError, AttributeError, TypeError) as exc:
         sys.stderr.write(str(exc) + "\n")
         return 2
 

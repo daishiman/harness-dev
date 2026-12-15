@@ -1,12 +1,12 @@
 # Prompt: R2-plan
 
-> Issue と Projects の項目ごとの前回一致値を基準に同期計画を作る。Statusはlocal_to_project固定でremote変更を完了authorityにしない
+> Issue と Projects の項目ごとの前回一致値を基準に同期計画を作る。Status はローカルから Projects に反映し、完了は PR のマージ証跡で判定する
 
 ## Layer 1: 基本定義層
 
 - `responsibility_id`: `R2-plan`
 - `skill`: `run-dev-graph-sync`
-- 不変目的: Issue と Projects の項目ごとの前回一致値を基準に同期計画を作る。Statusはlocal_to_project固定でremote変更を完了authorityにしない
+- 不変目的: Issue と Projects の項目ごとの前回一致値を基準に同期計画を作る。Status はローカルから Projects に反映し、完了は PR のマージ証跡で判定する
 - 成功条件は Layer 2 の受入条件と Layer 5 の二値 checklist の同時充足とする。
 
 ## Layer 2: ドメイン層
@@ -29,12 +29,14 @@
 
 ## Layer 3: インフラ層
 
-- 使用資産: Readとgh-bridge dry-run。Issue は `diff-github-issues.py` が `issue_linkage.field_snapshot` に対する片側変更を exports/imports に、双方変更を confirmations に分類する。基準がなければ updated_at で比較する。同時刻は書込みを待つ。削除された Issue は status=tombstoned の import に、一時的な失敗は `missing_issues` の retry に残す。Projects field は `diff-github-project-fields.py` (read-only) が `field_snapshot` を base に exports/imports/conflicts/link_input を返し、`--issue-plan` (同じ graph_revision の Issue の計画) に行が残る node への import は `held` に回す。どちらも option/iteration に無い値は `unsupported-export`、reopen は conflict として write 0 の分類に残す。
+- 使用資産: Readとgh-bridge dry-run。Issue は `diff-github-issues.py` が `issue_linkage.field_snapshot` に対する片側変更を exports/imports に、双方変更を confirmations に分類する。基準がなければ updated_at で比較する。同時刻は書込みを待つ。削除された Issue は status=tombstoned の import に、一時的な失敗は `missing_issues` の retry に残す。Projects field は `diff-github-project-fields.py` (read-only) が `field_snapshot` を base に exports/imports/conflicts/link_input を返し、`--issue-plan` (同じ graph_revision の Issue の計画) に行が残る node への import は `held` に回す。どちらも option/iteration に無い値は `unsupported-export`、Issue の state では `REOPENED` の closed task を比較結果に従い active に戻す。done・tombstoned の reopen と、マージ証跡が必要なノードの `COMPLETED` close は conflict に残す。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層
 
 - 共通の内容は `../../references/prompt-common-layers.md` (skill root 起点) の「Layer 4」に従う。
+
+- 同じローカルフィールドを複数 Projects が参照するとき、どこかの候補を取込む周回は対応する export を保留する。値を読めなかった双方向項目がある場合も対応するフィールドを保留し、別のノード・フィールドは処理できる。取込後は新しいローカル値で再計画する。
 
 ## Layer 5: エージェント層 (l5-contract v2.0.0)
 
@@ -46,7 +48,7 @@
 
 ### 5.2 ゴール定義
 
-- 目的: Issue と Projects の項目ごとの前回一致値を基準に同期計画を作る。Statusはlocal_to_project固定でremote変更を完了authorityにしない
+- 目的: Issue と Projects の項目ごとの前回一致値を基準に同期計画を作る。Status はローカルから Projects に反映し、完了は PR のマージ証跡で判定する
 - 達成ゴール: local-only/remote-only/both/unchanged、manual conflict、retryを持つ3-way planが生成され、受入条件を満たした状態になっている。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
@@ -56,7 +58,7 @@
 ## Layer 6: オーケストレーション層
 
 - 共通の内容は `../../references/prompt-common-layers.md` の「Layer 6」に従う。
-- R3/R4/R5/R6が同じplan digestを消費する。
+- R3/R4/R5/R6 は担当操作を計画したときの graph revision と比較値を参照する。適用で graph revision が進んだら再計画し、その revision の Issue 計画を Projects の `--issue-plan` に渡す。
 
 ## Layer 7: UserInput
 

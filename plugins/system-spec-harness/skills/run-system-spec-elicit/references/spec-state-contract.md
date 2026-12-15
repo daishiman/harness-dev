@@ -116,8 +116,8 @@ web のみ) は `approval_log` の 1 箇所に置き、`approval_ref` で指す�
 (既存 state への一斉 backfill を強いないため opt-in)。
 
 `required_info_items` は「必須情報が確定へ接地しているか」を決定論で検査するための機械可読な
-紐付けである。`validate-knowledge-graph.py --profile required-info --state <spec-state.json>` が
-**確定セル → `qa_ref`/`qa_refs` → qa entry → `required_info_items`** の鎖を辿り、
+紐付けである。`validate-knowledge-graph.py --profile required-info --input <required-info-catalog.json> --state <spec-state.json>` が
+**決着済みセル (確定または対象外) → `qa_ref`/`qa_refs` → qa entry → `required_info_items`** の鎖を辿り、
 `missing_effect=block` の item が全て接地していることを検証する。qa entry に item_id を書いた
 だけで、どの確定セルからも参照されていない回答は接地の証拠として数えない。
 
@@ -236,7 +236,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-elicit/scr
 
 上位概念をマトリクスより先に確定できるよう、最初に state envelope を生成する。`init --state` は bootstrap 済みの `requirements_foundation` / `decisions` / `targets` / logs を保持して taxonomy の matrix だけを初期化する。
 
-`init --state` は matrix 未着手の bootstrap state 専用である。確定セルを含む state を渡すと、reopen 記録なしで全セルを未収集へ戻してしまうため writer は fail-closed（不明・不整合なら安全側に停止）で拒否する。既存 taxonomy の拡張は `add-category`、確定セルの再確認は `reopen` を使う。
+`init --state` は matrix 未着手の bootstrap state 専用である。作成済みの matrix がある場合は既存 state から再開する。既存の 1.0 matrix が同じ taxonomy の初期状態で、ヒアリングを開始していない場合に限り、明示的な `--schema-version 1.1` を受理する。既存 taxonomy の拡張は `add-category`、確定セルの再確認は `reopen` を使う。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-elicit/scripts/apply-spec-transition.py" bootstrap --out spec-state.json

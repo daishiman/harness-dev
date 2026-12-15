@@ -364,8 +364,9 @@ def materialize_leaf_contract(
 
     node.setdefault("route_ref", None)
 
-    if not node.get("task_spec_ref"):
-        node["task_spec_ref"] = f"{TASK_SPEC_SUBDIR}/{node_id}.md"
+    canonical_ref = f"{TASK_SPEC_SUBDIR}/{node_id}.md"
+    if node.get("task_spec_ref") != canonical_ref:
+        node["task_spec_ref"] = canonical_ref
         notes.append(f"task_spec_ref={node['task_spec_ref']}")
 
     if not node.get("produces"):
@@ -384,7 +385,7 @@ def materialize_leaf_contract(
         node["consumes"] = keep
         notes.append(f"consumes から producer 不在の {len(dropped)} 件を除外: {dropped}")
 
-    spec_path = plan_dir / TASK_SPEC_SUBDIR / f"{node_id}.md"
+    spec_path = plan_dir / canonical_ref
     content = render_task_spec(node, form)
     if spec_writes is None:
         spec_path.parent.mkdir(parents=True, exist_ok=True)

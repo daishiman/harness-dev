@@ -86,7 +86,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 入力は既存の単一 HTML 1 ファイルだけである。
 
-出力は構成データ JSON と逆抽出レポートに閉じる。
+出力は構成データ JSON と逆抽出レポートに閉じる。コマンドから生の引数を受けた場合は `commands/handout-extract.md` の `CR-EXTRACT-ARGS` を参照し、同じ規則で `--out` を解決する。`--report` の既定は `--out` と同じディレクトリの `handout-extract-report.json`。書出し前に入力・出力2件の実体が互いに異なることと、既存成果物の上書き了承を確認する。
 
 1. **構成データ JSON** — `--out` で指定したパス。書式と正規化の正本は C12 の
    `validate-handout-config.py` とスキーマであり、本 skill が独自の書式を作らない。
@@ -172,8 +172,7 @@ exit code ごとに何が書かれているか、診断行ごとの意味、`--c
 で自己完結性を確認したうえで、元 HTML との等価を判定する。目視の見比べで代替しない。
 
 判定は正規化後の構成データ等価で行う。比較の前に両側を C12 の正規化へ通し、比較対象射影は
-provenance ブロックを除いた残りとする。provenance は実行環境と catalog 版に依存するため
-意味的同一性に属さない。HTML のバイト一致は課さない。バイト一致が課されるのは同一構成データ
+`schemas/ROUNDTRIP-CONTRACT.md` の裁定と C20 の比較器に従う。実行環境と catalog 版に依存する provenance と、著者側の宣言 `hero_hidden_fields` を比較から除く。HTML のバイト一致は課さない。バイト一致が課されるのは同一構成データ
 からの再生成だけである。
 
 不一致は `E-ROUNDTRIP-DIFF` として JSON Pointer と expected / actual を全件提示し、

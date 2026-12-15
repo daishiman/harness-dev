@@ -1,71 +1,49 @@
 {
- "target": {
-  "plugin": "dev-graph",
-  "skill": "run-dev-graph-sync",
-  "skill_md_sha256": "68e78ff9c1e45d8a2631c767339aeca6063d44c264210fba9978bf72793031b0",
-  "reviewed_skill_md_sha256": "68e78ff9c1e45d8a2631c767339aeca6063d44c264210fba9978bf72793031b0",
-  "skill_dir_digest": "3a5b8fa2d8dc252bb7903af326d89b6486ee3b67975633d99f49dbf5f487dd7f"
- },
- "review_kind": "elegance",
- "verdict": "FAIL",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 1,
-  "dependency_break": 0,
-  "smell": 1
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T02:27:44Z",
- "iterations": 2,
- "human_review_required": true,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "OUT1",
-   "OUT2",
-   "OUT3",
-   "OUT4",
-   "OUT5",
-   "OUT6",
-   "OUT7",
-   "OUT8",
-   "OUT9"
-  ],
-  "positive_feedback": [
-   "Protocol 2 の棚卸しの 2 本 (L187) は、script の実装と 1 対 1 で合っている。orphan-audit に --scan-refs を付け、出力の scanned_refs: true を確かめてから処分を聞く。lint-open-residue.py の exit 2 は、violation_count と beads_axis: \"unavailable\" で見分ける。graph は、C24 の receipt の local_state_paths.graph (absolute path) を DEV_GRAPH_GRAPH に固定して渡す (L226)。この値は orphan-audit が読む config の local_state.graph と同じ。execution-tracker-contract §10 も同じ引数に直してあり、2 か所の記述が食い違わない。",
-   "L128 の parity_manifest_missing の対処は、作り直しの担い手を C16 の手順に一本化した。そのうえで、作り直しても消えない場合を書いている。build-parity-manifest.py の receipt の unlinked に reason: beads_linkage_absent で残るので、C02 link-beads で linkage を直す。この道筋は、build-parity-manifest.py の _entries と、bd_bridge_contracts.py の unmapped_reason の実装に合っている。stale の報告元も C16 の schedule-graph.py と書き分けた。cwd 相対のコマンドは行ごと外れている。",
-   "R4-tombstone の summary を、inventory C03、SKILL.md の frontmatter、prompts/R4-tombstone.md の冒頭の 3 か所で同じ文にそろえた。inventory の deterministic_checks にも lint-open-residue.py を足した。これで Protocol 4 の「diff-github-issues.py の計画から受け取り、自分で判定しない」と、責務の定義が一致した。"
-  ],
-  "negative_feedback": [
-   "[medium / omission] Protocol 2 の最後の棚卸し (L187。lint-open-residue.py と bd-bridge.py --op orphan-audit --scan-refs) を起こす持ち主がいない。ゴールシーク (L220) は「固定手順は使わず、未達 checklist と担当 prompts/*.md からその周回の操作を都度生成する」と定める。ところが、完了チェックリスト (L210-216) に棚卸しの項目が無い。prompts/R3-sync.md の Layer 3 と 5.3 にも無く、独立 verifier に渡す入力 (L229) にも棚卸しの結果が入らない。このため、全 checklist・IN1・verifier が PASS のまま、棚卸しをせずに周回が完了しうる。execution-tracker-contract §10 は、全数の棚卸しを「run-dev-graph-sync が beads 同期の最後に --scan-refs を付けて呼ぶ」ことだけに任せている。ここが飛ぶと、ready に上がらない orphan と open の残置は、どの検査からも見えないまま積み上がる。CHANGELOG が「配線した」とする lint-open-residue.py も、本文の文章にしか配線されていない。直し方の案: (1) 完了チェックリストに「binding=beads では、lint-open-residue.py と orphan-audit --scan-refs (scanned_refs: true) の結果を利用者に示し、処分の回答を progress に記録した」を足す。(2) R3-sync の Layer 3 と 5.3 に同じ段を足すか、main context が受け持つと L228 に書く。(3) 棚卸しの出力を、verifier に渡す入力にも加える。",
-   "[low / inconsistency] prompts/R4-tombstone.md の中で文が食い違っている。冒頭 (L3) は、今回 inventory・frontmatter にそろえた「C02 の update でローカルグラフノードを保持したまま tombstone/status 遷移を反映する」になった。一方、Layer 1 の不変目的 (L9) と 5.2 の目的 (L51) は、古い「C02 経由で…物理削除せず tombstone/status 遷移 (open→closed 等) として双方向伝播する」のまま残っている。R4 が受け持つのは GitHub→local の取り込みだけで、local→GitHub の close は Protocol 3 の export (R3 の gh-bridge issue-close) が受け持つ。「双方向伝播」と読んだ R4 の worker は、guard を通さずに GitHub へ書く手順を自分の責務と取り違えうる。直し方の案: L9 と L51 を冒頭と同じ文にする。双方向は、OUT3 の受入テストの言い方として criteria の側に残してよい。",
-   "[low / smell] Protocol 2 の中で graph の渡し方がそろっていない。L184 (create) と L186 (ready) は `--graph <graph>` の placeholder のままである。同じ段の L187 は、L226 で固定した `\"$DEV_GRAPH_GRAPH\"` を使う。Runtime root contract (L135) は、literal placeholder を shell に渡さないと定める。L186 の ready と L187 の棚卸しが同じ graph を見ていることは、読み手が自分で補わないと分からない。直し方の案: L184 と L186 の `<graph>` を `\"$DEV_GRAPH_GRAPH\"` にそろえる。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "human_review"
- },
- "notes": "FAIL の後の 2 回目 (最後) の全体の再評価。読んだもの: SKILL.md 全文 (frontmatter の responsibilities と feedback_contract.criteria を含む)。$PACK の prev-elegance・prev-rubric・skill.diff・refs.diff・plugin.diff (CHANGELOG と execution-tracker-contract §10 の差分)。prompts/R3-sync.md と prompts/R4-tombstone.md の全文。references/execution-tracker-contract.md §10 と prompt-common-layers.md の Layer 5。runtime-portability.md の「product別 plugin root 契約」と「worker の起動」。run-dev-graph-schedule の SKILL.md (L85-L105。manifest の作り直しと stale の停止)。inventory C03 (responsibilities・deterministic_checks)。agents/dev-graph-sync-conflict-verifier.md と .codex/agents/dev-graph-sync-conflict-verifier.toml。\n実在と実装を確かめたもの: script_refs の 11 本・schema_refs・reference_refs・build-graph-node.py (link-beads と --dry-run)・register-package.py・schedule-graph.py・extract-plugin-root.py・skill-governance-adapters の guard script。いずれも実在する。bd-bridge.py の --scan-refs (L683) と、出力に scanned_refs を載せること (L850。lib/bd_bridge_audit.py L138)。orphan-audit が config の local_state.graph を読むこと (L5)。lint-open-residue.py の --graph、出力の violation_count・beads_axis (\"unavailable\")、exit 2 が違反と beads 解決不能の両方で出ること (L191-207)。--graph を与えないと既定の .dev-graph/state/graph.json を読むこと。resolve-repo-context.py の receipt の local_state_paths.graph が、config から解いた absolute path であること (L175-178・L244)。build-parity-manifest.py の receipt が unlinked[] を持ち、reason: beads_linkage_absent を付けること (L159・L218)。lib/bd_bridge_contracts.py の unmapped_reason (L159-167)。bd-bridge.py の ready --graph は builder をメモリ内で呼び、diagnostics (unlinked) を捨てること (L615-628)。inventory C03 の R4 の summary が frontmatter L44 と prompts/R4-tombstone.md L3 と一字一句一致すること、deterministic_checks に lint-open-residue.py があること。lint-content-review.py --print-target の値が $PACK の target.json と一致すること。\n1 回目の指摘の判定: elegance:1 (--scan-refs、medium) は直った。L187 と §10 の両方に --scan-refs と scanned_refs: true の確認が入った。elegance:2 (N1。linkage 修復、medium) は直った。L128 に unlinked の beads_linkage_absent と C02 link-beads の道筋が入った。elegance:3 (lint-open-residue の --graph と exit 2、low) は直った。DEV_GRAPH_GRAPH を L226 で固定して渡し、exit 2 を出力の JSON で見分けると書いた。elegance:4 (N2。stale の報告元、low) は直った。stale は C16 の schedule-graph.py、parity_manifest_missing は C28 と書き分け、作り直しは C16 の手順に一本化した。elegance:5 (N3。cwd 相対のコマンド、low) は直った。L128 からコマンドを外し、C16 の手順に委ねた。elegance:6 (N4。R4 の summary、low) は直った。inventory・frontmatter・prompt の冒頭がそろい、deterministic_checks にも足された。ただし prompt の Layer 1 と 5.2 に古い言い方が残っているので、新規の low (今回の elegance:2) として挙げた。elegance:7 (manifest の name の一致と 4 製品の起動、low) は直った。L134 に name=dev-graph の一致、L137 に 4 製品と子の完了待ち、L229 に Codex の TOML の name が入った。elegance:8 (内ループと skill の完了、low) は直った。L231 で書き分けた。\n今回の指摘: 新規 medium 1 件 (棚卸しを起こす持ち主が無い)、新規 low 2 件。medium は 1 回目の版から在ったが、全体の再評価で見つけたので今回挙げた。\n4 条件: C1 矛盾なし。C2 漏れは medium 1 件 (L187 の棚卸しが、完了チェックリスト・R3 の prompt・verifier の入力のどれにも無い)。C3 不整合は low 1 件 (R4 の prompt の中の文)。smell は low 1 件 (<graph> の placeholder)。C4 依存の破れなし (挙げられた script・引数・出力キー・agent・TOML は全部実在し、実装と合う)。\n4 製品の単独動作: Runtime root contract は 3 種の manifest と name の一致を確かめる。L137 は Claude Code・Codex・Antigravity・Grok の起動口と完了待ちを書く。どれか 1 製品だけの環境で詰まる分岐は見つからなかった。AskUserQuestion の読み替えが正本に無い点は全 skill に共通なので、この skill の指摘にはしていない。\n範囲外として扱ったもの: skill-brief-C03.json の再生成と、verification-state.json の component_inventory_hash の不一致。SKILL.md の手順はどちらも参照しないので、手順を誤らせない。external-mutation-guard の CLI ブロックの --project-root \"$PWD\" は全 skill 共通の生成ブロックで、1 回目の版から変わっていないので指摘にしていない。L128 は、sync の ready --graph では manifest が毎回メモリ内で作られる点に触れず、C16 の作り直しを経由する書き方になっている。遠回りだが手順としては正しいので、指摘にしていない。\nfeedback_contract.criteria (IN1・OUT1-OUT9) は、どれも Protocol と Criteria acceptance に対応する手順がある。BD-004 は PASS。rubric verdict は render-findings-score.py が書いた (score 97 / threshold 80、PASS。残りは PD-001 の low 1 件)。medium が 1 件あるので FAIL。2 回目なので human_review に回す。30 思考法は実施していない。",
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "Protocol",
-    "完了チェックリスト",
-    "ゴールシーク配線"
-   ]
+  "target": {
+    "plugin": "dev-graph",
+    "skill": "run-dev-graph-sync",
+    "skill_md_sha256": "9fd022b7932d5373a51dd65e02a0530b61ff2cbcef8f4d8cf26b55f645431b69",
+    "reviewed_skill_md_sha256": "9fd022b7932d5373a51dd65e02a0530b61ff2cbcef8f4d8cf26b55f645431b69",
+    "skill_dir_digest": "2492c85bbecf594f221c271a80c6e1d37d42b0725979d40f8b83498249b8baf0"
   },
-  "elegance:2": {
-   "sections": [
-    "Protocol"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "Protocol"
-   ]
-  }
- }
+  "reviewer": "codex-subagent:sync_evidence",
+  "reviewed_at": "2026-12-15T04:27:36+00:00",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1",
+      "OUT2",
+      "OUT3",
+      "OUT4",
+      "OUT5",
+      "OUT6",
+      "OUT7",
+      "OUT8",
+      "OUT9"
+    ],
+    "positive_feedback": [
+      "C1: 複数 Projects の同じ項目は取込を先行。観測不足時は対応する両方向の書込と同期状態更新を保留。",
+      "C2: 通常更新の部分失敗、明示 null、ページ送り、保留状態を扱い、対応する回帰テストを確認。",
+      "C3: SKILL、プロンプト、brief と planner で初期投影・通常更新の再試行契約が一致する。設定の PR 方針は Issue close の分岐へ伝播。",
+      "C4: 通常更新は C12/C02、初期投影の再試行は C14、完了判定は C26 に委譲。Issue から Projects の入力を graph revision に束縛。"
+    ],
+    "negative_feedback": [],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "IN1 と OUT2〜OUT9 の設計・受入コードを照合。OUT1 の収束契約を静的に確認した。GitHub 実同期の live trial は今回の独立内容評価の範囲外。"
 }

@@ -447,10 +447,11 @@ def detect_drift(doc, mapping):
 
 
 def strip_highlights(doc):
-    """全 run のハイライトを除去(PDF=クリーン版用)。"""
+    """差込確認用の黄色 run を解除し、テンプレートの他の強調色は保持する。"""
     for p in _iter_paragraphs(doc):
         for r in p.runs:
-            r.font.highlight_color = None
+            if r.font.highlight_color == docx_lib.YELLOW:
+                r.font.highlight_color = None
 
 
 def fill_to_files(template_path, type_map, row, mapping, out_yellow, out_clean, post_fill=None):
