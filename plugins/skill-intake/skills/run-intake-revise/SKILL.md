@@ -1,6 +1,6 @@
 ---
 name: run-intake-revise
-description: 追加要望を聞き取り、公開済み intake の同一 Notion ページを Gate R と外部変更の承認後に更新したいときに使う。
+description: 公開済みのヒアリング結果への追加要望を聞くときや、Gate R と外部変更の承認を経て改訂を同じ Notion ページに反映する場合に使う。
 allowed-tools:
   - Read
   - Write
