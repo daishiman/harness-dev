@@ -5,6 +5,7 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -89,7 +90,14 @@ def _materialize_demo_overlays(tenant_dir: Path, slug: str, marker: str) -> None
         actual.write_text(json.dumps(fill(data), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def test_two_tenants_config_only_e2e_are_isolated(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("system", "expected_warnings"),
+    [
+        ("Darwin", []),
+        ("Linux", ["Linux plaintext XDG backend requires explicit company security approval"]),
+    ],
+)
+def test_two_tenants_config_only_e2e_are_isolated(monkeypatch, tmp_path, system, expected_warnings):
     tenant_init = load_script("tenant-init.py")
     tenant_build = load_script("tenant-build.py")
     tenant_doctor = load_script("tenant-doctor.py")
@@ -103,6 +111,7 @@ def test_two_tenants_config_only_e2e_are_isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(tenant_build, "ROOT", tmp_path)
     monkeypatch.setattr(tenant_doctor, "ROOT", tmp_path)
     monkeypatch.setattr(tenant_doctor, "TENANTS", tenants)
+    monkeypatch.setattr(tenant_doctor, "platform", SimpleNamespace(system=lambda: system))
     monkeypatch.setenv("HARNESS_ROOT", str(tmp_path))
 
     results = {}
@@ -130,7 +139,7 @@ def test_two_tenants_config_only_e2e_are_isolated(monkeypatch, tmp_path):
         commands = tenant_build.build(slug, activate=False)
         failures, warnings, resolved = tenant_doctor.diagnose(slug, include_plugin_doctors=False)
         assert failures == []
-        assert warnings == []
+        assert warnings == expected_warnings
         results[slug] = {"commands": commands, "resolved": resolved}
 
     alpha = results["alpha-co"]

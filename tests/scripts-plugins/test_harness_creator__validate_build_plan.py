@@ -1008,7 +1008,8 @@ def test_cli_check_with_a_gap_still_writes_the_plan_to_out(tmp_path, mod):
 
 @pytest.mark.parametrize("where", ["brief", "flags", "update-deepcopy"])
 def test_cli_deeply_nested_json_exits_2_without_a_traceback(tmp_path, where):
-    deep = "[" * 100000 + "]" * 100000
+    # デコーダーの再帰上限を超えつつ、CLI の単一引数として渡せるサイズにする。
+    deep = "[" * 4096 + "]" * 4096
     shallow_but_deep_for_deepcopy = "[" * 600 + "]" * 600
     path = tmp_path / "skill-brief.json"
     out = tmp_path / "build-plan.json"
