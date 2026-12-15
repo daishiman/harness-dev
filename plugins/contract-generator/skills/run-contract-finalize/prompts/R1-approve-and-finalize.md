@@ -58,7 +58,7 @@ R1-approve-and-finalize の正本。読み取り専用の起動定義は [contra
 | skill | `../SKILL.md` | 明示指示の定義と正規の receipt flow を確認するとき |
 
 ### 3.2 外部ツール / API
-- 読み取り専用のエントリは `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-contract-finalize/scripts/finalize.py" --type <t> [--row N] --dry-run`。入力の種別と行番号を当てはめ、確定対象と遷移の予定を確認する。確定用の引数は `<MUTATION_ARGV_JSON>` としてだけ receipt flow に渡す。
+- 解決済みの絶対パスを文字列として指定し、読み取り専用の `python3 "<FINALIZE_ABSOLUTE_PATH>" --type <t> [--row N] --dry-run` を単一コマンドで起動する。候補の種別、行番号、下書きリンク、文書版、`approval_sha256` を確認する。確定用 argv は `--type individual|corporate --row N --approval-sha256 DIGEST` でこの一行に限定し、receipt flow に渡す。
 - Slack API: `reactions.get` / `conversations.replies`(承認検知) / `chat.postMessage`(PDF URL 再共有)。
 - 台帳列: ステータス / Slack_メッセージTS / 承認者 / 承認日時 / PDF_URL / 更新日時。
 
@@ -92,7 +92,7 @@ R1-approve-and-finalize の正本。読み取り専用の起動定義は [contra
 
 ### 5.1 担当 agent
 - メインコンテキストが利用者の明示指示を受け、[SKILL.md の正規の receipt flow](../SKILL.md#canonical-external-mutation-receipt-flow-mandatory)を使って実際の確定を行う。
-- `contract-finalize-agent` の担当は、独立したコンテキストでの `--dry-run`、確定対象の種別・行番号と遷移予定の整理、`<MUTATION_ARGV_JSON>` の組み立てと親への返却まで。起動時に解決済みのプラグインルートと利用者が指定した種別・行番号を受け取る。
+- `contract-finalize-agent` の担当は、独立したコンテキストでの `--dry-run` と、候補の種別・行番号・下書きリンク・文書版・`approval_sha256` を親に返すところまで。対象が一行に決まっている場合はその行の `<MUTATION_ARGV_JSON>` も返す。
 
 ### 5.2 ゴール定義
 - 目的: 明示指示で確定を求められた契約書を提出用PDFに確定し共有する。
@@ -135,7 +135,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/lib/check_intermediate.py" run-co
 
 ## 出力指示 (LLM 実行時に読む箇所)
 
-発火条件と外部変更の手順は [SKILL.md](../SKILL.md) に従う。2.3 の入力契約に従って 3.2 の `--dry-run` を行い、確定する種別・行番号と遷移の予定を得る。確定用の引数は、その呼び出しから `--dry-run` を除き、スクリプトの絶対パスを含む文字列の JSON 配列 `<MUTATION_ARGV_JSON>` にする。
+発火条件と外部変更の手順は [SKILL.md](../SKILL.md) に従う。3.2 の `--dry-run` で候補を確認し、利用者が指定した一行の種別、行番号、`approval_sha256`、スクリプトの絶対パスから確定用 `<MUTATION_ARGV_JSON>` を組む。実行時は文書版と共有先を照合し、確認した Google Docs から提出用 PDF を作る。
 
 - `contract-finalize-agent` は確定対象、遷移予定、`<MUTATION_ARGV_JSON>` を親に返した時点で完了する。外部書き込みと guard の操作はメインコンテキストが担当する。
 - メインコンテキストは SKILL.md の Pre-choice でプレビューを示す。読み取り専用の処理を任せた場合は、子から返った結果を使う。Post-choice の条件を満たした場合、確定用の引数を正規の receipt flow（`preview` → `hook-confirm` → `authorize` → `execute`）の `<MUTATION_ARGV_JSON>` としてだけ渡す。`execute` の結果を 5.3 で確認して、完了レポートを返す。

@@ -1,65 +1,42 @@
 {
- "target": {
-  "plugin": "contract-generator",
-  "skill": "run-contract-finalize",
-  "skill_md_sha256": "c95007087c06fe879c8e1c61f0b06d961be1b6ab66edc0ab5093e577aed3993c",
-  "reviewed_skill_md_sha256": "c95007087c06fe879c8e1c61f0b06d961be1b6ab66edc0ab5093e577aed3993c",
-  "skill_dir_digest": "c9b3f5771120db1eeb48bced3a85083d121985549c59aa7283ca988e5828b5dc"
- },
- "review_kind": "elegance",
- "verdict": "FAIL",
- "findings_summary": {
-  "contradiction": 1,
-  "omission": 0,
-  "inconsistency": 0,
-  "dependency_break": 1,
-  "smell": 1
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T02:06:33Z",
- "iterations": 2,
- "human_review_required": true,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "cron で finalize を回す勧めが SKILL.md・prompts/R1・agents/contract-finalize-agent.md・plugin 直下の README.md・scripts/finalize.py の docstring から消えた。守ること・Gotchas・R1 の Layer 1 と Layer 6 には「cron・/loop などの自動実行で finalize を起こさない」と、その理由 (draft 行も確定する、外部変更の guard を通らない) が書かれた。人のゲートは弱まらず、はっきり書かれた。運用節の注記も「draft と approved の行を確定する」に直り、ledger.py の _PHASE_STATUS_FILTER と合う。",
-   "「明示指示」を守ること で 4 製品を名指して 1 度だけ定義し、frontmatter の IN1・OUT1、ゴール、目的・背景、完了チェックリスト、検証、R1、agent の description がその語で指すようになった。Codex・Antigravity・Grok のどれか 1 つだけの環境でも、ゲートの満たし方を取り違えない。",
-   "guard block の周りの足し方が実装と合っている: resolver の path を preview の前に見せる。pending は completion か cancellation の receipt が付くか 900 秒で切れるまで残る (TTL_SECONDS=900)。cancel の引数は --project-root と --preview-receipt (_parser と一致)。止められたときの deny 文に cancel のコマンドが出る (_pending_deny_reason と一致)。Pre-choice の preview は --dry-run の read-only の出力で、guard の preview は Post-choice でだけ走らせる。前回の low 3 件 (遮断の範囲と cancel、Pre-choice の preview、resolver の path) が実装どおりに直った。"
-  ],
-  "negative_feedback": [
-   "[high / contradiction] Runtime root contract の最後の項目 (直し役が足した) は contract-finalize-agent を「同じ R1 を独立 context で行う別の入口で、明示指示を受けた会話が上の読み替えで直接起動する」と書き、prompts/R1 の 5.1 も同じ趣旨に書き換えた。ところが R1 の「出力指示」の利用可能な手段は `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/lib/engine.py\" --phase finalize --type {{type}} [--row N] [--dry-run]` をそのまま走らせるもので、preview→hook-confirm→authorize→execute の receipt flow に触れない。agent (tools: Read, Bash) はこれに従って draft 行を PDF にし、Slack に再共有し、台帳を completed にする。これは Post-choice の「actual mutation は canonical preview→hook-confirm→authorize→execute wrapper だけを通す」と guard block の「Never execute the external mutation argv directly」に反し、守ること の 2 項目目が cron を退ける理由に挙げた「外部変更の guard も通らない」がそのまま当てはまる。guard の pretool も DIRECT_MUTATION_PATTERNS に engine.py・finalize.py を含まないので止めない。hook-confirm は利用者の返事 (UserPromptSubmit) で作られるので、子の context の中では receipt flow を回し切れない。R1 は prompt_ssot で「出力指示」は「ここから下の指示のみを実行」と書くので、main context が R1 に従っても直接実行に読める。この食い違いは R1 に元からあったが、直しで agent を正規の別の入口として書いたことで、外への変更の確認を通らない確定の経路が手順として書かれた。直し方の案: (a) Runtime root contract と R1 の 5.1 で、agent の役割を --dry-run で確定の対象と予定を集めて返すところまでに限り、実際の確定は main context が receipt flow の execute で行うと書く。(b) R1 の「出力指示」の利用可能な手段を、--dry-run 以外の実行は SKILL.md の Canonical external mutation receipt flow の <MUTATION_ARGV_JSON> としてだけ渡す、に直す。(c) guard 側でも止めたいなら、skill-governance-adapters の DIRECT_MUTATION_PATTERNS に run-contract-finalize/scripts/finalize.py と engine.py の --phase finalize・--phase all を足すことを管理側に起票する。",
-   "[low / dependency_break] ゴールシーク配線 の「重い周回は `Skill(run-goal-seek)` に fork 委譲」は、allowed-tools が [Read, Bash(python3 *)] で Skill を持たず、frontmatter の goal_seek も engine: inline・fork: inline で、run-goal-seek は依存 (plugin.json の dependencies は skill-governance-adapters だけ) に入っていない harness-creator の skill なので、この plugin だけを入れた環境ではたどれない。ゴールシーク実行の goal-seek-paradigm も「harness-creator が入っているときだけ読める」と書いたが、同じ内容の写しが同じ plugin の `../run-skill-feedback/references/goal-seek-paradigm.md` にある (harness-creator 側と byte 一致を確認)。直し方の案: `Skill(run-goal-seek)` への委譲の文を外すか、「harness-creator が入っていて Skill を使える製品のときだけ」と条件を付ける。goal-seek-paradigm は同じ plugin の写しを指す。",
-   "[low / smell] 正負シグナル定義表 (run-contract-finalize) は prompts/R1 の 4.4 の表と行まで同じで、同じ表が 2 か所にある。本文は frontmatter を除いて 151 行で、rubric PD-001 (100 行を超える本文は references/ へ分ける) を満たさないまま残る。直し役は「兄弟 skill の references で足りる」として references/ を作らなかったが、兄弟の references で使うのは settings-hardening.json という設定ファイル 1 つで、この本文を短くする役は果たさない。PD-001 の意図 (長い本文を分ける) への答えにはなっていない。表の positive の 1 行目「Slack ✅検知 → PDF 例外なし完走 (slack_poll → render パイプ)」も、poll を回さない既定の finalize の経路と合わない。直し方の案: 表を R1 の 4.4 か references/ の 1 か所に寄せ、SKILL.md はそこを指す。positive の 1 行目には「任意の poll を挟んだとき」と条件を付ける。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "human_review"
- },
- "notes": "全体の再評価 (FAIL の後の 2 回目)。読んだもの: 現在の SKILL.md 全文、pack の prev-elegance.json・skill.diff・refs.diff・contract-generator.plugin.diff、prompts/R1-approve-and-finalize.md 全文、agents/contract-finalize-agent.md 全文、scripts/finalize.py、lib/ledger.py の _PHASE_STATUS_FILTER、lib/config_auth.py の argparse、lib/check_intermediate.py の argparse、lib/feedback_loop.py の関数名、lib/engine.py の dry_run の扱い、skill-governance-adapters の build-external-mutation-guard.py (TTL_SECONDS・DIRECT_MUTATION_PATTERNS・_pending_deny_reason・_parser・pretool) と .antigravity-plugin/hooks.json、ref-cross-platform-runtime の runtime-portability.md の「product別 plugin root 契約」、rubric の PD-001・PD-002・BD-004、直す前の写しとの diff (直し役が変えたのは SKILL.md・R1・agent・README.md・finalize.py の docstring)。実在を確かめたもの: lib/ の engine・render・slack_poll・slack_notify・ledger・config_auth・check_intermediate・feedback_loop、scripts/finalize.py、scripts/extract-plugin-root.py、hooks/hook-guard-secret.py、../run-contract-generate/references/settings-hardening.json、harness-creator の run-build-skill/references/goal-seek-paradigm.md と run-elegant-review/references/thought-methods.yaml、run-template-sync、同じ plugin の run-skill-feedback/references/goal-seek-paradigm.md (harness-creator 側と byte 一致)、config_auth.py の --check、guard の cancel サブコマンドと引数。plugin 内の cron・/loop・定期の記述を grep し、finalize の自動実行を勧める箇所が残っていないことを確かめた (README.md の 15 行目に「Claude Code で確定を指示したとき」という製品名が残るが、セットアップの説明で手順の判断には使わないので指摘にしていない)。1 回目の指摘の判定: 1 (high / cron が明示指示のゲートと IN1 に反する): 直った。SKILL.md・R1・agent・README・finalize.py から勧めが消え、自動実行で finalize を起こさないことと理由が書かれた。人のゲートは弱まっていない。Slack の poll を自動で回してよいかは本文に定めがなく、利用者の判断に回したままである (poll は承認の記録だけなので、指摘にしていない)。2 (medium / cron 例の find が実在しない path を作る): 直った。cron 例ごと消えた。3 (medium / config_auth.py check が argparse に拒まれる): 直った。--check になった。4 (medium / ゲートを製品名で定めている): 直った。守ること で 4 製品を名指して 1 度だけ定義し、ほかは「明示指示」で指す。5 (low / worker の行が正本の一部だけを写す): 直った。Antigravity・Grok・子の完了を待つことが入り、起動する agent 名・起動する場面・Codex の TOML の name も添えられた。行が正本の本文を写す形は、全 skill に共通で入った変更なのでこの skill の指摘にはしない。6 (low / guard の遮断範囲と cancel): 直った。7 (low / Pre-choice の preview の曖昧さ): 直った。8 (low / resolver の path が見えない): 直った。9 (low / settings-hardening と goal-seek-paradigm の参照先): 直った。path が ../run-contract-generate/references/settings-hardening.json になり Claude Code だけの層と書かれ、goal-seek-paradigm には条件が付いた (同じ plugin の写しを指すほうがよいことは今回の low 2 件目)。PD-001 を直さなかった理由 (兄弟 skill の references で足りる) の評価: 一部だけ正しい。settings-hardening.json を兄弟から指すのは正しいが、PD-001 は長い本文を references へ分ける規則で、兄弟の設定ファイルを指してもこの本文は短くならない。本文の正負シグナル定義表は R1 と重複しているので、分ける先はある (今回の low 3 件目)。4 条件の結論: C1 (矛盾なし): FAIL。contract-finalize-agent を別の入口として書き、その R1 が receipt flow を通らずに確定する (high)。C2 (漏れなし): PASS。前回の漏れ (cancel) は埋まった。C3 (整合性): PASS に近い。正負シグナルの表の重複と既定の経路とのずれ (low)。C4 (依存関係整合): 前回の medium 2 件は直った。Skill(run-goal-seek) が allowed-tools と依存の外 (low)。4 製品の単独動作: root の解き方と明示指示の定義は 4 製品で読める。guard の hook-confirm は skill-governance-adapters の .antigravity-plugin/hooks.json に配線が無く、Antigravity だけの環境では確認の receipt が作れず確定が fail-closed で止まるが、これは全 skill が共有する guard の側の事情で、この SKILL.md では直せないので指摘にしていない。BD-004: description の 2 つの trigger (確認後に提出用 PDF を生成して確定する、明示指示で draft を completed にする) は、Purpose & Output Contract・守ること・Pre-choice・運用・完了チェックリストに 1:1 で対応する。frontmatter の criteria: IN1 は守ること・検証・完了チェックリストで満たす。IN2 は守ること (黄色除去のみ・条文非改変) と正負シグナルの二重書き込みで満たす。OUT1 は自動実行で確定しないことは一貫したが、agent の経路が receipt flow を通らないので「agent アダプタまで一貫」は満たさない。成果物 (SKILL.md・references など) は編集していない。30 思考法は実施していない。",
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "Runtime root contract",
-    "Post-choice selected improvement execution",
-    "守ること"
-   ]
+  "target": {
+    "plugin": "contract-generator",
+    "skill": "run-contract-finalize",
+    "skill_md_sha256": "6662dd287c421d5d1fb20b973dc1b19a2741e631bd80508af527bbf5c0b3b5e6",
+    "reviewed_skill_md_sha256": "6662dd287c421d5d1fb20b973dc1b19a2741e631bd80508af527bbf5c0b3b5e6",
+    "skill_dir_digest": "47f614a24eae5c7060e97b1fca6a807087db52ef3d11548a02a0c92d7c9128a7"
   },
-  "elegance:2": {
-   "sections": [
-    "ゴールシーク実行",
-    "ゴールシーク配線"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "正負シグナル定義表 (run-contract-finalize)"
-   ]
-  }
- }
+  "reviewer": "codex-subagent:intake_review",
+  "reviewed_at": "2026-12-15T11:41:07+00:00",
+  "iterations": 2,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "C1 PASS。候補確認に使う読み取りと、一行の確定を承認する実行経路を照合した。",
+      "C2 PASS。確認した Docs 版に束縛し、黄色以外の強調・条文・画像を保持する。",
+      "C3 PASS。同じ承認対象の PDF 再利用、共有と台帳更新、停止理由が本文と実装で一致する。",
+      "C4 PASS。台帳行メタデータで同一毎の並行処理を拒否し、移動後の行に書き戻す。通信中断と確認付き解除の経路を合成 API で検証した。"
+    ],
+    "negative_feedback": [],
+    "iteration": 2,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "合成 API で行移動、二重確定、ロック応答喪失、承認付き解除を確認した。Slack 送信結果が不明な場合はスレッドを確認する手順である。実際の Drive、Sheets、Slack に対する書き込みは未実施。"
 }

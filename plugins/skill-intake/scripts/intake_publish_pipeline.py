@@ -2,10 +2,13 @@
 """render → quality_gate → publish を単一 entry に統合する orchestrator。"""
 
 import argparse
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -139,6 +142,7 @@ def invoke_notification(receipt_path, hint):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--intake', required=False)
+    parser.add_argument('--intake-sha256', help='承認済み改訂 JSON の SHA-256')
     parser.add_argument('--manifest')
     parser.add_argument('--blocks-out', dest='blocks_out')
     parser.add_argument('--gate-out', dest='gate_out')
@@ -154,6 +158,7 @@ def main():
     parser.add_argument('--skip-assets', dest='skip_assets', action='store_true',
                         help='verify_notion_assets の All-or-Nothing 検査を skip する (CI/テスト専用。通常運用では使わない)')
     parser.add_argument('--dry-run', dest='dry_run', action='store_true')
+    parser.add_argument('--rollback-out', help='既存ページ更新の復元結果を書き出す JSON')
     args = parser.parse_args()
 
     if not args.intake:
@@ -165,7 +170,43 @@ def main():
         return 2
 
     out_dir = os.path.dirname(intake_path)
-    blocks_path = os.path.abspath(args.blocks_out or os.path.join(out_dir, 'notion-blocks.json'))
+    if not args.revise or (not args.intake_sha256 and not args.rollback_out):
+        return publish_pipeline(args, intake_path, out_dir)
+    if not args.intake_sha256 and args.dry_run:
+        return publish_pipeline(args, intake_path, out_dir)
+    try:
+        source = Path(intake_path).read_bytes()
+    except OSError as exc:
+        print(f'改訂入力を読み取れません: {exc}', file=sys.stderr)
+        return 2
+    if args.intake_sha256 != hashlib.sha256(source).hexdigest():
+        print('承認済み改訂 JSON の SHA-256 が必要です。入力が変わった場合は変更内容を再確認してください。', file=sys.stderr)
+        return 2
+    with tempfile.TemporaryDirectory(prefix='approved-intake-') as directory:
+        staged_input = Path(directory) / 'intake.json'
+        staged_blocks = Path(directory) / 'notion-blocks.json'
+        staged_input.write_bytes(source)
+        status = publish_pipeline(args, str(staged_input), out_dir, blocks_override=str(staged_blocks))
+        if staged_blocks.is_file():
+            destination = Path(args.blocks_out or os.path.join(out_dir, 'notion-blocks.json'))
+            shutil.copyfile(staged_blocks, destination)
+        if status == 0 and not args.dry_run:
+            published_path = Path(out_dir) / f'intake-published-{args.intake_sha256}.json'
+            with tempfile.NamedTemporaryFile(dir=out_dir, delete=False) as file:
+                pending = Path(file.name)
+                try:
+                    file.write(source)
+                    file.flush()
+                    os.fsync(file.fileno())
+                    os.replace(pending, published_path)
+                finally:
+                    pending.unlink(missing_ok=True)
+            print(json.dumps({"intake_published_path": str(published_path), "intake_sha256": args.intake_sha256}))
+        return status
+
+
+def publish_pipeline(args, intake_path, out_dir, blocks_override=None):
+    blocks_path = os.path.abspath(blocks_override or args.blocks_out or os.path.join(out_dir, 'notion-blocks.json'))
     gate_path = os.path.abspath(args.gate_out) if args.gate_out else None
     # publish 結果の永続先 (page_id idempotency-key)。gate の page_id 一貫性検査でも参照するため前倒し定義。
     result_path = os.path.join(out_dir, 'notion-publish-result.json')
@@ -312,6 +353,7 @@ def main():
         pub_argv += ['--page-url', args.page_url]
     if args.revise:
         pub_argv.append('--require-update')  # create 禁止 (同一ページ更新の保証)
+        pub_argv += ['--rollback-out', os.path.abspath(args.rollback_out or os.path.join(out_dir, 'notion-rollback.json'))]
     elif args.allow_create:
         pub_argv.append('--allow-create')
     if args.dry_run:
@@ -347,6 +389,8 @@ def main():
     if pub_status != 0:
         sys.stderr.write(f'[pipeline] publish failed (exit {pub_status})\n')
         return pub_status
+    if args.intake_sha256 and not args.dry_run and (status != 'published' or not receipt_written):
+        return 1
 
     if status == 'published' and receipt_written:
         invoke_notification(log_path, Path(out_dir).name)

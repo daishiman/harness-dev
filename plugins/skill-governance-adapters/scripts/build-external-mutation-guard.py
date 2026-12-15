@@ -140,6 +140,10 @@ DIRECT_MUTATION_PATTERNS = (
     re.compile(r"\bintake_publish_pipeline\.py\b", re.I),
     re.compile(r"\bsetup-send-log-db\.py\b[^\n]*--apply\b", re.I),
 )
+CONTRACT_FINALIZE_COMMAND = re.compile(
+    r"\brun-contract-finalize/scripts/finalize\.py\b"
+    r"|\bcontract-generator/lib/engine\.py\b[^\n]*--phase(?:=|\s+)[\"']?(?:finalize|all)\b"
+)
 
 
 class GuardError(ValueError):
@@ -1137,7 +1141,17 @@ def pretool(*, runtime: str = "claude") -> dict[str, Any] | None:
     pending = _pending_guard_context(payload)
     if pending is not None:
         return _deny(_pending_deny_reason(*pending))
-    if not any(pattern.search(command) for pattern in DIRECT_MUTATION_PATTERNS):
+    contract_finalize = CONTRACT_FINALIZE_COMMAND.search(command)
+    if contract_finalize and not _has_unmodeled_shell_syntax(command):
+        tokens = shlex.split(command)
+        if (
+            len(tokens) > 2 and PYTHON_RE.fullmatch(tokens[0])
+            and Path(tokens[1]).name in {"finalize.py", "engine.py"}
+            and "--dry-run" in tokens[2:]
+            and not any("$" in token for token in tokens[2:])
+        ):
+            contract_finalize = None
+    if not contract_finalize and not any(pattern.search(command) for pattern in DIRECT_MUTATION_PATTERNS):
         return None
     return _deny(
         "Direct external mutation is blocked. Use build-external-mutation-guard.py "

@@ -64,13 +64,13 @@
     {
       "id": "P6-patch",
       "step": 6,
-      "title": "render-intake-final.py で正本再生成 → intake_publish_pipeline.py --revise --page-id で PATCH 更新",
+      "title": "候補 JSON の SHA-256 と既存ページを指定し、承認経路で更新 → 公開証跡と照合後に候補を正本へ昇格",
       "gate": "C6",
       "dependsOn": ["P5-gateR"],
       "entryHook": null,
       "exitHook": "intake-publish-pipeline-revise",
       "resourceIds": [],
-      "fatal_exit_codes": [2, 44, 51]
+      "fatal_exit_codes": [1, 2, 44, 51]
     },
     {
       "id": "P7-log",

@@ -4,95 +4,95 @@
   "plugins": {
     "contract-generator": {
       "version": "0.1.36",
-      "fingerprint": "f6f792da71321717efc5beae9165b47d7f0b9325d96c1c60560c471e31776ea5"
+      "fingerprint": "b68384b7f51fbd2f7fb5f3bf5f9443ed011ba6407c642ef6014bbd6c98e4fa06"
     },
     "dev-graph": {
       "version": "0.1.50",
-      "fingerprint": "c8b30af1a3ac7eba9a3257b503ac62a244f530dea01cb8f85f7e01823c1d06e0"
+      "fingerprint": "f519dd99b5a7fe0c97f157964e20b2921c447dc6115aa9490e477e50d9c23f13"
     },
     "extract-system-blueprint": {
       "version": "0.2.35",
-      "fingerprint": "a19141f116fb254cb35c4d2ba927c7c7eb2db990b59a2a8436b70968b8120fc1"
+      "fingerprint": "4d0458de75b8821620e2ae9937b4a9f6136e50bb502194e9c96a355d9d0497c7"
     },
     "flyer-studio": {
       "version": "1.3.16",
-      "fingerprint": "8603340e682f198479bc800b56b1e0bd540d159f4fc4f570401727e3025ad7f8"
+      "fingerprint": "8303deae629736da61fad80c2f6d5698db074db22baa980b79adbe0fe8f855f1"
     },
     "guide-doc-generator": {
       "version": "0.1.42",
-      "fingerprint": "116eabcc71a25d10fc1e62c13115eb44442ba38f531e8f2f09d39077ff6f133d"
+      "fingerprint": "a032d4606b0e55e7fdbe095ab1f7a6a3e1cf6bcc6cc8ed815d7b913bdc4896f8"
     },
     "harness-creator": {
       "version": "1.4.107",
-      "fingerprint": "4979fa4fe04152247418df55cff147766c52c3ae3ba175091a45cd3c78b08dda"
+      "fingerprint": "fc21a9765b99e5493dd4ffa2d6b93c4281bb14273c660bbfc8407a2d3008ec99"
     },
     "plugin-dev-planner": {
       "version": "0.1.47",
-      "fingerprint": "8121b87a2458b2514df77ae925614bf1633adc25b096002812203f6c71696779"
+      "fingerprint": "6cd0c6dd286d66146063b35bec3acdf6999aeb301d0667470e931d324d6bdc58"
     },
     "prompt-creator": {
       "version": "2.1.30",
-      "fingerprint": "8dfaaf5bc3c6d1dfd6e152e5240f51d88756011f528cd0b71da43a365502f5bc"
+      "fingerprint": "1dd0419271cd403088ce32ceecf0f2c9967475d1f67f955c58d8ae4f18694f37"
     },
     "skill-governance-adapters": {
       "version": "0.1.31",
-      "fingerprint": "95dcd7b12f74866117a3e164ce3c156cba6eae4d89536860fd93f870ccc61074"
+      "fingerprint": "4550b6642a2eb6b0434a4eae4546747da1b4f9939923f95d746fc353b15045f1"
     },
     "skill-governance-automation": {
       "version": "0.1.33",
-      "fingerprint": "d39e5910b56dea044b6c21ffb57fc96f9beb7c2cf5828f694496350410538475"
+      "fingerprint": "ed3a3dceaf16558e95a7c6c4e00371b5ed755e885eba18ea0a72c47338ae8a09"
     },
     "skill-governance-config": {
       "version": "0.1.30",
-      "fingerprint": "cb13a791bb9fd2b7b787e957d0c10470f4a4ffaacea6fc4291386c4f42679c5a"
+      "fingerprint": "443465b9868f2d6d64ed770fb48a6ae749d177e32243b70dee0031e1c57d323b"
     },
     "skill-governance-hooks": {
       "version": "0.1.32",
-      "fingerprint": "f2ad504a58ddff4b64301b29eb71cc2b83f4827ed0593cd3f13e95a68815cc39"
+      "fingerprint": "9a3ee85ac3922414bbd1887d3d20d7ca4a2fb736898ca8754701d5c1e444c51b"
     },
     "skill-governance-lint": {
       "version": "0.1.40",
-      "fingerprint": "d44aac0bb8150001a7b80ff351a6178b7147884fe29b73d972b81daec0c5c75a"
+      "fingerprint": "1396b5429bc04dccf1f1735f2b8ca7ded1261206c2b81af02a228800364fd822"
     },
     "skill-governance-migration": {
       "version": "0.1.31",
-      "fingerprint": "76541bb5dd45f19df41a00f510f6a389248c1a2e1e99d680f82e6ecfa9cec9c3"
+      "fingerprint": "0677dbed202df35c13f432630d32b2d442ea24103ed7b246bf929162c275cc13"
     },
     "skill-governance-secrets": {
       "version": "0.1.31",
-      "fingerprint": "52763e2510605554a34d9cffa373c3e183a4f29c01c1ea5691aa83020663c365"
+      "fingerprint": "b136b2affdcb033bc170b8664f32266a31bf47dca9523bde177bf9c3a6e61e21"
     },
     "skill-intake": {
       "version": "0.1.40",
-      "fingerprint": "751b80dcb674c7068f10b65feb4bcddaba684a0df249d14114335fb9820a9795"
+      "fingerprint": "459297f3d9e13003ca5d813e5326aad9ffe8ff6faa41760fbcd2520e11f2280a"
     },
     "slide-report-generator": {
       "version": "0.1.49",
-      "fingerprint": "333f4123ec5bb30f96855278c060e14b1b2e0b0f3439e7a24d2ea1c5cbb33fb4"
+      "fingerprint": "651df62f2049967a3c5e59e7ebece83f0ed8c0a8242eea080efe065fccb2eb05"
     },
     "spec-drift-guardian": {
       "version": "0.1.31",
-      "fingerprint": "2e93473df4d81ad2520ba2873b6e415e492a4569908d772232a8c4a97bc0c19d"
+      "fingerprint": "bc5ffaddb4c8ed960e32b7cf82cdaf3d5b1ee3663cdb48d8a586015f0a96871b"
     },
     "system-briefing-book": {
       "version": "0.2.26",
-      "fingerprint": "9cdb344c5b5609f09db10917f359925f3e245ee39141393ccac6b950f134dfd3"
+      "fingerprint": "082ebe205452f1dfb22d1c2c5944f28a6708ff3639ca4a441b6224da6be65572"
     },
     "system-dev-planner": {
       "version": "0.1.34",
-      "fingerprint": "5ac4bc0b9a918d95c4730995378335af2f6b595a705f50f756612b308c6bb7d1"
+      "fingerprint": "3ea01dbbe68613b8da58a939c794e7a25abd62d6ef817ad6a75a28eaf775ae82"
     },
     "system-spec-harness": {
       "version": "0.1.45",
-      "fingerprint": "f48ecc551f68cb6a2f65adf613235058fd366575cf07d43bbf01bb5d6497a10a"
+      "fingerprint": "3abf4db088f242967b6da660870290cd1595e98777be682bab2849588147cb27"
     },
     "ubm-goal-setting": {
       "version": "0.9.17",
-      "fingerprint": "20a9df5a35ee9bafbfb825dde65a7abf3f9325bd147b15cc3e6c8a1fe7e45b46"
+      "fingerprint": "5fc3136488ece31db63f93e3995e8718e5147794c9cf143fbc6e6e495f5d3ba4"
     },
     "x-longpost-creator": {
       "version": "1.4.9",
-      "fingerprint": "be50bc7ebb85f3bd6c9e8c1bf513c26138a352342227eab446deb4257332c8c1"
+      "fingerprint": "47f3ce3fda7c8d4d636362c7c64886bc7b7708a0585ff0f89cd888042b249740"
     }
   }
 }

@@ -22,8 +22,13 @@
 
 import argparse
 import hashlib
+import json
 import sys
+import time
+import urllib.error
 import urllib.parse
+import uuid
+from contextlib import contextmanager
 
 import config_auth
 
@@ -282,6 +287,108 @@ def writeback(token, spreadsheet_id, title, row_number, updates, dry_run=False):
     config_auth.gapi_send(f"{SHEETS_API}/{spreadsheet_id}/values:batchUpdate", token,
                           json_body={"valueInputOption": "RAW", "data": data})
     return [d["range"] for d in data]
+
+
+@contextmanager
+def bind_finalization(token, spreadsheet_id, title, row_number, draft_id, approval_sha256):
+    """台帳の行に結び付くメタデータを、同じ下書きの確定中だけ一意に確保する。"""
+    sheet_id = _sheet_properties(token, spreadsheet_id)[title]["sheetId"]
+    metadata_id = finalization_metadata_id(draft_id)
+    url = f"{SHEETS_API}/{spreadsheet_id}:batchUpdate"
+    value = json.dumps({"approval": approval_sha256, "attempt": uuid.uuid4().hex, "created_at": int(time.time())})
+    metadata = {
+        "metadataId": metadata_id, "metadataKey": "contract-finalizing", "metadataValue": value,
+        "visibility": "DOCUMENT",
+        "location": {"dimensionRange": {"sheetId": sheet_id, "dimension": "ROWS",
+                                         "startIndex": row_number - 1, "endIndex": row_number}},
+    }
+    try:
+        config_auth.gapi_send(url, token, json_body={"requests": [{"createDeveloperMetadata": {
+            "developerMetadata": metadata,
+        }}]})
+    except (OSError, ValueError, config_auth.ConfigError) as exc:
+        try:
+            saved = config_auth.gapi_get(f"{SHEETS_API}/{spreadsheet_id}/developerMetadata/{metadata_id}", token)
+        except (OSError, ValueError, config_auth.ConfigError):
+            raise exc
+        if saved.get("metadataValue") != value:
+            raise ValueError("同じ下書きの確定が進行中です。中断後はロックの状態を確認してください") from exc
+    row_filter = {"developerMetadataLookup": {
+        "metadataId": metadata_id, "metadataKey": "contract-finalizing", "metadataValue": value,
+    }}
+    try:
+        yield row_filter
+    finally:
+        _release_finalization(token, spreadsheet_id, row_filter)
+
+
+def finalization_metadata_id(draft_id):
+    return int(hashlib.sha256(draft_id.encode()).hexdigest()[:7], 16) + 1
+
+
+def _release_finalization(token, spreadsheet_id, row_filter):
+    config_auth.gapi_send(f"{SHEETS_API}/{spreadsheet_id}:batchUpdate", token, json_body={
+        "requests": [{"deleteDeveloperMetadata": {"dataFilter": row_filter}}],
+    })
+
+
+def recover_finalization(token, spreadsheet_id, title, row_number, draft_id, approval_sha256, dry_run):
+    metadata_id = finalization_metadata_id(draft_id)
+    try:
+        saved = config_auth.gapi_get(f"{SHEETS_API}/{spreadsheet_id}/developerMetadata/{metadata_id}", token)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return {"status": "no-lock", "row": row_number}
+        raise
+    location = saved.get("location", {}).get("dimensionRange") or {}
+    sheet_id = _sheet_properties(token, spreadsheet_id)[title]["sheetId"]
+    if (
+        saved.get("metadataKey") != "contract-finalizing" or location.get("sheetId") != sheet_id
+        or location.get("startIndex") != row_number - 1
+    ):
+        raise ValueError("ロックと指定された台帳行が一致しません")
+    value = saved["metadataValue"]
+    data = json.loads(value)
+    digest = data["approval"]
+    expired = time.time() - data["created_at"] >= 3600
+    if dry_run:
+        return {"status": "recoverable" if expired else "active", "row": row_number, "approval_sha256": digest}
+    if not expired or digest != approval_sha256:
+        raise ValueError("一時間以上経過し、確認と一致したロックだけを解除できます")
+    _release_finalization(token, spreadsheet_id, {"developerMetadataLookup": {
+        "metadataId": metadata_id, "metadataKey": "contract-finalizing", "metadataValue": value,
+    }})
+    return {"status": "released", "row": row_number}
+
+
+def read_finalization_row(token, spreadsheet_id, title, row_filter):
+    header = _read_header_row(token, spreadsheet_id, title)
+    result = config_auth.gapi_send(f"{SHEETS_API}/{spreadsheet_id}/values:batchGetByDataFilter", token,
+                                   json_body={"dataFilters": [row_filter]})
+    matches = result.get("valueRanges", [])
+    if len(matches) != 1:
+        return header, None
+    values = matches[0].get("valueRange", {}).get("values", [])
+    if len(values) != 1:
+        return header, None
+    return header, {
+        name: values[0][index] if index < len(values[0]) else "" for index, name in enumerate(header)
+    }
+
+
+def writeback_finalization(token, spreadsheet_id, header, row_filter, updates):
+    values = [None] * len(header)
+    for key, value in updates.items():
+        column = _resolve_col(header, key)
+        if column is None:
+            raise ValueError(f"確定に必要な台帳列がありません: {key}")
+        values[column] = value
+    response = config_auth.gapi_send(
+        f"{SHEETS_API}/{spreadsheet_id}/values:batchUpdateByDataFilter", token,
+        json_body={"valueInputOption": "RAW", "data": [{"dataFilter": row_filter, "values": [values]}]},
+    )
+    if response.get("totalUpdatedRows") != 1:
+        raise ValueError("台帳の確定対象が一行に一致しませんでした")
 
 
 def _resolve_col(header, key):

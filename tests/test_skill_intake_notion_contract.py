@@ -1,12 +1,57 @@
 import json
+import importlib.util
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("failed_stage", ["append", "archive"])
+def test_revise_restores_blocks_and_properties_after_partial_update(tmp_path, failed_stage):
+    source = ROOT / "plugins/skill-intake/scripts/publish_notion_page.py"
+    spec = importlib.util.spec_from_file_location("publish_notion_page_fixture", source)
+    publish = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(publish)
+    page = {"properties": {"URL": {"type": "url", "url": "https://example.invalid/previous"}}}
+    blocks = {"old-first": False, "old-second": False}
+    rollback = tmp_path / "notion-rollback-1.json"
+
+    def fetch(path, method, body=None):
+        if path == "/pages/fixture":
+            if method == "PATCH":
+                page["properties"]["URL"]["url"] = body["properties"]["URL"]["url"]
+            return page
+        if path.startswith("/blocks/fixture/children"):
+            if method == "GET":
+                return {"results": [{"id": block_id} for block_id, archived in blocks.items() if not archived]}
+            next_id = "new-first" if "new-first" not in blocks else "new-second"
+            if failed_stage == "append" and next_id == "new-second":
+                raise RuntimeError("mock API failure")
+            blocks[next_id] = False
+            return {"results": [{"id": next_id}]}
+        block_id = path.rsplit("/", 1)[-1]
+        if method == "DELETE" and failed_stage == "archive" and block_id == "old-second":
+            raise RuntimeError("mock API failure")
+        blocks[block_id] = method == "DELETE"
+        return {"id": block_id}
+
+    body = {
+        "properties": {"URL": {"url": "https://example.invalid/updated"}},
+        "children": [{"type": "paragraph"}, {"type": "paragraph"}],
+    }
+    with pytest.raises(RuntimeError, match="mock API failure"):
+        publish._replace_page_contents(fetch, "fixture", page, body, 1, rollback)
+
+    assert [block_id for block_id, archived in blocks.items() if not archived] == ["old-first", "old-second"]
+    assert page["properties"]["URL"]["url"] == "https://example.invalid/previous"
+    receipt = json.loads(rollback.read_text())
+    assert receipt["status"] == "restored"
+    assert receipt["stage"] == failed_stage
 
 
 def run_cmd(*args, env=None):

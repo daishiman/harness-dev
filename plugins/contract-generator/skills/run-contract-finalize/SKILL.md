@@ -73,6 +73,12 @@ Purpose & Output Contractの最小の実成果物またはremote mutation previe
 
 外部変更のプレビューには [R1 の 3.2](prompts/R1-approve-and-finalize.md#32-外部ツール--api) の `--dry-run` を使い、確定する行と遷移の予定を示す。guard の `preview` は pending を作るので Post-choice で実行する。
 
+## Gotchas
+
+- 確定は一回の承認につき個人または法人の一行だけを対象にする。台帳を一覧表示した場合も、選んだ行の下書きリンク、文書版、プレビューの SHA-256 を確定用の引数に含める。文書版や共有先が変わった場合は新しいプレビューを確認する。
+- 同じ承認対象に対応する PDF が既に Drive にある場合は、その PDF を使う。Slack 送信結果が不明の場合は元の通知スレッドで共有状況を確認してから再実行する。
+- 確定中は台帳の行メタデータで同じ下書きの確定を一件に絞り、その行への書き戻しに使う。中断後は一行を指定して `finalize.py --type <種別> --row <行> --recover-lock --dry-run` を実行する。`recoverable` が返り、元の実行が止まっていることと PDF・通知スレッドの状態を確認したら、表示された `--approval-sha256` と同じ行を指定して解除を receipt flow に通す。解除操作は PDF 発行も Slack 送信も行わない。
+
 ## Post-choice selected improvement execution
 
 以下の既存workflow・goal-seek・評価・修正sectionおよびexternal mutation safety wrapperはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。actual mutationはcanonical preview→hook-confirm→authorize→execute wrapperだけを通し、release/exhaustiveは別の明示eventを必要とする。

@@ -8,7 +8,7 @@ argument-hint: "<hint> [--dry-run]"
 
 # /intake-revise
 
-既に公開済みの intake (`output/<hint>/intake.md` + Notion ページ) に対し、追加要望を Claude Code チャット内で対話的に聞き取り、Gate R 承認後に同一 Notion ページを PATCH 上書きする。
+既に公開済みの intake (`output/<hint>/intake.md` + Notion ページ) の追加要望をチャットで聞き取り、Gate R と外部変更の承認後に同一ページを更新する。
 
 ## 振る舞い
 
@@ -24,7 +24,7 @@ argument-hint: "<hint> [--dry-run]"
 
 ## 失敗時
 
-- exit 2 (Gate R cancel): 既存ページ不変、ローカル中間生成物巻き戻し
+- exit 2 (Gate R cancel): Notion の更新は開始せず、ローカルの内部解析には今回の聞き取りが残る
 - exit 44 (Keychain 未登録): `keychain-setup.md` を案内
 - exit 51 (page-id 不一致): 新規 hint で `/intake` を案内
 - exit 60 (revision 5 回超過): 新規 hint へ移行

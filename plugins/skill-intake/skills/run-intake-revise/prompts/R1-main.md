@@ -59,8 +59,7 @@
 ### 3.2 外部ツール / API
 - `validate-notion-ready.py --check-api` (PATCH 前提の Notion 疎通検証。exit 0 なら API キー / トークン再質問禁止、exit 44 のみ `keychain-setup.md` を案内し停止)
 - `analyze_user_intent.py` (internal-analysis 再生成)
-- `render-intake-final.py` (正本再 render)
-- `intake_publish_pipeline.py --intake <intake.json> --manifest <notion-manifest.json> --revise --page-id` (Notion PATCH。`--intake` 必須。欠くと exit 2 で停止)。外部変更なので直接は実行せず、argv を SKILL.md の Canonical external mutation receipt flow (`preview` → 利用者の確認 → `authorize` → `execute`) に渡す
+- `intake_publish_pipeline.py --intake <候補 JSON> --intake-sha256 <候補の SHA-256> --manifest <notion-manifest.json> --revise --page-id <既存 ID> --rollback-out <復元記録>`。外部変更の argv を SKILL.md の Canonical external mutation receipt flow (`preview` → 利用者の確認 → `authorize` → `execute`) に渡す。
 - `update_question_bank.py --diff <question-bank-update.json> --hint <hint>` (question-bank 追記候補の dry-run。結果提示と別承認後だけ `--apply`)
 - AskUserQuestion (差分ヒアリング / Gate R)
 
@@ -68,7 +67,7 @@
 
 ### 4.1 失敗時挙動
 - exit 0: 正常反映 (revision-log 追記済み)。question-bank 別承認拒否は `status=skipped` / `skip_reason=question_bank_update_declined` 記録後に正常停止
-- exit 2: Gate R cancel (旧版維持、ローカル巻き戻し)
+- exit 2: Gate R cancel (Notion 更新は開始しない。内部解析には今回の聞き取りが残る)
 - exit 44: Keychain Notion トークン取得失敗
 - exit 51: Notion ページ ID 不一致 (PATCH 続行禁止)
 - exit 60: revision 回数上限超過 (>5)
@@ -79,7 +78,7 @@
 
 ### 4.2 観測 / ロギング
 - `output/<hint>/revision-log.jsonl` に 1 行追記。
-- PATCH 失敗時は `output/<hint>/notion-rollback-<rev>.json` を保存。
+- 更新が失敗したら `--rollback-out` に指定した記録の `status` と復元未確定の内容を提示する。公開前の素材検査で停止した場合は、Notion 更新を開始しなかったことを示す。
 
 ### 4.3 セキュリティ
 - Notion トークンは macOS Keychain (`service=notion-api-key.<keychain-prefix>, account=<keychain-prefix>`) から取得。直書き禁止。
@@ -103,8 +102,8 @@
 - [ ] analyze_user_intent.py を再実行し internal-analysis.json を更新した (非開示)
 - [ ] 差分プレビュー + 要約理解テキストを Gate R 直前に提示した
 - [ ] Gate R 判定 (apply/re-revise/cancel) を取得した
-- [ ] apply 時に render-intake-final.py で正本を再生成し、intake_publish_pipeline.py --intake output/{{hint}}/intake.json --manifest output/{{hint}}/notion-manifest.json --revise --page-id <既存 ID> の argv を receipt flow の `execute` で実行して PATCH を完了した
-- [ ] PNG/mermaid 欠落時は旧版維持し rollback JSON を保存した
+- [ ] Gate R の候補を `intake-revision-<rev>.json` と候補 Markdown に具体化し、差分を確認した。外部変更の argv に候補 JSON のパス、`--intake-sha256`、`--revise --page-id <既存 ID>`、`--rollback-out output/{{hint}}/notion-rollback-<rev>.json` を含めた。公開成功後にだけ候補 JSON と Markdown を正本へ昇格した
+- [ ] PNG/mermaid 欠落時は Notion を更新する前に停止した
 - [ ] revision-log.jsonl に schemas/output.schema.json 準拠の 1 行を追記した
 - [ ] 「足りなかった質問」を `question-bank-update.json.questions[]` に記録し、`update_question_bank.py` dry-run 結果を提示した
 - [ ] question-bank 別承認が approve なら `update_question_bank.py --apply` exit 0 と追記数を確認。decline なら `question-bank-update.json` に `status: skipped` / `skip_reason: question_bank_update_declined` を記録し、P8 success で停止した
@@ -140,10 +139,10 @@ revision-log.jsonl 追記後に以下を自己確認する。未達があれば�
 
 | 観点 | 確認内容 | 判定 |
 |---|---|---|
-| PATCH 限定 | Notion への操作が PATCH のみ（新規ページ作成ゼロ） | PASS/FAIL |
+| PATCH 限定 | 対象ページと既知の子ブロックへの更新のみ（新規ページ作成ゼロ） | PASS/FAIL |
 | Gate R 取得 | Gate R (apply/re-revise/cancel) を必ず AskUserQuestion で取得している | PASS/FAIL |
 | 非開示保持 | internal-analysis.json をユーザーに直接表示していない | PASS/FAIL |
-| All-or-Nothing | PNG/mermaid 欠落時に旧版維持 + rollback JSON を保存している | PASS/FAIL |
+| All-or-Nothing | PNG/mermaid 欠落時は Notion の更新を開始せず停止する | PASS/FAIL |
 | 回数上限 | revision_no が 5 以下（超過時は exit 60） | PASS/FAIL |
 | log 追記 | revision-log.jsonl に schemas/output.schema.json 準拠の 1 行が追記されている | PASS/FAIL |
 | bank 承認 | dry-run 後の approve だけ --apply、decline は skip_reason 記録後に success 停止している | PASS/FAIL |
@@ -154,4 +153,8 @@ revision-log.jsonl 追記後に以下を自己確認する。未達があれば�
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-引数 `{{hint}}` (+ optional `--dry-run`) を受け取り、`output/{{hint}}/` 配下の既存 4 ファイルをロードせよ。revision_no を確認し 5 を超えるなら exit 60。AskUserQuestion で対象章 / 変更内容 / 変更理由 (必要なら 5 軸再確認) を収集し、`analyze_user_intent.py` を再実行して `internal-analysis.json` を更新せよ (ユーザーには直接見せない)。差分プレビューと要約理解テキストを提示後、Gate R (apply / re-revise / cancel) を `AskUserQuestion` で取得。apply のとき `render-intake-final.py` で正本を再生成せよ。Notion PATCH は直接実行せず、`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/intake_publish_pipeline.py` の解決済み absolute path と `--intake output/{{hint}}/intake.json --manifest output/{{hint}}/notion-manifest.json --revise --page-id <既存 ID>` を `<MUTATION_ARGV_JSON>` に組み、SKILL.md の Canonical external mutation receipt flow で実行せよ (`extract-plugin-root.py skill-governance-adapters` で guard root を1回だけ解決 → `preview` の出力を利用者へ提示 → `preview` が示した返答を利用者がそのまま返したときだけ確認とする → `authorize` → `execute`)。Gate R の apply はこの確認を兼ねない。resolver が非0 なら外部変更をせず `skill-governance-adapters` の install を案内して停止せよ。`execute` が成功したら `output/{{hint}}/revision-log.jsonl` に schemas/output.schema.json 準拠の 1 行を追記せよ。次に、今回足りなかった質問を `output/{{hint}}/question-bank-update.json` の `{session_id:"revision-<revision_no>",hint:"{{hint}}",questions:[...]}` に記録し、`update_question_bank.py --diff ... --hint {{hint}}` を dry-run せよ。結果を提示し、question-bank 変更の別承認が approve の場合だけ同命令を `--apply` 付きで実行せよ。decline の場合は `question-bank-update.json` へ `status:"skipped"` / `skip_reason:"question_bank_update_declined"` を記録し、Notion PATCH と revision-log を巻き戻さず P8 success / exit 0 で停止せよ。失敗時は rollback JSON を保存し、対応する exit code (2/44/51/60/61) を返却。出力は revision-log.jsonl の 1 行 JSON のみ、余計な前置き・後書き・思考過程出力は禁止。
+引数 `{{hint}}` を受け取り、`output/{{hint}}/` の既存4ファイルを読み込む。revision_no が5を超える場合は exit 60。対象章、変更内容、変更理由を聞き取り、`analyze_user_intent.py` の内部解析は利用者には直接示さない。合意候補を元の公開入力と同じ形式の `intake-revision-<rev>.json` と Markdown に反映する。正本との差分、要約、候補の JSON と Markdown の SHA-256 を提示して Gate R の apply / re-revise / cancel を取得する。
+
+apply の場合、候補が Gate R で示した両方の SHA-256 と一致することを再確認する。不一致なら差分提示まで戻る。一致した候補への Layer 3 の引数を正規の receipt flow に渡し、外部変更の承認は Gate R とは別に取得する。公開成功時の `intake_published_path` と `intake_sha256` を承認時の値に照合し、公開した JSON の写しと同時に確認した Markdown を正本へ昇格する。Markdown の内容が変わった場合は正本への反映を止める。スキーマに沿う revision-log を1行追記する。失敗時は復元記録の有無と状態を返す。
+
+次に質問候補 `{session_id:"revision-<revision_no>",hint:"{{hint}}",questions:[...]}` を `question-bank-update.json` に保存し、`update_question_bank.py --diff ... --hint {{hint}}` の dry-run を示す。別承認が approve の場合だけ `--apply`、decline の場合は `status:"skipped"` と `skip_reason:"question_bank_update_declined"` を記録して改訂本体を成功で終了する。

@@ -1,6 +1,6 @@
 ---
 name: run-intake-revise
-description: 既存 intake に追加要望を Claude Code チャット内で対話聞き取りしたいとき、Gate R 承認後に Notion ページを PATCH 上書きしたいときに使う。
+description: 追加要望を聞き取り、公開済み intake の同一 Notion ページを Gate R と外部変更の承認後に更新したいときに使う。
 allowed-tools:
   - Read
   - Write
@@ -40,7 +40,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       verify_by: lint
     - id: IN2
       loop_scope: inner
-      text: revision 回数上限 5 / page-id 不一致 / Keychain 失敗 / cancel / revision-log 追記または question-bank 更新失敗 が exit code 60/51/44/2/61 に決定論的に対応し、PATCH 失敗時は output/<hint>/notion-rollback-<rev>.json を必ず保存して旧版を維持する
+      text: revision 上限 / page-id 不一致 / Keychain 失敗 / cancel / revision-log 追記または question-bank 更新失敗を exit code 60/51/44/2/61 で識別できる。Notion 更新途中の失敗では旧ブロックとプロパティの復元を検証し、復元結果を output/<hint>/notion-rollback-<rev>.json に記録する。
       verify_by: script
     - id: OUT1
       loop_scope: outer
@@ -104,7 +104,7 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 
 ## Purpose & Output Contract
 
-既に公開済みの intake (`output/<hint>/intake.md` + Notion ページ) に対し、ユーザーから追加要望・改善点を Claude Code チャット内で対話聞き取りし、合意確定後に **同一 Notion ページを PATCH 更新** する。新規ページは作成しない。
+既に公開済みの intake (`output/<hint>/intake.md` + Notion ページ) に対し、追加要望をチャットで聞き取り、利用者の承認後に **同一 Notion ページを更新** する。
 
 **入力**: `output/<hint>/intake.json` / `intake.md` / `notion-url.txt` / `internal-analysis.json`、ユーザー追加要望 (AskUserQuestion で収集)
 **出力**:
@@ -119,7 +119,7 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 
 1. **回数上限**: 同一 hint に対する revision は最大 5 回。超過したら exit 60 で新規 `/intake` を案内。
 2. **All-or-Nothing**: PNG / mermaid が 1 つでも欠けたら旧版を維持 (Notion 公開と同原則)。
-3. **PATCH 更新固定**: delete-then-insert ではなく block 単位 update。失敗時は rollback JSON を保存。
+3. **同一ページの更新**。新しいブロックをすべて追加してからプロパティを更新し、旧ブロックを退避する。途中で失敗したら既知の追加ブロックを取り消し、旧ブロックと旧プロパティの復元結果を記録する。
 4. **内部解析非開示**: `internal-analysis.json` をユーザーに直接見せない。要約済み「あなたの追加要望をこう理解しました」テキストのみ Gate R 直前に提示。
 5. **日本語成果物**: 本文・revision-log の `user_request` / `applied_changes` は日本語、schema key / CLI 引数 / page-id は英語。
 6. **question-bank は別承認**: 新規質問候補を `question-bank-update.json` の `questions[]` に明示し、`update_question_bank.py` をまず dry-run する。承認時だけ `--apply`。拒否時は同 JSON に `status: skipped` / `skip_reason: question_bank_update_declined` を追記して P8 を success で停止し、PATCH/revision-log を巻き戻さない。
@@ -127,7 +127,7 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 ## ゴールシーク実行
 
 ### Goal
-既存 intake への追加要望を、最大 5 回の制約下で対話的に確定し、Gate R 承認を得た上で **同一 Notion ページに PATCH 反映** し、revision-log.jsonl に 1 行追記された状態。失敗時は旧版維持 + rollback JSON 保存 + 明確な exit code 返却。
+既存 intake への追加要望を、最大 5 回の制約下で対話的に確定し、Gate R と外部変更の承認を得て同一 Notion ページに反映し、revision-log.jsonl に 1 行追記された状態。更新途中に失敗した場合は復元結果と終了コードを返す。
 
 ### Why
 Notion ページの新規作成は URL 変更とリンク断絶を招くため、PATCH 固定が不可避。LLM 推論を含むヒアリング結果と決定論的 render を分離しないと、検証 (PNG / mermaid 存在) を通らない部分更新がページを汚染する。固定手順を辿るのではなく、**チェックリスト未充足を起点に必要 step をその都度起動して反復**することで、ユーザー意図の取り違えや中間生成物欠落にも頑健になる。
@@ -138,10 +138,11 @@ Notion ページの新規作成は URL 変更とリンク断絶を招くため�
 - [ ] revision 回数を確認し、上限 (5) を超えていない
 - [ ] AskUserQuestion で対象章 (§1〜§11) / 変更内容 / 変更理由を収集した
 - [ ] `analyze_user_intent.py` を再実行し新しい `internal-analysis.json` を生成した
-- [ ] 変更前後 diff を Claude Code チャットに提示し、要約済み理解テキストを Gate R 直前に表示した
+- [ ] 変更前後 diff をチャットに提示し、要約済み理解テキストを Gate R 直前に表示した
 - [ ] Gate R で `apply` / `re-revise` / `cancel` の判定を取得した
-- [ ] `apply` の場合 `render-intake-final.py` で正本再生成 → `intake_publish_pipeline.py --revise --page-id <既存 ID>` で PATCH 更新した
-- [ ] PNG / mermaid の全揃いを確認し、欠落時は旧版維持 + rollback JSON を保存した
+- [ ] 正本と別の改訂 JSON を作り、Gate R に提示した差分が入っていることを確認した。改訂 JSON のパスと SHA-256 を確定の argv に含め、`intake_publish_pipeline.py --revise --page-id <既存 ID> --rollback-out <復元記録>` を正規の receipt flow で実行した
+- [ ] 同一ページへの公開が成功したら、公開証跡の JSON と Markdown の SHA-256 を承認時の値に照合してローカル正本へ昇格した
+- [ ] PNG / mermaid を検証し、不足がある場合は Notion 更新前に停止した
 - [ ] `output/<hint>/revision-log.jsonl` に `{revision_no, timestamp, target_section, user_request, applied_changes, notion_page_url}` を 1 行追記した
 - [ ] 「足りなかった質問」を `output/<hint>/question-bank-update.json` の `questions[]` に記録し、`update_question_bank.py` dry-run 結果を提示した
 - [ ] question-bank 別承認が approve なら `update_question_bank.py --apply` exit 0 と追記数を確認。decline なら `question-bank-update.json` に `status: skipped` / `skip_reason: question_bank_update_declined` を記録し、P8 success で停止した
@@ -179,8 +180,8 @@ Step/Gate の機械可読定義は `workflow-manifest.json` (P1-load / P2-hear /
 1. **page-id 不一致は致命**: `notion-url.txt` と Notion DB 上のページが一致しなければ exit 51 で新規 `/intake` を案内 (PATCH 続行禁止)。
 2. **Keychain / API キーは再質問しない**: PATCH 前に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-notion-ready.py" --check-api` を 1 度だけ実行する。exit 0 なら API キー / Notion トークンは確認済みとして扱い、ユーザーへ再入力を求めない。exit 44 (`service=notion-api-key.<keychain-prefix>, account=<keychain-prefix>` 未登録) のときだけ `keychain-setup.md` を案内し停止する。
 3. **回数上限超過**: 5 回を超えたら exit 60 (新規 hint へ移行)。リセットしない。
-4. **cancel は完全巻き戻し**: Gate R cancel で exit 2、既存ページ不変、ローカル中間生成物も巻き戻す。
-5. **rollback JSON**: PATCH 失敗時は `output/<hint>/notion-rollback-<rev>.json` を必ず保存。次回実行で参照する。
+4. **cancel**: Gate R cancel で exit 2。Notion の更新は始めず、内部解析には今回の聞き取りが残る。
+5. **復元記録**: 更新中に失敗した場合は `output/<hint>/notion-rollback-<rev>.json` を参照する。`restored` は復元を照合済み。中断を示す `in_progress` や復元未確定の `needs_recovery` では、対象ページと記録を照合する。外部変更の確認フックに対応する Claude Code または Codex で公開へ進む。
 6. **question-bank の暗黙更新禁止**: Gate R は Notion PATCH の承認であり、question-bank 更新の承認を兼ねない。dry-run と別承認なしの `--apply` は実行しない。別承認を拒否しても改訂本体を失敗/巻き戻しにしない。
 
 ## Additional Resources
@@ -198,7 +199,7 @@ Step/Gate の機械可読定義は `workflow-manifest.json` (P1-load / P2-hear /
 | exit | 意味 | 対処 |
 |---|---|---|
 | 0 | 正常反映 | revision-log に追記済み。question-bank 別承認拒否も skip_reason 記録後は正常停止 |
-| 2 | Gate R で cancel | 既存ページ不変、ローカル変更も巻き戻し |
+| 2 | Gate R で cancel | Notion 更新を始めず終了 |
 | 44 | Keychain Notion トークン取得失敗 | `keychain-setup.md` 参照 |
 | 51 | Notion ページ ID 不一致 | 新規 hint で `/intake` を案内 |
 | 60 | revision 回数上限超過 (>5) | 新規 hint へ移行 |

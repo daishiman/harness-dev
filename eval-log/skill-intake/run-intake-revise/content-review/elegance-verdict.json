@@ -1,97 +1,42 @@
 {
- "target": {
-  "plugin": "skill-intake",
-  "skill": "run-intake-revise",
-  "skill_md_sha256": "2e43be74b023dfa5492ecda3dd7c849e705ab3d1d6577a46d7d5d18eb51ff43e",
-  "reviewed_skill_md_sha256": "2e43be74b023dfa5492ecda3dd7c849e705ab3d1d6577a46d7d5d18eb51ff43e",
-  "skill_dir_digest": "4df59dcb3d149b05ca20457feab73ea1f83de101db60980057c39e5cd5431842"
- },
- "review_kind": "elegance",
- "verdict": "FAIL",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 3,
-  "dependency_break": 1,
-  "smell": 3
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T03:44:37Z",
- "iterations": 2,
- "human_review_required": true,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "root の決め方を、本文全体 (receipt flow の resolver、「参考: 主要 script 起動例」の 4 行、Gotchas 2) と prompts/R1-main.md の 157 行目で `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` にそろえた。cwd 相対の `plugins/skill-intake` への fallback も外した。「Runtime root contract」の「cwd から plugin root を推測しない」と食い違う行が無くなった (前回指摘 4 の解消)。",
-   "Notion への PATCH は argv を組んで receipt flow に渡すだけにし、R1 は「Gate R の apply はこの確認を兼ねない」と書いている。モデルから起動できるようにしても、利用者が Gate R で内容を承認し、さらに preview の確認文字列を返さない限り、Notion へは書かない。",
-   "question-bank の更新を Gate R とは別に承認させている。拒否されたら skip_reason を残し、改訂本体は成功のまま止める。この扱いを Key Rules・完了チェックリスト・Gotchas 6・exit code 表まで一貫させている。"
-  ],
-  "negative_feedback": [
-   "[medium / inconsistency] 失敗したときの約束が、実装と食い違っている。Key Rules 3 は「delete-then-insert ではなく block 単位 update。失敗時は rollback JSON を保存」と書く。Goal は「失敗時は旧版維持 + rollback JSON 保存」、Gotchas 5 は「PATCH 失敗時は `notion-rollback-<rev>.json` を必ず保存。次回実行で参照する」と書く。ところが pipeline が呼ぶ `scripts/publish_notion_page.py` の update mode (431〜440 行目) は、block 単位の更新をしない。properties を先に PATCH し、新しい children を全部追記してから、古い children を archive する。だから publish の段の途中で API が失敗すると、properties は新しく、本文は古い children と一部の新しい children が混ざった状態で残る。旧版は保たれない。また、rollback JSON を書く script も読む script も無く、中身も決まっていない。workflow-manifest の P6-patch にも R1 にも定義が無い。このため、手順どおりに動いた agent は、中身の無い rollback JSON を置いて「旧版を維持した」と利用者に伝えうる。利用者は Notion のページを確かめずに済ませるおそれがある。feedback_contract の IN2 (verify_by: script) が求める「PATCH 失敗時は rollback JSON を必ず保存して旧版を維持する」も、どの script も満たしていない。利用者の確認を飛ばす経路ではなく、同じ argv を receipt flow でやり直せば update mode で 1 つのページに収束するので、high ではなく medium とした。直し方の案: (1) Key Rules 3 を実装どおり「新しい children を全部追記してから古い children を archive する (先に消さないので空ページは残らない)」に直す。(2) 失敗の約束を 2 つに分けて書く。publish の段より前 (verify_assets・render・fidelity_guard・quality_gate) で止まったときは旧版のまま。publish の段の途中で止まったときは混在状態になりうるので、そう利用者に伝え、同じ argv を receipt flow でやり直すよう案内する。(3) rollback JSON は、中身 (失敗した段、page_id、notion-log.json の要点、古い children の id など) と、次の実行で誰がどう読むかを決める。決めないなら、Purpose・Key Rules・Gotchas 5・IN2 から外し、notion-log.json に一本化する。",
-   "[low / omission] Gotchas 4 と exit code 表は、Gate R の cancel で「ローカル中間生成物も巻き戻す」と書く。しかし Gate R より前の P3 で `analyze_user_intent.py` が `internal-analysis.json` を上書きしており、その前に退避する手順がどこにも無い。agent は巻き戻す手段を持たないまま「巻き戻した」と報告しうる。`internal-analysis.json` は利用者に見せず、次の実行で作り直されるので low とした。直し方の案: P3 の前に `internal-analysis.json` を退避する 1 行を足すか、cancel の約束を「Notion ページは不変。`internal-analysis.json` は今回の聞き取りの内容で上書きされたまま残る」に直す。",
-   "[low / inconsistency] 完了チェックリストの「`apply` の場合 … `intake_publish_pipeline.py --revise --page-id <既存 ID>` で PATCH 更新した」は、pipeline を直接起動した形で書かれている。「参考: 主要 script 起動例」と R1 は、PATCH を receipt flow の execute からだけ走らせると書く。本文に「Never execute the external mutation argv directly」があり、Claude Code と Codex では PreToolUse が直接実行を拒むので、取り違えは起きにくく low とした。直し方の案: 「… を `<MUTATION_ARGV_JSON>` に組み、receipt flow (preview → 確認 → authorize → execute) を通して PATCH 更新した」に直す。",
-   "[low / inconsistency] 「Additional Resources」が挙げる `references/resource-map.yaml` は、external_scripts をrepo 相対の `plugins/skill-intake/scripts/...` で書いている。plugin だけを入れた環境にはこの path が無く、本文の `../../scripts/...` や `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/...` とも書き方が違う。pipeline の項の when も「PATCH 更新を実行するとき」で、receipt flow を通すことに触れていない。直し方の案: path を `../../scripts/...` にそろえ、pipeline の when に「receipt flow の execute から」と足す。",
-   "[low / dependency_break] (前回の評価から続く状況) 確認の receipt を作る hook-confirm は、Claude Code と Codex にしか配線されていない。Antigravity か Grok だけの環境では、Gate R の後で利用者が preview の返事をしても confirmation receipt ができず、authorize で必ず止まる。止まり方は安全側だが、SKILL.md はこれを書いていないので、利用者には止まった理由が分からない。直し方の案: Gotchas に「Antigravity・Grok では Notion への PATCH まで進めない。Claude Code か Codex で走らせる」と 1 行足す (配線するかは利用者の判断待ち)。",
-   "[low / smell] (前回 elegance 1 の持ち越し。rubric PD-002) 本文の先頭 30 行に「Purpose & Output Contract」が無い。frontmatter の後に Pre-choice・Post-choice と外部変更の guard の block (61〜92 行目)、Runtime root contract が続き、Purpose は 105 行目にある。読み手は、何をする skill かを読む前に guard の手順を読むことになる。直し方の案: Purpose & Output Contract を Pre-choice の直前へ移す。",
-   "[low / smell] (前回 elegance 2 の持ち越し。rubric FM-005) description の先頭が「既存」(名詞) で、動詞で始まっていない。直し方の案: 「追加要望を聞き取り、公開済み intake の Notion ページを PATCH 更新したいとき…」のように動作から書き始める。",
-   "[low / smell] (前回 elegance 3 の持ち越し) description と「Purpose & Output Contract」が「Claude Code チャット内で対話聞き取り」と、製品名を決め打ちしている。完了チェックリストの「変更前後 diff を Claude Code チャットに提示」も同じである。対象は 4 製品 (Claude Code・Codex・Antigravity・Grok) で、AskUserQuestion での聞き取りは製品に依らない。Codex などで description を読んだとき、対象外の skill だと取り違えうる。直し方の案: 「チャットで」のように製品名を外す。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "human_review"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "Key Rules",
-    "Goal",
-    "Gotchas",
-    "Purpose & Output Contract"
-   ]
+  "target": {
+    "plugin": "skill-intake",
+    "skill": "run-intake-revise",
+    "skill_md_sha256": "d7a17a47afc66b8b7b66b3a80413438226eac9f7dbdd7f636843de0d54952d44",
+    "reviewed_skill_md_sha256": "d7a17a47afc66b8b7b66b3a80413438226eac9f7dbdd7f636843de0d54952d44",
+    "skill_dir_digest": "3553521abcc24004276686da1ac38ff32c5e0be416676ee54ebf2c5b2d7abdc0"
   },
-  "elegance:2": {
-   "sections": [
-    "Gotchas",
-    "エラー処理 (exit code)"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "完了チェックリスト (停止条件)"
-   ]
+  "reviewer": "codex-subagent:intake_review",
+  "reviewed_at": "2026-12-15T11:45:39+00:00",
+  "iterations": 2,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "C1 PASS。候補の署名を提示してから Gate R で比較し、外部変更の確認を別に取得する。",
+      "C2 PASS。元のプロパティとブロックを保存してから更新し、途中失敗後の復元結果を照合する。",
+      "C3 PASS。R1、ワークフロー、公開入口の引数が同一候補に束縛されている。",
+      "C4 PASS。既存の再公開と、改訂のハッシュ検査をそれぞれの入口から確認した。"
+    ],
+    "negative_feedback": [],
+    "iteration": 2,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
   },
-  "elegance:4": {
-   "sections": [
-    "Additional Resources"
-   ]
-  },
-  "elegance:5": {
-   "sections": [
-    "Canonical external mutation receipt flow (mandatory)"
-   ]
-  },
-  "elegance:6": {
-   "sections": [
-    "Purpose & Output Contract"
-   ]
-  },
-  "elegance:7": {
-   "sections": [
-    "Purpose & Output Contract"
-   ]
-  },
-  "elegance:8": {
-   "sections": [
-    "Purpose & Output Contract",
-    "完了チェックリスト (停止条件)"
-   ]
-  }
- },
- "notes": "読んだもの: SKILL.md 全文 (205 行)。$PACK の skill.diff・pre.SKILL.md・前回の elegance と rubric の verdict・target.json。prompts/R1-main.md、workflow-manifest.json (P1〜P8)、schemas/output.schema.json、references/resource-map.yaml。commands/intake-revise.md。scripts の intake_publish_pipeline.py・publish_notion_page.py (update mode の 415〜464 行目)・analyze_user_intent.py・update_question_bank.py・extract-plugin-root.py (どれも読むだけで、実行していない)。中央 guard の build-external-mutation-guard.py (読むだけ)。正本 runtime-portability.md の「product別 plugin root 契約」。実在を確かめたもの: 本文と R1 が呼ぶ scripts (analyze_user_intent.py・render-intake-final.py・update_question_bank.py・validate-notion-ready.py・extract-plugin-root.py)、../../references/keychain-setup.md。rollback JSON を書く script と読む script は、skill-intake の scripts・hooks・skill dir のどこにも無いことを確かめた。SKILL.md の sha256 は target.json と一致した。\n変更の確認: pre.SKILL.md との差は背景の説明どおりだった。(1) frontmatter の `disable-model-invocation` を true から false にした。(2)「参考: 主要 script 起動例」の 4 行と Gotchas 2 の起動式を `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}}` から `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` に変え、cwd への fallback を外した。HEAD からの差分は SKILL.md だけ。skill-intake の中に、この skill が true であることを前提にした記述は無い。\nRuntime root contract と、root の決め方を書くほかの行: 食い違いは無い。receipt flow の resolver (71 行目)、起動例の 4 行 (156・159・164・167 行目)、Gotchas 2 (180 行目)、R1 の 157 行目は、どれも `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` で、cwd から推測する行も literal placeholder を渡す行も無い。\n確認の中心 (利用者の確認なしに Notion へ書く経路ができていないか): できていない。PATCH は argv を組んで receipt flow に渡すだけで、R1 は直接実行を禁じ、Gate R の apply が確認を兼ねないと書く。中央 guard は python3 の argv を自動許可しない。Claude Code と Codex では PreToolUse が pipeline の直接実行を拒む。この評価の session でも、pipeline の名前を含む読むだけの grep が止められた。Pre-choice では mutation をしない。receipt flow (preview → confirm → authorize → execute) は本文と script の両方に残っており、安全の境界は弱まっていない。\n指摘 1 (medium) の根拠: publish_notion_page.py の update mode は、properties の PATCH → 新しい children の全追記 → 古い children の archive (DELETE) の順で動く (431〜440 行目)。block 単位の更新ではなく、途中で失敗すると混在状態が残る。rollback JSON の生成・中身・読み手は、SKILL.md・R1・workflow-manifest・scripts のどこにも定義が無い。前回までの評価はこの点に触れていないが、SKILL.md 全体を評価し直す中で見つけた。手順どおりの agent が利用者に誤った状態を伝えうる不整合なので、medium とした。\n4 条件: C1 (矛盾なし) は満たす。C2 (漏れなし) は low 1 件 (cancel の巻き戻しの手段)。C3 (整合性) は medium 1 件 (失敗の約束と実装) と low 2 件 (完了チェックリストの書き方、resource-map)。C4 (依存関係整合) は low 1 件 (Antigravity・Grok の hook-confirm 未配線)。ほかの依存は実在を確かめた。4 製品: Claude Code と Codex は最後まで進める。Antigravity と Grok は authorize で安全側に止まる。feedback_contract: IN1 (revision-log の 1 行) は schema と本文が一致する。IN2 は、exit 2・44・51・61 の対応と exit 60 (R1 がモデルに回数を確かめさせる) は書かれているが、「PATCH 失敗時は rollback JSON を必ず保存して旧版を維持する」を満たす仕組みが無い (指摘 1)。OUT1 は、同一ページの PATCH に責務を絞り、新規作成と publish への逸脱を防いでいる。BD-004 は PASS。\n結論: medium が 1 件あるので FAIL。今回は iteration 2 で最後の評価なので、next_action を human_review、human_review_required を true とした。30 思考法は実施していない。"
+  "notes": "合成APIで追加途中・退避途中の復元、中断ジャーナル、公開後の確定バイトの受け渡しを確認した。Notion の実サービスは未操作。"
 }

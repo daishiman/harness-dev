@@ -27,6 +27,8 @@ import json
 import logging
 import os
 import re
+import zipfile
+from xml.dom import minidom
 
 import docx_lib
 
@@ -452,6 +454,25 @@ def strip_highlights(doc):
         for r in p.runs:
             if r.font.highlight_color == docx_lib.YELLOW:
                 r.font.highlight_color = None
+
+
+def export_without_yellow(source, destination):
+    """確認済み DOCX の Word XML から黄色の強調指定だけを取り除く。"""
+    namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(destination, "w") as cleaned:
+        for part in original.infolist():
+            data = original.read(part)
+            if part.filename.startswith("word/") and part.filename.endswith(".xml"):
+                with minidom.parseString(data) as xml:
+                    highlights = [
+                        node for node in xml.getElementsByTagNameNS(namespace, "highlight")
+                        if node.getAttributeNS(namespace, "val") == "yellow"
+                    ]
+                    if highlights:
+                        for node in highlights:
+                            node.parentNode.removeChild(node)
+                        data = xml.toxml(encoding="utf-8")
+            cleaned.writestr(part, data)
 
 
 def fill_to_files(template_path, type_map, row, mapping, out_yellow, out_clean, post_fill=None):

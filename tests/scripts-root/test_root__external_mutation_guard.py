@@ -682,6 +682,16 @@ def test_pretool_allows_the_new_canonical_actions():
         assert result.stdout == "", command
 
 
+def test_finalize_requires_receipt_and_allows_a_readonly_preview(tmp_path):
+    script = "/Fixture Path/skills/run-contract-finalize/scripts/finalize.py"
+    preview = f'python3 "{script}" --type individual --row 2 --dry-run'
+    write = f'python3 "{script}" --type individual --row 2 --approval-sha256 ' + "a" * 64
+    assert _pretool(tmp_path, preview) is None
+    assert _pretool(tmp_path, "python3 scripts/finalize.py") is None
+    assert _pretool(tmp_path, write)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert _pretool(tmp_path, preview + " && " + write)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
 def test_manifest_connects_confirmation_producer_and_pretool_enforcer():
     manifest = json.loads(MANIFEST.read_text())
     # 配線の実体は ./hooks/hooks.json にある。manifest が参照を書く形と、
