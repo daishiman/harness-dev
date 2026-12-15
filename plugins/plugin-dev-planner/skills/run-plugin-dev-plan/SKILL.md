@@ -127,11 +127,13 @@ artifact_delivery: artifact-delivery-v1
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
+main context で R1 のゴール確定、R2 のコンポーネント分解、R3 の計画作成を順に進める。13 フェーズ、index、inventory、task graph、handoff を出力し、`references/io-contract.md` §11 の適用対象ゲートで検証する。必須ゲートが失敗した場合は理由と既に生成した現物を報告する。
+
+検証に通った計画のパス、digest、開き方を提示し、独立した内容評価は未実施と明記して accept-as-is または diagnose を記録する。accept-as-is では検証済みの計画を渡す。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+diagnose を選んだ場合は `semantic_evaluator_started` へ遷移し、R4 の独立内容評価で `plan-findings.json` を受け取る。指摘が依然有効な箇所に R1〜R3 の診断周回を適用し、機械検証と独立評価をやり直す。release/exhaustive は別の明示イベントを必要とする。
 
 
 # run-plugin-dev-plan
@@ -233,7 +235,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - 現状評価は上記チェックリストの未達項目を対象にし、それを埋める局面を下記「局面カタログ」から選ぶ (順序は都度判断)。
 - 検証は決定論検査 (同梱 core 5 scripts / 6 invocations + 拡張ゲートの exit code・一覧の正本は `references/io-contract.md` §11 表) を優先する。
 - ゲート未達は最大 3 周 (上限であって規定回数ではない) で findings を反映し再実行、超過時は `open_issues` に残し差し戻す。作業集合の最小化と semantic verdict の再利用は、`plugins/harness-creator/skills/run-build-skill/references/verification-obligation-protocol.md` の resolver が返す exact obligation fingerprint + current PASS receipt DAG にのみ従う。`plan-findings.json.evaluated_inputs[]` は plan 配下の安定 artifact を再帰収集した鮮度台帳であり、file delta から semantic scope を推論したり、prose/構造の区分で outer review の再利用を認可したりしない。exact receipt が無い/不一致/判定不能な obligation は再評価する。
-- ループ本体は親セッションで直接回さず `Agent` ツールで SubAgent に fork し、親へは最終成果物パスと handoff 要約のみ返す。R*.md は prompt authoring 正本 (SSOT) として維持し、plugin root の 3 agent (`agents/plugin-dev-plan-{elicitor,architect,evaluator}.md`) を **自己完結型 7 層 SubAgent**として使う (各 agent は 7 層本文を自身に保持し、frontmatter `source` + owner_skill / responsibility_id で authoring 正本 R*.md を指す。7 層準拠は `verify-completeness.py` で機械検査する)。R 責務と 1:1 対応: **elicitor=R1** (goal-spec 確定・`context_isolation: inherit` で会話履歴保持。R1 は推定に親 context を要するため fork しない)、**architect=R2/R3** (component 分解 + 13 phase ファイル + inventory 生成・`context_isolation: fork`)。**R4 (4条件と決定論ゲートの独立評価) は独立 skill `assign-plugin-plan-evaluator` (kind=assign) へ委譲し**、その R1(evaluate) を **evaluator agent** (`context_isolation: fork`/read-only) が fork 実行する (proposer≠approver を skill 分離で構造保証)。pipeline は elicitor→architect→(assign-plugin-plan-evaluator→)evaluator の単方向 handoff。Bash 依存検証は親が実行し結果を fork 先へ事実として渡す (背景 SubAgent は権限承認待ちで停止しうるため)。
+- diagnose の周回で R1 を委譲する場合は elicitor に会話コンテキストを継承し、R2/R3 を委譲する場合は確定済みの goal-spec を architect へ渡す。各 agent の責務は `prompts/R*.md` に従う。R4 は独立 skill `assign-plugin-plan-evaluator` の evaluator (fork、read-only) に任せる。Bash の依存・検査に必要な事実は親が確認して渡す。
 - worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 ### ゴールシーク配線

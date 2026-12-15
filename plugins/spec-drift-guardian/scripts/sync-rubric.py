@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# name: apply-rubric-sync
+# name: sync-rubric
 # purpose: 構造監査と明示承認が揃った提案を候補上で検証し、実ファイルと適用証跡を更新する。
 # inputs:
 #   - argv: --issue ISSUE --target-root REPO

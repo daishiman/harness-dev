@@ -1,57 +1,43 @@
 {
- "target": {
-  "plugin": "plugin-dev-planner",
-  "skill": "run-plugin-dev-plan",
-  "skill_md_sha256": "0e948394c0b79006ee1d0174af9bcbffb873c57efd312ee528222ac6f14dc2fb",
-  "reviewed_skill_md_sha256": "0e948394c0b79006ee1d0174af9bcbffb873c57efd312ee528222ac6f14dc2fb",
-  "skill_dir_digest": "34ef60dca1453e3ad81d07945cad7f8e5405637f83dc8683927911243310a0ec"
- },
- "review_kind": "elegance",
- "verdict": "FAIL",
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない) 再評価 (1 回目の FAIL の後)",
- "reviewed_at": "2026-12-11T10:08:54Z",
- "iterations": 2,
- "human_review_required": true,
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 1,
-  "dependency_break": 0,
-  "smell": 0
- },
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "OUT1",
-   "OUT2"
-  ],
-  "positive_feedback": [
-   "install 契約を Claude Code・Codex・Antigravity・Grok の 4 製品に広げ、installer の現物の挙動とそろえた。そろえたのは `--platform installed` の既定、receipt の skipped_platforms、CLI が無いときの exit 3、Grok の pending_user_gate である。INSTALLER_PLATFORMS と install-local-plugins.py の PLATFORM_CLIS は、test_installer_platforms_match_harness_creator_installer が AST で突き合わせて固定している。製品を外すときは理由を書き、最低 1 製品は残し、claude CLI が無いときは grok plugin validate を代わりの証跡にする。これで、どれか 1 製品だけの環境でも P13 の大部分を閉じられるようになった。",
-   "`--platform` の決め方と CLI の無い製品の扱いは references/plugin-creator-contract.md の install 契約の 1 か所に、配布手順は harness-creator の antigravity-packaging.md に置いた。SKILL.md の主要ルール 4 はそこを指すだけにし、条項の文面は specfm.install_release_obligations() の 1 か所から生成している。決め方の文が SKILL.md と reference に重ねて書かれ、正本が割れる形を避けている。",
-   "agent の起動の語を context_isolation に移した。対象は agents の 4 ファイル (fork 3、inherit 1)、ゴールシークループの節、prompts R2/R4 で、test_plugin_surfaces が `^context_isolation:` を求め、`^isolation:` を拒むので、古い語には戻れない。"
-  ],
-  "negative_feedback": [
-   "[medium / inconsistency] 実環境 install の条項に、Grok の信頼の確認と、断られたときの道が入っていない。正本の references/plugin-creator-contract.md は「Grok は利用者がプラグインを信頼すると答えたときだけ `--trust-grok` を付ける。付けなければ…Grok を未実施と理由として open_issues に残す」を `--platform` の決め方の段落に書いていて、隔離 install にも実環境 install にもかかる。ところが生成器の specfm.install_release_obligations() は、この文 (grok_gate) を隔離の条項 (isolated) にだけ入れ、「隔離・実環境とも」と書いて実環境の分まで兼ねさせている。実環境の条項 (live) は「`install-local-plugins.py --plugin <slug> --platform <…>` の実環境 install receipt が verified=true」と CLI の無い製品の扱いだけを書く。task-graph-derived では条項ごとに別の P13 leaf になる。sample-plan では P13-x-08 と P13-x-09 がそれにあたり、2 つの間に edge は無い。specfm の docstring も「条項だけを読む consumer が実行パスを一意に決められるよう」に書くとしている。Grok の CLI がある環境で実環境の leaf だけを読んだ consumer が `--trust-grok` を付けずに実行すると、receipt は pending_user_gate で verified=false (exit 1) になる。その leaf の中には、完了条件 verified=true を閉じる道が無い。installer の next_action は「rerun with --trust-grok」と促すので、利用者に聞かずに信頼を付けて実環境の ~/.grok へ入れてしまうおそれもある。Grok だけの plan (`--platform grok`) では、実環境で Grok を外す道がほかにどこにも無い。test_p13_clauses_follow_the_chosen_products は全条項をつないだ文字列で「Grok を未実施と理由として open_issues に残す」を確かめるだけなので、この欠けを検出しない。直し方の案: grok_gate を隔離と実環境に共通の文として live の条項にも付け、テストは条項ごとに確かめる形に変える。run-codex-plugin-install と同じように、断られたら grok を `--platform` から外して receipt が verified=true になる道にそろえる案もある。",
-   "[low / omission] 製品を並べる側 (`--platform claude,codex` など) の隔離・実環境の条項は「CLI の無い製品は並びから外して実行し、未実施と理由を open_issues に残す」としか書いていない。並べた製品の CLI がどれも無く、並びが空になる場合の扱いが無い。`installed` 側は「3 製品の CLI がどれも無ければ exit 3 で止まるので、3 製品とも未実施として残す」と書いており、両者の書き方が揃っていない。読めば「実行せず、すべて未実施として残す」と推せるので low とした。直し方の案: 並びが空になったら installer を実行せず、対象の製品をすべて未実施と理由として残す、という一文を足す。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-incremental-content-review-reeval",
-  "next_action": "human_review"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "主要ルール"
-   ]
+  "target": {
+    "plugin": "plugin-dev-planner",
+    "skill": "run-plugin-dev-plan",
+    "skill_md_sha256": "ea7ee7bca121476d3d38e8eceb3ee419c93b3d71b1a906cdba9318e8639f062f",
+    "reviewed_skill_md_sha256": "ea7ee7bca121476d3d38e8eceb3ee419c93b3d71b1a906cdba9318e8639f062f",
+    "skill_dir_digest": "7376975d5b618c6742a259572c2a9004ec68600e648ba686a2c59d39880f0f50"
   },
-  "elegance:2": {
-   "sections": [
-    "主要ルール"
-   ]
-  }
- },
- "notes": "前回の指摘ごとの判定: (1) [medium / inconsistency] install 契約が 2 製品・claude 必須のまま → 一部直った。claude 必須の検査は外れ (check_install は最低 1 製品と、外す製品ごとの理由を求める)、既定は 4 製品になった。--platform は installer の 3 製品 (claude・codex・grok) がすべて対象なら installed、一部なら並べる形になり、CLI の無い製品は skipped_platforms または並びから外して未実施と理由を残す。claude CLI が無いときの strict 検証は grok plugin validate で代える。Antigravity の条項は --antigravity の --apply → --check で、exit 3 なら blocked、native_validation.status も見る。この内容が SKILL.md 主要ルール 4、plugin-creator-contract.md、io-contract.md、specfm、check-spec-gates、sample-plan にそろって入り、install-local-plugins.py (select_platforms、_install_grok、receipt の verified・plugins・skipped_platforms、exit 0/1/3) と sync-plugin-platforms.py (--antigravity は --plugin 単体のときだけ、stage→rename、agy validate、exit 0/1/2/3) の現物とも合う。ただし、Grok の信頼の確認と断られたときの道が隔離の条項にしか無く、実環境の leaf の中では閉じない。これを今回の medium として残した。 (2) [low / omission] Grok と Antigravity を表せない → 直った。plugin_meta.install の platforms が 4 製品を取り、spec-reflection の F8 に 4 製品配布の行 (stage 1 sync、stage 2 --antigravity、exit 3 で blocked) が入り、P13 には Antigravity の条項 (P13-x-07) と .antigravity-plugin/ の variant の成果物が入った。SKILL.md の配布注記と主要ルール 4 も 4 製品の書き方になった。 (3) [low / smell] isolation の古い語 → 直った。agents の 4 ファイルの frontmatter が context_isolation (architect・evaluator・improvement-reviewer は fork、elicitor は inherit) であることを grep で確かめた。ゴールシークループの節と prompts R2/R4 も context_isolation になり、test_plugin_surfaces が強制している。 (4) [low / smell] G5 の path が実在しない → 直った。plugins/skill-intake/scripts/quality_gate.py が実在することを ls で確かめた。 新しく見つけたもの: 実環境 install の条項に Grok の信頼の道が無い件 (medium)。並べる側の条項で並びが空になる場合が書かれていない件 (low)。 読んだもの・確かめたもの: SKILL.md 全文、references (plugin-creator-contract.md の install 契約、io-contract.md、harness-creator-spec-reflection.md、phase-lifecycle.md)、prompts R1-R4、examples/sample-plan (index.md、phase-13-release.md、task-graph.json の P13-x-07..09 と edges)、tests (test_specfm の install 関連、test_plugin_surfaces、test_check_spec_gates)、specfm.install_release_obligations と INSTALLER_* 定数。突き合わせた harness-creator の現物は install-local-plugins.py、sync-plugin-platforms.py、references/antigravity-packaging.md。 実行したもの: python3 -m pytest -q -p no:cacheprovider plugins/plugin-dev-planner は 968 passed / 2 skipped。sample-plan には verify-index-topsort、detect-unassigned、check-spec-frontmatter、check-spec-gates、check-spec-matrix-coverage (--self-test と PLAN)、validate-task-graph、check-build-handoff、check-runtime-portability を当て、いずれも exit 0。specfm で grok だけ・claude,codex・antigravity だけの条項を生成し、grok だけの plan の live 条項が `--platform grok` で verified=true だけを求めることを確かめた。 4 条件の結論: C1 矛盾なし = 満たす (文書の間に明示の矛盾は無い)。C2 漏れなし = 満たさない (実環境の条項に Grok の信頼の道が無い。並びが空の場合も書かれていない)。C3 整合性 = 満たさない (正本の reference は信頼の規則を隔離と実環境の両方にかけるが、生成器の live 条項がそこからずれる)。C4 依存関係整合 = 満たす (installer と sync の引数・exit code・receipt の項目、quality_gate.py の path が現物と合う)。 30 思考法は実施していない。"
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "reviewer": "codex-subagent:elicit_review",
+  "reviewed_at": "2026-12-15T11:21:13+00:00",
+  "iterations": 2,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1",
+      "OUT2"
+    ],
+    "positive_feedback": [
+      "C1 PASS。初回の R1〜R3 と機械検証、診断時に独立評価する R4 の順序が一致する。",
+      "C2 PASS。Grok の承認と CLI が無い場合の未実施の記録が各導入手順にある。",
+      "C3 PASS。入出力の正本と各責務の担当範囲を照合した。",
+      "C4 PASS。独立評価者への引き渡しと、評価結果を添える親の責務が一致する。"
+    ],
+    "negative_feedback": [],
+    "iteration": 2,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "IN1・IN2 は948件合格、2件スキップ。OUT1・OUT2 は設計の確認とサンプルの skill-brief 3件のスキーマ照合。製品上のインストールと独立評価者の起動は未実施。"
 }

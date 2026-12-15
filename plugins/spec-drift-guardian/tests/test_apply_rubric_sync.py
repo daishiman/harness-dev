@@ -11,7 +11,7 @@ import pytest
 from test_check_triage_complete import C10, ISSUE, base_audit, base_proposal, base_report, base_verdict
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts/apply-rubric-sync.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts/sync-rubric.py"
 SOURCE = '{\n  "rubric_version": "1.0.0",\n  "rules": [],\n  "first": "old",\n  "middle": 0,\n  "second": "old"\n}\n'
 
 

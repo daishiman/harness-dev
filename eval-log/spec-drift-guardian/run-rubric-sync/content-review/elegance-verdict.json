@@ -2,9 +2,9 @@
   "target": {
     "plugin": "spec-drift-guardian",
     "skill": "run-rubric-sync",
-    "skill_md_sha256": "780b2c285e53309f2e53e3154fbbf1a67d6c015f5a0f518577efdc2ba740e1e8",
-    "reviewed_skill_md_sha256": "780b2c285e53309f2e53e3154fbbf1a67d6c015f5a0f518577efdc2ba740e1e8",
-    "skill_dir_digest": "48ddea6a0f46434c6b8c78c479f83d9454d4fdbdd557bb2109642beecee7008f"
+    "skill_md_sha256": "40e8c117c3f7dce15fe466fa82c5f816e4d0faad2b10d4e6522afdb3de08faa8",
+    "reviewed_skill_md_sha256": "40e8c117c3f7dce15fe466fa82c5f816e4d0faad2b10d4e6522afdb3de08faa8",
+    "skill_dir_digest": "116c43d32d2419e43f0aa5cc4d943cdb3498b4a60fd66f0788bd3899141bc586"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "codex-subagent:elicit_review",
-  "reviewed_at": "2026-12-15T11:11:31+00:00",
+  "reviewed_at": "2026-12-15T11:21:26+00:00",
   "iterations": 2,
   "human_review_required": false,
   "feedback_loop": {
@@ -38,5 +38,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "独立評価で対象を固定した。IN1・OUT1 は隔離環境のテスト72件で確認した。OUT2 は独立監査を起動し明示承認を待つ設計を評価した。Claude Code の実セッションによる OUT2 の実走は未実施。"
+  "notes": "独立評価で対象を固定した。IN1・OUT1 は隔離環境のテスト72件で確認した。OUT2 は独立監査を起動し明示承認を待つ設計を評価した。Claude Code の実セッションによる OUT2 の実走は未実施。 命名規約に沿って sync-rubric.py に改名した後も、処理と参照先を独立レビューで再確認した。"
 }

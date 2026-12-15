@@ -51,7 +51,7 @@ reference_refs:
 script_refs:
   - ../../scripts/map-field-impact.py
   - ../../scripts/check-triage-complete.py
-  - ../../scripts/apply-rubric-sync.py
+  - ../../scripts/sync-rubric.py
 depends_on:
   - C01
   - C09
@@ -120,7 +120,7 @@ Issue #17 step3 は「提案作成」ではなく rubric/schema/template の**�
 
 ## Apply-gate: 適用は G1-G5 を全充足したときだけ (SSOT=references/apply-gate-policy.md)
 
-apply mode は次の**5 条件 (G1-G5) を全て**満たすときに限り、`apply-rubric-sync.py` で差分を適用する。スクリプトは `check-triage-complete.py` の pre-apply 判定を内部で実行し、1 つでも欠けたら**変更 0 件で fail-closed** して理由を返す。
+apply mode は次の**5 条件 (G1-G5) を全て**満たすときに限り、`sync-rubric.py` で差分を適用する。スクリプトは `check-triage-complete.py` の pre-apply 判定を内部で実行し、1 つでも欠けたら**変更 0 件で fail-closed** して理由を返す。
 
 1. **監査 PASS**: C04 `sync-audit-verdict.json` の `verdict=PASS` かつ `proposal_sha256` が sync-proposal と一致 (別提案の監査を弾く)。
 2. **ユーザー明示承認**: 承認の取得と `approval` への記録は `prompts/R3-apply.md` の G2 に従い、proposer≠approver を保つ。
@@ -189,6 +189,6 @@ allowlist glob 照合・pre/post hash 突合・schema 検証は `references/appl
 - `../../schemas/sync-audit-verdict.schema.json` — C04 監査 verdict の消費契約 (verdict=PASS / proposal_sha256 一致)。
 - `../../references/field-impact-map/field-impact-map.json` — C09 が読む diff→フィールド写像表 (本 skill は target×axis 裏取りに読むだけ)。
 - `../../scripts/map-field-impact.py` (C09) — diff hunk→影響候補の決定論マッピング (target×axis の独立再確認)。
-- `../../scripts/apply-rubric-sync.py` — G1-G5 を機械検証し、隔離した候補を全件検証してから適用し、実ファイルの hash を照合して適用証跡を出す。
+- `../../scripts/sync-rubric.py` — G1-G5 を機械検証し、隔離した候補を全件検証してから適用し、実ファイルの hash を照合して適用証跡を出す。
 - `../../scripts/check-triage-complete.py` (C10) — `--mode pre-apply` で G1-G5 を読み取り専用で診断する。既定 `--mode close` は issue close ゲート。
 - `spec-impact-verifier` (C03・`../../agents/spec-impact-verifier.md`) / `rubric-sync-auditor` (C04・`../../agents/rubric-sync-auditor.md`) — 消費する verdict の生成元 agent。

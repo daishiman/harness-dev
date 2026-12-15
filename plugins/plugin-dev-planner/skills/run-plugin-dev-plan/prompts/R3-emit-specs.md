@@ -117,7 +117,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- run-plugin-dev-plan 配下の R3 SubAgent (13 phase ファイルと inventory component は並列 fork 可)
+- 初回提示では main context が R3 を実行する。診断周回で委譲する場合は architect SubAgent に R3 を渡せる。
 
 ### 5.2 ゴール定義
 - **目的**: 上から順に読める 13 phase ファイルと、後段が 1 件ずつ段階実行できる粒度の inventory component + P01..P13 昇順 index を生成する
@@ -151,7 +151,7 @@
 - 後続 phase: R4-verify-traceability
 
 ### 6.2 ハンドオフ / 並列性
-- 並列: 13 phase ファイルと inventory component を独立 fork で生成し結果を index へ統合
+- 初回提示では同じ文脈で 13 phase と inventory を作り、index と handoff を整合させる。診断で並列委譲した場合は主担当が統合する。
 
 ## Layer 7: 提示層
 

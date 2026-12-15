@@ -78,7 +78,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- run-plugin-dev-plan 配下の architect SubAgent (R2/R3、`context_isolation: fork`)
+- 初回提示では main context が R2 を実行する。診断周回で委譲する場合は architect SubAgent (R2/R3、`context_isolation: fork`) へ確定済み goal-spec を渡す。
 
 ### 5.2 ゴール定義
 - **目的**: 構想を単一責務コンポーネント目録 (`components[]` = buildable 実体軸の機械 SSOT) + 依存 DAG + envelope 設計に変換する

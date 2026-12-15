@@ -90,7 +90,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `agents/plugin-dev-plan-elicitor.md` (本ファイルを authoring source とする自己完結型 7 層 SubAgent)。`context_isolation: inherit` で起動する。R1 は会話履歴・構想文から最尤ゴールを推定するため親 context を必要とし、fork すると推定材料を失う (context-fork しない)
+- 初回提示では main context が R1 を実行する。診断周回で委譲する場合は `agents/plugin-dev-plan-elicitor.md` を `context_isolation: inherit` で起動し、構想の文脈を引き継ぐ。
 
 ### 5.2 ゴール定義
 - **目的**: 曖昧なプラグイン構想を、後段が消費できる goal-spec に固める

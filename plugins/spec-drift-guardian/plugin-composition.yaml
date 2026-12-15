@@ -50,7 +50,7 @@ capabilities:
   - { kind: script, ref: scripts/parse-spec-diff.py,       tier: core }
   - { kind: script, ref: scripts/map-field-impact.py,      tier: core }
   - { kind: script, ref: scripts/check-triage-complete.py, tier: core }
-  - { kind: script, ref: scripts/apply-rubric-sync.py, tier: core }
+  - { kind: script, ref: scripts/sync-rubric.py, tier: core }
 
 dependencies:
   # 主要 DAG (component-inventory.json depends_on を SSOT として転記)。lint-dependency-direction.py で循環検出。
@@ -62,8 +62,8 @@ dependencies:
   - { from: skills/run-rubric-sync,            to: skills/run-spec-drift-triage,     type: reads }
   - { from: skills/run-rubric-sync,            to: scripts/map-field-impact.py,      type: calls }
   - { from: skills/run-rubric-sync,            to: scripts/check-triage-complete.py, type: calls }
-  - { from: skills/run-rubric-sync,            to: scripts/apply-rubric-sync.py, type: calls }
-  - { from: scripts/apply-rubric-sync.py,      to: scripts/check-triage-complete.py, type: calls }
+  - { from: skills/run-rubric-sync,            to: scripts/sync-rubric.py, type: calls }
+  - { from: scripts/sync-rubric.py,      to: scripts/check-triage-complete.py, type: calls }
   - { from: skills/run-spec-drift-triage,      to: agents/spec-impact-verifier,      type: evaluates }
   - { from: agents/spec-impact-verifier,       to: scripts/parse-spec-diff.py,       type: calls }
   - { from: agents/spec-impact-verifier,       to: scripts/map-field-impact.py,      type: calls }

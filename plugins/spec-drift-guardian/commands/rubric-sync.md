@@ -52,7 +52,7 @@ Marketplace から install した場合の呼び出し名は通常 `/spec-drift-
    - C04 の audit PASS を承認の代替にしない。監査 (C04) と承認 (ユーザー) は別主体である。
 
 7. **Step6 — 限定 apply (C02 apply mode)**: 明示承認取得後、`Skill(run-rubric-sync, args="--issue <NUMBER> --mode apply")` を起動する。
-   - C02 apply は、同一提案への **C04 `verdict=PASS` と利用者の明示承認**を受けて `apply-rubric-sync.py` を起動する。スクリプトが適用前に実ファイルと `pre_image_sha256` を照合し、allowlist 対象に対する全候補を検証する。
+   - C02 apply は、同一提案への **C04 `verdict=PASS` と利用者の明示承認**を受けて `sync-rubric.py` を起動する。スクリプトが適用前に実ファイルと `pre_image_sha256` を照合し、allowlist 対象に対する全候補を検証する。
    - 適用後、`post_image_sha256` (実ファイルの実 hash) と validator 結果を記録し、sync-proposal を `status=applied_verified` へ更新する。
    - **allowlist 対象外パス・hash drift・監査/承認不備**は変更 0 件で fail-closed。
 

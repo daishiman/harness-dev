@@ -2,9 +2,9 @@
   "target": {
     "plugin": "spec-drift-guardian",
     "skill": "run-rubric-sync",
-    "skill_md_sha256": "780b2c285e53309f2e53e3154fbbf1a67d6c015f5a0f518577efdc2ba740e1e8",
-    "reviewed_skill_md_sha256": "780b2c285e53309f2e53e3154fbbf1a67d6c015f5a0f518577efdc2ba740e1e8",
-    "skill_dir_digest": "48ddea6a0f46434c6b8c78c479f83d9454d4fdbdd557bb2109642beecee7008f"
+    "skill_md_sha256": "40e8c117c3f7dce15fe466fa82c5f816e4d0faad2b10d4e6522afdb3de08faa8",
+    "reviewed_skill_md_sha256": "40e8c117c3f7dce15fe466fa82c5f816e4d0faad2b10d4e6522afdb3de08faa8",
+    "skill_dir_digest": "116c43d32d2419e43f0aa5cc4d943cdb3498b4a60fd66f0788bd3899141bc586"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "codex-subagent:elicit_review",
-  "reviewed_at": "2026-12-15T11:11:20Z",
+  "reviewed_at": "2026-12-15T11:21:26Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {

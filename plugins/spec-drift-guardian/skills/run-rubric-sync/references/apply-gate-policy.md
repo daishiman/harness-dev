@@ -61,7 +61,7 @@ def in_allowlist(path: str) -> bool:
 | G4 | **pre-image 一致** | 各 proposal の適用直前に実ファイル sha256 を再計算し `proposals[].pre_image_sha256` と一致 (`pre_image_sha256=null` は新規作成提案=対象ファイル不在が正) | 変更 0 件・「hash drift」で停止 |
 | G5 | **独立 verifier の同意 (対象束縛つき)** | C03 の `agree==true`、`diff_sha256` と影響内容が C01 と一致、`verdict_sha256` が再計算値と一致、かつ提案のパス・軸・値が検証済みの影響と一致 | 変更 0 件・「不同意」/「対象の不一致」で停止 |
 
-適用は `prompts/R3-apply.md` の `apply-rubric-sync.py` で実行する。スクリプトが適用前に G1-G5 と全候補を検証する。G1-G5 を読み取り専用で診断するには次を使う。
+適用は `prompts/R3-apply.md` の `sync-rubric.py` で実行する。スクリプトが適用前に G1-G5 と全候補を検証する。G1-G5 を読み取り専用で診断するには次を使う。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-triage-complete.py" --mode pre-apply \

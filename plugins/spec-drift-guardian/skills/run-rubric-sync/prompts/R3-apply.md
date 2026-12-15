@@ -20,7 +20,7 @@
 ### 1.1 不変ルール
 - **apply-gate 条件 (G1-G5) を全充足したときだけ適用する**。条件は監査 PASS、明示承認、allowlist 内、pre-image hash 一致、同一 diff に対する C03 同意 (SSOT=`references/apply-gate-policy.md` §2)。
 - 1 条件でも欠けたら**変更 0 件で fail-closed** し、理由を提示 (status は proposed のまま)。
-- 対象の更新は `apply-rubric-sync.py` に委ねる。対象は sync-proposal の allowlist `target_path` **のみ**。
+- 対象の更新は `sync-rubric.py` に委ねる。対象は sync-proposal の allowlist `target_path` **のみ**。
 - **commit / PR / issue close は行わない** (close ゲートは C10/C07 の責務)。
 
 ### 1.2 倫理ガード
@@ -30,7 +30,7 @@
 ## Layer 2: ドメイン層 (本質ロジック)
 
 ### 2.1 責務 (Single Responsibility)
-- 担当: 監査済み差分への明示承認を記録し、G1-G5 検証、全候補の事前検証、allowlist 対象への適用、post-image 照合と証跡更新を `apply-rubric-sync.py` で実行する。
+- 担当: 監査済み差分への明示承認を記録し、G1-G5 検証、全候補の事前検証、allowlist 対象への適用、post-image 照合と証跡更新を `sync-rubric.py` で実行する。
 - 非担当: 提案の組立 (R2)、独立監査 (C04)、独立再導出 (C03)、issue close (C10/C07)。
 
 ### 2.2 ドメインルール
@@ -74,7 +74,7 @@
 - `ISSUE` に対象 issue の識別子を設定し、次を実行する。Python 3.10 以降と Git を使う。JSON Schema 候補には `jsonschema`、YAML 候補には PyYAML を使う。
 
 ```bash
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/apply-rubric-sync.py" \
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/sync-rubric.py" \
   --issue "$ISSUE" --target-root "${CLAUDE_PROJECT_DIR:-$PWD}"
 ```
 

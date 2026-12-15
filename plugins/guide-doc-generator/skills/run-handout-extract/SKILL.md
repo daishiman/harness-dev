@@ -65,11 +65,13 @@ artifact_delivery: artifact-delivery-v1
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
+main context で R1 の走査、R2 の補完判断と構成データ検証、R3 の再レンダリングと等価判定を実行する。入力と出力を区別し、元 HTML は読み取り専用で開く。C12 に失敗した場合は、復元できた構成データ、欠落箇所の補完方針、再レンダリングに必要な入力を部分結果として提示する。
+
+出力のパス、digest、開き方、検証と等価判定の実結果を提示してから accept-as-is または diagnose を記録する。部分結果を受け入れた場合も、検証と等価の状態を明記して引き渡す。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+diagnose が記録されて `semantic_evaluator_started` へ遷移した場合は、復元できなかった箇所と差分を対象にゴールシーク周回を行う。release/exhaustive は別の明示イベントを必要とする。
 
 
 # run-handout-extract
@@ -168,8 +170,9 @@ exit code ごとに何が書かれているか、診断行ごとの意味、`--c
 
 ### R3-roundtrip — 構成データ等価で判定する
 
-確定した構成データを `render-handout.py` で再レンダリングし、`verify-handout-selfcontained.py`
-で自己完結性を確認したうえで、元 HTML との等価を判定する。目視の見比べで代替しない。
+確定した構成データを C12 の `--normalize --out` で別ファイルへ正規化してから
+`render-handout.py` で再レンダリングする。`verify-handout-selfcontained.py` で自己完結性を
+確認し、C20 の比較器で元 HTML と再レンダリング HTML を同じ正規化済み構成データに照合する。
 
 判定は正規化後の構成データ等価で行う。比較の前に両側を C12 の正規化へ通し、比較対象射影は
 `schemas/ROUNDTRIP-CONTRACT.md` の裁定と C20 の比較器に従う。実行環境と catalog 版に依存する provenance と、著者側の宣言 `hero_hidden_fields` を比較から除く。HTML のバイト一致は課さない。バイト一致が課されるのは同一構成データ

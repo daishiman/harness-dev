@@ -20,7 +20,7 @@
     },
     "guide-doc-generator": {
       "version": "0.1.42",
-      "fingerprint": "9fc5750dbb8d64103172a8e6640f19f5f63b61ec5948dbc5e4d126a3fd63e4f2"
+      "fingerprint": "116eabcc71a25d10fc1e62c13115eb44442ba38f531e8f2f09d39077ff6f133d"
     },
     "harness-creator": {
       "version": "1.4.107",
@@ -28,7 +28,7 @@
     },
     "plugin-dev-planner": {
       "version": "0.1.47",
-      "fingerprint": "74fde31d287aac70d2b88bbbb818d6904309b50664ce12053670a6db727ab7bf"
+      "fingerprint": "8121b87a2458b2514df77ae925614bf1633adc25b096002812203f6c71696779"
     },
     "prompt-creator": {
       "version": "2.1.30",
@@ -72,7 +72,7 @@
     },
     "spec-drift-guardian": {
       "version": "0.1.31",
-      "fingerprint": "adc6cc474cf231c583a25cc2ee19ad8828dc922ef436b7036900d239049a8822"
+      "fingerprint": "2e93473df4d81ad2520ba2873b6e415e492a4569908d772232a8c4a97bc0c19d"
     },
     "system-briefing-book": {
       "version": "0.2.26",
