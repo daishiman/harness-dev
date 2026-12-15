@@ -102,6 +102,7 @@ C11 が再構成した **complete=true な完全 diff (生 diff)** から、arti
 
 - 必須キー: `issue` / `diff_sha256` / `rederived_impacts` / `agree` / `findings` / `verdict_sha256` (`additionalProperties:false`)。
 - `agree=true` のとき `findings` は空配列。`agree=false` または diff 不一致は close gate を遮断する。
+- `verdict_sha256` 自身を除いた `body` を `json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")` で正規化し、そのバイト列の SHA-256 を記録する。
 - emit 先: `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json`。
 
 ## Self-Evaluation (停止ゲート)

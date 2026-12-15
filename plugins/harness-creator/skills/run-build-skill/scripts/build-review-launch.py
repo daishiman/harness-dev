@@ -260,7 +260,10 @@ def _validate_gate_plan(gate_plan: Any) -> tuple[dict, dict]:
     )
     if gate.get("artifact_fingerprint_sha256") != baseline:
         raise LaunchError("artifact fingerprint must equal the reviewed baseline")
-    if not isinstance(gate.get("target_root"), str) or not isinstance(gate.get("target_roots"), list) or not isinstance(gate.get("target_exclusions"), list):
+    target_root = gate.get("target_root")
+    if not isinstance(target_root, str) or not Path(target_root).is_absolute():
+        raise LaunchError("gate plan target_root must be absolute")
+    if not isinstance(gate.get("target_roots"), list) or not isinstance(gate.get("target_exclusions"), list):
         raise LaunchError("gate plan target scope is required")
     if gate.get("auto_promote_release") is not False or gate.get(
         "auto_promote_exhaustive"
@@ -322,6 +325,7 @@ def _prepare_launch_request(gate_plan: dict, *, runtime: str) -> tuple[dict, dic
         "prompt_ref": PROMPT_REF,
         "output_schema_ref": SCHEMA_REF,
         "contract_binding": initial["contract_binding"],
+        "target_root": gate["target_root"],
         "target_manifest": initial["target_manifest"],
         "pre_diagnostic_authorization": pre_diagnostic,
         "context_policy": {

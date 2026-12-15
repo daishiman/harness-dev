@@ -70,7 +70,7 @@ CI に governance gate（`scripts/guard-change-category.py`）を置いた repos
 
 ## solo_operator_mode（A1/C1, CD-009 パッチ）
 
-1人運用環境では Proposer と Approver の兼任が構造上不可避になる。`governance-params.json` の `"solo_operator_mode": true` を設定し、下記3条件をすべて満たす場合に限り自己承認を許可する。
+1人運用環境では Proposer と Approver の兼任が構造上不可避になる。`governance-params.json` の `solo_operator_mode.enabled: true` を設定し、下記3条件をすべて満たす場合に限り自己承認を許可する。
 
 参照する `governance-params.json` は repo root の `references/governance-params.json`（27章§11）。`.gitignore` の対象で repo には無く、使う作業環境ごとに同じディレクトリの `references/governance-params.json.example` を写して作る。ほかの 2 つ（`plugins/skill-governance-config/config/governance-params.json.example` と、`freeze` を持たない prompt-creator の実ファイル）との違いは SKILL.md「巻き戻し」の末尾に書いた。
 
@@ -83,6 +83,6 @@ CI に governance gate（`scripts/guard-change-category.py`）を置いた repos
 solo_operator_mode 有効中の制約:
 - major は承認しない (minor/patch のみ。下書きは置いてよいが、発効させない)。厳格化は major なので、solo では緩和（minor）と文言だけの patch しか承認できない
 - 台帳の行に `solo_operator: true` と3条件 evidence を記録
-- 兼任なしの reviewer が確保できた時点で `solo_operator_mode: false` に戻すことを推奨
+- 兼任なしの reviewer が確保できた時点で `solo_operator_mode.enabled: false` に戻すことを推奨
 
-**運用注記 (固定 TODO(human) ではなく機械検出可能な復帰条件)**: 組織メンバーが追加されたら `solo_operator_mode` を `false` に戻し通常の4ロールへ復帰する (自己承認許可を撤回)。復帰要否は `governance-params.json` のメンバー数変化を契機に判定できるため、人間の記憶に依存させず lint/通知で発火させる。
+**運用注記 (固定 TODO(human) ではなく機械検出可能な復帰条件)**: 組織メンバーが追加されたら `solo_operator_mode.enabled` を `false` に戻し通常の4ロールへ復帰する (自己承認許可を撤回)。復帰要否は `governance-params.json` のメンバー数変化を契機に判定できるため、人間の記憶に依存させず lint/通知で発火させる。

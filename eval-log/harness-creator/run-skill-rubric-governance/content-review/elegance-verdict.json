@@ -2,66 +2,42 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-rubric-governance",
-    "skill_md_sha256": "0b88609e986f4a30d9e3e21e9a747a4c47076934b3f3ce1ff233b96bce16b31e",
-    "reviewed_skill_md_sha256": "0b88609e986f4a30d9e3e21e9a747a4c47076934b3f3ce1ff233b96bce16b31e",
-    "skill_dir_digest": "5c9db04eb39b0df532c2577e7f7aa14fce95e7ec66d38c0f7c4e074f619a2932"
+    "skill_md_sha256": "cb8bcb48b0a86407162ef64f250c7fb77f44d5b45c7e01a4812a89d8ea3f61b2",
+    "reviewed_skill_md_sha256": "cb8bcb48b0a86407162ef64f250c7fb77f44d5b45c7e01a4812a89d8ea3f61b2",
+    "skill_dir_digest": "829446ef81b7914a778c78d888db26aae9dd81e65775ed9280c0be2dcafdcd7a"
   },
   "review_kind": "elegance",
-  "verdict": "INCOMPLETE",
+  "verdict": "PASS",
   "findings_summary": {
-    "contradiction": 1,
-    "omission": 2,
-    "inconsistency": 1,
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、これまでの 2 周の評価役とも別)",
-  "reviewed_at": "2026-12-13T11:50:00Z",
-  "iterations": 3,
-  "human_review_required": true,
+  "reviewer": "codex-subagent:elicit_review",
+  "reviewed_at": "2026-12-15T09:05:17+00:00",
+  "iterations": 1,
+  "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "OUT1", "OUT2"],
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1",
+      "OUT2"
+    ],
     "positive_feedback": [
-      "猶予の 2 つの仕組みを採点コードに実装し、文書と合わせた。modify は grace_check_profile、add は grace_warning_only を使う（run-build-skill/scripts/render-findings-score.py:85、version-rules.md:53）。実走では、modify の猶予中に点数・合否・被覆が基準と同じで、改正後の違反は low の grace_warnings だけに出た。add の猶予中は applicable 24・unscored 0 のままだった。未知の profile や文字列の grace_warning_only は exit 2 で止まる（OUT/tmp/exp-grace.log）。",
-      "同じ rubric_id の発効を直列にする規則を、version-rules.md:53、SKILL.md:102・:139、prompts/R1-govern.md:33、proposals/2026-12-13-wf003-convergence-reference.md:31 の 5 か所でそろえた。前の周の、猶予が重なる問題をふさいでいる。",
-      "巻き戻しと違反率の基準を、その版の closed の行を入れた commit に一本化した（SKILL.md:139・:144）。rollback-to-stable.py の steps とテストも同じ基準にそろえた。SKILL.md:144 の one-liner は sha256: を前に付ける。一時 Git で走らせた値は、score の rubric.rubric_hash と一致した（OUT/tmp/exp-serial.log の MATCH）。",
-      "終了の commit の後の再採点（SKILL.md:109、version-rules.md:54）と、re-evaluate-on-rubric-bump.py が対象を出さない理由を書き添えた。読み手が、自動の再採点に頼る誤りを防げる。"
+      "C1 PASS。初回提示の提案・影響評価と、承認後の発効を区別し、通常直列の緊急例外を明示する。",
+      "C2 PASS。実際の発効から猶予を計算し、人判定の追加、severity変更、threshold変更、緊急修正の維持を扱う。",
+      "C3 PASS。版・pin・ハッシュの照合および4役と solo_operator_mode.enabled の契約が本文と正本で一致する。",
+      "C4 PASS。manifest の全6段階の参照と、同期・影響評価・ハッシュ計算のCLIを確認した。"
     ],
-    "negative_feedback": [
-      "[medium / contradiction] 同じ rubric_id の発効を直列にする規則と、緊急パッチの即時固定がぶつかる。直列の規則は、version-rules.md:53 の「猶予 0 日の patch にも適用する」と、SKILL.md:102 の「猶予 0 日の patch もその終了まで発効を待つ」、SKILL.md:139 にある。即時の例外は、version-rules.md:45 の「高 severity ルールの明らかな誤検出を patch で即時固定可」と、governance-board.md:30 の「high severity の誤検出固定のみ patch で即時可」、SKILL.md:165 にある。どちらも、緊急パッチが直列の例外かどうかを書いていない。このため、major の猶予（14 日以上、version-rules.md:12）の間に high の誤検出が見つかると、どちらを選んでも困る。待てば、誤検出が最長で猶予の終わりまで残る。待たずに入れると、version-rules.md:54 の「発効時の rubric_version を使う」に従った終了の commit で、版が戻る。根拠: plugins/harness-creator/skills/run-skill-rubric-governance/references/version-rules.md:12,45,53,54、同 skill の references/governance-board.md:30、SKILL.md:102,139,165。再現の方法: OUT/tmp/exp-serial.sh を走らせる。一時 Git で、1.6.0 から 2.0.0 を発効して grace の行を入れ、緊急パッチ 2.0.1 を入れ、文面どおりに終了すると 2.0.0 に戻る。3 つの commit とも check-rubric-sync.py は exit 0 で、戻りを止めない（OUT/tmp/exp-serial.log）。直し方の案: version-rules.md の「例外: 緊急パッチ」と「発効と猶予の終了」1・2 で、緊急パッチと進行中の猶予の関係を 1 つに決めて書く。案 1 は、緊急パッチを直列の例外として即時に発効し、進行中の提案の終了の commit は「その時点の現行版」を保つ（版を戻さず、緊急の固定も残す）。案 2 は、緊急パッチも直列に従わせ、version-rules.md:45 と governance-board.md:30 の「即時」を「進行中の猶予が無いときは即時」に改め、猶予中に見つかった誤検出の扱い（たとえば、進行中の提案を止めて戻す）を書く。どちらの案でも、SKILL.md:102・:165 を同じ規則に合わせる。",
-      "[low / omission] add で、判定を人に委ねる rule を猶予の終わりにどう扱うかが書かれていない。version-rules.md:53 は、猶予中に「新ルールの確認を促す警告を出す」とする。:54 は、終了で「grace_warning_only を外し、承認済みの severity で採点する」とする。一方、SKILL.md:106 は「add で機械判定する場合」の実装しか書いていない。人に委ねる rule を check の TODO(human) か LLM_JUDGE_RULES（run-build-skill/scripts/render-findings-score.py:111・:1237-1241）に載せる手順が無い。載せないと、終了の後にその rule が unscored になる。high なら、すべての skill の採点に blocking_reason が出る。根拠: plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:106、同 skill の references/version-rules.md:53-54、plugins/harness-creator/skills/run-build-skill/scripts/render-findings-score.py:1220-1250,1319-1322。再現の方法: OUT/tmp/exp-grace.sh の addhf を走らせる。GX-001 を high にし、判定の実装が無いまま grace_warning_only を外すと、applicable 25・unscored 1 になり、blocking は「applicable high-severity rules without a checker implementation: GX-001」になる。直し方の案: SKILL.md:106 と version-rules.md:56 に次を足す。「判定を人に委ねる add は、終了の commit で、check に TODO(human) を入れるか LLM_JUDGE_RULES に登録する。そして pending_human に出ることを test で確かめる。」",
-      "[low / omission] 判定を変えない厳格化を、猶予中にどう表すかが書かれていない。severity の引き上げ（version-rules.md:8）は major で、猶予は 14 日以上になる。version-rules.md:53 は、猶予を置く modify に、grace_check_profile で「改正後の判定」を書かせる。しかし判定が変わらない改正には、書く判定が無い。CHECK_PROFILES（run-build-skill/scripts/render-findings-score.py:85）は PD-002 しか持たないので、ほかの rule に grace_check_profile を書くと exit 2 で止まる。threshold の引き上げ（version-rules.md:9）も major だが、threshold は rubric.json の最上位のキーで、rule ごとの猶予の仕組みでは表せない。templates/proposal.json にも threshold の欄が無い。根拠: plugins/harness-creator/skills/run-skill-rubric-governance/references/version-rules.md:8-9,53、plugins/harness-creator/skills/run-build-skill/scripts/render-findings-score.py:85、同 skill の templates/proposal.json。再現の方法: OUT/tmp/exp-grace.sh を走らせる。badprof（BD-001 に grace_check_profile を書く）は exit 2 で ValueError になる。sevlegacy（PD-002 の severity だけを上げる modify に legacy を書く）は、点数は同じで、s3 にだけ low の警告が出る。直し方の案: version-rules.md:53 で場合を書き分ける。判定を変えない modify（severity だけ）と threshold の変更は、grace_check_profile を置かず、猶予中は旧い値を保ち、終了の commit で新しい値にする。警告が要るなら、現行の判定方式を grace_check_profile に書き、採点コードの CHECK_PROFILES にその rule を登録する。あわせて templates/proposal.json に threshold の変更を書く欄を足す。",
-      "[low / inconsistency] 終了日を書く台帳の行と、直列のために遅れる発効が合っていない。version-rules.md:53 は、終了日（ISO 8601）を approved の行の grace_period に書かせる。承認の行は発効より前（review）に書かれる。直列の規則で発効が待たされると、その終了日は発効からの日数と合わなくなる。既存の行は書き換えない（governance-board.md:35）ので、approved の行の終了日は直せない。:54 は「記録した終了日を迎え、発効から所定の日数が経過したら」と両方を条件にしているので、猶予は短くならない。ただし、どの終了日を台帳の正とするかが決まらない。根拠: plugins/harness-creator/skills/run-skill-rubric-governance/references/version-rules.md:53-54、同 skill の references/governance-board.md:35,48。再現の方法: 文面を照らし合わせる。proposals/2026-12-13-wf003-convergence-reference.md:31 のように、別の提案の猶予中に承認された提案で起きる。直し方の案: 終了日は grace の行（発効の commit に入れる行）に、発効の日から数えて書くと定める。approved の行には日数だけを書く。"
-    ],
-    "iteration": 3,
+    "negative_feedback": [],
+    "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
-    "next_action": "human_review"
+    "next_action": "none"
   },
-  "notes": "content-review の経路 4（全体の再レビュー）の 3 周目で、上限の周。medium の contradiction が 1 件残るので、FAIL ではなく INCOMPLETE とし、人の判断に回す。\n\n【走らせたコマンドと結果】PY は /usr/bin/arch -x86_64 python3.11 -I -B。ログは OUT/tmp/ に置いた。\n- scripts/lint-content-review.py --print-target harness-creator/run-skill-rubric-governance: 手順 1 と手順 7 で exit 0。2 回の値は同じ（tmp/print-target-step1.json と tmp/print-target-step7.json）。\n- lint-goal-seek.py:\n  - この skill に当てた結果は exit 0、WARN 3 件。ゴールシーク配線とトークンについての警告で、大元の SKILL.md に当てても同じ 3 件が出る。baseline は scripts/lint-goal-seek.py:516-518。\n  - --skills-dir plugins/harness-creator/skills: exit 0。\n  - Makefile の baseline の形: exit 0。\n  - --self-test: exit 0。\n- lint-vendored-ssot.py: exit 0（358 件が byte 一致）。\n- validate-frontmatter.py: この skill は exit 0。warn は last-audited が古いことの 1 件だけ。--skills-dir と --self-test も exit 0。\n- lint-skill-tree.py: ok。LS-203 の warn が 1 件（proposals/ は規約にない dir）。proposals/ は大元にもある。\n- exit 0 だったもの: lint-skill-name、lint-skill-description、lint-feedback-contract --all、lint-sibling-plugin-paths、lint-runtime-portability、lint-distributable-ssot。\n- lint-prompt-contract-drift --all: exit 1。DRIFT は 9 件で、dev-graph が 7 件、harness-creator/ref-pkg-contract が 1 件、prompt-creator が 1 件。この skill の行は 0 件。\n- pytest -p no:cacheprovider（-B）: tests/scripts-plugins の関わる 14 本で 838 passed。対象は render_findings_score、rollback_to_stable、lint_goal_seek、aggregate_evals、diff_rubric_impact、lint_rubric_violation（2 本）、validate_frontmatter（3 本）、lint_vendored_ssot、re_evaluate_on_rubric_bump（2 本）、compose_rubrics。\n- tests/criteria/test_all_skills_criteria.py -k rubric_governance: 2 passed、2 failed。IN1・IN2 は PASS。OUT1・OUT2 は FAIL で、WT の eval-log/.../content-review/elegance-verdict.json が前の周の FAIL のままだから。この verdict も INCOMPLETE なので、入れ替えても OUT1・OUT2 は PASS にならない。\n- 実験 tmp/exp-grace.sh: WT の採点コードで、modify の猶予・終了、add の猶予・終了、不正な入力を走らせた。結果は positive_feedback と elegance:2・elegance:3 に書いた。\n- 実験 tmp/exp-serial.sh: 一時 Git（tmp/repo）で、発効、猶予中の緊急パッチ、終了を走らせた。結果は elegance:1 に書いた。one-liner は MATCH。\n- git status --porcelain --ignored: 開始時と終了時を比べ、差は無かった。WT と大元には何も書いていない。\n\n【前回の指摘の解消の内訳】\n- cr7c の negative_feedback 5 件: 解消 5、一部 0、未解消 0。\n  - #1 medium（猶予の重なり）: 直列の規則で解消した。根拠は version-rules.md:53、SKILL.md:102・:139、R1-govern.md:33、WF-003 提案:31。ただし、緊急パッチの例外を書かなかったので、新しい矛盾（elegance:1）が生まれた。\n  - #2 low（add の猶予）: grace_warning_only で解消した。exp-grace とテストで確かめた。\n  - #3 low（終了後の再採点）: version-rules.md:54、SKILL.md:109 で解消した。\n  - #4 low（one-liner の sha256:）: SKILL.md:144 で解消した。実走で MATCH。\n  - #5 low（PD-002 提案:7 の path）: 書かれた path が実在する。\n- cr7 の指摘 4 件は、どれも戻っていない。\n  - modify の猶予が緩和になる件: exp-grace で、点数・合否・被覆が保たれた。\n  - 1 つの版が 2 つの状態を指す件: 基準は closed の commit。rollback-to-stable の steps とテストも同じ。\n  - target_sha256 の件: governance-board.md の CI gate の節と SKILL.md:108。\n  - R1 のフェーズの件: 6 フェーズで、workflow-manifest.json と一致する。\n\n【確かめていないこと】\n- 実際の CI の governance gate（.github/workflows/governance-check.yml）を通した発効と終了。cooldown と incident_fix も含む。\n- scripts/hook-guard-rubric.py と、ALLOW_RUBRIC_EDIT=1 のセッションの実走。\n- 本物の L0 rubric.json を改正したときの発効・終了・巻き戻し。実験は tmp の写しでしか走らせていない。\n- rubric-versions.md の実データで rollback-to-stable の計画を出すこと。\n- 台帳 log/governance-log.jsonl の既存の行が、新しいキー（rubric_id、status）の規則を満たすか。\n- 緊急パッチの 48 時間の事後レビューの運用。\n- ほかの 3 つの skill の評価役が同じ WT で並行して動いていることの影響。git status の比較だけで見た。",
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "ゴールシーク実行 > 完了チェックリスト (Checklist)",
-        "ゴールシーク実行 > 巻き戻し（違反率が悪化したときだけ）",
-        "Gotchas"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "ゴールシーク実行 > 完了チェックリスト (Checklist)"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "ゴールシーク実行 > 完了チェックリスト (Checklist)"
-      ]
-    },
-    "elegance:4": {
-      "sections": [
-        "ゴールシーク実行 > 完了チェックリスト (Checklist)"
-      ]
-    }
-  }
+  "notes": "独立コンテキストで同期の正常・異常5ケースと影響評価CLIを確認。承認、発効、猶予終了は設計を評価し、実際のルーブリック変更やコミットは実行していない。"
 }

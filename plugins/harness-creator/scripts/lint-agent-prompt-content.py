@@ -149,6 +149,10 @@ def verify_body_7layer(path: Path) -> tuple[bool, str]:
 
 
 COMPLETION_CONTRACT_MARKER = "<!-- prompt_format: completion-contract -->"
+COMPLETION_PLACEHOLDER = re.compile(
+    r"^(?:TBD|TODO|FIXME|未記入|未定|あとで)[\s.。:：…]*$", re.IGNORECASE
+)
+COMPLETION_LIST_PREFIX = re.compile(r"^(?:\d+[.)]\s+|[-*+>•]\s+)(?:\[[ xX]\]\s+)?")
 
 
 def missing_completion_sections(body: str) -> list[str]:
@@ -159,9 +163,14 @@ def missing_completion_sections(body: str) -> list[str]:
     for japanese, english in (("ゴール", "Goal"), ("完了条件", "Completion criteria")):
         text = content.get(japanese, content.get(english, ""))
         text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
-        if not any(
-            line.strip() and not line.lstrip().startswith("#") and "agents/" not in line
+        lines = (
+            COMPLETION_LIST_PREFIX.sub("", line.strip()).strip("`[]*_> ")
             for line in text.splitlines()
+        )
+        if not any(
+            re.search(r"[^\W_]", line) and not line.startswith("#") and "agents/" not in line
+            and not COMPLETION_PLACEHOLDER.fullmatch(line)
+            for line in lines
         ):
             missing.append(japanese)
     return missing

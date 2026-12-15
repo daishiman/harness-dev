@@ -85,7 +85,7 @@
 6. 上限到達 / 影響閾値超 / approve 不成立時は board escalation。
 
 ### 5.6 ビジネスルール
-- CONST_004: approver は `references/governance-board.md` の 4 ロール規約 (Proposer/Reviewer/Approver/Tooling・兼任不可) と議決ルール (major=Approver 2 名以上 / minor·patch=Approver 1 名+Reviewer 1 名) に従い決定。
+- CONST_004: approver は `references/governance-board.md` の 4 ロール規約 (Proposer/Reviewer/Approver/Tooling。提案者と承認者を分ける。Tooling の兼任と solo の例外は board の規定に従う) と議決ルール (major=Approver 2 名以上 / minor·patch=Approver 1 名+Reviewer 1 名) に従い決定。
 - CONST_005: 自己承認禁止 (2.2 CONST_001 と同じ。例外も同じ solo_operator_mode だけ)。
 
 ### 5.7 インターフェース

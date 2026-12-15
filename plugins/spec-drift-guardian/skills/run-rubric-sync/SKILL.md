@@ -12,7 +12,6 @@ arguments: [issue, mode]
 allowed-tools:
   - Read
   - Write
-  - Edit
   - Glob
   - Grep
   - Bash(python3 *)
@@ -52,6 +51,7 @@ reference_refs:
 script_refs:
   - ../../scripts/map-field-impact.py
   - ../../scripts/check-triage-complete.py
+  - ../../scripts/apply-rubric-sync.py
 depends_on:
   - C01
   - C09
@@ -77,11 +77,13 @@ runtime_root_policy: host-skill-path
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
+- propose は R1/R2 に従い、C01 と C03 が一致した影響を実ファイルに照らして提案する。現物 `sync-proposal.json` のパスと digest、対象と差分を提示する。
+- apply は同じ digest に対する C04 の PASS と対象差分を示し、利用者から適用の明示承認を得る。R3 のスクリプトによる適用と検証が成功したら、現物のパスと post-image digest を提示する。
+- 成果物の提示後に accept-as-is または diagnose を記録する。受入・診断の選択で適用の明示承認を代替しない。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+診断による任意改善と再評価は diagnose を記録して `semantic_evaluator_started` へ遷移した場合に行う。release/exhaustive は別の明示イベントを必要とする。
 
 
 # run-rubric-sync
@@ -107,18 +109,18 @@ Issue #17 step3 は「提案作成」ではなく rubric/schema/template の**�
   - apply: `status=applied_verified` / 全 `proposals[].post_image_sha256` 非 null / 全 `proposals[].validator_results` 1 件以上かつ全 passed。
 - **完了条件**:
   - propose = 全 impacted target×axis が `proposals[]` の 1 要素として `target_path`/`axis`/`before`/`after`/`proposed_diff`/`pre_image_sha256` を揃え、各 target_path が allowlist glob 内で、schema 検証 exit 0。
-  - apply = 下記 apply-gate 条件 (G1-G5) を全充足し、`proposals[]` の allowlist 対象だけを Edit 適用、各要素へ post-image hash と validator を記録して `applied_verified` へ更新 (部分適用禁止)。
+  - apply = G1-G5 と全候補の検証に成功し、適用スクリプトが allowlist 対象へ差分を反映して `applied_verified` に更新する。各要素に post-image hash と validator の結果が揃う。
 
 ## 二段階モデル (propose → apply)
 
 | mode | 権限 | 入力 | 生成/更新 | fail-closed |
 |---|---|---|---|---|
 | **propose** | **read-only** (Edit しない) | triage-report / triage-verdict / 対象ファイル現状 | `sync-proposal.json` status=proposed。`proposals[]` に target×axis ごとの最小 Edit 差分・pre-image hash・allowlist target_path を格納 | complete≠true / triage-verdict 不一致 / allowlist 外 target は proposals に含めず記録 |
-| **apply** | allowlist 対象**のみ** Edit | 上記 + sync-audit-verdict + ユーザー承認 | container を status=applied_verified へ更新 (各 `proposals[]` に post hash + validator) | 下記 G1-G5 のいずれか欠落で**変更 0 件**で停止 |
+| **apply** | スクリプトで allowlist 対象を更新 | 上記 + sync-audit-verdict + ユーザー承認 | container を status=applied_verified へ更新 (各 `proposals[]` に post hash + validator) | G1-G5 または候補検証が不成立なら書き込み前に停止 |
 
 ## Apply-gate: 適用は G1-G5 を全充足したときだけ (SSOT=references/apply-gate-policy.md)
 
-apply mode は次の**5 条件 (G1-G5) を全て**満たすときに限り Edit を適用する。1 つでも欠けたら**変更 0 件で fail-closed** し、理由を提示する。判定は目視でなく `check-triage-complete.py --mode pre-apply` の exit code で行う:
+apply mode は次の**5 条件 (G1-G5) を全て**満たすときに限り、`apply-rubric-sync.py` で差分を適用する。スクリプトは `check-triage-complete.py` の pre-apply 判定を内部で実行し、1 つでも欠けたら**変更 0 件で fail-closed** して理由を返す。
 
 1. **監査 PASS**: C04 `sync-audit-verdict.json` の `verdict=PASS` かつ `proposal_sha256` が sync-proposal と一致 (別提案の監査を弾く)。
 2. **ユーザー明示承認**: 承認の取得と `approval` への記録は `prompts/R3-apply.md` の G2 に従い、proposer≠approver を保つ。
@@ -187,5 +189,6 @@ allowlist glob 照合・pre/post hash 突合・schema 検証は `references/appl
 - `../../schemas/sync-audit-verdict.schema.json` — C04 監査 verdict の消費契約 (verdict=PASS / proposal_sha256 一致)。
 - `../../references/field-impact-map/field-impact-map.json` — C09 が読む diff→フィールド写像表 (本 skill は target×axis 裏取りに読むだけ)。
 - `../../scripts/map-field-impact.py` (C09) — diff hunk→影響候補の決定論マッピング (target×axis の独立再確認)。
-- `../../scripts/check-triage-complete.py` (C10) — `--mode pre-apply` で apply 直前に G1-G5 (監査 PASS・承認・allowlist・pre-image 一致・C03 同意 + `diff_sha256` 束縛) を機械検証する (exit 0 を得てから Edit。`--triage-report`/`--triage-verdict` も必須)。既定 `--mode close` は issue close ゲートで本 skill の責務外。
+- `../../scripts/apply-rubric-sync.py` — G1-G5 を機械検証し、隔離した候補を全件検証してから適用し、実ファイルの hash を照合して適用証跡を出す。
+- `../../scripts/check-triage-complete.py` (C10) — `--mode pre-apply` で G1-G5 を読み取り専用で診断する。既定 `--mode close` は issue close ゲート。
 - `spec-impact-verifier` (C03・`../../agents/spec-impact-verifier.md`) / `rubric-sync-auditor` (C04・`../../agents/rubric-sync-auditor.md`) — 消費する verdict の生成元 agent。

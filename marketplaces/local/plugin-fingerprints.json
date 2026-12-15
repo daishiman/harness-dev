@@ -24,7 +24,7 @@
     },
     "harness-creator": {
       "version": "1.4.107",
-      "fingerprint": "2bad5063dbb64e60c0e99877ca651c1fbe4de1417d5e2355333b4e4d2a65326d"
+      "fingerprint": "4979fa4fe04152247418df55cff147766c52c3ae3ba175091a45cd3c78b08dda"
     },
     "plugin-dev-planner": {
       "version": "0.1.47",
@@ -52,7 +52,7 @@
     },
     "skill-governance-lint": {
       "version": "0.1.40",
-      "fingerprint": "b6f2ad1591dc5b224d6567d653e3b3e16580ae7e03f45f0728ab85f390c0a0cf"
+      "fingerprint": "d44aac0bb8150001a7b80ff351a6178b7147884fe29b73d972b81daec0c5c75a"
     },
     "skill-governance-migration": {
       "version": "0.1.31",
@@ -72,7 +72,7 @@
     },
     "spec-drift-guardian": {
       "version": "0.1.31",
-      "fingerprint": "9d0751ef727621f3cd88c57b553a789e625bf2e061877ebd76838de6730be1fb"
+      "fingerprint": "adc6cc474cf231c583a25cc2ee19ad8828dc922ef436b7036900d239049a8822"
     },
     "system-briefing-book": {
       "version": "0.2.26",

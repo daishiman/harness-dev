@@ -34,7 +34,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
   criteria:
     - id: IN1
       loop_scope: inner
-      text: rubric.json 改正後に compute-rubric-hash.py で rubric_hash を再計算し check-rubric-sync.py が exit 0(RUBRIC_DRIFT なし)で assign 側派生と版ずれゼロを確認している
+      text: rubric.json 改正後に compute-rubric-hash.py で rubric_hash を再計算し check-rubric-sync.py が exit 0(RUBRIC_DRIFT なし)で 派生の rubric_version・upstream_version_pin・正本ファイルの SHA-256 の一致を確認している
       verify_by: script
     - id: IN2
       loop_scope: inner
@@ -42,7 +42,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       verify_by: lint
     - id: OUT1
       loop_scope: outer
-      text: 提案者と承認者が同一でなく(兼任は governance-board の solo_operator_mode の3条件を満たすときだけ)第三者レビュア tooling役を含む4ロール承認ボードが独立に発効を承認し proposer 非イコール approver を満たしている
+      text: 承認ボードが第三者レビュアの所見と必要な議決数に基づいて発効を承認する。提案者と承認者の兼任は governance-board の solo_operator_mode.enabled と3条件を満たす場合に限る。Tooling は board の規定で兼任できる
       verify_by: evaluator
     - id: OUT2
       loop_scope: outer
@@ -53,11 +53,11 @@ artifact_delivery: artifact-delivery-v1
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
+正式な workflow の起動に先立ち、表示用の改正提案と決定論の影響評価を main context で用意し、既存の議決があればその状態を記す。現物 path・digest・開き方を提示してから accept-as-is/diagnose を記録する。accept-as-is はレビュー用提案の引き渡しで終了する。rubric の発効はボード承認を経た別の操作である。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+提出した提案の診断は diagnose が記録されて `semantic_evaluator_started` へ遷移した後に行う。発効は診断後もボード承認と CI の承認・cooldown 条件を満たしてから実行する。release/exhaustive には別の明示 event が必要。
 
 
 # run-skill-rubric-governance
@@ -68,7 +68,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 提案、影響評価、ボード承認を経て発効する。猶予を置く場合は、実際の発効から所定の日数が経過した後に同じ提案で最終状態を適用する。
 
 **入力**: `templates/proposal.json` を埋めた改正提案ファイル
-**出力**は rubric.json の発効の commit、猶予を置いた場合は終了時の commit、および発効の台帳（`log/governance-log.jsonl`）の追記。CI に governance gate がある repository では、各 commit の現物に対応する承認を `.claude/changelog/governance-log.jsonl` に追記する。形式は `references/governance-board.md` の「ログ形式」と「CI の governance gate の行」を参照する。
+**初回出力**は改正提案、影響評価、承認状況。**発効時の出力**は rubric.json の発効の commit、猶予を置いた場合は終了時の commit、および発効の台帳（`log/governance-log.jsonl`）の追記。CI に governance gate がある repository では、各 commit の現物に対応する承認を `.claude/changelog/governance-log.jsonl` に追記する。形式は `references/governance-board.md` の「ログ形式」と「CI の governance gate の行」を参照する。
 
 ## Key Rules
 
@@ -101,10 +101,10 @@ rubric は全 Skill 採点の SSOT であり、直接編集や手順抜けは採
 - [ ] 承認時の `approved` 行の `grace_period` に日数だけを記録した。猶予を置く場合は、発効の commit に入れる `grace` 行の `grace_period` に、実際の発効から数えた終了日を記録した。判定を変える modify は `grace_check_profile` で改正後の違反を low の `grace_warnings` に出し、旧判定と severity を保った。severity だけの変更と `threshold` の変更は旧い値で採点し、作者に影響見積もりと終了日を知らせた。add は `grace_warning_only: true` で同じ警告欄に出し、採点対象と未採点の件数を保った。
 - [ ] 発効前に台帳で同じ `rubric_id` の `grace` に対応する `closed` を確かめた。未終了なら猶予 0 日の patch も発効を待つ。ただし緊急パッチは猶予中でも即時に発効できる。発効の commit で `rubric_version` を semver で bump し、猶予終了の commit では `rubric_version` を書き換えず、その時点の版を保った。
 - [ ] `compute-rubric-hash.py --rubric plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json` で `rubric.normalized.json` と `rubric_hash` を再計算済み（27章§8.2。L0 の rubric.json に rubric_hash を書き込むので、ファイルの sha256 が変わる）
-- [ ] その後で `run-build-skill/references/rubric.json` を deep-merge 同期し、`rubric_version` と `upstream_version_pin` を L0 の `rubric_version` に、`rubric_hash` を L0 のファイルの sha256 にそろえ済み（先に同期すると、上の書き込みで RUBRIC_DRIFT になる。`check-rubric-sync.py` は pin を見ないので手で確かめる。手順の正本は `references/version-rules.md`「同期義務」）
+- [ ] その後で `run-build-skill/references/rubric.json` を deep-merge 同期し、`rubric_version` と `upstream_version_pin` を L0 の `rubric_version` に、`rubric_hash` を L0 のファイルの sha256 にそろえ済み（先に同期すると、上の書き込みで RUBRIC_DRIFT になる。`check-rubric-sync.py` で版・pin・SHA-256 を確かめる。手順の正本は `references/version-rules.md`「同期義務」）
 - [ ] `python3 plugins/skill-governance-lint/scripts/check-rubric-sync.py`（引数なし）が exit 0（`RUBRIC_DRIFT:` でない）であることを確認済み
 - [ ] 改正対象の採点コードを `git grep -n '"<rule_id>"' -- 'plugins/*.py'` で確かめる。modify で判定を変える場合と add で機械判定する場合は、発効の commit で改正後の判定と文言を実装する。猶予中は rule の `grace_check_profile` または `grace_warning_only: true` で警告に使い、設定を外す終了の commit から通常の採点に使う。判定を人に委ねる add は、終了の commit で rule の `check` に判定の条件と `TODO(human)` を入れ、`pending_human` に出ることをテストで確かめる。猶予が 0 日なら発効の commit で最終状態にそろえる。script の test（`tests/scripts-plugins/` の下）で、猶予中の点数・合否・採点対象数の維持、警告、終了後の採点を確かめた。`check-rubric-sync.py` は L0 と assign 側の rubric.json の同期を検査する。
-- [ ] 台帳（`log/governance-log.jsonl`）に承認の行を `status: "approved"` で追記済み。その行の `approvers`・`reviewers` の人数が bump に応じた `references/governance-board.md`「議決ルール」を満たす（major は Approver 2 名以上なので、1 名のまま major を承認しない）。`solo_operator_mode` が有効なあいだは major を承認しない（下書きは置いてよい。同じ文書の「solo_operator_mode 有効中の制約」）。提案者と承認者を兼任したときだけ、`governance-params.json` の `solo_operator_mode` が true で 3 条件をすべて満たすことを確かめ、その行に `solo_operator: true` と 3 条件の evidence を書いた（`references/governance-board.md`「solo_operator_mode」）
+- [ ] 台帳（`log/governance-log.jsonl`）に承認の行を `status: "approved"` で追記済み。その行の `approvers`・`reviewers` の人数が bump に応じた `references/governance-board.md`「議決ルール」を満たす（major は Approver 2 名以上なので、1 名のまま major を承認しない）。`solo_operator_mode.enabled` が trueなあいだは major を承認しない（下書きは置いてよい。同じ文書の「solo_operator_mode 有効中の制約」）。提案者と承認者を兼任したときだけ、`governance-params.json` の `solo_operator_mode` が true で 3 条件をすべて満たすことを確かめ、その行に `solo_operator: true` と 3 条件の evidence を書いた（`references/governance-board.md`「solo_operator_mode」）
 - [ ] 出力契約に従って各 commit の rubric.json と派生 rubric.json、追従させた採点コードと test、対応する台帳の追記を同じ commit に入れた。CI の gate がある場合、commit ごとに `governance-board.md`「CI の governance gate の行」の承認と cooldown を確かめ、現物の `target_sha256` を持つ行を追記した。
 - [ ] 猶予が 0 日なら発効の commit に `closed` の行がある。猶予を置いた場合は `grace` 行の終了日を迎え、実際の発効から所定の日数が経過したら、現時点の rubric と採点コードに承認済みの最終差分を適用し、緊急パッチの修正を保った。同じ `rubric_id` と `proposal_id` の `closed` を追記した。同じ rule に緊急パッチが入った場合は `references/version-rules.md` の「例外: 緊急パッチ」に従い、事後レビューの結果をこの行の `rationale` に記録した。終了の commit についても「同期義務」と上の gate 項目を満たした。終了後に対象 Skill を再採点し、score ログに残した（版が変わらないので `re-evaluate-on-rubric-bump.py` は対象を出さない）。
 
@@ -172,7 +172,7 @@ python3 plugins/skill-governance-automation/scripts/rollback-to-stable.py \
 - `$SKILL_DIR/scripts/lint-rubric-violation.py` — ルール別違反集計（`--logs` 配下の score ログの findings を rule ごとに数える。release は区別しない）
 - `$SKILL_DIR/scripts/diff-rubric-impact.py` — 差分影響評価
 - `plugins/skill-governance-automation/scripts/compute-rubric-hash.py` — rubric_hash 再計算（27章§8.2）
-- `plugins/skill-governance-lint/scripts/check-rubric-sync.py` — L0 と assign 側の派生 rubric.json の版ずれ検出（引数なし。派生に `rubric_hash` があれば L0 のファイルの sha256 と、無ければ `rubric_version` と照合し、ずれは exit 1 と `RUBRIC_DRIFT:`）
+- `plugins/skill-governance-lint/scripts/check-rubric-sync.py` — L0 と assign 側の派生 rubric.json の版ずれ検出（引数なし。常に `rubric_version` を照合し、派生が厳密モードなら `upstream_version_pin` と L0 ファイルの SHA-256 も照合する。旧派生に pin があれば版との一致を確認し、ずれは exit 1 と `RUBRIC_DRIFT:`）
 - `plugins/skill-governance-automation/scripts/notify-if-governance-trigger.py` — 招集通知（27章§3.4）。どの hooks.json にも登録しておらず、手で呼ぶ。exit は 0（未知の引数だけ 2）
 - `plugins/skill-governance-automation/scripts/rollback-to-stable.py` — 現行版より古く violation_rate_avg が ceiling 以下の最新の版への巻き戻し計画（書き込みはしない。27章§9）
 - `plugins/skill-governance-automation/scripts/doc-to-skill-adapter.py` — 設計書を Skill artifact 化して自己採点する起動装置（26章）

@@ -36,7 +36,6 @@ _SPEC.loader.exec_module(C10)
 
 ISSUE = 17
 DIFF_SHA = "a" * 64
-VERDICT_SHA = "c" * 64
 PRE_IMAGE_SHA = "d" * 64
 # allowlist (apply-gate-policy §1) に一致するパス。
 TARGET_REL = "plugins/harness-creator/skills/run-build-skill/references/rubric.json"
@@ -72,7 +71,7 @@ def base_report(impacted: bool = True) -> dict:
 
 
 def base_verdict(agree: bool = True, impacted: bool = True) -> dict:
-    return {
+    verdict = {
         "issue": ISSUE,
         "diff_sha256": DIFF_SHA,
         "rederived_impacts": [
@@ -88,8 +87,9 @@ def base_verdict(agree: bool = True, impacted: bool = True) -> dict:
         ],
         "agree": agree,
         "findings": [],
-        "verdict_sha256": VERDICT_SHA,
     }
+    verdict["verdict_sha256"] = C10.triage_verdict_digest(verdict)
+    return verdict
 
 
 def proposal_item(
@@ -134,6 +134,8 @@ def base_proposal(
         "proposals": proposals,
     }
     proposal["proposal_sha256"] = C10.proposal_digest(proposal)
+    if granted:
+        proposal["approval"]["proposal_sha256"] = proposal["proposal_sha256"]
     return proposal
 
 
@@ -215,6 +217,7 @@ def test_applied_verified_ok(tmp_path):
     verdict["rederived_impacts"].append({
         **verdict["rederived_impacts"][0], "artifact_path": TARGET_REL2, "axis": "type",
     })
+    verdict["verdict_sha256"] = C10.triage_verdict_digest(verdict)
     proc, payload = run(
         tmp_path,
         report,
@@ -317,6 +320,7 @@ def test_beads_tracker_key_no_change_ok(tmp_path):
     audit = base_audit(verdict="PASS")
     for artifact in (report, verdict, proposal, audit):
         artifact["issue"] = issue
+    verdict["verdict_sha256"] = C10.triage_verdict_digest(verdict)
     proposal["proposal_sha256"] = C10.proposal_digest(proposal)
     audit["proposal_sha256"] = proposal["proposal_sha256"]
     paths = {
@@ -741,6 +745,19 @@ def test_pre_apply_recomputes_digest_after_proposal_content_changes(tmp_path):
     result = _run_pre_apply(tmp_path, proposal, audit, root)
     assert result.returncode == 1
     assert "提案本文の再計算値と不一致" in result.stderr
+
+
+def test_pre_apply_blocks_old_approval_even_if_new_proposal_is_audited(tmp_path):
+    root = tmp_path / "repo"
+    proposal = _proposed(_seed_target(root))
+    proposal["proposals"][0]["proposed_diff"] = "- old\n+ revised\n"
+    proposal["proposal_sha256"] = C10.proposal_digest(proposal)
+    audit = base_audit(proposal=proposal)
+
+    result = _run_pre_apply(tmp_path, proposal, audit, root)
+
+    assert result.returncode == 1
+    assert "承認の proposal_sha256 が現行の提案と不一致" in result.stderr
 
 
 def test_pre_apply_requires_audit_of_each_target_and_axis(tmp_path):

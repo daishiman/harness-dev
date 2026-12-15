@@ -179,6 +179,10 @@ def test_two_runtimes_share_one_strict_read_only_request(mod, tmp_path: Path):
 
     assert claude["runtime_neutral_request"] == codex["runtime_neutral_request"]
     common = claude["runtime_neutral_request"]
+    assert Path(common["target_root"]) == tmp_path.resolve()
+    for item in common["target_manifest"]:
+        artifact = Path(common["target_root"]) / item["path"]
+        assert hashlib.sha256(artifact.read_bytes()).hexdigest() == item["sha256"]
     assert common["context_policy"] == {
         "context_count": 1,
         "fresh_context": True,
@@ -516,6 +520,10 @@ def test_cli_multiprocess_stale_lease_allows_one_same_identity_redelivery(mod, t
         (
             lambda value: value.update(auto_promote_release=True),
             "auto promotion",
+        ),
+        (
+            lambda value: value.update(target_root="relative-workspace"),
+            "target_root must be absolute",
         ),
         (
             lambda value: value["initial_review"].update(

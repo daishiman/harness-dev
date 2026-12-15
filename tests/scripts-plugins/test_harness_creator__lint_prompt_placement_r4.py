@@ -128,6 +128,8 @@ def test_completion_contract_requires_both_substantive_sections():
     assert "ゴール" in LPP._shell_reason(marker + title + "## ゴール\n" + done)
     assert "ゴール" in LPP._shell_reason(marker + title + "## ゴール\n本文は agents/x.md を参照。\n" + done)
     assert "moved_to:" in LPP._shell_reason(marker + _frontmatter(moved_to="agents/x.md") + goal + done)
+    for placeholder in ("---", "- `TBD`", "**TBD**", "1. TBD", "- [ ] 未記入"):
+        assert "完了条件" in LPP._shell_reason(marker + title + goal + f"## 完了条件\n{placeholder}\n")
 
 
 def test_is_redirect_shell_full_body_is_ok():

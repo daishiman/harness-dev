@@ -81,4 +81,4 @@ rubric を変更する各 commit で「同期義務」を実施する。CI に g
 `ref-skill-design-rubric/references/rubric.json` 更新時:
 1. `compute-rubric-hash.py` で L0 の `rubric_hash` を再計算する（L0 に書き込むので、ファイルの sha256 が変わる）
 2. その後で `run-build-skill/references/rubric.json` を同期する。`rubric_version` と `upstream_version_pin` を L0 の `rubric_version` と一致させ（deep-merge upstream-source-of-truth）、`rubric_hash` を L0 のファイルの sha256 にそろえる（先に同期すると、1 の書き込みで RUBRIC_DRIFT になる）
-3. `plugins/skill-governance-lint/scripts/check-rubric-sync.py` が exit 0 であることを確かめる（派生に `rubric_hash` があると、L0 のファイルの sha256 と照合する）。この script は `upstream_version_pin` を見ないので、2 の pin は手で確かめる
+3. `plugins/skill-governance-lint/scripts/check-rubric-sync.py` が exit 0 であることを確かめる（`rubric_version` と、厳密モードで `upstream_version_pin` および L0 ファイルの SHA-256 が一致することを機械検証する）

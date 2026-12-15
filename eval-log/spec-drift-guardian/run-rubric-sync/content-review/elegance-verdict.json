@@ -1,72 +1,42 @@
 {
- "target": {
-  "plugin": "spec-drift-guardian",
-  "skill": "run-rubric-sync",
-  "skill_md_sha256": "59fccfc8048e9300e79b53379d70daeb7478033ea76a1c952f557e9a4edacda5",
-  "reviewed_skill_md_sha256": "59fccfc8048e9300e79b53379d70daeb7478033ea76a1c952f557e9a4edacda5",
-  "skill_dir_digest": "27a2940eb64a8268edcf93301bb9e0d30d1706f6b2b4f801bfeb6583d4a640a6"
- },
- "review_kind": "elegance",
- "verdict": "FAIL",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 2,
-  "dependency_break": 1,
-  "smell": 0
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T02:05:00Z",
- "iterations": 2,
- "human_review_required": true,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "OUT1",
-   "OUT2"
-  ],
-  "positive_feedback": [
-   "C03・C04 の起動順の正本を commands/rubric-sync.md の Step2・Step4 と名指した。そのうえで「verdict は worker が書き、本 skill は書かない」と書き、proposer≠approver と評価の独立を保ったまま、command を写さない製品で G5・G1 の入力が揃う経路を足している。1 回目の omission に正面から答えている。",
-   "裸の `$CLAUDE_PLUGIN_ROOT` を、SKILL.md の役割の文、R1-elicit.md、apply-gate-policy.md の pre-apply コマンド、commands/rubric-sync.md の 2 か所で直した。どれも `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` か「Runtime root contract を指す」形にそろえた。正本の apply-gate-policy.md と R3-apply.md の pre-apply コマンドは、root の書き方で一致する。",
-   "R2-plan.md と apply-gate-policy.md から強調の「必ず」を外しても、「exit 0 を得てから Edit」「pre-image drift をここで止めないと検出機会が失われる」という理由で gate を保った。較正 lint の HC-09 は warn 0 になり、fail-closed の意味は弱まっていない。"
-  ],
-  "negative_feedback": [
-   "[medium / dependency_break] 境界 (boundary) に足した「command を持たない製品では main context が spec-impact-verifier と rubric-sync-auditor を worker として起動する」経路は、Codex に plugin だけを入れた環境で依存が切れる。その環境では project に `.codex/agents/<name>.toml` が無いので、Runtime root contract のとおり `spawn_agent` に `agents/<name>.md` の本文を渡す。ところが agents/spec-impact-verifier.md 86〜91 行と references/agent-prompts/R-verify-impact.md 39〜44 行は、C11・C08・C09 の script と schema を裸の `$CLAUDE_PLUGIN_ROOT/…` で指している。Codex は hook 以外の shell に CLAUDE_PLUGIN_ROOT を入れないので、子は diff_sha256 を独立に作り直せず、triage-verdict を書けない。その結果 G5 で止まる。rubric-sync-auditor も schema を `../schemas/…` (agent ファイルからの相対) で指すため、本文だけを渡された子は schema の置き場を解けない。toml の前文と Antigravity 配布の前文は root を読み替えるので、そちらでは起きない。Grok で CLAUDE_PLUGIN_ROOT が入るかは正本に書かれておらず、同じことが起きうる。直し方の案: (1) spec-impact-verifier.md と R-verify-impact.md の root を `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/` にそろえ、auditor の schema 参照も plugin root を起点にする。(2) 境界の文に「worker への指示には、解いた PLUGIN_ROOT の absolute path、issue 番号、`${CLAUDE_PROJECT_DIR:-$PWD}` の値を添える」と足す。",
-   "[low / omission] AskUserQuestion で得た承認を sync-proposal の approval (granted・by・evidence) に誰がどう書き込むかが、skill に書かれていない。Apply-gate の節 G2 は「承認は AskUserQuestion で取得し、proposer≠approver を保つ」とだけ書く。R3-apply.md 27 行は「承認 (approval) と監査 (C04) を自作せず」と書く。pre-apply はファイルの approval を見るので、利用者の回答を main が記録してよいのか、記録しなければ G2 で止まるのかが読み取りにくい。commands/rubric-sync.md Step5 も「記録される前提」と書くだけである。直し方の案: R3 の G2 (38 行) に次の 1 文を足す。「利用者の回答を by=利用者、evidence=回答の引用として sync-proposal.approval に記録してから pre-apply を実行する。これは回答の転記であり、承認の自作ではない」。",
-   "[low / inconsistency] 境界 (boundary) で worker を起動する条件が、製品名 (「command を持たない製品 (Codex など…)」) で書かれている。Grok は `.claude-plugin` をそのまま読み、Antigravity は commands から入口 skill を生成する。そのため Grok と Antigravity が「command を持つ製品」に入るのかが読めない。Claude Code でこの skill を /rubric-sync を経ずに直接起動したとき、main が worker を起こすのかも読めない。直し方の案: 条件を経路で書く。例「/rubric-sync (Antigravity では生成された入口 skill) を経ずにこの skill が起動され、対象 issue の triage-verdict.json か sync-audit-verdict.json が無い、または今の proposal に束縛されていないときは、main context が … を起動する」。",
-   "[low / inconsistency] pre-apply のコマンドは、R3-apply.md 41 行と references/apply-gate-policy.md 71 行では `--target-root .` になっている。一方、commands/rubric-sync.md Step7 の close は `--target-root ${CLAUDE_PROJECT_DIR:-$PWD}` で、artifact の起点も `${CLAUDE_PROJECT_DIR:-$PWD}` である。CLAUDE_PROJECT_DIR が入っていて cwd が project root と違う shell で実行すると、G3 の allowlist 照合と G4 の pre-image hash を、close とは別の root で行うことになる。直し方の案: pre-apply の側も `--target-root \"${CLAUDE_PROJECT_DIR:-$PWD}\"` にそろえる。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "human_review"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "境界 (boundary)",
-    "Runtime root contract",
-    "追加リソース"
-   ]
+  "target": {
+    "plugin": "spec-drift-guardian",
+    "skill": "run-rubric-sync",
+    "skill_md_sha256": "780b2c285e53309f2e53e3154fbbf1a67d6c015f5a0f518577efdc2ba740e1e8",
+    "reviewed_skill_md_sha256": "780b2c285e53309f2e53e3154fbbf1a67d6c015f5a0f518577efdc2ba740e1e8",
+    "skill_dir_digest": "48ddea6a0f46434c6b8c78c479f83d9454d4fdbdd557bb2109642beecee7008f"
   },
-  "elegance:2": {
-   "sections": [
-    "Apply-gate: 適用は G1-G5 を全充足したときだけ (SSOT=references/apply-gate-policy.md)",
-    "境界 (boundary)"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "境界 (boundary)"
-   ]
+  "reviewer": "codex-subagent:elicit_review",
+  "reviewed_at": "2026-12-15T11:11:31+00:00",
+  "iterations": 2,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1",
+      "OUT2"
+    ],
+    "positive_feedback": [
+      "C1 PASS。提案の提示、同じ提案への明示承認、隔離候補の検証、実適用の順序が本文と R3 で一致する。",
+      "C2 PASS。C01 と C03 の影響判定を独立に照合し、影響なしは2証跡、影響ありは監査・承認・実ファイルの証跡を確認する。",
+      "C3 PASS。同一ファイルの複数軸、適用直前の証跡再確認、候補と適用結果の一致、および通常の I/O エラーでの復元が契約と実装で一致する。",
+      "C4 PASS。プラグインルート、独立監査、適用スクリプト、終了前検証の接続を確認した。"
+    ],
+    "negative_feedback": [],
+    "iteration": 2,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
   },
-  "elegance:4": {
-   "sections": [
-    "Apply-gate: 適用は G1-G5 を全充足したときだけ (SSOT=references/apply-gate-policy.md)",
-    "決定論チェック (deterministic_checks)"
-   ]
-  }
- },
- "notes": "読んだもの: SKILL.md 全文 (190 行。sha256 59fccfc8… が target.json と一致)、prompts/R1-elicit.md・R2-plan.md・R3-apply.md、references/apply-gate-policy.md、commands/rubric-sync.md・spec-drift-triage.md、agents/spec-impact-verifier.md・rubric-sync-auditor.md、references/agent-prompts/R-verify-impact.md・R-audit-sync.md、.codex-plugin/plugin.json・.claude-plugin/plugin.json・.antigravity-plugin/、.build/antigravity の agents 前文、.codex/agents の toml 2 本 (untracked で実在)、正本 runtime-portability.md・native-surface-operations.md・antigravity-packaging.md・antigravity-runtime.md、pack の skill.diff・refs.diff・plugin.diff、1 回目の verdict。 実在を確かめたもの: SKILL.md と prompts が参照する prompts 3 本、apply-gate-policy.md、schemas 4 本、field-impact-map.json、map-field-impact.py、check-triage-complete.py、agents 2 本、commands/rubric-sync.md、../run-spec-drift-triage/SKILL.md、hooks。check-triage-complete.py (--issue・--mode {close,pre-apply}・--triage-report・--triage-verdict・--sync-proposal・--sync-audit-verdict・--target-root) と map-field-impact.py (--hunks・--stdin・--map) の引数は --help で本文と一致。較正 lint (lint-harness-calibration.py) を skill の dir と commands/rubric-sync.md に当てて error 0・warn 0・keep 1 (R1-elicit.md 81 行)。plugin の tests は 114 件 passed。fix-before の写しと比べ、直し役が変えたのは SKILL.md・R1・R2・apply-gate-policy.md・commands/rubric-sync.md だけで、scripts・tests・agents は変わっていない。 1 回目の指摘の判定: elegance:1 (裸の CLAUDE_PLUGIN_ROOT 3 か所) は直った。(a) SKILL.md の役割の文、(b) R1-elicit.md 22 行、(c) apply-gate-policy.md 67 行のすべてと、commands/rubric-sync.md の 2 か所が契約の形になった。elegance:2 (C03・C04 の起動主体) は直った。境界に起動順の正本の名指しと、command を持たない製品で main context が起動して完了を待つことが書かれ、worker の行も 4 製品と完了待ちになった。worker の行が正本の読み替えを 1 行で指さず写している点は、全 skill 共通の管理側の変更なので指摘にしていない。ただし直しで足した経路は agents 側の裸の root に依存しており、これを今回の elegance:1 (dependency_break) として新たに出した。elegance:3 (HC-09「必ず」2 か所) は直った (lint の warn は 0)。 4 条件の結論: C1 矛盾なし は満たす。C2 漏れなし は承認の記録主体が抜けている (low)。C3 整合性 は起動条件の書き方と target-root の不一致が残る (low 2 件)。C4 依存関係整合 は、Codex に plugin だけを入れた環境で、足した経路が agents の裸の root に依存して切れる (medium)。medium が 1 件あるので FAIL とし、人のレビューに回す。 安全の境界: 直し役は弱めていない。fork による独立評価、AskUserQuestion による明示承認、pre-apply の exit 0 を得てから Edit、allowlist、commit・PR・close をしないことは保たれている。 feedback_contract: IN1 (script) は check-triage-complete.py --mode pre-apply が担い、満たす。OUT1 (test) は tests の pre_apply の各 case で満たす。OUT2 (live-trial) は Claude Code の /rubric-sync で確かめられるが、Codex に plugin だけを入れた環境では elegance:1 が効く。 評価の対象外: Pre-choice/Post-choice の共通 artifact-delivery テンプレートと、Codex での AskUserQuestion の代わりは repo 全体の事柄なので評価していない。.codex/agents/*.toml の新旧は管理側が作り直すので指摘にしていない。30 思考法は実施していない。"
+  "notes": "独立評価で対象を固定した。IN1・OUT1 は隔離環境のテスト72件で確認した。OUT2 は独立監査を起動し明示承認を待つ設計を評価した。Claude Code の実セッションによる OUT2 の実走は未実施。"
 }

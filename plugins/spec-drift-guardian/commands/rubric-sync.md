@@ -36,7 +36,7 @@ Marketplace から install した場合の呼び出し名は通常 `/spec-drift-
    - `triage-verdict.diff_sha256` が `triage-report.diff_sha256` と一致し、かつ **`agree=true`** であることを確認する。
    - **`agree=false` / verdict 不在 / `diff_sha256` 不一致**なら、C01/C03 の一致が取れていないため **propose へ進まず停止**する。C03 の `findings[]` (見逃し/誤検出/値不一致) を差し戻し理由として提示する。
    - **no-change (影響なし) でも本 Step は必須**である。triage-report が「影響あり artifact/軸なし」であっても、C03 の独立 verdict が無ければ close ゲート (`independently_verified_no_change`) に到達できない。影響なしを C01 の自己申告だけで確定しない (proposer≠approver)。
-     - `agree=true` かつ再導出でも影響ありフィールドが 0 件 (no-change) の場合は、Step3〜Step5 (propose/audit/承認/apply) を **スキップ**し、Step6 の close 前検証 (C10) へ進む。close ゲートは `independently_verified_no_change` を目標とする。
+     - `agree=true` かつ再導出でも影響ありフィールドが 0 件 (no-change) の場合は、Step3〜Step6 (propose/audit/承認/apply) を **スキップ**し、Step7 の close 前検証 (C10) へ進む。close ゲートは `independently_verified_no_change` を目標とする。
 
 4. **Step3 — propose (C02 propose mode)**: 影響ありフィールドがある場合、`Skill(run-rubric-sync, args="--issue <NUMBER> --mode propose")` を起動する。
    - C02 propose は **read-only**。影響ありフィールドへの最小 Edit 差分・対象パス (allowlist `plugins/harness-creator/**/rubric.json`・templates・schema 内)・4 軸・変更前後・`pre_image_sha256` を組み立て、`sync-proposal` schema 準拠 (`status=proposed`) の提案を `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json` へ emit する。
@@ -48,16 +48,16 @@ Marketplace から install した場合の呼び出し名は通常 `/spec-drift-
    - **`verdict!=PASS` / verdict 不在 / `proposal_sha256` 不一致**なら **apply へ進まず停止**する。C04 の omissions/excesses/allowlist_violations を差し戻し理由として提示する。
 
 6. **Step5 — ユーザー明示承認 (proposer≠approver の要)**: C04 が PASS を出した後、適用対象 (target_path・4 軸・proposed_diff) を提示し、`AskUserQuestion` でユーザーの明示承認を得る。利用できる対話手段と承認の記録は `run-rubric-sync` の R3 の G2 に従う。
-   - 明示承認の回答を Step6 の R3 に渡す。承認が得られない場合や保留の場合はここで停止する (sync-proposal は `status=proposed` のまま)。
+   - 適用対象とともに提示した `proposal_sha256` と利用者の回答を Step6 の R3 に渡す。承認が得られない場合や保留の場合はここで停止する (sync-proposal は `status=proposed` のまま)。
    - C04 の audit PASS を承認の代替にしない。監査 (C04) と承認 (ユーザー) は別主体である。
 
 7. **Step6 — 限定 apply (C02 apply mode)**: 明示承認取得後、`Skill(run-rubric-sync, args="--issue <NUMBER> --mode apply")` を起動する。
-   - C02 apply は **C04 `verdict=PASS` とユーザー明示承認の両方が揃うときだけ**、sync-proposal の allowlist 対象パスへ Edit 差分を適用する。適用前に実ファイルと `pre_image_sha256` を照合し drift を fail-closed。
+   - C02 apply は、同一提案への **C04 `verdict=PASS` と利用者の明示承認**を受けて `apply-rubric-sync.py` を起動する。スクリプトが適用前に実ファイルと `pre_image_sha256` を照合し、allowlist 対象に対する全候補を検証する。
    - 適用後、`post_image_sha256` (実ファイルの実 hash) と validator 結果を記録し、sync-proposal を `status=applied_verified` へ更新する。
    - **allowlist 対象外パス・hash drift・監査/承認不備**は変更 0 件で fail-closed。
 
 8. **Step7 — close 前検証 (C10)**: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-triage-complete.py" --issue <NUMBER> --triage-report ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json --triage-verdict ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json --sync-proposal ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json --sync-audit-verdict ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-audit-verdict.json --target-root ${CLAUDE_PROJECT_DIR:-$PWD}` を実行する。
-   - C10 は 4 artifact・独立 verdict・明示承認・実ファイルの post-image を突合し、**`applied_verified`** (影響ありを承認済み限定適用+post-image 検証済み) または **`independently_verified_no_change`** (影響なしを独立 verdict で確認済み) のいずれかだけを **OK** とする。
+   - 上記は影響ありの場合の呼び出し。影響なしを C03 が確認した場合は `--sync-proposal` と `--sync-audit-verdict` を省き、C01 と C03 の証跡を渡す。影響ありの場合は提案・監査・明示承認と実ファイルの post-image も照合する。C10 は**`applied_verified`** (影響ありを承認済み限定適用+post-image 検証済み) または **`independently_verified_no_change`** (影響なしを独立 verdict で確認済み) のいずれかだけを **OK** とする。
    - **上記 2 状態以外はすべて `INCOMPLETE`** とする。proposal-only (`status=proposed` のまま)・未承認・未適用・hash/validator 不一致・独立 verdict 不在は close 不可。
    - C10 の出力 (OK|INCOMPLETE + status + 理由) をそのまま提示する。
 
@@ -68,7 +68,7 @@ Marketplace から install した場合の呼び出し名は通常 `/spec-drift-
 [Step2] C03 spec-impact-verifier (独立 context) → triage-verdict.json
           agree=true か? ── NO → 停止 (C01/C03 不一致・findings 提示)
                            └ YES ┬ 影響ありフィールドあり → Step3 へ
-                                  └ no-change (影響なし)    → Step3〜Step5 をスキップして Step7 へ
+                                  └ no-change (影響なし)    → Step3〜Step6 をスキップして Step7 へ
 [Step3] C02 run-rubric-sync --mode propose (Skill, read-only) → sync-proposal.json (status=proposed)
 [Step4] C04 rubric-sync-auditor (独立 context) → sync-audit-verdict.json
           verdict=PASS か? ── NO → 停止 (omissions/excesses/allowlist_violations 提示)

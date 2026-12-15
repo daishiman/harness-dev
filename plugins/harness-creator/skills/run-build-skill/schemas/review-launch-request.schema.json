@@ -125,6 +125,7 @@
         "prompt_ref",
         "output_schema_ref",
         "contract_binding",
+        "target_root",
         "target_manifest",
         "pre_diagnostic_authorization",
         "context_policy",
@@ -187,6 +188,11 @@
         },
         "contract_binding": {
           "$ref": "#/definitions/contract_binding"
+        },
+        "target_root": {
+          "type": "string",
+          "minLength": 1,
+          "description": "親ゲートで確定した対象ルートの絶対パス。target_manifest[].path の解決基準。"
         },
         "target_manifest": {
           "type": "array",

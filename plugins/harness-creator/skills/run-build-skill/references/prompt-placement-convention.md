@@ -90,7 +90,7 @@ plugins/example/skills/run-example/prompts/R2b-readiness.md
 - 再現性検証(同 brief → 同パス → 同 sha256、anchor coverage)の対象である prompts/ が空になり、`validate-build-trace.py` / `lint-agent-prompt-section.py --strict-coverage` が**無意味化**する。
 - DRY を理由に統合する場合でも、prompts(責務契約=WHAT/WHY)と agents(実行アダプタ=WHERE/WHO)は**別レイヤーで重複ではない**ため、統合の動機自体が誤り。dedup は同一 reuse_surface 内(prompts 同士 / agents 同士)に限る。
 
-**機械検査**: `scripts/lint-prompt-placement.py`(本 references と同一 skill 配下、canonical。ファイル名 regex は `validate_build_trace_shim` 経由で SSOT 共有)が kind ∈ {run, assign} の `prompts/<R-id>.md` について (a) リダイレクト空殻でない(7 層本文を持つ)、(b) ファイル名が responsibility ID regex に適合、を検査する。trace内のid↔stem完全一致は`validate-build-trace.py` が検査する。違反は `PROMPT-REDIRECT-INVERSION` / `PROMPT-FILENAME-FORMAT` / `filename ... != id ...` として exit 1 で弾く。`harness-creator-kit-ci.yml` が全 PR で全プラグインを走査する。
+**機械検査**: `scripts/lint-prompt-placement.py`(本 references と同一 skill 配下、canonical。ファイル名 regex は `validate_build_trace_shim` 経由で SSOT 共有) が kind ∈ {run, assign} の `prompts/<R-id>.md` について、7 層または宣言された完了契約の本文と、責務 ID に適合するファイル名を確認する。短い完了契約にもゴールと完了条件の指示を記す。見出し、区切り線、TBD などの未記入印だけでは検査を通過できない。trace 内の ID とファイル名の一致は `validate-build-trace.py` が検査する。違反は `PROMPT-REDIRECT-INVERSION` / `PROMPT-FILENAME-FORMAT` / `filename ... != id ...` として exit 1 で弾く。`harness-creator-kit-ci.yml` が全 PR で全プラグインを走査する。
 
 ## SKILL.md との関係
 
