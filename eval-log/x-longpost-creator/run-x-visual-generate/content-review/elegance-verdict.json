@@ -1,60 +1,69 @@
 {
- "target": {
-  "plugin": "x-longpost-creator",
-  "skill": "run-x-visual-generate",
-  "skill_md_sha256": "e13aa2292979001b5dbf2aad077803fdffe928d1bda97db54bf34c8cc1744119",
-  "reviewed_skill_md_sha256": "e13aa2292979001b5dbf2aad077803fdffe928d1bda97db54bf34c8cc1744119",
-  "skill_dir_digest": "306214be2ab81f21f2b1ab147444c32cb01dd7f599ac179ccb32ca799aefb00c"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 1,
-  "dependency_break": 0,
-  "smell": 0
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T02:12:58Z",
- "iterations": 2,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "IN3",
-   "OUT1",
-   "OUT2"
-  ],
-  "positive_feedback": [
-   "画像を開く道具の対応を scripts/lib/presentation-tools.js の 1 か所に寄せ、record-thumbnail-review.js と embed-visual-paths.js がどちらもそれだけを見るようにした。SKILL.md の Step 2 の表（4 製品）とこの表の一致は test_skill_host_table_matches_presentation_tools が、4 製品の receipt が embed に受け入れられることと表に無い host が exit 2 で receipt を作らないことは別のテストが止める（106 件 PASS）。",
-   "「実行環境」の先頭に codex CLI が前提であることと、Step 1 の前に走らせる generate-images-codex.js --check-codex（実在と codex login status だけを課金なしで確かめ、exit 2 で導入と XLP_CODEX_BIN を案内する）が入り、構造解析と prompt の検査を済ませた後で codex-not-found に当たる道が閉じた。",
-   "重複していたクイックスタート・絶対遵守ルール・旧 Step 4 の同じコマンド列を Step 2〜4 の 1 本にまとめ、Purpose & Output Contract・守ること・Gotchas を本文の先頭近くと末尾に置き直した。寸法は visual-spec.json を正本にし、embed のラベルも spec から組む形にしたので、本文に寸法の数値が残っていない。"
-  ],
-  "negative_feedback": [
-   "[low / inconsistency] 表に無い製品での止め方の置き場所が、止める時点と合っていない。Step 2 の表の下（222 行）は『表に無い製品では record-thumbnail-review.js が終了コード 2 で止まるので、課金の前（Step 1 の前）に止める』と書くが、この文は Step 2 の generate-images-codex.js（課金）のコマンド列の後ろにあり、Step 1 の前に走らせる「実行環境」の確かめ（127〜131 行）は codex CLI だけを見る。上から順に手順を追う読み手は、表に無い製品で 2 枚を生成して課金してから止まることになる。4 製品はすべて表にあり、対象の製品では起きないので low とする。直し方の案: 「実行環境」の --check-codex の段落に『実行している製品が Step 2 の表（scripts/lib/presentation-tools.js）に無ければ、ここで止めて使える製品と理由を伝える』を 1 文足し、222 行はその節を指す形にする。",
-   "[low / omission] 目視で 1 項目でも FAIL だったときの進み方が本文に無い。Pre-choice の 107 行は『五つの目視項目を全て PASS として review receipt に…記録し』、Step 2 の記録のコマンド（227・228 行）は 5 つの値を PASS に固定した形だけを示す。record-thumbnail-review.js は FAIL を渡すと exit 1 で receipt を作らないが、そのあと作り直すのか、作り直しの課金を利用者に確かめるのかは書かれておらず、ベストプラクティスの『退化したら作り直す』が手がかりになるだけである。PASS 固定の例は、見ないまま PASS を渡す読み方も招く。直し方の案: 例の値を `<PASS|FAIL>` にし、Step 2 に『FAIL があれば receipt は作られない。その 1 枚を --only <kind> で prompt から作り直すか、図を見せて利用者に選んでもらう（作り直しは課金が増える）』を 1 行足す。107 行は『五つの目視項目を確かめ、全て PASS のときだけ…記録する』にする。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "Step 2: pre-choice の標準サムネイル2枚（Phase 4.2〜4.4）",
-    "実行環境"
-   ]
+  "target": {
+    "plugin": "x-longpost-creator",
+    "skill": "run-x-visual-generate",
+    "skill_md_sha256": "be36542bae37f1e7bbe32d68678063aeb13e63837b605b996ebf0d13b8b9cd5f",
+    "reviewed_skill_md_sha256": "be36542bae37f1e7bbe32d68678063aeb13e63837b605b996ebf0d13b8b9cd5f",
+    "skill_dir_digest": "5579cafc64888f65d37b7cefc202d28de3e0342918d2cccbf1efdeac9469a7d9"
   },
-  "elegance:2": {
-   "sections": [
-    "Pre-choice usable artifact execution",
-    "Step 2: pre-choice の標準サムネイル2枚（Phase 4.2〜4.4）"
-   ]
-  }
- },
- "notes": "読んだもの: 現在の SKILL.md 全文（282 行）、prev-elegance.json・prev-rubric.json、skill.diff、refs.diff（thumbnail-specs.md）、x-longpost-creator.plugin.diff、`git diff -- plugins/x-longpost-creator/scripts`（embed-visual-paths.js・record-thumbnail-review.js・generate-images-codex.js・lint-thumbnail-prompt.js・extract-plugin-root.py）、新規の scripts/lib/presentation-tools.js、assets/reference-images の manifest.json と README.md の差分、prompts/x-longpost-design-thumbnail-prompt.md の差分、assets/output-template.md のラベル行、run-x-longpost-create/SKILL.md の「実行環境」、harness-creator の runtime-portability.md の plugin root 契約と worker の起動、build-artifact-delivery.py の Runtime root contract の正規形、tests/scripts-plugins/test_x_longpost_creator__visual_pipeline.py の追加テスト。実在の確認: SKILL.md・thumbnail-specs.md・thumbnail prompt のリンクは欠落 0 件。script_refs の 8 本はすべて実在。消えた節（クイックスタート・絶対遵守ルール・入力要件・ワークフロー）をこの skill の references・resource-map.yaml・prompt から指す箇所は無い。Runtime root contract は build-artifact-delivery.py の RUNTIME_ROOT_CONTRACT_SECTION と一致し、extract-plugin-root.py の MANIFESTS も 3 種類。embed のラベルを spec から組んだ結果は『Xサムネイル（5:2）』『noteサムネイル（1280×670px）』で output-template.md と一致することを node で確かめた。テスト: pytest で visual_pipeline と contract_parity の 106 件が PASS。1 回目の指摘の判定: elegance:1（high / dependency_break、画像を開く道具と receipt が 2 製品だけ）は直った。Step 2 の表・presentation-tools.js・record の exit 2・embed の受け入れがすべて 4 製品で一致し、表に無い host（gemini・constructor・__proto__ など）は record が exit 2、host と tool の組が表と違う receipt は embed が review-receipt-not-passed で拒むことをテストが止めている。Antigravity と Grok の read_file が画像を開ける根拠は presentation-tools.js のコメント（build-antigravity-plugin.py:60 の Read→read_file の写像は実在を確かめた。製品側の文書は確かめていない）。host は自己申告なので偽の --host を書けば通る点は 1 回目と変わらず、表の外の値で通る道は閉じた。elegance:2（medium / omission、codex CLI が前提であること）は直った。「実行環境」127〜131 行と generate-images-codex.js の --check-codex（requireCodexExecutable と codex login status、どちらも失敗で exit 2）が一致し、147 行の経路も 4 製品になった。elegance:3（low / inconsistency、寸法の書き場所が複数）は直った。embed のラベルは visual-spec.json から組み、thumbnail-specs.md の表は写しと明記して test_doc_table_matches_script_dimensions がずれを止め、本文・prompt から寸法の数値が消えた。elegance:4（low / smell、否定の語句表が英語だけ）は直った。語句表を足す代わりに TL-13（引用符の外に日本語があれば止める）を入れ、prompt の TP-C01 の表と SKILL の Gotchas にも同じ規則が入った。これに合わせて NEGATIVE の『僕・私を描かない』は romanize した boku, watashi の指示に変わったが、引用文は TL-10・TL-11 で別に止まるので指摘にはしない。elegance:5（low / omission、未配置の見本）は直った。manifest.json から diagram-icon-sheet.png の宣言を外し、README に置くときの手順を書いた。新しい不整合: 表に無い製品で止める文の置き場所（low）を 1 件挙げた。ほかに、目視 FAIL のときの進み方が無い点（low、1 回目からある文面）を挙げた。4 条件: C1 矛盾なし（課金前の 2 層の検査、receipt と embed の hash 照合、図解 optional の扱いが本文・script・prompt で一致）、C2 漏れなし（codex CLI と 4 製品の道具は埋まった。目視 FAIL の進み方だけ low）、C3 整合性（寸法の正本は visual-spec.json に 1 つ、道具の正本は presentation-tools.js に 1 つ）、C4 依存関係整合（参照と script はすべて実在、テスト 106 件 PASS）。4 製品の単独動作: どの製品でも画像生成は codex exec を通るので、codex CLI の無い環境では Step 1 の前の --check-codex で止まり、導入と XLP_CODEX_BIN を案内する。codex CLI があれば 4 製品のどれでも receipt を作って embed まで進める。安全の境界（課金の前に止める仕組み、receipt と画像 hash の結びつき、fail-closed の embed）は弱まっていない。30 思考法は実施していない。"
+  "review_kind": "elegance",
+  "verdict": "INCOMPLETE",
+  "reviewer": "assign-skill-design-evaluator",
+  "reviewed_at": "2026-12-16T06:30:00Z",
+  "iterations": 3,
+  "human_review_required": true,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "IN3",
+      "OUT1",
+      "OUT2"
+    ],
+    "positive_feedback": [
+      "[解消の確認] iteration 2 の negative_feedback 1〜7 は、現物を読んで直っていることを確かめた。(1) アイコンリストの色: そろえる対象は線の太さ・塗りの密度・簡略度・1つのアイコンに込める要素の数の4点に限られ、「色・グラデーション・写実の人物は写さない。出力は白黒だけ」が SKILL.md（設計原則・実行環境）・diagram-style-canon.md の VS-03 / VS-11・icon-vocabulary.md・diagram prompt の STYLE と NEGATIVE・generate-images-codex.js の起動指示文・manifest.json・assets/reference-images/README.md・CHANGELOG に同じ向きで書かれている。(2) analyze prompt の「主文を変える場合も」の行は消え、X 版と note 版の main・sub・emphasis・icons の一致を TL-14 が見る。(3) thumbnail-sample-dark.png の kinds は note-thumb だけになった。(4) diagram-sample-contrast.png は残し、「人物は黒く塗ったシルエットで、顔は描かない。見本の顔は写さない」が manifest・README・diagram prompt・VS-03・起動指示文に入った。(5) 象徴物の数え方は「主役の象徴物は1つ。添える小物は2つまで（合わせて3つまで）」に統一された（analyze prompt・thumbnail prompt・build-visual-prompts.js・thumbnail-style-canon.md・SKILL.md 288 行）。(6) 禁止語は図解もサムネイルも逐語で書かない向きにそろい、両方のプロンプトにその旨がある。(7) visual-palette.js のコメントから generate-images-codex.js についての誤りが消えた（残った言い方は negative_feedback 3）。",
+      "[整合性] 要件6の4ファイル（visual-spec.json・thumbnail-style-canon.md・lint-thumbnail-prompt.js・validate-visual-assets.js）の値は一致する。字数は主文 6〜16・補助句 14 以内・合計 24 以内（visual-spec.json 54〜57 行 = TS-06 = build の検査 = lint の TL-09）、icons は 1〜3（visual-spec.json 58〜59 行）、背景の上限 250、コントラストの下限は文字 4.5・アクセント 3.0 で、どこも同じ値である。",
+      "[依存関係整合] TL-14 は --structure だけを読むので --only の有無にかかわらず回り（lint-thumbnail-prompt.js 265〜291・335 行、SKILL.md Gotchas 5）、main・sub・emphasis・icons のどれか1つがずれたときに TL-14 だけで止まる対照テストと、片方のサイズが構造データに無いときの対照テストがある（test_x_longpost_creator__visual_pipeline.py 1834〜1883 行）。1.4.x の TL-13 に置いた例外（「」の中身が同じプロンプトの引用符の中の文字列に含まれるときだけ地の文から外す）は CHANGELOG 1.5.0 の「緩めた判定」と一致し、引用に無い「」は止まり続けることも 1767・1778 行のテストが守る。icon-list.png が図解の添付の先頭になることもテスト（2221・2245・2505・2508 行）が守る。",
+      "[依存関係整合] 1.4.0 から 1.4.9 への載せ直しで、複数 CLI 対応（presentation-tools.js の --host の表、generate-images-codex.js の --check-codex、SKILL.md の Runtime root contract 187 行）は残っており、その上に3枚標準が当たっている。範囲外の差分（run-x-longpost-create/SKILL.md の Phase 4、resource-map.md の TL-01〜TL-14 と run-visual-set.js の行、plugin-composition.yaml の 1.5.0 と calls 辺、package-contract.json、EVALS.json、README.md）も3枚標準と矛盾しない。",
+      "[漏れなし] description の2つの発動条件（標準3枚・1枚だけの作り直し）は、実行手順の Step 1〜4 と、入力表の --only（95 行）・Post-choice（113 行）・Step 4 の 266 行・Gotchas 4〜5 にそれぞれ裏付けがある。run-visual-set.js の段（build → 絵文字 → lint → generate → validate）と --only の扱いは SKILL.md 207 行の説明と一致し、Gotchas 1〜8 はどれもスクリプトの実際の振る舞いに裏付けがある。Anchors（304〜311 行）は、赤をやめた理由・アイコンリストから写す4点・配色を役割とコントラストの下限で縛る理由・TL-14 へ振り直した理由を、日付と根拠つきで1行ずつ持つ（要件5の「理由を Anchors に1行書く」を満たす）。",
+      "[実測] visual pipeline の pytest は cd W で /usr/local/bin/python3 -m pytest -q -p no:randomly -p no:cacheprovider tests/scripts-plugins/test_x_longpost_creator__visual_pipeline.py（-k などのフィルタなし。-p no:cacheprovider は .pytest_cache を書かないため）を回し、rc=0・149 passed（2026-12-16T06:20Z〜06:24Z ごろ、224.29s）。XLP_CODEX_BIN は fixture で stub に向くため課金は起きていない。"
+    ],
+    "negative_feedback": [
+      "[low / C1 矛盾] サムネイルの影の扱いが、生成器へ渡る同じ指示の中で食い違う。prompts/x-longpost-design-thumbnail-prompt.md 156 行の NEGATIVE は \"No outlined text, no gradient text, no drop shadow, no 3d text, no italic emphasis.\" と、影を限定なしで禁じる（main の 1.4.9 では \"no text shadow\" と文字に限っていた）。一方 scripts/generate-images-codex.js 162 行の thumb の finishRule は \"The one main symbolic object and its at most two small props may have material texture, depth and a soft shadow\" と象徴物に柔らかい影を許し、同じ起動指示文の 173 行は \"Honor every constraint in the NEGATIVE block of the prompt file.\" と命じる。生成器には「影を付けない」と「象徴物には柔らかい影を付けてよい」が同時に渡る。規範側（thumbnail-style-canon.md の TS-04 16 行・§3 45 行）が禁じるのは影付きの文字だけで、finishRule のほうが規範に沿う。あわせて generate-images-codex.js 154〜155 行のコメント「質感・陰影・立体は kind によらず禁じる」は main からある古い記述で、今の thumb の finishRule と逆を言っている。直し方: thumbnail prompt の NEGATIVE を \"no text shadow\"（または \"no drop shadow on lettering\"）に戻す。lint-thumbnail-prompt.js 56 行の「文字の装飾」の分類は \"outlined text\" で満たされたままになり、2本の NEGATIVE は TL-12 で一致させる。154〜155 行のコメントは「図解は質感・陰影・立体を禁じ、サムネイルは象徴物にだけ許す。文字は kind によらず平らに描く」に直す。",
+      "[low / C3 不整合] references/resource-map.yaml 15 行（今回の差分で足した行）は icon-vocabulary.md を「概念とアイコンの対応の見本。粒度と画風の正本はアイコンリスト画像」と説明する。これは、icon-vocabulary.md 5〜7 行（粒度の正本は絵で、写すのは4点だけ。色と人物の描き方は絵ではなく canon に従う）、assets/reference-images/README.md 7 行（画風の正本は文章である）、SKILL.md 177 行（アイコンの粒度の見本）、run-x-longpost-create/references/resource-map.md 154 行（アイコンの粒度の正本は icon-list.png）、そして決定1（写すのは4点に限り、色は写さない）と食い違う。「画風の正本は画像」と読むと、色つきの一覧から色を写してよいと読める入口が索引に残る。generate-images-codex.js 22 行のコメント「アイコンの粒度と画風をそろえる」も同じく広い。直し方: resource-map.yaml 15 行を「粒度（線の太さ・塗りの密度・簡略度・要素の数の4点）の正本はアイコンリスト画像。色と人物の描き方は diagram-style-canon.md」に直し、generate-images-codex.js 22 行のコメントも「粒度（4点）」に絞る。",
+      "[low / smell] scripts/lib/visual-palette.js 7〜8 行のコメントは「build-visual-prompts.js（構造データの検査 TP-C08/TP-C09）と lint-thumbnail-prompt.js（TL-02）の2か所が同じ関数を使い、判定を1か所に保つ」と書く。実際には build は validateThumbnailPalette だけを使い（build-visual-prompts.js 38・211 行）、lint は paletteEntries と structurePalette だけを使う（lint-thumbnail-prompt.js 44・156・160 行）。validateThumbnailPalette は paletteEntries を呼ばない（visual-palette.js 54〜90 行）ので、2か所は同じ部品の別の関数を使っている。コントラストの判定そのものは build 側にしか無く、lint の TL-02 は色の一覧を取り出して照らすだけである。読んだ人が「lint でも同じコントラスト判定が回る」と誤解する。直し方: 「同じ部品を使う（build は TP-C08/TP-C09 の検査、lint は TL-02 のための色の一覧の取り出し）」に直す。CHANGELOG 1.5.0 の 43 行目にあたる「この部品を使うのは build と lint の2か所」は正しいので直さなくてよい。",
+      "[medium / 未実施] OUT1（verify_by=live-trial）: 確定した長文投稿1本を与えて codex を実起動し、標準3枚の生成・strict 検証・現物表示・review receipt の記録・embed まで通す live-trial は、本レビューでは行っていない（課金を伴うため）。色つきのアイコンリストを添付しても図解が白黒に保たれるか、negative_feedback 1 の影の指示の食い違いが実際の絵にどう出るかは、この live-trial でしか確かめられない。",
+      "[medium / 未実施] OUT2（verify_by=human）: 生成された図解が本文の論理構造を表し diagram-style-canon.md §5 の退化が無いこと、サムネイル2種に thumbnail-style-canon.md §5 の退化が無いことを書き手が判断する確認は行っていない。新しい規範で作った実生成物が無いため判定できない。"
+    ],
+    "iteration": 3,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "human_review"
+  },
+  "findings_summary": {
+    "contradiction": 1,
+    "omission": 0,
+    "inconsistency": 1,
+    "dependency_break": 0,
+    "smell": 1
+  },
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Step 2: pre-choice の標準3枚（Phase 4.2〜4.4）"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "リソース一覧"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Anchors（設計の根拠）"
+      ]
+    }
+  },
+  "notes": "content-review の iteration 3（上限3。これが最後）として、対象を直した本人ではない評価役（assign-skill-design-evaluator）が全体を読み直した。iteration 2 の指摘は読んだが、直ったかは現物で確かめ、新しい問題も探した。target は cd W で python3 scripts/lint-content-review.py --print-target x-longpost-creator/run-x-visual-generate の出力をそのまま写した（2026-12-16T06:25:30Z と書く直前の 06:28:48Z に測り、2回とも rc=0 で同値。親が伝えた 06:01Z の値とも同じ）。rubric-verdict.json も同じ sha / digest で render-findings-score.py に書かせた。sha_rebinds と force_pass は書いていない。親が示した assign-skill-design-evaluator のディレクトリはこの worktree に無い（main の PR #93 で消えた）ため、評価役の契約は plugins/harness-creator/agents/elegant-initial-draft-evaluator.md、採点は plugins/harness-creator/skills/run-build-skill/scripts/render-findings-score.py と L0（ref-skill-design-rubric/references/rubric.json）・L2（run-build-skill/references/rubric.json）を使った。読んだもの: SKILL.md 全文 311 行、CHANGELOG 1.5.0 節、references（diagram-style-canon.md・icon-vocabulary.md・thumbnail-style-canon.md・thumbnail-specs.md・visual-spec.json・resource-map.yaml）、prompts 3 本（analyze-visual-structure・design-diagram-prompt・design-thumbnail-prompt）、scripts（run-visual-set.js・build-visual-prompts.js・generate-images-codex.js・lint-thumbnail-prompt.js・validate-visual-assets.js・record-thumbnail-review.js・lib/visual-palette.js・lib/presentation-tools.js）、assets/reference-images の manifest.json と README.md、main（74fcc8f65）との差分、範囲外の差分（run-x-longpost-create/SKILL.md・resource-map.md・plugin-composition.yaml・package-contract.json・EVALS.json・README.md）、visual pipeline のテスト。実行した検査: pytest（cd W、/usr/local/bin/python3 -m pytest -q -p no:randomly -p no:cacheprovider tests/scripts-plugins/test_x_longpost_creator__visual_pipeline.py、フィルタなし）rc=0・149 passed。codex の実起動はしていない。判定: C1 矛盾 1 件（影）・C3 不整合 1 件（resource-map.yaml）が残る。C2・C4 の違反は見つからなかった。smell 1 件、OUT1・OUT2 の未実施は件数の判定に含めていない。3件とも low で、どれも1〜2行の文言の修正で直る。上限 3 に達したため、content-review-protocol.md 34 行（上限到達時は INCOMPLETE + human_review_required=true で停止する）と 247 行（max_iter 到達で INCOMPLETE → human_review_required: true で停止、force_pass 禁止）に従い、verdict を FAIL ではなく INCOMPLETE、next_action を human_review にした。lint-content-review は verdict が PASS でないと rc=1 を返し、sync は FAIL / INCOMPLETE を拒否するので、PASS にするには人が直し方を決めたうえで新しい review を回す。件数に入れない観察: (a) TL-09 は CONTENT の引用だけを数え、TL-13 は全文の引用を外すので、CONTENT 以外のブロックに引用符付きの日本語を書くとどちらにも当たらない。1.4.9 からある挙動で今回の差分の外。(b) icon-list.png を先頭で添付するのは manifest.json の宣言順に依存するが、テスト（2505・2508 行）が守っている。直す順: negative_feedback 1（影。生成の結果に関わる）→ 2（索引の言い方）→ 3（コメント）。そのあと OUT1 の live-trial を1回回し、白黒と影の出方を実物で確かめる。"
 }
