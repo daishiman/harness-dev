@@ -53,6 +53,7 @@ script_refs:
   - ../../scripts/validate-visual-assets.js
   - ../../scripts/record-thumbnail-review.js
   - ../../scripts/embed-visual-paths.js
+  - ../../scripts/deliver-visual-assets.js
   - ../../scripts/check-no-emoji.js
   - ../../scripts/log_usage.js
 feedback_contract:
@@ -169,6 +170,7 @@ codex は `codex exec <指示文> -i <見本>...` の順で呼ぶ（`-i` は値�
 | 束ね役の記録 | `--out` に渡した summary.json | 各段の終了コードと、画像ごとの絶対パス・sha256・寸法・署名（`images[].raw` に raw の同じ項目） |
 | 確認 receipt | `${XLP_IMAGE_DIR}/{kind}.review.json` | 開いたホスト・ツール、kind ごとの目視項目の PASS、確認時点の画像 SHA256 |
 | 投稿添付画像 | `${XLP_ATTACHMENT_DIR}/[投稿basename]-{kind}.png` | 投稿ごとに一意な納品物。本文は実運用投稿と同じ `![[basename]]` で参照 |
+| 納品した画像 | `${XLP_OUTPUT_DIR}/_visual/[投稿basename]-<13桁>.webp`（cwebp が無ければ `.png`） | `deliver-visual-assets.js` が上書きせずに置く。差し替えた前の画像は `_visual/旧/` へ移る（消さない）。記録は `--out` の JSON |
 
 `{kind}` は `diagram` / `x-thumb` / `note-thumb` の3種である。
 
@@ -279,6 +281,27 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/embed-visual-paths.js" \
 
 `embed-visual-paths.js` は既定で3つの slot / image / strict 検証 / PASS receipt を事前検証し、receipt の SHA256 が現在の PNG と一致するときだけ差し込む。1枚だけ作り直したときは、その kind を `--only` で build / generate / validate / record し直し、最後の embed は3枚まとめて回す（既に差し込んだ欄は置き換わる）。
 
+#### 上書きせずに納品する・作り直した画像に差し替える
+
+ボルトの投稿（`${XLP_VAULT_ROOT}/05_Project/X/` の下）へ納品するときは `deliver-visual-assets.js` を使う。前検査は `embed-visual-paths.js` を投稿の写しに回して借りるので、slot・strict 検証・PASS receipt・SHA256 の条件は同じである。違うのは置き方で、画像は毎回新しい名前 `[投稿basename]-<13桁>.webp` で `_visual/` に置き、同じ名前があれば上書きせずに終了コード1で止まる。埋め込み済みの欄を替えるのは `--replace` を付けた回だけである。
+
+```bash
+# 先に --dry-run で、置く名前と前の画像の扱いを確かめる（画像も投稿も変えない）
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/deliver-visual-assets.js" \
+  --image-dir "${XLP_IMAGE_DIR}" --post "[投稿ファイルの絶対パス]" \
+  --out "${XLP_IMAGE_DIR}/deliver.json" --dry-run
+# 3枚を納品する
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/deliver-visual-assets.js" \
+  --image-dir "${XLP_IMAGE_DIR}" --post "[投稿ファイルの絶対パス]" \
+  --out "${XLP_IMAGE_DIR}/deliver.json"
+# 作り直した図解だけを差し替える（前の画像は _visual/旧/ へ移る）
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/deliver-visual-assets.js" \
+  --image-dir "${XLP_IMAGE_DIR}" --post "[投稿ファイルの絶対パス]" \
+  --only diagram --replace --out "${XLP_IMAGE_DIR}/deliver-replace.json"
+```
+
+置き場は引数か環境変数で渡す。置く先は `--visual-dir` → `${XLP_OUTPUT_DIR}/_visual` → `${XLP_VAULT_ROOT}/05_Project/X/_visual` の順に決まる。添付先は `--extra-dir` → `XLP_ATTACHMENT_DIR` → `${XLP_VAULT_ROOT}/02_Configs/Extra` の順で、読むだけである（名前の重なりと前の画像の在りかを見る。前の画像が添付先にあれば動かさない）。どちらかが決まらなければ終了コード2で止まる。終了コードは 0 = 置いて読み直しも一致、1 = 検査で止めた（何も変えていない）、2 = 引数・置き場の誤りか書き込みの失敗である。標準出力は `{"ok","rc","out"}` の1行だけなので、中身は `--out` の JSON（`.md` は不可）を Read で読む。日本語の投稿名は NFC と NFD のどちらで保存されていても見つけ、保存されている形の名前のまま書き戻す。cwebp は英字の一時パスで回し、PATH に無ければ png のまま置く（`--cwebp` で実体を渡せる）。
+
 ---
 
 ## Gotchas
@@ -297,6 +320,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/embed-visual-paths.js" \
 12. **DP-C12 は `number` と `label` を空白なしでつないだ文字列で照らす**: 手で書く回に `"① まず…"` と空白を入れたり、`label` だけを引用したりすると、その組は引用漏れとして止まる。丸数字は `chain[].number` に置き、`label` の側に書かない（`number` を付けた組の `label` に丸数字があると VA-C14）。
 13. **組の数が VA-C12 の幅の外なら、VA-C14 はその組の数を報告しない**: 同じ1点を2つの規則で数えないためである。VA-C12 を直すと、今度はその arrangement に置けない組の数として VA-C14 が出ることがある。直したら build を回し直し、出なくなるまで繰り返す。
 14. **`--keep-diagram-prompt` を付けたまま構造データを直しても、図解の指示文は変わらない**: build は既存の `diagram.prompt.txt` を照らすだけで書き直さない。直した構造データを図に反映させたいときは `--keep-diagram-prompt` を外す。その回がどちらだったかは summary.json の `keepDiagramPrompt` と build 出力の `promptChecks.diagram`（`composed` / `checked`）で確かめる。
+15. **`deliver-visual-assets.js` を同じ投稿に2回目に回すと終了コード1で止まる**: 埋め込み済みの欄は上書きしないためである（`stoppedAt` が `slot`）。作り直した画像に替えるなら `--replace` を付け、`--only` で替える kind だけに絞る。同じ投稿に後から `embed-visual-paths.js` を回すと、欄が固定名の png に置き換わるので、2つを混ぜない。
 
 ## ベストプラクティス
 

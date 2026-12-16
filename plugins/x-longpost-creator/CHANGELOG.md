@@ -32,6 +32,15 @@
 - `run-x-longpost-create` の `references/resource-map.md` の scripts の表で、build-visual-prompts.js の行に `--write-diagram-prompt` と出力の `diagram.prompt.txt` を、run-visual-set.js の行に `--keep-diagram-prompt` を、assets/reference-images の行に「`kinds` が空の量の見本は添付しない」を足した。build-visual-prompts.js の行は、検査の ID の正本を2つの設計書（構造解析と図解プロンプト）の §4、値の正本を visual-spec.json と書いた。冒頭のツリーの run-x-visual-generate の下に `examples/` を足した。assets/reference-images の行と SKILL.md の Phase 4 には、main の時点から受け手の振る舞いと寸法の書き写しが残っている（今の値は受け手と一致する。今回は消していない）
 - `assets/reference-images/README.md` の §3 の「運用が固まったらこのフラグを常用する」を「標準経路の `run-visual-set.js` はこのフラグを常に付ける」に、§5 に「WARN で進むのは `generate-images-codex.js` を単独で回したときだけで、標準経路は FAIL で止まる」を足した。`run-visual-set.js` 冒頭のコメントの「手で書く回も build が DP-C01〜DP-C12 で照らす」を、実際に機械が照らす DP-C09・DP-C10・DP-C12 に直した。`build-visual-prompts.js` 冒頭のコメントの「DP-C09〜C12」（DP-C11 を含むように読める）も同じ3つに直した。どれもコメントと文書だけで、判定は変えていない
 - 量の見本を置いたので、`assets/reference-images/README.md` §4 の「他者の著作物」の理由を「`kinds` に kind を書いた画像は生成系へ送信される」に直した
+- vault 側のスキルの `scripts/visual-set.js` が持っていた納品（deliver）を `scripts/deliver-visual-assets.js` として移した。本人は 11-29 と 12-16 に「スキルでなくプラグインの方を使う」と決めている。既存の `embed-visual-paths.js` は「冪等・固定名・上書きする」約束で試験もそれを固定しているので広げず、新しい script にした。前検査（slot・strict 検証・PASS receipt・SHA256）は `embed-visual-paths.js` を投稿の写しに回して借り、置き方だけを持つ
+  - 画像は `<出力先>/_visual/[投稿basename]-<13桁>.webp` に毎回新しい名前で置く（`COPYFILE_EXCL`）。置く先・添付先に同じ名前があれば終了コード1で止まる
+  - 埋め込み済みの欄は上書きしない。替えるのは `--replace` の回だけで、前の画像は `_visual/旧/` へ移す（link→unlink で上書きしない。旧/ に同じ名前があれば止める）。添付先にある前の画像は動かさない
+  - `--dry-run` は置く名前と前の画像の扱いを `--out` に書くだけで、画像も投稿も変えない
+  - 投稿は書く直前に SHA256 を読み直し、変わっていれば置いた画像を消して止まる。同じフォルダの一時ファイルに書いて rename する。旧/ へ移せなかったときは、移した分・投稿・置いた画像を戻す。最後に読み直して確かめる
+  - 日本語の投稿名・画像名は NFC と NFD のどちらで保存されていても見つけ、保存されている形の名前のまま書き戻す。cwebp は英字の一時パスで回し、`--cwebp` → PATH の順に探して無ければ png のまま置く
+  - 置き場は引数か環境変数で渡す。`scripts/lib/xlp-paths.js` に `visualDir`（`<出力先>/_visual`）と `tryAttachmentDir`（`--extra-dir` → `XLP_ATTACHMENT_DIR` → `XLP_VAULT_ROOT/02_Configs/Extra`、決まらなければ null）を足した
+  - `run-x-visual-generate` の SKILL.md の script_refs・出力設定の表・Step 4 の後ろ（納品と差し替えのコマンド）・Gotcha 15、`plugin-composition.yaml` の script と calls の辺、`references/package-contract.json` の notes に書いた。`run-x-longpost-create` の `references/fast-path.md` と `references/resource-map.md` は変えていない（references/ は skill の digest に入り、3/3 で通ったばかりの content-review の verdict が stale-dir-digest になって結び直せないため）
+  - 試験は `tests/scripts-plugins/test_x_longpost_creator__visual_deliver.py`（一時フォルダに日本語名の投稿と偽の cwebp を作る。cwebp があれば実物でも1本回す）
 
 ### 締めた判定
 

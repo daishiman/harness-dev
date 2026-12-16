@@ -84,6 +84,9 @@ capabilities:
   - { kind: script, ref: scripts/embed-visual-paths.js, tier: core }
   # 1.5.0 で足した標準3枚の束ね役。判定は持たず、上の build / lint / generate / validate を順に呼ぶ。
   - { kind: script, ref: scripts/run-visual-set.js, tier: core }
+  # vault 側のスキルの visual-set.js の deliver を移した納品役。前検査は embed-visual-paths.js を
+  # 投稿の写しに回して借り、置き方（上書きしない・毎回新しい名前・--replace で旧/ へ移す）だけを持つ。
+  - { kind: script, ref: scripts/deliver-visual-assets.js, tier: core }
   # 1.4.0 で vault 側のスキルから移した script。長文Bの生成 (format-blocks)・完成ファイルの
   # 最終検証 (verify-longpost / xl-check)・本人の書き方の読み取りと照合 (extract-recent-style /
   # check-recent-style / style-ledger)・届け方の学び (reach-learnings)・
@@ -177,6 +180,7 @@ dependencies:
   - { from: skills/run-x-visual-generate, to: scripts/validate-visual-assets.js, type: calls }
   - { from: skills/run-x-visual-generate, to: scripts/record-thumbnail-review.js, type: calls }
   - { from: skills/run-x-visual-generate, to: scripts/embed-visual-paths.js, type: calls }
+  - { from: skills/run-x-visual-generate, to: scripts/deliver-visual-assets.js, type: calls }
   - { from: skills/run-x-visual-generate, to: scripts/check-no-emoji.js, type: calls }
   - { from: skills/run-x-visual-generate, to: scripts/log_usage.js, type: calls }
   # 長文投稿フローの Phase 4 接続点。パターン A 確定後にだけ引き継ぐ。

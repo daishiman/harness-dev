@@ -7,7 +7,8 @@
  * skills/run-x-longpost-create/references/output-config.json。
  *
  * 出力先の順番: 引数（--output-dir など） → XLP_OUTPUT_DIR → ${XLP_VAULT_ROOT}/05_Project/X → 止める
- * 出力先の下: _style/（AIの初校と手直しの台帳）・_reach/（届け方の学び）
+ * 出力先の下: _style/（AIの初校と手直しの台帳）・_reach/（届け方の学び）・_visual/（deliver-visual-assets.js が納品した画像）
+ * 添付先: 引数（--extra-dir など） → XLP_ATTACHMENT_DIR → output-config.json の paths.obsidianAttachmentDir（XLP_VAULT_ROOT で解く） → null
  * 00ネタ: 引数（--neta-file） → XLP_NETA_FILE → output-config.json の paths.netaFile（XLP_VAULT_ROOT で解く） → 止める
  * 本人の指示: ${出力先}/_style/style-rules-confirmed.json があればそれ、無ければ同梱の assets/style-rules-confirmed.json
  * ボルトの判定: XLP_VAULT_ROOT の下、または上のどこかに .obsidian があるフォルダ
@@ -106,6 +107,18 @@ function reachDir(explicit, env = process.env) {
   return path.join(outputDir(explicit, env), '_reach');
 }
 
+function visualDir(explicit, env = process.env) {
+  return path.join(outputDir(explicit, env), '_visual');
+}
+
+/** Obsidian の添付先（読み取り専用の扱い）。決まらなければ null。止めるかどうかは呼び出し側が決める */
+function tryAttachmentDir(explicit, env = process.env) {
+  if (explicit) return path.resolve(nfc(explicit));
+  const a = envPath('XLP_ATTACHMENT_DIR', env);
+  if (a) return a;
+  return configPath('obsidianAttachmentDir', env);
+}
+
 function netaFile(explicit, env = process.env) {
   if (explicit) return path.resolve(nfc(explicit));
   const n = envPath('XLP_NETA_FILE', env);
@@ -186,6 +199,8 @@ module.exports = {
   tryOutputDir,
   styleDir,
   reachDir,
+  visualDir,
+  tryAttachmentDir,
   netaFile,
   styleRulesPath,
   findVaultRoot,
