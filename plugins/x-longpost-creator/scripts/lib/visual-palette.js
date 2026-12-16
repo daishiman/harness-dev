@@ -4,8 +4,10 @@
  * サムネイルの配色は投稿ごとに visual-structure.json の thumbnails.palette で選ぶ
  * （2026-12-16 に固定の4色から切り替えた）。どの色を選んでよいかの規則は
  * visual-spec.json の palettes.thumbnail が持ち、ここはその規則を当てる計算だけを持つ。
- * build-visual-prompts.js（構造データの検査 TP-C08/TP-C09）と lint-thumbnail-prompt.js（TL-02）の
- * 2か所が同じ関数を使い、判定を1か所に保つ。generate-images-codex.js はこの部品を読まず、
+ * 使うのは2か所で、使う関数は別である。build-visual-prompts.js は validateThumbnailPalette で
+ * TP-C08/TP-C09（役割・コントラスト）を検査し、lint-thumbnail-prompt.js は paletteEntries と
+ * structurePalette で TL-02 のための色の一覧を取り出すだけで、コントラストは判定しない。
+ * 色の規則の読み方をこの部品1か所に置く。generate-images-codex.js はこの部品を読まず、
  * build が検査して meta.json に書いた meta.palette を起動指示文へ写すだけである。
  */
 

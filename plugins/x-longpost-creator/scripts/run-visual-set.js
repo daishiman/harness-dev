@@ -15,7 +15,8 @@
  *   2. no-emoji  check-no-emoji.js --file <dir>/<kind>.prompt.txt（kind ごと）
  *   3. lint      lint-thumbnail-prompt.js --image-dir <dir> --structure ... --only <サムネのkind>（サムネが無ければ skipped）
  *   4. generate  generate-images-codex.js --image-dir <dir> --only <kinds> --require-reference-images [--dry-run]
- *                --parallel のときは kind ごとに別プロセスで同時に回す
+ *                --parallel のときは kind ごとに別プロセスで同時に回す。生成されたままの画像は
+ *                {kind}.raw.png に残り、規定の寸法に直したものが {kind}.png になる
  *   5. validate  validate-visual-assets.js --image-dir <dir> --only <kinds> --strict（--dry-run では skipped）
  *
  * 使用例:
@@ -108,10 +109,19 @@ function runAsync(script, argv) {
 }
 
 // 画像の事実だけを読む。署名は先頭バイト、寸法は PNG の IHDR から取る（判定はしない）。
+// raw は generate-images-codex.js が残す生成されたままの画像（{kind}.raw.png）で、
+// 寸法を直す前の実体。納品・差し込みに使うのは {kind}.png だけ。
 function imageFacts(kind, imageDir) {
-  const absolutePath = path.join(imageDir, `${kind}.png`);
+  return {
+    kind,
+    ...fileFacts(path.join(imageDir, `${kind}.png`)),
+    raw: fileFacts(path.join(imageDir, `${kind}.raw.png`)),
+  };
+}
+
+function fileFacts(absolutePath) {
   if (!fs.existsSync(absolutePath)) {
-    return { kind, absolutePath, exists: false, sha256: null, width: null, height: null, signature: null };
+    return { absolutePath, exists: false, sha256: null, width: null, height: null, signature: null };
   }
   const bytes = fs.readFileSync(absolutePath);
   const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -128,7 +138,6 @@ function imageFacts(kind, imageDir) {
     signature = "webp";
   }
   return {
-    kind,
     absolutePath,
     exists: true,
     sha256: crypto.createHash("sha256").update(bytes).digest("hex"),

@@ -153,7 +153,7 @@ NEGATIVE: no emoji, no human figures, no human silhouettes, no faces, no hands, 
 The background must be one opaque, fully painted solid color covering the entire canvas;
 do NOT output a transparent background and do NOT include an alpha channel; do NOT replace
 the background color with white and do NOT put a gradient on the background.
-No outlined text, no gradient text, no drop shadow, no 3d text, no italic emphasis.
+No outlined text, no gradient text, no text shadow, no 3d text, no italic emphasis.
 No neon, no fluorescent colors, no glowing elements, no rainbow colors, no radial gradients,
 no second accent color.
 No starburst, no explosion marks, no speed lines, no lightning bolt, no crown, no medal.

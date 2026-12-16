@@ -12,8 +12,8 @@ resources:
     topic: 図解の絶対ルール (VS-01〜VS-12)・版面 layout 4種 (三分割は既定)・構造型 T1〜T4・退化パターン
     read_when: 図解のプロンプトを設計するとき (必須)。生成物が意図と違うときの判定基準もここ
   - file: icon-vocabulary.md
-    topic: 概念とアイコンの対応の見本 (人物・道具・状態・時間・概念・矢印・ロゴ)。粒度と画風の正本はアイコンリスト画像
-    read_when: どの概念をどのアイコンで描くか決めるとき。簡略度はアイコンリスト画像 (assets/reference-images/icon-list.png) に合わせる
+    topic: 概念とアイコンの対応の見本 (人物・道具・状態・時間・概念・矢印・ロゴ)。アイコンリスト画像から合わせるのは線の太さ・塗りの密度・簡略度・要素の数の4点だけで、色と人物の描き方は diagram-style-canon.md が決める
+    read_when: どの概念をどのアイコンで描くか決めるとき。4点はアイコンリスト画像 (assets/reference-images/icon-list.png) に合わせ、色と人物は diagram-style-canon.md の VS-03・VS-11 に従う
   - file: thumbnail-style-canon.md
     topic: サムネイルの絶対ルール (TS-01〜TS-12)・配色の役割とコントラスト・インパクトの作り方・情報商材的意匠の禁止リスト・退化パターン
     read_when: サムネイル2種のプロンプトを設計するとき (必須)。図解の画風規範は継承しないので、diagram-style-canon.md の代わりにこちらを開く

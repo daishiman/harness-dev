@@ -184,7 +184,7 @@ x-longpost-creator/
 
 画像生成 (`run-x-visual-generate`) だけは外部コマンド **`codex`** を追加で必要とする。`scripts/generate-images-codex.js` は `XLP_CODEX_BIN`（既定 `codex`）を実行ファイルとして preflight し、shell を介さず `exec` と指示文を argv で渡す。実行不能なら課金 retry へ入らず終了コード2で停止する。長文投稿の生成 (Phase 0〜3.5) は `codex` 無しで完結する。**画像生成は課金される**（標準は図解1枚とサムネイル2枚の計3枚。`--only` で一部だけ作り直せる）。
 
-画像は `codex exec` の imagegen を呼び出し、session の生成物を投稿固有の `XLP_IMAGE_DIR` へ回収する。戻り値の同じ絶対パスを、使っている製品の画像を開く道具で開く（製品と道具の対応は `scripts/lib/presentation-tools.js`）。5項目の目視 PASS と画像 SHA256 を review receipt へ記録し、その hash が現物と一致するときだけ投稿に差し込む。
+画像は `codex exec` の imagegen を呼び出し、session の生成物を投稿固有の `XLP_IMAGE_DIR` へ回収する。戻り値の同じ絶対パスを、使っている製品の画像を開く道具で開く（製品と道具の対応は `scripts/lib/presentation-tools.js`）。kind ごとの目視項目（図解6・サムネイル5）の PASS と画像 SHA256 を review receipt へ記録し、その hash が現物と一致するときだけ投稿に差し込む。
 
 ### パス解決
 

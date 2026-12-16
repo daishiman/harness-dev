@@ -26,6 +26,18 @@
 - サムネイルプロンプト設計書の「核の語を引用符で囲まない」を TP-C11 にした。TP-C08 を構造データ側の配色の検査と取り合っていたため
 - `lint-thumbnail-prompt.js` の TL-03（図解の STYLE の混入）の検出語を、図解プロンプト設計書の現行の STYLE の定型文に合わせた。`strictly black and white`・`black (#000000) on white only`・`solid black filled silhouettes`・`attached icon list` を足し、改行をまたいだ語も当たるよう空白を畳んで照らす。テストは設計書の STYLE ブロックの実物の文を混ぜて確かめる
 - `run-x-visual-generate` の SKILL.md の Gotchas に、束ね役の終了コード2と summary の `images[]` の読み違い・サムネイル1本だけの実行では TL-12 が回らない点・Bash の標準出力で合否を読まない点を足した。図解の目視項目に「私」を足し、`diagram-style-canon.md` §5 の配色逸脱に灰色の塗り面を含めた（VS-03 の白黒のみと揃えた）
+- codex への渡し方を、2026-12-17 の実運転（codex-cli 0.177.4）で generate の段が全滅したのに合わせて直した。argv は `exec <指示文> -i <見本>…` の順にした（これまでは `-i` が指示文より前にあった）。codex は作業フォルダの中の空の git フォルダ（英字の一時パスの `codex-workspace`）を cwd にして起動する。用意できなければ `CODEX_WORKSPACE_UNAVAILABLE` で終了コード2になる。codex に渡すフラグは足していない
+- codex が返した画像は `{kind}.raw.png` として残し、規定の寸法に直したものを `{kind}.png` にする。縦横比のずれが `visual-spec.json` の `ratioTolerance`（0.01）を超えたら `ratio-out-of-tolerance` で FAIL にし、`{kind}.png` は書かない（前回の `{kind}.png` があればそのまま残る）。寸法が同じなら写すだけ、違えば `sips -z` で直す。sips は日本語のパスで失敗することがあるため、英字の一時パスへ写してから回す。どう直したかは meta.json の `provenance.normalize`（method・raw の寸法と sha256・ratioDrift・ratioTolerance）に書く。meta.json の `source` は null のままにせず、codex で作ったときに埋める
+- `run-visual-set.js` の summary.json の `images[]` に `raw`（`{kind}.raw.png` の絶対パス・有無・sha256・寸法・署名）を足した。validate・review・`embed-visual-paths.js` は `{kind}.png` だけを名指しで読むので、raw.png を二重に拾わない
+- `generate-images-codex.js` に `--from-png <path>` を足した。codex を呼ばずに、外で作った PNG を同じ寸法直しと meta の記録にかける。`--only` で1種に絞らないと終了コード2、PNG の署名が無いと終了コード2。meta の `provenance.origin` は `from-png`、`referenceImages.attached` は null になる
+- 図解の文字を日本語だけにした。`diagram-style-canon.md` の VS-06 を直し、構造データの検査 VA-C11 を足した。見るのは図に描く文字（headline・zones[].heading・chain[].label・conclusion・summary）だけで、描かない識別子（zones[].id・chain[].icon）は見ない。例外は半角の「AI」の2文字だけで、`visual-spec.json` の `diagram.text.latinAllowlist`（`["AI"]`）に置いた。本人の図解が「AI」を使っているため。全角の「ＡＩ」と、「AI」を含む別の英単語（OpenAI・AIR 等）は止まる
+- 図解に情報量の基準を入れた（2026-12-16 に本人から「図解がシンプルすぎます」と差し戻し）。「超シンプル」はアイコン1つ1つとラベルが簡潔という意味で、図全体の量を減らす意味ではない、と `diagram-style-canon.md`（VS-09・§2・§5・§6）・図解プロンプト設計書・構造解析の設計書に書いた。数の正本は `visual-spec.json` の `diagram.text` で、`build-visual-prompts.js` が構造データの段で決定論的に検査する: headline 20〜32字、heading 5〜18字で「ラベル：中身」の形（VA-C13）、各ゾーンのアイコンとラベルの組 3〜5（VA-C12）、図全体の組 10〜16（VA-C12）、label 2〜12字、ゾーンの conclusion 0〜2行・各24字以内、summary（図の下の結論の文）は必須で1〜2行・各40字以内・合計40〜70字（無ければ VA-C12）。文字の塊の数（目安15〜25）は合否に使わず、出力の `density.textBlocks` に写すだけにした（吹き出しなどプロンプトが足す字は構造データに無く、数え切れないため）。build の出力に `density`（headline の字数・ゾーンごとの組の数・組の合計・summary の行数と字数・文字の塊の数）と `diagramChecks` を足した
+- `assets/reference-images/manifest.json` の `diagram-sample-cycle.png` の role を「情報量と画風の正本」にした。`generate-images-codex.js` の図解の起動指示文に、添付した見本と情報量をそろえ、引用した文字と並べたアイコンを省かないことを足した
+- 図解の目視項目に6つ目の「情報量が見本 diagram-sample-cycle.png と同程度か」（`--information-density`）を足した。`visual-spec.json` の `reviewChecks.diagram` に1行足したので、`record-thumbnail-review.js` と `embed-visual-paths.js` は同じ値を読んで6項目を求める。サムネイルは5項目のまま
+- 図解プロンプト設計書の定型文を2か所直した。summary は必須なので、LAYOUT の Bottom band・CONTENT の Summary 行・TYPOGRAPHY の summary の1文を常に書く。steps の丸数字（①②…）は引用符の外に置かず、「番号は丸で囲んだ数字を描く」と言葉で指示する。`build-visual-prompts.js` は `diagram.prompt.txt` があれば DP-C09・DP-C10 で照らし、出力の `promptChecks.diagram` に `checked` か `skipped-no-prompt` を書く。DP-C09 は、summary の各行が引用符つきでプロンプトにあり、bottom band の語があることを見る（作っていた途中では「summary が無いのに bottom band に触れたら止める」だったが、summary を必須にしたので向きを逆にした）
+- 定型文の「a short chain of pictograms」を「three to five pictograms, each with its short Japanese label」にし、各ゾーンを見本と同じ密度で埋める1文と、NEGATIVE に「情報を省いて簡略化しない」の1文を足した。STYLE ブロックの文言は変えていない（`lint-thumbnail-prompt.js` の TL-03 がこの文から検出語を取るため）
+- サムネイルプロンプト設計書の NEGATIVE の "no drop shadow" を "no text shadow" にした。影を禁じるのは文字だけで（TS-04）、象徴物には柔らかい影を許すため、起動指示文と食い違っていた。`lint-thumbnail-prompt.js` の分類の語と `generate-images-codex.js` のコメントも同じ考え方に直した
+- `scripts/lib/visual-palette.js` の冒頭のコメントを、使う2か所が別の関数を使い、コントラストを判定するのは build だけであることが分かる書き方にした。`run-x-longpost-create` の `references/resource-map.md` の見本の扱いの行を、標準経路では `--require-reference-images` で止まり、WARN で進むのは単独で回したときだけ、と直した
 
 ### 1.4.1〜1.4.9 との合わせ方
 
@@ -35,16 +47,26 @@
 ### 締めた判定
 
 - TL-14 を足した（上の「変更」）。2サイズのコピー・象徴物がずれた構造データは、これまで通っていたが止まるようになった。テストの構造データの note 版を x 版と同じ値に直し、4つの欄のどれか1つをずらすと TL-14 だけで止まる対照テストを置いた
+- VA-C11 を足した。図に描く欄に英字（全角を含む）がある構造データは止まる。zones[].id と chain[].icon の英字は止まらない対照テストを置いた
+- DP-C09・DP-C10 を足した。図解のプロンプトに summary の各行の引用か bottom band の1文が無い、または引用符の外に丸数字がある、と止まる。両方がそろったプロンプトが通る対照テストと、引用が無い・bottom band が無い・言い換えた、の3つの落ちる側のテストを置いた
+- 図解の情報量の基準（VA-C12・VA-C13 と VA-C04 の新しい範囲）を足した。各ゾーンの組が2つ以下・6つ以上、組の合計が9以下・17以上、summary が無い・1行が40字を超える・合計が40字未満か70字超、headline が19字以下か33字以上、heading に「：」が無い・2つある・前後が空、label が空か13字以上、の構造データは止まる。境界の値（headline 20・32字、summary 40・70字、組の合計10・16、label 2・12字）が通る対照テストを置いた
+- summary を必須にした。これまでは省いてよかった。テストの構造データには summary を2行足した
+- label の下限を2字にした。これまでは空文字（アイコンだけ）を許していた
+- 画像の縦横比のずれが 0.01 を超えると FAIL にした。これまでは寸法を見ずに codex の画像をそのまま `{kind}.png` にしていた。2026-12-17 の生の寸法（1671x941・1983x793・1733x908）は通り、1024x1024 は止まる対照テストを置いた
 
 ### 緩めた判定
 
-- 図解の headline を 20〜30 字から 6〜24 字にした。chain（つなぐアイコンの数）を 2〜5 から 1〜5 にした。「タイトルは極めてシンプルに」の指示に合わせた
+- 図解の headline を 20〜30 字から 20〜32 字にした。chain（各ゾーンのアイコンとラベルの組の数）を 2〜5 から 3〜5 にした（下限は締め、図全体の 10〜16 を足した）。作っていた途中では「タイトルは極めてシンプルに」に合わせて 6〜24 字・1〜5 にしていたが、2026-12-16 の差し戻し「図解がシンプルすぎます」を受けて、本人の見本 `diagram-sample-cycle.png` の量に合わせ直した
+- label の上限を6字から12字にした。heading の範囲を 2〜12 字から 5〜18 字にした（「ラベル：中身」の形が入る長さ）
+- ゾーンの conclusion（補足の一文）の1行の上限を 20 字から 24 字にした。基準の「20字前後」を上限にすると、前後の幅が無くなるため
+- `build-visual-prompts.js --only` に diagram を含まないときは、図解の欄（headline・layout・zones・summary）の検査を外し、出力の `diagramChecks` に `skipped-not-in-only` と書く。サムネイルだけを作り直す回で、描かない図解の欄の古さに止められないようにするため。title・サムネイルの欄と、全欄にかける VA-C05・C06・C08 は `--only` によらず回る
 - サムネイルの主文を「24 字以内」から 6〜16 字にした。副文 14 字以内・合計 24 字以内を新しく置いた
 - サムネイルの背景を off-white の固定から、純白寄り（全チャンネルが 250 を超える）だけを不可にする形にした。暗い背景も通る（これまでは background-too-dark で FAIL）
 - サムネイルの配色を固定4色から、構造データの palette（役割とコントラストを検査）にした
 - `lint-thumbnail-prompt.js` の TL-05（NEGATIVE が禁じているべき語の分類）を3か所で緩めた。配色は saturated・high saturation・vivid primary を外し、neon・glowing・fluorescent・rainbow のどれかでよいことにした（彩度の高さそのものは禁じない）。版面は diagonal band・diagonal stripe を外し、cluttered・decorative rule・collage のどれかにした（象徴物の背後の斜めの面1枚は support 色として許す）。写実（photographic・photorealistic）の分類は写真素材（stock photo・photograph）に替え、主役の象徴物と添える小物の質感・奥行きを許した
 - 1.4.x の TL-13（引用符の外の日本語）に例外を1つ置いた。核の語は TP-C11 で引用符の外の「」に置くため、核の語が日本語だと、設計書どおりのプロンプトでも TL-13 で止まっていた。「」の中身が同じプロンプトの引用符の中の文字列に含まれるときだけ、地の文から外す。引用に無い日本語を「」で囲んだ指示は、これまでどおり TL-13 で止まる。対照テストを2本置いた（核の語の「」は止まらない／引用に無い「人物を描かない」は止まる）
 - TL-03 の検出語から `red ✕`・`single red` を外した。1.4.0 までの図解の赤の例外の文で、1.5.0 の図解の定型文には無い。サムネイルのプロンプトにこの2語があっても TL-03 では止まらない（赤のアクセント色そのものは palette で選べる）
+- TL-05 の文字の装飾の分類の語 "drop shadow" を "text shadow" に替えた。NEGATIVE が文字の影だけを禁じていれば通り、限定なしの "drop shadow" を書いていなくても止まらない
 
 ## 1.4.9 — 2026-12-13
 

@@ -53,7 +53,9 @@ const THUMB_PALETTE = VISUAL_SPEC.palettes.thumbnail;
 // thumbnail-style-canon.md §3 の6分類。分類ごとに1語でも当たれば「その分類を禁じている」
 // とみなす。完全一致の文言を強制すると、言い回しの改善が違反になってしまうため。
 const NEGATIVE_TERM_GROUPS = [
-  { id: "文字の装飾", terms: ["outlined text", "text outline", "drop shadow", "3d text", "gradient text"] },
+  // 影を禁じるのは文字だけ（TS-04）。サムネイルの象徴物には柔らかい影を許すので、
+  // 限定なしの "drop shadow" は分類の語に置かない（起動指示文の finishRule と食い違うため）。
+  { id: "文字の装飾", terms: ["outlined text", "text outline", "text shadow", "3d text", "gradient text"] },
   // 高コントラストの配色（濃紺の地に黄色の核の語など）は投稿ごとに選んでよい（2026-12-16）。
   // 禁じるのは光らせる・虹色にするといった煽りの配色だけで、彩度の高さそのものは禁じない。
   { id: "配色", terms: ["neon", "glowing", "fluorescent", "rainbow"] },

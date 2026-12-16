@@ -139,10 +139,10 @@ visual references は5本で、kind・生成/納品寸法・比率・版面 layo
 | [generate-images-codex.js](../../../scripts/generate-images-codex.js) | `XLP_CODEX_BIN` の実行可能性を事前検査し、executable + argv で行う画像生成と PNG 回収（**課金あり**。`--dry-run` は課金せず同じ preflight） | プロンプトと meta | JSON + PNG |
 | [lint-thumbnail-prompt.js](../../../scripts/lint-thumbnail-prompt.js) | サムネイル2種の `.prompt.txt` を**課金前**に検証（TL-01〜TL-14。引用符の外の地の文が英語だけかの検査、`--structure` による本文由来文言と配色 hex の一致、2種間の STYLE/TYPOGRAPHY/NEGATIVE 完全一致、構造データの x 版と note 版のコピー・象徴物の一致を含む） | 画像ディレクトリ + `visual-structure.json` | JSON |
 | [run-visual-set.js](../../../scripts/run-visual-set.js) | 標準3枚の束ね役。build → no-emoji → lint → generate → validate を順に呼び、0 以外が出た段で止めて summary.json に段ごとの rc と画像の事実を書く。判定は持たない | 画像ディレクトリ（`--only`・`--dry-run`・`--parallel`） | summary.json + PNG |
-| [assets/reference-images/](../../../assets/reference-images/README.md) | 画風の見本画像と manifest。`generate-images-codex.js` が kind ごとに `codex exec -i` で添付する。実体が無くても生成は動くが、宣言との差は毎回 WARN として記録される | 見本 PNG と manifest.json | codex への添付 |
+| [assets/reference-images/](../../../assets/reference-images/README.md) | 画風の見本画像と manifest。`generate-images-codex.js` が kind ごとに `codex exec -i` で添付する。標準経路（run-visual-set.js）は `--require-reference-images` を常に付けるので、宣言した見本の実体が無いと FAIL で止まる。WARN の記録だけで進むのは generate-images-codex.js をこのフラグなしで単独で回したときだけ（振る舞いの正本は run-x-visual-generate SKILL.md） | 見本 PNG と manifest.json | codex への添付 |
 | [validate-visual-assets.js](../../../scripts/validate-visual-assets.js) | 生成 PNG の署名・比率・寸法・背景の不透明性・種別ごとの背景色を検証。既定は標準3枚を strict 検証し、note は実 PNG 1280x670 以外を FAIL にする。図解は純白、サムネイルは純白でない不透明な背景を求める | 画像ディレクトリ | JSON |
-| [record-thumbnail-review.js](../../../scripts/record-thumbnail-review.js) | Claude Code `Read` / Codex `view_image` で開いた同じ絶対パスに対する kind ごとの5項目の PASS、ホスト、表示ツール、画像 SHA256 を review receipt へ記録 | 標準3枚の PNG、`--host` | `{kind}.review.json` |
-| [embed-visual-paths.js](../../../scripts/embed-visual-paths.js) | 検証済み画像を投稿固有名で Obsidian 添付先へ配置し、対応欄へ冪等に差し込む。3枚とも5項目 PASS receipt と現在の画像 SHA256 の一致を必須にする | 投稿ファイル、作業画像、review receipt、添付先 | JSON + PNG + md 更新 |
+| [record-thumbnail-review.js](../../../scripts/record-thumbnail-review.js) | Claude Code `Read` / Codex `view_image` で開いた同じ絶対パスに対する kind ごとの目視項目（図解6・サムネイル5）の PASS、ホスト、表示ツール、画像 SHA256 を review receipt へ記録 | 標準3枚の PNG、`--host` | `{kind}.review.json` |
+| [embed-visual-paths.js](../../../scripts/embed-visual-paths.js) | 検証済み画像を投稿固有名で Obsidian 添付先へ配置し、対応欄へ冪等に差し込む。3枚とも目視項目 PASS の receipt と現在の画像 SHA256 の一致を必須にする | 投稿ファイル、作業画像、review receipt、添付先 | JSON + PNG + md 更新 |
 
 ### 語尾と言い回しのスクリプト
 

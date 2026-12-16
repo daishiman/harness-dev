@@ -14,7 +14,7 @@
 
 ## 2. 目的
 
-構造データを、拡散モデル（gpt-image-2）が**毎回同じ画風で描ける**プロンプト文へ変換する。図解は「X投稿用の画像」で、文章の流れを構造化した、シンプルでオリジナリティのある図にする。キャッチコピーの要素を全面に出し、シンプルなアイコン同士のつながりだけで超シンプルな構成にし、文字情報を極限まで減らす。
+構造データを、拡散モデル（gpt-image-2）が**毎回同じ画風で描ける**プロンプト文へ変換する。図解は「X投稿用の画像」で、文章の流れを構造化した、シンプルでオリジナリティのある図にする。キャッチコピーの要素を全面に出し、論理をシンプルなアイコン同士のつながりで見せる。「超シンプル」は**アイコン1つ1つとラベルが簡潔**という意味で、**図全体の情報量を減らす意味ではない**。情報量は見本 `diagram-sample-cycle.png` にそろえる（1行のタイトル・「ラベル：中身」の見出し・各ゾーン3〜5組のアイコンとラベル・図の下の結論の文。VS-09）。構造データにある組・見出し・補足・結論の文は、プロンプトで1つも省かない。2026-12-16 に本人から「図解がシンプルすぎます」と差し戻しがあり、以前の「文字情報を極限まで減らす」は図全体の量を減らす方向に読まれていた。
 
 構図（版面）は本文の論理構造に合わせて投稿ごとに変わる。変えてはいけないのは画風である。画風の再現性の要は4つある。版面を構造データの `layout` から決まった文で指定すること、画像内の日本語を引用符で固定して単一の正本にすること、アイコンの粒度を同梱のアイコンリスト画像（`codex exec -i` で毎回添付される）に合わせると明記すること、退化パターンを Negative で名指しで禁じることである。文章で雰囲気を伝えると出力がばらつく。
 
@@ -34,13 +34,16 @@
 | ID | 制約 |
 |----|------|
 | DP-C01 | プロンプトの**地の文は英語**、画像に描く文字は**日本語を引用符で囲って**そのまま埋め込む。日本語ラベルを英訳しない |
-| DP-C02 | `visual-structure.json` の文字列を**一字一句そのまま**使う。プロンプト設計の段階で言い換え・要約をしない |
+| DP-C02 | `visual-structure.json` の文字列を**一字一句そのまま、1つも省かずに**使う。プロンプト設計の段階で言い換え・要約・間引きをしない（組を間引くと、構造データで守った情報量が画像の段で落ちる。VS-09） |
 | DP-C03 | 5ブロック（STYLE / LAYOUT / CONTENT / TYPOGRAPHY / NEGATIVE）をこの順で必ず全て書く |
-| DP-C04 | NEGATIVE には [`diagram-style-canon.md` §5](../skills/run-x-visual-generate/references/diagram-style-canon.md) の退化パターンのうち、コード描画への退化を除く8種をすべて書く（コード描画は `generate-images-codex.js` の起動指示文が禁じる） |
+| DP-C04 | NEGATIVE には [`diagram-style-canon.md` §5](../skills/run-x-visual-generate/references/diagram-style-canon.md) の退化パターンのうち、コード描画への退化を除く9種をすべて書く（コード描画は `generate-images-codex.js` の起動指示文が禁じる） |
 | DP-C05 | 絵文字をプロンプトに含めない |
 | DP-C06 | 出力は `.prompt.txt`（`.md` にしない）。Obsidian が vault 内の `.md` を同期取り込みして消すため |
 | DP-C07 | 色は白と黒だけを指定する。赤を含む有彩色の名前を、許可の文脈でプロンプトに書かない（VS-03 / VS-04） |
 | DP-C08 | 人物は必ず黒塗りシルエットで指定する。本人の写真・アイコン画像を使う指示を書かない（VS-03） |
+| DP-C09 | `summary`（図の下の結論の文）は**必須**である。各行を CONTENT の Summary 行に引用符つきで一字一句そのまま書き、LAYOUT の Bottom band の1文と TYPOGRAPHY の summary の1文を必ず書く。`summary` が無い構造データは `build-visual-prompts.js` の VA-C12 で止まるので、プロンプトの段で省く場面は無い。`build-visual-prompts.js` が `diagram.prompt.txt` に summary の各行（`"…"`）と `bottom band` の語があるかを照らす |
+| DP-C10 | 丸数字（①②…）を引用符の外に書かない。引用した文字列以外の字として描かれ、「引用した文字列以外を描かない」とぶつかる。`steps` の番号は LAYOUT の定型文のとおり言葉で指示する（a bold black numeral inside a thin black circle）。`build-visual-prompts.js` が照らす |
+| DP-C11 | 図に描く文字は日本語だけ（VS-06）。例外は半角の「AI」の2文字だけで、構造データの引用の中にあるときに限る。英語の地の文は描画の指示で、文字として描かせない。NEGATIVE の Latin letters の1文を必ず書く |
 
 ## 5. 参照リソース
 
@@ -48,7 +51,8 @@
 |------|----------|------|
 | 絶対ルール・版面4種・退化パターン | [diagram-style-canon.md](../skills/run-x-visual-generate/references/diagram-style-canon.md) | 必須 |
 | アイコンの粒度（画像が正本） | [icon-list.png](../assets/reference-images/icon-list.png) と [icon-vocabulary.md](../skills/run-x-visual-generate/references/icon-vocabulary.md) | 必須 |
-| layout ごとのゾーン数・字数 | [visual-spec.json](../skills/run-x-visual-generate/references/visual-spec.json) の `diagram` | 必須 |
+| 情報量と画風の正本（画像） | [diagram-sample-cycle.png](../assets/reference-images/diagram-sample-cycle.png)。生成時は `-i` で添付される | 必須 |
+| layout ごとのゾーン数・字数・組の数 | [visual-spec.json](../skills/run-x-visual-generate/references/visual-spec.json) の `diagram` | 必須 |
 
 ---
 
@@ -76,53 +80,59 @@ black ✕ mark or a strike-through.
 
 ### ブロック2: LAYOUT
 
-`layout` に応じて、次の4つから1つを選んでそのまま使う。`{N}` はゾーン数に置き換える。上の帯（タイトル）と下の帯（要約）は全 layout で共通である。`summary` が無いときは最後の1文（Bottom band ...）を書かない。
+`layout` に応じて、次の4つから1つを選んでそのまま使う。`{N}` はゾーン数に置き換える。上の帯（タイトル）と下の帯（結論の文）は全 layout で共通である。`summary` は必須なので、`Bottom band: ...` の1文は常に書く（DP-C09）。どの layout でも各ゾーンに3〜5組のアイコンとラベルを置き、図全体の量を見本 `diagram-sample-cycle.png` にそろえる（VS-09）。
 
 `three-panel`:
 
 ```
-LAYOUT: 16:9 canvas. Top band: one centered bold black Japanese headline.
+LAYOUT: 16:9 canvas. Top band: one centered bold black Japanese headline on one line.
 Middle: three rounded panels of equal width in a row, connected by thick black arrows
-pointing left to right. Each panel has a small bold heading at its top and, below it,
-a short chain of pictograms connected by medium-weight arrows.
-Bottom band: a short centered Japanese summary of at most two lines.
+pointing left to right. Each panel has a bold heading at its top and, below it,
+three to five pictograms, each with its short Japanese label, connected by medium-weight arrows.
+Fill every panel as densely as the attached diagram sample; do not leave panels sparse.
+Bottom band: one or two centered Japanese concluding sentences across the full width.
 Generous white margins on all four sides.
 ```
 
 `steps`:
 
 ```
-LAYOUT: 16:9 canvas. Top band: one centered bold black Japanese headline.
+LAYOUT: 16:9 canvas. Top band: one centered bold black Japanese headline on one line.
 Middle: {N} numbered steps placed in one row from left to right, each step a rounded
-panel with a bold circled step number, a small bold heading and a short chain of
-pictograms. One continuous line of thick black arrows runs through the steps in order.
-Bottom band: a short centered Japanese summary of at most two lines.
+panel topped by its step number drawn as a bold black numeral inside a thin black circle,
+then a bold heading and three to five pictograms, each with its short Japanese label.
+Number the steps from one in order. One continuous line of thick black arrows runs
+through the steps in order.
+Fill every step as densely as the attached diagram sample; do not leave steps sparse.
+Bottom band: one or two centered Japanese concluding sentences across the full width.
 Generous white margins on all four sides.
 ```
 
 `cycle`:
 
 ```
-LAYOUT: 16:9 canvas. Top band: one centered bold black Japanese headline.
+LAYOUT: 16:9 canvas. Top band: one centered bold black Japanese headline on one line.
 Middle: {N} stations placed evenly on a circle, connected by thick curved black arrows
 running clockwise, and the last station's arrow returns to the first station to close
-the loop. Each station has a small bold heading and a short chain of pictograms.
-The center of the circle stays empty white.
-Bottom band: a short centered Japanese summary of at most two lines.
+the loop. Each station has a bold heading and three to five pictograms, each with its
+short Japanese label. The center of the circle stays empty white.
+Fill every station as densely as the attached diagram sample; do not leave stations sparse.
+Bottom band: one or two centered Japanese concluding sentences across the full width.
 Generous white margins on all four sides.
 ```
 
 `contrast`（ゾーン2つのとき。3つのときは括弧内の1文を足す）:
 
 ```
-LAYOUT: 16:9 canvas. Top band: one centered bold black Japanese headline.
+LAYOUT: 16:9 canvas. Top band: one centered bold black Japanese headline on one line.
 Middle: two panels side by side. The left panel is the BEFORE state, the right panel is
 the AFTER state, and one thick black arrow points from left to right between them.
 (A narrow center column between them holds the turning point, with arrows from the left
 panel into it and from it into the right panel.)
-Each panel has a small bold heading and a short chain of pictograms. Mark the BEFORE
-panel's failure with a bold black ✕.
-Bottom band: a short centered Japanese summary of at most two lines.
+Each panel has a bold heading and three to five pictograms, each with its short Japanese
+label. Mark the BEFORE panel's failure with a bold black ✕.
+Fill every panel as densely as the attached diagram sample; do not leave panels sparse.
+Bottom band: one or two centered Japanese concluding sentences across the full width.
 Generous white margins on all four sides.
 ```
 
@@ -143,20 +153,20 @@ In zone {N}, place two pictogram groups side by side; mark the left group with a
 
 ### ブロック3: CONTENT
 
-`visual-structure.json` の中身を写す。**ここが画像内テキストの単一正本になる。** 欄が無い（`conclusion` を省いた・`summary` を省いた）ときは、その行を書かない。
+`visual-structure.json` の中身を写す。**ここが画像内テキストの単一正本になる。** 構造データにある組・見出し・補足・結論の文は1つも省かない（DP-C02）。ゾーンの `conclusion`（補足の一文）は任意なので、無いゾーンだけ Caption 行を書かない。`summary` は必須で、Summary 行は常に書く（DP-C09）。
 
 ```
 CONTENT:
 Headline (top band, large bold): "{headline}"
 Zone 1 heading: "{zones[0].heading}"
-Zone 1 pictograms, in order: {zones[0].chain の icon を英語の描画指示で列挙}
+Zone 1 pictograms, in order (drawing instructions only, never write these words): {zones[0].chain の icon を英語の描画指示で列挙}
 Zone 1 pictogram labels (small, under each icon): "{label}", "{label}", ...
 Zone 1 caption (small bold, under the zone): "{conclusion[0]}" / "{conclusion[1]}"
 （Zone 2 以降も同形式で続ける）
-Summary (bottom band): "{summary[0]}" / "{summary[1]}"
+Summary (bottom band, one or two concluding sentences): "{summary[0]}" / "{summary[1]}"
 ```
 
-`label` が空文字のアイコンはラベル欄に何も書かない（アイコンだけで伝える）。
+`label` は各アイコンに必ずある（2〜12字。`build-visual-prompts.js` の VA-C04 が空のラベルを止める）。Pictogram labels の数は、そのゾーンの `chain` の要素数と同じにする。
 
 `icon` は日本語の概念記述で入力されるので、ここで**英語の描画指示へ言い換える**。`label` は日本語のまま引用符で固定する（DP-C01 の適用箇所が icon と label で異なる点に注意する）。本文の「私」にあたる人物は一人称の人物シルエットとして描くが、そこに「僕」「私」の文字を添えない（VS-07 / VS-10）。
 
@@ -171,17 +181,21 @@ Summary (bottom band): "{summary[0]}" / "{summary[1]}"
 
 ### ブロック4: TYPOGRAPHY
 
+次の固定文を使う。4行目の bottom-band summary の1文は省かない（`summary` は必須。DP-C09）。`layout` が `steps` のときだけ、最後の1文を `Apart from the step numbers drawn inside circles as specified in LAYOUT, do not add any text that is not quoted above.` に置き換える。番号を丸数字の文字（①②…）で書くと、引用の外の字として VA-C11・TL-13 の規則とぶつかるので、言葉で指示する（DP-C10）。
+
 ```
-TYPOGRAPHY: All text is Japanese, rendered in a heavy sans-serif gothic typeface, pure black.
+TYPOGRAPHY: All text is Japanese, except where a quoted string itself contains the two
+letters AI. Render it in a heavy sans-serif gothic typeface, pure black.
 The headline is the largest text on the canvas. Zone headings are medium.
-Pictogram labels and captions are small. The summary is small and clearly readable.
+Pictogram labels and captions are small.
+The bottom-band summary is small and clearly readable.
 Render every quoted Japanese string exactly as written, crisp and undistorted.
 Do not add any text that is not quoted above.
 ```
 
 ### ブロック5: NEGATIVE
 
-退化パターン8種（平坦ボックス化・文字過多・文字化け・配色逸脱・画風のぶれ・構造の取り違え・人物の写実化・透過背景）を名指しで禁じる。
+退化パターン9種（平坦ボックス化・文字過多・情報量の不足・文字化け・配色逸脱・画風のぶれ・構造の取り違え・人物の写実化・透過背景）を名指しで禁じる。
 
 ```
 NEGATIVE: no emoji, no colored backgrounds, no gradients, no shadows, no 3D rendering,
@@ -195,7 +209,11 @@ Do NOT produce flat rounded rectangles filled with paragraphs of text instead of
 Do NOT mix pictogram styles: no detailed or realistic icons next to simple ones; match the
 attached icon list. Do NOT rearrange the zones into a different layout than specified.
 Do NOT render garbled, distorted, or invented Japanese characters. Do NOT write sentences
-longer than the quoted strings.
+longer than the quoted strings. Do NOT simplify the diagram by omitting information: draw
+every quoted heading, label, caption and summary sentence and every listed pictogram, so the
+canvas is as rich as the attached diagram sample. Do NOT render any Latin letters, romaji or
+English words as text, except the two letters AI where a quoted string contains them: the
+English in this prompt is drawing instructions only.
 ```
 
 NEGATIVE に禁止語（「僕」「私」「コメント」「キャッチコピー」）を書かない。語を書けば、その字を描く手がかりになるためである。禁止語が画像に出ないことは、構造データの段で VA-C05 がどのフィールドにも含めないことを止め、TYPOGRAPHY の「引用した文字列以外を描かない」で担保する。サムネイルの NEGATIVE も同じ向きで書いている。
@@ -222,10 +240,14 @@ NEGATIVE に禁止語（「僕」「私」「コメント」「キャッチコ�
 | `icon` がすべて英語の描画指示へ言い換えられ、人物が黒塗りシルエットになっているか（DP-C08） | □ |
 | `label`・`conclusion`・`summary` が日本語のまま引用符で囲われているか | □ |
 | 白と黒以外の色を許す文が無いか（DP-C07） | □ |
-| NEGATIVE に退化パターン8種がすべて含まれているか（DP-C04） | □ |
+| NEGATIVE に退化パターン9種がすべて含まれているか（情報量の不足を含む。DP-C04） | □ |
+| 構造データの見出し・組・補足・結論の文を1つも省かず引用し、各ゾーンの Pictogram labels の数が `chain` の要素数と同じか（DP-C02 / VS-09） | □ |
 | NEGATIVE が背景の不透明・アルファチャンネル禁止を明示しているか（VS-02） | □ |
 | 絵文字が含まれていないか（DP-C05） | □ |
 | 拡張子が `.prompt.txt` か（DP-C06） | □ |
+| `summary` の各行が CONTENT に引用符つきでそのまま書かれ、LAYOUT の Bottom band と TYPOGRAPHY の summary の1文があるか（DP-C09） | □ |
+| 引用符の外に丸数字が無く、`steps` の番号を言葉で指示しているか（DP-C10） | □ |
+| NEGATIVE が英字・ローマ字を文字として描かないと書き、例外を引用の中の「AI」だけにしているか（DP-C11 / VS-06） | □ |
 
 ---
 

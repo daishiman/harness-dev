@@ -11,7 +11,7 @@
  *
  * 差し込む前に、各画像（図解・サムネ2種とも）に validate-visual-assets.js --strict の合格と、
  * record-thumbnail-review.js が書いた {kind}.review.json（現在の画像 hash と一致し、
- * visual-spec.json の reviewChecks の5項目がすべて PASS）を要求する。1件でも欠ければ何も書かない。
+ * visual-spec.json の reviewChecks の kind ごとの全項目（図解6・サムネイル5）がすべて PASS）を要求する。1件でも欠ければ何も書かない。
  *
  * 記法は既定で Obsidian の埋め込み。--attachment-dir を指定すると、実運用投稿と
  * 同じく投稿 basename を含む一意名で画像を指定添付先へ公開し、その basename を
@@ -96,7 +96,7 @@ function reviewProblem(imageDir, artifact) {
     return {
       kind: artifact.slot.kind,
       reason: "review-receipt-missing",
-      detail: `${receiptPath} がありません。画像をホストの表示ツール（lib/presentation-tools.js）で開いて5項目を確認してください`,
+      detail: `${receiptPath} がありません。画像をホストの表示ツール（lib/presentation-tools.js）で開いて kind ごとの目視項目を確認してください`,
     };
   }
   let receipt;
@@ -125,7 +125,7 @@ function reviewProblem(imageDir, artifact) {
     return {
       kind: artifact.slot.kind,
       reason: "review-receipt-not-passed",
-      detail: `${receiptPath} の5項目がすべてPASSではありません`,
+      detail: `${receiptPath} の目視項目がすべてPASSではありません`,
     };
   }
   if (receipt.imagePath !== path.resolve(artifact.source) || receipt.imageSha256 !== sha256File(artifact.source)) {

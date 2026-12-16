@@ -37,17 +37,26 @@
       "contrast": {"zones": {"min": 2, "max": 3}, "fits": ["T3"], "label": "対比。左に BEFORE、右に AFTER。3つ目は中央の転換の契機"}
     },
     "text": {
-      "headlineMin": 6,
-      "headlineMax": 24,
-      "headingMin": 2,
-      "headingMax": 12,
-      "chainMin": 1,
+      "headlineMin": 20,
+      "headlineMax": 32,
+      "headingMin": 5,
+      "headingMax": 18,
+      "headingSeparator": "：",
+      "chainMin": 3,
       "chainMax": 5,
-      "labelMax": 6,
+      "labelMin": 2,
+      "labelMax": 12,
+      "totalChainMin": 10,
+      "totalChainMax": 16,
       "conclusionMaxLines": 2,
-      "conclusionLineMax": 20,
+      "conclusionLineMax": 24,
+      "summaryMinLines": 1,
       "summaryMaxLines": 2,
-      "summaryLineMax": 24
+      "summaryLineMax": 40,
+      "summaryTotalMin": 40,
+      "summaryTotalMax": 70,
+      "latinAllowlist": ["AI"],
+      "textBlocksGuide": {"min": 15, "max": 25}
     }
   },
   "thumbnailText": {
@@ -64,7 +73,8 @@
       "--monochrome": "monochrome",
       "--silhouette-people": "silhouettePeople",
       "--no-forbidden-text": "noForbiddenText",
-      "--logical-structure": "logicalStructure"
+      "--logical-structure": "logicalStructure",
+      "--information-density": "informationDensity"
     },
     "thumbnail": {
       "--no-people": "noPeople",
