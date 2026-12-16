@@ -41,6 +41,13 @@
   - 置き場は引数か環境変数で渡す。`scripts/lib/xlp-paths.js` に `visualDir`（`<出力先>/_visual`）と `tryAttachmentDir`（`--extra-dir` → `XLP_ATTACHMENT_DIR` → `XLP_VAULT_ROOT/02_Configs/Extra`、決まらなければ null）を足した
   - `run-x-visual-generate` の SKILL.md の script_refs・出力設定の表・Step 4 の後ろ（納品と差し替えのコマンド）・Gotcha 15、`plugin-composition.yaml` の script と calls の辺、`references/package-contract.json` の notes に書いた。`run-x-longpost-create` の `references/fast-path.md` と `references/resource-map.md` は変えていない（references/ は skill の digest に入り、3/3 で通ったばかりの content-review の verdict が stale-dir-digest になって結び直せないため）
   - 試験は `tests/scripts-plugins/test_x_longpost_creator__visual_deliver.py`（一時フォルダに日本語名の投稿と偽の cwebp を作る。cwebp があれば実物でも1本回す）
+- VA-C16 を新設した。図に描く文字の塊（`diagram.drawnFields` の欄のうち空でないもの。出力の `density.textBlocks` と同じ数え方）が `diagram.text.textBlocksMin`（15）を下回ると止まる。25 は目安の上限（`diagram.text.textBlocksGuideMax`）で、合否には使わない（量の多い図を止めないため）。spec の `textBlocksGuide`（`{min, max}`）をこの2つの鍵に分け、出力の `density` も同じ鍵名にした
+  - 機械で決められるのは、図に描く文字の欄がすべて構造データにあり、DP-C12・DP-C09 がそれを全部引用させ、TYPOGRAPHY の最後の文（引用した文字列以外を描かない）が引用の外の字を描かせないためである。構造データの数が、そのまま図の文字の塊の数になる
+  - VA-C04・VA-C12・VA-C13 を全部通る構造は15以上になる。VA-C16 だけが止めるのは、contrast の2ゾーンで補足が無く summary が1行の14の場合である。ほかの下限を緩めたときの守りも兼ねる
+  - 構造解析の設計書（VA-C16 と Step 3・density の説明・§8）、図解プロンプト設計書（`{textBlocks}` の行）、`diagram-style-canon.md`（VS-09・§2・§5）に書いた
+- 構造解析の設計書に VA-C17（本文の節の主張を落とさない）を足した。長文の各 `##` 節の主張を、少なくとも1つ、chain・bubble・callout・iconRow・conclusion・summary のどれかで表す。一文に並ぶ複数の対象や「いろんな〜」「複数の〜」は、iconRow か組を分けて残す。Step 3 に節を上から確かめる手順と、12-15 の作り直しで「いろんなSNS」が落ちた例を、§8 に VA-C16・VA-C17・ロゴの点検行を足した
+  - 機械では照らさない。構造データは元の節を持たず、build は本文を受け取らないので、節と図を突き合わせる材料が機械の側に無い。媒体名は VA-C11 でカタカナや言い換えになるため、本文の語と図の語の文字列の一致では「いろんなSNS」のような落ちを見つけられない。ゾーンは節の数に合わせず束ね直すので、節とゾーンも1対1にならない。文書の規則・手順・例・チェックリストにして、最後は目視の「本文の論理構造を表している」で確かめる
+- 図解のロゴの扱いをそろえた。`visual-spec.json` の NEGATIVE の「No logos, no brand marks.」を、上の icon の指示が名指ししたサービスのロゴだけを黒一色の印で描いてよい（横にサービス名の字を書かない。ほかのロゴは描かない）という文に替えた。`icon-vocabulary.md` §7 の「主題にしている場合のみ」は「本文がそのサービスの名前を挙げて扱っている場合」に直し（本人の 12-15 の図解は、スマートフォンの絵に3つの媒体のロゴを添えて「複数の媒体へ展開」を表している）、正本を `diagram-style-canon.md` §4 に置いた。英字は AI だけのまま（DP-C11・VA-C11）で、ロゴの字形は文字の欄に入れない。サムネイルの TS-11（生成系に見出しやロゴを発明させない）は変えていない
 
 ### 締めた判定
 
@@ -48,10 +55,11 @@
 - 組み立てる回は、図に描く文字に二重引用符があると VA-C15 で止める（引用の区切りが崩れるため）
 - 図に描く文字の引用漏れを DP-C12 で止める。これまで機械が見ていたのは summary（DP-C09）と丸数字の位置（DP-C10）だけで、見出しや組のラベルを引用し忘れた指示文は通っていた
 - arrangement と組の数の不一致（例: `grid-2x2-z` に3組、`cycle` に5組）を VA-C14 で止める
+- 図に描く文字の塊が15未満の構造データを VA-C16 で止める。これまで15〜25の目安（`textBlocksGuide`）は density に出るだけで、合否に使っていなかった
 
 ### 緩めた判定
 
-- 無い
+- 機械の判定で緩めたものは無い。図解の NEGATIVE の定型文は、icon の指示が名指ししたサービスのロゴを黒一色で描くことを許す文になった（描画の指示の変更で、build・lint の判定は変わらない）
 
 ## 1.5.0 — 2026-12-16
 

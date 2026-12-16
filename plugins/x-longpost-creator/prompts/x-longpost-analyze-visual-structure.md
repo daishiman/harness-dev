@@ -46,7 +46,7 @@
 
 | ID | 制約 |
 |----|------|
-| VA-C01 | **本文に無い主張を足さない。** 図解は要約であって創作ではない。数値は本文の表記をそのまま使う。固有名詞は本文と同じものを指すが、図解に描く欄では英字をカタカナか日本語に言い換える（VA-C11）。キャッチコピーの要素は必ずどこかに含める（VS-12） |
+| VA-C01 | **本文に無い主張を足さない。** 図解は要約であって創作ではない。数値は本文の表記をそのまま使う。固有名詞は本文と同じものを指すが、図解に描く欄では英字をカタカナか日本語に言い換える（VA-C11）。キャッチコピーの要素は必ずどこかに含める（VS-12）。逆向きの規則（本文の節の主張を落とさない）は VA-C17 |
 | VA-C02 | `layout` は `three-panel`（ゾーン3つ）/ `steps`（3〜4）/ `cycle`（3〜4）/ `contrast`（2〜3）のどれか（`diagram.layouts`）。省略すると `three-panel` として扱う（`diagram.defaultLayout`）。ゾーン数はその layout の範囲に収める |
 | VA-C03 | 構造型は [`diagram-style-canon.md` §3](../skills/run-x-visual-generate/references/diagram-style-canon.md) の T1〜T4 から選ぶ。主型1つ、従型は0または1つ（主型と同じ型は置かない）。3つ以上は混ぜない |
 | VA-C04 | 図解: `headline` 20〜32字（`headlineMin`・`headlineMax`）、`heading` 5〜18字（`headingMin`・`headingMax`）、`label` と `iconRow[].label` 2〜12字（`labelMin`・`labelMax`。空文字は不可）、`bubble` 2〜14字（`bubbleMin`・`bubbleMax`）、`callout` 2〜16字（`calloutMin`・`calloutMax`）、`cycleCenter` 2〜12字（`cycleCenterMin`・`cycleCenterMax`）、`conclusion` は0〜2行で1行24字以内（`conclusionMaxLines`・`conclusionLineMax`）、`summary` は1〜2行で1行40字以内・合計40〜70字（`summaryMinLines`・`summaryMaxLines`・`summaryLineMax`・`summaryTotalMin`・`summaryTotalMax`）。鍵名はいずれも `diagram.text` の下。サムネイル: `main` 6〜16字、`sub` 14字以内または null、`main` と `sub` の合計24字以内（`thumbnailText`）。範囲を外れたら言葉を足すか削る（改行位置で逃げない） |
@@ -59,6 +59,8 @@
 | VA-C13 | `heading` は「ラベル：中身」の形にする。全角の「：」を1つだけ置き、前後とも空にしない（例: `以前の課題：いきなり収束`） |
 | VA-C14 | ゾーンの並べ方と付属の欄の形（`diagram.arrangements`）。`arrangement` は `row` / `cycle` / `grid-2x2-z` / `before-after` / `hero-plus-grid` のどれかで、省略すると `row`（`diagram.defaultArrangement`）。組の数はその arrangement の `positions` にある数だけ（下の §6 Step 3 の表）。`cycleCenter` は `cycle` のゾーンだけ、`arrow` は `before-after` のゾーンだけに置け、`arrow` は `plain` / `crossed`（既定 `plain`）。`iconRow` は2〜4個（`iconRowMin`・`iconRowMax`）。`chain[].number` は全部の組に付けるか1つも付けないかで、付けるなら `①` から順に（`diagram.numbers`。①〜⑤）付け、`label` の側には丸数字を書かない。`bubbleShape` は `speech` / `thought`（`diagram.bubbleShapes`。既定 `speech`）で、`bubble` がある組にだけ置く。組の数が VA-C12 の幅の外なら VA-C12 だけが報告し、VA-C14 は同じ1点を数えない |
 | VA-C15 | プロンプトへ英語の指示として引用符の外に入る欄（`chain[].icon`・`iconRow[].icon`・`doNotDraw[]`）は、ASCII と `→` `✕` だけで書く（`diagram.instruction` の `asciiOnly`・`allowedNonAscii`）。二重引用符 `"` を含めない。字数は `icon` が320字以内（`iconMax`）、`doNotDraw` は0〜6要素（`doNotDrawMax`）で各200字以内（`doNotDrawItemMax`）。`doNotDraw` は常に照らす。`icon` は組み立てる回（既定）に照らし、**日本語の `icon` はここで止まる**（日本語は字として描かれるため）。組み立てる回は、図に描く文字にも `"` を含めない（引用の区切りが崩れる。「」か『』を使う） |
+| VA-C16 | 図に描く文字の塊（VA-C11 に挙げた欄のうち空でないもの。chain の組は `number` と `label` で1つ）は図全体で15個以上（`textBlocksMin`）。25個（`textBlocksGuideMax`）は目安の上限で、超えても止めない。下回ったら、本文の言葉で `bubble`・`callout`・`iconRow`・`conclusion` を足す（本文に無い言葉で埋めない。VA-C01）。数えた値は出力の `density.textBlocks` に出る |
+| VA-C17 | **本文の節の主張を落とさない。** 長文の各 `##` 節の主張を、少なくとも1つ、組（`chain`）・吹き出し（`bubble`）・補足の囲み（`callout`）・小さな絵記号の列（`iconRow`）・枠の下の文（`conclusion`・`summary`）のどれかで表す。ゾーンは節の数に合わせなくてよい（Step 2）が、どの節も図のどこかに居場所を持つ。一文の中に並ぶ複数の対象（媒体・道具など）や、「いろんな〜」「複数の〜」のように数の多さそのものが主張になっている語は、`iconRow` か組を分けて残し、1つの絵記号やラベルにまとめて消さない。媒体名はカタカナで書き（VA-C11）、ロゴは `icon` の英語の指示で描かせる（[`diagram-style-canon.md` §4](../skills/run-x-visual-generate/references/diagram-style-canon.md)）。文書の規則で、機械では照らさない（構造データは元の節を持たず、`build-visual-prompts.js` は本文を受け取らない。§8 のチェックリストで確かめる） |
 | TP-C04 | サムネイルの `icons`（象徴物）は1〜3要素。主役の象徴物は1つ。添える小物は2つまで（合わせて3つまで）。`icons[0]` が主役で、`icons[1]` 以降が添える小物。サムネイルの `icons` は VA-C15 の外で、日本語の概念記述のままでよい |
 | TP-C08 | `thumbnails.palette` は必須。`background`・`text`・`accent` を `#RRGGBB` で書く。任意で `support` を足せる。それ以外の役割は置かない。`background` は純白にしない（R・G・B がすべて 250 を超える色は不可） |
 | TP-C09 | `text` は背景に対してコントラスト比 4.5 以上、`accent` は 3.0 以上にする |
@@ -140,7 +142,12 @@
 
 表は `diagram.arrangements` の写しで、位置の英語の句と各組数の版面の文は spec にある。`number`・`bubble`・`callout`・`iconRow` はどの arrangement のゾーンにも置ける。
 
-図全体の組は10〜16にする（3ゾーンなら 3〜5 を足して10以上）。ゾーンが2つの `contrast` では、各ゾーンに5組を置かないと10に届かない。**簡潔にするのはアイコン1つ1つとラベルで、図全体の量は減らさない。** 吹き出し・補足の囲み・中央の一言・小さな絵記号の列は量を足す手段だが、本文に無い言葉で埋めない。文言は本文から取り、本文に無い事実や数値は足さない（VA-C01）。
+図全体の組は10〜16にする（3ゾーンなら 3〜5 を足して10以上）。ゾーンが2つの `contrast` では、各ゾーンに5組を置かないと10に届かない。**簡潔にするのはアイコン1つ1つとラベルで、図全体の量は減らさない。** 吹き出し・補足の囲み・中央の一言・小さな絵記号の列は量を足す手段だが、本文に無い言葉で埋めない。文言は本文から取り、本文に無い事実や数値は足さない（VA-C01）。図に描く文字の塊は図全体で15個以上にする（VA-C16）。
+
+ゾーンを書き終えたら、長文の `##` 節を上から1つずつ読み、その節の主張が図のどこに居るかを指で差せるか確かめる（VA-C17）。居場所が無い節は、近いゾーンの組・吹き出し・補足の囲み・小さな絵記号の列・枠の下の文のどれかに足す。節の見出しが2つのことを言っているときは、片方だけを残して満足しない。
+
+- 例（12-15 の差し戻し前の構造データ）: 節「いろんなSNSの投稿が、30分をかけずに完了する」から、組「30分をかけずに完了」だけが図に入り、「いろんなSNS」（一度喋った内容が複数の媒体へ届くこと）が落ちた。この節は「複数の媒体」と「30分」の2つを言っている。「30分をかけずに完了」の組に加えて、その組のゾーンに `iconRow` を置き、媒体を並べて残す。ラベルは「いろんな媒体へ投稿」のように日本語で書く（「SNS」は英字なので VA-C11 で止まる）。本文が媒体の名前を挙げていれば、ラベルにカタカナの名前（ユーチューブ・スレッズなど）を書き、`icon` に `the plain solid black logo mark of YouTube` のようにロゴの指示を書ける。
+- 一文に並ぶ複数の対象（「ノート、フェイスブック、スレッズに投稿」のような媒体・道具の列挙）は、`iconRow`（2〜4個）か組を分けて並べる。「SNS」や「いろんな道具」の1つの絵記号にまとめると、並べた数そのものが伝える主張が消える。
 
 ### Step 4: 大見出しと結論の文
 
@@ -220,7 +227,7 @@
 }
 ```
 
-`zones` の数は `layout` の範囲（three-panel 3 / steps 3〜4 / cycle 3〜4 / contrast 2〜3）、`chain` は各ゾーン3〜5要素で図全体10〜16要素、かつ各ゾーンの `arrangement` が置ける組の数。`summary` は必須。`arrangement`・`arrow`・`cycleCenter`・`iconRow`・`number`・`bubble`・`bubbleShape`・`callout`・`conclusion`・`doNotDraw`・`emphasis`・`palette.support` は省略してよい（`arrangement` は `row`、`arrow` は `plain`、`bubbleShape` は `speech` として扱う）。`layout` を省略すると `three-panel` として扱う。`build-visual-prompts.js` は図解の数（ゾーンごとの組・組の合計・小さな絵記号の数・絵記号とラベルの組の合計・summary の行数と字数・headline の字数・文字の塊の数とその目安）を出力の `density` に書く。
+`zones` の数は `layout` の範囲（three-panel 3 / steps 3〜4 / cycle 3〜4 / contrast 2〜3）、`chain` は各ゾーン3〜5要素で図全体10〜16要素、かつ各ゾーンの `arrangement` が置ける組の数。`summary` は必須。`arrangement`・`arrow`・`cycleCenter`・`iconRow`・`number`・`bubble`・`bubbleShape`・`callout`・`conclusion`・`doNotDraw`・`emphasis`・`palette.support` は省略してよい（`arrangement` は `row`、`arrow` は `plain`、`bubbleShape` は `speech` として扱う）。`layout` を省略すると `three-panel` として扱う。`build-visual-prompts.js` は図解の数（ゾーンごとの組・組の合計・小さな絵記号の数・絵記号とラベルの組の合計・summary の行数と字数・headline の字数・文字の塊の数とその下限・目安の上限）を出力の `density` に書く。文字の塊の数が下限を下回ると VA-C16 で止まる。
 
 ---
 
@@ -239,6 +246,9 @@
 | `headline` が1行20〜32字で、キャッチコピーの核の語を含んでいるか | □ |
 | `summary` があり、1〜2行・各40字以内・合計40〜70字か（VA-C12 / VA-C04） | □ |
 | 情報量が見本 `diagram-sample-cycle.png` と同程度か（VS-09） | □ |
+| 図に描く文字の塊が15個以上か（VA-C16。`density.textBlocks` で確かめる） | □ |
+| 長文の `##` 節ごとに、その主張が組・吹き出し・補足の囲み・小さな絵記号の列・枠の下の文のどれかにあるか。一文に並ぶ複数の対象や「いろんな〜」を1つにまとめて消していないか（VA-C17） | □ |
+| ロゴを描かせるのは本文が名前を挙げたサービスだけで、`icon` の英語の指示に書き、`label` はカタカナの名前か（[`diagram-style-canon.md` §4](../skills/run-x-visual-generate/references/diagram-style-canon.md)・VA-C11） | □ |
 | 見本の構造データ（`examples/`）から粒度・枠の数・組の数・吹き出しの使い方だけを写し、文言・題材を写していないか | □ |
 | 本文に無い主張・数値・固有名詞を足していないか（VA-C01） | □ |
 | 「僕」「私」「コメント」「キャッチコピー」がどのフィールドにも無いか（VA-C05） | □ |

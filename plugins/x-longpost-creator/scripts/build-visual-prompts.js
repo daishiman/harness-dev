@@ -42,6 +42,8 @@
  *           文字（ASCII と allowedNonAscii）・字数の上限を守り、二重引用符を含めない。
  *           --write-diagram-prompt のときは図に描く文字にも二重引用符を含めない（引用の区切りが
  *           崩れるため）
+ *   VA-C16  図に描く文字の塊（diagram.drawnFields の欄の空でないもの）は textBlocksMin 以上。
+ *           上限の textBlocksGuideMax は目安で、合否には使わない（量の多い図を止めないため）
  *   TP-C04  サムネイルの象徴物 icons は 1〜3 要素（icons[0] が主役の象徴物、残りは添える小物で2つまで）
  *   TP-C08  thumbnails.palette は background / text / accent（任意で support）の #RRGGBB。
  *           背景は純白にしない
@@ -49,7 +51,7 @@
  *   TP-C10  thumbnails.{x,note}.emphasis（任意）は main か sub の一部である
  *
  * 図解の欄（headline・primaryType・nestedType・layout・zones・summary・doNotDraw）の検査
- * （VA-C02〜C04 の図解分・VA-C11〜C15）は --only に diagram を含むときだけ回し、出力の
+ * （VA-C02〜C04 の図解分・VA-C11〜C16）は --only に diagram を含むときだけ回し、出力の
  * diagramChecks に "checked" / "skipped-not-in-only" と書く。サムネイルだけを作り直す回で、
  * 描かない図解の欄の古さに止められないようにするため。title・サムネイルの欄と、全欄に
  * かける VA-C05 / C06 / C08 は --only によらず常に回す。
@@ -64,8 +66,11 @@
  * 付けないときは、--out-dir に diagram.prompt.txt が既にあれば照らして "checked"、無ければ
  * "skipped-no-prompt" と書く（構造データだけを先に検証する回）。
  *
- * 文字の塊の数（diagram.text.textBlocksGuide）は目安で、合否には使わない。図に描く文字の欄を
- * 数えた値を出力の density.textBlocks に書き、組み立てる STYLE の「約 N 組・約 M 個」にも使う。
+ * 文字の塊の数は、図に描く文字の欄を数えた値を出力の density.textBlocks に書き、組み立てる
+ * STYLE の「約 N 組・約 M 個」にも使う。下限（diagram.text.textBlocksMin）は VA-C16 で合否に使い、
+ * 上限（textBlocksGuideMax）は目安で合否に使わない。指示文は build が構造データから組み立て、
+ * 引用した文字以外を描かせない（TYPOGRAPHY の最後の文・DP-C12）ので、構造データから数えた値が
+ * そのまま図に描く字の塊の数になる。
  *
  * 使用例:
  *   node scripts/build-visual-prompts.js --structure /path/to/visual-structure.json --out-dir /path/to/images
@@ -385,9 +390,37 @@ function drawnTexts(structure) {
 }
 
 /**
- * 出力に載せる量の実測。合否は VA-C04 / VA-C12 が決め、ここは読む人のための写しである。
+ * 図に描く文字の塊の数（diagram.drawnFields の欄の空でないもの）。VA-C16 の判定と
+ * density.textBlocks が同じ数え方を使う。
+ */
+function countTextBlocks(structure) {
+  return drawnTexts(structure).filter((item) => item.text.trim() !== "").length;
+}
+
+/**
+ * VA-C16: 図に描く文字の塊は diagram.text.textBlocksMin 以上。上限 textBlocksGuideMax は目安で、
+ * ここでは見ない（量の多い図を止めないため）。
+ */
+function validateTextBlocks(violations, structure) {
+  const blocks = countTextBlocks(structure);
+  if (blocks < DIAGRAM_TEXT.textBlocksMin) {
+    pushViolation(
+      violations,
+      "textBlocks",
+      "VA-C16",
+      `図に描く文字の塊が ${blocks} 個で、下限 ${DIAGRAM_TEXT.textBlocksMin} 個に足りない` +
+        `（数える欄: headline・zones[].heading・chain の組・bubble・callout・cycleCenter・iconRow の label・` +
+        `conclusion・summary の空でないもの。上限 ${DIAGRAM_TEXT.textBlocksGuideMax} 個は目安で止めない）。` +
+        `本文の言葉で、吹き出し（bubble）・補足の囲み（callout）・小さな絵記号の列（iconRow）・` +
+        `枠の下の補足の一文（conclusion）を足す`,
+    );
+  }
+}
+
+/**
+ * 出力に載せる量の実測。合否は VA-C04 / VA-C12 / VA-C16 が決め、ここは読む人のための写しである。
  * pairs は絵記号とラベルの組（chain と iconRow）、textBlocks は図に描く文字の塊
- * （diagram.drawnFields の欄の空でないもの）で、目安（textBlocksGuide）と比べるための値。
+ * （countTextBlocks）で、下限（textBlocksMin・VA-C16）と目安の上限（textBlocksGuideMax）と比べる値。
  * 組み立てる STYLE の「約 N 組・約 M 個」もこの2つから出す。
  */
 function measureDensity(structure) {
@@ -407,8 +440,9 @@ function measureDensity(structure) {
     summaryChars: Array.isArray(structure.summary)
       ? structure.summary.reduce((sum, line) => sum + (typeof line === "string" ? charLen(line) : 0), 0)
       : 0,
-    textBlocks: drawnTexts(structure).filter((item) => item.text.trim() !== "").length,
-    textBlocksGuide: DIAGRAM_TEXT.textBlocksGuide,
+    textBlocks: countTextBlocks(structure),
+    textBlocksMin: DIAGRAM_TEXT.textBlocksMin,
+    textBlocksGuideMax: DIAGRAM_TEXT.textBlocksGuideMax,
   };
 }
 
@@ -567,6 +601,7 @@ function validateDiagram(violations, structure, { compose }) {
   }
 
   validateSummary(violations, structure.summary);
+  validateTextBlocks(violations, structure);
   validateDrawnTextIsJapanese(violations, structure);
   validateInstructionFields(violations, structure, { compose });
 }

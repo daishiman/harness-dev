@@ -705,7 +705,7 @@ def test_diagram_total_pairs_16_is_accepted(tmp_path):
 
 
 def test_diagram_density_is_reported_from_structure(tmp_path):
-    """合否の根拠になった量を出力に写す。文字の塊は目安で、合否には使わない。"""
+    """合否の根拠になった量を出力に写す。文字の塊は下限だけを合否に使い（VA-C16）、上限は目安。"""
     proc = _run(
         "build-visual-prompts.js",
         "--structure", str(_write_structure(tmp_path, VALID_STRUCTURE)),
@@ -726,12 +726,13 @@ def test_diagram_density_is_reported_from_structure(tmp_path):
         "summaryChars": 42,
         # 見出し1 + ゾーン見出し3 + ラベル13 + 補足6 + 結論2
         "textBlocks": 25,
-        "textBlocksGuide": DIAGRAM_TEXT["textBlocksGuide"],
+        "textBlocksMin": DIAGRAM_TEXT["textBlocksMin"],
+        "textBlocksGuideMax": DIAGRAM_TEXT["textBlocksGuideMax"],
     }
 
 
-def test_text_blocks_outside_guide_do_not_fail(tmp_path):
-    """文字の塊の目安 (15〜25) を超えても、ほかの基準が範囲内なら止めない。"""
+def test_text_blocks_above_guide_max_do_not_fail(tmp_path):
+    """文字の塊が目安の上限 (textBlocksGuideMax) を超えても、ほかの基準が範囲内なら止めない。"""
     def fn(s):
         s["zones"][2]["chain"].append({"icon": "flag", "label": "仕上げ"})
     proc = _run(
@@ -741,7 +742,51 @@ def test_text_blocks_outside_guide_do_not_fail(tmp_path):
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     density = json.loads(proc.stdout)["density"]
-    assert density["textBlocks"] > DIAGRAM_TEXT["textBlocksGuide"]["max"]
+    assert density["textBlocks"] > DIAGRAM_TEXT["textBlocksGuideMax"]
+
+
+def _contrast_with_text_blocks_just_below_min():
+    """VA-C16 だけが止める構造: contrast の2ゾーン・5組ずつ・補足の文なし・summary 1行。
+
+    見出し1 + ゾーン見出し2 + ラベル10 + summary 1 = 14。組の数・見出しの形・summary の行数と字数は
+    どれも範囲内なので、ほかの規則は出ない（ほかの下限を全部通る構造で VA-C16 だけが止める形）。
+    """
+    structure = _with_layout("contrast", 2)
+    structure["primaryType"] = "T3"
+    for zone in structure["zones"]:
+        zone.pop("conclusion", None)
+    structure["summary"] = [_jp(DIAGRAM_TEXT["summaryTotalMin"])]
+    return structure
+
+
+def test_text_blocks_below_min_is_rejected(tmp_path):
+    """下限ちょうど1つ下 (textBlocksMin - 1) は VA-C16 で止まり、ほかの規則は出ない。"""
+    structure = _contrast_with_text_blocks_just_below_min()
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    out = json.loads(proc.stdout)
+    assert [(v["field"], v["rule"]) for v in out["violations"]] == [("textBlocks", "VA-C16")], out["violations"]
+    assert out["density"]["textBlocks"] == DIAGRAM_TEXT["textBlocksMin"] - 1
+    assert not (tmp_path / "diagram.meta.json").exists()
+
+
+def test_text_blocks_at_min_is_accepted(tmp_path):
+    """下限ちょうど (textBlocksMin) は通る。上の構造に補足の文を1つ足しただけの差。"""
+    structure = _contrast_with_text_blocks_just_below_min()
+    structure["zones"][0]["conclusion"] = ["途中で方針が変わる"]
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["density"]["textBlocks"] == DIAGRAM_TEXT["textBlocksMin"]
 
 
 def test_only_thumbnails_skips_diagram_density_checks(tmp_path):
@@ -3582,6 +3627,7 @@ def test_density_example_composes_a_prompt_that_passes_its_own_checks(tmp_path, 
     out = json.loads(proc.stdout)
     assert out["promptChecks"] == {"diagram": "composed"}
     assert out["composedPrompt"] == str(tmp_path / "diagram.prompt.txt")
+    assert out["density"]["textBlocks"] >= DIAGRAM_TEXT["textBlocksMin"], out["density"]
     text = (tmp_path / "diagram.prompt.txt").read_text(encoding="utf-8")
 
     again = _check_existing_prompt(tmp_path)
@@ -3653,16 +3699,63 @@ def test_density_examples_together_use_every_new_field():
 
 @pytest.mark.parametrize("day", sorted(THIN_STRUCTURES))
 def test_thin_structure_sent_back_by_the_user_is_rejected_before_composing(tmp_path, day):
-    """「シンプルすぎる」と差し戻された最初の構造データは VA-C12 で止まり、指示文を書かない。"""
+    """「シンプルすぎる」と差し戻された最初の構造データは VA-C12 と VA-C16 で止まり、指示文を書かない。
+
+    VA-C16（文字の塊の下限）は VA-C12（組の数）と独立に、これだけでも止める。
+    """
     proc = _compose(tmp_path, THIN_STRUCTURES[day])
 
     assert proc.returncode == 1, proc.stdout + proc.stderr
     out = json.loads(proc.stdout)
     assert "VA-C12" in _rules(proc), out["violations"]
+    assert "VA-C16" in _rules(proc), out["violations"]
     assert out["promptChecks"] == {"diagram": "skipped-structure-invalid"}
     assert out["density"]["chainTotal"] < DIAGRAM_TEXT["totalChainMin"]
+    assert out["density"]["textBlocks"] < DIAGRAM_TEXT["textBlocksMin"]
     assert not (tmp_path / "diagram.prompt.txt").exists()
     assert not (tmp_path / "diagram.meta.json").exists()
+
+
+# ロゴは、icon の英語の指示が名指ししたサービスのものだけを黒一色の印で描いてよい
+# （icon-vocabulary.md §7・diagram-style-canon.md §4）。NEGATIVE の行は改行でつながるので、
+# 文は空白でつないだ形で照らす。
+_LOGO_RULE = (
+    "Draw a logo or brand mark only where a pictogram instruction above names that service's logo, "
+    "as one plain solid black mark with no wordmark and no service name written beside it; "
+    "no other logos or brand marks."
+)
+_KEPT_PROHIBITIONS = (
+    "Do NOT render any Latin letters, romaji or English words as text, except the two letters AI "
+    "where a quoted string contains them",
+    "Do NOT write any text on whiteboards",
+    "no emoji",
+    "no color other than black and white",
+)
+
+
+def test_negative_allows_only_the_logo_named_by_an_icon_instruction():
+    """「No logos, no brand marks.」の無条件の禁止を、名指ししたロゴだけを許す文に替えた。ほかの禁止は残る。"""
+    negative = " ".join(DIAGRAM_PROMPT_SPEC["negative"])
+
+    assert "No logos, no brand marks." not in negative
+    assert _LOGO_RULE in negative
+    for sentence in _KEPT_PROHIBITIONS:
+        assert sentence in negative, sentence
+
+
+@pytest.mark.parametrize("name", EXAMPLE_FILES)
+def test_composed_negative_carries_the_conditional_logo_rule(tmp_path, name):
+    """組み立てた指示文の NEGATIVE ブロックにも、条件つきのロゴの文と英字の禁止がそのまま入る。"""
+    proc = _compose(tmp_path, _example(name))
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    blocks = (tmp_path / "diagram.prompt.txt").read_text(encoding="utf-8").rstrip("\n").split("\n\n")
+    negative = blocks[4].replace("\n", " ")
+    assert negative.startswith("NEGATIVE:"), negative[:40]
+    assert "No logos, no brand marks." not in negative
+    assert _LOGO_RULE in negative
+    for sentence in _KEPT_PROHIBITIONS:
+        assert sentence in negative, sentence
 
 
 def _set_bubble(n, shape=None):
@@ -3967,6 +4060,15 @@ def test_analyze_doc_limits_are_the_spec_values():
     icon_row = re.search(r"`iconRow` は(\d+)〜(\d+)個（`iconRowMin`・`iconRowMax`）", doc)
     assert icon_row, "iconRow の件数の写しが無い"
     assert (int(icon_row[1]), int(icon_row[2])) == (DIAGRAM_TEXT["iconRowMin"], DIAGRAM_TEXT["iconRowMax"])
+
+    # 文字の塊の下限（VA-C16 が止める）と目安の上限（止めない）
+    for pattern, key in (
+        (r"(\d+)個以上（`textBlocksMin`）", "textBlocksMin"),
+        (r"(\d+)個（`textBlocksGuideMax`）", "textBlocksGuideMax"),
+    ):
+        found = re.search(pattern, doc)
+        assert found, key
+        assert int(found[1]) == DIAGRAM_TEXT[key], key
 
     instruction = DIAGRAM_SPEC["instruction"]
     for pattern, key in (

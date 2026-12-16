@@ -96,7 +96,7 @@ black ✕ mark or a strike-through.
 | 差し込み | 値 |
 |----------|----|
 | `{pairs}` | 図全体の絵記号とラベルの組の数（chain と iconRow の合計。出力の `density.pairs`） |
-| `{textBlocks}` | 図に描く文字の塊の数（`diagram.drawnFields` の欄のうち空でないもの。出力の `density.textBlocks`） |
+| `{textBlocks}` | 図に描く文字の塊の数（`diagram.drawnFields` の欄のうち空でないもの。出力の `density.textBlocks`）。構造データの段で下限 `diagram.text.textBlocksMin` を下回ると VA-C16 で止まるので、組み立てた本文のここは下限以上になる |
 | `{zoneCount}` | ゾーン数の英語の数の言葉（`diagram.prompt.numberWords`） |
 | `{zoneNounPlural}` | layout ごとのゾーンの呼び名（`diagram.prompt.layouts.<layout>.zoneNounPlural`） |
 
