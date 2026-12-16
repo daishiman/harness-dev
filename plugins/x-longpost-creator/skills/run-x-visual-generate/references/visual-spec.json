@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
-  "version": 1,
+  "version": 2,
   "ratioTolerance": 0.01,
+  "standardKinds": ["diagram", "x-thumb", "note-thumb"],
   "textRules": {
     "forbiddenWords": ["\u50d5", "\u79c1", "\u30b3\u30e1\u30f3\u30c8", "\u30ad\u30e3\u30c3\u30c1\u30b3\u30d4\u30fc"],
     "allowedSymbols": ["\u2192", "\u2715"]
@@ -10,16 +11,67 @@
     "diagram": {
       "background": "#FFFFFF",
       "text": "#000000",
-      "accent": "#D32F2F",
-      "accentUse": "否定・失敗を示す ✕ 印と取り消し線に限る"
+      "colorRule": "白黒のみ。赤を含む有彩色を使わない。否定・失敗は黒の ✕ 印と取り消し線で表す"
     },
     "thumbnail": {
-      "background": "#F8F3E6",
-      "text": "#1A1A1A",
-      "accent": "#C1C2A0",
-      "accentUse": "図形をつなぐ線・台・輪など「構造」に使う。文字には乗せない",
-      "label": "#D87C45",
-      "labelUse": "補助句を載せる帯1枚だけ。帯の中の文字は白にする"
+      "source": "structure",
+      "structurePath": "thumbnails.palette",
+      "requiredRoles": ["background", "text", "accent"],
+      "optionalRoles": ["support"],
+      "roleUse": {
+        "background": "canvas 全面の単色。純白にしない",
+        "text": "主文と補助句の地の色",
+        "accent": "主文の中の核の語（emphasis）と象徴物の主色。1色だけ",
+        "support": "任意。象徴物の背後に置く面1枚だけの色（斜めの面・円など）"
+      },
+      "minContrast": {"text": 4.5, "accent": 3.0},
+      "backgroundMaxChannel": 250
+    }
+  },
+  "diagram": {
+    "defaultLayout": "three-panel",
+    "layouts": {
+      "three-panel": {"zones": {"min": 3, "max": 3}, "fits": ["T1"], "label": "三分割。左から右へ3パネルを太矢印でつなぐ"},
+      "steps": {"zones": {"min": 3, "max": 4}, "fits": ["T4", "T1"], "label": "ステップ。番号順の段を左から右（または上から下）へ並べる"},
+      "cycle": {"zones": {"min": 3, "max": 4}, "fits": ["T2"], "label": "循環。ゾーンを円環に置き、時計回りの矢印で閉じる"},
+      "contrast": {"zones": {"min": 2, "max": 3}, "fits": ["T3"], "label": "対比。左に BEFORE、右に AFTER。3つ目は中央の転換の契機"}
+    },
+    "text": {
+      "headlineMin": 6,
+      "headlineMax": 24,
+      "headingMin": 2,
+      "headingMax": 12,
+      "chainMin": 1,
+      "chainMax": 5,
+      "labelMax": 6,
+      "conclusionMaxLines": 2,
+      "conclusionLineMax": 20,
+      "summaryMaxLines": 2,
+      "summaryLineMax": 24
+    }
+  },
+  "thumbnailText": {
+    "mainMin": 6,
+    "mainMax": 16,
+    "subMax": 14,
+    "totalMax": 24,
+    "iconsMin": 1,
+    "iconsMax": 3
+  },
+  "reviewChecks": {
+    "diagram": {
+      "--white-background": "whiteBackground",
+      "--monochrome": "monochrome",
+      "--silhouette-people": "silhouettePeople",
+      "--no-forbidden-text": "noForbiddenText",
+      "--logical-structure": "logicalStructure"
+    },
+    "thumbnail": {
+      "--no-people": "noPeople",
+      "--no-info-product": "noInfoProduct",
+      "--text-readable-correct": "textReadableCorrect",
+      "--high-contrast": "highContrast",
+      "--impact": "impact"
     }
   },
   "kinds": {
@@ -37,7 +89,7 @@
       "ratio": {"numerator": 5, "denominator": 2, "label": "5:2"},
       "palette": "thumbnail",
       "styleCanon": "thumbnail-style-canon.md",
-      "background": {"rule": "off-white", "minChannel": 225, "maxChannel": 250}
+      "background": {"rule": "not-white", "maxChannel": 250}
     },
     "note-thumb": {
       "generation": {"width": 1280, "height": 670},
@@ -45,7 +97,7 @@
       "ratio": {"numerator": 1280, "denominator": 670, "label": "1.91:1"},
       "palette": "thumbnail",
       "styleCanon": "thumbnail-style-canon.md",
-      "background": {"rule": "off-white", "minChannel": 225, "maxChannel": 250}
+      "background": {"rule": "not-white", "maxChannel": 250}
     }
   }
 }

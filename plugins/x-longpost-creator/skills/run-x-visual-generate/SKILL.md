@@ -1,6 +1,6 @@
 ---
 name: run-x-visual-generate
-description: 確定した長文投稿パターンAから X と note のサムネイル2枚を生成したいとき、明示指定で冒頭図解も追加したいときに使う。
+description: 確定した長文投稿パターンAから図解16:9・X 5:2・note 1280x670 の標準3枚を作りたいとき、そのうち1枚だけ作り直したいときに使う。
 disable-model-invocation: false
 user-invocable: true
 argument-hint: "[--file <投稿ファイル>] [--only diagram|x-thumb|note-thumb|diagram,x-thumb|diagram,note-thumb|x-thumb,note-thumb|diagram,x-thumb,note-thumb]"
@@ -12,26 +12,27 @@ allowed-tools:
   - Grep
   - Bash(node *)
 kind: run
-version: 1.0.0
+version: 1.1.0
 effect: local-artifact
 owner: team-content
 contract:
-  intent: 確定した長文投稿パターンAを読み、Xサムネイルと noteサムネイルの2枚を標準成果物として生成・検証・差し込む。図解は明示的に指定された場合だけ追加生成する。寸法と比率の正本は references/visual-spec.json。
+  intent: 確定した長文投稿パターンAを読み、図解・Xサムネイル・noteサムネイルの3枚を標準成果物として生成・検証・目視・差し込みする。--only は1枚だけ作り直すときに使う。寸法と比率の正本は references/visual-spec.json。
   interface:
     inputs: [file, only]
     outputs: ["diagram.png", "x-thumb.png", "note-thumb.png", "Obsidian添付先の投稿固有名画像", "投稿ファイルの図解・サムネイル欄への差し込み"]
   invariant:
     - 本文に無い主張・数値・固有名詞を図解に足さないこと
-    - 図解は純白背景・白黒配色を保ち、赤は失敗を示す ✕ 印にのみ使うこと
-    - サムネイル2種はオフホワイト背景・墨黒文字・役割を固定したアクセント2色を保ち、人物を描かず情報商材的意匠を使わないこと
-    - 標準成功で x-thumb.png と note-thumb.png の2枚が揃うこと。diagram.png は optional であること
+    - 図解は純白背景・白黒のみ（赤も使わない）を保ち、人物は顔を描かない黒塗りシルエットで描き、アイコンは同梱のアイコンリストに線の太さ・塗りの密度・簡略度・1つのアイコンに込める要素の数をそろえ、一覧の色・グラデーション・写実の人物は写さないこと
+    - 図解の版面は本文の論理構造（ステップ・循環・対比・三分割）から選び、文字はタイトルと短いキーワードに絞ること
+    - サムネイル2種は投稿ごとに選ぶ純白でない単色背景・文字色・アクセント1色（任意で補助面1色）を高コントラストで使い、人物を描かず情報商材的意匠を使わないこと
+    - 標準成功で diagram.png・x-thumb.png・note-thumb.png の3枚が揃うこと
     - 絵文字を画像内・プロンプト内・ファイル名のいずれにも入れないこと
-    - 「僕」「私」という文字を画像に入れないこと
+    - 「僕」「私」「コメント」「キャッチコピー」という文字を画像に入れないこと
     - 長文投稿パターンAが確定する前に実行しないこと
 since: 2026-08-31
-source: 利用者提供の図解プロンプトとサンプル図解4枚 (2026-08-31)
+source: 利用者提供の図解プロンプトとサンプル図解4枚 (2026-08-31)、図解・サムネイルの新しい指示とアイコンリスト画像 (2026-12-16)
 source-tier: internal
-last-audited: 2026-08-31
+last-audited: 2026-12-16
 audit-trigger: quarterly
 combinators:
   - with-feedback-contract
@@ -43,8 +44,9 @@ schema_refs:
   - references/visual-spec.json
   - references/thumbnail-specs.md
 completeness_exempt:
-  - "manifest: 固定手順の正本は本 SKILL.md と plugin-composition.yaml の依存 DAG。workflow-manifest を別に持つと生成順序と図解 optional 条件が二重管理になるため持たない。"
+  - "manifest: 固定手順の正本は本 SKILL.md と plugin-composition.yaml の依存 DAG。workflow-manifest を別に持つと生成順序と --only の条件が二重管理になるため持たない。"
 script_refs:
+  - ../../scripts/run-visual-set.js
   - ../../scripts/build-visual-prompts.js
   - ../../scripts/generate-images-codex.js
   - ../../scripts/lint-thumbnail-prompt.js
@@ -59,11 +61,11 @@ feedback_contract:
   criteria:
     - id: IN1
       loop_scope: inner
-      text: "visual-structure.json に対して build-visual-prompts.js が exit 0 を返すこと（ゾーン数・字数・禁止語・絵文字の全制約を満たすこと）"
+      text: "visual-structure.json に対して build-visual-prompts.js が exit 0 を返すこと（layout とゾーン数・字数・サムネイルの配色とコントラスト・禁止語・絵文字の全制約を満たすこと）"
       verify_by: script
     - id: IN2
       loop_scope: inner
-      text: "標準生成したサムネイル2枚に対して validate-visual-assets.js の既定 strict 検証が exit 0 を返すこと（PNG署名・寸法・比率・不透明背景・規定色）"
+      text: "標準生成した3枚に対して validate-visual-assets.js の既定 strict 検証が exit 0 を返すこと（PNG署名・寸法・比率・不透明背景・図解は白背景・サムネイルは純白でない背景）"
       verify_by: script
     - id: IN3
       loop_scope: inner
@@ -71,53 +73,54 @@ feedback_contract:
       verify_by: script
     - id: OUT1
       loop_scope: outer
-      text: "確定した長文投稿1本を与えた実起動で、pre-choice に x-thumb と note-thumb の2枚を生成・検証・現物表示すること。accept-as-is はその2枚を採用し、図解は明示指定時のみ optional で作ること"
+      text: "確定した長文投稿1本を与えた実起動で、pre-choice に diagram・x-thumb・note-thumb の3枚を生成・検証・現物表示し、3枚とも review receipt を記録すること。accept-as-is はその3枚を採用すること"
       verify_by: live-trial
     - id: OUT2
       loop_scope: outer
-      text: "生成された図解が本文の論理構造を表しており diagram-style-canon.md §5 の退化が無いこと、およびサムネイル2種に thumbnail-style-canon.md §5 の退化（人物の混入・情報商材化・図解化・アクセント散乱）が無いと書き手が判断できること"
+      text: "生成された図解が本文の論理構造を表しており diagram-style-canon.md §5 の退化が無いこと、およびサムネイル2種に thumbnail-style-canon.md §5 の退化（人物の混入・情報商材化・図解化・配色の破綻）が無いと書き手が判断できること"
       verify_by: human
 artifact_delivery: artifact-delivery-v1
 runtime_root_policy: host-skill-path
 ---
 
-# X長文投稿のサムネイル・図解生成
+# X長文投稿の図解・サムネイル生成
 
-確定した長文投稿パターンAから、X と note のサムネイル2枚を作る。冒頭の図解は明示指定時だけ追加する。長文投稿そのものを作るのは `run-x-longpost-create` で、本スキルはその成果物を入力に取る。
+確定した長文投稿パターンAから、冒頭の図解1枚と X・note のサムネイル2枚の**標準3枚**を作り、検証・目視・差し込みまで終える。長文投稿そのものを作るのは `run-x-longpost-create` で、本スキルはその成果物を入力に取る。
 
 ## Purpose & Output Contract
 
 | 入力 | 必須 | 内容 |
 |------|------|------|
 | 投稿ファイル | 必須 | `run-x-longpost-create` が出力した `.md`。パターンAの本文・確定タイトル・キャッチコピーを含むもの |
-| `--only` | 任意 | `diagram` / `x-thumb` / `note-thumb` をカンマ区切りで限定。1枚だけ作り直すときに使う |
+| `--only` | 任意 | `diagram` / `x-thumb` / `note-thumb` をカンマ区切りで限定。1枚だけ作り直すときに使う。省略時は3枚 |
 
-標準の出力は `x-thumb.png` と `note-thumb.png` の2枚と、その2枚を投稿ファイルの欄へ差し込んだ参照である。`diagram.png` は明示指定時だけの optional で、標準の完成条件にしない。寸法と比率の正本は [references/visual-spec.json](references/visual-spec.json)、各ファイルの置き場は「出力設定」にある。
+標準の出力は `diagram.png`・`x-thumb.png`・`note-thumb.png` の3枚と、kind ごとの review receipt と、その3枚を投稿ファイルの欄へ差し込んだ参照である。完成の条件は、`run-visual-set.js` が終了コード0で strict 検証まで通り、3枚とも目視5項目が PASS の receipt を持ち、その SHA256 が現在の PNG と一致すること。寸法と比率の正本は [references/visual-spec.json](references/visual-spec.json)、各ファイルの置き場は「出力設定」にある。
 
 ## 守ること
 
-- **画像生成は課金される。** 1枚あたり概ね 1〜2 分かかり、標準の2枚で2回、optional 図解で1回の課金になる。生成の前に `--dry-run` で組み立てたコマンドを目視する。
+- **画像生成は課金される。** 1枚あたり概ね 1〜2 分かかり、標準の3枚で3回の課金になる。生成の前に `--dry-run` で組み立てたコマンドを目視する。
 - **絵文字を使わない。** 画像内・プロンプト内・ファイル名のどれにも入れない。検証は `check-no-emoji.js`、判定境界の正本は `ref-x-longpost-canon`「絵文字の定義（判定境界）」にある。
-- **「僕」「私」を画像に入れない。** 図解では一人称の主体を人物アイコンの位置だけで表す（VS-07）。サムネイルには人物そのものを描かない（TS-03）。
-- **サムネイルは図解の STYLE を複写しない。** 純白背景と赤アクセントを持ち込むと、貼り先の白い UI に溶けるか煽りの記号に読み替えられる。配色の正本は `visual-spec.json` の `palettes.thumbnail` で、`lint-thumbnail-prompt.js` が混入を検出する。
+- **「僕」「私」「コメント」「キャッチコピー」を画像に入れない。** 図解では一人称の主体を黒塗りシルエットの位置だけで表す（VS-07）。サムネイルには人物そのものを描かない（TS-03）。
+- **サムネイルは図解の STYLE を複写しない。** 純白背景と白黒の図解画風を持ち込むと、貼り先の白い UI に溶けて足が止まらない。配色は構造データの `thumbnails.palette` で投稿ごとに選び、役割とコントラストの下限は `visual-spec.json` の `palettes.thumbnail` が持つ。`lint-thumbnail-prompt.js` が混入を検出する。
 - **パターンAが確定する前に実行しない。** 確定前の本文で作ると、本文の修正が画像に反映されないまま残る。
 
 ## Pre-choice usable artifact execution
 
-最小の実成果物は **x-thumb と note-thumb の2枚**。main context で両方を作成し、strict 機械検証の後、各 `presentation.absolutePath` と同じ絶対パスを製品の画像を開く道具（Step 2 の一覧）で開く。五つの目視項目を全て PASS として review receipt に画像 SHA256 とともに記録し、その2枚を実物提示する。**accept-as-is は2枚をそのまま採用して embed する。**
+最小の実成果物は **diagram・x-thumb・note-thumb の3枚**。main context で3枚を作成し、strict 機械検証の後、各 `presentation.absolutePath` と同じ絶対パスを製品の画像を開く道具（Step 2 の一覧）で開く。kind ごとの五つの目視項目を全て PASS として review receipt に画像 SHA256 とともに記録し、その3枚を実物提示する。**accept-as-is は3枚をそのまま採用して embed する。**
 
 ## Post-choice selected improvement execution
 
-このゲートの対象は**サムネイルの画風の作り直し・構造の組み替え・追加案の生成**の3種である。diagnose では選択範囲だけ改善し、再検証・再表示・review receipt の再記録後に2枚を embed する。図解はこの選択ゲートと独立した optional 成果物で、明示指定時に `--only diagram` で作る。
+このゲートの対象は**図解・サムネイルの画風の作り直し・構造の組み替え・追加案の生成**の3種である。diagnose では選択範囲だけ改善し、再検証・再表示・review receipt の再記録後に3枚を embed する。1枚だけ作り直すときは `--only <kind>` で build / generate / validate / record をその kind に絞る。
 
 ## 設計原則
 
 | 原則 | 説明 |
 |------|------|
-| **構造解釈は1箇所** | 標準2枚と optional 図解は1つの `visual-structure.json` から派生させる。構造解析は1回だけ行い、解釈のずれをこの1箇所で防ぐ |
+| **構造解釈は1箇所** | 3枚は1つの `visual-structure.json` から派生させる。構造解析は1回だけ行い、解釈のずれをこの1箇所で防ぐ |
 | **Script First** | 文字ルール・PNG署名・寸法・比率・透過の有無・背景色は機械で止める。絵として何が描かれたかの判断だけを人間の目に残す |
 | **課金前に止める** | 画像生成は課金される。構造データ（`build-visual-prompts.js`）とプロンプト文（`lint-thumbnail-prompt.js`）の2層を生成**前**に置き、出力を見て直すループの回数そのものを減らす |
 | **目的が違えば画風も違う** | 図解は「理解させる絵」、サムネイルは「足を止める絵」である。サムネイルは図解の画風規範を継承せず、`thumbnail-style-canon.md` を独立した正本として持つ |
+| **構図は本文から、画風は固定** | 図解の版面は本文の論理構造で変えてよい。線の太さ・塗りの密度・簡略度・1つのアイコンに込める要素の数はアイコンリストの見本で毎回そろえる。見本の色・グラデーション・写実の人物・顔は写さず、出力は白黒だけにする |
 | **退化を名指しで禁じる** | 拡散モデルは放置するとコード描画や平坦ボックスへ退化する。禁止対象を列挙して初めて防げる |
 
 ---
@@ -142,7 +145,9 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/generate-images-codex.js" --
 
 `generate-images-codex.js` は `XLP_CODEX_BIN` を PATH または明示パスから解決し、実在・実行権限を課金ループ前に検査する。実行不能なら retry せず終了コード2で停止する。起動は executable + argv で行い、stdin は ignore、stdout/stderr は回収用ログ fd へ接続する。
 
-画風は**文章と絵の2経路**で渡す。文章は `{kind}.prompt.txt` と、`generate-images-codex.js` が `visual-spec.json` の palette から kind ごとに組む起動指示文である。絵は `assets/reference-images/` の見本を `codex exec -i` で添付する。線の太さ・塗りの密度・簡略度は数値へ落とすと窮屈になるため、絵で渡すほうが正確に伝わる。見本は**複製の対象ではない**。構図・文言・個々のアイコンを写されると、どの投稿でも同じ絵になり本文の構造を表す図解にならないため、指示文で複製を名指しで禁じている。
+画風は**文章と絵の2経路**で渡す。文章は `{kind}.prompt.txt` と、`generate-images-codex.js` が kind ごとに組む起動指示文である（図解は `visual-spec.json` の `palettes.diagram`、サムネイルは `{kind}.meta.json` に写した投稿ごとの palette から組む）。絵は `assets/reference-images/` の見本を `codex exec -i` で添付する。**図解には利用者提供のアイコンリスト `icon-list.png` を毎回先頭で添付する。** 線の太さ・塗りの密度・簡略度・1つのアイコンに込める要素の数は数値へ落とすと窮屈になるため、絵で渡すほうが正確に伝わる。一覧には色つきの記号・グラデーション・写実のカラー人物が含まれるため、規範（diagram-style-canon.md VS-03・VS-11）と起動指示文の両方で、写すのはこの4点だけで色・グラデーション・写実の人物は写さない、出力は白黒だけ、と書いている。対比の見本 `diagram-sample-contrast.png` の人物の顔も同じく写さない。
+
+見本は**複製の対象ではない**。構図・文言・個々のアイコンを写されると、どの投稿でも同じ絵になり本文の構造を表す図解にならないため、指示文で複製を名指しで禁じている。宣言だけあって実体が無い見本は毎回 WARN として出力と `meta.json` の `referenceImages` に記録され、`--require-reference-images` を付けると FAIL になる（`run-visual-set.js` は常に付ける）。
 
 `codex exec` が内蔵 imagegen で作った画像は、まず `${CODEX_HOME}/generated_images/<session-id>/` に現れる。`generate-images-codex.js` が PNG 署名を確かめて `${XLP_IMAGE_DIR}/{kind}.png` へ回収し、絶対パスを JSON の `results[].presentation` で返す。呼び出し経路は **Claude Code / Codex / Antigravity / Grok → `codex exec` → Codex imagegen → session 画像回収 → 指定作業フォルダの PNG → 現物表示** である。
 
@@ -152,11 +157,12 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/generate-images-codex.js" --
 
 | 成果物 | パス | 用途 |
 |--------|------|------|
-| 構造データ | `${XLP_IMAGE_DIR}/visual-structure.json` | 標準2枚と optional 図解に共通する解釈の正本 |
+| 構造データ | `${XLP_IMAGE_DIR}/visual-structure.json` | 3枚に共通する解釈の正本。図解の `layout` とサムネイルの `palette` もここに書く |
 | プロンプト | `${XLP_IMAGE_DIR}/{kind}.prompt.txt` | 画像内テキストの単一正本。`.md` にしない（Obsidian が vault 内の `.md` を同期取り込みして消すため） |
-| メタ | `${XLP_IMAGE_DIR}/{kind}.meta.json` | 生成寸法と出自（`source` は生成後に `codex-image2` へ更新される） |
+| メタ | `${XLP_IMAGE_DIR}/{kind}.meta.json` | 生成寸法・layout / palette の写しと出自（`source` は生成後に `codex-image2` へ更新される） |
 | 画像 | `${XLP_IMAGE_DIR}/{kind}.png` | 検証・目視用の作業成果物 |
-| 確認 receipt | `${XLP_IMAGE_DIR}/{kind}.review.json` | 開いたホスト・ツール、5項目の PASS、確認時点の画像 SHA256 |
+| 束ね役の記録 | `--out` に渡した summary.json | 各段の終了コードと、画像ごとの絶対パス・sha256・寸法・署名 |
+| 確認 receipt | `${XLP_IMAGE_DIR}/{kind}.review.json` | 開いたホスト・ツール、kind ごとの5項目の PASS、確認時点の画像 SHA256 |
 | 投稿添付画像 | `${XLP_ATTACHMENT_DIR}/[投稿basename]-{kind}.png` | 投稿ごとに一意な納品物。本文は実運用投稿と同じ `![[basename]]` で参照 |
 
 `{kind}` は `diagram` / `x-thumb` / `note-thumb` の3種である。
@@ -167,11 +173,11 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/generate-images-codex.js" --
 
 | 正本 | 内容 |
 |------|------|
-| [references/diagram-style-canon.md](references/diagram-style-canon.md) | 図解の絶対ルール VS-01〜VS-10・三分割版面・構造型 T1〜T4・退化パターン |
-| [references/icon-vocabulary.md](references/icon-vocabulary.md) | アイコンの粒度の見本 |
+| [references/diagram-style-canon.md](references/diagram-style-canon.md) | 図解の絶対ルール VS-01〜VS-12・版面 layout 4種・構造型 T1〜T4・退化パターン |
+| [references/icon-vocabulary.md](references/icon-vocabulary.md) | アイコンの粒度の見本（実物はアイコンリスト画像） |
 | [references/thumbnail-style-canon.md](references/thumbnail-style-canon.md) | サムネイルの絶対ルール TS-01〜TS-12・インパクトの作り方・情報商材的意匠の禁止リスト・退化パターン |
 | [references/thumbnail-specs.md](references/thumbnail-specs.md) | サムネイル2種の版面と図解との違い（寸法の表は visual-spec.json の写し） |
-| [references/visual-spec.json](references/visual-spec.json) | kind・生成/納品寸法・比率・palette・背景規則・横断 text rule の機械可読正本 |
+| [references/visual-spec.json](references/visual-spec.json) | kind・生成/納品寸法・比率・palette・layout・字数・背景規則・目視項目・横断 text rule の機械可読正本 |
 | [references/resource-map.yaml](references/resource-map.yaml) | 「いつ何を開くか」の機械可読索引 |
 
 規定が食い違って見えたときの決着は `ref-x-longpost-canon` が正本索引として担う。
@@ -188,78 +194,98 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/generate-images-codex.js" --
 
 ## 実行手順
 
-Phase 4.1（構造解析）→ Phase 4.2〜4.4（プロンプト設計・生成・検証）→ 選択ゲート → 差し込みの順に進む。
+Phase 4.1（構造解析）→ Phase 4.2〜4.4（プロンプト設計・生成・検証・目視）→ 選択ゲート → 差し込みの順に進む。
 
 ### Step 1: 構造解析（Phase 4.1・LLM）
 
-`${XLP_PROMPTS_DIR}/x-longpost-analyze-visual-structure.md` を Read し、投稿のパターンAから `${XLP_IMAGE_DIR}/visual-structure.json` を作る。
+`${XLP_PROMPTS_DIR}/x-longpost-analyze-visual-structure.md` を Read し、投稿のパターンAから `${XLP_IMAGE_DIR}/visual-structure.json` を作る。図解の `layout`（`three-panel` / `steps` / `cycle` / `contrast`）は本文の論理構造で選び、サムネイルの `palette` は投稿ごとに選ぶ。
 
-### Step 2: pre-choice の標準サムネイル2枚（Phase 4.2〜4.4）
+### Step 2: pre-choice の標準3枚（Phase 4.2〜4.4）
 
-`x-longpost-design-thumbnail-prompt.md` を Read し、`x-thumb.prompt.txt` と `note-thumb.prompt.txt` を作る。両者の STYLE / TYPOGRAPHY / NEGATIVE は完全一致させる。
+`x-longpost-design-diagram-prompt.md` を Read して `diagram.prompt.txt` を、`x-longpost-design-thumbnail-prompt.md` を Read して `x-thumb.prompt.txt` と `note-thumb.prompt.txt` を作る。サムネイル2本の STYLE / TYPOGRAPHY / NEGATIVE は完全一致させる。
+
+束ね役 `run-visual-set.js` は判定を持たず、build → 絵文字 → lint → generate → validate の各段を順に呼んで、終了コードと画像の事実を summary.json に書く。どこかの段が 0 以外なら、その先は走らせずに終了コード1で止まる。先に `--dry-run` で組み立てを目視し、本番は `--parallel` で kind ごとに同時に生成する。
+
+```bash
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js" --image-dir "${XLP_IMAGE_DIR}" --dry-run --out "${XLP_IMAGE_DIR}/run-visual-set.dry.json"
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js" --image-dir "${XLP_IMAGE_DIR}" --parallel --out "${XLP_IMAGE_DIR}/run-visual-set.json"
+```
+
+同じ手順を1段ずつ回すときは次のとおり（束ね役の中身と同じ）。
 
 ```bash
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/build-visual-prompts.js" \
-  --structure "${XLP_IMAGE_DIR}/visual-structure.json" --out-dir "${XLP_IMAGE_DIR}" --only x-thumb,note-thumb
+  --structure "${XLP_IMAGE_DIR}/visual-structure.json" --out-dir "${XLP_IMAGE_DIR}" --only diagram,x-thumb,note-thumb
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js" --file "${XLP_IMAGE_DIR}/diagram.prompt.txt"
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js" --file "${XLP_IMAGE_DIR}/x-thumb.prompt.txt"
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js" --file "${XLP_IMAGE_DIR}/note-thumb.prompt.txt"
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/lint-thumbnail-prompt.js" --image-dir "${XLP_IMAGE_DIR}" \
-  --structure "${XLP_IMAGE_DIR}/visual-structure.json"
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/generate-images-codex.js" --image-dir "${XLP_IMAGE_DIR}" --only x-thumb,note-thumb --dry-run
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/generate-images-codex.js" --image-dir "${XLP_IMAGE_DIR}" --only x-thumb,note-thumb
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-visual-assets.js" --image-dir "${XLP_IMAGE_DIR}" --only x-thumb,note-thumb --strict
+  --structure "${XLP_IMAGE_DIR}/visual-structure.json" --only x-thumb,note-thumb
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/generate-images-codex.js" --image-dir "${XLP_IMAGE_DIR}" --require-reference-images --dry-run
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/generate-images-codex.js" --image-dir "${XLP_IMAGE_DIR}" --require-reference-images
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-visual-assets.js" --image-dir "${XLP_IMAGE_DIR}" --strict
 ```
 
-生成 JSON の `results[].presentation` にある x-thumb / note-thumb の各 `absolutePath` は、指定した `${XLP_IMAGE_DIR}` に回収された同じ PNG の絶対パスである。2枚のどちらも、実行している製品の道具で開く。
+summary.json の `images[].absolutePath`（`generate-images-codex.js` を直接回したときは `results[].presentation` の `absolutePath`）は、指定した `${XLP_IMAGE_DIR}` に回収された同じ PNG の絶対パスである。3枚のどれも、実行している製品の道具で開く。
 
 | 製品 | `--host` の値 | 画像を開く道具 |
 |------|---------------|----------------|
-| Claude Code | `claude-code` | `Read` ツールで二つの `presentation.absolutePath` をそれぞれ開く |
-| Codex | `codex` | `view_image` に同じ二つの絶対パスをそれぞれ渡す |
-| Antigravity | `antigravity` | `read_file` で同じ二つの絶対パスをそれぞれ開く |
-| Grok | `grok` | `read_file` で同じ二つの絶対パスをそれぞれ開く |
+| Claude Code | `claude-code` | `Read` ツールで3つの絶対パスをそれぞれ開く |
+| Codex | `codex` | `view_image` に同じ3つの絶対パスをそれぞれ渡す |
+| Antigravity | `antigravity` | `read_file` で同じ3つの絶対パスをそれぞれ開く |
+| Grok | `grok` | `read_file` で同じ3つの絶対パスをそれぞれ開く |
 
 この対応の正本は `scripts/lib/presentation-tools.js` で、receipt を書く側と embed で受け入れる側が同じ表を見る。表には、その製品の文書で画像を開けると確かめた道具だけを根拠つきで載せる。表に無い製品では `record-thumbnail-review.js` が終了コード 2 で止まり receipt を作れないので、課金の前（Step 1 の前）に止め、使える製品と理由を利用者へ伝える。
 
-ファイル名、パス、サイズ、検証の PASS 表示だけでは `present_actual_artifact` とみなさない。各2枚で no people / no info-product / readable and correct text / gentle off-white / impact を目視し、`record-thumbnail-review.js` で全項目 PASS と画像 SHA256 を receipt へ記録した後にだけ `artifact_presented` へ進む。`--host` には実際に開いた製品の値を渡す。
+ファイル名、パス、サイズ、検証の PASS 表示だけでは `present_actual_artifact` とみなさない。kind ごとに次の5項目を目視し、`record-thumbnail-review.js` で全項目 PASS と画像 SHA256 を receipt へ記録した後にだけ `artifact_presented` へ進む。項目の正本は `visual-spec.json` の `reviewChecks` である。`--host` には実際に開いた製品の値を渡す。
+
+| kind | 目視する5項目 |
+|------|---------------|
+| diagram | 白背景 / 白黒のみ / 人物は黒塗りシルエット / 「僕」「私」「コメント」「キャッチコピー」の文字が無い / 本文の論理構造を表している |
+| x-thumb・note-thumb | 人物が無い / 情報商材的でない / 文字が読めて正しい / 背景と文字が高コントラスト / 足を止めるインパクトがある |
 
 ```bash
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record-thumbnail-review.js" --image-dir "${XLP_IMAGE_DIR}" --kind x-thumb --host "[claude-code|codex|antigravity|grok]" --no-people PASS --no-info-product PASS --text-readable-correct PASS --gentle-off-white PASS --impact PASS
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record-thumbnail-review.js" --image-dir "${XLP_IMAGE_DIR}" --kind note-thumb --host "[claude-code|codex|antigravity|grok]" --no-people PASS --no-info-product PASS --text-readable-correct PASS --gentle-off-white PASS --impact PASS
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record-thumbnail-review.js" --image-dir "${XLP_IMAGE_DIR}" --kind diagram --host "[claude-code|codex|antigravity|grok]" --white-background PASS --monochrome PASS --silhouette-people PASS --no-forbidden-text PASS --logical-structure PASS
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record-thumbnail-review.js" --image-dir "${XLP_IMAGE_DIR}" --kind x-thumb --host "[claude-code|codex|antigravity|grok]" --no-people PASS --no-info-product PASS --text-readable-correct PASS --high-contrast PASS --impact PASS
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record-thumbnail-review.js" --image-dir "${XLP_IMAGE_DIR}" --kind note-thumb --host "[claude-code|codex|antigravity|grok]" --no-people PASS --no-info-product PASS --text-readable-correct PASS --high-contrast PASS --impact PASS
 ```
 
 ### Step 3: 選択ゲート
 
-- `accept-as-is`: 提示した2枚を採用し、Step 4 へ進む
-- `diagnose`: 選ばれた範囲で2枚を改善し、Step 2 のコマンドで再検証・再表示・receipt の再記録を済ませて Step 4 へ進む
+- `accept-as-is`: 提示した3枚を採用し、Step 4 へ進む
+- `diagnose`: 選ばれた範囲で改善し、Step 2 のコマンドで再検証・再表示・receipt の再記録を済ませて Step 4 へ進む
 
 ### Step 4: 最終 embed
 
 ```bash
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/embed-visual-paths.js" \
   --file "[投稿ファイルの絶対パス]" --image-dir "${XLP_IMAGE_DIR}" \
-  --attachment-dir "${XLP_ATTACHMENT_DIR}" --only x-thumb,note-thumb
+  --attachment-dir "${XLP_ATTACHMENT_DIR}"
 ```
 
-`embed-visual-paths.js --only x-thumb,note-thumb` は二つの slot / image / PASS receipt を事前検証し、receipt の SHA256 が現在の PNG と一致するときだけ差し込む。図解を明示的に追加する optional 経路では `x-longpost-design-diagram-prompt.md` を Read し、`diagram.prompt.txt` を作り、build / generate / validate のすべてに `--only diagram` を付ける。この経路は標準2枚を省略する理由にはならない。
+`embed-visual-paths.js` は既定で3つの slot / image / strict 検証 / PASS receipt を事前検証し、receipt の SHA256 が現在の PNG と一致するときだけ差し込む。1枚だけ作り直したときは、その kind を `--only` で build / generate / validate / record し直し、最後の embed は3枚まとめて回す（既に差し込んだ欄は置き換わる）。
 
 ---
 
 ## Gotchas
 
-- `codex` を shell alias で通していても、`generate-images-codex.js` は alias を解決しないので `codex-not-found` になる。`XLP_CODEX_BIN` に実体の絶対パスを渡す。
-- receipt は確認した時点の PNG の SHA256 に結びつく。1枚だけ作り直した後も、その1枚の receipt を記録し直さないと embed が `review-image-hash-mismatch` で止まる。
-- 1枚だけ作り直すときも、2本の STYLE / TYPOGRAPHY / NEGATIVE は同じ文字列に保つ。片方だけ直すと TL-12 で止まる。
-- プロンプトの地の文は英語で書く。日本語で書いた否定は語句表で照合できないので TL-13 で止まる。画像に描く日本語は引用符の中だけに置く。
-- `XLP_REFERENCE_IMAGE_DIR` の `manifest.json` が宣言した見本の実体が無いと、毎回 missing の WARN が出力と `meta.json` の `referenceImages` に載る。`--require-reference-images` を付けるとそこで FAIL になる。
+1. **`codex` を shell alias で通していても、`generate-images-codex.js` は alias を解決しない**: `codex-not-found` になる。`XLP_CODEX_BIN` に実体の絶対パスを渡す。
+2. **`run-visual-set.js` の終了コード2は不合格ではなく、回せなかった印**: 引数・入力の誤りか内部例外で、このとき summary.json は書かれない。前回の summary が同じパスに残っていると、それを今回の結果と読み違える。終了コードを先に見る。
+3. **summary の `images[]` は、その時点のフォルダにある PNG を写すだけ**: `--dry-run` では validate が skipped になるが、前回の PNG が残っていれば `exists: true` になる。途中の段で止まったときも同じで、`images[]` を新しい画像の証拠に使わない。新しい画像かどうかは `stages[]` の rc と `stoppedAt` で判断する。
+4. **1枚だけ作り直したら、その kind の receipt も記録し直す**: receipt は確認した時点の PNG の SHA256 に結びつく。`embed-visual-paths.js` は SHA256 が現在の PNG と違うと `review-image-hash-mismatch` で差し込まない。作り直した PNG を開いて5項目を見直し、`record-thumbnail-review.js` を回し直す。
+5. **`--only x-thumb` などサムネイル1本だけの実行では TL-12 が回らない**: `lint-thumbnail-prompt.js` は2本を同じ回で lint したときだけ STYLE / TYPOGRAPHY / NEGATIVE の一致（TL-12）を照らす。1本だけ直した後は、`lint-thumbnail-prompt.js` を `--only x-thumb,note-thumb` で回して2本の一致を確かめてから、作り直す1本だけを生成する。構造データの x 版と note 版の主文・副文・強調語・象徴物の一致（TL-14）は `--structure` だけを読むので、1本だけの実行でも毎回回る。
+6. **プロンプトの地の文は英語で書く**: 日本語で書いた否定は語句表で照合できないので TL-13 で止まる。画像に描く日本語は引用符の中だけに置く。
+7. **`XLP_REFERENCE_IMAGE_DIR` の `manifest.json` が宣言した見本の実体が無いと、毎回 missing の WARN が出る**: 出力と `meta.json` の `referenceImages` に載り、`--require-reference-images` を付けるとそこで FAIL になる。`run-visual-set.js` は常に付けるので、見本を差し替えたときは宣言と実体をそろえる。
+8. **Bash の標準出力で合否を読まない**: ホストのフックで改変されることがあるため、`--out` の summary.json を Read で読むか、終了コードの値で判定する（`cmd > out.txt 2>&1; rc=$?`。パイプを挟むと最後のコマンドの終了コードを読むことになる）。
 
 ## ベストプラクティス
 
 | すべきこと | 避けるべきこと |
 |-----------|---------------|
 | 本文の主張をそのまま図に写す | 図解で新しい主張を足す |
-| 標準2枚の線の太さと簡略度をそろえ、optional 図解とは構図を分ける | サムネイルに図解を縮小して流用する / 図解の人物シルエットをサムネイルへ持ち込む |
-| インパクトは余白と要素削減で作る（TS 規範 §2） | 縁取り文字・爆発マーク・高彩度で目立たせる |
+| 図解の版面を本文の論理構造で選ぶ（循環なら cycle、対比なら contrast） | どの投稿も三分割に押し込む |
+| サムネイル2種は同じコピー・同じ象徴物で、配置だけを比率に合わせて変える（主文・副文・強調語・象徴物が違うと TL-14 で止まる） | サムネイルに図解を縮小して流用する / 図解の人物シルエットをサムネイルへ持ち込む |
+| インパクトは極太の2行コピーと象徴物で作る。主役の象徴物は1つ。添える小物は2つまで（合わせて3つまで）（TS 規範 §2） | 縁取り文字・爆発マーク・ネオン色で目立たせる |
 | 退化したら作り直す | 崩れた日本語を残したまま差し込む |
 | `--dry-run` で先に目視する | 制約違反のまま生成して課金を重ねる |
 
@@ -275,8 +301,11 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/log_usage.js" --result succe
 
 ## Anchors（設計の根拠）
 
-- 版面と構造型は利用者提供のサンプル図解4枚から抽出した（2026-08-31）。4枚すべてが三分割の骨格を共有していたため、これを規範として固定した
+- 版面と構造型は利用者提供のサンプル図解4枚から抽出した（2026-08-31）。当時は4枚すべてが三分割の骨格を共有していたため規範として固定したが、2026-12-16 の指示（論理構造をステップ・循環・対比などで繋ぐ）を受けて layout 4種の選択肢に緩め、三分割は既定の1つにした
+- 図解の赤（失敗の ✕ 印にのみ許していた）は 2026-12-16 にやめた。新しい指示が「白黒」と明記しており、赤の例外は他の色の混入を許す入口にもなっていたため、否定は黒の ✕ 印か取り消し線で表す
+- 図解のアイコンの粒度は文章で説明せず、利用者提供のアイコンリスト画像を `codex exec -i` で毎回添付して渡す（2026-12-16）。文章の説明だけでは線の太さと簡略度が投稿ごとにぶれていた。一覧は色つきの記号やカラーの人物を含むが、利用者が渡したものをそのまま正本にするため差し替えず、写す範囲を4点（線の太さ・塗りの密度・簡略度・1つのアイコンに込める要素の数）に限った
 - 画像生成の事故対策（PNG署名検証・session dir からの回収・imagegen の明示強制・stdin クローズ）は `slide-report-generator` の同名スクリプトで実証済みのものを移植した
-- 「僕」を画像に入れない規定は、サンプル画像の実態ではなく利用者提供プロンプトの原文を正とする判断による（2026-08-31 に利用者が確定）
-- サムネイルの画風を図解から分離したのは、利用者提供のサムネイル用プロンプト（人物禁止・優しい白っぽい背景・情報商材的でないインパクト）が図解規範の VS-02 / VS-03 と正面から矛盾したためである。どちらかを曲げるのではなく、目的の違う2つの正本に分けた（2026-08-31）
-- 配色はオフホワイト #F8F3E6 / 墨黒 #1A1A1A / セージ #C1C2A0（構造）/ テラコッタ #D87C45（帯1枚）に確定した。当初は藍 #2F4858 の1アクセント案だったが、利用者が実際に良いと判断した生成物から実測した値へ寄せ直した（2026-08-31）。アクセントは色数ではなく**役割**で縛る（TS-05）。実体は `visual-spec.json` の `palettes.thumbnail` にあり、差し替えは同ファイルの1箇所で完結する。色を足したときは `lint-thumbnail-prompt.js` の TL-02 が自動で検査対象に含める
+- 「僕」を画像に入れない規定は、サンプル画像の実態ではなく利用者提供プロンプトの原文を正とする判断による（2026-08-31 に利用者が確定）。旧プロンプトの「僕のアイコン画像を使う」は黒塗りシルエットの規定と矛盾するため、シルエットを正とした（2026-12-16）
+- サムネイルの画風を図解から分離したのは、利用者提供のサムネイル用プロンプト（人物禁止・情報商材的でないインパクト）が図解規範の VS-02 / VS-03 と正面から矛盾したためである。どちらかを曲げるのではなく、目的の違う2つの正本に分けた（2026-08-31）
+- サムネイルの配色は当初オフホワイト #F8F3E6 / 墨黒 #1A1A1A / セージ #C1C2A0 / テラコッタ #D87C45 に固定していた（2026-08-31）。利用者が良いと判断した実物（オフホワイト地にコバルトブルーの強調、濃紺地にクリームと黄の強調）が固定色の外にあったため、2026-12-16 に投稿ごとに選ぶ形へ緩めた。縛るのは色そのものではなく**役割**（背景・文字・アクセント・補助面）とコントラストの下限（文字 4.5、アクセント 3.0）で、正本は `visual-spec.json` の `palettes.thumbnail`、検査は `build-visual-prompts.js` の TP-C08 / TP-C09 と `lint-thumbnail-prompt.js` の TL-02 が担う
+- サムネイル2種の同じコピーの検査は TL-14 にした。rebase で取り込んだ main 側（1.4.x）に日本語の地の文を見る TL-13 が先にあったため、番号を譲った（2026-12-16）

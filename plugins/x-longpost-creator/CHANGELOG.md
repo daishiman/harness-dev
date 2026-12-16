@@ -5,6 +5,47 @@
 
 ## [Unreleased]
 
+## 1.5.0 — 2026-12-16
+
+`run-x-visual-generate` を 2026-12-16 の本人の指示に合わせた版である。1投稿につき、図解 16:9 1枚とサムネイル2枚（X 5:2・note 1280x670）の3枚を標準で作る。これまで図解は明示したときだけ作る optional だった。
+
+### 変更
+
+- 標準3枚にした。`visual-spec.json` を version 2 にし、`standardKinds`（`diagram`・`x-thumb`・`note-thumb`）を置いた。作り直しで一部だけ作るときは `--only <kind>` で絞る（`--only diagram`・`--only x-thumb,note-thumb` など）
+- `scripts/run-visual-set.js` を足した。build → no-emoji → lint → generate → validate を1回で回し、0 以外が出た段で止まる。結果は `--out` の summary.json に段ごとの argv・終了コード・出力の末尾、画像ごとの絶対パス・sha256・寸法・署名を書く。終了コードは 0（全段0）・1（途中で止まった）・2（引数か入力の誤り。summary は書かない）。generate には常に `--require-reference-images` を付ける。`--dry-run` では codex を呼ばず validate を飛ばす。`--parallel` で kind ごとに並べて回す
+- 図解の版面を三分割の固定から、本文の論理構造で選ぶ形にした。`diagram.layouts` は `three-panel`・`steps`・`cycle`・`contrast` の4つで、三分割は選択肢の1つになった。構造データの `diagram.layout` を省いたときは `three-panel` として扱い、meta に `layoutDefaulted` を残す
+- 図解の画風を白黒だけにした。純白の背景、人物は黒塗りのシルエット、「僕」「私」「コメント」「キャッチコピー」の文字は入れない、キャッチコピーの要素は必ず入れる。これまでの赤の ✕ の例外はやめた（理由は `diagram-style-canon.md` の Anchors）
+- 本人が渡したアイコンリストを `assets/reference-images/icon-list.png` に置き、図解を作るたびに `codex exec -i` の先頭で添付する。絵は差し替えずに残し、そろえるのは線の太さ・塗りの密度・簡略度・1つのアイコンに込める要素の数の4点に限った。一覧には色つきの記号・グラデーション・写実のカラー人物が含まれるが、それは写さず、出力は白黒だけにする（`diagram-style-canon.md` VS-03・VS-11、図解プロンプト設計書の STYLE・NEGATIVE、`generate-images-codex.js` の添付の指示文の3か所に書いた）。図解の見本を `diagram-sample-cycle.png`・`diagram-sample-contrast.png` に、サムネイルの見本を `thumbnail-sample-x.png`・`thumbnail-sample-note.png`・`thumbnail-sample-dark.png` にした。`thumbnail-sample-dark.png`（1280x670）は note 版だけの見本で、x 版の見本には宣言しない。対比の見本 `diagram-sample-contrast.png` の人物には顔が描かれているが、図解の人物は黒く塗ったシルエットで顔は描かず、見本の顔は写さない。`diagram-sample-01.png`・`diagram-sample-02.png` は外した
+- サムネイルの文法を、2行の極太コピー（核の語だけアクセント色）・主役の象徴物1つ（添える小物は2つまで、合わせて3つまで）・人物なし・高コントラストにした。2サイズは同じコピー・同じ物体・同じ配色で、配置だけを変える。構造データの `icons` は1つ目が主役の象徴物、残りが添える小物である
+- `lint-thumbnail-prompt.js` に TL-14 を足した。`visual-structure.json` の `thumbnails.x` と `thumbnails.note` で `main`・`sub`・`emphasis`・`icons` の4つが同じ値でなければ止まる。構造データだけを見るので、`--only x-thumb` などの1本だけの実行でも回る。これまでの設計書にあった「主文を変える場合も」の行は消し、構造データの雛形の note 版を「x と同じ」にした
+- 図解の NEGATIVE から一人称の語を書く行を外した。語を書くとその字を描く手がかりになるため、サムネイルと同じく禁止語は TYPOGRAPHY と VA-C05 で担保する
+- サムネイルの配色を投稿ごとに選べるようにした。構造データの `thumbnails.palette` に background・text・accent（任意で support）を書き、`scripts/lib/visual-palette.js` が text 4.5・accent 3 のコントラストを測る。この部品を使うのは `build-visual-prompts.js`（TP-C08・TP-C09）と `lint-thumbnail-prompt.js`（TL-02）の2か所で、`generate-images-codex.js` は build が meta.json に書いた配色を写すだけである。情報商材的な意匠の禁止はそのまま
+- 図解にも review の receipt を作る。`embed-visual-paths.js` は3つの kind とも receipt を求める
+- プロンプト3本（`x-longpost-analyze-visual-structure.md`・`x-longpost-design-diagram-prompt.md`・`x-longpost-design-thumbnail-prompt.md`）を本人の図解・サムネイルの指示文に合わせた。図解は「論理構造を先に整理してからプロンプトを作る」を手順に入れた
+- `build-visual-prompts.js` に TP-C08〜10 を足した（サムネイルのプロンプトと構造データの配色・コピー・核の語の一致）。`run-x-longpost-create` から visual の段へ渡すときも標準3枚にした
+- サムネイルプロンプト設計書の「核の語を引用符で囲まない」を TP-C11 にした。TP-C08 を構造データ側の配色の検査と取り合っていたため
+- `lint-thumbnail-prompt.js` の TL-03（図解の STYLE の混入）の検出語を、図解プロンプト設計書の現行の STYLE の定型文に合わせた。`strictly black and white`・`black (#000000) on white only`・`solid black filled silhouettes`・`attached icon list` を足し、改行をまたいだ語も当たるよう空白を畳んで照らす。テストは設計書の STYLE ブロックの実物の文を混ぜて確かめる
+- `run-x-visual-generate` の SKILL.md の Gotchas に、束ね役の終了コード2と summary の `images[]` の読み違い・サムネイル1本だけの実行では TL-12 が回らない点・Bash の標準出力で合否を読まない点を足した。図解の目視項目に「私」を足し、`diagram-style-canon.md` §5 の配色逸脱に灰色の塗り面を含めた（VS-03 の白黒のみと揃えた）
+
+### 1.4.1〜1.4.9 との合わせ方
+
+- この版は 1.4.0 から作り始め、1.4.9 の上に載せ直した。1.4.x の4製品対応（`scripts/lib/presentation-tools.js` の `--host` の表、`generate-images-codex.js --check-codex`、SKILL.md の Runtime root contract）はそのまま残し、3枚標準をその上に当てた。`--host` の4製品の表は図解の receipt にも使う
+- 同じコピーの検査は、作っていた時点では TL-13 と呼んでいた。1.4.x で日本語の地の文を見る TL-13 が先に入っていたため、TL-14 にした。TL-13 はそのまま残る
+
+### 締めた判定
+
+- TL-14 を足した（上の「変更」）。2サイズのコピー・象徴物がずれた構造データは、これまで通っていたが止まるようになった。テストの構造データの note 版を x 版と同じ値に直し、4つの欄のどれか1つをずらすと TL-14 だけで止まる対照テストを置いた
+
+### 緩めた判定
+
+- 図解の headline を 20〜30 字から 6〜24 字にした。chain（つなぐアイコンの数）を 2〜5 から 1〜5 にした。「タイトルは極めてシンプルに」の指示に合わせた
+- サムネイルの主文を「24 字以内」から 6〜16 字にした。副文 14 字以内・合計 24 字以内を新しく置いた
+- サムネイルの背景を off-white の固定から、純白寄り（全チャンネルが 250 を超える）だけを不可にする形にした。暗い背景も通る（これまでは background-too-dark で FAIL）
+- サムネイルの配色を固定4色から、構造データの palette（役割とコントラストを検査）にした
+- `lint-thumbnail-prompt.js` の TL-05（NEGATIVE が禁じているべき語の分類）を3か所で緩めた。配色は saturated・high saturation・vivid primary を外し、neon・glowing・fluorescent・rainbow のどれかでよいことにした（彩度の高さそのものは禁じない）。版面は diagonal band・diagonal stripe を外し、cluttered・decorative rule・collage のどれかにした（象徴物の背後の斜めの面1枚は support 色として許す）。写実（photographic・photorealistic）の分類は写真素材（stock photo・photograph）に替え、主役の象徴物と添える小物の質感・奥行きを許した
+- 1.4.x の TL-13（引用符の外の日本語）に例外を1つ置いた。核の語は TP-C11 で引用符の外の「」に置くため、核の語が日本語だと、設計書どおりのプロンプトでも TL-13 で止まっていた。「」の中身が同じプロンプトの引用符の中の文字列に含まれるときだけ、地の文から外す。引用に無い日本語を「」で囲んだ指示は、これまでどおり TL-13 で止まる。対照テストを2本置いた（核の語の「」は止まらない／引用に無い「人物を描かない」は止まる）
+- TL-03 の検出語から `red ✕`・`single red` を外した。1.4.0 までの図解の赤の例外の文で、1.5.0 の図解の定型文には無い。サムネイルのプロンプトにこの2語があっても TL-03 では止まらない（赤のアクセント色そのものは palette で選べる）
+
 ## 1.4.9 — 2026-12-13
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。

@@ -13,7 +13,7 @@
 | キャッチコピー + 文字起こし → 長文投稿（A/B 2パターン・1800〜2500文字） | `run-x-longpost-create` |
 | 文字起こし → 各200文字・別テーマの短文投稿を8本 | `run-x-multipost-create` |
 | 任意の文章1本 → 短文投稿1本へ最適化 | `run-x-shortpost-optimize` |
-| 確定した長文投稿 → X 5:2・note 1280x670 のサムネイル2枚（図解は任意） | `run-x-visual-generate` |
+| 確定した長文投稿 → 図解 16:9・X 5:2・note 1280x670 の標準3枚 | `run-x-visual-generate` |
 
 長文投稿と8投稿を同時に作る場合は、`run-x-longpost-create` に「8投稿も作成して」と指示する。このとき **投稿9｜要約型（400〜499文字）が必ず付く**（長文パターンAの要約。8投稿だけで完了扱いにしない）。
 
@@ -31,7 +31,7 @@ skill 名をスラッシュコマンドとして呼ぶ。
 /run-x-longpost-create      # 長文投稿 A/B（1800〜2500文字）
 /run-x-multipost-create     # 文字起こしから短文投稿 8 本
 /run-x-shortpost-optimize   # 任意の文章 1 本を短文投稿へ最適化
-/run-x-visual-generate      # 標準: X サムネ 5:2 + note サムネ実 PNG 1280x670。図解は任意
+/run-x-visual-generate      # 標準3枚: 図解 16:9 + X サムネ 5:2 + note サムネ実 PNG 1280x670
 ```
 
 同名の skill が他 plugin にある場合は `/x-longpost-creator:run-x-longpost-create` のように plugin 名で修飾する。
@@ -144,14 +144,14 @@ x-longpost-creator/
 ├── .codex-plugin/plugin.json
 ├── prompts/                       # x-longpost- prefix。sub-agent ではなく Read 用のプロンプト文書
 ├── scripts/                       # 決定論的処理と共有 rule component（lib/ に置き場の解決と絵文字の判定）
-├── assets/                        # output-template.md・role-reading.json・style-rules-confirmed.json・reference-images/
+├── assets/                        # output-template.md・role-reading.json・style-rules-confirmed.json・reference-images/（アイコンリストと見本）
 ├── skills/
 │   ├── run-x-longpost-create/    # このスキルだけが読む references はここ
 │   │   └── references/           # 手順（steps / fast-path / fast-path-roles）・カノン・設定・resource map
 │   ├── run-x-multipost-create/
 │   ├── run-x-shortpost-optimize/
 │   ├── run-x-visual-generate/    # 図解・サムネイルの画風と版面の正本はここ
-│   │   └── references/           # visual-spec + diagram-style-canon / icon-vocabulary / thumbnail-specs
+│   │   └── references/           # visual-spec + diagram-style-canon / thumbnail-style-canon / icon-vocabulary / thumbnail-specs
 │   ├── ref-x-longpost-canon/
 │   └── run-skill-feedback/       # 全 plugin 共通。本 plugin が所有する entry point ではない
 ├── references/                   # skill 横断で共有する references + package-contract.json + vault-history/
@@ -182,7 +182,7 @@ x-longpost-creator/
 
 **Node.js v18 以上**。`scripts/` の全スクリプトが node で動く。`node` が PATH に無い場合は実行を中止する。
 
-画像生成 (`run-x-visual-generate`) だけは外部コマンド **`codex`** を追加で必要とする。`scripts/generate-images-codex.js` は `XLP_CODEX_BIN`（既定 `codex`）を実行ファイルとして preflight し、shell を介さず `exec` と指示文を argv で渡す。実行不能なら課金 retry へ入らず終了コード2で停止する。長文投稿の生成 (Phase 0〜3.5) は `codex` 無しで完結する。**画像生成は課金される**（標準はサムネイル2枚。図解は明示指定時のみ1枚追加）。
+画像生成 (`run-x-visual-generate`) だけは外部コマンド **`codex`** を追加で必要とする。`scripts/generate-images-codex.js` は `XLP_CODEX_BIN`（既定 `codex`）を実行ファイルとして preflight し、shell を介さず `exec` と指示文を argv で渡す。実行不能なら課金 retry へ入らず終了コード2で停止する。長文投稿の生成 (Phase 0〜3.5) は `codex` 無しで完結する。**画像生成は課金される**（標準は図解1枚とサムネイル2枚の計3枚。`--only` で一部だけ作り直せる）。
 
 画像は `codex exec` の imagegen を呼び出し、session の生成物を投稿固有の `XLP_IMAGE_DIR` へ回収する。戻り値の同じ絶対パスを、使っている製品の画像を開く道具で開く（製品と道具の対応は `scripts/lib/presentation-tools.js`）。5項目の目視 PASS と画像 SHA256 を review receipt へ記録し、その hash が現物と一致するときだけ投稿に差し込む。
 

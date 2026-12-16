@@ -73,6 +73,14 @@
       "verdict": "updated",
       "findings": [],
       "note": "v1.2.0 で旧 diagram-first 導線を置き換えた。標準は pre-choice に x-thumb 5:2 と note-thumb 実 PNG 1280x670 の2枚を生成・strict検証・現物表示し、accept-as-is でその2枚を採用する。図解は明示指定時のみ optional。Claude Code は Read、Codex は view_image で XLP_IMAGE_DIR の同じ絶対パスを開き、5項目の PASS と画像 SHA256 を review receipt に記録する。embed は receipt と現在の PNG hash が一致しない限り fail-closed。"
+    },
+    {
+      "date": "2026-12-16",
+      "skill": "run-x-visual-generate",
+      "kind": "run",
+      "verdict": "updated",
+      "findings": [],
+      "note": "v1.5.0 で標準を図解 16:9・x-thumb 5:2・note-thumb 実 PNG 1280x670 の3枚に戻した (図解の optional を廃止)。--only は1枚だけ作り直す道として残す。図解の版面は three-panel 固定から steps / cycle / contrast を含む layout 4種へ広げ、白黒のみ (赤の例外を廃止)。図解の生成ではアイコンリスト画像を先頭の -i に毎回添付する。サムネイルの配色は構造データの palette で投稿ごとに選び、役割とコントラストを build が検査する。run-visual-set.js が build→no-emoji→lint→generate→validate を順に回し summary.json に段ごとの終了コードと画像の事実を書く。図解にも5項目の review receipt を要求する。"
     }
   ],
   "known_limitations": [

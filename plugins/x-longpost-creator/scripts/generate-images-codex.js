@@ -13,12 +13,15 @@
  * Codex の session/image 保存契約が変わったときは再 audit する。
  *
  * 画風の伝え方は2経路ある。
- *   (a) 文章 - prompt.txt（画像内テキストと版面の正本）と、本スクリプトが visual-spec.json の
- *       palette から組む起動指示文。指示文は kind ごとに分岐する。共通の固定文にすると、
- *       図解の「純白・白黒」がサムネイルの「オフホワイト・藍アクセント」を上書きしてしまう。
- *   (b) 絵 - assets/reference-images/ の見本を codex exec -i で添付する。線の太さや
+ *   (a) 文章 - prompt.txt（画像内テキストと版面の正本）と、本スクリプトが組む起動指示文。
+ *       指示文は kind ごとに分岐する。図解は visual-spec.json の palettes.diagram（白黒のみ）、
+ *       サムネイルは meta.json の palette（build-visual-prompts.js が構造データの
+ *       thumbnails.palette から写した投稿ごとの配色）を使う。共通の固定文にすると、
+ *       図解の「純白・白黒」がサムネイルの配色を上書きしてしまう。
+ *   (b) 絵 - assets/reference-images/ の見本を codex exec -i で添付する。図解にはアイコン
+ *       リスト（icon-list.png）を毎回添付し、アイコンの粒度と画風をそろえる。線の太さや
  *       簡略度は数値へ落とすと窮屈になるため、絵で渡すほうが正確に伝わる。見本は複製の
- *       対象ではないので、構図・文言・個々のアイコンの複製は指示文で禁じる。
+ *       対象ではないので、構図・文言・個々のアイコン・サムネイルの配色の複製は指示文で禁じる。
  *
  * 事故対策:
  *   [事故1] codex の内蔵 image_gen は $CODEX_HOME/generated_images/<session-id>/ へ保存し、
@@ -60,9 +63,8 @@ const { resolveForKind } = require("./lib/reference-images.js");
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 const MAX_RETRIES = 3;
 const KINDS = Object.keys(VISUAL_SPEC.kinds);
-const STANDARD_KINDS = KINDS.filter(
-  (kind) => VISUAL_SPEC.kinds[kind].palette === "thumbnail"
-);
+// 1投稿の標準成果物は図解1枚とサムネイル2枚の3枚（2026-12-16）。
+const STANDARD_KINDS = VISUAL_SPEC.standardKinds;
 
 function parseArgs(argv) {
   const args = {};
@@ -103,36 +105,41 @@ function isPngFile(filePath) {
 }
 
 /**
- * kind の palette から、その kind の見た目を1文で述べる。
+ * kind の見た目を数文で述べる。
  *
- * ここを共通の固定文にしてはいけない。palette が図解（純白・白黒）とサムネイル
- * （オフホワイト・墨黒・藍アクセント）で違う以上、起動指示文が片方を名指しすると、
- * prompt.txt が正しく書かれていても指示文がそれを上書きしてしまう。実際にこの関数は
- * kind によらず "pure white background" と "black-and-white" を強制しており、
- * サムネイルの規範と正面から矛盾していた。色の実体は visual-spec.json だけが持つ。
+ * ここを共通の固定文にしてはいけない。図解（純白・白黒）とサムネイル（投稿ごとの配色）で
+ * 見た目が違う以上、起動指示文が片方を名指しすると、prompt.txt が正しく書かれていても
+ * 指示文がそれを上書きしてしまう。図解の色は visual-spec.json、サムネイルの色は meta.json の
+ * palette（構造データの写し）だけが持つ。
  */
-function describeAppearance(kind) {
+function describeAppearance(kind, meta = {}) {
   const spec = VISUAL_SPEC.kinds[kind];
-  const palette = VISUAL_SPEC.palettes[spec.palette];
   if (spec.palette === "diagram") {
+    const palette = VISUAL_SPEC.palettes.diagram;
+    const layout = VISUAL_SPEC.diagram.layouts[meta.layout || VISUAL_SPEC.diagram.defaultLayout];
     return [
-      `The result must be a flat, minimal, black-and-white Japanese infographic`,
-      `on a solid opaque background of exactly ${palette.background},`,
-      `built from clean vector-style pictograms connected by arrows.`,
-      `Text and shapes are ${palette.text}.`,
+      `The result must be a flat, minimal Japanese infographic for an X post,`,
+      `strictly black-and-white: ${palette.text} on a solid opaque background of exactly ${palette.background}.`,
+      `No other color at all, including red: show negation or failure with a black ✕ mark or a strike-through.`,
+      `Every person is a solid black filled silhouette with no face drawn, even where an attached reference image shows faces.`,
+      `Build it from simple pictograms connected by bold arrows, laid out to follow the logical structure of the post`,
+      layout ? `(layout: ${meta.layout || VISUAL_SPEC.diagram.defaultLayout}).` : `.`,
     ].join(" ");
   }
-  return [
-    `The result must be a flat, minimal Japanese thumbnail`,
-    `on a solid opaque background of exactly ${palette.background} (a soft off-white, NOT pure white).`,
-    `All text is ${palette.text}.`,
-    // アクセントは色数ではなく役割で縛る（TS-05）。「1色だけ」と言うと、
-    // どちらの色を捨てるかを生成系が勝手に決めてしまう。
-    `Use ${palette.accent} only for structural lines, rails and rings, never on text.`,
-    `Use ${palette.label} only for a single small band holding the supporting phrase, with white text inside it.`,
-    `No other color appears. Never use red.`,
-    `Do not draw any human figure or silhouette.`,
-  ].join(" ");
+  const palette = meta.palette || {};
+  const lines = [
+    `The result must be a bold, high-contrast Japanese thumbnail that makes people want to read the post,`,
+    `on a solid opaque background of exactly ${palette.background} (never pure white).`,
+    `The lettering is ${palette.text}; the emphasized keyword and the main color of the one main symbolic object are ${palette.accent}.`,
+  ];
+  if (palette.support) {
+    lines.push(`${palette.support} may appear only as one plane behind the symbolic object.`);
+  }
+  lines.push(
+    `No other color dominates.`,
+    `Do not draw any human figure, silhouette or photograph of a person.`
+  );
+  return lines.join(" ");
 }
 
 /**
@@ -147,15 +154,18 @@ function describeAppearance(kind) {
  * 質感・陰影・立体は kind によらず禁じる（slide-report-generator が求めるマンガ風
  * アイソメ絵とは逆方向のため）。一方で配色は kind ごとに違うので describeAppearance に委ねる。
  */
-function buildCodexInstruction(promptPath, pngPath, size, kind, referenceCount = 0) {
-  const finishRule = VISUAL_SPEC.kinds[kind].palette === "thumbnail"
-    ? `Keep all lettering completely flat with no outline, gradient or shadow. Geometric objects may use restrained paper-cut texture and a shallow soft shadow only; no dramatic 3D depth and no photographic rendering.`
+function buildCodexInstruction(promptPath, pngPath, size, kind, referenceCount = 0, meta = {}) {
+  const isThumb = VISUAL_SPEC.kinds[kind].palette === "thumbnail";
+  // サムネイルは主役の象徴物1つ（と添える小物2つまで）に質感・奥行きを許す（2026-12-16 の実物の画風）。
+  // 文字は平らに保つ。
+  const finishRule = isThumb
+    ? `Keep all lettering completely flat with no outline, gradient or glow. The one main symbolic object and its at most two small props may have material texture, depth and a soft shadow; no stock photos and no photographs of people.`
     : `Do NOT add gradients, shadows, 3D depth, photographic texture or decorative color.`;
   const lines = [
     `Read the file ${promptPath} in full.`,
     `Render it using your built-in text-to-image image generation tool (a diffusion imagegen model such as gpt-image).`,
     `This is mandatory: do NOT draw the image programmatically with PIL/Pillow/matplotlib/cairo/numpy/SVG or any code-based drawing.`,
-    describeAppearance(kind),
+    describeAppearance(kind, meta),
     finishRule,
     `Resize to exactly ${size} if needed and save the final PNG to ${pngPath}.`,
     `The prompt file is the single source of truth for in-image text: render the quoted Japanese strings it specifies crisply and undistorted;`,
@@ -165,10 +175,16 @@ function buildCodexInstruction(promptPath, pngPath, size, kind, referenceCount =
   if (referenceCount > 0) {
     // 見本は粒度の参照であって複製の対象ではない。ここを書かないと、どの投稿でも
     // 見本と同じ構図・同じ文字の絵が出てきて、本文の構造を表す図解にならなくなる。
+    // 図解のアイコンリストは利用者が渡した一覧そのもので、色つきの記号・グラデーション・
+    // 写実のカラー人物を含む。写す範囲を4点に限り、色と人物と顔は写さないと書く（VS-03・VS-11）。
     lines.push(
       `${referenceCount} reference image(s) are attached.`,
-      `Use them ONLY as a guide to line weight, fill density and level of simplification.`,
-      `Do NOT copy their composition, their text, or their specific icons: the content must come from the prompt file alone.`
+      isThumb
+        ? `Use them ONLY as a guide to lettering weight, contrast and how one large main symbolic object is staged.`
+        : `Use them ONLY as a guide to four things: line weight, fill density, level of simplification and the number of elements per icon; draw every pictogram at the same granularity as the attached icon list.`,
+      isThumb
+        ? `Do NOT copy their composition, their text, their specific objects or their colors: the content and palette must come from the prompt file alone.`
+        : `Do NOT copy their composition, their text, or their specific icons: the content must come from the prompt file alone. Do NOT copy their colors, gradients, realistic or colored human figures, or drawn faces: the output is black and white only.`
     );
   }
   lines.push(`Output only the PNG file.`);
@@ -473,8 +489,9 @@ function main() {
     }
 
     let size;
+    let meta;
     try {
-      const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+      meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
       size = meta.generation && meta.generation.size;
     } catch (err) {
       console.error(`FAIL: ${metaPath} を解析できません: ${err.message}`);
@@ -486,6 +503,15 @@ function main() {
       console.error(`FAIL: ${metaPath} の generation.size が不正です: ${size}`);
       failed++;
       results.push({ kind, ok: false, reason: "bad-size" });
+      continue;
+    }
+
+    // サムネイルの配色は投稿ごとに選ぶ。meta に写しが無いと起動指示文の色が決まらないので、
+    // 課金へ入る前に止める（build-visual-prompts.js を最新の構造データで回し直せば直る）。
+    if (VISUAL_SPEC.kinds[kind].palette === "thumbnail" && !(meta.palette && meta.palette.background)) {
+      console.error(`FAIL: ${metaPath} に palette がありません（build-visual-prompts.js を thumbnails.palette 付きの構造データで回し直してください）`);
+      failed++;
+      results.push({ kind, ok: false, reason: "palette-missing" });
       continue;
     }
 
@@ -508,7 +534,7 @@ function main() {
       }
     }
 
-    const instruction = buildCodexInstruction(promptPath, pngPath, size, kind, references.attached.length);
+    const instruction = buildCodexInstruction(promptPath, pngPath, size, kind, references.attached.length, meta);
 
     if (args.dryRun) {
       console.log(`[DRY  ] ${kind} (${size}) references=${references.attached.length}/${references.declared}`);

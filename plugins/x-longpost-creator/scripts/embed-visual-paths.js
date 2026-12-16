@@ -9,6 +9,10 @@
  *
  * 冪等である。既に参照が入っている欄は置き換えるので、再生成後に何度実行してもよい。
  *
+ * 差し込む前に、各画像（図解・サムネ2種とも）に validate-visual-assets.js --strict の合格と、
+ * record-thumbnail-review.js が書いた {kind}.review.json（現在の画像 hash と一致し、
+ * visual-spec.json の reviewChecks の5項目がすべて PASS）を要求する。1件でも欠ければ何も書かない。
+ *
  * 記法は既定で Obsidian の埋め込み。--attachment-dir を指定すると、実運用投稿と
  * 同じく投稿 basename を含む一意名で画像を指定添付先へ公開し、その basename を
  * `![[...]]` で参照する。vault 外では --markdown で絶対パスの Markdown 記法にする。
@@ -26,6 +30,13 @@ const crypto = require("crypto");
 const path = require("path");
 const { presentationToolFor } = require("./lib/presentation-tools");
 const VISUAL_SPEC = require("../skills/run-x-visual-generate/references/visual-spec.json");
+
+// 目視確認の項目は kind の palette ごとに visual-spec.json の reviewChecks が正本。
+// 2026-12-16 から図解も標準の3枚に入ったので、3枚すべてに strict 検証と receipt を要求する。
+function expectedReviewKeys(kind) {
+  const paletteName = VISUAL_SPEC.kinds[kind].palette;
+  return Object.values(VISUAL_SPEC.reviewChecks[paletteName]).sort();
+}
 
 // ラベル行と画像種別の対応。寸法は visual-spec.json から組む（寸法をここに書かない）。
 // 組んだ文字列は assets/output-template.md のラベル行と一字一句一致させる。spec の比率や
@@ -57,7 +68,7 @@ function sha256File(filePath) {
 }
 
 function strictVisualProblem(imageDir, artifact) {
-  if (!artifact.slot.kind.endsWith("-thumb") || !fs.existsSync(artifact.source)) return null;
+  if (!fs.existsSync(artifact.source)) return null;
   const validator = path.join(__dirname, "validate-visual-assets.js");
   const proc = childProcess.spawnSync(
     process.execPath,
@@ -79,7 +90,7 @@ function strictVisualProblem(imageDir, artifact) {
 }
 
 function reviewProblem(imageDir, artifact) {
-  if (!artifact.slot.kind.endsWith("-thumb") || !fs.existsSync(artifact.source)) return null;
+  if (!fs.existsSync(artifact.source)) return null;
   const receiptPath = path.join(imageDir, `${artifact.slot.kind}.review.json`);
   if (!fs.existsSync(receiptPath)) {
     return {
@@ -95,6 +106,8 @@ function reviewProblem(imageDir, artifact) {
     return { kind: artifact.slot.kind, reason: "review-receipt-invalid", detail: err.message };
   }
   const checks = receipt.checks || {};
+  const expectedKeys = expectedReviewKeys(artifact.slot.kind);
+  const actualKeys = Object.keys(checks).sort();
   const presentation = receipt.presentation || {};
   const validation = receipt.validation || {};
   const expectedTool = presentationToolFor(presentation.host);
@@ -106,7 +119,7 @@ function reviewProblem(imageDir, artifact) {
     validation.strict !== true ||
     validation.kind !== artifact.slot.kind ||
     validation.actual !== validation.expected ||
-    Object.keys(checks).length !== 5 ||
+    actualKeys.join(",") !== expectedKeys.join(",") ||
     Object.values(checks).some((value) => value !== "PASS")
   ) {
     return {

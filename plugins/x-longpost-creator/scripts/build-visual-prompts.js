@@ -3,18 +3,26 @@
  * build-visual-prompts.js - 図解構造データの検証と meta 生成（決定論的処理）
  *
  * x-longpost-analyze-visual-structure.md が出力した visual-structure.json を
- * スキーマと字数制約で検証し、3種（diagram / x-thumb / note-thumb）の meta.json を
- * 出力ディレクトリへ書き出す。プロンプト本文（.prompt.txt）はLLMが
+ * スキーマと字数制約で検証し、標準の3種（diagram / x-thumb / note-thumb）の meta.json を
+ * 出力ディレクトリへ書き出す（--only で絞れる）。プロンプト本文（.prompt.txt）はLLMが
  * x-longpost-design-{diagram,thumbnail}-prompt.md に従って書くため、本スクリプトは
  * 生成しない。ここで担うのは「LLMが守ったつもりの制約を機械で確かめる」ことだけである。
  *
- * 検証する制約（prompts/x-longpost-analyze-visual-structure.md §4）:
- *   VA-C02  zones はちょうど3要素
+ * 検証する制約（prompts/x-longpost-analyze-visual-structure.md §4）。字数・ゾーン数の
+ * 数値は visual-spec.json の diagram / thumbnailText だけが持ち、ここには書かない:
+ *   VA-C02  layout は diagram.layouts のいずれか（省略時は defaultLayout）。zones の数は
+ *           その layout の範囲内。版面は本文の論理構造で選び、三分割に固定しない
  *   VA-C03  primaryType は T1-T4。nestedType は T1-T4 または null
- *   VA-C04  label 6字以内 / conclusion 各行 20字以内 / headline 20-30字 / main 24字以内
+ *   VA-C04  図解の headline / heading / label / conclusion / summary と
+ *           サムネイルの main / sub / main+sub の字数
  *   VA-C05  「僕」「私」「コメント」「キャッチコピー」をどのフィールドにも含めない
  *   VA-C06  絵文字を含めない（check-no-emoji.js と同一の判定器を使う）
  *   VA-C08  visual-spec.json で明示された記号以外の Unicode symbol を含めない
+ *   TP-C04  サムネイルの象徴物 icons は 1〜3 要素（icons[0] が主役の象徴物、残りは添える小物で2つまで）
+ *   TP-C08  thumbnails.palette は background / text / accent（任意で support）の #RRGGBB。
+ *           背景は純白にしない
+ *   TP-C09  text / accent は背景に対して最小コントラスト比を持つ
+ *   TP-C10  thumbnails.{x,note}.emphasis（任意）は main か sub の一部である
  *
  * 使用例:
  *   node scripts/build-visual-prompts.js --structure /path/to/visual-structure.json --out-dir /path/to/images
@@ -27,12 +35,16 @@ const fs = require("fs");
 const path = require("path");
 const VISUAL_SPEC = require("../skills/run-x-visual-generate/references/visual-spec.json");
 const { validateVisualTextLeaves } = require("./lib/text-rules.js");
+const { validateThumbnailPalette } = require("./lib/visual-palette.js");
 
 // 生成・納品寸法と比率の唯一の機械可読正本。
 const KINDS = VISUAL_SPEC.kinds;
-const STANDARD_KINDS = Object.keys(KINDS).filter(
-  (kind) => KINDS[kind].palette === "thumbnail"
-);
+// 1投稿の標準成果物は図解1枚とサムネイル2枚の3枚（2026-12-16）。
+const STANDARD_KINDS = VISUAL_SPEC.standardKinds;
+const DIAGRAM = VISUAL_SPEC.diagram;
+const DIAGRAM_TEXT = DIAGRAM.text;
+const THUMB_TEXT = VISUAL_SPEC.thumbnailText;
+const THUMB_PALETTE = VISUAL_SPEC.palettes.thumbnail;
 const VALID_TYPES = ["T1", "T2", "T3", "T4"];
 
 function parseArgs(argv) {
@@ -54,6 +66,93 @@ function pushViolation(violations, field, rule, detail) {
   violations.push({ field, rule, detail });
 }
 
+/** layout を省略した構造データは既定の版面（三分割）として扱う。 */
+function resolveLayout(structure) {
+  return structure.layout === undefined || structure.layout === null
+    ? DIAGRAM.defaultLayout
+    : structure.layout;
+}
+
+/** 0〜maxLines 行の短文。欄そのものの省略も許す（図解の文字は極限まで減らす）。 */
+function validateLines(violations, lines, at, maxLines, lineMax) {
+  if (lines === undefined || lines === null) return;
+  if (!Array.isArray(lines) || lines.length > maxLines) {
+    pushViolation(violations, at, "schema", `0〜${maxLines}要素の配列である必要がある（実際 ${Array.isArray(lines) ? lines.length : typeof lines}）`);
+    return;
+  }
+  lines.forEach((line, li) => {
+    const lat = `${at}[${li}]`;
+    if (typeof line !== "string") {
+      pushViolation(violations, lat, "schema", "文字列である必要がある");
+      return;
+    }
+    if (charLen(line) > lineMax) {
+      pushViolation(violations, lat, "VA-C04", `${lineMax}字以内である必要がある（実際 ${charLen(line)} 字）`);
+    }
+  });
+}
+
+function validateZone(violations, zone, at) {
+  if (!zone || typeof zone !== "object") {
+    pushViolation(violations, at, "schema", "オブジェクトが必要");
+    return;
+  }
+  const headingLen = typeof zone.heading === "string" ? charLen(zone.heading) : null;
+  if (headingLen === null || headingLen < DIAGRAM_TEXT.headingMin || headingLen > DIAGRAM_TEXT.headingMax) {
+    pushViolation(violations, `${at}.heading`, "VA-C04", `${DIAGRAM_TEXT.headingMin}〜${DIAGRAM_TEXT.headingMax}字である必要がある（実際 ${headingLen === null ? typeof zone.heading : headingLen}）`);
+  }
+
+  if (!Array.isArray(zone.chain) || zone.chain.length < DIAGRAM_TEXT.chainMin || zone.chain.length > DIAGRAM_TEXT.chainMax) {
+    pushViolation(violations, `${at}.chain`, "schema", `${DIAGRAM_TEXT.chainMin}〜${DIAGRAM_TEXT.chainMax}要素である必要がある（実際 ${Array.isArray(zone.chain) ? zone.chain.length : typeof zone.chain}）`);
+  } else {
+    zone.chain.forEach((link, li) => {
+      const lat = `${at}.chain[${li}]`;
+      if (!link || typeof link.icon !== "string" || link.icon.length === 0) {
+        pushViolation(violations, `${lat}.icon`, "VA-C07", "icon は非空の概念記述である必要がある");
+      }
+      if (!link || typeof link.label !== "string") {
+        pushViolation(violations, `${lat}.label`, "schema", "label は文字列である必要がある（不要なら空文字）");
+      } else if (charLen(link.label) > DIAGRAM_TEXT.labelMax) {
+        pushViolation(violations, `${lat}.label`, "VA-C04", `${DIAGRAM_TEXT.labelMax}字以内である必要がある（実際 ${charLen(link.label)} 字）`);
+      }
+    });
+  }
+
+  validateLines(violations, zone.conclusion, `${at}.conclusion`, DIAGRAM_TEXT.conclusionMaxLines, DIAGRAM_TEXT.conclusionLineMax);
+}
+
+function validateThumbnailText(violations, t, at) {
+  if (!t || typeof t !== "object") {
+    pushViolation(violations, at, "schema", "オブジェクトが必要");
+    return;
+  }
+  const mainLen = typeof t.main === "string" ? charLen(t.main) : null;
+  if (mainLen === null || mainLen < THUMB_TEXT.mainMin || mainLen > THUMB_TEXT.mainMax) {
+    pushViolation(violations, `${at}.main`, "VA-C04", `${THUMB_TEXT.mainMin}〜${THUMB_TEXT.mainMax}字である必要がある（実際 ${mainLen === null ? typeof t.main : mainLen}）`);
+  }
+  let subLen = 0;
+  if (t.sub !== null && t.sub !== undefined) {
+    if (typeof t.sub !== "string" || charLen(t.sub) > THUMB_TEXT.subMax) {
+      pushViolation(violations, `${at}.sub`, "VA-C04", `${THUMB_TEXT.subMax}字以内または null である必要がある`);
+    } else {
+      subLen = charLen(t.sub);
+    }
+  }
+  if (mainLen !== null && mainLen + subLen > THUMB_TEXT.totalMax) {
+    pushViolation(violations, at, "VA-C04", `main と sub の合計は${THUMB_TEXT.totalMax}字以内（実際 ${mainLen + subLen} 字）。文字が多いと直感的に見たいと思わない`);
+  }
+  if (!Array.isArray(t.icons) || t.icons.length < THUMB_TEXT.iconsMin || t.icons.length > THUMB_TEXT.iconsMax) {
+    pushViolation(violations, `${at}.icons`, "TP-C04", `${THUMB_TEXT.iconsMin}〜${THUMB_TEXT.iconsMax}要素である必要がある。1つ目が主役の象徴物、残りは添える小物（実際 ${Array.isArray(t.icons) ? t.icons.length : typeof t.icons}）`);
+  }
+  if (t.emphasis !== undefined && t.emphasis !== null) {
+    const inMain = typeof t.main === "string" && t.main.includes(t.emphasis);
+    const inSub = typeof t.sub === "string" && t.sub.includes(t.emphasis);
+    if (typeof t.emphasis !== "string" || t.emphasis.length === 0 || !(inMain || inSub)) {
+      pushViolation(violations, `${at}.emphasis`, "TP-C10", "emphasis は main か sub の一部（アクセント色で塗る核の語）である必要がある");
+    }
+  }
+}
+
 function validate(structure) {
   const violations = [];
 
@@ -66,8 +165,8 @@ function validate(structure) {
     pushViolation(violations, "headline", "schema", "headline は文字列である必要がある");
   } else {
     const n = charLen(headline);
-    if (n < 20 || n > 30) {
-      pushViolation(violations, "headline", "VA-C04", `20〜30字である必要がある（実際 ${n} 字）`);
+    if (n < DIAGRAM_TEXT.headlineMin || n > DIAGRAM_TEXT.headlineMax) {
+      pushViolation(violations, "headline", "VA-C04", `${DIAGRAM_TEXT.headlineMin}〜${DIAGRAM_TEXT.headlineMax}字である必要がある（実際 ${n} 字）。タイトルは極めて短くする`);
     }
   }
 
@@ -81,76 +180,35 @@ function validate(structure) {
     pushViolation(violations, "nestedType", "VA-C03", "nestedType が primaryType と同一。従型を入れないなら null にする");
   }
 
-  const zones = structure.zones;
-  if (!Array.isArray(zones) || zones.length !== 3) {
-    pushViolation(violations, "zones", "VA-C02", `ちょうど3要素である必要がある（実際 ${Array.isArray(zones) ? zones.length : typeof zones}）`);
-  } else {
-    zones.forEach((zone, zi) => {
-      const at = `zones[${zi}]`;
-      if (typeof zone.heading !== "string" || charLen(zone.heading) < 6 || charLen(zone.heading) > 14) {
-        pushViolation(violations, `${at}.heading`, "VA-C04", `6〜14字である必要がある（実際 ${typeof zone.heading === "string" ? charLen(zone.heading) : typeof zone.heading}）`);
-      }
-
-      if (!Array.isArray(zone.chain) || zone.chain.length < 2 || zone.chain.length > 5) {
-        pushViolation(violations, `${at}.chain`, "schema", `2〜5要素である必要がある（実際 ${Array.isArray(zone.chain) ? zone.chain.length : typeof zone.chain}）`);
-      } else {
-        zone.chain.forEach((link, li) => {
-          const lat = `${at}.chain[${li}]`;
-          if (typeof link.icon !== "string" || link.icon.length === 0) {
-            pushViolation(violations, `${lat}.icon`, "VA-C07", "icon は非空の概念記述である必要がある");
-          }
-          if (typeof link.label !== "string") {
-            pushViolation(violations, `${lat}.label`, "schema", "label は文字列である必要がある（不要なら空文字）");
-          } else {
-            if (charLen(link.label) > 6) {
-              pushViolation(violations, `${lat}.label`, "VA-C04", `6字以内である必要がある（実際 ${charLen(link.label)} 字）`);
-            }
-          }
-        });
-      }
-
-      if (!Array.isArray(zone.conclusion) || zone.conclusion.length !== 2) {
-        pushViolation(violations, `${at}.conclusion`, "schema", `ちょうど2要素である必要がある（実際 ${Array.isArray(zone.conclusion) ? zone.conclusion.length : typeof zone.conclusion}）`);
-      } else {
-        zone.conclusion.forEach((line, ci) => {
-          const cat = `${at}.conclusion[${ci}]`;
-          if (typeof line !== "string") {
-            pushViolation(violations, cat, "schema", "文字列である必要がある");
-            return;
-          }
-          if (charLen(line) > 20) {
-            pushViolation(violations, cat, "VA-C04", `20字以内である必要がある（実際 ${charLen(line)} 字）`);
-          }
-        });
-      }
-    });
+  const layoutName = resolveLayout(structure);
+  const layout = DIAGRAM.layouts[layoutName];
+  if (!layout) {
+    pushViolation(violations, "layout", "VA-C02", `layout は ${Object.keys(DIAGRAM.layouts).join(" / ")} のいずれか（実際 ${JSON.stringify(structure.layout)}）`);
   }
+
+  const zones = structure.zones;
+  if (!Array.isArray(zones)) {
+    pushViolation(violations, "zones", "VA-C02", `配列である必要がある（実際 ${typeof zones}）`);
+  } else {
+    if (layout && (zones.length < layout.zones.min || zones.length > layout.zones.max)) {
+      const range = layout.zones.min === layout.zones.max
+        ? `ちょうど${layout.zones.min}要素`
+        : `${layout.zones.min}〜${layout.zones.max}要素`;
+      pushViolation(violations, "zones", "VA-C02", `layout ${layoutName} の zones は${range}である必要がある（実際 ${zones.length}）`);
+    }
+    zones.forEach((zone, zi) => validateZone(violations, zone, `zones[${zi}]`));
+  }
+
+  validateLines(violations, structure.summary, "summary", DIAGRAM_TEXT.summaryMaxLines, DIAGRAM_TEXT.summaryLineMax);
 
   const thumbs = structure.thumbnails;
   if (!thumbs || typeof thumbs !== "object") {
     pushViolation(violations, "thumbnails", "schema", "thumbnails オブジェクトが必要");
   } else {
     for (const key of ["x", "note"]) {
-      const t = thumbs[key];
-      const at = `thumbnails.${key}`;
-      if (!t || typeof t !== "object") {
-        pushViolation(violations, at, "schema", "オブジェクトが必要");
-        continue;
-      }
-      if (typeof t.main !== "string" || charLen(t.main) < 6 || charLen(t.main) > 24) {
-        pushViolation(violations, `${at}.main`, "VA-C04", `6〜24字である必要がある（実際 ${typeof t.main === "string" ? charLen(t.main) : typeof t.main}）`);
-      }
-      if (t.sub !== null && t.sub !== undefined) {
-        const subMax = key === "x" ? 16 : 20;
-        if (typeof t.sub !== "string" || charLen(t.sub) > subMax) {
-          pushViolation(violations, `${at}.sub`, "VA-C04", `${subMax}字以内または null である必要がある`);
-        }
-      }
-      if (!Array.isArray(t.icons) || t.icons.length < 1 || t.icons.length > 3) {
-        pushViolation(violations, `${at}.icons`, "TP-C04", `1〜3要素である必要がある（実際 ${Array.isArray(t.icons) ? t.icons.length : typeof t.icons}）`);
-      } else {
-      }
+      validateThumbnailText(violations, thumbs[key], `thumbnails.${key}`);
     }
+    violations.push(...validateThumbnailPalette(thumbs.palette, THUMB_PALETTE));
   }
 
   // title や将来追加される field を含む全文字列 leaf に同じ横断規則を適用する。
@@ -162,6 +220,11 @@ function buildMeta(kind, structure) {
   const spec = KINDS[kind];
   const generationSize = `${spec.generation.width}x${spec.generation.height}`;
   const deliverySize = `${spec.delivery.width}x${spec.delivery.height}`;
+  // 生成の起動指示文（generate-images-codex.js）が読む見た目の情報。図解は版面の種類、
+  // サムネイルは投稿ごとに選んだ配色。どちらも構造データが正本で、ここは写しを置くだけ。
+  const appearance = spec.palette === "diagram"
+    ? { layout: resolveLayout(structure), layoutDefaulted: structure.layout === undefined || structure.layout === null }
+    : { palette: { ...structure.thumbnails.palette } };
   return {
     kind,
     slug: kind,
@@ -174,6 +237,7 @@ function buildMeta(kind, structure) {
     seed: null,
     promptFile: `${kind}.prompt.txt`,
     structureRef: "visual-structure.json",
+    ...appearance,
   };
 }
 

@@ -230,25 +230,42 @@ def test_output_is_validated_under_the_final_basename_before_promotion():
     assert "検証後" in skill and "正規配置" in skill
 
 
-def test_visual_handoff_always_builds_two_thumbnails_and_keeps_diagram_optional():
+def test_visual_handoff_builds_three_standard_images_and_keeps_only_for_redo():
+    """1.5.0 から図解も標準に入る。1投稿3枚を既定にし、--only は作り直しの道として残す。
+
+    1.2.0〜1.4.0 は「サムネイル2枚が標準・図解は明示指定時のみ optional」だった。
+    旧契約の文言が宣言面に残ると、AI は図解を作らないまま handoff を閉じる。
+    """
     longpost_skill = _text("skills/run-x-longpost-create/SKILL.md")
     visual_skill = _text("skills/run-x-visual-generate/SKILL.md")
     diagram_prompt = _text("prompts/x-longpost-design-diagram-prompt.md")
     thumbnail_prompt = _text("prompts/x-longpost-design-thumbnail-prompt.md")
+    spec = _json("skills/run-x-visual-generate/references/visual-spec.json")
+    frontmatter = visual_skill.split("---", 2)[1]
 
+    assert spec["standardKinds"] == ["diagram", "x-thumb", "note-thumb"]
     assert "別セッション" in longpost_skill
-    assert "--only x-thumb,note-thumb" in visual_skill
-    assert "accept-as-is" in visual_skill and "2枚" in visual_skill
-    assert "diagram" in visual_skill and "optional" in visual_skill.lower()
-    assert "diagram.prompt.txt" in visual_skill
-    assert "x-thumb.prompt.txt" in visual_skill
-    assert "note-thumb.prompt.txt" in visual_skill
-    assert "diagram,x-thumb" in visual_skill.split("---", 2)[1]
-    assert "optional" in diagram_prompt.lower()
+    assert "run-visual-set.js" in longpost_skill
+    assert "標準3枚" in frontmatter
+    assert "diagram,x-thumb,note-thumb" in frontmatter
+    assert "accept-as-is" in visual_skill and "3枚" in visual_skill
+    assert "run-visual-set.js" in visual_skill
+    for name in ("diagram.prompt.txt", "x-thumb.prompt.txt", "note-thumb.prompt.txt"):
+        assert name in visual_skill
+    # 1枚だけ作り直す道は kind ごとに残す
+    assert "--only <kind>" in visual_skill
     assert "--only diagram" in diagram_prompt
-    assert "並行して作る" not in diagram_prompt
-    assert "標準" in thumbnail_prompt
     assert "--only x-thumb,note-thumb" in thumbnail_prompt
+    assert "標準3枚" in diagram_prompt and "標準3枚" in thumbnail_prompt
+    assert "並行して作る" not in diagram_prompt
+    # 旧契約 (図解は optional) の文言を宣言面に残さない
+    for name, text in {
+        "run-x-visual-generate/SKILL.md": visual_skill,
+        "x-longpost-design-diagram-prompt.md": diagram_prompt,
+        "x-longpost-design-thumbnail-prompt.md": thumbnail_prompt,
+    }.items():
+        assert "optional" not in text.lower(), name
+        assert "明示指定時のみ" not in text, name
 
 
 def test_visual_handoff_opens_recovered_image_on_both_supported_hosts():

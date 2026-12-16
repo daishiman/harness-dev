@@ -6,7 +6,7 @@
 name: x-longpost-creator
 description: キャッチコピーとメモ (または音声の文字起こし) から X の長文投稿・短文投稿を作成する plugin。文体適用・テーマ抽出・言語化という創造の判断を LLM に残し、文字数・タイトル長・見出し構造・絵文字ゼロという数えられる判断を Node.js スクリプトへ寄せる。
 kind: plugin-composition
-version: 1.4.9
+version: 1.5.0
 owner: team-content
 since: 2026-08-31
 last-audited: 2026-08-31
@@ -82,6 +82,8 @@ capabilities:
   - { kind: script, ref: scripts/validate-visual-assets.js, tier: core }
   - { kind: script, ref: scripts/record-thumbnail-review.js, tier: core }
   - { kind: script, ref: scripts/embed-visual-paths.js, tier: core }
+  # 1.5.0 で足した標準3枚の束ね役。判定は持たず、上の build / lint / generate / validate を順に呼ぶ。
+  - { kind: script, ref: scripts/run-visual-set.js, tier: core }
   # 1.4.0 で vault 側のスキルから移した script。長文Bの生成 (format-blocks)・完成ファイルの
   # 最終検証 (verify-longpost / xl-check)・本人の書き方の読み取りと照合 (extract-recent-style /
   # check-recent-style / style-ledger)・届け方の学び (reach-learnings)・
@@ -168,6 +170,7 @@ dependencies:
   - { from: skills/run-x-visual-generate, to: prompts/x-longpost-analyze-visual-structure.md, type: reads }
   - { from: skills/run-x-visual-generate, to: prompts/x-longpost-design-diagram-prompt.md, type: reads }
   - { from: skills/run-x-visual-generate, to: prompts/x-longpost-design-thumbnail-prompt.md, type: reads }
+  - { from: skills/run-x-visual-generate, to: scripts/run-visual-set.js, type: calls }
   - { from: skills/run-x-visual-generate, to: scripts/build-visual-prompts.js, type: calls }
   - { from: skills/run-x-visual-generate, to: scripts/generate-images-codex.js, type: calls }
   - { from: skills/run-x-visual-generate, to: scripts/lint-thumbnail-prompt.js, type: calls }
