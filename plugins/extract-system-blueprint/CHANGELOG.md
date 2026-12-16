@@ -4,9 +4,42 @@
 
 ## [Unreleased]
 
+## [0.2.38] - 2026-12-16
+
+- run-extract-blueprint (C01): 鍵画面は C15 が描ける画面からだけ選ぶ。C15 が描ける画面とは、その URL の行が C09 の `snapshot-index.json` にちょうど 1 つあり、`http_status` が 200 で truncated でない画面である。鍵画面の C15 が snapshot-unavailable を返して `--check-screens` が落ちたときは C1 へ差し戻す。C1 は正しい index で描き直すか鍵画面を選び直し、どちらもできなければ `open_issues` に残して止まる。これまでは、戻る局面と止め方が書かれていなかった。あわせて `<run-dir>` を `eval-log/run-extract-blueprint-runs/<origin>/<UTC の時刻>` と決め、`--resume` が読む前の run の dir も同じ規則で選ぶ。
+- run-extract-blueprint の verdict は、この変更の後の全体を独立 reviewer がもう一度レビューした結果 (elegance・rubric とも PASS) で作り直した。
+
+## [0.2.37] - 2026-12-16
+
+- assign-blueprint-fidelity-evaluator (C02) の製品別の起動経路: harness-creator の較正正本を、この plugin の中の path として解ける書き方で指さないようにした (MCP 配布の build が、解けない参照の増加として止まっていた)。あわせて、要約元に挙げる正本の行を実物に合わせ、`--mode accept-edits` と 2026-12-13 の実走が書かれている「無人でのスクリプト実行」の行を名前で挙げるようにした。
+- C02 の verdict は、この節だけを独立 reviewer が範囲つきで再レビューし (elegance・rubric とも PASS)、その写しを付けて結び直した。
+- browser-render (C15): 対象 origin へ取りに行かず、C09 の snapshot を一時ディレクトリから `file://` で再描画する。名前解決は `--host-resolver-rules` で塞ぎ、proxy は 0.2.36 の `--no-proxy-server` をやめて loopback (`--proxy-server=http://127.0.0.1:9`) へ向ける。exit 1 は認可外だけを表す。描画に使える snapshot が一件に確定しないときは exit 3 で reason=`snapshot-unavailable` (cause は null) を返し、ブラウザ側の欠けではないので `render_gaps` には載せず、C02 は観測されていない鍵画面として数える。
+- 対象 origin への通信は C12 の robots の事前確認と C09 だけにし、pre-fetch-authz-guard が WebFetch を止めるときの文をそれに合わせた。
+- run-extract-blueprint (C01): 0.2.36 の `site-coverage.json` の受け渡しと C15 ごとの C12 の出し直しをやめた。同じ run の request budget は C09 が書く `<run-dir>/crawl-resume-state.json` と `--continue-run` で引き継ぎ、`--resume` はそれを C12 の `--start-run` と C09 の `--coverage-manifest-in` へ渡す。最後の C09 の ledger を `request-ledger.json` に写す。
+- assign-blueprint-fidelity-evaluator (C02): `emit-verdict.py --draft-dir` が検証済みの `request_ledger` から負荷を数え直し、`--assessment -` で assessment を標準入力から読む (一時ファイルを作らない)。評価 rubric の負荷の節を ledger の言葉で書き直した。
+- authz-classify (C12): full_site の scope manifest は、今 run に既に取った page (入口) を `pages_per_run` から引いた数だけを `resume.this_run` に割り当て、その数を `crawl_profile.pages_left_this_run` に書く。入口を引かずに満額を割り当てていたので、in_scope が `pages_per_run` 以上のサイトでは初回 run の C09 が最後の 1 件で `budget-exhausted` になり、run が止まっていた。
+- assign-blueprint-fidelity-evaluator (C02): `within_budget` は request/byte/pages の消費と試行記録の一致と budget、`concurrency_ok` は並列 1・最小間隔・Retry-After・403/429 後の停止と、実装どおりの意味に schema・rubric・発行器の説明と FAIL 理由をそろえた。`screenshot_budget_ok` の説明は、C15 が budget に計上しないことに合わせた。
+- assign-blueprint-fidelity-evaluator (C02): `source_url` を持たない screen (C03 の契約では任意) は、PNG の SHA-256 だけで `browser_render[]` に照合する。これまでは、そうした screen が 1 つでもあると、正しく取った draft でも負荷の記録違反で FAIL になっていた。台帳や screens の型が壊れているときも例外で落ちず、FAIL receipt を書く。
+
+## [0.2.36] - 2026-12-16
+
+- browser-render (C15): `--browser-bin` か `ESB_BROWSER_BIN` で指定した実行ファイルが使えないときは、既定の候補を探さず exit 3 で止める。
+- browser-render (C15): 対象 host 以外の名前解決を `--host-resolver-rules` で止め、`--no-proxy-server` で proxy も使わせない。exit 3 に原因 (cause) を付け、失敗も含めて起動ごとに `request_ledger.browser_render[]` へ 1 件を追記し、`--result-out` で結果 JSON を書く。
+- WebFetch: run-extract-blueprint の allowed-tools と frontend-surface-analyzer の tools から外した。WebFetch は request_ledger に計上されず最小間隔も掛からないので、pre-fetch-authz-guard は ESB の run 中の WebFetch を origin を問わず遮断する。対象 origin は C09 と C15 で取得する。frontend-surface-analyzer の tools は Read・Grep・Write になり、architecture-essence-synthesizer は出力を Write で書く (Bash は検証と集約だけに使う)。
+- authz-classify (C12): robots の preflight を request budget の 1 request として request_ledger に計上し、1 run の上限を 2 にした。`--start-run` で run 冒頭の累計を固定し、残予算を今 run の消費で数える。coverage manifest に残る robots の証跡は network なしで再利用する。
+- fetch-snapshot (C09): プロセスの最初のリクエストの前にも最小間隔を満額待つ (C15 の navigation ごとの待ちと同じ規則)。
+- doc-emit (C11): C15 が run-dir に書いた screenshot を PNG 署名を確かめてから draft 内 `screens/` へ写し、それを下敷きにした番号付き annotated SVG を書く。draft 内を既に指す参照は写さず、draft からの相対参照に直すので、href が cwd に依らず draft 内で閉じる。
+- schema と C03: `site_inventory.render_gaps` (`screen_id`・`url`・`reason`・`cause`) を足した。C15 で取れなかった画面は screens[] に入れず render_gaps に載せ、`--check-screens` が同じ url の最後の `browser_render[]` 記録と照合する。
+- run-extract-blueprint (C01): C15 の exit 1 (認可外か残量不足) では `.esb-authz` を退避して報告で run を終え、次は `--resume` で再開する。C09 が書く `site-coverage.json` の累計を C12 へ渡し、2 回目以降の C09 と各 C15 の前に C12 で予算を出し直す。
+- assign-blueprint-fidelity-evaluator (C02): 鍵画面の出所を `site_inventory.key_screens` だけにし、出所があれば鍵画面ごとに (a) screens に observed で現れる、(b) render_gaps に載り ledger が裏付ける、(c) それ以外、の順で数える。出所が無いときは 0 とせず null と medium finding にする。
+- C01 と C02 の content-review の verdict を独立レビューで出し直した。
+
 ## [0.2.35] - 2026-12-15
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- doc-emit (C11): draft_hash に観測画面の layout・overlay・screenshot の実体を含め、`--verify-draft` が現行の Markdown・blueprint・design tokens・被覆台帳と一緒に `sink-status.json` の hash と照合する。`--check-apply` を run-blueprint-apply の共有の決定論検査として足した。
+- assign-blueprint-fidelity-evaluator (C02): 評価の開始時と verdict 発行の直前に `--verify-draft` を走らせ、終了コードと標準出力の hash が一致するときだけ続ける。`emit-verdict.py` は assessment の必須項目を検査し、palette の再計数は C11 を import せず描画属性の色値だけを独立に集める。
+- run-blueprint-apply: `--verify-draft --with-blueprint` の出力を固定して同じ版の blueprint から anchor と draft_hash を得て、推奨を `--check-apply` で検査する。exit 1 は R2 へ、exit 2 は R1 へ戻す (最大 3 回)。
+- run-extract-blueprint: R3-document の生成と `--check-screens` の検査を別のコマンドに分けた。
 
 ## [0.2.34] - 2026-12-13
 

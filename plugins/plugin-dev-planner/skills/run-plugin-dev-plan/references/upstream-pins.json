@@ -4,8 +4,8 @@
   "pins": [
     {
       "path": "plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json",
-      "sha256": "d3b68b766bd0c457a371706031e8eafe8d2ab02180ac9e05d3f935c8d0a37957",
-      "verified_at": "2026-12-14",
+      "sha256": "fdfa5d3576c5758590354f4e30487be803c489c397f5fa8e418f7f1443a9b291",
+      "verified_at": "2026-12-16",
       "matrix_rows": [
         "E1"
       ]

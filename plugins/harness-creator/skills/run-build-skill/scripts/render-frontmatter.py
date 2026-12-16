@@ -131,6 +131,10 @@ def _matches_schema(value, fragment, definitions):
 
 def _schema_error(value, fragment, definitions, path="$"):
     """同梱した schema の語彙を評価し、最初に違反した JSON パスと条件を返す。"""
+    if fragment is False:
+        return f"{path} (false schema)"
+    if fragment is True:
+        return None
     if "$ref" in fragment:
         return _schema_error(value, definitions[fragment["$ref"].rsplit("/", 1)[1]], definitions, path)
     if "type" in fragment:
@@ -155,9 +159,9 @@ def _schema_error(value, fragment, definitions, path="$"):
         extra = fragment.get("additionalProperties")
         for key, item in value.items():
             child = properties.get(key, extra)
-            if child is False:
+            if child is False and key not in properties:
                 return f"{path}.{key} (additionalProperties)"
-            if isinstance(child, dict):
+            if isinstance(child, (dict, bool)):
                 error = _schema_error(item, child, definitions, f"{path}.{key}")
                 if error is not None:
                     return error
@@ -185,12 +189,14 @@ def _schema_error(value, fragment, definitions, path="$"):
                 return f"{path} (pattern)"
     if type(value) is int and "minimum" in fragment and value < fragment["minimum"]:
         return f"{path} (minimum: {fragment['minimum']})"
-    for condition in fragment.get("allOf", ()):
-        branch = "then" if _matches_schema(value, condition["if"], definitions) else "else"
-        if branch in condition:
-            error = _schema_error(value, condition[branch], definitions, path)
-            if error is not None:
-                return error
+    for subschema in fragment.get("allOf", ()):
+        error = _schema_error(value, subschema, definitions, path)
+        if error is not None:
+            return error
+    if "if" in fragment:
+        branch = "then" if _matches_schema(value, fragment["if"], definitions) else "else"
+        if branch in fragment:
+            return _schema_error(value, fragment[branch], definitions, path)
     return None
 
 
@@ -533,13 +539,16 @@ def brief_to_spec(brief):
         for item in brief.get("checklist", []):
             completion.append("\n  ".join((item["item"], item["judgement"])))
     else:
-        if "origin_heading" in brief:
-            if "-migration-draft-" in name:
-                raise ValueError("移行 brief の仮名を確定名に置き換える: $.skill_name")
+        is_migration = "origin_heading" in brief
+        if is_migration and "-migration-draft-" in name:
+            raise ValueError("移行 brief の仮名を確定名に置き換える: $.skill_name")
+        if is_migration or "pair" in brief:
             schema = json.loads((BUILD_ROOT / "schemas/skill-brief.schema.json").read_text(encoding="utf-8"))
-            error = _schema_error(brief, schema, {})
+            definitions = schema["$defs"]
+            fragment = schema if is_migration else definitions["pair_for_assign"]
+            error = _schema_error(brief, fragment, definitions)
             if error is not None:
-                raise ValueError(f"移行 brief をレビューし、skill-brief.schema.json の条件を満たす: {error}")
+                raise ValueError(f"brief が skill-brief.schema.json の条件を満たさない: {error}")
         prefix = name.split("-", 1)[0]
         kind = brief.get("kind") or brief.get("prefix") or prefix
         if kind != prefix:

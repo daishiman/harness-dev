@@ -2,9 +2,9 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-build-skill",
-    "skill_md_sha256": "5db4fdbd60b7706634f643f390c29b33164629a6045459c6c21a1391b11bec9f",
-    "reviewed_skill_md_sha256": "5db4fdbd60b7706634f643f390c29b33164629a6045459c6c21a1391b11bec9f",
-    "skill_dir_digest": "1e31886d20a410b553c068da945a82b218e273c490df6dc55284addb3c439bfd"
+    "skill_md_sha256": "d04fc67d49c0cd56e509c0f85f52031c8f0a592ff85c6616bab783225d3a82fa",
+    "reviewed_skill_md_sha256": "d04fc67d49c0cd56e509c0f85f52031c8f0a592ff85c6616bab783225d3a82fa",
+    "skill_dir_digest": "ec252f39698cfac34ea1c23370622ae93a337d514da698d2014992da638ec861"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -15,8 +15,8 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "codex-subagent:intake_review",
-  "reviewed_at": "2026-12-15T09:06:15Z",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2026-12-16T02:03:26Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -26,10 +26,9 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "C1 PASS。R5と独立評価者が4条件と各根拠を必須にし、受領ゲートと一致する。",
-      "C2 PASS。起動依頼に絶対 target_root を渡し、別の作業ディレクトリから対象2ファイルを解決してハッシュを照合できる。",
-      "C3 PASS。短い完了契約と配置規約が一致し、空殻を本文と配置の両検査で拒否する。",
-      "C4 PASS。4製品向け合成 request が schema を通り、相対 root を拒否する。環境障害は report-issue の実コマンドを案内する。"
+      "製品表の Claude Code の無人実行例 (SKILL.md:106) は、canon:142 の実走結果 (指示を -p の直後に置き、--allowedTools 'Bash(python3 -I <絶対パス>/… *)' で許可する) と一致している。統合した 2 つの改訂のあいだで許可の指定方法が食い違っていない。",
+      "CHANGELOG の『assign- 以外の brief の pair を $.pair で止める』改訂は、render-frontmatter.py:545-551 が skill-brief.schema.json の $defs.pair_for_assign をそのまま読む作りで、schema と script に条件を二重に書いていない。test:639-694 が jsonschema と script の判定の一致を固定している。",
+      "check-generated (extract-harness-audit-evidence.py:620-691, 847) は生成時と同じ関数で期待値を作り直し、較正 lint を通して exit 1 で止める。IN1 を利用者側で観測できる合否に落とせている。"
     ],
     "negative_feedback": [],
     "iteration": 1,
@@ -37,5 +36,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。 4製品向けの合成 launch request、本文・配置検査、report-issue の実コマンドを独立コンテキストで確認。ホスト上での評価者の実際の起動や応答は未検証。残る低い所見は前回記録から引き継いだ。装飾付き未記入印は独立レビューの追加指摘を受け後続回帰で確認。"
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/20) と LLM 判定 1 件 (BD-004) から生成した。"
 }

@@ -7,8 +7,8 @@
   "sections": [
     {
       "type": "scripts",
-      "count": 443,
-      "physical_count": 594,
+      "count": 446,
+      "physical_count": 597,
       "vendored_copies": 151,
       "mechanical": {
         "instrumented": true,
@@ -18,7 +18,7 @@
       },
       "llm_eval": {
         "instrumented": true,
-        "coverage_pct": 66.8,
+        "coverage_pct": 66.4,
         "met": false,
         "note": "code-review verdict(eval-log/coverage/scripts) PASS の script 割合 (lint-vendored-ssot の byte 一致の写しは正本で 1 回だけ評価)"
       }

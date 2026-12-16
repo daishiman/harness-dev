@@ -2,9 +2,11 @@
 # /// script
 # name: pre-fetch-authz-guard
 # purpose: extract-system-blueprint の PreToolUse fail-closed 関門 (fetch-authz 単一述語)。対象 URL への
-#          Bash/WebFetch フェッチ試行を C12(authz-classify) の AuthzEvidence と残予算 (request/byte/pages)
-#          で照合し deny|unknown|期限切れ|予算超過なら exit2 遮断。非fetch は通過し、曖昧な入力は安全側
-#          (deny) へ倒す。判定ロジックは C12 と同一モジュールを import して共有し重複実装しない。
+#          Bash フェッチ試行を C12(authz-classify) の AuthzEvidence と残予算 (request/byte/pages)
+#          で照合し deny|unknown|期限切れ|予算超過なら exit2 遮断。WebFetch は ESB run 中は origin を問わず
+#          exit2 遮断する (request_ledger に計上されず最小間隔も掛からないので、対象 origin は C12 の robots
+#          事前確認と C09 で取得し、C15 はその snapshot をオフラインで再描画する)。非fetch は通過し、曖昧な入力は安全側 (deny) へ倒す。判定ロジックは C12 と同一
+#          モジュールを import して共有し重複実装しない。
 #          run-scoping: ESB run 非アクティブ (ESB_RUN≠1 かつ .esb-authz 不在) 時は enforce せず exit0
 #          素通し (co-install した兄弟 plugin を遮断しない)。
 # inputs:
@@ -40,6 +42,12 @@
     2. ``$CLAUDE_PROJECT_DIR/.esb-authz``
     3. ``$CWD/.esb-authz``
   evidence が無い origin へのフェッチは『認可の証跡が無い』=fail-closed で deny する。
+
+WebFetch の扱い:
+  WebFetch は request_ledger に計上されず、C09 の最小間隔も掛からない。認可済み origin でも
+  budget と瞬間負荷レバーの外で取得してしまうので、ESB run 中は origin を問わず exit2 で遮断し、
+  対象 origin の取得は C12 の robots 事前確認と C09 (fetch-snapshot) に限る (C15 browser-render は C09 snapshot のオフライン再描画で通信しない)。run 外の素通しは
+  Bash と同じ (下記 run-scoping)。matcher は ``Bash|WebFetch`` のまま (WebFetch を遮断するために要る)。
 
 fail-closed の一貫規律:
   取得可否を確定できない全ケース (証跡不在 / module 読込不能 / URL 解析不能 / budget 詳細欠落 /
@@ -311,16 +319,11 @@ def evaluate(tool_name: object, tool_input: object) -> tuple[int, str]:
     name = tool_name if isinstance(tool_name, str) else ""
     ti = tool_input if isinstance(tool_input, dict) else {}
 
-    # --- fetch-authz: WebFetch ---
+    # --- fetch-authz: WebFetch (run 中は origin を問わず遮断) ---
     if name == "WebFetch":
-        url = _extract_url(ti)
-        if not url:
-            return 2, "fetch-authz: WebFetch に url 不在 (fail-closed)"
-        origin = _origin(url)
-        if origin is None:
-            return 2, "fetch-authz: WebFetch 先 URL 解析不能"
-        ok, why = _eval_fetch_origin(origin, "request")
-        return (0, why) if ok else (2, "fetch-authz: " + why)
+        url = _extract_url(ti) or "不在"
+        return 2, ("fetch-authz: WebFetch は request_ledger に計上されず最小間隔も掛からないので、"
+                   f"対象 origin は C09 で取得し、C15 はその snapshot をオフラインで再描画する (url={url})")
 
     # --- fetch-authz: Bash (外部 URL fetch) ---
     if name == "Bash":
@@ -408,17 +411,19 @@ def _self_test() -> int:
     def write_json(directory: Path, name: str, obj: dict) -> None:
         (directory / name).write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    def curl(target: str) -> dict:
+        return {"tool_name": "Bash", "tool_input": {"command": f"curl -s {target}"}}
+
     # (1) allow: evidence+budget 揃い → 通過
     write_json(authz_dir, "example.evidence.json", evidence)
     write_json(authz_dir, "example.budget.json", budget)
-    check("fetch allow → 通過", run_payload({"tool_name": "WebFetch", "tool_input": {"url": url}}), 0)
+    check("fetch allow → 通過", run_payload(curl(url)), 0)
+
+    # (1b) WebFetch は allow の証跡があっても遮断 (request_ledger に載らず最小間隔も掛からない)
+    check("WebFetch(allow 証跡あり) → 遮断", run_payload({"tool_name": "WebFetch", "tool_input": {"url": url}}), 2)
 
     # (2) 未知 origin: evidence 不在 → 遮断
-    check(
-        "fetch 未知origin → 遮断",
-        run_payload({"tool_name": "WebFetch", "tool_input": {"url": "https://other.example.org/x"}}),
-        2,
-    )
+    check("fetch 未知origin → 遮断", run_payload(curl("https://other.example.org/x")), 2)
 
     # (3) deny evidence → 遮断
     deny_policy = {"robots": {"http_status": 200, "target_path_allowed": False, "raw_excerpt": "Disallow: /"}}
@@ -426,31 +431,27 @@ def _self_test() -> int:
     d_dec, d_reason = _AUTHZ.decide(deny_ev, deny_policy)
     deny_ev["decision"], deny_ev["decision_reason"] = d_dec, d_reason
     write_json(authz_dir, "example.evidence.json", deny_ev)
-    check("fetch deny(robots) → 遮断", run_payload({"tool_name": "WebFetch", "tool_input": {"url": url}}), 2)
+    check("fetch deny(robots) → 遮断", run_payload(curl(url)), 2)
 
     # (4) 期限切れ evidence → 遮断
     expired_ev = dict(evidence)
     expired_ev["expires_at"] = "2000-01-01T00:00:00Z"
     write_json(authz_dir, "example.evidence.json", expired_ev)
-    check("fetch 期限切れ → 遮断", run_payload({"tool_name": "WebFetch", "tool_input": {"url": url}}), 2)
+    check("fetch 期限切れ → 遮断", run_payload(curl(url)), 2)
 
     # (5) 予算枯渇 → 遮断 (evidence は allow に戻す)
     write_json(authz_dir, "example.evidence.json", evidence)
     exhausted = json.loads(json.dumps(budget))
     exhausted["remaining"]["requests"] = 0
     write_json(authz_dir, "example.budget.json", exhausted)
-    check("fetch 予算枯渇 → 遮断", run_payload({"tool_name": "WebFetch", "tool_input": {"url": url}}), 2)
+    check("fetch 予算枯渇 → 遮断", run_payload(curl(url)), 2)
 
     # (6) 非fetch Bash → 通過
     check("bash(非fetch) → 通過", run_payload({"tool_name": "Bash", "tool_input": {"command": "ls -la /tmp"}}), 0)
 
-    # (7) bash 内 外部 URL fetch (budget 復帰) → 通過
+    # (7) budget を戻せば同じ取得はまた通る (遮断が budget 枯渇によるものだったことの確認)
     write_json(authz_dir, "example.budget.json", budget)
-    check(
-        "bash(外部URL fetch) → 通過",
-        run_payload({"tool_name": "Bash", "tool_input": {"command": f"curl -s {url}"}}),
-        0,
-    )
+    check("bash(外部URL fetch・budget 復帰) → 通過", run_payload(curl(url)), 0)
 
     # (8) 空 tool_name payload → 対象外扱いで通過 (evaluate 直呼びの健全性)
     check("空 tool_name → 通過", run_payload({}), 0)

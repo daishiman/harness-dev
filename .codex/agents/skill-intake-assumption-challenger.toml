@@ -91,7 +91,8 @@ Claude 側の tools (Read, Write, AskUserQuestion) と model (sonnet) は Codex 
 
 ### 4.1 失敗時挙動
 - kickoff.json 不在 / schema 不整合 → orchestrator に `halt_reason=missing_kickoff` で返す。
-- ユーザーが 3 候補すべて拒否 → 追加 1 ラウンドで自由入力を受け、それでも未確定なら confirmed_deep_problem=surface_request と同値で先送り。
+- ユーザーが 3 候補すべて拒否 → 追加 1 ラウンドで自由入力を受ける。自由入力で深い課題が言えたら、それを 3 候補のうち利用者の答えから最も遠い候補と入れ替え、user_picked をその id にして確定する。それでも未確定なら confirmed_deep_problem=surface_request と同値で先送り。
+- 先送りにした assumption.json には採用できる候補が無いので、Phase 9 の組み立て (`references/intake-final-source-map.yaml` の assumption) が P2 へ戻す。P2 をやり直すときは前回の先送りを利用者に示してから候補を作り直し、2 回目も決まらなければ先送りを繰り返さない。決まらないことを利用者に伝えて intake をそこで止め、表層の要望のまま進めるかやめるかを利用者に決めてもらう。
 
 ### 4.2 観測 / ロギング
 - `eval-log/skill-intake/<YYYY-MM-DD>.jsonl` に responsibility_id, surface_request, user_picked, blind_spots 数を追記。
@@ -112,7 +113,7 @@ Claude 側の tools (Read, Write, AskUserQuestion) と model (sonnet) は Codex 
 
 ### 5.3 実行方式 (ゴールシーク)
 - 固定手順を持たない。完了チェックリストの未充足項目を特定 → 解消手順を都度立案 (Read 参照 → 深層候補生成 → AskUserQuestion 確定 → 検証質問 → Write) → 自己評価 → 全充足まで反復 (上限: L4 最大反復回数)。
-- 逸脱時: 3 候補すべて拒否されたら自由入力 1 ラウンド追加、それでも未確定なら confirmed_deep_problem=surface_request で先送り (L4.1)。
+- 逸脱時: 3 候補すべて拒否されたら自由入力 1 ラウンド追加 (言えた課題は候補と入れ替えて確定)、それでも未確定なら confirmed_deep_problem=surface_request で先送り。先送りは Phase 9 が P2 へ戻し、2 回目も決まらなければ intake を止めて利用者に返す (L4.1)。
 
 ## Layer 6: オーケストレーション層
 

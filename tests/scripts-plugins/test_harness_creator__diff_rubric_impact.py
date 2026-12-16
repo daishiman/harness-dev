@@ -469,7 +469,7 @@ def test_docs_describe_direction_and_current_output_keys():
 
 def test_docs_state_bump_and_grace_rules_the_same_way():
     # 厳格化は常に major（30% は board 招集の根拠）。猶予期間 0 日の minor は条件付きの例外として、
-    # 規約・手順・プロンプト・ひな形・27章が同じ条件（would_flip 0 と承認者の確認）を書く
+    # 正本・ひな形・27章で条件を照合し、手順とプロンプトが正本を案内することを確かめる
     skill_md = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     assert "major へ強制昇格" not in skill_md
     assert "exceeds_flip_rate_limit" in skill_md
@@ -480,14 +480,15 @@ def test_docs_state_bump_and_grace_rules_the_same_way():
     grace_term = next(line for line in prompt.splitlines() if line.startswith("| 猶予 (grace)"))
     notes = json.loads((SKILL / "templates" / "proposal.json").read_text(encoding="utf-8"))["notes"]
     runbook = (DESIGN_DOCS / "27-rubric-governance-runbook.md").read_text(encoding="utf-8")
-    for name, text in (("Key Rule 3", key_rule_3), ("version-rules minor", minor_section),
-                       ("R1 猶予", grace_term), ("template notes", notes), ("27章", runbook)):
+    for name, text in (("version-rules minor", minor_section), ("template notes", notes), ("27章", runbook)):
         assert "would_flip" in text and "承認者が緩和の根拠を確かめた" in text, name
+    assert "(references/version-rules.md#minor緩和)" in key_rule_3
+    assert "(../references/version-rules.md#minor緩和)" in grace_term
     assert "newly_failing>0" not in runbook
 
 
 def test_grace_days_and_proposal_status_follow_version_rules():
-    # 猶予日数の正本は Key Rule 3。params の min_days は major の最低日数の写しで、23章は日数を書き写さない。
+    # 猶予日数の要約と params の min_days は version-rules.md の最低日数に一致し、23章は日数を書き写さない。
     # 提案 md の status は version-rules.md の表にある値だけを使う
     skill_md = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     key_rule_3 = next(line for line in skill_md.splitlines() if line.startswith("3. **猶予期間**"))
@@ -498,6 +499,7 @@ def test_grace_days_and_proposal_status_follow_version_rules():
     ch23 = (DESIGN_DOCS / "23-meta-skill-architecture.md").read_text(encoding="utf-8")
     assert "または 30 日" not in ch23
     rules = (SKILL / "references" / "version-rules.md").read_text(encoding="utf-8")
+    assert f"{min_days}日以上" in rules.split("## minor", 1)[0]
     status_section = rules.split("## 提案 md の status", 1)[1].split("\n## ", 1)[0]
     defined = set(re.findall(r"^\| `([a-z]+)` \|", status_section, re.M))
     assert defined == {"draft", "pending", "applied", "rejected"}

@@ -43,7 +43,8 @@
    (P08-x-02)、hook (C08) と同じく allow/deny 規則を作り直さない。
 
 2. 低負荷取得 (瞬間負荷レバー不変)。
-   origin 並列 1・最小間隔 2000ms・Retry-After 尊重・有界指数 backoff・max_retries=1 を honor し、
+   origin 並列 1・最小間隔 2000ms (C12 の robots preflight や前段の取得の終了時刻から測り、時刻が
+   分からない最初のリクエストの前は満額を待つ)・Retry-After 尊重・有界指数 backoff・max_retries=1 を honor し、
    request/byte/page の消費を budget から減算しながら ledger へ累積記録する
    (``budget_reset_on_retry: false``: 再試行は budget を満額へ戻さない)。予算枯渇・403・429・
    unstable-response で停止する。redirect は same-origin (scheme+host+port 厳密一致・www サブドメインも
@@ -63,7 +64,9 @@
    robots の Sitemap 指令・sitemap.xml の <loc>・取得 HTML の same-origin リンクグラフから連なる URL を
    discovered_urls fact 台帳へ書き出す (C12 の scope 分類入力になる)。coverage manifest を介した cache
    再利用 (fresh な snapshot は再取得せず budget を消費しない) と、cumulative request ledger の持ち越しで
-   複数 run に分けて全 URL へ到達する。
+   複数 run に分けて全 URL へ到達する。AuthzEvidence が送った robots preflight は C12 の
+   ``charge_preflight`` で累計へ 1 回だけ足し (preflight_id で重複を除く)、C12 ``--start-run`` が
+   固定した ``run_start_ledger`` は次の coverage manifest へそのまま引き継ぐ。
 
 ネットワークは対象 origin への GET のみ。``--fixture-map`` に URL→応答の写像を与えれば network 無しで
 決定論的に走る (CI/オフライン fixture・``--self-test`` 用)。実サイトへのアクセスは C08 hook が
@@ -676,7 +679,9 @@ def static_observe(url: str, final_url: str | None, http_status, content_type,
 class Budget:
     NEEDS = ("requests", "bytes", "pages")
 
-    def __init__(self, budget_doc: dict, prior_ledger: dict | None) -> None:
+    def __init__(self, budget_doc: dict, prior_ledger: dict | None,
+                 preflight_charged: dict | None = None) -> None:
+        self.preflight_charged = dict(preflight_charged or {"requests": 0, "bytes": 0})
         self.granted = bool(budget_doc.get("granted"))
         self.crawl_mode = str(budget_doc.get("crawl_mode", "single"))
         self.reset_on_retry = bool(budget_doc.get("budget_reset_on_retry", False))
@@ -855,7 +860,16 @@ class Fetcher:
         return min(cap, initial * (mult ** max(0, attempt - 1))) / 1000.0
 
     def _respect_interval(self) -> None:
-        if self._last_monotonic is None or self.min_interval_ms <= 0:
+        """最小間隔を守る。直前のリクエストの時刻が分からない最初の 1 回は満額を待つ。
+
+        run() は C12 の robots preflight (``robots.network_attempt``) と前段の ``network_attempts`` の
+        終了時刻を ``_last_monotonic`` に入れるので、それがあればそこから測る。無ければ直前の
+        リクエスト (前の C09・C12 の robots preflight) はこのプロセスから見えないので満額にする。
+        """
+        if self.min_interval_ms <= 0:
+            return
+        if self._last_monotonic is None:
+            self._sleep(self.min_interval_ms / 1000.0)
             return
         elapsed_ms = (time.monotonic() - self._last_monotonic) * 1000.0
         wait_ms = self.min_interval_ms - elapsed_ms
@@ -1316,7 +1330,13 @@ def run(argv: list[str]) -> tuple[int, dict]:
             raise UsageError("--coverage-manifest-in root must be a JSON object")
         coverage_in = loaded
 
-    budget = Budget(budget_doc, _prior_ledger_for_origin(coverage_in, origin))
+    # 証跡が送った robots preflight を累計へ足す (C12 が coverage へ計上済みなら preflight_id で除く)。
+    # remaining は C12 が同じ preflight を差し引いて出したので、ここでは累計だけを揃える。
+    prior_raw = _prior_ledger_for_origin(coverage_in, origin)
+    prior = _AUTHZ.charge_preflight(prior_raw, evidence, origin)
+    preflight_charged = {key: _safe_int(prior.get(key)) - _safe_int(prior_raw.get(key))
+                         for key in ("requests", "bytes")}
+    budget = Budget(budget_doc, prior, preflight_charged)
     previous_stage = None
     if args.continue_run:
         previous_stage = (coverage_in or {}).get("current_run")
@@ -1442,6 +1462,8 @@ def _emit_outputs(args: argparse.Namespace, run_state: Run, evidence: dict, budg
         "budget_sha256": hashlib.sha256(Path(args.request_budget).read_bytes()).hexdigest(),
         "budget_reset_on_retry": budget.reset_on_retry,
         "consumed_this_run": {key: previous_consumed.get(key, 0) + budget.consumed[key] for key in budget.NEEDS},
+        "preflight_charged": {key: _safe_int((previous_stage.get("preflight_charged") or {}).get(key))
+                              + budget.preflight_charged.get(key, 0) for key in ("requests", "bytes")},
         "cumulative": budget.cumulative_ledger(),
         "remaining_after": dict(budget.remaining),
         "limits": dict(budget.limits),
@@ -1504,7 +1526,8 @@ def _build_coverage_out(run_state: Run, evidence: dict, budget: Budget, ledger_d
     """次 run の C12 が resume に使う coverage manifest を組む。
 
     request_ledger[origin] は cumulative (prior+this run)、evidence は cache 再利用用、
-    snapshots は cache 再利用用の索引 (prior と今 run を url でマージ) を持つ。
+    snapshots は cache 再利用用の索引 (prior と今 run を url でマージ) を持つ。C12 ``--start-run``
+    が置いた run_start_ledger / run_started_at は書き換えずに引き継ぐ (per-run 予算の起点)。
     """
     coverage = run_state.coverage_in
     prior_run_index = _safe_int(coverage.get("run_index"), 0)
@@ -1545,6 +1568,7 @@ def _build_coverage_out(run_state: Run, evidence: dict, budget: Budget, ledger_d
         "snapshots": snapshots_index,
         "discovered": discovered_urls,
         "stopped": run_state.stopped,
+        **{key: coverage[key] for key in ("run_start_ledger", "run_started_at") if key in coverage},
     }
 
 

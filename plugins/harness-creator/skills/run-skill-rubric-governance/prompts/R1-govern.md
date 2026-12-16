@@ -30,8 +30,8 @@
 |---|---|
 | proposal | `templates/proposal.json` 構造に従う改正提案ファイル |
 | 影響評価 | `diff-rubric-impact.py` で、提案の向き（緩和か厳格化か）に応じて過去の score ログの合否が変わる割合（`flip_rate`）と必要な bump（`required_bump`）を見積もる |
-| 発効 (enact) | 承認後、同じ `rubric_id` の猶予が終わったことを台帳で確かめ、版を上げて発効する。緊急パッチだけは猶予中でも発効できる。猶予を置くときは `grace` 行に実際の発効から数えた終了日を記録する |
-| 猶予 (grace) | [Key Rule 3](../SKILL.md#key-rules) の `would_flip` と「承認者が緩和の根拠を確かめた」条件を参照する。発効から終了日までは現行の違反件数を `lint-rubric-violation.py` で見る。改正後の警告がある場合は各 Skill の再採点出力 `grace_warnings` を確認する。severity だけの変更と `threshold` の変更は、影響見積もりと終了日を作者に知らせる |
+| 発効 (enact) | 承認後、同じ `rubric_id` の猶予が終わったことを台帳で確かめ、版を上げて発効する。猶予中の発効は [緊急パッチの条件](../references/version-rules.md#例外-緊急パッチ) に従う。猶予を置くときは `grace` 行に実際の発効から数えた終了日を記録する |
+| 猶予 (grace) | 日数は [Key Rule 3](../SKILL.md#key-rules)、緩和の minor を 0 日にする条件は [version-rules.md の minor](../references/version-rules.md#minor緩和) を参照する。発効から終了日までは現行の違反件数を `lint-rubric-violation.py` で見る。改正後の警告がある場合は各 Skill の再採点出力 `grace_warnings` を確認する。severity だけの変更と `threshold` の変更は、影響見積もりと終了日を作者に知らせる |
 | 猶予の終了 (finalize) | `references/version-rules.md`「発効と猶予の終了」に従って提案を閉じる |
 
 ### 2.2 ビジネスルール
@@ -55,7 +55,7 @@
 - 許可: Read / JSON 書出 / `rubric.json` 編集 (enact と、猶予を置いた場合の finalize)
 - 禁止: 自己承認 / destructive git / 範囲外 bump
 - 入力検証拒否: proposal 構造違反 / `proposer=approver` (solo_operator_mode の 3 条件を満たさないとき)
-- 事実確認: 承認と発効の決定は台帳 (`log/governance-log.jsonl`) の行に証跡を残す。影響評価の出力が `direction_source: assumed`（modify に direction が無く厳格化とみなした値）なら `uncertain` フラグを付け、緩和の提案なら direction を書いて流し直す。`severity_source: assumed`（厳格化の severity が無いか不正で、high の重みで見積もった値）も `uncertain` とし、`change.severity` を書いて流し直す。緩和の宣言が定義（今まで合格したものがすべて合格のまま）を満たすかは道具が確かめないので、根拠を提案に書く。
+- 事実確認: 承認と発効の決定は台帳 (`log/governance-log.jsonl`) の行に証跡を残す。影響評価の出力が `direction_source: assumed`（modify に direction が無く厳格化とみなした値）なら `uncertain` フラグを付け、緩和の提案なら direction を書いて流し直す。rule を変える提案で `severity_source: assumed`（厳格化の severity が無いか不正で、high の重みで見積もった値）なら `uncertain` とし、`change.severity` を書いて流し直す。`threshold` の提案ではその出力のまま、[新旧の合格点の比較](../references/version-rules.md#発効と猶予の終了) で補う。緩和の宣言が定義（今まで合格したものがすべて合格のまま）を満たすかは道具が確かめないので、根拠を提案に書く。
 - エスカレーション: 厳格化の合否変動率（`flip_rate`）が 30% 超（`exceeds_flip_rate_limit: true`） / 猶予 lint で違反多数 → board レビューへ。`exceeds_flip_rate_limit` は台帳の行に書く。
 
 ## Layer 5: エージェント層

@@ -54,15 +54,16 @@ C03 (`frontend-surface-analyzer`) はこの `static-observation.json` を proven
 いれば静的解析限界は減点対象とせず C02 が draft の品質を判定する。
 
 > **任意の headless Chrome 経路がある場合** (下記 2.3): JS 実行後 DOM・screenshot 等の一部はブラウザ経路で
-> fact 化できる。ブラウザバイナリを解決できない環境ではこれらは gap のまま残り、ブラウザ経路の起動で失敗した
-> 観測は reason=`browser-unavailable` として記録される (静的経路の gap は従来どおり reason=`static-analysis-only`)。
+> fact 化できる。ブラウザで取れない環境 (バイナリ不在・起動失敗・timeout) では C15 が exit 3 と `cause` を返し、
+> C03 はその画面の観測を reason=`browser-unavailable` (`cause` を添える) として記録する (静的経路の gap は従来どおり
+> reason=`static-analysis-only`)。
 
 ### 2.3 ブラウザ情報取得 (任意・headless Chrome CLI — MCP ではない)
 
 JS 実行後 DOM・viewport screenshot・rendered/computed な視覚情報は、**ローカルにインストールされた
-headless Chrome/Chromium を Bash 経由 subprocess で起動**する `scripts/browser-render.py` (C03 が呼ぶ CLI)
-で取得する。本 plugin は **MCP サーバー接続を一切持たない** — ブラウザ取得は「Bash 経由 headless Chrome CLI」
-であって MCP ではない。静的観測 (2.1) の上に載る **progressive enhancement** で、あれば rendered fact が
+headless Chrome/Chromium を Bash 経由 subprocess で起動**する `scripts/browser-render.py` (R1 の C1 が鍵画面ごとに
+呼ぶ CLI。C03 は C1 が残した `render/<screen_id>/render-result.json` を読むだけで、起動しない) で取得する。
+本 plugin は **MCP サーバー接続を一切持たない** — ブラウザ取得は「Bash 経由 headless Chrome CLI」であって MCP ではない。静的観測 (2.1) の上に載る **progressive enhancement** で、あれば rendered fact が
 増え、無ければ静的観測のみで続行する。
 
 - **前提 (任意依存)**: ローカルに Chrome/Chromium バイナリ (`chromium` / `google-chrome` 等)。バイナリは
@@ -71,32 +72,38 @@ headless Chrome/Chromium を Bash 経由 subprocess で起動**する `scripts/b
 - **認可・二重 fail-closed**: URL を含む Bash 呼びは C08 fetch-authz hook が捕捉し、browser-render 自身も
   C12 (`authz-classify.py`) の `decide()` を import 共有して二重に fail-closed する (判定ロジックは重複実装
   しない)。低負荷レバー (対象 origin 並列 **1**・最小間隔 **2000ms**・`timeout`・`Retry-After` 尊重) は
-  静的観測と共通で不変。remote font 由来の headless ハングは `--disable-remote-fonts --virtual-time-budget`
-  で回避する。budget 消費は request ledger へ記録する。
+  静的観測と共通で不変で、数えるのは C12 の robots preflight と C09 の request である。C15 は C09 の snapshot-index で
+  HTML を digest 照合し、全 host の名前解決 (`--host-resolver-rules`) と proxy (`--proxy-server` を到達しない loopback へ)
+  を塞いだ `file://` で開くので、対象 origin にも第三者 origin にも通信せず、request budget も使わない。外部 CSS・
+  JavaScript・API は再生しないので、それに依存する観測は理由付きで欠測にする (reason=`external-assets-not-replayed`)。
+  remote font 由来の headless ハングは `--disable-remote-fonts --virtual-time-budget` で回避する。request ledger の
+  `browser_render[]` には失敗した試みも 1 回ごとに 1 件追記する。
 - **出力**: `rendered/<host>-<url-digest>.rendered.html` (JS 実行後 DOM) と `rendered/<host>-<url-digest>.screenshot.png`
-  (viewport screenshot、`--screenshot` 指定時)。
+  (viewport screenshot、`--screenshot` 指定時)。`--result-out` には exit に関わらず `{url, exit_code, result, error}` を
+  書く (`result` は stdout の JSON で exit 1/2 では null、`error` は stderr の文で exit 0/3 では null)。
 
 起動例:
 
 ```
 python3 "$CLAUDE_PLUGIN_ROOT/scripts/browser-render.py" \
   --url <url> \
-  --out-dir <dir> \
-  --authz-evidence <dir>/authz.json \
-  --request-budget <dir>/budget.json \
-  --snapshot-index <dir>/snapshot-index.json \
+  --out-dir <run-dir>/render/<screen_id> \
+  --authz-evidence <authz-dir>/authz.json \
+  --request-budget <authz-dir>/budget.json \
+  --snapshot-index <その URL を取った C09 の out-dir>/snapshot-index.json \
   --screenshot \
-  --request-ledger <ledger>
+  --request-ledger <run-dir>/request-ledger.json \
+  --result-out <run-dir>/render/<screen_id>/render-result.json
 ```
 
 exit コード:
 
-| exit | 意味 | 後段 (C03) の扱い |
+| exit | 意味 | 後段 (R1 の C1 / C03) の扱い |
 |---|---|---|
-| `0` | 取得成功 (rendered DOM、`--screenshot` 指定時は screenshot も) | rendered fact として記録 |
-| `1` | 認可外 (C12 が allow 以外) / ブラウザ起動失敗 | fail-closed。gap として記録し静的観測で続行 |
+| `0` | 取得成功 (rendered DOM、`--screenshot` 指定時は screenshot も。screenshot だけ失敗したときは `screenshot_path` が null で `notes` に理由) | C03 が rendered fact として記録し、screenshot は C11 が draft 内へ写して annotated SVG の下敷きにする (screenshot だけ失敗なら screenshot を gap にし、その画面を `site_inventory.render_gaps` に reason=`screenshot-failed` で載せる) |
+| `1` | 認可外 (C12 が allow 以外)。描画しない | fail-closed。C1 は取得をやめ、`.esb-authz` を退避して報告し、run を終える (R2 へ進まない。次の run は `--resume`)。R2 に届いた場合だけ C03 は rendered 観測を blocked gap (reason に `error` の文) とし、`render_gaps` には載せない |
 | `2` | usage エラー (必須引数不足) | 呼び出し側を修正 |
-| `3` | `browser-unavailable` (バイナリ解決不能) | **graceful 縮退**。`observation_gap` (blocked, reason=`browser-unavailable`) を記録し、静的 HTTP (C09 `urllib` snapshot) 観測のみで続行 |
+| `3` | 再描画できない。`browser-unavailable` なら `cause` は `binary-not-found` (バイナリ解決不能)・`launch-failed` (dump-dom の起動失敗・非 0 終了)・`timeout`、`notes` に理由。照合できる snapshot が無い (200 で切り詰めの無い行が 1 件に決まらない・digest 不一致) ときは reason=`snapshot-unavailable` で `cause` は null | **graceful 縮退**。C1 は止めずに次の鍵画面へ進む。C03 は `observation_gap` (blocked) を記録し、静的 HTTP (C09 `urllib` snapshot) 観測のみで続行する。`browser-unavailable` (`cause` を添える) の画面は `site_inventory.render_gaps` に載せ、`snapshot-unavailable` は載せない (鍵画面の gap として残る) |
 
 ## 3. run
 
@@ -118,8 +125,13 @@ exit コード:
   origin) = `in_scope`、アフィリエイト/広告/外部 SNS/トラッカー/utm 付き外部リンク = `excluded` (reason 付き) に
   **fail-closed 分類**する (判定不能は `excluded`)。
 - **multi-run resume**: full_site は 1 run で全部取り切らず、per-run 有界予算内で観測し、未到達 URL を C09 の
-  `crawl-resume-state.json` の `pending` に残す。再開 run は同じ状態を C12 と C09 の `--coverage-manifest-in`
-  に渡す。同一 run の discovery 後は C12 の分類結果と `--continue-run` を指定して残りの予算で取得する。
+  `crawl-resume-state.json` の `pending` に残す。再開 run は `--resume` で前 run の同じ状態を写し、C12 の
+  `--start-run --coverage-manifest-in` へ、前 run の scope manifest を `--discovered-urls` へ渡して、`covered` に無い
+  in_scope と `pending` を分類対象へ再投入し、C09 の `--coverage-manifest-in` にも同じ状態を渡す (writer=C09、C12 は
+  `--start-run` の `run_start_ledger` と自分の robots preflight の計上だけ / reader=C12・C09。C11 の
+  `site-coverage-manifest.json` は request ledger を持たないので渡さない)。同一 run の discovery 後は C12 の分類結果と
+  `--continue-run` を指定して残りの予算で取得する。既消費の budget もこの file で引き継ぐ (手順は C01 の
+  `skills/run-extract-blueprint/prompts/R1-fetch.md` の 2.5)。
 - **瞬間負荷レバーは両モード不変**: 対象 origin 並列 **1**・最小間隔 **2000ms**・`Retry-After` 尊重・有界
   backoff・停止条件 (429/403/robots-deny/budget-exhausted/unstable-response) を single/full_site で緩めない。
   per-run 既定予算の**引き上げはユーザー承認対象**。
@@ -149,7 +161,7 @@ C03 は主要画面ごとに、以下の **visual formation カテゴリ**を pr
 > field (`geometry` の `bounding_box (px)`・`state` の hover/focus/active・`motion` の実 animation・実ピクセル
 > 描画) は stdlib 静的経路では取得できないが、**任意の headless Chrome 経路 (2.3) が使える環境では
 > browser-render が rendered fact 化する**。再描画できない場合は `observation_gap` (`observation_status: blocked`,
-> reason=`browser-unavailable`。純静的 baseline のみの gap は reason=`static-analysis-only`) として記録する。
+> reason=`browser-unavailable` か `snapshot-unavailable`、外部資源に依存する観測は `external-assets-not-replayed`。純静的 baseline のみの gap は reason=`static-analysis-only`) として記録する。
 > CWV は field/RUM 計測必須でいずれの経路でも取得できず gap のまま残す。宣言由来で取れる field
 > (tag/role/accessible_name・宣言色・font トークン・宣言 layout プロパティ・a11y semantic 等) は静的
 > baseline で fact として採取する。

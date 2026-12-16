@@ -31,6 +31,32 @@ def _read_json(path):
         return json.load(f)
 
 
+def _render_source(intake_path):
+    """Notion ブロックの render と fidelity guard に渡す context のパスを返す。
+
+    公開用の投影 (publication / legacy_publication) を持つ intake.json は、それ自体を
+    render と fidelity guard に渡す (検証済みの validation と digest をそこで照合する)。
+    build-intake-json.py が書いた v2 の intake.json (sections の形で投影を持たない) は
+    render_notion_page.py が受ける intake-final-schema.json の形ではない。--intake がその
+    intake.json で、同じディレクトリに Phase 9 が組み立てた context.json があれば、それを
+    render の入力にする。それ以外 (改訂候補の context-revision-<rev>.json や、承認済み bytes の
+    一時的な写し) は --intake のファイル自体が context なので、そのまま使う。quality_gate と
+    publish は常に --intake のファイルを読む。
+    """
+    path = Path(intake_path)
+    if path.name == 'intake.json':
+        try:
+            data = _read_json(path)
+        except (OSError, ValueError):
+            return intake_path
+        if isinstance(data, dict) and ('publication' in data or 'legacy_publication' in data):
+            return intake_path
+        sibling = path.with_name('context.json')
+        if sibling.is_file():
+            return str(sibling)
+    return intake_path
+
+
 def _write_repaired_result(result_path, page_id, page_url):
     payload = {
         'page_id': page_id,
@@ -324,7 +350,8 @@ def publish_pipeline(args, intake_path, out_dir, blocks_override=None, markdown_
     # render の出力先は常に --out (= blocks_path)。manifest は参考入力であり、
     # blocks で上書き破壊しない (確定バグ: 旧コードは位置引数3つを渡し manifest を破壊していた)。
     render_script = SCRIPT_DIR / 'render_notion_page.py'
-    render_argv = ['--ctx', intake_path, '--out', blocks_path]
+    render_context = _render_source(intake_path)
+    render_argv = ['--ctx', render_context, '--out', blocks_path]
     if args.manifest:
         render_argv += ['--manifest', os.path.abspath(args.manifest)]
     render_status = run('render', render_script, render_argv)
@@ -339,7 +366,7 @@ def publish_pipeline(args, intake_path, out_dir, blocks_override=None, markdown_
         SCRIPT_DIR.parent / 'skills' / 'assign-notion-fidelity-evaluator'
         / 'scripts' / 'validate-notion-fidelity.py'
     )
-    fidelity_argv = [intake_path, '--out-dir', out_dir, '--blocks', blocks_path]
+    fidelity_argv = [render_context, '--out-dir', out_dir, '--blocks', blocks_path]
     if markdown_override:
         fidelity_argv += ['--markdown', str(markdown_override)]
     fidelity_status = run('fidelity_guard', fidelity_script, fidelity_argv)

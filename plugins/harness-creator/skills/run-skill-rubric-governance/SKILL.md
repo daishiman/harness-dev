@@ -77,7 +77,7 @@ artifact_delivery: artifact-delivery-v1
    - **緩和**とは、合格とする値の集合を広げるだけで、今まで合格したものがすべて合格のままである変更をいう。そうでない変更は厳格化として扱う。文言だけの patch は判定を変えないので、緩和にも厳格化にも数えない。`diff-rubric-impact.py` は文言だけかを見分けず緩和の `required_bump` を最低 minor とするので、文言だけであることは承認者が rubric.json の差分で確かめる。
    - 提案は向きを宣言する。`change.type` が `add` なら厳格化、`remove` なら緩和。`modify` は `change.direction` に `relax`（緩和）か `tighten`（厳格化）を書く。
    - `diff-rubric-impact.py` は宣言を信じて見積もり、変更が緩和の定義を満たすかは確かめない。その判断の責任は提案者と承認者にある（`references/governance-board.md`）。
-3. **猶予期間**: major は最低14日、minor は7日、patch は即時可。ただし緩和の minor で、`diff-rubric-impact.py` の `would_flip` が 0 であり、承認者が緩和の根拠を確かめたものは、猶予期間を 0 日にできる。その理由は台帳の行の `grace_period` に残す。段階ごとの反映内容は `references/version-rules.md`「発効と猶予の終了」に従う。
+3. **猶予期間**。major は最低14日、minor は7日、patch は0日。緩和の minor を 0 日にする条件と記録先は [version-rules.md の minor](references/version-rules.md#minor緩和)、各段階の反映内容は [発効と猶予の終了](references/version-rules.md#発効と猶予の終了) に従う。
 4. **影響評価必須**: `scripts/diff-rubric-impact.py` で過去 eval-log の合否変動率を測る（読むのは score ログ `eval-log/<plugin>/<date>-score.jsonl` で、`$SKILL_DIR/log/` ではない）。
 5. **承認ボード**: 提案者 / 第三者レビュア / 承認者 / tooling役 の4ロール（`references/governance-board.md`）。
 
@@ -94,19 +94,19 @@ rubric は全 Skill 採点の SSOT であり、直接編集や手順抜けは採
 ### 完了チェックリスト (Checklist)
 
 - [ ] `resolve-skill-dirs.py` で SKILL_DIR が解決され `eval-log/skill-dirs.json` 出力済み
-- [ ] `templates/proposal.json` が `change.type`（`modify` なら `change.direction` も）/ rule_id / bump / rationale / sunset_days を埋めた状態で存在
+- [ ] `templates/proposal.json` に `change.type`（`modify` は `change.direction` も）、`bump`、`rationale`、`sunset_days` を記入した。rule の変更は `rule_id` を記入し、`threshold` の変更は [発効と猶予の終了](references/version-rules.md#発効と猶予の終了) の提案形式に従って `rule_id` と `change.severity` を省いた。
 - [ ] 時系列違反率 (`lint-rubric-violation.py --log-dir eval-log --n 3 --threshold 0.20`) を評価し `trigger.json` 出力済み（score ログのレコード数が `--bootstrap-threshold`（既定 20）未満なら exit 3=pending を許容する（board 招集の判定は保留）。bootstrap と兼任の承認は別の扱いで、兼任の条件は下の承認の項目に書く）
-- [ ] ルール別違反集計 (`$SKILL_DIR/scripts/lint-rubric-violation.py --logs eval-log --rule $RULE_ID`) と差分影響評価 (`diff-rubric-impact.py --logs eval-log`) を実施済み
+- [ ] 差分影響評価 (`diff-rubric-impact.py --logs eval-log`) を実施した。rule の変更はルール別違反集計 (`$SKILL_DIR/scripts/lint-rubric-violation.py --logs eval-log --rule $RULE_ID`) も実施し、`threshold` の変更は [発効と猶予の終了](references/version-rules.md#発効と猶予の終了) に従って新旧の合格点で影響を確かめた。
 - [ ] bump が `diff-rubric-impact.py` の `required_bump` 以上である。厳格化の見積もり（`impact_model: worst_case_tightening`）では、`required_bump` は合否変動率に関わらず major（Key Rule 2）。合否変動率が 30% を超えたか（`exceeds_flip_rate_limit`）は bump を決めず、猶予期間と board 招集の根拠として台帳の行に記録する。緩和の見積もり（`relaxation_no_new_failures`）では would_flip が 0 で、`required_bump` は提案の bump と minor の大きい方（閾値や severity を変えるなら最低 minor）。下回ってよいのは文言だけの patch と緊急パッチ（`emergency: true`）だけで、承認者が rubric.json の差分で確かめる。`direction_source: assumed` は `modify` に `direction` が無く厳格化とみなした値なので、緩和の提案なら `direction` を書いて流し直す
 - [ ] 承認時の `approved` 行の `grace_period` に日数だけを記録した。猶予を置く場合は、発効の commit に入れる `grace` 行の `grace_period` に、実際の発効から数えた終了日を記録した。判定を変える modify は `grace_check_profile` で改正後の違反を low の `grace_warnings` に出し、旧判定と severity を保った。severity だけの変更と `threshold` の変更は旧い値で採点し、作者に影響見積もりと終了日を知らせた。add は `grace_warning_only: true` で同じ警告欄に出し、採点対象と未採点の件数を保った。
-- [ ] 発効前に台帳で同じ `rubric_id` の `grace` に対応する `closed` を確かめた。未終了なら猶予 0 日の patch も発効を待つ。ただし緊急パッチは猶予中でも即時に発効できる。発効の commit で `rubric_version` を semver で bump し、猶予終了の commit では `rubric_version` を書き換えず、その時点の版を保った。
+- [ ] 発効前に台帳で同じ `rubric_id` の `grace` に対応する `closed` を確かめた。未終了なら猶予 0 日の patch も発効を待つ。緊急パッチはこの待ちを省ける。CI の承認と cooldown は下の gate 項目に従う。発効の commit で `rubric_version` を semver で bump し、猶予終了の commit では `rubric_version` を書き換えず、その時点の版を保った。
 - [ ] `compute-rubric-hash.py --rubric plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json` で `rubric.normalized.json` と `rubric_hash` を再計算済み（27章§8.2。L0 の rubric.json に rubric_hash を書き込むので、ファイルの sha256 が変わる）
 - [ ] その後で `run-build-skill/references/rubric.json` を deep-merge 同期し、`rubric_version` と `upstream_version_pin` を L0 の `rubric_version` に、`rubric_hash` を L0 のファイルの sha256 にそろえ済み（先に同期すると、上の書き込みで RUBRIC_DRIFT になる。`check-rubric-sync.py` で版・pin・SHA-256 を確かめる。手順の正本は `references/version-rules.md`「同期義務」）
 - [ ] `python3 plugins/skill-governance-lint/scripts/check-rubric-sync.py`（引数なし）が exit 0（`RUBRIC_DRIFT:` でない）であることを確認済み
-- [ ] 改正対象の採点コードを `git grep -n '"<rule_id>"' -- 'plugins/*.py'` で確かめる。modify で判定を変える場合と add で機械判定する場合は、発効の commit で改正後の判定と文言を実装する。猶予中は rule の `grace_check_profile` または `grace_warning_only: true` で警告に使い、設定を外す終了の commit から通常の採点に使う。判定を人に委ねる add は、終了の commit で rule の `check` に判定の条件と `TODO(human)` を入れ、`pending_human` に出ることをテストで確かめる。猶予が 0 日なら発効の commit で最終状態にそろえる。script の test（`tests/scripts-plugins/` の下）で、猶予中の点数・合否・採点対象数の維持、警告、終了後の採点を確かめた。`check-rubric-sync.py` は L0 と assign 側の rubric.json の同期を検査する。
+- [ ] 改正対象の採点コードを `git grep -n '"<rule_id>"' -- 'plugins/*.py'` で確かめる。modify で判定を変える場合と add で機械判定する場合は、発効の commit で改正後の判定と文言を実装する。猶予中は rule の `grace_check_profile` または `grace_warning_only: true` で警告に使い、設定を外す終了の commit から通常の採点に使う。判定を人に委ねる add は [発効と猶予の終了](references/version-rules.md#発効と猶予の終了) に従って登録し、`pending_human` をテストする。猶予が 0 日なら発効の commit で最終状態にそろえる。script の test（`tests/scripts-plugins/` の下）で、猶予中の点数・合否・採点対象数の維持、警告、終了後の採点を確かめた。`check-rubric-sync.py` は L0 と assign 側の rubric.json の同期を検査する。
 - [ ] 台帳（`log/governance-log.jsonl`）に承認の行を `status: "approved"` で追記済み。その行の `approvers`・`reviewers` の人数が bump に応じた `references/governance-board.md`「議決ルール」を満たす（major は Approver 2 名以上なので、1 名のまま major を承認しない）。`solo_operator_mode.enabled` が trueなあいだは major を承認しない（下書きは置いてよい。同じ文書の「solo_operator_mode 有効中の制約」）。提案者と承認者を兼任したときだけ、`governance-params.json` の `solo_operator_mode` が true で 3 条件をすべて満たすことを確かめ、その行に `solo_operator: true` と 3 条件の evidence を書いた（`references/governance-board.md`「solo_operator_mode」）
 - [ ] 出力契約に従って各 commit の rubric.json と派生 rubric.json、追従させた採点コードと test、対応する台帳の追記を同じ commit に入れた。CI の gate がある場合、commit ごとに `governance-board.md`「CI の governance gate の行」の承認と cooldown を確かめ、現物の `target_sha256` を持つ行を追記した。
-- [ ] 猶予が 0 日なら発効の commit に `closed` の行がある。猶予を置いた場合は `grace` 行の終了日を迎え、実際の発効から所定の日数が経過したら、現時点の rubric と採点コードに承認済みの最終差分を適用し、緊急パッチの修正を保った。同じ `rubric_id` と `proposal_id` の `closed` を追記した。同じ rule に緊急パッチが入った場合は `references/version-rules.md` の「例外: 緊急パッチ」に従い、事後レビューの結果をこの行の `rationale` に記録した。終了の commit についても「同期義務」と上の gate 項目を満たした。終了後に対象 Skill を再採点し、score ログに残した（版が変わらないので `re-evaluate-on-rubric-bump.py` は対象を出さない）。
+- [ ] 猶予が 0 日なら発効の commit に `closed` の行がある。猶予を置いた場合は `grace` 行の終了日を迎え、実際の発効から所定の日数が経過したら、現時点の rubric と採点コードに承認済みの最終差分を適用し、緊急パッチの修正を保った。同じ `rubric_id` と `proposal_id` の `closed` を追記した。緊急パッチは [事後レビューの手順](references/version-rules.md#例外-緊急パッチ) に従って `reviewed` を追記した。猶予中の提案と同じ rule を直した場合は、その提案の終了時の `closed` 行にも修正の引き継ぎを記録した。終了の commit についても「同期義務」と上の gate 項目を満たした。終了後に対象 Skill を再採点し、score ログに残した（版が変わらないので `re-evaluate-on-rubric-bump.py` は対象を出さない）。
 
 ### ゴールシークループ
 
@@ -162,7 +162,7 @@ python3 plugins/skill-governance-automation/scripts/rollback-to-stable.py \
 - **patchで内容変更は禁則**: 文言のみ。閾値や severity 変更は最低 minor。`diff-rubric-impact.py` も緩和の `required_bump` を最低 minor にする。
 - **assign 側 override をrebaseし忘れる事故**: deep-merge の most-specific-wins が壊れる（29章）。
 - **score ログがない**: `--logs` の配下に score を持つレコード（`*-score.jsonl`）が 1 件も無いと、`diff-rubric-impact.py` と `$SKILL_DIR/scripts/lint-rubric-violation.py` は結果を出さずに exit 2 で止まる（`--logs "$SKILL_DIR/log"` のようにこのスキルの記録を渡したときも同じ）。score の無いレコードは数えず、件数を出力の `skipped_no_score` に出す。
-- **緊急パッチ**。high severity の明らかな誤検出の修正に限り、同じ `rubric_id` の猶予中でも patch を即時に発効できる。発効時の台帳に `emergency: true` を記録し、承認・cooldown と 48 時間以内の事後レビューは `references/version-rules.md` の「例外: 緊急パッチ」に従う。
+- **緊急パッチ**。省ける待ちは同じ `rubric_id` の猶予終了待ちだけ。CI の承認・cooldown と事後レビューの記録は [緊急パッチの手順](references/version-rules.md#例外-緊急パッチ) に従う。
 - **時系列違反率は release を区別しないと発火しない**: `plugins/skill-governance-lint/scripts/lint-rubric-violation.py` は、`passed` を持たない finding を違反として数え、「違反したレコードの数 ÷ その release のレコードの数」を rule ごとに出す。ただし score ログの全レコードが同じ `release`（既定の `"local"` など）だと、連続 N release の条件を満たせず、breached は空のままになる。`write-eval-log.py` は入力 JSON の `release` を使い、無ければ環境変数 `RELEASE_VERSION`、それも無ければ `"local"` を入れる。版や日付で区別するには、評価 JSON に `"release": "<版>"` を入れて `python3 plugins/skill-governance-automation/scripts/write-eval-log.py --input <評価 JSON>` で記録する（環境変数を前に付ける形は先頭が python3 でなく、この Skill の allowed-tools の外なので使わない。`--list-proposals` が環境変数なしで project の state を読むのも同じ理由）。release を区別して記録していないあいだは、招集の判断は score ログの findings を直接見て行う。
 
 ## Additional Resources

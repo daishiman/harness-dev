@@ -23,8 +23,8 @@
   "entrypoints": [
     {
       "path": "skills/assign-blueprint-fidelity-evaluator/SKILL.md",
-      "effect": "conversation-output",
-      "guard": "no-target-mutation"
+      "effect": "local-artifact",
+      "guard": "declared-target-scope-only"
     },
     {
       "path": "skills/run-blueprint-apply/SKILL.md",

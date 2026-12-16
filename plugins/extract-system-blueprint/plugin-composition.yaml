@@ -5,9 +5,9 @@
 #       build 軸の唯一 SSOT は plugin-plans/extract-system-blueprint/component-inventory.json (15 component)。
 
 name: extract-system-blueprint
-description: 参考システムの公開 URL を認可・低負荷 budget 内で調査し、静的 HTTP(WebFetch/stdlib 静的 DOM 観測)と browser-render(MCP 非依存のローカル headless Chrome via Bash)の観測 fact・根拠つき inference・欠測(observation_gap。JS 実行後 DOM/画面遷移/screenshot は browser-render 取得時のみ fact・ブラウザ不在時は gap)を明示区別した md+json+Mermaid の章別ブループリントをローカルへ生成するハーネス。外部サービス連携(MCP/Notion)なしで自己完結し、fact/inference/確度分離で C2 を構造担保する。
+description: 参考システムの公開 URL を認可・低負荷 budget 内で調査し、静的 HTTP(stdlib urllib/静的 DOM 観測)と browser-render(MCP 非依存のローカル headless Chrome via Bash)の観測 fact・根拠つき inference・欠測(observation_gap。JS 実行後 DOM/画面遷移/screenshot は browser-render 取得時のみ fact・ブラウザ不在時は gap)を明示区別した md+json+Mermaid の章別ブループリントをローカルへ生成するハーネス。外部サービス連携(MCP/Notion)なしで自己完結し、fact/inference/確度分離で C2 を構造担保する。
 kind: plugin-composition
-version: 0.2.35
+version: 0.2.38
 owner: harness maintainers
 since: 2026-07-10
 last-audited: 2026-07-11
@@ -22,12 +22,12 @@ contract:
   invariant:
     # enforcement 注記: 機械執行(hook/lint/script)がある項目はその名前を、無い項目は manual を併記する。
     - "抽出結果は fact / inference / observation_gap を相互排他の discriminator で分離し、inference には evidence_refs(minItems=1)+confidence を、gap には not_observed/blocked+reason を必須化して fact へ混入させないこと(C2 構造担保) (enforcement: schemas/fact-inference-confidence.schema.json + scripts/doc-emit.py --check-screens の schema/provenance 検査)"
-    - "認可外・予算外の対象 URL フェッチ(Bash/WebFetch 経由)を PreToolUse で捕捉し、C12 の AuthzEvidence と残予算(request/byte/pages)を検査して deny|unknown・期限切れ・予算超過なら exit2 で遮断すること (enforcement: hooks/pre-fetch-authz-guard.py fetch-authz exit2 + scripts/authz-classify.py AuthzEvidence/budget SSOT)"
+    - "認可外・予算外の対象 URL フェッチ(Bash 経由)を PreToolUse で捕捉し、C12 の AuthzEvidence と残予算(request/byte/pages)を検査して deny|unknown・期限切れ・予算超過なら exit2 で遮断すること。ESB run 中の WebFetch は request_ledger に計上されず最小間隔も掛からないので、origin を問わず exit2 で遮断し、対象 origin は C09/C15 だけで取得すること (enforcement: hooks/pre-fetch-authz-guard.py fetch-authz exit2 + scripts/authz-classify.py AuthzEvidence/budget SSOT)"
     - "生成物はローカルで完結し、外部サービス(MCP/Notion 等)へ egress・公開しないこと。C02 の独立 verdict(verdict=PASS/FAIL・draft_hash 束縛)は proposer(C01)≠approver(C02) のローカル品質ゲートであり、公開判定には用いない (enforcement: plugin.json に network 権限なし + manual)"
     - "瞬間負荷レバー(origin 並列 1・最小間隔 2000ms・Retry-After 尊重・有界 backoff・stop 条件)は crawl_mode=single/full_site の両モードで一切緩めず、full_site も per-run 有界予算 + multi-run resume で全 URL へ到達すること。既定引上げはユーザー承認対象 (enforcement: scripts/authz-classify.py load_policy/crawl_profile SSOT を C08/C09 が消費)"
     - "共有決定論 script(C09-C12)は plugin-root scripts/ へ hoist し、複数 builder 境界(C01 自己検証と C02 独立評価)が同一ロジックで判定して基準乖離を防ぐこと(SSOT)。doc-emit.py --check-screens / --check-apply と mermaid-validate.py は生成側と承認側の共有 entrypoint (enforcement: manual + scripts/doc-emit.py・scripts/mermaid-validate.py の共有起動)"
     - "各 analyzer(C03-C06/C13)の実プロンプトへ著名エンジニア名付き原則レンズ見出し・cross-lens conflicts・neutral synthesis を展開し、本人/組織の口調模倣・レビュー/承認/推薦主張をせず、レンズ由来主張も evidence_refs+confidence 必須で fact へ混入させないこと (enforcement: manual + references/expert-lens-roster.md ↔ inventory expert_lenses/prompt_contract 展開 + lint-agent-prompt-section)"
-    - "C03 の観測源は 静的 HTTP(WebFetch/C09 snapshot)+ MCP 非依存の browser-render(C15: ローカル headless Chrome を Bash 経由 subprocess 起動。MCP サーバー接続ではない)。browser-render で JS 実行後 DOM・viewport screenshot を取得し、ブラウザバイナリが解決できない環境では該当観測のみ observation_gap(blocked, reason=browser-unavailable)へ縮退して静的観測で続行すること(fact/gap 分離を保つ) (enforcement: scripts/browser-render.py の C12 import fail-closed + schemas/fact-inference-confidence.schema.json の gap 分離 + manual)"
+    - "対象 origin を取得するのは R1 の C1 が起動する静的 HTTP(C09 snapshot)と MCP 非依存の browser-render(C15: ローカル headless Chrome を Bash 経由 subprocess 起動。MCP サーバー接続ではない)だけで、C03 は R1 の保存物(鍵画面ごとの render/<screen_id>/render-result.json を含む)を追加 network なしで読むこと。browser-render で JS 実行後 DOM・viewport screenshot を取得し、ブラウザで取れない画面(exit 3・cause 付き)は該当観測のみ observation_gap(blocked, reason=browser-unavailable)へ縮退して静的観測で続行すること(fact/gap 分離を保つ) (enforcement: scripts/browser-render.py の C12 import fail-closed + schemas/fact-inference-confidence.schema.json の gap 分離 + manual)"
     - "sub-agent/skill 本文は prompt-creator 7 層構造(L1 基本定義 → L7 ユーザーインタラクション)で記述し、実行パスは全て $CLAUDE_PLUGIN_ROOT 起点とすること (enforcement: validate-frontmatter + lint-agent-prompt-section + manual)"
 
 capabilities:

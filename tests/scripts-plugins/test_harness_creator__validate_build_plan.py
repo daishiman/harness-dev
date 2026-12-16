@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = (
@@ -633,6 +634,64 @@ def test_render_frontmatter_checks_migration_brief_min_length(tmp_path, empty_fi
         assert result.stdout == ""
         assert "skill-brief.schema.json" in result.stderr
         assert result.stderr.rstrip().endswith(f"$.{empty_field} (minLength: 1)")
+
+
+@pytest.mark.parametrize("is_migration", [False, True], ids=["planned", "migration"])
+@pytest.mark.parametrize(("skill_name", "has_pair"), [
+    ("run-notes", True),
+    ("run-notes", False),
+    ("assign-notes", True),
+    ("assign-notes-evaluator", True),
+    ("assign-notes-evaluator", False),
+])
+def test_render_frontmatter_agrees_with_brief_schema_on_pair(tmp_path, is_migration, skill_name, has_pair):
+    kind = skill_name.split("-", 1)[0]
+    brief = {
+        "skill_name": skill_name,
+        "kind": kind,
+        "trigger_conditions": ["議事録を受け取った。", "決定事項の確認を頼まれた。"],
+        "output_contract": "確認の結果を返す。",
+        "goal": "決定事項を確認できる。",
+        "purpose_background": "引継ぎに使う。",
+        "checklist": ["すべての決定事項を確認した。"],
+        "disable_model_invocation": False,
+    }
+    if is_migration:
+        brief.update(
+            origin_heading="議事録の確認", origin="internal-doc", owner="team-skills",
+            rationale="繰り返し使うため。", source_url_or_path="references/notes.md", source_tier="internal",
+        )
+    else:
+        brief.update(
+            prefix=kind, hierarchy_level="L1", boundary="共有可能な議事録だけを扱う。",
+            deterministic_checks=[], external_systems=[], needs_independent_context=False,
+            needs_lifecycle_enforcement=False, cli_tools=[], mcp_tools=[],
+            placement_candidates=["Skill"], responsibilities=[{"id": "R1", "prompt_required": True}],
+        )
+    if has_pair:
+        brief["pair"] = "run-review-notes"
+    schema = json.loads((RUN_BUILD / "schemas/skill-brief.schema.json").read_text(encoding="utf-8"))
+    errors = list(Draft202012Validator(schema).iter_errors(brief))
+    result = subprocess.run(
+        [sys.executable, "-I", str(RUN_BUILD / "scripts/render-frontmatter.py"),
+         "--convert-brief", str(_brief_file(tmp_path, brief))],
+        capture_output=True, text=True,
+    )
+    if has_pair and kind != "assign":
+        assert len(errors) == 1
+        assert errors[0].schema is False and errors[0].instance == brief["pair"]
+        assert result.returncode == 2
+        assert result.stdout == ""
+        assert "skill-brief.schema.json" in result.stderr and "$.pair (false schema)" in result.stderr
+    elif is_migration and skill_name.endswith("-evaluator") and not has_pair:
+        assert [error.validator for error in errors] == ["required"]
+        assert result.returncode == 2
+        assert result.stdout == ""
+        assert "$.pair (required)" in result.stderr
+    else:
+        assert not errors
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout).get("pair") == brief.get("pair")
 
 
 def _check_copy(tmp_path: Path, builder: Path, skill: Path) -> subprocess.CompletedProcess:

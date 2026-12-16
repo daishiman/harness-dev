@@ -255,6 +255,46 @@ def test_discovery_and_scope_share_the_run_budget(fetch_snapshot, authz, tmp_pat
     assert first in finished["covered"] and second in finished["pending"]
 
 
+def test_full_site_scope_leaves_room_for_the_entry_page(fetch_snapshot, authz, tmp_path, write_json):
+    """入口で使った 1 page を scope の枠から引くので、初回 run は pages 上限で止まらず残りを pending に回す。"""
+    origin = "https://example.com"
+    url = f"{origin}/"
+    policy = {**ALLOW_POLICY, "per_run_override": {"approved_by_user": True, "pages_per_run": 3}}
+    evidence, _ = authz.build_authz_evidence(url, origin, policy, True, None)
+    evidence["decision"], evidence["decision_reason"] = authz.decide(evidence, policy)
+    budget = authz.build_budget(origin, "full_site", policy, evidence, None, evidence["decision"] == "allow")
+    ev_path = write_json(tmp_path / "evidence.json", evidence)
+    bg_path = write_json(tmp_path / "budget.json", budget)
+    pages = [f"{origin}/p{i}" for i in range(1, 5)]
+    fixtures = write_json(tmp_path / "fixture.json", {
+        url: {"status": 200, "headers": {"content-type": "text/html"},
+              "body": "".join(f'<a href="/p{i}">P{i}</a>' for i in range(1, 5))},
+        f"{origin}/sitemap.xml": {"status": 404, "headers": {}, "body": ""},
+        **{page: {"status": 200, "headers": {"content-type": "text/html"}, "body": "<h1>page</h1>"}
+           for page in pages},
+    })
+    out_dir = tmp_path / "out"
+    state = out_dir / "crawl-resume-state.json"
+    common = ["--url", url, "--out-dir", str(out_dir), "--authz-evidence", str(ev_path),
+              "--request-budget", str(bg_path), "--no-assets", "--fixture-map", str(fixtures),
+              "--coverage-manifest-out", str(state)]
+    rc, _ = fetch_snapshot.run([*common, "--discover-urls"])
+    assert rc == 0
+    discovery = json.loads(state.read_text())
+    assert discovery["current_run"]["remaining_after"]["pages"] == 2
+    scope = authz.build_scope_manifest(url, origin, "full_site", policy, None, discovery)
+    assert scope["crawl_profile"]["pages_left_this_run"] == 2
+    assert scope["resume"]["this_run"] == pages[:2] and scope["resume"]["pending"] == pages[2:]
+    scope_path = write_json(tmp_path / "scope.json", scope)
+    rc, _ = fetch_snapshot.run([*common, "--coverage-manifest-in", str(state),
+                               "--scope-manifest-in", str(scope_path), "--continue-run"])
+    assert rc == 0
+    finished = json.loads(state.read_text())
+    assert finished["current_run"]["stopped"] is None
+    assert finished["current_run"]["remaining_after"]["pages"] == 0
+    assert set(pages[:2]) <= set(finished["covered"]) and set(pages[2:]) <= set(finished["pending"])
+
+
 def test_fetch_snapshot_same_origin_redirect_followed(fetch_snapshot, authz, tmp_path, write_json):
     """同一 origin redirect は従来どおり追従し snapshot が保存される。"""
     url, origin = "https://example.com/", "https://example.com"

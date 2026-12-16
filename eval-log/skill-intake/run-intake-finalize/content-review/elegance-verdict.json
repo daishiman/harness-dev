@@ -1,44 +1,78 @@
 {
-  "target": {
-    "plugin": "skill-intake",
-    "skill": "run-intake-finalize",
-    "skill_md_sha256": "bb769ab5e1113621eca55f9b3cc3d9d7b5a8e0976349dc9dd4d5f5d98c9e759c",
-    "reviewed_skill_md_sha256": "bb769ab5e1113621eca55f9b3cc3d9d7b5a8e0976349dc9dd4d5f5d98c9e759c",
-    "skill_dir_digest": "3e0b52b10ff0b1a685bfecffdc5f695d8ae20c960640229f30e6d228fb93f0f2"
+ "target": {
+  "plugin": "skill-intake",
+  "skill": "run-intake-finalize",
+  "skill_md_sha256": "6e609a14ee638af28ab6b8d3050a407dbef04821307a86a241fcc043b061a7ae",
+  "reviewed_skill_md_sha256": "6e609a14ee638af28ab6b8d3050a407dbef04821307a86a241fcc043b061a7ae",
+  "skill_dir_digest": "fc3fa911c9e924b52356eda0aaa3613d5ac954b7eebb31804ff2f6d7c721de5f"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 1,
+  "omission": 2,
+  "inconsistency": 1,
+  "smell": 1,
+  "dependency_break": 0
+ },
+ "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。SKILL.md を直した main とは別の context で、Read/Glob/Grep だけを持つ)",
+ "reviewed_at": "2026-12-16T02:33:46.730Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1",
+   "IN3",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "gates の不変条件「終了コード 0、failures が空、すべて PASS が同時に成り立つ」を validation-flow.md:18 に明記しており、record-finalize-gates.py:288-295 の分岐でも実際に成り立つ。",
+   "経路を取り違えたとき (隣に context.json がある、legacy_context、legacy_publication) は、convert (convert_md_to_json.py:252-254、222-226) と gates (record-finalize-gates.py:208-215) の両方が exit 2 で拒み、何も書き換えない。この動きは tests/test_finalize_gates.py:162-208 が固定している。2 つの改訂で入口が 2 つに増えても、片方の経路へ混ざらない作りになっている。",
+   "retry_phase の正本を validation-flow.md:28-50 の表 1 か所にまとめており、SKILL.md:88 と R1-main.md:45 はそこを参照するだけ。intake-request.json の誤りに付く P1 が P1-kickoff のやり直しではないことも、validation-flow.md:24 で区別している。",
+   "経路の選び方 (context.json の有無と、新しく実行するときは phase 成果物の経路が既定であること) が、SKILL.md:78、validation-flow.md:3、workflow-manifest.json:12、23、R1-main.md:134 で同じ言い方になっている。改訂した context.json を消さないための退避と組み立て直しの条件も、Key Rules 4 にまとまっている。",
+   "description の発動条件の語 (とき・場合・際・時に) はちょうど 2 回 (SKILL.md:3)。本文は 56-165 行の約 110 行で、300 行以下を満たす。"
+  ],
+  "negative_feedback": [
+   "[low / contradiction] Layer 3.2 の render の説明は、「schema に合わないときは何も書かずに exit 1。」のすぐ後に「このときは intake-final.md だけを書く。」と続く。このため「このとき」が失敗したときを指すように読め、同じ文の中で「何も書かない」と食い違う。SKILL.md の同じ説明では、notion_target の照合を挟んでから「intake-final.md だけを描く」と書かれていて、正しく読める。2 つの改訂をまとめたときに中間の節が落ちたとみられる。script の動きは正しく、書くのは検査が通った後だけ。 根拠: plugins/skill-intake/skills/run-intake-finalize/prompts/R1-main.md:67, plugins/skill-intake/skills/run-intake-finalize/SKILL.md:113-114, plugins/skill-intake/scripts/render-intake-final.py:278-280, plugins/skill-intake/skills/run-intake-finalize/references/validation-flow.md:32 直し方: R1-main.md:67 を「context.json があればそれだけを読み、schema に合わない、または notion_target が前回の intake.json と違うときは何も書かずに exit 1。通れば intake-final.md だけを書く (公開候補は書かない)」のように、SKILL.md:113-114 と同じ順序に直す。",
+   "[low / smell] 出力契約の 1 文に、括弧書きが 2 つ続いている (「(context.json の経路の render は書かない) (intake.json の publication になり、…)」)。どちらの括弧が何を説明しているのか読み取りにくい。 根拠: plugins/skill-intake/skills/run-intake-finalize/prompts/R1-main.md:49 直し方: 経路ごとに 2 文に分ける。例:「context.json の経路では context.json も残る (Phase 10 の入力)。phase 成果物の経路では、render が書く intake-publication.json (intake.json の publication になる) と notion-manifest.json も残る。」",
+   "[low / omission] IN2 と完了チェックリストは、phase 成果物の経路でも同じ入力から同じバイト列ができることを求めている。しかし同じバイト列かを確かめる test は、context.json の経路の render と build にしかない。phase 成果物の経路 (render、cp、convert) を 2 回通して intake.md、intake-publication.json、intake.json のバイト列を比べる test は見つからなかった。 根拠: plugins/skill-intake/skills/run-intake-finalize/SKILL.md:39, plugins/skill-intake/skills/run-intake-finalize/SKILL.md:106, plugins/skill-intake/tests/test_finalize_gates.py:322-334, plugins/skill-intake/tests/test_build_intake_json.py:33-37 直し方: conftest の write_phase_artifacts を使い、render、cp、convert を 2 回実行して、3 つのファイルの read_bytes() が一致することを確かめる test を test_finalize_gates.py に足す。",
+   "[low / inconsistency] load_context のエラーメッセージ「Phase 9 の最初に intake-final-source-map.yaml の通りに組み立てる」は、今回の改訂で決めた既定の説明と合わない。既定では、新しく実行するときは context.json を組み立てず、組み立て直すのは利用者が明示したときだけ。このメッセージが出るのは --context か --out を指定したときだけなので実害は小さいが、読んだ人を組み立て直しへ誘導してしまう。 根拠: plugins/skill-intake/scripts/render-intake-final.py:84-85, plugins/skill-intake/scripts/render-intake-final.py:260-263, plugins/skill-intake/skills/run-intake-finalize/references/validation-flow.md:3 直し方: メッセージを「--context または --out を指定したときは既存の context.json が必要 (新しく実行するときは引数なしで phase 成果物の経路を使う)」のように変える。",
+   "[low / omission] convert は、既存の intake.json が JSON object でないときと、既存の notion_target が object でないときに、exit 2 と retry_phase=P9 を返す。どちらも retry_phase の正本である表の convert の 3 行に載っておらず、SKILL.md の起動例の説明にも無い。また、既存の intake.json が壊れた JSON のときは、json.loads の ValueError で exit 2 になるが、メッセージに retry_phase が付かない。 根拠: plugins/skill-intake/scripts/convert_md_to_json.py:259-266, plugins/skill-intake/scripts/convert_md_to_json.py:274-276, plugins/skill-intake/skills/run-intake-finalize/references/validation-flow.md:33-35, plugins/skill-intake/skills/run-intake-finalize/SKILL.md:127-128 直し方: validation-flow.md の表に「convert、既存の intake.json か notion_target が object でない、または JSON として読めない、P9」の行を足す。convert_md_to_json.py:260 の読み込みでも retry_phase=P9 を付けたメッセージを出す。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "criteria の判定: IN1 PASS: record-finalize-gates.py は schema 検査を通ってから 2 回目の書き込みを行い、終了コードを返す (plugins/skill-intake/skills/run-intake-finalize/scripts/record-finalize-gates.py:288-295)。v2 の intake.json は intake.schema.json と cross-field rule でも検査し、公開写しは output.schema.json で検査する (references/validation-flow.md:14)。v2 でも公開写しでもない intake.json と、隣に context.json がある公開写しは、検査せずに exit 2 で終わる (record-finalize-gates.py:206-218)。不変条件「終了コード 0、failures が空、すべて PASS が同時に成り立つ」は validation-flow.md:18 に書かれており、コードでも成り立つ。failures[] には where・reason・retry_phase が入る (SKILL.md:104、validation-flow.md:28-50)。v2 で全部 PASS になる場合は tests/test_finalize_gates.py:47-59 が固定している。 / IN2 PASS: どちらの経路も render から先で LLM を呼ばない (SKILL.md:86、R1-main.md:20)。phase 成果物の経路では、render がすべての成果物を生成元のスキーマで検査してから書く (scripts/render-intake-final.py:139-153、263-277)。context.json の経路では load_context と render_legacy_context が通るまで書かない (render-intake-final.py:278-280)。例外が出たら exit 1 で、何も書かない (render-intake-final.py:299-303)。convert は例外のとき exit 2 で、書き込みは atomic (scripts/convert_md_to_json.py:274-279)。build は BuildError のとき exit 1 で、何も書かない (tests/test_build_intake_json.py:157-199)。同じ入力から同じバイト列になることは、context.json の経路の render (tests/test_finalize_gates.py:322-334) と build (tests/test_build_intake_json.py:33-37) で確かめられている。phase 成果物の経路で同じバイト列になるかを確かめる test は無い (elegance:3、low)。verify_by が lint なので、PASS を妨げない。 / OUT1 PASS: 工程の順序は経路ごとに 1 本に決まっている。context.json の経路は render、build、gates の順、phase 成果物の経路は render、convert、gates の順で、build か convert が 0 以外で終わったら gates を走らせない (SKILL.md:89、validation-flow.md:8、workflow-manifest.json:34)。quality_gate と cross_check を起動するのは record-finalize-gates.py だけ (SKILL.md:143)。atomic に書くのは build (scripts/build-intake-json.py:581-590)、convert (convert_md_to_json.py:278-279)、gates の 2 回の書き込み (record-finalize-gates.py:272、293)。next-action.json は Phase 11、Notion 公開は Phase 10 の担当として切り離されている (SKILL.md:78、147)。補足として、phase 成果物の経路で render が書く 3 つのファイルは write_text で、atomic ではない (render-intake-final.py:265-276)。ただし後段の SHA-256 照合が壊れた写しを止めるので、finding にはしない。 / IN3 PASS: 写し込みと検査の順序は validation-flow.md:10-14 に従っている。公開写しでは gates が procedure と true_purpose を sections に写し、ファイルが無いときは where=input、P4 か P5 になる (record-finalize-gates.py:255-259、validation-flow.md:38-39)。procedure_gate の missing_procedure、missing_procedure_validation、to_be_contamination は P4、missing_purpose は P5 (scripts/quality_gate.py:205-232、validation-flow.md:41-42)。build では interview は P4、purpose は P5、summary は P8 (build-intake-json.py:499-501)。表と script の retry_phase は一致している。汚染があると FAIL になることは tests/test_finalize_gates.py:260-268 が固定している。 / OUT2 PASS: procedure か true_purpose が無いとき rc=1 で validation.quality_gate=FAIL になることは tests/test_finalize_gates.py:243-257 が確かめる。interview.json か purpose.json が無いとき、exit 1 で [P4] か [P5] を出し、intake.json を書かないことは tests/test_build_intake_json.py:157-199 が確かめる (特に 160-161)。どちらの test も、criterion が指すパスに実在する。test は実行しておらず、内容を読んで判定した。\nBD-004: PASS\nツールは Read、Glob、Grep だけを使い、ファイルは編集していない。pytest と各 script は実行していないので、OUT2 と IN2 の test は内容を読んで判定しており、実際に合格するかは確かめていない。Bash を使わなかったため、対象のハッシュは計算しておらず、記録も無い。対象の場所は /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/skill-intake/ で、evidence のパスはこの worktree の根からの相対パス。依頼にあった templates/ ディレクトリは skills/run-intake-finalize/ の下に無い (テンプレートの正本はプラグイン共通の references/ にあると template-pointer.md が案内している)。intake-final-template.md.tmpl と intake-final-prompts.yaml は、中身を読まずにパスだけ確かめた。workflow-manifest.json の全 phase にある fatal_exit_codes [2] は、ほかの skill の書き方 (run-intake-kickoff/SKILL.md:128 などで「止めて未充足の項目を返す」) から見て、convert が exit 2 と retry_phase を返して止まる動きと矛盾しないと判断し、finding にしなかった。秘密の値は見つかっておらず、証拠にも含めていない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "prompts/R1-main.md"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "prompts/R1-main.md"
+   ]
   },
-  "reviewer": "codex-subagent:intake_review",
-  "reviewed_at": "2026-12-15T12:44:55+00:00",
-  "iterations": 2,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "IN3",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "C1 PASS。Phase 7で両種類の図解を用意し、Phase 9が検証済みの図解と素材台帳をPhase 10へ渡す。",
-      "C2 PASS。欠落した入力には対応フェーズを示し、確定済みの結果を単独で改変した場合も検出する。",
-      "C3 PASS。同じ入力から再生成した成果物が一致し、旧形式の同内容を矛盾と誤判定しない。",
-      "C4 PASS。公開候補の本文と画像の検証が通常経路につながり、承認済みの改訂候補も同じ入口で検証できる。"
-    ],
-    "negative_feedback": [],
-    "iteration": 2,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "tests/test_finalize_gates.py"
+   ]
   },
-  "notes": "独立の通信遮断テスト79件と合成CLIで、Phase 5 skipの根拠、PNG欠落・改変、決定論的再生成、通常の公開準備と候補画像を確認。Notionの実サービスには書き込んでいない。"
+  "elegance:4": {
+   "sections": [
+    "scripts/render-intake-final.py"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "references/validation-flow.md"
+   ]
+  }
+ }
 }

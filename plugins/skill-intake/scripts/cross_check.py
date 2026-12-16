@@ -4,6 +4,10 @@
 import json
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_completeness import normalize_axes  # noqa: E402  (v1・v2・§6 axes[] の正規化の正本)
 
 AXES = ['output_target', 'info_source', 'share_target', 'true_problem', 'knowledge_assets']
 AXIS_HEADINGS = {
@@ -62,7 +66,8 @@ def parse_five_axes_table(body):
             continue
         label = re.sub(r'[*`]', '', cells[0]).replace('（MUST）', '').strip()
         key = axis_by_label.get(label)
-        if key:
+        # §6 の 5 軸表が先に来る。後ろの表 (引き継ぎ質問の「軸 | 技法 | 質問」など) で上書きしない。
+        if key and key not in out:
             out[key] = cells[1].strip()
     return out
 
@@ -113,7 +118,7 @@ def similarity(a, b):
 def cross(md, json_data):
     from_md = convert_md(md)
     md_axes = from_md.get('5_axes', {})
-    json_axes = json_data.get('5_axes') or json_data.get('five_axes') or {}
+    json_axes = normalize_axes(json_data) if isinstance(json_data, dict) else {}
     mismatches = []
     for k in AXES:
         json_value = json_axes.get(k)

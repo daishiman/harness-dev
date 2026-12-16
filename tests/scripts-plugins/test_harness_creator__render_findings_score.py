@@ -528,7 +528,7 @@ def test_pd002_grace_keeps_current_score_until_finalized(tmp_path, prohibition, 
 
 
 @pytest.mark.parametrize("severity", ["medium", "high"])
-def test_added_rule_warns_without_entering_coverage_until_finalized(tmp_path, severity):
+def test_added_rule_warns_without_entering_coverage_until_finalized(tmp_path, severity, monkeypatch, capsys):
     skill, _ = _write_skill_dir(tmp_path, body="\n## 目的と出力契約\n## 守ること\n")
     upstream = SCRIPT.parents[2] / "ref-skill-design-rubric/references/rubric.json"
     override = SCRIPT.parents[1] / "references/rubric.json"
@@ -562,13 +562,15 @@ def test_added_rule_warns_without_entering_coverage_until_finalized(tmp_path, se
     assert final["unscored"][-1]["id"] == "GX-001"
     assert ("blocking_reason" in final) == (severity == "high")
 
-    rubric["rules"][-1] = {**added, "check": f"TODO(human): {added['check']}"}
-    modified.write_text(json.dumps(rubric), encoding="utf-8")
-    final_human = score(modified)
+    reason = "例が判定条件を満たすかは意味判断が要る"
+    monkeypatch.setitem(RFS.LLM_JUDGE_RULES, "GX-001", reason)
+    rc = _run_main(monkeypatch, ["--rubric-refs", str(modified), str(override), "--target", str(skill)])
+    assert rc == 0
+    final_human = json.loads(capsys.readouterr().out)
     assert "grace_warnings" not in final_human
     assert final_human["coverage"]["applicable_rules"] == 25
     assert final_human["coverage"]["pending_human"] == baseline["coverage"]["pending_human"] + 1
-    assert "GX-001" in {rule["id"] for rule in final_human["pending_human"]}
+    assert {"id": "GX-001", "reason": reason} in final_human["pending_human"]
     assert final_human["unscored"] == baseline["unscored"]
     assert "blocking_reason" not in final_human
 

@@ -1,43 +1,84 @@
 {
-  "target": {
-    "plugin": "harness-creator",
-    "skill": "run-skill-rubric-governance",
-    "skill_md_sha256": "cb8bcb48b0a86407162ef64f250c7fb77f44d5b45c7e01a4812a89d8ea3f61b2",
-    "reviewed_skill_md_sha256": "cb8bcb48b0a86407162ef64f250c7fb77f44d5b45c7e01a4812a89d8ea3f61b2",
-    "skill_dir_digest": "829446ef81b7914a778c78d888db26aae9dd81e65775ed9280c0be2dcafdcd7a"
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "run-skill-rubric-governance",
+  "skill_md_sha256": "2c75298555fd53326df4fa2d18e164ca7d0cd4cf56bf5ff299f117c3e6918ce8",
+  "reviewed_skill_md_sha256": "2c75298555fd53326df4fa2d18e164ca7d0cd4cf56bf5ff299f117c3e6918ce8",
+  "skill_dir_digest": "13e0a75d6705ad582edbd842379d948dfccc3ca4dba3f66d9ccfd10e663c0086"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 2,
+  "dependency_break": 0,
+  "smell": 3
+ },
+ "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。PR #93 で remote の改訂と main の未コミット改訂を統合した後の全体レビュー)",
+ "reviewed_at": "2026-12-16T00:00:48.749Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "compute-rubric-hash を先に流し、その後で派生を同期する順序を、理由（先に同期すると L0 の sha256 が変わって RUBRIC_DRIFT）と一緒に書いている（SKILL.md:103-104）。check-rubric-sync.py:81-106 の照合内容とも正確に一致する。",
+   "同じ名前の 2 本の lint-rubric-violation.py について、exit の意味の違いと fatal_exit_codes が当たる範囲を明示的に分けている（SKILL.md:119、workflow-manifest.json の fatal_exit_codes [2]、script/lint-rubric-violation.py:108-112）。",
+   "向きの宣言と required_bump の説明が diff-rubric-impact.py の分岐（L107-122, L143-150, L290-311, L317）と一致する。宣言の無い modify を黙って緩和にしない安全側の既定も、本文に書いてある（SKILL.md:133）。",
+   "CI の gate の台帳と、発効の台帳を別ファイルとして分けている。gate の必須キーと承認の条件は写さず正本（guard の docstring と governance-policy.json の required_fields）を指していて、重複によるずれを避けている（governance-board.md:57-68、guard-change-category.py:55-73、governance-policy.json:40）。",
+   "巻き戻しの説明は rollback-to-stable.py の挙動と一致する。--dry-run で照合すること、rubric が無いと exit 2、versions-md が無いと exit 1、params が無いと既定の 0.05 と params_source default になること（SKILL.md:141-158）。平均だけで比べる落とし穴（1/24≈0.042）も数値で示している。",
+   "猶予中の採点（grace_check_profile、grace_warning_only、LLM_JUDGE_RULES の pending_human）は、render-findings-score.py:111-113,1217-1228,1258-1262 と、tests/scripts-plugins/test_harness_creator__render_findings_score.py:496-575 の段階ごとのアサーションに合っている。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 5.5 の動的生成ループの番号が 1, 2, 3 の次に番号の無い文「最終出力で完了条件を確かめ、未達と証拠を返す。」が来て、5, 6 と続く。4 が無い。SKILL.md:115 が正本とする 6 ステップは 4 番目が「検証」だが、R1 にはそれに当たる番号付きの手順が無い。最終出力の確認が反復（5）より前に置かれていて、順序もおかしい。L101 の「5.5 の 6」という参照は、今は番号がたまたま合っているので切れていない。2 つの改訂を統合したときの痕跡と見られる。 根拠: plugins/harness-creator/skills/run-skill-rubric-governance/prompts/R1-govern.md:80-85, plugins/harness-creator/skills/run-skill-rubric-governance/prompts/R1-govern.md:101, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:115 直し方: L83 を「4. 検証: 4 つの script の exit と出力で項目を [x] 判定する（SKILL.md「ゴールシークループ」）」に戻す。「最終出力で完了条件を確かめ、未達と証拠を返す」は 6 の後か Layer 6 に移す。",
+   "[low / inconsistency] L98 に書いた時系列 lint のコマンドには、必須の --out が無い（script:147 が required=True）。このまま流すと argparse が usage を出して exit 2 で止まり、trigger.json を書かない（script:15）。一方 L119 は時系列の方の exit を「2=招集が要る、止めるのは 1 だけ」と説明していて、usage の誤りの 2 を区別していない。L98 のコマンドを写して流すと、引数の誤りを招集が要ると読み違えるおそれがある。L98 の「trigger.json 出力済み」を確かめれば気づけるし、L128 の局面カタログには --out が書いてあるので、害は小さい。 根拠: plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:98, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:119, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:128, plugins/skill-governance-lint/scripts/lint-rubric-violation.py:15, plugins/skill-governance-lint/scripts/lint-rubric-violation.py:147, plugins/skill-governance-lint/scripts/lint-rubric-violation.py:192 直し方: L98 のコマンドに --out eval-log/trigger.json を足すか、局面カタログ（L128）を参照させる。L119 の exit 2 には「trigger.json が書かれていなければ引数の誤り」と見分け方を一文足す。",
+   "[low / omission] 議決ルールは minor/patch に「Approver 1名 + Reviewer 1名」を求め（L16）、Third-party Reviewer は Proposer と兼ねられない（L8）。しかし solo_operator_mode では、条件 3 の LLM-reviewer（L80）を議決の Reviewer 1 名に数えてよいのか、台帳の reviewers に何を書くのかが書かれていない。SKILL.md:107 は reviewers の人数が議決ルールを満たすことを完了条件にしている。既存の台帳では、reviewers に 'solo-operator' 本人を書いた行（L1, L2）と、LLM サブエージェントを書いた行（L5）があり、書き方が分かれている。 根拠: plugins/harness-creator/skills/run-skill-rubric-governance/references/governance-board.md:8, plugins/harness-creator/skills/run-skill-rubric-governance/references/governance-board.md:16, plugins/harness-creator/skills/run-skill-rubric-governance/references/governance-board.md:80, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:107, plugins/harness-creator/skills/run-skill-rubric-governance/log/governance-log.jsonl:1, plugins/harness-creator/skills/run-skill-rubric-governance/log/governance-log.jsonl:2, plugins/harness-creator/skills/run-skill-rubric-governance/log/governance-log.jsonl:5 直し方: solo_operator_mode の制約（L82-85）に一文足す。例:「solo のとき、条件 3 の LLM-reviewer を議決ルールの Reviewer 1 名として reviewers に書く。提案者本人は reviewers に数えない」。",
+   "[low / smell] 派生の rubric を「assign 側」と呼ぶ箇所が残っている（SKILL.md:106,145,163、governance-board.md:10,64）。実際の派生は run-build-skill/references/rubric.json で（SKILL.md:104,150）、plugins/harness-creator/skills/assign-skill-design-evaluator/ は存在しない（Read で確かめた）。SKILL.md:150 では一度だけ対応を書いているが、ほかの箇所、とくに CI の行に target_path を書く governance-board.md:64 では、どのファイルのことか分からない。 根拠: plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:104, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:106, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:150, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:163, plugins/harness-creator/skills/run-skill-rubric-governance/references/governance-board.md:10, plugins/harness-creator/skills/run-skill-rubric-governance/references/governance-board.md:64 直し方: 「assign 側」を「派生（run-build-skill/references/rubric.json）」にそろえる。少なくとも governance-board.md:64 の target_path にはパスを書く。",
+   "[low / smell] required_bump の規則（厳格化は常に major、緩和は提案の bump と minor の大きい方、届かないときは stderr に警告、exceeds_flip_rate_limit は bump を決めない）を、ほぼ同じ文で何度も書いている。SKILL.md:77,100,133,162 と governance-board.md:26 である。今は食い違っていないが、2 つの改訂の統合で書き足しが重なった形で、どれかを直すと残りとずれやすい。 根拠: plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:77, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:100, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:133, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:162, plugins/harness-creator/skills/run-skill-rubric-governance/references/governance-board.md:26 直し方: 正本を 1 か所（Key Rule 2 か L133 の script の説明）に決め、checklist の L100 は「required_bump 以上である（Key Rule 2）」と参照だけにする。board の L26 も SKILL.md への参照にする。",
+   "[low / smell] description では 2 つ目の発動条件を「rubric改正を施行するとき」と書いているが、本文と prompt では一貫して「発効」を使っている（SKILL.md:56,60,68,102、R1-govern.md:3）。「施行」は description にしか出てこない。trigger の語から本文の手順をたどるときに、語が一致しない。 根拠: plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:3, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:60, plugins/harness-creator/skills/run-skill-rubric-governance/SKILL.md:68, plugins/harness-creator/skills/run-skill-rubric-governance/prompts/R1-govern.md:3 直し方: description を「rubric改正を発効させるとき」にそろえる。「とき」が 2 回という規則は保たれる。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "criteria の判定: IN1 PASS: SKILL.md:103-105 が順序と理由を書いている。compute-rubric-hash.py で L0 に rubric_hash を書く、次に派生の rubric_version・upstream_version_pin・rubric_hash（L0 ファイルの sha256）をそろえる、最後に check-rubric-sync.py（引数なし）が exit 0 になることを確かめる。先に同期すると RUBRIC_DRIFT になる理由も書いてある。check-rubric-sync.py:81-106 は版を常に照合し、pin キーか rubric_hash があれば pin を、rubric_hash があれば L0 ファイルの sha256 を照合する。記述とコードは一致する。version-rules.md:84-89 の同期義務も同じ内容。いま exit 0 かどうかは実行していないので確かめていない（notes）。 / IN2 PASS: 向きの宣言（add=厳格化 / remove=緩和 / modify は change.direction）は SKILL.md:78、governance-board.md:22、templates/proposal.json:7-9,28 で同じ。required_bump の規則（厳格化は常に major、緩和は提案の bump と minor の大きい方）は SKILL.md:100,133 で、diff-rubric-impact.py:143-150 と一致する。direction の解決（無ければ TIGHTEN と assumed）は diff-rubric-impact.py:107-122 と一致する。exceeds_flip_rate_limit（>0.30）を猶予と招集の根拠にすることは SKILL.md:100,118 で、diff-rubric-impact.py:317 と一致する。semver の対応は SKILL.md:76 と version-rules.md:5-41 で同じ。 / OUT1 PASS: 4 ロールと兼任の制約（governance-board.md:5-10）、議決数（governance-board.md:14-16）、solo の 3 条件と、solo 中は major を承認しないこと（governance-board.md:72-85）が、SKILL.md:107 の承認の項目と R1-govern.md:88-89 の CONST_004/005 に同じ内容で引かれている。Tooling は誰が兼ねてもよいこと（governance-board.md:10）も criteria の文と一致する。ただし solo のとき誰を Reviewer に数えるかは書かれていない（elegance:3、low）。 / OUT2 PASS: version-rules.md:54-65 と SKILL.md:101-102,109 で一連の流れが閉じている。approved 行に日数を書く、発効の commit に終了日入りの grace 行を入れる、同じ rubric_id の closed を待つ、終了の commit で最終差分を当てて同じ rubric_id と proposal_id の closed を追記する、猶予 0 日なら発効の commit に closed を入れる。workflow-manifest.json の phases（enact → grace → finalize）もこの順に並んでいる。猶予中の採点の扱い（grace_check_profile / grace_warning_only）は render-findings-score.py:1217-1228,1258-1262 の分岐と一致する。\nBD-004: PASS\nBash が無いため、script と test はどれも実行していない。check-rubric-sync.py が今 exit 0 になるか、tests/scripts-plugins/test_harness_creator__diff_rubric_impact.py:436-515 と test_harness_creator__render_findings_score.py:496-575 が今の文面で通るかは、アサーションを手でたどっただけ。SKILL.md:145 の「24 / 41 / 21 / 4」の内訳は、24（test の applicable_rules）と L0 の rule の id が 41 個あることまでは確かめたが、21 と 4 の個別の内訳は数えていない。27章・23章・29章の本文は grep で一部を見ただけ。scripts/hook-guard-rubric.py は Glob に出なかった（symlink と見られる）が、Read で実在を確かめた。assign-skill-design-evaluator/ の不在も Read で確かめた。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "prompts/R1-govern.md"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "完了チェックリスト (Checklist)"
+   ]
   },
-  "reviewer": "codex-subagent:elicit_review",
-  "reviewed_at": "2026-12-15T09:05:17+00:00",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "C1 PASS。初回提示の提案・影響評価と、承認後の発効を区別し、通常直列の緊急例外を明示する。",
-      "C2 PASS。実際の発効から猶予を計算し、人判定の追加、severity変更、threshold変更、緊急修正の維持を扱う。",
-      "C3 PASS。版・pin・ハッシュの照合および4役と solo_operator_mode.enabled の契約が本文と正本で一致する。",
-      "C4 PASS。manifest の全6段階の参照と、同期・影響評価・ハッシュ計算のCLIを確認した。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "governance-board.md"
+   ]
   },
-  "notes": "独立コンテキストで同期の正常・異常5ケースと影響評価CLIを確認。承認、発効、猶予終了は設計を評価し、実際のルーブリック変更やコミットは実行していない。"
+  "elegance:4": {
+   "sections": [
+    "Gotchas"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "局面カタログ (順序は都度判断)"
+   ]
+  },
+  "elegance:6": {
+   "sections": [
+    "Purpose & Output Contract"
+   ]
+  }
+ }
 }

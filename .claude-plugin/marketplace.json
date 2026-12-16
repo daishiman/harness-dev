@@ -15,7 +15,7 @@
       "name": "skill-intake",
       "source": "./plugins/skill-intake",
       "description": "harness-creator の前段ヒアリングを非技術者にも開く plugin。Markdown/JSON/Notion ページを Keychain 経由で一括生成。図解マスト + 5 軸ヒアリング (出力先/情報源/共有相手/真の課題/ナレッジ資産) を機械検証。",
-      "version": "0.1.40",
+      "version": "0.1.43",
       "category": "productivity",
       "tags": [
         "skills",
@@ -147,8 +147,8 @@
     {
       "name": "extract-system-blueprint",
       "source": "./plugins/extract-system-blueprint",
-      "description": "参考システムの公開URLを認可・低負荷budget内で調査し、静的HTTP(WebFetch/stdlib静的DOM観測)+browser-render(MCP非依存のローカルheadless Chrome via Bash)の観測fact、根拠つきinference、欠測(observation_gap)を明示区別したmd+json+Mermaidのローカル章別ブループリントを生成するplugin。外部サービス連携(MCP/Notion)なしで自己完結する。",
-      "version": "0.2.35",
+      "description": "参考システムの公開URLを認可・低負荷budget内で調査し、静的HTTP(stdlib urllib/静的DOM観測)+browser-render(MCP非依存のローカルheadless Chrome via Bash)の観測fact、根拠つきinference、欠測(observation_gap)を明示区別したmd+json+Mermaidのローカル章別ブループリントを生成するplugin。外部サービス連携(MCP/Notion)なしで自己完結する。",
+      "version": "0.2.38",
       "category": "Productivity",
       "tags": [
         "extraction",

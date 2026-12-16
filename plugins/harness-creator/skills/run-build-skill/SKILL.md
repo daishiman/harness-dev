@@ -30,7 +30,7 @@ contract:
     input: 対象パスとモード、または作成仕様
     output: 監査報告と差分案、または作成・改善した成果物と完了検査の記録
   invariant:
-    - 監査は対象を変更しない。修正から学ぶ際は、対象外の状態の置き場への書き込みだけを許す。
+    - 監査は対象の既存ファイルを変更しない。対象内への書き込みは出力先の配下に限る。修正から学ぶ際の状態は対象外に置く。
     - 完成物の評価は作成した文脈から分離する。
 script_refs:
   - ../../scripts/extract-harness-audit-evidence.py
@@ -95,12 +95,16 @@ runtime_root_policy: host-skill-path
 
 ## 製品から呼び出す
 
-下の `<指示>` は例と同じモード・対象・出力先を含む一つの文字列。表の `<許すコマンド>` には [監査](#監査) の inventory コマンド、`record-revision.py`、転送口 `build-external-intelligence.py` のうち、実行モードで使うコマンドをそれぞれ指定する。無人実行では [正本の「無人でのスクリプト実行」](../../references/harness-calibration-canon.md#製品別の設定と配置) に従い、許可されたコマンドを単独で一回呼ぶ。パイプ・リダイレクト・`&&` を伴う形と、標準入力でスクリプトを渡す `python3 -` はこの許可の対象外。修正から学ぶための許可が無い製品や設定では手順 1〜5 を省き、理由を報告する。対話のセッションでは利用者の承認に従う。
+表は audit の起動例を示す。`<指示>` は、例の起動形式で選んだモード・対象を示し、出力先を加えた一つの文字列。
+
+`<許すコマンド>` は、選んだモードの節で実際に呼ぶスクリプトを、参照先も含めて `python3 -I <スクリプトの絶対パス> …` の形で一つずつ指定する。audit は [監査](#監査)、create は [生成](#生成)、improve は [改善](#改善) と [生成](#生成) を引く。[修正から学ぶ](#修正から学ぶ) と [実行後の聞き取り](#実行後の聞き取り) のコマンドも、実行する手順に応じて含める。
+
+無人実行では [正本の「無人でのスクリプト実行」](../../references/harness-calibration-canon.md#製品別の設定と配置) に従い、一回の呼び出しで許可された一つのコマンドを実行する。パイプ・リダイレクト・`&&` を伴う形と、標準入力でスクリプトを渡す `python3 -` はこの許可の対象外。修正から学ぶための許可が無い製品や設定では手順 1〜5 を省き、理由を報告する。対話のセッションでは利用者の承認に従う。
 
 | 製品 | 起動例 | 無人でスクリプトを許す設定 |
 |---|---|---|
 | Claude Code | `/harness-creator:capability-build audit <対象>` | `claude -p "<指示>" --allowedTools 'Bash(<許すコマンド>)'`（許可の指定例は `Bash(python3 -I <絶対パス>/record-revision.py *)`）。 |
-| Codex | `$run-build-skill audit <対象>` | `codex exec -s workspace-write "<指示>"`。監査の出力先をその作業領域内に指定する。`.git` が読み取り専用になるため、写しの置き場は [修正から学ぶ](#修正から学ぶ) を参照する。 |
+| Codex | `$run-build-skill audit <対象>` | `codex exec -s workspace-write "<指示>"`。出力先は作業領域内に指定する。`.git` が読み取り専用になるため、写しの置き場は [修正から学ぶ](#修正から学ぶ) を参照する。 |
 | Antigravity | `agy -p "run-build-skill を使って audit <対象>"` | `agy --mode accept-edits --settings <実行設定.json> -p "<指示>"`。実行設定の `permissions.allow` に `command(<許すコマンド>)` を置く。 |
 | Grok | `grok -p "run-build-skill を使って audit <対象>"` | `GROK_HOME="${GROK_HOME:-$HOME/.grok}" HOME="<空の一時フォルダ>" grok --permission-mode dontAsk --allow 'Bash(<許すコマンド>)' -p "<指示>"`。 |
 
@@ -120,7 +124,7 @@ runtime_root_policy: host-skill-path
 
 scope は依頼に合わせる。確認した対象値は `--model`・`--effort`、監査セッションの値は `--auditor-model`・`--auditor-effort`、設定と既定値は `--configured`・`--defaults` に渡す。`--auditor-effort` は任意で、取得できなければ報告に「未確認」と記す。対象の入口ごとにモデルや effort が異なる場合は、報告の表に入口ごとの値と出所を記す。
 
-[正本の X1 の部位表](../../references/harness-calibration-canon.md#x1-監査で見る部位) の該当行を使い、[結果と差分の範囲・書式](../../references/harness-calibration-canon.md#結果と差分) に従う。棚卸しの候補は文脈で確かめ、報告で証拠に基づく確度を付ける。問題報告は位置と再現条件に結びつけ、保存先が無い場合と、存在するが 0 件の場合を区別する。この監査での問題の記録は、[実行後の聞き取り](#実行後の聞き取り) の `report-issue` で保存するか、監査報告に案として記す。
+[正本の X1 の部位表](../../references/harness-calibration-canon.md#x1-監査で見る部位) の該当行を使い、[結果と差分の範囲・書式](../../references/harness-calibration-canon.md#結果と差分) に従う。棚卸しの候補は文脈で確かめ、報告で証拠に基づく確度を付ける。問題報告は位置と再現条件に結びつけ、保存先が無い場合と、存在するが 0 件の場合を区別する。監査で見つけた問題は、許可された出力先に `python3 -I "<プラグインルート>/scripts/extract-harness-audit-evidence.py" report-issue "<対象>" --task "<作業>" --problem "<観測>" --attempt "<試行>" --out "<出力先>"` で保存するか、監査報告に案として記す。
 
 報告、差分案、変更ごとの測定案は [監査報告の見本](examples/audit-report.md) と [正本の測定条件](../../references/harness-calibration-canon.md#測定) を参照する。完了検査には、これらに加えて対象のパスまたは識別子、利用者の完了条件、根拠の `file:line` を渡す。
 

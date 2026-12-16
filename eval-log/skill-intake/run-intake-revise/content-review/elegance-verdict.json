@@ -1,42 +1,76 @@
 {
-  "target": {
-    "plugin": "skill-intake",
-    "skill": "run-intake-revise",
-    "skill_md_sha256": "6066f0846b5f714e6cfbac8902c4d8784addea278b3d42faf9766af588c8a253",
-    "reviewed_skill_md_sha256": "6066f0846b5f714e6cfbac8902c4d8784addea278b3d42faf9766af588c8a253",
-    "skill_dir_digest": "d575cfb29d31c27f71a6fff8cee119ae1b1352edf9aea9d03b923b4c99ee428f"
+ "target": {
+  "plugin": "skill-intake",
+  "skill": "run-intake-revise",
+  "skill_md_sha256": "6e848dd42a95e38335d505c6f6e91070555ff891847aeb45ce16f908d21dd356",
+  "reviewed_skill_md_sha256": "6e848dd42a95e38335d505c6f6e91070555ff891847aeb45ce16f908d21dd356",
+  "skill_dir_digest": "3a63501c19aac28b28d7baf1b50d572754352c192249c0f8f0d7c76d6b2f402c"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 3,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。SKILL.md を直した main とは別の context で、Read/Glob/Grep だけを持つ)",
+ "reviewed_at": "2026-12-16T03:37:37.600Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "argv の読み替えは 1 か所にまとまっていて、各所の記述と script と test が一致している。SKILL.md:148 は reference だけを加えると明記し、その読み替え (reference:64-65) が R1-main.md:70、hook (pre-publish-schema-validate.py:61-62,136-155)、pipeline (intake_publish_pipeline.py:200-225)、test (test_pre_publish_schema_hook.py:183-197) と食い違っていない。",
+   "前回の中断からの再開で context.json を intake.json と読み替える規則 (reference:77) は、公開写しの経路でも成り立つ。公開処理が書く intake-published-<sha>.json は承認した bytes そのものなので (intake_publish_pipeline.py:239-246)、写した intake.json の SHA は承認値と同じになる。そのため SKILL.md:212 の分岐 (違えば 1 から、同じなら 5) は経路によらず正しく働く。",
+   "build-publication-revision.py の契約を test が細かく裏付けている。対象は、候補を作り直さないと guard で止まること (test:95-108)、壊れた章番号・図の bytes・pattern の変更を拒むこと (test:111-133)、context.json があるときと形が合わないときの exit 2 (test:136-148,244-253)、legacy の描画の照合と派生の規則 (test:220-320) である。reference:25-39 の記述とも一致している。",
+   "下流の終了コードの読み替えが表にまとまっている (SKILL.md:217-227)。workflow-manifest.json の phase ごとの fatal、R1-main.md:80-89 とも合う。fidelity guard で P2 へ戻る扱いも SKILL.md:225 と R1-main.md:93 で一致している。",
+   "dry-run (SKILL.md:236) と P4 のチェックリスト (SKILL.md:259-261) は 2 つの経路を対で書いており、どちらの経路の予行も抜けていない。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] SKILL.md:169 は、昇格が落ちる原因を「P4 の validate-promotion.py が同じ候補で同じ再生成をすでに通しているので、入力の変化か環境の失敗のどちらか」と説明している。これは context の経路だけを前提にした文で、公開写しの経路を統合した後も書き換えられていない。公開写しの経路では validate-promotion.py を使わず (reference:55)、手順 3・4 も写すだけである (reference:74)。171 行の「4 が候補の内容のせいで通らないとき」という出口も、この経路では起こりえない。戻すことと exit 63 という指示そのものは、両方の経路で正しい。 根拠: plugins/skill-intake/skills/run-intake-revise/SKILL.md:169, plugins/skill-intake/skills/run-intake-revise/SKILL.md:171, plugins/skill-intake/skills/run-intake-revise/references/publication-copy-revision.md:55, plugins/skill-intake/skills/run-intake-revise/references/publication-copy-revision.md:74-76 直し方: 169 行の理由の文を「(context の経路) P4 の validate-promotion.py が…」と限定する。あわせて reference の「昇格」節に「公開写しの経路で 1 か 5 が合わないのは、公開後に intake-published-<sha>.json か候補 Markdown が変わったときか、環境の失敗のときだけ」と 1 行足す。",
+   "[low / inconsistency] 出力の一覧 (127 行) と昇格の手順 2 (164 行)、失敗時の戻し (169 行) は「正本 4 ファイル」としか書いていない。公開写しの経路では context.json が無いので 3 ファイルになるが、それを書いているのは 193 行のコードのコメントだけである。reference:73 も「1・2: そのまま行う」としている。コード (178 行と 193 行の if exists) は 3 ファイルでも動くが、文章と食い違っている。 根拠: plugins/skill-intake/skills/run-intake-revise/SKILL.md:127, plugins/skill-intake/skills/run-intake-revise/SKILL.md:164, plugins/skill-intake/skills/run-intake-revise/SKILL.md:178, plugins/skill-intake/skills/run-intake-revise/SKILL.md:193, plugins/skill-intake/skills/run-intake-revise/references/publication-copy-revision.md:73 直し方: reference:73 を「1・2: そのまま行う (context.json が無いので退避は 3 ファイル)」とし、SKILL.md:127 も「正本 4 ファイル (公開写しの正本では 3)」とそろえる。",
+   "[low / inconsistency] エラー処理の表は exit 44 を「Keychain の Notion トークン取得失敗、または 401 | P1 / P6」としている (SKILL.md:344、R1-main.md:83)。しかし P6 の公開処理では、KeychainError が捕まえられない。この例外は Exception の子クラスで (keychain_get_secret.py:48)、notion_http.py:33,44 から上へそのまま伝わる。publish_notion_page.py の except は 663 行の NotionHttpError と 666 行の RuntimeError/ValueError/OSError/KeyError/TypeError だけである。そのため traceback で exit 1 になり、pipeline は 1 を返し (intake_publish_pipeline.py:443-445)、skill は 226 行の規則で 62 として扱う。P6 で 44 になるのは 401 のときだけである。P1 で事前に検査しており、62 の経路でも復元記録を読むので、安全への影響は小さい。 根拠: plugins/skill-intake/skills/run-intake-revise/SKILL.md:344, plugins/skill-intake/skills/run-intake-revise/SKILL.md:224, plugins/skill-intake/skills/run-intake-revise/SKILL.md:226, plugins/skill-intake/scripts/keychain_get_secret.py:48-51, plugins/skill-intake/scripts/notion_http.py:33, plugins/skill-intake/scripts/publish_notion_page.py:663-668, plugins/skill-intake/scripts/intake_publish_pipeline.py:443-445 直し方: 表の側を実際の挙動に合わせ、44 の phase の説明を「P1 (Keychain の取得失敗か 401) / P6 (401)」とする。もう一つの方法は publish_notion_page.py で KeychainError を捕まえて e.exit_code (44) を返すことで、どちらかで文書とコードをそろえる。",
+   "[low / omission] 公開写しの経路だけで使う pipeline の分岐に、それを通しで確かめる test が無い。分岐は 3 つあり、--intake-markdown が要る条件 (intake_publish_pipeline.py:200-202)、projection.markdown_sha256 と候補 Markdown の照合 (216-225)、fidelity guard へ --markdown を渡すこと (369-371) である。tests 以下で --intake-markdown / intake_markdown / markdown_override を検索すると、当たるのは hook の argv の test (test_pre_publish_schema_hook.py:191-196) だけだった。guard の照合そのものは test_build_publication_revision.py:84-92 で、validate-notion-fidelity.py を直接呼んで確かめている。 根拠: plugins/skill-intake/scripts/intake_publish_pipeline.py:200-202, plugins/skill-intake/scripts/intake_publish_pipeline.py:216-225, plugins/skill-intake/scripts/intake_publish_pipeline.py:369-371, plugins/skill-intake/tests/test_pre_publish_schema_hook.py:191-196, plugins/skill-intake/tests/test_build_publication_revision.py:84-92 直し方: tests/scripts-plugins/test_skill_intake__intake_publish_pipeline.py に 2 つの test を足す。1 つは公開写しの候補で --intake-markdown を付け、SHA が合わない Markdown で exit 2 になり log も書かないこと。もう 1 つは --intake-markdown が無いと exit 2 になること。",
+   "[low / smell] Key Rule 9 は 1 つの番号に 11 文を詰めている。内容は、派生項目の一覧、§0 の扱い、変えない項目、design_choices の例外、両方の経路の予行 script、publication の作り直し、公開写しの §0 の読み替えである。後半の経路ごとの説明は、reference:20、29、45-49 の記述と重なっている。2 つの改訂を統合した結果、経路ごとの差分が Key Rule の本文に流れ込んでいる。 根拠: plugins/skill-intake/skills/run-intake-revise/SKILL.md:144, plugins/skill-intake/skills/run-intake-revise/references/publication-copy-revision.md:20, plugins/skill-intake/skills/run-intake-revise/references/publication-copy-revision.md:29, plugins/skill-intake/skills/run-intake-revise/references/publication-copy-revision.md:45-49 直し方: Key Rule 9 には規則 (作り直す項目、変えない項目、差分で分けて示すこと) だけを残す。「予行で落ちる (経路別の script)」と「publication の派生と §0」は「公開写しの経路は reference の候補 (P4) と §0 の読み替え」という 1 文の参照にまとめる。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "criteria の判定: IN1 PASS: P7 の追記行は schemas/output.schema.json に従う。この schema は required が 6 フィールドで、additionalProperties は false である。追記は SKILL.md:267 と R1-main.md:124 で、どちらも 6 フィールドすべてを並べている。言語の条件 (user_request と applied_changes は日本語、schema key と page_id は英語) は SKILL.md:142 (Key Rule 7) と R1-main.md:149 にある。ただし言語は schema では強制できず、文書の規則で決めているだけである。 / IN2 PASS: 各条件に終了コードが割り当てられている。60 は SKILL.md:136,347、51 は SKILL.md:253,310,345、44 は SKILL.md:221,344、2 は SKILL.md:343、61 は SKILL.md:338,348 にある。更新の途中で失敗したときは、追加したブロックを消して旧ブロックと旧プロパティを戻し、その結果を照らして restored / needs_recovery を書く。根拠は publish_notion_page.py の _replace_page_contents (331-419、412-416) と、それを確かめる tests/test_skill_intake_notion_contract.py:14-54 である。記録の置き場所は notion-rollback-<rev>.json で、SKILL.md:151 の --rollback-out から intake_publish_pipeline.py:408-410 を経て渡る。P6 で Keychain の取得に失敗したときだけ、実際の終了コードが 44 にならない (elegance:3、low)。P1 の validate-notion-ready.py は 44 を返すので、この条件の識別は保たれている。 / OUT1 PASS: 同じページの更新に限定されている。--revise があると pipeline は --require-update を付け (intake_publish_pipeline.py:408-409)、page_id が無いときに publish_notion_page.py:584-588 が新規作成を拒んで exit 51 を返す。All-or-Nothing は SKILL.md:138、262 と pipeline:335-347 の素材検査で守られる。internal-analysis.json を見せないことは SKILL.md:141 と 270 にある。範囲外 (初回公開前の修復と図の作り直し) は SKILL.md:110 と R1-main.md:32 に明記されている。2 つの経路を統合しても、新規 intake や初回公開の領域には入っていない。\nBD-004: PASS\n機械規則は 2 つとも満たしていた。description の trigger 語は「とき」と「場合」の 2 回である (SKILL.md:3)。本文は frontmatter の終わり (51 行) の後の 52-351 行で 300 行ちょうどであり、上限の境界にある。high と medium は 0 件、low は 5 件なので PASS とした。検査は Read/Glob/Grep だけで行い、ファイルは編集していない。script と pytest は実行していないので、script の挙動は分岐のコード行で示した。test_validate_promotion.py は test 名 (39-81 行) だけを確かめ、本文と conftest.py は読んでいないため未検査である。test_finalize_gates.py、test_build_intake_json.py、test_runtime_profile_contract.py の中身も未検査である。対象ハッシュは Bash を使っていないため計算していない。evidence の path はすべて /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/ からの相対 path である。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "公開成功後の昇格 (失敗時の原因の説明)"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "出力 / 公開成功後の昇格 (退避するファイルの数)"
+   ]
   },
-  "reviewer": "codex-subagent:intake_review",
-  "reviewed_at": "2026-12-15T23:12:26+00:00",
-  "iterations": 2,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "C1 PASS。差分の承認に使用した候補JSONとMarkdownが同じ内容であることを確認する。",
-      "C2 PASS。読取済みの候補を固定し、本文だけの差し替えや送信ブロックの不足を拒否する。",
-      "C3 PASS。新形式の本文の照合と旧形式のテンプレート再描画が各入力に対応する。",
-      "C4 PASS。実行前の確認と既存ページへの更新、復元経路の引数に変更後の候補を引き継ぐ。"
-    ],
-    "negative_feedback": [],
-    "iteration": 2,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "エラー処理 exit 44 (P6)"
+   ]
   },
-  "notes": "通常候補のdry-runでfidelity 100と元のMarkdown保全を確認。旧資料の粒度不足と混同しないよう、旧形式の照合試験だけ閾値を変えて、正しい候補と本文・ブロックの差し替えを判別した。製品の閾値は従来値。実ページの変更は未実施。"
+  "elegance:4": {
+   "sections": [
+    "argv (P6) の --intake-markdown を確かめる test"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "Key Rules 9 (派生項目は作り直す)"
+   ]
+  }
+ }
 }

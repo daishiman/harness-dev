@@ -22,17 +22,16 @@ rubric改正の4ロール（27章）。
 - 提案は向きを宣言する。`change.type` が `add` なら厳格化、`remove` なら緩和。`modify` は `change.direction` に `relax` か `tighten` を書く。
 - `diff-rubric-impact.py` は宣言を信じて見積もる。緩和なら合格から不合格に変わるレコードは定義上 0 件なので `would_flip` は 0（`impact_model: relaxation_no_new_failures`）。厳格化なら改正した rule が全レコードで新たに発火する最悪の場合で数える（`worst_case_tightening`）。`modify` に `direction` が無いと厳格化とみなし、`direction_source: assumed` と出す。
 - 道具は、変更が緩和の定義を満たすかを確かめない。その判断の責任は Proposer と Approver にある。Proposer は緩和と宣言した根拠（rule の削除で点が上がるだけ、check が今の判定の superset になる、など）を提案に書く。Approver はその根拠を確かめてから承認し、満たさなければ `tighten` に直させて流し直させる。
-- 緩和の minor で `would_flip` が 0 であり、Approver が根拠を確かめたものは、猶予期間を 0 日にできる。Approver はその理由を台帳の行の `grace_period` に書く（`references/version-rules.md` の minor）。
+- 緩和の minor で猶予期間を 0 日にできる条件は [version-rules.md の minor](version-rules.md#minor緩和) に従う。理由の記録先は下の「ログ形式」の `grace_period` を参照する。
 - `required_bump` は、厳格化なら合否変動率に関わらず major。緩和なら提案の bump と minor の大きい方（閾値や severity を変えるなら最低 minor）。提案の bump が届かないときは stderr に警告が出る。下回ってよいのは文言だけの patch と緊急パッチ（`emergency: true`）だけで、Approver が rubric.json の差分で確かめる。bump が無いか major・minor・patch 以外なら exit 2 で止まる。合否変動率が 30% を超えたか（`exceeds_flip_rate_limit`）は bump を決めず、猶予期間と board 招集の根拠にする。
 
 ## 緊急パッチ例外
 
-high severity の **明らかな誤検出の修正** に限り、同じ `rubric_id` の発効を直列にする規則の例外として、猶予中でも patch で即時に発効できる。patch の議決と CI の governance gate の承認・cooldown に従う。
-発効時の台帳の行に `emergency: true` を付ける。48 時間以内の Reviewer の事後レビューでは、猶予中の提案と同じ rule を直した場合、その最終状態にも誤検出が残るかを確かめる。残っていれば、元の提案と同じ議決ルールで修正を含む最終差分を承認する。記録と適用は `version-rules.md` の「例外: 緊急パッチ」に従う。
+[緊急パッチの発効条件と事後レビュー](version-rules.md#例外-緊急パッチ) に従う。例外の対象は同じ `rubric_id` の猶予終了待ちで、[CI の承認と cooldown](#ci-の-governance-gate-の行claudechangeloggovernance-logjsonl) は緊急パッチにも適用する。
 
 ## ログ形式 (`log/governance-log.jsonl`)
 
-発効の台帳 `log/governance-log.jsonl` に、承認、猶予を置く発効、最終反映をそれぞれ 1 行ずつ追記する。既存の行は書き換えない。schema は無く、形はこの節が正本。
+発効の台帳 `log/governance-log.jsonl` に、承認、猶予を置く発効、最終反映、緊急パッチの事後レビューをそれぞれ 1 行ずつ追記する。既存の行は書き換えない。schema は無く、形はこの節が正本。
 
 台帳の行の例:
 
@@ -45,13 +44,13 @@ high severity の **明らかな誤検出の修正** に限り、同じ `rubric_
 | キー | 意味 |
 |---|---|
 | `flip_rate` | `diff-rubric-impact.py` の合否変動率 |
-| `grace_period` | 猶予期間を文字列で記録する。`approved` 行は日数だけ。`grace` 行は日数、実際の発効日から数えた終了日（ISO 8601）、警告を出す rule があればその ID を書く。緩和の minor で 0 日とした理由は発効時の `closed` 行に書く。 |
+| `grace_period` | 猶予期間を文字列で記録する。`approved` 行は日数だけ。`grace` 行は日数、実際の発効日から数えた終了日（ISO 8601）、警告を出す rule があればその ID を書く。緩和の minor を 0 日としたときは、発効の commit に入れる `closed` 行に Approver が確かめた理由を書く。 |
 | `rubric_id` | 改正対象の rubric の ID。新しい `approved`・`grace`・`closed` 行に記録し、同じ rubric の進行中の猶予を調べる。 |
 | `emergency` | 緊急パッチなら `true`（上の「緊急パッチ例外」） |
 | `solo_operator` | 兼任で承認したなら `true`。下の 3 条件の evidence も同じ行に書く |
-| `status` | 承認の行は `approved`、猶予を置く発効の commit に入れる行は `grace`、最終状態を反映した commit に入れる行は `closed` |
+| `status` | 承認の行は `approved`、猶予を置く発効の commit に入れる行は `grace`、最終状態を反映した commit に入れる行は `closed`、緊急パッチの事後レビューの行は `reviewed` |
 | `rubric_version_before` / `rubric_version_after` | 発効の前と後の rubric の版 |
-| `rationale` | 改正の理由。猶予中に同じ rule の緊急パッチがあれば、猶予終了の `closed` 行にその提案 ID・対象 rule・最終状態で修正を保つ方法も書く。 |
+| `rationale` | 改正の理由。緊急パッチの `reviewed` 行と、同じ rule の修正を引き継ぐ提案の `closed` 行は [緊急パッチの記録手順](version-rules.md#例外-緊急パッチ) に従う。 |
 
 既存の行には、必須キーの一部を欠くものや、ほかのキー（`approval_basis`・`target_sha256` など）を持つものがある。読むときは、上の必須キーと表のキーだけを当てにする。
 

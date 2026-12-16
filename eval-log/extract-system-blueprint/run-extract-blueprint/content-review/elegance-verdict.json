@@ -1,42 +1,77 @@
 {
-  "target": {
-    "plugin": "extract-system-blueprint",
-    "skill": "run-extract-blueprint",
-    "skill_md_sha256": "ad2b9645b7c3c7f1440bec4c463a8a8a405a13868301330d2291db3a828d9fa7",
-    "reviewed_skill_md_sha256": "ad2b9645b7c3c7f1440bec4c463a8a8a405a13868301330d2291db3a828d9fa7",
-    "skill_dir_digest": "96a0536166ccbc79bf1177ece84c15c36ad270e1d9afb9c0570313909559b127"
+ "target": {
+  "plugin": "extract-system-blueprint",
+  "skill": "run-extract-blueprint",
+  "skill_md_sha256": "9d0414bd4fa34ebf9923948eeb1715778633a22db86c0e124d24325d3d94a651",
+  "reviewed_skill_md_sha256": "9d0414bd4fa34ebf9923948eeb1715778633a22db86c0e124d24325d3d94a651",
+  "skill_dir_digest": "9cdf6eef9d1b20396737ae0b688f442db66b5b7830865b5e75fc675ea2e86694"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 1,
+  "omission": 1,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 2
+ },
+ "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。SKILL.md を直した main とは別の context で、Read/Glob/Grep だけを持つ)",
+ "reviewed_at": "2026-12-16T02:58:04.603Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "request budget の引き継ぎ (<run-dir>/crawl-resume-state.json、同じ run の --continue-run --scope-manifest-in、--resume での C12 --start-run --coverage-manifest-in --discovered-urls と、--continue-run を付けない C09) は、SKILL.md:151, 358、R1-fetch.md:35-37, 79-87、runbook.md:127-134、fetch-snapshot.py:1341-1352, 1369-1375、authz-classify.py:938-946、関連 test の間で食い違いなく揃っている。",
+   "render_gaps の条件 (exit 3 の browser-unavailable と cause、exit 0 で screenshot が null なら screenshot-failed、snapshot-unavailable は載せない) は、SKILL.md:153, 170, 357、R1-fetch.md:83、runbook.md:103-106、frontend-surface-analyzer.md:70-76、doc-emit.py:1016-1067 の照合ロジックで一致している。",
+   "exit 1 は止めて .esb-authz を退避し R2 へ進まない、exit 3 は止めずに続ける、という扱いは SKILL.md:151, 169, 215, 348、R1-fetch.md:84、runbook.md:104-106 で一貫している。workflow-manifest.json の R1 の fatal_exit_codes [1,2] とも整合する。",
+   "WebFetch を使わないことは本文 (SKILL.md:340, 357, R1-fetch.md:102) で禁じるだけでなく、C08 hook が無条件に exit2 で塞いでいる (pre-fetch-authz-guard.py:323-326)。文書と機械層が二重になっている。",
+   "pre-choice の最小 draft は screens[] が空なので、doc-emit.py:1087 は鍵画面の捕捉を求めない。このため C15 を diagnose の後に回す設計 (SKILL.md:106, R3-document.md:45) が --check-screens と矛盾しない。",
+   "SKILL.md:112 で、post-choice の「以下」に pre-choice の R1/R3 手順を含めないことと、C1 から再開することを明記しており、統合による手順の二重実行を防いでいる。読んだ範囲では、二つの改訂の統合による文の重複は見つからなかった。"
+  ],
+  "negative_feedback": [
+   "[low / contradiction] R1-fetch.md 2.5 の 5 と frontend-surface-analyzer.md は「from_cache: true の行は本文が別の dir にあるので、その index では描けない (snapshot-unavailable)」と書いている。しかし C09 は cache hit のとき本文を今の out-dir の bodies/ へ写し、body_path を書き換えて from_cache: True を付ける。したがって from_cache の行もその index の dir の中にあり、C15 の is_relative_to 検査を通る。指示どおり body_path のある dir の index を渡しても同じ dir になるので結果は変わらないが、snapshot-unavailable の原因の説明として事実と食い違う。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:83, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/agents/frontend-surface-analyzer.md:73, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/fetch-snapshot.py:1010, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/fetch-snapshot.py:1014, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/browser-render.py:182 直し方: R1-fetch.md:83 の from_cache の一文を削るか、「cache hit の本文も C09 が今の out-dir の bodies/ へ写すので、その index で描ける」に直す。agent L73 の原因の列挙から「別 dir の cache 行」を外す。",
+   "[low / inconsistency] SKILL.md の CL-1、R1-fetch.md、runbook.md、browser-render.py の header は「失敗した試みも 1 回ごとに browser_render[] へ追記する」と書いている。しかし _render は _authorize (L245) を ledger への追記 (gap() の L251、成功時の L323 付近) より前で呼んでいるので、exit 1 (認可外) と exit 2 では browser_render[] に何も残らない。exit 1 は run を止め、render-result.json には残るので、実害は小さい。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/browser-render.py:12, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/browser-render.py:245, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/browser-render.py:251, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/SKILL.md:169, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:83, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/references/runbook.md:80 直し方: 文書側を「描画を試みた起動 (exit 0/3) を 1 回ごとに追記する。exit 1/2 は render-result.json だけに残る」に揃える。全件を残したいなら、script 側で認可拒否も ledger に追記する。",
+   "[low / omission] SKILL.md の配線では、post-choice の C1 が「this_run に snapshot の無い画面」を C09 の --continue-run で取り直すとしているが、どの out-dir に書くかと、2.5 の 4 の ledger の写しをやり直すかが書かれていない。C09 は covered の画面を飛ばし (fetch-snapshot.py:1403)、out-dir の snapshot-index.json を書き直す (:1488)。このため pages/02 を使い回すと、pre-choice で取った画面の行が index から消え、その鍵画面の C15 は snapshot-unavailable になる。新しい dir に書くと、R1-fetch.md:83 の「入口は pages/01、それ以外は pages/02」という前提から外れる。SKILL.md:183 の差し戻しで戻せるので、影響は小さい。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/SKILL.md:215, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:82, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:83, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/fetch-snapshot.py:1403, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/fetch-snapshot.py:1488 直し方: R1-fetch.md 2.5 に、C1 が追加で C09 を呼ぶときは新しい連番の dir (pages/03 など) に書き、4 の ledger の写しをその dir からやり直してから 5 を行う、と書き足す。5 の --snapshot-index には、その URL の行がある dir の index を渡すと明記する。",
+   "[low / smell] agent の L18 は「対象 origin への通信は R1 の C1 が起動する C12 の robots 事前確認と C09」と書いているが、C12 の bootstrap は pre-choice の main context が行い、C1 は post-choice の照合 item である (SKILL.md:106, 215, 321)。L48 は鍵画面を「C09 が今 run で取った画面から」選ぶと書いており、R1-fetch.md 2.2 の「C15 が描ける画面から」(行がちょうど 1 つ・200・truncated でない) より緩い。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/agents/frontend-surface-analyzer.md:18, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/agents/frontend-surface-analyzer.md:48, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:38, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/SKILL.md:321 直し方: L18 を「R1 (bootstrap と取得は main context、diagnose の後の補完は C1) が起動する C12 と C09」に直す。L48 の括弧の中は R1-fetch.md 2.2 の「C15 が描ける画面」の定義を指すだけにして、言い換えをやめる。",
+   "[low / smell] OUT1 の被覆として置かれた test_out1 は、docstring で「生成物が…雛形生成に着手できる粒度であることを受入検証する (reconstruction-rehearsal)」と言っている。しかし実際には doc-emit.py --check-apply を apply-recommendations の fixture に掛けているだけで、これは C14 側の gate である。C01 の blueprint も、scaffold を導出できるかも検査していない。OUT1 の実際の合否は C02 の emit-verdict.py が reconstruction の値で決める。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/tests/test_extract_blueprint_criteria_coverage.py:51, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/tests/test_extract_blueprint_criteria_coverage.py:69, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:322, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/EVALS.json:33 直し方: test_out1 で、doc-emit の --extraction / --verify-draft が fact と inference を分けて出すことを確かめ、emit-verdict.py の reconstruction 規則 (scaffold_derivable=false なら FAIL) を叩く。それができないなら、docstring を「--check-apply の fact/inference 区別の機械強制を被覆する。scaffold 粒度は C02 の verdict で判定する」に直す。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "criteria の判定: IN1 PASS: authz/fetch の決定論ゲートは skill-local test が self-test を実起動して exit0 を要求している (test_extract_blueprint_criteria_coverage.py:39-48)。mermaid と doc の検査は R3 と EVALS に配線されている (SKILL.md:331, EVALS.json:9-12)。budget 超過 0 と並列 1 については、C12 の --start-run (authz-classify.py:938-946) と C09 の --continue-run・budget_sha256 照合 (fetch-snapshot.py:1341-1352) が、test_preflight_and_run_budget.py と test_authz_and_fetch.py:110-296 で裏付けられている。C15 は file:// で名前解決と proxy を塞いでいるので通信しない (browser-render.py:86-94, 192-199)。未観測を無断で inference にしないことは SKILL.md:149, 337 に書かれている。 / OUT1 PASS: fact と根拠つき推測の区別は SKILL.md:149, 171 と R2-analyze.md:79 に書かれている。追加ヒアリングなしで着手できるかの逆テストは C02 の rubric CL-1 (evaluation-rubric.md:16-20) にある。合否は emit-verdict.py:322-328 が reconstruction の top_level_missing / open_questions / scaffold_derivable で決めるので、最後の検査で観測できる合否に結び付いている。ただし skill-local の OUT1 test は別の gate を叩いている (elegance:5)。実行はしていない。 / OUT2 PASS: 起動の順序 (C03 を先に、C04・C05・C13 を並列に、最後に C06 へ fan-in) は SKILL.md:152, 216, 327 で揃っている。diagnose の後に draft の絶対 path と sink-status.json に固定した draft_hash を返すことは SKILL.md:346 に書かれ、直接起動したときの C02 の起動は SKILL.md:347 にある。verify_by は live-trial で、本レビューでは実行していない。\nBD-004: PASS\nRead/Grep/Glob だけで検証した。scripts の --self-test、pytest、live-trial (OUT2) は実行していない。test_doc_emit.py は関数名を確認しただけで本文は読んでいない。test_guard.py、commands/extract-blueprint.md、schemas/system-blueprint.schema.json、C03 以外の 4 体の agent は通読していない。R2-analyze.md と R3-document.md は該当箇所だけ確認した。参考として、browser-render.py:258-268 はバイナリの解決を snapshot 検査より先に行うので、ブラウザと snapshot の両方が欠けると binary-not-found (render_gaps の対象) として返る。ただし R1-fetch.md:38 で描ける画面だけを鍵画面に選ぶので実害は小さいと判断し、finding には数えていない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "prompts/R1-fetch.md"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "browser-render.py"
+   ]
   },
-  "reviewer": "codex-subagent:blueprint_review",
-  "reviewed_at": "2026-12-15T12:43:33+00:00",
-  "iterations": 2,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "C1 PASS。認可と取得が同じユーザーエージェントで robots の取得間隔を解釈する。",
-      "C2 PASS。本文を再利用する前に元のハッシュを照合し、確認したバイト列を今回の出力に写す。",
-      "C3 PASS。同一周回の取得は元の予算と消費履歴を引き継ぎ、新しい周回でも累積を保持する。",
-      "C4 PASS。分類と取得が同じ再開状態を受け取り、再分類時のファイルが元の認可予算に上書きされない。"
-    ],
-    "negative_feedback": [],
-    "iteration": 2,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
   },
-  "notes": "独立レビューで関連フィクスチャ29件、取得間隔と停止理由の不変条件を検証。親の合成CLIで発見・分類・再開経路、ローカルChromeでインラインJSと通信なしを確認。外部サイトの観測とClaude Codeセッション上の委譲は未実施。"
+  "elegance:4": {
+   "sections": [
+    "agents/frontend-surface-analyzer.md"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "tests/test_extract_blueprint_criteria_coverage.py"
+   ]
+  }
+ }
 }

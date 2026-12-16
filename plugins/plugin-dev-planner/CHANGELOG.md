@@ -6,6 +6,16 @@
 
 - 計画用の必須条件を、スキーマ共通の4項目と通常分岐の10項目に分けて検証した。移行入力には移行分岐の要件を当てる。
 
+## 0.1.48 — 2026-12-16
+
+- harness-creator の skill-brief.schema.json に、assign- 以外の skill は pair を持たないという規則が加わった。これに合わせて上流の pin (sha256 と確認日) を更新し、仕様反映表の E1 行にその規則を書き足した。
+
+- skill component が skill-brief へそのまま写せること (run-plugin-dev-plan の OUT2) を、plan の時点で確かめるようにした。evaluator が走らせる check-build-handoff.py が、各 skill component を render-skill-brief.py と同じ射影にかけ、実 schema と照らす。render-skill-brief.py は、plan 側の適用述語 `features` を brief へ写さなくなった。照合は required と余剰キーだけでなく、値の型・件数・長さ・pattern と、allOf の各節が課す条件 (prefix→kind の const、`$defs` を指す節が禁じる `pair` など) まで評価する。run-build-skill の brief 変換が拒む skill_name の接頭辞と kind の不一致も plan の時点で拒み、評価しない語彙が schema に現れたら違反にする。E1 行の「全 prefix→kind 必須」は「prefix 指定時は kind=prefix」に直し、移行だけの条件は schema が正本だと書いた。
+
+- skill component の feedback_contract の criterion が、L4 の完了条件へ届くようにした。skill-brief schema は feedback_contract を持たないので、render-skill-brief.py が各 criterion の文言を brief の checklist 末尾へ足し (run-build-skill の --convert-brief がそれを completion に入れる)、check-build-handoff.py が全 criterion が checklist に載ったかを照らす。loop_scope・verify_by・max_iterations は inventory に残ると文書に書き、L4 が criteria-test を実行するとしていた記述を直した。あわせて run-plugin-dev-plan の description を、計画を立てる場面と build 中の discovered-task を還流する場面の 2 つに分け、後者の手順 (局面「外ループ帰路の受理 (E4)」と検証の DISCOVERED_INBOX 節) を足した。
+
+- run-plugin-dev-plan の verdict は、この変更の後の全体を独立 reviewer がもう一度レビューした結果 (elegance・rubric とも PASS、指摘は low のみ) で作り直した。
+
 ## 0.1.47 — 2026-12-15
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。

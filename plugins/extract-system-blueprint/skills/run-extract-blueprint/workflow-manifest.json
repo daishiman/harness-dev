@@ -14,7 +14,7 @@
       "dependsOn": [],
       "entryHook": "PreToolUse:C08",
       "exitHook": null,
-      "resourceIds": ["prompt-r1", "script-authz", "script-fetch"],
+      "resourceIds": ["prompt-r1", "script-authz", "script-fetch", "script-render"],
       "fatal_exit_codes": [1, 2]
     },
     {
@@ -46,6 +46,7 @@
     {"id": "prompt-r3", "kind": "prompt", "path": "./prompts/R3-document.md", "phaseIds": ["R3-document"]},
     {"id": "script-authz", "kind": "script", "path": "../../scripts/authz-classify.py", "phaseIds": ["R1-fetch"]},
     {"id": "script-fetch", "kind": "script", "path": "../../scripts/fetch-snapshot.py", "phaseIds": ["R1-fetch"]},
+    {"id": "script-render", "kind": "script", "path": "../../scripts/browser-render.py", "phaseIds": ["R1-fetch"]},
     {"id": "script-doc", "kind": "script", "path": "../../scripts/doc-emit.py", "phaseIds": ["R3-document"]},
     {"id": "script-mermaid", "kind": "script", "path": "../../scripts/mermaid-validate.py", "phaseIds": ["R3-document"]},
     {"id": "schema-blueprint", "kind": "schema", "path": "../../schemas/system-blueprint.schema.json", "phaseIds": ["R3-document"]}

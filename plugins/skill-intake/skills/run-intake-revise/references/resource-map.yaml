@@ -3,13 +3,34 @@ read_when:
   - file: schemas/output.schema.json
     when: revision-log.jsonl に追記する 1 行の構造を確認するとき
   - file: prompts/R1-main.md
-    when: ヒアリング/PATCH 制御の責務プロンプトを確認するとき
+    when: 聞き取りと同一ページ更新の制御を担う責務プロンプトを確認するとき
+  - file: ../../references/keychain-setup.md
+    when: validate-notion-ready.py が exit 44 (Keychain 未登録または 401) を返し、登録手順を案内するとき
+  - file: ../run-intake-finalize/SKILL.md
+    when: P6-patch の昇格で使う再生成 (render → intake.md へ写す → build-intake-json.py --revision → record-finalize-gates.py) の順を確認するとき
+  - file: references/publication-copy-revision.md
+    when: P1-load で正本に context.json が無く intake.json が公開写し (publication / legacy_publication) だったとき、P4〜P6 の読み替え (候補の作り直しと予行・§0・Gate R・argv・昇格) を確認するとき
+  - file: ../../references/intake-final-source-map.yaml
+    when: P4-preview で合意した変更から派生項目を作り直すとき (SKILL.md Key Rule 9)
+scripts:
+  - path: scripts/validate-promotion.py
+    when: P4-preview (context の経路) で、一時ディレクトリに候補を置いて昇格と同じ再生成を通し、render した intake-final.md の SHA-256 を候補 Markdown と照らすとき
+  - path: scripts/build-publication-revision.py
+    when: P4-preview (公開写しの経路。publication と legacy_publication。旧形式は --legacy-context 付き) で、intake-revision-<rev>.md から intake-revision-<rev>.json を作り直し、公開前の契約と fidelity guard の照合を予行するとき
 external_scripts:
+  - path: ../../scripts/validate-notion-ready.py
+    when: P1-load で --check-api の疎通を確認するとき (dry-run では実行しない)
   - path: ../../scripts/analyze_user_intent.py
-    when: P3-analyze で internal-analysis.json を再生成するとき
+    when: P3-analyze で internal-analysis.json を再生成するとき (聞き取りは読まない)
   - path: ../../scripts/render-intake-final.py
-    when: P6-patch で正本 intake.md / intake.json を再 render するとき
+    when: P4-preview で --context context-revision-<rev>.json --out intake-revision-<rev>.md の候補 Markdown を作るとき、公開写しの経路の legacy_publication で直した legacy_context から intake-revision-<rev>.md を描き直すとき、および P6-patch の昇格で正本 intake-final.md を再生成するとき
+  - path: ../../scripts/verify_notion_assets.py
+    when: P4-preview で Gate R の前に PNG / mermaid の All-or-Nothing を検査するとき
   - path: ../../scripts/intake_publish_pipeline.py
-    when: P6-patch で --revise --page-id 指定の PATCH 更新を実行するとき
+    when: P6-patch で SKILL.md の「正規の外部変更 argv」を receipt flow に渡し、同一ページを更新するとき
+  - path: ../../scripts/build-intake-json.py
+    when: P6-patch の昇格で --revision により context.json から intake.json を作り直すとき (P4-preview では validate-promotion.py が一時ディレクトリで同じ引数で呼ぶ)
+  - path: ../run-intake-finalize/scripts/record-finalize-gates.py
+    when: P6-patch の昇格で正本の validation を書き戻し、exit 0 を確かめるとき
   - path: ../../scripts/update_question_bank.py
     when: P8-self-update で question-bank 追記候補を dry-run し、別承認後だけ apply するとき

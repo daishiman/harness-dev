@@ -132,4 +132,4 @@ plugin_meta:
 | 破壊的操作で消えない | guard hook が物理削除を fail-closed で阻む | guard hook (C11) |
 | 利用者が入れている製品 (Claude Code・Codex・Antigravity・Grok) で使える | 隔離環境で `install-local-plugins.py` に対象製品を `--platform` で明示し、対応する隔離先の旗 (`--claude-config-dir`・`--codex-home`・`--grok-home`・`--antigravity-home`) を付けた receipt が verified=true、`sync-plugin-platforms.py --antigravity` の `--check` が exit 0、続けて手元の製品へ入れて skill 一覧に出る。CLI の無い製品は未実施と理由を残す | `plugin_meta.install.verify` |
 
-build 後、各 component の `feedback_contract.criteria` が criteria-test として実行され、上表の受入が PASS して初めて「purpose を満たすプラグインが出来た」と確定する。`EVALS.json` の `llm_eval` はこの受入が評価系に配線されていることを宣言する。
+build 後、各 skill component の `feedback_contract.criteria` の文言は skill-brief の `checklist` を通って生成 skill の完了条件に入り、独立した完了検査がそれに照らす。上表の受入が PASS して初めて「purpose を満たすプラグインが出来た」と確定する。`EVALS.json` の `llm_eval` はこの受入が評価系に配線されていることを宣言する。

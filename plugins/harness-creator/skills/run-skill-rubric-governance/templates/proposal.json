@@ -25,5 +25,5 @@
     "approver": "",
     "tooling": ""
   },
-  "notes": "TODO: 動機、ユースケース、代替案検討。緩和と宣言するなら、今まで合格したものがすべて合格のままである根拠。\nchange.type: add=厳格化（bump major・sunset_days 14 以上）/ remove=緩和（minor・7）/ modify は change.direction に relax（緩和）か tighten（厳格化）を書く。緩和の bump は最低 minor（patch は文言だけ）。direction の無い modify は diff-rubric-impact.py が厳格化とみなす。\n緩和の minor で diff-rubric-impact.py の would_flip が 0 であり、承認者が緩和の根拠を確かめたものは sunset_days を 0 にでき、その理由を発効の台帳（log/governance-log.jsonl）の行の grace_period に残す（version-rules.md の minor）。\n"
+  "notes": "TODO: 動機、ユースケース、代替案検討。緩和と宣言するなら、今まで合格したものがすべて合格のままである根拠。\nchange.type: add=厳格化（bump major・sunset_days 14 以上）/ remove=緩和（minor・7）/ modify は change.direction に relax（緩和）か tighten（厳格化）を書く。緩和の bump は最低 minor（patch は文言だけ）。direction の無い modify は diff-rubric-impact.py が厳格化とみなす。\n緩和の minor で diff-rubric-impact.py の would_flip が 0 であり、承認者が緩和の根拠を確かめたものは sunset_days を 0 にでき、発効の commit に入れる台帳（log/governance-log.jsonl）の closed 行の grace_period に、Approver が確かめた理由を書く（version-rules.md の minor）。\nthreshold の変更は modify と向きを指定し、rule_id と change.severity を省き、この notes に新旧の合格点を書く。\n"
 }

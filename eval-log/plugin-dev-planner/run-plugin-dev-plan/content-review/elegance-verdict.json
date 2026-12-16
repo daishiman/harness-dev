@@ -1,43 +1,54 @@
 {
-  "target": {
-    "plugin": "plugin-dev-planner",
-    "skill": "run-plugin-dev-plan",
-    "skill_md_sha256": "ea7ee7bca121476d3d38e8eceb3ee419c93b3d71b1a906cdba9318e8639f062f",
-    "reviewed_skill_md_sha256": "ea7ee7bca121476d3d38e8eceb3ee419c93b3d71b1a906cdba9318e8639f062f",
-    "skill_dir_digest": "7376975d5b618c6742a259572c2a9004ec68600e648ba686a2c59d39880f0f50"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "codex-subagent:elicit_review",
-  "reviewed_at": "2026-12-15T11:21:13+00:00",
-  "iterations": 2,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "C1 PASS。初回の R1〜R3 と機械検証、診断時に独立評価する R4 の順序が一致する。",
-      "C2 PASS。Grok の承認と CLI が無い場合の未実施の記録が各導入手順にある。",
-      "C3 PASS。入出力の正本と各責務の担当範囲を照合した。",
-      "C4 PASS。独立評価者への引き渡しと、評価結果を添える親の責務が一致する。"
-    ],
-    "negative_feedback": [],
-    "iteration": 2,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "notes": "IN1・IN2 は948件合格、2件スキップ。OUT1・OUT2 は設計の確認とサンプルの skill-brief 3件のスキーマ照合。製品上のインストールと独立評価者の起動は未実施。"
+ "target": {
+  "plugin": "plugin-dev-planner",
+  "skill": "run-plugin-dev-plan",
+  "skill_md_sha256": "d1067617249e0ae07e42b47a1865cc24b970b7b864fc01a9ad64c60678ccad88",
+  "reviewed_skill_md_sha256": "d1067617249e0ae07e42b47a1865cc24b970b7b864fc01a9ad64c60678ccad88",
+  "skill_dir_digest": "4385fa1a100c4cf7363bf39f056f4cf69e1a75cd7e634e4e0ff890c9803154e0"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 1,
+  "omission": 0,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。SKILL.md を直した main とは別の context で、Read/Glob/Grep だけを持つ)",
+ "reviewed_at": "2026-12-16T04:21:16.227Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "上流の $defs.pair_for_assign が加わっても、評価器が $ref を解いて実 schema の allOf をそのまま評価する。解けない $ref は違反として fail-closed にする (scripts/render-skill-brief.py:358-365)。このため、上流 schema が変わると planner 側の文書より先に機械照合が反応する。",
+   "評価器は未知の schema 語彙を拒否し、$defs の子まで辿る (scripts/render-skill-brief.py:265-282, :340-342)。上流が新しい語彙を足したとき、黙って通さず検出できる。",
+   "upstream-pins.json の pin には matrix_rows (E1) が付いており (references/upstream-pins.json:6-12)、その行がマトリクスに実在するかをテストしている (tests/test_check_upstream_pins.py:94-106)。pin の更新と該当行の再監査が同じ変更に入る作り (references/upstream-pins.json:3) で、今回の CHANGELOG の記述 (CHANGELOG.md:5) もそれに沿っている。",
+   "description の 2 場面 (計画の生成と E4 での還流) が、本文の局面カタログ、主要ルール、チェックリスト、bash 節のそれぞれに同じ粒度で出てくる。CHANGELOG.md:9 の説明とも一致する。",
+   "criterion の文言が project_brief で checklist の末尾へ運ばれ (scripts/render-skill-brief.py:117-148)、運ばれたかどうかも検査される (scripts/check-build-handoff.py:325-367)。計画時の評価基準が build 側まで機械的に途切れない。",
+   "機械規則を満たしている。description の trigger 語は『とき』がちょうど 2 回 (SKILL.md:3) で、本文は 127-397 行の 271 行と 300 行以下。"
+  ],
+  "negative_feedback": [
+   "[low / contradiction] 出力指示の節に『(4 は artifact_class=plugin-plan 時のみ)』とある。しかし 4 番は常に必須の task-graph.json で、plugin-plan のときだけ出すのは 5 番の envelope-draft/plugin.json である。この節は LLM が実際に従う唯一の指示 (同:171) なので、task-graph.json を条件付きと読み違えて省く余地がある。省いた場合は validate-task-graph と check-build-handoff の task_graph_ref 必須検査で後から止まるため、low とした。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/plugin-dev-planner/skills/run-plugin-dev-plan/prompts/R3-emit-specs.md:171, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/plugin-dev-planner/skills/run-plugin-dev-plan/prompts/R3-emit-specs.md:176, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/plugin-dev-planner/skills/run-plugin-dev-plan/prompts/R3-emit-specs.md:181, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/plugin-dev-planner/skills/run-plugin-dev-plan/prompts/R3-emit-specs.md:182 直し方: R3-emit-specs.md:176 を『(5 は artifact_class=plugin-plan 時のみ)』に直す。181 行の『デフォルト成果物』の表記はそのまま残す。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "criteria の判定: IN1 PASS: 静的に照合した結果で、実行はしていない。基準文 (SKILL.md:111) が求める verify-index-topsort.py と detect-unassigned.py は、ゴールシーク検証の bash (SKILL.md:288-300) と完了条件の core 5 (SKILL.md:149) に入っている。チェックリスト (SKILL.md:209-229) と局面 R4 (SKILL.md:337-339) にも同じ停止条件があり、記述は一致する。評価側でも C4 の一次根拠に同じ 2 本が使われている (assign-plugin-plan-evaluator/SKILL.md:85)。 / IN2 PASS: 静的に照合した結果で、実行はしていない。基準文 (SKILL.md:115) が挙げる check-spec-frontmatter / check-spec-gates / check-spec-matrix-coverage は、bash のゲート列 (SKILL.md:289-300) と io-contract.md §11 表 (io-contract.md:263) にある。必須項目の機械台帳は specfm.py の STRUCTURAL_REQUIRED (scripts/specfm.py:101-108) と PLANNED_SKILL_BRIEF_FIELDS (scripts/specfm.py:89-95) で、test_schema_parity.py:47-95 が上流 schema の required と else.required との一致を確かめている。 / OUT1 PASS: 基準文 (SKILL.md:119) は独立した完了検査で C1-C4 を満たすことを求める。評価は assign-plugin-plan-evaluator で、context: fork を持ち (assign-plugin-plan-evaluator/SKILL.md:6)、plan を書き換えない (同:27, 107) 。生成と評価は別の skill に分かれている (同:70)。C1-C4 と各ゲートの対応表は同:80-85 にある。goal-spec から分解する手順は局面 R1/R2/R3 (SKILL.md:325-335) に書かれ、記述上の切れ目は見つからなかった。 / OUT2 PASS: 今回の上流変更 $defs.pair_for_assign (skill-brief.schema.json:113-118、allOf 側の参照は :120) について、planner の brief が通らなくなる経路を探したが見つからなかった。理由は 4 つ。(1) render-skill-brief.py は allOf の $ref を解き、解けなければ違反として扱う (scripts/render-skill-brief.py:358-365, :167-173)。if/then/else を選び (:372-374)、else の pair:false に当たれば『実 schema allOf が禁じるキー』として違反を出す (:303-304)。assign- 以外の名前で pair があれば拒否され、assign なら通る。テストもある (tests/test_render_skill_brief.py:183-189)。(2) check-build-handoff.py の _check_skill_brief_projection (scripts/check-build-handoff.py:325-367) は、同じ project_brief と validate_against_schema を全 skill component に当てる。(3) 生成側の文書は assign 以外で pair を禁じることを E1 行への参照で伝えている (prompts/R3-emit-specs.md:51, references/io-contract.md:71)。plugin 内で pair を使うのは assign-plugin-plan-evaluator/SKILL.md:63 だけで、これは assign なので合法。examples の inventory に pair は無い。(4) E1 行 (references/harness-creator-spec-reflection.md:64) の allOf 列挙を現在の allOf (skill-brief.schema.json:119-202) と突き合わせた。移行以外の節は 1 対 1 で一致する。移行専用の節は『schema の allOf が正本』と書いて委譲しており、食い違いは無い。\nBD-004: PASS\nBash が使えない環境だったため、次のことは確かめていない。(1) pytest と各検証 script を実行していない。criteria_results はすべてコードと文書の静的照合に基づく。(2) sha256 を再計算できないため、upstream-pins.json の skill-brief pin (references/upstream-pins.json:6-12) が現在の skill-brief.schema.json と一致するかは未確認。(3) .pytest_cache/v/cache/lastfailed に tests/test_check_upstream_pins.py::test_main_real_ledger_green の失敗が残っている。ファイルの mtime 順 (schema、lastfailed、upstream-pins.json の順) から pin 更新前の古い記録と推定したが、現在その test が通るかは確認していない。check-upstream-pins.py は in-repo では不一致で exit 1 になる (scripts/check-upstream-pins.py:107-114)。pin が実際にずれていれば OUT2 の前提が崩れるので、親側で python3 -m pytest tests/test_check_upstream_pins.py を 1 回走らせて確かめる価値がある。(4) templates/ ディレクトリは存在しない。(5) agents/ と commands/ の本文、R1/R2/R4 の prompt、assign-plugin-plan-evaluator の prompts/R1-evaluate.md と references/plan-rubric.json は全文を精読していない。(6) E1 行は checklist の minItems 1 を明記していない。schema が正本と書いて委譲しているので finding にはしなかった。(7) 相対パスの起点は /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/plugin-dev-planner/skills/run-plugin-dev-plan/。assign-plugin-plan-evaluator/ と skill-brief.schema.json だけは起点が異なり、前者は plugins/plugin-dev-planner/skills/ 配下、後者は ci-merge/plugins/harness-creator/skills/run-build-skill/schemas/ にある。対象ファイルは一切編集していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "R3-emit-specs.md"
+   ]
+  }
+ }
 }

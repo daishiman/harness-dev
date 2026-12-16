@@ -1,0 +1,32 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "extract-system-blueprint",
+  "skill": "assign-blueprint-fidelity-evaluator",
+  "from_sha": "f297e8446f97ed4df1b8d02921ca2fe412380427cb597093df7be2639fa7c595",
+  "to_sha": "bc176ca42099946958efd07d0cda55baf0f28dd02ebfcfbf22379578b469d567",
+  "sections": [
+    "製品別の起動経路"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。SKILL.md を直した main とは別の context で、Read/Glob/Grep だけを持つ)",
+  "reviewed_at": "2026-12-15T17:08:09Z",
+  "positive_feedback": [
+    "変更の範囲: 変更前の写しと現在の SKILL.md を Read で通読して比べた (Bash が無いため diff は未使用)。違いは 175 行目 (節の 1 文目) と 178 行目 (Antigravity の箇条) だけで、frontmatter とほかの節は同じ。両ファイルとも 190 行。",
+    "正本の実在: plugins/harness-creator/references/harness-calibration-canon.md が実在する。1 行目の見出しは『ハーネス較正の正本』で『較正正本』という呼び方に合い、130 行目が『## 製品別の設定と配置』。『harness-creator plugin の references にある』は実際の置き場所と合っている。",
+    "同梱しないことの確認: plugins/extract-system-blueprint 配下を Glob で探し、harness-calibration-canon* は 0 件だった。『(この plugin には同梱しない)』は事実どおり。",
+    "節が名前で挙げる行の実在: 正本の表に、完了検査の行 (139 行目)、無人実行の行 (141 行目: `codex exec`・`agy -p`・`grok -p`)、無人でのスクリプト実行の行 (142 行目) がある。",
+    "日付の括弧: 正本で『2026-12-13 の実走』と書かれているのは 142 行目 (無人でのスクリプト実行の行) の Claude・Antigravity・Grok 欄だけ。139 行目 (完了検査の行) の実走は after3〜after5 と after5-grok で日付は無い。変更後は括弧が無人でのスクリプト実行の行だけに付き、変更前に完了検査の行まで同じ日付に見えていたずれが直っている。",
+    "`--mode accept-edits` の出所: 正本でこの値が出るのは 142 行目の Antigravity 欄 (`--mode accept-edits` と `permissions.allow` の `command(...)` を設定) だけで、141 行目の Antigravity 欄は `agy -p` だけ。178 行目の『正本の無人でのスクリプト実行の行にある』は正しく、変更前の『無人実行の行にある』は誤りだった。",
+    "Antigravity の箇条と正本の対応: 『実走は quota で止まり、許可の挙動は未確認』は 142 行目の『429 RESOURCE_EXHAUSTED で停止し、この許可の挙動は未確認』と合う。`agy -p` は 141 行目、`permissions.allow` の `command(...)` は 142 行目と合う。『評価役の agent 定義を持たない』は、plugin の agents/ が分析役 5 本 (backend-inference・content-intent・architecture-essence・uiux-rationale・frontend-surface) だけであることと合う。",
+    "Codex の箇条と正本の対応: `spawn_agent` に `task_name`・`message`・`fork_turns=\"none\"` を渡すこと、指示を監査資料として扱わせること、`AGENTS.md` が初期文脈に入りうること、『対象から独立した検査は未達』と並べて報告することは 139 行目の Codex 欄と合う。`-s workspace-write` で書込先を作業領域に限ることは 142 行目の Codex 欄と合う。",
+    "Grok の箇条と正本の対応: `spawn_subagent` に `prompt` と `description` を渡すこと、実走したのは `grok --cwd <対象外> ...` の経路 (after5-grok で判定を返した) であることは 139 行目の Grok 欄と合う。1 文目が完了検査の行を要約元に含めていることとも矛盾しない。",
+    "build が止まらないこと: services/plugin-mcp/scripts/mcp-route.ts:275-285 の RELATIVE_REF_RE は、backtick の中身が REF_TOP_DIRS (references・scripts など) のどれかと / で始まるときだけ path として拾う。変更後の `harness-calibration-canon.md` もこの節のほかの backtick も当てはまらない。ROOT_REF_RE (284 行目) は CLAUDE_PLUGIN_ROOT・PLUGIN_ROOT・CLAUDE_SKILL_DIR だけを拾うので、`$ESB_VERDICT_DIR` も拾わない。",
+    "語彙の揃い方: 『同梱』という語は同じ SKILL.md の 85 行目と 92 行目の使い方と揃っている。『正本の…の行』という書き方も 1 文目と Antigravity の箇条で揃っている。",
+    "固定文字列の検査: この節の文面を固定文字列で検査する test はリポジトリ内に無かった (『製品別の起動経路』『無人実行の行にある』『無人でのスクリプト実行の行にある』を Grep して確認)。",
+    "rubric: 本文は 50〜190 行の 141 行で BD-003 (300 行以下) を満たす。本文は 100 行を超えるが skill の references/ に evaluation-rubric.md と resource-map.yaml があり PD-001 を満たす。frontmatter・見出し・冒頭 30 行は変わっていないので、FM-001〜005・NM-001〜003・BD-001/002・PD-002 には新しい違反が無い。"
+  ]
+}

@@ -4,15 +4,18 @@
    - 章立て・順序・図解5枚構成・5軸サマリ表構造は固定
    - 中身（メタ情報・選択肢・採択ID・本文）のみ変数化
    - 変数定義は intake-final-schema.json を正本とする
-   - レンダラー(後日実装): scripts/render-intake-final.py
-   - 由来JSON: kickoff.json / assumption.json / profile.json / purpose.json
-              options.json / figures.json / sheet.json / self-update.json
+   - レンダラー: scripts/render-intake-final.py (読むのは context.json だけ)
+   - context.json は Phase 9 が intake-final-source-map.yaml の通りに
+     Phase 1-8 の成果物から組み立てる
+   - schema で必須でない項目は `is defined` か `| default(...)` を通して読む
+     (StrictUndefined なので、そのまま読むと render が止まる。既定値は
+     build-intake-json.py が欠けた項目に入れる空の値と揃える)
    ============================================================ #}
 # {{ meta.skill_name_hint }} — ヒアリング正本（完全版）
 
 - 生成日時: {{ meta.generated_at }}
-- パターン: {{ meta.pattern_code }}（{{ meta.pattern_label }}）／ Workflow Pattern: {{ meta.workflow_pattern_code }}（{{ meta.workflow_pattern_label }}）
-- 深度: {{ meta.depth }}（{{ meta.depth_minutes }}分相当）
+- パターン: {{ meta.pattern_code }}{% if meta.pattern_label is defined %}（{{ meta.pattern_label }}）{% endif %}{% if meta.workflow_pattern_code is defined %}／ Workflow Pattern: {{ meta.workflow_pattern_code }}{% if meta.workflow_pattern_label is defined %}（{{ meta.workflow_pattern_label }}）{% endif %}{% endif %}
+- 深度: {{ meta.depth }}{% if meta.depth_minutes is defined %}（{{ meta.depth_minutes }}分相当）{% endif %}
 - 語彙: {{ meta.vocabulary_tier }}
 - 状態: {{ meta.status }}
 - value_realized_score（自己評価）: {{ meta.value_realized_score }} / 100
@@ -23,11 +26,11 @@
 
 **真の目的**: 「{{ executive_summary.true_purpose }}」
 
-{{ executive_summary.purpose_narrative }}
+{% if executive_summary.purpose_narrative is defined %}{{ executive_summary.purpose_narrative }}
 
-**設計選択**: {{ executive_summary.design_choices }}
+{% endif %}**設計選択**: {{ executive_summary.design_choices }}
 
-**引き渡しモード**: {{ executive_summary.handoff_mode }}（{{ executive_summary.handoff_note }}）
+**引き渡しモード**: {{ executive_summary.handoff_mode }}{% if executive_summary.handoff_note is defined %}（{{ executive_summary.handoff_note }}）{% endif %}
 
 ---
 
@@ -51,11 +54,11 @@
 
 ### 1.4 浮いた時間の使い道
 
-{{ assumption.time_freed_intent }}
+{{ assumption.time_freed_intent | default('') }}
 
 ### 1.5 ブラインドスポット
 
-{% for bs in assumption.blind_spots -%}
+{% for bs in assumption.blind_spots | default([]) -%}
 - {{ bs }}
 {% endfor %}
 
@@ -73,7 +76,7 @@
 
 ### 次フェーズへの含意
 
-{% for imp in profile.implications -%}
+{% for imp in profile.implications | default([]) -%}
 - {{ imp }}
 {% endfor %}
 
@@ -85,7 +88,7 @@
 
 - techniques_used: {{ purpose.techniques_used_str }}
 - rounds: {{ purpose.rounds }}
-- agreement_loop_detected: {{ purpose.agreement_loop_detected | lower }}
+- agreement_loop_detected: {{ purpose.agreement_loop_detected | default(false) | lower }}
 
 ### 3.2 真の目的（verb + object）
 
@@ -93,30 +96,30 @@
 
 ### 3.3 underlying motivation
 
-{{ purpose.underlying_motivation }}
+{{ purpose.underlying_motivation | default('') }}
 
-### 3.4 {{ purpose.differentiation_title }}
+### 3.4 {{ purpose.differentiation_title | default('差別化') }}
 
-{{ purpose.differentiation_text }}
+{{ purpose.differentiation_text | default('') }}
 
 ### 3.5 浮いた時間の使い道（Magic Wand）
 
-{{ purpose.magic_wand_text }}
+{{ purpose.magic_wand_text | default('') }}
 
 ### 3.6 アウトプット優先順位（Reverse Brief で確定）
 
-{% for o in purpose.output_priority -%}
+{% for o in purpose.output_priority | default([]) -%}
 {{ loop.index }}. {% if o.is_top %}**{{ o.text }}**{% else %}{{ o.text }}{% endif %}
 {% endfor %}
 
 ### 3.7 暗黙知の所在（Tacit Extraction）
 
-- where: {{ purpose.tacit_where }}
-- extraction_strategy_hint: {{ purpose.tacit_strategy }}
+- where: {{ purpose.tacit_where | default('') }}
+- extraction_strategy_hint: {{ purpose.tacit_strategy | default('') }}
 
 ### 3.8 残課題（option-presenter へ送る）
 
-{% for q in purpose.handoff_questions -%}
+{% for q in purpose.handoff_questions | default([]) -%}
 - {{ q }}
 {% endfor %}
 
@@ -224,8 +227,8 @@
 - `recommended_next.mode = {{ handoff.recommended_mode }}`
 - `skip_to_phase = {{ handoff.skip_to_phase }}`
 - 理由: {{ handoff.reason }}
-- {{ handoff.starting_note }}
-
+{% if handoff.starting_note is defined %}- {{ handoff.starting_note }}
+{% endif %}
 ---
 
 ## 10. Phase: self-updater（自己進化結果）
@@ -239,11 +242,11 @@
 
 ### 10.2 スコア根拠
 
-{{ self_update.score_rationale }}
+{{ self_update.score_rationale | default('') }}
 
 **控除点**:
 
-{% for d in self_update.deductions -%}
+{% for d in self_update.deductions | default([]) -%}
 - {{ d.reason }}（-{{ d.points }}）
 {% endfor %}
 
@@ -251,19 +254,19 @@
 
 | カテゴリ | 技法 | 質問文 |
 | --- | --- | --- |
-{% for qb in self_update.question_bank_additions -%}
+{% for qb in self_update.question_bank_additions | default([]) -%}
 | {{ qb.category }} | {{ qb.technique }} | {{ qb.question }} |
 {% endfor %}
 
 ### 10.4 セッション観察
 
-{% for obs in self_update.session_observations -%}
+{% for obs in self_update.session_observations | default([]) -%}
 - {{ obs }}
 {% endfor %}
 
 ### 10.5 次フェーズスキップ
 
-{% for skip in self_update.skipped_phases -%}
+{% for skip in self_update.skipped_phases | default([]) -%}
 - {{ skip.name }}（{{ skip.reason }}）
 {% endfor %}
 

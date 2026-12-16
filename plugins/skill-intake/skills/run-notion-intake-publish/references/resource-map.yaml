@@ -7,9 +7,9 @@ entry: SKILL.md
 resources:
   - path: references/republish-contract.md
     when_to_read: |
-      公開 / 再公開の入力前提条件 (intake.json / notion-manifest.json の整合性チェック)
-      と exit code 規約 (0=publish成功 / 1=skip / 2=hard-fail / 51=target解決不能・
-      page_id mismatch) を確認するとき。
+      公開 / 再公開の入力前提条件 (intake.json / context.json / notion-manifest.json の整合性チェック)
+      と exit code 規約 (0=publish成功 / 1=検査FAIL・停止 / 2=入力・設定の不備・公開前ガード /
+      3=環境不備 / 44=トークン無し・401 / 51=target解決不能・食い違い / 52=別DBのpage) を確認するとき。
     size_hint: small
 
   - path: references/abstraction-contract.md
@@ -22,7 +22,7 @@ resources:
   - path: ../../references/notion-integration.md
     when_to_read: |
       Notion API 側のスキーマ / property 名 / 認可フローを確認するとき
-      (本スキルは正本を持たず aggregator 配下を参照)。
+      (本スキルは正本を持たず plugin root の references/ を参照する)。
     size_hint: medium
 
   - path: ../../references/keychain-setup.md
@@ -36,12 +36,12 @@ scripts:
   - path: ../../scripts/intake_publish_pipeline.py
     invoked_by: R1 (republish-dispatch) — 唯一の発火点 (内部で verify_assets → render → fidelity_guard → quality_gate → publish)
   - path: ../../hooks/pre-publish-secret-scrub.sh
-    invoked_by: R1 precheck (output/ の秘密情報走査。Claude Code では PreToolUse hook としても走る)
+    invoked_by: R1 ローカル検査 (output/ の秘密情報走査。Claude Code では PreToolUse hook としても走る)
   - path: ../../scripts/validate-notion-ready.py
-    invoked_by: R1 precheck (Keychain / Notion API 接続検査。exit 44 で Keychain セットアップ案内)
+    invoked_by: R1 接続検査 (Keychain / Notion API 接続検査。exit 44 で Keychain セットアップ案内)
   - path: ../../scripts/verify_notion_schema.py
-    invoked_by: R1 precheck (Notion DB スキーマ整合)
+    invoked_by: R1 接続検査 (Notion DB スキーマ整合)
   - path: ../../scripts/verify_notion_assets.py
-    invoked_by: R1 precheck (All-or-Nothing アセット検査)
+    invoked_by: pipeline の verify_assets 段 (All-or-Nothing アセット検査。本 skill からは直接呼ばない)
 
 prompts: []  # wrapper skill: LLM responsibility なし

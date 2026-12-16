@@ -6,8 +6,12 @@ phase-05-implementation.md)。旧 本数固定/derived_count/force_13 ブロッ�
 from __future__ import annotations
 
 import json
+import shutil
+from pathlib import Path
 
 from conftest import component_entry, write_inventory, write_phase_spec
+
+_SAMPLE_PLAN = Path(__file__).resolve().parents[1] / "examples" / "sample-plan"
 
 
 def _write_plan(tmp_path, overrides: dict | None = None):
@@ -446,3 +450,58 @@ def test_relative_plan_dir_is_cwd_independent(monkeypatch, tmp_path, handoff):
     monkeypatch.chdir(tmp_path.parent)  # repo-root でも skill dir でもない無関係 cwd
     assert handoff.main([str(path)]) == 0
     assert handoff.validate_handoff(data, path) == []
+
+
+def _sample_plan_with_first_skill(tmp_path, change):
+    """手本 plan を写し、最初の skill component を change で書き換えて handoff の検査結果を返す。"""
+    plan = tmp_path / "sample-plan"
+    shutil.copytree(_SAMPLE_PLAN, plan)
+    inv_path = plan / "component-inventory.json"
+    doc = json.loads(inv_path.read_text(encoding="utf-8"))
+    comp = next(c for c in doc["components"] if c["component_kind"] == "skill")
+    change(comp)
+    inv_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    handoff_path = plan / "handoff-run-plugin-dev-plan.json"
+    return comp["id"], handoff_path, json.loads(handoff_path.read_text(encoding="utf-8"))
+
+
+def test_skill_brief_projection_rejects_key_the_brief_cannot_carry(tmp_path, handoff):
+    """skill component に skill-brief へ写せないキーがあれば、ハンドオフ前の plan の時点で落ちる (OUT2)。"""
+    cid, path, data = _sample_plan_with_first_skill(
+        tmp_path, lambda comp: comp.__setitem__("planner_note", "brief へ写せないキー")
+    )
+    errs = handoff.validate_handoff(data, path.resolve())
+    assert any(cid in e and "余剰キー" in e and "planner_note" in e for e in errs)
+    assert handoff.main([str(path)]) == 1
+
+
+def test_skill_brief_projection_accepts_features_predicate(tmp_path, handoff):
+    """io-contract の指示どおり features で knowledge_loop を opt-in しても、射影は落ちない。"""
+    _, path, data = _sample_plan_with_first_skill(
+        tmp_path, lambda comp: comp.__setitem__("features", ["knowledge_loop"])
+    )
+    assert handoff.validate_handoff(data, path.resolve()) == []
+
+
+def test_skill_brief_projection_rejects_kind_that_differs_from_name_prefix(tmp_path, handoff):
+    """skill_kind が名前の接頭辞と食い違う component は、build へ渡す前の plan の時点で落ちる (OUT2)。"""
+    def change(comp):
+        comp["skill_kind"] = "assign"
+        comp["prefix"] = "assign"
+
+    cid, path, data = _sample_plan_with_first_skill(tmp_path, change)
+    errs = handoff.validate_handoff(data, path.resolve())
+    assert any(cid in e and "接頭辞と kind が一致しない" in e for e in errs)
+    assert handoff.main([str(path)]) == 1
+
+
+
+def test_skill_brief_projection_reports_criterion_that_misses_checklist(tmp_path, handoff):
+    """checklist が配列でなく criterion を載せられない component は、型違反と未搬送の両方で落ちる。"""
+    cid, path, data = _sample_plan_with_first_skill(
+        tmp_path, lambda comp: comp.__setitem__("checklist", "差分抽出")
+    )
+    errs = handoff.validate_handoff(data, path.resolve())
+    assert any(cid in e and "$.checklist (type" in e for e in errs)
+    assert any(cid in e and "criterion が brief の checklist に無い" in e for e in errs)
+    assert handoff.main([str(path)]) == 1
