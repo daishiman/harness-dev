@@ -43,6 +43,20 @@
       "role": "note 版（1280x670）だけの見本。配色が投稿ごとに変わる例で、濃紺の背景、クリーム色の極太コピーで核の語だけ黄色、象徴物はマイク1本。色そのものは複製しない。5:2 の x 版には比率の違う見本を添付しないため、x-thumb には宣言しない",
       "canon": "thumbnail-style-canon.md",
       "source": "2026-12-15「ポエムになってる」の note サムネイル（利用者自身の生成物、1280x670 へ縮小）"
+    },
+    {
+      "file": "diagram-density-sample-1217.png",
+      "kinds": [],
+      "role": "量の見本。review で図解と比べる側に使う。codex へは添付しない（kinds を空にして添付の組み合わせを変えない）。ゾーンの並べ方は cycle・grid-2x2-z・before-after で、中央の一言・小さな絵記号の列・番号・吹き出しで量を出した例。組の数・文字の塊の数・吹き出しや絵記号の列の厚みを比べ、文言・題材・構図は写さない（diagram-style-canon.md §2・§6）",
+      "canon": "diagram-style-canon.md",
+      "source": "2026-12-16 に作り直した 12-17 の X 投稿の図解（本人が「この粒度で毎回」と認めたもの。構造データは skills/run-x-visual-generate/examples/visual-structure-2026-12-17.json）"
+    },
+    {
+      "file": "diagram-density-sample-1218.png",
+      "kinds": [],
+      "role": "量の見本。review で図解と比べる側に使う。codex へは添付しない（kinds を空にして添付の組み合わせを変えない）。ゾーンの並べ方は before-after（✕ の付いた矢印）・grid-2x2-z・hero-plus-grid で、考えの吹き出し・番号・補足の囲みで量を出した例。組の数・文字の塊の数・吹き出しや絵記号の列の厚みを比べ、文言・題材・構図は写さない（diagram-style-canon.md §2・§6）",
+      "canon": "diagram-style-canon.md",
+      "source": "2026-12-16 に作り直した 12-18 の X 投稿の図解（本人が「この粒度で毎回」と認めたもの。構造データは skills/run-x-visual-generate/examples/visual-structure-2026-12-18.json）"
     }
   ]
 }

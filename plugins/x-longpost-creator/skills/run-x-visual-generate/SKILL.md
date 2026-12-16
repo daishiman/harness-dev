@@ -178,12 +178,14 @@ codex は `codex exec <指示文> -i <見本>...` の順で呼ぶ（`-i` は値�
 
 | 正本 | 内容 |
 |------|------|
-| [references/diagram-style-canon.md](references/diagram-style-canon.md) | 図解の絶対ルール VS-01〜VS-12・版面 layout 4種・構造型 T1〜T4・退化パターン |
+| [references/diagram-style-canon.md](references/diagram-style-canon.md) | 図解の絶対ルール VS-01〜VS-12・版面 layout 4種・ゾーンの並べ方 arrangement 5種と付属の欄・構造型 T1〜T4・退化パターン |
 | [references/icon-vocabulary.md](references/icon-vocabulary.md) | アイコンの粒度の見本（実物はアイコンリスト画像） |
 | [references/thumbnail-style-canon.md](references/thumbnail-style-canon.md) | サムネイルの絶対ルール TS-01〜TS-12・インパクトの作り方・情報商材的意匠の禁止リスト・退化パターン |
 | [references/thumbnail-specs.md](references/thumbnail-specs.md) | サムネイル2種の版面と図解との違い（寸法の表は visual-spec.json の写し） |
 | [references/visual-spec.json](references/visual-spec.json) | kind・生成/納品寸法・比率・palette・layout・字数・背景規則・目視項目・横断 text rule の機械可読正本 |
 | [references/resource-map.yaml](references/resource-map.yaml) | 「いつ何を開くか」の機械可読索引 |
+| [examples/visual-structure-2026-12-17.json](examples/visual-structure-2026-12-17.json)・[examples/visual-structure-2026-12-18.json](examples/visual-structure-2026-12-18.json) | 構造データの見本（本人が「この粒度で毎回」と認めた回）。粒度・枠の数・組の数・吹き出しの使い方を写し、文言と題材は写さない。`references/examples/` でなく skill 直下に置くのは、`lint-skill-tree` の第13条（フラットツリー）が `references/examples/` のような2段目のディレクトリを許さず、skill 直下の `examples/` は許可された置き場だから |
+| [diagram-density-sample-1217.png](../../assets/reference-images/diagram-density-sample-1217.png)・[diagram-density-sample-1218.png](../../assets/reference-images/diagram-density-sample-1218.png) | 図解の量の見本（上の2本から作った図解）。目視で生成物と並べて比べる側に使い、codex へは添付しない（`manifest.json` の `kinds` が空） |
 
 規定が食い違って見えたときの決着は `ref-x-longpost-canon` が正本索引として担う。
 
@@ -205,22 +207,27 @@ Phase 4.1（構造解析）→ Phase 4.2〜4.4（プロンプト設計・生成�
 
 `${XLP_PROMPTS_DIR}/x-longpost-analyze-visual-structure.md` を Read し、投稿のパターンAから `${XLP_IMAGE_DIR}/visual-structure.json` を作る。図解の `layout`（`three-panel` / `steps` / `cycle` / `contrast`）は本文の論理構造で選び、サムネイルの `palette` は投稿ごとに選ぶ。
 
+図解の指示文は既定でこの構造データから組み立てるので、図に何をどう並べるかはこの段で書き切る。ゾーンの内側の並べ方 `zones[].arrangement`（`row` / `cycle` / `grid-2x2-z` / `before-after` / `hero-plus-grid`。既定 `row`）と付属の欄（`arrow`・`cycleCenter`・`iconRow[]`・`chain[].number`・`chain[].bubble`・`chain[].bubbleShape`・`chain[].callout`）、その回だけ描かない物 `doNotDraw[]` もここで書く。列挙と上限の正本は `visual-spec.json` の `diagram.arrangements`・`diagram.text`・`diagram.instruction` で、置き場所と組の数は VA-C14、`chain[].icon`・`iconRow[].icon`・`doNotDraw` が ASCII と `→` `✕` だけの英語の描画の指示であることは VA-C15 が止める。粒度の見本は [examples/visual-structure-2026-12-17.json](examples/visual-structure-2026-12-17.json) と [examples/visual-structure-2026-12-18.json](examples/visual-structure-2026-12-18.json) で、粒度・枠の数・組の数・吹き出しの使い方を写し、文言と題材は写さない。
+
 ### Step 2: pre-choice の標準3枚（Phase 4.2〜4.4）
 
-`x-longpost-design-diagram-prompt.md` を Read して `diagram.prompt.txt` を、`x-longpost-design-thumbnail-prompt.md` を Read して `x-thumb.prompt.txt` と `note-thumb.prompt.txt` を作る。サムネイル2本の STYLE / TYPOGRAPHY / NEGATIVE は完全一致させる。
+`x-longpost-design-thumbnail-prompt.md` を Read して `x-thumb.prompt.txt` と `note-thumb.prompt.txt` を作る。サムネイル2本の STYLE / TYPOGRAPHY / NEGATIVE は完全一致させる。
 
-束ね役 `run-visual-set.js` は判定を持たず、build → 絵文字 → lint → generate → validate の各段を順に呼んで、終了コードと画像の事実を summary.json に書く。どこかの段が 0 以外なら、その先は走らせずに終了コード1で止まる。先に `--dry-run` で組み立てを目視し、本番は `--parallel` で kind ごとに同時に生成する。
+`diagram.prompt.txt` は既定で書かない。`run-visual-set.js` が build に `--write-diagram-prompt` を渡し、build が構造データと `visual-spec.json` の `diagram.prompt` の定型文から組み立てる（compose）。組み立てた本文は DP-C09・DP-C10・DP-C12 で照らされ、1つでも欠けたら書かずに止まる。図を直したいときは指示文でなく構造データを直す。構造データの欄で表せない指示をその回だけ足すときに限り、`x-longpost-design-diagram-prompt.md` を Read して `diagram.prompt.txt` を手で書き、`run-visual-set.js` に `--keep-diagram-prompt` を付ける。この回も build が既存の `diagram.prompt.txt` を DP-C09・DP-C10・DP-C12 で照らし、設計役は DP-C01〜DP-C12 をすべて守る。
+
+束ね役 `run-visual-set.js` は判定を持たず、build → 絵文字 → lint → generate → validate の各段を順に呼んで、終了コードと画像の事実を summary.json に書く。summary.json の `keepDiagramPrompt` に、その回が手で書いた指示文を使ったかが残る。どこかの段が 0 以外なら、その先は走らせずに終了コード1で止まる。先に `--dry-run` で組み立てを目視し、本番は `--parallel` で kind ごとに同時に生成する。
 
 ```bash
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js" --image-dir "${XLP_IMAGE_DIR}" --dry-run --out "${XLP_IMAGE_DIR}/run-visual-set.dry.json"
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js" --image-dir "${XLP_IMAGE_DIR}" --parallel --out "${XLP_IMAGE_DIR}/run-visual-set.json"
 ```
 
-同じ手順を1段ずつ回すときは次のとおり（束ね役の中身と同じ）。
+同じ手順を1段ずつ回すときは次のとおり（束ね役の中身と同じ）。手で書いた `diagram.prompt.txt` を使う回は、build の `--write-diagram-prompt` を外す（束ね役の `--keep-diagram-prompt` に当たる）。`--write-diagram-prompt` は `--only` に diagram を含む回にだけ付けられる。
 
 ```bash
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/build-visual-prompts.js" \
-  --structure "${XLP_IMAGE_DIR}/visual-structure.json" --out-dir "${XLP_IMAGE_DIR}" --only diagram,x-thumb,note-thumb
+  --structure "${XLP_IMAGE_DIR}/visual-structure.json" --out-dir "${XLP_IMAGE_DIR}" --only diagram,x-thumb,note-thumb \
+  --write-diagram-prompt
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js" --file "${XLP_IMAGE_DIR}/diagram.prompt.txt"
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js" --file "${XLP_IMAGE_DIR}/x-thumb.prompt.txt"
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js" --file "${XLP_IMAGE_DIR}/note-thumb.prompt.txt"
@@ -248,6 +255,8 @@ summary.json の `images[].absolutePath`（`generate-images-codex.js` を直接�
 |------|---------------|
 | diagram | 白背景 / 白黒のみ / 人物は黒塗りシルエット / 「僕」「私」「コメント」「キャッチコピー」の文字が無い / 本文の論理構造を表している / 情報量が見本 `diagram-sample-cycle.png` と同程度 |
 | x-thumb・note-thumb | 人物が無い / 情報商材的でない / 文字が読めて正しい / 背景と文字が高コントラスト / 足を止めるインパクトがある |
+
+図解の情報量は、`diagram-sample-cycle.png` に加えて量の見本 `assets/reference-images/diagram-density-sample-1217.png` / `diagram-density-sample-1218.png` を同じ道具で開いて並べ、組の数・文字の塊の数・吹き出しや絵記号の列の厚みが見劣りしないかで判断する。量の見本は比べる側にだけ使い、codex へは添付しない（`manifest.json` で `kinds` を空にしてある）。
 
 ```bash
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record-thumbnail-review.js" --image-dir "${XLP_IMAGE_DIR}" --kind diagram --host "[claude-code|codex|antigravity|grok]" --white-background PASS --monochrome PASS --silhouette-people PASS --no-forbidden-text PASS --logical-structure PASS --information-density PASS
@@ -284,6 +293,10 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/embed-visual-paths.js" \
 8. **Bash の標準出力で合否を読まない**: ホストのフックで改変されることがあるため、`--out` の summary.json を Read で読むか、終了コードの値で判定する（`cmd > out.txt 2>&1; rc=$?`。パイプを挟むと最後のコマンドの終了コードを読むことになる）。
 9. **縦横比のずれで FAIL したとき、前回の `{kind}.png` は消えずに残る**: `results[]` の `reason` が `ratio-out-of-tolerance` なら、新しい画像は `{kind}.raw.png` にだけある。`images[]` の `exists: true` を新しい画像の証拠にせず（Gotcha 3）、作り直す。`{kind}.raw.png` を手で切り抜いて使わない（構図が崩れる）。
 10. **`--from-png` は `--only` で1種に絞らないと終了コード2**: 1枚の PNG をどの kind として取り込むかが決まらないためである。PNG 署名の無いファイルも終了コード2で止まる。
+11. **日本語の `icon` は組み立てる回に VA-C15 で止まる**: 以前の書き方の構造データ（12-17・12-18 の最初の版など）は `chain[].icon` を日本語の概念記述で書いていた。組み立てる回は icon が引用符の外の英語の指示としてプロンプトに入り、日本語は字として描かれるので、build が VA-C15 で終了コード1を返す。icon を英語の描画の指示に直す。`--keep-diagram-prompt` の回は icon を照らさないが、`doNotDraw` は毎回照らす。サムネイルの `thumbnails.*.icons` は VA-C15 の外で、日本語のままでよい。
+12. **DP-C12 は `number` と `label` を空白なしでつないだ文字列で照らす**: 手で書く回に `"① まず…"` と空白を入れたり、`label` だけを引用したりすると、その組は引用漏れとして止まる。丸数字は `chain[].number` に置き、`label` の側に書かない（`number` を付けた組の `label` に丸数字があると VA-C14）。
+13. **組の数が VA-C12 の幅の外なら、VA-C14 はその組の数を報告しない**: 同じ1点を2つの規則で数えないためである。VA-C12 を直すと、今度はその arrangement に置けない組の数として VA-C14 が出ることがある。直したら build を回し直し、出なくなるまで繰り返す。
+14. **`--keep-diagram-prompt` を付けたまま構造データを直しても、図解の指示文は変わらない**: build は既存の `diagram.prompt.txt` を照らすだけで書き直さない。直した構造データを図に反映させたいときは `--keep-diagram-prompt` を外す。その回がどちらだったかは summary.json の `keepDiagramPrompt` と build 出力の `promptChecks.diagram`（`composed` / `checked`）で確かめる。
 
 ## ベストプラクティス
 
@@ -317,4 +330,5 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/log_usage.js" --result succe
 - 「僕」を画像に入れない規定は、サンプル画像の実態ではなく利用者提供プロンプトの原文を正とする判断による（2026-08-31 に利用者が確定）。旧プロンプトの「僕のアイコン画像を使う」は黒塗りシルエットの規定と矛盾するため、シルエットを正とした（2026-12-16）
 - サムネイルの画風を図解から分離したのは、利用者提供のサムネイル用プロンプト（人物禁止・情報商材的でないインパクト）が図解規範の VS-02 / VS-03 と正面から矛盾したためである。どちらかを曲げるのではなく、目的の違う2つの正本に分けた（2026-08-31）
 - サムネイルの配色は当初オフホワイト #F8F3E6 / 墨黒 #1A1A1A / セージ #C1C2A0 / テラコッタ #D87C45 に固定していた（2026-08-31）。利用者が良いと判断した実物（オフホワイト地にコバルトブルーの強調、濃紺地にクリームと黄の強調）が固定色の外にあったため、2026-12-16 に投稿ごとに選ぶ形へ緩めた。縛るのは色そのものではなく**役割**（背景・文字・アクセント・補助面）とコントラストの下限（文字 4.5、アクセント 3.0）で、正本は `visual-spec.json` の `palettes.thumbnail`、検査は `build-visual-prompts.js` の TP-C08 / TP-C09 と `lint-thumbnail-prompt.js` の TL-02 が担う
+- 図解の指示文を構造データから組み立てる形（compose）を既定にし、手で書くのを `--keep-diagram-prompt` の回だけにした（2026-12-16）。本人が「シンプルすぎる」と差し戻した 12-17・12-18 を作り直し、「この粒度で毎回」と認めた図解は、ゾーンごとの並べ方・番号・吹き出し・補足の囲み・小さな絵記号の列で量を出していた。これらを構造データの欄（`arrangement` ほか）にして機械で照らせる形にし、定型文は `visual-spec.json` の `diagram.prompt` だけに置いた。作り直した回の構造データは `examples/` に、図解は量の見本 `diagram-density-sample-1217.png` / `-1218.png` として残した。量の見本は codex へ添付すると題材を写させるので、`kinds` を空にして目視の比較だけに使う
 - サムネイル2種の同じコピーの検査は TL-14 にした。rebase で取り込んだ main 側（1.4.x）に日本語の地の文を見る TL-13 が先にあったため、番号を譲った（2026-12-16）

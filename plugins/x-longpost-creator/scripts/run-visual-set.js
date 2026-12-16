@@ -7,11 +7,16 @@
  * summary.json へ書くだけにする。目視確認（record-thumbnail-review.js）と投稿への差し込み
  * （embed-visual-paths.js）は画像を開いた人・エージェントが行うので、ここには入れない。
  *
- * 前提: <image-dir> に visual-structure.json と、対象 kind の {kind}.prompt.txt が置いてある
- * （構造データとプロンプトは設計役が書く。ここでは作らない）。
+ * 前提: <image-dir> に visual-structure.json と、サムネの kind の {kind}.prompt.txt が置いてある
+ * （構造データとサムネのプロンプトは設計役が書く。ここでは作らない）。
+ * 図解の diagram.prompt.txt は、build に --write-diagram-prompt を渡して構造データから組み立てる
+ * （既定）。設計役が手で書いた diagram.prompt.txt を使う回だけ --keep-diagram-prompt を付ける。
+ * その場合も build が DP-C09・DP-C10・DP-C12 で照らし、通らなければ build の段で止まる
+ * （DP-C01〜DP-C12 をすべて守るのは手で書く設計役）。
  *
  * 段の順序（前の段が 0 以外で終わったら、その先は走らせない）:
  *   1. build     build-visual-prompts.js --structure <dir>/visual-structure.json --out-dir <dir> --only <kinds>
+ *                [--write-diagram-prompt]（kinds に diagram があり、--keep-diagram-prompt が無いとき）
  *   2. no-emoji  check-no-emoji.js --file <dir>/<kind>.prompt.txt（kind ごと）
  *   3. lint      lint-thumbnail-prompt.js --image-dir <dir> --structure ... --only <サムネのkind>（サムネが無ければ skipped）
  *   4. generate  generate-images-codex.js --image-dir <dir> --only <kinds> --require-reference-images [--dry-run]
@@ -23,6 +28,7 @@
  *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js --image-dir /path/to/images --out /path/to/summary.json
  *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js --image-dir /path/to/images --only diagram --dry-run --out /path/to/summary.json
  *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js --image-dir /path/to/images --parallel --out /path/to/summary.json
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js --image-dir /path/to/images --keep-diagram-prompt --out /path/to/summary.json
  *
  * 終了コード: 0 = 全段 0 / 1 = どこかの段で止まった / 2 = 引数・入力の誤り（summary は書かない）
  */
@@ -44,13 +50,13 @@ function usageError(message) {
   console.error(JSON.stringify({
     ok: false,
     error: message,
-    usage: "node run-visual-set.js --image-dir <dir> [--only diagram,x-thumb,note-thumb] [--dry-run] [--parallel] --out <summary.json>",
+    usage: "node run-visual-set.js --image-dir <dir> [--only diagram,x-thumb,note-thumb] [--dry-run] [--parallel] [--keep-diagram-prompt] --out <summary.json>",
   }, null, 2));
   process.exit(2);
 }
 
 function parseArgs(argv) {
-  const args = { dryRun: false, parallel: false };
+  const args = { dryRun: false, parallel: false, keepDiagramPrompt: false };
   for (let i = 2; i < argv.length; i++) {
     const token = argv[i];
     if (token === "--image-dir" || token === "--only" || token === "--out") {
@@ -61,6 +67,7 @@ function parseArgs(argv) {
       else args.out = value;
     } else if (token === "--dry-run") args.dryRun = true;
     else if (token === "--parallel") args.parallel = true;
+    else if (token === "--keep-diagram-prompt") args.keepDiagramPrompt = true;
     else usageError(`未知の引数: ${token}`);
   }
   return args;
@@ -151,10 +158,10 @@ async function runStages(args, imageDir, kinds, structurePath) {
   const stages = [];
   const stop = (name) => ({ stages, stoppedAt: name });
 
-  // 1. build
-  const build = runSync("build-visual-prompts.js", [
-    "--structure", structurePath, "--out-dir", imageDir, "--only", kinds.join(","),
-  ]);
+  // 1. build（図解の指示文は既定で構造データから組み立てる）
+  const buildArgv = ["--structure", structurePath, "--out-dir", imageDir, "--only", kinds.join(",")];
+  if (kinds.includes("diagram") && !args.keepDiagramPrompt) buildArgv.push("--write-diagram-prompt");
+  const build = runSync("build-visual-prompts.js", buildArgv);
   stages.push({ name: "build", ...build });
   if (build.rc !== 0) return stop("build");
 
@@ -246,6 +253,7 @@ async function main() {
     stoppedAt,
     dryRun: args.dryRun,
     parallel: args.parallel,
+    keepDiagramPrompt: args.keepDiagramPrompt,
     imageDir,
     structurePath,
     kinds,

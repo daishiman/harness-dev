@@ -5,6 +5,45 @@
 
 ## [Unreleased]
 
+図解の指示文を、構造データから決まった形で組み立てる版である。本人が「シンプルすぎる」と差し戻した 12-17・12-18 の図解を作り直し、「この粒度で毎回」と認めた回は、ゾーンごとの並べ方・番号・吹き出し・補足の囲み・小さな絵記号の列で量を出していた。これらを構造データの欄にして機械で照らせる形にした。版番号はまだ上げていない。
+
+### 変更
+
+- 構造データ（`visual-structure.json`）に欄を足した。列挙と上限の正本は `visual-spec.json` の `diagram.arrangements`・`diagram.text`・`diagram.instruction`・`diagram.numbers`・`diagram.bubbleShapes` で、設計書の数字はその写しである
+  - `zones[].arrangement`: ゾーンの内側の並べ方。`row`（3・4・5組）・`cycle`（3・4組）・`grid-2x2-z`（4組）・`before-after`（3・4・5組）・`hero-plus-grid`（3・4・5組）のどれか。省くと `row`（`diagram.defaultArrangement`）。各値の組の位置の英語の句（`positions`）と組数ごとの版面の文（`layout`）は spec が持つ
+  - `zones[].arrow`: `before-after` のゾーンだけ。`plain` / `crossed`（既定 `plain`。`crossed` は矢印の中央に黒の ✕）
+  - `zones[].cycleCenter`: `cycle` のゾーンだけ。円環の中央の一言で2〜12字
+  - `zones[].iconRow[]`: ゾーンの下に並べる小さな絵記号の列。各要素は `icon`・`label`、2〜4個、`label` は2〜12字。組の数（VA-C12 の 3〜5・10〜16）には数えない
+  - `chain[].number`: ①〜⑤。ゾーンの全部の組に先頭から順に付けるか、1つも付けない
+  - `chain[].bubble`（2〜14字）・`chain[].bubbleShape`（`speech` / `thought`。既定 `speech`。`bubble` のある組だけ）・`chain[].callout`（2〜16字）
+  - `doNotDraw[]`: その回だけ描かない物。英語の描画の指示で0〜6要素・各200字以内。NEGATIVE の末尾に `Do NOT draw {item}.` で1行ずつ付く
+- VA-C14 を新設した。arrangement が列挙の外、組の数がその arrangement の置ける数の外、`cycleCenter` / `arrow` を許さない arrangement のゾーンに置いた、`arrow` が列挙の外、`number` が一部の組だけ・順が違う・`number` を付けた組の `label` に丸数字がある、`iconRow` が2〜4個の外、`bubbleShape` が列挙の外か `bubble` の無い組にある、で止まる
+- VA-C15 を新設した。プロンプトへ引用符の外の英語の指示として入る欄（`chain[].icon`・`iconRow[].icon`・`doNotDraw[]`）は ASCII と `→` `✕` だけ（`diagram.instruction.asciiOnly`・`allowedNonAscii`）、二重引用符なし、`icon` は320字以内。`doNotDraw` は毎回照らす。`icon` と、図に描く文字の二重引用符は、組み立てる回だけ照らす
+- DP-C12 を新設した。図に描く文字（`diagram.drawnFields` で `check` が `DP-C12` の欄: headline・zones[].heading・chain の組・chain[].bubble・chain[].callout・zones[].cycleCenter・iconRow の label・zones[].conclusion）は、どれも `"…"` の引用で1回以上プロンプトにあること。chain の組は `number` と `label` を空白なしでつないだ文字列で照らす。summary は従来どおり DP-C09 が照らす
+- `build-visual-prompts.js --write-diagram-prompt` で、`visual-spec.json` の `diagram.prompt`（STYLE・LAYOUT・CONTENT・TYPOGRAPHY・NEGATIVE の定型文）と `diagram.arrangements` に構造データの値を差し込んで `diagram.prompt.txt` を書く（compose）。書く前に DP-C09・DP-C10・DP-C12 で照らし、欠けたら書かずに止まる。出力の `promptChecks.diagram` は `composed`、構造データが違反していれば組み立てず `skipped-structure-invalid`
+- `run-visual-set.js` は、`--only` に diagram を含み `--keep-diagram-prompt` が無い回に build へ `--write-diagram-prompt` を渡す（compose が既定）。設計役が手で書いた `diagram.prompt.txt` を使う回だけ `--keep-diagram-prompt` を付ける。その回も build が既存の指示文を DP-C09・DP-C10・DP-C12 で照らす（`promptChecks.diagram` は `checked`）。summary.json に `keepDiagramPrompt` を書く
+- 組み立てる指示文では、`nestedType`（ゾーンの内部に内包する従型）の追記をやめた。図解プロンプト設計書はこれまで LAYOUT に内包の1文を足すよう書いていたが、組み立てる指示文は `nestedType` を読まず、ゾーンの形は `arrangement` で表す。`nestedType` は構造型の記録として残る
+- VA-C14 は、組の数が VA-C12 の幅（各ゾーン3〜5）の外のゾーンでは組の数を報告しない。同じ1点を2つの規則で数えないためで、VA-C12 を直した後に VA-C14 が出ることがある
+- 図解プロンプト設計書（`prompts/x-longpost-design-diagram-prompt.md`）を compose に合わせて書き直した。``` で囲んだブロックは STYLE の1つだけで、中身は `visual-spec.json` の `diagram.prompt.style` を改行でつないだものと同じ（`{pairs}` `{textBlocks}` `{zoneCount}` `{zoneNounPlural}` の差し込み口もそのまま）。`lint-thumbnail-prompt.js` の TL-03 が検出語を取る4語（`pure white background`・`strictly black and white`・`solid black filled silhouettes`・`attached icon list`）はこのブロックに残っている。LAYOUT〜NEGATIVE の定型文は設計書へ写さず、spec の鍵を指す形にした。DP-C12 と「手で書く回も DP-C01〜DP-C12 を守る」を足した
+- 構造解析の設計書（`prompts/x-longpost-analyze-visual-structure.md`）に、上の欄・VA-C14・VA-C15 と、arrangement ごとの置ける組の数と組の位置の表を足した。字数・件数の上限には spec の鍵名を添えた。`icon` と `doNotDraw` は英語の描画の指示（ASCII と `→` `✕` だけ。`"` と `+` `<` `>` `=` `|` `~` `^` `$` `` ` `` は使わない。`"` は VA-C15、記号は従来の VA-C08 が構造データの全部の文字列で止める）と書いた。手順に「その回だけ描かない物」を Step 5 として足し、サムネイルを Step 6 へ繰り下げた
+- 構造データの見本を `skills/run-x-visual-generate/examples/visual-structure-2026-12-17.json`・`visual-structure-2026-12-18.json` に置いた。`references/examples/` でなく skill 直下にしたのは、`lint-skill-tree` の第13条（フラットツリー）が skill の中の2段目のディレクトリを許さず、skill 直下の `examples/` は許可された置き場だから。構造解析の設計書は「粒度・枠の数・組の数・吹き出しの使い方を写す。中身（文言・題材）は写さない。文言はすべてその回の投稿の本文から取る」と指す
+- 作り直した 12-17・12-18 の図解を量の見本 `assets/reference-images/diagram-density-sample-1217.png`・`diagram-density-sample-1218.png`（どちらも 2560x1440 の PNG）として置いた。`manifest.json` では `kinds` を `[]` にしたので、どの kind にも添付されず、図解の添付の組み合わせ（`icon-list.png`・`diagram-sample-cycle.png`・`diagram-sample-contrast.png`）は変わらない。目視（`--information-density`）で生成物と並べて比べる側にだけ使う。`assets/reference-images/README.md` の §2・§3・§6 と `diagram-style-canon.md` §2・§6 に書いた
+- `diagram-style-canon.md` の §2 に arrangement と付属の欄の表を足し、§5 の「情報量の不足」の対処を compose と DP-C12 に合わせた。`run-x-visual-generate` の SKILL.md の Step 1・Step 2・1段ずつ回すコマンド（build に `--write-diagram-prompt`）・リソース一覧・Gotchas 11〜14・Anchors を同じ内容に合わせた。frontmatter は変えていない
+- `run-x-longpost-create` の `references/resource-map.md` の scripts の表で、build-visual-prompts.js の行に `--write-diagram-prompt` と出力の `diagram.prompt.txt` を、run-visual-set.js の行に `--keep-diagram-prompt` を、assets/reference-images の行に「`kinds` が空の量の見本は添付しない」を足した。build-visual-prompts.js の行は、検査の ID の正本を2つの設計書（構造解析と図解プロンプト）の §4、値の正本を visual-spec.json と書いた。冒頭のツリーの run-x-visual-generate の下に `examples/` を足した。assets/reference-images の行と SKILL.md の Phase 4 には、main の時点から受け手の振る舞いと寸法の書き写しが残っている（今の値は受け手と一致する。今回は消していない）
+- `assets/reference-images/README.md` の §3 の「運用が固まったらこのフラグを常用する」を「標準経路の `run-visual-set.js` はこのフラグを常に付ける」に、§5 に「WARN で進むのは `generate-images-codex.js` を単独で回したときだけで、標準経路は FAIL で止まる」を足した。`run-visual-set.js` 冒頭のコメントの「手で書く回も build が DP-C01〜DP-C12 で照らす」を、実際に機械が照らす DP-C09・DP-C10・DP-C12 に直した。`build-visual-prompts.js` 冒頭のコメントの「DP-C09〜C12」（DP-C11 を含むように読める）も同じ3つに直した。どれもコメントと文書だけで、判定は変えていない
+- 量の見本を置いたので、`assets/reference-images/README.md` §4 の「他者の著作物」の理由を「`kinds` に kind を書いた画像は生成系へ送信される」に直した
+
+### 締めた判定
+
+- 組み立てる回は、日本語の `chain[].icon`・`iconRow[].icon` を VA-C15 で止める。これまでの構造データは icon を日本語の概念記述で書いてよく、引用符の外に入った日本語が字として描かれる入口になっていた。手で書く回（`--keep-diagram-prompt`）は icon を照らさない
+- 組み立てる回は、図に描く文字に二重引用符があると VA-C15 で止める（引用の区切りが崩れるため）
+- 図に描く文字の引用漏れを DP-C12 で止める。これまで機械が見ていたのは summary（DP-C09）と丸数字の位置（DP-C10）だけで、見出しや組のラベルを引用し忘れた指示文は通っていた
+- arrangement と組の数の不一致（例: `grid-2x2-z` に3組、`cycle` に5組）を VA-C14 で止める
+
+### 緩めた判定
+
+- 無い
+
 ## 1.5.0 — 2026-12-16
 
 `run-x-visual-generate` を 2026-12-16 の本人の指示に合わせた版である。1投稿につき、図解 16:9 1枚とサムネイル2枚（X 5:2・note 1280x670）の3枚を標準で作る。これまで図解は明示したときだけ作る optional だった。

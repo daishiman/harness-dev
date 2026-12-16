@@ -1,59 +1,75 @@
 #!/usr/bin/env node
 /**
- * build-visual-prompts.js - 図解構造データの検証と meta 生成（決定論的処理）
+ * build-visual-prompts.js - 図解構造データの検証・図解プロンプトの組み立て・meta 生成（決定論的処理）
  *
  * x-longpost-analyze-visual-structure.md が出力した visual-structure.json を
  * スキーマと字数制約で検証し、標準の3種（diagram / x-thumb / note-thumb）の meta.json を
- * 出力ディレクトリへ書き出す（--only で絞れる）。プロンプト本文（.prompt.txt）はLLMが
- * x-longpost-design-{diagram,thumbnail}-prompt.md に従って書くため、本スクリプトは
- * 生成しない。ここで担うのは「LLMが守ったつもりの制約を機械で確かめる」ことだけである。
+ * 出力ディレクトリへ書き出す（--only で絞れる）。
+ *
+ * --write-diagram-prompt を付けると、図解の diagram.prompt.txt も構造データから組み立てて書く
+ * （2026-12-16 の差し戻し「図解がシンプルすぎます」を受け、手で組んだ量の指示文を毎回同じ形で
+ * 出すため）。定型文・枠の並べ方の雛形・数の言葉は visual-spec.json の diagram.prompt と
+ * diagram.arrangements だけが持ち、ここには書かない。組み立てた本文は書く前に下の DP-C09・DP-C10・DP-C12 で
+ * 自分を照らし、1つでも欠けたら書かずに exit 1 で止まる。サムネイルの prompt.txt は従来どおり
+ * LLM が x-longpost-design-thumbnail-prompt.md に従って書く。
  *
  * 検証する制約（prompts/x-longpost-analyze-visual-structure.md §4）。字数・ゾーン数の
  * 数値は visual-spec.json の diagram / thumbnailText だけが持ち、ここには書かない:
  *   VA-C02  layout は diagram.layouts のいずれか（省略時は defaultLayout）。zones の数は
  *           その layout の範囲内。版面は本文の論理構造で選び、三分割に固定しない
  *   VA-C03  primaryType は T1-T4。nestedType は T1-T4 または null
- *   VA-C04  図解の headline / heading / label / conclusion / summary と
- *           サムネイルの main / sub / main+sub の字数
+ *   VA-C04  図解の headline / heading / label / bubble / callout / cycleCenter / iconRow の label /
+ *           conclusion / summary とサムネイルの main / sub / main+sub の字数
  *   VA-C05  「僕」「私」「コメント」「キャッチコピー」をどのフィールドにも含めない
  *   VA-C06  絵文字を含めない（check-no-emoji.js と同一の判定器を使う）
+ *   VA-C07  chain[].icon と iconRow[].icon は空でない描画の指示
  *   VA-C08  visual-spec.json で明示された記号以外の Unicode symbol を含めない
- *   VA-C11  図に描く文字（headline / zones[].heading / chain[].label / zones[].conclusion /
- *           summary）は日本語だけ。英字（全角を含む）を含めない（VS-06）。例外は
- *           diagram.text.latinAllowlist の語（半角の「AI」）だけで、それ以外の固有名詞は
- *           カタカナか日本語に言い換える。描かれない識別子（title・zones[].id・chain[].icon）と
- *           サムネイルの文字は対象外
- *   VA-C12  図解の情報量（2026-12-16 の差し戻し「図解がシンプルすぎます」）。各ゾーンの
- *           アイコンとラベルの組は chainMin〜chainMax、図全体の組は totalChainMin〜
- *           totalChainMax、summary（図の下の結論の文）は必須
+ *   VA-C11  図に描く文字（diagram.drawnFields に挙げた欄）は日本語だけ。英字（全角を含む）を
+ *           含めない（VS-06）。例外は diagram.text.latinAllowlist の語（半角の「AI」）だけで、
+ *           それ以外の固有名詞はカタカナか日本語に言い換える。描かれない欄（title・zones[].id・
+ *           icon・arrangement・doNotDraw）とサムネイルの文字は対象外
+ *   VA-C12  図解の情報量（2026-12-16 の差し戻し）。各ゾーンのアイコンとラベルの組は
+ *           chainMin〜chainMax、図全体の組は totalChainMin〜totalChainMax、summary は必須
  *   VA-C13  ゾーンの見出しは「ラベル：中身」の形（全角の「：」を1つ、前後とも空でない）
+ *   VA-C14  ゾーンの並べ方と付属の欄の形。arrangement は diagram.arrangements のいずれか
+ *           （省略時は defaultArrangement）で、その組の数の置き場所を持つこと。cycleCenter・arrow は
+ *           その arrangement の allows にあるときだけ置ける。iconRow は iconRowMin〜iconRowMax 個。
+ *           chain[].number は全部の組に付けるか1つも付けないかで、付けるなら diagram.numbers の
+ *           先頭から順に付け、label の側には丸数字を書かない。bubbleShape は bubbleShapes の
+ *           いずれかで、bubble がある組にだけ置く
+ *   VA-C15  プロンプトへ英語の指示として入る欄。doNotDraw（その回だけ描かない物）は常に、
+ *           chain[].icon・iconRow[].icon は --write-diagram-prompt のときだけ、diagram.instruction の
+ *           文字（ASCII と allowedNonAscii）・字数の上限を守り、二重引用符を含めない。
+ *           --write-diagram-prompt のときは図に描く文字にも二重引用符を含めない（引用の区切りが
+ *           崩れるため）
  *   TP-C04  サムネイルの象徴物 icons は 1〜3 要素（icons[0] が主役の象徴物、残りは添える小物で2つまで）
  *   TP-C08  thumbnails.palette は background / text / accent（任意で support）の #RRGGBB。
  *           背景は純白にしない
  *   TP-C09  text / accent は背景に対して最小コントラスト比を持つ
  *   TP-C10  thumbnails.{x,note}.emphasis（任意）は main か sub の一部である
  *
- * 図解の欄（headline・primaryType・nestedType・layout・zones・summary）の検査
- * （VA-C02〜C04 の図解分・VA-C11〜C13）は --only に diagram を含むときだけ回し、出力の
+ * 図解の欄（headline・primaryType・nestedType・layout・zones・summary・doNotDraw）の検査
+ * （VA-C02〜C04 の図解分・VA-C11〜C15）は --only に diagram を含むときだけ回し、出力の
  * diagramChecks に "checked" / "skipped-not-in-only" と書く。サムネイルだけを作り直す回で、
  * 描かない図解の欄の古さに止められないようにするため。title・サムネイルの欄と、全欄に
  * かける VA-C05 / C06 / C08 は --only によらず常に回す。
  *
- * --only に diagram を含み、--out-dir に diagram.prompt.txt が既にあるときは、図解の定型文が
- * 構造データと食い違っていないかも照らす（prompts/x-longpost-design-diagram-prompt.md §4）。
- * prompt.txt がまだ無いとき（構造データだけを先に検証する回）は照らさず、出力の
- * promptChecks.diagram に "skipped-no-prompt" と書く:
+ * 図解の prompt.txt と構造データの照合（prompts/x-longpost-design-diagram-prompt.md §4）:
  *   DP-C09  summary の各行を引用符つきでそのまま書き、下の帯（Bottom band）の1文を残す
- *           （summary は必須なので、図の下の結論の文を描かせないプロンプトを止める）
  *   DP-C10  引用符の外に丸数字（①②…）を書かない。steps の番号は言葉で指示する
+ *   DP-C12  図に描く文字（diagram.drawnFields の check が DP-C12 の欄）を、どれも引用符つきで
+ *           1回以上書く。chain の組は number と label を空白なしでつないだ文字列で照らす
+ * --write-diagram-prompt のときは組み立てた本文を照らし、出力の promptChecks.diagram に
+ * "composed" と書く（構造データに違反があるときは組み立てず "skipped-structure-invalid"）。
+ * 付けないときは、--out-dir に diagram.prompt.txt が既にあれば照らして "checked"、無ければ
+ * "skipped-no-prompt" と書く（構造データだけを先に検証する回）。
  *
- * 文字の塊の数（diagram.text.textBlocksGuide）は目安で、合否には使わない。構造データから
- * 数えた値を出力の density.textBlocks に書くだけにする（吹き出しなど構造データに無い字を
- * プロンプトが足せるので、構造データだけでは数え切れないため）。
+ * 文字の塊の数（diagram.text.textBlocksGuide）は目安で、合否には使わない。図に描く文字の欄を
+ * 数えた値を出力の density.textBlocks に書き、組み立てる STYLE の「約 N 組・約 M 個」にも使う。
  *
  * 使用例:
  *   node scripts/build-visual-prompts.js --structure /path/to/visual-structure.json --out-dir /path/to/images
- *   node scripts/build-visual-prompts.js --structure ... --out-dir ... --only diagram
+ *   node scripts/build-visual-prompts.js --structure ... --out-dir ... --only diagram --write-diagram-prompt
  *
  * 終了コード: 0 = 検証PASS・meta出力済み / 1 = 制約違反 / 2 = 引数・入出力エラー
  */
@@ -70,9 +86,17 @@ const KINDS = VISUAL_SPEC.kinds;
 const STANDARD_KINDS = VISUAL_SPEC.standardKinds;
 const DIAGRAM = VISUAL_SPEC.diagram;
 const DIAGRAM_TEXT = DIAGRAM.text;
+const ARRANGEMENTS = DIAGRAM.arrangements;
+const NUMBERS = DIAGRAM.numbers;
+const BUBBLE_SHAPES = DIAGRAM.bubbleShapes;
+const INSTRUCTION = DIAGRAM.instruction;
+const DRAWN_FIELDS = DIAGRAM.drawnFields;
+const PROMPT = DIAGRAM.prompt;
 const THUMB_TEXT = VISUAL_SPEC.thumbnailText;
 const THUMB_PALETTE = VISUAL_SPEC.palettes.thumbnail;
 const VALID_TYPES = ["T1", "T2", "T3", "T4"];
+// arrangement の allows で許すゾーンの任意の欄。allows に無い arrangement では置けない。
+const GATED_ZONE_FIELDS = ["cycleCenter", "arrow"];
 
 function parseArgs(argv) {
   const args = {};
@@ -80,6 +104,7 @@ function parseArgs(argv) {
     if (argv[i] === "--structure") args.structure = argv[++i];
     else if (argv[i] === "--out-dir") args.outDir = argv[++i];
     else if (argv[i] === "--only") args.only = argv[++i];
+    else if (argv[i] === "--write-diagram-prompt") args.writeDiagramPrompt = true;
   }
   return args;
 }
@@ -93,16 +118,23 @@ function pushViolation(violations, field, rule, detail) {
   violations.push({ field, rule, detail });
 }
 
+function isAbsent(value) {
+  return value === undefined || value === null;
+}
+
 /** layout を省略した構造データは既定の版面（三分割）として扱う。 */
 function resolveLayout(structure) {
-  return structure.layout === undefined || structure.layout === null
-    ? DIAGRAM.defaultLayout
-    : structure.layout;
+  return isAbsent(structure.layout) ? DIAGRAM.defaultLayout : structure.layout;
+}
+
+/** arrangement を省略したゾーンは既定の並べ方（横一列）として扱う。 */
+function resolveArrangement(zone) {
+  return isAbsent(zone.arrangement) ? DIAGRAM.defaultArrangement : zone.arrangement;
 }
 
 /** 0〜maxLines 行の短文。欄そのものの省略も許す（ゾーンの補足の一文は任意）。 */
 function validateLines(violations, lines, at, maxLines, lineMax) {
-  if (lines === undefined || lines === null) return;
+  if (isAbsent(lines)) return;
   if (!Array.isArray(lines) || lines.length > maxLines) {
     pushViolation(violations, at, "schema", `0〜${maxLines}要素の配列である必要がある（実際 ${Array.isArray(lines) ? lines.length : typeof lines}）`);
     return;
@@ -116,6 +148,92 @@ function validateLines(violations, lines, at, maxLines, lineMax) {
     if (charLen(line) > lineMax) {
       pushViolation(violations, lat, "VA-C04", `${lineMax}字以内である必要がある（実際 ${charLen(line)} 字）`);
     }
+  });
+}
+
+/** 任意の短い字の欄（bubble・callout・cycleCenter）。置くなら min〜max 字。 */
+function validateOptionalText(violations, value, at, min, max, hint) {
+  if (isAbsent(value)) return;
+  if (typeof value !== "string") {
+    pushViolation(violations, at, "schema", "文字列である必要がある");
+    return;
+  }
+  const n = charLen(value);
+  if (n < min || n > max) {
+    pushViolation(violations, at, "VA-C04", `${min}〜${max}字である必要がある（実際 ${n} 字）。${hint}`);
+  }
+}
+
+function validateLabel(violations, label, at) {
+  if (typeof label !== "string") {
+    pushViolation(violations, at, "schema", "label は文字列である必要がある");
+  } else if (charLen(label) < DIAGRAM_TEXT.labelMin || charLen(label) > DIAGRAM_TEXT.labelMax) {
+    pushViolation(violations, at, "VA-C04", `${DIAGRAM_TEXT.labelMin}〜${DIAGRAM_TEXT.labelMax}字である必要がある（実際 ${charLen(label)} 字）。アイコンには必ず短いラベルを添える`);
+  }
+}
+
+/** chain[].number は全部に付けるか1つも付けないか。付けるなら diagram.numbers の先頭から順に。 */
+function validateNumbers(violations, chain, at) {
+  const links = chain.filter((link) => link && typeof link === "object");
+  const numbered = links.filter((link) => !isAbsent(link.number));
+  if (numbered.length === 0) return;
+  if (numbered.length !== chain.length) {
+    pushViolation(violations, `${at}.chain`, "VA-C14", `number は全部の組に付けるか1つも付けない（実際 ${chain.length} 組中 ${numbered.length} 組）`);
+    return;
+  }
+  const expected = NUMBERS.slice(0, chain.length);
+  const actual = chain.map((link) => link.number);
+  if (actual.some((value, i) => value !== expected[i])) {
+    pushViolation(violations, `${at}.chain`, "VA-C14", `number は ${expected.join("")} の順に付ける（実際 ${JSON.stringify(actual)}）`);
+  }
+  chain.forEach((link, li) => {
+    if (typeof link.label === "string" && CIRCLED_NUMBER_RE.test(link.label)) {
+      pushViolation(violations, `${at}.chain[${li}].label`, "VA-C14", `number を付けた組は label に丸数字を書かない（番号は number の欄だけに置く）。実際 ${JSON.stringify(link.label)}`);
+    }
+  });
+}
+
+function validateArrangement(violations, zone, at) {
+  const name = resolveArrangement(zone);
+  const arrangement = typeof name === "string" && Object.prototype.hasOwnProperty.call(ARRANGEMENTS, name)
+    ? ARRANGEMENTS[name]
+    : null;
+  if (!arrangement) {
+    pushViolation(violations, `${at}.arrangement`, "VA-C14", `arrangement は ${Object.keys(ARRANGEMENTS).join(" / ")} のいずれか（省略時は ${DIAGRAM.defaultArrangement}。実際 ${JSON.stringify(zone.arrangement)}）`);
+  } else if (Array.isArray(zone.chain)
+    // 組の数が VA-C12 の幅の外なら、そちらが1件だけ報告する（同じ1点を2つの rule で数えない）
+    && zone.chain.length >= DIAGRAM_TEXT.chainMin && zone.chain.length <= DIAGRAM_TEXT.chainMax
+    && !arrangement.positions[String(zone.chain.length)]) {
+    pushViolation(violations, `${at}.arrangement`, "VA-C14", `arrangement ${name} で並べられる組の数は ${Object.keys(arrangement.positions).join("・")} だけ（実際 ${zone.chain.length}）`);
+  }
+  const allows = arrangement && Array.isArray(arrangement.allows) ? arrangement.allows : [];
+  for (const key of GATED_ZONE_FIELDS) {
+    if (!isAbsent(zone[key]) && arrangement && !allows.includes(key)) {
+      pushViolation(violations, `${at}.${key}`, "VA-C14", `${key} は allows に ${key} を持つ arrangement（${Object.keys(ARRANGEMENTS).filter((k) => (ARRANGEMENTS[k].allows || []).includes(key)).join(" / ")}）のゾーンだけに置ける（実際 ${name}）`);
+    }
+  }
+  if (!isAbsent(zone.arrow) && arrangement && allows.includes("arrow")
+    && !(typeof zone.arrow === "string" && Object.prototype.hasOwnProperty.call(arrangement.arrows, zone.arrow))) {
+    pushViolation(violations, `${at}.arrow`, "VA-C14", `arrow は ${Object.keys(arrangement.arrows).join(" / ")} のいずれか（実際 ${JSON.stringify(zone.arrow)}）`);
+  }
+  validateOptionalText(violations, zone.cycleCenter, `${at}.cycleCenter`, DIAGRAM_TEXT.cycleCenterMin, DIAGRAM_TEXT.cycleCenterMax, "円環の中央に置く一言");
+}
+
+function validateIconRow(violations, iconRow, at) {
+  if (isAbsent(iconRow)) return;
+  if (!Array.isArray(iconRow)) {
+    pushViolation(violations, at, "schema", `配列である必要がある（実際 ${typeof iconRow}）`);
+    return;
+  }
+  if (iconRow.length < DIAGRAM_TEXT.iconRowMin || iconRow.length > DIAGRAM_TEXT.iconRowMax) {
+    pushViolation(violations, at, "VA-C14", `iconRow（ゾーンの下に並べる小さな絵記号の列）は${DIAGRAM_TEXT.iconRowMin}〜${DIAGRAM_TEXT.iconRowMax}個である必要がある（実際 ${iconRow.length}）`);
+  }
+  iconRow.forEach((item, ii) => {
+    const iat = `${at}[${ii}]`;
+    if (!item || typeof item.icon !== "string" || item.icon.length === 0) {
+      pushViolation(violations, `${iat}.icon`, "VA-C07", "icon は非空の描画の指示である必要がある");
+    }
+    validateLabel(violations, item ? item.label : undefined, `${iat}.label`);
   });
 }
 
@@ -141,16 +259,25 @@ function validateZone(violations, zone, at) {
     zone.chain.forEach((link, li) => {
       const lat = `${at}.chain[${li}]`;
       if (!link || typeof link.icon !== "string" || link.icon.length === 0) {
-        pushViolation(violations, `${lat}.icon`, "VA-C07", "icon は非空の概念記述である必要がある");
+        pushViolation(violations, `${lat}.icon`, "VA-C07", "icon は非空の描画の指示である必要がある");
       }
-      if (!link || typeof link.label !== "string") {
-        pushViolation(violations, `${lat}.label`, "schema", "label は文字列である必要がある");
-      } else if (charLen(link.label) < DIAGRAM_TEXT.labelMin || charLen(link.label) > DIAGRAM_TEXT.labelMax) {
-        pushViolation(violations, `${lat}.label`, "VA-C04", `${DIAGRAM_TEXT.labelMin}〜${DIAGRAM_TEXT.labelMax}字である必要がある（実際 ${charLen(link.label)} 字）。アイコンには必ず短いラベルを添える`);
+      validateLabel(violations, link ? link.label : undefined, `${lat}.label`);
+      if (!link || typeof link !== "object") return;
+      validateOptionalText(violations, link.bubble, `${lat}.bubble`, DIAGRAM_TEXT.bubbleMin, DIAGRAM_TEXT.bubbleMax, "吹き出しの中の一言。本文の発言・心の声から取る");
+      validateOptionalText(violations, link.callout, `${lat}.callout`, DIAGRAM_TEXT.calloutMin, DIAGRAM_TEXT.calloutMax, "ラベルの下の補足の囲み。本文の条件・数字から取る");
+      if (!isAbsent(link.bubbleShape)) {
+        if (!BUBBLE_SHAPES.includes(link.bubbleShape)) {
+          pushViolation(violations, `${lat}.bubbleShape`, "VA-C14", `bubbleShape は ${BUBBLE_SHAPES.join(" / ")} のいずれか（省略時は ${DIAGRAM.defaultBubbleShape}。実際 ${JSON.stringify(link.bubbleShape)}）`);
+        } else if (isAbsent(link.bubble)) {
+          pushViolation(violations, `${lat}.bubbleShape`, "VA-C14", "bubbleShape は bubble がある組にだけ置く");
+        }
       }
     });
+    validateNumbers(violations, zone.chain, at);
   }
 
+  validateArrangement(violations, zone, at);
+  validateIconRow(violations, zone.iconRow, `${at}.iconRow`);
   validateLines(violations, zone.conclusion, `${at}.conclusion`, DIAGRAM_TEXT.conclusionMaxLines, DIAGRAM_TEXT.conclusionLineMax);
 }
 
@@ -164,7 +291,7 @@ function isLabelledHeading(heading) {
 
 /** 図の下の結論の文（summary）。必須で、1〜2行・各行の上限・合計の範囲を見る。 */
 function validateSummary(violations, summary) {
-  if (summary === undefined || summary === null) {
+  if (isAbsent(summary)) {
     pushViolation(violations, "summary", "VA-C12", `summary（図の下の結論の文）は必須。投稿の結論を${DIAGRAM_TEXT.summaryMinLines}〜${DIAGRAM_TEXT.summaryMaxLines}行・合計${DIAGRAM_TEXT.summaryTotalMin}〜${DIAGRAM_TEXT.summaryTotalMax}字で言い切る`);
     return;
   }
@@ -203,36 +330,89 @@ function chainTotal(zones) {
   return zones.reduce((sum, zone) => sum + (zone && Array.isArray(zone.chain) ? zone.chain.length : 0), 0);
 }
 
+function iconRowTotal(zones) {
+  return zones.reduce((sum, zone) => sum + (zone && Array.isArray(zone.iconRow) ? zone.iconRow.length : 0), 0);
+}
+
+/**
+ * diagram.drawnFields の path（"zones[].chain[].bubble" の形）を構造データの値へ広げる。
+ * "[]" の段は配列を展開し、位置は VA-C11 と同じ "zones[0].chain[1].bubble" の形で返す。
+ */
+function resolveFieldPath(root, fieldPath) {
+  let nodes = [{ at: "", value: root }];
+  for (const segment of fieldPath.split(".")) {
+    const expand = segment.endsWith("[]");
+    const key = expand ? segment.slice(0, -2) : segment;
+    const next = [];
+    for (const node of nodes) {
+      if (!node.value || typeof node.value !== "object" || Array.isArray(node.value)) continue;
+      const child = node.value[key];
+      const at = node.at ? `${node.at}.${key}` : key;
+      if (expand) {
+        if (Array.isArray(child)) child.forEach((item, i) => next.push({ at: `${at}[${i}]`, value: item }));
+      } else if (!isAbsent(child)) {
+        next.push({ at, value: child });
+      }
+    }
+    nodes = next;
+  }
+  return nodes;
+}
+
+/**
+ * 図に字として描かれる文字の一覧。DP-C12 の照合・VA-C11・textBlocks が同じ一覧を使う。
+ * join のある欄（chain の組）は部品を空白なしでつないだ文字列を1つの塊とする。
+ * 返す値: [{ at, text, parts: [{ at, value }], check }]（文字列でない部品は schema 側で止まる）
+ */
+function drawnTexts(structure) {
+  const items = [];
+  for (const field of DRAWN_FIELDS) {
+    for (const node of resolveFieldPath(structure, field.path)) {
+      let parts;
+      if (Array.isArray(field.join)) {
+        if (!node.value || typeof node.value !== "object") continue;
+        parts = field.join
+          .filter((key) => typeof node.value[key] === "string")
+          .map((key) => ({ at: `${node.at}.${key}`, value: node.value[key] }));
+      } else {
+        parts = typeof node.value === "string" ? [{ at: node.at, value: node.value }] : [];
+      }
+      if (parts.length === 0) continue;
+      items.push({ at: node.at, text: parts.map((part) => part.value).join(""), parts, check: field.check });
+    }
+  }
+  return items;
+}
+
 /**
  * 出力に載せる量の実測。合否は VA-C04 / VA-C12 が決め、ここは読む人のための写しである。
- * textBlocks は構造データから数えた文字の塊（見出し・ラベル・補足・結論の各行）で、
- * 目安（textBlocksGuide）と比べるための値。吹き出しのようにプロンプトが足す字は数えられない。
+ * pairs は絵記号とラベルの組（chain と iconRow）、textBlocks は図に描く文字の塊
+ * （diagram.drawnFields の欄の空でないもの）で、目安（textBlocksGuide）と比べるための値。
+ * 組み立てる STYLE の「約 N 組・約 M 個」もこの2つから出す。
  */
 function measureDensity(structure) {
   const zones = Array.isArray(structure.zones) ? structure.zones : [];
   const lines = (value) => (Array.isArray(value) ? value.filter((line) => typeof line === "string" && line.trim() !== "").length : 0);
-  const labels = zones.reduce((sum, zone) => sum + (zone && Array.isArray(zone.chain)
-    ? zone.chain.filter((link) => link && typeof link.label === "string" && link.label.trim() !== "").length
-    : 0), 0);
-  const headings = zones.filter((zone) => zone && typeof zone.heading === "string" && zone.heading.trim() !== "").length;
-  const conclusionLines = zones.reduce((sum, zone) => sum + (zone ? lines(zone.conclusion) : 0), 0);
-  const summaryLines = lines(structure.summary);
+  const summaryLineCount = lines(structure.summary);
+  const chains = chainTotal(zones);
+  const iconRows = iconRowTotal(zones);
   return {
     headlineChars: typeof structure.headline === "string" ? charLen(structure.headline) : null,
     zones: zones.length,
     chainPerZone: zones.map((zone) => (zone && Array.isArray(zone.chain) ? zone.chain.length : null)),
-    chainTotal: chainTotal(zones),
-    summaryLines,
+    chainTotal: chains,
+    iconRowTotal: iconRows,
+    pairs: chains + iconRows,
+    summaryLines: summaryLineCount,
     summaryChars: Array.isArray(structure.summary)
       ? structure.summary.reduce((sum, line) => sum + (typeof line === "string" ? charLen(line) : 0), 0)
       : 0,
-    textBlocks: (typeof structure.headline === "string" && structure.headline.trim() !== "" ? 1 : 0)
-      + headings + labels + conclusionLines + summaryLines,
+    textBlocks: drawnTexts(structure).filter((item) => item.text.trim() !== "").length,
     textBlocksGuide: DIAGRAM_TEXT.textBlocksGuide,
   };
 }
 
-// VA-C11 の対象。図に字として描かれる欄だけを挙げる。icon は描画指示で字にはならないので入れない。
+// VA-C11 の対象。図に字として描かれる欄（diagram.drawnFields）だけを見る。icon は描画指示で字にはならないので入れない。
 const LATIN_LETTER_RE = /[A-Za-zＡ-Ｚａ-ｚ]/;
 // 本人の図解が使っている英字だけを許す（2026-12-16）。半角の完全一致だけで、全角の「ＡＩ」は許さない。
 const LATIN_ALLOWLIST = DIAGRAM_TEXT.latinAllowlist;
@@ -242,28 +422,72 @@ function withoutAllowedLatin(value) {
 }
 
 function validateDrawnTextIsJapanese(violations, structure) {
-  const check = (value, at) => {
-    if (typeof value === "string" && LATIN_LETTER_RE.test(withoutAllowedLatin(value))) {
-      pushViolation(violations, at, "VA-C11", `図に描く文字は日本語だけ（VS-06）。許す英字は ${LATIN_ALLOWLIST.map((word) => `「${word}」`).join("")} だけ。英字を含む: ${JSON.stringify(value)}。それ以外の固有名詞はカタカナか日本語に言い換える`);
-    }
-  };
-  const eachLine = (lines, at) => {
-    if (Array.isArray(lines)) lines.forEach((line, li) => check(line, `${at}[${li}]`));
-  };
-  check(structure.headline, "headline");
-  if (Array.isArray(structure.zones)) {
-    structure.zones.forEach((zone, zi) => {
-      if (!zone || typeof zone !== "object") return;
-      check(zone.heading, `zones[${zi}].heading`);
-      if (Array.isArray(zone.chain)) {
-        zone.chain.forEach((link, li) => {
-          if (link && typeof link === "object") check(link.label, `zones[${zi}].chain[${li}].label`);
-        });
+  for (const item of drawnTexts(structure)) {
+    for (const part of item.parts) {
+      if (LATIN_LETTER_RE.test(withoutAllowedLatin(part.value))) {
+        pushViolation(violations, part.at, "VA-C11", `図に描く文字は日本語だけ（VS-06）。許す英字は ${LATIN_ALLOWLIST.map((word) => `「${word}」`).join("")} だけ。英字を含む: ${JSON.stringify(part.value)}。それ以外の固有名詞はカタカナか日本語に言い換える`);
       }
-      eachLine(zone.conclusion, `zones[${zi}].conclusion`);
-    });
+    }
   }
-  eachLine(structure.summary, "summary");
+}
+
+/** 英語の描画の指示として引用符の外に入る文字。ASCII の印字可能文字と allowedNonAscii だけ。 */
+function isInstructionText(value) {
+  return [...value].every((ch) => {
+    const code = ch.codePointAt(0);
+    return (code >= 0x20 && code <= 0x7e) || INSTRUCTION.allowedNonAscii.includes(ch);
+  });
+}
+
+function validateInstructionText(violations, value, at, max, what) {
+  if (typeof value !== "string" || value.trim() === "") {
+    pushViolation(violations, at, "VA-C15", `${what}は空でない文字列である必要がある`);
+    return;
+  }
+  if (!isInstructionText(value)) {
+    const bad = [...new Set([...value].filter((ch) => !isInstructionText(ch)))];
+    pushViolation(violations, at, "VA-C15", `${what}は英語の描画の指示として引用符の外に入るので、ASCII と ${INSTRUCTION.allowedNonAscii.join(" ")} だけで書く（日本語は字として描かれる）。使えない文字: ${bad.join(" ")}`);
+  }
+  if (value.includes("\"")) {
+    pushViolation(violations, at, "VA-C15", `${what}に二重引用符を含めない（描く文字の引用の区切りが崩れる）`);
+  }
+  if (charLen(value) > max) {
+    pushViolation(violations, at, "VA-C15", `${what}は${max}字以内（実際 ${charLen(value)} 字）`);
+  }
+}
+
+/**
+ * VA-C15。doNotDraw は常に、icon と描く文字の二重引用符は組み立てる回（compose）だけ照らす。
+ * 手で書いたプロンプトを使う回は icon を日本語で書いてもよい（従来どおり）。
+ */
+function validateInstructionFields(violations, structure, { compose }) {
+  const doNotDraw = structure.doNotDraw;
+  if (!isAbsent(doNotDraw)) {
+    if (!Array.isArray(doNotDraw) || doNotDraw.length > INSTRUCTION.doNotDrawMax) {
+      pushViolation(violations, "doNotDraw", "VA-C15", `doNotDraw は0〜${INSTRUCTION.doNotDrawMax}要素の配列である必要がある（実際 ${Array.isArray(doNotDraw) ? doNotDraw.length : typeof doNotDraw}）`);
+    } else {
+      doNotDraw.forEach((item, i) => validateInstructionText(violations, item, `doNotDraw[${i}]`, INSTRUCTION.doNotDrawItemMax, "doNotDraw の項目"));
+    }
+  }
+  if (!compose || !Array.isArray(structure.zones)) return;
+  structure.zones.forEach((zone, zi) => {
+    if (!zone || typeof zone !== "object") return;
+    for (const key of ["chain", "iconRow"]) {
+      if (!Array.isArray(zone[key])) continue;
+      zone[key].forEach((item, ii) => {
+        if (item && typeof item.icon === "string" && item.icon.length > 0) {
+          validateInstructionText(violations, item.icon, `zones[${zi}].${key}[${ii}].icon`, INSTRUCTION.iconMax, "icon");
+        }
+      });
+    }
+  });
+  for (const item of drawnTexts(structure)) {
+    for (const part of item.parts) {
+      if (part.value.includes("\"")) {
+        pushViolation(violations, part.at, "VA-C15", "図に描く文字に二重引用符を含めない（プロンプトの引用の区切りが崩れる）。「」か『』を使う");
+      }
+    }
+  }
 }
 
 function validateThumbnailText(violations, t, at) {
@@ -301,7 +525,7 @@ function validateThumbnailText(violations, t, at) {
 /**
  * 図解の欄の検査。--only に diagram を含むときだけ呼ぶ（サムネイルだけの回は描かない欄で止めない）。
  */
-function validateDiagram(violations, structure) {
+function validateDiagram(violations, structure, { compose }) {
   const headline = structure.headline;
   if (typeof headline !== "string") {
     pushViolation(violations, "headline", "schema", "headline は文字列である必要がある");
@@ -344,16 +568,17 @@ function validateDiagram(violations, structure) {
 
   validateSummary(violations, structure.summary);
   validateDrawnTextIsJapanese(violations, structure);
+  validateInstructionFields(violations, structure, { compose });
 }
 
-function validate(structure, { diagram = true } = {}) {
+function validate(structure, { diagram = true, compose = false } = {}) {
   const violations = [];
 
   if (typeof structure.title !== "string" || structure.title.length === 0) {
     pushViolation(violations, "title", "schema", "title は非空文字列である必要がある");
   }
 
-  if (diagram) validateDiagram(violations, structure);
+  if (diagram) validateDiagram(violations, structure, { compose });
 
   const thumbs = structure.thumbnails;
   if (!thumbs || typeof thumbs !== "object") {
@@ -381,16 +606,19 @@ function summaryLines(structure) {
     : [];
 }
 
+function quote(text) {
+  return `"${text}"`;
+}
+
 /**
- * 図解の prompt.txt を構造データと照らす。プロンプトは LLM が設計書の定型文から書くので、
- * 必須の結論の文（summary）を描かせているか、番号を記号のまま書いていないかを見る。
- * summary が無い構造データは VA-C12 で止まるので、ここでは summary がある回だけ照らす。
+ * 図解の prompt.txt を構造データと照らす。組み立てた本文も、手で書いた本文も同じ物差しで見る。
+ * summary が無い構造データは VA-C12 で止まるので、DP-C09 は summary がある回だけ照らす。
  */
 function validateDiagramPrompt(structure, promptText, at) {
   const violations = [];
   const lines = summaryLines(structure);
   if (lines.length > 0) {
-    const missing = lines.filter((line) => !promptText.includes(`"${line}"`));
+    const missing = lines.filter((line) => !promptText.includes(quote(line)));
     if (missing.length > 0) {
       pushViolation(violations, at, "DP-C09", `summary の行が引用符つきでプロンプトに無い: ${missing.map((line) => JSON.stringify(line)).join(" / ")}。CONTENT の Summary 行に構造データの文字列をそのまま "…" で書く`);
     }
@@ -402,7 +630,144 @@ function validateDiagramPrompt(structure, promptText, at) {
   if (CIRCLED_NUMBER_RE.test(outsideQuotes)) {
     pushViolation(violations, at, "DP-C10", "引用符の外に丸数字がある。引用した文字列以外の字として描かれるので、steps の番号は LAYOUT の定型文のとおり言葉で指示する（a bold black numeral inside a thin black circle）");
   }
+  for (const item of drawnTexts(structure)) {
+    if (item.check !== "DP-C12" || item.text.trim() === "") continue;
+    if (!promptText.includes(quote(item.text))) {
+      pushViolation(violations, at, "DP-C12", `構造データの ${item.at} の文字列 ${JSON.stringify(item.text)} が引用符つきでプロンプトに無い。図に描く文字はどれも "…" でそのまま書く（chain の組は number と label を空白なしでつなぐ）`);
+    }
+  }
   return violations;
+}
+
+// --- 図解プロンプトの組み立て（--write-diagram-prompt） ------------------------------
+
+/** 雛形の {key} を1回だけ置き換える。差し込んだ値は読み直さない。雛形に未知の鍵があれば止める。 */
+function fill(template, values) {
+  return String(template).replace(/\{(\w+)\}/g, (match, key) => {
+    if (!Object.prototype.hasOwnProperty.call(values, key)) {
+      throw new Error(`visual-spec.json の雛形に値の無い鍵 {${key}} がある: ${template}`);
+    }
+    return String(values[key]);
+  });
+}
+
+function numberWord(n) {
+  const word = PROMPT.numberWords[String(n)];
+  if (!word) throw new Error(`visual-spec.json の diagram.prompt.numberWords に ${n} が無い`);
+  return word;
+}
+
+/** icon は英語の描画の指示。文の途中に差し込むので、末尾の句点と前後の空白を落とす。 */
+function iconPhrase(icon) {
+  return String(icon).trim().replace(/[.\s]+$/, "");
+}
+
+function zoneLayoutLines(zone, zoneName) {
+  const arrangement = ARRANGEMENTS[resolveArrangement(zone)];
+  const count = String(zone.chain.length);
+  const arrowText = arrangement.arrows
+    ? arrangement.arrows[isAbsent(zone.arrow) ? arrangement.defaultArrow : zone.arrow]
+    : "";
+  const lines = [fill(arrangement.layout[count], { zone: zoneName, arrow: arrowText })];
+  if ((arrangement.allows || []).includes("cycleCenter")) {
+    lines.push(fill(isAbsent(zone.cycleCenter) ? arrangement.noCenter : arrangement.center, { zone: zoneName }));
+  }
+  if (Array.isArray(zone.iconRow) && zone.iconRow.length > 0) {
+    lines.push(fill(PROMPT.attachments.iconRow, { zone: zoneName, count: numberWord(zone.iconRow.length) }));
+  }
+  const conclusion = Array.isArray(zone.conclusion) ? zone.conclusion.filter((line) => typeof line === "string" && line.trim() !== "") : [];
+  if (conclusion.length > 0) {
+    lines.push(fill(PROMPT.attachments.conclusion[String(conclusion.length)], { zone: zoneName }));
+  }
+  return lines;
+}
+
+function zoneContentLines(zone, zoneName) {
+  const content = PROMPT.content;
+  const arrangement = ARRANGEMENTS[resolveArrangement(zone)];
+  const positions = arrangement.positions[String(zone.chain.length)];
+  const lines = [fill(content.heading, { zone: zoneName, text: quote(zone.heading) })];
+  zone.chain.forEach((link, i) => {
+    const bubble = isAbsent(link.bubble)
+      ? ""
+      : fill(content.bubble[isAbsent(link.bubbleShape) ? DIAGRAM.defaultBubbleShape : link.bubbleShape], { text: quote(link.bubble) });
+    const callout = isAbsent(link.callout) ? "" : fill(content.callout, { text: quote(link.callout) });
+    lines.push(fill(content.item, {
+      zone: zoneName,
+      position: positions[i],
+      icon: iconPhrase(link.icon),
+      bubble,
+      label: quote(`${isAbsent(link.number) ? "" : link.number}${link.label}`),
+      callout,
+    }));
+  });
+  if (!isAbsent(zone.cycleCenter)) {
+    lines.push(fill(content.cycleCenter, { zone: zoneName, text: quote(zone.cycleCenter) }));
+  }
+  if (Array.isArray(zone.iconRow) && zone.iconRow.length > 0) {
+    const items = zone.iconRow
+      .map((item) => fill(content.iconRowItem, { icon: iconPhrase(item.icon), label: quote(item.label) }))
+      .join(content.iconRowSeparator);
+    lines.push(fill(content.iconRow, { zone: zoneName, items }));
+  }
+  const conclusion = Array.isArray(zone.conclusion) ? zone.conclusion.filter((line) => typeof line === "string" && line.trim() !== "") : [];
+  if (conclusion.length > 0) {
+    lines.push(fill(content.conclusion, { zone: zoneName, lines: conclusion.map(quote).join(content.lineSeparator) }));
+  }
+  return lines;
+}
+
+/**
+ * 構造データから diagram.prompt.txt の本文を組み立てる。validate を通った構造データだけを渡す。
+ * ブロックは STYLE / LAYOUT / CONTENT / TYPOGRAPHY / NEGATIVE の5つで、ブロックの間に空行を1つ置く。
+ */
+function composeDiagramPrompt(structure) {
+  const layoutName = resolveLayout(structure);
+  const layoutPrompt = PROMPT.layouts[layoutName];
+  const zones = structure.zones;
+  const zoneNames = layoutPrompt.zoneNames[String(zones.length)];
+  const summary = summaryLines(structure);
+  const summaryLinesText = PROMPT.layoutCommon.summaryLines[String(summary.length)];
+  const density = measureDensity(structure);
+  const common = {
+    zoneNoun: layoutPrompt.zoneNoun,
+    zoneNounPlural: layoutPrompt.zoneNounPlural,
+    summaryLines: summaryLinesText,
+  };
+
+  const style = PROMPT.style.map((line) => fill(line, {
+    pairs: density.pairs,
+    textBlocks: density.textBlocks,
+    zoneCount: numberWord(zones.length),
+    zoneNounPlural: layoutPrompt.zoneNounPlural,
+  }));
+
+  const layout = [
+    ...PROMPT.layoutCommon.head.map((line) => fill(line, common)),
+    ...layoutPrompt.middle[String(zones.length)].map((line) => fill(line, common)),
+    ...zones.flatMap((zone, zi) => zoneLayoutLines(zone, zoneNames[zi])),
+    ...PROMPT.layoutCommon.tail.map((line) => fill(line, common)),
+  ];
+
+  const content = [
+    PROMPT.content.head,
+    fill(PROMPT.content.title, { text: quote(structure.headline) }),
+    ...zones.flatMap((zone, zi) => zoneContentLines(zone, zoneNames[zi])),
+    fill(PROMPT.content.summary, { summaryLines: summaryLinesText, lines: summary.map(quote).join(PROMPT.content.lineSeparator) }),
+  ];
+
+  const typography = [
+    ...PROMPT.typography.lines,
+    layoutName === "steps" ? PROMPT.typography.lastSteps : PROMPT.typography.last,
+  ];
+
+  const doNotDraw = Array.isArray(structure.doNotDraw) ? structure.doNotDraw : [];
+  const negative = [
+    ...PROMPT.negative,
+    ...doNotDraw.map((item) => fill(PROMPT.doNotDraw, { item: iconPhrase(item) })),
+  ];
+
+  return `${[style, layout, content, typography, negative].map((block) => block.join("\n")).join("\n\n")}\n`;
 }
 
 function buildMeta(kind, structure) {
@@ -412,7 +777,7 @@ function buildMeta(kind, structure) {
   // 生成の起動指示文（generate-images-codex.js）が読む見た目の情報。図解は版面の種類、
   // サムネイルは投稿ごとに選んだ配色。どちらも構造データが正本で、ここは写しを置くだけ。
   const appearance = spec.palette === "diagram"
-    ? { layout: resolveLayout(structure), layoutDefaulted: structure.layout === undefined || structure.layout === null }
+    ? { layout: resolveLayout(structure), layoutDefaulted: isAbsent(structure.layout) }
     : { palette: { ...structure.thumbnails.palette } };
   return {
     kind,
@@ -460,13 +825,32 @@ function main() {
   }
 
   const diagramIncluded = kinds.includes("diagram");
-  const violations = validate(structure, { diagram: diagramIncluded });
+  const compose = Boolean(args.writeDiagramPrompt);
+  if (compose && !diagramIncluded) {
+    console.error(JSON.stringify({ error: "--write-diagram-prompt は --only に diagram を含む回だけに付ける" }));
+    process.exit(2);
+  }
+  const violations = validate(structure, { diagram: diagramIncluded, compose });
   const diagramChecks = diagramIncluded ? "checked" : "skipped-not-in-only";
   // 図解を検査した回は、合否の根拠になった量を出力に写す（ok のときも fail のときも）。
   const density = diagramIncluded ? { density: measureDensity(structure) } : {};
   const promptChecks = {};
-  if (diagramIncluded) {
-    const promptPath = path.join(args.outDir, "diagram.prompt.txt");
+  const promptPath = path.join(args.outDir, "diagram.prompt.txt");
+  let composedText = null;
+  if (compose) {
+    if (violations.length > 0) {
+      promptChecks.diagram = "skipped-structure-invalid";
+    } else {
+      try {
+        composedText = composeDiagramPrompt(structure);
+      } catch (err) {
+        console.error(JSON.stringify({ error: `図解プロンプトを組み立てられません: ${err.message}` }));
+        process.exit(2);
+      }
+      violations.push(...validateDiagramPrompt(structure, composedText, "diagram.prompt.txt (composed)"));
+      promptChecks.diagram = "composed";
+    }
+  } else if (diagramIncluded) {
     if (fs.existsSync(promptPath)) {
       violations.push(...validateDiagramPrompt(structure, fs.readFileSync(promptPath, "utf8"), "diagram.prompt.txt"));
       promptChecks.diagram = "checked";
@@ -475,7 +859,7 @@ function main() {
     }
   }
   if (violations.length > 0) {
-    console.log(JSON.stringify({ ok: false, violationCount: violations.length, violations, diagramChecks, ...density }, null, 2));
+    console.log(JSON.stringify({ ok: false, violationCount: violations.length, violations, promptChecks, diagramChecks, ...density }, null, 2));
     process.exit(1);
   }
 
@@ -486,6 +870,12 @@ function main() {
     process.exit(2);
   }
 
+  const composed = {};
+  if (composedText !== null) {
+    fs.writeFileSync(promptPath, composedText, "utf8");
+    composed.composedPrompt = promptPath;
+  }
+
   const written = [];
   for (const kind of kinds) {
     const metaPath = path.join(args.outDir, `${kind}.meta.json`);
@@ -493,7 +883,7 @@ function main() {
     written.push(metaPath);
   }
 
-  console.log(JSON.stringify({ ok: true, violationCount: 0, written, promptChecks, diagramChecks, ...density }, null, 2));
+  console.log(JSON.stringify({ ok: true, violationCount: 0, written, ...composed, promptChecks, diagramChecks, ...density }, null, 2));
   process.exit(0);
 }
 

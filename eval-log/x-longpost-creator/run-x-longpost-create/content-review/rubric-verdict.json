@@ -4,7 +4,7 @@
     "skill": "run-x-longpost-create",
     "skill_md_sha256": "9ca5c5e9ed86292b7fae445928e1201c157caee783a176f1dc435d98a58b842d",
     "reviewed_skill_md_sha256": "9ca5c5e9ed86292b7fae445928e1201c157caee783a176f1dc435d98a58b842d",
-    "skill_dir_digest": "14e369dd809413b87667dffc55d327a6cfeed34e80bc652e29a49813d175bb66"
+    "skill_dir_digest": "d3926f174e2ece79c0738140df7737e3e8e1013ea244941cc09ea2df54ce6cbd"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -15,8 +15,8 @@
     "dependency_break": 0,
     "smell": 1
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-16T06:23:24Z",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2026-12-16T09:10:40Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -28,8 +28,8 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "description の trigger 2つが、入力（文字起こし）から出力（2パターン・タイトル・スレッド分割・ファイル）までの手順の節に1対1で対応している",
-      "画像の Phase 4 を本スキルの範囲外と明記し、引き継ぐものを検証済み投稿ファイルの絶対パス1つに絞っているので、受け手との境界が1か所で決まる"
+      "resource-map.md の build-visual-prompts.js の行が、検査の ID の正本（2 つの設計書の §4）と値の正本（visual-spec.json）を分けて名指しした",
+      "CHANGELOG [Unreleased] が、受け手の振る舞いの書き写しを main の時点から残していることを明記した"
     ],
     "negative_feedback": [
       "[low] FM-005: description first phrase '文字起こし（あればキャッチコピーも）から' is not a verb (frontmatter.description)"

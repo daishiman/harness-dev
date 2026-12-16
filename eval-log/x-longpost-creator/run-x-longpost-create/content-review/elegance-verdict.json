@@ -4,22 +4,22 @@
     "skill": "run-x-longpost-create",
     "skill_md_sha256": "9ca5c5e9ed86292b7fae445928e1201c157caee783a176f1dc435d98a58b842d",
     "reviewed_skill_md_sha256": "9ca5c5e9ed86292b7fae445928e1201c157caee783a176f1dc435d98a58b842d",
-    "skill_dir_digest": "14e369dd809413b87667dffc55d327a6cfeed34e80bc652e29a49813d175bb66"
+    "skill_dir_digest": "d3926f174e2ece79c0738140df7737e3e8e1013ea244941cc09ea2df54ce6cbd"
   },
   "review_kind": "elegance",
-  "verdict": "FAIL",
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-16T06:25:30Z",
-  "iterations": 1,
+  "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2026-12-16T09:08:30Z",
+  "iterations": 3,
   "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 1,
+    "inconsistency": 0,
     "dependency_break": 0,
-    "smell": 1
+    "smell": 2
   },
-  "notes": "FAIL の理由は C3（整合性）の違反 1 件（low）。references/resource-map.md の scripts の表 142 行（assets/reference-images の行）が「実体が無くても生成は動くが、宣言との差は毎回 WARN として記録される」と書いたまま残っている。今回の変更で標準の入口になった scripts/run-visual-set.js（174〜176 行）は generate-images-codex.js に --require-reference-images を常に付けるので、標準経路では宣言した見本（図解の正本 icon-list.png を含む）の実体が無いと WARN ではなく FAIL で止まる。受け手の run-x-visual-generate SKILL.md 150 行・278 行と手動手順の例 224・225 行も同じフラグ付きで、本スキルの記述だけが食い違う。同じ表の 141 行（run-visual-set.js）は今回足されたが、隣の 142 行は main の 1.4.9 のままで、更新から漏れている。直し方は negative_feedback の 1 件目に書いた。評価者は assign-skill-design-evaluator（変更を書いた担当とは別の context）。target は lint-content-review.py --print-target の出力をそのまま写した（2026-12-16T06:09:31Z に測り、書く直前の 06:22:16Z と 06:25:11Z に測り直して 3 回とも同じ値）。iterations=1 の数え方: 前回の elegance verdict（2026-12-16T04:35:55Z、SKILL.md e7a6f7c4・skill_dir_digest b95774f8、iteration 1、PASS）は PASS で評価→改善のループが閉じており、今回の SKILL.md 9ca5c5e9 はその後の別の版で、前回の指摘を直して再評価する回ではない。skill_dir_digest も変わっているので --scoped-review も使えず、content-review-protocol.md「改善後の再レビュー」の表の経路 4「全体の再レビュー: 新しい verdict を書き、sha_rebinds[] はそこで切れる」に当たる。よって 1 から数えた（iteration_limit は frontmatter の feedback_contract.max_iterations と protocol の max_iter=3）。読んだ範囲: SKILL.md 全文（378 行）、references/resource-map.md 全文（402 行）、main（74fcc8f65）との git diff（SKILL.md の 259・327・329 行と resource-map.md の 19・29・48〜50・138〜145 行だけが違う）。main と同じ内容の残りの references（steps.md・step-gates.md・fast-path.md・workflow-diagrams.md・script-llm-patterns.md・output-config.json・resource-map.yaml ほか）は、図解・サムネ・visual・Phase 4・optional・任意・2枚 の語で走査し、旧標準（図解は任意・2枚）の記述が残っていないことを確かめた（逐行の読み直しはしていない）。突き合わせた受け手側: run-x-visual-generate SKILL.md 全文（311 行）、references/visual-spec.json の standardKinds と kinds、scripts/run-visual-set.js（引数・既定の kind・段の並び・--require-reference-images）、lint-thumbnail-prompt.js の ID（TL-01〜TL-14 の 14 個）、embed-visual-paths.js の SLOTS、validate-visual-assets.js の strict 既定、generate-images-codex.js の見本の WARN/FAIL 分岐（519〜530 行）、assets/output-template.md、prompts/x-longpost-output-file.md 119 行、plugin-composition.yaml の delegates 辺と calls 辺。IN1 は成果物ファイルごとに回す条件で、本レビューの時点では成果物が無いので実行していない。6 本のスクリプトが scripts/ に実在し、条件が名指す引数（--strict-h2-count・--min/--max・--long-only・--out）の受け口があることをソースで確かめた。IN2 は実際に回した: --output-dir を作業フォルダにして 55 文字のタイトルを渡すと ok:false・「55文字・5文字超過」・exit 1 で止まり、ファイルは作られなかった。OUT1・OUT2 は本レビューで確かめておらず、negative_feedback に未実施として置いた。C1〜C4 の件数には入れていない。観察 (a): 前回の観察 (c)「icon-list.png と run-visual-set.js が git で未追跡」は解消している（両方とも lib/visual-palette.js とあわせて追跡済み）。観察 (b): レビュー中の 06:13:52Z に、別のセッションが worktree の .claude/changelog/governance-log.jsonl へ PROP-2026-12-16-X-LONGPOST-1-5-0-P1 を 1 行足していた（git status で M）。本評価役は書いていない。対象 skill の target は前後で変わっていない。",
+  "notes": "全体の再レビュー（content-review-protocol.md「改善後の再レビュー」の表の経路 4）の iteration 3（上限の回）。前回（2026-12-16T08:58:30Z、iteration 2、FAIL）の elegance:1（resource-map.md の build-visual-prompts.js の行が検査の ID の正本を run-x-visual-generate SKILL.md と書いていた C3）と elegance:3（ツリーに examples/ が無い smell）を直した後の再評価。SKILL.md は前回と同じ sha 9ca5c5e9、skill_dir_digest は 390c70f9 から d3926f17 に変わった（references/resource-map.md の冒頭ツリーと 139 行）。target は lint-content-review.py --print-target の出力をそのまま写した（2026-12-16T09:02:13Z に測って評価者へ渡し、評価の後の 09:08:58Z に測り直して同じ値）。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。PASS の理由: C1〜C4 の違反は 0 件。分母は今回変わった 5 か所（4 ファイル）と skill の 14 ファイル。前回の elegance:1 と elegance:3 は解消、elegance:2 は一部解消（CHANGELOG の「振る舞いは書き写さず」の句との食い違いは無くなり、書き写しそのものは main の時点から残っていると CHANGELOG [Unreleased] に明記した）で smell として残る。smell は C1〜C4 に数えず、前の回と同じ基準で FAIL の理由にしていない。IN2 は親（変更を書いた担当）が 08:52:58Z に回した結果（55 字のタイトルで ok:false・55文字・5文字超過・rc=1・作業フォルダのファイル []）を評価者が条件に照らして充足と判定した。generate-filename.js は今回の変更に含まれない。IN1 は成果物ファイルが無いので 6 本のスクリプトの実在と受け口の確認まで。OUT1（live-trial）と OUT2（human）は確かめておらず、negative_feedback に「[medium / 未実施]」として置いた。この 2 件は SKILL.md の欠陥ではないので finding_locations を付けず、C1〜C4 の件数にも入れていない（main の版の iteration 3 と同じ扱い）。評価者の限界: Bash を使っていないので sha256 と digest を自分で測っておらず、git diff も使っていない。fast-path.md・fast-path-roles.md・heading-structure-rules.md・heading-title-guide.md・optimize-length-details.md・writing-guidelines.md・script-llm-patterns.md・output-config.json は図解・サムネイル・Phase 4 の語の Grep だけで、全部は読み直していない。steps.md は 60〜119 行だけ読んだ。範囲外の所見（判定には入れていない）: (1) scripts/build-visual-prompts.js 冒頭のコメントの「DP-C09〜C12」は DP-C11 を含むように読めるが、実装が照らすのは DP-C09・DP-C10・DP-C12 だけ。評価の後に変更を書いた担当がコメントを「DP-C09・DP-C10・DP-C12」に直した（skill の外。09:08:58Z の --print-target で digest は d3926f17 のまま）。(2) TP-C04 が 2 つの設計書の両方の §4 に出てくるかは評価者が確かめきれていない。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -29,30 +29,30 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "SKILL.md の 3 か所（259・327・329 行）は受け手の新しい標準とそろっている。3 枚（図解 16:9・X 5:2・note 実 PNG 1280x670）は visual-spec.json の standardKinds と寸法に、3 欄の名前（図解 / Xサムネイル（5:2） / noteサムネイル（1280×670px））は embed-visual-paths.js の SLOTS・assets/output-template.md・prompts/x-longpost-output-file.md 119 行に一致し、旧標準の「図解は明示指定時のみ optional」「2枚」は対象 skill のどのファイルにも残っていない",
-      "引き継ぎの条件（Step 8 の PASS とパターン A の確定、確定前に引き継がない、起動も課金も自動で行わない、渡すのは検証済み投稿ファイルの絶対パス 1 つ）が、受け手の invariant「パターンA確定前に実行しない」と入力（投稿ファイル必須）に一致し、plugin-composition.yaml の run-x-longpost-create → run-x-visual-generate の delegates 辺とも合う。accept-as-is での handoff 完了（120 行）と「handoff_complete の後に別セッション」（329 行）も矛盾しない",
-      "resource-map.md の scripts の表で新しく足した run-visual-set.js の行（段の並び build → no-emoji → lint → generate → validate、0 以外で止まる、summary.json、--only・--dry-run・--parallel）と、lint の TL-01〜TL-14 の範囲は、スクリプトの実装と一致している"
+      "resource-map.md 139 行（build-visual-prompts.js の行）が、検査の ID の正本を x-longpost-analyze-visual-structure.md と x-longpost-design-diagram-prompt.md の §4、値の正本を visual-spec.json と分けて名指しした。build-visual-prompts.js の冒頭のコメント（16 行の VA/TP、57 行の DP、17 行の数値）と一致し、リンク先の 2 本はどちらも実在して「## 4. 制約（最重要）」を持つ",
+      "CHANGELOG.md [Unreleased] の 32 行が、受け手の振る舞いと寸法の書き写しを main の時点から残していることと、今回は消していないことを明記した。意図して残したものか見落としかを後から区別できる",
+      "受け手側の run-visual-set.js 冒頭のコメント（12〜15 行）が、build が機械で照らす範囲（DP-C09・C10・C12）と手で書く設計役が守る範囲（DP-C01〜C12）を分けて書き、163 行の compose の分岐と build の keep の回の照合（違反で exit 1）に合う。README §3・§5 も run-visual-set.js が --require-reference-images を常に付けることと合う"
     ],
     "negative_feedback": [
-      "[low / C3 inconsistency] references/resource-map.md:142（scripts の表の assets/reference-images の行）が「実体が無くても生成は動くが、宣言との差は毎回 WARN として記録される」と書いている。今回の標準の入口 scripts/run-visual-set.js（174〜176 行）は generate-images-codex.js に --require-reference-images を常に付け、受け手の run-x-visual-generate SKILL.md の手動手順（224・225 行）も同じフラグ付きなので、標準経路では宣言した見本の実体が無いと FAIL で止まる（generate-images-codex.js 519〜530 行、受け手 SKILL.md 150・278 行）。同じファイルの 29 行は icon-list.png をアイコンの粒度の正本としており、この見本が欠けたときに「生成は動く」と読んだ利用者は、標準経路が止まる理由を本スキルの地図から引けない。隣の 141 行（run-visual-set.js）は今回足されたのに、この行は main のまま更新から漏れている。直すなら、142 行を「標準経路（run-visual-set.js）は --require-reference-images を常に付けるので、宣言した見本の実体が無いと FAIL になる。WARN で記録だけ残るのは generate-images-codex.js をこのフラグなしで単独で回したときだけ」の形にする。2 件目の smell の直し方（振る舞いを書かず受け手を指す）を当てて、この行を所在と受け手への参照だけにしてもよい。直す場所は references/resource-map.md で、SKILL.md からは「リソース一覧」の節がこの表への入口になる。",
-      "[low / smell] 受け手の仕様の書き写し: 本スキルの SKILL.md 280 行と references/resource-map.yaml は、resource-map.md の役割を「所在と読込条件」としている。ところが resource-map.md の scripts の表（138〜145 行）は、run-x-visual-generate が呼ぶスクリプト（plugin-composition.yaml では run-x-visual-generate の calls 辺）について、振る舞いまで書いている（143 行の strict 既定・背景色、144・145 行の kind ごとの 5 項目・3 枚とも receipt 必須など）。SKILL.md 329 行も受け手の寸法と枚数を書き写している。正本は visual-spec.json と run-x-visual-generate SKILL.md にある。受け手の標準が変わるたびに本スキルの 2 ファイルを直すことになり、そのたびに skill_dir_digest が変わって全体の再レビューになる。1 件目の 142 行は、その書き写しが受け手の変更に追いつかなかった実例である。直すなら、visual の行は所在と「振る舞いは run-x-visual-generate SKILL.md と visual-spec.json を見る」の 1 文に絞り、SKILL.md 329 行の寸法は受け手の標準を指す形にする。C1〜C4 の違反としては数えていない。",
-      "[medium / 未実施] OUT1（verify_by=live-trial）: キャッチコピーと文字起こしだけを与えた実起動で、長文 A/B の 2 パターンが実ファイルとして出力され、現物パスと検証結果を提示した時点で停止し、利用者が diagnose を選ぶまで評価もリライトも走らないこと。本レビューでは実起動して確かめていない。",
-      "[medium / 未実施] OUT2（verify_by=human）: 出力された投稿が style-genome.md の 8 レベルの文体特徴を保ち、anti-ai-writing-guide.md の AI 臭 6 分類に該当する表現が残っていないと書き手が判断できること。これは人が実物を読んで決めるもので、本レビューでは確かめていない。"
+      "[low / smell] 前回の elegance:2 の残り: SKILL.md 329 行（Phase 4）の最後の文が受け手の寸法（図解 16:9・X 5:2・note 実 PNG 1280x670 の 3 枚）と run-visual-set.js の話を、references/resource-map.md 143〜146 行がフラグの有無で FAIL か WARN かが変わる条件・strict 検証と 1280x670・目視の項目数（図解 6・サムネイル 5）・3 枚とも receipt 必須を書き写している。今の値は受け手の run-x-visual-generate SKILL.md と一致し、CHANGELOG にも意図して残したと書いてあるので矛盾ではないが、受け手だけが変わると古くなる。直すなら SKILL.md 329 行の最後の文を「標準成果物と束ね方の正本は run-x-visual-generate SKILL.md」にし、resource-map.md 143〜146 行の用途の欄を 1 句に縮めて受け手の SKILL.md へのリンクに任せる。C1〜C4 には数えていない。",
+      "[low / smell] references/resource-map.md 57〜82 行の「references/（知識ベース）」の表に、自分の skill の resource-map.yaml の行が無い。SKILL.md 271 行は resource-map.md を「全リソースの地図」と呼ぶ。入口の SKILL.md 281 行には載っているので手順の中で迷う人は出ず、C2 にはしていない。resource-map.md 19 行と 30 行の「5本」は visual references の実在 6 ファイルのうち resource-map.yaml を数えていないが、30 行で 5 本と定義しているので矛盾ではない。直すなら表に resource-map.yaml の行（本スキルの references を「いつ開くか」で引く機械可読索引 | 読む reference を決めるとき）を足す。",
+      "[medium / 未実施] OUT1（verify_by=live-trial）: キャッチコピーと文字起こしだけを与えた実起動で、長文 A/B の 2 パターンが実ファイルとして出力され、現物パスと検証結果を提示した時点で停止すること。本レビューでは実起動していない。",
+      "[medium / 未実施] OUT2（verify_by=human）: 出力が style-genome.md の 8 レベルを保ち、anti-ai-writing-guide.md の AI 臭 6 分類が残っていないと書き手が判断できること。人が実物を読んで決めるもので、本レビューでは確かめていない。"
     ],
-    "iteration": 1,
+    "iteration": 3,
     "iteration_limit": 3,
     "hook_trigger": "manual",
-    "next_action": "improve"
+    "next_action": "none"
   },
   "finding_locations": {
     "elegance:1": {
       "sections": [
+        "Phase 4: 図解・サムネイルの標準3枚の生成（別スキルへ引き継ぐ）",
         "リソース一覧"
       ]
     },
     "elegance:2": {
       "sections": [
-        "Phase 4: 図解・サムネイルの標準3枚の生成（別スキルへ引き継ぐ）",
         "リソース一覧"
       ]
     }

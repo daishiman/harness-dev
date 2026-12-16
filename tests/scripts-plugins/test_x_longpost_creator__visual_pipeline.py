@@ -718,6 +718,10 @@ def test_diagram_density_is_reported_from_structure(tmp_path):
         "zones": 3,
         "chainPerZone": [5, 5, 3],
         "chainTotal": 13,
+        # iconRow（ゾーンの下の小さな絵記号の列）は置いていないので 0。pairs は chain と iconRow の和で、
+        # 組み立てる STYLE の「約 N 組」になる値。
+        "iconRowTotal": 0,
+        "pairs": 13,
         "summaryLines": 2,
         "summaryChars": 42,
         # 見出し1 + ゾーン見出し3 + ラベル13 + 補足6 + 結論2
@@ -2627,10 +2631,25 @@ def test_shipped_reference_manifest_declares_only_known_kinds():
 # run-visual-set.js (1投稿3枚の手順を束ねる。合否は各 CLI の終了コードそのもの)
 # --------------------------------------------------------------------------
 
+def _drawn_text_line(structure: dict) -> str:
+    """図に描く文字（DP-C12 の欄）を全部引用した1行。手で書いた指示文が通るための最小の形。
+
+    VALID_STRUCTURE が持つ欄（見出し・ゾーン見出し・組のラベル・ゾーンの結論）だけを拾う。
+    bubble・callout・cycleCenter・iconRow を持つ構造データには使わない（そちらは組み立てた本文で見る）。
+    """
+    texts = [structure["headline"]]
+    for zone in structure["zones"]:
+        texts.append(zone["heading"])
+        texts.extend(f'{link.get("number") or ""}{link["label"]}' for link in zone["chain"])
+        texts.extend(zone.get("conclusion") or [])
+    return "CONTENT: Drawn text: " + " / ".join(f'"{text}"' for text in texts) + "\n"
+
+
 _DIAGRAM_PROMPT_TEXT = (
     "16:9, pure white background, black only. Three panels of black pictograms joined by thick arrows.\n"
     "LAYOUT: Bottom band: the summary sentences across the full width, below the panels.\n"
-    "CONTENT: Summary: "
+    + _drawn_text_line(VALID_STRUCTURE)
+    + "CONTENT: Summary: "
     + " / ".join(f'"{line}"' for line in VALID_STRUCTURE["summary"])
     + "\n"
 )
@@ -2871,12 +2890,17 @@ def test_run_visual_set_stops_at_build_when_structure_is_invalid(tmp_path):
 
 
 def test_run_visual_set_stops_at_no_emoji(tmp_path):
+    """手で書いた図解の指示文に絵文字があれば no-emoji で止まる。
+
+    既定では build が構造データから指示文を組み立てて上書きするので、手で書いた本文を
+    残す --keep-diagram-prompt の回で確かめる。
+    """
     image_dir = _prepare_visual_set(tmp_path / "images")
     (image_dir / "diagram.prompt.txt").write_text(
         _DIAGRAM_PROMPT_TEXT + "Add a rocket \U0001F680 next to the title.\n", encoding="utf-8"
     )
 
-    proc, summary = _run_visual_set(image_dir, "--dry-run")
+    proc, summary = _run_visual_set(image_dir, "--dry-run", "--keep-diagram-prompt")
 
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert summary["stoppedAt"] == "no-emoji"
@@ -3323,6 +3347,7 @@ _SUMMARY_CONTENT_LINE = (
 _PROMPT_WITH_SUMMARY = (
     "LAYOUT: Three panels left to right.\n"
     + _BOTTOM_BAND_LINE
+    + _drawn_text_line(VALID_STRUCTURE)
     + _SUMMARY_CONTENT_LINE
     + "TYPOGRAPHY: The bottom-band summary is small and clearly readable.\n"
 )
@@ -3395,3 +3420,628 @@ def test_numbers_described_in_words_pass_the_circled_number_check(tmp_path):
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "checked"}
+
+
+# --------------------------------------------------------------------------
+# 図解の指示文の組み立て（build の --write-diagram-prompt）
+# 粒度の正本は本人が「この粒度で毎回」と認めた 12-17・12-18 の作り直し（2026-12-16）。
+# 構造データの見本は skill 直下の examples/、量の基準は visual-spec.json の diagram.text。
+# --------------------------------------------------------------------------
+
+DIAGRAM_SPEC = SPEC_DATA["diagram"]
+DIAGRAM_PROMPT_SPEC = DIAGRAM_SPEC["prompt"]
+ARRANGEMENTS = DIAGRAM_SPEC["arrangements"]
+EXAMPLES_DIR = (
+    ROOT / "plugins" / "x-longpost-creator" / "skills" / "run-x-visual-generate" / "examples"
+)
+EXAMPLE_FILES = ("visual-structure-2026-12-17.json", "visual-structure-2026-12-18.json")
+
+# 本人が「シンプルすぎる」と差し戻した 12-17・12-18 の最初の構造データ（不合格の記録）。
+# 組の数が図全体で 7 と 9 しかなく、見出しも「ラベル：中身」の形になっていない。
+_THIN_THUMBNAILS = {
+    "palette": {"background": "#14213D", "text": "#F6EBD9", "accent": "#F2C230"},
+    "x": {"main": "考える力、減っていませんか", "sub": "発信源は自分から", "emphasis": "考える力", "icons": ["大きな電球", "小さなスタジオマイク"]},
+    "note": {"main": "考える力、減っていませんか", "sub": "発信源は自分から", "emphasis": "考える力", "icons": ["大きな電球", "小さなスタジオマイク"]},
+}
+THIN_STRUCTURES = {
+    "2026-12-17": {
+        "title": "AIに任せているうちに、考えることが明らかに減った。考える力を伸ばすためにしている工夫",
+        "headline": "発信源は自分から",
+        "primaryType": "T3",
+        "nestedType": "T2",
+        "layout": "contrast",
+        "zones": [
+            {"id": "before", "heading": "任せきり", "chain": [
+                {"icon": "話し手の黒塗り人物シルエットが吹き出しで伝える", "label": "伝える"},
+                {"icon": "文字のないノートパソコンが書類を整えて出す", "label": "整える"},
+                {"icon": "書類を見る目", "label": "見る"},
+            ], "conclusion": ["考えることが減った"]},
+            {"id": "turn", "heading": "成長したい", "chain": [
+                {"icon": "話し手の黒塗り人物シルエットが上向きの階段をのぼる", "label": ""},
+            ], "conclusion": ["使う所を変える"]},
+            {"id": "after", "heading": "自分の言葉が先", "chain": [
+                {"icon": "話し手の黒塗り人物シルエットの頭上に電球", "label": "考える"},
+                {"icon": "吹き出しから文字のないノートパソコンへ向かう矢印", "label": "頼む"},
+                {"icon": "話し手と相手の黒塗り人物シルエットが向かい合って話す", "label": "相談に乗る"},
+            ]},
+        ],
+        "thumbnails": _THIN_THUMBNAILS,
+    },
+    "2026-12-18": {
+        "title": "仕事やイベントがあって、やりたい活動ができていなかった。「学生向けにどうですか」の声かけ",
+        "headline": "向こうから声がかかった",
+        "primaryType": "T4",
+        "nestedType": None,
+        "layout": "steps",
+        "zones": [
+            {"id": "z1", "heading": "前からやりたかった", "chain": [
+                {"icon": "話し手の人物シルエット（ノートPCの横に立つ）", "label": ""},
+                {"icon": "背の高さが違う学生3人のシルエット（手前の矢印に✕）", "label": "小中高生"},
+            ], "conclusion": ["仕事やイベントでできず"]},
+            {"id": "z2", "heading": "毎月の勉強会", "chain": [
+                {"icon": "ホワイトボードの前で話す話し手と、座って聞く数人のシルエット", "label": "会議室"},
+                {"icon": "入口から見ている経営者のシルエット", "label": ""},
+            ], "conclusion": ["見てくださっていた方がいた"]},
+            {"id": "z3", "heading": "学生向けにどうですか", "chain": [
+                {"icon": "校舎とボールに✕（部活動がなくなる）", "label": "部活動"},
+                {"icon": "向かい合う2人のシルエット（左: 空の吹き出しで話しかける経営者 / 右: 手に何も持たずに聞く話し手）", "label": ""},
+            ], "conclusion": ["学生に何ができるか"]},
+            {"id": "z4", "heading": "週1回・2時間", "chain": [
+                {"icon": "開いた本", "label": "勉強"},
+                {"icon": "ゲームのコントローラー", "label": "ゲーム"},
+                {"icon": "絵筆と絵", "label": "絵"},
+            ]},
+        ],
+        "thumbnails": {
+            "palette": {"background": "#F6F0E6", "text": "#1C1C1C", "accent": "#D9480F"},
+            "x": {"main": "向こうから声がかかった", "sub": "前からやりたかったことに", "emphasis": "向こうから", "icons": ["中に何も書いていない大きな吹き出し（呼びかけが届く）", "小さな学校の机"]},
+            "note": {"main": "向こうから声がかかった", "sub": "前からやりたかったことに", "emphasis": "向こうから", "icons": ["中に何も書いていない大きな吹き出し（呼びかけが届く）", "小さな学校の机"]},
+        },
+    },
+}
+
+
+def _example(name: str) -> dict:
+    return json.loads((EXAMPLES_DIR / name).read_text(encoding="utf-8"))
+
+
+def _compose(tmp_path: Path, structure: dict, *only: str):
+    """構造データから diagram.prompt.txt を組み立てる回の build。"""
+    return _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", ",".join(only or ("diagram",)),
+        "--write-diagram-prompt",
+    )
+
+
+def _check_existing_prompt(tmp_path: Path):
+    """tmp_path の diagram.prompt.txt を、手で書いた本文と同じ物差し（compose なし）で照らす。"""
+    return _run(
+        "build-visual-prompts.js",
+        "--structure", str(tmp_path / "visual-structure.json"),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+
+
+def _rules(proc) -> list:
+    return [v["rule"] for v in json.loads(proc.stdout)["violations"]]
+
+
+def _fill(template: str, values: dict) -> str:
+    """visual-spec.json の雛形の {key} を埋める（build の fill と同じ1回置換）。"""
+    return re.sub(r"\{(\w+)\}", lambda m: str(values[m.group(1)]), template)
+
+
+def _q(text: str) -> str:
+    return f'"{text}"'
+
+
+def _zone_names(structure: dict) -> list:
+    layout = structure.get("layout") or "three-panel"
+    return DIAGRAM_PROMPT_SPEC["layouts"][layout]["zoneNames"][str(len(structure["zones"]))]
+
+
+def _expected_sentences(structure: dict) -> dict:
+    """吹き出し・囲み・並べ方・描かない物の文を、spec の雛形と構造データから作る。"""
+    content = DIAGRAM_PROMPT_SPEC["content"]
+    out = {"bubble": [], "callout": [], "arrangement": [], "doNotDraw": []}
+    for zone, zone_name in zip(structure["zones"], _zone_names(structure)):
+        arrangement = ARRANGEMENTS[zone.get("arrangement") or DIAGRAM_SPEC["defaultArrangement"]]
+        arrow = ""
+        if "arrows" in arrangement:
+            arrow = arrangement["arrows"][zone.get("arrow") or arrangement["defaultArrow"]]
+        out["arrangement"].append(
+            _fill(arrangement["layout"][str(len(zone["chain"]))], {"zone": zone_name, "arrow": arrow})
+        )
+        for link in zone["chain"]:
+            if link.get("bubble"):
+                shape = link.get("bubbleShape") or DIAGRAM_SPEC["defaultBubbleShape"]
+                out["bubble"].append(_fill(content["bubble"][shape], {"text": _q(link["bubble"])}).strip())
+            if link.get("callout"):
+                out["callout"].append(_fill(content["callout"], {"text": _q(link["callout"])}).strip())
+    for item in structure.get("doNotDraw") or []:
+        out["doNotDraw"].append(_fill(DIAGRAM_PROMPT_SPEC["doNotDraw"], {"item": item}))
+    return out
+
+
+@pytest.mark.parametrize("name", EXAMPLE_FILES)
+def test_density_example_composes_a_prompt_that_passes_its_own_checks(tmp_path, name):
+    """量の見本は build だけで指示文まで組み立てられ、手で書いた本文と同じ物差しでも通る。
+
+    12-17・12-18 の作り直しは指示文を手で組んでいた（build がその形を出せなかった）。
+    吹き出し・囲み・並べ方・描かない物の文が、spec の雛形どおりに本文へ入ることを見る。
+    """
+    structure = _example(name)
+
+    proc = _compose(tmp_path, structure)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    out = json.loads(proc.stdout)
+    assert out["promptChecks"] == {"diagram": "composed"}
+    assert out["composedPrompt"] == str(tmp_path / "diagram.prompt.txt")
+    text = (tmp_path / "diagram.prompt.txt").read_text(encoding="utf-8")
+
+    again = _check_existing_prompt(tmp_path)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert json.loads(again.stdout)["promptChecks"] == {"diagram": "checked"}
+
+    blocks = text.rstrip("\n").split("\n\n")
+    assert [block.split(":", 1)[0] for block in blocks] == ["STYLE", "LAYOUT", "CONTENT", "TYPOGRAPHY", "NEGATIVE"]
+
+    # STYLE の「約 N 組・約 M 個」は build が測った量から出す（固定の数を書かない）
+    density = out["density"]
+    layout_prompt = DIAGRAM_PROMPT_SPEC["layouts"][structure["layout"]]
+    assert blocks[0] == "\n".join(
+        _fill(line, {
+            "pairs": density["pairs"],
+            "textBlocks": density["textBlocks"],
+            "zoneCount": DIAGRAM_PROMPT_SPEC["numberWords"][str(len(structure["zones"]))],
+            "zoneNounPlural": layout_prompt["zoneNounPlural"],
+        })
+        for line in DIAGRAM_PROMPT_SPEC["style"]
+    )
+
+    expected = _expected_sentences(structure)
+    assert expected["bubble"] and expected["arrangement"] and expected["doNotDraw"], expected
+    for key in ("arrangement", "bubble", "callout"):
+        for sentence in expected[key]:
+            assert sentence in text, (key, sentence)
+    negative_lines = blocks[4].split("\n")
+    for sentence in expected["doNotDraw"]:
+        assert sentence in negative_lines, sentence
+
+    # 引用の外は英語の描画の指示だけ。字として描かれる非 ASCII は引用の中にしか置かない
+    outside = re.sub(r'"[^"]*"', "", text)
+    stray = sorted({ch for ch in outside if ord(ch) > 127} - set(DIAGRAM_SPEC["instruction"]["allowedNonAscii"]))
+    assert stray == [], stray
+
+
+def test_density_examples_together_use_every_new_field():
+    """2本の見本で、吹き出し2種・囲み・円環の中央の一言・小さな絵記号の列・✕の矢印・描かない物を1回は使う。
+
+    見本に無い欄は analyze が写す手本を持たない。
+    """
+    used = set()
+    for name in EXAMPLE_FILES:
+        structure = _example(name)
+        if structure.get("doNotDraw"):
+            used.add("doNotDraw")
+        for zone in structure["zones"]:
+            used.add(f"arrangement:{zone.get('arrangement') or DIAGRAM_SPEC['defaultArrangement']}")
+            for key in ("cycleCenter", "iconRow"):
+                if zone.get(key):
+                    used.add(key)
+            if zone.get("arrow"):
+                used.add(f"arrow:{zone['arrow']}")
+            for link in zone["chain"]:
+                if link.get("bubble"):
+                    used.add(f"bubble:{link.get('bubbleShape') or DIAGRAM_SPEC['defaultBubbleShape']}")
+                if link.get("callout"):
+                    used.add("callout")
+                if link.get("number"):
+                    used.add("number")
+    wanted = {
+        "doNotDraw", "cycleCenter", "iconRow", "callout", "number", "arrow:crossed",
+        *(f"bubble:{shape}" for shape in DIAGRAM_SPEC["bubbleShapes"]),
+        *(f"arrangement:{name}" for name in ARRANGEMENTS if name != DIAGRAM_SPEC["defaultArrangement"]),
+    }
+    assert wanted <= used, sorted(wanted - used)
+
+
+@pytest.mark.parametrize("day", sorted(THIN_STRUCTURES))
+def test_thin_structure_sent_back_by_the_user_is_rejected_before_composing(tmp_path, day):
+    """「シンプルすぎる」と差し戻された最初の構造データは VA-C12 で止まり、指示文を書かない。"""
+    proc = _compose(tmp_path, THIN_STRUCTURES[day])
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    out = json.loads(proc.stdout)
+    assert "VA-C12" in _rules(proc), out["violations"]
+    assert out["promptChecks"] == {"diagram": "skipped-structure-invalid"}
+    assert out["density"]["chainTotal"] < DIAGRAM_TEXT["totalChainMin"]
+    assert not (tmp_path / "diagram.prompt.txt").exists()
+    assert not (tmp_path / "diagram.meta.json").exists()
+
+
+def _set_bubble(n, shape=None):
+    def fn(s):
+        s["zones"][0]["chain"][0]["bubble"] = _jp(n)
+        if shape is not None:
+            s["zones"][0]["chain"][0]["bubbleShape"] = shape
+    return fn
+
+
+def _set_callout(n):
+    def fn(s):
+        s["zones"][2]["chain"][0]["callout"] = _jp(n)
+    return fn
+
+
+def _set_zone_field(key, value):
+    def fn(s):
+        s["zones"][0][key] = value
+    return fn
+
+
+def _set_cycle_zone(chain_len, center_len=None):
+    def fn(s):
+        zone = s["zones"][2]
+        zone["arrangement"] = "cycle"
+        zone["chain"] = [copy.deepcopy(zone["chain"][i % 3]) for i in range(chain_len)]
+        if center_len is not None:
+            zone["cycleCenter"] = _jp(center_len)
+    return fn
+
+
+def _set_numbers(*numbers):
+    def fn(s):
+        for link, number in zip(s["zones"][0]["chain"], numbers):
+            link["number"] = number
+    return fn
+
+
+def _set_icon_row(n):
+    def fn(s):
+        s["zones"][0]["iconRow"] = [{"icon": "small gear", "label": "歯車"} for _ in range(n)]
+    return fn
+
+
+def _set_do_not_draw(items):
+    def fn(s):
+        s["doNotDraw"] = items
+    return fn
+
+
+def _set_japanese_icon(s):
+    s["zones"][0]["chain"][0]["icon"] = "歯車の絵"
+
+
+_BUBBLE_MAX = DIAGRAM_TEXT["bubbleMax"]
+_CALLOUT_MAX = DIAGRAM_TEXT["calloutMax"]
+
+
+@pytest.mark.parametrize(
+    "mutator",
+    [
+        pytest.param(_set_bubble(_BUBBLE_MAX), id="bubble-at-max"),
+        pytest.param(_set_bubble(DIAGRAM_TEXT["bubbleMin"], "thought"), id="thought-bubble-at-min"),
+        pytest.param(_set_callout(_CALLOUT_MAX), id="callout-at-max"),
+        pytest.param(_set_cycle_zone(3, DIAGRAM_TEXT["cycleCenterMax"]), id="cycle-center-at-max"),
+        pytest.param(_set_cycle_zone(4), id="cycle-without-center"),
+        pytest.param(_set_icon_row(DIAGRAM_TEXT["iconRowMax"]), id="icon-row-at-max"),
+        pytest.param(_set_do_not_draw(["any clock"] * DIAGRAM_SPEC["instruction"]["doNotDrawMax"]), id="do-not-draw-at-max"),
+    ],
+)
+def test_new_diagram_fields_at_their_limits_compose(tmp_path, mutator):
+    """上限・下限ちょうどの吹き出し・囲み・円環・絵記号の列・描かない物は組み立てまで通る。"""
+    proc = _compose(tmp_path, _mutate(mutator))
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "composed"}
+
+
+@pytest.mark.parametrize(
+    "mutator,expected_rule",
+    [
+        pytest.param(_set_bubble(_BUBBLE_MAX + 1), "VA-C04", id="bubble-over-max"),
+        pytest.param(_set_bubble(DIAGRAM_TEXT["bubbleMin"] - 1), "VA-C04", id="bubble-under-min"),
+        pytest.param(_set_callout(_CALLOUT_MAX + 1), "VA-C04", id="callout-over-max"),
+        pytest.param(_set_callout(DIAGRAM_TEXT["calloutMin"] - 1), "VA-C04", id="callout-under-min"),
+        pytest.param(_set_cycle_zone(3, DIAGRAM_TEXT["cycleCenterMax"] + 1), "VA-C04", id="cycle-center-over-max"),
+        pytest.param(_set_zone_field("arrangement", "spiral"), "VA-C14", id="unknown-arrangement"),
+        pytest.param(_set_zone_field("arrangement", "grid-2x2-z"), "VA-C14", id="grid-with-five-pairs"),
+        pytest.param(_set_zone_field("cycleCenter", "円の中の一言"), "VA-C14", id="cycle-center-on-row"),
+        pytest.param(_set_zone_field("arrow", "crossed"), "VA-C14", id="arrow-on-row"),
+        pytest.param(_set_bubble(4, "shout"), "VA-C14", id="unknown-bubble-shape"),
+        pytest.param(_set_numbers("①"), "VA-C14", id="number-on-one-pair-only"),
+        pytest.param(_set_numbers("②", "①", "③", "④", "⑤"), "VA-C14", id="numbers-out-of-order"),
+        pytest.param(_set_icon_row(DIAGRAM_TEXT["iconRowMax"] + 1), "VA-C14", id="icon-row-over-max"),
+        pytest.param(_set_icon_row(DIAGRAM_TEXT["iconRowMin"] - 1), "VA-C14", id="icon-row-under-min"),
+        pytest.param(_set_do_not_draw(["any clock"] * (DIAGRAM_SPEC["instruction"]["doNotDrawMax"] + 1)), "VA-C15", id="do-not-draw-over-max"),
+        pytest.param(_set_do_not_draw(["時計"]), "VA-C15", id="do-not-draw-in-japanese"),
+        pytest.param(_set_japanese_icon, "VA-C15", id="japanese-icon-when-composing"),
+    ],
+)
+def test_new_diagram_fields_outside_their_limits_are_rejected(tmp_path, mutator, expected_rule):
+    """上限・下限の外、未知の並べ方・形、置けない欄は1件だけ挙がり、指示文を書かない。"""
+    proc = _compose(tmp_path, _mutate(mutator))
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert _rules(proc) == [expected_rule], json.loads(proc.stdout)["violations"]
+    assert not (tmp_path / "diagram.prompt.txt").exists()
+
+
+def test_bubble_shape_without_bubble_is_rejected(tmp_path):
+    structure = _mutate(lambda s: s["zones"][0]["chain"][0].update(bubbleShape="thought"))
+
+    proc = _compose(tmp_path, structure)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert _rules(proc) == ["VA-C14"]
+
+
+def test_japanese_icon_is_checked_only_when_composing(tmp_path):
+    """VA-C15 の icon の検査は組み立てる回だけ。手で書く回は icon が指示文へ入らないので見ない。"""
+    structure = _mutate(_set_japanese_icon)
+
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "skipped-no-prompt"}
+
+
+def test_dp_c12_rejects_a_prompt_missing_one_drawn_label(tmp_path):
+    """DP-C12 の対照: 組み立てた本文は通り、ラベルの引用を1つ消すとそれだけが挙がる。"""
+    structure = _example("visual-structure-2026-12-18.json")
+    assert _compose(tmp_path, structure).returncode == 0
+    prompt_path = tmp_path / "diagram.prompt.txt"
+    text = prompt_path.read_text(encoding="utf-8")
+    label = structure["zones"][2]["chain"][1]["label"]
+    assert text.count(_q(label)) == 1, label
+    prompt_path.write_text(text.replace(_q(label), ""), encoding="utf-8")
+
+    proc = _check_existing_prompt(tmp_path)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    violations = json.loads(proc.stdout)["violations"]
+    assert [v["rule"] for v in violations] == ["DP-C12"]
+    assert "zones[2].chain[1]" in violations[0]["detail"], violations
+
+
+def test_write_diagram_prompt_without_diagram_kind_exits_2(tmp_path):
+    proc = _compose(tmp_path, VALID_STRUCTURE, "note-thumb")
+
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert not (tmp_path / "diagram.prompt.txt").exists()
+
+
+def test_run_visual_set_composes_the_diagram_prompt_by_default(tmp_path):
+    """既定では build が構造データから diagram.prompt.txt を組み立てて上書きする。"""
+    image_dir = _prepare_visual_set(tmp_path / "images")
+
+    proc, summary = _run_visual_set(image_dir, "--dry-run")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert summary["keepDiagramPrompt"] is False
+    build = _stages_by_name(summary)["build"]
+    assert "--write-diagram-prompt" in build["argv"], build["argv"]
+    text = (image_dir / "diagram.prompt.txt").read_text(encoding="utf-8")
+    assert text != _DIAGRAM_PROMPT_TEXT
+    assert text.startswith(DIAGRAM_PROMPT_SPEC["style"][0])
+
+
+def test_run_visual_set_keeps_a_hand_written_prompt_when_asked(tmp_path):
+    """--keep-diagram-prompt の回は手で書いた本文のバイトを変えず、DP-C01〜C12 で照らすだけにする。"""
+    image_dir = _prepare_visual_set(tmp_path / "images")
+    before = (image_dir / "diagram.prompt.txt").read_bytes()
+
+    proc, summary = _run_visual_set(image_dir, "--dry-run", "--keep-diagram-prompt")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert summary["keepDiagramPrompt"] is True
+    build = _stages_by_name(summary)["build"]
+    assert "--write-diagram-prompt" not in build["argv"], build["argv"]
+    assert (image_dir / "diagram.prompt.txt").read_bytes() == before
+
+
+def test_arrangements_in_visual_spec_are_complete():
+    """並べ方ごとに、位置の数・雛形・置ける欄が組の数の幅と食い違わない。"""
+    chain_range = range(DIAGRAM_TEXT["chainMin"], DIAGRAM_TEXT["chainMax"] + 1)
+    assert DIAGRAM_SPEC["defaultArrangement"] in ARRANGEMENTS
+    for name, arrangement in ARRANGEMENTS.items():
+        assert arrangement["label"], name
+        assert set(arrangement["layout"]) == set(arrangement["positions"]), name
+        for count, positions in arrangement["positions"].items():
+            assert int(count) in chain_range, (name, count)
+            assert len(positions) == int(count), (name, count)
+            assert len(set(positions)) == len(positions), (name, count)
+            assert "{zone}" in arrangement["layout"][count], (name, count)
+        allows = set(arrangement.get("allows", []))
+        assert allows <= {"cycleCenter", "arrow"}, (name, allows)
+        if "arrow" in allows:
+            assert arrangement["defaultArrow"] in arrangement["arrows"], name
+            assert all("{arrow}" in t for t in arrangement["layout"].values()), name
+        if "cycleCenter" in allows:
+            assert arrangement["center"] and arrangement["noCenter"], name
+    assert len(DIAGRAM_SPEC["numbers"]) >= DIAGRAM_TEXT["chainMax"]
+
+
+def test_prompt_templates_in_visual_spec_cover_every_count_the_validator_allows():
+    """版面・結論の行数・summary の行数・数の英語が、build の通す幅を全部持つ。"""
+    prompt = DIAGRAM_PROMPT_SPEC
+    for name, layout in DIAGRAM_SPEC["layouts"].items():
+        counts = {str(n) for n in range(layout["zones"]["min"], layout["zones"]["max"] + 1)}
+        assert set(prompt["layouts"][name]["zoneNames"]) == counts, name
+        assert set(prompt["layouts"][name]["middle"]) == counts, name
+        for count, names in prompt["layouts"][name]["zoneNames"].items():
+            assert len(names) == int(count), (name, count)
+    conclusion_lines = {str(n) for n in range(1, DIAGRAM_TEXT["conclusionMaxLines"] + 1)}
+    assert set(prompt["attachments"]["conclusion"]) == conclusion_lines
+    summary_lines = {str(n) for n in range(DIAGRAM_TEXT["summaryMinLines"], DIAGRAM_TEXT["summaryMaxLines"] + 1)}
+    assert set(prompt["layoutCommon"]["summaryLines"]) == summary_lines
+    biggest = max(
+        max(layout["zones"]["max"] for layout in DIAGRAM_SPEC["layouts"].values()),
+        DIAGRAM_TEXT["iconRowMax"],
+    )
+    assert {str(n) for n in range(1, biggest + 1)} <= set(prompt["numberWords"])
+    assert set(DIAGRAM_SPEC["bubbleShapes"]) == set(prompt["content"]["bubble"])
+    assert DIAGRAM_SPEC["defaultBubbleShape"] in DIAGRAM_SPEC["bubbleShapes"]
+
+
+def test_design_doc_style_block_is_the_spec_style_verbatim():
+    """設計文書のブロック1の枠は、spec の diagram.prompt.style を改行でつないだ写しである。
+
+    正本は spec の1か所。文書の枠は読む人のための写しなので、片方だけ直すと
+    設計役が古い STYLE で手書きする回が出る。1字ずつ照らす。
+    """
+    doc = (
+        ROOT / "plugins" / "x-longpost-creator" / "prompts" / "x-longpost-design-diagram-prompt.md"
+    ).read_text(encoding="utf-8")
+    section = doc.split("### ブロック1: STYLE", 1)[1].split("### ブロック2", 1)[0]
+    fenced = section.split("```\n")
+    assert len(fenced) >= 3, "ブロック1に ``` の枠が無い"
+    assert fenced[1].rstrip("\n") == "\n".join(DIAGRAM_PROMPT_SPEC["style"])
+
+
+DENSITY_SAMPLES = ("diagram-density-sample-1217.png", "diagram-density-sample-1218.png")
+# 量の見本を置く前（d6bcbeb07）に codex へ添付していた図解の見本。並びも含めて変えない。
+DIAGRAM_ATTACHMENTS = ["icon-list.png", "diagram-sample-cycle.png", "diagram-sample-contrast.png"]
+
+
+def test_density_samples_are_shipped_but_not_attached(tmp_path):
+    """本人が認めた量の見本2枚は同梱するが、codex へ添付する見本の組み合わせは変えない。
+
+    kinds を空にした宣言は、どの kind の添付にも入らない。新しい kind 名を書くと
+    reference-manifest-invalid で生成が止まるので、空にするのが唯一の置き方である。
+    """
+    ref_root = ROOT / "plugins" / "x-longpost-creator" / "assets" / "reference-images"
+    manifest = json.loads((ref_root / "manifest.json").read_text(encoding="utf-8"))
+    by_file = {entry["file"]: entry for entry in manifest["images"]}
+    for name in DENSITY_SAMPLES:
+        assert name in by_file, name
+        assert by_file[name]["kinds"] == [], name
+        assert "量の見本" in by_file[name]["role"], name
+        assert (ref_root / name).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", name
+
+    _prepare_generation_inputs(tmp_path)
+    env = dict(os.environ)
+    env.pop("XLP_REFERENCE_IMAGE_DIR", None)
+    proc = _run_with_env(
+        "generate-images-codex.js",
+        "--image-dir", str(tmp_path), "--only", "diagram", "--dry-run",
+        env=env,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    argv = json.loads(proc.stdout.splitlines()[1])["argv"]
+    attached = [Path(argv[i + 1]).name for i, arg in enumerate(argv) if arg == "-i"]
+    assert attached == DIAGRAM_ATTACHMENTS, attached
+
+
+ANALYZE_DOC = ROOT / "plugins" / "x-longpost-creator" / "prompts" / "x-longpost-analyze-visual-structure.md"
+
+
+def test_analyze_doc_limits_are_the_spec_values():
+    """構造化の文書が写した字数・件数は、添えた spec の鍵の値と一致する。
+
+    文書は「数字（鍵名）」の形で写す。鍵名を手がかりに spec を引き、数字を照らす。
+    鍵名を外して数字だけ書き換えると、ここで見つからずに落ちる。
+    """
+    doc = ANALYZE_DOC.read_text(encoding="utf-8")
+    ranges = re.findall(r"(\d+)〜(\d+)字（`(\w+)Min`・`(\w+)Max`", doc)
+    seen = set()
+    for low, high, key_min, key_max in ranges:
+        assert key_min == key_max, (key_min, key_max)
+        assert (int(low), int(high)) == (
+            DIAGRAM_TEXT[f"{key_min}Min"], DIAGRAM_TEXT[f"{key_max}Max"]
+        ), key_min
+        seen.add(key_min)
+    assert {"headline", "heading", "label", "bubble", "callout", "cycleCenter"} <= seen, seen
+
+    icon_row = re.search(r"`iconRow` は(\d+)〜(\d+)個（`iconRowMin`・`iconRowMax`）", doc)
+    assert icon_row, "iconRow の件数の写しが無い"
+    assert (int(icon_row[1]), int(icon_row[2])) == (DIAGRAM_TEXT["iconRowMin"], DIAGRAM_TEXT["iconRowMax"])
+
+    instruction = DIAGRAM_SPEC["instruction"]
+    for pattern, key in (
+        (r"(\d+)字以内（`iconMax`）", "iconMax"),
+        (r"0〜(\d+)要素（`doNotDrawMax`）", "doNotDrawMax"),
+        (r"各(\d+)字以内（`doNotDrawItemMax`）", "doNotDrawItemMax"),
+    ):
+        found = re.search(pattern, doc)
+        assert found, key
+        assert int(found[1]) == instruction[key], key
+
+
+CANON_DOC = (
+    ROOT / "plugins" / "x-longpost-creator" / "skills" / "run-x-visual-generate"
+    / "references" / "diagram-style-canon.md"
+)
+
+
+@pytest.mark.parametrize(
+    ("doc_path", "table_head", "lists_arrows"),
+    [
+        (ANALYZE_DOC, "| `arrangement` | 並べ方 |", False),
+        (CANON_DOC, "| arrangement | 並べ方 |", True),
+    ],
+    ids=["analyze", "canon"],
+)
+def test_doc_arrangement_table_is_the_spec_arrangements(doc_path, table_head, lists_arrows):
+    """文書の並べ方の表は、spec の arrangements と名前・組の数・付けられる欄が一致する。
+
+    列は文書ごとに違う（analyze は位置の列を持つ）が、3列目が組の数・最後の列が
+    付けられる欄なのは共通である。矢印の種類を表の中に書くのは canon だけで、
+    analyze は VA-C14 の行に書く。
+    """
+    doc = doc_path.read_text(encoding="utf-8")
+    assert table_head in doc, table_head
+    table = doc.split(table_head, 1)[1].split("\n\n", 1)[0]
+    rows = {}
+    for line in table.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        found = re.match(r"`([\w-]+)`(?:（既定）)?$", cells[0])
+        if found:
+            rows[found[1]] = (cells[2].split("・"), cells[-1])
+    assert set(rows) == set(ARRANGEMENTS), set(rows) ^ set(ARRANGEMENTS)
+    gated = {"cycleCenter", "arrow"}
+    for name, (counts, allows) in rows.items():
+        assert counts == sorted(ARRANGEMENTS[name]["positions"], key=int), (name, counts)
+        expected = set(ARRANGEMENTS[name].get("allows", []))
+        assert set(re.findall(r"`(\w+)`", allows)) & gated == expected, (name, allows)
+        if not expected:
+            assert allows in ("なし", "—"), (name, allows)
+        if lists_arrows and "arrow" in expected:
+            for arrow in ARRANGEMENTS[name]["arrows"]:
+                assert f"`{arrow}`" in allows, (name, arrow)
+
+
+def test_canon_attachment_table_is_the_spec_values():
+    """canon の「どのゾーンにも添えられる欄」の量は spec の値と一致する。"""
+    doc = CANON_DOC.read_text(encoding="utf-8")
+    instruction = DIAGRAM_SPEC["instruction"]
+    numbers = DIAGRAM_SPEC["numbers"]
+    expected = {
+        "`chain[].number`": f"{numbers[0]}〜{numbers[-1]}",
+        "`chain[].bubble`": f"{DIAGRAM_TEXT['bubbleMin']}〜{DIAGRAM_TEXT['bubbleMax']}字",
+        "`chain[].callout`": f"{DIAGRAM_TEXT['calloutMin']}〜{DIAGRAM_TEXT['calloutMax']}字",
+        "`zones[].iconRow[]`": (
+            f"{DIAGRAM_TEXT['iconRowMin']}〜{DIAGRAM_TEXT['iconRowMax']}個・"
+            f"ラベル各{DIAGRAM_TEXT['labelMin']}〜{DIAGRAM_TEXT['labelMax']}字"
+        ),
+        "`doNotDraw[]`": f"0〜{instruction['doNotDrawMax']}要素・各{instruction['doNotDrawItemMax']}字以内",
+    }
+    rows = {}
+    for line in doc.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) == 3:
+            for field in expected:
+                if cells[0].startswith(field):
+                    rows[field] = cells[2]
+    assert rows == expected

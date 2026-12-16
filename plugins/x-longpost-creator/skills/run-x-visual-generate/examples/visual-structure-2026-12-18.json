@@ -1,0 +1,70 @@
+{
+  "title": "仕事やイベントがあって、やりたい活動ができていなかった。「学生向けにどうですか」の声かけ",
+  "headline": "やりたい活動ができていなかった？『学生向けにどうですか』の声かけ",
+  "primaryType": "T1",
+  "nestedType": "T4",
+  "layout": "three-panel",
+  "zones": [
+    {
+      "id": "z1",
+      "heading": "以前の課題：活動ができていなかった",
+      "arrangement": "before-after",
+      "arrow": "crossed",
+      "chain": [
+        { "icon": "the narrator as a solid black standing silhouette, with a tiny robot-head pictogram inside his thought bubble", "label": "前からやりたかった", "bubble": "AIで何かやりたい", "bubbleShape": "thought" },
+        { "icon": "three solid black student silhouettes of different heights (a small child, a middle schooler, a high schooler)", "label": "小学校・中学校・高校生" },
+        { "icon": "a laptop computer with a blank screen", "label": "自分のお仕事" },
+        { "icon": "a calendar page with a small flag pinned on it (no numbers or letters on the calendar)", "label": "イベント" }
+      ],
+      "conclusion": ["仕事やイベントで、なかなかできていなかった"]
+    },
+    {
+      "id": "z2",
+      "heading": "続けていたこと：毎月の勉強会",
+      "arrangement": "grid-2x2-z",
+      "chain": [
+        { "number": "①", "icon": "the narrator standing beside a blank whiteboard, talking to three small seated audience silhouettes in a meeting room", "label": "会議室で勉強会を開催" },
+        { "number": "②", "icon": "the building owner, a solid black silhouette wearing a jacket, standing at an open door and looking in", "label": "見てくださっていた" },
+        { "number": "③", "icon": "a simple school building next to a sports ball; the ball is crossed out by a bold black ✕", "label": "部活動をやらない流れ" },
+        { "number": "④", "icon": "exactly two solid black silhouettes standing face to face in profile, drawn as one pictogram: on the left the building owner wearing a jacket, speaking (the speech bubble comes from him); on the right the narrator, listening, both hands empty. Only these two people appear in this step", "label": "声をかけていただいた", "bubble": "学生向けにどうですか" }
+      ],
+      "conclusion": ["空いている会議室で、部活の代わりに"]
+    },
+    {
+      "id": "z3",
+      "heading": "成果：向こうから声がかかった",
+      "arrangement": "hero-plus-grid",
+      "chain": [
+        { "icon": "two jigsaw puzzle pieces fitting together", "label": "非常にマッチした", "callout": "案：週に1回・1コマ2時間" },
+        { "icon": "an open book", "label": "勉強に使えるもの" },
+        { "icon": "a light bulb", "label": "やりたいことを見つける" },
+        { "icon": "a game controller", "label": "ゲームを作る" },
+        { "icon": "a paintbrush next to a small framed picture", "label": "絵を作る" }
+      ],
+      "conclusion": ["詳細は、まだ色々と決まっていない"]
+    }
+  ],
+  "summary": [
+    "毎月の勉強会を見てくださっていた経営者の方から声がかかり、",
+    "前からやりたかったことをやらせていただく話になりつつあります。"
+  ],
+  "doNotDraw": [
+    "any telephone, smartphone or phone held to the ear anywhere; the talk in the bottom-right step of the center panel is face to face",
+    "the building owner twice inside that bottom-right step"
+  ],
+  "thumbnails": {
+    "palette": { "background": "#F6F0E6", "text": "#1C1C1C", "accent": "#D9480F" },
+    "x": {
+      "main": "向こうから声がかかった",
+      "sub": "前からやりたかったことに",
+      "emphasis": "向こうから",
+      "icons": ["中に何も書いていない大きな吹き出し（呼びかけが届く）", "小さな学校の机"]
+    },
+    "note": {
+      "main": "向こうから声がかかった",
+      "sub": "前からやりたかったことに",
+      "emphasis": "向こうから",
+      "icons": ["中に何も書いていない大きな吹き出し（呼びかけが届く）", "小さな学校の机"]
+    }
+  }
+}

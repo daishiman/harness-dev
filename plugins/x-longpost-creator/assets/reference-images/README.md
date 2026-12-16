@@ -23,15 +23,17 @@
 
 図解には毎回3枚が付く。`icon-list.png`（アイコンの粒度の正本）と、版面の違う見本2枚（三分割＋循環、対比＋フロー）である。版面の違う見本を2枚にしているのは、1枚だけだとその版面が規範として写されるためである。
 
+量の見本 `diagram-density-sample-1217.png` / `-1218.png` は `kinds` を空（`[]`）にしてあり、どの kind にも添付されない。`generate-images-codex.js` は `kinds` にその kind を含む項目だけを添付するので、空の項目は置いても添付の組み合わせが変わらない。この2枚は目視で生成物と並べて量を比べる側にだけ使う（`diagram-style-canon.md` §6）。添付しないのは、本人の投稿の題材と文言がそのまま描かれた図解なので、添付すると題材と構図を写させるためである。
+
 ## 3. 置き方
 
 1. 画像を本ディレクトリ直下へ置く（PNG）
 2. `manifest.json` の `images` に `file` / `kinds` / `role` / `canon` を書く
 3. `node scripts/generate-images-codex.js --image-dir <dir> --dry-run` で `referenceImages.attached` に載ることを確かめる
 
-宣言したが実体が無いファイルは `missing` として毎回の出力と `meta.json` に記録される。`--require-reference-images` を付けると missing がある時点で FAIL になる。運用が固まったらこのフラグを常用する。
+宣言したが実体が無いファイルは `missing` として毎回の出力と `meta.json` に記録される。`--require-reference-images` を付けると missing がある時点で FAIL になる。標準経路の `run-visual-set.js` はこのフラグを常に付ける。
 
-`kinds` に書けるのは `visual-spec.json` の kind 名（`diagram` / `x-thumb` / `note-thumb`）だけである。未知の kind を書くと FAIL する。
+`kinds` に書けるのは `visual-spec.json` の kind 名（`diagram` / `x-thumb` / `note-thumb`）だけである。未知の kind を書くと FAIL する。目視で比べるためだけに置き、生成へ添付しない画像は `kinds` を空の配列 `[]` にする（§2）。この場合 3 の `--dry-run` では `referenceImages.attached` に載らないのが正しい。
 
 ## 4. 見本に選んではいけない画像
 
@@ -42,7 +44,7 @@
 | 人物が写り込んだ画像（サムネイルの見本として） | TS-03 が人物の描画を禁じているため、見本と規範が矛盾する |
 | 「僕」「コメント」「キャッチコピー」の文字や、赤い ✕ が入った図解 | 図解は白黒のみで、これらの文字を入れない規定（VS-04・VS-07・VS-08）と矛盾する |
 | 5:2 でない X サムネイル（例: 3:1） | x-thumb の見本は比率の手本も兼ねるため、比率の違う絵を置くと版面がずれる |
-| 他者の著作物 | 本ディレクトリの画像は生成系へ送信される |
+| 他者の著作物 | `kinds` に kind を書いた画像は生成系へ送信される。`kinds` を空にした量の見本も、後から kind を書けば送信される |
 
 例外が2つある。どちらも絵を差し替えずに残し、写さない部分を規範と指示文の両方に書いて扱う。
 
@@ -51,7 +53,7 @@
 
 ## 5. 実体が無いときの扱い
 
-見本が1枚も無くても生成は動く。文章の canon が正本であり、見本は精度を上げる補助だからである。ただし「見本があるつもりで書かれた canon」と「見本なしの生成」の差は記録に残す必要があるため、missing は WARN として出力へ載せる。判定できないことと合格を区別する。
+見本が1枚も無くても生成は動く。文章の canon が正本であり、見本は精度を上げる補助だからである。ただし「見本があるつもりで書かれた canon」と「見本なしの生成」の差は記録に残す必要があるため、missing は WARN として出力へ載せる。判定できないことと合格を区別する。WARN で進むのは `generate-images-codex.js` を `--require-reference-images` なしで単独で回したときだけで、標準経路（`run-visual-set.js`）は宣言した見本の実体が無いと FAIL で止まる。
 
 ## 6. 現在の充足状況
 
@@ -63,6 +65,8 @@
 | `thumbnail-sample-x.png` | x-thumb | 5:2。2行の極太コピー＋主役の象徴物1つ |
 | `thumbnail-sample-note.png` | note-thumb | 1280x670。x と同じコピー・物体・配色で配置だけを変えた例（TS-12） |
 | `thumbnail-sample-dark.png` | note-thumb | note 版（1280x670）だけの見本。配色が投稿ごとに変わる例（濃紺背景）。比率が 5:2 でないため x-thumb には宣言しない |
+| `diagram-density-sample-1217.png` | （空） | 図解の量の見本。cycle・grid-2x2-z・before-after。目視で比べる側にだけ使い、codex へは添付しない（§2） |
+| `diagram-density-sample-1218.png` | （空） | 図解の量の見本。before-after（✕ の矢印）・grid-2x2-z・hero-plus-grid。目視で比べる側にだけ使い、codex へは添付しない（§2） |
 
 すべて利用者自身の生成物または利用者が渡した画像から採った。出典は `manifest.json` の `source` に記録してある。
 
