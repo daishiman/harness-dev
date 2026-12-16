@@ -1,0 +1,222 @@
+{
+  "iteration": 3,
+  "generated_at": "2026-11-27T09:07:47+00:00",
+  "runner": "orchestrator (main context)",
+  "gates": [
+    {
+      "name": "bundles",
+      "command": "pnpm -C services/plugin-mcp bundles",
+      "exit": 0,
+      "result": "OK: 23 plugins・本文 22.28 MiB / 56 MiB・目録から外したプラグイン 0・runtime pack 23 個 23.64 MiB",
+      "warn": "入口の path が解けないもの 79 件 (WARN。経路から外す扱いではない)"
+    },
+    {
+      "name": "python-tests-repo",
+      "command": "python3 -I -m pytest tests/test_validate_mcp_route.py tests/test_validate_governance_log.py tests/test_hook_router.py services/plugin-mcp の runtime の試験",
+      "exit": 0,
+      "result": "591 passed"
+    },
+    {
+      "name": "python-tests-harness-creator",
+      "command": "python3 -I -m pytest plugins/harness-creator/tests",
+      "exit": 0,
+      "result": "1927 passed"
+    },
+    {
+      "name": "typecheck",
+      "command": "tsc -p tsconfig.json / tsconfig.web.json / tsconfig.node.json",
+      "exit": 0,
+      "result": "3 つとも exit 0 (test/web/api-types.test.ts の expectTypeOf で web/api.ts の型の写しと正本が一致)"
+    },
+    {
+      "name": "vitest",
+      "command": "pnpm -C services/plugin-mcp test",
+      "exit": 0,
+      "result": "37 files・1034 tests passed (反復 2 は 936)"
+    },
+    {
+      "name": "build",
+      "command": "pnpm -C services/plugin-mcp build",
+      "exit": 0,
+      "result": "Worker 196 files・25.16 MiB (.map 193 個 28.82 MiB は upload しない)。非圧縮 64 MiB の上限の内"
+    },
+    {
+      "name": "jp-web-design-verify",
+      "command": "jp-web-design verify (v0・v1)",
+      "exit": 0,
+      "result": "v0 PASS 1535 checks・v1 PASS 1554 checks・fail 0"
+    },
+    {
+      "name": "lint-ssot-duplication",
+      "command": "lint-ssot-duplication.py --strict",
+      "exit": 0,
+      "result": "0 件"
+    },
+    {
+      "name": "prompt-contract-drift",
+      "command": "prompt-contract-drift --all",
+      "exit": 0,
+      "result": "0 件 (180 prompts)"
+    },
+    {
+      "name": "validate-frontmatter",
+      "command": "validate-frontmatter.py",
+      "exit": 0,
+      "result": "0 件"
+    },
+    {
+      "name": "lint-goal-seek",
+      "command": "lint-goal-seek.py",
+      "exit": 0,
+      "result": "31 skills・WARN 28"
+    },
+    {
+      "name": "validate-mcp-route",
+      "command": "validate-mcp-route.py --all --check-catalog",
+      "exit": 0,
+      "result": "0 件"
+    },
+    {
+      "name": "build-hook-registry",
+      "command": "build-hook-registry.py --repo-root . --check",
+      "exit": 0,
+      "result": "一致 (system-spec-harness の PostToolUse の Task は Codex に同じ道具が無いので写さない。ほかは Codex に写した)"
+    },
+    {
+      "name": "lint-external-refs",
+      "command": "lint-external-refs",
+      "exit": 1,
+      "result": "EXTERNAL 404 件",
+      "classification": "前からある (反復 3 の前から同じ形)。今回の範囲で増やした参照ではない。smell"
+    },
+    {
+      "name": "lint-content-review",
+      "command": "lint-content-review --all",
+      "exit": 1,
+      "result": "8 件の古い判定",
+      "classification": "run-elegant-review/SKILL.md・run-skill-create/ は反復 3 の変更で古くなった → 最後の独立承認で見直す。run-build-skill は反復 3 の前から古い (反復 3 で変更なし)。system-spec-harness/run-system-spec-elicit は利用者が編集中で範囲外"
+    },
+    {
+      "name": "build-plugin-release-check",
+      "command": "build-plugin-release.py --check (読むだけ)",
+      "exit": 1,
+      "result": "[changed] harness-creator 1.4.71 (版の上げ忘れ 1 件)",
+      "classification": "版を上げるかは利用者の判断 (needs_human)。marketplace を書き換える本体は動かさない"
+    }
+  ],
+  "notes": [
+    "担当 B (画面) は wave 2 の作業を終えた後、通信の失敗 (ENOTFOUND) で報告の JSON を返せなかった。orchestrator が brief-B-iter3.md の項目を 1 件ずつ現物で確かめ、全部できていた (header の順・目録・PREP_TEXT の文・skippedPlugins・型の写しの試験)。B の changed_paths は写しとの差分 (changed-files.json) で代える",
+    "pnpm の build・test・typecheck・bundles は並列にせず 1 つずつ流した",
+    "試験の出力は token を含まないよう grep -v で伏せた"
+  ],
+  "rerun_after_b7": {
+    "why": "ゲートは run-elegant-review/SKILL.md と CHANGELOG.md を B7 で戻す前に流した。戻した後の現物で、目録・Worker・試験・lint を流し直した (1 つずつ、並列にしない)",
+    "at": "2026-11-27T09:40:00Z",
+    "results": [
+      {
+        "name": "validate-mcp-route の試験 (戻した直後・目録は古いまま)",
+        "exit": 1,
+        "result": "1 failed, 487 passed: MR-006 が CHANGELOG.md と run-elegant-review/SKILL.md の sha256 の食い違いを捉えた (目録が戻す前の現物から作られていた)",
+        "classification": "検査が意図どおり働いた。目録を作り直して解消"
+      },
+      {
+        "name": "bundles",
+        "command": "pnpm -C services/plugin-mcp bundles",
+        "exit": 0,
+        "result": "23 plugins・133 skills・1863 files・22.28 MiB / 56 MiB・G4 の一覧 789 件・runtime pack 23 個 23.63 MiB",
+        "warn": "解けない path 79 件 (前と同じ)"
+      },
+      {
+        "name": "validate-mcp-route の試験 (目録を作り直した後)",
+        "exit": 0,
+        "result": "488 passed"
+      },
+      {
+        "name": "validate-mcp-route",
+        "command": "validate-mcp-route.py --all --check-catalog",
+        "exit": 0,
+        "result": "0 件"
+      },
+      {
+        "name": "python-tests-harness-creator",
+        "command": "python3 -I -m pytest plugins/harness-creator/tests",
+        "exit": 0,
+        "result": "1927 passed (test_validate_mcp_route.py の 488 件を含む)"
+      },
+      {
+        "name": "python-tests-repo",
+        "command": "python3 -I -m pytest tests/test_validate_governance_log.py tests/test_hook_router.py services/plugin-mcp/test/runtime/test_runtime.py",
+        "exit": 0,
+        "result": "103 passed (前の 591 は test_validate_mcp_route.py の 488 件を足した数)"
+      },
+      {
+        "name": "版と派生物の試験",
+        "command": "pytest tests/scripts-plugins/test_plugins__version_surface_parity.py tests/scripts-root/test_root__build_plugin_release.py",
+        "exit": 1,
+        "result": "2 failed, 69 passed",
+        "classification": "どちらも反復 3 の外: (1) build-plugin-release --check の版の上げ忘れ (F-2902・利用者の判断)。(2) doc/harness-creator-完全解剖.md が無い — pre-phase3.patch (反復 1 の前の写し) で既に deleted file mode。利用者の先行差分なので触らない"
+      },
+      {
+        "name": "build",
+        "command": "pnpm -C services/plugin-mcp build",
+        "exit": 0,
+        "result": "Worker 196 files・25.16 MiB (.map 193 個 28.81 MiB は upload しない)。静的 asset 27 個で最大 12.40 MiB (1 file 25 MiB の上限の内)"
+      },
+      {
+        "name": "vitest",
+        "command": "pnpm -C services/plugin-mcp test",
+        "exit": 0,
+        "result": "37 files・1034 tests passed"
+      },
+      {
+        "name": "lint-ssot-duplication",
+        "command": "lint-ssot-duplication.py --plugin-dir plugins/harness-creator --strict",
+        "exit": 0,
+        "result": "schemas 89・md 191"
+      },
+      {
+        "name": "prompt-contract-drift",
+        "exit": 0,
+        "result": "180 prompts・fatal 0・warn 0"
+      },
+      {
+        "name": "validate-frontmatter",
+        "command": "validate-frontmatter.py --skills-dir plugins/harness-creator/skills",
+        "exit": 0,
+        "result": "warn は source-tier の古さだけ"
+      },
+      {
+        "name": "lint-goal-seek",
+        "command": "lint-goal-seek.py --skills-dir plugins/harness-creator/skills",
+        "exit": 0,
+        "result": "WARN のみ"
+      },
+      {
+        "name": "build-hook-registry",
+        "command": "--check",
+        "exit": 0,
+        "result": "一致"
+      },
+      {
+        "name": "lint-external-refs",
+        "exit": 0,
+        "result": "EXTERNAL 404 件 (--fail-on-external を付けなければ exit 0。件数は前と同じ)",
+        "classification": "smell・前からある"
+      },
+      {
+        "name": "lint-content-review",
+        "command": "--all",
+        "exit": 1,
+        "result": "2 件。どちらも system-spec-harness/run-system-spec-elicit (利用者が編集中・範囲外)",
+        "classification": "run-elegant-review は B7 で反復 3 の前の字面に戻ったので古い判定が当たり直した。run-skill-create は結び直した (両方 PASS)"
+      },
+      {
+        "name": "build-plugin-release-check",
+        "command": "--check (読むだけ)",
+        "exit": 1,
+        "result": "harness-creator 1.4.71 の版の上げ忘れ 1 件",
+        "classification": "F-2902・利用者の判断"
+      }
+    ]
+  }
+}

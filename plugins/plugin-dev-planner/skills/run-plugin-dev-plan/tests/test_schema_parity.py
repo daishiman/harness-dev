@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+from itertools import chain
 from pathlib import Path
 from types import ModuleType
 
@@ -19,7 +20,7 @@ import pytest
 
 # tests/ -> run-plugin-dev-plan -> skills -> plugin-dev-planner -> plugins
 _PLUGINS = Path(__file__).resolve().parents[4]
-_SCHEMA = _PLUGINS / "harness-creator" / "skills" / "run-skill-create" / "schemas" / "skill-brief.schema.json"
+_SCHEMA = _PLUGINS / "harness-creator" / "skills" / "run-build-skill" / "schemas" / "skill-brief.schema.json"
 _FC_SSOT = _PLUGINS / "harness-creator" / "scripts" / "feedback_contract_ssot.py"
 _GOV_SCRIPTS = _PLUGINS / "skill-governance-lint" / "scripts"
 # per-phase 転換: phase-spec schema は本 plugin 同梱 (必ず存在)。
@@ -52,6 +53,18 @@ def test_skill_brief_base_required_parity(specfm_mod):
         f"schema parity drift: 実required-plan={sorted(real_required - declared)} "
         f"plan-実required={sorted(declared - real_required)}"
     )
+
+
+def test_planned_skill_brief_required_parity(specfm_mod):
+    """通常の計画にはスキーマ共通の必須項目と移行以外の分岐の必須項目を要求する。"""
+    schema = _real_schema()
+    normal_branch, = [
+        clause["else"] for clause in schema["allOf"]
+        if clause.get("if") == {"required": ["origin_heading"]} and "else" in clause
+    ]
+    required = set(chain(schema["required"], normal_branch["required"]))
+    assert set(specfm_mod.PLANNED_SKILL_BRIEF_FIELDS) == required
+    assert set(specfm_mod.STRUCTURAL_REQUIRED["skill"]) == required
 
 
 def test_presence_only_fields_are_real_properties(specfm_mod):
@@ -193,4 +206,19 @@ def test_codex_plugin_never_used_as_manifest_path():
 def test_codex_manifest_ssot_is_projection_path(specfm_mod):
     """install 契約の Codex manifest は投影先 .codex-plugin/plugin.json で、正本 manifest とは別物。"""
     assert specfm_mod.INSTALL_CODEX_MANIFEST == ".codex-plugin/plugin.json"
-    assert "claude" in specfm_mod.INSTALL_REQUIRED_PLATFORMS
+
+
+def test_installer_platforms_match_harness_creator_installer(specfm_mod):
+    """P13 の installer 条項が並べる製品は、harness-creator の installer が受け付ける製品と同じ。"""
+    import ast
+
+    installer = _PLUGINS / "harness-creator" / "scripts" / "install-local-plugins.py"
+    if not installer.is_file():
+        pytest.skip(f"install-local-plugins.py 不在 (standalone 配布): {installer}")
+    tree = ast.parse(installer.read_text(encoding="utf-8"))
+    clis = next(
+        ast.literal_eval(node.value) for node in tree.body
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "PLATFORM_CLIS" for t in node.targets)
+    )
+    assert specfm_mod.INSTALLER_PLATFORMS == tuple(clis)
+    assert set(specfm_mod.INSTALL_PLATFORMS) == set(clis)

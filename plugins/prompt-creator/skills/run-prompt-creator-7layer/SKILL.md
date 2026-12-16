@@ -34,7 +34,7 @@ contract:
     - 既存改善は冪等更新 (分解→類似は上書き統合・無ければ新規) で同一意図要素を重複させないこと
     - ゴールシーク反復は SubAgent / チームで分離 context で実行し、親へは最終差分のみ返し、各周回末に中間成果物アンカーを intermediate.jsonl へ追記すること
     - SKILL.md / SubAgent 各 300 行以下を保つこと
-    - brief / hearing-result 供給時 (orchestrator / run-build-skill 呼出) は Phase 1-3 の全ユーザー対話を skip し、導出確認は brief.user_confirmed に委譲すること
+    - brief / hearing-result 供給時 （run-prompt-create からの呼出） は Phase 1-3 の全ユーザー対話を skip し、導出確認は brief.user_confirmed に委譲すること
     - C1-C4 設計評価を worker 完了条件に内蔵すること (呼出元が同等ゲートを機械証跡で保証する場合のみ免除)
     - 生成物の注入の構造IDは prompt_templates / self_evaluation で不変。表示見出しは対象agentから継承（ja： プロンプトの型 / 自己採点、en： Prompt Templates / Self-Evaluation）とすること
 since: 2026-05-20
@@ -56,7 +56,7 @@ reference_refs:
   - references/prompt-sheet-template.md
   - references/idempotent-update-policy.md
 # context-budget (CD-005): 章一括ロード禁止 / max-reference-chapters: 3
-source: doc/prompt-creator/
+source: plugins/prompt-creator/
 source-tier: internal
 last-audited: 2026-05-24
 audit-trigger: quarterly
@@ -87,6 +87,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       text: 生成された 7 層プロンプトがエンドユーザー要求の本質目的を過不足なく満たし、L7→L1 単方向依存・冪等更新(分解→類似は上書き統合)・ゴールシーク反復のセッション分離(親へ最終差分のみ)という設計原則がスキルの目的に対し整合していること。
       verify_by: elegant-review
 artifact_delivery: artifact-delivery-v1
+runtime_root_policy: host-skill-path
 ---
 
 ## Pre-choice usable artifact execution
@@ -100,7 +101,13 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 # run-prompt-creator-7layer
 
-> doc/prompt-creator/ を harness-creator 仕様準拠で plugins/prompt-creator/ へ移植した正本。SKILL.md/SubAgent 各 300 行以下、Progressive Disclosure 厳守。
+## Runtime root contract
+
+- `runtime_root_policy: host-skill-path` を適用する。
+- Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索し、manifest `name` が `prompt-creator` であることを確かめて論理 `PLUGIN_ROOT` を解決する。
+- `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。同梱scriptは `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-prompt-creator-7layer/scripts/<name>.py"` で呼ぶ。
+- `prompts/` 配下はこのowner Skill契約を継承する。
 
 ## Purpose & Output Contract
 
@@ -120,7 +127,7 @@ Layer 5 はゴールシーク型 (達成ゴール+完了チェックリスト+�
 - `eval-log/prompt-build-trace.json` (`run-prompt-create/schemas/build-trace.schema.json` 互換)
 - `eval-log/prompt-creator-trace.json` (worker-local trace。必須フィールド: `path_convention`, `responsibility_id`, `layer_artifact_path`, `sha256`)
 
-**完了条件**: `verify-completeness.py` PASS + `validate-prompt.py` PASS + owner_agent 指定時の `lint-agent-prompt-section.py` PASS（未指定は理由付きN/A） + **C1-C4 設計評価 PASS** (worker 内蔵ゲート: `assign-prompt-design-evaluator` を fork し findings 出力のみ受領。呼出元が同等ゲートを機械証跡 (design-findings JSON) で保証する場合のみ免除)。run-build-skill Step 7.5 直呼びでも同一の設計保証が成立する (経路非依存)。
+**完了条件**: `verify-completeness.py` PASS + `validate-prompt.py` PASS + owner_agent 指定時の `lint-agent-prompt-section.py` PASS（未指定は理由付きN/A） + **C1-C4 設計評価 PASS** (worker 内蔵ゲート: `assign-prompt-design-evaluator` を fork し findings 出力のみ受領。呼出元が同等ゲートを機械証跡 (design-findings JSON) で保証する場合のみ免除)。run-prompt-create では利用者が診断を選んだときに design-evaluate がこの設計評価を担う。
 
 ## Key Rules
 
@@ -130,7 +137,7 @@ Layer 5 はゴールシーク型 (達成ゴール+完了チェックリスト+�
 4. **Progressive Disclosure**: `references/` は Phase 直前で必要分のみ読込。
 5. **目的+背景併記**: 全ルール/制約に併記 (`writing-style-principles.md`)。
 6. **300 行制約**: SKILL.md / SubAgent 各 300 行以下。
-7. **ループ整合性**: run-build-skill 呼出でも owner_agent 指定時だけ `lint-agent-prompt-section.py` 通過必須（未指定は理由付きN/A）。FAIL 時最大 3 回自律修正→未達なら orchestrator 差戻。
+7. **ループ整合性**: run-prompt-create から呼ばれたときも owner_agent 指定時だけ `lint-agent-prompt-section.py` 通過必須（未指定は理由付きN/A）。FAIL 時最大 3 回自律修正→未達なら orchestrator 差戻。
 8. **責務境界**: 主責務は7層の成果物プロンプト生成。owner_agent 指定時だけ Prompt Templates / Self-Evaluation の2節へ注入する。agentの実行骨格は run-build-skill が担当する。
 9. **Markdown 既定**: prompt 出力は **Markdown 形式 (`.md`) を既定**とする。論理構造の正本は `references/seven-layer-format.md`。内部正規形は YAML (scaffold/merge/verify の前提) とし、最終成果物は `convert-format.py` で Markdown へ変換する。`references/seven-layer-markdown-template.md` は提示形式の補助テンプレ。
 10. **ゴールシーク**: Layer 5 に固定手順 (思考プロセスのステップ列挙) を書かない。達成ゴール+完了チェックリストを宣言し、手順は実行時にエージェントが自律生成する。`verify-completeness.py` が固定手順を検出したら FAIL。
@@ -174,13 +181,19 @@ Phase 5 戻り検証+設計ゲート (C1-C4)          [script + evaluator fork]
 | 4-D 変換+注入 | 最終成果物出力 + (owner_agent 時) 注入完了 | `convert-format.py` exit 0、注入 diff が inject-sections 内 | 注入セクション名は不変契約 (下記) |
 | 5 戻り検証+設計ゲート | 全機械ゲート+C1-C4 設計ゲート PASS | `verify-completeness.py` / `validate-prompt.py` exit 0 + owner_agent 指定時だけ `lint-agent-prompt-section.py` exit 0（未指定N/A） + C1-C4 findings PASS + `log-usage.py` 記録 | FAIL は Phase 4-A 再起動 (最大 3 周)。設計ゲート免除は呼出元の機械証跡がある場合のみ |
 
+4-A の `prompt-creator-generate-prompt` と 4-B の `prompt-creator-review-prompt` は worker として起動する。
+
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
+
 ### Phase 4-C アンカー契約 (goal-seek-paradigm 準拠)
 
 各周回末に `eval-log/prompt-creator-intermediate.jsonl` へ 1 行 append する: `original_goal` (全周回不変) / `current_goal_snapshot` / `delta_from_original` / `merged_directive_for_next` / `drift_signal`。schema 正本は harness-creator `run-build-skill/schemas/goal-seek-loop.schema.json` の `intermediate_artifacts[]` (本 skill で再宣言しない)。次周回の手順立案は直前行の `merged_directive_for_next` + `original_goal` を必須入力とする。`drift_signal` が stagnant/widening/oscillating で 2 周連続なら orchestrator へ差し戻す。
 
 ### worker 内蔵ゲート (経路非依存の品質保証)
 
-C1-C4 設計評価は worker の完了条件に内蔵する: `assign-prompt-design-evaluator` を fork (read-only・findings 出力のみ) して PASS を得る。呼出元 (例: run-prompt-create Step 3b) が同等ゲートを機械証跡 (design-findings JSON パス) で保証する場合のみ免除。これにより run-build-skill Step 7.5 直呼び・orchestrator 経由・手動起動のどの経路でも同一の設計保証が成立する。
+C1-C4 設計評価は worker の完了条件に内蔵する: `assign-prompt-design-evaluator` を fork (read-only・findings 出力のみ) して PASS を得る。run-prompt-create の design-evaluate から同等の判定を design-findings JSON で受け取れる場合は、その結果を使う。
+
+`assign-prompt-design-evaluator` は `agents/` に定義を持たない独立の評価役 (skill) なので、ハーネス較正の正本（リポジトリの `plugins/harness-creator/references/harness-calibration-canon.md#製品別の設定と配置`） の製品別の表の「完了検査」行に従う: 同じ起動口で汎用の子を起こし、評価役の `SKILL.md` (`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-prompt-design-evaluator/SKILL.md`) と評価の材料だけを渡して、親の会話を渡さない。
 
 ### 呼出元非依存の不変契約
 
@@ -193,15 +206,14 @@ C1-C4 設計評価は worker の完了条件に内蔵する: `assign-prompt-desi
 2. 「3 つ以上」型禁止→質ベース判定。
 3. 長文フィールド禁止 (要素原子性、1 値 50 文字目安)。
 4. 外部依存不持込 → YAML は python3 標準ライブラリのみで手書きシリアライズ。
-5. doc/prompt-creator/ は deprecated、正本は plugins/。
-6. 自律修正 3 回上限、超過時 orchestrator 差戻。
-7. 7層本文と発話・自己採点の2節の骨格生成禁止 (run-build-skill 責務)。
-8. Layer 5 固定手順禁止 (「推論手順/思考プロセス/手順/Steps」見出し配下の連番列挙、l5-contract v2.0.0)。ゴール定義+完了チェックリスト+実行方式で宣言。
-9. ヒアリングで固定手順を収集しない (goals/checklist を収集、steps は廃止)。
-10. 既存改善時の重複追加禁止 (分析せず追加で肥大化させない)。類似は上書き統合。
-11. ゴールシークを現セッション直書きで回さない (SubAgent/チームで分離、中間情報を親に漏らさない)。
-12. Phase 1 で interview-user agent を直接呼ばない (ヒアリング経路は run-prompt-elicit へ一本化。二重経路は収集正本のドリフト源)。
-13. Anchor 未記録のまま Phase 4-C を反復しない (intermediate.jsonl 追記は各周回末の必須ステップ)。
+5. 自律修正 3 回上限、超過時 orchestrator 差戻。
+6. 7層本文と発話・自己採点の2節の骨格生成禁止 (run-build-skill 責務)。
+7. Layer 5 固定手順禁止 (「推論手順/思考プロセス/手順/Steps」見出し配下の連番列挙、l5-contract v2.0.0)。ゴール定義+完了チェックリスト+実行方式で宣言。
+8. ヒアリングで固定手順を収集しない (goals/checklist を収集、steps は廃止)。
+9. 既存改善時の重複追加禁止 (分析せず追加で肥大化させない)。類似は上書き統合。
+10. ゴールシークを現セッション直書きで回さない (SubAgent/チームで分離、中間情報を親に漏らさない)。
+11. Phase 1 で interview-user agent を直接呼ばない (ヒアリング経路は run-prompt-elicit へ一本化。二重経路は収集正本のドリフト源)。
+12. Anchor 未記録のまま Phase 4-C を反復しない (intermediate.jsonl 追記は各周回末の必須ステップ)。
 
 ## Additional Resources
 
@@ -213,7 +225,7 @@ C1-C4 設計評価は worker の完了条件に内蔵する: `assign-prompt-desi
 - `references/prompt-sheet-template.md` — シート項目
 - `schemas/hearing-result.schema.json` — legacy sheet/scaffold 入力スキーマ (raw hearing の正本は run-prompt-elicit 側)
 - 子 agent: `plugins/prompt-creator/agents/prompt-creator-{generate-prompt,review-prompt}.md` (ヒアリングは run-prompt-elicit へ委譲)
-- caller: `plugins/harness-creator/skills/run-build-skill` (Step 7.5)
-- 戻り検証: `plugins/skill-governance-lint/scripts/lint-agent-prompt-section.py`
+- 呼び出し元は [run-prompt-create の実行契約](../run-prompt-create/workflow-manifest.json) の build 局面。
+- 戻り検証: skill-governance-lint の `lint-agent-prompt-section.py`。prompt-creator の dependencies に無い兄弟 plugin なので、`GOV_LINT_DIR="$(python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/extract-plugin-root.py" skill-governance-lint)" || exit $?` で root を解いてから `python3 "$GOV_LINT_DIR/scripts/lint-agent-prompt-section.py" <agent.md>` で呼ぶ。解けない (exit 1) ときは owner_agent 指定時の戻り検証を理由付きの未実行として報告し、完了に数えない。
 - 設計ゲート: `plugins/prompt-creator/skills/assign-prompt-design-evaluator` (C1-C4、fork・findings 出力のみ)
 - Anchor schema 正本: `plugins/harness-creator/skills/run-build-skill/schemas/goal-seek-loop.schema.json` (`intermediate_artifacts[]`)

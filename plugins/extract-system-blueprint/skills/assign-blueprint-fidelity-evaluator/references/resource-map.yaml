@@ -4,13 +4,13 @@
 skill: assign-blueprint-fidelity-evaluator
 kind: assign
 role: evaluator
-pairs_with: run-extract-blueprint   # proposer≠approver (frontmatter pair は step7 cross-plugin 制約で prose 表現)
+pairs_with: run-extract-blueprint   # proposer≠approver (SKILL.md frontmatter の pair と同じ)
 
 resources:
   - id: manifest
     path: ./workflow-manifest.json
     kind: manifest
-    when_to_read: P1-P4 の phase 順序・dependsOn・resourceIds を確認するとき
+    when_to_read: P0-P5 の phase 順序 (1 phase = 1 命令)・dependsOn・resourceIds と、receipt を書かずに止まる fatal_exit_codes を確認するとき (命令ごとの扱いの正本は R1 の Layer 4.1)
 
   - id: prompt-r1-evaluate
     path: ./prompts/R1-evaluate.md
@@ -30,24 +30,38 @@ resources:
   - id: script-emit-verdict
     path: ./scripts/emit-verdict.py
     kind: script
-    when_to_read: assessment へ決定論規則を適用し draft_hash 束縛 verdict を発行するとき
+    when_to_read: assessment を標準入力 (--assessment -) で渡し、決定論規則で draft_hash 束縛 verdict を発行するとき
 
   - id: ref-rubric
     path: ./references/evaluation-rubric.md
     kind: reference
     when_to_read: CL-1..CL-10 の severity 規約と各観点の詳細判定基準を確認するとき
 
+  - id: ref-lens-roster
+    path: ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/references/expert-lens-roster.md
+    kind: reference
+    when_to_read: CL-7 の実名の基準線 (analyzer ごとの実名レンズ・guard) を確かめるとき
+
+  - id: analyzer-prompts
+    path: ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/*.md
+    kind: prompt
+    when_to_read: CL-7 で名簿と C03-C06/C13 実プロンプトの見出し・cross-lens conflicts・guard を突き合わせるとき
+
 shared_gates:   # plugin-root 共有 (C01 自己検証と同一ロジック=基準統一)
   - id: c10-mermaid-validate
-    path: $CLAUDE_PLUGIN_ROOT/scripts/mermaid-validate.py
+    path: ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/mermaid-validate.py
     when_to_read: 5 種 Mermaid 網羅を再検証するとき
   - id: c11-doc-emit
-    path: $CLAUDE_PLUGIN_ROOT/scripts/doc-emit.py
+    path: ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py
     invocation: --check-screens
     when_to_read: screenshot/layout/palette 孤児/pending 無言欠落を再検証するとき
+  - id: c11-verify-draft
+    path: ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py
+    invocation: --verify-draft
+    when_to_read: 開始時と verdict 発行直前に現行成果物の draft_hash を照合し改変を検出するとき
 
 downstream:
-  - id: c01-quality-gate
-    path: $CLAUDE_PLUGIN_ROOT/skills/run-extract-blueprint/SKILL.md
-    reads: ${ESB_VERDICT_DIR:-.esb-verdict}/<draft_hash>.verdict.json
-    when_to_read: verdict を C01 が周回内の品質ゲート/差し戻し判定で消費する契約を確認するとき
+  - id: command-step3-verdict
+    path: ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/commands/extract-blueprint.md
+    reads: $ESB_VERDICT_DIR/<draft_hash>.verdict.json   # Step2 が --verdict-dir で渡した絶対 path
+    when_to_read: コマンドの Step3 が verdict receipt を参照して受入可否を判定し、receipt 不在・hash 不一致の再評価 (1 回まで) と FAIL の停止を扱う契約を確認するとき

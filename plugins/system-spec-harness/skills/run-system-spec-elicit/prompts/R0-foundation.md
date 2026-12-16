@@ -88,7 +88,7 @@
 - 上位概念が確定 (U1-U3 非空 + ユーザー合意) するまで往復。各周回で未確定要素を最小化する。
 
 ### 4.3 観測
-- 確定後に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-coverage-matrix.py" --matrix spec-state.json --require-foundation` で U1-U5 非空・serves_goals トレースを検証 (anti-drift)。
+- `set-foundation` の exit 0 と保存した `requirements_foundation.confirmed=true` を確認する。R1 が matrix を作成した直後に `validate-coverage-matrix.py --require-foundation` を実行する。
 
 ### 4.4 セキュリティ
 - 秘匿情報を requirements_foundation に格納しない。
@@ -111,7 +111,7 @@
 - [ ] U1-U9要約をユーザーへ提示し承認を得た`approval_ref`が`approval_log`に実在する
 - [ ] U1-U9 の各現行値が `effective_source_refs.U<N>.qa_ref` の 1論点 qa_log entry と `.approval_ref` の承認へ遡及できる。書面要件は入力 path/section・原文 SHA-256、対話は `source.kind=user-dialogue` を持つ。
 - [ ] `requirements_foundation.confirmed`がtrueである
-- [ ] `validate-coverage-matrix.py --require-foundation` が exit0
+- [ ] `set-foundation` が exit 0 で、保存した `requirements_foundation.confirmed` が true
 - [ ] 選択式の質問が N1-N4 を満たし、質問文・全選択肢・提示順序が approval_log に逐語で残っている
 - [ ] 既存 foundation を書き換える場合、canonical entry の逐語が履歴として未改変で、変更が分離索引 entry + 新しい approval + 対象 U の `effective_source_refs` 更新として記録されている
 
@@ -139,4 +139,4 @@
 
 ## 出力指示
 
-技術マトリクス収集 (R1-init) の手前で、5 Whys で U1 本質的目的を最優先に掘り、JTBD で U6 を掴み、U2-U9 を 1論点ずつ深掘りヒアリングで抽出する。初回は canonical `qa-foundation-u1`〜`qa-foundation-u9` を履歴として記録し、各 U の `effective_source_refs` をその QA/approval へ結ぶ。更新時は canonical 履歴を改変せず、新しい QA/approval を追記し対象 U の effective binding だけを更新する。書面は path/section・逐語 `answer`・`source.kind=written-requirements`・`source.sha256`、対話は `source.kind=user-dialogue` を使い、AI 要約を一次根拠にしない。U1-U9 の要約をユーザーへ提示して承認を得、その承認を `chunk` (turn の `approval_id`) で `approval_log` へ記録する。新しい利用者入力なしに新規 approval を作らない。埋めた上位概念を `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-elicit/scripts/apply-spec-transition.py" set-foundation --state spec-state.json --foundation <foundation.json>` で確定する (U1/U2/U3 は値必須・U4-U9 は値または明示 N/A+理由・全 U の `effective_source_refs`・現行 `approval_ref`・`confirmed: true`)。`validate-coverage-matrix.py --require-foundation` の exit0 を確認する。承認未取得または U1/U2/U3 未確定なら再質問して埋め、放置して完了扱いしない。再確認では旧値と新値を対称提示し、質問文・全選択肢・提示順序を逐語で残す。余計な前置き・思考過程出力は禁止。
+技術マトリクス収集 (R1-init) の手前で、5 Whys で U1 本質的目的を最優先に掘り、JTBD で U6 を掴み、U2-U9 を 1論点ずつ深掘りヒアリングで抽出する。初回は canonical `qa-foundation-u1`〜`qa-foundation-u9` を履歴として記録し、各 U の `effective_source_refs` をその QA/approval へ結ぶ。更新時は canonical 履歴を改変せず、新しい QA/approval を追記し対象 U の effective binding だけを更新する。書面は path/section・逐語 `answer`・`source.kind=written-requirements`・`source.sha256`、対話は `source.kind=user-dialogue` を使い、AI 要約を一次根拠にしない。U1-U9 の要約をユーザーへ提示して承認を得、その承認を `chunk` (turn の `approval_id`) で `approval_log` へ記録する。新しい利用者入力なしに新規 approval を作らない。埋めた上位概念を `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-elicit/scripts/apply-spec-transition.py" set-foundation --state spec-state.json --foundation <foundation.json>` で確定する (U1/U2/U3 は値必須・U4-U9 は値または明示 N/A+理由・全 U の `effective_source_refs`・現行 `approval_ref`・`confirmed: true`)。`set-foundation` の exit 0 と保存した `requirements_foundation.confirmed=true` を確認し、R1 へ進む。承認未取得または U1/U2/U3 未確定なら再質問して埋め、放置して完了扱いしない。再確認では旧値と新値を対称提示し、質問文・全選択肢・提示順序を逐語で残す。余計な前置き・思考過程出力は禁止。

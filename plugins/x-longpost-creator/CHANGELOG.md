@@ -1,7 +1,121 @@
 # Changelog — x-longpost-creator
 
 本 plugin の変更履歴。plugin 化を機に v1.0.0 から新規開始する。
-移植元スキル（vault 内 `x-longpost-creator` v3.14.0）の履歴は移植していない。
+移植元スキル（vault 内 `x-longpost-creator`）の履歴はこのファイルへ混ぜない。1.3.x までは移植元 3.14.0 から作った版である。1.4.0 で取り込んだ 3.31.0 までの変更履歴と使用記録は `references/vault-history/`（`changelog.md`・`LOGS.md`）に元の中身のまま写してある（読むだけ）。
+
+## [Unreleased]
+
+## 1.4.9 — 2026-12-13
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- フィードバックのゴールシークで固定目標の hash を算出し、診断へ進む前に古い preview を閉じる手順と schema の参照先を揃えた。
+
+## 1.4.8 — 2026-12-13
+
+- 同梱のフィードバック受付で relation を確認し、ゴールシークの記録先と schema 参照を整えた。
+
+## 1.4.7 — 2026-12-13
+
+- 同梱のゴールシーク文書から周回状態 schema の正本を引けるようにした。
+
+## 1.4.6 — 2026-12-13
+
+- 同梱の改善手順に、ハンドオフ生成器はローカルの findings だけを受け取る境界を反映した。
+
+## 1.4.5 — 2026-12-12
+
+### Changed
+
+- harness-creator と共通のフィードバックスキルと、単独導入向けの同梱資産を同期した。
+
+## 1.4.4 — 2026-12-12
+
+- harness-creator の入口統合に伴い、同梱のフィードバックと較正資料の参照を更新した。
+
+## 1.4.3 — 2026-12-12
+
+### Changed (2026-12-12 重複と過剰な仕組みの見直し・4 製品の読み替え)
+
+- **plugin root の探し方**: `scripts/extract-plugin-root.py` と run-skill-feedback の写しを harness-creator の正本 0.3.0 に合わせた。`.antigravity-plugin/plugin.json` だけを持つ Antigravity の配布物も plugin root と認める。 run-skill-feedback の `notion_config.py` も 3 製品の `plugin.json` から plugin の名前を読み、Claude Code 以外だけを入れた環境でも設定の置き場を plugin root に決める。
+- **4 製品の読み替え**: SKILL.md の plugin root の行を、Claude Code 以外 (Codex・Antigravity・Grok) では 3 製品の manifest のどれかを持つ祖先を探す形にした。読み替えの中身は harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` に置き、ここでは 1 行で指す。
+- **README**: Claude Code・Antigravity・Grok への clone からの入れ方は repo の README「Part 1: 導入」を指すようにし、plugin root の説明を 4 製品に広げた。
+
+## 1.4.2 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 1.4.3 までの変更は 1.4.3 の節にまとめて書いた。
+
+## 1.4.1 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 1.4.3 までの変更は 1.4.3 の節にまとめて書いた。
+
+## 1.4.0 — 2026-11-29
+
+移植元（ボルト版）`x-longpost-creator` 3.31.0 の中身を取り込み、こちらを正本にした版である。ボルト版は本番で1回通るまで残し、その後は本 plugin だけを直す。1.3.x までの本 plugin は移植元 3.14.0 から作ったもので、その後に移植元で増えた「書く前に読むもの」（本人の指示・手直しの台帳・直近の書き方・届け方の学び）と、段を束ねるスクリプトが入っていなかった。二つを並べて使うと同じ規則が二か所で別々に変わるので、こちらへ寄せた。
+
+### 変更（移植元 3.31.0 の取り込み）
+
+- 長文A/Bの字数を 1800〜2200 から 1800〜2500 にした（2026-11-28 の本人の決定。根拠の実測は `ref-x-longpost-canon` の食い違い表の 1）。count-chars の呼び出し・SKILL・prompts・references・`plugin-composition.yaml`・`EVALS.json`・README・両方の `plugin.json` の説明の記載を揃えた
+- scripts を 14 本足した。`verify-longpost.js`（完成ファイル1本の最終検証）、`xl-check.js`（Step 8 の検査をまとめて回す）、`format-blocks.js`（長文Bを長文Aから作る・塊の測定）、`extract-recent-style.js` / `check-recent-style.js` / `style-profile-lib.js`（直近3日分の書き方を読む・照らす）、`style-ledger.js`（AIの初校と本人の手直しの台帳）、`reach-learnings.js`（届け方の学び）、`prep.js` / `role-pack.js` / `assemble.js` / `apply-review.js` / `place.js`（段を束ねる）、`lib/xlp-paths.js`（置き場の決め方）
+- 置き場は `lib/xlp-paths.js` の1か所で決める。引数 → `XLP_OUTPUT_DIR` → `${XLP_VAULT_ROOT}/05_Project/X` の順で、どれも無ければ何も書かずに止まる。00ネタの一覧は 引数 → `XLP_NETA_FILE` → `output-config.json` の `paths.netaFile` の順で決める。決まったかどうかは `node scripts/lib/xlp-paths.js --print` で見られる。`generate-filename.js` だけは xlp-paths を使わず env から決める。個人の絶対パスは持たない
+- 出力先の下に `_style/`（本人の手直しの台帳 `ledger.json`・AIの初校 `drafts/<投稿日>.json`・本人の指示 `style-rules-confirmed.json`）と `_reach/`（届け方の学びと、回ごとの時間 `runs/<投稿日>.json`）を置く。どちらも .md にしない
+- references を足した。`natural-voice-principles.md`・`short-post-voice.md`（短文の語り口）、`reach-learnings-guide.md`・`reach-variety-guide.md`（届け方の学び）、`skills/run-x-longpost-create/references/` の `fast-path.md`・`fast-path-roles.md`・`steps.md`・`step-gates.md`（長文と8投稿の回の進め方）。共有 references は 6 本から 10 本になった
+- assets に `style-rules-confirmed.json`（本人が認めた語尾・言い回しの指示。`check-recent-style.js` の C の判定元）と `role-reading.json`（役ごとに読む節と量の記録。`role-pack.js` が読む）を足した。本人の指示は `--rules` → `<出力先>/_style/style-rules-confirmed.json` → 同梱の写し の順で読む。足すときは `_style/` の側へ入れ、同梱の写しは書き換えない
+- `validate-headings.js` の F4 を直した。長文Bの `【…】` 行のうち、見出しとして数えた行（F6 と同じ数え方）だけを比較から外す。長文Aの本文にもある `【…】` 行（告知の題名など）は B に残して比べる。これまでは B の `【…】` 行を全部外していたので、A の本文にある `【…】` 行が B だけで抜けても通っていた
+- F5 の文の切れ目を `format-blocks.js` が長文Bを割る点と同じにした。判定は `scripts/lib/text-rules.js` の共有関数（`scanSentenceBreaks`・`splitSentences`・`stepSentenceLine`・`findLinesWithSentenceBreak`）1か所に置き、`validate-headings.js` と `format-blocks.js` の両方がそれを使う。括弧の中の「？」「！」は文の切れ目に数えない（「。」は括弧の中でも数える）
+- `format-blocks.js` は文末の「？」「！」の後でも長文Bを割る（括弧の中では割らない）。括弧の深さは長文Aの行をまたいで持ち越し、空行と `【…】` の行で 0 に戻す（F5 も同じ関数で同じ所で戻す）。F5 を緩めずに、作る側を検査に合わせた
+- 見出しの H11 を移植元から取り込んだ。警告だけで、終了コードは変えない。H10 の見出し語の一覧は `style-profile-lib.js` の `NG_ROLE_HEADINGS` 1か所に置き、`validate-headings.js` はそこから読む
+- `calculate-next-date.js` を移植元に合わせた。00ネタの一覧は `--neta-file` → `XLP_NETA_FILE` → `output-config.json` の `paths.netaFile` の順で探し、決まらなければ終了コード 1。`--neta-file` を値なしで渡すと終了コード 2（これまでは黙って無視していた）。暦に無い予約の日付（`2026-99-99` など）は候補から外して `reservedExcluded` に出し、`0000-00-00` は候補にも予約にも数えない。日付の足し算は UTC で行う
+- `assets/output-template.md` を移植元に合わせた。frontmatter に `excalidraw-open-md: true`、末尾に `# Excalidraw Data`（空の図）を置く。長文Bの欄（`{{投稿文_長文B}}`）は空で展開し、`format-blocks.js` が長文Aから作る。ハッシュタグは 10 個。`expand-template.js` の Usage に、アイデアコンパスは展開のときは空で Step 7.5 で埋めること、ハッシュタグを空で渡すと H1・H3 で落ちることを書いた
+- `ref-x-longpost-canon` の索引を 3.31.0 に合わせた。出典を v3.31.0 とし「今後の正本はこのプラグイン」と書いた。H1〜H11、短文の語り口・語尾と言い回し・本人の指示・`writing-guidelines.md` §7・届け方の学び・`verify-longpost.js` の行を足し、字数の行を 1800〜2500 にした。食い違い表の 1 に字数を変えた根拠（本人の決定と 15 本の実測）を、8 に `references/vault-history/` を置いた
+- README・`references/package-contract.json`・`skills/run-x-longpost-create/references/output-config.json` に、置き場の決め方と決まらないときの終了コード、`XLP_NETA_FILE`・`XLP_LOG_FILE`・`XLP_REFERENCE_IMAGE_DIR`、`xlp-paths.js --print`、`_style/`・`_reach/` を書いた。README には足したスクリプトの表（「書く前・組み立て・置くためのスクリプト」）と、`check-recent-style.js`・`verify-longpost.js`・`xl-check.js` の終了コードの行を足した
+- 両方の `plugin.json` の説明（codex の `shortDescription`・`longDescription` も）に、書く前に読むもの（本人の指示・手直しの台帳・直近の書き方）、機械検査の語尾と言い回し、長文と 8 投稿の回の届け方の学びを足した
+- ROADMAP で、移植元 3.31.0 の取り込みを「実装済み」に、検証フラグの既定化を「一部実装」（`xl-check.js`・`assemble.js` は `--file --strict-h2-count` を常に付ける）にした。CHANGELOG の行に、移植元 3.31.0 までの履歴は `references/vault-history/` に写して残すことを書いた
+- skill の本文・prompts・共有 references を移植元 3.31.0 に揃えた。plugin の決まり（`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` の書き方、制約 ID の接頭辞 MP- / IC- / SP- / TR-、`heading-title-guide.md` の名前、F4〜F6・`--strict-h2-count`）はこちらのまま残した。もとからある scripts の Usage の書き方も `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` に揃え、`check-no-emoji.js`・`validate-title.js` の注記に、絵文字の判定は `lib/text-rules.js` の同じ式（H6・NG2 と共通）であることを書いた
+- `plugin-composition.yaml` の capabilities に新しい CLI を、dependencies に3つの skill から呼ぶスクリプトを足した。部品の `lib/xlp-paths.js` と `style-profile-lib.js` はどちらにも入れない
+
+### 変更（plugin の検査に合わせた所）
+
+- 3つの run skill（`run-x-longpost-create`・`run-x-multipost-create`・`run-x-shortpost-optimize`）の本文に `## Purpose & Output Contract` と `## Gotchas` の節を置いた。出力物と出し方の約束は Purpose & Output Contract の1か所に書き、ほかの節はそこを指す
+- 出力先を使うスクリプトの終了コード 2 を「不合格ではなく、回せなかった印」と書き揃え、各 skill の Gotchas の1項目めに置いた。ほかの節の 2 の扱いはそこを指す。2 のときは推測した場所へ進まず、出力先か引数・入力を直して回し直す。過去の投稿が1本も無い初回だけは、2 だったことを提示に書き添え、語尾と言い回しを人が確かめる
+  - `run-x-longpost-create` と `run-x-multipost-create` は、理由を「引数の誤り・入力のファイルが無い・読めない・出力先が決まらない、など」と開いた形で書き、スクリプトごとの理由は各コマンドの注記に置いた。「出力先に読める過去の投稿が無い」は `check-recent-style.js` だけの理由として別の文に分けた
+  - `run-x-multipost-create` の Gotchas 1 の主語を、Step 1.5・1.6・2・2.6 で回す4本（`extract-recent-style.js`・`check-recent-style.js`・`style-ledger.js`・`reach-learnings.js`）にした
+  - `run-x-shortpost-optimize` は回すスクリプトが少ないので、理由を閉じた形のまま置いた
+- `run-x-multipost-create` の Pre-choice と Script First に、verify-longpost の BR6・BR7（1行の字数）は終了コードでなく verify の出力の行で決めることを書いた（8投稿だけのファイルでは verify の終了コードは必ず 1 になる）。Pre-choice の check-recent-style の項から、初回の扱い（Gotchas の1項目め）を指した。frontmatter の `script_refs` を本文で回すスクリプトに揃えた
+- `run-x-shortpost-optimize` の確定の条件に、字数の上限（`count-chars.js` の `--max`）を入れた
+- 会話で返すだけの回（`run-x-multipost-create` の会話で返す回・`run-x-shortpost-optimize`）は、Step 1.5 の `extract-recent-style.js` に `--no-collect` を付けた。出力先の台帳（`_style/ledger.json`）を書かないためである。ファイルに書く回は外して、本人の手直しを台帳に集める
+- `run-x-shortpost-optimize` の `count-chars.js` の呼び出しを `--file "[作業フォルダ]/post.txt" --min 180 --max 220 --check-lines --line-min 0 --line-max 30` にした。`--min`・`--max` が無いと終了コード 2 で止まり、`--line-min` が無いと全行が too_short になるためである
+- `run-x-longpost-create` の SKILL.md 本文が 300 行を超えていたので、「実行手順」の Step 0〜8（Step 7 の最初の段落は SKILL.md に残した）と「ベストプラクティス」（表・禁止表現リスト・見出し作成のガイドライン）を外へ出した。詳しい手順とベストプラクティスは `references/steps.md`（移植元 3.31.0 の steps.md を元にした）に、各 Step の要点と合否を決めるコマンドは新しい `references/step-gates.md` に置いた。手順の正本は `steps.md` で、`step-gates.md` と食い違ったら `steps.md` を正とする
+- `run-x-longpost-create` の書き分け
+  - 終了コード 2 に触れる SKILL.md の各所（frontmatter の成功の条件・Pre-choice・「パス変数」・「絶対遵守ルール」の Step 8 の行）を、Gotchas の1項目めへつないだ。`steps.md`・`step-gates.md` のコマンドの注記は、2 の理由をその場に書いている
+  - スレッド分割の手順の正本を `references/steps.md` の Step 7 に置き、SKILL.md・`step-gates.md`・`resource-map.md`・`workflow-diagrams.md`・`assets/output-template.md` はそこを指す形にした
+  - `log_usage.js` の成功の記録の `--phase` を Step の名前（`"Step 8 place"`）にした。`place.js --log-usage` も同じ名前で呼ぶ
+  - `steps.md`・`step-gates.md` の `generate-filename.js` の注記で、終了コードを書き分けた。1 は三つの意味（題名が50文字を超える・出力先が決まらない・`--title` が空白だけ）、2 は `--date`・`--title` が無いか `--date` が YYYY-MM-DD でないとき。`generate-filename.js` 本体は変えていない
+  - 「設定の誤り」と書いていた所（steps.md 4・step-gates.md 3・README.md 2 の 9 か所）を、「回せなかった（…）」の括弧の中に何が誤っていたかを書く形に直した
+  - `check-recent-style.js` の終了コード 2 の分け方の正本を `references/steps.md` Step 8 のコマンドの注記とし、`resource-map.md` と `steps.md` のリソース一覧の文をそれに合わせた
+  - `check-recent-style.js` の usage の終了コードの説明に、2 になる理由のうち「出力先が決まらない」「比べる過去の投稿が無い」を足した（文書の側には書いてあった）
+- SKILL.md の `<x-dir>/../..` という相対パスの書き方を、「`--x-dir` を渡した回は `--x-dir` の2つ上のフォルダ、渡さない回は `${XLP_VAULT_ROOT}` が既定」の文に直した（plugin の外を指す相対パスを置かない）
+- 足した scripts のうち、実行する 12 本を実行権限（755）で置いた（PKG-007）。部品の `style-profile-lib.js` と `lib/xlp-paths.js` は 644。もとからあるファイルの mode は変えていない
+- `assets/role-reading.json` の measured を今の本文で測り直し、11 の役とも limit を measured の1.1倍（切り上げ）にした
+- repo の `scripts/goal-seek-lint-baseline.json` から、`run-x-longpost-create` の `step-outside-catalog` を外した（今は当たらない）
+- content-review の評価記録（`eval-log/x-longpost-creator/<skill>/content-review/`）を3つの skill とも今の SKILL.md で作り直した（rubric と elegance の 6 件とも PASS）。人が読む評価と本番の試運転は未実施として記録してあり、本番の1回の後に作り直す
+
+### テスト
+
+- `tests/scripts-plugins/test_x_longpost_creator__text_pipeline.py` に、F4（長文Aの本文にもある `【…】` 行を B だけから消すと落ちる。見出しの `【…】` 行は比べない）、F5 と `format-blocks.js` の文の切れ目（括弧の外の「？」「！」の後で割り、括弧の中では割らない。「。」は括弧の中でも割る）、括弧の深さの持ち越しと、空行・`【…】` の行での戻りを足した
+- `tests/scripts-plugins/test_x_longpost_creator__selftest.py` を足した。`prep.js`・`place.js`・`assemble.js`・`apply-review.js`・`role-pack.js`・`reach-learnings.js` の自己検査を、`XLP_` で始まる env を外して回し、全部通ることを見る
+
+### 既知の差・例外
+
+- 出力先に読める過去の投稿が1本も無いとき、`check-recent-style.js` と `xl-check.js` は終了コード 2 で止まる（比べる相手がいない）。「検査して0件」と「比べる相手がいない」を終了コードで分けるためで、移植元と同じ動きである。このため最初の1本目は `xl-check.js` が必ず 2 になる
+- 出力先（置き場）が決まらないときの終了コードは、スクリプトで違う。`lib/xlp-paths.js` で出力先を読む入口（SKILL.md「パス変数」に並べた `prep.js`・`place.js`・`extract-recent-style.js`・`check-recent-style.js`・`style-ledger.js`・`reach-learnings.js`）は 2。env だけで決める `generate-filename.js` は 1、00ネタの一覧が決まらない `calculate-next-date.js` は 1、`log_usage.js` は記録を飛ばして 0。`lib/xlp-paths.js --print` は決まらないことを 1 で返し、これは契約として変えていない
+- 終了コード 1 には、判定の不合格のほかに「対象が無い」もある。`extract-recent-style.js` の初回（読む過去の投稿が無い）、`reach-learnings.js` の学びが無い・投稿が見つからないとき、`style-ledger.js` の対象が無いときは 1 を返す。同じ初回でも `check-recent-style.js` は 2 になる（上の1項目め）
+- `verify-longpost.js` の BR2（長文Bの1行2文以上）は `style-profile-lib.js` の `blockMetrics` で数え、「。」が2つ以上ある行だけを数える。F5・`format-blocks.js` の切れ目（「？」「！」も含む）とは揃えていない。移植元と判定を同じに保つためで、揃えるかは別に決める
+- `verify-longpost.js` はスレッド分割の節を禁止語（NG1）と絵文字（NG2）でだけ見て、1ツイート140文字以内と【n/N】の連番は見ない。この2つは人が確かめる
+- `count-chars.js` は字数が範囲の外だと、上限を超えたときも下限に届かないときも終了コード 1 を返す。どちらかは出力の JSON で見る。`run-x-shortpost-optimize` の呼び出し（`--min 180 --max 220`）も同じで、終了コードだけでは上限を超えたのか下限に届かないのか分からない
+
+### 個人のデータ
+
+- 本 plugin は特定の書き手の文体で書く前提のままで、`distributable`（`references/package-contract.json`）は false のまま。今回、本人の指示（`assets/style-rules-confirmed.json`）と、移植元の変更履歴・使用記録（`references/vault-history/changelog.md`・`LOGS.md`）を含めた。本人の了承を得て入れている
 
 ## 1.3.13 — 2026-11-16
 

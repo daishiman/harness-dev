@@ -383,6 +383,28 @@ def test_collect_plugin_dir_globs_md_json(MOD, tmp_path):
     assert len(files) == 2
 
 
+def test_collect_plugin_dir_drops_git_ignored_local_output(MOD, tmp_path):
+    # hook が書く session handoff は gitignore 済みで clean checkout の CI には無い。
+    # 数えるとローカルでだけ --strict が落ちるので外し、追跡対象と未追跡の非 ignore は残す。
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    _write_md(tmp_path, ".gitignore", ".claude/handoff/\n")
+    for name in ("one", "two"):
+        _write_md(tmp_path, f".claude/handoff/{name}.md", _PASSAGE_BLOCK)
+    kept = _write_md(tmp_path, "skills/a/SKILL.md", "x")
+    files, _ = MOD.collect(["--plugin-dir", str(tmp_path)])
+    assert files == [kept]
+    r = _run(["--plugin-dir", str(tmp_path), "--strict"])
+    assert r.returncode == 0, r.stderr
+
+
+def test_collect_plugin_dir_outside_git_keeps_every_file(MOD, tmp_path, monkeypatch):
+    # repo の外 (check-ignore が 128) では何も外さない
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    _write_md(tmp_path, ".claude/handoff/one.md", "x")
+    files, _ = MOD.collect(["--plugin-dir", str(tmp_path)])
+    assert [p.name for p in files] == ["one.md"]
+
+
 def test_collect_plugin_dir_missing_value(MOD):
     files, strict = MOD.collect(["--plugin-dir"])
     assert files == []

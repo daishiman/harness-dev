@@ -1,13 +1,12 @@
 # Prompt: R4-tombstone
 
-> `diff-github-issues.py` の計画が示す GitHub Issue の close/delete (自分では判定しない) を受け取り、C02 経由でローカルグラフノードを物理削除せず tombstone/status 遷移 (open→closed 等) として双方向伝播する
+> diff-github-issues.py の計画から GitHub Issue の close/delete の判定結果を受け取り、C02 の update でローカルグラフノードを保持したまま tombstone/status 遷移を反映する
 
 ## Layer 1: 基本定義層
 
 - `responsibility_id`: `R4-tombstone`
 - `skill`: `run-dev-graph-sync`
-- 不変目的: `diff-github-issues.py` の計画が示す GitHub Issue の close/delete (自分では判定しない) を受け取り、C02 経由でローカルグラフノードを物理削除せず tombstone/status 遷移 (open→closed 等) として双方向伝播する
-- inventory の summary (frontmatter の responsibilities と一致させる文で、ここでは書き換えない): 「GitHub Issue の close/delete を検知し、C02 経由でローカルグラフノードを物理削除せず tombstone/status 遷移 (open→closed 等) として双方向伝播する」。今の手順では close/delete の判定は `diff-github-issues.py` が行い、この責務はその計画を C02 に渡すだけである。
+- 不変目的: diff-github-issues.py の計画から GitHub Issue の close/delete の判定結果を受け取り、C02 の update でローカルグラフノードを保持したまま tombstone/status 遷移を反映する
 - 成功条件は Layer 2 の受入条件と Layer 5 の二値 checklist の同時充足とする。
 
 ## Layer 2: ドメイン層
@@ -49,7 +48,7 @@
 
 ### 5.2 ゴール定義
 
-- 目的: `diff-github-issues.py` の計画が示す GitHub Issue の close/delete (自分では判定しない) を受け取り、C02 経由でローカルグラフノードを物理削除せず tombstone/status 遷移 (open→closed 等) として双方向伝播する
+- 目的: diff-github-issues.py の計画から GitHub Issue の close/delete の判定結果を受け取り、C02 の update でローカルグラフノードを保持したまま tombstone/status 遷移を反映する
 - 達成ゴール: C02向けtombstone/status transition requestとpropagation resultが生成され、受入条件を満たした状態になっている。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)

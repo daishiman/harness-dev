@@ -53,7 +53,7 @@ artifact_delivery: artifact-delivery-v1
 
 # 目的に合わせて制作し、採用済み改善を実物へ反映する
 
-実行担当は[stage agent](agents/flyer-producer.md)、判断の基準は[stage contract](references/production-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に必ず従う。
+実行担当は[stage agent](agents/flyer-producer.md)、判断の基準は[stage contract](references/production-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に従う。
 
 ## Purpose & Output Contract（目標と入出力）
 
@@ -74,7 +74,7 @@ artifact_delivery: artifact-delivery-v1
 
 以下の既存の節（ゴールシーク実行・Gotchas・実行への接続）は、「診断する」が記録されて `semantic_evaluator_started` へ遷移したときだけ実行する。リリースと完全監査は別イベントとして明示されたときだけ行う。
 
-選んだ後は stage agent が全案を制作し、別 context の[完成画像評価](../assign-flyer-evaluator/SKILL.md)と、その FIX を fixClass どおりに直す改善 cycle を回す。
+選んだ後は stage agent が全案を制作し、別 context の[完成画像評価](../assign-flyer-evaluator/SKILL.md)と、その FIX を fixClass どおりに直す改善 cycle を回す。別 context の起こし方は[独立性](../../references/stage-common.md#独立性)に従う。
 
 選んだ深さで、評価の量（[review-rubric の評価コストの原則](../../references/review-rubric.md#評価コストの原則)）・専門レンズの昇格（design-contract の expertEscalation）・cycle の上限（cycleBudget）を緩めない。深さが変えるのは、処方として比べる構図・書体・背景の候補の数と、その比較にかける手間の量だけである。詳細を選んでも、詳細 30 法（[thirty-methods](../../references/thirty-methods.md)）は workflow の規則どおり利用者が明示したときだけ加える。
 
@@ -107,7 +107,7 @@ artifact_delivery: artifact-delivery-v1
 
 ### ゴールシークループ
 
-1. 未達の `[ ]` を 1 つ選ぶ → 2. その未達に効く行動を選ぶ（処方の候補を比べて scene と designIntent を直す・validate と render と verify を通す・評価テンプレートを出して別担当へ渡す・FIX を fixClass どおりに受ける・前提の崩れをヒアリングへ戻す）→ 3. 実行する → 4. 検査と評価の出力で `[x]` を更新する → 全項目が `[x]` になるまで繰り返す。FIX による往復は cycle を消費する。上限（`max_loops: 3` は cycleBudget の写し）に達しても未達なら完了扱いにせず、finalize の INCOMPLETE と未達・次に必要な修正を返す。
+1. 未達の `[ ]` を 1 つ選ぶ → 2. その未達に効く行動を選ぶ（処方の候補を比べて scene と designIntent を直す・validate と render と verify を通す・評価テンプレートを出して別担当へ渡す・FIX を fixClass どおりに受ける・前提の崩れをヒアリングへ戻す）→ 3. 実行する → 4. 検査と評価の出力で `[x]` を更新する → 全項目が `[x]` になるまで繰り返す。FIX による往復は cycle を消費する。上限は cycle-ledger.json の消費数で数え（frontmatter の `max_loops` は cycleBudget と同じ値の写し）、cycleBudget に達しても未達なら完了扱いにせず、finalize の INCOMPLETE と未達・次に必要な修正を返す。
 
 ### ゴールシーク配線
 

@@ -82,8 +82,9 @@ ACTIVATIONS = {"changed", "always", "exhaustive"}
 DEFAULT_MAX_CONTEXT_BYTES = 120_000
 DEFAULT_INCREMENTAL_LLM_BATCHES = 1
 DEFAULT_INCREMENTAL_MODEL_ACTIONS = 4
+RELEASE_MAX_REPAIR_ROUNDS = 3
 SKILL_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_BUDGET_POLICY_PATH = SKILL_ROOT.parent / "run-elegant-review" / "references" / "convergence-policy.json"
+DEFAULT_BUDGET_POLICY_PATH = SKILL_ROOT.parent.parent / "skills" / "run-build-skill" / "references" / "convergence-policy.json"
 BUDGET_SCRIPT_PATH = SKILL_ROOT / "scripts" / "validate-run-model-budget.py"
 
 
@@ -757,7 +758,7 @@ def build_plan(
     elif stage_deferred:
         stage_instruction = (
             "第1稿は使える実体まで。release completed を宣言せず、"
-            "build-improvement-gate.py へ渡す。単一評価contextの初回30思考法診断を1回だけ行い、"
+            "build-improvement-gate.py へ渡す。独立した文脈での完成物の検査を1回だけ行い、"
             "所見を提示して改善levelを聞く。回答前に改善せず、自動で release/exhaustive へ進まない。"
             "draft の PASS receipt は fingerprint に stage を含めないため release でそのまま再利用される "
             "(昇格は繰越し分の追加実行だけで済み、作り直しにならない)。"
@@ -778,7 +779,7 @@ def build_plan(
             "handoff_ready": handoff_ready,
             "pending_draft": pending_draft,
             "auto_promote": False,
-            "max_repair_rounds": 1 if stage == "draft" else 3,
+            "max_repair_rounds": 1 if stage == "draft" else RELEASE_MAX_REPAIR_ROUNDS,
             "deferred_to_release": sorted(stage_deferred),
             "deferred_count": len(stage_deferred),
             "next_gate": (

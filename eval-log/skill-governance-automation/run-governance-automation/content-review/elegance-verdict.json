@@ -2,23 +2,24 @@
   "target": {
     "plugin": "skill-governance-automation",
     "skill": "run-governance-automation",
-    "skill_md_sha256": "d7e435195d27d34e58ae83cd37bc4fdc21bebeed0f5bde7b08719a87d5d2284c",
-    "reviewed_skill_md_sha256": "d7e435195d27d34e58ae83cd37bc4fdc21bebeed0f5bde7b08719a87d5d2284c",
+    "skill_md_sha256": "ebf2a54455890d4ef722a4618f78714edd82e4ed6d3d415ec6447f640d472881",
+    "reviewed_skill_md_sha256": "ebf2a54455890d4ef722a4618f78714edd82e4ed6d3d415ec6447f640d472881",
     "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
+    "omission": 2,
+    "inconsistency": 2,
     "dependency_break": 0,
-    "smell": 3
+    "smell": 0
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-14T22:15:44Z",
-  "iterations": 1,
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:48:53Z",
+  "iterations": 2,
   "human_review_required": false,
+  "notes": "経路 4 (文書全体の再レビュー、iteration 2)。コマンドと結果: (1) python3 scripts/lint-content-review.py --print-target skill-governance-automation/run-governance-automation → exit 0。評価の前と後で同じ値になった。target はその出力を写した。skill_dir_digest は e3b0c442… (空の sha256) で、skill dir に SKILL.md しか無いことと合う。(2) git diff --no-index で main-2 の plugins/skill-governance-automation と比べた。SKILL.md で変わったのは :69 (rollback の派生 rubric を run-build-skill のパスに) と :73 (「assign-skill-design-evaluator に渡す」→「設計書の採点に使う」) だけ。scripts では rollback-to-stable.py:24,368、doc-to-skill-adapter.py:5、write-eval-log.py:20、build-manifest-registration-plan.py:59-63,174 が変わった。(3) 前回 (評価役 6) の 4 件を照合した。#1 medium (:69 の assign 側の派生 rubric) は解消。SKILL.md:69、rollback-to-stable.py:24,368、hc の外の skill-governance-lint/scripts/check-rubric-sync.py:21 がそろって run-build-skill 側を指す。check-rubric-sync.py の DERIVED (:47-) も plugins/harness-creator/skills/run-build-skill/references/rubric.json で、実在する。#2 low (:73 と 26 章) は未解消。文言は前回の指摘と同じ。#3 low (:65 proposals) は未解消。--plugin /nonexistent で流すと {status: plugin_not_found} だけを返し、exit 2 になった。#4 low (:77 git status) は未解消。(4) 修正で新しく入った問題を探した。git log -- plugins/harness-creator/skills/run-build-skill/references/rubric.json は空で、git status では ?? (untracked) だった。旧パスの assign-skill-design-evaluator/references/rubric.json は D (削除、未 commit) で、最後の commit は 5ae351168。ここから指摘 1 を出した。repo に rubric-versions.md は無い (git ls-files)。(5) 参照先の実在: skill-governance-config/config/governance-policy.json、scripts/validate-plugin-completeness.py (--fix あり)、installers/doc の 26 章と 35 章はどれもある。(6) 表にある 10 本の entrypoint に --help を流し、すべて exit 0。build-manifest-registration-plan.py を引数なしで流すと status ok・format plugin・proposals {}・exit 0 で、:65 の記述と合う。(7) render-findings-score.py (書き込みなし) → score 100、指摘 0、pending_human は BD-004。criteria: frontmatter の IN1 と OUT1 を全部評価した。IN1 は Key Rules :82 (最初に --help)、:61 (書き込む 4 本の preflight)、:86 (非 0 を畳まない)、:92 (停止条件) で満たされる。OUT1 は :85 (apply・rollback・通知は明示承認なし禁止)、:77 (receipt の 4 項目)、:96 (残リスクの報告) で満たされる。Pre-choice/Post-choice の見出しと Runtime root contract は lint が求める構造なので評価の対象外とした。未検査: rollback-to-stable.py を実在の rubric-versions.md で流すことはしていない (repo に無い)。apply 系 (--apply、compute-rubric-hash の書き込み、write-eval-log の追記) は書き込むので流していない。判定: 前回の medium は解消し、残りは low だけなので PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -26,21 +27,18 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "前のループは iteration 3 で PASS して終わっており、今回は build-manifest-registration-plan.py の変更（--plugin を受け取る・壊れた入力と plugin が見つからないときの exit が変わる）に合わせた 65 行目の書き直しを受けた、1 回だけの全体再レビューである。",
-      "65 行目は現物と一致する。scratchpad の偽の plugin と repo の現物で 35 通りを回した（git status は前後で同じ）: legacy で候補あり → needs_confirmation・exit 1・書き込みなし、--apply → applied・exit 0 で manifest.json だけが変わる（1 行の JSON が indent=2 の全体に書き直される。末尾への追記ではない）、その再実行 → ok・exit 0。legacy で候補なし（--apply の有無とも）→ ok・exit 0・書き込みなし。plugin.json 形式（--apply の有無とも）→ ok・exit 0・proposals は {}・書き込みなし。両方を持つ → plugin.json を壊しておいても legacy の分岐に入り、plugin.json を読まない。どちらも無い・存在しない dir・空文字・未展開の $PLUGIN_ROOT → plugin_not_found・exit 2。壊れた JSON（両形式、--apply 付きも）と object でない JSON（list・string・null・number、両形式）→ traceback・exit 1・stdout 空・書き込みなし。必須キーの欠け・空・{}（--apply の有無とも）→ invalid_plugin_manifest・exit 1・書き込みなし。--plugin の省略 → script を置いた plugin 自身を見て、repo の現物はこの plugin の plugin.json で ok・exit 0。",
-      "65 行目の書き直しは周りと食い違わない。61 行目（「既定で書き込む」4 本に入らず、--dry-run は argparse の exit 2 になる。実際に exit 2）、77 行目（stdout の要点は status と proposals、--apply のときの変わった path は対象の manifest.json）、85・92 行目（needs_confirmation の exit 1 で止めて報告し、承認の後だけ --apply）、IN1（--help と --apply なしの実行が read-only な preflight になる）、OUT1（apply の外部作用は承認の後だけ）とつながる。「exit 1 はこの 3 通りなので status で見分ける」は、停止条件で止めたときに何を報告するかを決められるようにしている。",
-      "表のほかの行も現物で確かめた。61 行目の --dry-run の主張: compose-rubrics・re-evaluate-on-rubric-bump・guard-change-category・notify-if-governance-trigger・extract-plugin-root は必須引数を渡しても unrecognized arguments の exit 2、rollback-to-stable は --dry-run を受け付ける。10 本の --help は exit 0。extract-session-events.py は --help を event の種類として扱い、WARN を出して exit 0 で、何も読まず何も書かない（main の 104〜106 行目）。extract-plugin-root.py は skill-governance-config で絶対 path・exit 0、無い名前で exit 1（75・83 行目どおり）。notify-if-governance-trigger.py と extract-session-events.py はどの hooks.json にも登録されていない（71・74 行目どおり）。前のレビューの後に 0.4.3 へ変わった rollback-to-stable.py の docstring と exit の一覧は 69 行目（正式版だけを選ぶ、exit 1・2 の条件、承認後に compute-rubric-hash.py --dry-run で hash を計算）と合う。83 行目の skill-governance-config への依存は plugin-composition.yaml の external_dependencies に宣言されている。",
-      "4 条件の判定（SKILL.md 全体）: C1 矛盾なし（表の 4 本の「既定で書き込む」と 61 行目、承認の規則と停止条件、rollback と hash の手順が同じことを言う）。C2 漏れなし（11 本の entrypoint のそれぞれに既定の動き・exit・書き込みがあり、receipt の 4 項目と停止条件がある）。C3 整合性（用語・exit・status の書き方が表とほかの節でそろう。rubric で採点できる規約は rubric 側に任せた）。C4 依存関係整合（Runtime root contract → extract-plugin-root → --policy、rollback → compute-rubric-hash --dry-run、登録の担い手 → validate-plugin-completeness.py --fix がどれも実在して、書かれたとおりに動く）。",
-      "関係するテスト（build-manifest-registration-plan の 2 本と rollback-to-stable）は 189 passed。lint-entrypoint-artifact-first.py は OK（133 inventory、105 enforced、28 mechanically exempt）。rubric は L0 だけで 100/100（threshold 80、high 違反 0、BD-004 は PASS）。"
+      "rollback の派生 rubric のパスが、SKILL.md:69・rollback-to-stable.py の docstring と _steps・check-rubric-sync.py の DERIVED の 3 か所で同じ実体を指すようになった。計画の文と検査の対象が 1 つにそろっている。",
+      "目的と entrypoint の対応表が、各 script の既定の動き・exit code・書き込み先を、実際の出力 (registration plan の ok/plugin_not_found、10 本の --help) と合う粒度で書いている。preflight の選び方 (--dry-run か --help だけか) を表から決められる。"
     ],
     "negative_feedback": [
-      "[low・読みやすさ] 65 行目の「既定の動き」の欄は、対象の渡し方、plugin_not_found、形式の決め方、結果の出る場所、plugin.json 形式の 2 通り、legacy の 2 通り、traceback、exit 1 の見分け方を 1 つのセルに詰めていて、表のほかの行より読み取りにくい（内容は現物と一致する）。改善案: セルは「対象の plugin（--plugin、省略時はこの plugin）の形式を見て、legacy なら未登録ファイルの追加候補を、plugin.json 形式なら必須キーの検査結果を stdout の JSON に出す」くらいに縮め、status と exit の対応（ok=0・applied=0・needs_confirmation=1・invalid_plugin_manifest=1・traceback（stdout 空）=1・plugin_not_found=2）を表のすぐ後の短い箇条書きに移す。",
-      "[low・精度] 65 行目の「結果は stdout の JSON の `status` と、追加候補の一覧 `proposals` に出る」は、proposals がいつもあるように読める。実際に proposals のキーがあるのは ok・needs_confirmation・applied だけで、plugin_not_found と invalid_plugin_manifest の JSON には無く（invalid_plugin_manifest は代わりに missing に欠けたキーを出す）、traceback では stdout が空になる。status を先に見れば誤った動きにはならないので違反ではない。改善案: 「proposals は ok・needs_confirmation・applied のときに出る。invalid_plugin_manifest は missing に欠けたキーを出す」と書き分ける。",
-      "[low・精度] 77 行目の receipt は「変わったpath（`git status --short` で確かめる）」とするが、git status に出ない書き込み先がある。work tree の外を指す --plugin への legacy の --apply（stdout の manifest に path が出る）、extract-session-events.py の既定の $PROJECT_ROOT/.claude/logs（この repo では .gitignore の 21 行目で外している）と CLAUDE_LOG_ROOT、work tree の外を指す doc-to-skill-adapter.py の --out。receipt に要る項目ははっきりしていて、path は表の書き込み欄・command の引数・stdout から分かるので違反ではない。改善案: 括弧の中に「git status に出ない書き込み先は、表の書き込み欄・command の引数・stdout の path（applied の manifest など）で確かめる」と足す。"
+      "[low / omission] SKILL.md:69 は、巻き戻しのとき「対象の版を発効した commit の」L0 rubric と派生 rubric (plugins/harness-creator/skills/run-build-skill/references/rubric.json) を一組で戻すと書く。scripts/rollback-to-stable.py:24,:368 も同じ。ところが、この派生 rubric は WT では untracked の新しいファイルで (git status は ??、git log は空)、今ある版はどれも旧パス assign-skill-design-evaluator/references/rubric.json の時代に発効している。そのため、書いてあるとおりに `git checkout <commit> -- <派生のパス>` を流すと、pathspec が一致せず失敗する。hash の記録が無いときの照合 `git diff <commit> -- <rubric>` も、派生側は空にならない。旧パスの中身を新パスへ戻す読み替えが書かれていない。git が失敗を返し、Key Rules (:86) と停止条件 (:92) で止まるので、黙って誤った状態になることはない。そのため low とした。L0 だけ戻して止まると、作業ツリーに片側だけ戻した状態が残る。",
+      "[low / inconsistency] SKILL.md:73 の「設計書の採点に使う brief JSON に変える（26章）」は前回と同じ文のまま (未解消)。26 章 (installers/doc/ClaudeCodeスキルの設計書/26-meta-skill-dogfooding.md:32-35) は、adapter の出力は Skill 候補の brief JSON で、採点スクリプトへつなぐ経路は未実装 (渡すと score 0) と書く。読んだ人は、出力をそのまま採点に使えると受け取る。",
+      "[low / inconsistency] SKILL.md:65 の「結果は stdout の JSON の status と、追加候補の一覧 proposals に出る」は前回のまま (未解消)。plugin_not_found (build-manifest-registration-plan.py:167、実走で確認) と invalid_plugin_manifest (:180) の出力には proposals が無い。見分け方は同じ行の後半で status によると書いてあるので、実害は小さい。",
+      "[low / omission] SKILL.md:77 の receipt は、変わった path を `git status --short` で確かめるとする (前回のまま、未解消)。これでは extract-session-events.py の書き込み先 `.claude/logs` (.gitignore:21 で無視) や、作業ツリーの外の `--out` (doc-to-skill-adapter.py) が拾えない。書き込み先が表 (:73,:74) に書いてあるので、そこを直接確かめれば足りる。"
     ],
-    "iteration": 1,
+    "iteration": 2,
     "iteration_limit": 3,
-    "hook_trigger": "manual:script-change-full-review",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
   "finding_locations": {
@@ -58,7 +56,12 @@
       "sections": [
         "目的とentrypointの対応"
       ]
+    },
+    "elegance:4": {
+      "sections": [
+        "目的とentrypointの対応",
+        "検証"
+      ]
     }
-  },
-  "notes": "build-manifest-registration-plan.py の変更と 65 行目の書き直しをきっかけにした新しいループの iteration 1。前のループの最終 verdict は PASS（iteration 3/3、2026-10-11T21:46:59Z、レビューした SKILL.md の sha256 6947515c26ccf2a39e6f3d92e37c0e86c5f62fa7b8153c7297cc284ed54c076b。その後 artifact-delivery-v1 と diagnostic-choice-2way の replay で 7c1e8f71… へ結び直された）。範囲つきの再レビューは使わず、作者とは別の独立レビュアーが 1 つの context で SKILL.md の全体（frontmatter、Pre-choice・Post-choice、Purpose & Output Contract、Runtime root contract、目的とentrypointの対応の 11 行と 61 行目と receipt、Key Rules、ゴールシーク実行、検証、Gotchas）を読み、C1〜C4 と rubric の high が 0 件かを判定した（focused combined review）。変更前の本文（scratchpad/cr-before/governance-automation.before.md）との差は 65 行目だけであることを diff で確かめた。repo に書いたのは content-review の 2 つの verdict だけで、--apply は scratchpad の偽の plugin にだけ使った。確かめ用のファイル: scratchpad/coverage-review/gov-full-v5/（tools/run_matrix.py、fixtures/run1/ の偽の plugin、matrix-run1.txt の結果）。判定: C1〜C4 の違反は 0 件、low 3 件は読みやすさと精度の改善提案なので PASS、human_review_required は false、next_action は none。指摘にしない info: (i) --plugin を省き、script を置いた plugin に manifest.json も plugin.json も無いときは FileNotFoundError の traceback で exit 1 になる（plugin_not_found ではない）。65 行目の plugin_not_found は「渡した先」に限って書いており、この plugin は plugin.json を持つので、省略時にこの経路へは入らない。(ii) legacy の manifest.json が scripts.adapters か scripts.secrets を持たず、対応するディレクトリにファイルがあると KeyError の traceback で exit 1 になる（コードの 102・108 行目から読める。試してはいない）。65 行目の「などは traceback」に入る。(iii) 85・92 行目と OUT1 の「通知」は、招集文を人へ届けることを指すと読める。notify-if-governance-trigger.py は stdout に出すだけで、表の書き込み欄は「しない」。安全側に読めるので指摘にしない。"
+  }
 }

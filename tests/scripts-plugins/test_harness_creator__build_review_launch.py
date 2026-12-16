@@ -17,7 +17,7 @@ PLUGIN = REPO_ROOT / "plugins/harness-creator"
 RUN_BUILD = PLUGIN / "skills/run-build-skill"
 SCRIPT = RUN_BUILD / "scripts/build-review-launch.py"
 SCHEMA = RUN_BUILD / "schemas/review-launch-request.schema.json"
-WORKFLOW = RUN_BUILD / "workflow-manifest.json"
+RUNTIME_CONTRACT = PLUGIN / "references/capability-build-runtime-contract.md"
 
 CAPABILITY_KINDS = {
     "skill",
@@ -28,7 +28,6 @@ CAPABILITY_KINDS = {
     "prompt",
     "workflow",
 }
-SKILL_SUBTYPES = {"run", "ref", "assign", "delegate", "wrap"}
 
 
 def _load_module():
@@ -52,16 +51,14 @@ def _canonical_sha(value: object) -> str:
 def _binding(target_manifest_sha256: str = "1" * 64) -> dict:
     return {
         "target_manifest_sha256": target_manifest_sha256,
-        "method_catalog_sha256": "2" * 64,
-        "method_catalog_version": "2.0",
+        "completion_contract_sha256": "2" * 64,
         "prompt_sha256": "3" * 64,
         "review_schema_sha256": "4" * 64,
-        "review_schema_version": 1,
+        "review_schema_version": 2,
     }
 
 
 def _gate_plan(tmp_path: Path, *, state_name: str = "state") -> dict:
-    method_ids = [f"method-{index:02d}" for index in range(30)]
     readme = tmp_path / "plugins/demo/README.md"
     composition = tmp_path / "plugins/demo/plugin-composition.yaml"
     readme.parent.mkdir(parents=True, exist_ok=True)
@@ -140,9 +137,6 @@ def _gate_plan(tmp_path: Path, *, state_name: str = "state") -> dict:
             "evaluator_context_limit": 1,
             "review_mode": "diagnostic-only",
             "target_edits_allowed": False,
-            "thought_reset_required": True,
-            "required_method_count": 30,
-            "required_method_ids": method_ids,
             "target_manifest": target_manifest,
             "contract_binding": binding,
             "artifact_presentation_receipt_sha256": pre_diagnostic["presentation_receipt_sha256"],
@@ -185,6 +179,10 @@ def test_two_runtimes_share_one_strict_read_only_request(mod, tmp_path: Path):
 
     assert claude["runtime_neutral_request"] == codex["runtime_neutral_request"]
     common = claude["runtime_neutral_request"]
+    assert Path(common["target_root"]) == tmp_path.resolve()
+    for item in common["target_manifest"]:
+        artifact = Path(common["target_root"]) / item["path"]
+        assert hashlib.sha256(artifact.read_bytes()).hexdigest() == item["sha256"]
     assert common["context_policy"] == {
         "context_count": 1,
         "fresh_context": True,
@@ -198,12 +196,8 @@ def test_two_runtimes_share_one_strict_read_only_request(mod, tmp_path: Path):
         "shell",
         "agent-spawn",
     }
-    assert common["thought_reset"] == {
-        "required": True,
-        "physical_deletion_allowed": False,
-        "fresh_target_read_required": True,
-    }
-    assert len(common["required_method_ids"]) == 30
+    assert "thought_reset" not in common
+    assert "required_method_ids" not in common
 
     assert claude["authorized"] is codex["authorized"] is True
     assert claude["launch_count"] == codex["launch_count"] == 1
@@ -219,6 +213,53 @@ def test_two_runtimes_share_one_strict_read_only_request(mod, tmp_path: Path):
         "invocation_kind": "subagent",
         "entrypoint": "prompts/R5-initial-draft-evaluate.md",
     }
+
+
+@pytest.mark.parametrize(
+    ("runtime", "entrypoint"),
+    [
+        ("antigravity", "elegant-initial-draft-evaluator"),
+        ("grok", "harness-creator:elegant-initial-draft-evaluator"),
+    ],
+)
+def test_single_product_runtime_gets_the_same_request(mod, tmp_path: Path, runtime, entrypoint):
+    # 利用者が Antigravity か Grok だけを入れていても、同じ request で初稿の診断を起動できる
+    reference = mod.build_launch_request(_gate_plan(tmp_path, state_name="reference"), runtime="codex")
+    launch = mod.build_launch_request(_gate_plan(tmp_path, state_name=runtime), runtime=runtime)
+
+    assert launch["runtime_neutral_request"] == reference["runtime_neutral_request"]
+    assert launch["runtime_adapter"] == {
+        "runtime": runtime,
+        "invocation_kind": "subagent",
+        "entrypoint": entrypoint,
+    }
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    assert list(Draft7Validator(schema).iter_errors(launch)) == []
+
+
+def test_runtime_sets_agree_across_launcher_gate_and_schemas(mod):
+    spec = importlib.util.spec_from_file_location(
+        "build_improvement_gate", RUN_BUILD / "scripts/build-improvement-gate.py"
+    )
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    launch_schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    review_schema = json.loads(
+        (RUN_BUILD / "schemas/initial-draft-review.schema.json").read_text(encoding="utf-8")
+    )
+    schema_adapters = {}
+    for ref in launch_schema["properties"]["runtime_adapter"]["oneOf"]:
+        props = launch_schema["definitions"][ref["$ref"].rsplit("/", 1)[1]]["properties"]
+        schema_adapters[props["runtime"]["const"]] = {
+            "invocation_kind": props["invocation_kind"]["const"],
+            "entrypoint": props["entrypoint"]["const"],
+        }
+
+    assert schema_adapters == mod.RUNTIME_ADAPTERS
+    assert set(gate.REVIEW_RUNTIMES) == set(mod.RUNTIME_ADAPTERS)
+    assert set(review_schema["properties"]["evaluator"]["properties"]["runtime"]["enum"]) == set(
+        mod.RUNTIME_ADAPTERS
+    )
 
 
 def test_launcher_rejects_forged_proof_only_gate_without_presentation_and_prechoice(mod, tmp_path: Path):
@@ -309,12 +350,8 @@ def test_tampered_authoritative_state_is_rejected_without_consumption(
             "read-only",
         ),
         (
-            lambda value: value["initial_review"].update(thought_reset_required=False),
-            "thought reset",
-        ),
-        (
-            lambda value: value["initial_review"]["required_method_ids"].pop(),
-            "30 unique",
+            lambda value: value["contract_binding"].update(review_schema_version=1),
+            "version must be 2",
         ),
     ],
 )
@@ -485,6 +522,10 @@ def test_cli_multiprocess_stale_lease_allows_one_same_identity_redelivery(mod, t
             "auto promotion",
         ),
         (
+            lambda value: value.update(target_root="relative-workspace"),
+            "target_root must be absolute",
+        ),
+        (
             lambda value: value["initial_review"].update(
                 evaluator_id="different-evaluator"
             ),
@@ -513,140 +554,69 @@ def test_additional_tampering_is_rejected(mod, tmp_path: Path, mutate, match):
         mod.build_launch_request(gate, runtime="claude-code")
 
 
-def test_manifest_routes_every_kind_build_through_common_usable_draft_proof():
-    manifest = json.loads(WORKFLOW.read_text(encoding="utf-8"))
-    phases = {phase["id"]: phase for phase in manifest["phases"]}
-
-    for phase in phases.values():
-        if "kind_filter" in phase:
-            assert set(phase["kind_filter"]) <= SKILL_SUBTYPES, phase["id"]
-        if "capability_kind_filter" in phase:
-            assert set(phase["capability_kind_filter"]) <= CAPABILITY_KINDS, phase["id"]
-
-    init_pre = phases["init-pre"]
-    assert "kind_filter" not in init_pre
-    assert set(init_pre["capability_kind_filter"]) == CAPABILITY_KINDS
-
-    non_skill_build = phases["non-skill-build-lint"]
-    assert non_skill_build["dependsOn"] == ["init-pre"]
-    assert set(non_skill_build["capability_kind_filter"]) == CAPABILITY_KINDS - {"skill"}
-    assert "kind_filter" not in non_skill_build
-
-    proof = phases["usable-draft-proof"]
-    assert set(proof["capability_kind_filter"]) == CAPABILITY_KINDS
-    assert "kind_filter" not in proof
-    assert set(proof["dependsOn"]) == {"content-review", "non-skill-build-lint"}
-    assert proof["dependency_mode"] == "applicable-capability-route"
-    assert proof["upstream_by_capability_kind"] == {
-        "skill": "content-review",
-        "agent": "non-skill-build-lint",
-        "hook": "non-skill-build-lint",
-        "command": "non-skill-build-lint",
-        "plugin-composition": "non-skill-build-lint",
-        "prompt": "non-skill-build-lint",
-        "workflow": "non-skill-build-lint",
-    }
-    assert proof["completion_gate"] == (
-        "producer.exit_code=0 AND usable-draft-proof.status=PASS AND "
-        "artifact-validation.exit_code=0 AND artifact-validation.valid=true AND "
-        "artifact-validation.reported_kind=capability_kind"
-    )
-    assert proof["producer"].startswith("scripts/build-usable-draft-proof.py ")
-    assert "--capability-artifact <repo-relative-capability-artifact>" in proof["producer"]
-    assert "schema-usable-draft-proof" in proof["resourceIds"]
-    assert "script-validate-build-trace" in proof["resourceIds"]
-
-    delivery = phases["artifact-present-handoff"]
-    # 提示は feedback-deploy の配備結果も待って合流する (配備失敗を提示の場で見せる)。
-    assert delivery["dependsOn"] == ["usable-draft-proof", "feedback-deploy"]
-    assert phases["feedback-deploy"]["transition"]["on_pass"] == "artifact-present-handoff"
-    assert delivery["events"] == [
-        "artifact_created", "minimal_guard_passed", "artifact_presented"
-    ]
-    choice = phases["diagnostic-choice"]
-    assert choice["dependsOn"] == ["artifact-present-handoff"]
-    assert choice["accept_as_is_evaluator_contexts"] == 0
-    assert choice["accept_as_is_improver_contexts"] == 0
-
-    initial = phases["initial-draft-review"]
-    assert initial["dependsOn"] == ["diagnostic-choice"]
-    assert initial["default_on"] is False
-    assert initial["entry_gate"].startswith("usable-draft-proof.status=PASS")
-    assert "--usable-draft-proof <usable-draft-proof.json>" in initial["verifier"]
-    assert "--artifact-presentation-receipt <artifact-presentation.json>" in initial["verifier"]
-    assert "--pre-diagnostic-choice-event <pre-diagnostic-choice.json>" in initial["verifier"]
-    assert set(initial["capability_kind_filter"]) == CAPABILITY_KINDS
-    assert "kind_filter" not in initial
-    assert initial["launcher"] == "scripts/build-review-launch.py"
-    assert initial["max_active_launch_leases_per_harness"] == 1
-    assert initial["single_active_delivery_lease_per_artifact_contract"] is True
-    assert initial["stale_lease_redelivery"] == "same-idempotency-identity"
-    assert initial["completed_receipt_reuse"] is True
-    assert initial["delivery_semantics"] == "lease-with-idempotent-redelivery"
-    assert initial["exactly_once_result_guaranteed"] is False
-    assert "single_launch_authorization_per_artifact_contract" not in initial
-    assert "max_evaluator_contexts_per_harness" not in initial
-    assert "exactly_once_per_run" not in initial
-    assert "exactly_once_per_artifact_contract" not in initial
-    assert "agent-initial-draft-evaluator" in initial["resourceIds"]
-
-    bounded = phases["bounded-improvement"]
-    assert bounded["dependsOn"] == ["initial-draft-review"]
-    assert set(bounded["capability_kind_filter"]) == CAPABILITY_KINDS
-    assert bounded["executor"] == "elegant-improvement-executor"
-    assert set(bounded["executor_args"]) >= {"selected_finding_ids", "max_rounds"}
-    assert bounded["accept_draft_executor_contexts"] == 0
-
-    post = phases["post-improvement-verification"]
-    assert post["dependsOn"] == ["bounded-improvement"]
-    assert post["verifier"].startswith("scripts/validate-improvement-result.py ")
-    assert "--gate-state <state_ref>" in post["verifier"]
-    assert "--target-root <target_root>" in post["verifier"]
-    assert post["promotion_source"] == "improvement-decision.json"
-    assert post["auto_promote_release"] is False
-    assert post["auto_promote_exhaustive"] is False
+def test_build_stage_routes_every_kind_through_common_usable_draft_proof():
+    contract = RUNTIME_CONTRACT.read_text(encoding="utf-8")
+    stage = contract.split("## build stage", 1)[1].split("\n## ", 1)[0]
+    draft = stage.split("1. **第1稿", 1)[1].split("\n2. ", 1)[0]
+    review = stage.split("\n2. ", 1)[1].split("\n3. ", 1)[0]
+    improvement = stage.split("\n3. ", 1)[1]
+    schema = json.loads((RUN_BUILD / "schemas/capability-spec.schema.json").read_text(encoding="utf-8"))
+    # MCP は作成仕様で直接生成する。handoff の初稿証明の対象は構築契約の 7 種別。
+    assert set(schema["properties"]["kind"]["enum"]) == CAPABILITY_KINDS | {"mcp"}
+    assert "`--handoff`" in stage.split("1. **第1稿", 1)[0]
+    assert "artifact-presentation-receipt.schema.json" in draft
+    assert "pre-diagnostic-choice-event.schema.json" in review
+    assert review.index("--pre-diagnostic-choice-event") < review.index("build-review-launch.py")
+    assert "現状で試すという選択では評価者も改善役も起動しない" in stage
+    for kind in CAPABILITY_KINDS:
+        assert kind in review
+    assert "build-usable-draft-proof.py --capability-artifact <repo-relative-artifact>" in draft
+    assert "validate-build-trace.py" in draft
+    assert "exit 0" in draft and "valid=true" in draft and "reported kind一致" in draft
+    assert "stage_gate.status=usable-draft AND handoff_ready=true" in draft
+    assert "共通proofにだけ依存" in review
+    assert review.index("build-improvement-gate.py") < review.index("build-review-launch.py")
+    assert "同時active leaseは1つに制限" in review
+    assert "同一idempotency identityで再配送" in review
+    assert "完了receiptは再利用" in review
+    assert "exactly-once resultは保証しない" in review
+    assert "unsupported runtimeは停止" in review
+    assert review.index("改善深度を聞く") < review.index("--user-choice-event")
+    assert all(marker in improvement for marker in (
+        "R6-bounded-improve.md", "run-build-skill-subagent", "selected_finding_ids", "max_rounds",
+    ))
+    assert "`現状で試す`はexecutor 0" in improvement
+    assert "validate-improvement-result.py --gate-state" in improvement
+    assert "release/exhaustiveは明示decisionだけ" in improvement
 
 
-def test_initial_prompt_and_agent_require_fresh_reset_and_method_evidence():
-    prompt = (RUN_BUILD / "prompts/R5-initial-draft-evaluate.md").read_text(
-        encoding="utf-8"
-    )
-    agent = (PLUGIN / "agents/elegant-initial-draft-evaluator.md").read_text(
-        encoding="utf-8"
-    )
+def test_completion_prompt_and_agent_require_observed_evidence():
+    prompt = (RUN_BUILD / "prompts/R5-initial-draft-evaluate.md").read_text()
+    agent = (PLUGIN / "agents/elegant-initial-draft-evaluator.md").read_text()
+    assert "evidence_refs" in prompt
+    assert "対象を編集せず" in agent
+    assert "## 完了条件" in agent
     for text in (prompt, agent):
-        assert "parent_history_used=false" in text
-        assert "physical_deletion_performed=false" in text
-        assert "target_manifest" in text
-        assert "evidence_refs" in text
-        assert "rationale" in text
-        assert "idempotency_key" in text
-        assert "symlink escape" in text
-        assert "semantic duplicate" in text
-        assert "launch_request_id" in text
-        assert "evaluator.runtime" in text
-        assert "baseline_fingerprint_sha256" in text
+        assert "30思考法" not in text and "思考リセット" not in text
 
 
-def test_skill_uses_only_c01_native_surface_apply_then_check():
+def test_skill_points_to_one_native_projection_and_records_approval_scope():
     text = (RUN_BUILD / "SKILL.md").read_text(encoding="utf-8")
-    assert "sync-native-surfaces.py --repo-root . --apply" in text
-    assert "sync-native-surfaces.py --repo-root . --check" in text
-    assert "make sync" not in text
-    assert "sync-skills-to-claude.sh --apply" not in text
-    assert "共通 `usable-draft-proof` (Step 12.4)" in text
-    assert (
-        "`usable-draft-proof` (Step 12.4) → `artifact-present-handoff` (Step 12.45)"
-        " → `diagnostic-choice` (Step 12.5) へ合流"
-    ) in text
-    assert "評価Agent・改善Agentによる捏造" in text
-    assert "別turn" in text
+    generation = text.split("## 生成", 1)[1].split("\n## ", 1)[0]
+    assert "scripts/sync-plugin-platforms.py" in generation
+    assert "`--apply` し、同じ対象で `--check`" in generation
+    assert "sync-codex-agents.py" in generation
+    assert "利用者の選択範囲" in text
+    contract = RUNTIME_CONTRACT.read_text(encoding="utf-8")
+    assert "scripts/sync-native-surfaces.py" in contract
+    assert "apply と check が同一 desired-set/source-selection を共有" in contract
+    assert "sync-skills-to-claude.sh --apply" not in text + contract
 
 
 # --- run-level model-action budget: the evaluator is not delivered without a reservation ---
 
 BUDGET_SCRIPT = RUN_BUILD / "scripts/validate-run-model-budget.py"
-BUDGET_POLICY = PLUGIN / "skills/run-elegant-review/references/convergence-policy.json"
+BUDGET_POLICY = PLUGIN / "skills/run-build-skill/references/convergence-policy.json"
 
 
 def _budget():

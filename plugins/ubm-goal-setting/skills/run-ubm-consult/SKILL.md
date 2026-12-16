@@ -109,10 +109,11 @@ runtime_root_policy: host-skill-path
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Code では、プラグインのルートとして `CLAUDE_PLUGIN_ROOT` を使う。
-- Codex では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.codex-plugin/plugin.json` か `.claude-plugin/plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
+- Claude Code 以外（Codex・Antigravity・Grok）では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のどれかの `plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
 - 作業ディレクトリ（`cwd`）からプラグインのルートを推測しない。置き換える前のプレースホルダをそのままシェルへ渡さない。シェルを呼ぶたびに、その中で解決済みの絶対パスを `PLUGIN_ROOT` に入れる。
 - `prompts/` の下のファイルも、このスキルの決まりに従う。
 <!-- /runtime-root-contract:v1 -->
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 ## 選ぶ前の実成果物の作成
 
@@ -177,7 +178,7 @@ runtime_root_policy: host-skill-path
 
 ### ゴールシーク検証
 
-共通のアンカー契約は `../../references/goal-seek-anchor-contract.md` が正本。保存同意がtrueのときだけ、呼出元のプロジェクトルートと確定済みsession_idから進捗・中間ファイルの絶対パスを解決する。R4の記録検証の後に以下を実行し、終了コード0を完了条件とする。同意なしでは進捗も中間ファイルも永続せず、同じアンカー項目を会話内で保持・照合する。誘導分岐はR1で終わるため、R1の分岐別記録検証だけを行う。
+共通のアンカー契約は `../../references/goal-seek-anchor-contract.md` が正本。保存同意がtrueのときだけ、`../../references/agent-root-contract.md` の `project_root` と確定済みsession_idから進捗・中間ファイルの絶対パスを解決する。R4の記録検証の後に以下を実行し、終了コード0を完了条件とする。同意なしでは進捗も中間ファイルも永続せず、同じアンカー項目を会話内で保持・照合する。誘導分岐はR1で終わるため、R1の分岐別記録検証だけを行う。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
@@ -186,12 +187,12 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek
 
 ## 守ること
 
-- **処方でなく考え方**: R3 は「あなたは○○すべき」でなく「こういう見方（フレーム）があります。あなたの場合はどう当てはまりますか？」の形で複数フレームを並べる。北原原則/マインドセットの引用は1対話あたり1〜2件までとし、必ず①原則を引き出す→②ユーザー状況に翻訳→③行動に落とす3ステップで届ける（`reflect-only` を選んだ相談や `reflection` の締め方で締める相談では、③で行動を迫らず再開条件を考えさせる問いにする。phase3-coordinator の CONST_004/CONST_006 に準拠）。
+- **処方でなく考え方**: R3 は「あなたは○○すべき」でなく「こういう見方（フレーム）があります。あなたの場合はどう当てはまりますか？」の形で複数フレームを並べる。北原原則/マインドセットの引用は1対話あたり1〜2件までとし、①原則を引き出す→②ユーザー状況に翻訳→③行動に落とす3ステップで届ける（`reflect-only` を選んだ相談や `reflection` の締め方で締める相談では、③で行動を迫らず再開条件を考えさせる問いにする。phase3-coordinator の CONST_004/CONST_006 に準拠）。
 - **協働契約を最初に選ぶ**: R1 で `question-led`（問い中心）/ `framework-led`（考え方の説明中心）/ `hypothesis-example`（例を答えでなく検討材料として少量提示）/ `reflect-only`（整理だけ）の希望を確認する。AI がモードを一方的に決めない。
 - **安全分岐を先に行う**: 自傷・他害・緊急危機は通常コーチングを止め、地域の緊急窓口や信頼できる人への即時連絡を優先する。医療・法律・金融など利害の大きい相談は一般的な考え方の整理に限定し、個別判断は有資格者へ委ねる。
 - **保存は同意制**: 記録の希望があるときだけ保存内容・置き場・期限を説明して同意を確認する。既定falseで質問を追加しない。手順は `references/session-record-format.md` の「保存同意と置き場」「検証と保存の順序」に従う。
 - **引き出しファースト**: 情報提供の前後どちらでも、共同判断が残るターンには引き出し質問を最低1つ置く（停止・要約のみ・安全分岐・最終確認のターンでは強制しない。スタンス不変条件 2）。深掘りは1項目につき2回まで（追い詰めない）。
-- **解決策はユーザーの言葉で**: 収束時、解決策は必ずユーザーの発話を引用・構造化して確定する。AI が代わりに解を書き下さない。長文回答は「つまり○○ということですね？」と1文へ要約確認する。
+- **解決策はユーザーの言葉で**: 収束時、解決策はユーザーの発話を引用・構造化して確定する。AI が代わりに解を書き下さない。長文回答は「つまり○○ということですね？」と1文へ要約確認する。
 - **ゴール指向の締め**: 一般相談はユーザーが選ぶ「収束の契約」に従う（正本は `references/session-record-format.md`）。誘導・安全分岐は同資料の分岐別契約で完了する。
 - **読み取り専用の参照**: `consult-harness-artifact-graph.py`（C07）と `knowledge/*.json` は参照だけにする。起動条件と、使えないときの代わりの経路は `../../references/graph-consult-fallback-contract.md` が正本。
 

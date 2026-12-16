@@ -37,7 +37,7 @@ router.json の routing_rules を参照
 格納先: {category}-relationship.json (最もマッチ数が多いファイル)
 ```
 
-エージェントはファイル名をハードコードしない。必ず `router.json` 経由でファイル名を取得する。
+エージェントはファイル名をハードコードしない。`router.json` 経由でファイル名を取得する。
 
 ---
 
@@ -119,7 +119,7 @@ Stage 1 でクエリキーワードをシノニム展開してからスコアリ
 種別例: 提案書 / 戦略書 / 事例集 / アイデア / 要約 / レポート
 
 出力先は `knowledge-index.json` の `output_dir` または SKILL.md の成果物セクションで定義。
-出力前に必ずユーザーに内容を確認してから書き込む。
+出力前に外部の知識を登録する場合は、誤った内容が共有されないよう書込対象を利用者と確認する。
 
 ---
 
@@ -186,7 +186,7 @@ Stage 1 でクエリキーワードをシノニム展開してからスコアリ
 
 ### 12.3 curated seed のブラッシュアップ運用
 
-ナレッジは「使うほど良くなる」閉ループで運用する。日次/定期で以下を回す。
+curated seed の利用状況は、定期的に以下の手順で測る。利用者が繰り返す直しを学ぶ場合は、`revision_learning` を指定し、成果物の差分から意図を読んで external-intelligence に記録する。修正時の再利用を測り、verified になった知見は所有者が承認してから curated seed へ取り込む。
 
 ```
 検索   : python3 scripts/search_knowledge.py --query "<query>"

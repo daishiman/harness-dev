@@ -3,7 +3,8 @@
 # name: doc-emit
 # purpose: fact/inference/observation_gap 区別済み抽出結果を system-blueprint 正本 (章別 md +
 #          blueprint.json + design-tokens.json + (screen 提供時のみ) 画面別 layout.json/番号付き
-#          layout-overlay.svg + site coverage manifest + sink-status) へテキスト演算のみで emit し、
+#          layout-overlay.svg/draft へ写した screenshot と annotated SVG + site coverage manifest +
+#          sink-status) へ emit し、
 #          非visual章/lane/schema parity と --check-screens / --check-apply の共有決定論検査を提供する。
 #          外部サービス (Notion 等) へは一切書き込まず、成果物はローカルで完結する。
 # inputs:
@@ -28,9 +29,11 @@ emit 系 (既定モード):
   design_tokens/essence/mermaid・C09/C12 の site_inventory を統合した 1 オブジェクト) を、
   章別 Markdown 6 章 (Mermaid 埋込)・blueprint.json 正本・design-tokens.json・(screen が
   提供された場合のみ) 画面別 layout.json/番号付き注釈 layout-overlay.svg・site coverage manifest・
-  sink-status へ整形して書き出す。screenshot/computed layout は R1 browser-render(C15) 取得時に
-  screens[] へ populate され、ブラウザ不在 (exit3) 時のみ observation_gap で screens[] は空になる
-  (提供時のみ layout 系を emit)。テキスト系 (layout/
+  sink-status へ整形して書き出す。screenshot/computed layout は R1 browser-render(C15) が取れた画面だけ
+  screens[] に載る。C11 は C15 の screenshot (draft 外) を draft 内 screens/ へ写し、それを <image> で
+  下敷きにした番号付き annotated SVG を書いて screenshot_ref / annotated_screenshot_ref を焼き戻す。
+  C15 を試して取れなかった画面は site_inventory.render_gaps に載り、browser_render[] と突き合わせて
+  鍵画面の欠落から外す。テキスト系 (layout/
   verbatim) の PII/機微は emit 時に redact し redaction_applied へ記録する。draft_hash /
   upsert_key を同一 shape から導出し冪等再開を可能にする。外部公開 sink は持たない。
 
@@ -50,7 +53,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -61,6 +66,9 @@ NOTICE = (
     "認可外アクセス・侵入・模倣を意図しません。自社開発の学習・設計参考にのみ用いてください。"
 )
 FOUR_MIB = 4 * 1024 * 1024
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+RENDER_GAP_REASONS = ("browser-unavailable", "screenshot-failed")
+RENDER_GAP_CAUSES = ("binary-not-found", "launch-failed", "timeout")
 
 # blueprint を emit する章別ドキュメント (順序 = 目次順)。
 CHAPTERS = (
@@ -328,6 +336,16 @@ def _observed_colors(node: dict) -> set[str]:
     tok = _canonical_color(typo.get("color"))
     if tok:
         colors.add(tok)
+    pseudo = node.get("pseudo_elements")
+    if isinstance(pseudo, dict):
+        for styles in pseudo.values():
+            if not isinstance(styles, dict) or styles.get("observation_status") in {"not_observed", "blocked"}:
+                continue
+            colors |= _observed_colors({key: styles[key] for key in ("paint", "typography") if key in styles})
+            for key in ("color", "foreground_color", "background_color", "caret_color", "accent_color",
+                        "text_decoration_color", "outline_color", "border_color"):
+                if token := _canonical_color(styles.get(key)):
+                    colors.add(token)
     return colors
 
 
@@ -400,17 +418,26 @@ def _emit_layout_json(screen: dict, numbered: list[dict], out_dir: Path) -> tupl
     return rel, redactions
 
 
-def _emit_overlay_svg(screen: dict, numbered: list[dict], out_dir: Path) -> str:
-    sid = _slug(screen.get("screen_id", "screen"))
-    rel = f"overlays/{sid}.layout-overlay.svg"
+def _viewport_size(screen: dict) -> tuple[int, int]:
     vp = screen.get("viewport") if isinstance(screen.get("viewport"), dict) else {}
-    width = int(float(vp.get("width") or 1280))
-    height = int(float(vp.get("height") or 720))
+    return int(float(vp.get("width") or 1280)), int(float(vp.get("height") or 720))
+
+
+def _canvas_size(screen: dict, numbered: list[dict]) -> tuple[int, int]:
+    """viewport を基準に、はみ出す注釈枠が収まるまで広げた SVG の大きさ。"""
+    width, height = _viewport_size(screen)
     for item in numbered:
         box = item.get("bounding_box_px")
         if box:
             height = max(height, int(box[1] + box[3]) + 8)
             width = max(width, int(box[0] + box[2]) + 8)
+    return width, height
+
+
+def _emit_overlay_svg(screen: dict, numbered: list[dict], out_dir: Path) -> str:
+    sid = _slug(screen.get("screen_id", "screen"))
+    rel = f"overlays/{sid}.layout-overlay.svg"
+    width, height = _canvas_size(screen, numbered)
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" '
@@ -418,6 +445,61 @@ def _emit_overlay_svg(screen: dict, numbered: list[dict], out_dir: Path) -> str:
         f'  <title>layout-overlay: {_xml(str(screen.get("screen_id", "")))} (参考・学習目的限定)</title>',
         '  <rect x="0" y="0" width="100%" height="100%" fill="none" stroke="#8888" stroke-width="1"/>',
     ]
+    parts += _annotation_groups(numbered)
+    parts.append('</svg>')
+    _write_text(out_dir / rel, "\n".join(parts) + "\n")
+    return rel
+
+
+def _place_screenshot(screen: dict, out_dir: Path) -> tuple[str, bool] | None:
+    """C15 が run-dir 側へ書いた screenshot を draft 内 screens/ へ写し、(draft からの相対参照, 写したか) を返す。
+
+    draft 内を既に指す参照は写さず、絶対 path でも draft からの相対 path に直して返す (annotated SVG の
+    href と blueprint の参照を cwd に依らず draft 内で閉じるため)。draft 外から写すのは PNG の署名を持つ
+    通常ファイルだけで、それ以外と実体の無い参照は None を返して書き換えない (check_screens が欠落か
+    draft 外として報告する)。
+    """
+    ref = screen.get("screenshot_ref")
+    if not isinstance(ref, str) or not ref:
+        return None
+    src = _resolve_ref(ref, out_dir).resolve()
+    if not src.is_file():
+        return None
+    root = out_dir.resolve()
+    if src.is_relative_to(root):
+        return src.relative_to(root).as_posix(), False
+    with src.open("rb") as fh:
+        if fh.read(len(PNG_SIGNATURE)) != PNG_SIGNATURE:
+            return None
+    rel = f"screens/{_slug(screen.get('screen_id', 'screen'))}.screenshot{src.suffix or '.png'}"
+    (out_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, out_dir / rel)
+    return rel, True
+
+
+def _emit_annotated_svg(screen: dict, numbered: list[dict], out_dir: Path, screenshot_rel: str) -> str:
+    """draft 内の screenshot を <image> で参照し、番号付き注釈を重ねた annotated SVG を書く。"""
+    sid = _slug(screen.get("screen_id", "screen"))
+    rel = f"overlays/{sid}.annotated.svg"
+    width, height = _canvas_size(screen, numbered)
+    vp_w, vp_h = _viewport_size(screen)
+    href = _xml(Path(os.path.relpath(screenshot_rel, "overlays")).as_posix())
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" '
+        f'aria-label="annotated screenshot for {_xml(str(screen.get("screen_id", "")))}">',
+        f'  <title>annotated: {_xml(str(screen.get("screen_id", "")))} (参考・学習目的限定)</title>',
+        f'  <image href="{href}" xlink:href="{href}" x="0" y="0" width="{vp_w}" height="{vp_h}" '
+        f'preserveAspectRatio="xMinYMin meet"/>',
+    ]
+    parts += _annotation_groups(numbered)
+    parts.append('</svg>')
+    _write_text(out_dir / rel, "\n".join(parts) + "\n")
+    return rel
+
+
+def _annotation_groups(numbered: list[dict]) -> list[str]:
+    parts: list[str] = []
     for item in numbered:
         box = item.get("bounding_box_px")
         num = item["annotation_number"]
@@ -438,9 +520,7 @@ def _emit_overlay_svg(screen: dict, numbered: list[dict], out_dir: Path) -> str:
             f'text-anchor="middle" font-family="sans-serif">{num}</text>'
         )
         parts.append('  </g>')
-    parts.append('</svg>')
-    _write_text(out_dir / rel, "\n".join(parts) + "\n")
-    return rel
+    return parts
 
 
 def _xml(text: str) -> str:
@@ -933,14 +1013,78 @@ def _check_visual_formation_categories(screen: dict, sid: str) -> list[str]:
     return violations
 
 
-def check_screens(extraction: dict, out_dir: Path) -> list[str]:
+def _check_render_gaps(extraction: dict, ledger) -> tuple[set[str], list[str]]:
+    """site_inventory.render_gaps を読み、browser_render[] で裏付けた screen_id の集合と違反を返す。
+
+    render_gaps は C15 を試したが screens[] に載せられなかった画面だけの記録で、C03 が render-result.json から書く。
+    exit 3 の画面は reason=browser-unavailable と result.cause、exit 0 で screenshot を取れなかった画面は
+    reason=screenshot-failed。各項目は同じ url の最後の browser_render[] 記録と突き合わせ、合わなければ違反にする。
+    """
+    inventory = extraction.get("site_inventory")
+    raw = inventory.get("render_gaps") if isinstance(inventory, dict) else None
+    if raw is None:
+        return set(), []
+    if not isinstance(raw, list):
+        return set(), ["site_inventory.render_gaps が配列でない (取れなかった画面の記録が読めない)"]
+    entries = ledger.get("browser_render") if isinstance(ledger, dict) else None
+    last_by_url: dict[str, dict] = {}
+    for entry in entries if isinstance(entries, list) else []:
+        if isinstance(entry, dict) and isinstance(entry.get("url"), str):
+            last_by_url[entry["url"]] = entry  # 再試行は追記なので、最後の記録がその url の結果
+    v: list[str] = []
+    gaps: set[str] = set()
+    for i, item in enumerate(raw):
+        tag = f"site_inventory.render_gaps[{i}]"
+        if not isinstance(item, dict):
+            v.append(f"{tag} が object でない")
+            continue
+        sid, url, reason, cause = item.get("screen_id"), item.get("url"), item.get("reason"), item.get("cause")
+        if not (isinstance(sid, str) and sid and isinstance(url, str) and url):
+            v.append(f"{tag} に screen_id と url の両方が無い")
+            continue
+        if reason not in RENDER_GAP_REASONS:
+            v.append(f"{tag} ({sid}) の reason が {' / '.join(RENDER_GAP_REASONS)} でない: {reason!r}")
+            continue
+        if reason == "browser-unavailable" and cause not in RENDER_GAP_CAUSES:
+            v.append(f"{tag} ({sid}) の cause が {' / '.join(RENDER_GAP_CAUSES)} でない: {cause!r}")
+            continue
+        if sid in gaps:
+            v.append(f"{tag} ({sid}) が render_gaps に重複している")
+            continue
+        last = last_by_url.get(url)
+        if last is None:
+            v.append(f"{tag} ({sid}) の url に browser_render[] の記録が無い (C15 を試した裏付けが無い): {url}")
+            continue
+        if reason == "browser-unavailable":
+            corroborated = last.get("status") == "browser-unavailable" and last.get("cause") == cause
+        else:  # screenshot を頼んで (screenshot_requested) DOM は取れ、screenshot だけ取れなかった
+            corroborated = (last.get("status") == "ok" and last.get("rendered") is True
+                            and last.get("screenshot") is False and last.get("screenshot_requested") is True)
+        if not corroborated:
+            v.append(f"{tag} ({sid}) の reason={reason} が同じ url の最後の browser_render[] 記録と合わない: {url}")
+            continue
+        gaps.add(sid)
+    return gaps, v
+
+
+def check_screens(extraction: dict, out_dir: Path, ledger=None) -> list[str]:
     v: list[str] = []
     screens = extraction.get("screens")
     if not isinstance(screens, list):
         screens = []
-    # screens[] 空は browser-render(C15) がブラウザ不在 (exit3) だった場合の正常状態 (screenshot/computed layout は observation_gap)。
-    # 取得された screen がある場合のみ実体・redaction・palette 完全性を検査する。
-    key_screens = set(extraction.get("key_screens") or [])
+    if ledger is None:
+        ledger = extraction.get("request_ledger")  # 出力済み draft の blueprint.json は ledger を持つ
+    render_gaps, gap_violations = _check_render_gaps(extraction, ledger)
+    v.extend(gap_violations)
+    # screens[] には C15 が取れた画面だけが載る (空でもよい)。載った screen だけ実体・redaction・palette 完全性を検査する。
+    # 鍵画面の所在は site_inventory.key_screens (screen_id 一覧) だけ。top-level は schema が許さない。
+    inventory = extraction.get("site_inventory")
+    raw_keys = inventory.get("key_screens") if isinstance(inventory, dict) else None
+    if raw_keys is not None and not (isinstance(raw_keys, list) and all(isinstance(k, str) and k for k in raw_keys)):
+        v.append("site_inventory.key_screens が screen_id 文字列の配列でない (鍵画面の所在が読めない)")
+        raw_keys = None
+    # screens[] が空 (どの画面も C15 で取れなかった) なら、鍵画面ごとの数え方は C02 が判定するので捕捉を求めない。
+    key_screens = set(raw_keys or []) if screens else set()
     seen_key = set()
 
     for sc in screens:
@@ -953,6 +1097,8 @@ def check_screens(extraction: dict, out_dir: Path) -> list[str]:
             if not sc.get("reason"):
                 v.append(f"[{sid}] observation_status={status} だが reason が無い (無言欠落)")
             continue  # 未観測画面は layout 必須から除外 (明示 gap のため OK)
+        if sid in render_gaps:
+            v.append(f"[{sid}] は screens[] で観測済みなのに site_inventory.render_gaps にも載っている (記録が食い違う)")
 
         # screenshot 実体存在
         for ref_key in ("screenshot_ref", "annotated_screenshot_ref"):
@@ -963,8 +1109,10 @@ def check_screens(extraction: dict, out_dir: Path) -> list[str]:
             path = _resolve_ref(ref, out_dir)
             if not path.is_file():
                 v.append(f"[{sid}] {ref_key} の実体がローカルに存在しない: {ref}")
+            elif not path.resolve().is_relative_to(out_dir.resolve()):
+                v.append(f"[{sid}] {ref_key} が draft の外を指す (C11 が draft へ写すのは PNG の screenshot だけ): {ref}")
             elif ref_key == "annotated_screenshot_ref" and path.stat().st_size > FOUR_MIB:
-                v.append(f"[{sid}] annotated PNG が 4MiB を超過: {path.stat().st_size} bytes")
+                v.append(f"[{sid}] annotated が 4MiB を超過: {path.stat().st_size} bytes")
         if not sc.get("layout_overlay_ref"):
             v.append(f"[{sid}] layout_overlay_ref が無い (SVG overlay 欠落)")
         elif not _resolve_ref(sc["layout_overlay_ref"], out_dir).is_file():
@@ -1005,8 +1153,8 @@ def check_screens(extraction: dict, out_dir: Path) -> list[str]:
         if sid in key_screens:
             seen_key.add(sid)
 
-    # 鍵画面捕捉
-    for ks in sorted(key_screens - seen_key):
+    # 鍵画面捕捉。C15 を試して取れなかったと browser_render[] が裏付ける画面 (render_gaps) は数えない。
+    for ks in sorted(key_screens - seen_key - render_gaps):
         v.append(f"鍵画面 {ks} が観測捕捉されていない (key-screen gap → C9 FAIL)")
 
     # redaction_applied 記録
@@ -1157,6 +1305,49 @@ def check_apply(recommendations_data, blueprint) -> list[str]:
 # --------------------------------------------------------------------------- #
 # オーケストレーション
 # --------------------------------------------------------------------------- #
+def _draft_visual_files(blueprint: dict, out_dir: Path) -> dict[str, str]:
+    """Fingerprint files the reviewer can inspect through an observed screen."""
+    resources = {}
+    for screen in blueprint.get("screens") or []:
+        if _screen_status(screen) in ("not_observed", "blocked"):
+            continue
+        for key in ("layout_ref", "layout_overlay_ref", "screenshot_ref", "annotated_screenshot_ref"):
+            ref = screen.get(key)
+            if not ref:
+                raise UsageError(f"画面 {screen.get('screen_id')} の {key} が無い")
+            if ref not in resources:
+                path = _resolve_ref(ref, out_dir).resolve()
+                if not path.is_relative_to(out_dir.resolve()) or not path.is_file():
+                    raise UsageError(f"画面成果物が draft 内の通常ファイルではない: {ref}")
+                resources[ref] = _sha256_bytes(path.read_bytes())
+    return resources
+
+
+def draft_hash(chapters: dict, blueprint: dict, design_tokens: dict, coverage: dict, *, visual_files=None) -> str:
+    basis = {"chapters": chapters, "blueprint": blueprint, "design_tokens": design_tokens, "coverage": coverage}
+    if visual_files is not None:
+        basis["visual_files"] = visual_files
+    return _sha256_text(_canonical_json(basis))
+
+
+def read_verified_draft(out_dir: Path) -> tuple[str, dict, dict[str, str]]:
+    blueprint = _load_json(out_dir / "blueprint.json")
+    design_tokens = blueprint.get("design_tokens") or {}
+    if _load_json(out_dir / "design-tokens.json") != {**design_tokens, "notice": NOTICE}:
+        raise UsageError("design-tokens.json と blueprint.json のデザイントークンが一致しない")
+    chapters = {name: (out_dir / name).read_text(encoding="utf-8") for name in CHAPTERS}
+    coverage = _load_json(out_dir / "site-coverage-manifest.json")
+    sink = _load_json(out_dir / "sink-status.json")
+    version = sink.get("draft_hash_version", 1)
+    visual_files = _draft_visual_files(blueprint, out_dir)
+    if version not in (1, 2) or (version == 1 and visual_files):
+        raise UsageError("この draft の画面成果物は既存の hash に束縛されていない。再生成して評価する")
+    current = draft_hash(chapters, blueprint, design_tokens, coverage, visual_files=visual_files if version == 2 else None)
+    if sink.get("draft_hash") != current:
+        raise UsageError("draft_hash が現行成果物と一致しない")
+    return current, blueprint, visual_files
+
+
 def run_emit(args) -> int:
     out_dir = Path(args.out_dir)
     extraction = _load_json(Path(args.extraction))
@@ -1195,8 +1386,18 @@ def run_emit(args) -> int:
         redaction_hits += r
         rel_svg = _emit_overlay_svg(sc, numbered, out_dir)
         sc["layout_overlay_ref"] = rel_svg  # 参照整合のため blueprint へ焼き戻す
-        sc.setdefault("layout_ref", rel_layout)
+        sc["layout_ref"] = rel_layout
         generated += [rel_layout, rel_svg]
+        # C15 の screenshot を draft 内へ写し、それを下敷きにした annotated SVG を C11 が書く。
+        placed = _place_screenshot(sc, out_dir)
+        if placed is not None:
+            shot_rel, copied = placed
+            sc["screenshot_ref"] = shot_rel  # draft からの相対参照へ焼き戻す
+            if copied:
+                generated.append(shot_rel)
+            rel_annotated = _emit_annotated_svg(sc, numbered, out_dir, shot_rel)
+            sc["annotated_screenshot_ref"] = rel_annotated
+            generated.append(rel_annotated)
 
     # 章別 Markdown (Mermaid 埋込)。
     chapters = _render_chapters(extraction)
@@ -1246,19 +1447,21 @@ def run_emit(args) -> int:
         }) + "\n")
         return 1
 
-    # draft_hash = 章別 md + blueprint + design-tokens + coverage の canonical 束縛。
-    draft_basis = {
-        "chapters": chapters,
-        "blueprint": blueprint,
-        "design_tokens": design_tokens,
-        "coverage": manifest,
-    }
-    draft_hash = _sha256_text(_canonical_json(draft_basis))
+    # emit 時 completeness 検査 (--check-screens と同一ロジック)。
+    violations = check_screens(extraction, out_dir, ledger)
+    if violations:
+        for msg in violations:
+            sys.stderr.write(msg + "\n")
+        sys.stdout.write(_canonical_json({"status": "fail", "stage": "emit-check", "violations": violations}) + "\n")
+        return 1
+
+    current_hash = draft_hash(chapters, blueprint, design_tokens, manifest, visual_files=_draft_visual_files(blueprint, out_dir))
 
     # sink-status (ローカル成果物のみ。外部公開 sink は持たない)。
     sink_status = {
         "upsert_key": upsert_key,
-        "draft_hash": draft_hash,
+        "draft_hash": current_hash,
+        "draft_hash_version": 2,
         "sinks": {
             "local_draft": "success",
         },
@@ -1267,19 +1470,11 @@ def run_emit(args) -> int:
     _write_json(out_dir / sink_status_rel, sink_status)
     generated.append(sink_status_rel)
 
-    # emit 時 completeness 検査 (--check-screens と同一ロジック)。
-    violations = check_screens(extraction, out_dir)
-    if violations:
-        for msg in violations:
-            sys.stderr.write(msg + "\n")
-        sys.stdout.write(_canonical_json({"status": "fail", "stage": "emit-check", "violations": violations}) + "\n")
-        return 1
-
     result = {
         "status": "ok",
         "out_dir": str(out_dir),
         "generated_paths": sorted(generated),
-        "draft_hash": draft_hash,
+        "draft_hash": current_hash,
         "upsert_key": upsert_key,
         "sink_status_path": str(out_dir / sink_status_rel),
         "redaction_applied": redaction_applied,
@@ -1310,7 +1505,15 @@ def run_check_apply(args) -> int:
     if not args.blueprint:
         raise UsageError("--check-apply には --blueprint が必須")
     recs = _load_json(Path(args.check_apply))
-    blueprint = _load_json(Path(args.blueprint))
+    source = Path(args.blueprint)
+    if args.expected_draft_hash is None:
+        blueprint = _load_json(source)
+    else:
+        if source.name != "blueprint.json":
+            raise UsageError("--expected-draft-hash には draft の blueprint.json が必要")
+        current, blueprint, _visual_files = read_verified_draft(source.parent)
+        if current != args.expected_draft_hash:
+            raise UsageError("推奨の確定前に R1 が受理した draft_hash と現行 draft が不一致")
     violations = check_apply(recs, blueprint)
     if violations:
         for msg in violations:
@@ -1329,15 +1532,28 @@ def _parse_args(argv):
     ap.add_argument("--extraction")
     ap.add_argument("--out-dir")
     ap.add_argument("--request-ledger")
-    ap.add_argument("--check-screens", action="store_true")
-    ap.add_argument("--check-apply")
+    checks = ap.add_mutually_exclusive_group()
+    checks.add_argument("--check-screens", action="store_true")
+    checks.add_argument("--check-apply")
+    checks.add_argument("--verify-draft", type=Path, metavar="DRAFT_DIR")
     ap.add_argument("--blueprint")
+    ap.add_argument("--with-blueprint", action="store_true", help="--verify-draft で同じ hash に束縛した blueprint も JSON で返す")
+    ap.add_argument("--expected-draft-hash", help="--check-apply で R1 が受理した draft を再照合する")
     return ap.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(list(sys.argv[1:] if argv is None else argv))
     try:
+        if args.with_blueprint and args.verify_draft is None:
+            raise UsageError("--with-blueprint は --verify-draft と共に指定する")
+        if args.expected_draft_hash is not None and not args.check_apply:
+            raise UsageError("--expected-draft-hash は --check-apply と共に指定する")
+        if args.verify_draft is not None:
+            current, blueprint, visual_files = read_verified_draft(args.verify_draft)
+            details = {"draft_hash": current, "blueprint": blueprint, "visual_files": visual_files}
+            print(_canonical_json(details) if args.with_blueprint else current)
+            return 0
         if args.check_apply:
             return run_check_apply(args)
         if args.check_screens:
@@ -1355,7 +1571,7 @@ def main(argv: list[str] | None = None) -> int:
         if missing:
             raise UsageError("emit モードに必須の引数が欠落: " + ", ".join(missing))
         return run_emit(args)
-    except UsageError as exc:
+    except (UsageError, OSError, ValueError, AttributeError, TypeError) as exc:
         sys.stderr.write(str(exc) + "\n")
         return 2
 

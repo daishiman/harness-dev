@@ -6,7 +6,7 @@ version: 0.1.0
 owner: harness maintainers
 tools: Read, Bash
 model: sonnet
-isolation: fork
+context_isolation: fork
 owner_skill: run-dev-graph-sync
 source: plugin-plans/dev-graph/component-inventory.json#C07
 ---
@@ -17,7 +17,7 @@ local graph、base snapshot、remote projection receipt を変更せず、tracke
 
 ## Layer 2: ドメイン定義層
 
-- 入力: sync plan/receipt、last-synced snapshot、local graph、linkage ledger。
+- 入力: sync plan/receipt、last-synced snapshot、local graph、linkage ledger。Beads 同期では、owner Skill の Protocol 2 が定める棚卸しの両方の JSON 出力を完了条件の証跡として受け取る。
 - 出力: authority/parity/conflict/idempotency の JSON verdict。
 - 担当: beads=C28、github=C12、none=external write なしの排他性。
 - 非担当: Issue/Project/Beads mutation、conflict 自動解消。

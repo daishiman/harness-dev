@@ -400,7 +400,7 @@ def _load_ssot():
 
 
 @pytest.mark.parametrize(
-    "shape", ["plain", "empty_dir", "symlink", "bytecode", "nested_pycache_md", "ds_store", "pytest_cache"])
+    "shape", ["plain", "empty_dir", "nested_empty_dir", "symlink", "bytecode", "nested_pycache_md", "ds_store", "pytest_cache"])
 def test_tree_fingerprint_matches_feedback_contract_ssot(tmp_path, shape):
     # PKG-003 の一致判定と feedback_contract_ssot.is_vendored_feedback_skill を食い違わせない。
     # 除外の定数と算出を写しているので、同じツリーで同じ digest になることを固定する
@@ -413,6 +413,9 @@ def test_tree_fingerprint_matches_feedback_contract_ssot(tmp_path, shape):
     (root / "scripts" / "x.py").write_text("x = 0\n", encoding="utf-8")
     if shape == "empty_dir":
         (root / "references").mkdir()
+    elif shape == "nested_empty_dir":
+        (root / "references" / "empty").mkdir(parents=True)
+        (root / "references" / ".DS_Store").write_bytes(b"\x00finder")
     elif shape == "symlink":
         (root / "link.md").symlink_to("SKILL.md")
     elif shape == "bytecode":
@@ -432,8 +435,8 @@ def test_tree_fingerprint_matches_feedback_contract_ssot(tmp_path, shape):
     assert MOD._tree_fingerprint(root) == ssot.directory_content_sha256(root)
 
 
-def test_pkg_003_empty_dir_or_symlink_difference_is_a_collision(tmp_path):
-    # SSOT と同じく、空のディレクトリや symlink の違いも配布コピーの不一致として扱う
+def test_pkg_003_empty_dir_matches_but_symlink_difference_is_a_collision(tmp_path):
+    # 空のディレクトリだけの違いは無視し、symlink の違いは配布コピーの不一致として扱う。
     a = _plugin(tmp_path, "demo")
     b = _plugin(tmp_path, "other")
     _write_plugin_json(a, {"name": "demo"})
@@ -441,7 +444,10 @@ def test_pkg_003_empty_dir_or_symlink_difference_is_a_collision(tmp_path):
     for plug in (a, b):
         _write_skill(plug, "run-skill-feedback", _full_required_fm())
     assert MOD.check_pkg_003(a) == []
-    (a / "skills" / "run-skill-feedback" / "references").mkdir()
+    references = a / "skills" / "run-skill-feedback" / "references"
+    references.mkdir()
+    assert MOD.check_pkg_003(a) == []
+    (references / "link").symlink_to("../SKILL.md")
     assert len(MOD.check_pkg_003(a)) == 1
 
 
@@ -582,6 +588,34 @@ def test_pkg_004_empty_values_and_unreasoned_exemption_fail(tmp_path):
     assert any("responsibility_refs" in e for e in evid)
     assert any("schema_refs" in e for e in evid)
     assert any("manifest" in e for e in evid)
+
+
+def test_pkg_004_respects_prompt_and_schema_exemptions_for_their_own_fields(tmp_path):
+    p = _plugin(tmp_path)
+    _write_skill(p, "sk", (
+        "name: demo-skill\n"
+        "description: a demo\n"
+        "kind: ref\n"
+        "completeness_exempt:\n"
+        '  - "prompts: the lookup uses only the body"\n'
+        '  - "schemas: the lookup returns prose"'
+    ))
+    findings = MOD.check_pkg_004(p)
+    assert len(findings) == 1
+    assert "manifest" in findings[0]["evidence"]
+
+
+def test_pkg_004_reports_commented_empty_fields(tmp_path):
+    p = _plugin(tmp_path)
+    _write_skill(p, "sk", (
+        "name: demo-skill\n"
+        'description: "見出し # 1" # メモ\n'
+        "kind: ref\n"
+        "responsibility_refs: [prompts/R1.md]\n"
+        "schema_refs: [] # 値は空\n"
+        "manifest: # 値は空"
+    ))
+    assert len(MOD.check_pkg_004(p)) == 2
 
 
 def test_pkg_004_no_frontmatter(tmp_path):
@@ -792,6 +826,32 @@ def test_pkg_006_registered_via_package_contract_sidecar(tmp_path):
 
     assert MOD.check_pkg_006(p) == []
 
+
+
+def test_pkg_006_entry_point_resolves_to_script_wired_from_hooks_json(tmp_path):
+    # hooks/ に別名を置かず、hooks.json が scripts/ の実体を直接呼ぶ。契約の同じ名前はそこへ解決する。
+    p = _plugin(tmp_path)
+    (p / "hooks").mkdir(parents=True)
+    (p / "scripts").mkdir()
+    (p / "scripts" / "guard.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+    (p / "hooks" / "hooks.json").write_text(json.dumps({
+        "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+            {"type": "command", "command": 'python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/guard.py" pretool'}
+        ]}]}
+    }), encoding="utf-8")
+    _write_plugin_json(p, {"name": "demo", "version": "1.0.0", "description": "wired script hook"})
+    _write_package_contract(p, {
+        "package_mode": "bundle",
+        "entry_points": {"hooks": ["guard.py"]},
+        "distribution": {"distributable": False},
+        "pkg_checks": {},
+    })
+
+    assert MOD.check_pkg_006(p) == []
+
+    (p / "scripts" / "guard.py").unlink()
+    fs = MOD.check_pkg_006(p)
+    assert fs and {f["pkg_id"] for f in fs} == {"PKG-006"}
 
 def test_pkg_006_registered_via_settings(tmp_path):
     p = _plugin(tmp_path)
@@ -1223,6 +1283,18 @@ def test_pkg_014_feedback_skip_reason_is_explicit_runtime_exemption(tmp_path):
     assert MOD.check_pkg_014(p) == []
 
 
+def test_pkg_014_nested_skip_reason_does_not_exempt_the_entire_contract(tmp_path):
+    p = _plugin(tmp_path)
+    fm = _runtime_fm(kind="assign") + (
+        "\nfeedback_contract:\n"
+        "  criteria:\n"
+        "    - id: C1\n"
+        "      skip_reason: individual criterion is not applicable"
+    )
+    _write_skill(p, "assign-demo", fm)
+    assert any("with-feedback-contract" in row["evidence"] for row in MOD.check_pkg_014(p))
+
+
 def test_pkg_014_symlinked_compatibility_skill_is_source_owned(tmp_path):
     p = _plugin(tmp_path)
     (p / "skills").mkdir()
@@ -1395,6 +1467,15 @@ def test_main_check_single_normalization(tmp_path):
     out = json.loads(proc.stdout)
     assert out["verdict"]["total"] == 1
     assert "PKG-002" in out["pkg_checks"]
+
+
+def test_main_check_runs_only_requested_subset(tmp_path):
+    root = _make_plugins_root(tmp_path)
+    proc = _run_cli(["--plugin", "demo", "--plugins-root", str(root),
+                     "--check", "pkg-002,pkg-004,pkg-002"])
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert list(out["pkg_checks"]) == ["PKG-002", "PKG-004"]
 
 
 def test_main_output_to_file(tmp_path):

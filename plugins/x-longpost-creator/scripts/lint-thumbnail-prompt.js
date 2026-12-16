@@ -18,6 +18,10 @@
  *   TL-08  LAYOUT の canvas 比率が kind と一致する（TS-01）
  *   TL-09  引用符で囲まれた日本語が2本以内で、各字数上限を満たす（TS-06）
  *   TL-10  絵文字・禁止語を含まない（TS-10。判定器は check-no-emoji.js と共通）
+ *   TL-11  引用した主文・補助句が visual-structure.json と一字一句一致する（TP-C03）
+ *   TL-12  2本の STYLE / TYPOGRAPHY / NEGATIVE が完全一致する（TP-C02）
+ *   TL-13  引用符の外（地の文）に日本語が無い（TP-C01）。TL-04〜TL-08 は英語の語句で
+ *          照合するので、日本語で書いた指示は語句表を足さずにこの規則で止める
  *
  * 使用例:
  *   node scripts/lint-thumbnail-prompt.js --image-dir /path/to/images
@@ -104,12 +108,14 @@ function splitBlocks(text) {
   return { blocks, order: present.map((b) => b.name) };
 }
 
+const JAPANESE_RE = /[぀-ヿ一-鿿]/;
+
 /** 画像へ描かれる日本語は「引用符で囲まれた行」だけである（TS-11）。 */
 function extractQuotedJapanese(contentBlock) {
   const hits = String(contentBlock).match(/"([^"]*)"/g) || [];
   return hits
     .map((h) => h.slice(1, -1))
-    .filter((s) => /[぀-ヿ一-鿿]/.test(s));
+    .filter((s) => JAPANESE_RE.test(s));
 }
 
 function lintOne(kind, promptPath, structure) {
@@ -163,6 +169,11 @@ function lintOne(kind, promptPath, structure) {
     if (!negative.includes(t)) {
       push("TL-06", `NEGATIVE に "${t}" の禁止がない（TS-02）。透過背景はダークテーマで全文が消える`);
     }
+  }
+
+  const prose = text.replace(/"[^"]*"/g, "");
+  if (JAPANESE_RE.test(prose)) {
+    push("TL-13", "引用符の外に日本語がある（TP-C01: 地の文は英語）。TL-04〜TL-08 は英語の語句で照合するため、日本語で書いた指示は検査されない。英語で書き直す");
   }
 
   const layout = (blocks.LAYOUT || "").toLowerCase();

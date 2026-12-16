@@ -9,7 +9,7 @@ version: 1.0.0
 
 ## 適用範囲
 
-適用kind・required/optional/skipの既定値は `../../run-skill-create/schemas/skill-brief.schema.json` と `validate-build-trace.py` の resolved policy 判定を正本とする。別のkind表で上書きしない。agent/prompt の本文生成・更新時の必須経由と provenance は SKILL.md Step 0 / Step 7.5 に従う。delegate の禁止された required 指定や、生成物があるのに optional/skip とする降格は行わない。
+適用kind・required/optional/skipの既定値は `../../../skills/run-build-skill/schemas/skill-brief.schema.json` と `validate-build-trace.py` の resolved policy 判定を正本とする。別のkind表で上書きしない。agent/prompt の本文生成・更新時の必須経由と provenance は 対象の build-trace と成果物を結びつける。delegate の禁止された required 指定や、生成物があるのに optional/skip とする降格は行わない。
 
 ### 単一責務デフォルト補完
 
@@ -22,10 +22,14 @@ responsibilities:
     prompt_required: false
 ```
 
-`kind ∈ {run, assign}` で `prompt_required: false` のままだと PG-001 で fail する。run/assign は必ず 1 件以上の `prompt_required: true` を持つこと。
+`kind ∈ {run, assign}` で `prompt_required: false` のままだと PG-001 で fail する。run/assign は1 件以上の `prompt_required: true` を持つこと。
 
 
 prompt-creator が brief.responsibilities[] ごとに生成する 7 層 Markdown を、**各 skill のサブディレクトリ** に格納する規約。再現性 (同 brief → 同パス → 同 sha256) を機械検証できる形に固定する。
+
+実行時に使う完了契約は、先頭の `<!-- prompt_format: completion-contract -->` で宣言する。
+ゴールと完了条件に実際の指示を書く。CI の本文検査と配置検査は両方の記述を確認する。
+本文をエージェント定義へ移すためのリダイレクトには使わない。
 
 ## 配置パス
 
@@ -71,12 +75,12 @@ plugins/example/skills/run-example/prompts/R2b-readiness.md
 
 ## 正本の向き (canonical direction) と禁止アンチパターン
 
-責務単位 7 層プロンプトの **SSOT 正本は常に `prompts/<R-id>.md` 側**に置く。`agents/*.md` は 7層本文と発話・自己採点の2節 + `<!-- responsibility: <id> -->` anchor を持つ **実行アダプタ**であり、本文は prompts/ の anchor 配下に充填/参照する(`agent-template.md#prompt-creator-連携` の双方向責務契約)。向きを一意に固定する:
+責務単位 7 層プロンプトの **SSOT 正本は常に `prompts/<R-id>.md` 側**に置く。`agents/*.md` は ゴールと観測可能な完了条件 + `<!-- responsibility: <id> -->` anchor を持つ **実行アダプタ**であり、本文は prompts/ の anchor 配下に充填/参照する(`agent-template.md#prompt-creator-連携` の双方向責務契約)。向きを一意に固定する:
 
 | 役割 | 置くもの | 置かないもの |
 |---|---|---|
 | `prompts/<R-id>.md` | 7 層本文の SSOT 正本(生成出力) | リダイレクトのみの空殻 |
-| `agents/<role>.md` | frontmatter / 7層本文と発話・自己採点の2節 / anchor / 起動指示 | 7 層本文の正本(prompts の重複コピー) |
+| `agents/<role>.md` | frontmatter / ゴールと観測可能な完了条件 / anchor / 起動指示 | 元の指示の写し |
 
 ### 禁止アンチパターン: PROMPT-REDIRECT-INVERSION
 
@@ -86,7 +90,7 @@ plugins/example/skills/run-example/prompts/R2b-readiness.md
 - 再現性検証(同 brief → 同パス → 同 sha256、anchor coverage)の対象である prompts/ が空になり、`validate-build-trace.py` / `lint-agent-prompt-section.py --strict-coverage` が**無意味化**する。
 - DRY を理由に統合する場合でも、prompts(責務契約=WHAT/WHY)と agents(実行アダプタ=WHERE/WHO)は**別レイヤーで重複ではない**ため、統合の動機自体が誤り。dedup は同一 reuse_surface 内(prompts 同士 / agents 同士)に限る。
 
-**機械検査**: `scripts/lint-prompt-placement.py`(本 references と同一 skill 配下、canonical。ファイル名 regex は `validate_build_trace_shim` 経由で SSOT 共有)が kind ∈ {run, assign} の `prompts/<R-id>.md` について (a) リダイレクト空殻でない(7 層本文を持つ)、(b) ファイル名が responsibility ID regex に適合、を検査する。trace内のid↔stem完全一致は`validate-build-trace.py` が検査する。違反は `PROMPT-REDIRECT-INVERSION` / `PROMPT-FILENAME-FORMAT` / `filename ... != id ...` として exit 1 で弾く。`harness-creator-kit-ci.yml` が全 PR で全プラグインを走査する。
+**機械検査**: `scripts/lint-prompt-placement.py`(本 references と同一 skill 配下、canonical。ファイル名 regex は `validate_build_trace_shim` 経由で SSOT 共有) が kind ∈ {run, assign} の `prompts/<R-id>.md` について、7 層または宣言された完了契約の本文と、責務 ID に適合するファイル名を確認する。短い完了契約にもゴールと完了条件の指示を記す。見出し、区切り線、TBD などの未記入印だけでは検査を通過できない。trace 内の ID とファイル名の一致は `validate-build-trace.py` が検査する。違反は `PROMPT-REDIRECT-INVERSION` / `PROMPT-FILENAME-FORMAT` / `filename ... != id ...` として exit 1 で弾く。`harness-creator-kit-ci.yml` が全 PR で全プラグインを走査する。
 
 ## SKILL.md との関係
 
@@ -102,7 +106,7 @@ SKILL.md 本文から新規資産ファイル (scripts/ prompts/ references/ 等
 - **(b) 機械検証の対象**: sha256 突合や lint の検査対象として独立ファイルパスが必要
 - **(c) 300 行 cap 逼迫**: SKILL.md が 280 行を超え cap (300 行) に逼迫している
 
-いずれも不成立なら **インライン維持が正** (資産極少スキルへの責務分離は過剰分割であり実施しない)。適合例: `run-goal-seek` — 検証ロジックを SKILL.md `## 検証` にインライン保持し、検査ロジックの SSOT は `lint-goal-seek --self-test` と共有する。
+いずれも不成立なら **インライン維持が正** (資産極少スキルへの責務分離は過剰分割であり実施しない)。検査器を参照するときは、スキル本文に実行する条件と渡す入力を書く。
 
 ### INLINE-SSOT-TETHER 原則
 
@@ -111,13 +115,13 @@ SKILL.md 本文から新規資産ファイル (scripts/ prompts/ references/ 等
 1. 正本との一致 (または整合) を機械照合する lint が存在すること
 2. SKILL.md 側にその lint 名を明記すること
 
-適合例: `run-goal-seek` (インライン検証コードの SSOT を `lint-goal-seek --self-test` と明記)。要改善例: `run-skill-feedback` (feedback_protocol 正本の対話手順を本文展開しているが、逐語一致は lint 対象外のため保証範囲を SKILL.md に明示する)。
+同じ条件は、判定を受け持つ検査器への参照にする。要改善例: `run-skill-feedback` (feedback_protocol 正本の対話手順を本文展開しているが、逐語一致は lint 対象外のため保証範囲を SKILL.md に明示する)。
 
 ## kind 別必須資産と充足手段 (人間向け要約)
 
 kind ごとに必須資産カテゴリが定まる (run→prompts / ref→references+prompts / wrap→scripts+schemas / assign→rubric・schemas+prompts / delegate→prompts+schemas)。各カテゴリは次の 4 手段のいずれかで充足する:
 
-1. ローカル実在、2. `*_refs` による共有正本参照、3. `completeness_exempt:` の理由付き免除、4. prompts 限定の `prompt_creator_policy: skip` / `use_prompt_creator: false`。
+1. ローカル実在、2. `*_refs` による共有正本参照、3. `completeness_exempt:` の理由付き免除、4. prompts 限定の `prompt_creator_policy: skip`（`validate-build-plan.py` が brief の値を読む）。
 
 正確な定義と判定ロジックは `plugins/skill-governance-lint/scripts/lint-skill-completeness.py` の docstring を正本とする (本節は要約のみ。全文転記は二重定義 drift を生むため禁止)。
 
@@ -127,7 +131,7 @@ kind ごとに必須資産カテゴリが定まる (run→prompts / ref→refere
 |---|---|---|
 | パスが正規表現にマッチ | `validate-build-trace.py` | exit 1 (trace.prompt_generation_model.per_responsibility[].layer_yaml_path) |
 | responsibility.id 集合 == prompts/*.md ファイル名集合 | `validate-build-trace.py` | exit 1 (anchor_coverage 相当) |
-| 同 brief で 2 回生成して sha256 一致 | `validate-build-trace.py` + dogfooding test | escalation 非 none 必須 |
+| 出力が brief の値だけから決まる (実行時刻・乱数・環境依存のパスを書かない) | 生成側の自己点検 (R1 / R2 / R4 の完了チェックリスト)。`validate-build-trace.py` は sha256 欄が 64 桁の hex かを見るだけで、2 回生成して比べる機械検査は無い | 満たせないときは escalation 非 none 必須 |
 | SubAgent.md anchor 集合 == 対象promptのresponsibility.id集合 | `lint-agent-prompt-section.py --strict-coverage --brief <brief>` | exit 1 |
 
 ## 既存実装との橋渡し
@@ -157,7 +161,7 @@ python3 plugins/harness-creator/skills/run-build-skill/scripts/validate-build-tr
 
 ## 関連参照
 
-- `../../run-skill-create/schemas/skill-brief.schema.json#responsibilities` — brief 側 id / prompt_required 仕様 (正本)
+- `../../../skills/run-build-skill/schemas/skill-brief.schema.json#responsibilities` — brief 側 id / prompt_required 仕様 (正本)
 - `reproducibility-trace-schema.md#prompt_generation_model` — per_responsibility[].layer_yaml_path
 - `agent-template.md#prompt-creator-連携` — SubAgent.md 側 anchor 規約
 - `plugins/prompt-creator/skills/run-prompt-creator-7layer/SKILL.md` — 出力フォーマット (7 層 Markdown)

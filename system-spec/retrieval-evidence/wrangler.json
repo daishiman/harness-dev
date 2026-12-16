@@ -1,0 +1,48 @@
+{
+  "target_id": "wrangler",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://github.com/cloudflare/workers-sdk/releases/tag/wrangler%404.168.0",
+      "retrieved_at": "2026-11-25T03:31:59Z",
+      "purpose": "鮮度再照合 (C05 doc_freshness 所見: 4.167.0 は最新でない)",
+      "points": [
+        "release wrangler@4.168.0",
+        "Minor: `wrangler deploy` と `wrangler versions deploy` が、デプロイ後に `images.url_transformations` を Worker へ適用する。`--dry-run`・`wrangler versions upload`・dispatch namespace の Worker では適用しない",
+        "Patch: cf と Wrangler の既定の OAuth スコープに `billing:write` が加わった。既存の OAuth セッションでこのスコープを使うには再ログインが要る",
+        "Patch: `vite.config.ts` で設定した `WRANGLER_LOG_PATH` が無視される問題を修正",
+        "Patch: miniflare を `5.20261123.1-beta` に更新"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/cloudflare/workers-sdk/releases?per_page=60",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T03:31:30Z",
+      "points": [
+        "wrangler@ で始まる tag の先頭: wrangler@4.168.0",
+        "published_at: 2026-11-24T14:00:09Z",
+        "html_url: https://github.com/cloudflare/workers-sdk/releases/tag/wrangler%404.168.0"
+      ]
+    },
+    {
+      "url": "https://github.com/cloudflare/workers-sdk/releases/tag/wrangler%404.167.0",
+      "retrieved_at": "2026-11-24T13:08:10Z",
+      "points": [
+        "release wrangler@4.167.0",
+        "`cf-wrangler dev` が `--env-file` に対応",
+        "`dispatch-namespace rename` を削除",
+        "`basin sql query` が失敗時に exit 1 を返す"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/cloudflare/workers-sdk/releases/tags/wrangler@4.167.0",
+      "method": "gh api (read-only)",
+      "points": [
+        "tag_name: wrangler@4.167.0",
+        "published_at: 2026-11-23T19:24:30Z"
+      ]
+    }
+  ],
+  "official_basis": "github.com/cloudflare は Cloudflare 直営の org",
+  "version_basis": "2026-11-25T03:31:30Z 時点で wrangler@ の tag の最新である release wrangler@4.168.0 を version とする"
+}

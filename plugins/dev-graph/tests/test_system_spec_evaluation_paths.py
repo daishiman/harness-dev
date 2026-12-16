@@ -35,8 +35,9 @@ def evaluation_repo(tmp_path):
 
 def run_prepare(data, cwd, output="eval-log/completeness.json"):
     _, receipt, env = data
+    output_args = ["--new-report"] if output is None else ["--output", output]
     return subprocess.run([sys.executable, "-B", str(PREPARE), "--context-receipt",
-                           str(receipt), "--output", output], cwd=cwd, env=env,
+                           str(receipt), *output_args], cwd=cwd, env=env,
                           capture_output=True, text=True, check=False)
 
 
@@ -55,6 +56,27 @@ def test_fork_cwd_does_not_change_evaluation_target(evaluation_repo, tmp_path):
         "--spec-dir", str(root / "system-spec"), "--output", str(root / "eval-log/completeness.json")]
     assert result["evidence_ref"] == "eval-log/completeness.json"
     assert before == sorted(p.relative_to(root).as_posix() for p in root.rglob("*"))
+
+
+def test_repeated_evaluation_preserves_prior_report(evaluation_repo):
+    root, _, _ = evaluation_repo
+    first = run_prepare(evaluation_repo, root, output=None)
+    assert first.returncode == 0, first.stderr
+    previous = json.loads(first.stdout)
+    previous_path = root / previous["evidence_ref"]
+    previous_path.parent.mkdir()
+    previous_path.write_text('{"verdict":"PASS"}\n')
+
+    second = run_prepare(evaluation_repo, root, output=None)
+    assert second.returncode == 0, second.stderr
+    current = json.loads(second.stdout)
+    assert current["evidence_ref"] != previous["evidence_ref"]
+    assert Path(current["output"]) == root / current["evidence_ref"]
+    assert not Path(current["output"]).exists()
+
+    repeated = run_prepare(evaluation_repo, root, output=previous["evidence_ref"])
+    assert repeated.returncode == 1 and "already exists" in repeated.stderr
+    assert json.loads(previous_path.read_text()) == {"verdict": "PASS"}
 
 
 @pytest.mark.parametrize("field", ["repo_root", "repository_id", "worktree_id", "git_common_dir", "git_dir"])
@@ -103,3 +125,28 @@ def test_rejects_symlink_escape(evaluation_repo, tmp_path, link):
 def test_rejects_conflicting_project_environment(evaluation_repo, tmp_path):
     evaluation_repo[2]["CLAUDE_PROJECT_DIR"] = str(tmp_path)
     assert run_prepare(evaluation_repo, tmp_path).returncode != 0
+
+
+def test_preflight_checks_writer_location_before_spec_creation(evaluation_repo):
+    root, receipt, env = evaluation_repo
+    (root / "system-spec/index.md").unlink()
+    (root / "system-spec").rmdir()
+
+    def preflight():
+        return subprocess.run([sys.executable, "-B", str(PREPARE), "--context-receipt", str(receipt), "--preflight"],
+                              cwd=root, env=env, capture_output=True, text=True, check=False)
+
+    before = preflight()
+    assert before.returncode == 0, before.stderr
+    assert not (root / "system-spec").exists()
+    assert run_prepare(evaluation_repo, root).returncode != 0
+
+    config = root / ".dev-graph/config.json"
+    config.parent.mkdir(exist_ok=True)
+    config.write_text(json.dumps({"content_roots": {"system_spec": "private/specifications"}}))
+    changed = subprocess.run([sys.executable, "-B", str(RESOLVE), "--repo-root", str(root), "--mode", "write"],
+                             env=env, check=True, capture_output=True, text=True)
+    receipt.write_text(changed.stdout)
+    failure = preflight()
+    assert failure.returncode == 1 and "<repo-root>/system-spec" in failure.stderr
+    assert not (root / "private").exists()

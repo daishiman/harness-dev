@@ -347,7 +347,7 @@
         "linked PR merged判定",
         "複数Project item冪等追加",
         "custom field mapping同期",
-        "Issue updated_at競合解決",
+        "Issue の項目別競合と手動確認",
         "Project field 3-way競合解決",
         "worktree event収束",
         "scheduled reconciliation",
@@ -370,7 +370,7 @@
         },
         {
           "id": "R2-plan",
-          "summary": "Issueはid+updated_at、Projects custom fieldsはfield value updatedAtを競合hint、last-synced snapshotを削除/renameを含むcanonical baseとする3-way diffで同期計画を作る。Statusはlocal_to_project固定でremote変更を完了authorityにしない",
+          "summary": "Issue と Projects の項目ごとの前回一致値を基準に同期計画を作る。Status はローカルから Projects に反映し、完了は PR のマージ証跡で判定する",
           "prompt_required": true
         },
         {
@@ -380,7 +380,7 @@
         },
         {
           "id": "R4-tombstone",
-          "summary": "GitHub Issue の close/delete を検知し、C02 経由でローカルグラフノードを物理削除せず tombstone/status 遷移 (open→closed 等) として双方向伝播する",
+          "summary": "diff-github-issues.py の計画から GitHub Issue の close/delete の判定結果を受け取り、C02 の update でローカルグラフノードを保持したまま tombstone/status 遷移を反映する",
           "prompt_required": true
         },
         {
@@ -390,7 +390,7 @@
         },
         {
           "id": "R6-confirm",
-          "summary": "id+updated_at 同時競合で立てた手動確認フラグを次回同期の入力として読み取り、利用者の確認結果を反映した上で当該ノードのフラグを解消する",
+          "summary": "項目の競合を比較時の値とともに利用者へ示し、再同期でその値に対する確認結果を適用してから手動確認フラグを解消する",
           "prompt_required": true
         },
         {
@@ -417,7 +417,8 @@
         "gh-bridge.py",
         "reconcile-github-lifecycle.py",
         "manage-worktree-lease.py",
-        "bd-bridge.py"
+        "bd-bridge.py",
+        "lint-open-residue.py"
       ],
       "needs_independent_context": true,
       "needs_lifecycle_enforcement": true,
@@ -450,7 +451,7 @@
           {
             "id": "OUT2",
             "loop_scope": "outer",
-            "text": "id+updated_at が同時競合するケースを注入した際、規定のタイブレーク規則 (更新が新しい方を採用・同時刻はGitHub優先+ローカル手動確認フラグ) どおりに競合解決されることを受入テストが確認する",
+            "text": "Issue は項目ごとの前回一致値から片側変更を反映し、双方変更は前回値と現値に結びついた手動確認が必要になる。前回一致値がない項目は updated_at が新しい側を採用し、同時刻は GitHub 値を表示して手動確認を待つことを受入テストが確認する",
             "verify_by": "test"
           },
           {
@@ -486,7 +487,7 @@
           {
             "id": "OUT8",
             "loop_scope": "outer",
-            "text": "permission/rate-limit/field削除/option rename/pagination/途中失敗fixtureでローカルtask promotionを維持し、未完了Project writeだけpending_retryとして再実行できる",
+            "text": "permission/rate-limit/field削除/option rename/pagination/途中失敗fixtureでローカルtask promotionを維持し、初期投影の未完了writeをpending_retryに残し、通常同期は再観測・再計画で残りだけ再実行できる",
             "verify_by": "test"
           },
           {
@@ -1814,7 +1815,7 @@
         },
         {
           "id": "R1-preflight",
-          "summary": "system-spec-harness versionが>=0.1.0 <1.0.0でrequired 4 entry pointsを持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする",
+          "summary": "system-spec-harness の版が composition の依存範囲にあり、必須の4つの入口を持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする",
           "prompt_required": true
         },
         {
@@ -1835,6 +1836,10 @@
         "validate-graph-schema.py",
         "validate-coverage-matrix.py",
         "validate-source-citation.py"
+      ],
+      "script_refs": [
+        "../../scripts/extract-plugin-root.py",
+        "scripts/validate-goal-seek-round.py"
       ],
       "needs_independent_context": true,
       "needs_lifecycle_enforcement": true,

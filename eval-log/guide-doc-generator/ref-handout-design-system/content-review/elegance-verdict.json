@@ -1,45 +1,73 @@
 {
-  "target": {
-    "plugin": "guide-doc-generator",
-    "skill": "ref-handout-design-system",
-    "skill_md_sha256": "7c69ed2b469a4dfd2b05bc2c133130abfdc0ead0ef751fac44378a86c4a3ffd5"
+ "target": {
+  "plugin": "guide-doc-generator",
+  "skill": "ref-handout-design-system",
+  "skill_md_sha256": "56091adb9be939dc5da82eafa6fb847f49cec7172ca6c4f6cb3d7a2076136db9",
+  "reviewed_skill_md_sha256": "56091adb9be939dc5da82eafa6fb847f49cec7172ca6c4f6cb3d7a2076136db9",
+  "skill_dir_digest": "c94d837ab6f09e4d87b2c287e81c8202cd7b72c723f80094a4d0a4ed7e24d6a2"
+ },
+ "review_kind": "elegance",
+ "verdict": "FAIL",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 1,
+  "dependency_break": 1,
+  "smell": 2
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:39:48Z",
+ "iterations": 2,
+ "human_review_required": true,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "C1-矛盾なし",
+   "C2-漏れなし",
+   "C3-規約整合",
+   "C4-依存関係整合"
+  ],
+  "positive_feedback": [
+   "1 回目の high 2 件が両方とも解けた。answer-patterns.md の手順 1 は、面を数で列挙せず「SKILL.md の『## 面 N:』のどれかへ割り当てる」と書く形になった。このため面 5 も面 6 も回答の経路に乗り、面が増えても references 側を直さずに済む。面 5 が名指すキー (opening.hero_card_fields.order、vocabulary の hero_card_labels・hero_list_headings・connectors、nav.max_chars・layout・sidebar_width_px・collapse_below_px) はすべて実在する。テストにも AC-C04-24 (本文が名指す `config/<file>.json#key` が正本にあるか) が加わったので、参照先が切れると決定論の検査で捕まる。",
+   "面 2 の「既定 400」を消し、「値は `assets/tokens/<theme>.json` を開いて答え、この本文へ書き写さない。書き写した値は改定に追随しない」と理由つきで書き直した。実際に値はその後 180 へ動いており (tokens と C11 ブリーフがどちらも 180)、写していれば 2 度古くなっていた。面 5 の導入文で示した「値も構造も複製しない」方針が、面 2 にも及ぶようになった。",
+   "面 5 のナビ上限は `micro_copy.roles` の nav_item という実在しない指し方をやめ、`nav.max_chars` を指すようになった。「ナビのラベルは `sections[].heading` から導出されるので micro_copy.roles の対象には入らない」という理由も、正本 (handout-visual-policy.json の nav.note) の説明と一致する。"
+  ],
+  "negative_feedback": [
+   "[medium / dependency_break] 面 5 と「参照の正本表」は、CSS クラス名と DOM 構造の正本を「C11 `render-handout.py` のブリーフにある `block_to_component_map`」とする。このブリーフの実体は `plugin-plans/guide-doc-generator/briefs/script-brief-C11.json` で、plugin の外にある (marketplace の source は `./plugins/guide-doc-generator`。plugin 内で `block_to_component_map` を持つのは tests と schemas/INPUT-CONTRACT-RESOLUTION.md だけ)。Purpose & Output Contract は「実行時に plugin の外を読まない」と書くので、自分の規則と食い違う。plugin だけを入れた環境ではこのファイルが無く、クラス名の問いは面 5 の最後の規則どおり「未確定」に落ちる。repo の中で開けても、指された B01 のエントリには「ラベル文字数は micro_copy.label (14 字…nav item を追加) を適用する」とある。これは同じ面 5 の「ナビ項目のラベル上限は `nav.max_chars` を読む」と逆の規則である。B02 のエントリが名指す `opening.hero_card_fields.list_headings` も今は実在しない (今の正本は vocabulary の `hero_list_headings`)。正本に指された先が、面 5 の他の箇条と食い違う。直し方の案: クラス名と DOM 構造の読み先を plugin 内の実装 `scripts/render-handout.py` に替える (`.hero-card-grid` などの定義がある。「規範と実装が食い違って見えるときは描画の実装 (C11) が正本」という責務境界の規則とも合う)。正本表のこの行にも path を書く。ブリーフは設計時の出所として notes に回すか、正本表から外す。",
+   "[medium / inconsistency] 「参照の正本表」の path は 2 つの基準が混ざっている。`config/...` と `assets/tokens/<theme>.json` は plugin root からの相対である (plugins/guide-doc-generator/assets/tokens/ がある)。一方 `assets/jp-web-design-mode-b.md` と `references/answer-patterns.md` は skill dir からの相対で、plugin root の assets/ と references/ にはどちらも無い (assets/ には icons・mascot・tokens しか無く、references/ には package-contract.json しか無い)。面 6 の `references/reference-handout-analysis.md` などの 3 本も同じである。plugin root にも assets/ と references/ があるので、同じ書き出しのまま基準だけが違い、取り違えやすい。さらに answer-patterns.md の「答え方の規律」は「パスは plugin root からの相対で示す」と決めている。そのため、デザイン言語や回答の型を出典に挙げると実在しない path を返す。兄弟の skill (assign-handout-readability-evaluator・run-handout-build) はこの skill の references を `skills/ref-handout-design-system/references/...` という plugin root からの相対で書いており、そちらとも揃わない。直し方の案: skill dir の中のファイルを plugin root からの相対 (`skills/ref-handout-design-system/assets/jp-web-design-mode-b.md`・`skills/ref-handout-design-system/references/...`) で書いて基準を 1 つにする。または正本表の前に「path は plugin root からの相対」と 1 行書いて全行をそれに合わせる。",
+   "[low / smell] 面 6 (関係から選ぶ図解と詳細の開閉) は、出所の契約のどれにも無い。frontmatter の source が指す component-inventory.json#C04 の output_contract は 4 面、skill-brief-C04.json の output_contract は 5 面 (面 5 まで) を挙げる。テストの REQUIRED_FACES もコメント「skill-brief-C04.json output_contract の 5 面」を付けて 5 面を literal で持つ。面 6 の見出しを消しても、テストは捕まえない。1 回目の elegance:6 が言った「REQUIRED_FACES がブリーフの写しで、第 2 正本になる」形が残っている。AC-C04-24 が `config/handout-visual-policy.json#diagram_selection` の実在を見ているので、参照切れは捕まる。直し方の案: ブリーフと inventory の output_contract に面 6 を足し、REQUIRED_FACES に AC-C04-8f を足す。できれば REQUIRED_FACES をブリーフから導出して、literal の写しをやめる (どちらも SKILL.md の外なので持ち主が直す)。",
+   "[low / smell] description の発動条件は「部品カタログ・デザイントークンの値を確認したいとき」と「アイコン規約を引きたいとき」で、面 1 から面 3 しか表していない。面 4 (文章設計の型)、面 5 (カードとナビ)、面 6 (図解と開閉) の問いでは、description からこの skill が選ばれる手がかりが無い。disable-model-invocation: false で model の自動ロードに任せる ref なので、面が description の外にあると届かない問いが出る。兄弟の skill は path でこの skill を指すので、実行は壊れない。直し方の案: description に「文章設計の型・冒頭カードとナビ・図解の選び方を引きたいとき」を足す。lint-skill-description の字数と発動条件数の上限に収まる形にまとめる。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "human_review"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "参照の正本表",
+    "面 5: カードとナビの視覚設計 (R25)"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "FAIL",
-  "findings_summary": {
-    "contradiction": 2,
-    "omission": 1,
-    "inconsistency": 1,
-    "dependency_break": 1,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "参照の正本表",
+    "Purpose & Output Contract",
+    "面 6: 関係から選ぶ図解と詳細の開閉"
+   ]
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-08-18T13:22:58Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "outer",
-    "criteria_evaluated": [
-      "C1-矛盾なし",
-      "C2-漏れなし",
-      "C3-規約整合",
-      "C4-依存関係整合"
-    ],
-    "positive_feedback": [
-      "面 5 の導入文『この面で返すのは「どこに正本があるか」であって、閾値の実値でも DOM の写しでもない。値も構造もこの本文へ複製しない』は、ref skill が第 2 正本になる典型的欠陥を面の冒頭で先に封じる書き方であり、他の ref skill の面冒頭へ横展開する価値がある。ただし本 skill 内では面 2 の『既定 400』がこの宣言に反しており、宣言の実効が自分自身に及んでいない (negative_feedback 4 を参照)。"
-    ],
-    "negative_feedback": [
-      "[high][contradiction/omission] SKILL.md は面を 5 つへ増やし、かつ『回答の組み立て方は references/answer-patterns.md に置く』と本文で宣言しているが、その answer-patterns.md は未更新で『問い合わせを 4 面のどれかへ割り当て』のままである。手順 1 の分類は部品/トークン/アイコン/文章の 4 分類しか列挙せず、『どれにも当たらないなら「この skill の担当外」と答え、担当する component を指す』で閉じる。したがってカード・ナビの問い合わせは面 5 へ届かず担当外として差し戻される。手順 2 の正本ファイル列挙にも handout-visual-policy.json が無い。追加した面が回答経路上は無効化されており、これは builder が自己申告していない欠陥である。",
-      "[high][dependency_break] 面 5 が名指す config/handout-visual-policy.json のキーが実在しない。実測した opening の直下キーは note / why / hero_fields / hero_total / section_opening の 5 つで、hero_card_fields・list_headings・connector_card はいずれも無い。micro_copy.roles は存在し role=\"label\" (max_chars 14) もあるが、その fields は label/term/plain/header/columns/tag/kind であり nav_item を含まない。よって面 5 の第 1・第 2 箇条は現 repo で必ず未確定へ落ちる。builder の自己申告 2 と 3 は事実である。",
-      "[medium][inconsistency] 面 5 の DOM ポインタが『block_to_component_map の冒頭ブロックのエントリ』という位置指定になっている。面 1 は『「セクション内の具体部品か」を判定する述語は section_scope であり、id の範囲指定で判定しない。カタログに部品が増えても述語は変わらない』と自ら宣言している。config/handout-parts.json は当該 2 部品に section_scope=document を持つため、『section_scope=document のエントリ』と書けば部品 id を散文へ書かずに (AC-C04-10 の B\\d{2} 禁止に触れずに) 面 1 の述語規範とも整合した。規約と brief の衝突ではなく、衝突を起こさない解が自 skill 内に既にある。",
-      "[medium][contradiction] 面 2 は『値の正本は assets/tokens/<theme>.json であり、この skill にも生成コードにも実値を焼かない』と書きながら、同じ面の末尾で text_limits.block_body_max_chars の『既定 400』という実値を焼いている。さらに C11 ブリーフの added_block は『既定 100。R25/REQ-7 で standard_equals_default により 100 へ改定。旧既定 400』と書いており、出荷済み assets/tokens/pop.json・warm-sand.json は 400 のままである。SKILL.md 自身の『規範と実装が食い違って見えるときは C11 が正本』という規則を当てると SKILL.md の 400 は陳腐値になる。面 5 が R25 を主題にする以上、R25 で改定された値の齟齬は同一差分の射程内にある。一次的な齟齬は C11 ブリーフと assets の間にあるため、値の確定は C11 owner への差し戻しが必要。",
-      "[medium][smell] frontmatter の disable-model-invocation が false である。ref-skill-naming-convention の Gotchas は『ref- は disable-model-invocation: true 必須 (自動発動を防ぐ)』とし、references/prefix-axis-matrix.md も A1 発動主体を sibling-skill (Read)、『disable-model-invocation: true は ref- のみ既定 ON』としている。今回の 33 行差分の由来ではない既存の規約不整合だが、C3 規約整合の観点として記録する。なお allowed-tools: [Read] / cli_tools・deterministic_checks なし / 実行ループなしという点では ref- 規約に適合しており、追加された面 5 も『どこに正本があるか』を返す引用の範囲に収まっていて手順・判断ロジックの持ち込みは無い。",
-      "[medium][omission] テスト suite が今回の差分を 1 件も測っていない。contract_lib.py の REQUIRED_FACES が brief output_contract の 4 面をコメント『skill-brief-C04.json output_contract の 4 面』付きでハードコードしており、brief が 5 面へ動いても追随しない (第 2 正本)。tests/ref-handout-design-system 配下に R25・hero-card・visual-policy・nav_item の文字列は 1 件も無く、git status 上もテストは未変更のまま 37 passed である。builder の自己申告 1 は事実であり、その構造的原因は REQUIRED_FACES の literal 写しにある。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "Stop",
-    "next_action": "improve"
+  "elegance:3": {
+   "sections": [
+    "Purpose & Output Contract",
+    "面 6: 関係から選ぶ図解と詳細の開閉"
+   ]
   },
-  "notes": "profile=incremental。30 思考法は使用していない (exhaustive 明示時のみ)。読了範囲は skills/ref-handout-design-system 配下・skill-brief-C04.json・ref-skill-naming-convention・tests/ref-handout-design-system と、依存の裏取りに要した config/handout-visual-policy.json / config/handout-parts.json / assets/tokens/*.json / script-brief-C11.json に限定した。SKILL.md は一切変更していない (評価前後で sha256 = 7c69ed2b... 不変)。criteria_evaluated の出所: この skill の frontmatter に feedback_contract.criteria が無く (kind: ref のため) 突合先の正本が存在しないため、id は評価者が content-review-protocol.md の『4条件』および同文書が言う『C1-C4違反』という呼称から自分で定めたものである。repo 内に C1-C4 の正式な id 定義は見つかっていない。この事実を隠すと本 cycle が繰り返し検出している『テスト側が第 2 正本になる』型そのものになるため明記する。positive_feedback は minItems 1 の充足のために 1 件挙げたが、その 1 件も自 skill 内で実効が破れていることを併記した。"
+  "elegance:4": {
+   "sections": [
+    "Purpose & Output Contract"
+   ]
+  }
+ },
+ "notes": "読んだもの: 現在の SKILL.md 全文 (234 行。面は 6 つ)、prev-elegance.json (1 回目 2026-08-18。negative 6 件。finding_locations は無いので、feedback_loop.negative_feedback の並び順を elegance:1〜6 として判定した)、prev-rubric.json、skill.diff (「1 回目にレビューした版は手元に無い」と注記がある。直す前の版からの差)、refs.diff (answer-patterns.md の手順を 5 段から 3 段へ)、fix-before の写し (面 6 は直す前からあった)、references/ の 5 本 (resource-map.yaml は git 上は未追跡。SKILL.md からは指されていないが、84 本中 39 本の SKILL.md しか resource-map を指さない repo の慣行の範囲なので指摘にしない)、tests/ref-handout-design-system (contract_lib.py の REQUIRED_FACES と _check_config_pointers)、skill-brief-C04.json と component-inventory.json#C04 の output_contract、script-brief-C11.json の block_to_component_map。\n実在確認: config/handout-visual-policy.json の opening.hero_card_fields.order・nav.max_chars (16)・nav.layout (sidebar)・nav.sidebar_width_px (248)・nav.collapse_below_px (1080)・diagram_selection・diagram_presentation・disclosure、config/handout-vocabulary.json の hero_card_labels・hero_list_headings・connectors、config/handout-diagrams.json、handout-parts.json の section_scope=document (B01・B02 の 2 件)、scripts/render-handout.py・verify-handout-selfcontained.py (CR-EXT あり)・build-icon-sprite.py・validate-handout-config.py (W-HERO-LONG・W-HERO-HEAVY あり)。CR-TEXT-FOLD という名前は C12 の script には無く、plugin-plans のブリーフと tests にだけある (script 側の名前は E-TEXT-FOLDED と text_fold_count)。面 2 は「C12 の CR-TEXT-FOLD が正本」とだけ書き、読み先の path は書いていない。ブリーフ側の ID として通じるので、指摘にはせず記録だけする。tests/ref-handout-design-system は 39 passed。較正 lint は scanned=6、error 0 / warn 0 / keep 0。\n1 回目の指摘の判定: elegance:1 (answer-patterns.md が 4 面のままで、面 5 が担当外として差し戻される) は直った。手順 1 が「## 面 N:」へ割り当てる形になり、手順 2 が「参照の正本表と、割り当てた面の本文が名指すファイル」を開く形になった。elegance:2 (面 5 のキーが実在しない) は直った。上の実在確認のとおり全キーがあり、AC-C04-24 が守る。elegance:3 (DOM ポインタが位置指定) は直った。section_scope=document の述語になり、面 1 の規範と揃った。ただし指す先のブリーフが plugin の外にあり中身も古いので、新たに elegance:1 (medium) として書いた。これは 1 回目の指摘の持ち越しではなく、1 回目も読んでいたのに挙げていなかった点である。elegance:4 (「既定 400」の実値と C11 ブリーフの食い違い) は直った。SKILL.md は値を写さない形になった。依頼文には「C11 ブリーフ (100) と assets/tokens/*.json (400)」とあるが、今はどちらも 180 で一致している (tokens の block_body_max_chars=180、水準別は 110/180/280。ブリーフは「既定 180 (2026-08-19 改定。旧 100)」)。食い違いを C11 の持ち主に回すという判断は正しく、食い違いはその後解けている。elegance:5 (disable-model-invocation を true にせよ) は直していないが、理由は正しく、持ち越さない。正本の ref-skill-naming-convention/SKILL.md:63 は「ref- の disable-model-invocation は既定 true…必須ではない」「true にするなら user-invocable: false と組み合わせない (到達できなくなる。lint-skill-dep-step7.py の検査 (5))」と書く。prefix-axis-matrix.md:42 も「既定 ON」である。1 回目が根拠にした「true 必須」という Gotchas の文言は、今の正本には無い。この skill は user-invocable: false なので、true にすると到達の道が消える。lint-skill-dep-step7 (guide-doc-generator) は全条件 PASS。elegance:6 (REQUIRED_FACES が 4 面のハードコードで、面 5 の AC が無い) は直った。AC-C04-8e (カードとナビ) と AC-C04-24 (参照キーの実在) が入った。面 6 が契約にもテストにも無い点は、elegance:3 (low) として新たに書いた。\n製品ごとの詰まり: allowed-tools は [Read] だけで、worker の起動も script の実行も無い。どの製品でも、ファイルを読めれば答えられる。ただし plugin だけを入れた環境 (Codex・Antigravity・Grok で marketplace から入れた場合を含む) では、plugin-plans/ のブリーフが無いので、面 5 のクラス名の問いは「未確定」に落ちる (elegance:1)。path の基準が 2 つあること (elegance:2) は、どの製品でも同じように起こる。安全の境界 (HTML を生成も検証もしない、語彙を複製しない、外部参照ゼロの設計回答、ユーザーグローバル資産と絶対パスを参照しない) は、直す前の版から弱まっていない。見出しは「責務境界と禁則 (Boundary)」に変わったが、中身は同じである。\n4 条件: C1 矛盾なし は medium 1 件 (plugin の外を読まないと書きながら、plugin の外のブリーフを正本に指す。さらにその B01 のエントリがナビ上限で面 5 と逆の規則を持つ)。C2 漏れなし は面 6 の契約が無い (low) と description の面の漏れ (low)。C3 規約整合 は path の基準の混在で medium 1 件。C4 依存関係整合 は config・script・references が実在し、ブリーフだけが配布範囲の外。medium が 2 件あるので FAIL。iteration 2 で FAIL なので human_review_required を true にした。\n30 思考法は実施していない。"
 }

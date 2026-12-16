@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins" / "system-briefing-book"
-DOC = ROOT / "doc" / "system-briefing-book-設計ノート.md"
+DOC = ROOT / "installers" / "doc" / "system-briefing-book-設計ノート.md"
 HEARING = PLUGIN / "skills" / "run-briefing-hearing"
 CATALOG = PLUGIN / "assets" / "data" / "hearing-catalog.json"
 

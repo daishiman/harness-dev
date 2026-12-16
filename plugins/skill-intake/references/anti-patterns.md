@@ -10,7 +10,7 @@ type: reference
 
 ## 一覧
 
-| # | 名称 | カテゴリ | 検出 | 対処 SubAgent |
+| # | 名称 | カテゴリ | 検出 | 対処 |
 |---|------|----------|------|---------------|
 | 1 | 「毎朝のスケジュール」型 | 抽象要望 | 具体動詞ゼロ | assumption-challenger |
 | 2 | 「全部自動化」型 | 過大期待 | 制約に「ない」連発 | option-presenter |
@@ -20,7 +20,7 @@ type: reference
 | 6 | 「一人でできる」型 | 共有忘却 | share_target 未確定 | interviewer |
 | 7 | 「いまのままでいい」型 | 現状肯定 | 痛み件数ゼロ | assumption-challenger |
 | 8 | 「全部聞かれた通り」型 | 同意ループ | Reverse Brief 訂正ゼロ | summarizer |
-| 9 | 「完璧主義」型 | 過剰要件 | 必須でない要件多数 | next-action-advisor |
+| 9 | 「完璧主義」型 | 過剰要件 | 必須でない要件多数 | 利用者と要件の優先度を確認 |
 | 10 | 「マルチスキル混在」型 | 範囲爆発 | 出力 2 種以上 | kickoff |
 
 ---

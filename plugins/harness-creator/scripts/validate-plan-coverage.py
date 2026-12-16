@@ -124,6 +124,7 @@ def verify(inventory: dict, repo_root: Path) -> tuple[list[str], list[str], dict
     """(missing_components, missing_surfaces, summary) を返す。
 
     missing_components: 計画にあって未 build の component (id/kind/理由)。
+    superseded_by には同一 plugin の稼働中の component ID と置き換え理由を指定する。
     missing_surfaces:   required=true だが未生成の plugin-level surface。
     """
     missing_components: list[str] = []
@@ -143,6 +144,26 @@ def verify(inventory: dict, repo_root: Path) -> tuple[list[str], list[str], dict
         pr = _plugin_root_of(bt)
         if pr:
             plugin_roots.add(pr)
+        if "superseded_by" in comp:
+            successor_id = comp["superseded_by"]
+            candidates = [
+                item for item in components
+                if isinstance(item, dict) and item.get("id") == successor_id
+            ]
+            reason = comp.get("supersession_reason")
+            if not isinstance(reason, str) or not reason.strip() or len(candidates) != 1:
+                missing_components.append(f"{cid} ({kind}): 置き換え先 ID と根拠が必要")
+                continue
+            successor = candidates[0]
+            target = successor.get("build_target")
+            if (
+                successor is comp or "superseded_by" in successor or not pr
+                or not isinstance(target, str) or _plugin_root_of(target) != pr
+                or not (repo_root / target).resolve().is_relative_to((repo_root / pr).resolve())
+            ):
+                missing_components.append(f"{cid} ({kind}): {successor_id} は同一 plugin の稼働中の component ではない")
+            # 置き換え先も通常の照合を通す。存在要件は稼働中の component に残る。
+            continue
         ok, detail = _target_exists(repo_root, bt, kind)
         if not ok:
             missing_components.append(f"{cid} ({kind}): {bt} — {detail}")

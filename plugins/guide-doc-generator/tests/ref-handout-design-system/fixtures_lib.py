@@ -32,8 +32,9 @@ source: plugin-plans/guide-doc-generator/component-inventory.json#C04
 
 ## Purpose & Output Contract
 
-guide-doc-generator のデザイン言語の参照正本。問い合わせに対して 4 面を引用で返す:
-部品カタログの構成データ表現 / CSS 変数トークン一覧 / アイコン規約 / 文章設計の型。
+guide-doc-generator のデザイン言語を引用で返す。
+部品カタログの構成データ表現 / CSS 変数トークン一覧 / アイコン規約 / 文章設計の型 /
+カードとナビの視覚設計 / 関係から選ぶ図解と詳細の開閉。
 
 デザイン言語の出典は jp-web-design のモードB「Pop・親しみ」であり、実行時に
 外部資産を読まないよう `""" + VENDORED_REL + """` へ vendoring 済み。
@@ -53,7 +54,7 @@ guide-doc-generator のデザイン言語の参照正本。問い合わせに対
 用途語彙は `config/handout-purposes.json` (owner: C23)、
 セクション種別は `config/handout-sections.json` (writer: C12) を引く。
 
-## CSS 変数トークン
+## CSS 変数トークン一覧
 
 アクセントは 1 色。そこから明度 4 段階を派生させ、`:root` へ展開する。
 実値が現れるのはこのブロックだけで、以降の CSS と SVG は `var()` 参照にする。
@@ -79,9 +80,14 @@ body { font-feature-settings: "palt"; }
 - 数値は tabular-nums で桁を揃える。
 - 入場は rise-in のスタガー。段差はインライン変数 `--stagger` で与え、JS 非依存
   で成立させる (JavaScript を使わない)。
-- テーマトークンには `text_limits.block_body_max_chars` (既定 400) が入る。
+- テーマトークンには `text_limits.block_body_max_chars` が入る。
   このスキーマの owner は C11 であり、超過分の折り畳み規則は C12 の CR-TEXT-FOLD
   が正本。この skill は値も規則も決めない。
+
+## カードとナビの視覚設計
+
+冒頭カードとナビの閾値・並び順・見出し語は正本ファイルを読んで答え、値を
+この本文へ書き写さない。
 
 ## アイコン規約
 
@@ -106,6 +112,10 @@ body { font-feature-settings: "palt"; }
 - 見出しは体言止め、本文は 1 段落 1 論点。
 - 数値と単位の間は詰めない。
 - 断定できない事柄は「未確定」と書き、推測を事実の形で書かない。
+
+## 関係から選ぶ図解と詳細の開閉
+
+図解の選定と詳細の開閉は `config/handout-visual-policy.json` を読んで答える。
 """
 
 VENDORED_BODY = """# jp-web-design モードB「Pop・親しみ」 (vendored)

@@ -64,7 +64,7 @@
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 失敗時挙動
-- validate-kickoff-json.py FAIL → exit 2、不足項目を stderr に列挙。
+- validate-kickoff-json.py は schema 違反で exit 1 (違反項目を stderr に列挙)、引数・ファイル・JSON の誤りで exit 2。違反を LLM の判断で埋めず、不足項目を利用者に示す。
 
 ### 4.2 観測 / ロギング
 - 質問・回答ペアを kickoff.json の `qa_log[]` に時系列で保存。
@@ -73,12 +73,12 @@
 - 個人名は kickoff.json に直書きせず変数化 (variable_abstraction)。
 
 ### 4.4 最大反復回数
-- AskUserQuestion 反復上限: **10 問** (Q1 pattern / Q2 depth / Q3-N pain_ranking 合算)。上限到達で未確定軸がある場合は exit 2 で中断。
+- AskUserQuestion 反復上限: 10 問 (Q1 pattern / Q2 depth / Q3-N pain_ranking 合算)。上限到達で未確定軸がある場合は exit 1 で中断。
 
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `@intake-kickoff` (主スレッド Skill 実行ペルソナ。`workflow-manifest.json` P1 は `delegateType=skill` であり専用 agent ファイルは持たない。対話・AskUserQuestion 駆動、1 問ずつ)
+- 主スレッドの LLM (AskUserQuestion で利用者と対話するため、独立した agent は置かない。1 問ずつ)
 
 ### 5.2 ゴール定義
 - 目的: 初期発話から pattern / depth / pain_ranking の 3 軸を確定し、後続 interview/visualize phase の起点となる kickoff.json を提供すること。
@@ -90,13 +90,13 @@
 - [ ] AskUserQuestion を並列で出していない (1 問ずつ)
 - [ ] skill_name_hint に固有名詞 (社名 / 個人名) を直書きしていない (variable_abstraction)
 - [ ] validate-kickoff-json.py が PASS している
-- [ ] 同 qa_log で生成される skill_name_hint と pattern が一致する (determinism, sha256 一致)
+- [ ] skill_name_hint が pain の動詞+目的語から作った kebab-case (形式は validate-kickoff-json.py が検査)
 - [ ] ユーザー回答を変更・要約せず生回答を qa_log に保存している
 - [ ] qa_log[] に質問・回答ペアが時系列で保存され、timestamp が ISO8601 形式
 
 ### 5.4 実行方式
 - 固定手順を持たない。完了チェックリストを唯一の停止条件とし、未充足軸を特定→次に出すべき AskUserQuestion (3 択+自由入力) を都度立案→回答取得→qa_log 追記→checklist で自己評価を反復する (上限: Layer 4 最大反復回数)。
-- AskUserQuestion は完全直列。反復は分離 context で完結させ、親へは kickoff.json + exit code のみ返却。
+- AskUserQuestion は完全直列。反復は主スレッドで直列に行い (AskUserQuestion を使うため分離 context にしない)、終わったら kickoff.json + exit code を呼び出し元へ返す。
 
 ## Layer 6: オーケストレーション層
 
@@ -105,7 +105,7 @@
 - 後続 phase: `run-intake-interview` (5 軸シート充足)
 
 ### 6.2 ハンドオフ / 並列性
-- 直列: kickoff.json (受領先 = run-intake-interview) を後続 phase の入力 (提供元 = intake-kickoff) に接続。
+- 直列: kickoff.json (受領先 = run-intake-interview) を後続 phase の入力 (提供元 = 本 skill) に接続。
 - 並列: AskUserQuestion は完全直列、並列禁止。
 
 ## Layer 7: UI / 提示層
@@ -120,7 +120,7 @@
 
 ## Self-Evaluation
 
-kickoff.json 生成後に以下を自己確認する。未達があれば validate-kickoff-json.py 結果と合わせて exit 2 を返すこと。
+kickoff.json 生成後に以下を自己確認する。未達があれば validate-kickoff-json.py の結果と合わせて exit 1 を返す。
 
 | 観点 | 確認内容 | 判定 |
 |---|---|---|
@@ -136,4 +136,4 @@ kickoff.json 生成後に以下を自己確認する。未達があれば valida
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-`{{initial_utterance}}` から pattern 候補を 3 件に絞り、AskUserQuestion で Q1 (pattern) → Q2 (depth) → Q3-N (pain_ranking) を 1 問ずつ確定せよ。skill_name_hint を決定論的に生成し、kickoff.json (schemas/output.schema.json 準拠) を出力、最後に `validate-kickoff-json.py` で PASS を確認すること。前置き禁止。
+`{{initial_utterance}}` から pattern 候補を 3 件に絞り、AskUserQuestion で Q1 (pattern) → Q2 (depth) → Q3-N (pain_ranking) を 1 問ずつ確定せよ。skill_name_hint を決定論的に生成し、kickoff.json (schemas/output.schema.json 準拠) を出力、最後に `validate-kickoff-json.py` で PASS を確認する (呼び出しの形は SKILL.md の完了チェックリスト)。前置きは書かない。

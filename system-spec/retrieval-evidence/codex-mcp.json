@@ -1,0 +1,80 @@
+{
+  "target_id": "codex-mcp",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://developers.openai.com/codex/mcp",
+      "status": "redirect",
+      "note": "308 Permanent Redirect で https://learn.chatgpt.com/docs/extend/mcp?surface=cli へ移る (OpenAI の公式文書 host からの恒久転送)"
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/extend/mcp?surface=cli",
+      "retrieved_at": "2026-11-24T13:13:15Z",
+      "points": [
+        "逐語: \"**STDIO servers**: Servers that run as a local process (started by a command).\"",
+        "逐語: \"**Streamable HTTP servers**: Servers that you access at an address.\"",
+        "逐語: \"Configure each MCP server with a `[mcp_servers.<server-name>]` table in the configuration file.\"",
+        "逐語: \"`bearer_token_env_var` (optional): Environment variable name for a bearer token to send in `Authorization`.\"",
+        "`http_headers` (固定値) と `env_http_headers` (環境変数から取る値) で header を付けられる",
+        "逐語: \"OAuth authentication, including Client ID Metadata Documents (CIMD) and Dynamic Client Registration (DCR)\"",
+        "逐語: \"For a server that supports OAuth, run `codex mcp login <server-name>`.\"",
+        "`mcp_oauth_callback_port` で callback の port を固定でき、`mcp_servers.<server-name>.scopes` か `codex mcp login <name> --scopes read,write` で scope を指定できる",
+        "逐語: \"you can also scope MCP servers to a project with `.codex/config.toml` (trusted projects only).\"",
+        "逐語: \"Installed plugins can bundle MCP servers in their plugin manifest.\"",
+        "ページの公開元表記: logo の代替テキスト \"OpenAI Developers\"、footer の Terms and policies は openai.com/policies へリンク"
+      ]
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/extend/mcp?surface=cli",
+      "retrieved_at": "2026-11-24T13:40:03Z",
+      "points": [
+        "逐語: \"An MCP server describes the available tools and handles their requests\"",
+        "逐語: \"`enabled_tools` (optional): Tool allow list.\" / \"`disabled_tools` (optional): Tool deny list (applied after `enabled_tools`).\"",
+        "tool ごとに出力 token の予算を設定できる",
+        "MCP の prompts と resources の記載は無い (記載されている機能は tools だけ)"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/openai/codex/releases/latest",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T13:12:43Z",
+      "points": [
+        "tag_name: rust-v0.172.0",
+        "published_at: 2026-11-24T00:03:55Z",
+        "html_url: https://github.com/openai/codex/releases/tag/rust-v0.172.0"
+      ]
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/extend/mcp?surface=cli",
+      "retrieved_at": "2026-11-24T23:41:28Z",
+      "purpose": "Round H の H2 (Codex をスマホ・タブレットから使えるか) と、MCP の prompts・resources の対応の再確認",
+      "points": [
+        "逐語: \"The ChatGPT desktop app, Codex CLI, and IDE extension support MCP servers\"",
+        "逐語: \"ChatGPT web uses remote MCP tools through plugins.\"",
+        "逐語: \"ChatGPT web doesn't read local Codex configuration files or expose the local Codex command menu.\"",
+        "逐語: \"Local MCP servers and transports may not be available in the cloud\"",
+        "本文に mobile・iOS・Android での MCP の記載は無い",
+        "MCP の prompts と resources の記載は無い (Supported MCP features は STDIO と Streamable HTTP の server・認証・server instructions)",
+        "ページに更新日の表記は無い"
+      ]
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/remote-connections",
+      "retrieved_at": "2026-11-24T23:41:57Z",
+      "purpose": "Round H の H2 (Codex のスマホ・タブレット対応) の裏付け",
+      "points": [
+        "逐語: \"The latest ChatGPT mobile app on an iOS or Android device.\"",
+        "逐語: \"Remote access supports hosts running the ChatGPT desktop app on macOS and Windows.\"",
+        "逐語: \"Mobile setup starts from the app; you can't set it up from the Codex CLI or IDE extension.\"",
+        "逐語: \"Repository files and local documents come from the connected host.\"",
+        "逐語: \"Shell commands run on that host or remote environment.\"",
+        "逐語: \"MCP servers, skills, browser access, and Computer Use come from that host's configuration.\"",
+        "Linux の host で mobile から遠隔操作できるかは記載が無い (host の OS として名前があるのは macOS と Windows だけ)",
+        "タブレット・iPad の記載は無い",
+        "ページに更新日の表記は無い"
+      ]
+    }
+  ],
+  "official_basis": "developers.openai.com から 308 で転送される learn.chatgpt.com は OpenAI の文書 host。github.com/openai は OpenAI 直営の org",
+  "version_basis": "文書ページに版表記が無いため、取得時点の Codex 最新安定 release 0.172.0 を version とする"
+}

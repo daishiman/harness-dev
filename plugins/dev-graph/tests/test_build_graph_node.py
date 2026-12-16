@@ -462,9 +462,10 @@ class BuildGraphNodeTest(unittest.TestCase):
             self.assertEqual((code, report["code"]), (1, "invalid_section_key"), repr(key))
         code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": "要約\u2028## 偽の見出し"}}]})
         self.assertEqual(report["code"], "section_contains_heading")
-        code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": "```\nopen fence"}}]})
-        self.assertEqual(report["code"], "section_unbalanced_fence")
-        code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": "```\n## inside fence\n```"}}]})
+        for text in ("```\nopen fence", "```\nopen fence\n~~~", "````\nopen fence\n```", "```\nopen fence\n```info"):
+            code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": text}}]})
+            self.assertEqual((code, report["code"]), (1, "section_unbalanced_fence"), text)
+        code, report = self.run_cli("add", {"artifacts": [{**entry, "sections": {"概要": "````md\n```\n## inside fence\n```\n````"}}]})
         self.assertEqual(code, 0, report)
 
     # ------------------------------------------------------------ tracker and subtypes (M4/M5)
@@ -597,6 +598,15 @@ class BuildGraphNodeTest(unittest.TestCase):
         merged = self.pub_node()["github_project_linkages"][0]
         self.assertEqual((merged["field_snapshot"], merged["sync_state"], merged["linked_at"]),
                          ({"status": "Todo", "priority": "P1"}, "synced", STAMP))
+        pending = roadmap_link(project_id=None, item_id=None, sync_state="pending_retry", field_snapshot={},
+                               linked_at=None, last_synced_at=None, last_error_code="gh_bridge_exit_1")
+        code, report = self.run_cli("link-github", {"links": [
+            {"graph_node_id": "issue-pub", "github_project_linkages": [pending]}]})
+        self.assertEqual(code, 0, report)
+        pending = self.pub_node()["github_project_linkages"][0]
+        self.assertEqual((pending["sync_state"], pending["last_error_code"]), ("pending_retry", "gh_bridge_exit_1"))
+        for field in ("project_id", "item_id", "last_synced_at", "linked_at", "field_snapshot"):
+            self.assertEqual(pending[field], merged[field])
         refused = {
             "issue_linkage_conflict": {"issue_linkage": {"issue_number": 13, "repo": "acme/web"}},
             "unknown_project_alias": {"github_project_linkages": [roadmap_link(project_alias="other")]},
@@ -775,12 +785,59 @@ class BuildGraphNodeTest(unittest.TestCase):
         self.assertEqual(([row["kind"] for row in report["exports"]], report["update_input"]), (["local-authority"], None))
         self.result_is_valid()
 
+    def test_issue_snapshot_distinguishes_field_edits_and_records_only_agreement(self) -> None:
+        self.linked_issue()
+        original = self.pub_node()["title"]
+        synced = issue_remote(original, LATER)
+        first = self.plan_issues(synced)
+        self.assertEqual(first["link_input"]["links"][0]["issue_linkage"]["field_snapshot"],
+                         {"title": original, "state": "open"})
+        self.assertEqual((first["changes"], first["converged"], first["next"]),
+                         (0, False, "apply link_input, then plan again"))
+        self.apply_plan(first)
+        settled = self.plan_issues(synced)
+        self.assertIsNone(settled["link_input"])
+        self.assertTrue(settled["converged"])
+        # A local scheduling edit changes updated_at but does not change the title's base.
+        self.assertEqual(self.run_cli("update", {"updates": [
+            {"graph_node_id": "issue-pub", "node_patch": {"priority": "high"}}
+        ]})[0], 0)
+        remote = issue_remote("Remote title", EARLIER)
+        incoming = self.plan_issues(remote)
+        self.assertEqual([(item["kind"], item["node_patch"]) for item in incoming["imports"]],
+                         [("remote-only", {"title": "Remote title"})])
+        self.assertIsNone(incoming["link_input"])
+        self.apply_plan(incoming)
+        self.apply_plan(self.plan_issues(remote))
+        self.assertEqual(self.pub_node()["issue_linkage"]["field_snapshot"]["title"], "Remote title")
+        self.assertEqual(self.run_cli("update", {"updates": [
+            {"graph_node_id": "issue-pub", "node_patch": {"title": "Local second edit"}}
+        ]})[0], 0)
+        competing = issue_remote("Remote second edit", LATER)
+        pending = self.plan_issues(competing)
+        row = pending["confirmations"][0]
+        self.assertEqual((row["kind"], row["base"], pending["changes"]), ("both-changed", "Remote title", 0))
+        decision = {**row, "choose": "remote"}
+        stale = self.plan_issues(competing, [{**decision, "base": original}])
+        self.assertEqual((len(stale["confirmations"]), len(stale["stale_decisions"])), (1, 1))
+        approved = self.plan_issues(competing, [decision])
+        self.assertEqual(approved["imports"][0]["kind"], "decided-both-changed")
+        self.apply_plan(approved)
+        self.apply_plan(self.plan_issues(competing))
+        settled = self.plan_issues(competing)
+        self.assertTrue(settled["converged"])
+        self.assertIsNone(settled["link_input"])
+
     def test_issue_manual_confirmation_flag_clears_once_the_confirmed_side_is_applied(self) -> None:
         self.linked_issue()
         remote = issue_remote("Edited on GitHub", self.pub_node()["updated_at"])
         flagged = self.plan_issues(remote)
         self.assertEqual((flagged["counts"]["confirmations"], flagged["changes"]), (1, 0))
-        self.assertEqual(self.plan_issues(remote)["confirmations"], flagged["confirmations"])  # the flag stays until confirmed
+        self.assertEqual(self.plan_issues(remote)["confirmations"], flagged["confirmations"])
+        # The unresolved title must not prevent the agreed state from acquiring a base.
+        self.apply_plan(flagged)
+        self.assertEqual(self.pub_node()["issue_linkage"]["field_snapshot"], {"state": "open"})
+        self.assertEqual(self.plan_issues(remote)["confirmations"], flagged["confirmations"])
         row = flagged["confirmations"][0]
         decision = {"graph_node_id": "issue-pub", "field": "title", "choose": "remote",
                     **{key: row[key] for key in ("local", "remote", "local_updated_at", "remote_updated_at")}}
@@ -790,15 +847,22 @@ class BuildGraphNodeTest(unittest.TestCase):
         self.assertEqual([(row["kind"], row["node_patch"]) for row in report["imports"]], [("decided-same-time", {"title": "Edited on GitHub"})])
         self.apply_plan(report)
         report = self.plan_issues(remote)
-        self.assertEqual((report["counts"]["confirmations"], report["changes"], report["next"]), (0, 0, "converged"))
+        self.assertEqual((report["counts"]["confirmations"], report["changes"], report["next"]),
+                         (0, 0, "apply link_input, then plan again"))
+        self.apply_plan(report)
+        self.assertTrue(self.plan_issues(remote)["converged"])
         # Choosing local exports instead; once GitHub carries it, the next sync has no flag and no change.
         self.assertEqual(self.run_cli("update", {"updates": [{"graph_node_id": "issue-pub", "node_patch": {"title": "Local wording"}}]})[0], 0)
         remote = issue_remote("GitHub wording", self.pub_node()["updated_at"])
         row = self.plan_issues(remote)["confirmations"][0]
-        report = self.plan_issues(remote, [{**decision, "choose": "local", **{key: row[key] for key in ("local", "remote", "local_updated_at", "remote_updated_at")}}])
-        self.assertEqual([(row["kind"], row["bridge_args"][-1]) for row in report["exports"]], [("decided-same-time", "--title=Local wording")])
-        report = self.plan_issues(issue_remote("Local wording", LATER))
-        self.assertEqual((report["counts"]["confirmations"], report["changes"], report["next"]), (0, 0, "converged"))
+        report = self.plan_issues(remote, [{**row, "choose": "local"}])
+        self.assertEqual([(row["kind"], row["bridge_args"][-1]) for row in report["exports"]], [("decided-both-changed", "--title=Local wording")])
+        agreed = issue_remote("Local wording", LATER)
+        report = self.plan_issues(agreed)
+        self.assertEqual((report["counts"]["confirmations"], report["changes"], report["next"]),
+                         (0, 0, "apply link_input, then plan again"))
+        self.apply_plan(report)
+        self.assertTrue(self.plan_issues(agreed)["converged"])
 
     def test_project_field_import_waits_while_the_linked_issue_is_unsettled(self) -> None:
         # A Projects import is a C02 update and moves the updated_at the Issue planner compares. Applied first it would
@@ -822,6 +886,11 @@ class BuildGraphNodeTest(unittest.TestCase):
         decision = {"graph_node_id": "issue-pub", "field": "title", "choose": "remote",
                     **{key: row[key] for key in ("local", "remote", "local_updated_at", "remote_updated_at")}}
         self.apply_plan(self.plan_issues(issues, [decision]))
+        snapshot = self.plan_issues(issues)
+        self.assertEqual(snapshot["next"], "apply link_input, then plan again")
+        held = self.reconcile(projects, issue_plan=snapshot)
+        self.assertEqual([row["reason"] for row in held["held"]], ["issue-unsettled"])
+        self.apply_plan(snapshot)
         settled = self.plan_issues(issues)
         self.assertEqual(settled["next"], "converged")
         report = self.reconcile(projects, issue_plan=settled)
@@ -987,6 +1056,19 @@ class BuildGraphNodeTest(unittest.TestCase):
         self.assertEqual(code, 0, report)
         self.assertEqual(self.validate().returncode, 0)
 
+    def spec_report(self, ref: str, spec_dir: str = "system-spec") -> None:
+        target = self.root / ref
+        target.parent.mkdir(parents=True, exist_ok=True)
+        spec = self.root / "system-spec"
+        target.write_text(json.dumps({
+            "verdict": "PASS", "spec_dir": spec_dir,
+            "evaluator": {"name": "assign-system-spec-completeness-evaluator", "context": "fork", "version": "0.1.44"},
+            "artifact_snapshot": {"schema_version": "system-spec-artifact-snapshot/v1", "artifacts": {
+                file.relative_to(self.root).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()
+                for file in spec.rglob("*.md")
+            }},
+        }), encoding="utf-8")
+
     def test_system_spec_import_confirms_only_with_pass_evidence(self) -> None:
         source = self.root / "system-spec" / "index.md"
         source.write_text("# 仕様書\n", encoding="utf-8")
@@ -994,11 +1076,10 @@ class BuildGraphNodeTest(unittest.TestCase):
         lineage = {"origin_kind": "system-spec-harness", "source_plugin": "system-spec-harness", "source_path": "system-spec/index.md",
                    "source_version": "0.1.0", "source_digest": digest, "imported_at": "2026-10-01T00:00:00Z"}
         (self.root / "eval-log").mkdir()
-        (self.root / "eval-log" / "pass.json").write_text(json.dumps({"verdict": "PASS", "spec_dir": "system-spec"}), encoding="utf-8")
+        self.spec_report("eval-log/pass.json")
         (self.root / "eval-log" / "fail.json").write_text(json.dumps({"verdict": "FAIL", "spec_dir": "system-spec"}), encoding="utf-8")
         (self.root / "eval-log" / "other.json").write_text(json.dumps({"verdict": "PASS", "spec_dir": "docs"}), encoding="utf-8")
-        (self.root / "eval-log" / "absolute.json").write_text(
-            json.dumps({"verdict": "PASS", "spec_dir": str(source.parent)}), encoding="utf-8")
+        self.spec_report("eval-log/absolute.json", str(source.parent))
         (self.root / "eval-log" / "foreign.json").write_text(
             json.dumps({"verdict": "PASS", "spec_dir": str(self.root.parent / "other/system-spec")}), encoding="utf-8")
         evidence = {"evaluator": BGN.SPEC_EVALUATOR, "evidence_ref": "eval-log/pass.json", "evaluated_digest": digest}
@@ -1028,6 +1109,106 @@ class BuildGraphNodeTest(unittest.TestCase):
         self.assertEqual(node["confirmation_evidence"], evidence)
         result = self.validate()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        args = ["validate-spec-import", "--repo-root", str(self.root), "--graph", str(self.graph),
+                "--spec-dir", str(source.parent), "--node-id", "spec-system"]
+        verified = subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True)
+        self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
+        graph = self.graph_state()
+        graph["nodes"][0]["evaluation_status"] = "stale"
+        self.graph.write_text(json.dumps(graph))
+        stale = subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True)
+        self.assertEqual(json.loads(stale.stdout)["code"], "spec_import_not_confirmed")
+        graph["nodes"][0]["evaluation_status"] = "pass"
+        self.graph.write_text(json.dumps(graph))
+        source.write_text("# 改訂された仕様書\n", encoding="utf-8")
+        modified = subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True)
+        self.assertEqual(json.loads(modified.stdout)["code"], "source_lineage_unverified")
+
+    def test_reimport_rechecks_evaluator_snapshot_and_preserves_id_and_edges(self) -> None:
+        sources = [self.root / "system-spec" / file for file in ("auth.md", "sections/store.md")]
+        sources[1].parent.mkdir()
+        old = {}
+        entries = []
+        for slug, source in zip(("auth", "store"), sources):
+            source.write_text(f"# {slug} の仕様\n", encoding="utf-8")
+            old[slug] = hashlib.sha256(source.read_bytes()).hexdigest()
+        self.spec_report("eval-log/original.json")
+        for slug, source in zip(("auth", "store"), sources):
+            lineage = {"origin_kind": "system-spec-harness", "source_plugin": "system-spec-harness",
+                       "source_path": source.relative_to(self.root).as_posix(), "source_version": "0.1.44",
+                       "source_digest": old[slug], "imported_at": STAMP}
+            entries.append({**BASE, "title": slug, "slug": slug, "artifact_kind": "specification",
+                            "depends_on": ["spec-auth"] if slug == "store" else [],
+                            "classification": candidates("specification"), "sections": filled("specification"),
+                            "source_lineage": lineage, "confirmation_evidence": {
+                                "evaluator": BGN.SPEC_EVALUATOR, "evidence_ref": "eval-log/original.json",
+                                "evaluated_digest": old[slug],
+                            }})
+        code, report = self.run_cli("add", {"artifacts": entries})
+        self.assertEqual(code, 0, report)
+        original = self.graph.read_bytes()
+        original_auth = (self.root / ROOTS["specifications"] / "auth.md").read_bytes()
+        updates = []
+        for slug, source in zip(("auth", "store"), sources):
+            source.write_text(f"# {slug} の改訂仕様\n", encoding="utf-8")
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            updates.append({"graph_node_id": f"spec-{slug}", "expected_source_digest": old[slug],
+                            "confirmation_evidence": {"evaluator": BGN.SPEC_EVALUATOR,
+                                "evidence_ref": "eval-log/original.json", "evaluated_digest": digest}})
+        code, report = self.run_cli("reimport-spec", {"reimports": updates})
+        self.assertEqual((code, report["code"]), (1, "confirmation_snapshot_mismatch"), report)
+
+        self.spec_report("eval-log/revised.json")
+        for item in updates:
+            item["confirmation_evidence"]["evidence_ref"] = "eval-log/revised.json"
+        updates[0]["source_version"] = "0.1.45"
+        invalid = {**updates[0], "source_version": " "}
+        code, report = self.run_cli("reimport-spec", {"reimports": [invalid, updates[1]]})
+        self.assertEqual((code, report["code"]), (1, "invalid_input"), report)
+        code, report = self.run_cli("reimport-spec", {"reimports": updates[:1]})
+        self.assertEqual((code, report["code"]), (1, "source_lineage_unverified"), report)
+        self.assertEqual(self.graph.read_bytes(), original)
+        self.assertEqual((self.root / ROOTS["specifications"] / "auth.md").read_bytes(), original_auth)
+
+        with_extra = self.root / "system-spec" / "extra.md"
+        with_extra.write_text("# 未評価の章", encoding="utf-8")
+        code, report = self.run_cli("reimport-spec", {"reimports": updates})
+        self.assertEqual((code, report["code"]), (1, "confirmation_snapshot_mismatch"), report)
+        with_extra.unlink()
+
+        code, report = self.run_cli("reimport-spec", {"reimports": updates}, "--dry-run")
+        self.assertEqual((code, report["status"], report["write_count"]), (0, "preview", 0), report)
+        self.assertEqual(self.graph.read_bytes(), original)
+        code, report = self.run_cli("reimport-spec", {"reimports": updates})
+        self.assertEqual((code, report["applied_count"]), (0, 2), report)
+        nodes = {row["graph_node_id"]: row for row in self.graph_state()["nodes"]}
+        self.assertEqual(nodes["spec-store"]["depends_on"], ["spec-auth"])
+        self.assertEqual(nodes["spec-auth"]["source_lineage"]["source_digest"], updates[0]["confirmation_evidence"]["evaluated_digest"])
+        self.assertEqual(nodes["spec-auth"]["source_lineage"]["source_version"], "0.1.45")
+        self.assertEqual(nodes["spec-store"]["source_lineage"]["source_version"], "0.1.44")
+        self.assertEqual(nodes["spec-auth"]["evaluation_status"], "pass")
+        check = subprocess.run([sys.executable, str(PLUGIN / "scripts/validate-source-lineage.py"),
+                                "--repo-root", str(self.root)], capture_output=True, text=True)
+        self.assertEqual(check.returncode, 0, check.stdout)
+
+    def test_import_refuses_current_source_when_another_snapshot_input_changed(self) -> None:
+        source = self.root / "system-spec" / "index.md"
+        peer = self.root / "system-spec" / "policy.md"
+        source.write_text("# 仕様書", encoding="utf-8")
+        peer.write_text("# 旧ポリシー", encoding="utf-8")
+        self.spec_report("eval-log/review.json")
+        peer.write_text("# 更新したポリシー", encoding="utf-8")
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        node = {**BASE, "title": "S", "slug": "fresh", "artifact_kind": "specification",
+                "classification": candidates("specification"), "sections": filled("specification"),
+                "source_lineage": {"origin_kind": "system-spec-harness", "source_plugin": "system-spec-harness",
+                    "source_path": "system-spec/index.md", "source_version": "0.1.44", "source_digest": digest,
+                    "imported_at": STAMP},
+                "confirmation_evidence": {"evaluator": BGN.SPEC_EVALUATOR, "evidence_ref": "eval-log/review.json",
+                                          "evaluated_digest": digest}}
+        code, report = self.run_cli("add", {"artifacts": [node]})
+        self.assertEqual((code, report["code"], report["write_count"]), (1, "confirmation_snapshot_mismatch", 0), report)
 
     # ------------------------------------------------------------ readiness fill, CAS, C14 architecture, frontmatter bytes
 

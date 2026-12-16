@@ -1,0 +1,33 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "harness-creator",
+  "version": "1.4.108",
+  "description": "スキルやハーネスの作成・改善・評価を支援し、Claude Code、Codex、Google Antigravity、Grok 向けにプラグインを配布する。",
+  "author": {
+    "name": "harness maintainers"
+  },
+  "repository": "https://github.com/daishiman/harness-dev",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/codex-hooks.json",
+      "interface": {
+        "displayName": "Harness Creator",
+        "shortDescription": "ハーネスを監査・改善・作成",
+        "longDescription": "共通の指針で指示と実行基盤を監査し、実測に基づいて改善し、製品の標準形式に合わせて作成します。",
+        "developerName": "harness maintainers",
+        "category": "Development Tools",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "defaultPrompt": [
+          "run-build-skill でこのハーネスを監査して。",
+          "run-build-skill で修正一件の前後を測って。",
+          "run-build-skill で新しいスキルを作って。"
+        ],
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      }
+    }
+  }
+}

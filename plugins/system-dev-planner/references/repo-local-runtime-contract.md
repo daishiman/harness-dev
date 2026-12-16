@@ -4,7 +4,7 @@
 
 - `plugin source root`: symlink の物理解決先。Python/Markdown/assets を読むためだけに使い、管理 content/config/state の正本にはしない。
 - `caller repository root`: 実行対象 repository の content authority。`.dev-graph/config.json`、system-spec、architecture、tasks、issues、docs、state/cache/lock/staging/published はすべてこの root 内に置く。
-- root 解決順は `--repo-root` > allowlist 済み `SYSTEM_DEV_PROJECT_ROOT` / `CLAUDE_PROJECT_DIR` > `git rev-parse --show-toplevel` > cwd から上方探索した `.dev-graph/config.json`。選択候補のrealpathがhost宣言`$CLAUDE_PROJECT_DIR`のrealpathと一致する場合だけ採用し、複数候補の不一致やhost境界外候補は黙って選ばず exit 2。
+- root 解決順は `--repo-root` > allowlist 済み `SYSTEM_DEV_PROJECT_ROOT` / `CLAUDE_PROJECT_DIR` > `git rev-parse --show-toplevel` > cwd から上方探索した `.dev-graph/config.json`。選択候補のrealpathがhost宣言`${CLAUDE_PROJECT_DIR:-$PWD}`のrealpathと一致する場合だけ採用し、複数候補の不一致やhost境界外候補は黙って選ばず exit 2。
 
 ## Repo-local config
 
@@ -63,5 +63,5 @@
 - repo-A 実行が repo-B marker を一度も読まないこと、逆も同様であること。
 - root 外を指す config path、`../other-repo`、root 外 symlink を全拒否すること。
 - broken/moved content symlinkが診断付きexit 2になり、broken harness symlinkはhost launcher/installer fixtureが起動前に検出すること。
-- root候補が`$CLAUDE_PROJECT_DIR`と不一致、またはrepository_id再導出値がconfigと不一致ならexit 2になること。
+- root候補が`${CLAUDE_PROJECT_DIR:-$PWD}`と不一致、またはrepository_id再導出値がconfigと不一致ならexit 2になること。
 - init 2 回目が既存 docs を byte-for-byte 保持すること。

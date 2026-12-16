@@ -128,9 +128,10 @@ PERMANENT_EXCEPTION_PATHS = {
     "plugins/skill-intake/scripts/render_v2_adapter.py": "import render_v2_adapter (dry_render_notion.py:26) — §4.3",
     # build-trace SSOT shim。lint-prompt-placement.py:37 が import。
     "plugins/harness-creator/skills/run-build-skill/scripts/validate_build_trace_shim.py": "import validate_build_trace_shim (lint-prompt-placement.py:37) — §4.3",
+    # hook の stdin JSON を Claude Code と Codex の両方の形で読む共通部品。
+    # lint-capability-manifest.py:30 / diff-rubric-impact.py:209 が素の import で解決する。
+    "plugins/harness-creator/scripts/hook_payload.py": "from hook_payload import ... (2 箇所) — §4.3",
     # elegant-review の Phase 順序・signal・verdict 導出検査を分離した sibling module。
-    # validate-paradigm-coverage.py:58 が素の import で解決する。
-    "plugins/harness-creator/skills/run-elegant-review/scripts/validate_phase_order.py": "from validate_phase_order import ... (validate-paradigm-coverage.py:58) — §4.3",
     # knowledge-skeleton template 内の共有 module。add_entry.py:426 / build_index.py:248 が import。
     "plugins/harness-creator/skills/run-build-skill/templates/knowledge-skeleton/scripts/search_knowledge.py": "import search_knowledge (2 箇所) — §4.3",
     # youtube ingest の provider I/F と path 正規化。どちらも
@@ -229,7 +230,7 @@ PENDING_RENAME_PATHS = {
     "plugins/harness-creator/scripts/audit-capability-parity.py",
     "plugins/skill-intake/scripts/post_publish_notify.py",
     "plugins/slide-report-generator/scripts/mention_mask.py",
-    # Multi-tenant public CLI names are fixed by doc/マルチ企業展開.
+    # Multi-tenant public CLI names are fixed by installers/doc/マルチ企業展開.
     # tenant_runtime.py 系 (素の import 対象) は PERMANENT_EXCEPTION_PATHS へ移した。
     # ただし plugins/contract-generator/lib/tenant_runtime.py は lib/ 配下で本 lint の
     # 走査対象外 (登録しても一度も判定されない) なので、登録ごと外した。
@@ -242,7 +243,6 @@ PENDING_RENAME_PATHS = {
     # plugins/company-master/ の 14 件は plugin ごと削除済み (実体不在) のため登録を外した。
     "scripts/detect-repeated-rubric-violations.py",
     "scripts/inventory-skill-references.py",
-    "scripts/skill-fixture-runner.py",
     "scripts/re-evaluate-on-rubric-bump.py",
     "scripts/gate-phase0.py",
     "plugins/skill-governance-lint/scripts/check-rubric-sync.py",
@@ -262,7 +262,6 @@ PENDING_RENAME_PATHS = {
     "plugins/skill-governance-migration/scripts/migrate/backfill-source-tier.py",
     "plugins/harness-creator/skills/wrap-git-commit-safe/scripts/pre-commit-secret-scan.py",
     "plugins/harness-creator/skills/run-build-skill/scripts/set-frontmatter-field.py",
-    "scripts/phase2/gen-rollback.py",
     # skill-intake js→py migration (PR #4): keep snake_case until kebab-case rename PR
     # (相互 import される 9 件は PERMANENT_EXCEPTION_PATHS、実体削除済みの
     #  apply_section_template.py / section_quality_check.py は登録ごと外した)
@@ -292,7 +291,6 @@ PENDING_RENAME_PATHS = {
     "plugins/skill-intake/scripts/validate_intake_schema.py",
     # prompt-creator scaffold (PR #4): non-standard verb until renamed
     "plugins/harness-creator/skills/run-build-skill/scripts/resolve-skill-dirs.py",
-    "plugins/harness-creator/skills/delegate-codex-skill-review/scripts/check-codex-installed.py",
     # PR #12: skill-intake / prompt-creator / harness-creator 拡張に伴う暫定 PENDING (Change Governance で rename 予定)
     "plugins/skill-intake/scripts/analyze_user_intent.py",
     "plugins/skill-intake/scripts/convert_v1_to_v2_context.py",
@@ -304,7 +302,6 @@ PENDING_RENAME_PATHS = {
     "plugins/harness-creator/skills/wrap-git-commit-safe/scripts/preflight-git-commit.py",
     "plugins/harness-creator/skills/run-skill-rubric-governance/scripts/aggregate-evals.py",
     # PR #13: elegant-review v2 / plugin-package-check の新規 verb (emit/aggregate) pending rename
-    "plugins/harness-creator/skills/run-elegant-review/scripts/emit-observable.py",
     "plugins/harness-creator/skills/run-plugin-package-check/scripts/aggregate-pkg-findings.py",
     # PR #15: run-build-skill knowledge-skeleton template scripts (生成後 rename)
     "plugins/harness-creator/skills/run-build-skill/templates/knowledge-skeleton/scripts/add_entry.py",
@@ -359,7 +356,7 @@ PENDING_RENAME_PATHS = {
     # plugin-dev-planner 初回投入: §4.3 (kebab-case) は満たすが verb が ALLOWED_VERBS 外。
     # check (構造/ゲート検証) / verify (top-sort 検証) / evaluate (plan 評価) / detect (未配置検出) は
     # 許可動詞 (validate/lint 等) に機械置換すると SKILL.md(script_refs)/prompts/manifest/test/CI
-    # (governance-check.yml・build-steps.md)/golden examples の参照を一括改名する必要があり、
+    # (governance-check.yml・公開手順の文書)/golden examples の参照を一括改名する必要があり、
     # 参照整合の原子性のため後続 Change Governance PR で同時実施する (mf-kessai / notion-gmail-send /
     # prompt-creator と同種の「新規 plugin 初回投入時の verb pending」扱い)。
     "plugins/plugin-dev-planner/skills/run-plugin-dev-plan/scripts/check-plugin-goal-spec.py",
@@ -434,18 +431,18 @@ PENDING_RENAME_PATHS = {
     # 原子的更新を伴う後続 Change Governance 一括改名 PR まで PENDING (既存 check-* 群と同種)。
     "plugins/plugin-dev-planner/skills/run-plugin-dev-plan/scripts/project-task-status.py",
     "plugins/plugin-dev-planner/skills/run-plugin-dev-plan/scripts/check-cycle-knowledge.py",
-    # run-skill-live-trial 初回投入 (anti-goodhart D2/D12): §4.3 (kebab-case) は満たすが
+    # 既存の実走スクリプトの初回投入 (D2/D12): §4.3 (kebab-case) は満たすが
     # 接頭辞が <feature>-<role> 形 (live-trial-*) で verb が ALLOWED_VERBS 外。boot/send/
     # poll/status/verdict は trial セッションのライフサイクル語で許可動詞に対応語が無く、
     # backend は tmux 輸送層の版依存モジュール境界 (唯一の tmux 呼出点) の固有名。許可動詞化
     # は SKILL.md(script_refs)/references/tests 参照と同時に実施する後続 Change Governance PR
     # まで PENDING (notion-gmail-send / plugin-dev-planner と同種の「初回投入時の verb pending」扱い)。
-    "plugins/harness-creator/skills/run-skill-live-trial/scripts/live-trial-backend.py",
-    "plugins/harness-creator/skills/run-skill-live-trial/scripts/live-trial-boot.py",
-    "plugins/harness-creator/skills/run-skill-live-trial/scripts/live-trial-send.py",
-    "plugins/harness-creator/skills/run-skill-live-trial/scripts/live-trial-status.py",
-    "plugins/harness-creator/skills/run-skill-live-trial/scripts/live-trial-poll.py",
-    "plugins/harness-creator/skills/run-skill-live-trial/scripts/live-trial-verdict.py",
+    "plugins/harness-creator/skills/run-build-skill/scripts/live-trial-backend.py",
+    "plugins/harness-creator/skills/run-build-skill/scripts/live-trial-boot.py",
+    "plugins/harness-creator/skills/run-build-skill/scripts/live-trial-send.py",
+    "plugins/harness-creator/skills/run-build-skill/scripts/live-trial-status.py",
+    "plugins/harness-creator/skills/run-build-skill/scripts/live-trial-poll.py",
+    "plugins/harness-creator/skills/run-build-skill/scripts/live-trial-verdict.py",
     # system-spec-harness 初回投入: §4.3 (kebab-case) は満たすが verb が ALLOWED_VERBS 外。
     # compile (収集仕様→章立て仕様書へコンパイル) / apply (spec-state 遷移適用) / aggregate
     # (観点別 verdict を総合 verdict へ集約) は許可動詞に対応語が無い。許可動詞化は
@@ -500,7 +497,7 @@ PENDING_RENAME_PATHS = {
     "plugins/harness-creator/skills/run-build-skill/scripts/plan-verification-obligations.py",
     "plugins/harness-creator/skills/run-plugin-package-check/scripts/sandbox-plugin-lifecycle.py",
     "plugins/harness-creator/skills/run-plugin-package-check/scripts/run-pkg-015.py",
-    "plugins/harness-creator/skills/run-skill-live-trial/scripts/plan-live-trials.py",
+    "plugins/harness-creator/skills/run-build-skill/scripts/plan-live-trials.py",
     # slide-report-generator の Playwright vendor bootstrap: §4.3 (kebab-case) は満たすが
     # verb 'setup' が ALLOWED_VERBS 外。plugin-local vendor へ OS/CPU 別 Chromium を復元する
     # 段で、build (成果物生成) とも validate (検査) とも意味がずれる。SKILL.md/README/
@@ -546,12 +543,15 @@ PENDING_RENAME_PATHS = {
     "plugins/guide-doc-generator/tests/run-handout-build/fixtures/accept/scripts/verify-handout-narrative.py",
     "plugins/guide-doc-generator/tests/run-handout-build/fixtures/accept/scripts/verify-handout-selfcontained.py",
     "plugins/guide-doc-generator/tests/run-handout-extract/fixtures/accept/scripts/verify-handout-selfcontained.py",
+    # Antigravity の hook を各 plugin の Claude Code 向け hook へ写す橋渡し。13 plugin の
+    # .antigravity-plugin/hooks.json と build-antigravity-plugin.py が名前で呼ぶ。動詞 'bridge' は §4.1 の一覧に無い。
+    "plugins/harness-creator/scripts/antigravity-hook-bridge.py",
 }
 
 VALID_NAME = re.compile(r"^([a-z]+)-[a-z0-9-]+\.py$")
 
 # §4.1 の動詞リスト変更 (P1 Structural change・33章ワークフロー) を待っている path。
-# doc/ClaudeCodeスキルの設計書/28-script-execution-model.md:199 (§4.7) 逐語:
+# installers/doc/ClaudeCodeスキルの設計書/28-script-execution-model.md:199 (§4.7) 逐語:
 # 「動詞リスト変更は P1 Structural change として33章ワークフローに従う」。
 #
 # ここへ入れる条件は「33章の記録があること」。script が何をしているかを読んだ上での

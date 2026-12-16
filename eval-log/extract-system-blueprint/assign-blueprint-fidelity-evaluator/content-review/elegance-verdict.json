@@ -1,56 +1,81 @@
 {
-  "target": {
-    "plugin": "extract-system-blueprint",
-    "skill": "assign-blueprint-fidelity-evaluator",
-    "skill_md_sha256": "203ae6592872cee0007886a614cd445d70211eab8a79544c15d687ce8431b140",
-    "reviewed_skill_md_sha256": "df32fbdcd67224d049ee49383e472b3703bc99142f4500bec7b4f2264352c81d"
+ "target": {
+  "plugin": "extract-system-blueprint",
+  "skill": "assign-blueprint-fidelity-evaluator",
+  "skill_md_sha256": "0cb1f53c77b762bdda11267fb0598aa4e27070ee1eef8a50aa2584f3d20d77fd",
+  "reviewed_skill_md_sha256": "0cb1f53c77b762bdda11267fb0598aa4e27070ee1eef8a50aa2584f3d20d77fd",
+  "skill_dir_digest": "afd48346535c0ec9792c87e20e95781ef37ff12b081d560c32b49bc29b6a61bc"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 2,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 3,
+  "by_severity": {
+   "high": 0,
+   "medium": 0,
+   "low": 5
+  }
+ },
+ "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。SKILL.md を直した main とは別の context で、Read/Glob/Grep だけを持つ)",
+ "reviewed_at": "2026-12-16T02:35:56.353Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "鍵画面の数え方 (出所は site_inventory.key_screens だけ、null の扱い、(a)(b)(c)) が 9 つの資料で揃っている。SKILL.md:163 の Gotcha 7、R1-evaluate.md:109 の E2、rubric の CL-2、verdict.schema.json:61、emit-verdict.py:141-145 (null で CL-2 finding が無ければ exit 2) と :311 (null は通す)、doc-emit.py:1087 (screens が空でないときだけ検査) と :1157、frontend-surface-analyzer.md:65-75。統合による食い違いは見つからなかった。test_doc_emit.py:534-568 は screens が空のケース (:561-565) も押さえている。",
+   "C15 の file:// オフライン再描画は 4 つの層で揃っている。rubric:110-115 は C15 を budget にも間隔にも計上せず、mode=snapshot-offline と digest の一致を求める。emit-verdict.py:168-177 は mode!=snapshot-offline を受理せず、再描画できなかった行に限って digest None を許す。browser-render.py:249-268 では exit 3 の reason (browser-unavailable+cause / snapshot-unavailable) が status=browser-unavailable、rendered=false、screenshot_sha256=None の行になる。",
+   "render_gaps を裏付ける条件の定義が一致している。SKILL.md:163 の (b) (reason ごとの status / cause / rendered / screenshot / screenshot_requested)、doc-emit.py:1054-1066 (url ごとの最後の記録との照合)、doc-emit.py:70-71 と system-blueprint.schema.json:332-349 の enum (snapshot-unavailable は render_gaps に書けない) が同じことを言い、test_doc_emit.py:637-703 が裏付けのある場合と無い場合を両方網羅している。",
+   "負荷の判定は assessment の値を信用しない。emit-verdict.py:152-252 が検証済み blueprint の request_ledger から within_budget と concurrency_ok を数え直し、build_receipt (:343) は数え直した値だけを receipt に載せる。旧 receipt の screenshot_budget_ok は schema:70-72 と emit-verdict.py:146-147 で assessment に入れられないようになっている。",
+   "exit code の正本 (R1-evaluate.md:82-86) と workflow-manifest.json の fatal_exit_codes (P0 [1,2]、P1 []、P2 [2]、P3 []、P4 [1,2]、P5 [2]) が一致しており、P5 の exit 1 を FAIL receipt を書いた正常終了とする扱いが Step3 (commands/extract-blueprint.md:27-30) と噛み合っている。",
+   "改変の検出を道具の有無ではなく --verify-draft の 2 回の照合に置いた設計 (SKILL.md:78) と、発行器の内部での再検証 (emit-verdict.py:359-367) を重ねている。common-mode 誤りを破る経路が二重になっている。"
+  ],
+  "negative_feedback": [
+   "[low / smell] screenshot の PNG と browser_render[] の照合が失敗した場合 (bind_screenshots が browser_render を [{}] に差し替える) と、browser 行が snapshot_digests と合わない場合は、audit_network で rejected になる。decide はこの結果を負荷の違反と区別せず、「低負荷 policy 違反: request/byte/pages の消費と試行記録の一致・budget 未充足」として報告する。SKILL.md:143 はこれらを「ブラウザログの欠落」として FAIL にすると書いており、利用者が負荷の超過と取り違えるおそれがある。区別できる情報は receipt の load_policy_result.notes にしか残らない。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:168-177, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:277-278, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:314-320, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/SKILL.md:143 直し方: decide で lp['notes'] を reason に添える。たとえば reasons.append(f\"…未充足 ({lp['notes']})\")。あるいは「ブラウザ再描画元・screenshot の取得記録を照合できない」を別の理由として出す。",
+   "[low / smell] SKILL.md:117 は exit code の扱いの正本を R1-evaluate.md の Layer 4.1 だと宣言している。それなのに SKILL.md:153 は、R1-evaluate.md:86 の exit 2 の扱い (1 回だけ送り直す条件と、送り直さない致命条件) をほぼ同じ文で書き写している。Gotcha 3 (SKILL.md:159) も R1-evaluate.md:83 を写している。統合で両方の文が残った形で、片方だけ改訂されるとずれる。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/SKILL.md:117, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/SKILL.md:153, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/prompts/R1-evaluate.md:86 直し方: SKILL.md:153 を「exit 2 の扱いは prompts/R1-evaluate.md の Layer 4.1 (emit-verdict.py の行) に従う」という 1 文の参照に縮める。",
+   "[low / smell] Gotcha 7 に統合の痕跡と見られる橋渡し文がある。「この field が無い draft は出所が無い場合に当たり、次の文の null の扱いが働く。出所が無い draft は…」と、同じ条件を 2 文続けて述べている。null の意味 (gap を数えられないことを明示し、PASS は止めず、medium の CL-2 finding を残す) も 5 か所に書かれている (SKILL.md:76、Gotcha 7、rubric、schema:61、emit-verdict.py:30-33)。冗長で、Gotcha 7 は 1 段落が非常に長い。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/SKILL.md:76, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/SKILL.md:163, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/schemas/verdict.schema.json:61, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:30-33 直し方: 橋渡し文「この field が無い draft は出所が無い場合に当たり、次の文の null の扱いが働く。」を削る。SKILL.md:76 の括弧内は「出所が無い draft の扱いは Gotcha 7」とだけ書く。Gotcha 7 は、出所 / null / (a)(b)(c) / C11 と C02 の分担を箇条書きに分ける。",
+   "[low / omission] verdict.schema.json の gate 定義は任意の violations[] を許している。C11 の render_gaps の violation 文には対象の URL がそのまま入る (doc-emit.py:1056, 1064)。しかし R1-evaluate.md:149 の (1) は gate_results に「exit code と判定」を記録するとしか言わず、violations を転記するか、転記するなら URL をどう消すかを書いていない。評価者が violations をそのまま写すと、emit-verdict.py の _reject_urls で exit 2 になるか、C08 hook に heredoc を遮断される。送り直せるのは 1 回だけ。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/schemas/verdict.schema.json:108-116, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/doc-emit.py:1056, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/doc-emit.py:1064, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/prompts/R1-evaluate.md:149, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:110-125, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/SKILL.md:164 直し方: R1-evaluate.md:149 の (1) に次のどちらかを書き足す。「violations は転記しない」、または「転記するときは URL を screen_id か host 名に置き換える」。",
+   "[low / omission] docstring は「Step3 が FAIL の理由を読めるようにする」と書いている。しかし fail_reasons が出るのは stdout のサマリだけで、receipt には無い (build_receipt と schema の additionalProperties:false)。Step3 は FAIL のとき findings[] だけを差し戻し理由として示す。そのため、決定論規則だけで FAIL になった receipt (台帳や screenshot の照合、gate、recount の不一致など) では、findings[] が空か無関係な内容のまま提示されうる。理由は receipt の各フィールドや子のサマリから導けるので、影響は限られる。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:8-9, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:333-347, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:386-393, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/schemas/verdict.schema.json:7, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/commands/extract-blueprint.md:30 直し方: fail_reasons[] を schema と build_receipt に追加して receipt に残し、Step3 では findings[] と並べて示す。あるいは docstring を「stdout のサマリと receipt の各フィールドから理由を読める」に直し、Step3 の提示対象に receipt のゲート系フィールドを加える。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "criteria の判定: IN1 PASS: skill の手順は IN1 を満たすように組まれている。共有ゲートは SKILL.md:119-127 で C10 と C11 (--check-screens) を draft へ再実行し、R1-evaluate.md:149 の (1) で exit code と pass/fail を gate_results に記録する。非共有の recount は SKILL.md:129-135 と R1-evaluate.md:149 の (2) にある。recount-palette-orphans.py:104-137 は全 node を walk し、キーが (?:^|_)color$ に合う色を集める。一方 doc-emit.py の _observed_colors:312-349 は固定のキー一覧で、_nodes:232 で node を絞る。経路が違うので、片方の走査漏れをもう片方が拾える。一致の判定は rubric:99-100 と schema:91 で同じ文言に定義されており、decide (emit-verdict.py:296-300) は orphan_count!=0 と agrees_with_gate!=true の両方を FAIL 理由にする。この判定はスクリプトを実行せず、静的に読んで得たもの。 / OUT1 PASS: OUT1 の各要素に、それを検査する手順がある。三値の相互排他は Key Rules 5 (SKILL.md:86)、ペルソナの偽装は Key Rules 6 (SKILL.md:87)、evidence_refs+confidence による接地と anti-overfit は Key Rules 4 (SKILL.md:85)。R1-evaluate.md:108-117 の E1〜E10 が CL-1〜CL-10 に 1:1 で対応している。scaffold の逆テストは decide の emit-verdict.py:322-328 で FAIL 理由になる。draft_hash への束縛は emit-verdict.py:359-367 で行う。--with-blueprint で検証し直した hash が --draft-hash と違えば exit 2 になる。receipt は emit-verdict.py:376-384 で 'x' モードで開くので、1 つの draft_hash に 1 本しか書かれない。独立 context は context: fork (SKILL.md:6, SKILL.md:60) で作る。\nBD-004: PASS\n判定は静的な読解だけに基づく。pytest、self-test、doc-emit.py、mermaid-validate.py、recount-palette-orphans.py、emit-verdict.py はどれも実行していないので、IN1 (verify_by: script) も、手順と分岐のコードが条件を満たすように書かれているかを確認したにとどまり、実際の exit 0 は観測していない。対象ファイルの hash は計算していない。agents/*.md のうち C04、C05、C06、C13 の実プロンプトと references/expert-lens-roster.md は精読しておらず、CL-7 の実名見出しの構造が実物と名簿で一致するかは未検査。finding の基準に届かなかった軽微な点として、emit-verdict.py:359-360 の内部 subprocess は sys.executable に -I を付けていない (SKILL.md:121 は script を python3 -I で呼ぶと定めている)。ファイルは一切編集していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "scripts/emit-verdict.py"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "局面: verdict 発行 (draft_hash 束縛)"
+   ]
   },
-  "reviewer": "install-portability focused combined content review (incremental profile, independent evaluator context)",
-  "reviewed_at": "2026-10-04T22:32:19Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "差分は L87 の 1 行で、親ディレクトリ起点の兄弟参照 `../../../harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md` を『harness-creator plugin の `skills/run-build-skill/references/goal-seek-paradigm.md` (出典表記。本 plugin には同梱しない)』へ書き換えた。参照先は実在し、引用している節『評価系 (assign-*-evaluator) の扱い』も同ファイル L158 に実在する。",
-      "『本 plugin には同梱しない』と明記したことで、install 先でこの文書が読めなくても実行時の依存ではない (出典の表示に過ぎない) ことが読み手に伝わる。同じ plugin の run-extract-blueprint・run-blueprint-apply・run-skill-feedback も同じ書式で揃っている。",
-      "差分は引用の書き方だけで、Runtime root contract・`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` 起点の shell 行・Key Rules 1-7・完了チェックリスト CL-1..CL-10 の意味は変わっていない。IN1 (共有ゲートの再実行と非共有の再計数) と OUT1 (三値排他・接地・粒度の独立判定) の判定根拠は無傷。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:install-portability",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "Gotchas (7. 鍵画面の出所と recount のゼロ件)"
+   ]
   },
-  "notes": "install 先での兄弟 plugin 解決 (PR #83 follow-up) の incremental focused combined review。`git diff HEAD` の SKILL.md 差分 (L87 の引用書き換え 1 行) を読み、SKILL.md の frontmatter・Runtime root contract・Key Rules・ゴールシーク節を再読して (a)矛盾なし (b)漏れなし (c)記述規約整合 (d)依存関係整合 (e)rubric high severity 0 を 1 回で判定した。引用先 plugins/harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md と節見出しの実在を確認し、skill 配下 (SKILL.md・prompts・references) に親ディレクトリ起点の兄弟参照が残っていないことを grep と scripts/lint-sibling-plugin-paths.py (exit 0) で確認した。この skill の scripts と references は今回変更されていない。criteria_evaluated は frontmatter feedback_contract の IN1/OUT1 全件。finding は 0 件で PASS とする。PASS の射程は design claim (静的設計 adequacy) に限る。",
-  "sha_rebinds": [
-    {
-      "from_sha": "df32fbdcd67224d049ee49383e472b3703bc99142f4500bec7b4f2264352c81d",
-      "to_sha": "203ae6592872cee0007886a614cd445d70211eab8a79544c15d687ce8431b140",
-      "scoped_review": {
-        "sections": [
-          "ゴールシーク実行"
-        ],
-        "reviewer": "assign-skill-design-evaluator",
-        "reviewed_at": "2026-11-15T08:55:04Z",
-        "review_ref": "scoped-reviews/203ae6592872cee0007886a614cd445d70211eab8a79544c15d687ce8431b140.json",
-        "review_sha256": "9b6edf23cbd320f35488f0a4a452fc301426ec8df7bbc227dfa53d3248cf71b5"
-      },
-      "rebound_at": "2026-11-15T08:57:39Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "prompts/R1-evaluate.md"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "scripts/emit-verdict.py"
+   ]
+  }
+ }
 }

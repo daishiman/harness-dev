@@ -1,50 +1,80 @@
 {
-  "target": {
-    "plugin": "spec-drift-guardian",
-    "skill": "run-spec-drift-triage",
-    "skill_md_sha256": "af597a50ccefc80c4951f0a666fda4e0b0fb831869d0d47d6aecfc83dc5cdbc1",
-    "reviewed_skill_md_sha256": "af597a50ccefc80c4951f0a666fda4e0b0fb831869d0d47d6aecfc83dc5cdbc1",
-    "skill_dir_digest": "00fcb875da2cee5765de4cedc9e3ccec572765b8e24e9b00de96976297de0727"
+ "target": {
+  "plugin": "spec-drift-guardian",
+  "skill": "run-spec-drift-triage",
+  "skill_md_sha256": "221b4220d08157a571f3c2541d608d31f91c15f2ed2c2d82b25ee9ffa8f5245f",
+  "reviewed_skill_md_sha256": "1df0308042b2aaefd138165abde2bcee5d6386f154915c2df99f0b696a994b8f",
+  "skill_dir_digest": "2a0740ee02f43c51e5d4076e4f483e32ca1cdf706f803f00ca4f66ad9346f99b"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 2
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:07:07Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "決定論の 3 script (aggregate-issue-diffs.py・parse-spec-diff.py・map-field-impact.py) と LLM の意味判断を「決定論段 (Bash) と意味判断 (LLM) の二層分離」で分け、provenance (commit pair と diff_sha256) を LLM に作らせず転記させている。script の引数 (`--issue`・`--events`・`--since`・`--repo-root`、`--diffs`/`--stdin`、`--hunks`/`--stdin`/`--map`) も本文の記述と実物が合う。",
+   "complete=true と digest を証明できない入力 (80 行の preview を含む) を判定に進めず止める fail-closed を、Key Rules・Gotchas・R1-elicit の 3 か所で同じ向きに書いている。preview は索引にだけ使うという線引きもそろっている。",
+   "出力 path と goal-seek の path を `${CLAUDE_PROJECT_DIR:-$PWD}` 形にそろえた (SKILL.md 103・137・181・189・190 行と prompts/R3-triage.md)。hook 以外の shell で CLAUDE_PROJECT_DIR が未設定になる 4 製品のどこでも止まらない。"
+  ],
+  "negative_feedback": [
+   "[low / omission] 前回 (2026-11-15、iteration 2) の low の持ち越しで、直っていない。「ゴールシーク配線」は、goal-spec が無いときに「### ゴール (Goal)」の文を推定ゴールにする。しかしこの文「IN1/OUT1 を満たす schema 準拠 triage-report が、完全 diff と provenance を保ったまま生成された状態。」には対象の issue が入っていない。goal-spec・progress・intermediate の path も `eval-log/run-spec-drift-triage-*.json(l)` の skill 単位で、issue ごとには分かれない。別の issue の周回の行が同じ intermediate に重なっても original_goal が同じ文なので、validate-inline-goal-seek-anchor.py の不変性の検査を通る。アンカーが、どの issue の周回かを区別できない。issue のすり替えそのものは、C11 の --issue と digest、triage-report の issue と diff_sha256 が決定論で止めるので害は小さい。直し方の案: 推定ゴールの文に対象の issue 番号 (`--issue N`) を入れる (例「issue #N について、IN1/OUT1 を満たす …」)。あわせて progress と intermediate の path を `.spec-drift/<issue>/` の下に置くか、ファイル名に issue を含める。",
+   "[low / smell] 「Runtime root contract」87 行の worker の起動の 1 行が、worker を起動しない skill に付いている。この skill の allowed-tools は Read・Write・Bash で Task も Agent も無く、goal_seek の fork は inline、本文は「提案・適用 (C02)・独立判定 (C03) はやらない」と書く。runtime-portability.md「product別 plugin root 契約」がこの 1 行を求めるのは agents/<name>.md を worker として起動する Skill だけで、しかもこの行は Claude Code と Codex の 2 製品分しか写していない (Antigravity の `invoke_subagent`、Grok の `spawn_subagent`、子の完了を待つことが無い)。読み手は、この skill の中で C03 を起動するのかと取り違えうる。直し方の案: 行を消すか、「この skill は worker を起動しない (C03 spec-impact-verifier は commands/rubric-sync.md の Step2 で起動する)」の 1 文に置き換える。",
+   "[low / smell] 較正の正本 (harness-calibration-canon.md) の HC-09 (強調語) に当たる語が 3 か所残る。lint-harness-calibration.py は warn を出す: SKILL.md 97 行「**入力** (境界・厳守)」、146 行「truncated preview は必ず fail-closed」、prompts/R3-triage.md 28 行「判定した軸は根拠を必ず残す」。ほかの 6 か所 (SKILL.md 150・195 行、R1-elicit.md 22・33 行、R2-parse.md 35 行、HC-08 の 175 行) は keep。直し方の案: 97 行は「**入力** (境界)」にする。146 行は「truncated preview は complete=true を証明できないので判定せずに止める」、R3 28 行は「判定した軸には evidence を残す (C03 が同じ hunk から再導出して照合するため)」のように、条件と理由の文にする。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "ゴールシーク配線",
+    "ゴール (Goal)"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "Runtime root contract"
+   ]
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-15T09:09:20Z",
-  "iterations": 2,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
+  "elegance:3": {
+   "sections": [
+    "Purpose & Output Contract",
+    "Key Rules"
+   ]
+  }
+ },
+ "notes": "【版の扱い】$PACK の target.json は SKILL.md sha 4944bd40… を指していた。しかし review の途中、2026-12-12T01:01:03Z に SKILL.md が書き換えられ (run-slide-report-status の SKILL.md と同時刻)、今の sha は 1df03080… になった。差分は「ゴールシーク検証」189 行の 1 行だけで、`${CLAUDE_PROJECT_DIR:?caller project root is required}` が `${CLAUDE_PROJECT_DIR:-$PWD}` に変わった。skill_dir_digest (2a0740ee…) は変わっていない。target.json のままでは verdict が書いた時点で stale-sha になる。そのため target は `lint-content-review.py --print-target spec-drift-guardian/run-spec-drift-triage` の出力 ($PACK/spec-drift-guardian__run-spec-drift-triage.target.current.json) を手を加えずに写し、この verdict は今の版 (1df03080…) を見た判定とした。4944bd40… の版には high / dependency_break が 1 件あった。189 行の `:?` は CLAUDE_PROJECT_DIR が未設定だと validator を起動する前に shell が止める (bash -c で rc 127 を確かめた)。正本では CLAUDE_PROJECT_DIR を Skill の shell に渡す製品は無く、この Claude Code の Bash でも未設定だった。そのため goal-seek の検証が毎周回止まる。今の版では直っているので、指摘には入れていない。【読んだもの】SKILL.md 全文 (213 行)。$PACK の prev-elegance.json・prev-rubric.json・skill.diff・refs.diff・target.json。prompts/R1-elicit.md・R2-parse.md・R3-triage.md。references/resource-map.yaml。schemas/triage-report.schema.json。references/field-impact-map.json (plugin 側)。commands/spec-drift-triage.md。hooks/hooks.json と guard-spec-drift-close.py。ref-cross-platform-runtime/references/runtime-portability.md「product別 plugin root 契約」。harness-calibration-canon.md。【実在を確かめたもの・実行したもの】prompts R1〜R3、resource-map.yaml、aggregate-issue-diffs.py、parse-spec-diff.py、map-field-impact.py、validate-inline-goal-seek-anchor.py、triage-report.schema.json、field-impact-map.json、check-triage-complete.py、hooks/guard-spec-drift-close.py。すべて実在する。aggregate (`--issue`・`--events`・`--since`・`--repo-root`)、parse (`--diffs`|`--stdin`)、validator (`<progress.json> <intermediate.jsonl>`) の引数は --help と実物で確かめ、本文と合った。skill の中の plugin root はすべて `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` 形で、裸の `$CLAUDE_PLUGIN_ROOT` は無い。lint-harness-calibration.py --json で HC-09 を数えた (warn 3、keep 6)。【前回の判定】前回 (2026-11-15、PASS、iteration 2) の negative_feedback は low 1 件で、推定ゴールに issue 番号が無く、アンカーが issue を区別できないことだった。直っていない。Goal の文も path も変わっていないので、low のまま持ち越した (elegance:1)。【4 条件】C1 矛盾なし: 「提案・適用・独立判定はやらない」と Key Rules・Gotchas・R3 の境界が一貫する。C2 漏れなし: 推定ゴールに issue が入らない (low の持ち越し)。C3 整合性: worker を起動しない skill に worker の起動の 1 行が付き、しかも 2 製品分だけを写す (low)。強調語の warn 3 件 (low)。C4 依存関係整合: 参照先と script の引数はすべて実在して合う。189 行の `:?` は今の版で直っている。【4 製品の単独動作】worker を起動せず、Bash と python3 の script だけで R1→R2→R3 を進めるので、Claude Code・Codex・Antigravity・Grok のどれか 1 つだけでも手順は詰まらない。plugin root は Runtime root contract の決め方で、project root は `:-$PWD` で解ける。【feedback_contract】IN1 (C11 の complete=true と digest、C08・C09 の必須キー欠落 0 件を 3 script の exit code で判定) は「決定論段 (Bash) と意味判断 (LLM) の二層分離」と R1・R2 で満たす。OUT1 (fixture matrix に対する誤検出と見逃しが threshold 内、truncated preview は fail-closed) は Key Rules 1 と Gotchas 1 で満たす。【BD-004】PASS。description の trigger (spec-drift issue が起票され diff トリアージが必要なとき、C11 が再構成した issue 単位の完全 diff を hunk 化し、各軸の影響を判定して triage-report を出したいとき) が、End-to-End Flow の R1-elicit→R2-parse→R3-triage の 1 本に 1:1 で対応する。30 思考法は実施していない。",
+ "sha_rebinds": [
+  {
+   "from_sha": "1df0308042b2aaefd138165abde2bcee5d6386f154915c2df99f0b696a994b8f",
+   "to_sha": "221b4220d08157a571f3c2541d608d31f91c15f2ed2c2d82b25ee9ffa8f5245f",
+   "scoped_review": {
+    "sections": [
+     "run-spec-drift-triage > Runtime root contract"
     ],
-    "positive_feedback": [
-      "iteration 1 の C2 の漏れが直った。ゴールシーク配線が goal-spec の path (${CLAUDE_PROJECT_DIR}/eval-log/run-spec-drift-triage-goal-spec.json) を持つ。これは frontmatter から消した goal_seek.spec と同じ値である。goal-spec が無いときの扱いも、goal-seek-paradigm.md の iteration=0 の規定 (AI 推定値を採用し、goal-spec の constraints に inferred と記録する) に合っている。",
-      "iteration 1 の C3 の不整合が直った。goal-spec から読む key が `goal` になり、それを `original_goal` として転記すると書いている。run-goal-elicit の goal-spec.schema.json (goal は string、constraints は string の array) と、paradigm の『goal-spec.json.goal をそのまま転記』の両方に合う。",
-      "直した段落は新しい矛盾を生んでいない。段落の progress と intermediate の path は、ゴールシーク検証の validator コマンド (SKILL.md の 188-189 行) と同じ字面である。『original_goal を SHA-256 化して progress の original_goal_hash に固定する』は、validator が検査する『original_goal_hash == hashlib.sha256(original_goal)』と一致する。参照先の見出し『### ゴール (Goal)』も、実在する見出しと同じ字面である。",
-      "依存の向きは iteration 1 から変わらず閉じている。validator が読むのは progress と intermediate だけで、goal-spec は本文の手順の中で読む。本文は goal_seek.<key> の名前で値を読ませないので、paradigm の『frontmatter に同じ値を重ねない』に従い、frontmatter に spec や progress を戻す必要は無い。決定論段 C11/C08/C09 の exit code、C03 を /rubric-sync の Step2 が起動すること、C10 の --triage-report が単数で digest の一致を求めることと Gotcha 4 が噛み合うことも、そのまま保たれている。"
-    ],
-    "negative_feedback": [
-      "[low][改善提案] ゴールシーク配線: 判定を止める違反ではない。goal-spec が無いときは『### ゴール (Goal)』の文を推定ゴールにする。しかしこの文には対象の issue が入っていない。また progress と intermediate の path は skill ごとに 1 本で、issue ごとには分かれていない。このため、別の issue の周回の行が同じ intermediate に重なっても、original_goal が同じ文なので validator の不変性の検査を通ってしまう。つまりアンカーが、どの issue の周回かを区別できない。issue のすり替えそのものは、C11 の --issue と digest、triage-report の issue と diff_sha256、C10 の digest 一致が決定論で止めるので、害は小さい。直すなら、推定ゴールの文に対象の issue 番号 (--issue N) を添える。そうすれば paradigm の例が求める『original_goal の具体性』を満たす。"
-    ],
-    "iteration": 2,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "ゴールシーク配線"
-      ]
-    }
-  },
-  "notes": "iteration 1 (FAIL: C2 の goal-spec の path の漏れ medium、C3 の key 名 low) を受けて呼び出し元が直したあとの再評価 (iteration 2、focused combined review、1 context)。30 思考法は使っていない。今の SKILL.md の全文を読み、前回の PASS の版と diff した。差分は、frontmatter の goal_seek.spec と goal_seek.progress の 2 行の削除と、ゴールシーク配線の 1 段落の書き換えだけだった。直した段落は、goal-seek-paradigm.md の goal_seek の項と iteration=0 の規定、run-goal-elicit の goal-spec.schema.json の goal と constraints、validator のコマンドと照らした。plugin の中に goal-spec 系の path や goal_seek.<key> を読む箇所がほかに無いことは git grep で確かめた。C1-C4 の違反は無いので PASS にした。negative_feedback の 1 件は low の改善提案で、判定を止めない。rubric 側の FM-005 (low) と PD-002 (medium) は、ここには重ねて書かない。"
+    "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+    "reviewed_at": "2026-12-12T01:36:51Z",
+    "review_ref": "scoped-reviews/221b4220d08157a571f3c2541d608d31f91c15f2ed2c2d82b25ee9ffa8f5245f.json",
+    "review_sha256": "53650bc5cf3a620497fb99d0cc70f5bb254d5ddbd8702a97dbe2ee2423e940a6"
+   },
+   "rebound_at": "2026-12-12T01:51:32Z",
+   "tool": "sync-content-review-sha"
+  }
+ ]
 }

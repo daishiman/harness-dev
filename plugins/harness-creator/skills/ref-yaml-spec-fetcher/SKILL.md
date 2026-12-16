@@ -11,11 +11,15 @@ owner: team-platform
 since: 2026-05-18
 version: 0.1.0
 # auto-backfilled by backfill-source-tier.py (doc/21)
-source: doc/ClaudeCodeスキルの設計書/
+source: installers/doc/ClaudeCodeスキルの設計書/
 source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
 responsibility_refs: [prompts/R1-search-summarize.md]
+schema_refs:
+  - schemas/query-result.schema.json
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
 ---
 
 # ref-yaml-spec-fetcher
@@ -47,13 +51,20 @@ Claude Code 公式 YAML frontmatter 仕様のローカルキャッシュを提�
 
 ## 公式ソース
 
+取得対象の正本は、harness repo で `python3 scripts/build-yaml-spec-cache.py` が読む `SOURCES` (Claude Code docs の 11 ページと製品 CHANGELOG)。frontmatter 仕様の中心は次の 2 ページ。
+
 - Claude Code Skills: https://docs.claude.com/en/docs/claude-code/skills
 - Claude Code Settings: https://docs.claude.com/en/docs/claude-code/settings
 
 ## 手動取得手順（fallback・Actions障害時）
 
-1. 上記公式ソースをブラウザで開き、frontmatter 仕様セクションを目視確認する。
-2. 変更がある場合は `references/yaml-spec-cache.md` の本文を更新し、frontmatter の `last_fetched:` を当日 ISO 日付に書き換える。続けて harness repo で `python3 scripts/build-yaml-spec-cache.py --reindex` を実行し、索引を作り直す（cache だけを直すと索引と食い違い、run-build-skill の `extract-yaml-spec-section.py` が exit 2 で止まる）。
+1. `SOURCES` の各ページをブラウザで開き、frontmatter 仕様セクションを目視確認する。
+2. 変更がある場合は `references/yaml-spec-cache.md` の本文を更新し、3 行目の `last_fetched:` を当日 ISO 日付に書き換える。続けて harness repo で `python3 scripts/build-yaml-spec-cache.py --reindex` を実行し、索引を作り直す。
 3. 旧版との差分（追加/削除/変更フィールド）を `references/spec-diff-history.md` に追記する（日付・変更要約・出典 URL）。
 4. 30日経過しても更新が無い場合は `last_fetched:` のみ更新し「変更なし確認」と記録する。この場合も 2 と同じく `--reindex` で索引を作り直す。
 5. 自動化は完了済（`update-yaml-spec.yml`）。今後の見直しは公式が機械可読スキーマ（JSON Schema 等）を提供した時点で `run-skill-rubric-governance` の Proposal として再評価する。
+
+## Gotchas
+
+- **cache だけを直さない**: cache を直したら `--reindex` で索引も作り直す。cache だけを直すと索引と食い違い、run-build-skill の `extract-yaml-spec-section.py` が exit 2 で止まる。
+- **2 ページだけを見て「変更なし」と記録しない**: 週次取得は `SOURCES` の 11 ページと CHANGELOG を見る。手動取得で上の 2 ページだけを確かめて「変更なし確認」と記録すると、残りのページの変更を見落とす。

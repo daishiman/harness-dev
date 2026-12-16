@@ -2,18 +2,12 @@
 
 ## 目的
 
-`plugins/skill-governance-hooks/scripts/hook-guard-rubric.py` および `hook-verify-evaluator-json.py`
-を中心とする hook 群を、`.example` テンプレートから実発動可能な状態へ昇格させる
-ための手動セットアップ手順を記述する。
+`plugins/skill-governance-hooks/scripts/hook-guard-rubric.py` を、`.example` テンプレートから
+実発動可能な状態へ昇格させるための手動セットアップ手順を記述する。
 
 対象 hook（`plugins/skill-governance-config/config/claude-settings-hooks.json.example` で定義済み）:
 
-- **PreToolUse** (`Write|Edit`): `hook-guard-rubric.py`
-- **FileChanged** (`SKILL.md`): `hook-validate-skill-md.py`
-- **SubagentStop**: `hook-verify-evaluator-json.py`
-- **TaskCreated**: `hook-check-file-ownership.py`
-- **PreCompact**: `hook-handoff.py`
-- **PostCompact**: `hook-post-compact.py`
+- **PreToolUse** (`Write|Edit|MultiEdit`): `hook-guard-rubric.py`
 
 ## 重要な制約
 
@@ -134,9 +128,6 @@ PY
 を実行し、`hooks` セクションに以下が表示されることを確認:
 
 - PreToolUse: `hook-guard-rubric.py`
-- FileChanged: `hook-validate-skill-md.py`
-- SubagentStop: `hook-verify-evaluator-json.py`
-- TaskCreated: `hook-check-file-ownership.py`
 
 ### B) JSON 構文チェック
 
@@ -187,4 +178,4 @@ PY
 
 - `plugins/skill-governance-config/config/claude-settings-hooks.json.example` — 正本テンプレート
 - `plugins/skill-governance-hooks/scripts/hook-*.py` — hook 実体
-- `doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md` — rubric governance との関係
+- `installers/doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md` — rubric governance との関係

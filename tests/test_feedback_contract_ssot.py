@@ -6,8 +6,11 @@
   - is_loop_kind 判定
   - extract_frontmatter_feedback_contract (yaml fallback 含む)
 """
+import hashlib
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -196,6 +199,69 @@ def test_pytest_cache_does_not_change_digests(tmp_path):
     (copied / "references" / ".pytest_cache.md").write_text("note\n", encoding="utf-8")
     assert FC.content_review_dir_digest(copied) != review_digest
     assert not FC.is_vendored_feedback_skill(copied, plugins_dir=plugins)
+
+
+@pytest.mark.parametrize(
+    "artifact", ["references", "references/empty/nested", "references/__pycache__/x.pyc", "references/.DS_Store"]
+)
+def test_empty_directories_do_not_change_digests(tmp_path, artifact):
+    (tmp_path / "SKILL.md").write_bytes(b"skill")
+    (tmp_path / "guide.md").write_bytes(b"guide")
+    full_before = FC.directory_content_sha256(tmp_path)
+    review_before = FC.content_review_dir_digest(tmp_path)
+
+    added = tmp_path / artifact
+    if added.suffix == ".pyc" or added.name == ".DS_Store":
+        added.parent.mkdir(parents=True)
+        added.write_bytes(b"cache")
+    else:
+        added.mkdir(parents=True)
+
+    assert FC.directory_content_sha256(tmp_path) == full_before
+    assert FC.content_review_dir_digest(tmp_path) == review_before
+
+
+def test_excluding_last_file_removes_ancestor_directories_from_digest(tmp_path):
+    empty_digest = hashlib.sha256().hexdigest()
+    nested = tmp_path / "references" / "nested"
+    nested.mkdir(parents=True)
+    (nested / "guide.md").write_bytes(b"guide")
+
+    assert FC.directory_content_sha256(tmp_path) != empty_digest
+    assert FC.directory_content_sha256(tmp_path, exclude=frozenset({"references/nested/guide.md"})) == empty_digest
+
+
+def test_nonempty_directories_keep_digest_entry_format_and_order(tmp_path):
+    (tmp_path / "references.txt").write_bytes(b"note")
+    full_before = FC.directory_content_sha256(tmp_path)
+    review_before = FC.content_review_dir_digest(tmp_path)
+    nested = tmp_path / "references" / "nested"
+    nested.mkdir(parents=True)
+    (nested / "guide.md").write_bytes(b"guide")
+
+    expected = hashlib.sha256(
+        b"D\0references\0\0F\0references.txt\0note\0"
+        b"D\0references/nested\0\0F\0references/nested/guide.md\0guide\0"
+    ).hexdigest()
+    assert FC.directory_content_sha256(tmp_path) == expected != full_before
+    assert FC.content_review_dir_digest(tmp_path) == expected != review_before
+
+
+def test_directory_symlink_keeps_parent_and_hashes_target_text(tmp_path):
+    root = tmp_path / "skill"
+    parent = root / "references"
+    parent.mkdir(parents=True)
+    target = tmp_path / "target"
+    target.mkdir()
+    (parent / "link").symlink_to("../../target")
+
+    expected = hashlib.sha256(b"D\0references\0\0L\0references/link\0../../target\0").hexdigest()
+    assert FC.directory_content_sha256(root) == expected
+    assert FC.content_review_dir_digest(root) == expected
+
+    (target / "guide.md").write_bytes(b"guide")
+    assert FC.directory_content_sha256(root) == expected
+    assert FC.content_review_dir_digest(root) == expected
 
 
 def test_unreadable_symlink_target_yields_none(tmp_path, monkeypatch):

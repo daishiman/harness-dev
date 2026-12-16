@@ -1,6 +1,6 @@
 ---
 name: run-x-longpost-create
-description: キャッチコピーと文字起こしから X 長文投稿を作りたいとき、スタイルゲノム文体を適用した 1800〜2200 文字の 2 パターン投稿・タイトル・スレッド分割・ファイル出力まで通したいときに使う。
+description: 文字起こし（あればキャッチコピーも）から X 長文投稿を作りたいとき、スタイルゲノム文体を適用した 1800〜2500 文字の 2 パターン投稿・タイトル・スレッド分割・ファイル出力まで通したいときに使う。
 disable-model-invocation: false
 user-invocable: true
 argument-hint: "[--catchcopy <text>] [--transcript <path>] [--memo <path>] [--with-multi-posts] [--output-dir <path>]"
@@ -18,25 +18,27 @@ version: 1.0.0
 effect: local-artifact
 owner: team-content
 contract:
-  intent: キャッチコピーと文字起こし（またはメモ）から、スタイルゲノム 8 レベルを適用した X 長文投稿を 2 パターン生成し、検証済みのファイルとして出力する。
+  intent: 文字起こし（またはメモ。キャッチコピーは任意）から、スタイルゲノム 8 レベルと直近3日分の本人の書き方を適用した X 長文投稿を 2 パターン生成し、検証済みのファイルとして出力する。
   interface:
     inputs: [catchcopy, transcript, memo, with_multi_posts, output_dir]
     outputs: ["X長文投稿-prompt作成 - YYYY-MM-DD_[タイトル].md", "Idea Compass セクション", "00ネタファイル更新"]
   invariant:
-    - 絵文字を一切出力しないこと（check-no-emoji.js が終了コード 0 を返すこと）
+    - 絵文字を一切出力しないこと（判定は scripts/lib/text-rules.js の1か所。check-no-emoji.js が終了コード 0 を返すこと）
     - 見出し1（タイトル）は 50 文字以内（NFC コードポイント数・空白込み／validate-title.js の測定）とし、超過時は切り詰めずリライトへ戻すこと
     - 見出し1の直後に見出し2が 3〜8 個存在すること
-    - 長文 A/B は 1800〜2200 文字（空白・改行を除く／count-chars.js の測定）に収めること
+    - 長文 A/B は 1800〜2500 文字（空白・改行を除く／count-chars.js の測定。ファイルとしての合否は verify-longpost.js の L7・L8）に収めること
     - 長文投稿と短文投稿を同時に作る場合は投稿9｜要約型（400〜499 文字。空白・改行を除く／count-chars.js の測定）を必ず出力すること
     - タイトル文字列は見出し1・長文Bの先頭行・`# タイトル` セクション・ファイル名の 4 箇所で一字一句一致させること
-    - 長文Aの Markdown 見出しを除いた本文と長文Bの先頭タイトルを除いた本文は、空白・改行正規化後に同値であること（長文Bの `【…】` 見出し行は比較対象外）
+    - 長文Aの Markdown 見出しを除いた本文と長文Bの先頭タイトルを除いた本文は、空白・改行正規化後に同値であること（比べ方の細部は references/heading-structure-rules.md §4.1）
     - 長文Bの非空本文行に2文以上を詰めないこと
     - 長文Bの見出しは `【見出し文言】` の単独1行とし、長文Aの見出し2と文言・順序が一致すること（先頭タイトル行と本文行は囲まない）
-    - 検証スクリプトが PASS するまで出力を確定しないこと
+    - 長文Bは format-blocks.js が長文Aから作り、手で写したり手で直したりしないこと
+    - 作業ファイルは os.tmpdir() の下の作業フォルダ（scratch）で正規 basename のまま組み立て、出力先へは Step 8 の検証後にだけ置くこと
+    - verify-longpost.js --file と check-recent-style.js --file が終了コード 0 を返し、検証スクリプトがすべて PASS するまで出力を確定しないこと（check-recent-style の 2 は回せなかった印で不合格ではない。扱いは本文の Gotchas の1項目め）
 since: 2026-08-31
-source: ObsidianMemo/.claude/skills/x-longpost-creator (v3.14.0)
+source: ObsidianMemo/.claude/skills/x-longpost-creator (v3.31.0)
 source-tier: internal
-last-audited: 2026-08-31
+last-audited: 2026-11-28
 audit-trigger: quarterly
 combinators:
   - with-feedback-contract
@@ -48,7 +50,7 @@ schema_refs:
   - references/heading-structure-rules.md
   - references/output-config.json
 completeness_exempt:
-  - "manifest: 固定 Phase と gate の正本は本 SKILL.md と references/workflow-diagrams.md。別 manifest は同じ順序の二重管理になるため持たない。"
+  - "manifest: 固定 Phase と gate の正本は本 SKILL.md・references/steps.md・references/fast-path.md と references/workflow-diagrams.md。別 manifest は同じ順序の二重管理になるため持たない。"
 script_refs:
   - ../../scripts/calculate-next-date.js
   - ../../scripts/generate-filename.js
@@ -59,13 +61,25 @@ script_refs:
   - ../../scripts/expand-template.js
   - ../../scripts/check-no-emoji.js
   - ../../scripts/log_usage.js
+  - ../../scripts/verify-longpost.js
+  - ../../scripts/format-blocks.js
+  - ../../scripts/xl-check.js
+  - ../../scripts/check-recent-style.js
+  - ../../scripts/extract-recent-style.js
+  - ../../scripts/style-ledger.js
+  - ../../scripts/reach-learnings.js
+  - ../../scripts/prep.js
+  - ../../scripts/assemble.js
+  - ../../scripts/apply-review.js
+  - ../../scripts/place.js
+  - ../../scripts/role-pack.js
 feedback_contract:
   activation_state: semantic_evaluator_started
   max_iterations: 3
   criteria:
     - id: IN1
       loop_scope: inner
-      text: "4 本の検証スクリプトを各自が受け取れる単位で実行し全て exit 0 を返すこと。単位は (1) 成果物ファイル全体に `check-no-emoji.js --file <成果物パス>`、(2) 確定タイトル文字列に `validate-title.js --title \"<確定タイトル>\"`、(3) 成果物ファイル全体に `validate-headings.js --file <成果物パス> --title \"<確定タイトル>\" --strict-h2-count`、(4) 長文パターンA本文（`# タイトル` 行を含む Aパターンのコードブロック本体のみ・ファイル全体ではない）に `count-chars.js --text \"<パターンA本文>\" --min 1800 --max 2200`。(3) の H8/F1/F2/F3 でタイトル4箇所一致、F4でA/B本文の正規化同値、F5でB本文に1行2文が無いこと、F6でB見出しの `【】` 表記とAの見出し2との順序込み一致が機械的に確認される"
+      text: "6 本の検証スクリプトを各自が受け取れる単位で実行し全て exit 0 を返すこと。単位は (1) 成果物ファイル全体に `check-no-emoji.js --file <成果物パス>`、(2) 確定タイトル文字列に `validate-title.js --title \"<確定タイトル>\"`、(3) 成果物ファイル全体に `validate-headings.js --file <成果物パス> --title \"<確定タイトル>\" --strict-h2-count`、(4) 長文パターンA本文（`# タイトル` 行を含む Aパターンのコードブロック本体のみ・ファイル全体ではない）に `count-chars.js --text \"<パターンA本文>\" --min 1800 --max 2500`、(5) 成果物ファイル全体に `verify-longpost.js --file <成果物パス> --out <レポート>`（長文だけの回は `--long-only`）、(6) 成果物ファイル全体に `check-recent-style.js --file <成果物パス> --out <レポート>`（投稿1〜8 を含む回は V3 の WARN も 0 件。exit 2 は回せなかった印で合格に数えない。過去の投稿が1本も無い初回だけは exit 2 だったことを提示に書き添え、語尾と言い回しを人が確かめる）。(3) の H8/F1/F2/F3 でタイトル4箇所一致、F4でA/B本文の正規化同値、F5でB本文に1行2文が無いこと、F6でB見出しの `【】` 表記とAの見出し2との順序込み一致が機械的に確認される"
       verify_by: script
     - id: IN2
       loop_scope: inner
@@ -83,9 +97,27 @@ artifact_delivery: artifact-delivery-v1
 runtime_root_policy: host-skill-path
 ---
 
+## Purpose & Output Contract
+
+文字起こし（またはメモ。キャッチコピーは任意）から、スタイルゲノム 8 レベルと直近3日分の本人の書き方を適用した X 長文投稿を 2 パターン生成し、検証済みのファイルとして出力する。
+
+### 出力設定
+| 項目 | 値 |
+|------|-----|
+| ベースパス | `${XLP_VAULT_ROOT}`（env のみ。必要な場合に明示） |
+| 出力先 | `${XLP_OUTPUT_DIR}` → `${XLP_VAULT_ROOT}/05_Project/X/` の2段のみ |
+| ファイル名 | `X長文投稿-prompt作成 - YYYY-MM-DD_[タイトル].md` |
+| 日付決定 | 00ネタファイル（`${XLP_NETA_FILE}`）の最新日付 + 1日 |
+| テンプレート | 同梱の [../../assets/output-template.md](../../assets/output-template.md) が骨格の正本（`assemble.js` もこれを使う）。`output-config.json` の `paths.obsidianTemplate` は本人の Obsidian 用のテンプレートで、読むだけにする |
+| スタイルゲノム | `output-config.json` の `paths.styleGenomeSource`（無い場合は [style-genome.md](../../references/style-genome.md) が正本） |
+
+**禁則**: 出力先は自動コミット対象になりうるため、**検証未了のファイルを直接置かない**。作業フォルダ（scratch）で Step 8 の検証を PASS させてから `place.js` で置く。絵文字とタイトル末尾の切り捨ての禁止は「絶対遵守ルール（最優先）」、推測パスへのフォールバックの禁止は「実行環境」にある。
+
 ## Pre-choice usable artifact execution
 
-最小の実成果物 (長文パターン A/B と タイトル を含む 1 ファイル) を main context で作成する。作成の具体的な段取りは後述の「実行手順」節にあり、これは pre-choice の作業として選択を待たずに進める。この段階で通すのは絵文字ゼロ・タイトル 50 文字以内・見出し構造・A/B本文同値（F4）・B本文に1行2文が無いこと（F5）・B見出しの `【】` 表記とAの見出し2との一致（F6）・文字数という数えられる機械検証だけとし、`check-no-emoji.js --file <成果物パス>` / `validate-title.js --title "<確定タイトル>"` / `validate-headings.js --file <成果物パス> --title "<確定タイトル>" --strict-h2-count` / `count-chars.js --text "<パターンA本文>" --min 1800 --max 2200` が終了コード 0 を返した時点で、現物のファイルパスと検証結果を提示して accept-as-is / diagnose を記録する。accept-as-is の場合はその場で handoff 完了とし、後続 section へ進まない。
+最小の実成果物 (長文パターン A/B と タイトル を含む 1 ファイル) を main context で作成する。作成の具体的な段取りは後述の「実行手順」節（細部は [references/steps.md](references/steps.md)、段の順番は [references/fast-path.md](references/fast-path.md)）にあり、これは pre-choice の作業として選択を待たずに進める。この段階で通すのは絵文字ゼロ・タイトル 50 文字以内・見出し構造・A/B本文同値（F4）・B本文に1行2文が無いこと（F5）・B見出しの `【】` 表記とAの見出し2との一致（F6）・文字数・ファイル全体の最終検証（verify-longpost）・語尾と言い回し（check-recent-style）という数えられる機械検証だけとする。
+
+`check-no-emoji.js --file <成果物パス>` / `validate-title.js --title "<確定タイトル>"` / `validate-headings.js --file <成果物パス> --title "<確定タイトル>" --strict-h2-count` / `count-chars.js --text "<パターンA本文>" --min 1800 --max 2500` / `verify-longpost.js --file <成果物パス> --out <レポート>` / `check-recent-style.js --file <成果物パス> --out <レポート>` が終了コード 0 を返し（verify・check・見出し・絵文字・投稿9の字数は `xl-check.js` の1回でまとめて測れる。xl-check が測らない H8 は「Gotchas」）、`place.js` が作業ファイルを出力先へ置いて終了コード 0 を返した時点で、置いた現物のファイルパスと検証結果を提示して accept-as-is / diagnose を記録する。`check-recent-style.js` が 2 を返したときは「Gotchas」の1項目めのとおりに扱う。accept-as-is の場合はその場で handoff 完了とし、後続 section へ進まない。
 
 ## Post-choice selected improvement execution
 
@@ -99,9 +131,11 @@ runtime_root_policy: host-skill-path
 
 | 原則 | 説明 |
 |------|------|
-| **Script First** | 決定論的処理はスクリプトで100%精度実行 |
-| **Progressive Disclosure** | 必要な時に必要なリソースのみ読み込み |
+| **Script First** | 決定論的処理はスクリプトで100%精度実行。判定を変えずに決まった手順をまとめて回すスクリプト（xl-check・assemble・apply-review・place・role-pack と同じ型: 既存のスクリプトを呼ぶか正本を逐語で写すだけ・判定を持たない・rc とまとめの JSON を返す）は足してよい。判定を持つスクリプト（verify・check・validate・count-chars）の判定は変えない |
+| **Progressive Disclosure** | 必要な時に必要なリソースのみ読み込み。毎回読むのは本 SKILL.md と [references/fast-path.md](references/fast-path.md) の2本で、Step の細部（[references/steps.md](references/steps.md)）は詰まった時だけ開く |
 | LLM for Creativity | 判断・創造・言語化はLLMに委ねる |
+
+コマンド例は `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/<名前>.js"` の形で書く。plugin root は下の「Runtime root contract」で解き、作業ディレクトリには依らない。
 
 ---
 
@@ -114,10 +148,26 @@ runtime_root_policy: host-skill-path
 | `${XLP_SKILL_DIR}` | 本スキルのルート | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-x-longpost-create` |
 | `${XLP_PROMPTS_DIR}` | Read 用プロンプト群 | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/prompts` |
 | `${XLP_VAULT_ROOT}` | vault ルート | env のみ。未設定なら vault 内 path は解決不能 |
-| `${XLP_OUTPUT_DIR}` | 出力先ディレクトリ | env → `${XLP_VAULT_ROOT}/05_Project/X` の2段のみ |
-| `${XLP_NETA_FILE}` | 00ネタファイル | env。未設定時は `${XLP_VAULT_ROOT}` がある場合のみ `output-config.json` の path template を解決 |
+| `${XLP_OUTPUT_DIR}` | 出力先ディレクトリ | 引数 → env → `${XLP_VAULT_ROOT}/05_Project/X` の順。引数の名前はスクリプトで違う: `place.js`・`prep.js` は `--x-dir`、`extract-recent-style.js`・`check-recent-style.js`・`style-ledger.js`・`reach-learnings.js` は `--dir`（`style-ledger.js snapshot` は初校の置き場を `--drafts` で渡す）、`xlp-paths.js` は `--output-dir` |
+| `${XLP_NETA_FILE}` | 00ネタファイル | 引数 `--neta-file`（`calculate-next-date.js`・`prep.js`・`place.js`・`xlp-paths.js`）→ env。未設定時は `${XLP_VAULT_ROOT}` がある場合のみ `output-config.json` の path template を解決（`place.js`・`prep.js` は `--x-dir` を渡した回なら `<x-dir>` の下の同じ名前） |
+| `XLP_LOG_FILE` | 使用記録の書き先 | env。未設定なら `${XLP_OUTPUT_DIR}/x-longpost-usage-log.md`。どちらも決まらなければ記録をスキップする |
 
-実パスは plugin 本体に固定しない。出力先の解決契約は [references/output-config.json](references/output-config.json) の `XLP_OUTPUT_DIR` → `XLP_VAULT_ROOT` の2段だけである。両方とも未設定なら **fail-closed** とし、存在しない defaults や推測パスへフォールバックしない。
+実パスは plugin 本体に固定しない。出力先の解決契約は [references/output-config.json](references/output-config.json) の `XLP_OUTPUT_DIR` → `XLP_VAULT_ROOT` の2段だけである。両方とも未設定なら **fail-closed** とし、存在しない defaults や推測パスへフォールバックしない。決まったかどうかは `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/lib/xlp-paths.js" --print` で確かめる（0=決まった / 1=決まらない / 2=引数の誤り）。
+
+置き場が決まらないとき、出力先を使うスクリプト（`prep.js`・`place.js`・`extract-recent-style.js`・`check-recent-style.js`・`style-ledger.js`・`reach-learnings.js`）は推測した場所へ書かずに終了コード 2 で止まる（この 2 の読み方は「Gotchas」）。`place.js` の `--link-root`（00ネタのリンクを探す根）は、`--x-dir` を渡した回は `--x-dir` の2つ上のフォルダ、渡さない回は `${XLP_VAULT_ROOT}` が既定。
+
+### 出力先の下に置くもの
+
+| 置き場 | 中身 |
+|--------|------|
+| `<出力先>/_style/` | 手直しの台帳（`style-ledger.js` が AI の初校と本人の手直しを貯める）と、本人の指示 `style-rules-confirmed.json` |
+| `<出力先>/_reach/` | 届け方の学び（`reach-learnings.js` の brief・variety・record が読み書きする）と、回ごとの時間の記録 `runs/<投稿日>.json` |
+
+本人の指示 `style-rules-confirmed.json` は、`<出力先>/_style/style-rules-confirmed.json` があればそれを使い、無ければ同梱の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/assets/style-rules-confirmed.json` を使う。本人の指示を足す先は `<出力先>/_style/` 側で、同梱品は初期値として書き換えない。
+
+### 作業フォルダ（scratch）
+
+作業ファイル・レポート・`.txt` の部品は `os.tmpdir()` の下の作業フォルダ（scratch）に置き、ボルトの外で組み立てる。ボルトかどうかの判定は `scripts/lib/xlp-paths.js` の `findVaultRoot`（`XLP_VAULT_ROOT` の下、または上のどこかに `.obsidian` がある所）が持つ。出力先は自動コミット・同期の対象になりうるため、**検証未了のファイルを直接置かない**。中間ファイルに `.md` の拡張子を使わない（Obsidian の同期が取り込んで消すことがある）。
 
 ### 依存ランタイム
 
@@ -134,17 +184,17 @@ runtime_root_policy: host-skill-path
 - 違反例: `## [絵文字] ヒアリングをスキル化する` → 正: `## ヒアリングをスキル化する`
 - 装飾は記号に頼らず、見出しの言葉そのもので表現する
 - このルールは成果物だけでなく、スキル文書自体（SKILL.md・prompts/・references/・assets/・scripts/ の出力メッセージ）にも適用する。NG例の見本にも絵文字そのものを記載せず `[絵文字]` のように言葉で表す
-- 検証は `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js --file <path>`（または `--text "..."`）で機械的に行う（絵文字あり=終了コード1）
+- 検証は `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js" --file <path>`（または `--text "..."`）で機械的に行う（絵文字あり=終了コード1）
 
-**絵文字の定義（判定境界）**: 何を絵文字とみなすかの境界（`\p{Extended_Pictographic}`・使用可の記号一覧・処理系差）は `ref-x-longpost-canon`「絵文字の定義（判定境界）」が唯一の正本である。`scripts/lib/text-rules.js` が共有意味実装を持ち、`check-no-emoji.js` / `validate-title.js` / `validate-headings.js` / `build-visual-prompts.js` がそれぞれの CLI 入力境界で検査する。
+**絵文字の定義（判定境界）**: 何を絵文字とみなすかの境界（`\p{Extended_Pictographic}`・使用可の記号一覧・処理系差）は `ref-x-longpost-canon`「絵文字の定義（判定境界）」が唯一の正本である。`scripts/lib/text-rules.js` が共有意味実装を持ち、`check-no-emoji.js` / `validate-title.js` / `validate-headings.js` / `build-visual-prompts.js` がそれぞれの CLI 入力境界で検査する。CLI ごとに正規表現を書かない。
 
-**文字数の測定単位は2系統ある**。`count-chars.js` は**空白・改行を除いた**文字数で数え、`validate-title.js` と `validate-headings.js` は**空白を含む NFC コードポイント数**で数える。本 SKILL.md では文字数の規定に必ず測定単位を併記する。本文量の規定（1800〜2200・400〜499）は前者、タイトルと見出しの長さの規定（50字・12〜28字・リード文300字）は後者で判定する。
+**文字数の測定単位は2系統ある**。`count-chars.js` は**空白・改行を除いた**文字数で数え、`validate-title.js` と `validate-headings.js` は**空白を含む NFC コードポイント数**で数える。本 SKILL.md では文字数の規定に必ず測定単位を併記する。本文量の規定（1800〜2500・400〜499）は前者、タイトルと見出しの長さの規定（50字・12〜28字・リード文300字）は後者で判定する。ファイルとしての長文A/Bの字数の合否は Step 8 の `verify-longpost.js` の L7・L8 が持つ。
 
 **見出し1は50文字以内**（長文Aの `# タイトル`。コードポイント数・空白含む）。50文字はファイルシステムの制約ではなく編集規範である。タイムラインで最初に読まれるのは先頭30文字程度であり、そこに核を置いたうえで予告を足すと50文字に収まる。加えて、この文字列は長文Bの先頭行・`# タイトル`・ファイル名のタイトル部にも同一で使われるため、短く保つことが一覧性と命名の一貫性に直結する。編集規範であっても上限値は絶対（FAIL）として扱い、警告へ降格しない。超過時に末尾を切り捨てることは禁止で、[references/title-guidelines.md](../../references/title-guidelines.md) の構文パターンA〜Hに沿ってリライトし直す（字数配分は入口26〜32字・予告8〜18字）。
 
 **見出し1の後に見出し2が必ず存在する**。`# タイトル` の後に `##` が1つも無い状態を許さない。見出し2の個数は **3〜8個**（check ID H5）。H5 は `validate-headings.js` の既定では警告止まりのため、本スキルでは常に `--strict-h2-count` を付けて FAIL 扱いにする。欠落したら本文の文脈の区切りから見出し2を生成し直す。間には冒頭フックのリード文を置いてよい（見出しを挟まず8行・300文字以内。空白込みの NFC コードポイント数／`validate-headings.js` の測定）。
 
-- 検証は `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-title.js --title "..."` と `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js --file <path> --strict-h2-count` で機械的に行う（違反=終了コード1）。**PASS するまで出力を確定しない**
+- 検証は `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-title.js" --title "..."` と `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js" --file <path> --strict-h2-count` で機械的に行う（違反=終了コード1）。validate-headings は区切り線の閉じを見ないので、**Step 8 の `verify-longpost.js` と両方が PASS するまで出力を確定しない**（[references/heading-structure-rules.md](references/heading-structure-rules.md) §3.3）
 - 正本: [references/heading-structure-rules.md](references/heading-structure-rules.md) / [references/title-guidelines.md](../../references/title-guidelines.md)
 
 **長文投稿を作る場合、短文は8投稿では終わらせず「投稿9｜要約型」（400〜499文字。空白・改行を除く／`count-chars.js` の測定）を必ず出力する**。長文投稿と短文投稿を同時に作成するワークフロー（文字起こし → 長文投稿 + 短文投稿）では、投稿1〜8に加えて投稿9が成果物の一部であり、8投稿だけで出力を確定してはならない。
@@ -152,7 +202,20 @@ runtime_root_policy: host-skill-path
 - 投稿9は長文投稿パターンAの要点の要約であり、新規の主張・推論・創作を含めない。400文字以上499文字以下（空白・改行を除く／`count-chars.js` の測定。範囲外はFAIL）。改行は文脈（文節・句読点）で入れる。見出しは `## 投稿9｜要約型`、直下に `**テーマ**: 長文投稿の要点を[実際の文字数]文字で要約（[要約対象の核]）` を置く
 - 投稿9は長文パターンAが確定してからでないと作れないため、長文投稿フローの完了を待って実行する（Phase 3.4）。8投稿の出力だけで完了扱いにしない
 - ユーザーが「8投稿作成して」とだけ指示した場合でも、長文投稿を同時に作るなら投稿9は省略しない。長文投稿を作らない8投稿単独ワークフローに限り投稿9は作成しない（要約対象が存在しないため）
-- 検証は `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/count-chars.js --text "<投稿9本文>" --min 400 --max 499` で機械的に行う（範囲外=終了コード1）。**PASSするまで出力を確定しない**。正本: [x-longpost-create-multi-posts.md](../../prompts/x-longpost-create-multi-posts.md) §5.3.5 / MP-C07
+- 検証は `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/count-chars.js" --text "<投稿9本文>" --min 400 --max 499` で機械的に行う（範囲外は終了コード1。`validation.isValid` も false）。ファイルでは `verify-longpost.js` の S3-9 が同じ数え方で見る。**PASSするまで出力を確定しない**。正本: [x-longpost-create-multi-posts.md](../../prompts/x-longpost-create-multi-posts.md) §5.3.5 / MP-C07
+
+**改行と塊（段落）を必ず整えてから出力を確定する**。LLMが生成した直後の投稿文は、1文ごとに空白行が入って縦に細長い箇条書きに見えやすく、そのままでは読めない。関連する2-3文はひとつの塊にまとめ、話題が変わるところで空白行を入れる。
+
+- 長文Bパターンは手作業でミラーリングしない。`scripts/format-blocks.js` が長文Aから決定論的に生成する（作り方の正本は [references/writing-guidelines.md](references/writing-guidelines.md) §7）。これによりA/Bの本文と見出しのズレが構造的に起きない
+- 長文Bの分割点は必ず「、」「。」と、文末の「？」「！」の直後（括弧の中では割らない）。短文（投稿1〜8）は句読点が無くても文節の切れ目で切ってよい（[../../references/short-post-voice.md](../../references/short-post-voice.md) §3）。どちらも文節・単語の途中では絶対に切らない
+- 検証は `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/format-blocks.js" --file <path> --check` で行い、目安を外れたら `--check` を外して整形する。正本: [references/writing-guidelines.md](references/writing-guidelines.md) §7 / [../../references/style-genome.md](../../references/style-genome.md) L1
+
+**出力したファイルは `scripts/verify-longpost.js` で最終検証する**。count-chars.js・validate-title.js・validate-headings.js・check-no-emoji.js はそれぞれ断片（text や1項目）しか見ないため、「ファイルとして完成しているか」を見ている検査が無い。成果物1本を丸ごと読み、F/T/CC/L/S/H/I/M/BR/NG の全項目を1回で判定する。**FAIL件数0（終了コード0）になるまで完了と呼ばない**。
+
+**語尾と言い回しは、毎回直近3日分（1日1本なので3本。声は投稿日が先の回の文字起こしも読む）の本人の書き方を読み直してから書く**。語尾と言い回しは [../../references/style-genome.md](../../references/style-genome.md) 冒頭の『語尾と言い回しの正本』と、Step 1.5 のレポート冒頭【書き手へ渡す材料】に従う（必ず読む）。
+
+- 書く前に `scripts/extract-recent-style.js` を回してレポートを読み（Step 1.5）、書いた後に `scripts/check-recent-style.js` に通す。**FAIL件数0（終了コード0）になるまで完了と呼ばない**（Step 8。2 の扱いは「Gotchas」の1項目め）。短文（投稿1〜8）では、`--file` のとき出る V3 の WARN（その回に話していない見本の言い回し）を0にする。V1・V2 は表示だけで、直す対象にしない。`--text` では V1・V2・V3 のどれも走らないので、人が確かめる。verify と check がどちらも rc=0 になり、`scripts/reach-learnings.js variety` で前回までと重なる所を確かめたら作業ファイルを出力先へ置き、置いた出力先のファイルで `scripts/style-ledger.js snapshot --file` を回してAIの初校を残す（本人の手直しを `<出力先>/_style/` の台帳に貯めるため。置く手順は Step 8 の `place.js`）
+- 正本: [../../references/style-genome.md](../../references/style-genome.md) 冒頭「語尾と言い回しの正本」。短文（投稿1〜8）の語尾・改行・組み立て・言葉づかいは [../../references/short-post-voice.md](../../references/short-post-voice.md) が正本（§0 が最優先。段の並びは §4。言葉はその回の文字起こしから取り、独り言は常体・読む人へは丁寧体で、混ざってよい）。共通の原則は [../../references/natural-voice-principles.md](../../references/natural-voice-principles.md)。本人の指示が増えたら `<出力先>/_style/style-rules-confirmed.json` に足す（同梱品は初期値で、書き換えない）
 
 ---
 
@@ -160,11 +223,12 @@ runtime_root_policy: host-skill-path
 
 | 用途 | 開始方法 |
 |------|----------|
-| **長文投稿作成** | 文字起こし + キャッチコピーを入力（メモはAIが自動生成） |
+| **長文投稿作成** | 文字起こしを入力（メモとキャッチコピーはAIが作る。短文を作らないので Step 8 の verify・xl-check と、prep.js・assemble.js・place.js に `--long-only` を付ける） |
 | **8投稿作成** | `run-x-multipost-create` を使う（文字起こしを入力し「8投稿作成して」と指示） |
-| **長文投稿 + 8投稿** | 文字起こし + キャッチコピーを入力し「8投稿も作成して」と指示（→ 投稿9｜要約型400〜499文字（空白・改行を除く）が必ず付く） |
+| **長文投稿 + 8投稿** | 文字起こしを入力し「8投稿も作成して」と指示（→ 投稿9｜要約型400〜499文字（空白・改行を除く）が必ず付く） |
+| 速く作る順番 | 長文投稿 + 8投稿の回と長文だけの回の手順書は [references/fast-path.md](references/fast-path.md) の1本だけ。段ごとに §1 のコマンドを回し、親はその rc とまとめの JSON で進め、詰まった時だけ該当する Step（[references/steps.md](references/steps.md)）を開く。互いを待たない作業は同時に回す（規則の正本は各 Step のまま。書き手の分担は [references/fast-path-roles.md](references/fast-path-roles.md)） |
 | **短文投稿最適化（1つ）** | `run-x-shortpost-optimize` を使う |
-| 日付計算のみ | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/calculate-next-date.js --neta-file "${XLP_NETA_FILE}"` |
+| 日付計算のみ | `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/calculate-next-date.js" --neta-file "${XLP_NETA_FILE}"` |
 
 ---
 
@@ -177,7 +241,7 @@ runtime_root_policy: host-skill-path
 | 項目 | 必須 | 説明 |
 |------|------|------|
 | 文字起こし | ○ | 音声録音の文字起こしテキスト（フィラー・話し言葉をそのまま） |
-| キャッチコピー | ○ | 投稿の核となる一言メッセージ |
+| キャッチコピー | 任意 | 投稿の核となる一言。渡されたときはそれを核にする。渡さなければ [x-longpost-parse-input.md](../../prompts/x-longpost-parse-input.md) がメモから3案を作る |
 
 → AIが自動で「構造化メモ生成 → 長文投稿作成」を実行する
 → 「8投稿も作成して」と指示すると8投稿も同時作成可能
@@ -186,32 +250,26 @@ runtime_root_policy: host-skill-path
 
 構造化済みメモを「メモ」として渡すと Phase 0 をスキップする。
 
-## 出力設定
-
-| 項目 | 値 |
-|------|-----|
-| ベースパス | `${XLP_VAULT_ROOT}`（env のみ。必要な場合に明示） |
-| 出力先 | `${XLP_OUTPUT_DIR}` → `${XLP_VAULT_ROOT}/05_Project/X/` の2段のみ |
-| ファイル名 | `X長文投稿-prompt作成 - YYYY-MM-DD_[タイトル].md` |
-| 日付決定 | 00ネタファイル（`${XLP_NETA_FILE}`）の最新日付 + 1日 |
-| テンプレート | `output-config.json` の `paths.obsidianTemplate`（無い場合は同梱の [../../assets/output-template.md](../../assets/output-template.md)） |
-| スタイルゲノム | `output-config.json` の `paths.styleGenomeSource`（無い場合は [references/style-genome.md](../../references/style-genome.md) が正本） |
-
-出力先は自動コミット対象になりうるため、**検証未了のファイルを直接置かない**。一時パスで `validate-headings.js` を PASS させてから配置する。
-
 ---
 
 ## ワークフロー
 
-長文投稿は Phase 0（文字起こし構造化）→ 日付計算 → Phase 1（入力解析）→ Phase 1.5（タイトル確定。以後この文字列が唯一のタイトル）→ Phase 2（文章生成・文字数検証）→ Phase 3（出力整形・ファイル出力）→ Phase 3.5（アイデアコンパス）→ Phase 4（サムネイル・optional 図解生成）の順に進む。長文投稿と 8 投稿を同時に作る場合は Phase 0 の直後に 2 系統へ分岐し、Phase 3.4（投稿9｜要約型）で合流する。
+長文投稿は Phase 0（文字起こし構造化）→ 日付計算 → 直近3日分の書き方と届け方の学びを読む（Step 1.5・1.6）→ Phase 1（入力解析）→ Phase 1.5（タイトル確定。以後この文字列が唯一のタイトル）→ Phase 2（文章生成・文字数検証）→ Phase 3（出力整形・作業フォルダでの組み立て）→ Phase 3.4（投稿9｜要約型）→ Phase 3.5（アイデアコンパス）→ 改行と塊の整え直し（Step 7.8）→ 最終検証と配置（Step 8）の順に進む。長文投稿と 8 投稿を同時に作る場合は Phase 0 の直後に 2 系統へ分岐し、Phase 3.4（投稿9｜要約型）で合流する。
 
-Phase 4 は本スキルの範囲外であり、`run-x-visual-generate` が担う。パターン A が確定した後でしか画像を作れないため、接続点は Phase 3.5 の後に固定する。
+Phase 4（サムネイル・optional 図解生成）は本スキルの範囲外であり、`run-x-visual-generate` が担う。パターン A が確定した後でしか画像を作れないため、接続点は Step 8 で出力先へ置いた後に固定する。
 
 各 Phase がどの `prompts/*.md` をどの順で Read するか、3 系統のフル図、フロー間の対応表は [references/workflow-diagrams.md](references/workflow-diagrams.md) が唯一の正本である。本 SKILL.md は図の実体を持たない。
 
 8投稿フロー単独の仕様は `run-x-multipost-create`、短文1投稿の最適化は `run-x-shortpost-optimize` を参照する。
 
 ---
+
+## 手順の置き場
+
+- 長文投稿 + 8投稿の回と長文だけの回は [references/fast-path.md](references/fast-path.md) の順番で進める（書き手の分担は [references/fast-path-roles.md](references/fast-path-roles.md)）
+- Step の詳細・コマンドの形・終了コードの読み方は [references/steps.md](references/steps.md) が正本。各 Step の要点と合否を決めるコマンドは [references/step-gates.md](references/step-gates.md)「Step ごとの要点と合否」にある
+- 全リソースの地図は [references/resource-map.md](references/resource-map.md)
+- ほかのファイルが「SKILL.md の Step N」「SKILL.md「ベストプラクティス」」などと書いている所は、steps.md の同じ見出しを指す
 
 ## リソース一覧
 
@@ -241,10 +299,10 @@ L1 表層 / L2 語彙 / L3 統語 / L4 談話 / L5 修辞 / L6 認知 / L7 価�
 | パターン | 特徴 | 用途 |
 |----------|------|------|
 | A: 文脈改行型 | 段落・意味の区切りで改行、見出し付き | PC閲覧向け（優先使用） |
-| B: 短文改行型 | 見出しは `【見出し文言】` の単独1行で囲む（先頭タイトル行と本文行は囲まない）。本文は文脈（文節・句読点）で改行し、1行へ2文を詰めない。文字数で機械的に切らず、Aと同じ本文を改行だけ変える | スマホ閲覧向け |
+| B: 短文改行型 | 見出しは `【見出し文言】` の単独1行で囲む（先頭タイトル行と本文行は囲まない）。本文は文脈（文節・句読点）で改行し、1行へ2文を詰めない。文字数で機械的に切らず、Aと同じ本文を改行だけ変える。Bは `format-blocks.js` が長文Aから作り、1行の字数もそのときに詰める（[references/writing-guidelines.md](references/writing-guidelines.md) §7「1行の文字数」） | スマホ閲覧向け |
 
 ### 共通仕様（長文投稿A/Bの規定。投稿9｜要約型は400〜499文字で別枠）
-- **1800〜2200文字**（中心値2000文字。空白・改行を除く／`count-chars.js` の測定）・タイトル付き
+- **1800〜2500文字**（空白・改行を除く／`count-chars.js` の測定。ファイルとしての合否は Step 8 の `verify-longpost.js` の L7・L8）・タイトル付き
 
 ---
 
@@ -252,97 +310,39 @@ L1 表層 / L2 語彙 / L3 統語 / L4 談話 / L5 修辞 / L6 認知 / L7 価�
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
 
 ## 実行手順
 
-### 【文字起こし入力時のみ】Step 0: 文字起こし構造化（LLM）
-- `${XLP_PROMPTS_DIR}/x-longpost-structure-transcript.md` → 文字起こしをフィラー除去・書き言葉変換・構造化メモへ変換
-- 出力した構造化メモを、以降の Step 2 で「メモ」として使用する
-- 8投稿のみ作成する場合は本スキルではなく `run-x-multipost-create` を使う
-
-### Step 1: 日付計算（スクリプト）
-```bash
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/calculate-next-date.js" --neta-file "${XLP_NETA_FILE}"
-```
-
-### Step 2-3: 入力解析（Phase 1・LLM）
-- `x-longpost-parse-input.md` → 構成要素抽出（メモ = 手動メモ or structure-transcript の出力）
-- `x-longpost-resolve-contradictions.md` → 矛盾解決
-
-### Step 4: タイトル作成（Phase 1.5・LLM + スクリプト）
-- `x-longpost-create-title.md` → 3案生成・最適選定
-- `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-title.js" --title "[タイトル案]"` を3案すべてに実行。PASSしない案は次へ渡さない
-- ここで確定した文字列が唯一のタイトル。以降の見出し1・長文Bの先頭行・`# タイトル` セクション・ファイル名で一字一句そのまま使う
-
-### Step 5: 文章生成（Phase 2・LLM）
-- `x-longpost-apply-style-genome.md` → スタイル適用（見出しは出力しない）
-- `x-longpost-optimize-length.md` → 2パターン生成・見出し2作成（タイトルは作らない。Step 4 の確定タイトルをそのまま見出し1に置く）
-
-### Step 6: 文字数・見出し構造検証（スクリプト）
-```bash
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/count-chars.js" --text "[生成された投稿文]" --min 1800 --max 2200
-# 見出し1の50文字・見出し2の存在（3〜8個）を検証（PASSするまで出力へ進まない）
-# --text には「# タイトル」行を含むパターンA全文を渡す（--title は必須）
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js" --text "[# タイトル 行を含むパターンA全文]" --title "[Step 4 の確定タイトル]" --strict-h2-count
-```
+各 Step（Step 0〜8）の詳しい手順は [references/steps.md](references/steps.md)、要点と合否を決めるコマンドは [references/step-gates.md](references/step-gates.md)「Step ごとの要点と合否」にある（Step 7 の最初の段落だけは下に残す）。
 
 ### Step 7: 出力（スクリプト + LLM）
 
-出力手順の唯一の実体は [x-longpost-output-file.md §4.5.1](../../prompts/x-longpost-output-file.md) に置く。`generate-filename.js` が返す `filename`（正規 basename）を scratch 内でもそのまま使い、`expand-template.js` 展開後の見出し・タイトル一致・F4/F5・絵文字ゼロを検証する。全検証後にのみ同名の `fullPath` へ正規配置し、その後に00ネタファイルを更新する。いずれかが失敗した候補は scratch に留め、既存の `fullPath` を上書きしない。
+出力手順の唯一の実体は [x-longpost-output-file.md §4.5.1](../../prompts/x-longpost-output-file.md) に置く。`generate-filename.js` が返す `filename`（正規 basename）を scratch 内でもそのまま使い、`expand-template.js` 展開後の見出し・タイトル一致・F4/F5・絵文字ゼロを検証する。全検証後にのみ同名の `fullPath` へ正規配置し、その後に00ネタファイルを更新する。いずれかが失敗した候補は scratch に留め、既存の `fullPath` を上書きしない。スレッド分割は本人が求めた回だけ足す（手順は [references/steps.md](references/steps.md) Step 7）。
 
-### Step 7.4: 投稿9｜要約型（Phase 3.4・LLM + スクリプト）
-- 長文パターンA確定後に `x-longpost-create-multi-posts.md` §5.3.5 → 長文Aの要点を400〜499文字（空白・改行を除く）で要約（新規主張なし）
-- `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/count-chars.js" --text "[投稿9本文]" --min 400 --max 499` がPASSするまで出力を確定しない。長文投稿を作らない8投稿単独ワークフローでは実行しない
+---
 
-### Step 7.5: アイデアコンパス生成（LLM）
-- `x-longpost-generate-idea-compass.md` → 投稿テーマと00ネタファイルから4方向×5ノートを選定
-- 投稿ファイルの `# Idea Compass` セクションに挿入
-
-### Step 8: サムネイル・optional 図解生成（Phase 4・別スキルへ引き継ぐ）
+## Phase 4: サムネイル・optional 図解生成（別スキルへ引き継ぐ）
 
 成果物テンプレートの `図解` / `Xサムネイル（5:2）` / `noteサムネイル（1280×670px）` の 3 欄は、本スキルでは空のまま残す。長文成果物を提示して accept-as-is / diagnose の選択を完了し、本セッションを handoff_complete にした後、ユーザーが画像生成を明示したときだけ `run-x-visual-generate` を**別セッション**として起動する。引き継ぐのは検証済み投稿ファイルの絶対パス 1 つだけである。引き継ぎ先の標準成果物は X 5:2 と note 実 PNG 1280x670 の2枚で、図解は明示指定時のみ optional である。
 
-- Step 7 の検証（`validate-headings.js` と `check-no-emoji.js`）が PASS し、パターン A が確定していることを引き継ぎの前提とする。**確定前に引き継がない**（本文を直すと図解が本文とずれるため）
+- Step 8 の検証（`xl-check.js` と `place.js` の中の verify）が PASS し、パターン A が確定して出力先へ置かれていることを引き継ぎの前提とする。**確定前に引き継がない**（本文を直すと図解が本文とずれるため）
 - 画像生成は課金される。本スキルは起動も課金実行も自動で行わない
 
 ---
 
 ## ベストプラクティス
 
-| すべきこと | 避けるべきこと |
-|-----------|---------------|
-| メモの内容を忠実に反映 | 固定フォーマットの使用 |
-| スタイルゲノム8レベルを適用 | AIっぽい堅い表現 |
-| スクリプトで決定論的処理 | 同じ表現の繰り返し |
-| 1800〜2200文字（空白・改行を除く）に収める | 情報が行ったり来たりする構成 |
-| 内容に即した具体的な見出し | 毎回同じパターンの見出し |
-| 自然な流れの文章 | わざとらしい導入表現 |
-| **主張の「軸」を1つに絞る** | **言いたいことが2つ以上ある曖昧な構成** |
-| **冒頭に意外性のあるフックを作る** | **ありきたりな冒頭（「〜は大切です」等）** |
-| **入口（タイトル・冒頭・フック）はホリゾンタル、中身はバーティカル** | **専門語・属性の重ね掛けで入口を狭める（TAMを潰す）** |
-| **専門語は普遍的欲求（時間・お金・楽・不安解消・評価・変化）へ欲求翻訳して入口に置く** | **書き手の専門性起点でタイトル・冒頭を作る** |
-| **ネタ性質判定の結果と根拠を出力に明示する** | **全ネタを一律の入口設計で処理する** |
-| **具体的に書く（行動レベルまで）** | **抽象的なAI表現（「良い影響がある」等）** |
-| **締めに印象的なフレーズを残す** | **当たり前すぎる締め（「成長につながります」等）** |
-| **AI臭の記号を排除する** | **emダッシュ(—)、／並列、（）逃げ、「」多用** |
-| **語尾・リズムに変化をつける** | **〜です連続、接続詞過多、温度一定** |
-| **スタンスを取って言い切る** | **保険・中立装い・弱い否定で逃げる** |
-| **動詞中心の具体表現にする** | **万能語(重要/効果的/最適)で押し切る** |
-| **使い古された比喩を避ける** | **地図/羅針盤/土台/柱/DNA/車の両輪等** |
-| **主観・感情・一次情報を入れる** | **客観的整理だけで終わる** |
+この節の表・「禁止表現リスト（見出し・本文）」・「見出し作成のガイドライン」は [references/steps.md](references/steps.md)「ベストプラクティス」にある。
 
-### 禁止表現リスト（見出し・本文）
+## Gotchas
 
-**正本**: [references/title-guidelines.md §3.3](../../references/title-guidelines.md)（タイトル用は §3.3.1、本文用は §3.3.2）。本 SKILL.md は実体を持たず、正本への参照のみを持つ。タイトル案は `validate-title.js` に通すことで機械的に検出される。
-
-### 見出し作成のガイドライン
-
-- 構成の役割（問いかけ、理想、現実、原因、リスク、解決策、未来）を直接見出しにせず、内容の核心を具体的に表現した見出しにする
-- 毎回同じパターン（疑問形→理想→現実→...）を避け、内容に応じて変化をつける（絵文字は使わない）
-- 具体的な作成手順とセクション別の例は [references/heading-title-guide.md](references/heading-title-guide.md)
+1. **出力先を使うスクリプトの終了コード 2 は不合格ではなく、回せなかった印**: この 2 は回せなかった印（引数の誤り・入力のファイルが無い・読めない・出力先が決まらない、など。スクリプトごとの理由は各コマンドの注記）で、判定の不合格ではない。推測した場所へ進まず、出力先（`XLP_OUTPUT_DIR`・`XLP_VAULT_ROOT`・「パス変数」の表の引数）か引数・入力を直して回し直す。`check-recent-style.js` では、出力先に読める過去の投稿が無いときも 2 になる。比べる過去の投稿が1本も無い初回だけは `check-recent-style.js` が 2、`xl-check.js` も 2（`回せなかった: crs`）になるので、ほかの検査の不合格を直したうえで、提示に 2 だったことを書き添え、語尾と言い回しを人が文字起こしで確かめて確定する（[references/steps.md](references/steps.md)「Step 8」）。
+2. **Bash の標準出力で合否を読まない**: Bash の標準出力はホストのフックで改変されることがあるため、結果は `--out` でファイルへ落として Read で読むか、終了コードの値で判定する（`cmd > out.txt 2>&1; rc=$?`。パイプを挟むと最後のコマンドの終了コードを読むことになる）。
+3. **`xl-check.js` の終了コード 0 は H8 を含まない**: xl-check の中の validate-headings は `--strict-h2-count` 付きで回るが `--title` を付けないので、H8（タイトル一致）は `--title` を付けて別に1回回す。
+4. **`log_usage.js` の終了コード 0 は記録できたことを示さない**: `XLP_LOG_FILE` も `XLP_OUTPUT_DIR` も未設定の場合は記録をスキップして終了コード 0 を返す（推測パスへ書き出さない）。
 
 ---
 
@@ -351,11 +351,13 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js" --text
 実行後は必ず記録:
 
 ```bash
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/log_usage.js" --result success --phase "Phase 4"
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/log_usage.js" --result success --phase "Step 8 place"
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/log_usage.js" --result failure --phase "Phase 3" --error "ValidationError"
 ```
 
-記録先は `XLP_LOG_FILE` → `${XLP_OUTPUT_DIR}/x-longpost-usage-log.md` の順で解決する。plugin ディレクトリの中には書かない（配布物を実行時に書き換えないため）。どちらの env も未設定の場合は記録をスキップして終了コード 0 を返す（推測パスへ書き出さない）。
+fast-path の回は、段ごとの時間（作業フォルダの times.txt）を Step 8 の `place.js --run-log` で `<出力先>/_reach/runs/<投稿日>.json` に残す（作業フォルダは数日で消えるため、次の回と比べる基準をここに置く）。あわせて place.js に `--log-usage` を付けると、place.js が最後に log_usage.js を1回呼ぶ（`--phase "Step 8 place"`）ので、上の success の記録を別に回さない。付けない回は、上のコマンドか、まとめ JSON の `log_usage.argv` を回す。fast-path の段8 まで進まずに止めた回は、上の failure のコマンドを回す。
+
+記録先は `XLP_LOG_FILE` → `${XLP_OUTPUT_DIR}/x-longpost-usage-log.md` の順で解決する。plugin ディレクトリの中には書かない（配布物を実行時に書き換えないため）。どちらの env も未設定のときの終了コードは「Gotchas」。
 
 ---
 
@@ -373,4 +375,4 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/log_usage.js" --result failu
 | もとやま AIっぽい文章表現大全 (@ysk_motoyama) | AI臭6分類＋崩し3技法 | AI臭の体系的排除と人間らしさの注入 |
 | 三連休 バーティカルすぎるnote論 (@san_renkyu) | ホリゾンタル入口×バーティカル中身・欲求翻訳・TAMチェック | 入口は広く解決策は深く |
 
-変更履歴は [CHANGELOG.md](../../CHANGELOG.md)、正本の所在一覧は `ref-x-longpost-canon` を参照する。
+変更履歴は [CHANGELOG.md](../../CHANGELOG.md)（このプラグインの版）に置く。ボルトのスキル 3.31.0 までの履歴は [vault-history/changelog.md](../../references/vault-history/changelog.md) に分けて残している。正本の所在一覧は `ref-x-longpost-canon` を参照する。

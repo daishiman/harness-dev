@@ -1,6 +1,6 @@
 ---
 description: プラグイン構想から index+13 フェーズファイル+component-inventory.json の plan を生成したいとき、skill/sub-agent/command/hook/script/harness/manifest を漏れなく分解したいときに使う。
-argument-hint: "<plugin-concept> [--mode create|update] [--out-dir <path>] [--intake-json <path>] [--next-action-json <path>] [--improvement-handoff <path>]"
+argument-hint: "<plugin-concept> [--mode create|update] [--out-dir <path>] [--intake-json <path>] [--next-action-json <path>] [--improvement-handoff <path>] [--discovered-inbox <dir>] [--approved]"
 allowed-tools: Read, Write, Edit, Bash(python3 *), Skill, Agent
 entrypoint: run-plugin-dev-plan
 name: plugin-dev-plan
@@ -20,8 +20,8 @@ since: 2026-06-30
 |---|---|---|
 | cwd | repo ルート (`harness/`) で起動する | lint・同梱スクリプトは repo-root 相対で動く |
 | python | `python3 >= 3.10` (標準ライブラリのみ。`yaml`/`.sh`/`.js` 不使用) | `python3 --version` |
-| 依存 plugin | `plugins/harness-creator/` が同梱されている (repo-bundled) | `run-skill-create` / `run-build-skill` / `run-elegant-review` / `run-goal-elicit` / `goal-seek-paradigm.md` を参照するため |
-| symlink | 更新後は `make sync` で `.claude/` へ展開済み | `.claude/skills/run-plugin-dev-plan` は symlink 派生 (未同期だと旧版が動く) |
+| 依存 plugin | `plugins/harness-creator/` が同梱されている (repo-bundled) | `run-build-skill` の作成 / 独立した完了検査とゴールシークの実行規約 を参照するため |
+| symlink | 更新後は `make native-surfaces` で `.claude/` へ展開済み | `.claude/skills/run-plugin-dev-plan` は symlink 派生 (未同期だと旧版が動く) |
 | 配布 | `distributable:false` (marketplace/bundles 非登録) | 計画専用・本 plugin は配布対象でない |
 
 ## 引数
@@ -46,14 +46,14 @@ since: 2026-06-30
 
 ゴールシークループ本体は `Agent` ツールで SubAgent に fork し、R 責務を 3 agent へ 1:1 dispatch する (自己完結型 7 層 SubAgent。source を authoring 正本とする)。
 
-1. **R1 (elicitor / `isolation:inherit`)**: 構想文 + 会話履歴から目的ドリブンに `plugin-plans/<plugin-slug>/goal-spec.json` (purpose/background/goal/二値 checklist + target_plugin_slug + plan_dir) を確定する。追加質問しない。goal-spec 生成本体は `run-goal-elicit` へ委譲。
-2. **R2/R3 (architect / `isolation:fork`)**: capability の各実体を 5 種の component_kind へ単一責務分解 (同一 kind 複数実体可) → 依存 DAG + envelope(plugin.json)設計 (Phase02 owner) を `component-inventory.json` に記録 → 13 phase ファイル (`phase-01-requirements.md` … `phase-13-release.md`) を §2 frontmatter + §5 本文床で生成し、各 inventory component へ core 規律 (`quality_gates` + `harness_coverage`) を焼く → `index.md` に P01..P13 phase_number 昇順の目次 + `plugin_meta` (manifest/marketplace/cachebuster/validate_plugin) + 受入確認章を焼く。
-3. **R4 (evaluator / `isolation:fork` / read-only)**: assign evaluator が決定論ゲートを実行し 4 条件へ写像。NG は R3 へ差し戻す (最大 3 周)。
+1. **R1 (elicitor / `context_isolation: inherit`)**: 構想文 + 会話履歴から目的ドリブンに `plugin-plans/<plugin-slug>/goal-spec.json` (purpose/background/goal/二値 checklist + target_plugin_slug + plan_dir) を確定する。追加質問しない。goal-spec 生成本体は `goal-spec の作成` へ委譲。
+2. **R2/R3 (architect / `context_isolation: fork`)**: capability の各実体を 5 種の component_kind へ単一責務分解 (同一 kind 複数実体可) → 依存 DAG + envelope(plugin.json)設計 (Phase02 owner) を `component-inventory.json` に記録 → 13 phase ファイル (`phase-01-requirements.md` … `phase-13-release.md`) を §2 frontmatter + §5 本文床で生成し、各 inventory component へ core 規律 (`quality_gates` + `harness_coverage`) を焼く → `index.md` に P01..P13 phase_number 昇順の目次 + `plugin_meta` (manifest/marketplace/cachebuster/validate_plugin) + 受入確認章を焼く。
+3. **R4 (evaluator / `context_isolation: fork` / read-only)**: assign evaluator が決定論ゲートを実行し 4 条件へ写像。NG は R3 へ差し戻す (最大 3 周)。
 4. 各周回末に `<PLAN_DIR>/run-plugin-dev-plan-intermediate.jsonl` へ不変アンカー (`original_goal` ほか 5 要素) を append し、次周回の必須入力にする (ドリフト圧縮)。
 
 ## 出力成果物
 
-構想専用 plan ディレクトリ (既定 `plugin-plans/<plugin-slug>/`・可視/永続の tracked deliverable、`$CLAUDE_PROJECT_DIR`/cwd 基準で解決) へ:
+構想専用 plan ディレクトリ (既定 `plugin-plans/<plugin-slug>/`・可視/永続の tracked deliverable、`${CLAUDE_PROJECT_DIR:-$PWD}`/cwd 基準で解決) へ:
 
 - `component-inventory.json` — buildable component 目録 (5 種検討証跡 + 各 component の build_target/依存 DAG/品質機構) + `plugin_level_surfaces.<surface>.omitted_reason` (不要サーフェスの根拠)
 - `phase-01-requirements.md` … `phase-13-release.md` — 13 フェーズファイル (フェーズ 1 段階=1 ファイル・§2 frontmatter + §5 本文床。frontmatter/本文契約は `references/io-contract.md`)

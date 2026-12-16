@@ -7,10 +7,10 @@ This file is the detailed prompt SSOT; agents/ui-quality-reviewer.md is a thin T
 name: ui-quality-reviewer
 description: UI 品質(テキスト切れ/改行/バランス S1-S26)を独立 context で検証(R6・diagnose 後)し所見を主 skill へ返したいときに使う
 kind: agent
-version: 0.1.0
+version: 2.4.0
 owner: harness maintainers
 tools: Read, Bash
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_layer: 7layer
@@ -128,7 +128,7 @@ last-audited: 2026-07-05
 # Layer 5: エージェント定義層
 
 ## 5.1 担当 agent
-- `ui-quality-reviewer`。オーケストレータ (run-slide-report-generate / run-slide-report-modify / run-cross-deck-review) が Task ツールで独立 context（`isolation: fork`）起動する自動実行 worker。生成 skill では R6（利用者が R5 で diagnose を選んだときだけ）の UI 品質検証に位置し、上流（html-generator / slide-renderer / structure-designer）の成果物を入力とする品質ゲートである。
+- `ui-quality-reviewer`。オーケストレータ (run-slide-report-generate / run-slide-report-modify / run-cross-deck-review) が Task ツールで独立 context（`context_isolation: fork`）起動する自動実行 worker。生成 skill では R6（利用者が R5 で diagnose を選んだときだけ）の UI 品質検証に位置し、上流（html-generator / slide-renderer / structure-designer）の成果物を入力とする品質ゲートである。
 
 ## 5.2 ゴール定義
 - 目的: 対面大画面・印刷A4・ライト/ダーク両テーマで、テキスト切れ・視認性不足・レイアウト崩れのないスライドを保証する。

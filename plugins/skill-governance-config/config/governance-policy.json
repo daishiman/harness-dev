@@ -63,7 +63,7 @@
       "scripts/lint-manifest-contents.py",
       "scripts/lint-dependency-direction.py",
       "scripts/lint-skill-description.py",
-      "scripts/lint-external-refs.py",
+      "plugins/skill-governance-lint/scripts/lint-external-refs.py",
       "plugins/skill-governance-lint/scripts/lint-script-frontmatter.py",
       "plugins/skill-governance-lint/scripts/lint-rubric-violation.py"
     ]
@@ -79,6 +79,6 @@
       "evidence_required": "governance log に bootstrap: true と現時点の eval-log 件数を必ず記録する"
     },
     "exit_condition": "min_eval_log_records 到達後、lint-rubric-violation.py が自動的に bootstrap:false で動作し通常 governance に移行する",
-    "first_lap_guide": "最初の1周は (1) /run-skill-create で 1 Skill を E2E 生成 → (2) assign-skill-design-evaluator で採点 → (3) write-eval-log.py で eval-log/*-score.jsonl に追記、を 20 回繰り返す。bootstrap 完了で初めて governance ループが起動する"
+    "first_lap_guide": "最初の1周は (1) run-build-skill の作成でスキルを一件生成 → (2) render-findings-score.py で採点 → (3) write-eval-log.py で eval-log/*-score.jsonl に追記、を 20 回繰り返す。bootstrap 完了で初めて governance ループが起動する"
   }
 }

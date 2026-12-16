@@ -119,7 +119,10 @@ class TestNonHandoutDocument(C17TestCase):
                          "構造要件を満たさない -> exit 1 (2 ではない)\n{}".format(res))
 
     def test_empty_document_is_exit_one(self):
-        self.assertEqual(1, self.check("").rc)
+        res, report = self.report_for("")
+        self.assertEqual(1, res.rc, str(res))
+        self.assertEqual("FAIL", report["result"])
+        self.assertTrue(report["summary"]["anchor_missing"])
 
     def test_malformed_html_does_not_crash_into_exit2(self):
         res = self.check(good_html(body_extra="<div><p>閉じていない"))

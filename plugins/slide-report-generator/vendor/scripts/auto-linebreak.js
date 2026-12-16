@@ -86,8 +86,7 @@ if (!existsSync(htmlPath)) {
 }
 
 // 改行候補の優先度（高い順）。語彙の正本は utils.js の LINEBREAK_RULES で、
-// ここではそれを正規表現へ組み立てるだけ。検査側（validate-linebreak-position）
-// と同じ集合を見るためにこの形にしてある。ここに語を直接足さないこと。
+// ここではそれを正規表現へ組み立てるだけ。ここに語を直接足さないこと。
 const BREAK_PRIORITIES = LINEBREAK_RULES.map(rule => ({
   pattern: new RegExp(`(${rule.chars.join("|")})(?!<br>)`, "g"),
   priority: rule.priority,

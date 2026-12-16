@@ -161,7 +161,7 @@ model: sonnet
 | SubAgent カテゴリ | 推奨 phase 固有 rubric |
 |---|---|
 | 対話系 (interviewer / purpose-excavator / option-presenter) | 「同一の問いを言い換えで 2 回連続出していない」「抽象語 (効率化 / 最適化) を最終回答にしていない」 |
-| 推定系 (user-profiler / next-action-advisor) | 「推定根拠が入力データから追跡可能」「推定信頼度を 0-1 で明示」 |
+| 推定系 (`skill-intake-user-profiler`) | 「推定根拠が入力データから追跡可能」「推定信頼度を 0-1 で明示」 |
 | 検証系 (assumption-challenger / notion-fidelity-guard) | 「対立仮説を最低 2 つ提示」「合格/不合格判定が機械検証可能」 |
 | 生成系 (summarizer / handoff / visualizer / notion-publisher) | 「生成物が input schema を被覆」「冪等性 (再実行で差分なし)」 |
 | 自己進化系 (self-updater) | 「追加質問の重複検出を行った」「snapshot を残した」 |

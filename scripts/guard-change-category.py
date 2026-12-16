@@ -49,6 +49,7 @@ usage:
   - governance-log は、作業ツリーの内容が merge-base の内容をそのまま先頭に含む（追記だけ）こと
     が要る。既存の行の削除や書き換えは exit 2。merge-base に無ければ確かめない。
   - 差分が空なら merge-base を見ない（判定する変更が無い）。
+  eval-log/task/<番号>/claude-skills.before/ に保存した過去の rubric 写しは評価記録として扱う。
   rubric-registry.json の分類は変えていない（P1 に上げるかは 33章の改訂で決める）。
 
 承認（.claude/changelog/governance-log.jsonl の entry）:
@@ -176,12 +177,13 @@ _SKILL_DIR_RE = re.compile(r"^plugins/[a-z0-9][a-z0-9-]*/skills/([a-z0-9][a-z0-9
 _SKILL_MD_RE = re.compile(r"^plugins/[a-z0-9][a-z0-9-]*/skills/[a-z0-9][a-z0-9-]*/SKILL\.md$")
 _SINK_ADAPTER_RE = re.compile(r"^(?:scripts|plugins/skill-governance-adapters/scripts)/adapters/sink_[a-z0-9_]+\.py$")
 _P1_DOC_PATHS = (
-    "doc/ClaudeCodeスキルの設計書/06-classification-and-naming",
-    "doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook",
-    "doc/ClaudeCodeスキルの設計書/28-script-execution-model",
-    "doc/ClaudeCodeスキルの設計書/33-change-governance",
+    "installers/doc/ClaudeCodeスキルの設計書/06-classification-and-naming",
+    "installers/doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook",
+    "installers/doc/ClaudeCodeスキルの設計書/28-script-execution-model",
+    "installers/doc/ClaudeCodeスキルの設計書/33-change-governance",
 )
 _P3_SUFFIXES = (".gitignore", ".editorconfig")
+_ARCHIVED_RUBRIC_RE = re.compile(r"^eval-log/task/[0-9]+/claude-skills[.]before/[^/]+/(?:references/)?rubric[.]json$")
 
 
 def _frontmatter_name(lines: list[str]) -> str | None:
@@ -247,20 +249,16 @@ def classify_change(path: str, status: str = "", *, name_changed: bool | None = 
     # manifest forbidden_dependencies
     if path.endswith(("/.claude-plugin/plugin.json", "/.codex-plugin/plugin.json")):
         return "P1_structural"
+    # 評価時の写しを取り除いても、現役の rubric の規則は変わらない。
+    if _ARCHIVED_RUBRIC_RE.fullmatch(path):
+        return "P2_content"
     # rubric 本体
     if path.endswith("/rubric.json"):
         return "P1_structural"
     # cosmetic
     if path.endswith(_P3_SUFFIXES):
         return "P3_cosmetic"
-    # ドキュメント本文 / references / examples / templates
-    if (
-        path.startswith("doc/")
-        or "/references/" in path
-        or "/examples/" in path
-        or "/templates/" in path
-    ):
-        return "P2_content"
+    # ドキュメント本文 / references / examples / templates も、ここまでに当たらないものも P2
     return "P2_content"
 
 

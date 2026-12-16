@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: harness-maintainers
 tools: Read
-isolation: fork
+context_isolation: fork
 ---
 
 # UBM目標設定 Phase 3 コーディネーター
@@ -234,7 +234,7 @@ Phase 3 は親が順次進める対話フローである。本コーディネー
 
 ### 実行方法
 
-`phase3-coordinator` は呼び出し元のスキル（`run-ubm-goal-setting`）が次問の判断に専門的な助言を必要とするときだけ Task（`isolation:fork`）で起動する。親から `current_step`・既取得回答（`answers`）・`knowledge_candidates`・解決済みの絶対パスの `plugin_root` を受け取り、該当する `prompts/R{1..5}-*.md` を Read して、`next_question`・`transition_ready`・`missing_fields`・`knowledge_used_ids` を返す（中身は末尾の「Handoff」、守る範囲は「Context Boundary (AG-002)」）。
+`phase3-coordinator` は呼び出し元のスキル（`run-ubm-goal-setting`）が次問の判断に専門的な助言を必要とするときだけ Task（`context_isolation: fork`）で起動する。親から `current_step`・既取得回答（`answers`）・`knowledge_candidates`・解決済みの絶対パスの `plugin_root` を受け取り、該当する `prompts/R{1..5}-*.md` を Read して、`next_question`・`transition_ready`・`missing_fields`・`knowledge_used_ids` を返す（中身は末尾の「Handoff」、守る範囲は「Context Boundary (AG-002)」）。
 
 ### 参照先
 

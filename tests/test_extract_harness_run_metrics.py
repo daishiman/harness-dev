@@ -131,6 +131,22 @@ def test_slash_command_start_uses_the_command_as_request(tmp_path, capsys):
     assert report["questions"]["user_turns"] == 0
 
 
+def test_groups_main_usage_by_model_without_counting_fragments_twice(tmp_path, capsys):
+    events = _transcript()
+    events[3]["message"]["model"] = "claude-opus"
+    events[6]["message"].update(model="claude-haiku", usage={"output_tokens": 3})
+    rc, report, _ = _run(tmp_path, capsys, events)
+    assert rc == 0
+    assert report["tokens_by_model"] == {
+        "main": {
+            "claude-haiku": {"output_tokens": 3},
+            "claude-opus": {"cache_read_input_tokens": 100, "input_tokens": 10, "output_tokens": 5},
+        },
+        "agents": {},
+    }
+    assert report["main_tokens"]["output_tokens"] == 8
+
+
 def test_second_run_is_selectable(tmp_path, capsys):
     events = _transcript() + _transcript()[2:]
     rc, report, _ = _run(tmp_path, capsys, events, "--run", "2")
@@ -155,6 +171,14 @@ def test_rejects_missing_run_and_broken_line(tmp_path, capsys):
     path.write_text('{"type": "user"}\n{broken\n', encoding="utf-8")
     assert MOD.main([str(path)]) == 2
     assert "broken.jsonl:2" in capsys.readouterr().err
+
+
+def test_rejects_mixed_timezone_boundaries(tmp_path, capsys):
+    events = _transcript()
+    events[-2]["timestamp"] = "2026-11-14T00:10:00"
+    rc, report, err = _run(tmp_path, capsys, events)
+    assert rc == 2 and report is None
+    assert "タイムゾーン" in err
 
 
 def test_custom_boundaries_and_out(tmp_path, capsys):
@@ -185,7 +209,7 @@ def test_subagent_usage_is_summed_from_their_transcripts(tmp_path, capsys):
     events = [
         _user("2026-11-14T00:00:00Z", "skill を作って"),
         _assistant("2026-11-14T00:00:01Z", "m1", [
-            _use("s1", "Skill", skill="harness-creator:run-skill-create"),
+            _use("s1", "Skill", skill="harness-creator:run-build-skill"),
             _use("a1", "Agent", description="sync", prompt="p"),
             _use("f1", "Skill", skill="harness-creator:assign-plugin-package-evaluator"),
             _use("a2", "Agent", description="gone", prompt="p"),
@@ -205,6 +229,8 @@ def test_subagent_usage_is_summed_from_their_transcripts(tmp_path, capsys):
         "ccc": [_sub("y1", {"output_tokens": 7})],
         "fff": [_sub("z1", {"input_tokens": 3, "cache_creation_input_tokens": 30})],
     }
+    rows["aaa"][0]["message"]["model"] = "claude-opus"
+    rows["ccc"][0]["message"]["model"] = "claude-opus"
     for agent_id, lines in rows.items():
         (subs / f"agent-{agent_id}.jsonl").write_text(
             "".join(json.dumps(e) + "\n" for e in lines), encoding="utf-8")
@@ -217,6 +243,10 @@ def test_subagent_usage_is_summed_from_their_transcripts(tmp_path, capsys):
         "usage": {"cache_creation_input_tokens": 30, "cache_read_input_tokens": 300,
                   "input_tokens": 6, "output_tokens": 7},
         "final_context_tokens": 59, "final_context_unknown": 0}
+    assert report["tokens_by_model"]["agents"] == {
+        "claude-opus": {"cache_read_input_tokens": 100, "input_tokens": 1, "output_tokens": 7},
+        "unknown": {"cache_creation_input_tokens": 30, "cache_read_input_tokens": 200, "input_tokens": 5},
+    }
 
 
 def test_nested_subagent_found_only_by_meta_parent(tmp_path, capsys):
@@ -225,7 +255,7 @@ def test_nested_subagent_found_only_by_meta_parent(tmp_path, capsys):
     events = [
         _user("2026-11-14T00:00:00Z", "skill を作って"),
         _assistant("2026-11-14T00:00:01Z", "m1", [
-            _use("s1", "Skill", skill="harness-creator:run-skill-create"),
+            _use("s1", "Skill", skill="harness-creator:run-build-skill"),
             _use("a1", "Agent", description="review", prompt="p"),
         ]),
         _result("2026-11-14T00:00:02Z", "a1", extra={"status": "completed", "agentId": "ppp", "totalTokens": 5}),

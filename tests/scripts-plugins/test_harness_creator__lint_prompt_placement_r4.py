@@ -118,6 +118,20 @@ def test_is_redirect_shell_too_short_body():
     assert "Layer 1, 2, 3, 4, 5, 6, 7" in LPP._shell_reason(text)
 
 
+def test_completion_contract_requires_both_substantive_sections():
+    marker = "<!-- prompt_format: completion-contract -->\n"
+    title = "# 確認\n"
+    goal = "## ゴール\n\n成果物を検査する。\n"
+    done = "## 完了条件\n\n条件ごとに根拠と合否を返す。\n"
+    assert LPP._shell_reason(marker + title + goal + done) is None
+    assert "完了条件" in LPP._shell_reason(marker + title + goal + "## 完了条件\n")
+    assert "ゴール" in LPP._shell_reason(marker + title + "## ゴール\n" + done)
+    assert "ゴール" in LPP._shell_reason(marker + title + "## ゴール\n本文は agents/x.md を参照。\n" + done)
+    assert "moved_to:" in LPP._shell_reason(marker + _frontmatter(moved_to="agents/x.md") + goal + done)
+    for placeholder in ("---", "- `TBD`", "**TBD**", "1. TBD", "- [ ] 未記入"):
+        assert "完了条件" in LPP._shell_reason(marker + title + goal + f"## 完了条件\n{placeholder}\n")
+
+
 def test_is_redirect_shell_full_body_is_ok():
     text = _frontmatter(responsibility_id="R1") + "\n" + _long_body()
     assert LPP._is_redirect_shell(text) is False

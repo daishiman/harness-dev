@@ -472,7 +472,7 @@ rc=0 全一致 / rc=1 不一致または抽出不可あり / rc=2 引数・入�
 | interview_data | InterviewData | Phase 3 の全37フィールド（§3.1） |
 | past_data | PastSummary | `info-collector` の構造化サマリー（そのまま引き渡し） |
 | peer_paths | object | info-collector が対象期間と同じ期から選んだ層ごとの絶対パスと期間。欠けた層は null と理由。検査時の下書きへの置換は validation-gates.md |
-| plugin_root / project_root / vault_root | path | 親が host から解決した絶対パス。共通 agent-root-contract.md の契約 |
+| plugin_root / project_root / vault_root | path | 親が共通 agent-root-contract.md の契約で解決した絶対パス |
 
 ### 4.4 バリデーション（Phase 4 完了時＝SKILL.md の Phase5-validate）
 

@@ -240,7 +240,7 @@ def test_plugin_meta_missing_required_dict(gates):
     assert any("plugin_meta.governance" in e for e in errs)
 
 
-# ─────────────────── install 値域検証 (Claude/Codex 両 platform・core) ───────────────────
+# ─────────────────── install 値域検証 (4 製品・core) ───────────────────
 def test_install_missing_is_core_violation(gates):
     """install は core。欠落すると plugin 階層コア規律の未充足になる。"""
     pm = valid_plugin_meta()
@@ -248,30 +248,40 @@ def test_install_missing_is_core_violation(gates):
     assert any("plugin_meta.install が非空 dict でない" in e for e in gates.check_plugin_meta(pm))
 
 
-def test_install_codex_dropped_without_reason_fails(gates):
-    """両 platform が既定。codex を黙って外すと理由欠落で落ちる。"""
+def test_install_platform_dropped_without_reason_fails(gates):
+    """4 製品が既定。製品を黙って外すと、外した製品ごとに理由欠落で落ちる。"""
     pm = valid_plugin_meta()
     pm["install"]["platforms"] = ["claude"]
-    pm["install"]["registries"] = ["harness-local"]
     errs = gates.check_plugin_meta(pm)
-    assert any("excluded_platforms.codex の理由が無い" in e for e in errs)
+    for plat in ("codex", "antigravity", "grok"):
+        assert any(f"excluded_platforms.{plat} の理由が無い" in e for e in errs)
 
 
-def test_install_codex_excluded_with_reason_ok(gates):
-    """runtime Codex除外には理由を要求し、両製品package/catalogは維持する。"""
+def test_install_platforms_excluded_with_reason_ok(gates):
+    """製品を外すには理由を要求し、Claude Code・Codex の package/catalog は維持する。"""
     pm = valid_plugin_meta()
     pm["install"]["platforms"] = ["claude"]
-    pm["install"]["excluded_platforms"] = {"codex": "Claude 専用 hook event だけで成り立つため"}
+    pm["install"]["excluded_platforms"] = {
+        "codex": "Claude 専用 hook event だけで成り立つため",
+        "antigravity": "同上",
+        "grok": "同上",
+    }
     assert gates.check_plugin_meta(pm) == []
 
 
-def test_install_claude_cannot_be_excluded(gates):
-    """manifest 正本 (.claude-plugin) の platform は理由があっても外せない。"""
+def test_install_claude_can_be_excluded_with_reason(gates):
+    """Grok だけを使う plan も書ける。claude を外しても manifest 正本 (.claude-plugin) は残る。"""
     pm = valid_plugin_meta()
-    pm["install"]["platforms"] = ["codex"]
-    pm["install"]["excluded_platforms"] = {"claude": "x"}
-    errs = gates.check_plugin_meta(pm)
-    assert any("platforms は claude を含むこと" in e for e in errs)
+    pm["install"]["platforms"] = ["grok"]
+    pm["install"]["excluded_platforms"] = {"claude": "x", "codex": "x", "antigravity": "x"}
+    assert gates.check_plugin_meta(pm) == []
+
+
+def test_install_needs_at_least_one_platform(gates):
+    pm = valid_plugin_meta()
+    pm["install"]["platforms"] = []
+    pm["install"]["excluded_platforms"] = {p: "x" for p in ("claude", "codex", "antigravity", "grok")}
+    assert any("少なくとも 1 製品" in e for e in gates.check_plugin_meta(pm))
 
 
 def test_install_platform_listed_and_excluded_conflict(gates):
@@ -282,7 +292,7 @@ def test_install_platform_listed_and_excluded_conflict(gates):
 
 def test_install_unknown_platform(gates):
     pm = valid_plugin_meta()
-    pm["install"]["platforms"] = ["claude", "codex", "cursor"]
+    pm["install"]["platforms"] = ["claude", "codex", "antigravity", "grok", "cursor"]
     assert any("未知の platform" in e for e in gates.check_plugin_meta(pm))
 
 
@@ -316,7 +326,10 @@ def test_install_verify_isolated_required(gates):
     """隔離 install は副作用が無いので opt-out を設けない。"""
     pm = valid_plugin_meta()
     pm["install"]["verify"] = {"isolated": False, "live": True}
-    assert any("verify.isolated は true" in e for e in gates.check_plugin_meta(pm))
+    assert any(
+        "verify.isolated は true" in e and "--antigravity-home" in e
+        for e in gates.check_plugin_meta(pm)
+    )
 
 
 def test_install_verify_live_opt_out_needs_reason(gates):
@@ -438,7 +451,9 @@ def test_install_release_contract_reaches_p13(tmp_path, gates, mode):
     assert gates.main(["--specs-dir", str(tmp_path)]) == 1
 
 
-@pytest.mark.parametrize("obligation", ["release", "registries", "strict_validate", "isolated", "live"])
+@pytest.mark.parametrize(
+    "obligation", ["release", "registries", "strict_validate", "antigravity", "isolated", "live"]
+)
 def test_install_release_each_missing_clause_fails(tmp_path, gates, obligation):
     write_phase_index(tmp_path, plugin_meta=True)
     inst = SPECFM.default_install_contract()
@@ -452,7 +467,7 @@ def test_install_release_each_missing_clause_fails(tmp_path, gates, obligation):
 def test_install_runtime_opt_out_keeps_packages(gates):
     inst = SPECFM.default_install_contract()
     inst["platforms"] = ["claude"]
-    inst["excluded_platforms"] = {"codex": "runtime hooks are Claude-only"}
+    inst["excluded_platforms"] = {p: "runtime hooks are Claude-only" for p in ("codex", "antigravity", "grok")}
     assert gates.check_install(inst) == []
     del inst["codex_manifest"]
     inst["registries"] = ["harness-local"]
@@ -464,15 +479,16 @@ def test_install_runtime_opt_out_keeps_packages(gates):
 def test_install_opt_out_changes_actual_p13_commands(tmp_path, gates):
     write_phase_index(tmp_path, plugin_meta=True)
     inst = SPECFM.default_install_contract()
-    inst["platforms"] = ["claude"]
-    inst["excluded_platforms"] = {"codex": "runtime not used here"}
+    inst["platforms"] = ["claude", "codex"]
+    inst["excluded_platforms"] = {"antigravity": "runtime not used here", "grok": "runtime not used here"}
     inst["verify"] = {"isolated": True, "live": False, "live_skip_reason": "CI run"}
     assert gates.check_install(inst) == []
-    assert gates.check_install_release(tmp_path, inst)  # default both/live clauses cannot satisfy opt-out
+    assert gates.check_install_release(tmp_path, inst)  # default 4-product/live clauses cannot satisfy opt-out
     text = SPECFM.render_minimal_phase(13, plugin_slug="test-plugin", install=inst)
     (tmp_path / "phase-13-release.md").write_text(text, encoding="utf-8")
-    assert "--platform claude" in text and "--platform both" not in text
-    assert "codex-home" in text  # isolated storage remains explicit
+    assert "--platform claude,codex " in text and "--platform installed" not in text
+    assert "--claude-config-dir <tmp-claude> --codex-home <tmp-codex>" in text
+    assert "--grok-home" not in text and "--antigravity" not in text
     assert gates.check_install_release(tmp_path, inst) == []
     del inst["verify"]["live_skip_reason"]
     assert gates.check_install(inst)

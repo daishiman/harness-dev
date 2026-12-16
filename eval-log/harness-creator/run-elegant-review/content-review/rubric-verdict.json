@@ -2,9 +2,9 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-elegant-review",
-    "skill_md_sha256": "e27bc85ecafe032eecc3e4cba4e27099c0ae4b303526af381165626d9fcb3464",
-    "reviewed_skill_md_sha256": "e27bc85ecafe032eecc3e4cba4e27099c0ae4b303526af381165626d9fcb3464",
-    "skill_dir_digest": "66645e64a165a55350f2fcd78cbcd5f3b2e64521d911df0412a950e7773647c4"
+    "skill_md_sha256": "f6efa19e82b1c7d0abeed0b9961ab449dbdb1d5aef33a6aac75329c49aa427c3",
+    "reviewed_skill_md_sha256": "f6efa19e82b1c7d0abeed0b9961ab449dbdb1d5aef33a6aac75329c49aa427c3",
+    "skill_dir_digest": "0efb00f3c603d37b74ce4a5c926514cb8eaf0b3734149a002c53f46987c08ad9"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-15T08:59:55Z",
+  "reviewed_at": "2026-12-12T02:03:20Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -28,7 +28,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "frontmatter の goal_seek から progress / intermediate の path を消しても、本文「ゴールシーク配線（task-graph 変種）」が同じ path (eval-log/run-elegant-review-progress.json / eval-log/run-elegant-review-intermediate.jsonl) を射影先・ready 集合の入力・周回トレース・trace 検証コマンドの 4 か所で名指し、workflow-manifest.json の task_graph_trace_command も同じ 2 path を持つ。path の正本が本文 1 か所にまとまり、共通正本 goal-seek-paradigm.md の『path は本文に書き、frontmatter に同じ値を重ねない』に合う。"
+      "worker の起動の行を、正本 (runtime-portability.md「product別 plugin root 契約」の「worker の起動」) へのリンク 1 行にし、本文を写さず、何がそこにあるか (4 製品の起動口、plugin だけを入れた Codex の渡し方と fork_turns、子の完了を待つこと) だけを括弧で添えた。正本が変わってもこの skill は古くならない。",
+      "halt_conditions の status の対応表に converged_with_failures→incomplete を足し、convergence-policy.json の 4 条件と 1:1 になった。「停止条件」の 4 項目とも合う。",
+      "強調語を外すとき、「意味変更を伴う修正は false にする (Phase 3 が自動で当てるため)」「解除条件を同時に定める (終了条件の無い免除は検査を恒久的に無効にするため)」のように理由を添えた文にした。承認の境界の「必ず別 SubAgent context」(321 行) は残し、較正の lint でも keep になっている。"
     ],
     "negative_feedback": [],
     "iteration": 1,

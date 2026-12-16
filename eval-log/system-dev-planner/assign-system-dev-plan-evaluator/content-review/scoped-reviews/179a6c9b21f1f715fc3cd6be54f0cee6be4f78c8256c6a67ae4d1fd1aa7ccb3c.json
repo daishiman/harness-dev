@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "system-dev-planner",
+  "skill": "assign-system-dev-plan-evaluator",
+  "from_sha": "cb1f8a09f960a923ee7d339ed24b4b8a491e032de7bbf80b310ac132422a6609",
+  "to_sha": "179a6c9b21f1f715fc3cd6be54f0cee6be4f78c8256c6a67ae4d1fd1aa7ccb3c",
+  "sections": [
+    "Independent system plan evaluation > Runtime root contract"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T01:36:51Z"
+}

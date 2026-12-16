@@ -11,11 +11,14 @@ owner: team-platform
 since: 2026-05-18
 version: 0.1.0
 # auto-backfilled by backfill-source-tier.py (doc/21)
-source: doc/ClaudeCodeスキルの設計書/
+source: installers/doc/ClaudeCodeスキルの設計書/
 source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
 responsibility_refs: [prompts/R1-search-summarize.md]
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-skill-glossary
@@ -32,8 +35,8 @@ Skill設計に登場する用語の正本辞書。Read専用、評価・生成�
 ## Key Rules
 
 1. **正本は references/terms.md**: SKILL.md 本文は索引と発動条件に限る。
-2. **disable-model-invocation: true**: モデル自動発動は禁止、必要時に明示Readする。
-3. **kind=reference**: 評価器でも生成器でもない、純粋資料層（27章）。
+2. **disable-model-invocation: false**: 自動ロードは許す。読んだあとも手順は実行せず、定義を引くだけに使う。
+3. **kind: ref**: 評価器でも生成器でもない、純粋資料層（prefix の分類は06章）。
 
 ## Steps
 

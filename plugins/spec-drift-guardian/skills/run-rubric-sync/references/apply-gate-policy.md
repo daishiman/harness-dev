@@ -8,7 +8,7 @@ apply mode が Edit してよいのは、`target_path` が次の glob の**い�
 
 | kind | glob | 例 |
 |---|---|---|
-| rubric | `plugins/harness-creator/**/rubric.json` | `plugins/harness-creator/skills/assign-skill-design-evaluator/references/rubric.json` |
+| rubric | `plugins/harness-creator/**/rubric.json` | `plugins/harness-creator/skills/run-build-skill/references/rubric.json` |
 | template | `plugins/harness-creator/**/templates/**` | `plugins/harness-creator/skills/run-build-skill/templates/...` |
 | schema | `plugins/harness-creator/**/*.schema.json` | `plugins/harness-creator/skills/run-build-skill/schemas/skill-build-trace.schema.json` |
 
@@ -55,23 +55,23 @@ def in_allowlist(path: str) -> bool:
 
 | # | 条件 | 検証 | fail 時 |
 |---|---|---|---|
-| G1 | **監査 PASS** | C04 `sync-audit-verdict.json` の `verdict=="PASS"` かつ `proposal_sha256==sync-proposal.proposal_sha256` (container digest) | 変更 0 件・「監査不一致/未 PASS」で停止 |
-| G2 | **明示承認** | container の `approval.granted==true` かつ `by`/`evidence` が非 null | 変更 0 件・「未承認」で停止 |
+| G1 | **監査 PASS** | C04 `sync-audit-verdict.json` の `verdict=="PASS"` かつ `proposal_sha256==sync-proposal.proposal_sha256` (container digest)。C10 が提案本文から §4 の digest を再計算し、監査対象のパス・軸が提案と一致し、監査指摘が空であることを確認する | 変更 0 件・「監査不一致/未 PASS」で停止 |
+| G2 | **明示承認** | `approval.granted==true`、`by`/`evidence` が非空、`approval.proposal_sha256` が提案の digest と一致 | 変更 0 件・「未承認」または「承認対象不一致」で停止 |
 | G3 | **allowlist 内** | 全 `proposals[].target_path` が §1 の glob に一致 | 変更 0 件・「対象外パス」で停止 |
 | G4 | **pre-image 一致** | 各 proposal の適用直前に実ファイル sha256 を再計算し `proposals[].pre_image_sha256` と一致 (`pre_image_sha256=null` は新規作成提案=対象ファイル不在が正) | 変更 0 件・「hash drift」で停止 |
-| G5 | **独立 verifier の同意 (対象束縛つき)** | C03 `triage-verdict.json` の `agree==true` **かつ** `diff_sha256 == triage-report.diff_sha256` | 変更 0 件・「不同意」/「別 diff への agree 流用」で停止 |
+| G5 | **独立 verifier の同意 (対象束縛つき)** | C03 の `agree==true`、`diff_sha256` と影響内容が C01 と一致、`verdict_sha256` が再計算値と一致、かつ提案のパス・軸・値が検証済みの影響と一致 | 変更 0 件・「不同意」/「対象の不一致」で停止 |
 
-**G1-G5 の機械検証 (適用直前に必ず実行)**:
+適用は `prompts/R3-apply.md` の `sync-rubric.py` で実行する。スクリプトが適用前に G1-G5 と全候補を検証する。G1-G5 を読み取り専用で診断するには次を使う。
 
 ```bash
-python3 $CLAUDE_PLUGIN_ROOT/scripts/check-triage-complete.py --mode pre-apply \
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-triage-complete.py" --mode pre-apply \
   --issue <N> --sync-proposal <sync-proposal.json> \
   --sync-audit-verdict <sync-audit-verdict.json> \
   --triage-report <triage-report.json> --triage-verdict <triage-verdict.json> \
-  --target-root .
+  --target-root "${CLAUDE_PROJECT_DIR:-$PWD}"
 ```
 
-exit 0 = apply 可 / exit 1 = G1-G5 のいずれか不成立で**変更 0 件のまま停止** (`reasons[]` に理由) / exit 2 = artifact malformed・引数不足。`--triage-report` / `--triage-verdict` は G5 の機械検証に使うため pre-apply でも必須 (省略すると exit 2 で apply へ進めない)。close ゲート (`--mode close` 既定) は適用**後**の post-image を突合するため pre-image drift を構造上検出できない (適用後の実ファイルは post-image になっている)。G4 を LLM の shasum 手順だけに委ねると見落とし時に drift したまま適用されるため、**この script の exit 0 を得てから Edit する**。
+exit 0 は G1-G5 成立、exit 1 は条件不成立 (`reasons[]` に理由)、exit 2 は証跡の構造不正または引数不足。pre-apply では C01 と C03 の証跡も必須。close ゲート (`--mode close` 既定) は適用後の post-image を突合する。影響なしを C01/C03 で独立確認できた場合は、この2証跡だけで close 条件が成立する。
 
 - **G5 の対象束縛が要る理由**: `agree=true` は「**特定の diff についての**同意」であり、flag だけを見ると主語が浮く。C01 を再実行して triage-report が変わったのに C03 を再実行していない場合、旧 verdict の `agree=true` が流用され、誤 triage に基づく Edit が着弾する。close ゲートは同じ一致を強制するが、そこで弾いても実ファイルは既に変わっている。
 - G1-G5 は AND。**部分適用は禁止**: `proposals[]` のうち 1 つでも G1-G5 を満たさなければ、その issue の apply を実行せず全体を停止する (中途半端な適用で close ゲートを誤誘導しない)。
@@ -87,7 +87,7 @@ shasum -a 256 "$TARGET" | cut -d' ' -f1
 sha256sum "$TARGET" | cut -d' ' -f1
 ```
 
-- **pre_image_sha256** = propose 時点の対象ファイル内容 hash。apply 直前に再計算して照合 (G4)。
+- **pre_image_sha256** = propose 時点の対象ファイル内容 hash。apply 直前に再計算して照合 (G4)。対象パスに親ディレクトリ参照またはシンボリックリンクがある場合は G3 で停止する。
 - **post_image_sha256** = Edit 適用**後**の対象ファイル内容 hash。status=applied_verified では非 null 必須。
 - 対象ファイルが存在しない場合の hash は `null` とし、新規作成提案かどうかを before=null で表す。存在しないのに before≠null なら fail-closed。
 
@@ -99,7 +99,7 @@ sync-proposal は `proposals[]` を正本とするコンテナ形。container �
 - 各 proposal 要素の不変核キー (この順に固定): `target_path`, `axis`, `before`, `after`, `proposed_diff`, `pre_image_sha256`。
 - container の `status`/`approval`/`proposal_sha256` 自身、各要素の `post_image_sha256`/`validator_results` は digest 計算から**除外**する。
 - JSON は `sort_keys=True, ensure_ascii=False, separators=(",", ":")` で正規化し UTF-8 で sha256 を取る。
-- proposals 要素は `target_path` 昇順に並べてから連結する (要素順に依存しない安定 digest)。単一要素でも同一手順。
+- proposals 要素は `target_path` 昇順に安定ソートしてから連結する。同じ `target_path` 内の順序は差分適用順なので、入力配列の順序を保持する。単一要素でも同一手順。
 
 ```python
 import hashlib, json
@@ -114,18 +114,17 @@ def proposal_digest(container):  # container: sync-proposal (issue + proposals[]
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 ```
 
-## 5. validator_results (apply 後の検証)
+## 5. validator_results
 
-適用後、対象 artifact の妥当性を決定論 validator で確認し `validator_results[]` に記録する (status=applied_verified では 1 件以上):
+全候補を以下の validator で検証してから正本に反映し、正本の内容が候補と一致することを確認する。成功した validator を `validator_results[]` に記録する。
 
-| target kind | validator (例) | passed 条件 |
+| target kind | validator | passed 条件 |
 |---|---|---|
-| schema (`*.schema.json`) | `python3 -c 'import json,sys; json.load(open(sys.argv[1]))'` + JSON Schema self-validate | JSON parse 成功 ∧ meta-schema 準拠 (exit 0) |
-| rubric (`rubric.json`) | `python3 -c 'import json; json.load(...)'` + rubric 必須キー検証 | parse 成功 ∧ 必須キー充足 |
-| template | 該当 lint (例: プレースホルダ整合) / JSON なら parse | lint exit 0 |
+| schema (`*.schema.json`) | `jsonschema-meta-schema` | JSON parse 成功、meta-schema 準拠 |
+| rubric (`rubric.json`) | `rubric-required-fields` | JSON parse 成功、rubric_version が非空文字列、rules が配列 |
+| template | `json-parse`、`python-ast`、`yaml-parse`、または `utf8-nonempty` | 拡張子に応じたパースが成功、またはテキストが非空 UTF-8 で NUL を含まない |
 
-- `validator_results[]` の各要素は `{validator, exit_code, passed}`。`passed=false` が 1 件でもあれば適用を revert 候補として提示し、status を applied_verified に**しない** (post-image 検証未達)。
-- validator が無い kind でも最低 1 件 (parse/構文チェック) は実行する。無検証で applied_verified にしない。
+- `validator_results[]` の各要素は `{validator, exit_code, passed}`。候補の検証に失敗した場合、正本の書き込みは始めない。適用中に I/O エラーや証跡の変更を検出した場合は書き込み済みの分を復元する。
 
 ## 6. fail-closed マトリクス (期待挙動の一覧)
 

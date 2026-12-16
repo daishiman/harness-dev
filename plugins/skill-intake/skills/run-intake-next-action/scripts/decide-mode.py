@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """kickoff/purpose/options/summary から mode を機械判定。LLM は呼ばない。
 
-precondition gate (逸脱B封鎖): skill 生成 (run-skill-create) へ進む handoff を確定する前に、
+precondition gate (逸脱B封鎖): skill 生成 (run-build-skill) へ進む handoff を確定する前に、
 Notion 公開完了を必須前提として検証する。`output/<hint>/notion-publish-result.json` が存在し、
 かつ `notion-log.json.status == "published"` でなければ exit 2 で停止し、未公開のまま skill
-生成へ横流れさせない。CI / dry-run 用に `--allow-skip` 明示時のみ gate を緩和する。
+生成へ横流れさせない。CI / dry-run 用に `--allow-skip` と環境変数
+`INTAKE_ALLOW_SKIP_PUBLISH_GATE=1` の両方があるときだけ gate を緩和する。
+
+exit: 0=next-action.json を書いた / 2=precondition gate で停止 / 3=入力の欠落・parse 不能、
+または kickoff.pattern が A-E・P のどれでもない。
+split_candidates は常に [] を返す。分割案の列挙と D→E の格下げは呼び出し側 LLM の後処理で、
+最終形は validate-next-action.py が検査する。
 """
-import argparse, json, os, re, sys
+import argparse, json, os, sys
 from pathlib import Path
 
 
@@ -15,17 +21,24 @@ NOTION_LOG_NAME = "notion-log.json"
 INTAKE_JSON_NAME = "intake.json"
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from notion_config import canonical_notion_id as _shared_notion_id
+
+
 def canonical_notion_id(value):
-    if not value:
+    if not isinstance(value, str):
         return ""
-    compact = re.sub(r"[^0-9a-fA-F]", "", str(value)).lower()
-    if len(compact) == 32:
-        return f"{compact[0:8]}-{compact[8:12]}-{compact[12:16]}-{compact[16:20]}-{compact[20:32]}"
-    token = str(value).split("?")[0].rstrip("/").split("/")[-1].split("-")[-1]
-    if re.fullmatch(r"[0-9a-fA-F]{32}", token):
-        compact = token.lower()
-        return f"{compact[0:8]}-{compact[8:12]}-{compact[12:16]}-{compact[16:20]}-{compact[20:32]}"
-    return ""
+    try:
+        return _shared_notion_id(value) or ""
+    except ValueError:
+        return ""
+
+
+def load_json_object(path: Path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("JSON object が必要")
+    return data
 
 
 def check_publish_precondition(out_path: Path):
@@ -39,31 +52,37 @@ def check_publish_precondition(out_path: Path):
     if not log_path.exists():
         return False, f"{log_path} が存在しない (publish ログ未生成)"
     try:
-        log = json.loads(log_path.read_text(encoding="utf-8"))
-    except Exception as e:
+        log = load_json_object(log_path)
+    except (OSError, ValueError) as e:
         return False, f"{log_path} 読込失敗: {e}"
     status = log.get("status")
     if status != "published":
         return False, f"notion-log.json.status={status!r} (期待: 'published')"
     try:
-        result = json.loads(result_path.read_text(encoding="utf-8"))
-    except Exception as e:
+        result = load_json_object(result_path)
+    except (OSError, ValueError) as e:
         return False, f"{result_path} 読込失敗: {e}"
     if not (result.get("page_id") or result.get("id")):
         return False, f"{result_path} に page_id が無い (公開未確定)"
-    result_page_id = result.get("page_id") or result.get("id")
+    result_page_id = canonical_notion_id(result.get("page_id") or result.get("id"))
+    if not result_page_id:
+        return False, f"{result_path} の page_id が不正"
     log_page_id = log.get("page_id")
-    if log_page_id and canonical_notion_id(log_page_id) != canonical_notion_id(result_page_id):
+    if "page_id" in log and canonical_notion_id(log_page_id) != result_page_id:
         return False, "notion-log.json.page_id と notion-publish-result.json.page_id が一致しない"
     intake_path = out_dir / INTAKE_JSON_NAME
     if intake_path.exists():
         try:
-            intake = json.loads(intake_path.read_text(encoding="utf-8"))
-        except Exception as e:
+            intake = load_json_object(intake_path)
+        except (OSError, ValueError) as e:
             return False, f"{intake_path} 読込失敗: {e}"
-        target = intake.get("notion_target") if isinstance(intake, dict) else None
-        target_page_id = canonical_notion_id((target or {}).get("page_id") or (target or {}).get("page_url"))
-        if target_page_id and canonical_notion_id(result_page_id) != target_page_id:
+        target = intake.get("notion_target")
+        if target is not None and not isinstance(target, dict):
+            return False, "intake.json.notion_target が JSON object でない"
+        target = target or {}
+        target_id = target.get("page_id") or target.get("page_url")
+        target_page_id = canonical_notion_id(target_id)
+        if target_id and target_page_id != result_page_id:
             return False, (
                 "notion_target.page_id と publish result page_id が一致しない "
                 f"(target={target_page_id}, result={result_page_id})"
@@ -99,14 +118,25 @@ def detect_plugin_scale(kick, opts, summ):
     return False, ""
 
 
+# mode-catalog.md の右列は受け手との互換値。現行の run-build-skill のモード名は同じ文書の引き渡し先を参照。
+HANDOFF_PHASE = {
+    "A": "Step 1 (elicit)",
+    "B": "Step 1 (elicit --mode update)",
+    "C": "Step 1 (elicit --mode update, prompt-only)",
+    "D": "Step 1 (elicit, split first)",
+    "E": "P1-kickoff (re-intake)",
+    "P": "R1 (elicit-goal)",
+}
+
+
 def load_json_required(path: str, label: str):
     p = Path(path)
     if not p.exists():
         sys.stderr.write(f"[decide-mode] input missing: {label}={p}\n")
         sys.exit(3)
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except Exception as e:
+        return load_json_object(p)
+    except (OSError, ValueError) as e:
         sys.stderr.write(f"[decide-mode] input invalid: {label}={p}: {e}\n")
         sys.exit(3)
 
@@ -146,10 +176,17 @@ def main():
     purp = load_json_required(a.purpose, "purpose")
     _opts = load_json_required(a.options, "options")
     summ = load_json_required(a.summary, "summary")
-    verb = purp.get("true_purpose", {}).get("verb_object", "")
+    purpose = purp.get("true_purpose", {})
+    verb = purpose.get("verb_object", "") if isinstance(purpose, dict) else None
+    if not isinstance(verb, str):
+        sys.stderr.write("[decide-mode] input invalid: true_purpose.verb_object が文字列でない\n")
+        sys.exit(3)
     # 簡易判定: plugin 規模徴候 (mode P) を最優先で評価し、無ければ Phase 1 の暫定 pattern を
     # 尊重しつつ、verb 空・分裂検知時のみ E/D に格下げ。
     init = kick.get("pattern", "E")
+    if not isinstance(init, str) or init not in HANDOFF_PHASE:
+        sys.stderr.write(f"[decide-mode] input invalid: kickoff.pattern={init!r} (A-E・P のどれでもない)\n")
+        sys.exit(3)
     mode = init
     reason = f"kickoff.pattern={init} を採用"
     multi = False
@@ -166,15 +203,6 @@ def main():
         mode = "D"
         multi = True
         reason = "verb_object に複数責務の徴候 (連結語) あり"
-    # 右列文言は references/mode-catalog.md の逐語コピー (drift 防止)。
-    handoff = {
-        "A": "Step 1 (elicit)",
-        "B": "Step 1 (elicit --mode update)",
-        "C": "Step 1 (elicit --mode update, prompt-only)",
-        "D": "Step 1 (elicit, split first)",
-        "E": "P1-kickoff (re-intake)",
-        "P": "R1 (elicit-goal)",
-    }[mode]
     out = {
         "mode": mode,
         "reason": reason,
@@ -182,7 +210,7 @@ def main():
         "split_candidates": splits,
         "confirmed_with_user": False,
         "handoff_target": "plugin-dev-planner" if mode == "P" else "harness-creator",
-        "harness_creator_handoff_phase": handoff,
+        "harness_creator_handoff_phase": HANDOFF_PHASE[mode],
     }
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"mode={mode}")

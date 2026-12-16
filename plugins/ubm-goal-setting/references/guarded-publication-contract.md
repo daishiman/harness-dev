@@ -7,11 +7,11 @@
 - journal-composer / output-formatter は実行専用の一時下書きだけをWriteし、下書きの絶対パス・SHA256・正式保存予定先・検査受領書を親へ返す。vault、archive、Daily.mdをWrite/Editしない。
 - knowledge-extractorには親が既存knowledge/をコピーした一時`knowledge_dir`を必須入力として渡す。本文の`knowledge/`・Rule A-Fの更新/削除/router/registry/sync-logはすべてこのコピーだけへ適用する。plugin_rootは参照元であり書き込み先ではない。原則DBへの変更は提案として返すだけ。親は必要なら別の一時下書きを作る。
 - youtube normalizerには一時`dest_root`を渡し、正式`source_out`へ書かせない。R2の親は検証済み下書きを正式保存してから`normalized_paths`を正式パスへ写像し、R3のdetectorは正式source_outから読む。YouTube/を付けるのはnormalizerだけである。
-- 一時パスはBashのtempfile.mkdtemp後にPath.resolve()で一度実体解決する（macOSの/var・/tmpなどのシステム別名をmanifestへ残さない）。正式rootも実体の絶対パスを使い、正式rootと交差しない。stageと検査はpreview前に完了する。中央CLIのproject-rootはhostが示したproject_rootと同じ絶対パスを使う。各SKILLの標準例で$PWDを使う場合は、そのBashのcwdを同じproject_rootへ固定する。pending receipt中は追加Bash/修正をせず、変更が必要なら親がcancelして作り直す。
+- 一時パスはBashのtempfile.mkdtemp後にPath.resolve()で一度実体解決する（macOSの/var・/tmpなどのシステム別名をmanifestへ残さない）。正式rootも実体の絶対パスを使い、正式rootと交差しない。stageと検査はpreview前に完了する。中央CLIのproject-rootは`agent-root-contract.md`のproject_rootと同じ絶対パスを使う。各SKILLの標準例で$PWDを使う場合は、そのBashのcwdを同じproject_rootへ固定する。pending receipt中は追加Bash/修正をせず、変更が必要なら親がcancelして作り直す。
 
 ## 下書きの正式保存
 
-親は次のmanifestを一時ディレクトリへWriteする。rootは今回許可された正式範囲の絶対パスだけ、pathはその中の相対パス。old_sha256はコピー開始時の正式先のSHA256（未存在ならnull）で、後から再取得して競合を隠さない。sourceとnew_sha256は検証済み下書きの実体とSHA256である。
+親は次のmanifestを一時ディレクトリへWriteする。rootは今回許可された正式範囲の絶対パスだけ、pathはその中の相対パス。old_sha256は、正式先の既存ファイルを下書きの元にした時点（コピーを始めた時点、または上書きと決めた時点。未存在ならnull）に `python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "<既存ファイルの絶対パス>"` で1回取った値とする。保存の直前に取り直して競合を隠さない（間に入った編集はguardが競合として止める）。sourceとnew_sha256は検証済み下書きの実体とSHA256である。
 
 ```json
 {"schema_version":1,"stage_root":"/observed/temp","roots":{"goals":"/resolved/vault/05_Project/UBM/目標設定"},"entries":[{"root":"goals","path":"実ファイル名.md","operation":"write","source":"/observed/temp/実下書き.md","new_sha256":"実SHA256","old_sha256":null}]}

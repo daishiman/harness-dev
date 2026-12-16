@@ -1,60 +1,67 @@
 {
-  "target": {
-    "plugin": "dev-graph",
-    "skill": "run-dev-graph-status",
-    "skill_md_sha256": "65609aa2f49e468850ffe43f04b0e6b3fc0a9a5d02603f01b456b7e1d1bb6e8a",
-    "reviewed_skill_md_sha256": "2313bb65186704752171dc8324b6e31585f8b4a696f07e8d8f6effcc213be40f"
+ "target": {
+  "plugin": "dev-graph",
+  "skill": "run-dev-graph-status",
+  "skill_md_sha256": "65609aa2f49e468850ffe43f04b0e6b3fc0a9a5d02603f01b456b7e1d1bb6e8a",
+  "reviewed_skill_md_sha256": "65609aa2f49e468850ffe43f04b0e6b3fc0a9a5d02603f01b456b7e1d1bb6e8a",
+  "skill_dir_digest": "54e7979c28dc0f8e915179333b08b6c95b0ff46e8e9dae812657cc91106f723d"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 2,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:01:02Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "ゴールシーク配線で、内ループの完了 (not_applicable を除く全 checklist と IN1) と skill の完了 (そのうえで OUT1・OUT2 と content-review) を書き分け (L116)、未達の有無にかかわらず分離 context の評価役を起こして rows と digest を独立に照合させている (L114)。init と render が倣える手本になっている。",
+   "検索と状態表示の行を extract-graph-status.py だけが作り、C24 で caller root を固定する (L80)。LLM が graph を読んで表を組み立てる余地を残さない。"
+  ],
+  "negative_feedback": [
+   "[low / omission] 前回 N1・直っていない。description (L3) は「completion 状態」の確認を約束するが、出力 (L77) と rows は status/closed_at だけで、graph-node schema の completion_evidence (status・completed_at) を持たない。直し方: description を「close/tombstone 状態」にするか、rows に completion_evidence.status/completed_at を足す。",
+   "[low / omission] 前回 N2・直っていない。L103 の not_applicable の扱いは「例:」で 1 項目を挙げるだけで、どの checklist 項目を外してよいかが閉じていない。評価役 (L114) も not_applicable の理由を照合しない。直し方: 外してよい項目を限定列挙にするか、評価役に not_applicable の理由も照合させる。",
+   "[low / inconsistency] 前回 N3・直っていない (plan 側)。EVALS.json の C18 IN1 の marker は validate-graph-schema.py のままで、IN1 の主語の extract-graph-status.py と rows を含まない。inventory C18 の deterministic_checks も validate-graph-schema.py だけで、R3 が使う extract-graph-status.py が無い。直し方: plugin-dev-planner の update の流れで、C18 の deterministic_checks と EVALS.json の IN1 の marker を extract-graph-status.py にそろえる。",
+   "[low / smell] 前回 N4・直っていない。allowed-tools (L13) に Write が無く、inventory の summary は「書込みは行わない」とするが、配線 (L112・L115) は $DEV_GRAPH_ROOT/eval-log/ に goal-spec・progress・intermediate を書く。Purpose の digest 不変 (graph/config/content) とは両立するが、本文に書かれていない。直し方: eval-log の goal-seek 記録は digest の対象外の自己記録だと本文に明記する。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "読んだもの: SKILL.md 全文、frontmatter の criteria、$PACK の skill.diff・refs.diff・前回の elegance/rubric verdict、runtime-portability.md (L41-66) の Runtime root contract と worker 起動の読み替え、harness-calibration-canon.md の委譲の器 (L108)、plugin-composition.yaml、package-contract.json、agents/*.md の 4 本、.codex/agents/ の dev-graph の TOML。 実在を確かめたもの: extract-graph-status.py、inventory C18、EVALS.json の C18 IN1、graph-node.schema.json の completion_evidence。 前回の指摘: N1〜N4 はどれも直っていない (status の SKILL.md は前回レビューした版から差分が無い)。どれも low なので持ち越した。 4 条件: C1 矛盾なし。C2 は low の漏れが 2 件 (completion_evidence、not_applicable の範囲)。C3 は low の不整合が 1 件 (plan 側) と smell が 1 件。C4 依存の破れなし。high と medium は 0 件なので PASS。 4 製品 (Claude Code・Codex・Antigravity・Grok) での単独動作と BD-004 も見た。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Purpose & Output Contract"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "cr-dg4 (independent focused combined reviewer; not the SKILL.md author dg-render-status)",
-  "reviewed_at": "2026-10-12T07:58:49Z",
-  "iterations": 3,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 2,
-    "inconsistency": 1,
-    "dependency_break": 0,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "完了チェックリスト"
+   ]
   },
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "前回の low (R3 summary と IN1 が validate-graph-schema.py のまま) は、inventory C18 から直す正規の流れで解消した。frontmatter L33・L50 が inventory と完全一致し (test_run_skill_frontmatter_is_inventory_exact が pass)、R3-status.md L3・L9-10・Layer 3 と本文 L95・Criteria acceptance L154 が「extract-graph-status.py の rows だけ」でそろった。",
-      "内外ループの書き分けで、完了条件の循環が解けた。L122 が内ループ (checklist と IN1) と外ループ (OUT1 の live-trial・OUT2 の受入テスト・content-review、最大3周) を分け、L131 が内ループの完了と skill の完了を別の文で書く。L129 は semantic_evaluator_started で `Agent` の評価役を少なくとも1回起こし、report と graph の一致と digest の不変を read-only で独立に照合させ、main context の自己照合で代えないと書き、checklist L116 がその PASS を要件にする。"
-    ],
-    "negative_feedback": [
-      "omission (low、前回から残る。Beads 行き): description (L3) は「completion 状態」の確認を約束するが、rows (L95) は status/closed_at だけで、graph-node schema の completion_evidence (status・completed_at) を持たない。status=done で代わりに表せるのは completion_evidence.status=done の場合だけ。直し方: description を「close/tombstone 状態」にするか、rows に completion_evidence.status/completed_at を足す。",
-      "omission (low、今回の追加分): L118 の not_applicable の扱いは「例:」で1項目を挙げるだけで、どの checklist 項目を外してよいかが閉じていない。今の checklist (L111-116) で経路に依存するのは「該当なしが空 result」だけで、評価役 (L129) も not_applicable の理由を照合しない。直し方: 外してよい項目を限定列挙にするか、評価役に not_applicable の理由も照合させる。",
-      "inconsistency (low、plan 側。Beads 行き): EVALS.json の C18 IN1 の marker は `validate-graph-schema.py` のままで、IN1 の主語になった `extract-graph-status.py` と `rows` を含まない (今は Criteria acceptance L154 の付記で marker を満たす)。inventory C18 の deterministic_checks も validate-graph-schema.py だけで、R3 が使う extract-graph-status.py が無い。直し方: plugin-dev-planner の update の流れで、C18 の deterministic_checks と EVALS.json の IN1 marker を extract-graph-status.py にそろえる。",
-      "smell (low、前回から残る): allowed-tools (L13) に Write が無く、inventory の boundary は「書込みは一切行わない」だが、配線 L127・L130 は `$DEV_GRAPH_ROOT/eval-log/` に goal-spec・progress・intermediate を書く。Purpose の digest 不変 (graph/config/content) とは両立するが、本文に書かれていない。直し方: eval-log の goal-seek 記録は digest の対象外の自己記録だと本文に明記するか、配線を read-only にする。"
-    ],
-    "iteration": 3,
-    "iteration_limit": 3,
-    "hook_trigger": "manual: team-lead request to re-take content-review of render/status after dg-render-status rewrote SKILL.md, responsibility prompt and render-graph-html.py (--receipt for render; R3 summary/IN1 and goal-seek wiring for status); incremental focused combined review, 4th request",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "Criteria acceptance"
+   ]
   },
-  "notes": "4条件 (矛盾なし・漏れなし・規約整合・依存関係整合) の判定。high と medium の矛盾・依存の切れは0件で、low の findings は negative_feedback に場所と直し方を残した。判定方法: incremental の focused combined review を1つの context で行い、矛盾なし・漏れなし・規約整合・依存関係整合・rubric high severity 0 を一度に判定した (30思考法は使っていない)。dg-render-status の書き換え (render の --receipt と OUT1、status の R3 summary・IN1・評価役・not_applicable・内外ループ) を、SKILL.md・responsibility prompt・script_refs の script・inventory C05/C18・EVALS.json で確かめた。read-only で回したもの: test_render_receipt・test_skill_criteria_contracts・test_skill_mass_production_contracts (合わせて 75 passed。inventory と frontmatter の完全一致を含む)、test_acceptance_gaps_a2・test_runtime_coverage (22 passed)、lint-skill-name.py / lint-skill-tree.py (2 skill とも exit 0)、lint-entrypoint-artifact-first.py (OK、127 inventory)、build-artifact-delivery.py --check (OK、22 plugins)。render-graph-html.py は scratchpad の graph で、壊れた receipt と描かない feature の receipt の2経路も手で試した (どちらも exit 1・HTML なし)。どれも作業ツリーを変えていない (前後の git status が同一)。verify_by=live-trial の criterion は、受入条件と script/test の対応を静的に評価しただけで、実機のブラウザ表示と host 対話はこの verdict の対象外である。inventory と完全一致を test が求める frontmatter の文、plan 側 (inventory・EVALS.json) の文、PD-001・FM-005 は、team-lead の決定で Beads に回すので low として残した。",
-  "sha_rebinds": [
-    {
-      "from_sha": "2313bb65186704752171dc8324b6e31585f8b4a696f07e8d8f6effcc213be40f",
-      "to_sha": "52c844bd069a61f1e9395dd6656894550e06e5a4aa4596524439a6e6954f8923",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:44Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "52c844bd069a61f1e9395dd6656894550e06e5a4aa4596524439a6e6954f8923",
-      "to_sha": "65609aa2f49e468850ffe43f04b0e6b3fc0a9a5d02603f01b456b7e1d1bb6e8a",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:53Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
+  }
+ }
 }

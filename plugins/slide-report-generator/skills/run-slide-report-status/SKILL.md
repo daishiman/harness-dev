@@ -53,7 +53,7 @@ Purpose & Output Contractの最小の実回答をmain contextで作成する。s
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
 
@@ -95,8 +95,8 @@ vendor の `workflow-manager.js` は byte のまま携行する旧い P 段の�
 ### ゴールシーク配線
 
 - **goal-spec**: 持たない。`original_goal` は利用者の依頼と対象 project-dir から推定し、対象 project-dir の絶対 path を本文に含める (対象は `original_goal_hash` で固定される)。progress の `spec_ref` は `inferred` にする。
-- **progress**: `${CLAUDE_PROJECT_DIR}/eval-log/run-slide-report-status-progress.json`。初回に `sha256(original_goal)` を `original_goal_hash` に書き、以降書き換えない。周回数は `iteration` に書く。`original_goal` の本文は progress に書かない (progress の schema はこの項目を持たない)。
-- **intermediate**: `${CLAUDE_PROJECT_DIR}/eval-log/run-slide-report-status-intermediate.jsonl`。初回 (iteration=0) と各再評価の末に 1 行 append する。各行は `iteration/original_goal/current_goal_snapshot/delta_from_original/merged_directive_for_next/drift_signal` を持ち、`original_goal` の本文はこの各行に持つ。次回は直前の `merged_directive_for_next` だけを引き継ぐ。
+- **progress**: `${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-slide-report-status-progress.json`。初回に `sha256(original_goal)` を `original_goal_hash` に書き、以降書き換えない。周回数は `iteration` に書く。`original_goal` の本文は progress に書かない (progress の schema はこの項目を持たない)。
+- **intermediate**: `${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-slide-report-status-intermediate.jsonl`。初回 (iteration=0) と各再評価の末に 1 行 append する。各行は `iteration/original_goal/current_goal_snapshot/delta_from_original/merged_directive_for_next/drift_signal` を持ち、`original_goal` の本文はこの各行に持つ。次回は直前の `merged_directive_for_next` だけを引き継ぐ。
 
 ### ゴールシーク検証
 
@@ -104,8 +104,8 @@ vendor の `workflow-manager.js` は byte のまま携行する旧い P 段の�
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
-  "${CLAUDE_PROJECT_DIR:?caller project root is required}/eval-log/run-slide-report-status-progress.json" \
-  "${CLAUDE_PROJECT_DIR}/eval-log/run-slide-report-status-intermediate.jsonl"
+  "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-slide-report-status-progress.json" \
+  "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-slide-report-status-intermediate.jsonl"
 ```
 
 ## 検証

@@ -22,7 +22,7 @@
     "review_kind": {
       "type": "string",
       "enum": ["elegance", "rubric"],
-      "description": "elegance=run-elegant-review 30思考法×4条件 / rubric=assign-skill-design-evaluator 規範採点"
+      "description": "elegance は成果物の完了条件、rubric はルーブリックの適合性を記録する。"
     },
     "verdict": {
       "type": "string",
@@ -41,7 +41,7 @@
     },
     "reviewer": {
       "type": "string",
-      "description": "実行 SubAgent 名 (例: elegant-improvement-executor / assign-skill-design-evaluator)"
+      "description": "実行 SubAgent 名 (例: elegant-initial-draft-evaluator)"
     },
     "reviewed_at": {"type": "string", "format": "date-time"},
     "iterations": {"type": "integer", "minimum": 1},
@@ -120,7 +120,7 @@
     },
     "sha_rebinds": {
       "type": "array",
-      "description": "連鎖する (最初の from_sha = target.reviewed_skill_md_sha256、各 from_sha = 直前の to_sha、最後の to_sha = target.skill_md_sha256)。レビュー由来の修正を当てた後に target.skill_md_sha256 を結び直した監査記録 (content-review-protocol §レビュー由来の修正後の sha 結び直し)。run-elegant-review/scripts/sync-content-review-sha.py だけが追記する。手書きは偽装。",
+      "description": "連鎖する (最初の from_sha = target.reviewed_skill_md_sha256、各 from_sha = 直前の to_sha、最後の to_sha = target.skill_md_sha256)。レビュー由来の修正を当てた後に target.skill_md_sha256 を結び直した監査記録 (content-review-protocol §レビュー由来の修正後の sha 結び直し)。run-build-skill/scripts/sync-content-review-sha.py だけが追記する。手書きは偽装。",
       "items": {
         "type": "object",
         "additionalProperties": false,

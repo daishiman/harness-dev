@@ -35,7 +35,7 @@
         "criteria": {
           "IN1": ["criteria:in1", "validate-graph-schema.py", "gh-bridge.py", "必須キー欠落が0件"],
           "OUT1": ["criteria:out1", "二回同期", "2回目", "changes=0"],
-          "OUT2": ["criteria:out2", "updated_at", "新しい方", "同時刻はgithub"],
+          "OUT2": ["criteria:out2", "前回一致値", "片側変更", "双方変更", "両側の現在値", "updated_at", "新しい側", "同時刻", "GitHub 値", "手動確認"],
           "OUT3": ["criteria:out3", "物理削除せず", "tombstone/status"],
           "OUT4": ["criteria:out4", "--dry-run", "外部write 0"],
           "OUT5": ["criteria:out5", "手動確認フラグ", "再同期で解消"],

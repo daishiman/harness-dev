@@ -27,7 +27,6 @@ PLUGIN_ROOT = TESTS_DIR.parents[1]          # plugins/guide-doc-generator
 REPO_ROOT = TESTS_DIR.parents[3]            # repo root
 
 SCRIPT = PLUGIN_ROOT / "scripts" / "verify-handout-selfcontained.py"
-HOOK_C10 = PLUGIN_ROOT / "hooks" / "guard-handout-external-ref.py"
 RENDER_C11 = PLUGIN_ROOT / "scripts" / "render-handout.py"
 
 # stdout の固定順 (script-brief-C16.json#stdout)。

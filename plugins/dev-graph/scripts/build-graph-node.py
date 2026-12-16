@@ -32,7 +32,7 @@ from typing import Any, Callable, Iterator
 sys.dont_write_bytecode = True
 
 from _common import (PACKAGE_KEYS, ContractError, ParentNotDirectoryError, atomic_bytes, atomic_json, contained,
-                     dump, frontmatter_block, is_package_member, json_bytes, load_json, utc_now)
+                     dump, frontmatter_block, is_package_member, json_bytes, load_json, markdown_fence_after, utc_now)
 
 HERE = Path(__file__).resolve().parent
 PLUGIN_ROOT = HERE.parent
@@ -47,7 +47,6 @@ ARCH_SUBTYPES = SUBTYPE_ORDER[:5]
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 OPERATION = re.compile(r"^[A-Za-z0-9_.:/ -]{1,80}$")
 HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*$")
-FENCE = re.compile(r"^\s*(```|~~~)")
 FRONT_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*)[ \t]*:")
 LIST_MARK = re.compile(r"^(?:[-*+>]\s+|\d+[.)]\s+)?(?:\[[ xX]\]\s+)?")
 # mask 後の placeholder の前に付いた `ラベル:` (`メモ: \0`、`N/A: \0`)。ラベルだけでは slot は埋まらない。
@@ -78,6 +77,7 @@ ADD_KEYS = {
 # C19 R3: the only evaluator whose PASS may confirm a system-spec-harness import (the harness completeness evaluator).
 SPEC_EVALUATOR = "system-spec-harness:assign-system-spec-completeness-evaluator"
 SPEC_IMPORT_KINDS = {"specification", "architecture"}
+REIMPORT_KEYS = {"graph_node_id", "expected_source_digest", "source_version", "confirmation_evidence", "set_sections"}
 # The planner's fork evaluator whose PASS on a promoted exact-13 package confirms the feature it was planned from.
 FEATURE_EVALUATOR = "system-dev-planner:assign-system-dev-plan-evaluator"
 PLAN_EVALUATOR_NAME = FEATURE_EVALUATOR.split(":", 1)[1]
@@ -176,15 +176,15 @@ def _sha256(data: bytes) -> str:
 
 # ---------------------------------------------------------------- markdown model
 
-def _unfenced(lines: list[str]) -> Iterator[tuple[int, str]]:
-    fenced = False
+def _unfenced(lines: list[str], *, section_label: str | None = None) -> Iterator[tuple[int, str]]:
+    fence = None
     for index, raw in enumerate(lines):
         text = raw.rstrip("\r\n")
-        if FENCE.match(text):
-            fenced = not fenced
-            continue
-        if not fenced:
+        previous, fence = fence, markdown_fence_after(text, fence)
+        if previous is None and fence is None:
             yield index, text
+    if fence is not None and section_label is not None:
+        raise WriterError("section_unbalanced_fence", f"{section_label}: an open code fence would hide every later heading")
 
 
 def _headings(lines: list[str]) -> list[dict[str, Any]]:
@@ -245,10 +245,8 @@ def _section_text(value: Any, label: str) -> str:
     if SECRET.search(value):
         raise WriterError("secret_like_content", label)
     # Check the text the way it is read back (splitlines), not the way it is written ("\n").
-    rows = value.splitlines()
-    if sum(1 for row in rows if FENCE.match(row)) % 2:
-        raise WriterError("section_unbalanced_fence", f"{label}: an open code fence would hide every later heading")
-    if any(HEADING.match(text) for _, text in _unfenced(rows)):
+    visible = list(_unfenced(value.splitlines(), section_label=label))
+    if any(HEADING.match(text) for _, text in visible):
         raise WriterError("section_contains_heading", f"{label}: section text must not contain markdown headings")
     return value.strip("\n")
 
@@ -697,7 +695,7 @@ def _tracker(raw: Any, mode: Any) -> str:
     return binding
 
 
-def _spec_confirmation(raw: Any, kind: str, lineage: dict[str, Any], root: Path, label: str) -> dict[str, str]:
+def _spec_confirmation(raw: Any, kind: str, lineage: dict[str, Any], root: Path, spec_root: Path, label: str) -> dict[str, str]:
     """C19 R3 の確定取込み: 完成度 evaluator の PASS report を根拠に、system-spec-harness 由来の章だけを確定で登録する。
 
     evaluated_digest は取込元 bytes の source_digest に pin する。取込後に章が変われば lineage gate が落ち、
@@ -723,10 +721,37 @@ def _spec_confirmation(raw: Any, kind: str, lineage: dict[str, Any], root: Path,
     if not isinstance(report, dict) or report.get("verdict") != "PASS":
         raise WriterError("confirmation_evidence_not_pass", f"{label}: {ref} verdict is not PASS")
     spec_dir = report.get("spec_dir")
-    source_dir = (root / str(lineage["source_path"])).parent.resolve()
+    source_path = (root / lineage["source_path"]).resolve()
     evaluated = Path(spec_dir).expanduser() if isinstance(spec_dir, str) and spec_dir else None
-    if evaluated is None or (evaluated if evaluated.is_absolute() else root / evaluated).resolve() != source_dir:
-        raise WriterError("invalid_confirmation_evidence", f"{label}: {ref} evaluated {spec_dir!r}, not the import source directory")
+    if (evaluated is None or (root / evaluated).resolve() != spec_root
+            or not source_path.is_relative_to(spec_root)):
+        raise WriterError("invalid_confirmation_evidence", f"{label}: {ref} must evaluate the configured system-spec directory")
+    snapshot_root = spec_root.parent
+    evaluator = report.get("evaluator")
+    snapshot = report.get("artifact_snapshot")
+    artifacts = snapshot.get("artifacts") if isinstance(snapshot, dict) else None
+    source_ref = source_path.relative_to(snapshot_root).as_posix()
+    if (
+        not isinstance(evaluator, dict) or evaluator.get("name") != SPEC_EVALUATOR.split(":", 1)[1]
+        or evaluator.get("context") != "fork" or not isinstance(evaluator.get("version"), str) or not evaluator["version"]
+        or not isinstance(artifacts, dict) or snapshot.get("schema_version") != "system-spec-artifact-snapshot/v1"
+        or artifacts.get(source_ref) != raw["evaluated_digest"]
+    ):
+        raise WriterError("confirmation_snapshot_mismatch",
+                          f"{label}: {ref} must bind the current source digest in an independent evaluator snapshot")
+    files = {path.relative_to(snapshot_root).as_posix() for path in spec_root.rglob("*.md") if path.is_file()}
+    if files - artifacts.keys():
+        raise WriterError("confirmation_snapshot_mismatch", f"{label}: specification files were added after evaluation")
+    for relative, recorded in artifacts.items():
+        try:
+            path = Path(relative)
+            if path.is_absolute() or ".." in path.parts or path.as_posix() != relative:
+                raise ValueError(relative)
+            actual = _sha256(contained(snapshot_root / path, snapshot_root, must_exist=True).read_bytes())
+        except (ContractError, OSError, RuntimeError, ValueError) as exc:
+            raise WriterError("confirmation_snapshot_mismatch", f"{label}: snapshot path {relative!r} is unreadable") from exc
+        if actual != recorded:
+            raise WriterError("confirmation_snapshot_mismatch", f"{label}: snapshot input {relative} changed after evaluation")
     return {"evaluator": raw["evaluator"], "evidence_ref": ref, "evaluated_digest": raw["evaluated_digest"]}
 
 
@@ -819,7 +844,8 @@ def _plan_add(payload: dict[str, Any], nodes: list[dict[str, Any]], root: Path, 
                               f"{label}: source_lineage does not resolve to the current system-spec bytes", lineage)
         evidence = None
         if "confirmation_evidence" in entry:
-            evidence = _spec_confirmation(entry["confirmation_evidence"], kind, node["source_lineage"], root, label)
+            evidence = _spec_confirmation(entry["confirmation_evidence"], kind, node["source_lineage"], root,
+                                          Path(ctx["content_roots"]["system_spec"]), label)
         state = {"subtypes": subtypes, "api_count": len(api_contracts), "node": node}
         body = composer.compose(kind, state, sections, subtype_sections, api_contracts)
         fill = composer.readiness(kind, subtypes, body)
@@ -880,7 +906,7 @@ def _body_lines(text: str) -> list[str]:
 
 
 def _plan_update(payload: dict[str, Any], nodes: list[dict[str, Any]], root: Path, ctx: dict[str, Any],
-                 composer: Composer, now: str) -> list[dict[str, Any]]:
+                 composer: Composer, now: str, *, reimports: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     entries = payload.get("updates")
     if not isinstance(entries, list) or not entries or not all(isinstance(item, dict) for item in entries):
         raise WriterError("invalid_input", "update input needs updates[] objects")
@@ -916,6 +942,8 @@ def _plan_update(payload: dict[str, Any], nodes: list[dict[str, Any]], root: Pat
             node[field] = value
         if patch.get("status") in {"closed", "tombstoned"} and before_node.get("status") != patch["status"]:
             node["closed_at"] = now
+        elif patch.get("status") == "active" and before_node.get("status") == "closed":
+            node["closed_at"] = None
         macro_patch = entry.get("macro_patch")
         if macro_patch is not None:
             if kind != "feature":
@@ -1029,6 +1057,11 @@ def _plan_update(payload: dict[str, Any], nodes: list[dict[str, Any]], root: Pat
         missing = [item["item"] for item in fill]
         node["implementation_readiness"] = {"status": "incomplete" if missing else "complete",
                                             "missing_sections": missing, "checked_at": now}
+        reimport = reimports.get(graph_node_id) if reimports else None
+        if reimport is not None:
+            if missing:
+                raise WriterError("confirmed_import_requires_complete_readiness", f"{label}: fill {missing} before reimport")
+            node.update(reimport)
         unchanged_node = {**node, "updated_at": before_node.get("updated_at"),
                           "implementation_readiness": {**node["implementation_readiness"],
                                                        "checked_at": (before_node.get("implementation_readiness") or {}).get("checked_at")}}
@@ -1039,7 +1072,7 @@ def _plan_update(payload: dict[str, Any], nodes: list[dict[str, Any]], root: Pat
             "status", "closed_at", "updated_at", "implementation_readiness"}
         if node.get("tracker_binding") == "github":
             content_fields -= TRACKER_MIRRORED_KEYS
-        if node.get("evaluation_status") == "pass" and (body != lines or content_fields):
+        if reimport is None and node.get("evaluation_status") == "pass" and (body != lines or content_fields):
             node["evaluation_status"] = "stale"
         unmanaged = _unmanaged_frontmatter(front, keys)
         text = _frontmatter(node, keys, unmanaged) + "".join(body)
@@ -1055,6 +1088,63 @@ def _plan_update(payload: dict[str, Any], nodes: list[dict[str, Any]], root: Pat
                                 "unmanaged_body_preserved": True,
                                 "implementation_readiness": node["implementation_readiness"]["status"],
                                 "missing_sections": missing, "readiness_fill": fill}})
+    return plan
+
+
+def _plan_reimport(payload: dict[str, Any], nodes: list[dict[str, Any]], root: Path, ctx: dict[str, Any],
+                   composer: Composer, now: str) -> list[dict[str, Any]]:
+    """同じ ID と出典を、新しい評価に結びつけて単一の C02 transaction で更新する。"""
+    entries = payload.get("reimports")
+    if set(payload) != {"reimports"} or not isinstance(entries, list) or not entries:
+        raise WriterError("invalid_input", "reimport-spec input needs reimports[] objects")
+    by_id = {node.get("graph_node_id"): node for node in nodes}
+    updates = []
+    reimports = {}
+    for index, entry in enumerate(entries):
+        label = f"reimports[{index}]"
+        if not isinstance(entry, dict):
+            raise WriterError("invalid_input", f"{label} must be an object")
+        _check_keys(entry, REIMPORT_KEYS, label)
+        node_id = entry.get("graph_node_id")
+        before = by_id.get(node_id) if isinstance(node_id, str) else None
+        if before is None or node_id in reimports:
+            raise WriterError("unknown_node", f"{label}: {node_id!r} is absent or repeated")
+        kind = before.get("artifact_kind")
+        if kind not in SPEC_IMPORT_KINDS or not LINEAGE.imported(before) or before.get("status") in {"closed", "tombstoned"}:
+            raise WriterError("reimport_requires_active_spec_import", f"{label}: {node_id} is not an existing live system-spec import")
+        old_lineage = before["source_lineage"]
+        if not isinstance(entry.get("expected_source_digest"), str) or entry["expected_source_digest"] != old_lineage.get("source_digest"):
+            raise WriterError("source_digest_conflict", f"{label}: pin expected_source_digest to the previous import")
+        evidence = entry.get("confirmation_evidence")
+        expected_digest = evidence.get("evaluated_digest") if isinstance(evidence, dict) else None
+        lineage = {**old_lineage, "source_digest": expected_digest}
+        if "source_version" in entry:
+            version = entry["source_version"]
+            if not isinstance(version, str) or not version.strip() or version != version.strip():
+                raise WriterError("invalid_input", f"{label}.source_version must be a non-empty version string")
+            lineage["source_version"] = version
+        findings = LINEAGE.lineage_findings([{**before, "source_lineage": lineage}], root)
+        if findings:
+            raise WriterError("source_lineage_unverified", f"{label}: re-evaluate the present source file", findings)
+        approved = _spec_confirmation(evidence, kind, lineage, root, Path(ctx["content_roots"]["system_spec"]), label)
+        if lineage != old_lineage:
+            lineage["imported_at"] = now
+        reimports[node_id] = {"source_lineage": lineage, "confirmation_evidence": approved,
+                              "status": "done", "confirmation_status": "confirmed", "evaluation_status": "pass"}
+        sections = entry.get("set_sections", {})
+        if not isinstance(sections, dict):
+            raise WriterError("invalid_input", f"{label}.set_sections must be an object")
+        updates.append({"graph_node_id": node_id, "set_sections": sections})
+
+    proposed = [{**node, **reimports.get(node.get("graph_node_id"), {})} for node in nodes]
+    remaining = LINEAGE.lineage_findings(proposed, root)
+    if remaining:
+        raise WriterError("source_lineage_unverified", "include every stale import in the same reimport", remaining)
+    plan = _plan_update({"updates": updates}, nodes, root, ctx, composer, now, reimports=reimports)
+    for item in plan:
+        item["detail"].update({"source_lineage_before": item["before_node"]["source_lineage"],
+                               "source_lineage_after": item["node"]["source_lineage"],
+                               "confirmation_evidence": item["node"]["confirmation_evidence"]})
     return plan
 
 
@@ -1166,7 +1256,17 @@ def _plan_link_github(payload: dict[str, Any], nodes: list[dict[str, Any]], root
             current = before_node["issue_linkage"]
             if current and (current.get("repo"), current.get("issue_number")) != (issue.get("repo"), issue.get("issue_number")):
                 raise WriterError("issue_linkage_conflict", f"{label}: {graph_node_id} is already linked to {current.get('repo')}#{current.get('issue_number')}")
-            node["issue_linkage"] = current or issue  # the first link keeps its linked_at
+            saved = dict(current or issue)
+            if "field_snapshot" in issue:
+                snapshot = issue["field_snapshot"]
+                observed = {"title": node["title"],
+                            "state": "closed" if node["status"] in {"done", "closed", "tombstoned"} else "open"}
+                if not isinstance(snapshot, dict) or not snapshot or any(
+                    field not in observed or observed[field] != value for field, value in snapshot.items()
+                ):
+                    raise WriterError("invalid_issue_snapshot", f"{label}: Issue snapshot must match the local title/state")
+                saved["field_snapshot"] = {**((current or {}).get("field_snapshot") or {}), **snapshot}
+            node["issue_linkage"] = saved  # retain the first linked_at on repeat observations
         links = entry.get("github_project_linkages")
         if links is not None:
             if not isinstance(links, list) or not all(isinstance(link, dict) for link in links):
@@ -1182,6 +1282,14 @@ def _plan_link_github(payload: dict[str, Any], nodes: list[dict[str, Any]], root
                 if any(link.get(key) != project.get(key) for key in ("owner_type", "owner_login", "project_number")):
                     raise WriterError("project_identity_mismatch", f"{label}: {alias} owner/project_number differs from github.projects")
                 previous = merged.get(alias) or {}
+                if link.get("sync_state") == "pending_retry":
+                    link = {**link}
+                    # A read failure leaves these observations unknown. Keep the existing linkage.
+                    for key in ("project_id", "item_id", "last_synced_at"):
+                        if link.get(key) is None:
+                            link[key] = previous.get(key)
+                if previous.get("project_id") and link.get("project_id") != previous["project_id"]:
+                    raise WriterError("project_identity_mismatch", f"{label}: {alias} is already linked to project {previous['project_id']}")
                 if previous.get("item_id") and link.get("item_id") != previous["item_id"]:
                     raise WriterError("project_item_conflict", f"{label}: {alias} is already linked to item {previous['item_id']}")
                 snapshot = link.get("field_snapshot", {})
@@ -1723,17 +1831,42 @@ def _apply_lifecycle(args: argparse.Namespace) -> dict[str, Any]:
 
 
 PLANNERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
-    "add": _plan_add, "update": _plan_update, "bind-github": _plan_bind_github, "link-github": _plan_link_github,
+    "add": _plan_add, "update": _plan_update, "reimport-spec": _plan_reimport, "bind-github": _plan_bind_github, "link-github": _plan_link_github,
     "link-beads": _plan_link_beads, "confirm-feature": _plan_confirm_feature}
+
+
+def _validate_spec_import(args: argparse.Namespace) -> dict[str, Any]:
+    root = Path(args.repo_root).resolve(strict=True)
+    spec_root = contained(Path(args.spec_dir), root)
+    graph_path = contained(Path(args.graph), root)
+    nodes = VGS.nodes_of(load_json(graph_path))
+    if nodes is None:
+        raise WriterError("graph_invalid", "graph must contain nodes[]")
+    lineage = LINEAGE.lineage_findings(nodes, root)
+    if lineage:
+        raise WriterError("source_lineage_unverified", "current system-spec inputs changed", lineage)
+    by_id = {node.get("graph_node_id"): node for node in nodes}
+    for node_id in args.node_id:
+        node = by_id.get(node_id, {})
+        if (node.get("status"), node.get("confirmation_status"), node.get("evaluation_status"),
+                (node.get("implementation_readiness") or {}).get("status")) != ("done", "confirmed", "pass", "complete"):
+            raise WriterError("spec_import_not_confirmed", f"{node_id}: current graph node is not a confirmed, complete import")
+        _spec_confirmation(node.get("confirmation_evidence"), node.get("artifact_kind"),
+                           node.get("source_lineage") or {}, root, spec_root, node_id)
+    return {"valid": True, "node_ids": sorted(set(args.node_id)), "write_count": 0}
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="C02 single writer for ordinary dev-graph artifacts")
     sub = parser.add_subparsers(dest="command", required=True)
+    validate = sub.add_parser("validate-spec-import", help="verify current source and confirmation evidence without writing")
+    for key in ("--repo-root", "--graph", "--spec-dir"):
+        validate.add_argument(key, required=True)
+    validate.add_argument("--node-id", action="append", required=True)
     for name in PLANNERS:
         command = sub.add_parser(name)
         command.add_argument("--repo-root", required=True)
-        command.add_argument("--input", required=True, help="repo-relative or absolute JSON inside the repo: add={artifacts:[...]}, update={updates:[...]}, bind-github={bindings:[...]}, link-github={links:[...]}, link-beads={links:[{graph_node_id, bd_issue_id, sync_state?}]}, confirm-feature={confirmations:[{graph_node_id, package, receipt, feature_context}]}")
+        command.add_argument("--input", required=True, help="repo-relative or absolute JSON inside the repo: add={artifacts:[...]}, update={updates:[...]}, reimport-spec={reimports:[...]}, bind-github={bindings:[...]}, link-github={links:[...]}, link-beads={links:[{graph_node_id, bd_issue_id, sync_state?}]}, confirm-feature={confirmations:[{graph_node_id, package, receipt, feature_context}]}")
         command.add_argument("--config", default=".dev-graph/config.json")
         command.add_argument("--dry-run", action="store_true")
     return parser
@@ -1754,7 +1887,13 @@ def main(argv: list[str] | None = None) -> int:
     lifecycle = any(arg == "--operation" or arg.startswith("--operation=") for arg in raw)
     args = (_lifecycle_parser() if lifecycle else _parser()).parse_args(raw)
     try:
-        dump(_apply_lifecycle(args) if lifecycle else _transact(args, PLANNERS[args.command]))
+        if lifecycle:
+            result = _apply_lifecycle(args)
+        elif args.command == "validate-spec-import":
+            result = _validate_spec_import(args)
+        else:
+            result = _transact(args, PLANNERS[args.command])
+        dump(result)
         return 0
     except WriterError as exc:
         broken = exc.code == "rollback_incomplete"

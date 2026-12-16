@@ -23,7 +23,10 @@ DeprecationWarning を stderr へ出す。
 """
 
 import argparse
+import hashlib
+import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -174,39 +177,82 @@ def _handle_draft(ctx, row):
             "appendices": appendices}
 
 
+def _draft_document(row):
+    draft_url = row.get("契約書URL（自動・Docs黄色版）") or row.get("契約書URL（自動記入）") or ""
+    match = re.fullmatch(r"https://docs\.google\.com/document/d/([A-Za-z0-9_-]+)(?:/[^\s]*)?", draft_url)
+    return (draft_url, match[1] if match else None)
+
+
 def _handle_finalize(ctx, row):
-    """finalize: 黄色除去 PDF 生成 + Slackスレッド再共有 + 台帳 completed。"""
-    type_map, warnings, halt = _prepare_validation(ctx, row)
-    if halt:
-        return halt
-    base, out_yellow, out_clean, drift, appendices, halt = _fill_documents(ctx, row, type_map)
-    if halt:
-        for p in (out_yellow, out_clean):
-            try: os.unlink(p)
-            except OSError: pass
-        return halt
-    if ctx["dry_run"]:
-        for p in (out_yellow, out_clean):
-            try: os.unlink(p)
-            except OSError: pass
-        return {"row": row["_row_number"], "status": "dry-run", "file": base,
-                "drift": drift, "warnings": warnings, "appendices": appendices, "phase": "finalize"}
-    import slack_notify
+    """確認済みの下書きの版から黄色のみを除き、確定の証跡を台帳へ記録する。"""
+    type_map = ctx["mapping"][ctx["t_key"]]
+    number = row["_row_number"]
+    draft_url, draft_id = _draft_document(row)
+    thread_ts = _slack_ts(row)
+    if not draft_id or not thread_ts or not ctx["cfg"].get("slack_channel"):
+        return {"row": number, "status": "needs-input", "note": "下書き Docs と通知先スレッドの確認が必要です"}
     folder = ctx["cfg"][type_map["output_folder_key"]]
-    ts = _now()
-    try:
-        _, pdf_url = render.store_pdf(ctx["token"], out_clean, base, folder)
-    finally:
-        for p in (out_yellow, out_clean):
-            try: os.unlink(p)
-            except OSError: pass
+    version = render.draft_version(ctx["token"], draft_id)
+    scope = {
+        "spreadsheet": ctx["cfg"]["spreadsheet_id"], "sheet": ctx["title"], "row": number,
+        "contract_number": row.get("No", ""), "record_key": ledger.idempotency_key(row),
+        "draft_id": draft_id, "draft_version": version, "folder": folder,
+        "slack_channel": ctx["cfg"]["slack_channel"], "thread_ts": thread_ts,
+    }
+    approval_sha256 = hashlib.sha256(json.dumps(scope, sort_keys=True).encode("utf-8")).hexdigest()
+    if ctx["dry_run"]:
+        return {"row": number, "status": "dry-run", "draft_url": draft_url, "draft_version": version,
+                "approval_sha256": approval_sha256}
+    if approval_sha256 != ctx["approval_sha256"]:
+        return {"row": number, "status": "stale-preview", "note": "対象行・文書版・共有先を再確認してください"}
+    with ledger.bind_finalization(
+        ctx["token"], scope["spreadsheet"], ctx["title"], number, draft_id, approval_sha256,
+    ) as row_filter:
+        return _publish_approved_draft(ctx, row, row_filter, scope, approval_sha256)
+
+
+def _publish_approved_draft(ctx, row, row_filter, scope, approval_sha256):
+    import slack_notify
+    number = row["_row_number"]
+    token = ctx["token"]
+    draft_id = scope["draft_id"]
+    folder = scope["folder"]
+    version = scope["draft_version"]
+    if not _approved_ledger_header(ctx, row, row_filter):
+        return {"row": number, "status": "stale-preview", "note": "台帳の対象行・必須列を確認してください"}
+    pdf_url = render.find_finalized_pdf(ctx["token"], folder, approval_sha256)
+    if not pdf_url:
+        with tempfile.TemporaryDirectory(prefix="contract-finalize-") as directory:
+            path = os.path.join(directory, "draft.docx")
+            with open(path, "wb") as document_file:
+                document_file.write(render.export_draft(ctx["token"], draft_id))
+            if render.draft_version(ctx["token"], draft_id) != version:
+                return {"row": number, "status": "stale-preview", "note": "出力中に下書きの版が変わりました"}
+            clean = os.path.join(directory, "clean.docx")
+            docx_fill.export_without_yellow(path, clean)
+            _, pdf_url = render.store_pdf(
+                ctx["token"], clean, _filename(row, ctx["title"]), folder, approval_sha256=approval_sha256,
+            )
+    if not _approved_ledger_header(ctx, row, row_filter) or render.draft_version(token, draft_id) != version:
+        return {"row": number, "status": "stale-preview", "note": "台帳の対象行が変わりました"}
     slack_notify.post(ctx["cfg"], f"📄 提出用PDF(黄色除去版)を作成しました: {pdf_url}",
-                      thread_ts=_slack_ts(row) or None, dry_run=ctx["dry_run"])
-    updates = {"PDF_URL": pdf_url, "ステータス": "completed", "更新日時": ts}
-    ledger.writeback(ctx["token"], ctx["cfg"]["spreadsheet_id"], ctx["title"],
-                     row["_row_number"], updates, ctx["dry_run"])
-    return {"row": row["_row_number"], "status": "completed", "file": base,
-            "pdf_url": pdf_url, "warnings": warnings}
+                      thread_ts=scope["thread_ts"])
+    header = _approved_ledger_header(ctx, row, row_filter)
+    if not header:
+        return {"row": number, "status": "stale-preview", "note": "共有後に台帳の対象行が変わりました"}
+    updates = {"PDF_URL": pdf_url, "ステータス": "completed", "更新日時": _now()}
+    ledger.writeback_finalization(token, scope["spreadsheet"], header, row_filter, updates)
+    return {"row": number, "status": "completed", "pdf_url": pdf_url}
+
+
+def _approved_ledger_header(ctx, row, row_filter):
+    header, current = ledger.read_finalization_row(
+        ctx["token"], ctx["cfg"]["spreadsheet_id"], ctx["title"], row_filter,
+    )
+    if any(ledger._resolve_col(header, field) is None for field in ("ステータス", "PDF_URL", "更新日時")):
+        return None
+    expected = {key: value for key, value in row.items() if key != "_row_number"}
+    return header if current == expected else None
 
 
 def _handle_legacy(ctx, row):
@@ -272,7 +318,7 @@ def phase_to_skill(phase):
     return PHASE_TO_SKILL.get(phase or "legacy", "run-contract-generate")
 
 
-def process_row(token, cfg, mapping, t_key, title, row, dry_run, allow_drift, strict, phase=None):
+def process_row(token, cfg, mapping, t_key, title, row, dry_run, allow_drift, strict, phase=None, *, approval_sha256=None):
     """phase ディスパッチャ。phase=None は legacy フォールバック(DeprecationWarning)。"""
     if phase is None:
         print("[DeprecationWarning] --phase 未指定。legacy(1パス即時生成)へフォールバック。"
@@ -282,7 +328,8 @@ def process_row(token, cfg, mapping, t_key, title, row, dry_run, allow_drift, st
     if handler is None:
         raise SystemExit(f"unknown phase: {phase}")
     ctx = {"token": token, "cfg": cfg, "mapping": mapping, "t_key": t_key, "title": title,
-           "dry_run": dry_run, "allow_drift": allow_drift, "strict": strict}
+           "dry_run": dry_run, "allow_drift": allow_drift, "strict": strict,
+           "approval_sha256": approval_sha256}
     return handler(ctx, row)
 
 
@@ -307,13 +354,16 @@ def _run_phase(token, cfg, mapping, a, phase):
             targets = [r for r in targets if r["_row_number"] == a.row]
         print(f"[{title}][phase={phase or 'legacy'}] 対象 {len(targets)} 行")
         for row in targets:
+            approval = {"approval_sha256": a.approval_sha256} if phase == "finalize" and not a.dry_run else {}
             res = process_row(token, cfg, mapping, t_key, title, row,
-                              a.dry_run, a.allow_drift, a.strict, phase)
+                              a.dry_run, a.allow_drift, a.strict, phase, **approval)
             res["type"] = title
             results.append(res)
             print(f"  row{res['row']}: {res['status']}"
                   + (f" {res.get('file','')}" if res.get("file") else "")
                   + (f" 欠損={res.get('missing')}" if res.get("missing") else ""))
+            if res.get("approval_sha256"):
+                print(f"    draft={res['draft_url']} version={res['draft_version']} approval_sha256={res['approval_sha256']}")
     import goal_seek_log
     import feedback_loop
     skill = getattr(a, "skill", None) or phase_to_skill(phase)
@@ -347,13 +397,15 @@ def _run_phase(token, cfg, mapping, a, phase):
 
 
 def main():
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(allow_abbrev=False)
     p.add_argument("--type", choices=["individual", "corporate", "all"], default="all")
     p.add_argument("--phase", choices=["draft", "poll", "finalize", "legacy", "all"],
                    help="状態マシン: draft(Docs+通知)/poll(承認検知)/finalize(PDF+共有)/"
                         "legacy(後方互換の1パス即時生成: Docs+PDF同時)/all(draft→poll→finalize順次)。"
                         "未指定時は legacy にフォールバック(DeprecationWarning)")
     p.add_argument("--row", type=int, help="特定の台帳行番号のみ処理")
+    p.add_argument("--approval-sha256", help="確定のプレビューが返した対象・文書版・共有先の SHA-256")
+    p.add_argument("--recover-lock", action="store_true", help="中断して残った確定ロックの確認・解除")
     p.add_argument("--config")
     p.add_argument("--dry-run", action="store_true", help="台帳書込・Drive保存をしない")
     p.add_argument("--allow-drift", action="store_true", help="未置換残存でも続行")
@@ -363,12 +415,34 @@ def main():
                    help="goal_seek_log のファイル分離キー。未指定なら phase から自動導出 "
                         "(draft/legacy→run-contract-generate, poll/finalize→run-contract-finalize)")
     a = p.parse_args()
+    if a.recover_lock and (a.phase != "finalize" or a.type == "all" or not a.row or a.row < 2):
+        p.error("確定ロックには --phase finalize --type individual|corporate --row N が必要です")
+    if a.phase == "all" and not a.dry_run:
+        p.error("確定の書き込みは単一の台帳・行を指定して独立に実行してください")
+    if a.phase == "finalize" and not a.dry_run:
+        if a.type == "all" or not a.row or a.row < 2 or not re.fullmatch(r"[0-9a-f]{64}", a.approval_sha256 or ""):
+            p.error("確定には --type individual|corporate、--row N、--approval-sha256 が必要です")
 
     cfg = config_auth.load_config(a.config)
     token = config_auth.get_access_token(cfg)
+    if a.recover_lock:
+        try:
+            title = TYPES[a.type]
+            _, rows = ledger.read_rows(token, cfg["spreadsheet_id"], title)
+            draft_id = next((_draft_document(row)[1] for row in rows if row["_row_number"] == a.row), None)
+            if not draft_id:
+                raise ValueError("解除対象の下書き Google Docs を確認できません")
+            outcome = ledger.recover_finalization(
+                token, cfg["spreadsheet_id"], title, a.row, draft_id, a.approval_sha256, a.dry_run,
+            )
+            print(json.dumps(outcome, ensure_ascii=False))
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"確定ロック: {exc}", file=sys.stderr)
+            return 1
+        return 0
     mapping = docx_fill.load_mapping()
 
-    ensure = ledger.ensure_schema(token, cfg["spreadsheet_id"], a.dry_run)
+    ensure = ledger.ensure_schema(token, cfg["spreadsheet_id"], a.dry_run or a.phase == "finalize")
     a._schema_report = ensure
     print(f"[schema] {ensure}")
 
@@ -388,12 +462,15 @@ def main():
     print(f"\n=== 完了 {done}/{len(results)} ===")
     for r in results:
         if r["status"] == "completed":
-            print(f"  ✅ {r['type']} row{r['row']}: {r['doc_url']}")
+            artifact_url = r.get("doc_url") or r["pdf_url"]
+            print(f"  ✅ {r['type']} row{r['row']}: {artifact_url}")
         elif r["status"] != "dry-run":
             print(f"  ⚠️ {r['type']} row{r['row']}: {r['status']} {r.get('note') or r.get('errors') or ''}")
 
     # H3: record_iteration は _run_phase 内で phase ごとに呼ぶよう移設済。
     # ここでは追加呼出しない (skill 別ファイルへの混入防止)。
+    if a.phase == "finalize" and not a.dry_run and done != 1:
+        return 1
     return 0
 
 

@@ -1,12 +1,12 @@
 # CapabilityBundle 宣言 — plugins/prompt-creator
 # 正本スキーマ: ../harness-creator/skills/run-build-skill/references/capability-manifest.schema.json (kindPluginComposition)
 # 用途: 7 層プロンプトアーキテクチャの生成・評価・統治を行う orchestrator プラグインの自己記述。
-#       harness-creator (run-build-skill Step 7.5) から呼び出され、harness-creator 仕様に完全準拠する。
+#       run-build-skill の生成でプロンプトを作るときに呼び出され、harness-creator 仕様に完全準拠する。
 
 name: prompt-creator
 description: 7 層プロンプトアーキテクチャ (Role/Context/Principles/Workflow/Constraints/Output/Evaluation) で SubAgent 向けプロンプトを生成・評価・統治するメタプラグイン。
 kind: plugin-composition
-version: 2.1.20
+version: 2.1.30
 owner: team-platform
 since: 2026-05-20
 last-audited: 2026-05-24
@@ -24,7 +24,7 @@ contract:
     - evaluator (assign-*) は必ず context:fork で起動し、評価対象を書き換えず findings のみ出力すること (Goodhart 防止)
     - 決定論的処理は python3 スクリプト、LLM は意味判断のみ (Script First)
     - 成果物本文・レビュー・完了レポートは日本語、パラメーター名・JSON キー・CLI 引数は英語のままとすること
-    - cross-plugin 参照は harness-creator (run-build-skill / run-elegant-review / run-skill-rubric-governance) と skill-governance-lint (lint scripts 直呼び) への一方向のみ
+    - cross-plugin 参照は harness-creator (run-build-skill / run-skill-rubric-governance) と skill-governance-lint (lint scripts 直呼び) への一方向のみ
 
 capabilities:
   - { kind: skill, ref: skills/assign-prompt-design-evaluator, tier: core }
@@ -53,9 +53,8 @@ external_dependencies:
   harness-creator:
     version: ">=1.4.0 <2.0.0"
     relation: skill-feedback-ssot-provider
-    required_entry_points: [run-skill-feedback, run-elegant-review, run-skill-rubric-governance, run-build-skill]
+    required_entry_points: [run-skill-feedback, run-skill-rubric-governance, run-build-skill]
     edges:
-      - {from: skills/run-prompt-create, to: skills/run-elegant-review, type: calls}
       - {from: skills/run-prompt-create, to: skills/run-skill-rubric-governance, type: calls}
       - {from: skills/run-build-skill, to: skills/run-prompt-creator-7layer, type: calls}
   skill-governance-lint:

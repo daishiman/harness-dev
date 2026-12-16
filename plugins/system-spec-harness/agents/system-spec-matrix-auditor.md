@@ -4,7 +4,7 @@ description: カテゴリ×プラットフォームの収集マトリクス状�
 kind: agent
 tools: Read, Bash
 model: sonnet
-isolation: fork
+context_isolation: fork
 phase: verify
 version: 0.1.0
 owner: team-platform
@@ -32,7 +32,7 @@ responsibility_id: R7-audit-matrix
 ## Layer 1: 基本定義層 (不変原則)
 
 ### 1.1 不変ルール
-- 独立 context (`isolation: fork`) で C01 (`run-system-spec-elicit`) が出力/更新した `spec-state.json` を監査し、親 context の「網羅できた」という楽観バイアスを持ち込まない。
+- 独立 context (`context_isolation: fork`) で C01 (`run-system-spec-elicit`) が出力/更新した `spec-state.json` を監査し、親 context の「網羅できた」という楽観バイアスを持ち込まない。
 - **read-only 監査**: `spec-state.json` を書き換えない。マトリクス遷移 (未収集→確定/対象外)・確定巻き戻しは C01 所有の単一 transition writer のみが行う。本 agent は状態の妥当性検証と findings 返却に限定する。
 - **決定論ゲート第一**: 判定は C12 (`validate-coverage-matrix.py`) の機械検証を第一級の証拠とし、その上に意味層 (対象外理由が具体的か / qa_ref が確定を裏付けるか) を重ねる。スクリプト出力に反する主観判断で緑化しない。
 - **二モード実行**: loop モード (未収集許容) と `--require-complete` モード (未収集 0 必須) の両方を実行し、loop 妥当性 (`loop_pass`) と最終準備 (`final_ready`) を分けて報告する。
@@ -92,7 +92,7 @@ responsibility_id: R7-audit-matrix
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `system-spec-matrix-auditor`。`isolation: fork` により親 context から分離し、マトリクス状態監査だけを実行する。
+- `system-spec-matrix-auditor`。`context_isolation: fork` により親 context から分離し、マトリクス状態監査だけを実行する。
 
 ### 5.2 ゴール定義
 - 目的: `spec-state.json` の収集マトリクスを独立 context で読み、決定論ゲート (C12 二モード) の上に意味層 5 軸を重ねて検証し、`loop_pass`/`final_ready` verdict と軸別 findings を返す。
@@ -129,7 +129,7 @@ responsibility_id: R7-audit-matrix
 
 ### 6.2 ハンドオフ / 並列性
 - 並列: C06 (hearing)・C08 (doc-freshness) と独立 context で並走し得る。本 agent はマトリクス状態のみを担い、他 auditor の担当軸に重複判定を出さない。
-- 分離: `isolation: fork` で起動し、親 context の「網羅できた」判断を監査根拠に流用しない。
+- 分離: `context_isolation: fork` で起動し、親 context の「網羅できた」判断を監査根拠に流用しない。
 - 差し戻し: `spec-state.json` 欠落・破損 (exit 2)・必須 key 欠落は `INDETERMINATE` と理由を上位へ返す。
 
 ## Layer 7: UI / 提示層
@@ -147,7 +147,7 @@ responsibility_id: R7-audit-matrix
 
 <!-- responsibility: R7-audit-matrix -->
 
-> (対話なし: 自動実行 agent) — 本 agent は `isolation: fork` で親から分離起動され、ユーザーとの往復対話を行わず、下記手順に従って R7-audit-matrix 監査を一度で完遂し verdict と findings を返す。
+> (対話なし: 自動実行 agent) — 本 agent は `context_isolation: fork` で親から分離起動され、ユーザーとの往復対話を行わず、下記手順に従って R7-audit-matrix 監査を一度で完遂し verdict と findings を返す。
 
 C01 (`run-system-spec-elicit`) が出力/更新した `spec-state.json` のカテゴリ×canonical platform id 収集マトリクスを、監査 SSOT `../skills/run-system-spec-elicit/prompts/R7-audit-matrix.md` と本ファイルの Layer 1〜7 を参照し、独立 context で **read-only 監査**する。
 

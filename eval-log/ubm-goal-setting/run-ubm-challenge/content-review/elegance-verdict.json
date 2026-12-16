@@ -2,22 +2,24 @@
   "target": {
     "plugin": "ubm-goal-setting",
     "skill": "run-ubm-challenge",
-    "skill_md_sha256": "a1858a4a00c836efefd0f365eed5f5b65a194299ca57a1935334a120327747b5",
-    "reviewed_skill_md_sha256": "6afadaa7d6bbb00e6925576197e00ac1cf07b024a9da68cf71662915fa4c532b"
+    "skill_md_sha256": "0b2fe62475504bffdd1d7f5f20fdf231a310bd1c39591e5b3520bbba0b9b0b4f",
+    "reviewed_skill_md_sha256": "0b2fe62475504bffdd1d7f5f20fdf231a310bd1c39591e5b3520bbba0b9b0b4f",
+    "skill_dir_digest": "417b9f2fec90b7872cc020a2f30cb559796eabacd75cacfcc597ac4e94089b26"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-10-11T14:18:00Z",
-  "iterations": 1,
-  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 0,
+    "omission": 0,
+    "inconsistency": 1,
     "dependency_break": 0,
     "smell": 0
   },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
+  "reviewed_at": "2026-12-12T18:25:58Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "notes": "経路 4 (frontmatter が変わったので文書全体を読み直す)。読んだもの: 今の SKILL.md の全文 (frontmatter の feedback_contract.criteria を含む)、plugins/ubm-goal-setting/references/agent-root-contract.md・content-review-rubric.md、plugin-composition.yaml、CHANGELOG の 0.9.11/0.9.12、hc の measurement-evidence.md と live-trial-verdict.schema.json。コマンドと結果: (1) python3 scripts/lint-content-review.py --print-target ubm-goal-setting/run-ubm-challenge → target をそのまま写した。(2) git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/ubm-goal-setting/skills/run-ubm-challenge plugins/ubm-goal-setting/skills/run-ubm-challenge → 変わったのは SKILL.md だけで、frontmatter の OUT1 (SKILL.md:91) の「run-skill-live-trial で実際の対話を…」が「対象製品で実際の対話を…実行証拠で確認する」に変わった。references/ は変わっていない。(3) 参照の実在: 一時置き場の cr/check_refs.py で frontmatter の refs (responsibility・schema・script・rubric・reference・manifest・knowledge_loop.index・subagents) を全部 test -e し、全部実在した。本文のパスで見つからなかったのは、scripts/ や references/ に実在するファイルの短い呼び名、実行時の vault のパス、パターンの文字列だけ。cr/check_headings.py で本文が「」で指す見出し (10 件) が指し先のファイルにあることを確かめ、全部あった。(4) 消された名前の grep (run-elegant-review / run-skill-live-trial / run-skill-create / assign-skill-design-evaluator / elegant-*-analyst・reset-observer・improvement-executor) は SKILL.md に 0 件。(5) 置き換えの確認: 「run-skill-live-trial で実走」→「対象製品で実走…実行証拠で確認する」は、verify_by: live-trial と「実行証拠で確認する」が残るので、実走の証拠という要求は弱まっていない。「対象製品」は hc の語彙 (Claude Code・Codex・Antigravity・Grok のような実行製品。plugins/harness-creator/skills/run-build-skill/references/measurement-evidence.md) で ubm の中に定義は無いが、仕組みは verify_by: live-trial が選ぶので、指し先が無いことは指摘にしない。出力契約・完了条件 (検査スクリプトの終了コード 0、正式保存の中央 guard、ゴールシークのアンカー検証) は前の版と同じ。rubric で機械が採点する規約 (命名・節の有無・行数) は rubric-verdict に任せ、ここでは重ねない。未検査: 対象製品での実走 (OUT の live-trial) はこのレビューの範囲外で、実行していない。 判定: medium 以上の矛盾・漏れ・依存の破れは 0 件、low は 1 件なので PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -27,35 +29,24 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "前回の low（C0 の UBM_VAULT_ROOT の確認）が直った: L209 は `python3 -c 'import os,sys; sys.exit(0 if os.environ.get(\"UBM_VAULT_ROOT\",\"\").strip() else 1)'` を実行し、終了コード0を設定済みとする。python3 始まりで Bash(python3 *) の事前許可に当たり、未設定のときは「つまずきやすい点」へ戻す流れも明記されている。",
-      "本文の実行指示（L171-179 の外部変更 guard の preview/authorize/execute は `<GUARD_PLUGIN_ROOT>` を extract-plugin-root.py で解決、L236 の python3 -c と tempfile による一時下書き、L242 の validate-challenge-output.py、L274-275 の anchor）はすべて python3 で始まる。anchor は `{resolved_progress_path}` / `{resolved_intermediate_path}` の形で goal-seek-anchor-contract.md と一致する。",
-      "ナレッジの受け渡しが契約どおりにつながっている: SKILL.md L190・L220 で親が knowledge_candidates を challenge-advisor に渡し、agents/challenge-advisor.md L58 がそれを必須の入力として受け、L27 で matched_ids の部分集合からレンズを選んで source_ref の原文を Read で確かめる。knowledge-retrieval-contract.md L3 の「エージェントには検索結果そのものを knowledge_candidates として渡す」と一致する。",
-      "C0〜C7 の段階表と question-map.md の戻りゲート表を正本にし、workflow-manifest.json を置かない判断（frontmatter L76）は二重定義を避けており、筋がよい。references の question-map.md・challenge-format.md・handoff-format.md は resource-map.yaml の `resources:` の形で実在する。",
-      "(a)〜(e) を1つの context でまとめて判定した。見つかったのは low 1 件だけで（negative_feedback 参照）、medium 以上と rubric の high は0件なので PASS とした。"
+      "OUT1 の置き換えで、実走の証拠という要求 (verify_by: live-trial と「実行証拠で確認する」) と、確定文がユーザー由来であること・引用の上限・終了コード 0 のファイルの実生成という中身がそのまま残り、約束は弱まっていない。",
+      "C0〜C7 の段階の表と各節、戻りゲート・合格条件の正本 (question-map.md・challenge-format.md) の指し先がすべて実在し、見出しも一致している。",
+      "保存は中央 guard の preview・authorize・execute を通し、保存後の再検証の終了コード 0 を完了条件にする境界が明確で、AI が文を補って合格させないことも書いてある。"
     ],
     "negative_feedback": [
-      "[low / omission / plugins/ubm-goal-setting/skills/run-ubm-challenge/SKILL.md L212] 「同日のファイルが既にあれば…（既存SHA256を固定し、上書きは正式保存の契約の中央guard executeで行う）」は、既存ファイルの SHA256 を何で取るか、いつ取るかを書いていない。共有の guarded-publication-contract.md にも SHA256 を取るコマンドは無いので、shasum など python3 以外の実行ファイルを選ぶと Bash(python3 *) の事前許可に当たらない。今回 run-ubm-journal は L211-214 で取り方と時点を明記したので、スキル間で書き方もずれた。直し方の案: L212 に journal と同じ `python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],\"rb\").read()).hexdigest())' \"<既存ファイルの絶対パス>\"` を書き、「上書きと決めた時点で一度取り、manifest の old_sha256 に使う。保存の直前に取り直さない」と時点を足す。"
+      "[low / inconsistency] 助言役の起動の呼び名が 2 つある。C1-C5 の手順 (SKILL.md:205) と allowed-tools (SKILL.md:14) は `Task` と書き、実行時のルートの決め方 (SKILL.md:129) は「Claude Code は `Agent` に name を」渡すと書く。同じ起動を指していると読めるが、呼び名をそろえると迷わない。"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
-  "notes": "incremental の focused review（content-review-protocol の「incremental: unresolved semantic batch」に従い、1つの context で (a) 矛盾が無い (b) 漏れが無い (c) 規約と整合している (d) 依存関係が整合している (e) rubric の high severity が0件 をまとめて判定）で、exhaustive の30思考法は実施していない。比較の基準は commit 03050251（PR #85 の head）で、作業ツリーにある未 commit の修正を評価した。 必須確認: (1) allowed-tools は Bash(python3 *)。SKILL.md・references・prompts・関係する agents・command で、python3 以外の実行ファイルを Bash で呼ぶ指示や、`VAR=... python3` / `export` のように先頭が python3 でない形の指示が無いことを確かめた。(2) frontmatter の参照と本文の相対パスはすべて実在し（実行時に生成される knowledge/*.json の glob・knowledge-relations.json・knowledge-capability-graph.json だけ例外）、旧名（evaluate-design-rubric・search-knowledge.py・record-knowledge-usage・publish-staged-files）は eval-log と .beads の外に残っていない。(3) feedback_contract.criteria の全 id を criteria_evaluated に入れた。 テスト: plugins/ubm-goal-setting/tests を PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider で実行し 1025 passed。 criteria の評価: IN1（script）は validate-challenge-output.py を保存前の下書きと保存後のファイルで実行する指示（L242）と検査内容の照合、IN2（test）は tests/test_validate_challenge_output.py（と test_challenge_contract.py）の通過で評価した。OUT1（live-trial）と OUT2（human）は実際の対話を回していないので、SKILL.md の段階表・保存の境界・提出テキストの表示と、challenge-format.md・handoff-format.md の記述の照合で評価した（矛盾と依存の切れは無い）。 findings は low のみで、medium 以上と rubric の high は0件なので PASS・next_action none とした（low は negative_feedback に直し方の案つきで記録）。 採点コマンド: PYTHONDONTWRITEBYTECODE=1 python3 plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py --rubric-refs plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json --kind skill --target <SKILL.md>（L0 単独）と、同じ script に assign-skill-design-evaluator/references/rubric.json を足して --target <skill dir> --emit-hash（L0+L2）、python3 plugins/ubm-goal-setting/scripts/validate-design-rubric.py --repo-root . --target <SKILL.md>（L0+L1+L2）。 迷った例（FAIL にしていない・数えていない）: (i) 共有の references/knowledge-retrieval-contract.md L10・L45 の `$PLUGIN_ROOT` / `$KNOWLEDGE_DIR` / `$PROJECT_ROOT` はシェル変数で、今回 goal-seek-anchor-contract.md L22 に足された「シェル変数は Bash の呼び出しをまたいで残らないので、変数に頼らない」と書き方がずれる。コマンドの先頭は python3 のままなので事前許可は壊れていないことと、anchor 契約の文はアンカーのコマンドに限った文であることから、スキル固有の finding にしていない。揃えるなら `{resolved_plugin_root}` / `{resolved_knowledge_dir}` / `{resolved_project_root}` の形に書き換える（plugin 共有の修正）。 (ii) runtime-root-contract:v1 ブロック（リポジトリ全体の生成ブロック）の「シェルを呼ぶたびに、その中で解決済みの絶対パスを PLUGIN_ROOT に入れる」は、`PLUGIN_ROOT=... python3` や `export` の形で読まれると Bash(python3 *) に当たらない。本文のコマンドは `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` の形で python3 始まりのまま実行できるので FAIL にしない。直すなら生成元の scripts/build-artifact-delivery.py の RUNTIME_ROOT_CONTRACT_SECTION_JA を「解決済みの絶対パスをコマンドへ書き込み、先頭は python3 のままにする」へ。 (iii) 外部変更 guard の生成ブロックの `--project-root \"$PWD\"` は、guarded-publication-contract.md L10 が「$PWD を使う場合は cwd を project_root へ固定する」と定めており、PWD はシェルが毎回設定するので数えていない。 BD-004（LLM judge）は description の発動条件（挑戦宣言と企画を会話で引き出しながら作りたいとき）が C0〜C7 の対話と保存に対応するので PASS と判定した。KL-002 は pending_human だが、今回の差分は knowledge/ を変えていないので判定していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "6afadaa7d6bbb00e6925576197e00ac1cf07b024a9da68cf71662915fa4c532b",
-      "to_sha": "69b1448e63858574c3508a9b55ba61e3cf30ab78def755243908453e580d4aa1",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:51Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "69b1448e63858574c3508a9b55ba61e3cf30ab78def755243908453e580d4aa1",
-      "to_sha": "a1858a4a00c836efefd0f365eed5f5b65a194299ca57a1935334a120327747b5",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:43:00Z",
-      "tool": "sync-content-review-sha"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "実行時のルートの決め方",
+        "C1-C5: 対話（聞き手と助言役）"
+      ]
     }
-  ]
+  }
 }

@@ -117,7 +117,7 @@
       "dependsOn": ["diagnostic-choice"],
       "default_on": false,
       "condition": "user_choice_recorded == diagnose",
-      "execution": "利用者が diagnose を選んだあと、1 context (fork) だけで C1-C4 を 1 回診断する。evaluator には深さを渡さない。指摘を見せたあとで改善の深さを 1 回だけ聞き (depth_choice)、選んだ深さの finding だけを build へ戻す。C1-C4 の評価はこの phase だけで行い、elegant-review などで自動的に評価し直さない。",
+      "execution": "利用者が diagnose を選んだあと、1 context (fork) だけで C1-C4 を 1 回診断する。evaluator には深さを渡さない。指摘を見せたあとで改善の深さを 1 回だけ聞き (depth_choice)、選んだ深さの finding だけを build へ戻す。C1-C4 の自動評価はこの phase に集約する。",
       "depth_choice": {
         "$comment": "selection は schemas/findings.schema.json の severity (high/medium/low/info) だけで決める (prompt の findings には goal 影響の欄が無い)。default は質問で推奨として先頭に出す選択肢で、利用者が選ばない限り記録しない。",
         "asked": "once-after-findings-presented",

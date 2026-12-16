@@ -465,6 +465,8 @@ def test_pretool_blocks_known_entrypoint_mutation_clis_without_central_execute()
         'python3 "$CLAUDE_PLUGIN_ROOT/skills/run-notion-gmail-send/scripts/send-campaign.py" '
         "--auto-approve",
         'python3 "$CLAUDE_PLUGIN_ROOT/scripts/gh-bridge.py" apply --plan sync.json',
+        'python3 "$CLAUDE_PLUGIN_ROOT/scripts/publish_notion_page.py" --intake output/x/intake.json',
+        'python3 "$CLAUDE_PLUGIN_ROOT/scripts/publish-notion-page.py" --intake output/x/intake.json',
         'python3 "$CLAUDE_PLUGIN_ROOT/scripts/intake_publish_pipeline.py" '
         '--intake output/x/intake.json --manifest output/x/notion-manifest.json',
     )
@@ -680,6 +682,16 @@ def test_pretool_allows_the_new_canonical_actions():
         assert result.stdout == "", command
 
 
+def test_finalize_requires_receipt_and_allows_a_readonly_preview(tmp_path):
+    script = "/Fixture Path/skills/run-contract-finalize/scripts/finalize.py"
+    preview = f'python3 "{script}" --type individual --row 2 --dry-run'
+    write = f'python3 "{script}" --type individual --row 2 --approval-sha256 ' + "a" * 64
+    assert _pretool(tmp_path, preview) is None
+    assert _pretool(tmp_path, "python3 scripts/finalize.py") is None
+    assert _pretool(tmp_path, write)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert _pretool(tmp_path, preview + " && " + write)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
 def test_manifest_connects_confirmation_producer_and_pretool_enforcer():
     manifest = json.loads(MANIFEST.read_text())
     # 配線の実体は ./hooks/hooks.json にある。manifest が参照を書く形と、
@@ -701,8 +713,9 @@ def test_manifest_connects_confirmation_producer_and_pretool_enforcer():
         for group in hooks["PreToolUse"]
         for hook in group["hooks"]
     ]
-    assert any("build-external-mutation-guard.py\" hook-confirm" in item for item in prompt_commands)
-    assert any("build-external-mutation-guard.py\" pretool" in item for item in pretool_commands)
+    # hook は scripts/ の実体を直接呼ぶ。hooks/ を経由する symlink は Grok の install で落ちる。
+    assert any("/scripts/build-external-mutation-guard.py\" hook-confirm" in item for item in prompt_commands)
+    assert any("/scripts/build-external-mutation-guard.py\" pretool" in item for item in pretool_commands)
 
 
 def test_all_projections_pin_the_executable_guard_runtime():
@@ -748,16 +761,11 @@ def _shape(module, command: str) -> str | None:
     return parsed[0] if parsed else None
 
 
-def _plugin_copy(root: pathlib.Path, *, hooks_symlink: bool) -> pathlib.Path:
-    """root に guard の plugin の scripts/ と hooks/ を作り、scripts/ の実体を返す。"""
+def _plugin_copy(root: pathlib.Path) -> pathlib.Path:
+    """root に guard の plugin の scripts/ を作り、その実体を返す。"""
     (root / "scripts").mkdir(parents=True)
-    (root / "hooks").mkdir()
     runner = root / "scripts" / RUNNER.name
     shutil.copy2(RUNNER, runner)
-    if hooks_symlink:
-        (root / "hooks" / RUNNER.name).symlink_to(pathlib.Path("..") / "scripts" / RUNNER.name)
-    else:
-        shutil.copy2(RUNNER, root / "hooks" / RUNNER.name)
     return runner
 
 
@@ -848,21 +856,22 @@ def test_canonical_action_requires_bare_python_and_a_literal_runner_word():
 def test_canonical_action_resolves_the_runner_to_a_trusted_guard_copy(tmp_path):
     module = _guard_module(name="guard_trusted_runner")
     project = tmp_path / "proj dir"
-    project_runner = _plugin_copy(project / "plugins" / "skill-governance-adapters", hooks_symlink=True)
+    project_runner = _plugin_copy(project / "plugins" / "skill-governance-adapters")
     attacker = tmp_path / "attacker"
     attacker.mkdir()
     # 中身が同じでも置き場所が違えば拒否する。python は script の dir を sys.path[0] に
     # 入れるので、隣に置いた json.py などが guard の import を乗っ取れる。
     shutil.copy2(RUNNER, attacker / RUNNER.name)
     rel = "plugins/skill-governance-adapters"
+    # 同じ project の hooks/ に置いた写しも信頼しない。hook も skill も scripts/ を呼ぶ。
+    (project / rel / "hooks").mkdir()
+    shutil.copy2(RUNNER, project / rel / "hooks" / RUNNER.name)
     accepted = (
-        # 動いている guard 自身と、同じ plugin の hooks/ の symlink（cwd が無くても）
+        # 動いている guard 自身（cwd が無くても）
         (f"python3 {shlex.quote(str(RUNNER))}", None),
-        (f"python3 {shlex.quote(str(RUNNER.parents[1] / 'hooks' / RUNNER.name))}", None),
-        # cwd の project の正本（絶対パス・相対パス・hooks/ 経由）
+        # cwd の project の正本（絶対パス・相対パス）
         (f"python3 {shlex.quote(str(project_runner))}", project),
         (f"python3 {rel}/scripts/{RUNNER.name}", project),
-        (f"python3 {rel}/hooks/{RUNNER.name}", project),
     )
     for prefix, cwd in accepted:
         command = prefix + CANCEL_TAIL
@@ -871,6 +880,7 @@ def test_canonical_action_resolves_the_runner_to_a_trusted_guard_copy(tmp_path):
         (f"python3 {shlex.quote(str(attacker / RUNNER.name))}", project),
         (f"python3 ./{RUNNER.name}", attacker),
         (f"python3 {rel}/scripts/{RUNNER.name}", None),
+        (f"python3 {rel}/hooks/{RUNNER.name}", project),
         (f"python3 {rel}/missing/{RUNNER.name}", project),
         # project の正本でも、cwd がその project でなければ信頼しない
         (f"python3 {shlex.quote(str(project_runner))}", tmp_path),
@@ -880,17 +890,15 @@ def test_canonical_action_resolves_the_runner_to_a_trusted_guard_copy(tmp_path):
         assert module._canonical_guard_action(command, str(cwd) if cwd else None) is None, prefix
 
 
-def test_canonical_action_trusts_both_copies_of_an_installed_guard(tmp_path):
-    # 配布先では hooks/ が symlink でなく実ファイルのこともある。hook は hooks/ から動き、
-    # skill は extract-plugin-root が返す root の scripts/ を呼ぶので、同じ install の2つを信頼する。
+def test_canonical_action_trusts_the_scripts_copy_of_an_installed_guard(tmp_path):
+    # 配布先の guard は自分の install の scripts/ だけを信頼する。別 version の install や
+    # repo の正本は、cwd の project でない限り信頼しない。
     install = tmp_path / "cache" / "skill-governance-adapters" / "1.0.0"
-    scripts_copy = _plugin_copy(install, hooks_symlink=False)
-    hooks_copy = install / "hooks" / RUNNER.name
-    module = _guard_module(hooks_copy, "guard_installed_copy")
-    for runner in (scripts_copy, hooks_copy):
-        command = f"python3 {shlex.quote(str(runner))}{CANCEL_TAIL}"
-        assert module._canonical_guard_action(command, str(tmp_path)) == "cancel", runner
-    other = _plugin_copy(tmp_path / "cache" / "skill-governance-adapters" / "0.9.0", hooks_symlink=False)
+    scripts_copy = _plugin_copy(install)
+    module = _guard_module(scripts_copy, "guard_installed_copy")
+    command = f"python3 {shlex.quote(str(scripts_copy))}{CANCEL_TAIL}"
+    assert module._canonical_guard_action(command, str(tmp_path)) == "cancel"
+    other = _plugin_copy(tmp_path / "cache" / "skill-governance-adapters" / "0.9.0")
     for runner in (other, RUNNER):
         command = f"python3 {shlex.quote(str(runner))}{CANCEL_TAIL}"
         assert module._canonical_guard_action(command, str(tmp_path)) is None, runner
@@ -903,7 +911,7 @@ def test_pretool_denies_spoofed_runner_names_during_pending_context(tmp_path):
     attacker = tmp_path / "attacker"
     attacker.mkdir()
     shutil.copy2(RUNNER, attacker / RUNNER.name)
-    project_runner = _plugin_copy(tmp_path / "plugins" / "skill-governance-adapters", hooks_symlink=True)
+    project_runner = _plugin_copy(tmp_path / "plugins" / "skill-governance-adapters")
 
     def decide(command: str) -> dict | None:
         payload = {
@@ -927,7 +935,7 @@ def test_pretool_denies_spoofed_runner_names_during_pending_context(tmp_path):
         assert output is not None and output["permissionDecision"] == "deny", prefix
         assert "(authorize, authorize-intent, cancel, execute, preview)" in output["permissionDecisionReason"]
     # 正規の呼び出しは pending の間も通る（cancel や authorize で流れを閉じられるように）
-    for runner in (RUNNER, project_runner, project_runner.parents[1] / "hooks" / RUNNER.name):
+    for runner in (RUNNER, project_runner):
         command = f"python3 {shlex.quote(str(runner))} cancel --project-root {shlex.quote(str(tmp_path))} --preview-receipt p.json"
         assert decide(command) is None, runner
     assert decide("git status --short")["permissionDecision"] == "deny"

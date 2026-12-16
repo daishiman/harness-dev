@@ -18,8 +18,11 @@
       "properties": {
         "granted": {"type": "boolean"},
         "by": {"type": ["string", "null"], "description": "承認主体 (未承認なら null)"},
-        "evidence": {"type": ["string", "null"], "description": "承認の根拠 (発話・タイムスタンプ等)"}
-      }
+        "evidence": {"type": ["string", "null"], "description": "承認の根拠 (発話・タイムスタンプ等)"},
+        "proposal_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "利用者が提示を受けて承認した提案の digest"}
+      },
+      "if": {"properties": {"granted": {"const": true}}},
+      "then": {"required": ["proposal_sha256"]}
     },
     "proposals": {
       "type": "array",
@@ -34,7 +37,7 @@
           "axis": {"type": "string", "enum": ["name", "type", "required", "enum", "semantics"], "description": "反映する影響軸"},
           "before": {"type": ["string", "null"], "description": "変更前の値"},
           "after": {"type": ["string", "null"], "description": "変更後の値"},
-          "proposed_diff": {"type": "string", "minLength": 1, "description": "最小 Edit 差分 (unified diff もしくは old_string/new_string 記述)"},
+          "proposed_diff": {"type": "string", "minLength": 1, "description": "宣言した 1 ファイルだけを変更する Git unified diff"},
           "pre_image_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "適用前ファイルの期待 hash。apply 時に実ファイルと照合し drift を fail-closed。対象ファイルが存在しない新規作成提案では null (before=null と対で表す・apply-gate-policy §3)"},
           "post_image_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "適用後ファイルの実 hash。status=proposed では null、applied_verified では非 null 必須"},
           "validator_results": {

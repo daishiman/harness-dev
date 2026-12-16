@@ -28,12 +28,8 @@
       "id": "pkg-002-008",
       "step": 2,
       "phase_gate": 0,
-      "delegateSkill": "assign-plugin-package-evaluator",
-      "delegate_context": "fork",
-      "delegate_args": {
-        "target_plugin": "${plugin}",
-        "pkg_ids": ["PKG-002", "PKG-003", "PKG-004", "PKG-005", "PKG-006", "PKG-007", "PKG-008"]
-      },
+      "command": "../assign-plugin-package-evaluator/scripts/validate-plugin-package.py",
+      "args": ["--plugin", "${plugin}", "--check", "pkg-002,pkg-003,pkg-004,pkg-005,pkg-006,pkg-007,pkg-008"],
       "output": "eval-log/${plugin}/pkg-batch/${date}-${run}.json",
       "failure_action": "record_and_continue"
     },
@@ -87,12 +83,8 @@
       "id": "pkg-014",
       "step": 7,
       "phase_gate": 2,
-      "delegateSkill": "assign-plugin-package-evaluator",
-      "delegate_context": "fork",
-      "delegate_args": {
-        "target_plugin": "${plugin}",
-        "pkg_ids": ["PKG-014"]
-      },
+      "command": "../assign-plugin-package-evaluator/scripts/validate-plugin-package.py",
+      "args": ["--plugin", "${plugin}", "--check", "pkg-014"],
       "output": "eval-log/${plugin}/pkg-014/${date}-${run}.json",
       "failure_action": "record_and_continue"
     },

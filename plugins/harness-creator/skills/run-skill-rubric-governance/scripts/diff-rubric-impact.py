@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 # /// script
 # name: diff-rubric-impact
-# version: 0.5.1
+# version: 0.6.0
 # purpose: rubric 改正の提案を過去の score ログに当て、提案の向き（緩和か厳格化か）に応じて、合否が変わるレコードの割合（flip_rate）と必要な bump を出す（27章§6 の影響評価。厳格化は常に major、緩和は最低 minor。flip_rate が 30% を超えたかは、猶予期間と board 招集の根拠として別のキーに出す）
 # inputs:
 #   - --proposal: 改正提案の JSON（templates/proposal.json の形。change.type・change.direction・change.severity と bump（最上位か change.bump）を読む）
 #   - --logs: score ログを探すディレクトリ（配下の *-score.jsonl を再帰で読む。例 eval-log、eval-log/<plugin>）
 #   - --threshold: 合格点（既定 80）
-#   - 引数なし: PostToolUse hook からの起動とみなし、何もせず exit 0
+#   - 引数なし: PostToolUse hook からの起動とみなし、stdin の hook JSON を読む（Claude Code の tool_input.file_path と Codex の apply_patch の patch 本文の両方）
 # outputs:
 #   - stdout: JSON {total, would_flip, flip_rate, flip_rate_limit, exceeds_flip_rate_limit, proposed_bump, required_bump, change_type, direction, direction_source, severity_weight, severity_source, impact_model, score_logs, skipped_no_score, skipped_invalid, unreadable_logs}（severity_weight は厳格化の見積もりに使った重み、severity_source は change.severity どおりなら declared・分からず一番重い重みにしたなら assumed。緩和は重みを使わないのでどちらも null）
+#   - stdout（hook mode）: rubric.json か *rubric-template.json を編集したときだけ、影響評価の手順を示す {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext"}}。それ以外は何も出さない
 #   - stderr: 止めた理由 / 向きを仮定したこと / 厳格化で severity が high・medium・low のどれでもなく一番重い重みで見積もったこと / 提案の bump が required_bump に届かないこと / 数えなかったレコードと読めなかったファイル
-#   - exit: 0=OK / 2=usage・proposal が無い・読めない・change.type や change.direction の値が不正・bump が無いか major・minor・patch 以外・最上位と change.bump の値が違う・--logs がディレクトリでない・score を持つレコードが 0 件
+#   - exit: hook mode は常に 0（hook を止めない）。CLI は 0=OK / 2=usage・proposal が無い・読めない・change.type や change.direction の値が不正・bump が無いか major・minor・patch 以外・最上位と change.bump の値が違う・--logs がディレクトリでない・score を持つレコードが 0 件
 # requires-python: ">=3.10"
-# dependencies: []
+# dependencies: [../../../scripts/hook_payload.py]（hook mode だけが使う。CLI は使わない）
 # contexts: [A, C]
 # network: false
 # write-scope: none
@@ -24,7 +25,7 @@ Usage:
   diff-rubric-impact.py --proposal <json> --logs <dir> [--threshold 80]
 
 --logs の配下にある score ログ（write-eval-log.py が書く eval-log/<plugin>/<date>-score.jsonl）を
-再帰で読む。score ログでない jsonl（run-skill-rubric-governance/log の governance log など）は読まない。
+再帰で読む。score ログでない jsonl（run-skill-rubric-governance/log の発効の台帳など）は読まない。
 
 数えるのは数値の score を持つレコードだけ。score の無いレコードを 100 点とみなすと、合否が
 変わらないレコードとして分母に入り、flip_rate が実際より小さく出る（30% 超の判定が働かない）。
@@ -191,11 +192,46 @@ def load_scores(log_dir: Path) -> tuple[list[float], dict]:
     return scores, stats
 
 
+def is_rubric_file(path: str) -> bool:
+    """改正の手順（提案と影響評価）に乗せるべき rubric 本体か。"""
+    name = Path(path).name
+    return name == "rubric.json" or name.endswith("rubric-template.json")
+
+
+def hook_mode() -> int:
+    """PostToolUse hook。rubric を編集したときだけ、影響評価の手順をモデルへ返す。
+
+    見積もりそのもの（--proposal と --logs が要る）は hook では走らせない。編集の時点では
+    提案の向きも bump もまだ決まっていないので、手順を思い出させるところまでにする。
+    """
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+        from hook_payload import additional_context_json, edited_paths, read_payload
+    except ImportError:
+        # skill だけを単体で入れた環境では共通部品が無い。hook を止めずに何もしない。
+        return 0
+    try:
+        paths = [p for p in edited_paths(read_payload()) if is_rubric_file(p)]
+        if not paths:
+            return 0
+        message = (
+            f"rubric を編集しました（{', '.join(paths)}）。rubric の改正は run-skill-rubric-governance の手順で扱います。"
+            "提案 JSON（templates/proposal.json の形。change.type・change.direction・bump）を作り、"
+            f"`python3 {Path(__file__).resolve()} --proposal <proposal.json> --logs eval-log` で"
+            "合否の変わる割合と必要な bump を見積もってから rubric_version を上げてください。"
+            "判定を変えない文言だけの修正なら patch です。"
+        )
+        print(additional_context_json("PostToolUse", message))
+    except Exception as exc:  # hook を止めない。原因は stderr に残す
+        print(f"diff-rubric-impact: hook mode internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
+    return 0
+
+
 def main() -> int:
-    # PostToolUse:Edit の hook は引数を付けずに呼ぶ。そのときは何もしない。
+    # PostToolUse:Edit の hook は引数を付けずに呼ぶ。そのときは hook mode で、常に exit 0。
     # 引数があれば提案の評価として扱い、--proposal が無ければ argparse が exit 2 で止める。
     if len(sys.argv) == 1:
-        return 0
+        return hook_mode()
     ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("--proposal", required=True)
     ap.add_argument("--logs", required=True,

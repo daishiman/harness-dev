@@ -1667,7 +1667,7 @@
     },
     {
       "id": "P13-x-05",
-      "title": "両製品の package を維持し、`python3 scripts/build-local-marketplace.py --check` と `python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root . --all --check` が drift 0 で通っている。",
+      "title": "Claude Code・Codex の manifest と catalog を維持し、`python3 scripts/build-local-marketplace.py --check` と `python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root . --all --check` が drift 0 で通っている。",
       "phase_ref": "P13",
       "entity_ref": null,
       "state": "pending",
@@ -1675,7 +1675,7 @@
     },
     {
       "id": "P13-x-06",
-      "title": "`claude plugin validate --strict plugins/notion-task-sync` が通っている。",
+      "title": "`claude plugin validate --strict plugins/notion-task-sync` が通っている。claude CLI が無い環境では `grok plugin validate \"$PWD/plugins/notion-task-sync\"` の結果を代わりの証跡にし、どちらの CLI も無ければ未実施と理由を open_issues に残す。",
       "phase_ref": "P13",
       "entity_ref": null,
       "state": "pending",
@@ -1683,7 +1683,7 @@
     },
     {
       "id": "P13-x-07",
-      "title": "`python3 plugins/harness-creator/scripts/install-local-plugins.py --plugin notion-task-sync --platform both --claude-config-dir <tmp-claude> --codex-home <tmp-codex>` の receipt が指定 platform のすべてで verified=true。",
+      "title": "`python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root . --plugin plugins/notion-task-sync --antigravity --apply` の後、同じ引数の `--check` が exit 0。`--apply` が exit 3 なら何も書かれていないので、不足を Antigravity の blocked として open_issues に残す。`native_validation.status` が pass でなければ厳格検証済みとして報告しない。",
       "phase_ref": "P13",
       "entity_ref": null,
       "state": "pending",
@@ -1691,11 +1691,19 @@
     },
     {
       "id": "P13-x-08",
-      "title": "`python3 plugins/harness-creator/scripts/install-local-plugins.py --plugin notion-task-sync --platform both` の実環境 install receipt が指定 platform のすべてで verified=true。",
+      "title": "`python3 plugins/harness-creator/scripts/install-local-plugins.py --plugin notion-task-sync --platform claude,codex,grok,antigravity --claude-config-dir <tmp-claude> --codex-home <tmp-codex> --grok-home <tmp-grok> --antigravity-home <tmp-agy-home>` の receipt が verified=true。CLI の無い製品は並びから外して実行し、未実施と理由を open_issues に残す (並びが空になれば実行せず、並べた製品をすべて未実施として残す)。Grok は利用者が信頼すると答えたときだけ隔離・実環境とも `--trust-grok` を付ける。付けなければ Grok の分が pending_user_gate で receipt は verified=false になるので、receipt の `plugins` で他の製品が verified=true であることを確かめ、Grok を未実施と理由として open_issues に残す。",
       "phase_ref": "P13",
       "entity_ref": null,
       "state": "pending",
       "write_scope": "P13-x-08"
+    },
+    {
+      "id": "P13-x-09",
+      "title": "`python3 plugins/harness-creator/scripts/install-local-plugins.py --plugin notion-task-sync --platform installed` の実環境 install receipt が verified=true。receipt の `skipped_platforms` に並んだ製品は未実施と理由を open_issues に残す (4 製品の CLI がどれも無ければ exit 3 で止まるので、4 製品とも未実施として残す)。Grok は利用者が信頼すると答えたときだけ隔離・実環境とも `--trust-grok` を付ける。付けなければ Grok の分が pending_user_gate で receipt は verified=false になるので、receipt の `plugins` で他の製品が verified=true であることを確かめ、Grok を未実施と理由として open_issues に残す。",
+      "phase_ref": "P13",
+      "entity_ref": null,
+      "state": "pending",
+      "write_scope": "P13-x-09"
     }
   ],
   "edges": [
@@ -12511,6 +12519,11 @@
     },
     {
       "type": "depends_on",
+      "from": "P13",
+      "to": "P13-x-09"
+    },
+    {
+      "type": "depends_on",
       "from": "P13-x-01",
       "to": "P12"
     },
@@ -12547,6 +12560,11 @@
     {
       "type": "depends_on",
       "from": "P13-x-08",
+      "to": "P12"
+    },
+    {
+      "type": "depends_on",
+      "from": "P13-x-09",
       "to": "P12"
     },
     {
@@ -13543,6 +13561,11 @@
       "type": "parent_of",
       "from": "P13",
       "to": "P13-x-08"
+    },
+    {
+      "type": "parent_of",
+      "from": "P13",
+      "to": "P13-x-09"
     },
     {
       "type": "produces",

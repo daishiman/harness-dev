@@ -30,7 +30,7 @@ from pathlib import Path
 
 
 REQUIRED_FIELDS = {
-    "source": "doc/ClaudeCodeスキルの設計書/",
+    "source": "installers/doc/ClaudeCodeスキルの設計書/",
     "source-tier": "internal",
     "last-audited": "",  # 実行時に補完
     "audit-trigger": "quarterly",

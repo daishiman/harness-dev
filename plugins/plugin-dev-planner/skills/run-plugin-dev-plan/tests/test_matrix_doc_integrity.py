@@ -195,13 +195,13 @@ def test_matrix_rows_cite_existing_plugin_paths():
 def test_path_canary_helper_filters_and_extracts():
     """_cited_plugin_paths が plugins/ 接頭のみ抽出し brace/glob・非 plugins/ を除外する回帰固定。"""
     sample = (
-        "| A1 | x | `plugins/harness-creator/skills/run-elegant-review/SKILL.md` | y | z |\n"
+        "| A1 | x | `plugins/harness-creator/skills/run-build-skill/SKILL.md` | y | z |\n"
         "| F1 | x | `plugins/skill-governance-lint/scripts/{a,b}.py` | y | z |\n"  # brace 除外
         "| C3 | x | `sitecustomize.py` / `tests/test_scripts_smoke.py` | y | z |\n"  # 非 plugins/ 除外
         "| ZZ | not a row |\n"  # ID 形状でなく対象外
     )
     paths = {p for _, p in _cited_plugin_paths(sample)}
-    assert paths == {"plugins/harness-creator/skills/run-elegant-review/SKILL.md"}
+    assert paths == {"plugins/harness-creator/skills/run-build-skill/SKILL.md"}
 
 
 def test_completeness_proof_enumerates_all_harness_creator_skills():
@@ -230,12 +230,12 @@ def test_completeness_proof_enumerates_all_harness_creator_skills():
 # 数値層。マトリクス散文と specfm が複製保持する数値を、引用先の機械可読値と突合する
 # (sha256 pin (check-upstream-pins) は「変わったこと」しか言えない — どの数値が正か迄縛る)。
 
-_ELEGANT_REFS = _REPO_ROOT / "plugins" / "harness-creator" / "skills" / "run-elegant-review" / "references"
+_ELEGANT_REFS = _REPO_ROOT / "plugins" / "harness-creator" / "skills" / "run-build-skill" / "references"
 _CONVERGENCE = _ELEGANT_REFS / "convergence-policy.json"
 _FOUR_CONDITIONS = _ELEGANT_REFS / "4-conditions.json"
-_HARNESS_SPEC = _REPO_ROOT / "doc" / "harness-coverage-spec.md"
-_EVALUATOR_SKILL = (
-    _REPO_ROOT / "plugins" / "harness-creator" / "skills" / "assign-skill-design-evaluator" / "SKILL.md"
+_HARNESS_SPEC = _REPO_ROOT / "installers" / "doc" / "harness-coverage-spec.md"
+_RUBRIC_POLICY = (
+    _HARNESS_CREATOR_SKILLS / "ref-skill-design-rubric/references/rubric.json"
 )
 
 
@@ -255,37 +255,14 @@ def _load_or_skip(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_matrix_a4_numbers_match_convergence_policy():
-    """A4 行の数値 gloss ↔ convergence-policy.json の機械可読値 (収束閾値の値 parity)。"""
+def test_matrix_a4_cites_the_active_budget_policy():
     row = _matrix_row("A4")
     policy = _load_or_skip(_CONVERGENCE)
-    neg = policy["negative_feedback"]["thresholds"]
-    params = policy["parameters"]
-    bounds = policy["loop_bounds"]
-    expectations = {
-        "all_conditions_score_min": neg["all_conditions_score_min"],
-        "delta_max_ratio": neg["delta_findings_count_max_ratio"],
-        "max_iterations": params["max_iterations"],
-        "rubric_min_score": params["rubric_min_score"],
-    }
-    for label, upstream in expectations.items():
-        m = re.search(rf"{label}=([0-9.]+)", row)
-        assert m, f"A4 行に {label}=<数値> の gloss が無い"
-        assert float(m.group(1)) == float(upstream), (
-            f"A4 行 {label}={m.group(1)} が convergence-policy.json の {upstream} と不一致 "
-            "(数値複製は引用先変更と同一変更で追従すること)"
-        )
-    m = re.search(r"Δ<([0-9.]+)", row)
-    assert m and float(m.group(1)) == float(params["delta_threshold"]), (
-        f"A4 行の Δ 閾値が convergence-policy.json の delta_threshold={params['delta_threshold']} と不一致"
-    )
-    m = re.search(r"loop_bounds\((\d+)/(\d+)/(\d+)\)", row)
-    assert m, "A4 行に loop_bounds(x/y/z) の gloss が無い"
-    assert [int(g) for g in m.groups()] == [
-        bounds["goal_seek_inner"]["value"],
-        bounds["content_review_inner_reeval"]["value"],
-        bounds["content_review_outer_reeval"]["value"],
-    ], "A4 行の loop_bounds が convergence-policy.json の 3 ループ値と不一致"
+    assert f"`{_CONVERGENCE.relative_to(_REPO_ROOT).as_posix()}`" in row
+    assert "loop_bounds" in row
+    assert policy["loop_bounds"]["trial_acceptance"]["params"]["hard_cap_s"] > 0
+    budget = policy["run_model_action_budget"]
+    assert budget["total"] == sum(budget["components"].values())
 
 
 def test_matrix_a1_matches_4_conditions():
@@ -306,7 +283,7 @@ def test_matrix_a1_matches_4_conditions():
 
 
 def test_specfm_harness_min_matches_coverage_spec(specfm_mod):
-    """specfm.HARNESS_MIN_REQUIRED (=C1 行の ≥80%) が doc/harness-coverage-spec.md の
+    """specfm.HARNESS_MIN_REQUIRED (=C1 行の ≥80%) が installers/doc/harness-coverage-spec.md の
     閾値表現と一致する (散文 anchor による値 parity — 上流が値を 85 等へ改訂すれば
     「80% 以上」表現が消えて fail し、specfm 側の追従を強制する)。"""
     if not _HARNESS_SPEC.is_file():
@@ -319,25 +296,16 @@ def test_specfm_harness_min_matches_coverage_spec(specfm_mod):
     )
 
 
-def test_specfm_evaluator_threshold_matches_evaluator_skill(specfm_mod):
-    """specfm 複製の evaluator threshold (valid_quality_gates が焼く 80) が
-    assign-skill-design-evaluator の契約例 (SKILL.md 内 fenced JSON) と一致する。"""
-    if not _EVALUATOR_SKILL.is_file():
-        pytest.skip(f"assign-skill-design-evaluator/SKILL.md 不在 (standalone 配布?): {_EVALUATOR_SKILL}")
-    threshold = specfm_mod.valid_quality_gates("skill")["evaluator"]["threshold"]
-    anchor = f'"threshold": {threshold}'
-    assert anchor in _EVALUATOR_SKILL.read_text(encoding="utf-8"), (
-        f"evaluator SKILL.md に {anchor} が無い — 上流閾値の改訂? specfm の evaluator "
-        "threshold (valid_quality_gates / validate_component_quality_gates) を追従すること"
-    )
+def test_specfm_evaluator_threshold_matches_the_rubric(specfm_mod):
+    rubric = _load_or_skip(_RUBRIC_POLICY)
+    assert specfm_mod.valid_quality_gates("skill")["evaluator"]["threshold"] == rubric["threshold"]
 
 
 def test_specfm_evaluator_high_max_upstream_prose_only():
     """evaluator high_max==0 の値 parity は機械化不能 — fail-open の明示 skip。
 
     引用先候補を走査した結果: 4-conditions.json は条件定義のみ (high_max 数値なし)、
-    evaluator-output.schema.json は threshold の型域のみ、assign-skill-design-evaluator
-    SKILL.md は severity weight (high -20) の散文のみで high_max=0 の機械可読正本が無い。
+    evaluator-output.schema.json は threshold の型域のみで、high_max=0 は宣言していない。
     値の凍結は upstream-pins.json の sha256 pin (event-driven 監査=drift 時に matrix_rows
     再監査) が担い、本テストは検査対象不在を記録として明示する。
     """

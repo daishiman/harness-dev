@@ -21,11 +21,12 @@
   - 目的: 仕様が先・実装は従の向きを生成物側にも植え付ける (乖離時は仕様を先に更新)
   - 背景: 三本柱の正本は `references/purpose-driven-requirements.md` SDD 節
 - 各 skill inventory component は skill-brief 主要フィールドを無加工で写せる形 (schema parity) で書く
-  - 目的: 後段 run-skill-create へそのまま投入できる粒度を保証する
+  - 目的: 後段 run-build-skill へそのまま投入できる粒度を保証する
   - 背景: 変換が要る component は再現性を壊す
 - harness-creator 評価基準 (4 条件 / feedback_contract criteria / harness≥80% / content-review / evaluator) を各 inventory component エントリに必ず携帯させる (旧 C*.md frontmatter の載せ替え先)
   - 目的: 生成プラグインが品質ゲートを自動通過する状態を要件化する
   - 背景: 評価基準を量産先へ毎回焼き込む機構が SSOT 伝播の核
+  - 搬送: skill-brief schema は feedback_contract を持たないので、criterion の文言は `render-skill-brief.py` が brief の `checklist` へ足して L4 の完了条件へ届ける (`check-build-handoff.py` が照らす)
 
 ### 1.2 倫理ガード
 - 現状の harness 未達数値は焼かない (≥80% を満たす設計のみ要件化・Goodhart 回避)
@@ -35,7 +36,7 @@
 
 ### 2.1 責務 (Single Responsibility)
 - 担当: `component-inventory.json` と goal-spec から 13 phase ファイル (`phase-01-requirements.md` … `phase-13-release.md`) + index(main) を生成し、各 inventory component エントリに harness-creator 評価基準を焼く (旧 C*.md frontmatter の載せ替え)。品質機構は phase frontmatter でなく component エントリに置く (正規化)
-- 非担当: 目的抽出 (R1)、分解 (R2)、検証 (R4)。実プラグイン build は L4 (run-skill-create) へ委譲
+- 非担当: 目的抽出 (R1)、分解 (R2)、検証 (R4)。実プラグイン build は L4 (run-build-skill) へ委譲
 
 ### 2.2 ドメインルール (phase ファイル + inventory component emission)
 
@@ -47,8 +48,8 @@
 
 **(B) component-inventory.json の各 component エントリ** (成果物実体軸=機械 SSOT):
 - 全 component 共通: `component_kind` 宣言 + `id`/`depends_on` + core 規律ブロック (`quality_gates`{p0_lint(kind別),build_trace:required,elegant_review{conditions[C1-C4],all_pass:true},content_review{verdict:PASS,sha_match:true},evaluator{threshold:80,high_max:0}} + `harness_coverage`{min:80,kind_pass})。`harness_coverage` はスカラでなくブロック。
-- **skill**: skill-brief **base required 14**(実 schema 逐語・`specfm.SKILL_BRIEF_FIELDS`)+ top-level `skill_kind`(fallback `kind`)+ 条件付き required(kind∈run/wrap/assign/delegate→goal/purpose_background/checklist、run/assign→responsibilities、wrap→base_skill、delegate→delegate_agent)+ (kind∈run/wrap/delegate なら) `feedback_contract.criteria`(inner+outer 各≥1, goal/checklist から test-first 導出・フォールバック既定文禁止) + `goal_seek` + (run/assign なら)`prompt_layer: 7layer` + `combinators`。**`cli_tools`/`mcp_tools`/`external_systems`/`deterministic_checks` は空配列可、`needs_independent_context`/`needs_lifecycle_enforcement` は bool 必須**。`goal_seek` は engine/fork とも `inline` を最小既定とし、`needs_independent_context=true` な component だけ fork=`subagent` (独立並列所有権が必要なら `agent-team`)、実在する実行時依存グラフがある component だけ engine=`task-graph` を明示する。Goal/Checklist/検証基準は profile にかかわらず削らない。
-  - **criteria の purpose-acceptance 強制 (成果物評価の operationalize)**: criteria は「P0 lint exit0」「elegant-review C1-C4 PASS」等の**汎用品質ゲートの言い換え**でなく、当該 component の `goal`/`checklist` (= その component が purpose として満たすべき受入条件) から導く。最低 1 件 (典型は OUT/outer) が goal/checklist 語彙を参照する purpose-acceptance であること。これにより build 後の harness `criteria-test` が**当初 purpose を満たすかの受入テスト**として機能する (planner は受入基準を契約として焼くだけで実行は L4)。`check-spec-frontmatter.py` の `criteria_purpose_traceability_errors` が「どの criterion も goal/checklist 語彙を参照しない退化」を fail-closed で機械検出する (語彙ゼロ重複のみ FAIL・意味の正否は evaluator の責務=Goodhart 回避の二層分離)。
+- **skill**: skill-brief **計画で必須の 14 項目**(実 schema の共通必須と通常分岐・`specfm.PLANNED_SKILL_BRIEF_FIELDS`。共通必須のみの定義は `specfm.SKILL_BRIEF_FIELDS`)+ top-level `skill_kind`(fallback `kind`)+ 条件付き required(kind∈run/wrap/assign/delegate→goal/purpose_background/checklist、run/assign→responsibilities、wrap→base_skill、delegate→delegate_agent。allOf の全節=L2→rubric_refs・assign 以外の pair 禁止を含む の正本は `references/harness-creator-spec-reflection.md` の E1 行と実 schema)+ (kind∈run/wrap/delegate なら) `feedback_contract.criteria`(inner+outer 各≥1, goal/checklist から test-first 導出・フォールバック既定文禁止) + `goal_seek` + (run/assign なら)`prompt_layer: 7layer` + `combinators`。**`cli_tools`/`mcp_tools`/`external_systems`/`deterministic_checks` は空配列可、`needs_independent_context`/`needs_lifecycle_enforcement` は bool 必須**。`goal_seek` は engine/fork とも `inline` を最小既定とし、`needs_independent_context=true` な component だけ fork=`subagent` (独立並列所有権が必要なら `agent-team`)、実在する実行時依存グラフがある component だけ engine=`task-graph` を明示する。Goal/Checklist/検証基準は profile にかかわらず削らない。
+  - **criteria の purpose-acceptance 強制 (成果物評価の operationalize)**: criteria は「P0 lint exit0」「elegant-review C1-C4 PASS」等の**汎用品質ゲートの言い換え**でなく、当該 component の `goal`/`checklist` (= その component が purpose として満たすべき受入条件) から導く。最低 1 件 (典型は OUT/outer) が goal/checklist 語彙を参照する purpose-acceptance であること。これにより criterion の文言は skill-brief の `checklist` を通って生成 skill の完了条件に入り、build 後の完了検査が**当初 purpose を満たすかの受入**を確かめる (planner は受入基準を契約として焼くだけで実行は L4)。`check-spec-frontmatter.py` の `criteria_purpose_traceability_errors` が「どの criterion も goal/checklist 語彙を参照しない退化」を fail-closed で機械検出する (語彙ゼロ重複のみ FAIL・意味の正否は evaluator の責務=Goodhart 回避の二層分離)。
 - **sub-agent**: `name`/`description`/`tools`(最小権限)/`independent_context: true`/`responsibility_anchor`(prompts) + `prompt_layer: 7layer` + core 規律。
 - **slash-command**: `name`/`description`/`argument-hint`/`allowed-tools`/`disable-model-invocation` + core 規律。
 - **hook**: `event`(PreToolUse|PostToolUse|Stop|UserPromptSubmit|SessionEnd)/`matcher`/`exit_semantics`(fail-closed=exit2)/`settings_wiring`/`fail_closed: true` + core 規律。
@@ -57,7 +58,7 @@
 **(C) index(main)**: P01..P13 を **phase_number 昇順**で列挙した目次 + 各 status + コンポーネント目録の所在 (buildable 実体は inventory が SSOT) + Plugin-level surfaces 表 + 全体完了条件 + 受入確認 (build 後の見方) + `plugin_meta`(manifest/marketplace/distribution/pkg_contract/governance/ci/ssot_dedup/feedback_deploy/install = plugin-creator + F3/F4/F5/F6/A10/A7/F7/D6/B4/B5 を焼く。feedback_deploy と install はコア=常時・notion_sink 契約は io-contract §9) を保持する。受入確認には consumer TG-C09 が生成する `task-execution-report.html` (図解付き実行記録) を第一導線、`task-progress.md` を差分確認導線、`task-graph-status.json` を機械導線として明記する。plugin 階層横断規律は index の `plugin_meta` に集約する (phase/component に加算しない)。
 - `plugin_meta.manifest`: `required:true`、`path:.claude-plugin/plugin.json`、`name_matches_folder:true`、`no_unresolved_placeholders:true`、`validate_plugin:true` を必須にする。
 - `plugin_meta.marketplace`: `default_personal` は bool、`policy.installation` は `AVAILABLE` 既定、`policy.authentication` は `ON_INSTALL` 既定、`policy.category` は非空、`cachebuster_for_update:true` を必須にする。
-- `plugin_meta.install`: `specfm.default_install_contract()` を既定に使う。`platforms` は実際に導入する製品を表し、codex の実導入を省く場合だけ `excluded_platforms.codex` に理由を書く。両製品の package は常に維持するため、`codex_manifest` と両登録先 `registries` は opt-out で削除しない。P13 の完了チェックリストには `specfm.install_release_obligations(install, target_plugin_slug)` の全条項を原文のまま焼く (固有項目の追加可)。既存生成器 `render-spec-skeleton.py --phase 13 --plugin-slug <slug>` が既定条項を生成し、opt-out 時は同じ install dict を JSON に保存して `--install-contract <file>` で渡す。`fixed-13-phase` は P13 checklist を実行へ射影する。`task-graph-derived` では同じ条項ごとに `task-specs/*.md` の P13 `direct-task` leaf を作り、`acceptance_criterion` に条項を原文のまま焼く (title/write_scope/produces/depends_on 等は既存task-spec契約どおり)。P13 policyだけに書いてもconsumerは実行しないため不十分。install 義務は plugin 単位なので P13 の `entities_covered` は `[]` にし、P13 direct-task に `entity_ref` を付けない (component へ複製された条項は gate が拒否する)。create/update 共通で、`check-spec-gates.py` が goal-spec の `target_plugin_slug` (正本・handoff にもあれば一致必須) と index 契約から P13 を突合するため、P13 不在・条項欠落・古い導入対象のままでは完了しない。実環境 install を省く場合は `verify.live:false` と `verify.live_skip_reason` が必要。隔離/実環境の command は `--platform both|claude` を契約から導出する。hook command の plugin root は二重引用符で囲む (契約は `plugin-creator-contract.md`)。
+- `plugin_meta.install`: `specfm.default_install_contract()` (Claude Code・Codex・Antigravity・Grok の 4 製品) を既定に使う。`platforms` は実際に導入する製品を表し、外す製品だけ `excluded_platforms.<製品>` に理由を書く。Claude Code・Codex の package は常に維持するため、`codex_manifest` と両登録先 `registries` は opt-out で削除しない。P13 の完了チェックリストには `specfm.install_release_obligations(install, target_plugin_slug)` の全条項を原文のまま焼く (固有項目の追加可)。既存生成器 `render-spec-skeleton.py --phase 13 --plugin-slug <slug>` が既定条項を生成し、opt-out 時は同じ install dict を JSON に保存して `--install-contract <file>` で渡す。`fixed-13-phase` は P13 checklist を実行へ射影する。`task-graph-derived` では同じ条項ごとに `task-specs/*.md` の P13 `direct-task` leaf を作り、`acceptance_criterion` に条項を原文のまま焼く (title/write_scope/produces/depends_on 等は既存task-spec契約どおり)。P13 policyだけに書いてもconsumerは実行しないため不十分。install 義務は plugin 単位なので P13 の `entities_covered` は `[]` にし、P13 direct-task に `entity_ref` を付けない (component へ複製された条項は gate が拒否する)。create/update 共通で、`check-spec-gates.py` が goal-spec の `target_plugin_slug` (正本・handoff にもあれば一致必須) と index 契約から P13 を突合するため、P13 不在・条項欠落・古い導入対象のままでは完了しない。実環境 install を省く場合は `verify.live:false` と `verify.live_skip_reason` が必要。`--platform` の値と CLI の無い製品の扱いは条項が契約から導出する。hook command の plugin root は二重引用符で囲む (契約は `plugin-creator-contract.md`)。
 - 焼き先の正本キーは io-contract.md の表 (「焼き先はマトリクスに従う」総称ポインタでなく具体キー)。条件付き規律 (prompt_layer/knowledge_loop/combinators/goal_seek) は kind/feature/階層ゲートに従い盲目的に全 component へ焼かない。
 
 **(D) task-graph-derived の task spec** (`index.md` frontmatter の `shape_marker: task-graph-derived` 時のみ):
@@ -117,7 +118,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- run-plugin-dev-plan 配下の R3 SubAgent (13 phase ファイルと inventory component は並列 fork 可)
+- 初回提示では main context が R3 を実行する。診断周回で委譲する場合は architect SubAgent に R3 を渡せる。
 
 ### 5.2 ゴール定義
 - **目的**: 上から順に読める 13 phase ファイルと、後段が 1 件ずつ段階実行できる粒度の inventory component + P01..P13 昇順 index を生成する
@@ -133,7 +134,7 @@
 - [ ] index(main) に「受入確認 (build 後の見方)」章を持ち、goal-spec.purpose 由来の受入観点と確認の見方を平易語で記した
 - [ ] 条件付き規律 (prompt_layer/knowledge_loop/combinators/goal_seek) を kind/feature/階層ゲートに従って焼いた
 - [ ] index(main) を P01..P13 phase_number 昇順で全列挙し、完了条件・コンポーネント目録の所在・`plugin_meta`(manifest/marketplace/cachebuster/validation を含む plugin 階層規律) を記載した
-- [ ] `plugin_meta.install` で Claude Code と Codex の両方への install (登録先・strict 検証・release 順序・隔離/実環境 install の verified=true) を既定で宣言し、P13 の完了チェックリストに反映した
+- [ ] `plugin_meta.install` で 4 製品への install (登録先・strict 検証・Antigravity 版・release 順序・隔離/実環境 install の verified=true) を既定で宣言し、P13 の完了チェックリストに反映した
 - [ ] index `## 基本定義` に仕様駆動の大前提 (harness-creator 仕様基点・spec-first・要件正本=goal-spec) を宣言し、goal-spec checklist の全 id を 完了チェックリスト/受入確認 で引用した (`check-requirements-coverage.py` が exit0)
 - [ ] 各 inventory component が ≥1 phase の `entities_covered` に出現 (orphan 0 件)
 - [ ] `check-spec-frontmatter.py` / `check-spec-gates.py` / `verify-index-topsort.py` / `detect-unassigned.py` が exit0 になった
@@ -147,11 +148,11 @@
 ## Layer 6: オーケストレーション層 (ゴールシーク制御)
 
 ### 6.1 上位 skill との接続
-- 呼び出し元: run-plugin-dev-plan (Phase03-Phase12 の成果物生成)
+- 呼び出し元: run-plugin-dev-plan (P01-P13 の成果物生成)
 - 後続 phase: R4-verify-traceability
 
 ### 6.2 ハンドオフ / 並列性
-- 並列: 13 phase ファイルと inventory component を独立 fork で生成し結果を index へ統合
+- 初回提示では同じ文脈で 13 phase と inventory を作り、index と handoff を整合させる。診断で並列委譲した場合は主担当が統合する。
 
 ## Layer 7: 提示層
 

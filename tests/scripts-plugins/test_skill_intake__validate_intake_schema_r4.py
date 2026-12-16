@@ -330,3 +330,38 @@ def test_production_schema_main_rejects_empty_instance(monkeypatch, tmp_path, ca
     rc = VIS.main(["prog", str(inst)])
     assert rc == 1
     assert "schema violations" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------
+# 公開写し (phase 成果物の経路の intake.json): 中身で契約を選ぶ
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("instance, expected", [
+    ({"publication": {}}, True),
+    ({"legacy_publication": {}}, True),
+    ({"schema_version": "2.0.0", "publication": {}}, False),  # v2 は schema_version で決まる
+    ({"sections": {}}, False),
+    ([], False),
+])
+def test_is_publication_copy_selects_by_content(instance, expected):
+    assert VIS.is_publication_copy(instance) is expected
+
+
+def test_publication_copy_requires_a_v2_shaped_notion_target():
+    intake_schema = json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))
+    missing = VIS.publication_copy_errors({"publication": {}}, intake_schema)
+    assert any("notion_target" in message for message in missing)
+    wrong = VIS.publication_copy_errors(
+        {"publication": {}, "notion_target": {"mode": "update"}}, intake_schema)
+    # update なのに page_id が無い (v2 の notion_target の allOf)
+    assert any("page_id" in message for message in wrong)
+
+
+def test_main_routes_publication_copy_to_the_output_schema(monkeypatch, tmp_path, capsys):
+    # 本番の intake.schema.json だけなら必ず落ちる形でも、公開写しは output.schema.json の不適合として報告する。
+    monkeypatch.setattr(VIS, "SCHEMA_PATH", REAL_SCHEMA)
+    inst = _write(tmp_path / "intake.json", {"publication": {}, "sections": {}})
+    rc = VIS.main(["prog", str(inst)])
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert "公開写し" in err and "schema violations" not in err

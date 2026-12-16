@@ -1,56 +1,50 @@
 {
-  "target": {
-    "plugin": "skill-governance-migration",
-    "skill": "run-governance-migration",
-    "skill_md_sha256": "3ef427a264c3fc0d7d2bba99e983735ff5419fe330b8b22d04d13032c6678168",
-    "reviewed_skill_md_sha256": "ed03757cafd2db805275cf92cc71fffc030da5c3fc81513b6c848f2578771bd0"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 1
-  },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-10-11T13:50:36Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "source/target version と backup/rollback を確定するまで apply しない、help→dry-run→check の順で検証する、apply は承認後のみ、という段階の筋が明確で、部分適用を成功へ畳まない報告規則も保たれている。",
-      "本文の実行指示は python3 の migrate script に限られ、`Bash(python3 *)` への絞り込みと矛盾しない。"
-    ],
-    "negative_feedback": [
-      "[low・smell・迷った例] SKILL.md:66、:72、:76 と criteria（L25・L29）は backup、rollback command、before/after digest、changed paths を求めているが、scripts/migrate/（audit.py、backfill-source-tier.py の --dry-run、to-brief.py）はいずれもそれらを出力しない。自然な手段は cp、shasum、git diff で、`Bash(python3 *)` の外になる。`python3 -c` で hashlib や shutil を使えば実現できるため dependency_break とはしない。直し方の案: digest と backup を作る python3 の手段（既存 script の引数か、新しい helper）を本文に明記する。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
-  },
-  "notes": "読んだもの: SKILL.md 全文と差分、scripts/migrate/ の audit.py、backfill-source-tier.py、to-brief.py。確かめたこと: 参照先はすべて実在する。python3 以外の実行ファイルを呼ぶ明示的な指示は無い。criteria: IN1（実在 migration を順に選び help/dry-run/check と digest を検証）と OUT1（changed paths と残件の報告）は本文の手順として満たされるが、digest と backup を作る手段は本文に書かれていない（smell 1件）。今回の差分（`git diff 03050251`）は allowed-tools の `Bash` を `Bash(python3 *)` に絞った1行だけで、本文は変わっていない。rubric 1.6.0 の high 規則（FM-001・NM-001・BD-001・BD-003、KL-001 は対象外）はすべて合格。BD-002（Gotchas 見出しの欠如、medium）は既存・差分外のため notes に記すだけで件数に入れていない。plugins/<plugin>/commands/ からこのスキルを呼ぶ command は無い。迷った例: 本文のコマンドは `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/...\"` の形で先頭は python3 だが、`${...}` の展開を含むコマンドが `Bash(python3 *)` の prefix 許可でそのまま通るかはホストの実装に依存するため、FAIL にせず記録する。backup・digest・rollback を何で作るかも迷った例として記録した。incremental の focused review で、exhaustive の30思考法は実施していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "ed03757cafd2db805275cf92cc71fffc030da5c3fc81513b6c848f2578771bd0",
-      "to_sha": "a5831e2b00826a4b2e2dcdc88a49cec82e8ff44deae999442763f3de0f553209",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:48Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "a5831e2b00826a4b2e2dcdc88a49cec82e8ff44deae999442763f3de0f553209",
-      "to_sha": "3ef427a264c3fc0d7d2bba99e983735ff5419fe330b8b22d04d13032c6678168",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:57Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+ "target": {
+  "plugin": "skill-governance-migration",
+  "skill": "run-governance-migration",
+  "skill_md_sha256": "22e24e41d8a314622fbc9324fafb002b834066d285b389f56e2d08c8dd359d83",
+  "reviewed_skill_md_sha256": "22e24e41d8a314622fbc9324fafb002b834066d285b389f56e2d08c8dd359d83",
+  "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:28:05Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "Runtime root contract (45-50 行目) が 4 製品 (Claude Code・Codex・Antigravity・Grok) と 3 種の manifest を名指しし、上方探索で見つけた manifest の name が `skill-governance-migration` であることまで確かめる。runtime-portability.md の「product別 plugin root 契約」(:49-52) どおりで、ゴールシーク実行 (64 行目) が command を `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/migrate/<migration>.py\" --help` の形で示すので、Codex・Antigravity・Grok のどれか 1 つだけを使う場合でも root の決め方で詰まらない。",
+   "ゴールシーク実行が、apply の前に backup を `python3 -c` と `shutil.copy2` で取り、before digest を `hashlib` の sha256 で取り、rollback command を「backup を元の path へ写し戻すコマンド」と決めた。どれも allowed-tools の `Bash(python3 *)` の中で届き、検証の節の「before/after digest、changed paths、rollback command」と、Key Rules の「backup/rollbackを確定するまでapplyしない」が、手段の裏付けを持つようになった。",
+   "「つまずきやすい点」(72 行目) が、scripts/migrate/ の script は backup も digest も取らないこと、backfill-source-tier.py は `--dry-run` が無いと `--skills-dir` の下の SKILL.md をその場で書き換えることを書く。script の :98-99 の `if not args.dry_run: skill_md.write_text(...)` と合っている。"
+  ],
+  "negative_feedback": [
+   "[low / omission] 節「ゴールシーク実行」「Purpose & Output Contract」。「help/dry-run/checkの順で検証する」の「check」が何を指すかが書かれていない。scripts/migrate/ の 3 本のうち `--dry-run` を持つのは backfill-source-tier.py だけで、audit.py (--input と --output が必須) と to-brief.py (--audit-json と --output) は dry-run も check の option も持たない。また Purpose は「対象versionに合うものを選び」、ゴールシーク実行は「現在version、目標version、該当migrationを確定し」と書くが、3 本とも header にも引数にも version を持たないので、version から migration を選ぶ手がかりが無い。書き込む前に止まる点 (承認、backup、digest) は決まっているので、手順を誤らせはしない。low とする。直し方の案: 「check は after digest と dry-run の出力 (backfill-source-tier.py は `[<skill>] backfilled: ...` の行) を照らすこと」と 1 文で定め、dry-run を持たない audit.py・to-brief.py は「--output を新しい path に向ければ既存の物を書き換えない」と書く。version は「script の header の purpose から選ぶ。version の対応表は無い」と事実どおりに書くか、対応表を足す。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "評価中の変更について: 最初の verdict は 10:08 に、その時点の版 (SKILL.md の sha 3ef427a264c3) で書いた。その後 10:24:57 にこの SKILL.md が書き換わり (frontmatter の runtime_root_policy、Runtime root contract の節、ゴールシーク実行の command と backup・digest・rollback の作り方、「つまずきやすい点」の節)、10:08 の私の指摘 2 件に応える形になった。target を lint-content-review.py --print-target の今の値 (sha 22e24e41d8a3) にして、今の版で判定し直した。\n読んだもの: SKILL.md 全文 (72 行) と HEAD との差分、前回の verdict ($PACK の prev-elegance.json。PASS・指摘 1 件)。ほかに plugin の scripts/migrate/ の 3 本の header と argparse、backfill-source-tier.py の :98-99 の書き込み、ref-cross-platform-runtime の runtime-portability.md「product別 plugin root 契約」、plugins/harness-creator/scripts/audit-capability-parity.py。\n10:08 の版への私の指摘と、今の版での判定: (1) medium・Claude Code 以外の 3 製品で root の決め方が無い → 直った (frontmatter の runtime_root_policy: host-skill-path、Runtime root contract の節、command の形)。(2) low・backup・rollback・digest を作る手段が無い → 直った (`python3 -c` と shutil.copy2・hashlib、rollback は backup を写し戻す)。今の版の指摘は、check と version の low 1 件だけ。これは 10:08 には手段の欠けに隠れていた点で、手段が入ったので別に書いた。\n前回の verdict の指摘の判定: (1) [low / smell] backup・rollback・digest を作る手段が無い件は、今の版で「直った」。前回の PASS の判断は変えない。\n実在の確認: scripts/migrate/ に audit.py・backfill-source-tier.py・to-brief.py がある。repo root に scripts/migrate/ は無い。この回に消した lint-plugin-lint-coverage・lint-template-variables・validate-spec-doc-sync・.pre-commit-config.yaml への参照は 0 件。\n4 条件の結論: C1 矛盾は無い。C2 漏れは 1 件 (low): check の中身と version の手がかり。C3 整合性: 「つまずきやすい点」が script の実際の書き込みと合う。C4 依存関係: migration の script は実在し、backup と digest は python3 の標準ライブラリで届く。\n4 製品の単独動作: Claude Code では CLAUDE_PLUGIN_ROOT、Codex・Antigravity・Grok では SKILL.md の絶対 path からの上方探索と manifest の name の確認で root が決まり、どれか 1 製品だけでも手順は詰まらない。agent の起動は無い。\naudit-capability-parity.py を skill-governance-migration に当てた結果は PASS (fail 0、error 0)。\nmedium 以上は 0 件なので PASS。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "ゴールシーク実行",
+    "Purpose & Output Contract"
+   ]
+  }
+ }
 }

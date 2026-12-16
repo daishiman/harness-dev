@@ -2,22 +2,24 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "wrap-git-commit-safe",
-    "skill_md_sha256": "a2a1fa390515589d251eef024a2419eaae1470071a1b59d4f59827846cd145a6",
-    "reviewed_skill_md_sha256": "7f73d508ff963c49ea5ed47f3651bde4279421dac5c96a1563288a81738109ae"
+    "skill_md_sha256": "9951619b7c1824ad71a2cd6a119f2b8f053690bafcbf55e030784f07764df62c",
+    "reviewed_skill_md_sha256": "9951619b7c1824ad71a2cd6a119f2b8f053690bafcbf55e030784f07764df62c",
+    "skill_dir_digest": "f6b802ea03cebf6086a1f69b81ff77158e96389525bc4555d5623fb6b21bb901"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 0,
+    "inconsistency": 1,
     "dependency_break": 0,
-    "smell": 0
+    "smell": 2
   },
-  "reviewer": "runtime-profile-core-focused-review",
-  "reviewed_at": "2026-08-24T00:45:09Z",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:48:45Z",
   "iterations": 1,
   "human_review_required": false,
+  "notes": "経路 4 (文書全体の再レビュー)。前回は PASS で、その後の修正で SKILL.md の sha が変わったので、iteration 1 として全体を読み直した。前回の verdict は指摘の確認にだけ使い、結論は写していない。読んだもの: SKILL.md 全文 (frontmatter の criteria IN1・IN2・OUT1 を含む)、references/resource-map.yaml、schemas/wrap-io.schema.json、templates/commit-template.md、hooks/hooks.json (hooks/wrap-git-commit-safe.py を指す)。main-2 との git diff --no-index では、SKILL.md (正本のパスと :122 の段落)、references/resource-map.yaml:14、schemas/wrap-io.schema.json (output に reason を追加) が変わった。リンク先 references/harness-calibration-canon.md の「実行時の資源」(:118) は実在する。この skill を呼ぶのは run-skill-rename/prompts/R1-rename.md:104 だけである。確かめたコマンド: python3 -m pytest -q plugins/harness-creator/tests/test_wrap_git_commit_safe.py -p no:cacheprovider → 59 passed。rubric は render-findings-score.py で score 90 (PD-002 の medium は機械が採点する規約なので、elegance には重ねない。pending_human は BD-004 だけで、judgments に PASS と書いた)。前回の low (cr-findings-fix4.md の評価役 4): SKILL.md:122 の置き場 → 解消 (wrap-io.schema.json の output に reason、:122 で status を指定。ただし :90 と resource-map.yaml:13 が追いついていない。elegance:1)。resource-map.yaml:14 の呼び出し元 → 未解消 (文は書き換わったが名前は無い。elegance:2)。medium 以上の指摘は無いので PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -26,29 +28,35 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "inline/inline が対象限定の安全確認と単一commit実行を直列化するwrapper責務に一致している。"
+      "前回の low (確認できなかったことの置き場が無い) を、契約の側で解いた。schemas/wrap-io.schema.json の output に `reason` を足し、SKILL.md:122 で status を aborted-scan-error と決めた。照合を終えられないときに commit へ進まない、安全側に倒す止まり方になっている。",
+      "scan の exit 2 を findings の接頭辞で 3 つの status に分け、複数あるときの優先順と、findings を scan_findings へそのまま写すことまで決めている (SKILL.md:90)。`python3 -m pytest -q plugins/harness-creator/tests/test_wrap_git_commit_safe.py -p no:cacheprovider` は 59 passed で、記述と合う。"
     ],
-    "negative_feedback": [],
+    "negative_feedback": [
+      "[low / inconsistency] ゴールシークループ (SKILL.md:122) は、保護条件の照合を終えられない場合に `status: aborted-scan-error` を返し、確認できなかった項目を `reason` に書くとした。しかし出力の定義 (Purpose & Output Contract、SKILL.md:90) は、aborted-scan-error を「exit 1 と、exit 2 なのに stderr に findings の JSON が無いとき」に限り、`reason` にも触れない。references/resource-map.yaml:13 の I/O 契約の説明にも `reason` が無い。:90 か resource-map だけを読む呼び出し元は、aborted-scan-error のときに reason を読まない。直し方の案: :90 の aborted-scan-error の条件に「照合を終えられないとき」と `reason` を足し、resource-map.yaml:13 にも reason を足す。",
+      "[low / smell] (前回から残る) references/resource-map.yaml:14 の read_when「呼び出し元（差分適用を承認された改善など）との受け渡し構造を確認するとき」は、名前の無い説明のままである。今の呼び出し元 run-skill-rename (prompts/R1-rename.md:104) を指さない。直し方の案: 呼び出し元の名前を書く。",
+      "[low / smell] (前回から残る) frontmatter の IN2 (SKILL.md:51) は、pre-commit-secret-scan.py と preflight hook の 2 つの検査を 1 文に詰めている。「…pathspec)を pre-commit-secret-scan.py が main master を名指しした force push を preflight hook がいずれも exit 2 で…」と、主語と目的語の区切りが読み取りにくい。直し方の案: 2 つの文に分ける。"
+    ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:runtime-profile-migration",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
-  "notes": "runtime-profile migration の incremental focused combined review。current SKILL.md 全文と変更依存を読み、(a)矛盾なし (b)漏れなし (c)規約整合 (d)依存関係整合で今回導入の未解決 medium/high 0、L0 rubric high severity 0 を確認した。既存の変更差分外 medium は focused scope 外。",
-  "sha_rebinds": [
-    {
-      "from_sha": "7f73d508ff963c49ea5ed47f3651bde4279421dac5c96a1563288a81738109ae",
-      "to_sha": "4451aeafb26a138bf071eb46bb7c46d7a7ddeda693f1e18b45d586ad98e25b09",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:47Z",
-      "tool": "sync-content-review-sha"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Purpose & Output Contract",
+        "ゴールシーク実行 > ゴールシークループ"
+      ]
     },
-    {
-      "from_sha": "4451aeafb26a138bf071eb46bb7c46d7a7ddeda693f1e18b45d586ad98e25b09",
-      "to_sha": "a2a1fa390515589d251eef024a2419eaae1470071a1b59d4f59827846cd145a6",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:56Z",
-      "tool": "sync-content-review-sha"
+    "elegance:2": {
+      "sections": [
+        "Additional Resources"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Key Rules"
+      ]
     }
-  ]
+  }
 }

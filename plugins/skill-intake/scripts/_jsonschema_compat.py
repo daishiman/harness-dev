@@ -70,8 +70,9 @@ def _iter_errors(instance: Any, schema: Any, root: dict, path: tuple[Any, ...]):
     for subschema in schema.get("allOf", []) or []:
         yield from _iter_errors(instance, subschema, root, path)
 
-    if "if" in schema and _matches(instance, schema["if"], root):
-        yield from _iter_errors(instance, schema.get("then", {}), root, path)
+    if "if" in schema:
+        branch = "then" if _matches(instance, schema["if"], root) else "else"
+        yield from _iter_errors(instance, schema.get(branch, {}), root, path)
 
     if "const" in schema and instance != schema["const"]:
         yield ValidationError(f"{instance!r} is not equal to const {schema['const']!r}", path)
@@ -122,16 +123,29 @@ def _iter_errors(instance: Any, schema: Any, root: dict, path: tuple[Any, ...]):
 
     if isinstance(instance, dict):
         props = schema.get("properties") or {}
+        patterns = schema.get("patternProperties") or {}
+        if "minProperties" in schema and len(instance) < schema["minProperties"]:
+            yield ValidationError("object has fewer properties than minProperties", path)
+        if "maxProperties" in schema and len(instance) > schema["maxProperties"]:
+            yield ValidationError("object has more properties than maxProperties", path)
         for name in schema.get("required", []) or []:
             if name not in instance:
                 yield ValidationError(f"{name!r} is a required property", (*path, name))
         for name, subschema in props.items():
             if name in instance:
                 yield from _iter_errors(instance[name], subschema, root, (*path, name))
-        if schema.get("additionalProperties") is False:
-            for name in instance:
-                if name not in props:
+        additional = schema.get("additionalProperties")
+        for name, value in instance.items():
+            matched = name in props
+            for pattern, subschema in patterns.items():
+                if re.search(pattern, name):
+                    matched = True
+                    yield from _iter_errors(value, subschema, root, (*path, name))
+            if not matched:
+                if additional is False:
                     yield ValidationError(f"additional property {name!r} is not allowed", (*path, name))
+                elif isinstance(additional, dict):
+                    yield from _iter_errors(value, additional, root, (*path, name))
 
 
 class _Validator:

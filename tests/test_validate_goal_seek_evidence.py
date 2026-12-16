@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = (ROOT / "plugins" / "harness-creator" / "skills" / "run-skill-live-trial"
+SCRIPT = (ROOT / "plugins" / "harness-creator" / "skills" / "run-build-skill"
           / "scripts" / "validate-goal-seek-evidence.py")
 SPEC = importlib.util.spec_from_file_location("validate_goal_seek_evidence", SCRIPT)
 assert SPEC and SPEC.loader

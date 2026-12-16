@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "plugins" / "harness-creator" / "scripts"))
 import notion_config  # noqa: E402
 
-SCHEMA_DIR = ROOT / "doc" / "notion-schema"
+SCHEMA_DIR = ROOT / "installers" / "doc" / "notion-schema"
 
 
 def curl(method, url, tk, body=None):

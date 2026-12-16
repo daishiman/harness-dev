@@ -5,7 +5,8 @@ from __future__ import annotations
 # purpose: C08 pre-fetch-authz-guard の stdin CLI・状態索引・fetch-authz fail-closed 契約と
 #          run-scoping (ESB run 非アクティブ時の co-install 素通し / アクティブ時の deny 回帰)、
 #          bootstrap liveness (combined call 素通し / mkdir 単独先行の deadlock 回帰) を検証する。
-#          hook は単一述語 (fetch-authz)。matcher=Bash|WebFetch。外部公開ゲートは持たない。
+#          hook は単一述語 (fetch-authz)。matcher=Bash|WebFetch。WebFetch は run 中は origin を問わず遮断し、
+#          run 外は素通しする。外部公開ゲートは持たない。
 # inputs:
 #   - C08 module / authz JSON fixtures
 # outputs:
@@ -37,7 +38,7 @@ def test_guard_stdin_cli_fail_closed_and_passthrough(guard, monkeypatch, capsys)
         io.StringIO(json.dumps({"tool_name": "Read", "tool_input": {"file_path": "/tmp/x"}})),
     )
     assert guard.main([]) == 0
-    # fetch-authz: url 不在 / AuthzEvidence 不在はいずれも fail-closed で deny (exit 2)
+    # WebFetch は url の有無・証跡の有無を問わず遮断 (exit 2)
     assert guard.evaluate("WebFetch", {})[0] == 2
     assert guard.evaluate("WebFetch", {"url": "https://example.org/pricing"})[0] == 2
     # 非 fetch Bash は通過
@@ -96,7 +97,7 @@ def test_guard_run_scoping_coinstall_passthrough_when_inactive(guard, tmp_path, 
 
 
 def test_guard_run_scoping_active_keeps_fail_closed(guard, tmp_path, monkeypatch, capsys, write_json):
-    """回帰: ESB run アクティブ (.esb-authz あり) では fetch-authz の deny/allow が不変。"""
+    """回帰: ESB run アクティブ (.esb-authz あり) では Bash の deny/allow が不変で、WebFetch は常に遮断。"""
     _clear_esb_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".esb-authz").mkdir()  # C12 の AuthzEvidence 置場 = run アクティブ化
@@ -124,8 +125,14 @@ def test_guard_run_scoping_active_keeps_fail_closed(guard, tmp_path, monkeypatch
     write_json(tmp_path / ".esb-authz" / "evidence.json", evidence)
     write_json(tmp_path / ".esb-authz" / "budget.json", budget)
     assert _run_main(
-        guard, monkeypatch, {"tool_name": "WebFetch", "tool_input": {"url": "https://example.com/x"}}
+        guard, monkeypatch, {"tool_name": "Bash", "tool_input": {"command": "curl -s https://example.com/x"}}
     ) == 0
+    # 同じ origin でも WebFetch は request_ledger に載らず最小間隔も掛からないので遮断し、C09 での取得を指す
+    assert _run_main(
+        guard, monkeypatch, {"tool_name": "WebFetch", "tool_input": {"url": "https://example.com/x"}}
+    ) == 2
+    err = capsys.readouterr().err
+    assert "request_ledger に計上されず" in err and "対象 origin は C09 で取得" in err
 
     # env 明示宣言でもアクティブ化 (状態 dir 不在でも enforce 側=安全側へ倒れる)
     for leaf in (tmp_path / ".esb-authz").glob("*.json"):

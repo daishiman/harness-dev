@@ -1,67 +1,114 @@
 {
-  "target": {
-    "plugin": "system-briefing-book",
-    "skill": "run-briefing-docs",
-    "skill_md_sha256": "857b51e80f09277cd7b48f292a0f9a206fc278a1b432b5207cc70ba39bac41a5",
-    "reviewed_skill_md_sha256": "b511ff269786710f355c12c9adca96327502ad351203078b70383a48829b2b3a"
+ "target": {
+  "plugin": "system-briefing-book",
+  "skill": "run-briefing-docs",
+  "skill_md_sha256": "89cb09a7cf2d8739353599de6ae7d06a18565b685adaa524181ad62c6843158c",
+  "reviewed_skill_md_sha256": "89cb09a7cf2d8739353599de6ae7d06a18565b685adaa524181ad62c6843158c",
+  "skill_dir_digest": "7cfb5494188a6e959ac01044f5133b8f8baec95e578df32457555a37c36f26bf"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 2,
+  "inconsistency": 3,
+  "dependency_break": 3,
+  "smell": 3
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:19:24Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "IN3",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "Runtime root contract が 4 製品 (Claude Code・Codex・Antigravity・Grok) と 3 種の manifest を名指しし、execution-contract.md の 1 節の表 (:21-23) と runtime-portability.md の「product別 plugin root 契約」に合う。本文の bash はどれも `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` で呼ぶので、Codex・Antigravity・Grok のどれか1 つだけを使う場合でも、root の決め方で手順が詰まらない (audit-capability-parity.py の違反も 0 件)。",
+   "answers モード (:142-149) が、業務条件だけ答えられて方式が未決なら Q を閉じず、案欄に決まった部分と未決の部分を分ける。版を上げないことも書いていて (:144)、IN3 の「版が変わるのは version-up だけ」と合う。",
+   "version-up で 変更点.md の error が出たら、変更点.md を直さずに返して止まる (:158)。書く範囲の決まり (:94「書いてよいのは 要件定義.md と 仕様書.md だけ」) と、run-briefing の revise の手順 4 (run-briefing/SKILL.md:230-231) の受け方がそろっている。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 節「書き方の決まり (両方に共通)」「Gotchas」。validate-briefing-docs.mjs:695-696 の FIRST-VERSION-MANY のメッセージ「N 個までに絞り、残りは「あとで」に回します」と、:950 の SCREENS-MANY の「最初の版は N 個までに絞ります」は、件数だけで外すように読める。本文の :106「必須の業務・安全・運用の条件を件数だけで外さない」、:171、quality-rules.md:93「必須の業務・安全・運用は残し、保留の理由を報告する」、IN1 の「件数の警告は…判断材料として報告する」と逆の向きになる。どちらも warn で exit は変わらず、本文と quality-rules.md が正しい扱いを書いているので low。FIRST-VERSION-MANY は前回からの持ち越しで、直っていない (SCREENS-MANY は今回見つけて足した)。直し方: 2 つのメッセージを quality-rules.md:93 に合わせ、「重複をまとめ、優先順位を見直します。必須の業務・安全・運用は残し、保留の理由を報告します」にする。",
+   "[low / dependency_break] 節「feedback_contract.criteria (IN1)」。IN1 は verify_by が script で、「3.1 と6章の最初の版の項目が対応し」を含む。しかし validate には 3.1 と 6 章を照らす検査が無く、counts の first_version_items (validate-briefing-docs.mjs:690) と features_first (:734) を出すだけ。前回からの持ち越しで、直っていない。直し方: validate で 3.1 の件数と 6 章の「最初の版」の数のずれを warn にする。または IN1 のその部分を evaluator で見る基準に移す。",
+   "[low / dependency_break] 節「書き方の決まり (両方に共通)」。:109 は assets/data/hearing-catalog.json を名前で指すが、frontmatter の reference_refs (:23-29) に無く、リンクにもなっていない。references/resource-map.yaml の hearing-catalog の consumed_by (:42-47) には run-briefing-docs が入っている。前回からの持ち越しで、直っていない。直し方: reference_refs に ../../assets/data/hearing-catalog.json を足し、:109 をリンクにする (run-briefing-hearing/SKILL.md の :23 と :90 と同じ形)。",
+   "[low / omission] 節「spec: 仕様書.md」。:131 の「元Hの未定記録が不足する場合はhearing担当へ返す」には受け手が無い。このスキルのほかの所は「呼び出し元へ返す」と書き、run-briefing の工程2・3 と確認点にも、この返事を受ける手順は無い。確認点で followup が H を足す流れで代わりにできるので low。前回からの持ち越しで、直っていない。直し方: 「呼び出し元へ返す (run-briefing が確認点で run-briefing-hearing の followup に渡す)」と書く。",
+   "[low / smell] 節「Post-choice selected improvement execution」。:68 の「独立レビューとその指摘に基づく改善を行う」に主語が無く、このスキルが自分でレビューを起動すると読める。Purpose & Output Contract は、独立レビューを呼び出し元の run-briefing の持ち物としている。前々回からの持ち越しで、直っていない。直し方: run-briefing-hearing/SKILL.md:63 と同じ形で、「独立レビューは呼び出し元 run-briefing が assign-briefing-evaluator へ渡し、このスキルは頼まれた指摘の行だけを直す」と添える。",
+   "[low / inconsistency] 節「見せるもの」。:165「呼び出し元はこれを run-briefing-hearing の followup に渡す」は、spec の :131 (ボードを組む途中で頼まれて、その Q だけを足す) の場合と食い違う。その場合は run-briefing/SKILL.md:167 が「確認点は過ぎているので、その Q は打ち合わせで聞く」とし、followup に渡さない。前回からの持ち越しで、直っていない。直し方: :165 に「ボードの途中で頼まれて足した Q は除く (打ち合わせで聞く)」と添える。",
+   "[low / omission] 節「Additional Resources」。:182 は execution-contract.md を「スクリプトの終了コード (exit 2・3)」としか示さないが、本文は 6 節 (:64) と 1 節 (:75) も使う。run-briefing-hearing/SKILL.md:147 は「実行場所 (1 節)・スクリプトの終了コード (3 節)・確認の選択所有 (6 節)」と書いている。前回からの持ち越しで、直っていない。直し方: hearing の :147 と同じ書き方にする。",
+   "[low / dependency_break] 節「spec: 仕様書.md」。run-briefing/SKILL.md:168 は、boards が返した仕様書の足りない章と画面番号を、このスキルに「その箇所だけ書き足して」と頼む。しかし spec の部分の頼みとして本文に並ぶのは、:128 の「ボード:」行と :131 の Q だけで、足りない章の書き足しが無い。前回からの持ち越しで、直っていない。直し方: spec の 2 に「呼び出し元から足りない章と画面番号を渡されたら、その箇所だけ書き足して --stage spec を通す」を足す。",
+   "[low / smell] 節「frontmatter.description」。規範採点の FM-005 (description の最初の句が動詞で始まらない) に当たる。最初の句は「ヒアリング結果と素材から要件定義書を決まった章立てで書きたいとき」の形。trigger の意味は本文とそろっているので、意味の判定では low。前回からの持ち越しで、今回の編集では変わっていない。点数は rubric-verdict で機械的に引く。直し方: 最初の句を動詞で始まる形に言い換える。",
+   "[low / smell] 節「Pre-choice usable artifact execution」「Purpose & Output Contract」。規範採点の PD-002 (本文の先頭 30 行に Key Rule・禁則の目印が無い) に当たる。前回は medium だった。中身の禁則は先頭 30 行の中にある (本文 20 行目にあたる :80 の「cwd からplugin rootを推測せず、literal placeholderをshellへ渡さない」) が、目印の語 (MUST・NEVER・禁止・必ず・「## 守ること」) を使っていないので、機械が拾えない。書く範囲の禁則 (:94「書いてよいのは 要件定義.md と 仕様書.md だけ」) は本文の 34 行目にある。読み手が禁則を見落とすおそれは小さく、目印の決め方そのものが rubric の改訂案 (commit 3c9d2e9df、下書き) で見直し中なので、意味の判定では low とする。点数は rubric-verdict で機械的に引く。直し方: Purpose & Output Contract の先頭に「## 守ること」を置き、書く範囲の禁則と root の禁則をそこへ移す。",
+   "[low / inconsistency] 節「Runtime root contract」。この節が正本とする execution-contract.md の 1 節は、今回の編集で 4 製品 (Claude Code・Codex・Antigravity・Grok) と 3 種の manifest を扱うようになった (execution-contract.md:19-23・:32-37)。しかし同じファイルの 3 行目の前置きは「Claude Code と Codex、Mac と Windows のどれでも」のままで、Antigravity か Grok だけを使う人には、この約束が自分にも当たるのかが冒頭で分からない。1 節を読めば分かるので low。直し方: execution-contract.md:3 を「Claude Code・Codex・Antigravity・Grok のどの製品でも、Mac と Windows のどちらでも」にする。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "読んだもの: SKILL.md 全文 (182 行)、git diff (HEAD との差は Runtime root contract の 2 行だけ)、$PACK の prev-elegance.json と skill.diff、execution-contract.md の 1 節、run-briefing/SKILL.md の工程4〜6 と revise、validate-briefing-docs.mjs の FIRST-VERSION-MANY・SCREENS-MANY・counts の行、quality-rules.md:93、references/resource-map.yaml の hearing-catalog。\ntarget について: $PACK/<b>.target.json は 09:41 に作られたが、評価中の 10:01 に SKILL.md が書き換わった (worker の起動の行を外し、Runtime root contract を 4 製品に広げ、正本の節名を「どのホストでも同じ呼び方」にした)。target.json の値を写すと評価した版と合わないので、lint-content-review.py --print-target の今の値を写した (SKILL.md の sha は 89cb09a7cf2d、target.json は 408bbc71dca6)。10:01 から 10:09 まで変わっていないことを確かめてから評価した。\n前回の指摘ごとの判定 (前回の verdict は 2026-10-02、PASS、指摘 8 件): (1) low・FIRST-VERSION-MANY の文面 → 直っていない。指摘 1 (同じ形の SCREENS-MANY を足した)。(2) low・IN1 の 3.1 と 6 章の照合 → 直っていない。指摘 2。(3) low・hearing-catalog が reference_refs に無い → 直っていない。指摘 3 (今の行は :109)。(4) low・hearing 担当という受け手 → 直っていない。指摘 4 (今の行は :131)。(5) low・Post-choice の主語 → 直っていない。指摘 5。(6) low・:165 と :131 と run-briefing:167 の食い違い → 直っていない。指摘 6。(7) low・Additional Resources の execution-contract の説明 → 直っていない。指摘 7 (今は 1 節も使うので、ずれが 1 つ増えた)。(8) low・run-briefing:168 の頼み → 直っていない。指摘 8。前回の verdict に無かった規範所見の FM-005 と PD-002 は、機械採点で出るので指摘 9・10 に書いた。新しい指摘は 11 (execution-contract.md:3) と、指摘 1 に足した SCREENS-MANY。\n4 製品: Runtime root contract と execution-contract.md の 1 節は 4 製品を扱う。質問 (AskUserQuestion) と PNG を目で見る所の読み替えは execution-contract.md の「ホストの違いが出る所」(:30-37) にある。worker の起動: このスキルは agent を起動しない (独立レビューは呼び出し元の run-briefing が assign-briefing-evaluator へ渡す)。10:01 の編集で worker の起動の行を外したのは、runtime-portability.md の「plugin の agents/<name>.md を worker として起動する Skill」に当たらないので正しい。Codex 用の .codex/agents/briefing-reviewer.toml (name は briefing_reviewer) は実在し、execution-contract.md:36 の独立レビューの行は、toml が無ければ spawn_agent に agents/briefing-reviewer.md の本文を fork_turns=\"none\" で渡す (briefing-reviewer.md の context_isolation は fork)、Antigravity は invoke_subagent、と読み替えに合う。ただし子の完了を待つことと Grok の呼び方は書かれていない。これは run-briefing と assign-briefing-evaluator の受け持ちなので、このスキルの指摘には入れない。Runtime root contract の要約は runtime-portability.md:51 の「manifest name 一致を確認」を書いていないが、SKILL.md から上へたどって最初に manifest を持つのは持ち主の plugin なので、取り違えは起きない。指摘にしない。BD-002 と FM-005 と PD-002 は rubric-verdict が機械で採点する。実行していないこと: 30 思考法、スキルの実行と live-trial、PNG の描画、Windows 実機、pytest。\nBD-004: PASS。description の 2 つの trigger は本文に対応する。「ヒアリング結果と素材から要件定義書を決まった章立てで書きたいとき」は requirements (:111-122) に、「確認を終えた要件定義から画面ごとの項目と動きやしくみを仕様書へ落としたいとき」は spec (:124-140) に対応する。version-up と answers は呼び出し元の run-briefing だけが使うモードで、argument-hint (:17) と Purpose & Output Contract の表 (:91-92) に書かれている。description に無い利用者向けの主手順は無い。\ncriteria_evaluated は設計の照合だけで、script と live-trial の基準を実行して確かめたという意味ではない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "書き方の決まり (両方に共通)",
+    "Gotchas"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 2,
-    "inconsistency": 2,
-    "dependency_break": 3,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "feedback_contract.criteria (IN1)"
+   ]
   },
-  "reviewer": "cr-briefing-kfs-nss-v1 (focused combined content review, incremental profile, 既定の見た目と配色の検査、ヒアリングの組み直しの差分)",
-  "reviewed_at": "2026-10-02T13:56:38Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "IN3",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      ":121 の書き換えで、前回の low「迷ったら書かないほうを選ぶ」が解消した (重複は参照にまとめ、必須の業務・安全・運用の条件を件数だけで外さない、と書いた)。:186 の Gotcha と quality-rules.md:93 も同じ向きになった。",
-      ":124 が指す document-structure.md の「業務回答から仕様へ変換する契約」と「実装へ渡す情報の記入先」は実在する。answers の手順 2・3 (:162-163) は、業務条件だけ答えが出て方式が決まらないときに Q を閉じない形になり、OUT2 (未確定の案・元H・確認先Q を見分けられる) と合う。",
-      "お手本の写しで --stage all が exit 0 (error 0、warn 0)。お手本の仕様書.md の 6 章 稼働構成 (:254) と 7.2 監視と復旧 (:267) に H30・H31・H35・H36 が写っている。test_validate_briefing_docs.py を含むテストが通った。"
-    ],
-    "negative_feedback": [
-      "[low / 食い違い。今回の差分で目立つようになった] FIRST-VERSION-MANY のメッセージ (validate-briefing-docs.mjs:695-696 の「${limit} 個までに絞り、残りは「あとで」に回します」) が、新しい方針と逆に読める。新しい方針は、:121 の「必須の業務・安全・運用の条件を件数だけで外さない」、:186、quality-rules.md:93 の「必須の業務・安全・運用は残し、保留の理由を報告する」、IN1 の「件数の警告は…判断材料として報告する」。warn なので exit は変わらない (validate-briefing-docs.mjs:1477)。本文と quality-rules.md が正しい扱いを書いているので low。直し方: メッセージを「重複をまとめ、優先順位を見直します。必須の業務・安全・運用は残し、保留の理由を報告します」に合わせる。",
-      "[low / 依存関係。今回の差分] IN1 は verify_by が script で、「3.1 と6章の最初の版の項目が対応し」を含む。しかし validate には、3.1 と 6 章を照らす検査が無い。counts の first_version_items (:690) と features_first (:734) を出すだけ。今は counts を比べるか、レビューで見て代わりにするしかない。直し方: validate で 3.1 の件数と 6 章の「最初の版」の数のずれを warn にする。または、IN1 のその部分を evaluator で見る基準に移す。",
-      "[low / 依存関係。今回の差分] :124 は assets/data/hearing-catalog.json を名前で指すが、frontmatter の reference_refs (:24-29) に無く、リンクにもなっていない。resource-map.yaml の hearing-catalog の consumed_by には run-briefing-docs が入っている。直し方: reference_refs に ../../assets/data/hearing-catalog.json を足し、:124 をリンクにする。",
-      "[low / 漏れ。今回の差分] :146 の「元Hの未定記録が不足する場合はhearing担当へ返す」には受け手が無い。このスキルのほかの所は「呼び出し元へ返す」と書き、run-briefing の工程2・3 と確認点 (run-briefing/SKILL.md:165-172・:196-220) にも、この返事を受ける手順は無い。確認点の followup で H を足す流れで代わりにできるので low。直し方: 「呼び出し元へ返す (run-briefing が確認点で run-briefing-hearing の followup に渡す)」と書く。",
-      "[low / 書き方。持ち越し・未解決] Post-choice の節 (:81-83) の、主語の無い「独立レビューとその指摘に基づく改善を行う」。",
-      "[low / 食い違い。持ち越し・未解決] :180「呼び出し元はこれを run-briefing-hearing の followup に渡す」が、:146 (ボードを組む途中で頼まれてその Q だけを足す) と、run-briefing/SKILL.md:182 (確認点は過ぎているので、その Q は打ち合わせで聞く) と食い違ったまま (前回は :178)。",
-      "[low / 漏れ。持ち越し・未解決] :197 の Additional Resources が execution-contract.md を「スクリプトの終了コード (exit 2・3)」としか示さず、本文 :79 と :90 での使い方を示さない (前回は :195)。",
-      "[low / 依存関係。持ち越し・未解決] run-briefing/SKILL.md:183 が仕様書の足りない章を書き足すよう頼むが、spec モードの部分の頼み (:143 の「ボード:」行、:146 の Q) に、その頼みが並んでいない。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 2,
-    "hook_trigger": "manual",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "書き方の決まり (両方に共通)"
+   ]
   },
-  "notes": "今回の評価対象は 2 つの差分。1 つは、既定の見た目を jp-web-design の標準カラーにし、配色の正を briefing.json の palette にして、design-tokens.mjs で tokens.css を検査する差分 (TOKENS-MISSING・TOKENS-INVALID のときは init --refresh-css で作り直す)。もう 1 つは、ヒアリングの質問を assets/data/hearing-catalog.json と hearing-catalog.mjs に組み直した差分。前回の verdict (cr-briefing-goal-seek-v1、iteration 1) とは別の差分なので、iteration 1 (上限 2) から数える。今の SKILL.md を shasum -a 256 で取り直した (b511ff269786710f355c12c9adca96327502ad351203078b70383a48829b2b3a)。git diff --cached HEAD でこのスキルの差分を読み、SKILL.md がリンクする範囲だけを読んだ。読んだもの: このスキルの差分 (IN1 と OUT2 の文、:121・:124、spec の手順 :145-146、answers の手順 :162-163、報告 :179、Gotchas :186)、writing-patterns.md の差分、document-structure.md の「業務回答から仕様へ変換する契約」と「実装へ渡す情報の記入先」、quality-rules.md の表、validate-briefing-docs.mjs の 3.1 と件数の検査 (:687-697・:734)、resource-map.yaml の hearing-catalog のエントリ。やり方: incremental profile の 1 つの文脈で、(a) 矛盾 (b) 漏れ (c) 規約 (d) 依存関係 (e) rubric の high を、差分に関わる点だけ見た。5 つの SKILL.md の Markdown リンクと reference_refs・script_refs を python で全部解き、切れは 0 だった。design-contract.md・hearing-guide.md・document-structure.md・quality-rules.md・workflow.md・page-patterns.md のリンクも切れ 0。コード名と引数は grep と sed で実装の行と照らした。お手本 (examples/sample-haisha) を作業用フォルダに写して validate-briefing-docs.mjs --stage all を回し、exit 0・error 0・warn 0 だった。関係するテスト 211 件 (test_design_tokens、test_hearing_catalog、test_palette、test_build_briefing_scaffold、test_build_briefing_book、test_validate_briefing_docs、test_render_board_png) が pytest で通った。validate-frontmatter.py と lint-skill-description.py も exit 0。判定ファイルのほかは、リポジトリのファイルを変えていない。elegance 投影: (a) 矛盾 (b) 漏れ (d) 依存関係の見方で読んだ結果を、rubric 投影と同じ指摘のまま載せた。判定: PASS。high は 0。前回の low 1 件 (:121 の「迷ったら書かないほう」) は解消した。新しい指摘は low 4 (FIRST-VERSION-MANY のメッセージ、IN1 の 3.1 と 6 章の対応を見る検査が無い、:124 の hearing-catalog.json が reference_refs に無い、:146 の「hearing担当へ返す」の受け手が無い)。前回の low 4 件 (Post-choice の主語、:180 の followup、:197、部分の頼み) は今回の差分と関係なく、持ち越し・未解決 (findings_summary の inconsistency 2 は FIRST-VERSION-MANY と :180、dependency_break 3 は IN1・:124・部分の頼み、omission 2 は :146 と :197、smell 1 は Post-choice)。next_action は none。",
-  "sha_rebinds": [
-    {
-      "from_sha": "b511ff269786710f355c12c9adca96327502ad351203078b70383a48829b2b3a",
-      "to_sha": "6ee1a05c866c8dfa9366ac1adcf944238c577314befb345b8b32106c20e32989",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:50Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "6ee1a05c866c8dfa9366ac1adcf944238c577314befb345b8b32106c20e32989",
-      "to_sha": "857b51e80f09277cd7b48f292a0f9a206fc278a1b432b5207cc70ba39bac41a5",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:59Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "spec: 仕様書.md"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "Post-choice selected improvement execution"
+   ]
+  },
+  "elegance:6": {
+   "sections": [
+    "見せるもの"
+   ]
+  },
+  "elegance:7": {
+   "sections": [
+    "Additional Resources"
+   ]
+  },
+  "elegance:8": {
+   "sections": [
+    "spec: 仕様書.md"
+   ]
+  },
+  "elegance:9": {
+   "sections": [
+    "frontmatter.description"
+   ]
+  },
+  "elegance:10": {
+   "sections": [
+    "Pre-choice usable artifact execution",
+    "Purpose & Output Contract"
+   ]
+  },
+  "elegance:11": {
+   "sections": [
+    "Runtime root contract"
+   ]
+  }
+ }
 }

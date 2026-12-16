@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://harness/extract-system-blueprint/verdict.schema.json",
   "title": "blueprint-fidelity-verdict",
-  "description": "assign-blueprint-fidelity-evaluator (C02) が ESB_VERDICT_DIR へ発行する draft_hash 束縛 verdict receipt。C01 (run-extract-blueprint) が周回内の品質ゲート/差し戻し判定で verdict と draft_hash を読む。additionalProperties:false で余剰キーを禁止する。",
+  "description": "assign-blueprint-fidelity-evaluator (C02) が ESB_VERDICT_DIR へ発行する draft_hash 束縛 verdict receipt。`/extract-blueprint` コマンドの Step3 が verdict と draft_hash を読み、FAIL・receipt 不在・hash 不一致を扱う。additionalProperties:false で余剰キーを禁止する。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -23,7 +23,7 @@
     "verdict": {
       "type": "string",
       "enum": ["PASS", "FAIL"],
-      "description": "PASS のときだけ C01 が同一 draft_hash の draft を周回内で受理し次段へ進める。"
+      "description": "`/extract-blueprint` の Step3 が verdict receipt を参照し、PASS かつ draft_hash が一致するときだけ draft を受け入れて次の段へ進める。"
     },
     "draft_hash": {
       "type": "string",
@@ -42,7 +42,7 @@
         "properties": {
           "id": {"type": "string"},
           "severity": {"type": "string", "enum": ["high", "medium", "low"]},
-          "loc": {"type": "string", "description": "blueprint.json のパス / 章別 md / prompt ファイルなど該当箇所。"},
+          "loc": {"type": "string", "description": "該当箇所。blueprint.json の JSON pointer (例: blueprint.json#/site_inventory) / 章別 md / prompt ファイル。http(s):// を含めない (origin は host 名で書く)。"},
           "reason": {"type": "string"},
           "criterion": {
             "type": "string",
@@ -58,7 +58,7 @@
       "required": ["silent_gaps", "key_screen_gaps", "reasoned_gaps"],
       "properties": {
         "silent_gaps": {"type": "integer", "minimum": 0, "description": "reason なしの未取得 field / 無言欠落の件数。0 でなければ FAIL 寄与。"},
-        "key_screen_gaps": {"type": "integer", "minimum": 0, "description": "観測捕捉されていない鍵画面の件数。"},
+        "key_screen_gaps": {"type": ["integer", "null"], "minimum": 0, "description": "鍵画面の所在 blueprint.json の site_inventory.key_screens に挙がった screen_id のうち、取得手段の範囲で観測されていない件数。鍵画面ごとに数える: screens[] に observed で現れれば数えない。site_inventory.render_gaps に載り、同じ url の最後の request_ledger.browser_render[] 記録が裏付ける画面は、その screen_id を指す静的 fact が無いときだけ数える。それ以外 (C15 の exit 1・2、照合できる C09 snapshot が無い snapshot-unavailable、未試行、裏付けなし) はブラウザ側の欠けとして裏付けられていないので数える。site_inventory.key_screens が無い draft は 0 と数えず null とし、出所不在を CL-2 の finding (loc blueprint.json#/site_inventory) で明示する。C01 は R1-fetch の 2.2 で選んだ鍵画面をこの field に書くので、null を使うのは field の無い draft だけ (SKILL.md の Gotcha 7)。"},
         "reasoned_gaps": {"type": "integer", "minimum": 0, "description": "not_observed|blocked+reason で明示された gap の件数 (許容)。"}
       }
     },
@@ -67,9 +67,9 @@
       "additionalProperties": false,
       "required": ["within_budget", "concurrency_ok", "notes"],
       "properties": {
-        "within_budget": {"type": "boolean", "description": "request/byte budget を全周で満たしたか。"},
-        "concurrency_ok": {"type": "boolean", "description": "対象 origin 並列 1 を守ったか。"},
-        "screenshot_budget_ok": {"type": "boolean", "description": "C15 browser-render 実行時に screenshot budget を満たしたか (未実行時は省略可、値がある場合のみ評価)。"},
+        "within_budget": {"type": "boolean", "description": "発行器が検証済み draft の request ledger から再計算した値 (assessment の申告は使わない)。request/byte/pages の消費が試行の記録と一致し、limits の内に収まっているか。台帳の欠け・間隔設定の破れ・停止条件と試行の不一致は、この値と concurrency_ok の両方を false にする。false なら FAIL に寄与する。"},
+        "concurrency_ok": {"type": "boolean", "description": "発行器が同じ台帳から再計算した値。対象 origin へ並列 1 で、前の送信 (preflight を含む) から最小間隔と Retry-After を空け、403 と Retry-After の無い 429 の後は送っていないか。false なら FAIL に寄与する。"},
+        "screenshot_budget_ok": {"type": "boolean", "description": "旧 receipt との互換用。C15 は保存済み snapshot をオフラインで再描画し budget に計上しないので、現行の発行器はこの値を書かない (assessment に入れると構造違反)。"},
         "notes": {"type": "string"}
       }
     },
@@ -88,7 +88,7 @@
       "required": ["orphan_count", "agrees_with_gate", "observed_count", "palette_count"],
       "properties": {
         "orphan_count": {"type": "integer", "minimum": 0, "description": "非共有経路で再計数した観測色 palette 孤児数。"},
-        "agrees_with_gate": {"type": "boolean", "description": "C11 の palette 孤児判定と一致したか (common-mode 破り)。"},
+        "agrees_with_gate": {"type": "boolean", "description": "「C11 --check-screens の violations に palette 孤児の行がある」と「orphan_count > 0」の真偽が一致したか (common-mode 破り)。C11 が exit 2 で判定を返さなかったときは比較できないので false。"},
         "observed_count": {"type": "integer", "minimum": 0},
         "palette_count": {"type": "integer", "minimum": 0}
       }

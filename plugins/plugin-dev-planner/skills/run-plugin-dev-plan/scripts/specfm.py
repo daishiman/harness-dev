@@ -30,10 +30,10 @@ import re
 # | 定数 / 値 | 相手 (upstream パス or projection 先) | parity test |
 # |---|---|---|
 # | CRITERIA_ID_RE / CRITERIA_VERIFY_BY / LOOP_SCOPES / REQUIRED_CRITERION_KEYS / FEEDBACK_LOOP_SKILL_KINDS | plugins/harness-creator/scripts/feedback_contract_ssot.py | tests/test_schema_parity.py |
-# | SKILL_BRIEF_FIELDS / SKILL_BRIEF_PRESENCE_ONLY / skill_conditional_required | plugins/harness-creator/skills/run-skill-create/schemas/skill-brief.schema.json | tests/test_schema_parity.py |
+# | SKILL_BRIEF_FIELDS / PLANNED_SKILL_BRIEF_FIELDS / SKILL_BRIEF_PRESENCE_ONLY / skill_conditional_required | plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json | tests/test_schema_parity.py |
 # | SKILL_P0_LINTS | plugins/skill-governance-lint/scripts/*.py (実体 glob) | tests/test_schema_parity.py |
-# | evaluator threshold>=80 / high_max==0 (validate_component_quality_gates) | plugins/harness-creator/skills/assign-skill-design-evaluator/ + references/4-conditions.json | tests/test_matrix_doc_integrity.py |
-# | HARNESS_MIN_REQUIRED=80 | doc/harness-coverage-spec.md | tests/test_matrix_doc_integrity.py |
+# | evaluator threshold>=80 / high_max==0 (validate_component_quality_gates) | plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json | tests/test_matrix_doc_integrity.py |
+# | HARNESS_MIN_REQUIRED=80 | installers/doc/harness-coverage-spec.md | tests/test_matrix_doc_integrity.py |
 # | SCRIPT_TESTS_MIN=12 | (本 module が正本。カバレッジ % とは別種の量) | tests/test_check_spec_frontmatter.py |
 # | BUILDER_BY_KIND / BUILD_KIND_BY_KIND / BUILDER_STATUS | references/io-contract.md §9 build handoff 契約 (projection) | tests/test_kind_key_doc_parity.py |
 # | PHASE_BODY_SECTIONS | references/io-contract.md §5 表 / prompts/R3-emit-specs.md (projection) | tests/test_kind_key_doc_parity.py |
@@ -56,7 +56,7 @@ HARNESS_MIN_REQUIRED = 80
 # script component が計画段階で宣言するテスト「本数」の下限。
 #
 # ここは長らく HARNESS_MIN_REQUIRED を流用していたが、両者は別種の量である。
-# HARNESS_MIN_REQUIRED は doc/harness-coverage-spec.md が根拠を持つ「カバレッジの
+# HARNESS_MIN_REQUIRED は installers/doc/harness-coverage-spec.md が根拠を持つ「カバレッジの
 # 百分率 (80%)」であり、本数の根拠ではない。同じ 80 を本数の床として使うと、
 # 振る舞いが 10 個しかない小さな script にも 80 本を書かせることになり、
 # 「使えるようになる前に払う時間」だけが膨らむ。品質を担保しているのは
@@ -84,11 +84,10 @@ PLUGIN_LEVEL_SURFACES = (
 )
 
 # --- component_kind 別の構造的必須 frontmatter キー (kind 別分岐) ---
-# skill は skill-brief.schema.json の base required 14 と逐語一致 (schema parity の正本)。
-# 旧版は言い換えで 6 フィールド(cli_tools/deterministic_checks/external_systems/mcp_tools/
-# needs_independent_context/needs_lifecycle_enforcement)を欠落し「無加工で写せる」が偽だった。
-# 実 schema: plugins/harness-creator/skills/run-skill-create/schemas/skill-brief.schema.json#required
-SKILL_BRIEF_FIELDS = (
+# skill-brief.schema.json の required は共通 4 項目。通常の plan は
+# origin_heading がないため、最初の allOf の else で設計項目 10 件も要求される。
+SKILL_BRIEF_FIELDS = ("skill_name", "kind", "trigger_conditions", "output_contract")
+PLANNED_SKILL_BRIEF_FIELDS = (
     "skill_name", "prefix", "kind", "hierarchy_level", "trigger_conditions",
     "output_contract", "boundary", "placement_candidates",
     "cli_tools", "deterministic_checks", "external_systems", "mcp_tools",
@@ -100,7 +99,7 @@ SKILL_BRIEF_PRESENCE_ONLY = frozenset({
     "needs_independent_context", "needs_lifecycle_enforcement",
 })
 STRUCTURAL_REQUIRED = {
-    "skill": SKILL_BRIEF_FIELDS,
+    "skill": PLANNED_SKILL_BRIEF_FIELDS,
     "sub-agent": ("name", "description", "tools", "independent_context", "responsibility_anchor"),
     "slash-command": ("name", "description", "argument-hint", "allowed-tools", "disable-model-invocation"),
     "hook": ("event", "matcher", "exit_semantics", "settings_wiring", "fail_closed"),
@@ -144,7 +143,7 @@ P0_LINT_BY_KIND = {
 # routes[] は component-inventory.json の components[] から導出する (phase からではない)。
 # builder/build_kind の整合はこの写像を正本にして validate_inventory_component / check-build-handoff が検査する。
 BUILDER_BY_KIND = {
-    "skill": "run-skill-create",
+    "skill": "run-build-skill",
     "sub-agent": "run-build-skill",
     "slash-command": "run-build-skill",
     "hook": "run-build-skill",
@@ -164,7 +163,6 @@ BUILD_KIND_BY_KIND = {
 # routes[].gap_ref で追跡することを check-build-handoff が fail-closed 強制する。
 BUILDER_STATUSES = ("executor-backed", "contract-only")
 BUILDER_STATUS = {
-    "run-skill-create": "executor-backed",
     "run-build-skill": "executor-backed",
     "parent-skill-build": "contract-only",
     "plugin-scaffold": "contract-only",
@@ -647,26 +645,37 @@ def as_int(v) -> int | None:
 # feedback_deploy は conditional→core へ昇格 (評価フィードバックループは全構想の既定装備)。
 # opt-out は {enabled: false, reason: <非空>} の明示例外のみ (applicable:false 形は不可)。
 # 値域 (deploy/notion_sink/portability) は check-spec-gates.py が検証する。
-# install は Claude/Codex 両 platform への install 契約 (登録先・strict 検証・release 順序・
-# 隔離/実環境 install の検証)。作っただけで install されない plugin を計画段階で出さないため core。
+# install は Claude Code・Codex・Antigravity・Grok への install 契約 (登録先・strict 検証・
+# release 順序・隔離/実環境 install の検証)。作っただけで install されない plugin を計画段階で出さないため core。
 PLUGIN_META_CORE_DICTS = ("manifest", "marketplace", "ci", "feedback_deploy", "install")
 # install の値域 (check-spec-gates.check_plugin_meta が参照する SSOT)。
-# claude は manifest 正本 (.claude-plugin) ゆえ除外不可。codex は .claude-plugin から
-# sync-plugin-platforms.py が投影する。登録先 harness-local は非配布 plugin を含む全 plugin の
+# 4 製品とも .claude-plugin を元にし、隔離・実環境では共通 installer の receipt で導入を確かめる。
+# Codex は sync-plugin-platforms.py が .codex-plugin へ投影し、
+# Grok は .claude-plugin をそのまま読み、Antigravity は同じ script の --antigravity が .build/ へ生成する。
+# platforms は実際に入れる製品で、外す製品は excluded_platforms に理由を書く。外しても manifest と
+# 登録先 (harness-local・codex-repo) は残す。harness-local は非配布 plugin を含む全 plugin の
 # install 経路 (公開 marketplace は distribution.marketplace が担い、ここへ重複させない)。
-INSTALL_PLATFORMS = ("claude", "codex")
-INSTALL_REQUIRED_PLATFORMS = ("claude",)
+INSTALL_PLATFORMS = ("claude", "codex", "antigravity", "grok")
+# install-local-plugins.py が入れる 4 製品 (同 script の PLATFORM_CLIS のキー順)。
+INSTALLER_PLATFORMS = ("claude", "codex", "grok", "antigravity")
+# 隔離 install では 4 製品の導入先をそれぞれ一時ディレクトリに指定する。
+INSTALLER_HOME_FLAGS = {
+    "claude": "--claude-config-dir <tmp-claude>",
+    "codex": "--codex-home <tmp-codex>",
+    "grok": "--grok-home <tmp-grok>",
+    "antigravity": "--antigravity-home <tmp-agy-home>",
+}
 INSTALL_CODEX_MANIFEST = ".codex-plugin/plugin.json"
 INSTALL_REGISTRY_BY_PLATFORM = {"claude": "harness-local", "codex": "codex-repo"}
 INSTALL_RELEASE_ORDER = "changelog-then-bump"
 
 
 def default_install_contract() -> dict:
-    """Return a fresh runtime-install contract; both product packages stay available."""
+    """Return a fresh runtime-install contract for all four products."""
     return {
         "platforms": list(INSTALL_PLATFORMS),
         "codex_manifest": INSTALL_CODEX_MANIFEST,
-        "registries": [INSTALL_REGISTRY_BY_PLATFORM[p] for p in INSTALL_PLATFORMS],
+        "registries": list(INSTALL_REGISTRY_BY_PLATFORM.values()),
         "strict_validate": True,
         "release": INSTALL_RELEASE_ORDER,
         "verify": {"isolated": True, "live": True},
@@ -676,38 +685,81 @@ def default_install_contract() -> dict:
 def install_release_obligations(inst: dict, plugin_slug: str) -> dict[str, str]:
     """Canonical P13 clauses shared by the renderer and gate (create/update).
 
-    Callers validate install metadata first. Runtime opt-out never removes either
-    manifest/catalog. These clauses are ordinary checklist items, so the existing
+    Callers validate install metadata first. Excluding a product never removes the
+    manifests or catalogs. These clauses are ordinary checklist items, so the existing
     task-graph writer and consumer carry them without a second execution layer.
     script の実体は scripts/ と plugins/harness-creator/scripts/ に分かれるため、条項だけを読む
     consumer が実行パスを一意に決められるよう repo-root 相対パスのコマンドで書く。
+    隔離・実環境は 4 製品とも installer の receipt で確かめる。隔離では対象製品を明示し、
+    製品ごとの導入先に一時ディレクトリを指定する。
+    製品の CLI が無い環境でも、その製品の分を未実施と理由の記録で終えられるように書く
+    (利用者によって入れている製品は違い、1 製品だけの環境でも作業を終えられるようにするため)。
     """
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", plugin_slug):
         raise ValueError("install release plugin_slug must be a lowercase kebab name")
-    platform = "both" if set(inst["platforms"]) == set(INSTALL_PLATFORMS) else inst["platforms"][0]
+    platforms = inst["platforms"]
+    live = inst["verify"]["live"]
     release = "python3 scripts/build-plugin-release.py"
-    install = (
-        "python3 plugins/harness-creator/scripts/install-local-plugins.py"
-        f" --plugin {plugin_slug} --platform {platform}"
-    )
+    sync = "python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root ."
     obligations = {
         "release": (
             f"CHANGELOG を先に書き、`{release} --only {plugin_slug}` で版を上げ、"
             f"`{release} --check` が drift 0 で通っている。"
         ),
         "registries": (
-            "両製品の package を維持し、`python3 scripts/build-local-marketplace.py --check` と "
-            "`python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root . --all --check`"
-            " が drift 0 で通っている。"
+            "Claude Code・Codex の manifest と catalog を維持し、`python3 scripts/build-local-marketplace.py --check` と "
+            f"`{sync} --all --check` が drift 0 で通っている。"
         ),
-        "strict_validate": f"`claude plugin validate --strict plugins/{plugin_slug}` が通っている。",
-        "isolated": (
-            f"`{install} --claude-config-dir <tmp-claude> --codex-home <tmp-codex>` の receipt が"
-            "指定 platform のすべてで verified=true。"
+        "strict_validate": (
+            f"`claude plugin validate --strict plugins/{plugin_slug}` が通っている。claude CLI が無い環境では "
+            f'`grok plugin validate "$PWD/plugins/{plugin_slug}"` の結果を代わりの証跡にし、'
+            "どちらの CLI も無ければ未実施と理由を open_issues に残す。"
         ),
     }
-    if inst["verify"]["live"]:
-        obligations["live"] = f"`{install}` の実環境 install receipt が指定 platform のすべてで verified=true。"
+    if "antigravity" in platforms:
+        obligations["antigravity"] = (
+            f"`{sync} --plugin plugins/{plugin_slug} --antigravity --apply` の後、同じ引数の `--check` が exit 0。"
+            "`--apply` が exit 3 なら何も書かれていないので、不足を Antigravity の blocked として open_issues に残す。"
+            "`native_validation.status` が pass でなければ厳格検証済みとして報告しない。"
+        )
+
+    targets = [p for p in INSTALLER_PLATFORMS if p in platforms]
+    install = f"python3 plugins/harness-creator/scripts/install-local-plugins.py --plugin {plugin_slug}"
+    explicit_not_run = (
+        "CLI の無い製品は並びから外して実行し、未実施と理由を open_issues に残す"
+        " (並びが空になれば実行せず、並べた製品をすべて未実施として残す)。"
+    )
+    # Grok は信頼した plugin しか入れないので、信頼の答えは利用者に委ねる。断られても
+    # 作業を終えられるよう、他の製品の結果を確かめて Grok を未実施として残す道を書く。
+    # 隔離と実環境の条項は task-graph で辺の無い別の leaf になるので、両方に入れる。
+    grok_gate = (
+        "Grok は利用者が信頼すると答えたときだけ隔離・実環境とも `--trust-grok` を付ける。"
+        "付けなければ Grok の分が pending_user_gate で receipt は verified=false になるので、"
+        "receipt の `plugins` で他の製品が verified=true であることを確かめ、"
+        "Grok を未実施と理由として open_issues に残す。"
+        if "grok" in targets else ""
+    )
+    platform = ",".join(targets)
+    homes = " ".join(INSTALLER_HOME_FLAGS[p] for p in targets)
+    obligations["isolated"] = (
+        f"`{install} --platform {platform} {homes}` の receipt が verified=true。"
+        f"{explicit_not_run}{grok_gate}"
+    )
+
+    if live:
+        # 実環境では 4 製品がすべて対象のときだけ installed で PATH 上の CLI を選ぶ。
+        # 一部が対象なら製品名を並べ、対象外の製品への導入を防ぐ。
+        not_run = explicit_not_run
+        if len(targets) == len(INSTALLER_PLATFORMS):
+            platform = "installed"
+            not_run = (
+                "receipt の `skipped_platforms` に並んだ製品は未実施と理由を open_issues に残す"
+                " (4 製品の CLI がどれも無ければ exit 3 で止まるので、4 製品とも未実施として残す)。"
+            )
+        obligations["live"] = (
+            f"`{install} --platform {platform}` の実環境 install receipt が verified=true。"
+            f"{not_run}{grok_gate}"
+        )
     else:
         obligations["live_skip"] = "実環境 install は `plugin_meta.install.verify.live_skip_reason` の明示理由により省略する。"
     return obligations
@@ -1388,7 +1440,7 @@ def render_minimal_index(*, plugin_slug: str = "sample-plugin") -> str:
             # feedback_deploy は core 昇格につき opt-out 形 (enabled:false+reason) で床を満たす
             # (実 plan では deploy/notion_sink/portability の拡張形へ確定する)。
             "feedback_deploy": {"enabled": False, "reason": "skeleton (実 plan で確定)"},
-            # install は opt-out を既定にしない (両 platform への install が既定値そのもの)。
+            # install は opt-out を既定にしない (4 製品への install が既定値そのもの)。
             "install": default_install_contract(),
         },
     }

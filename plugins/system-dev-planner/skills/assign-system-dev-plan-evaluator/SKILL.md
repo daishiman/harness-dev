@@ -14,6 +14,7 @@ context: fork
 allowed-tools: [Read, Write, Bash(python3 *), Task]
 manifest: workflow-manifest.json
 role_suffix: evaluator
+pair: run-system-dev-plan
 responsibility_refs:
   - prompts/R4-evaluate.md
   - ../../agents/system-dev-plan-evaluator.md
@@ -44,9 +45,10 @@ runtime_root_policy: host-skill-path
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` (旧名 `Task`。本文と allowed-tools の `Task` も同じ道具) に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 ## Steps
 

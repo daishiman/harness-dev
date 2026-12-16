@@ -19,6 +19,8 @@ caller (package failure, sentinel path, or the historical forwarder error).
 from __future__ import annotations
 
 import importlib.util
+import json
+import re
 import runpy
 from pathlib import Path
 from types import ModuleType
@@ -51,6 +53,24 @@ def _load_resolver(plugin_root: Path) -> ModuleType:
 
 
 def resolve_root(name: str, plugin_root: Path, cwd: Path | None = None) -> Path | None:
+    native_manifest = Path(".antigravity-plugin/plugin.json")
+    if (plugin_root / native_manifest).is_file():
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+            return None
+        if name == "skill-governance-adapters":
+            candidate = plugin_root / "vendor" / name
+            manifest = candidate / "plugin.json"
+        else:
+            candidate = plugin_root.parent / name
+            manifest = candidate / native_manifest
+        try:
+            metadata = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            metadata = None
+        if isinstance(metadata, dict) and metadata.get("name") == name and not candidate.is_symlink():
+            return candidate
+        if name == "skill-governance-adapters":
+            return None
     return _load_resolver(plugin_root).resolve(name, plugin_root, cwd or Path.cwd())
 
 

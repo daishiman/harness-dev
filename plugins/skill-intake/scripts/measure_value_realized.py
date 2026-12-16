@@ -9,7 +9,7 @@ from typing import Any
 
 CANONICAL_AXES = ('output_to', 'input_from', 'share_target', 'real_problem', 'knowledge_asset')
 LEGACY_AXIS_KEYS = {
-    'output_to': ('output_to', 'output_destination'),
+    'output_to': ('output_to', 'output_target', 'output_destination'),
     'input_from': ('input_from', 'info_source'),
     'share_target': ('share_target',),
     'real_problem': ('real_problem', 'true_problem'),

@@ -2,8 +2,9 @@
   "target": {
     "plugin": "spec-drift-guardian",
     "skill": "run-rubric-sync",
-    "skill_md_sha256": "8c22c6eee12d5ea9983fc44fb0d6c6b1db11348f9c0041d0fc17f6024b622c95",
-    "reviewed_skill_md_sha256": "8144d67b790499e4528bd08810ee504a2347ad63b8862b2e955be09adaacbf5a"
+    "skill_md_sha256": "40e8c117c3f7dce15fe466fa82c5f816e4d0faad2b10d4e6522afdb3de08faa8",
+    "reviewed_skill_md_sha256": "40e8c117c3f7dce15fe466fa82c5f816e4d0faad2b10d4e6522afdb3de08faa8",
+    "skill_dir_digest": "116c43d32d2419e43f0aa5cc4d943cdb3498b4a60fd66f0788bd3899141bc586"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -12,10 +13,10 @@
     "omission": 0,
     "inconsistency": 0,
     "dependency_break": 0,
-    "smell": 1
+    "smell": 0
   },
-  "reviewer": "cr-merge-guard-migration-v1 (focused combined content review, incremental profile)",
-  "reviewed_at": "2026-08-21T00:00:00Z",
+  "reviewer": "codex-subagent:elicit_review",
+  "reviewed_at": "2026-12-15T11:21:26Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -26,34 +27,16 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "frontmatter の規範項目が欠損なく揃う。name/kind/prefix/hierarchy_level/version/effect/owner/since/source/source-tier/last-audited/output_language/prompt_layer に加え、combinators (with-goal-seek / with-feedback-contract) と対応する goal_seek・feedback_contract の実体が両方存在し、宣言だけの空 combinator になっていない。",
-      "feedback_contract.criteria の verify_by が責務に対して適切に分かれている。IN1=script (check-triage-complete.py --mode pre-apply の exit code で機械判定)、OUT1=test (allowlist 適用と 4 種 fail-closed case の網羅)、OUT2=live-trial (SubAgent 実発火と AskUserQuestion 承認 gate の非素通り) と、対話 gate や SubAgent 起動を script/test で代替評価する Goodhart 化を避けている。",
-      "allowed-tools が Bash(python3 *) / Bash(shasum *) / Bash(sha256sum *) / Bash(git *) と動詞単位で絞られ、bare Bash になっていない。effect: local-artifact と Edit 権限の組み合わせも apply-gate G1-G5 で条件付けられており、権限宣言と本文の制約が整合する。",
-      "今回の差分で追加された runtime_root_policy: host-skill-path が `## Runtime root contract` 節と対で入り、shell 起動行 3 箇所も規約形へ揃った。規約項目の片側宣言 (frontmatter のみ / 本文のみ) は 0 件。"
+      "C1 PASS。提案の提示、同じ提案への明示承認、隔離候補の検証、実適用の順序が本文と R3 で一致する。",
+      "C2 PASS。C01 と C03 の影響判定を独立に照合し、影響なしは2証跡、影響ありは監査・承認・実ファイルの証跡を確認する。",
+      "C3 PASS。同一ファイルの複数軸、適用直前の証跡再確認、候補と適用結果の一致、および通常の I/O エラーでの復元が契約と実装で一致する。",
+      "C4 PASS。プラグインルート、独立監査、適用スクリプト、終了前検証の接続を確認した。"
     ],
-    "negative_feedback": [
-      "[low / smell] host-skill-path 契約の適用範囲が SKILL.md 本体に留まり、本 skill が所有する references/apply-gate-policy.md:67 の check-triage-complete.py 起動行と prompts/R1-elicit.md:22 が bare `$CLAUDE_PLUGIN_ROOT` のまま。SKILL.md が apply-gate-policy.md を手順の唯一の正本と宣言しているため、Codex 経路では正本側の起動行だけが解決できない非対称が残る。失敗は exit≠0 で apply-gate 不成立 (変更 0 件) 側へ倒れるため high severity には当たらない。"
-    ],
+    "negative_feedback": [],
     "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "本 verdict は cr-merge-guard-migration-v1 の focused combined review (1 context で (a)矛盾なし (b)漏れなし (c)規約整合 (d)依存関係整合 (e)rubric high severity 0 を同時判定) の結果を rubric 観点へ投影したものであり、elegance-verdict.json と同一の読解に基づく。30 思考法は実施しておらず、実施も申告しない。 判定根拠: git diff HEAD で差分全 3 hunk を読み SKILL.md 全 204 行を通読、frontmatter 宣言 19 path (responsibility_refs 3 / schema_refs 4 / reference_refs 2 / script_refs 2 と本文参照の agent 定義 2 ほか) の実在をファイル存在検査で確認 (欠損 0)、SKILL.md 内 bare `${CLAUDE_PLUGIN_ROOT}` shell 起動行 0 件を grep で確認、effect=local-artifact に対し external_mutation_guard / receipt block がともに不在であることを grep -c で確認した。 規範採点の観点では、宣言と実体の対応 (combinators↔goal_seek/feedback_contract、runtime_root_policy↔Runtime root contract 節、effect↔guard 有無)、criteria の verify_by 妥当性、allowed-tools の最小権限、boundary の明示 (commit/PR/issue close を責務外と宣言、監査は C04・独立再導出は C03 へ委譲し proposer≠approver を保持) がいずれも満たされている。 high severity finding は 0 件。medium 以上の未解決も 0 件で、残る low 1 件は companion asset 側の placeholder 未移行という記述上の smell であるため verdict は PASS。PASS の射程は静的な規範適合に限り、OUT2 の live-trial 実走証拠は本 verdict に含まれない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "8144d67b790499e4528bd08810ee504a2347ad63b8862b2e955be09adaacbf5a",
-      "to_sha": "f30db0a2a0c64c151727d7acd8912aa19ae129f0f4cbcdd53a5bb19bcbc98177",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:50Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "f30db0a2a0c64c151727d7acd8912aa19ae129f0f4cbcdd53a5bb19bcbc98177",
-      "to_sha": "8c22c6eee12d5ea9983fc44fb0d6c6b1db11348f9c0041d0fc17f6024b622c95",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:58Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。 独立評価で対象を固定した。IN1・OUT1 は隔離環境のテスト72件で確認した。OUT2 は独立監査を起動し明示承認を待つ設計を評価した。Claude Code の実セッションによる OUT2 の実走は未実施。"
 }

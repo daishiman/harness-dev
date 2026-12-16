@@ -2,8 +2,8 @@
   "target": {
     "plugin": "skill-governance-automation",
     "skill": "run-governance-automation",
-    "skill_md_sha256": "d7e435195d27d34e58ae83cd37bc4fdc21bebeed0f5bde7b08719a87d5d2284c",
-    "reviewed_skill_md_sha256": "d7e435195d27d34e58ae83cd37bc4fdc21bebeed0f5bde7b08719a87d5d2284c",
+    "skill_md_sha256": "ebf2a54455890d4ef722a4618f78714edd82e4ed6d3d415ec6447f640d472881",
+    "reviewed_skill_md_sha256": "ebf2a54455890d4ef722a4618f78714edd82e4ed6d3d415ec6447f640d472881",
     "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "review_kind": "rubric",
@@ -15,8 +15,8 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-14T22:15:44Z",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:48:53Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -26,9 +26,7 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "前のループは iteration 3 で PASS して終わっており、今回は build-manifest-registration-plan.py の --plugin 対応と exit の変更に合わせた 65 行目の書き直しを受けた、1 回だけの全体再レビューとして、機械採点と BD-004 の判定を取り直した。",
-      "L0（ref-skill-design-rubric 1.6.0）だけの機械採点は 100/100（threshold 80、applicable 20・scored 19・pending_human 1・unscored 0、findings 0、high 違反 0）。L0+L2（assign-skill-design-evaluator）でも 100/100（applicable 24・scored 23）。",
-      "BD-004: 65 行目の書き直しの後も、description の「登録」が本文の manifest登録 の行へ対応し、その行が対象の渡し方・形式ごとの動き・承認後の書き込み・登録の担い手を示すので、発動条件から手順へたどれる。"
+      "description の 2 つの発動条件が、対応表の行と、ゴールシーク実行の選び方・停止条件に 1 対 1 で対応している。"
     ],
     "negative_feedback": [],
     "iteration": 1,
@@ -36,5 +34,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/20) と LLM 判定 1 件 (BD-004) から生成した。 focused combined review（独立レビュアーの 1 context）。--rubric-refs は前の rubric-verdict.json の記録どおり L0 だけ。L0+L2 は確かめのために別に回し、verdict には使っていない。elegance 側の指摘（low 3 件、読みやすさと精度の改善提案）は rubric rule の違反ではないので、ここには重ねない。"
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/20) と LLM 判定 1 件 (BD-004) から生成した。"
 }

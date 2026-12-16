@@ -338,32 +338,15 @@ def lint(target: Path) -> tuple[list[str], list[str], bool]:
 
 
 def self_test() -> int:
-    """同梱リスト・regex 定義の分散コピー drift を検査する (check_default_drift と同型の SSOT ガード)。
-
-    1. BUNDLED_SCRIPTS ↔ SKILL.md Step 10.6 の列挙 script が集合一致する
-       (同梱 4 本は本 lint / Step10.6 / render 配線 prose の 3 箇所ハードコードのため、
-        1 本追加時の同期漏れを機械検出する)。
-    2. validate-build-plan / render-combinators / 本 lint の同梱4資産集合が一致する。
-    3. _CONCRETE_TASK_GRAPH_ENGINE_RE が lint-goal-seek.py 側の同名定義と文字列一致する。
-    """
+    """配備元・検査器・宣言の正規表現にずれがないことを確かめる。"""
     findings: list[str] = []
-    skill_md = Path(__file__).resolve().parent.parent / "SKILL.md"
-    text = _read(skill_md)
-    m = re.search(r"### Step 10\.6:.*?(?=\n### Step |\Z)", text, re.DOTALL)
-    if not m:
-        findings.append(f"self-test: {skill_md} に Step 10.6 節が見つからない")
-    else:
-        # 同梱列挙は `script.py`=ENG-Cxx 形式 (手順 3/4 の render/lint 言及と区別する)。
-        listed = set(re.findall(r"`([a-z0-9-]+\.py)`=ENG-C", m.group(0)))
-        expected = set(BUNDLED_SCRIPTS)
-        if listed != expected:
-            findings.append(
-                "self-test: BUNDLED_SCRIPTS と SKILL.md Step10.6 の列挙が不一致: "
-                f"lint側のみ={sorted(expected - listed)} / Step10.6側のみ={sorted(listed - expected)}"
-            )
+    source = Path(__file__).resolve().parents[1] / "templates/task-graph-engine/scripts"
+    supplied = {file.name for file in source.glob("*.py") if file.is_file() and not file.is_symlink()}
+    if supplied != set(BUNDLED_SCRIPTS):
+        findings.append("self-test: task-graph の配備元と検査するファイルの集合が一致しない")
     for peer_name, constant_name in (
         ("validate-build-plan.py", "TASK_GRAPH_ENGINE_SCRIPTS"),
-        ("render-combinators.py", "TASK_GRAPH_ENGINE_SCRIPTS"),
+        ("sync-runtime-assets.py", "TASK_GRAPH_ENGINE_SCRIPTS"),
     ):
         peer_path = Path(__file__).resolve().parent / peer_name
         try:
@@ -402,7 +385,7 @@ def self_test() -> int:
             sys.stderr.write(f + "\n")
         return 1
     sys.stdout.write(
-        "OK: self-test 通過 (Step10.6 + build-plan + materializer asset parity / regex 定義一致)\n"
+        "OK: self-test 通過 (配備元・検査器・依存グラフ宣言が一致)\n"
     )
     return 0
 

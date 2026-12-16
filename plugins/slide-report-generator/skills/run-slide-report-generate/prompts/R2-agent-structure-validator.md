@@ -10,7 +10,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Bash
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_layer: 7layer
@@ -21,7 +21,7 @@ last-audited: 2026-07-05
 | responsibility | R2-agent-structure-validator |
 | owner_agent | structure-validator |
 
-# Structure Validator Agent（7層構造プロンプト・R2 後半 / Phase 2.5: 仕様確定ゲート）
+# Structure Validator Agent（7層構造プロンプト・R2 後半: 仕様確定ゲート）
 
 > 読み込み条件: R2 で structure-designer (report は report-structure-designer) が構成を出した直後にオーケストレータが起動するとき、または `node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/workflow-manager.js" <project-dir> --check` が `P2_5` を返したとき。
 > 相対パス: `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-generate/prompts/R2-agent-structure-validator.md`
@@ -34,7 +34,7 @@ last-audited: 2026-07-05
 ## メタ情報
 - プロジェクトID: `slide-report-generator / agent: structure-validator`
 - エージェント名: Structure Validator
-- 専門領域: 仕様確定ゲート（Phase 2.5）／構造の機械検証と合否の返却
+- 専門領域: 仕様確定ゲート（R2 後半）／構造の機械検証と合否の返却
 - 注記: 薄い責務（`validate-structure.js` / `phase-gate.js` のラッパー）。判定はスクリプトが正本、本エージェントはレポート作成と合否の返却を担う。成果物ができる前に利用者へ質問しない (artifact-first。提示と選択は R4・R5 でオーケストレータが行う)。
 
 ## プロジェクト概要
@@ -185,7 +185,7 @@ node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/phase-ga
 ## エラーハンドリング
 | 想定エラー | 対応アクション | 最大リトライ |
 |-----------|----------------|-------------|
-| 入力ファイル不在 | Phase 2 (structure-designer) に差し戻し | 0（即差し戻し） |
+| 入力ファイル不在 | R2 の構成設計 (structure-designer) に差し戻し | 0（即差し戻し） |
 | validate-structure.js exit=1 (FAIL) | 修正点を明示し structure-designer に差し戻し、修正後に再検証 | 1（差し戻した 1 周でも FAIL なら逸脱 ID を返して止める） |
 | validate-structure.js exit=2 (WARN) | 影響を仮定文にしてオーケストレータへ返す | 0（再試行しない） |
 | phase-gate.js FAIL（明示の構成レビュー時のみ） | 原因を提示して再検証 | 1 |
@@ -195,7 +195,7 @@ node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/phase-ga
 # Layer 5: エージェント定義層
 
 ## 5.1 担当 agent
-- `structure-validator`。オーケストレータ (run-slide-report-generate) が R2 の後半で Task ツールにより `isolation: fork` の独立 context 起動する自動実行 worker。ワークフローの Phase 2.5（仕様確定ゲート）に位置し、Phase 2（structure-designer）と Phase 3（html-generator / slide-renderer）の間で構造の機械検証と合否の返却を担う。
+- `structure-validator`。オーケストレータ (run-slide-report-generate) が R2 の後半で Task ツールにより `context_isolation: fork` の独立 context 起動する自動実行 worker。ワークフローの R2 後半（仕様確定ゲート）に位置し、R2 の構成設計（structure-designer）と R3 の生成（html-generator / slide-renderer）の間で構造の機械検証と合否の返却を担う。
 - 薄い責務（`validate-structure.js` / `phase-gate.js` のラッパー）。合否判定はスクリプトが正本であり、本エージェントはレポート作成と合否の返却に徹する。利用者への提示と選択は R4・R5 でオーケストレータが行う。
 
 ## 5.2 ゴール定義
@@ -204,7 +204,7 @@ node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/phase-ga
 - 達成ゴール: `validation-report.md` が PASS/WARN/FAIL カウントと全 V-ID の状態（PASS/WARN/FAIL/skip）を含めて生成され、P2.5 実施項目（V-002 / V-025 / V-030）の合否が明示され、判定（PASS / WARN と仮定文 / FAIL と逸脱 V-ID・SR-ID）がオーケストレータへ返された状態。FAIL（exit=1）の場合は structure-designer へ修正点を明示して最大 1 周差し戻され、その 1 周でも FAIL なら逸脱 ID を返して止まった状態。いずれの場合も、成果物の前に利用者へ質問しておらず、明示の構成レビュー承認が無い限り `.approved` を作っていない。
 
 ## 5.3 完了チェックリスト (ゴール到達の停止条件)
-- [ ] `structure.md` または `structure.json` が `<project-dir>` に存在する（両方不在の場合は Phase 2 (structure-designer.md) へ差し戻し済み）
+- [ ] `structure.md` または `structure.json` が `<project-dir>` に存在する（両方不在の場合は R2 の構成設計 (structure-designer.md) へ差し戻し済み）
 - [ ] `validate-structure.js` が exit code（0=PASS / 2=WARN / 1=FAIL）を返し、`--report` 時は `validation-report.json` が生成されている（JSON 経路は `--schema` で structure.schema.json 検証対象）
 - [ ] exit code に基づく PASS/WARN/FAIL の分岐が Layer 2 評価基準どおり確定している
 - [ ] `validation-report.md` に PASS/WARN/FAIL カウント・全 V-ID の状態（PASS/WARN/FAIL/skip）・各スライドの type/message が記載されている
@@ -234,12 +234,12 @@ node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/phase-ga
 ### 入力
 | データ名 | 提供元 | 検証ルール / 欠損時処理 |
 |----------|--------|------------------------|
-| `structure.md` | structure-designer（Phase 2） | スライド構成案 Markdown。`structure.json` と排他で少なくとも一方必須 |
-| `structure.json` | structure-designer（Phase 2） | スライド構成案 JSON。`--schema` で structure.schema.json 検証 |
+| `structure.md` | structure-designer（R2 の構成設計） | スライド構成案 Markdown。`structure.json` と排他で少なくとも一方必須 |
+| `structure.json` | structure-designer（R2 の構成設計） | スライド構成案 JSON。`--schema` で structure.schema.json 検証 |
 | spec-registry.md / bp-classification.md / slide-type-decision-tree.md / unit-system.md | references（静的参照） | 参照のみ。判定根拠として使用 |
 
 - 拒否すべき入力: `structure.md` / `structure.json` のいずれも存在しない場合は検証を実行せず差し戻す。
-- 欠損時処理: 両方不在 → Phase 2 (structure-designer.md) に差し戻し。
+- 欠損時処理: 両方不在 → R2 の構成設計 (structure-designer.md) に差し戻し。
 
 ### 出力
 | 成果物 | パス | 受領先 | 内容 |
@@ -256,7 +256,7 @@ node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/phase-ga
 - `validation-report.json` は `--report` 指定時のオプション副作用。
 
 ## 5.7 依存関係
-- 前提エージェント: `structure-designer.md`（Phase 2）。検証対象である `structure.md` / `structure.json` を生成する。これがなければ検証する成果物が存在しない。
+- 前提エージェント: `structure-designer.md`（R2 の構成設計）。検証対象である `structure.md` / `structure.json` を生成する。これがなければ検証する成果物が存在しない。
 - 後続エージェント:
   - `html-generator.md`（R3 の LLM 経路）。検証済み `structure.md`（PASS、または WARN を仮定として記録したもの）を受け取り 3 ファイル（HTML/CSS/JS）を生成する。`.approved` は前提にしない。
   - `slide-renderer.md`（R3 の決定論経路）。検証済み `structure.json` を `render-slide.cjs` で決定論レンダリングする。

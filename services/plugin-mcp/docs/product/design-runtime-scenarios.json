@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "screens": [
+    {
+      "name": "login",
+      "url": "login?fixture=signed-out"
+    },
+    {
+      "name": "my-plugins",
+      "url": "my?fixture=admin"
+    },
+    {
+      "name": "plugin-guide",
+      "url": "my/harness-creator?fixture=admin"
+    },
+    {
+      "name": "guide",
+      "url": "guide?fixture=admin"
+    },
+    {
+      "name": "plugins",
+      "url": "plugins?fixture=admin"
+    },
+    {
+      "name": "users",
+      "url": "users?fixture=admin"
+    },
+    {
+      "name": "usage",
+      "url": "usage?fixture=admin"
+    },
+    {
+      "name": "audit",
+      "url": "audit?fixture=admin"
+    },
+    {
+      "name": "account",
+      "url": "account?fixture=admin"
+    }
+  ],
+  "dynamic_paths": [
+    {
+      "name": "account-menu-pointer",
+      "screen": "account",
+      "steps": [
+        {
+          "action": "wait",
+          "ms": 800
+        },
+        {
+          "assert": "attribute",
+          "selector": ".account-menu-button",
+          "name": "aria-expanded",
+          "equals": "false"
+        },
+        {
+          "action": "click",
+          "selector": ".account-menu-button"
+        },
+        {
+          "action": "wait",
+          "ms": 100
+        },
+        {
+          "assert": "attribute",
+          "selector": ".account-menu-button",
+          "name": "aria-expanded",
+          "equals": "true"
+        },
+        {
+          "assert": "visible",
+          "selector": ".account-menu-panel",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "name": "account-menu-keyboard",
+      "screen": "plugins",
+      "steps": [
+        {
+          "action": "wait",
+          "ms": 800
+        },
+        {
+          "assert": "attribute",
+          "selector": ".account-menu-button",
+          "name": "aria-expanded",
+          "equals": "false"
+        },
+        {
+          "action": "focus",
+          "selector": ".account-menu-button"
+        },
+        {
+          "action": "key",
+          "key": "Space"
+        },
+        {
+          "action": "wait",
+          "ms": 100
+        },
+        {
+          "assert": "attribute",
+          "selector": ".account-menu-button",
+          "name": "aria-expanded",
+          "equals": "true"
+        },
+        {
+          "assert": "visible",
+          "selector": ".account-menu-panel",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

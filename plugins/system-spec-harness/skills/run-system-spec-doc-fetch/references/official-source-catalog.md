@@ -15,7 +15,7 @@
 
 - 安定版のバージョン番号が明示される技術は `version` (例 `19.0`, `16.4`) を記録する。
 - 版が数値で表されない/ローリング更新のドキュメントは、ページの **最終更新日** を `last_updated` (ISO 日付) に記録する。
-- どちらか一方を必ず得る (両欠落は `validate-source-citation.py` で FAIL)。
+- 版番号と最終更新日の両方が欠けている記録は `validate-source-citation.py` で検査不合格になる。
 
 ## 代表例 (公式 host の目安)
 
@@ -32,4 +32,4 @@
 | 認証 | oauth2 | IETF | datatracker.ietf.org |
 | ORM (release 実体) | drizzle-orm | Drizzle Team | github.com (公式 org: drizzle-team。docs は orm.drizzle.team だがリリース実体は GitHub releases が先行) |
 
-> 上表は目安であり固定辞書ではない。実際の `official_host` は R2 が WebSearch で都度確認し、`source_url` は必ずその host 配下のページにする。
+> 上表は目安。`official_host` は [R2](../prompts/R2-fetch.md) が都度確認し、`source_url` にはそのホスト配下のページを使う。

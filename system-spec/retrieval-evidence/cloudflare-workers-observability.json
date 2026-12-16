@@ -1,0 +1,27 @@
+{
+  "target_id": "cloudflare-workers-observability",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/workers/observability/logs/workers-logs/",
+      "retrieved_at": "2026-11-24T14:19:28Z",
+      "page_last_updated": "2026-11-18",
+      "points": [
+        "Free: log event の書込 200,000 件/日、保持 3 日",
+        "逐語: \"All newly created Workers will come with the observability setting enabled by default.\"",
+        "失敗の通知は Workers Issues を案内している"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/observability/issues/",
+      "retrieved_at": "2026-11-24T14:19:50Z",
+      "page_last_updated": "2026-10-12",
+      "points": [
+        "Workers Issues は未捕捉の例外・invocation の失敗・5xx 応答・console.error を occurrence として記録し、同じ Worker の関連する失敗を 1 件の issue にまとめる",
+        "逐語: \"is available to all Workers accounts in open beta.\" 逐語: \"It is free to use during the beta period.\"",
+        "issue を coding agent・webhook・chat service・incident-management tool へ送る automation を作れる (account あたり 50 個)。email の記載は無い"
+      ]
+    }
+  ],
+  "version_basis": "主 URL (Workers Logs) の最終更新日 2026-11-18 を last_updated とする"
+}

@@ -2,20 +2,21 @@
   "target": {
     "plugin": "skill-intake",
     "skill": "run-intake-visualize",
-    "skill_md_sha256": "59b7b4aabd697e24aec7117f42448f242140d4f854885022a5d4f6127caafa3c",
-    "reviewed_skill_md_sha256": "c1600d1aa6c3975ef467504aa52e9b501821eacc352dd5c03ee88fd30cd35778"
+    "skill_md_sha256": "b398a6dd4b698aab70971378ab22197b032ad5359b20f3075395230a0a9d7c45",
+    "reviewed_skill_md_sha256": "b398a6dd4b698aab70971378ab22197b032ad5359b20f3075395230a0a9d7c45",
+    "skill_dir_digest": "a6af75aad77ce2ae2b99eff8d23e26eeb9e12937c7e6e7e454e50b39274c553f"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 1,
+    "omission": 0,
+    "inconsistency": 0,
     "dependency_break": 0,
     "smell": 1
   },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-10-11T13:56:54Z",
+  "reviewer": "codex-subagent:elicit_review",
+  "reviewed_at": "2026-12-15T12:58:06Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -26,34 +27,18 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "rubric 1.6.0 の機械採点: score 87 / threshold 80、high 0 件。FM-001・NM-001・BD-001 (L83)・BD-002 (L134)・BD-003 (155行) を満たす。",
-      "落ちた rule は PD-002 (medium) と FM-005 (low) で、差分前からある。今回の差分で増えた違反は無い。"
+      "C1 PASS。MermaidとSVGの両種でPNGを渡す条件がスキル本文・実行プロンプト・検査で一致する。",
+      "C2 PASS。12節に各1〜3図を置く条件を保持し、欠落や使い方の誤りは終了コードに表れる。",
+      "C3 PASS。Phase 7とPhase 9が共通のPNG検証を使い、正常・欠落・誤階層・偽PNG・外部参照の結果が一致する。",
+      "C4 PASS。共通処理は同じプラグイン内にあり、同梱SVGとMermaidの描画手順および失敗時の引き渡しが一致する。"
     ],
     "negative_feedback": [
-      "[low / omission] render_to_image.py の起動形 (python3 と引数) がスキル内のどこにも書かれていない。SKILL.md:127・128 と prompts/R1-main.md:138 は『render_to_image.py で PNG 化』とだけ書くので、実行者が自分で `python3 <path>/render_to_image.py ...` を組み立てることになる。直し方の案: SKILL.md に `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}}/scripts/render_to_image.py\" <引数>` の形を1行足す。",
-      "[medium / inconsistency・差分前から] rubric PD-002: 本文の先頭30行に Key Rule や禁則が無い。直し方の案: 冒頭の定型ブロックの後に、Key Rules の要点 (カタログ外の図を作らない、など) を1〜2行置く。",
-      "[low / smell・差分前から] rubric FM-005: description の先頭が動詞句でない。"
+      "[medium] PD-002: body head 30 lines lack a Key Rule / 禁則 （禁則の指示語または「## 守ること」） (progressive-disclosure)"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "rubric 側: 同じ1回の評価を rubric 1.6.0 の rule との照合の観点でまとめた。点数は render-findings-score.py の機械採点の値を写しただけで、別の採点はしていない。 incremental の focused review で、exhaustive の30思考法は実施していない。対象の差分は git diff 03050251 で SKILL.md の allowed-tools の `Bash` を `Bash(python3 *)` に絞った1行だけ。builder とは別 context の独立レビュアーが、(a)矛盾 (b)漏れ (c)規約整合 (d)依存関係整合 (e)rubric high severity 0 を1回で判定し、同じ結果を elegance と rubric の2ファイルに分けて書いた。rubric は render-findings-score.py --rubric-refs rubric.json (1.6.0) --kind skill で機械採点した (結果は stdout だけで、ファイルは書いていない)。確認の中心は、SKILL.md 本文・prompts・references・呼び出し側 commands に、Bash で python3 以外の実行ファイル (git/ls/cat/find/mkdir/cp/mv/node/bash/sh/uv/jq/gh/bd/curl/open/date など) や、先頭が python3 でない形を呼ぶ指示が無いか。Read・Glob・Grep・Write で済む操作は問題にしていない。 読んだもの: SKILL.md 全文 (155行) と git diff 03050251、prompts/R1-main.md、references、workflow-manifest.json、scripts/verify-visuals.py、共有の plugins/skill-intake/scripts/render_to_image.py。 確かめたこと (依頼の重点): 図を描くために node・npx・open・mmdc を Bash で直接呼ぶ指示は、SKILL.md・prompts・references のどこにも無い。PNG 化は SKILL.md:97・127・128 と prompts/R1-main.md:138 のとおり render_to_image.py を経由し、mmdc はその script が内部の subprocess で呼ぶ。検証は SKILL.md:119 の `python3 .../verify-visuals.py` で、python3 で始まる。 判定: high・medium の dependency_break と矛盾は0件で、rubric の high も0件なので PASS。 迷った例 (共通): SKILL.md:80 の Runtime root contract の定型文『各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する』は、`PLUGIN_ROOT=... python3 ...` の形 (先頭が python3 でない) にも読める。ただし本文の実行行は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` の展開で python3 から始まる形で書かれているので、FAIL にせず notes に残す。 迷った例: plugins/skill-intake/scripts/render_to_image.py:21-28 の MMDC_INSTALL_GUIDE は、mmdc が無いときに `npm install -g @mermaid-js/mermaid-cli` を利用者のターミナルで実行するよう案内する文。スキルが Bash で npm を呼ぶ指示ではないので指摘にしない。 迷った例: mmdc は python3 の中から subprocess で起動される。Bash のコマンドは python3 で始まるので Bash(python3 *) の範囲に収まるが、mmdc 自体は Node 製で、実行環境に mmdc が入っている必要がある (これは差分前と同じ)。",
-  "sha_rebinds": [
-    {
-      "from_sha": "c1600d1aa6c3975ef467504aa52e9b501821eacc352dd5c03ee88fd30cd35778",
-      "to_sha": "d4b5121f55f8c84485ee09170f302e855fe93c2e7a88f920fb2f35d00d321c40",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:49Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "d4b5121f55f8c84485ee09170f302e855fe93c2e7a88f920fb2f35d00d321c40",
-      "to_sha": "59b7b4aabd697e24aec7117f42448f242140d4f854885022a5d4f6127caafa3c",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:57Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 90/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。 独立の関連45件と合成入力5種が合格。同じ入力での計画再生成、Mermaidの実描画、ホスト・Notion実走は未実施。カタログ固定と創作禁止は設計確認。既存の採点指摘PD-002は機械採点に残る。"
 }

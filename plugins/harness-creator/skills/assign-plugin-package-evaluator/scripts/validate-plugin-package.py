@@ -23,7 +23,7 @@
 # ///
 """PKG-002〜008 / PKG-014 sub-check 実装。
 
-正本仕様: doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md
+正本仕様: installers/doc/ClaudeCodeスキルの設計書/36-plugin-package-harness-contract.md
 findings schema: ../schemas/findings.schema.json
 
 PKG-007 の YAML 宣言検査は PyYAML>=6.0 を使う。単独実行は uv run で依存を解決できる。
@@ -82,6 +82,7 @@ PKG_IDS = [
 
 SKILL_FRONTMATTER_REQUIRED = {"name", "description", "kind"}
 SKILL_FRONTMATTER_RECOMMENDED = {"responsibility_refs", "schema_refs", "manifest"}
+COMPLETENESS_CATEGORIES = {"responsibility_refs": "prompts", "schema_refs": "schemas", "manifest": "manifest"}
 PLUGIN_JSON_REQUIRED = {"name", "version", "description"}
 PACKAGE_CONTRACT_REQUIRED = {"package_mode", "entry_points"}
 # ../../ref-pkg-contract/schemas/package-contract.schema.json と ../schemas/findings.schema.json の
@@ -100,6 +101,18 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+_YAML_QUOTE_OR_COMMENT = re.compile(r"""'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|(?<!\S)#.*$""")
+# hook command が plugin root 経由で hooks/ の外を指す token (例: "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/x.py")。
+_WIRED_HOOK_SCRIPT = re.compile(r"PLUGIN_ROOT[^/\s\"']*/(?P<path>[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.(?:py|sh))")
+
+
+def _strip_yaml_comment(value: str) -> str:
+    for match in _YAML_QUOTE_OR_COMMENT.finditer(value):
+        if match.group(0).startswith("#"):
+            return value[:match.start()].rstrip()
+    return value.strip()
+
+
 def parse_frontmatter(text: str) -> dict | None:
     if not text.startswith("---\n"):
         return None
@@ -112,13 +125,13 @@ def parse_frontmatter(text: str) -> dict | None:
     for line in block.splitlines():
         m = re.match(r"^([a-zA-Z_][a-zA-Z0-9_-]*):\s*(.*)$", line)
         if m:
-            key, val = m.group(1), m.group(2).strip()
+            key, val = m.group(1), _strip_yaml_comment(m.group(2))
             result[key] = val
             current_key = key
         elif line.strip().startswith("- ") and current_key:
             if not isinstance(result[current_key], list):
                 result[current_key] = []
-            result[current_key].append(line.strip()[2:].strip())
+            result[current_key].append(_strip_yaml_comment(line.strip()[2:]))
     return result
 
 
@@ -232,8 +245,13 @@ def _nested_mapping_block(frontmatter: str, key: str) -> str | None:
 def _mapping_scalar(block: str | None, key: str) -> str:
     if block is None:
         return ""
-    match = re.search(rf"^\s+{re.escape(key)}:\s*([^#\n]+)", block, re.MULTILINE)
-    return _unquote(match.group(1)) if match else ""
+    lines = [line for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    indentation = min((len(line) - len(line.lstrip()) for line in lines), default=0)
+    for line in lines:
+        match = re.match(rf"^ {{{indentation}}}{re.escape(key)}:[ \t]*(.*)$", line)
+        if match:
+            return _unquote(_strip_yaml_comment(match.group(1)))
+    return ""
 
 
 def _load_json_object(path: Path) -> dict | None:
@@ -401,23 +419,38 @@ def _is_local_artifact(relative: Path) -> bool:
 def _tree_fingerprint(root: Path) -> str:
     """Directory 内容を path・種類 (file/dir/symlink) 込みで hash し、物理 vendored copy の同一性を判定する。
 
-    symlink は辿らず link 先の文字列を hash する。空のディレクトリも数える。
-    bytecode cache・.pytest_cache・.DS_Store は除く。読めないファイルは OSError を上げる (main で exit 2)。
+    symlink は辿らず link 先の文字列を hash する。bytecode cache・.pytest_cache・.DS_Store を
+    除いた後に、子孫にファイル・symlink・その他の非ディレクトリ項目があるディレクトリを数える。
+    読めないファイルや symlink は OSError を上げる (main で exit 2)。
     """
-    digest = hashlib.sha256()
-    for path in sorted(root.rglob("*"), key=lambda item: item.relative_to(root).as_posix()):
-        rel = path.relative_to(root)
-        if _is_local_artifact(rel):
+    entries: list[tuple[Path, bytes]] = []
+    populated_dirs: set[Path] = set()
+    for path in root.rglob("*"):
+        relative = path.relative_to(root)
+        if _is_local_artifact(relative):
             continue
         if path.is_symlink():
-            kind, payload = b"L", os.readlink(path).encode("utf-8")
+            kind = b"L"
         elif path.is_file():
-            kind, payload = b"F", path.read_bytes()
+            kind = b"F"
         elif path.is_dir():
-            kind, payload = b"D", b""
+            kind = b"D"
         else:
-            kind, payload = b"O", b""
-        digest.update(kind + b"\0" + rel.as_posix().encode("utf-8") + b"\0" + payload + b"\0")
+            kind = b"O"
+        if kind != b"D":
+            populated_dirs.update(relative.parents)
+        entries.append((relative, kind))
+
+    digest = hashlib.sha256()
+    for relative, kind in sorted(entries, key=lambda entry: entry[0].as_posix()):
+        if kind == b"D" and relative not in populated_dirs:
+            continue
+        payload = b""
+        if kind == b"L":
+            payload = os.readlink(root / relative).encode("utf-8")
+        elif kind == b"F":
+            payload = (root / relative).read_bytes()
+        digest.update(kind + b"\0" + relative.as_posix().encode("utf-8") + b"\0" + payload + b"\0")
     return digest.hexdigest()
 
 
@@ -499,15 +532,15 @@ def check_pkg_004(plugin_dir: Path) -> list[dict]:
             idx += 1
         exemptions = _parse_completeness_exemptions(fm)
         for key in sorted(SKILL_FRONTMATTER_RECOMMENDED):
-            if key == "manifest" and exemptions.get("manifest"):
+            category = COMPLETENESS_CATEGORIES[key]
+            if exemptions.get(category):
                 continue
             values = _as_list(fm.get(key))
             if values:
                 continue
             findings.append(make_finding(
                 "PKG-004", idx, str(sk_md),
-                f"推奨キー欠落または空値: {key}"
-                + ("（理由付き completeness_exempt: manifest で代替可）" if key == "manifest" else ""),
+                f"推奨キー欠落または空値: {key}（理由付き completeness_exempt: {category} で代替可）",
                 severity="P1",
                 suggested_fix=(
                     "workflow-manifest.json の実体参照を追加、または理由付き manifest exemption を宣言"
@@ -569,6 +602,9 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
     (1) hooks/ 直下の *.py / *.sh が、どの登録元にも登録されていない。
     (2) 登録だけあって実体が無い。command は `${CLAUDE_PLUGIN_ROOT}/hooks/...` のように plugin root
     から hooks/ を指す token だけを見る (`~/.claude/hooks/` や `.git/hooks/` は plugin の外なので見ない)。
+    CLI と hook で 1 本の script を共用するときは command が plugin root から scripts/ などの実体を
+    直接指す (hooks/ に symlink の別名を置くと Grok の local install は落とし、Antigravity の変換は
+    拒む)。その実体も hook の入口として登録し、entry_points.hooks の同じ名前はそこへ解決する。
     hooks file が JSON の object として読めないときも fail にする (Claude Code はその hook を読めない)。
     """
     findings: list[dict] = []
@@ -581,6 +617,8 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
     registered: set[str] = set()
     # (登録元, 登録された文字列, plugin 内で解決した path)
     referenced: list[tuple[str, str, Path]] = []
+    # hook command が hooks/ の外から直接呼ぶ script (名前 → path)
+    wired_elsewhere: dict[str, Path] = {}
 
     def malformed(source: str) -> None:
         findings.append(make_finding(
@@ -599,7 +637,12 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
 
     def register_entry_point(source: str, value: str) -> None:
         register_hook_name(value)
-        target = plugin_dir / value if "/" in value else hooks_dir / value
+        if "/" in value:
+            target = plugin_dir / value
+        elif not (hooks_dir / value).exists() and value in wired_elsewhere:
+            target = wired_elsewhere[value]
+        else:
+            target = hooks_dir / value
         referenced.append((source, value, target))
 
     def register_hook_commands(source: str, hooks: object, location: Path) -> None:
@@ -636,6 +679,13 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
                         malformed(str(location))
                         continue
                     for token in tokens:
+                        wired = _WIRED_HOOK_SCRIPT.search(token)
+                        if wired and not wired.group("path").startswith("hooks/"):
+                            target = plugin_dir / wired.group("path")
+                            register_hook_name(target.name)
+                            wired_elsewhere[target.name] = target
+                            referenced.append((source, token, target))
+                            continue
                         if "/hooks/" not in token:
                             continue
                         prefix, rest = token.split("/hooks/", 1)
@@ -984,7 +1034,7 @@ def check_pkg_014(plugin_dir: Path) -> list[dict]:
                 max_loops = _mapping_scalar(goal_block, "max_loops")
                 if engine not in {"inline", "run-goal-seek", "task-graph"}:
                     add(sk_md, f"goal_seek.engine が未対応または空: {engine or '<empty>'}",
-                        "engine を inline/run-goal-seek/task-graph のいずれかに修正")
+                        "新規の宣言は engine を inline または task-graph に修正")
                 if fork not in {"inline", "subagent", "agent-team"}:
                     add(sk_md, f"goal_seek.fork が未対応または空: {fork or '<empty>'}",
                         "fork を inline/subagent/agent-team のいずれかに修正")
@@ -1066,7 +1116,7 @@ def run_checks(plugin_dir: Path, pkg_ids: list[str]) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", default="all",
-                    help="pkg-002〜pkg-008 / pkg-014 のいずれか、または all")
+                    help="pkg-002〜pkg-008 / pkg-014 のカンマ区切り、または all")
     ap.add_argument("--plugin", help="plugin 名（互換: --plugins-root/<name> で解決）")
     ap.add_argument("--plugin-dir", help="検査対象 plugin ディレクトリ。marketplace 単独 install ではこちらを優先")
     ap.add_argument("--plugins-root", help="兄弟 plugin を含む root。未指定時は $CLAUDE_PLUGIN_ROOT の親または dev fallback")
@@ -1088,13 +1138,16 @@ def main() -> int:
     if args.check == "all":
         pkg_ids = PKG_IDS
     else:
-        pid = args.check.upper()
-        if not pid.startswith("PKG-"):
-            pid = "PKG-" + pid.split("-")[-1]
-        if pid not in PKG_IDS:
-            print(f"error: unsupported --check value: {args.check} (supported: {PKG_IDS})", file=sys.stderr)
-            return 2
-        pkg_ids = [pid]
+        pkg_ids = []
+        for check in args.check.split(","):
+            pid = check.strip().upper()
+            if not pid.startswith("PKG-"):
+                pid = "PKG-" + pid.split("-")[-1]
+            if pid not in PKG_IDS:
+                print(f"error: unsupported --check value: {args.check} (supported: {PKG_IDS})", file=sys.stderr)
+                return 2
+            if pid not in pkg_ids:
+                pkg_ids.append(pid)
 
     try:
         result = run_checks(plugin_dir, pkg_ids)

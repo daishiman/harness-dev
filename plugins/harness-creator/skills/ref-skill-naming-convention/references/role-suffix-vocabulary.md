@@ -7,7 +7,7 @@
 
 | suffix         | 用途・意味                                                         | 典型 prefix                | 例                                         |
 |----------------|----------------------------------------------------------------|--------------------------|-------------------------------------------|
-| `-evaluator`   | 採点・評価。rubric に従って findings + score を出す                  | `assign-` / `run-`        | `assign-skill-design-evaluator`            |
+| `-evaluator`   | 採点・評価。rubric に従って findings + score を出す                  | `assign-` / `run-`        | `assign-plugin-package-evaluator`            |
 | `-generator`   | 新規生成。テンプレ展開や雛形作成を担う                                 | `run-` / `assign-`        | `run-skill-generator`（仮）                |
 | `-linter`      | 規約・静的ルール違反検出。pass/fail のみ、修正はしない                  | `assign-` / `run-`        | `assign-naming-linter`                     |
 | `-auditor`     | 監査。証跡を残す検査、結果は通常 read-only                              | `assign-` / `run-`        | `assign-rubric-auditor`                    |

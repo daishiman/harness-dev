@@ -60,7 +60,7 @@
 
 ## Layer 3: インフラ層 (外部依存)
 
-### 3.1 統率する agent (name 起動・Task/isolation: fork)
+### 3.1 統率する agent (name 起動・Task/context_isolation: fork)
 
 | agent (name) | 役割 | 起動ラウンド |
 |---|---|---|
@@ -68,7 +68,7 @@
 
 > `slide-report-modifier` はファイルパス依存でなく Task の **name 起動**。worker の tools は `Read, Write, Bash` のみで **Task を持たない**。下流 (`html-generator` 再生成・`ai-image-diagram-producer` 画像・`structure-designer`／`report-structure-designer` 構成変更・`ui-quality-reviewer`／mode-aware `deck-evaluator` 再検証) は **本オーケストレータが dispatch** する (worker は必要を修正案に明記して返す)。report の `report.html` レンダ再生成のみ worker が `render-report.js` (Bash) で直接行う。
 
-### 3.2 vendor scripts (`${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/vendor/scripts/`)
+### 3.2 vendor scripts (`${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/`)
 
 | script | 用途 | いつ |
 |---|---|---|
@@ -77,14 +77,14 @@
 | `validate-print.js` | **slide** 印刷 CSS (@media print) 修正時の A4 レイアウト崩れ検証 | R3 (slide・印刷レイアウト影響時) |
 | `render-report.js` | **report** `report-structure.json` → `report.html` 決定論再レンダ。修正後の `report.html` が正本 `report-structure.json` の忠実な射影であること (再レンダ整合) を確認 | R3 (report・必須) |
 
-### 3.3 plugin-root glue script (`${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/scripts/`)
+### 3.3 plugin-root glue script (`${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/`)
 
 | script | 用途 | いつ |
 |---|---|---|
 | `setup-playwright.py` / `validate-output-mode.py` | OS/CPU別Chromiumをplugin-localへ復元し、`output_mode` (slide/report) と `reportType` (report 時 4 enum) の値域を fail-closed 検証。`--preflight` で node/npm/plugin-local Chromium/codex CLI を検出 | R1 (送信前・必須) / R3 (再確認) |
 | `verify-report-runtime.js` / `validate-report-visual.py` | **report** 修正後に6 viewport＋print＋navigation/computed metrics bundleを生成し、`validate-report-visual.py <report.html> --structure <report-structure.json> --require-structure --json` で静的shape/構造同期をfail-closed判定 | R3 (report・必須) |
 
-### 3.4 schemas (`${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/schemas/`)
+### 3.4 schemas (`${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/schemas/`)
 
 | schema | 用途 |
 |---|---|
@@ -101,7 +101,7 @@
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 配置非依存 (Gotcha)
-- 全実行パスは `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}` 起点 (`vendor/scripts/…` ／ `scripts/…`)。repo-root 直書き禁止。宣言参照は skill dir 相対 (`../../` = plugin root、`./references/` = skill 私有)。
+- 全実行パスは `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` 起点 (`vendor/scripts/…` ／ `scripts/…`)。repo-root 直書き禁止。宣言参照は skill dir 相対 (`../../` = plugin root、`./references/` = skill 私有)。
 
 ### 4.2 局所性・意匠共有 (Gotcha)
 - 指定箇所以外・意匠 SSOT (配色トークン・16:9・最小 1.4rem・印刷 CSS・letterbox 等)・非対象セクションは**不変**。全書き換え禁止、Edit 差分のみ。
@@ -138,7 +138,7 @@
 - [ ] 修正対象成果物のパスと `output_mode` (slide／report) を特定した
 - [ ] `validate-output-mode.py --mode <slide|report> [--report-type <enum>]` が exit 0 (値域整合・欠落 0 件) = **IN1**
 - [ ] 修正指示を修正タイプ 6 区分に分類し影響範囲を確定した (slide=`./references/modification-rules.md` / report=`./references/report-modification-rules.md`)
-- [ ] `slide-report-modifier` を Task (name 起動・isolation: fork) で起動し指定箇所のみを局所修正した
+- [ ] `slide-report-modifier` を Task (name 起動・context_isolation: fork) で起動し指定箇所のみを局所修正した
 - [ ] 意匠 SSOT・非対象セクション・印刷 CSS が不変で、全書き換えでなく局所差分である (report は読み物文体・1項目1ビジュアルを維持・骨格順序を保持)
 - [ ] slide は `index.html`⇔`structure.*`、report は `report.html`⇔`report-structure.*` の同期が保たれている (report は `render-report.js` の再レンダ結果が `report.html` と一致)
 - [ ] 修正後 `structure.*`／`report-structure.*` が対応 schema (`../../../schemas/structure.schema.json`／`report-structure.schema.json`) に対し valid (report 履歴は sidecar・インライン禁止)
@@ -150,7 +150,7 @@
 ### 5.4 実行方式 (決定論)
 - 固定手順を持たず、5.3 完了チェックリストを唯一の停止条件とする。未充足項目を特定して解消する。
 - **mode を先に確定する**: 成果物ファイル構成 (`index.html`＋`structure.*` → slide / `report.html`＋`report-structure.*` → report) から `output_mode` を判定し、曖昧なら `--mode` を優先。`../../../scripts/validate-output-mode.py --mode <mode> [--report-type <enum>]` を送信前に実行し exit 0 を確認する (IN1)。exit 2 なら修正を送信せず mode/reportType を再確定。
-- **worker は name 起動で dispatch する**: R2 で `Task` により `slide-report-modifier` を `isolation: fork` で起動し、判定 mode・修正対象パス・修正指示・影響範囲を渡す。worker は mode 分岐で SSOT を適用 (slide=`./references/modification-rules.md` / report=`./references/report-modification-rules.md`) し指定箇所のみを局所修正、正本 ⇔ 描画物 同期と履歴を維持する (slide=`structure.md`⇔`index.html` / report=`report-structure.json`⇔`report.html`・worker が `render-report.js` で再レンダ)。下流 agent が必要な場合は worker が修正案に明記し、**本オーケストレータが dispatch** する (worker は Task を持たない)。
+- **worker は name 起動で dispatch する**: R2 で `Task` により `slide-report-modifier` を `context_isolation: fork` で起動し、判定 mode・修正対象パス・修正指示・影響範囲を渡す。worker は mode 分岐で SSOT を適用 (slide=`./references/modification-rules.md` / report=`./references/report-modification-rules.md`) し指定箇所のみを局所修正、正本 ⇔ 描画物 同期と履歴を維持する (slide=`structure.md`⇔`index.html` / report=`report-structure.json`⇔`report.html`・worker が `render-report.js` で再レンダ)。下流 agent が必要な場合は worker が修正案に明記し、**本オーケストレータが dispatch** する (worker は Task を持たない)。
 - **再評価は mode 別に機械実行する**: R3 で mode に応じて機械ゲートを実行し、全ゲート exit 0 を確認。非 0 なら検出箇所を worker へ差し戻す (R2)。LLM の定性判断で PASS を決めない。
   - **slide**: `verify-slides.js --check-ratio` を実行、意匠コア／印刷影響時は `evaluate-deck.js`／`validate-print.js` も実行 (視覚崩れ 0)。
   - **report**: `render-report.js` 再レンダ整合後、`verify-report-runtime.js <report.html> --structure <report-structure.json> --out <runtime-bundle.json>`、続いて `validate-report-visual.py <report.html> --structure <report-structure.json> --require-structure --json` を実行し、bundleを mode-aware `deck-evaluator` へ渡す。
@@ -164,7 +164,7 @@
 | ラウンド | 内容 | 主体 | ゲート (deterministic) | 差し戻し |
 |---|---|---|---|---|
 | **R1: 修正対象と指示の確定** | 修正対象の既存成果物 (パス)・`output_mode`・修正指示をヒアリングして確定。既存成果物を Read し、修正が及ぶ範囲 (対象要素) と**触れてはならない意匠／技術コア・非対象箇所**を明示。修正タイプを分類し影響範囲を導く | オーケストレータ | `validate-output-mode.py --mode <mode> [--report-type <enum>]` exit 0 (IN1) | exit 2 → mode/reportType 再確定 |
-| **R2: 局所修正** | `Task` で `slide-report-modifier` を name 起動 (`isolation: fork`)。判定 mode に応じ**指定箇所のみ**を部分修正。意匠 SSOT・非対象セクションは不変、局所差分のみ、修正箇所と変更差分を記録。slide は `index.html`／`styles.css`／`scripts.js`⇔`structure.*` 同期、report は `report-structure.json` を正として編集し `render-report.js` で `report.html` を再レンダ (読み物文体・1項目1ビジュアル・骨格順序維持) | `slide-report-modifier` (worker) | 同期確認 (単位数一致・見出し/メッセージ一致・タイプ/role 一致・履歴記録) | 同期不一致 → 正本 (`structure.*`／`report-structure.json`) 再更新 (最大 2 回) |
+| **R2: 局所修正** | `Task` で `slide-report-modifier` を name 起動 (`context_isolation: fork`)。判定 mode に応じ**指定箇所のみ**を部分修正。意匠 SSOT・非対象セクションは不変、局所差分のみ、修正箇所と変更差分を記録。slide は `index.html`／`styles.css`／`scripts.js`⇔`structure.*` 同期、report は `report-structure.json` を正として編集し `render-report.js` で `report.html` を再レンダ (読み物文体・1項目1ビジュアル・骨格順序維持) | `slide-report-modifier` (worker) | 同期確認 (単位数一致・見出し/メッセージ一致・タイプ/role 一致・履歴記録) | 同期不一致 → 正本 (`structure.*`／`report-structure.json`) 再更新 (最大 2 回) |
 | **R3: 再評価 (mode 分岐)** | 修正後をmode別再評価。**slide**=既存3ゲート、**report**=`render-report.js`整合→`verify-report-runtime.js` bundle→`validate-report-visual.py --structure --require-structure`→bundle入力の`deck-evaluator`。 | オーケストレータ | slide全exit0 / reportは再レンダ一致＋bundle/静的ゲートexit0＋deck-evaluator PASS | 崩れ／bundle欠落→R2差し戻し |
 
 ### 6.2 上位・後続との接続
@@ -208,7 +208,7 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 
 **R1**: 修正対象の既存成果物パスと修正指示を受け取り、ファイル構成 (`index.html`＋`structure.*` → slide / `report.html`＋`report-structure.*` → report) から `output_mode` を判定せよ (曖昧なら `--mode` を優先)。既存成果物を Read し、修正が及ぶ範囲と**触れてはならない意匠／技術コア・非対象箇所**を明示、修正指示を `./references/modification-rules.md` の 6 区分に分類し影響範囲を導け。送信前に `python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-output-mode.py" --mode <slide|report> [--report-type <internal-analysis|client-proposal|tech-doc|learning>]` を実行し exit 0 (IN1) を確認する。exit 2 なら修正を送信せず mode/reportType を再確定せよ。
 
-**R2**: `Task` で `slide-report-modifier` を **name 起動** (`isolation: fork`) し、判定 mode・修正対象パス・修正指示・影響範囲を渡せ。worker は mode 分岐で規範を適用し**指定箇所のみ**を局所差分修正する: **slide**=`./references/modification-rules.md` の CONST_001-013・修正フローパターンに従い `index.html`／`styles.css`／`scripts.js`⇔`structure.*` 同期と履歴を維持 (HTML 再生成が要れば修正案に明記→オーケストレータが `html-generator` 委譲)。**report**=`./references/report-modification-rules.md` の RCONST_001-013 に従い `report-structure.json` を正として編集し `node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/render-report.js" <report-structure.json> <report.html>` で `report.html` を再レンダ、読み物文体・1項目1ビジュアル・reportType 骨格順序を維持し、履歴は `meta.version` bump ＋ sidecar `report-structure.history.json` に追記 (schema 外フィールドのインライン禁止)。いずれも意匠 SSOT・非対象箇所を不変に保ち、修正後 `structure.*`／`report-structure.json` が対応 schema (`../../../schemas/structure.schema.json`／`report-structure.schema.json`) に valid であることを保つ。
+**R2**: `Task` で `slide-report-modifier` を **name 起動** (`context_isolation: fork`) し、判定 mode・修正対象パス・修正指示・影響範囲を渡せ。worker は mode 分岐で規範を適用し**指定箇所のみ**を局所差分修正する: **slide**=`./references/modification-rules.md` の CONST_001-013・修正フローパターンに従い `index.html`／`styles.css`／`scripts.js`⇔`structure.*` 同期と履歴を維持 (HTML 再生成が要れば修正案に明記→オーケストレータが `html-generator` 委譲)。**report**=`./references/report-modification-rules.md` の RCONST_001-013 に従い `report-structure.json` を正として編集し `node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/render-report.js" <report-structure.json> <report.html>` で `report.html` を再レンダ、読み物文体・1項目1ビジュアル・reportType 骨格順序を維持し、履歴は `meta.version` bump ＋ sidecar `report-structure.history.json` に追記 (schema 外フィールドのインライン禁止)。いずれも意匠 SSOT・非対象箇所を不変に保ち、修正後 `structure.*`／`report-structure.json` が対応 schema (`../../../schemas/structure.schema.json`／`report-structure.schema.json`) に valid であることを保つ。
 
 **R3 (mode 分岐)**: 修正後、mode 別に機械ゲートを実行せよ。
 - **slide**: `node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/verify-slides.js" ./index.html --check-ratio` で視覚崩れ 0 を確認。意匠コア・印刷レイアウトに及ぶ場合は `node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/evaluate-deck.js"` ／ `node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/validate-print.js"` も併用。

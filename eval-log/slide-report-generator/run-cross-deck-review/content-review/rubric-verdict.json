@@ -1,1 +1,58 @@
-{"target": {"plugin": "slide-report-generator", "skill": "run-cross-deck-review", "skill_md_sha256": "293ddfb3f4325cde86e1eb4c8db1a7eac7d0949586a31fe0775342e4e6ddb3a1", "reviewed_skill_md_sha256": "f6ef8d9e95f7318b09a68685ddba392b0f8d32a1689cedc4edf65faec7a740ee"}, "review_kind": "rubric", "verdict": "PASS", "reviewer": "cr-merge-guard-migration-v1 (focused combined content review, incremental profile)", "reviewed_at": "2026-08-21T00:00:00Z", "iterations": 1, "human_review_required": false, "feedback_loop": {"loop_scope": "both", "criteria_evaluated": ["IN1", "OUT1"], "positive_feedback": ["受入基準が『検査器が実際に見るもの』へ接地し、ファイル名の存在という代理指標 (Goodhart 化しやすい形) を排している。", "read-only 検出専任という責務境界が allowed-tools (Write/Edit 非保有) と本文の委譲宣言 (修正は run-slide-report-modify) で二重に保たれている。"], "negative_feedback": ["low: 規範文 (:86,:145) の plugin root 表記だけが旧形で、実行行と Runtime root contract に追随していない。"], "iteration": 1, "iteration_limit": 3, "hook_trigger": "manual:merge-guard-migration-recheck", "next_action": "none"}, "notes": "frontmatter 全項目 (name/kind/prefix/version/allowed-tools/effect/output_language/combinators/goal_seek/feedback_contract/artifact_delivery/runtime_root_policy) と本文の責務・発火条件・出力契約・境界を通読した。feedback_contract.criteria の id は tests/criteria/criteria_roster.py:71 の (IN1, OUT1) と一致。scripts/lint-entrypoint-artifact-first.py と scripts/lint-artifact-delivery.py を実行し双方 OK (前者 113 inventory / 89 enforced、後者 20 plugins)。high severity 0。", "sha_rebinds": [{"from_sha": "f6ef8d9e95f7318b09a68685ddba392b0f8d32a1689cedc4edf65faec7a740ee", "to_sha": "01eaf81b11d84c13728cfed47a1a2589623b076c49e6fe92ab4f31dedeba78cb", "replay": "artifact-delivery-v1", "rebound_at": "2026-11-14T04:29:49Z", "tool": "sync-content-review-sha"}, {"from_sha": "01eaf81b11d84c13728cfed47a1a2589623b076c49e6fe92ab4f31dedeba78cb", "to_sha": "293ddfb3f4325cde86e1eb4c8db1a7eac7d0949586a31fe0775342e4e6ddb3a1", "replay": "diagnostic-choice-2way", "rebound_at": "2026-11-14T04:42:58Z", "tool": "sync-content-review-sha"}]}
+{
+  "target": {
+    "plugin": "slide-report-generator",
+    "skill": "run-cross-deck-review",
+    "skill_md_sha256": "0845f435cc1ad4a514c9005e68c554e034a922957a8cbd6ebcaa3a8ba7a202ef",
+    "reviewed_skill_md_sha256": "cf3b9db319383622b712414795af7d4b5cb89c242f10b8399090b0fb5531ebbe",
+    "skill_dir_digest": "17282d081202871f0dec0366606ef1626ad80a4a995fd763f89bf85921608c3c"
+  },
+  "review_kind": "rubric",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "reviewer": "assign-skill-design-evaluator",
+  "reviewed_at": "2026-12-12T00:56:33Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "旧形の root 式を SKILL.md・prompts・references・manifest から消し、node の起動行と説明行が同じ `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` に揃った (skill 配下の旧形は 0 件)。",
+      "OUT1 の受入テスト vendor/tests/test-cross-deck-consistency.js を実行すると全 PASS になった (注入した不整合を全件検出し、clean series を PASS とする)。criteria の verify_by: test と実体が対応する。",
+      "workflow-manifest.json の resources は全件解決する。agents/cross-deck-reviewer.md の Phase (R2-parallel-analysis)・context_isolation (fork)・prompt_ref は manifest と prompt に一致し、.codex/agents/cross-deck-reviewer.toml も揃った。"
+    ],
+    "negative_feedback": [],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。",
+  "sha_rebinds": [
+    {
+      "from_sha": "cf3b9db319383622b712414795af7d4b5cb89c242f10b8399090b0fb5531ebbe",
+      "to_sha": "0845f435cc1ad4a514c9005e68c554e034a922957a8cbd6ebcaa3a8ba7a202ef",
+      "scoped_review": {
+        "sections": [
+          "run-cross-deck-review > Runtime root contract",
+          "run-cross-deck-review > Gotchas"
+        ],
+        "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+        "reviewed_at": "2026-12-12T01:36:51Z",
+        "review_ref": "scoped-reviews/0845f435cc1ad4a514c9005e68c554e034a922957a8cbd6ebcaa3a8ba7a202ef.json",
+        "review_sha256": "85a14094c134726565587fe1f3ac5d35466d9858f76581c55b1fdb4fc856e5c4"
+      },
+      "rebound_at": "2026-12-12T01:51:32Z",
+      "tool": "sync-content-review-sha"
+    }
+  ]
+}

@@ -31,6 +31,7 @@ SSOT: validate-build-trace.py の LAYER_YAML_PATH_PATTERNS["skill-local-v1"]
 from __future__ import annotations
 
 import importlib.util
+from functools import lru_cache
 import re
 import sys
 from pathlib import Path
@@ -74,6 +75,17 @@ def _layers():
     return _layers_module
 
 
+@lru_cache(maxsize=1)
+def _prompt_content_lint():
+    path = _SCRIPT_DIR.parents[2] / "scripts" / "lint-agent-prompt-content.py"
+    spec = importlib.util.spec_from_file_location("lpp_prompt_content", path)
+    if spec is None or spec.loader is None or not path.is_file():
+        raise VendorMissing(f"本文検証器が不在: {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _repo_root() -> Path:
     # scripts/ -> run-build-skill/ -> skills/ -> harness-creator/ -> plugins/ -> repo
     return _SCRIPT_DIR.parent.parent.parent.parent.parent
@@ -108,7 +120,8 @@ def _split_frontmatter(text: str) -> tuple[str, str]:
 def _shell_reason(text: str) -> str | None:
     """空殻なら理由を、7 層本文を持つなら None を返す。
 
-    空殻かどうかを宣言の語では決めない。「リダイレクト」や「agents/」は 7 層本文の中にも
+    完了契約の明示がある場合は共通の本文検査でゴールと完了条件を確認する。
+    7 層形式の空殻かどうかを宣言の語では決めない。「リダイレクト」や「agents/」は 7 層本文の中にも
     ふつうに現れ (adapter への言及、shell のリダイレクトの禁止など)、逆に空殻は英語や別の語でも
     名乗れるからである。見るのは規約が禁じるものそのもの、つまり prompts/ に 7 層本文が無いことで、
     次のどれかに当たれば空殻とする。
@@ -122,6 +135,15 @@ def _shell_reason(text: str) -> str | None:
     fm, _rest = _split_frontmatter(text)
     if _MOVED_TO_RE.search(fm):
         return "frontmatter に moved_to: がある"
+    norm = _normalize(text)
+    # 完了契約の短い形式も本文は prompts/ に置く。見出しだけの空殻は通さない。
+    if norm.startswith("<!-- prompt_format:"):
+        checker = _prompt_content_lint()
+        if norm.startswith(checker.COMPLETION_CONTRACT_MARKER + "\n"):
+            missing = checker.missing_completion_sections(norm)
+            if missing:
+                return "完了契約の本文が未記入: " + "、".join(missing)
+            return None
     vc = _layers()
     sections = vc.split_layers(_normalize(text))
     missing = [n for n, sec in sections.items() if sec is None]
@@ -162,7 +184,7 @@ def scan(repo_root: Path) -> list[str]:
                 violations.append(
                     f"PROMPT-REDIRECT-INVERSION {rel} "
                     f"(kind={kind} の責務プロンプトが空殻/リダイレクト: {reason}。"
-                    "7層本文は prompts/ を SSOT 正本とし agents/ へ移送しないこと)"
+                    "責務の本文は prompts/ を正本とし agents/ へ移送しないこと)"
                 )
     return violations
 

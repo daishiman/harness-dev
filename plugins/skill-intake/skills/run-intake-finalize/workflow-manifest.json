@@ -9,51 +9,60 @@
     {
       "id": "P1-collect",
       "step": 1,
-      "title": "Phase 1-8 全成果物の存在と schema 適合を収集",
+      "title": "Phase 1-8 の成果物をそろえる。新しく実行するときの既定 (phase 成果物の経路) は context.json を置かずに各成果物と承認済み summary.md・図解 PNG を確かめ、正本の context.json が既にあるとき (context.json の経路) はそれを入力にし、利用者が明示したときだけ退避を取ってから組み立て表の通りにまとめ直す (欠けは既存の context.json を書き換えずに retry_phase を付けて FAIL)",
       "gate": "C1",
       "dependsOn": [],
       "entryHook": null,
       "exitHook": null,
-      "resourceIds": ["ref-validation-flow"],
+      "resourceIds": ["ref-validation-flow", "ref-source-map", "ref-final-prompts"],
       "fatal_exit_codes": [2]
     },
     {
       "id": "P2-render",
       "step": 2,
-      "title": "Jinja2 で intake.md / intake.json を render",
+      "title": "phase 成果物の経路は render が各成果物を生成元のスキーマで検査して intake-final.md と公開候補を書き、convert_md_to_json.py が公開候補と intake-request.json から導いた notion_target を持つ公開写しの intake.json を書く。context.json の経路は context.json から Jinja2 で intake-final.md だけを render し、build-intake-json.py で v2 の intake.json を写す (どちらも写せないときは何も書かずに retry_phase を付けて FAIL)",
       "gate": "C2",
       "dependsOn": ["P1-collect"],
       "entryHook": null,
-      "exitHook": "render-intake-final",
-      "resourceIds": ["ref-template-pointer", "schema-intake-final"],
-      "fatal_exit_codes": [2, 3]
+      "exitHook": null,
+      "resourceIds": ["ref-template-pointer", "script-render-intake-final", "schema-intake-context", "script-build-intake-json", "schema-intake-v2", "script-convert-md-to-json", "ref-source-map", "schema-intake-request"],
+      "fatal_exit_codes": [2]
     },
     {
       "id": "P3-quality-gate",
       "step": 3,
-      "title": "quality_gate.py 実行 (軸別品質判定)",
+      "title": "build か convert が 0 で終わったときだけ、record-finalize-gates.py で intake.json に validate-procedure-completeness と quality_gate.py --require-procedure を実行 (公開写しは先に publication の SHA-256 を intake.md と照らす)",
       "gate": "C3",
       "dependsOn": ["P2-render"],
       "entryHook": null,
-      "exitHook": "quality-gate",
-      "resourceIds": [],
-      "fatal_exit_codes": [2, 3]
+      "exitHook": null,
+      "resourceIds": ["ref-validation-flow", "script-record-finalize-gates"],
+      "fatal_exit_codes": [2]
     },
     {
       "id": "P4-cross-check",
       "step": 4,
-      "title": "cross_check.py 実行 (横断整合性)",
+      "title": "同じ record-finalize-gates.py の実行内で cross_check.py と v2 契約・出力スキーマの検査を行い結果を書き戻す",
       "gate": "C4",
       "dependsOn": ["P3-quality-gate"],
       "entryHook": null,
-      "exitHook": "cross-check",
-      "resourceIds": [],
-      "fatal_exit_codes": [2, 3]
+      "exitHook": null,
+      "resourceIds": ["ref-validation-flow", "script-record-finalize-gates", "schema-intake-v2", "schema-intake-final"],
+      "fatal_exit_codes": [2]
     }
   ],
   "resources": [
+    {"id": "ref-source-map", "kind": "reference", "path": "../../references/intake-final-source-map.yaml", "phaseIds": ["P1-collect", "P2-render"]},
+    {"id": "ref-final-prompts", "kind": "reference", "path": "../../references/intake-final-prompts.yaml", "phaseIds": ["P1-collect"]},
+    {"id": "schema-intake-context", "kind": "schema", "path": "../../references/intake-final-schema.json", "phaseIds": ["P2-render"]},
     {"id": "ref-template-pointer", "kind": "reference", "path": "./references/template-pointer.md", "phaseIds": ["P2-render"]},
     {"id": "ref-validation-flow", "kind": "reference", "path": "./references/validation-flow.md", "phaseIds": ["P1-collect", "P3-quality-gate", "P4-cross-check"]},
-    {"id": "schema-intake-final", "kind": "schema", "path": "./schemas/output.schema.json", "phaseIds": ["P2-render"]}
+    {"id": "script-render-intake-final", "kind": "script", "path": "../../scripts/render-intake-final.py", "phaseIds": ["P2-render"]},
+    {"id": "script-build-intake-json", "kind": "script", "path": "../../scripts/build-intake-json.py", "phaseIds": ["P2-render"]},
+    {"id": "script-convert-md-to-json", "kind": "script", "path": "../../scripts/convert_md_to_json.py", "phaseIds": ["P2-render"]},
+    {"id": "schema-intake-request", "kind": "schema", "path": "../run-skill-intake/schemas/intake-request.schema.json", "phaseIds": ["P2-render"]},
+    {"id": "schema-intake-v2", "kind": "schema", "path": "../../references/intake.schema.json", "phaseIds": ["P2-render", "P4-cross-check"]},
+    {"id": "script-record-finalize-gates", "kind": "script", "path": "./scripts/record-finalize-gates.py", "phaseIds": ["P3-quality-gate", "P4-cross-check"]},
+    {"id": "schema-intake-final", "kind": "schema", "path": "./schemas/output.schema.json", "phaseIds": ["P4-cross-check"]}
   ]
 }

@@ -79,19 +79,16 @@ class UnknownDiscoveringTask(ValueError):
     """
 
 
-def _validation_marker(graph: dict) -> str:
-    """Preserve the graph's producer shape when validating discovered additions.
-
-    Target-shape graphs carry ``execution_kind`` on every node.  Treating those
-    graphs as the legacy fixed shape would skip the executable-leaf contract and
-    allow a discovered node without task_spec_ref/produces/phase parentage to be
-    accepted.  A graph with no execution_kind remains the legacy shape for
-    backward compatibility.
-    """
+def _validation_marker(graph: dict, plan_dir: Path | None = None) -> str:
+    """計画に宣言された形状を使い、旧データでは verification-claim から固定形状を判別する。"""
+    if plan_dir is not None and (plan_dir / "index.md").is_file():
+        return _dtg.shape_marker(plan_dir)
     nodes = graph.get("nodes") if isinstance(graph, dict) else None
-    if isinstance(nodes, list) and any(
-        isinstance(node, dict) and "execution_kind" in node for node in nodes
-    ):
+    kinds = {
+        node["execution_kind"] for node in nodes
+        if isinstance(node, dict) and isinstance(node.get("execution_kind"), str)
+    } if isinstance(nodes, list) else set()
+    if "verification-claim" not in kinds and kinds:
         return "task-graph-derived"
     return "fixed-13-phase"
 
@@ -254,7 +251,7 @@ def _normalize_phase_ref(phase_ref, graph: dict) -> tuple[str, bool]:
     return phase_ref, False
 
 
-def render_task_spec(node: dict, form: dict) -> str:
+def render_task_spec(node: dict, form: dict, depends_on: list[str] | None = None) -> str:
     """発見 leaf の task spec を既存 task-specs/*.md と同一形状で描画する。
 
     frontmatter の key 順・型は plugin-plans/<slug>/task-specs/P05-x-01.md (derive 生成物) に
@@ -269,12 +266,15 @@ def render_task_spec(node: dict, form: dict) -> str:
         ("acceptance_criterion", node.get("acceptance_criterion") or ""),
         ("objective", form.get("reason") or ""),
         ("verify", node.get("acceptance_criterion") or ""),
-        ("depends_on", [form["discovering_task_id"]]),
+        ("depends_on", [form["discovering_task_id"]] if depends_on is None else depends_on),
+        ("discovery_origin", "accepted-discovered-task"),
         ("produces", list(node.get("produces") or [])),
         ("consumes", list(node.get("consumes") or [])),
     ]
     if node.get("route_ref"):
         fields.insert(4, ("route_ref", node["route_ref"]))
+    if node.get("entity_ref"):
+        fields.insert(4, ("entity_ref", node["entity_ref"]))
     head = "\n".join(f"{k}: {_yaml_scalar(v)}" for k, v in fields)
     produced = (node.get("produces") or [""])[0]
     body = f"""
@@ -362,8 +362,11 @@ def materialize_leaf_contract(
     if node["execution_kind"] == "phase-gate":
         return node, notes
 
-    if not node.get("task_spec_ref"):
-        node["task_spec_ref"] = f"{TASK_SPEC_SUBDIR}/{node_id}.md"
+    node.setdefault("route_ref", None)
+
+    canonical_ref = f"{TASK_SPEC_SUBDIR}/{node_id}.md"
+    if node.get("task_spec_ref") != canonical_ref:
+        node["task_spec_ref"] = canonical_ref
         notes.append(f"task_spec_ref={node['task_spec_ref']}")
 
     if not node.get("produces"):
@@ -382,7 +385,7 @@ def materialize_leaf_contract(
         node["consumes"] = keep
         notes.append(f"consumes から producer 不在の {len(dropped)} 件を除外: {dropped}")
 
-    spec_path = plan_dir / TASK_SPEC_SUBDIR / f"{node_id}.md"
+    spec_path = plan_dir / canonical_ref
     content = render_task_spec(node, form)
     if spec_writes is None:
         spec_path.parent.mkdir(parents=True, exist_ok=True)
@@ -438,9 +441,10 @@ def accept(
     # 実行可能 leaf 契約の欠落補完 (plan_dir 未指定なら従来どおり素通し=低レベル互換)。
     # id 既存 (冪等 skip) の場合は補完しない — derive 生成済みの task spec を再 emit された
     # form の内容で黙って上書きしてしまうため。
+    staged_specs = []
     if plan_dir is not None and proposed_id not in existing_ids and _is_target_shape(updated):
         proposed, notes = materialize_leaf_contract(
-            proposed, form, updated, plan_dir, spec_writes=spec_writes
+            proposed, form, updated, plan_dir, spec_writes=staged_specs
         )
         if notes_sink is not None and notes:
             notes_sink[proposed_id] = notes
@@ -490,6 +494,17 @@ def accept(
         # target shape の leaf 契約 (k) を満たす構造エッジを張る (depends_on だけでは validate に落ちる)。
         if _is_target_shape(updated) and proposed.get("execution_kind") != "phase-gate":
             _wire_target_shape_edges(proposed, updated)
+    for spec_path, _ in staged_specs:
+        dependencies = sorted(
+            edge["to"] for edge in updated["edges"]
+            if edge["type"] == "depends_on" and edge["from"] == proposed_id
+        )
+        content = render_task_spec(proposed, form, dependencies)
+        if spec_writes is not None:
+            spec_writes.append((spec_path, content))
+        else:
+            spec_path.parent.mkdir(parents=True, exist_ok=True)
+            spec_path.write_text(content, encoding="utf-8")
     return _dtg.canonicalize(updated)
 
 
@@ -620,7 +635,7 @@ def drain_inbox(
     # 不正 graph を書き戻せない (accept の depends_on 自動配線で additive は通常 valid・
     # structural 承認済で循環を招くケース等をここで捕捉)。
     violations = (
-        _vtg.validate(working, {}, marker=_validation_marker(working))
+        _vtg.validate(working, {}, marker=_validation_marker(working, plan_dir))
         if accepted_paths else []
     )
     if violations:

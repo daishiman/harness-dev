@@ -1,0 +1,633 @@
+/* 管理 UI の CSS 入口。キット (jp-web-design catalog-default) の正本 CSS を最後の @import に置く。 */
+@import url("../src/styles/aidd/catalog-default.css");
+
+/*
+ * ここから下は、キットに無い画面固有の配置だけを足す。
+ * 色・寸法・角はキットの token (var(--…)) だけを使い、新しい色は作らない。
+ * 動き (transition / animation) は足さない。
+ */
+
+/* --- 入力欄: キットは text / email / select / textarea だけに見た目を付けるので、残りの型にも同じ見た目を広げる --- */
+.field :where(input[type="password"], input[type="date"], input[type="search"], input[type="number"]) {
+  font: inherit;
+  font-size: var(--font-size-control);
+  width: 100%;
+  min-height: var(--tap);
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--input-bg) 96%, var(--surface-alt));
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text-primary) 7%, transparent);
+  padding: 8px 12px;
+  color: var(--input-text);
+}
+
+/* --- エラーの文: キットは .field の中の .error-msg にだけ色を付ける。フォーム全体のエラー (ログインの失敗など) と
+   操作のバーのエラーは .field の外に置くので、同じ token の色と大きさを広げる (.field の中は キットの規則のまま) --- */
+:where(.error-msg) { color: var(--input-invalid-message); font-size: var(--font-size-body); margin: 0; }
+
+/* --- 文の折り返し --- */
+/* キットの CSS は body に折り返しの規則を持たない (指針の typography-numerals「折返しプロパティの使い分け」にだけある)。
+   その既定の 3 つを当て、「スマートフ|ォン」のように小さい仮名が行の頭に来る折れ方を防ぐ */
+body { line-break: strict; overflow-wrap: break-word; word-break: normal; }
+/* 対応するブラウザ (Chromium 119 以降) では、lang="ja" の文を文節の切れ目で折る。対応しないブラウザは上の normal のまま */
+@supports (word-break: auto-phrase) {
+  body { word-break: auto-phrase; }
+}
+/* 見出しは行の長さをそろえ、本文は最後の行が 1〜2 文字だけにならないようにする (指針の禁則) */
+:is(h1, h2, h3) { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+/* キットの .btn は button を前提にし、下線を消していない。リンクをボタンの見た目で出すとき (a.btn) は下線を消す */
+a.btn { text-decoration: none; }
+/* 待っている間のボタン (web/ui.tsx の BusyButton) は、focus を残すため disabled でなく aria-disabled で止める。
+   キットは止めた見た目を aria-disabled にも当てるが、hover・押下の見た目は :not(:disabled) で効くので、止めた見た目へ戻す。
+   指す形は待っている印なので、「押せない」(not-allowed) でなく「待っている」(progress) にする */
+.btn[aria-disabled="true"] { cursor: progress; }
+.btn[aria-disabled="true"]:is(:hover, :active) {
+  background: var(--action-disabled-bg);
+  background-image: none;
+  box-shadow: none;
+  color: var(--action-disabled-text);
+}
+
+/* --- 画面の縦の間合い --- */
+/* 管理画面は 1 画面に置く量が多いので、段の間は 12px にする。節 (section-heading) の前だけ 12px 足して 24px 空け、
+   節の切れ目が段の切れ目より大きく見えるようにする */
+[data-aidd-screen] { display: grid; gap: 12px; align-content: start; }
+[data-aidd-screen] > p { margin: 0; color: var(--text-secondary); }
+[data-aidd-screen] > .section-heading { margin: 12px 0 0; }
+[data-aidd-screen] form,
+.login-card { display: grid; gap: 16px; }
+.card-pad > .section-heading:first-child,
+form > .section-heading:first-child { margin-top: 0; }
+form > p { margin: 0; }
+
+/* --- 骨格 --- */
+main.boot { max-width: 520px; }
+/* キットの main は max-width: 1024px と margin: 0 auto で中央に寄る。ナビの右の列では、画面が広いほど
+   ナビとの間と右の端に隙間が開くので、上限を外して列の幅いっぱいに使う (左右の padding はキットの値のまま)。
+   画面の説明の段落だけは、1 行が長くなりすぎないよう読みやすい幅で折り返す。 */
+.app-shell > main { width: 100%; max-width: none; margin: 0; }
+.app-shell > main :where([data-aidd-screen] > p) { max-width: 72ch; }
+@media (max-width: 639px) {
+  /* 下のタブが本文の最後を隠さないよう、その高さぶん空ける */
+  .app-shell > main { padding-bottom: calc(56px + 32px + env(safe-area-inset-bottom)); }
+  /* 下のタブの数の上限と、超えたときに「その他」へ畳む規則は logic.ts の BOTTOM_TAB_MAX・splitBottomTabs が持つ。
+     上限まで並べたタブが、16px の文字のまま 360px の幅 (Android の多くの機種) に収まるよう、左右の余白を 4px に詰める
+     (6px では合計が 1px はみ出し、横送りの帯が出た)。余りは 1fr で配るので、広い画面では余白が広がる。
+     320px のような更に狭い幅で並びきらないときだけ、横に送れるようにする。
+     「>」で直下のタブだけに当て、「その他」の中の項目 (.pop-menu-item) には効かせない */
+  body > .bottom-tabs { grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; }
+  body > .bottom-tabs > :where(a, button) { padding: 0 4px; white-space: nowrap; }
+  /* 数値の帯: キットは 1 列に積むが、横に並べたときの区切り (.kpi + .kpi の左の線) を外さないので、左端に縦線だけが残る。
+     積んだときは、名前を左・値を右に置いた行にし、行の間を横線で区切る (3 つの値が縦に 1 画面ぶん伸びない) */
+  .kpi { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 4px; text-align: left; }
+  .kpi + .kpi { border-left: 0; border-top: 1px solid var(--border-subtle); }
+  .kpi .kpi-value { font-size: 24px; }
+}
+
+/* --- ヘッダー: 左から side-nav の開閉・サービス名・アカウントのメニュー --- */
+/* キットの .app-header は gap 24px (767px 以下は 8px)。開閉のボタンとサービス名は 1 組なので、広い画面でも間を詰める */
+@media (min-width: 768px) { .app-header { gap: 12px; } }
+/* キットの .app-name は左端に置く前提で margin-left が -8px。開閉のボタンの後ろでは、ボタンに食い込まないよう 0 にする */
+.nav-toggle + .app-name { margin-left: 0; }
+.app-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* icon だけのボタンは、押せる面を 44px の正方形にする (文字が無いので幅が縮む) */
+.nav-toggle { width: var(--tap); min-width: var(--tap); padding: 0; justify-content: center; flex: none; }
+.header-icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.app-header-end { margin-left: auto; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.account-menu { position: relative; }
+.account-menu-button { gap: 8px; max-width: min(24rem, 40vw); min-width: var(--tap); }
+.account-menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 開いたメニュー。面はキットの modal と同じ glass (新しい色は作らない) */
+.account-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: max-content;
+  min-width: 16rem;
+  max-width: calc(100vw - 32px);
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-glass-sm);
+  background: var(--surface);
+  background: var(--glass-fill-strong) padding-box, var(--glass-specular-rim) border-box;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow);
+}
+.account-menu-who { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.account-menu-role { margin: 0 0 8px; color: var(--text-secondary); }
+.account-menu-item {
+  appearance: none;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--font-size-control);
+  color: var(--text-primary);
+  text-align: left;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.account-menu-item:hover { background: var(--surface-hover); }
+@media (max-width: 639px) {
+  /* 狭い画面は下のタブに切り替わるので、side-nav の開閉は要らない */
+  .nav-toggle { display: none; }
+  /* 誰でログインしているかは icon で示し、メールアドレスはメニューを開いて見せる (ボタンの名前は aria-label に残る) */
+  .account-menu-label { display: none; }
+  .account-menu-button { width: var(--tap); padding: 0; justify-content: center; }
+}
+
+/* --- side-nav の開閉 (広い画面だけ。639px 以下はキットの規則で side-nav を隠し、下のタブを出す) --- */
+/* キットの .app-shell は 212px (1024px 以下は 168px) と本文の 2 列。閉じたときは本文の 1 列にする。
+   [data-nav] の分だけ詳しい selector なので、1024px 以下のキットの規則より強い */
+@media (min-width: 640px) {
+  .app-shell[data-nav="closed"] { grid-template-columns: minmax(0, 1fr); }
+  .app-shell[data-nav="closed"] > .side-nav { display: none; }
+}
+
+/* --- ログイン --- */
+/* カードの中は grid の gap (16px) で間を取るので、見出し・段落・定義の既定の余白は消す。
+   鍵の画面は「鍵を入れる → 6 桁を入れる」の 2 段なので、後ろの段 (form) の前だけ少し空ける */
+.login-card :is(.section-heading, p, dl) { margin: 0; }
+.login-card > form:not(:first-child) { margin-top: 12px; }
+.login .totp-secret { font-family: var(--font-mono); font-size: var(--font-size-body); letter-spacing: 0.08em; word-break: break-all; }
+
+/* --- 表の補足 --- */
+/* 行の見出し (th scope="row") は、キットに規則が無い (td だけに付く)。td と同じ間合い・線・左揃えにする
+   (上下の間合いは、下の「管理画面の密度」の節で td と一緒に詰める) */
+tbody th[scope="row"] {
+  padding: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+  text-align: left;
+  font-weight: 600;
+}
+tbody tr:last-child th[scope="row"] { border-bottom: none; }
+/* 短い値 (役割・状態・日時など) は途中で折らない。操作の列だけは、ボタンが並びきらなければ折り返す */
+.table-nowrap tbody :is(th, td):not(.cell-actions, .cell-wrap) { white-space: nowrap; }
+/* 数字の列が多い表は、見出しを単位の前で折る (キットの thead th は nowrap で、見出しの長さがそのまま列の幅になり、
+   1024px の幅で稼働状況の表が右で切れた)。語の途中では折らず (keep-all)、空白と <wbr> でだけ折る。
+   英字と語の間 (D1 書込み) は、見出しの側で折れない空白 (&nbsp;) で結ぶ。1 行の見出しも下にそろえる */
+.table-head-wrap thead th { white-space: normal; word-break: keep-all; vertical-align: bottom; }
+/* 名前と説明の列だけは折り返す。ほかの列が nowrap なので、残りの幅をこの列が受け持つ */
+/* width: 100% で、ほかの列が中身の幅に縮み、この列が残りを全部受け持つ (表の自動の割り振りの決まり) */
+/* 説明に空白の無い長い英字 (path など) があると列が縮まないので、どこでも折れるようにする */
+/* 下限は 12em。ほかの列の中身の幅と足して本文の幅を超えると、表がはみ出す (1280 で残りは 255px ほど) */
+.cell-wrap { width: 100%; min-width: 12em; overflow-wrap: anywhere; }
+.cell-sub { display: block; font-weight: 400; color: var(--text-secondary); }
+/* 長い説明は 2 行で切る (文字は DOM に残るので、読み上げでは全文が読まれる) */
+.cell-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+
+/* 選ぶ列 (監査ログ): 押せる面 (44px) が縦の間合いを兼ねるので、上下の余白は付けない。幅は内容の列 (.cell-wrap) が残りを受け持つので、中身の幅になる */
+:is(th, td).col-pick { padding-block: 0; text-align: center; }
+
+/* checkbox は 18px なので、label を 44px の押せる面にする */
+.check-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+
+/* --- カード (狭い画面の一覧) --- */
+/* キットは dc-title / dc-sub に display を付けない (見本は div で組む)。ここは button の中にも置くので span で組み、
+   親を grid にして 1 行ずつ積む。名前・メールアドレスの長い連続文字だけは、はみ出さないよう、どこでも折れるようにする */
+.deal-card .dc-main { display: grid; gap: 4px; justify-items: start; }
+.deal-card .dc-title { overflow-wrap: anywhere; }
+.deal-card .dc-main > .demo-row { margin-top: 4px; }
+/* 「・」でつないだ項目 (Facts): 1 項目を塊にして、語の途中では折らない。塊どうしの間でだけ折り返す。
+   1 項目が幅より長いとき (長いメールアドレスなど) だけ、塊の中で折る */
+.fact { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+
+/* --- 行の一覧 (プラグインの詳細・使える人の sheet が共有する) --- */
+/* 1 行 = 「主の名前 + 補足 1 行」と、右に短い badge。表の列を横に並べず縦に積むので、390px でも横に送らない */
+.sheet-list { list-style: none; margin: 0; padding: 0; }
+.sheet-list > li + li { border-top: 1px solid var(--border-subtle); }
+.sheet-row,
+.holder-row,
+.skill-row { display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding-block: 8px; }
+/* 押せる行 (label) だけ指の形にする。checkbox (18px) の押せる面は、包む label の 44px の行になる */
+label.sheet-row { cursor: pointer; }
+.sheet-row > input[type="checkbox"] { flex: none; margin: 0 4px; }
+.sheet-row-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.sheet-row-title { font-weight: 600; overflow-wrap: anywhere; }
+.sheet-row-sub { color: var(--text-secondary); }
+.sheet-row-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: none; max-width: 45%; }
+
+/* --- 使える人の sheet (片方の軸を固定した縦 1 列の編集) --- */
+/* 見出し・検索・「すべて」・下の操作は動かさず、行の一覧だけを送る。modal 全体を送ると、検索の欄と反映のボタンが流れて消える */
+.modal[data-variant="access-sheet"] { max-width: 560px; display: flex; flex-direction: column; overflow: hidden; }
+[data-variant="access-sheet"] .modal-body { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+[data-variant="access-sheet"] .modal-body > :is(p, .caution-panel, .field) { flex: none; margin: 0; }
+[data-variant="access-sheet"] .modal-body > .def-list { margin: 0; }
+[data-variant="access-sheet"] .sheet-who { color: var(--text-secondary); }
+[data-variant="access-sheet"] .sheet-all { flex: none; border-bottom: 1px solid var(--border-subtle); }
+.sheet-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.sheet-group + .sheet-group { margin-top: 12px; }
+.sheet-group-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding-block: 8px 4px;
+  font-size: var(--font-size-body);
+  color: var(--text-secondary);
+}
+[data-variant="access-sheet"] .modal-foot { flex-wrap: wrap; align-items: center; }
+.sheet-summary { margin-right: auto; color: var(--text-secondary); }
+
+/* --- プラグイン (一覧 + 詳細) --- */
+/* 広い画面は「左に一覧・右に詳細」の 2 枚。詳細は内側に scroll bar を持たせず、ページの scroll に任せる
+   (内側とページの scroll が二重になると、どちらが動くか分からない)。選んだときは詳細の頭が見える位置まで
+   ページを送る (PluginsHome.tsx)。一覧と詳細は上端をそろえる。
+   狭い画面は 1 枚ずつ (一覧 → 詳細) で、2 枚の切り替えは JS (幅の実測) が決める。
+   一覧の幅は全体の 36% を目安に 320〜380px の間で決め、詳細 (中身を読む側) に残りを渡す */
+.plugins-home { display: grid; gap: 16px; }
+.plugins-home.is-wide { grid-template-columns: clamp(320px, 36%, 380px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.plugins-list { display: grid; gap: 12px; min-width: 0; }
+.plugins-list > .section-heading { margin: 0; }
+/* 一覧の末尾の「MCP に載せていないプラグイン」(PluginsHome.tsx の SkippedPlugins)。見出し・説明・一覧を縦に積む */
+.plugins-skipped { display: grid; gap: 8px; }
+.plugins-skipped > :is(.section-heading, p) { margin: 0; }
+.plugins-skipped > p { color: var(--text-secondary); }
+.plugins-detail { min-width: 0; }
+/* 選ぶ前の案内は、詳細の場所を示すだけなので低くする */
+.plugins-detail > .empty-state { padding: 24px 20px; }
+.plugin-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.plugin-list > li + li { border-top: 1px solid var(--border-subtle); }
+/* 1 件 = 名前と状態 / 説明 (1 行で切る) / スキルの数と使える人数 の 3 行 */
+.plugin-item {
+  display: grid;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: 8px 16px;
+  color: inherit;
+  text-decoration: none;
+  line-height: 1.5;
+}
+.plugin-item:hover { background: var(--table-hover-bg); }
+/* 選んだものは、表の選択行と同じ色と左の線で示す (色だけに頼らず aria-current も付ける) */
+.plugin-item[aria-current="page"] { background: var(--table-selected-bg); box-shadow: inset 3px 0 0 var(--table-selected-indicator); }
+.plugin-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+/* 名前は「-」の所で 2 行に割れると別の名前に見えるので、1 行に保ち、入らない分だけ … にする (全文は詳細の題と読み上げに残る) */
+.plugin-item-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 説明は 1 行で切る (文字は DOM に残るので、読み上げでは全文が読まれる。全文は詳細に出す) */
+.plugin-item-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+.plugin-item-sub { color: var(--text-secondary); }
+.plugin-item-badge { flex: none; }
+
+.plugin-detail { display: grid; gap: 20px; min-width: 0; }
+.plugin-detail-head { display: grid; gap: 6px; }
+/* 大きさは「見出しの強弱」の節で決める */
+.plugin-detail-title { margin: 0; overflow-wrap: anywhere; }
+.plugin-detail-title:focus { outline: none; }
+.plugin-detail-meta { margin: 0; color: var(--text-secondary); }
+.plugin-detail-desc { margin: 0; }
+.plugin-section { display: grid; gap: 8px; }
+.plugin-section > .section-heading { margin: 0; }
+.plugin-holders { display: grid; gap: 12px; }
+.plugin-holders-rest { margin: 0; color: var(--text-secondary); }
+.plugin-spec { display: grid; gap: 16px; }
+.plugin-spec .def-list { margin: 0; }
+/* 一覧の後ろに続く補足の文とのあいだを少し空ける */
+.plugin-spec dd > .spec-list:not(:last-child) { margin-bottom: 6px; }
+.spec-list { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+/* 配らないものの理由。項目 (何ファイル) の下に、小さめの補足として積む */
+.spec-reasons { margin: 2px 0 0; padding-left: 1.2em; display: grid; gap: 2px; color: var(--text-secondary); }
+.spec-list code,
+.spec-url { font-family: var(--font-mono); overflow-wrap: anywhere; }
+
+/* 選んだ記録の操作 (監査ログ)。何も選んでいないときは出さず、「記録 N件」の見出しの行に、選んだときだけ並べる。
+   見出しの行は操作のボタンの高さ (44px) を先に取っておき、最初の 1 件を選んだときに一覧が下へずれないようにする */
+.audit-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: var(--tap);
+}
+.audit-list-head > .section-heading { margin: 0; }
+.audit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.audit-bar > .demo-row { gap: 8px; }
+/* 広い画面: 選んでいる間だけ見出しの行を面にして上に留め、一覧を読み進めても操作が見えたままにする。
+   余白と枠の太さは選ぶ前から同じにしておき (枠の色だけ透明)、面になるときに行の高さが変わらないようにする */
+@media (min-width: 640px) {
+  .audit-list-head {
+    margin-inline: -12px;
+    padding: 4px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-glass-sm);
+  }
+  .audit-list-head[data-selecting] {
+    position: sticky;
+    top: calc(env(safe-area-inset-top, 0px) + 88px);
+    z-index: 5;
+    background: var(--surface);
+    border-color: var(--border-subtle);
+    box-shadow: var(--shadow-soft);
+  }
+}
+@media (max-width: 639px) {
+  /* 狭い画面: 操作は下のタブの上に留める (見出しの行に並べると、一覧を読み進めたときに上へ流れて消える)。
+     DOM の順 (見出し → 操作 → 一覧) は変えないので、読み上げの順はそのまま */
+  .audit-bar {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(56px + 12px + env(safe-area-inset-bottom));
+    z-index: 9;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: var(--radius-glass-sm);
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-soft);
+  }
+  /* 留まった操作が一覧の最後を隠さないよう、その高さぶん下を空ける */
+  .app-shell > main:has(.audit-bar) { padding-bottom: calc(56px + 32px + 120px + env(safe-area-inset-bottom)); }
+  /* キットは狭い画面でボタンを 1 段ずつ積むが、留まる操作は背を低く保つ。並びきるなら横に並べる */
+  .audit-bar .demo-row .btn { flex: 1 1 auto; width: auto; }
+}
+
+/* --- 利用者 --- */
+/* 名前と所属を横に並べる (キットの .field-pair は行の高さだけを揃え、列は親に任せる)。狭い幅では 1 列に積む */
+.field-pair { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.users-add > .field,
+.users-add > .field-pair { max-width: 640px; }
+/* 広い画面では、メールアドレス・名前・所属を 1 行に並べ、カードを下の一覧と同じ幅で使う
+   (見出し・注意書き・ボタンは行の全幅)。1100px は、ナビ (212px) を除いた本文に 3 欄が 220px 以上で収まる幅 */
+@media (min-width: 1100px) {
+  .users-add { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 16px; align-items: start; }
+  .users-add > :not(.field, .field-pair) { grid-column: 1 / -1; }
+  .users-add > .field,
+  .users-add > .field-pair { max-width: none; }
+}
+.profile-form { display: grid; gap: 12px; margin-top: 16px; }
+.user-name-cell .cell-sub { overflow-wrap: anywhere; white-space: normal; }
+/* 権限の件数のボタン: 数字と「件」を 1 つの押せる面にする */
+.grant-count { min-width: var(--tap); font-variant-numeric: tabular-nums; }
+
+/* --- 稼働状況 --- */
+/* 期間は「日ごとの記録」の見出しの右に置く (期間で変わるのは下の表だけ)。ラベルと欄を 1 行に並べ、背を低くする */
+.usage-table-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.usage-table-head > .section-heading { margin: 0; }
+.usage-period { display: flex; align-items: center; gap: 8px; }
+.usage-period > label { white-space: nowrap; }
+.usage-period > select { width: auto; min-width: 9em; }
+.usage-warnings .caution-panel { display: grid; gap: 8px; }
+.usage-warnings .caution-panel > p { margin: 0; }
+.usage-warning-list { margin: 0; padding-left: 1.4em; }
+.usage-computed { margin: 0; color: var(--text-secondary); }
+
+/* --- 監査ログ --- */
+.audit-filter-row { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.audit-more { justify-content: center; }
+
+/* --- 自分のプラグイン --- */
+.my-plugins { display: grid; gap: 16px; }
+.my-plugin { display: grid; gap: 12px; }
+.my-plugin > p { margin: 0; }
+.my-plugin-name { margin: 0; font-size: var(--font-size-section); }
+.my-plugin textarea { font-family: var(--font-mono); }
+/* 入力欄の補足 (キットに型が無い)。ラベルを短く保ち、置き場所などの説明はここへ出す */
+.field-hint { margin: 0; color: var(--text-secondary); }
+
+/* --- 使い方 (/guide と /my/<slug>) --- */
+/* 画面の grid の列は既定で auto なので、中の一番広い要素 (2 列の .guide-grid や、長い英単語の説明) に合わせて
+   画面の幅より広がる。列を画面の幅に固定し、中身の方を折り返させる */
+:is([data-aidd-screen="guide"], [data-aidd-screen="plugin-guide"]) { grid-template-columns: minmax(0, 1fr); }
+/* プラグインの説明文は作った人が書く文で、(Role/Context/…/Evaluation) や path のような切れ目の無い長い語を含む。
+   anywhere は最小の幅の計算でも折り返せる (body の break-word は最小の幅に効かない) ので、狭い画面で列を押し広げない */
+:is(.plugin-detail-desc, .my-plugin > p, .guide-card > p, .plugin-section .def-list > dd) { overflow-wrap: anywhere; }
+/* 広い画面では節を 2 列に並べる (列の幅が 440px を切るなら 1 列)。高さの違う節が伸びないよう上でそろえる */
+.guide-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  align-items: start;
+}
+.guide-card { display: grid; gap: 12px; }
+/* 「この MCP で届かないもの」は、届け方 (via) ごとの塊を縦に積む。塊の間は線で分ける */
+.unreachable-group { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.unreachable-group:first-of-type { border-top: 0; padding-top: 0; }
+.unreachable-group > :is(h3, p, ul) { margin: 0; }
+
+.guide-card > p { margin: 0; }
+/* カードの上の余白は card-pad だけで取る (先頭の段落や dl の margin-top を足さない) */
+.plugin-section > .card-pad > :first-child { margin-top: 0; }
+.guide-card textarea { font-family: var(--font-mono); }
+.guide-note { color: var(--text-secondary); }
+/* 手順は番号を残したまま、1 手順ずつ見出しと本文を縦に積む */
+.guide-steps { margin: 0; padding-left: 1.4em; display: grid; gap: 16px; }
+/* li は list-item のままにする (display: grid にすると ::marker の番号が描かれない)。間合いは子の margin で取る */
+.guide-steps > li > :is(.guide-step-title, .guide-step-body) { display: block; }
+.guide-steps > li > * + * { margin-top: 8px; }
+/* 番号と手順の見出しの色は「見出しの強弱」の節で決める */
+.guide-steps > li::marker { font-weight: 700; }
+.guide-step-title { font-weight: 700; }
+.guide-step-body { color: var(--text-primary); }
+.guide-card code,
+.guide-example code,
+.skill-row code { font-family: var(--font-mono); overflow-wrap: anywhere; }
+/* 言葉の説明: 何を聞きたいか (dt) と、その頼み方 (dd)。狭い幅でも 1 列に積むだけで読める */
+.guide-terms { margin: 0; display: grid; gap: 4px 16px; }
+.guide-terms > dt { font-weight: 700; margin-top: 8px; }
+.guide-terms > dt:first-child { margin-top: 0; }
+.guide-terms > dd { margin: 0; display: grid; gap: 4px; }
+.guide-quote { padding-left: 12px; border-left: 3px solid var(--border-subtle); }
+/* 広い画面の「困ったとき」は、症状と直し方を左右に並べる */
+@media (min-width: 900px) {
+  .guide-trouble { grid-template-columns: minmax(14rem, 1fr) 2fr; }
+  .guide-trouble > dt { margin-top: 0; }
+}
+/* 頼み方の例: 文と「コピーする」を横に並べ、狭い幅では縦に積む */
+.guide-examples { margin: 0; padding: 0; list-style: none; display: grid; }
+.guide-example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.guide-example:first-child { border-top: 0; padding-top: 0; }
+.guide-example-main { display: grid; gap: 4px; min-width: 0; }
+.guide-example-text { overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  .guide-example { grid-template-columns: minmax(0, 1fr); align-items: start; }
+}
+.section-heading .badge { margin-left: 8px; vertical-align: middle; }
+
+/* --- アカウントの設定 --- */
+.account-who { margin: 0; }
+.account-totp { display: grid; gap: 16px; }
+.account-totp :is(.section-heading, p, dl) { margin: 0; }
+/* アカウントの画面の節 (本人の情報・名前と所属を直す欄・メールアドレスの変更・パスワード)。
+   枠の中の文と欄は grid の gap で間を取る (キットの p・.field の余白は消す) */
+.account-profile, .account-profile-form, .account-email, .account-email-form, .account-password, .account-password > form { display: grid; gap: 12px; }
+.account-profile > p, :is(.account-profile-form, .account-email, .account-password) :is(p, .field) { margin: 0; }
+/* 値を 1 つ入れる欄 (メールアドレス・パスワード) は同じ幅にそろえ、画面いっぱいの 1 行に伸ばさない。
+   名前と所属は 2 つ並べるので、組 (.field-pair) で幅を決める */
+:is(.account-email-form, .account-password) .field { max-width: 480px; }
+.account-profile-form > .field-pair { max-width: 640px; }
+/* 文字で示す URL は切れ目の無い長い語なので、狭い画面で列を押し広げないよう、どこでも折り返す */
+.account-url { overflow-wrap: anywhere; }
+/* メールアドレスは切れ目の無い長い語なので、狭い画面でも折り返す */
+.account-email .account-who dd { overflow-wrap: anywhere; }
+/* 題の下の目次 (Account.tsx の SectionToc)。項目は押せる面の高さを取り、番号の付いた縦 1 列に並べる */
+.page-toc { max-width: 480px; }
+.page-toc-list { margin: 0; padding-left: 1.4em; display: grid; }
+.page-toc-list a { display: inline-flex; align-items: center; min-height: var(--tap); }
+/* 目次から飛んだ見出しが、上に貼り付いたヘッダー (キットの .app-header: 高さ 64px・上に 12px) に隠れないようにする */
+[data-aidd-screen="account"] > .section-heading { scroll-margin-top: calc(64px + 24px + env(safe-area-inset-top, 0px)); }
+
+/* === 管理画面の密度と見出しの強弱 (E-integrate・dashboard) ============================================ */
+/* 管理画面は、同じ一覧を何度も見比べる道具なので、キットの既定 (読み物向けの広い間合い) より詰める。
+   文字の大きさ (16px) と押せる面 (44px) は変えず、余白・行の高さ・見出しの色だけを変える */
+
+/* --- 見出しの強弱: 色 (ブランドのインディゴ) はページの題だけに使い、節の見出しと中の見出しは本文の色で、大きさで差を付ける。
+   ページの題 24px (インディゴ) > 節 h2 18px > 中の見出し h3 16px (どれも太字) */
+h3.section-heading { font-size: var(--font-size-body); }
+.empty-state .es-title,
+.guide-step-title,
+.guide-steps > li::marker { color: var(--text-primary); }
+/* プラグインの詳細の題は、右の枠の主役なので、節の見出し (18px) より一段大きくする */
+.plugin-detail-title { font-size: var(--font-size-app); }
+
+/* --- 段と面の間合い --- */
+[data-aidd-screen] { line-height: 1.6; }
+.card-pad { padding: 16px; }
+.empty-state { padding: 32px 24px; }
+.kpi-strip { margin-top: 0; padding-block: 12px; }
+/* サイドバーの枠は項目の分だけの高さにする (キットは画面の高さいっぱいに伸ばし、下が大きく空く) */
+.app-shell > .side-nav { min-height: 0; }
+/* 注意の枠: 中の段落の上下の余白 (1em ずつ) を外し、1 行の注意が 1 行分の背で収まるようにする */
+.caution-panel { line-height: 1.6; }
+.caution-panel > :first-child { margin-top: 0; }
+.caution-panel > :last-child { margin-bottom: 0; }
+/* 失敗の枠 (web/ui.tsx の LoadFailed・SendFailed): 注意 (warning) と同じ形のまま、色を danger にして「起きた誤り」と分ける。
+   取り消せない操作の注意のすぐ下に誤りが出ても (確認の Modal)、どちらがどちらかを色で見分けられる。色は toast の誤りと同じ token */
+.caution-panel[data-tone="danger"] {
+  border-color: color-mix(in srgb, var(--status-danger-text) 30%, transparent);
+  background: var(--status-danger-bg);
+}
+/* 枠が続けて並ぶときの間 (キットの枠は外側の余白を持たないので、そのままだと枠どうしが接する) */
+.caution-panel + .caution-panel { margin-top: 12px; }
+
+/* --- 表の行: 上下の余白を 12px から 6px に、行の高さを 1.7 から 1.45 にする。2 行の行 (名前と補足) で約 80px → 約 58px。
+   押せるボタン (44px) がある行は、ボタンの高さで決まる */
+thead th { padding: 8px 12px; }
+tbody td,
+tbody th[scope="row"] { padding-block: 6px; line-height: 1.45; }
+.deal-card { padding: 10px 16px; line-height: 1.5; }
+
+/* --- 副操作のボタン: キットの見本は「ガラスの白地 + 濃紺の文字 + 薄い紺の枠」。白いカードの上では枠の反射が見えず、
+   太字の青い文字が見出しと見分けにくいので、薄い紺の枠を見える濃さで引く (面と文字の色はキットのまま) */
+.btn-secondary { border-color: color-mix(in srgb, var(--action-secondary-text) 30%, transparent); }
+
+/* --- 行の操作 (利用者): 主な操作 1 つと「その他の操作」を横に並べる。表の行では折り返さず、1 人 1 行の高さを保つ --- */
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* 「その他の操作」は、主な操作の有る行と無い行で位置が変わらないよう右に寄せ、列の見出しも右に揃える。
+   折り返す文を置く列 (.cell-wrap。アカウントの端末の一覧) は対象にしない */
+td.cell-actions:not(.cell-wrap) { white-space: nowrap; }
+td.cell-actions > .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
+thead th.cell-actions { text-align: right; }
+.cell-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* --- その他の操作 (ui.tsx の PopMenu。HTML の popover) --- */
+/* 面はアカウントのメニューと同じ glass。ブラウザの既定 (画面の中央に置く inset: 0 と margin: auto) を外し、
+   開閉のボタンの近くへ JS が top / right / bottom を入れる */
+.pop-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  min-width: 14rem;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-glass-sm);
+  background: var(--surface);
+  background: var(--glass-fill-strong) padding-box, var(--glass-specular-rim) border-box;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+  white-space: normal;
+}
+.pop-menu:popover-open { display: grid; gap: 2px; }
+.pop-menu-note { margin: 0; padding: 4px 12px 8px; max-width: 20rem; color: var(--text-secondary); }
+/* 項目は左揃えの 1 行。下のタブの中に置いたときも、タブの見た目 (中央揃え・上の線) を受け継がないよう、
+   .pop-menu を前に付けて キットのタブの規則 (詳しさ 0,1,0〜0,2,0) より強くする */
+.pop-menu .pop-menu-item {
+  appearance: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  place-items: normal;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: var(--font-size-control);
+  font-weight: 400;
+  color: var(--text-primary);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pop-menu .pop-menu-item:hover:not(:disabled) { background: var(--surface-hover); box-shadow: none; color: var(--text-primary); text-decoration: none; }
+.pop-menu .pop-menu-item:focus-visible { box-shadow: 0 0 0 3px var(--focus-gap); }
+.pop-menu .pop-menu-item:disabled { color: var(--action-disabled-text); cursor: not-allowed; }
+/* 今の画面を指す項目 (下のタブの「その他」): 太字と左の線で示す (色だけに頼らない) */
+.pop-menu .pop-menu-item[aria-current="page"] {
+  font-weight: 700;
+  color: var(--text-heading);
+  background: var(--surface-selected);
+  box-shadow: inset 3px 0 0 var(--nav-selected-indicator);
+}
+/* 取り消せない操作は、ほかの項目と線で区切って最後に置き、注意の色の文字にする (記号ではなく文言で伝わる) */
+.pop-menu .pop-menu-item[data-tone="danger"] { color: var(--status-danger-text); }
+.pop-menu .pop-menu-item[data-tone="danger"]:hover:not(:disabled) { background: var(--status-danger-bg); color: var(--status-danger-text); }
+.pop-menu .pop-menu-item:not([data-tone]) + .pop-menu-item[data-tone="danger"] { margin-top: 9px; }
+.pop-menu .pop-menu-item:not([data-tone]) + .pop-menu-item[data-tone="danger"]::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* --- プラグインの一覧: 選んだ行の線と背景の上に、focus の輪を内側に描く (一覧の枠は角を丸めるため overflow: hidden で、外側の輪が切れる) --- */
+.plugin-item:focus-visible { outline-offset: -3px; }
+
+/* --- 監査ログの絞り込み: 背を低くする。広い画面では、見出しと 3 つの欄を 1 行に並べる --- */
+.audit-filters { display: grid; gap: 8px; padding: 12px 16px; }
+.audit-filters > .section-heading { margin: 0; }
+@media (min-width: 1024px) {
+  .audit-filters { grid-template-columns: auto minmax(0, 1fr); align-items: end; column-gap: 24px; }
+  .audit-filters > .section-heading { min-height: var(--tap); align-items: center; }
+}
+
+/* --- メールアドレスの変更の申請 (利用者の画面): 一覧と確認のアドレスは長い語なので、狭い画面で列を押し広げないよう折り返す --- */
+.email-change-addr, .email-change-facts dd { overflow-wrap: anywhere; }

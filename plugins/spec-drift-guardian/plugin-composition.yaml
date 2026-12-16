@@ -6,7 +6,7 @@
 name: spec-drift-guardian
 description: 検知済み spec-drift issue の影響を 4 軸+semantics でトリアージし、rubric/schema/template への更新提案を独立監査+明示承認+allowlist 限定で適用し、post-image 検証を通した applied_verified / verified-no-change のみ close 可とするゲート型 plugin。
 kind: plugin-composition
-version: 0.1.21
+version: 0.1.31
 owner: harness maintainers
 since: 2026-07-13
 last-audited: 2026-07-13
@@ -50,6 +50,7 @@ capabilities:
   - { kind: script, ref: scripts/parse-spec-diff.py,       tier: core }
   - { kind: script, ref: scripts/map-field-impact.py,      tier: core }
   - { kind: script, ref: scripts/check-triage-complete.py, tier: core }
+  - { kind: script, ref: scripts/sync-rubric.py, tier: core }
 
 dependencies:
   # 主要 DAG (component-inventory.json depends_on を SSOT として転記)。lint-dependency-direction.py で循環検出。
@@ -61,6 +62,8 @@ dependencies:
   - { from: skills/run-rubric-sync,            to: skills/run-spec-drift-triage,     type: reads }
   - { from: skills/run-rubric-sync,            to: scripts/map-field-impact.py,      type: calls }
   - { from: skills/run-rubric-sync,            to: scripts/check-triage-complete.py, type: calls }
+  - { from: skills/run-rubric-sync,            to: scripts/sync-rubric.py, type: calls }
+  - { from: scripts/sync-rubric.py,      to: scripts/check-triage-complete.py, type: calls }
   - { from: skills/run-spec-drift-triage,      to: agents/spec-impact-verifier,      type: evaluates }
   - { from: agents/spec-impact-verifier,       to: scripts/parse-spec-diff.py,       type: calls }
   - { from: agents/spec-impact-verifier,       to: scripts/map-field-impact.py,      type: calls }

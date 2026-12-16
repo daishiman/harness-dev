@@ -167,7 +167,7 @@ def test_scan_plugin_distributable_false_uses_clone_only_instruction(tmp_path):
     )
     info = mod.scan_plugin(plugin)
     assert info["distributable"] is False
-    assert info["install_cmd"] == "非配布: repo clone 環境で make sync を実行して利用"
+    assert info["install_cmd"] == "非配布: repo clone 環境で make native-surfaces を実行して利用"
 
 
 def test_scan_plugin_ignores_non_directory_entries(tmp_path):

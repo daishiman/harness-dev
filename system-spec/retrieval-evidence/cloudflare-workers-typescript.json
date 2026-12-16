@@ -1,0 +1,29 @@
+{
+  "target_id": "cloudflare-workers-typescript",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/workers/languages/typescript/",
+      "retrieved_at": "2026-11-24T14:43:27Z",
+      "points": [
+        "逐語: \"TypeScript is a first-class language on Cloudflare Workers\"",
+        "逐語: \"All APIs provided in Workers are fully typed\"",
+        "`wrangler types` で binding と runtime の型を worker-configuration.d.ts に生成する",
+        "Wrangler が TypeScript を変換するかどうかは、このページに記載が無い",
+        "page metadata dateModified: 2026-11-18"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/wrangler/bundling/",
+      "retrieved_at": "2026-11-24T14:43:41Z",
+      "points": [
+        "逐語: \"By default, Wrangler bundles your Worker code using esbuild.\"",
+        "upload 前に bundle し、`--dry-run --outdir dist` で bundle の結果を確かめられる",
+        ".ts の変換と型検査の有無は、このページに記載が無い",
+        "page metadata dateModified: 2026-11-02"
+      ]
+    }
+  ],
+  "official_basis": "developers.cloudflare.com は Cloudflare 直営の文書 host",
+  "version_basis": "版表記が無いため、TypeScript の手引きの dateModified 2026-11-18 を last_updated とする"
+}

@@ -4,7 +4,7 @@
 ただし差込内容のレビューや、ひな形改定時の妥当性確認のため、参考スキルの法令ナレッジを索引化しておく。
 必要時のみ参照する(Progressive Disclosure)。
 
-正本: `doc/参考Skill/contract-generator/references/`(対話駆動の旧スキル。条文知識のみ流用)
+正本: `installers/doc/参考Skill/contract-generator/references/`(対話駆動の旧スキル。条文知識のみ流用)
 
 | # | リファレンス | 参照条件 |
 |---|---|---|

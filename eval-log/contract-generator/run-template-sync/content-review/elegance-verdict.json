@@ -2,8 +2,9 @@
   "target": {
     "plugin": "contract-generator",
     "skill": "run-template-sync",
-    "skill_md_sha256": "0f9e525022c69b915f9f5fc29cb48038c1d9fa2cd2170e6fffb8baec65da147f",
-    "reviewed_skill_md_sha256": "85bf537301227dc4c25b669e7e046b52cadc91166dfc7ec44cd85ba3de837240"
+    "skill_md_sha256": "4d49c7a00a29095ce1dc75a3fd8c761da6080718c2030ed54abc1ffa2878b986",
+    "reviewed_skill_md_sha256": "4d49c7a00a29095ce1dc75a3fd8c761da6080718c2030ed54abc1ffa2878b986",
+    "skill_dir_digest": "2ae8b3f616454808d1bb69b047cadf87dc438abcc00cd9f0caead3b2e7c31254"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
@@ -11,12 +12,12 @@
     "contradiction": 0,
     "omission": 1,
     "inconsistency": 1,
-    "dependency_break": 0,
-    "smell": 1
+    "dependency_break": 1,
+    "smell": 0
   },
-  "reviewer": "install-portability focused combined content review (incremental profile, independent evaluator context)",
-  "reviewed_at": "2026-10-04T22:29:05Z",
-  "iterations": 1,
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:47:17Z",
+  "iterations": 2,
   "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
@@ -26,37 +27,31 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "guard block は scripts/build-artifact-delivery.py の _canonical_external_guard_block() 正本から生成され、同じ plugin の run-contract-finalize・run-contract-generate と同じ文面になっている（build-artifact-delivery.py --check は ARTIFACT_DELIVERY_OK）。",
-      "resolver を preview の前に 1 回だけ実行し、その出力を <GUARD_PLUGIN_ROOT> として preview・authorize・execute に使う順序は、pending 中に canonical でない Bash を deny する guard の実装と整合する。resolver が失敗した時点では pending context が無いので、fail-closed で止まっても session が詰まらない。",
-      "guard の呼び出しが literal の絶対パスになり、pretool の canonical 判定を確実に通る。install 先で届かない <plugin root>/.. の推測は無くなった。",
-      "依存関係が閉じている。plugin.json の dependencies に skill-governance-adapters が宣言され、runtime_ref は plugin: 記法、同梱の scripts/extract-plugin-root.py は正本と byte 一致。resolver の exit 0/1/2 は「非 0 なら外部変更せずに止まる」という本文の指示と一致する（実測）。",
-      "allowed-tools（Read, Edit, Bash(python3 *)）の範囲で resolver を呼べる。resolver は読み取り専用で、--apply による completed 行の差し戻しという外部変更の範囲を広げていない。"
+      "前回の medium (SKILL.md:112 の切れた参照) が解けた。112 は同梱の ../run-skill-feedback/references/goal-seek-paradigm.md を指し、SKILL.md のある場所からの相対パスで実在する (test -e で OK。hc の正本と diff -q で同一)。129 の「既定の上限 5 周」は paradigm:81 の max_loops 既定 5 と paradigm:164 の goal_seek_inner に合い、frontmatter の feedback_contract.max_iterations: 3 (content-review の再評価の上限) とは別のループだという区別も paradigm:164 で辿れる。132 で AI が自分で書く intermediate 行の決め方 (iteration=0 の初期化 paradigm:113、drift_signal の 6 値 paradigm:104) も、リンク先で読めるようになった。",
+      "誤発火を防ぐ設計 (OUT1) が description・frontmatter・本文でそろっている。description は「ひな形の変更・更新を同期管理するとき」「影響行を作り直し対象にしたいとき」だけを挙げて作成の意図を含まず、disable-model-invocation: true でモデルからの自動起動も閉じている。境界 (SKILL.md:103) と主要ルール (:106) が『作成意図では発火しない』理由 (Drive API の浪費と再生成フラグの誤爆) を添えている。",
+      "rubric_refs から消えた thought-methods.yaml を外し、消えた skill の名前 (run-goal-seek・run-elegant-review・run-skill-create など) と旧 paradigm のパスは、SKILL.md・prompts・agents・lib のどこにも残っていない (grep で 0 件)。"
     ],
     "negative_feedback": [
-      "[low / omission / 差分由来] 新しい文「other Bash is blocked while the confirmation is pending」は、遮断の続く範囲を実装より狭く読ませる。guard の pretool は completion か cancellation の receipt が付くか TTL 900 秒で失効するまで canonical でない Bash を deny し、execute が非 0 で終わった場合や preview 後に確認されなかった場合も遮断は続く。解除手段の cancel action は block に書かれていない（cancel の漏れ自体は差分前から）。外部変更の安全性には影響しない。",
-      "[low / inconsistency / 差分外・既存] Pre-choice 節の「remote mutation preview … preview receipt を提示」が guard の preview を指すのか read-only の preview を指すのかが曖昧。guard の preview と読むと、accept-as-is で終えたときに pending が TTL まで残り Bash が遮断される。今回の差分が作った曖昧さではない。",
-      "[low / smell / 依存先 resolver] resolver の探索段階 5・6（他 marketplace の installed 記録、Claude と Codex の cache 全体の最新 version）は、当該 marketplace 外や Codex 側 cache の copy を返しうる。name 一致確認と HMAC receipt 契約で fail-closed は保たれるが、どの copy の guard が使われたかが利用者から見えにくい。"
+      "[low / omission] (前回の指摘 2 が未解消) prompts/R1-diagnose-and-resync.md:115・143 は「上限: L4 最大反復回数」と書くが、Layer 4 (69-92 行、4.1〜4.4) に最大反復回数の項が無い。SKILL.md:129 に「既定の上限 5 周」が入ったので、frontmatter の goal_seek.fork: inline の主経路では上限が決まる。ただ、R1 だけを prompt_ssot として読む agents/template-sync-agent.md の経路からは上限が見えない。main-2 の版から変わっていない、以前からの欠落。直し方の案: L4 に『最大反復回数: 5 (SKILL.md:129 と同じ)』を足す。",
+      "[low / inconsistency] (前回の指摘 3 が未解消) SKILL.md:132 の末尾「分離が役に立つ周回では、必要な入力と編集範囲を渡して実行する。」には、渡す相手が書かれていない。frontmatter は goal_seek.fork: inline で、R1 の L5.1 は「template-sync-agent 本体(必要時 SubAgent に fork)」と書く。何をどこへ分けるのかが決まらない文のまま残っている。主経路は inline で、この文を読み飛ばしても周回は回るので low とした。直し方の案: 受け手 (agents/template-sync-agent.md) を名指すか、fork: inline に合わせてこの文を消す。",
+      "[low / dependency_break] (前回の指摘 4 が未解消) frontmatter の source (SKILL.md:23) が指す `output/contract-generator-v2/(refactor-plan.md)` は、.gitignore:46 の `output/` で追跡外になっている。WT にもこのディレクトリは無く、clone からは辿れない。出典を書く行なので、手順は止まらない。"
     ],
-    "iteration": 1,
+    "iteration": 2,
     "iteration_limit": 3,
-    "hook_trigger": "manual:install-portability",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
-  "notes": "install-portability 変更（外部変更 guard block の差し替え）に対する incremental profile の focused combined review。builder とは別 context の独立 evaluator が、現行 SKILL.md 全文、git diff HEAD（guard block だけで 15 行追加・3 行削除。同じ plugin の 2 skill と同一）、正本テンプレート、同梱 resolver、skill-governance-adapters の guard script、plugin.json の dependencies を読み、skill 固有の文脈（scan_template の exit 0/5、--apply と --dry-run の区別、allowed-tools）との整合を確かめたうえで、(a)〜(e) を 1 回で判定して elegance と rubric に分けて投影した。決定論の確認: resolver の exit 0/1/2 の実測、cache 模擬、build-artifact-delivery.py --check・lint-sibling-plugin-paths.py・lint-vendored-ssot.py が OK、pytest 28 件 pass。finding は low 3 件だけで high と medium は 0。PASS の射程は design claim（静的設計 adequacy）に限り、install 先での live trial や実際の台帳変更は行っていない。30 思考法は実施しておらず、実施も申告しない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "85bf537301227dc4c25b669e7e046b52cadc91166dfc7ec44cd85ba3de837240",
-      "to_sha": "db7bf68a73028a80a2889bd248cbb978748eb00be45d782df5e66e44666d8b32",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:44Z",
-      "tool": "sync-content-review-sha"
+  "notes": "前回 elegance FAIL のあとの 1 回だけの再評価 (iteration 2)。経路 4 (文書全体の再レビュー) で評価した。前回の verdict は参考に読んだだけで、結論は写していない。sha_rebinds は書いていない。手順 1: target は `python3 scripts/lint-content-review.py --print-target contract-generator/run-template-sync` の出力をそのまま写した。verdict を書く直前にもう一度流し、値が変わっていないことを cmp で確かめた。手順 2: `git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/contract-generator/skills/run-template-sync plugins/contract-generator/skills/run-template-sync` の結果、変わったのは SKILL.md だけだった。変更点は 3 つ。rubric_refs から thought-methods.yaml を削除。112 の参照先を同梱の paradigm に変更。132 の末尾を置き換え。129 は「既定の上限 5 周」になった。prompts/R1-diagnose-and-resync.md と agents/template-sync-agent.md は main-2 から変わっていない。前回の指摘の照合 (解消 1 / 未解消 3 / 一部 0): 指摘 1 [medium / dependency_break] は解消した。根拠は SKILL.md:112 のリンク先が実在すること (EXISTS_REL)、SKILL.md:129 に上限 5 があり paradigm:57・81・164 と整合すること、paradigm:104・113 で記録の値の決め方が辿れること。指摘 2 [low] (R1:115・143) は未解消。指摘 3 [low] (SKILL.md:132) は未解消。指摘 4 [low] (SKILL.md:23) は未解消。読んだもの: SKILL.md 全文 176 行 (frontmatter の feedback_contract.criteria IN1・IN2・OUT1 を含む)、prompts/R1-diagnose-and-resync.md 全文 147 行、agents/template-sync-agent.md、scripts/sync.py の引数と --apply の分岐 (51-94 行)、lib/scan_template.py の exit (0=整合、5=drift。:24・:202)、同梱 paradigm の 57・81・104・113・164 行。実在を確かめたもの (test -e と ls): lib の check_intermediate.py・feedback_loop.py・scan_template.py・ledger.py・docx_lib.py、hooks/hook-guard-secret.py、scripts/extract-plugin-root.py、run-contract-generate の references/template-change-runbook.md・template-mapping.json、scripts/sync.py、skill-governance-adapters の guard script。すべて OK。消えた名前の grep は SKILL.md・prompts・agents・lib で 0 件。修正で新しく入った問題は見つからなかった。129 の 5 と兄弟の run-contract-generate:138 の 3 は値が違う。ただ、それぞれの skill の中で定義されているので矛盾にはしていない。較正の lint (`python3 plugins/harness-creator/scripts/lint-harness-calibration.py --plugin-root plugins/contract-generator plugins/contract-generator/skills/run-template-sync`) は error 0 / warn 0 / keep 1 (HC-08 at 128)。rubric の機械の指摘 (PD-001 low、PD-002 medium) は rubric-verdict 側で扱い、elegance には重ねていない。criteria の検査 (`python3 -m pytest -q -p no:cacheprovider tests/criteria/test_all_skills_criteria.py -k 'run-template-sync ...'`) では IN1 と IN2 が PASSED (frontmatter・tree・feedback-contract の lint)。OUT1 は FAILED だったが、理由は前回の elegance verdict が FAIL であることで、この verdict を書いた後に結果が変わる (循環した検査なので、OUT1 の根拠は description と本文を読んだ結果にした)。finding_locations: 指摘 1 は R1 の欠落なので、上限を書く SKILL.md の「ゴールシークループ」に結んだ。指摘 3 は frontmatter の行で、該当する節が無いため finding_locations を書いていない。未検査: Google Drive・Sheets への実接続を伴う scan_template と --apply の実行。IN2 の『--apply のときだけ台帳に書く』は sync.py の分岐を読んで確かめただけで、実際の台帳では流していない。判定: 指摘は 3 件で、すべて low。medium 以上が無いので PASS。",
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "ゴールシークループ"
+      ]
     },
-    {
-      "from_sha": "db7bf68a73028a80a2889bd248cbb978748eb00be45d782df5e66e44666d8b32",
-      "to_sha": "0f9e525022c69b915f9f5fc29cb48038c1d9fa2cd2170e6fffb8baec65da147f",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:52Z",
-      "tool": "sync-content-review-sha"
+    "elegance:2": {
+      "sections": [
+        "ゴールシーク配線"
+      ]
     }
-  ]
+  }
 }

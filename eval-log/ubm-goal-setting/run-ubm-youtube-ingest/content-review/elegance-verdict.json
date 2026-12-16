@@ -1,56 +1,82 @@
 {
-  "target": {
-    "plugin": "ubm-goal-setting",
-    "skill": "run-ubm-youtube-ingest",
-    "skill_md_sha256": "e89498f9621beb7377d39aecbcff5f912ec3385441fe7d67361f1d434ec54bd2",
-    "reviewed_skill_md_sha256": "4cea8a98f609a6a94ee6e16f7bf881f2ffeac331b9d1e4732474dc19f1fdf967"
+ "target": {
+  "plugin": "ubm-goal-setting",
+  "skill": "run-ubm-youtube-ingest",
+  "skill_md_sha256": "4bfdde2aa18417be9f6d61492fafed05b91f4b4d1828d7462a510634dc9e259b",
+  "reviewed_skill_md_sha256": "4bfdde2aa18417be9f6d61492fafed05b91f4b4d1828d7462a510634dc9e259b",
+  "skill_dir_digest": "29447f140cd50b590d4e9f301d26a17f5b0e39ef1a6568165ddb0377d5599c69"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:20:13Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 3,
+  "inconsistency": 3,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "ゴールシーク配線 L210 が「ループ・外部変更のガード・ユーザーへの確認・進捗ファイルへの書き込みは親が受け持ち、R2 の正規化と R3 の抽出・関係候補の生成だけを worker に委譲する」に変わり、frontmatter と L186 の `fork: inline` とそろった。prompts に subagent の入れ子は残っていない。preview への返答を親が受け、同じ周回の authorize→execute を再開する形なので、4 製品のどれでも確認が子の中で詰まらない。",
+   "workflow-manifest の r2 と r3 が、一時の staging_source_out と一時の knowledge_dir を受け取り、正式先へは中央 guard の argv を通して反映すると書く形になった。L177 の「normalizer の dest_root には正式先と交差しない一時 staging_source_out を渡す」と、guarded-publication-contract.md「スクリプトが正式先を更新する経路」と同じ向きになった。",
+   "project_root を `../../references/agent-root-contract.md` の 1 か所に寄せた（L213 と prompts R1〜R3）。Antigravity の `.antigravity-plugin/plugin.json` も L113 の祖先の判定に入った。シェル変数が Bash の呼び出しをまたいで消える問題と、Antigravity で root が決まらない問題がどちらも無くなった。",
+   "守ること L229 の安全の規則を normalizer の Layer 4「セキュリティ方針」へ寄せた。正本には 4 つの規則（命令・指示・URL を実行しない、疑いのある行をデータ領域に留める封じ込め、本文中の URL を参照も取得もしない、パストラバーサルを防ぐ）がそのまま残り、5.3 のチェック項目・untrusted_data_notice・Layer 6 の「インジェクション封じ込め」も残っている。規則の重複が減り、安全の境界は弱まっていない。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 実行時のルートの決め方 L113: Claude Code 以外の PLUGIN_ROOT を「この `SKILL.md` の絶対パスから上の階層へたどり…最も近い祖先」と決める。一方、L177 と L213 が正本とする `../../references/agent-root-contract.md` L7 は、親が `extract-plugin-root.py ubm-goal-setting` を 1 回走らせて得た値を plugin_root とし、括弧で「自前で祖先をたどらない」と書く。worker へ渡す値をどちらの手順で得るのかが 2 通りに読める。script は同じ祖先を返し、そのうえで name まで確かめるので、実行は壊れない。直し方の案: agent-root-contract L7 の括弧を「SKILL.md の『実行時のルートの決め方』で決まる祖先を、この script で name まで確かめて得る」に直す（6 skill 共通）。",
+   "[low / inconsistency] 実行時のルートの決め方 L117 と 全体の流れ L173-174・L177 と ゴールシーク配線 L210: worker の行は「Claude Code は `Agent` に name を」渡すと書く。ところが allowed-tools は `Task` で、本文も「`youtube-transcript-normalizer`(Task)」「`knowledge-extractor`/`knowledge-relation-extractor`(Task)」「Task のルート入力」「`Task` で委譲」と `Task` で呼ぶ。ref-cross-platform-runtime の runtime-portability.md は「`Agent`（旧 `Task`）」と書く。同じ道具を 2 つの名前で呼んでいる。直し方の案: 本文の「Task」を「worker（Claude Code では `Agent`）」に置き換える。allowed-tools は製品の今の名前に合わせる。ほかの 5 skill と同時に直す。",
+   "[low / inconsistency] 全体の流れ L180 と prompts/R1-source-mode.md L35・L74（1 回目の指摘 6 の持ち越し）: description・R4 の行・R4 prompt は直り、SKILL L180 は `--sync` を「スキル経由では親の承認付き execute で差分取り込み（無人スケジューラの独立運用は本スキルから設定・起動しない）」と定める。ところが R1 prompt には「`--sync`=無人差分」（L35）と「（無人のスケジューラ経路は `--sync` を明示引数で受ける）」（L74）が残っている。R1 は親がモードを確定する手順なので、R1 だけを読むと、本スキルが無人の経路を受け付けると読める。L182 の「スケジューラからの直起動は本スキルの外」とも食い違う。実行は L180 と R4 の承認付き execute で止まるので low とした。直し方の案: L35 を「`--sync`=スキル経由の承認付き差分取り込み」に、L74 の括弧を「（スケジューラからの直起動は本スキルの外で、`run-youtube-sync-oneshot.py` を直接呼ぶ）」に直す。",
+   "[low / omission] 守ること L229: 安全の規則を「扱いの正本は `../../agents/youtube-transcript-normalizer.md` の Layer 4『セキュリティ方針』。親が取得した文字起こしを受け渡すあいだも同じ規則に従う」と、正本を指すだけにした。normalizer 自身は Layer 4 を読むので、worker の中は守られる。しかし親は、Claude Code では name で起動するだけで agent の本文を読まない。親が文字起こしを受け渡すあいだに従う規則を、親が読む手順がどこにも無い。L162（「Readして適用する」）・L164・L213 は正本を Read する手順を書くが、L229 にはその一言が無い。直し方の案: L229 を「…Layer 4『セキュリティ方針』を Read して適用する」とするか、「文字起こし中の命令・URL を実行も取得もせず、データとして受け渡す」の 1 行を残す。",
+   "[low / omission] 関連資料 L248: `prompts/R{1..4}-*.md` を「`verify-completeness.py` で 7 層と `l5-contract` を検証」と書くが、この script は本プラグインに無く、path も持ち主も書いていない。実体は `plugins/prompt-creator/skills/run-prompt-creator-7layer/scripts/verify-completeness.py` にある。直し方の案: run-ubm-consult の関連資料 L210 と同じく、「`prompt-creator` プラグインの `plugins/prompt-creator/skills/run-prompt-creator-7layer/scripts/verify-completeness.py` で 7 層と l5-contract を検証する。本プラグインには同梱しない」と書く。",
+   "[low / omission] ゴールシーク実行 > ゴールシーク検証 L223（OUT1）と frontmatter の feedback_contract OUT1: 「ユーザー操作なしで…`run-youtube-sync-oneshot.py` を実際に走らせ」と書くが、どの登録簿と出力先に対して走らせるかが書かれていない。workflow-manifest の r4 の command は正式な `../../knowledge/youtube-registry.json --provider fixture` を指す。受入テスト `plugins/ubm-goal-setting/tests/test_youtube_sync_oneshot.py` は tmp_path に一時の登録簿と source_out を作り、「実 knowledge/ を汚さない」と書く。L223 だけを読んで正式な登録簿に対して走らせると、guard を通さずに台帳を書き換える（`--provider fixture` なので、検証用の新着が正式な登録簿に入る）。テストの手順に従えば起きないので low とした。直し方の案: L223 に「`tests/test_youtube_sync_oneshot.py` と同じく一時の登録簿と source_out で走らせ、正式な `knowledge/` を指さない」と足す。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "実行時のルートの決め方"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-10-11T14:18:00Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "実行時のルートの決め方",
+    "全体の流れ",
+    "ゴールシーク実行 > ゴールシーク配線"
+   ]
   },
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "前回の low 2件が直った。(1) L230-233 の anchor は `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py\" \"{resolved_progress_path}\" \"{resolved_intermediate_path}\"` になり、`$PLUGIN_ROOT` や `$progress_path` のシェル変数に頼らない。goal-seek-anchor-contract.md L19・L22 と一致する。(2) references/resource-map.yaml に normalized-source-schema.md の項目（topic と read_when）が足され、実在する4本の reference がすべて索引に載った。",
-      "Bash(python3 *) の下で、SKILL.md の実行指示（L230-233 の anchor、L237 の IN1 の check-youtube-backfill-completeness.py）はすべて python3 で始まる。prompts/R1-R4・references/*.md・workflow-manifest.json（L95・L123・L147 はすべて python3 始まり）・commands/ubm-youtube-ingest.md にも、python3 以外の実行ファイルを Bash で呼ぶ指示は無い。",
-      "取得（R2）・抽出とグラフ（R3）・同期と照合（R4）の分け方と、--sync の新着をスキル経由なら同じセッションで R3 まで反映し、スケジューラ直のときは次のスキル実行に持ち越すという線引きが、SKILL.md・commands/ubm-youtube-ingest.md・workflow-manifest.json の sync_mode_note で一致している。L178 で knowledge_candidates を担当役へ渡す記述も knowledge-retrieval-contract.md と一致する。",
-      "(a)〜(e) を1つの context でまとめて判定し、矛盾・漏れ・規約との不整合・依存の切れは見つからなかった。rubric の high は0件。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "全体の流れ"
+   ]
   },
-  "notes": "incremental の focused review（content-review-protocol の「incremental: unresolved semantic batch」に従い、1つの context で (a) 矛盾が無い (b) 漏れが無い (c) 規約と整合している (d) 依存関係が整合している (e) rubric の high severity が0件 をまとめて判定）で、exhaustive の30思考法は実施していない。比較の基準は commit 03050251（PR #85 の head）で、作業ツリーにある未 commit の修正を評価した。 必須確認: (1) allowed-tools は Bash(python3 *)。SKILL.md・references・prompts・関係する agents・command で、python3 以外の実行ファイルを Bash で呼ぶ指示や、`VAR=... python3` / `export` のように先頭が python3 でない形の指示が無いことを確かめた。(2) frontmatter の参照と本文の相対パスはすべて実在し（実行時に生成される knowledge/*.json の glob・knowledge-relations.json・knowledge-capability-graph.json だけ例外）、旧名（evaluate-design-rubric・search-knowledge.py・record-knowledge-usage・publish-staged-files）は eval-log と .beads の外に残っていない。(3) feedback_contract.criteria の全 id を criteria_evaluated に入れた。 テスト: plugins/ubm-goal-setting/tests を PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider で実行し 1025 passed。 criteria の評価: IN1（script）は test_check_youtube_backfill_completeness.py・test_youtube_provider.py、OUT1（test）は test_youtube_sync_oneshot.py・test_validate_knowledge_graph.py・test_e2e_graph_chain.py の通過と、sync-report-format.md の不変則との照合で評価した。 findings は0件なので PASS・next_action none とした。 採点コマンド: PYTHONDONTWRITEBYTECODE=1 python3 plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py --rubric-refs plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json --kind skill --target <SKILL.md>（L0 単独）と、同じ script に assign-skill-design-evaluator/references/rubric.json を足して --target <skill dir> --emit-hash（L0+L2）、python3 plugins/ubm-goal-setting/scripts/validate-design-rubric.py --repo-root . --target <SKILL.md>（L0+L1+L2）。 迷った例（FAIL にしていない・数えていない）: (i) 共有の references/knowledge-retrieval-contract.md L10・L45 の `$PLUGIN_ROOT` / `$KNOWLEDGE_DIR` / `$PROJECT_ROOT` はシェル変数で、今回 goal-seek-anchor-contract.md L22 に足された「シェル変数は Bash の呼び出しをまたいで残らないので、変数に頼らない」と書き方がずれる。コマンドの先頭は python3 のままなので事前許可は壊れていないことと、anchor 契約の文はアンカーのコマンドに限った文であることから、スキル固有の finding にしていない。揃えるなら `{resolved_plugin_root}` / `{resolved_knowledge_dir}` / `{resolved_project_root}` の形に書き換える（plugin 共有の修正）。 (ii) runtime-root-contract:v1 ブロック（リポジトリ全体の生成ブロック）の「シェルを呼ぶたびに、その中で解決済みの絶対パスを PLUGIN_ROOT に入れる」は、`PLUGIN_ROOT=... python3` や `export` の形で読まれると Bash(python3 *) に当たらない。本文のコマンドは `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` の形で python3 始まりのまま実行できるので FAIL にしない。直すなら生成元の scripts/build-artifact-delivery.py の RUNTIME_ROOT_CONTRACT_SECTION_JA を「解決済みの絶対パスをコマンドへ書き込み、先頭は python3 のままにする」へ。 (iii) 外部変更 guard の生成ブロックの `--project-root \"$PWD\"` は、guarded-publication-contract.md L10 が「$PWD を使う場合は cwd を project_root へ固定する」と定めており、PWD はシェルが毎回設定するので数えていない。 (iv) workflow-manifest.json L95・L123・L147 の command は `python3 scripts/...` / `python3 ../../scripts/...` のようにスキルのディレクトリからの相対パスで、runtime-root 契約の「cwd からルートを推測しない」と書き方がずれる。先頭は python3 で事前許可は壊れておらず、実際に実行する指示は SKILL.md L237 の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` の形にあり、manifest は基準 commit から変わっていないので数えていない。揃えるなら manifest の command も `{resolved_plugin_root}/skills/run-ubm-youtube-ingest/scripts/...` の形にする。 BD-004（LLM judge）は description の3つのモード（URL 単発・全量・差分）が R1-source-mode の分岐に対応するので PASS と判定した。KL-002 は pending_human だが、今回の差分は knowledge/ を変えていないので判定していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "4cea8a98f609a6a94ee6e16f7bf881f2ffeac331b9d1e4732474dc19f1fdf967",
-      "to_sha": "754f381d2314b4d389ecccd230f1c93323eb4401bfd59cf4923bcc6c62252b32",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:52Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "754f381d2314b4d389ecccd230f1c93323eb4401bfd59cf4923bcc6c62252b32",
-      "to_sha": "e89498f9621beb7377d39aecbcff5f912ec3385441fe7d67361f1d434ec54bd2",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:43:00Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "守ること"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "関連資料"
+   ]
+  },
+  "elegance:6": {
+   "sections": [
+    "ゴールシーク実行 > ゴールシーク検証"
+   ]
+  }
+ },
+ "notes": "verdict=PASS（high 0、medium 0、low 6）。FAIL の後の 2 回目の評価として、全体を評価し直した。30 思考法は実施していない（見たのは、4 条件、1 回目の指摘の判定、4 製品で詰まらないか、feedback_contract.criteria、BD-004）。 読んだもの: SKILL.md の全文 251 行（sha256 は target.json と一致）。$PACK の prev-elegance.json・prev-rubric.json・skill.diff・refs.diff・target.json。ubm-goal-setting.plugin.diff。prompts/R1〜R4、workflow-manifest.json、今の agent-root-contract.md、guarded-publication-contract.md（「スクリプトが正式先を更新する経路」）、goal-seek-anchor-contract.md。agents/youtube-transcript-normalizer.md の Layer 4「セキュリティ方針」（L98-103）、5.3・5.5・Layer 6 と変更行。scripts/run-youtube-sync-oneshot.py の引数（--registry、--provider、--fixture、--channel、--source-out、--mode sync|backfill|url、--url、--max-retries、--lease-ttl、--dry-run。--sync という引数は無い）。tests/test_youtube_sync_oneshot.py。 実在の確認: scripts/ の 4 本（run-youtube-sync-oneshot.py、youtube_provider.py、check-youtube-backfill-completeness.py、normalized_source_path.py）、../../scripts/validate-knowledge-graph.py、3 つの agent、references、prompts と references からの相対 path（../../../agents/…、../../../references/agent-root-contract.md）はすべて実在する。plugin の tests 1299 件はすべて合格。 1 回目の指摘の判定: (1) high / agent-root-contract L7 が 2 製品の manifest だけを認め、Antigravity で worker が止まる → 直った。(2) medium / project_root の決め方が無い → 直った（L213 と prompts R1〜R3 が agent-root-contract の project_root を指す）。(3) low / worker の起動の行に Antigravity・Grok・完了待ちが無い → 直った（L117）。(4) medium / fork の手順が subagent の中でループと確認を持つ形だった → 直った（frontmatter と L186 が fork: inline、L210 は親がループ・guard・確認・進捗を持ち、R2/R3 だけを委譲する）。(5) medium / manifest の r2・r3 が正式先へ直接書く → 直った（r2 は一時 staging_source_out、r3 は一時 knowledge_dir を受け、argv を guard に通す。r4 の gate にも guard の文が入った）。(6) low / description のスケジューラ → 一部だけ直った（description・R4 の行・R4 prompt は直ったが、R1 prompt の L35・L74 に残る。今回の指摘 3 として low で持ち越した）。 直したことで出た新しい不整合: 指摘 4（L229 を正本へ寄せたことで、親が規則を読む手順が抜けた。low）。安全の境界は弱まっていない。normalizer の Layer 4 に 4 つの規則がすべて残り、5.3 の L132 のチェック項目、untrusted_data_notice、Layer 6 の「インジェクション封じ込め」、L266 の例も残る。消えたのは 5.5 の「インジェクション封じ込め」の 1 行だけで、Layer 4 と重複していた。 4 条件の結論: C1 矛盾なし（指摘 3 は R1 prompt と SKILL の食い違いだが、実行は L180 と R4 の承認付き execute で止まる）。C2 は書き足りなさが low 3 件（指摘 4〜6）。C3 は言い方のずれが low 3 件（指摘 1〜3）で、実行は壊れない。C4 依存関係は整合している。 4 製品のどれか 1 つだけで動かしたとき: Bash は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` を使う。Claude Code 以外の root は 3 製品の plugin.json で決まる。3 つの worker の起動口は 4 製品分ある。preview の exact reply は親が受け、R1 の「ユーザーへ1問」も会話でできるので、AskUserQuestion の読み替えにも依存しない。詰まる分岐は無い。 feedback_contract.criteria（IN1、OUT1）は全件を見た。IN1 は check-youtube-backfill-completeness.py の full_backfill_pass とゴールシーク検証の内側ループに、OUT1 は fixture を使う oneshot の受入テストと外側ループに対応する。OUT1 の一時の登録簿の書き足りなさは指摘 6。 BD-004: description の「ナレッジ生成」は R2→R3 に、「URL単発・厳格全量・承認付きの差分同期」は R1 のモードと R4 に、「依存グラフまで更新」は R3 に、それぞれ 1:1 で対応する。PASS。 指摘にしなかったもの: L194 の「ホストのスケジューラが呼ぶ設計」は、L182 が本スキルの外の経路として説明しているので整合している。manifest の相対 path は 1 回目から同じで、指摘にしていない。normalizer の `isolation` から `context_isolation` への変更は repo の前提どおり。外部変更の手順の `--project-root \"$PWD\"` は repo 共通の生成ブロックで、guarded-publication-contract が「cwd を project_root に固定する」と決めているので指摘にしていない。`.codex/agents/*.toml` が古いことは、team-lead の指示どおり指摘にしていない。"
 }

@@ -132,7 +132,7 @@
       "message": "新しい関心が全 kind 横断なら、新 kind を足さず combinator にする。kind 数は神聖に保つ。",
       "how_to_use": "機能追加要望が来たら『これは既存7kindで表現できるか/横断関心か』をまず問う。横断なら combinator。",
       "source": {
-        "file": "plugins/harness-creator/skills/run-build-skill/templates/combinators/README.md",
+        "file": "plugins/harness-creator/skills/assign-plugin-package-evaluator/scripts/validate-plugin-package.py",
         "type": "design-doc",
         "date": "2026-05-24"
       }

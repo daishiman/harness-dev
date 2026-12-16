@@ -6,14 +6,17 @@ on:
     branches:
       - main
       - dev
+      - feat/**
       - feature/**
   workflow_dispatch:
 
 jobs:
   # 全 plugin test-root は governance 検査と独立なため、別 job で同時実行する。
   # 検査範囲は削らず、待ち時間だけを max(governance, plugin-tests) にする。
+  # OS 固有の実機を必要としない検査は Ubuntu LTS で実行する。
+  # PR #93 では macOS arm64 の割り当てが得られず、両方の検査が開始前にキャンセルされた。
   plugin-tests:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,6 +28,21 @@ jobs:
         with:
           python-version: '3.11'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # 描画テストが依存不足で skip される環境を CI で作らない。
+      - name: Prepare Chrome and PDF tools for plugin rendering tests
+        if: runner.os == 'Linux'
+        run: |
+          google-chrome --version
+          if ! command -v pdftoppm >/dev/null || ! command -v pdfinfo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          python3 plugins/slide-report-generator/scripts/setup-playwright.py --install
+
       # governance job と同じ理由で、bytecode をツリーの外へ出す。
       - name: Keep bytecode caches outside the checkout
         run: echo "PYTHONPYCACHEPREFIX=$RUNNER_TEMP/pycache" >> "$GITHUB_ENV"
@@ -35,16 +53,22 @@ jobs:
           python3 scripts/validate-plugin-test-roots.py --workers 4
 
   governance:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      # macos-latest の system python3 は PEP 668 で externally-managed のため
-      # 素の `pip install` が exit 1 で落ちる (CI が pytest install 段階で腐る)。
-      # setup-python で分離された解釈系を用意し pip install を健全化する。
+      # pytest と lint は両 job とも同じ Python 3.11 を使う。
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
+      - name: Install tmux for live-trial harness tests
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v tmux >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends tmux
+          fi
 
       # 後続の lint は checkout したツリーを内容 hash で比べる (run-skill-feedback の配布コピー判定 =
       # scripts/feedback_contract_ssot.py の is_vendored_feedback_skill)。py_compile や pytest の import が
@@ -57,7 +81,7 @@ jobs:
         run: |
           find scripts plugins -type f -name '*.py' -print0 | xargs -0 python3 -m py_compile
 
-      # 機械保証 (hook-guard-skillgen 等) の振る舞いを回帰検証する。
+      # 外部変更ガードなどの振る舞いを回帰検証する。
       # これが無いと tests/ のテストは一度も実行されず保証が無言で腐る (F-HYP-01)。
       # 依存は requirements-dev.txt 一枚を SSOT に install する (per-plugin step と同一)。
       # `pip install pytest` 単体だと PyYAML / jsonschema 不在で frontmatter / schema を
@@ -91,19 +115,8 @@ jobs:
       - name: Verify test discovery coverage (every test reachable by CI)
         run: python3 scripts/lint-test-discovery-coverage.py
 
-      # elegant-review 2026-06-30 (SS-01): harness-coverage spec / Makefile が約束する coverage gate を
-      # CI で実起動する。従来どの workflow も coverage-gate / validate-harness を呼ばず、spec の
-      # 「gate 配線済」記述は虚偽だった (gate が一度も走らない)。現状 7 本の新規 loop-kind skill が
-      # <80% (既存債務) のため即 blocking 化は CI を赤化させる。よって今は WARN (可視化・非ブロック) で
-      # 配線し gate を毎回走らせる。80% 絶対 gate は WARN (漸進を許す) のままだが、
-      # 現状値 floor からの回帰 (verdict/test 未添付の新規 artifact 追加による率低下) は
-      # 次 step の harness-ratchet で blocking する。これで「80% を最低条件と成文化しながら
-      # 自 CI では non-blocking」という spec↔enforcement 乖離を、赤化させずに解消する。
-      - name: Coverage gate + harness coverage (WARN; ratchet baseline)
-        run: |
-          python3 -m pip install --quiet -r requirements-dev.txt
-          make coverage-gate || echo "[WARN] coverage-gate: 新規 loop-kind に未達 skill あり (ratchet, non-blocking)"
-          make harness-coverage || echo "[WARN] harness-coverage: spec_met=false (ratchet, non-blocking)"
+      # 新しい loop-kind skill の LLM 被覆 80% は governance-check の validate-llm-coverage --gate-new が止める。
+      # ここでは現状値からの回帰だけを止める。
       - name: Harness coverage ratchet-floor (blocking; 現状値からの回帰を止める)
         run: make harness-ratchet
 
@@ -116,10 +129,9 @@ jobs:
           python3 scripts/lint-vendored-ssot.py
           python3 scripts/validate-plugin-packages.py
 
-      - name: Verify all Claude/Codex plugin capability and composition contracts
+      - name: Verify all Claude/Codex plugin capability contracts
         run: |
           python3 plugins/harness-creator/scripts/audit-capability-parity.py --repo-root . --all
-          python3 plugins/skill-governance-lint/scripts/lint-plugin-composition.py plugins/*/plugin-composition.yaml
 
       # 単独 install ポータビリティ不変条件: runtime hook script が import-time に自 plugin
       # 外を fail-closed 依存 (失敗時 raise) しないことを静的検査する。plugin だけを
@@ -161,9 +173,13 @@ jobs:
           python3 plugins/skill-governance-lint/scripts/lint-manifest-contents.py
           python3 plugins/skill-governance-automation/scripts/build-manifest-registration-plan.py
 
-      # G-A3 gate: activation-scoped C01 desired-set と native surface 全体の drift を検査する
+      # G-A3 gate: activation-scoped C01 desired-set と native surface 全体の drift を検査する。
+      # CI は read-only。--check が何も書かないことを git status で確かめる。修復は operator が
+      # ローカルで make native-surfaces (C01 apply -> C01 check) を実行し、差分を review/commit する。
       - name: Verify repository-native capability projections
-        run: make native-surfaces-check
+        run: |
+          make native-surfaces-check
+          test -z "$(git status --porcelain -- .claude .codex .agents/plugins/marketplace.json plugins/harness-creator/native-surfaces.toml plugins/harness-creator/.codex-plugin/plugin.json)"
 
       # G-A4 gate: Phase 2 後の script 参照整合を保証する
       - name: Verify script references
@@ -175,30 +191,28 @@ jobs:
       - name: Audit committed secrets
         run: python3 plugins/skill-governance-secrets/scripts/secrets/audit_secret_leak.py
 
-      # P0-2: 300行 cap + resource-map.yaml チェック (全 Skill 一括)
-      - name: Lint Skill tree (300-line cap + resource-map check)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-tree.py --skills-dir plugins/harness-creator/skills
-
-      # P0-3 / P1-1: frontmatter フィールド検証 (effect フィールド含む)
-      - name: Validate frontmatter
+      # 手元の Makefile にしか無かった境界の検査。配布物に企業ごとの値が入らないこと、
+      # 焼き込み config を変えたら plugin の version も上げること、harness の consumer が
+      # plugin-dev-planner の plan 成果物へ書かないこと。
+      - name: Verify tenant isolation, config version sync and plan write guard
         run: |
-          for skill_dir in plugins/harness-creator/skills/*/; do
-            python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py "${skill_dir}SKILL.md"
+          python3 scripts/lint-tenant-isolation.py
+          python3 scripts/lint-config-version-sync.py
+          python3 scripts/lint-harness-plan-writeguard.py
+
+      # frontmatter / name / description / tree (300 行の上限と resource-map) / completeness は
+      # governance-check.yml が全 plugin を巡回して当てる。
+
+      - name: Lint skill dependency contract (installers/doc 20-migration-path Step 7、全プラグイン)
+        run: |
+          lint_failed=0
+          for skills_dir in plugins/*/skills; do
+            if ! python3 plugins/skill-governance-lint/scripts/lint-skill-dep-step7.py --skills-dir "$skills_dir"; then
+              printf 'FAIL %s\n' "$skills_dir"
+              lint_failed=1
+            fi
           done
-
-      # P0-3: description lint (統一版)
-      - name: Lint Skill descriptions
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-description.py \
-               --skills-dir plugins/harness-creator/skills
-
-      # plugin lint 被覆メタ検査: marketplace 登録 plugin (実体 skill 所有) が
-      # name/description/frontmatter lint の --skills-dir 対象に配線済みかを検査。
-      # per-plugin 手書き配線の追加忘れ (新 plugin 追加時の被覆漏れ) をここで fail させる。
-      - name: Lint plugin lint coverage (meta-check for new plugin wiring)
-        run: python3 scripts/lint-plugin-lint-coverage.py
-
-      - name: Lint doc/20 dependency contract
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-dep-step7.py --skills-dir plugins/harness-creator/skills
+          exit "$lint_failed"
 
       # 全 plugin と .claude/skills の SKILL.md の rubric_refs が、repo の中の実在のファイルに解決すること
       # (ref- の名前は <ref>/references/rubric.json、それ以外は SKILL.md からの相対パス)。
@@ -226,10 +240,13 @@ jobs:
       - name: Lint agent prompt content --mode prompt (skill prompts 本文7層準拠)
         run: python3 plugins/harness-creator/scripts/lint-agent-prompt-content.py --mode prompt
 
-      # G-D1: 既存skill群の回帰smoke test (現状 warn-only、ベースライン整備後に blocking 化)
-      - name: Skill fixture runner (regression smoke)
-        run: python3 scripts/skill-fixture-runner.py || true
-
+      # 較正の正本 (references/harness-calibration-canon.md) のアンチパターンを harness-creator 自身の
+      # skills/agents/commands に当てる。error (推論の足場・検証の儀式・委譲の義務・冗長なレビュー段・
+      # 一律の承認) で fail。強調語と境界の文脈は warn・keep として出すだけ。scanned=0 も exit1。
+      - name: Lint harness calibration self-test
+        run: python3 plugins/harness-creator/scripts/lint-harness-calibration.py --self-test
+      - name: Lint harness calibration (harness-creator)
+        run: python3 plugins/harness-creator/scripts/lint-harness-calibration.py
 
       # P1-4: rubric bump 再評価。major bump の再評価対象の一覧は通知だけで、対象があっても exit 0。
       # upstream rubric を読めない・score ログの版を読めない (exit 2) は入力の破損なので落とす。
@@ -240,20 +257,65 @@ jobs:
           python3 plugins/skill-governance-automation/scripts/re-evaluate-on-rubric-bump.py \
             --eval-log-dir eval-log
 
+  # 認証付き MCP (services/plugin-mcp) の目録を CI の checkout から作り直し、plugin の手元と一致するかを
+  # validate-mcp-route.py (Python の写し) で照合し、規則の正本 (mcp-route.ts) の試験を回す。
+  # 目録 (build/bundles/) は .gitignore の対象で PR の diff に出ないため、作り直しの忘れと TS・Python の写しのずれをここで止める。
+  # secret は使わない (vitest の binding は vitest.config.ts の試験用の値)。
+  mcp-route-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.19.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: services/plugin-mcp/pnpm-lock.yaml
+
+      - name: Install plugin-mcp dependencies
+        run: pnpm -C services/plugin-mcp install --frozen-lockfile
+
+      - name: Build the MCP catalog from plugins/
+        run: pnpm -C services/plugin-mcp bundles
+
+      - name: Check every plugin against the catalog (MR-001〜MR-008)
+        run: python3 -I plugins/harness-creator/scripts/validate-mcp-route.py --repo-root . --all --check-catalog
+
+      - name: Run plugin-mcp tests (vitest)
+        run: pnpm -C services/plugin-mcp exec vitest run
+
+      # runtime pack の runtime.py は Python なので、vitest (workers の中で python を起動できない) とは別に回す。
+      # 名前の規則を mcp-route-cases.json の names と src/api/slug.ts に当て、TS の規則とのずれもここで止める。
+      - name: Run plugin-mcp runtime tests (pytest)
+        run: |
+          python3 -m pip install --quiet -r requirements-dev.txt
+          python3 -I -m pytest services/plugin-mcp/test/runtime -p no:cacheprovider -q
+
   # Branch protection が参照する従来の check 名 `verify` は維持し、
-  # 並列な2 jobのどちらかが失敗・cancelなら fail-closed で赤にする。
+  # 並列な 3 job のどれかが失敗・cancel なら fail-closed で赤にする。
   verify:
     if: always()
     needs:
       - governance
       - plugin-tests
+      - mcp-route-catalog
     runs-on: ubuntu-latest
     steps:
       - name: Require governance and plugin test success
         env:
           GOVERNANCE_RESULT: ${{ needs.governance.result }}
           PLUGIN_TESTS_RESULT: ${{ needs.plugin-tests.result }}
+          MCP_ROUTE_CATALOG_RESULT: ${{ needs.mcp-route-catalog.result }}
         run: |
-          echo "governance=$GOVERNANCE_RESULT plugin-tests=$PLUGIN_TESTS_RESULT"
+          echo "governance=$GOVERNANCE_RESULT plugin-tests=$PLUGIN_TESTS_RESULT mcp-route-catalog=$MCP_ROUTE_CATALOG_RESULT"
           test "$GOVERNANCE_RESULT" = success
           test "$PLUGIN_TESTS_RESULT" = success
+          test "$MCP_ROUTE_CATALOG_RESULT" = success

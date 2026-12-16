@@ -2,50 +2,63 @@
   "target": {
     "plugin": "skill-intake",
     "skill": "run-skill-intake",
-    "skill_md_sha256": "13962c22c97908fe4cc69c0e8539da9fb27afcea020337cbffa83a80b8cd9c2f",
-    "reviewed_skill_md_sha256": "13962c22c97908fe4cc69c0e8539da9fb27afcea020337cbffa83a80b8cd9c2f",
-    "skill_dir_digest": "fee28a7a72d5e547ddaaccf09c347bfc63b25ab4caa85d7abbf1a5b3782a605f"
+    "skill_md_sha256": "c638577d40bf11bab36e50bb8411ed2a255b7fcf48919b37521f253213a544a1",
+    "reviewed_skill_md_sha256": "c638577d40bf11bab36e50bb8411ed2a255b7fcf48919b37521f253213a544a1",
+    "skill_dir_digest": "88fbb002a2e1b8e0087949b6d4ac759a83f3e2f06d8594bfdf6fe3b4bd87d327"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 1
+    "omission": 1,
+    "inconsistency": 1,
+    "dependency_break": 2,
+    "smell": 2
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-15T09:28:33Z",
-  "iterations": 2,
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
+  "reviewed_at": "2026-12-12T18:25:22Z",
+  "iterations": 1,
   "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "前回の指摘 1 (C1) は解消した。SKILL.md:163 から「100% 機械保証」「プロンプト層は意図説明」「保証の主体は hook 層」が消え、hook の強さが経路ごとに書かれた。Skill / Task は名前の正規化で決定的に遮断し、Bash は denylist の best-effort で、間接起動は捕まえられない。この部分は正本として名指しした ../../hooks/README.md の「保証範囲」と一致する。fail-open の 3 つの場合も hook-guard-skillgen.py の現物と一致する。lock 作成の失敗は WARN だけ (L135-141)、TTL は 6 時間 (L78・L114-116)、解釈できない入力は素通しし (L157-158)、解釈できない lock は無効として扱う (L118-119)。そのうえで「この隙間で生成を止めるのはプロンプト層の禁止だけなので軽く扱わない」と結論している。Key Rule 9 の見出しの「絶対に実行しない」、Gotcha 8、完了チェックリスト (SKILL.md:188) とも矛盾しない。frontmatter の IN2 は「機械強制」とだけ書き 100% を約束していないので、IN2 とも食い違わない。",
-      "前回の指摘 2 (C4) は、配布の自己完結の観点では解消した。test の所在の文が「harness repo の CI (harness-creator-kit-ci.yml の pytest ステップ) が repo root の tests/... で回帰検証している。この test は plugin の配布物には含まれない」となった。install 先の AI が、この file を探して失敗する余地は無くなった。実行時の手順でこの file を要るものは無い。CI が実際に `python3 -m pytest tests/ ...` (harness-creator-kit-ci.yml:72) で、この test を含む tests/ を回していることも確かめた。",
-      "前回の指摘 3 (C3) は解消した。Key Rule 6 (SKILL.md:159) と Gotcha 6 (SKILL.md:226) が `../../scripts/keychain_get_secret.py` になった。Additional Resources の `../../scripts/` と基点がそろい、実体 plugins/skill-intake/scripts/keychain_get_secret.py に解決できる。同じ行の hook の path も `../../hooks/hook-guard-skillgen.py`・`../../hooks/hooks.json`・`../../hooks/README.md` にそろい、3 つとも実在する。lint-external-refs.py の external_ref_count も 0 のまま。",
-      "今回の修正は L159・L163・L226 と references/keychain-setup.md の 2 行に閉じている。frontmatter・入出力契約・goal-seek の配線・manifest は変わっていない。前回 PASS とした共通の変更 3 つと固有の差分 (goal_seek の 3 キー削除) の判定も、そのまま成り立つ。IN1 (manifest を SSOT とする) と OUT1 (薄い orchestrator) にも影響は無い。"
-    ],
-    "negative_feedback": [
-      "軽微・既存 (Additional Resources): Additional Resources は references/keychain-setup.md を「単独配布で自己完結するよう本 skill に同梱」と説明している (SKILL.md:238)。しかし keychain-setup.md の path は `${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/...` で、CLAUDE_PLUGIN_ROOT が無いと cwd 相対の `plugins/skill-intake` に落ちる。今回 builder が直した L190・L213 も、前からある L118・L173・L199 も同じ書き方である。L118・L173・L199 はユーザーが自分の端末で打つコマンドで、そこでは CLAUDE_PLUGIN_ROOT が無いのが普通である。そのため、install した plugin では harness repo の clone の中でしか動かない。SKILL.md の Runtime root contract は「cwd から plugin root を推測しない」と定め、`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` を使う。この reference の書き方は、その契約とも異なる。今回の修正で生じたものではなく、案内文で影響も小さいので FAIL にはしない。直し方の例: keychain-setup.md の冒頭に「`<PLUGIN_ROOT>` は install 先の skill-intake plugin の root (Claude Code では CLAUDE_PLUGIN_ROOT)」と 1 行足し、5 か所を `<PLUGIN_ROOT>/scripts/...` にそろえる。または `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` にそろえ、未設定のときの調べ方を書く。"
-    ],
-    "iteration": 2,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
+  "notes": "content-review protocol の経路 4 (全体の再レビュー) として、文書全体を読み直して作り直した。前回の verdict は参考として読んだだけで、結論は写していない。前回の指摘と同じ箇所を挙げたものは、今回あらためて現物で確かめた。target は `python3 scripts/lint-content-review.py --print-target skill-intake/run-skill-intake` の出力をそのまま写した。\n\n[差分] `git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/skill-intake/skills/run-skill-intake plugins/skill-intake/skills/run-skill-intake` で変わったのは、SKILL.md の 183 行 (run-skill-create → run-build-skill)、247 行 (run-skill-elicit・run-skill-create・Key Rule 9 の文を「利用者が仕様を確認後、`run-build-skill` の作成を別に起動する。Notion の指定があるときは公開証跡を検査する。`assign-notion-fidelity-evaluator` は Phase 10 で起動する。」に置き換え)、prompts/R1-main.md の 22・139・152 行と Layer 6.1 (hard stop の列挙を「`run-build-skill` の作成 等」に縮めた)。\n\n[読んだもの] SKILL.md 全文 (249 行)、prompts/R1-main.md の 1-152 行、workflow-manifest.json の phases、plugins/skill-intake/references/handoff-contract.md の 57-104 行、run-intake-next-action の decide-mode.py と references/mode-catalog.md、plugins/harness-creator/skills/run-build-skill/SKILL.md (intake・Notion・publish-ready の語を grep)。\n\n[確かめたこと]\n- 子 Skill 7 つ (run-intake-kickoff / interview / option-catalog / visualize / next-action / finalize / run-notion-intake-publish)、SubAgent 4 つ (plugins/skill-intake/agents/)、Additional Resources の scripts (measure_value_realized.py・update_question_bank.py・validate-notion-ready.py・keychain_get_secret.py・extract-plugin-root.py・validate-task-graph-progress.py・build-skipped-purpose.py) はすべて実在する。\n- manifest の phase は P1〜P11 の 11 本で、P9 と P11 に exitHook がある。P8-summary は retryOn summary.json.gate_a=denied・retryTo P4-interview・maxRetries 2、P5-excavation は skipWhen interview.json.needs_excavation=false で、本文の Key Rules 3・7 と Gotchas 4・5 の値と一致する。phases[] の列挙は本文に複製されていない (IN1)。\n- 183 行の「run-build-skill の作成」: run-intake-next-action は mode A-E を run-build-skill へ推奨し、decide-mode.py の check_publish_precondition は公開記録と notion_target の page_id が食い違うと exit 2 で止める。183 行は現物に支えられる。\n- Key Rule 9・Gotcha 8・完了チェックリスト・247 行は Phase 11 の推奨提示で終える方針でそろい、next-action.json の mode を実行に移す手順は本文に無い (IN2)。\n- 247 行の「公開証跡を検査する」: validate-intake-publish-ready.py は plugins/harness-creator/skills/run-build-skill/scripts/ に実在するが、run-build-skill の SKILL.md には intake・Notion・publish-ready の語が 1 つも無い (grep で 0 件)。main-2 では run-skill-create の Step 1 がこの検査を必須にしていた。\n- `/harness-creator:capability-build` は plugins/harness-creator/commands/capability-build.md に実在する。main-2 の R1-main.md:22 は run-skill-create / run-build-skill / capability-build を列挙していたが、WT の R1 では capability-build の名指しが消えた。\n- Gotcha 1 の「(SRP 違反 → lint 警告)」: scripts と plugins の .py を「質問雛形」「業務ロジック混入」「SRP 違反」で grep して 0 件。SKILL.md への業務ロジックの混入を見る lint は無い。\n- 消された名前を skill dir で grep し、当たったのは frontmatter の `verify_by: elegant-review` (55・59・63 行) だけ。scripts/feedback_contract_ssot.py:35 の CRITERIA_VERIFY_BY に elegant-review は今もある有効な値なので違反にしない。\n- render-findings-score の PD-002 (本文の先頭 30 行に禁則が無い) は rubric verdict の担当とし、elegance には重ねない。\n\n[判定] medium 以上の矛盾・漏れ・依存の破れは無く、low だけなので PASS。\n\n[未検査] 子 Skill それぞれの SKILL.md の中身、SubAgent の本文、intake_publish_pipeline.py と verify_notion_assets.py の動き、Notion への実際の公開は確かめていない。R1-main.md の 153 行以降は読んでいない。",
   "finding_locations": {
     "elegance:1": {
-      "sections": [
-        "Additional Resources"
-      ]
+      "sections": ["Additional Resources"]
+    },
+    "elegance:2": {
+      "sections": ["Key Rules", "ゴールシークループ"]
+    },
+    "elegance:3": {
+      "sections": ["Gotchas"]
+    },
+    "elegance:4": {
+      "sections": ["完了チェックリスト (Checklist)", "ゴールシークループ"]
+    },
+    "elegance:5": {
+      "sections": ["Gotchas"]
+    },
+    "elegance:6": {
+      "sections": ["Purpose & Output Contract", "Key Rules", "Gotchas"]
     }
   },
-  "notes": "全体の再レビューの 2 周目 (iteration 2)。1 周目の FAIL の指摘 3 件を builder (fix-skill-intake) が直した後、builder とは別 context の独立した評価者が判定した。builder の申告はうのみにせず、現物で確かめた。確かめたもの: SKILL.md の L159・L163・L226 と、その周辺の Key Rules・完了チェックリスト・Gotchas・Additional Resources。git diff HEAD で見た SKILL.md と keychain-setup.md の差分 (1 周目に判定した共通の変更のほかは、この 3 行と keychain-setup.md の 2 行だけ)。hook-guard-skillgen.py の全体、hooks/README.md の保証範囲、hooks/hooks.json、plugin-composition.yaml の invariant、harness-creator-kit-ci.yml の pytest ステップ、lint-external-refs.py の結果 (external_ref_count 0)。判定: C1 矛盾なし、C2 漏れなし、C3 整合、C4 依存整合。negative_feedback の 1 件は前からある軽微な点で、PASS のまま記録した。指摘 2 の判定 (観察): 配布の自己完結の観点では「明記」で足りる。ただし ref-pkg-contract の PKG-009 の規則文は「SKILL.md が plugin root の外を名指ししてよいのは、宣言したものと許可 prefix だけ」で、この test の path は今も宣言されていない。宣言で埋めようにも、lint の PATH_RE が tests/ を拾わないので、宣言は「使われていない repo_refs」として fail になる。lint 側の問題として、この skill の判定とは分けて報告する。規則の文面にも合わせたいなら、SKILL.md から test の file 名を外して「回帰テストは harness repo の CI にある (所在は ../../hooks/README.md)」と書けばよい。この skill の外の残り (判定とは別): plugin-composition.yaml:25 の invariant は今も「保証主体は hook 層」と書いている。plugins/skill-intake/README.md:490・546 と hook-guard-skillgen.py:5・20-23 は「100% ブロック」と書いている。どれも hooks/README.md の保証範囲と、直した SKILL.md:163 に食い違う。"
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": ["IN1", "IN2", "OUT1"],
+    "positive_feedback": [
+      "phase の順序・依存・skip/retry を workflow-manifest.json に置き、本文は phases[] を列挙しない。manifest の P1〜P11 と exitHook の位置は本文の記述と一致した (IN1)。",
+      "Key Rule 9・Gotcha 8・完了チェックリスト・Additional Resources の 247 行が、Phase 11 の推奨を示して終える方針で一致している。183 行の run-build-skill への置き換えは、run-intake-next-action の mode A-E の推奨と decide-mode.py の公開記録の検査で裏付けられる (IN2)。",
+      "子 Skill 7 つ・SubAgent 4 つ・scripts がすべて実在し、本スキルは起動順と handoff JSON の受け渡しに絞られている。質問雛形・採点基準・blocks 生成は本文に無い (OUT1)。"
+    ],
+    "negative_feedback": [
+      "[low / dependency_break] SKILL.md:247 の「Notion の指定があるときは公開証跡を検査する」は、主語が無く、検査する側の手順が今は無い。main-2 では run-skill-create の Step 1 が validate-intake-publish-ready.py を必須にしていた。WT ではこの script は plugins/harness-creator/skills/run-build-skill/scripts/ に移ったが、run-build-skill の SKILL.md は intake・Notion・publish-ready に触れない (grep で 0 件)。利用者が run-build-skill の作成を直接始めると、この検査は保証されない。intake 自身は decide-mode.py が公開記録と page_id の食い違いで exit 2 にするので、影響は限られる。直し方の案: 主語と道具を書く (例:「Notion の指定があるときは、作成を始める前に `validate-intake-publish-ready.py` で公開証跡を確かめる (run-build-skill の SKILL.md はこれを自動では呼ばない)」)。",
+      "[low / omission] prompts/R1-main.md:22・139・152 の hard stop の列挙が「`run-build-skill` の作成 等」に縮み、main-2 にあった `capability-build` の名指しが消えた。`/harness-creator:capability-build` は plugins/harness-creator/commands/capability-build.md に今も実在する利用者向けの入口で、「等」で覆ってはいるが、起動してはならない対象のうち最も取り違えやすい名前が見えなくなった。SKILL.md の Key Rule 9 は「スキル生成」と一般の語で書くので、本文との矛盾ではない。直し方の案: 「`run-build-skill`・`/harness-creator:capability-build` などのスキル生成」と名指しを戻す。",
+      "[low / dependency_break] Gotchas の 1 は「(SRP 違反 → lint 警告)」と書くが、SKILL.md への質問雛形・採点基準・Notion blocks 生成の混入を見つける lint は repo に無い (scripts と plugins の .py を grep して 0 件)。読み手は混入が lint で止まると取り違えうる。禁止そのものは明確なので low。直し方の案: 括弧を外し、理由の文にする (例:「書くと子 Skill・references と二重に持ち、片方だけを直したときにずれる。混入は OUT1 の elegant-review で見る」)。",
+      "[low / inconsistency] SKILL.md:178 の完了チェックリストの Step 0 は「Runtime root contract に従って解決した PLUGIN_ROOT の絶対パスを添える」と書くが、ゴールシークループ (205 行付近) が実行プロンプトとして指す prompts/R1-main.md:97 の Step 0 にはこの 1 文が無い。R1 に沿って動く実行では、exit 44 の案内に絶対パスが付かない。直し方の案: R1:97 に同じ 1 文を足すか、「SKILL.md の完了チェックリストの Step 0 に従う」と指すだけにする。",
+      "[low / smell] Gotchas の 7 (「phase の順序と依存関係は workflow-manifest.json の phases[] を参照する」) は、Gotcha 2・Key Rule 1・Purpose & Output Contract と同じことを言うだけになっている。また 7・8 だけ太字の見出し語が無く、1〜6 の「**見出し**: 本文」の形とそろわない。直し方の案: 7 は 2 へまとめて消し、8 に「**next-action を実行指示と取り違えない**:」のような見出し語を付ける。",
+      "[low / smell] Purpose & Output Contract と Gotcha 2 は「依存・skip/retry は manifest を正本とし本文に写さない」と言うが、Key Rule 7 (最大 2 周)、Gotchas 4 (needs_excavation=false のときのみ)・5 (最大 2 周、3 周目は停止) は manifest の maxRetries・skipWhen の値を本文に写している。今は manifest と一致しているが、manifest だけを直すとずれる。直し方の案: 値を書かず「manifest の P8 の maxRetries に従う」「P5 の skipWhen に従う」と場所だけを指す。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual-full-content-review",
+    "next_action": "none"
+  }
 }

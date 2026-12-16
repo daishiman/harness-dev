@@ -29,8 +29,8 @@
       ],
       "parallel": false,
       "actor": "youtube-transcript-normalizer",
-      "input": "取得元のアダプタ（provider adapter）が返すページ（list_channel_videos の cursor を最後まで送る）と fetch_transcript（字幕が無ければ承認済み ASR へ切り替える）。normalizer へ raw_transcript/metadata/dest_root=source_out/plugin_root を渡す。dry_run は書き手を起動しない",
-      "output": "出所の記録（provenance）付きの正規化ソース（.md。frontmatter は references/normalized-source-schema.md に従う）と provenance_gaps の結果",
+      "input": "取得元のアダプタ（provider adapter）が返すページ（list_channel_videos の cursor を最後まで送る）と fetch_transcript（字幕が無ければ承認済み ASR へ切り替える）。normalizer へ raw_transcript/metadata/dest_root=source_out と交差しない一時 staging_source_out/plugin_root を渡す。dry_run は書き手を起動しない",
+      "output": "出所の記録（provenance）付きの正規化ソース（.md。frontmatter は references/normalized-source-schema.md に従う）と provenance_gaps の結果。正式 source_out への反映は親が中央 guard の execute で行う",
       "gate": "ページ送りを最後まで終える。provenance の必須3要素（video_id/source_url/published_at）の欠落が0。provenance_gaps が空でなければ差し戻し、1回きりの実行では temporary_failure として保留する",
       "backfill_completeness_gate": {
         "command": "python3 scripts/check-youtube-backfill-completeness.py --channels <handle> --video-list <snapshot> --registry ../../knowledge/youtube-registry.json",
@@ -58,8 +58,8 @@
       ],
       "parallel": false,
       "actor": "knowledge-extractor",
-      "input": "正規化ソース(.md), knowledge/schema.json, knowledge/*.json。normalized_paths に対応する検知行を target_files に選び mode=new/update/source_root=source_out/plugin_root を extractor に渡す。relation へ knowledge_dir=plugin_root/knowledge/plugin_root",
-      "output": "6カテゴリのナレッジの更新、knowledge-relations.json、knowledge-graph.json。knowledge-relations.json は、knowledge-relation-extractor が読み取り専用で返した辺の候補をファイルに書き出し、validate-knowledge-graph.py --merge-relations が正規のキーで冪等に統合したもの（既存の辺は残す）。knowledge-graph.json は、検証に合格（PASS）したときだけ決定論で作り直す",
+      "input": "正規化ソース(.md), knowledge/schema.json, knowledge/*.json。normalized_paths に対応する検知行を target_files に選び mode=new/update/source_root=source_out/plugin_root と親がコピーした一時 knowledge_dir を extractor に渡す。relation へ昇格後の knowledge_dir=plugin_root/knowledge（読み取り専用）/plugin_root",
+      "output": "6カテゴリのナレッジの更新、knowledge-relations.json、knowledge-graph.json。knowledge-relations.json は、knowledge-relation-extractor が読み取り専用で返した辺の候補をファイルに書き出し、validate-knowledge-graph.py --merge-relations が正規のキーで冪等に統合したもの（既存の辺は残す）。knowledge-graph.json は、検証に合格（PASS）したときだけ決定論で作り直す。extractor の差分は一時 knowledge_dir から、command は正式な knowledge/ を指す argv 全体のまま、どちらも親が中央 guard の preview→確認→authorize→execute で反映する（直接 Bash で実行しない）",
       "gate": "validate-knowledge-graph.py が終了コード 0（参照の整合・自己ループ（self-loop）の禁止・depends_on の DAG が非循環・evidence>=1）。C08 は書き込まずに候補を返すだけで、永続化の担い手は --merge-relations",
       "command": "python3 ../../scripts/validate-knowledge-graph.py --knowledge-dir ../../knowledge --merge-relations <c08-candidate>",
       "fatal_exit_codes": [
@@ -84,7 +84,7 @@
       "actor": "run-youtube-sync-oneshot.py",
       "input": "youtube-registry.json の実行記録（cursor の watermark・lease・ledger）と取得元のアダプタ、source_out（R1から継承）",
       "output": "更新した台帳（ledger。動画ごとの状態）+ 正規化ソース（.md）+ 同期レポート（sync report）",
-      "gate": "新着を冪等キー（idempotency key）=video_id で一度だけ取り込む。二回目は0件。TemporaryFailure は次回の実行で回復する。稼働中の期限付きロック（lease）で二重起動を防ぐ（取得した直後に永続化する）。--dry-run では書き込みが0",
+      "gate": "新着を冪等キー（idempotency key）=video_id で一度だけ取り込む。二回目は0件。TemporaryFailure は次回の実行で回復する。稼働中の期限付きロック（lease）で二重起動を防ぐ（取得した直後に永続化する）。--dry-run では書き込みが0。スキル経由では command の argv 全体を親が中央 guard の preview→確認→authorize→execute へ渡す（直接 Bash で実行しない）",
       "command": "python3 scripts/run-youtube-sync-oneshot.py --registry ../../knowledge/youtube-registry.json --provider fixture --fixture <fixture> --channel <handle> --source-out <dir>",
       "sync_mode_note": "--sync では取得がこの r4 の中で起きる（dependsOn r3 はスキルのセッション内での直列の順序）。sync_report.ingested>0 のとき、スキルのセッション経由の実行は同じセッションで r3-extract-graph 相当（knowledge-extractor→knowledge-relation-extractor→validate-knowledge-graph.py）を再実行して、グラフまで反映する（ゴールシークの反復）。スケジューラがスキルの外でこの1回きりの実行を直接起動する経路では、正規化ソース＋登録簿（registry）までで止まり、グラフの反映は次回のスキル実行に持ち越す。",
       "fatal_exit_codes": [

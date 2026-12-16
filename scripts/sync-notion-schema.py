@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Notion 3DB スキーマ同期: doc/notion-schema/*.schema.json を SSOT として差分検知・適用。
+"""Notion 3DB スキーマ同期: installers/doc/notion-schema/*.schema.json を SSOT として差分検知・適用。
 
 Usage:
   python3 scripts/sync-notion-schema.py --check   # 差分のみ表示 (CI向け、非ゼロ終了で乖離検知)
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "plugins" / "harness-creator" / "scripts"))
 import notion_config  # noqa: E402
 
-SCHEMA_DIR = ROOT / "doc" / "notion-schema"
+SCHEMA_DIR = ROOT / "installers" / "doc" / "notion-schema"
 FILES = ["hearing-sheet", "skill-list", "improvement-request"]
 
 

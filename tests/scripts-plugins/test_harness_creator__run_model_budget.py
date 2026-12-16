@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -16,18 +15,16 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILLS = REPO_ROOT / "plugins/harness-creator/skills"
 SCRIPT = SKILLS / "run-build-skill/scripts/validate-run-model-budget.py"
-POLICY = SKILLS / "run-elegant-review/references/convergence-policy.json"
+PLUGIN = SKILLS.parent
+POLICY = PLUGIN / "skills/run-build-skill/references/convergence-policy.json"
 # collect_bound_sources が読むファイル。これを tmp に写せば、1 か所だけ書き換えた世界を作れる。
 SOURCE_FILES = (
-    "run-elegant-review/references/convergence-policy.json",
-    "run-build-skill/schemas/build-flags.schema.json",
-    "run-build-skill/references/improvement-levels.json",
-    "run-build-skill/SKILL.md",
-    "run-build-skill/scripts/build-improvement-gate.py",
-    "run-build-skill/scripts/plan-verification-obligations.py",
-    "run-skill-create/workflow-manifest.json",
-    "run-skill-create/SKILL.md",
-    "run-skill-create/prompts/R2-gate-review.md",
+    "skills/run-build-skill/references/convergence-policy.json",
+    "skills/run-build-skill/schemas/build-flags.schema.json",
+    "skills/run-build-skill/references/improvement-levels.json",
+    "skills/run-build-skill/SKILL.md",
+    "skills/run-build-skill/scripts/build-improvement-gate.py",
+    "skills/run-build-skill/scripts/plan-verification-obligations.py",
 )
 
 
@@ -47,9 +44,9 @@ def mod():
 def _mirror(tmp_path: Path) -> Path:
     root = tmp_path / "skills"
     for rel in SOURCE_FILES:
-        dest = root / rel
+        dest = root.parent / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(SKILLS / rel, dest)
+        shutil.copyfile(PLUGIN / rel, dest)
     return root
 
 
@@ -80,17 +77,16 @@ def test_worst_case_grows_when_any_loop_bound_grows(mod):
 @pytest.mark.parametrize(
     ("rel", "old", "new", "bound"),
     [
-        ("run-skill-create/prompts/R2-gate-review.md", "最大 3 周", "最大 4 周", "gate_deny_cycles"),
-        ("run-skill-create/workflow-manifest.json", '"max_iterations": 3', '"max_iterations": 4', "gate_deny_cycles"),
-        ("run-build-skill/SKILL.md", "release で最大3周", "release で最大4周", "build_rerun_cycles"),
-        ("run-build-skill/scripts/build-improvement-gate.py", '"evaluator_context_limit": 1', '"evaluator_context_limit": 2', "initial_diagnosis_contexts"),
-        ("run-build-skill/scripts/plan-verification-obligations.py", "DEFAULT_INCREMENTAL_MODEL_ACTIONS = 4", "DEFAULT_INCREMENTAL_MODEL_ACTIONS = 5", "verification_actions"),
-        ("run-build-skill/references/improvement-levels.json", '"max_rounds": 3', '"max_rounds": 4', "improvement_rounds"),
+        ("skills/run-build-skill/references/convergence-policy.json", '"gate_deny_cycles": 3', '"gate_deny_cycles": 4', "gate_deny_cycles"),
+        ("skills/run-build-skill/scripts/plan-verification-obligations.py", "RELEASE_MAX_REPAIR_ROUNDS = 3", "RELEASE_MAX_REPAIR_ROUNDS = 4", "build_rerun_cycles"),
+        ("skills/run-build-skill/scripts/build-improvement-gate.py", '"evaluator_context_limit": 1', '"evaluator_context_limit": 2', "initial_diagnosis_contexts"),
+        ("skills/run-build-skill/scripts/plan-verification-obligations.py", "DEFAULT_INCREMENTAL_MODEL_ACTIONS = 4", "DEFAULT_INCREMENTAL_MODEL_ACTIONS = 5", "verification_actions"),
+        ("skills/run-build-skill/references/improvement-levels.json", '"max_rounds": 3', '"max_rounds": 4', "improvement_rounds"),
     ],
 )
 def test_changing_one_loop_bound_without_the_budget_fails(mod, tmp_path: Path, rel, old, new, bound):
     root = _mirror(tmp_path)
-    _replace_once(root / rel, old, new)
+    _replace_once(root.parent / rel, old, new)
     problems = mod.budget_mismatches(mod.load_budget(POLICY), mod.collect_bound_sources(root))
     assert any(problem.startswith(f"bounds.{bound}=") for problem in problems), problems
 
@@ -107,9 +103,9 @@ def test_hand_edited_total_or_components_disagreeing_with_the_formula_fails(mod)
 
 def test_missing_bound_declaration_fails_closed(mod, tmp_path: Path):
     root = _mirror(tmp_path)
-    skill = root / "run-build-skill/SKILL.md"
+    planner = root / "run-build-skill/scripts/plan-verification-obligations.py"
     # 宣言を全部消すと、上限の写しを持つ箇所が無くなったことを黙って見逃さない
-    skill.write_text(re.sub(r"release\s*で?\s*最大\s*\d+\s*周", "release でも打ち切る", skill.read_text(encoding="utf-8")), encoding="utf-8")
+    _replace_once(planner, "RELEASE_MAX_REPAIR_ROUNDS = 3", "REMOVED_DECLARATION = 3")
     with pytest.raises(mod.BudgetError, match="pattern not found"):
         mod.collect_bound_sources(root)
 
@@ -240,19 +236,17 @@ def test_unwritable_state_dir_is_a_budget_error_not_a_traceback(mod, tmp_path: P
 def test_cli_reads_the_policy_under_the_given_skills_root(mod, tmp_path: Path):
     # --skills-root だけを差し替えたら、その下の policy と照合する (repo の policy と混ぜない)
     root = _mirror(tmp_path)
-    policy = root / "run-elegant-review/references/convergence-policy.json"
+    policy = root.parent / "skills/run-build-skill/references/convergence-policy.json"
     doc = json.loads(policy.read_text(encoding="utf-8"))
-    doc["run_model_action_budget"]["bounds"]["gate_deny_cycles"] += 1
+    doc["run_model_action_budget"]["bounds"]["build_rerun_cycles"] += 1
     doc["run_model_action_budget"].update(mod.compute_worst_case(doc["run_model_action_budget"]["bounds"]))
     policy.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
-    r2 = root / "run-skill-create/prompts/R2-gate-review.md"
-    r2.write_text(re.sub(r"(最大|否認) 3 周", r"\1 4 周", r2.read_text(encoding="utf-8")), encoding="utf-8")
-    _replace_once(root / "run-skill-create/workflow-manifest.json", '"max_iterations": 3', '"max_iterations": 4')
+    _replace_once(root / "run-build-skill/scripts/plan-verification-obligations.py", "RELEASE_MAX_REPAIR_ROUNDS = 3", "RELEASE_MAX_REPAIR_ROUNDS = 4")
     synced = subprocess.run([sys.executable, str(SCRIPT), "--skills-root", str(root)], capture_output=True, text=True, check=False)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     # 同じ skills を repo の policy と照合させると、上限の食い違いとして出る
     mixed = subprocess.run([sys.executable, str(SCRIPT), "--skills-root", str(root), "--policy", str(POLICY)], capture_output=True, text=True, check=False)
-    assert mixed.returncode == 1 and "gate_deny_cycles=3" in mixed.stdout
+    assert mixed.returncode == 1 and "build_rerun_cycles=3" in mixed.stdout
     printed = subprocess.run([sys.executable, str(SCRIPT), "--skills-root", str(root), "--print-expected"], capture_output=True, text=True, check=False)
     assert json.loads(printed.stdout)["total"] == doc["run_model_action_budget"]["total"]
 
@@ -367,7 +361,7 @@ def test_cli_ok_mismatch_and_print_expected(tmp_path: Path):
     assert json.loads(expected.stdout) == {"components": budget["components"], "total": budget["total"]}
 
     root = _mirror(tmp_path)
-    _replace_once(root / "run-skill-create/prompts/R2-gate-review.md", "最大 3 周", "最大 4 周")
+    _replace_once(root / "run-build-skill/scripts/plan-verification-obligations.py", "RELEASE_MAX_REPAIR_ROUNDS = 3", "RELEASE_MAX_REPAIR_ROUNDS = 4")
     drift = subprocess.run([sys.executable, str(SCRIPT), "--skills-root", str(root)], capture_output=True, text=True, check=False)
     assert drift.returncode == 1
-    assert "gate_deny_cycles" in drift.stdout
+    assert "build_rerun_cycles" in drift.stdout

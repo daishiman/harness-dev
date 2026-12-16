@@ -1,63 +1,79 @@
 {
-  "target": {
-    "plugin": "ubm-goal-setting",
-    "skill": "run-ubm-knowledge-sync",
-    "skill_md_sha256": "4ba6f9eac51c20e4cc701a1985a5b194f2dd877596a9d7c4fc0d512ab4fd72ee",
-    "reviewed_skill_md_sha256": "e3778c1e73cec453ab8ac6c9dc881b5e9d278ff2ed2c35bf5eb86d1f70c8b33f"
+ "target": {
+  "plugin": "ubm-goal-setting",
+  "skill": "run-ubm-knowledge-sync",
+  "skill_md_sha256": "d258833d712b00ee07eaf9a5406de19186665157be3299ee02cd600eb419111f",
+  "reviewed_skill_md_sha256": "d258833d712b00ee07eaf9a5406de19186665157be3299ee02cd600eb419111f",
+  "skill_dir_digest": "4a76a6b8b174fd3c4ebcc3a5fad3e863b1fc3fc1168917e93b12d6b5de0b8eb9"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:14:55Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 4,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "全体の流れ L174（Phase2-extract）で、親が preview の前に同じ一時 knowledge_dir へ `validate-knowledge-entry-source.py --knowledge-dir` を自分で走らせ直し、終了コード 0 を確かめる形になった。extractor の検査受領書（自己申告）だけで、enum に無い source が正式な knowledge/ へ届く道が閉じた。Phase3 で親が check-knowledge-split.py を当てるのと同じ形にそろった。",
+   "ゴールシーク配線 L200、依存グラフのナレッジ参照 L207、ゴールシーク検証 L211-217 の path が `{resolved_progress_path}` / `{resolved_intermediate_path}` と `project_root` にそろった。展開の正本を `../../references/goal-seek-anchor-contract.md` の 1 か所に寄せたので、シェル変数が Bash の呼び出しをまたいで消える問題が無くなった。",
+   "守ること の命名規則から「（厳守）」「絶対禁止」を外し、「連番は使わない」と理由（ファイル名だけで誰向けの内容かが分かる）を残した。L229 の「500行のガードを必ず解消する」は境界の文脈で、`lint-harness-calibration.py` も HC-09 を keep と判定した（error 0、warn 0）。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 実行時のルートの決め方 L117 と ゴールシーク配線 L199: SKILL は Claude Code 以外の PLUGIN_ROOT を「この SKILL.md の絶対パスから上の階層へたどり…最も近い祖先」と決める。L199 は各 Task input に「親が host-skill-path から解決した absolute `PLUGIN_ROOT`」を渡すと書く。一方、L181 が正本とする `../../references/agent-root-contract.md` L7 は、親が `extract-plugin-root.py ubm-goal-setting` を 1 回走らせて得た値を plugin_root とし、括弧で「自前で祖先をたどらない」と書く。子へ渡す値をどちらの手順で得るのかが 2 通りに読める。script は同じ祖先を返し、そのうえで name まで確かめるので、実行は壊れない。直し方の案: agent-root-contract L7 の括弧を「SKILL.md の『実行時のルートの決め方』で決まる祖先を、この script で name まで確かめて得る」に直す（6 skill 共通）。または L199 を「`agent-root-contract.md` の plugin_root（extract-plugin-root.py で確かめた絶対パス）」にそろえる。",
+   "[low / inconsistency] 実行時のルートの決め方 L120 と 全体の流れ L174-176・L181 と ゴールシーク配線 L199: worker の行は「Claude Code は `Agent` に name を」渡すと書く。ところが allowed-tools は `Task` で、本文も「`knowledge-extractor`（Task）」「各 Task のルート」「`Task` で委譲」「各 Task input」「Taskは正式knowledge/へ書かない」と `Task` で呼ぶ。ref-cross-platform-runtime の runtime-portability.md は「`Agent`（旧 `Task`）」と書く。同じ道具を 2 つの名前で呼んでいる。直し方の案: 本文の「Task」を「worker（Claude Code では `Agent`）」に置き換える。allowed-tools は製品の今の名前に合わせる。ほかの 5 skill と同時に直す。",
+   "[low / inconsistency] 全体の流れ L174: 親が走らせ直す検査を `skills/run-ubm-knowledge-sync/scripts/validate-knowledge-entry-source.py --knowledge-dir <…>` と書き、`python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/` が付いていない。L200・L207・L214-217 は、同じスキルの script を `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scripts/...\"` と書く。cwd は project_root なので、字面どおりに走らせると file not found で止まる。黙って誤るのではなく止まるので low とした。直し方の案: `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scripts/validate-knowledge-entry-source.py\" --knowledge-dir \"<解決済みの一時knowledge_dir>\"` と書く。",
+   "[low / inconsistency] 依存グラフのナレッジ参照 L207: `build-capability-graph-knowledge-entry.py` に `--target-knowledge-dir \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/knowledge\"` を渡して「追記または統合する」とだけ書く。正式な knowledge/ への書き込みを、中央 guard の preview→確認→authorize→execute に通すとは書いていない。L165 が Read して適用せよと指す `../../references/guarded-publication-contract.md`「スクリプトが正式先を更新する経路」は、この script を名指しして「argv 全体を中央preview→ユーザー確認→authorize→executeへ渡す。正式先に対して直接Bash実行しない」と定める。だから契約まで読めば正しく動く。ただ、L207 だけを読むと直接走らせるように読める。「`--dry-run` では…plugin `knowledge/` write を no-op にする」という対比も、通常の実行では直接書くと読ませる。この文は 1 回目から同じで、今回の修正で生じたものではない。scratchpad に写した knowledge/ で試すと、この script は `knowledge-capability-graph.json` と `knowledge-index.json` を新しく作った。そのあとも Phase2・3 の検査（validate-knowledge-entry-source.py、check-knowledge-split.py）は合格のままだった。直し方の案: L207 の「渡し、…追記または統合する」を、次の文に置き換える。「一時コピーへ生成して確かめたうえで、正式先を指す argv を guarded-publication-contract.md『スクリプトが正式先を更新する経路』のとおり中央 guard の preview→確認→authorize→execute で実行し、source_ref 付きの要約を追記または統合する」。",
+   "[low / omission] 全体の流れ L176（Phase5-graph-sync）と 依存グラフのナレッジ参照 L207: 辺の候補 JSON と依存グラフの派生 JSON の置き場所を、「`eval-log/` にファイルとして書き出す」「`project_root` の `eval-log/` の下」とだけ書く。L176 には project_root も無い。ところが目的と出力契約 L108 の境界は、project_root で書いてよい場所を `eval-log/ubm-goal-setting/run-ubm-knowledge-sync/` に限り、それ以外は書く前に止めると定める。`eval-log/` の直下などに置くと、自分の境界で止まる。直し方の案: 2 か所とも「project_root の `eval-log/ubm-goal-setting/run-ubm-knowledge-sync/` の下」と書く。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "実行時のルートの決め方",
+    "ゴールシーク実行 > ゴールシーク配線"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-10-11T22:40:23Z",
-  "iterations": 2,
-  "human_review_required": false,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 1,
-    "dependency_break": 0,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "実行時のルートの決め方",
+    "全体の流れ",
+    "ゴールシーク実行 > ゴールシーク配線"
+   ]
   },
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "前回（iteration 1、sha 3b7bad2f…）からの SKILL.md の差分は2か所だけだと確かめた: 今の SKILL.md から L63 の script_refs の1行を除き（ファイルは 264 行、本文は frontmatter を閉じる L111 の後の 153 行）、L261 の「スクリプト」の行を HEAD の文に戻すと sha256 が 3b7bad2fba82aebd268639814867f31815b56fc2e552bbcefd6051f5b407fef3 にちょうど一致する。どちらの変更も、新しい検査の置き場所（skill 直下）と呼び手（knowledge-extractor の格納の確定）を正しく書いており、本文の手順・Phase の表・チェックリストには手を入れていないので、親とサブエージェントの責務の分け方（L213）は崩れていない。",
-      "SKILL.md L261 の「格納したエントリの `source` の検査（`knowledge-extractor` の格納の確定で呼ぶ）」は、呼ぶ側の正本と一致する: agents/knowledge-extractor.md L125・L135・L165・L215・L262・L269、references/agent-knowledge-extractor-steps.md L124-131（Step 3 の最後、Step 4／U-4 の前）、plugin-composition.yaml L75（capability）と L118（agents/knowledge-extractor → script の calls 辺。check-knowledge-split.py の L117 と同じ形）。呼び手が agent なので、skill から script への辺が無いのも正しい。",
-      "新しい script は enum と必須キーを持たず、同じ knowledge_dir の schema.json の source.required と source.type.enum を読む（validate-knowledge-entry-source.py L45-56）。正本を schema.json の1か所に保ったまま、テンプレート（agent-knowledge-extractor-entry-format.md L148 の7値）・検知のラベル（detect-knowledge-updates.py の SOURCE_TYPE_RULES と other）・agent の書き方のずれを決定論で止める。7値が entry の enum に含まれ registry の enum と一致することは test（test_validate_knowledge_entry_source.py L127-146）が固定している。",
-      "実際に動かして挙動を確かめた: `--help` は exit 0、同梱の knowledge/ は「カテゴリ 129 ファイル・982 エントリ」で exit 0、引数なしと存在しないディレクトリは exit 2、schema.json の無いディレクトリは exit 1。カテゴリが0件のときも 1 で止まり、検査していないのに通ったことにならない（L124-126）。",
-      "`entries[]` を持つ JSON だけをカテゴリとみなす判定（L112-113）は validate-knowledge-graph.py L105 と同じ約束で、同じ knowledge/ に書かれる生成ファイル（build-capability-graph-knowledge-entry.py の knowledge-capability-graph.json は `items[]`、knowledge-relations.json と knowledge-graph.json は `edges[]`）を巻き込まない。",
-      "同じ PR の agent 側の修正で、SKILL.md L195・L242 との食い違いが1つ消えた: detect-knowledge-updates.py は `--all` のとき全件を NEW で出す（L200-203・L227-228）ので、STATUS からは full を導けない。agent の Step 0 と Rule F が「入力の `mode` が正本で STATUS より優先する」になり、SKILL.md L195 の「--all のときだけ mode=full を使う」と揃った。重複時に `source` を追記する旧手順も、単一 object の schema と合わなかったものが「足さず、既存の source も書き換えない」に直った（test_source_list_stops がこの形を止める）。",
-      "(a)〜(e) を1つの context でまとめて判定した。見つかったのは low 3件（うち1件は iteration 1 の持ち越し）で、medium 以上と rubric の high は0件なので PASS とした。"
-    ],
-    "negative_feedback": [
-      "[low / inconsistency / plugins/ubm-goal-setting/skills/run-ubm-knowledge-sync/SKILL.md L214・L221・L229-233] iteration 1 の指摘が未解決のまま残っている（今回の差分では触れていない。行番号は script_refs の1行ぶん下がった）。コマンドの引数に `$PROJECT_ROOT`（シェル変数）を使っており、references/goal-seek-anchor-contract.md L22 の「`{resolved_progress_path}` / `{resolved_intermediate_path}` は…確定値に置き換えてから実行する。シェル変数は Bash の呼び出しをまたいで残らないので、変数に頼らない」と食い違う。未設定のまま実行すると `/eval-log/...` を指し、anchor は終了コード 1/2 で止まる（fail-closed なので誤って合格にはならない）。直し方の案: L229-233 を `\"{resolved_progress_path}\"` / `\"{resolved_intermediate_path}\"` に置き換え、L214 と L221 の `$PROJECT_ROOT/eval-log/...` も `{resolved_project_root}/eval-log/...` の形に揃える。",
-      "[low / omission / plugins/ubm-goal-setting/skills/run-ubm-knowledge-sync/SKILL.md L188（Phase2-extract の行）] 新しい決定論ゲートを実行するのはサブエージェントだけで、親は extractor が返す検査受領書（自己申告）を信じて「検証済み差分」を preview・execute へ渡す。Phase3 の分割は親が check-knowledge-split.py で機械的に確かめる（L189、C3 は verify_by: script）のに、source の検査には親の側の確認が無いので、extractor が手順を飛ばすと enum に無い値が正式な knowledge/ まで届きうる。直し方の案: L188 の「親が検証済み差分を中央guard executeで正式保存する」の前に「親は preview の前に、同じ一時 knowledge_dir に対して `validate-knowledge-entry-source.py --knowledge-dir <解決済みの一時 knowledge_dir>` を実行し直し、終了コード 0 を確かめる」を足す（Bash(python3 *) の範囲で実行できる）。",
-      "[low / smell / plugins/ubm-goal-setting/skills/run-ubm-knowledge-sync/scripts/validate-knowledge-entry-source.py L86・L92] `--knowledge-dir \"\"` を受け付け、Path(\"\") が cwd になる。agent の手順（agent-knowledge-extractor-steps.md L127）は `--knowledge-dir \"$KNOWLEDGE_DIR\"` とシェル変数で渡すので、その Bash の呼び出しで変数が未設定だと cwd を検査する。実際に cwd を同梱の knowledge/ にして空文字で呼ぶと「129 ファイル・982 エントリ」で exit 0 になり、一時コピーではなく正式先を検査して通ってしまう（cwd がリポジトリのルートなら schema.json が無く exit 1 で止まるので、ふつうは fail-closed）。直し方の案: 空文字と相対パスを exit 2（usage）で止める。agent の入力の契約も knowledge_dir に絶対パスを求めているので、それと揃う。"
-    ],
-    "iteration": 2,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "全体の流れ"
+   ]
   },
-  "notes": "incremental の focused review（content-review-protocol の「incremental: unresolved semantic batch」に従い、1つの context で (a) 矛盾が無い (b) 漏れが無い (c) 規約と整合している (d) 依存関係が整合している (e) rubric の high severity が0件 をまとめて判定）で、exhaustive の30思考法は実施していない。比較の基準は iteration 1 の verdict（sha 3b7bad2f…）で、HEAD（commit 03050251）との差分（git diff HEAD）と、2か所を戻すと 3b7bad2f… に一致する再構成で、今回の差分を確定した。SKILL.md から参照される側の変更（agents/knowledge-extractor.md、references/agent-knowledge-extractor-{steps,rules,entry-format}.md、plugin-composition.yaml、新 script とその test）もあわせて読んだ。 必須確認: (1) allowed-tools は Bash(python3 *)。今回 SKILL.md の手順に新しいコマンドは足されていない。新 script を Bash で呼ぶのは knowledge-extractor（tools は Read・Write・Edit・Bash）で、steps.md L127 の呼び方は python3 で始まる。(2) frontmatter の参照（script_refs 14本・reference_refs 7本・rubric_refs・schema_refs・responsibility_refs・knowledge_loop.index）はすべて実在する。(3) feedback_contract.criteria の全 id を criteria_evaluated に入れた。 実行した確認: validate-knowledge-entry-source.py を --help・同梱 knowledge/・引数なし・存在しないディレクトリ・空ディレクトリ・空文字で動かした（結果は positive_feedback と negative_feedback に記載）。test: PYTHONDONTWRITEBYTECODE=1 python3 -m pytest plugins/ubm-goal-setting/tests/test_validate_knowledge_entry_source.py -q -p no:cacheprovider で 12 passed、plugins/ubm-goal-setting/tests 全体で 1047 passed。scripts/lint-script-naming.py は VIOLATION=0（新 script は validate- の動詞で OK 側）。 criteria の評価: IN1（script）は test_detect_knowledge_updates.py の通過と、detect-knowledge-updates.py の --all の出力（全件 NEW）を読んで確かめた。OUT1（test）は test_knowledge_sync_task_graph_contract.py・test_knowledge_counts.py・test_check_knowledge_split.py・test_validate_knowledge_entry_source.py の通過で評価した。今回の格納の確定は、OUT1 の「6カテゴリへ正しく分類し router.json/registry.json が同期完了する」の前提（エントリの source が schema に合う）を決定論で守る方向の変更である。 findings は low のみで、medium 以上と rubric の high は0件なので PASS・next_action none とした（low は negative_feedback に直し方の案つきで記録）。 採点コマンド: PYTHONDONTWRITEBYTECODE=1 python3 plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py --rubric-refs plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json --kind skill --target <SKILL.md>（L0 単独）と、同じ script に assign-skill-design-evaluator/references/rubric.json を足して --target <skill dir> --emit-hash（L0+L2）、python3 plugins/ubm-goal-setting/scripts/validate-design-rubric.py --repo-root . --target <SKILL.md>（L0+L1+L2）。 迷った例（FAIL にしていない・数えていない）: (i) agent-knowledge-extractor-steps.md L127 は `${PLUGIN_ROOT}` を `:?` の守りなしで使い、agents/knowledge-extractor.md の例（`${PLUGIN_ROOT:?...}`）と書き方がずれる。未設定なら python3 がファイルを開けず 0 以外で終わり、Layer 6 の完了条件（終了コード 0）を満たさないので fail-closed。既存の check-knowledge-split.py の呼び方と同じ形でもあるので、スキル固有の finding にしていない（iteration 1 の迷った例 (i) と同じ種類の、plugin 共有の書き方の揃え）。 (ii) plugins/ubm-goal-setting/CHANGELOG.md の 0.8.1 の節に、新 script と「入力の mode が正本」の変更がまだ書かれていない。SKILL.md の内容の評価の外なので数えていない（作者側で CHANGELOG を書く担当へ）。 (iii) plugin-composition.yaml は skill 直下の script のうち5本（extract-ready-set-from-checklist・build-self-reflection-entry・extract-capability-dependency-graph・build-capability-graph-knowledge-entry・validate-knowledge-sync-task-graph）を capability に持たない。今回の変更より前からのことで、新 script はきちんと登録されているので数えていない。 (iv) 新 script は `entries` が list でないファイルを黙って飛ばす（L112-113）。ファイルの形の検査はほかの検査（test_knowledge_counts.py など）の受け持ちで、validate-knowledge-graph.py と同じ約束なので数えていない。 KL-002（ナレッジの品質レベル）は pending_human だが、今回の差分は knowledge/ のエントリを変えていないので、この review では判定していない。BD-004（LLM judge）は description と frontmatter の発動条件が変わっていないので、iteration 1 の PASS の判定を引き継いだ。",
-  "sha_rebinds": [
-    {
-      "from_sha": "e3778c1e73cec453ab8ac6c9dc881b5e9d278ff2ed2c35bf5eb86d1f70c8b33f",
-      "to_sha": "63818bdbde7ab3a82fa1f0a531d4a0ed8eead81421ce8d689dfd3751a6fb9193",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:51Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "63818bdbde7ab3a82fa1f0a531d4a0ed8eead81421ce8d689dfd3751a6fb9193",
-      "to_sha": "4ba6f9eac51c20e4cc701a1985a5b194f2dd877596a9d7c4fc0d512ab4fd72ee",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:43:00Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "ゴールシーク実行 > 依存グラフのナレッジ参照（dependency graph knowledge）",
+    "選んだ深さでの改善の実行 > 正式保存の実行境界"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "全体の流れ",
+    "ゴールシーク実行 > 依存グラフのナレッジ参照（dependency graph knowledge）",
+    "目的と出力契約"
+   ]
+  }
+ },
+ "notes": "verdict=PASS（high 0、medium 0、low 5）。FAIL の後の 2 回目の評価として、全体を評価し直した。30 思考法は実施していない（見たのは、4 条件、1 回目の指摘の判定、4 製品で詰まらないか、feedback_contract.criteria、BD-004）。 読んだもの: SKILL.md の全文 249 行（sha256 は target.json と一致）。$PACK の prev-elegance.json・prev-rubric.json・skill.diff・refs.diff（空。skill の references は変わっていない）・target.json。ubm-goal-setting.plugin.diff。今の agent-root-contract.md、goal-seek-anchor-contract.md、guarded-publication-contract.md（「下書きの正式保存」「スクリプトが正式先を更新する経路」）。agents/knowledge-extractor.md の Step 0〜4 と検査受領書。harness-calibration-canon.md の HC-09。 実在の確認: script_refs の script、references、assets/kitahara-principles-db.md、2 つの agent、workflow-manifest.json はすべて実在する。`validate-knowledge-entry-source.py` は `--knowledge-dir` を、`detect-knowledge-updates.py` は `--registry` `--sources` `--since` `--all` `--dry-run` を、`check-knowledge-split.py` は `--dir` を、`validate-knowledge-graph.py` は `--merge-relations` を受ける。`EXCLUDED_SUBDIRS` もある。RUNBOOK.md の「辺の過去分の初回埋め戻し」（L116）、knowledge-extractor の Step 4、Step U-1〜U-4（正本は agent-knowledge-extractor-rules.md）も実在する。`knowledge/knowledge-capability-graph.json` は今は無いが、build-capability-graph-knowledge-entry.py が作るファイルで、無くてよい。scratchpad に写した knowledge/ で extract と build を走らせたところ、どちらも終了コード 0 で、そのあとの validate-knowledge-entry-source.py と check-knowledge-split.py も 0 だった。plugin の tests 1299 件はすべて合格。 1 回目の指摘の判定: (1) high / agent-root-contract L7 が 2 製品の manifest だけを認め、Antigravity で extractor が止まる → 直った（3 製品の plugin.json の name を確かめる extract-plugin-root.py を使う形になった）。(2) medium / L200・L207・L214-219 が `$PROJECT_ROOT` をシェル変数のまま使い、値の決め方が無い → 直った（`{resolved_progress_path}` / `{resolved_intermediate_path}` と、agent-root-contract の project_root（`${CLAUDE_PROJECT_DIR:-$PWD}` を 1 回解決した値）を指す形になった）。(3) low / worker の起動の行に Antigravity・Grok・完了待ちが無い → 直った（共通の変更）。(4) low / Phase2 の source 検査を親が自分で走らせていない → 直った（L174 に親の走らせ直しが入った）。ただし足した path に PLUGIN_ROOT が付いていないので、今回の指摘 3（low）として書いた。 直したことで出た新しい不整合: 指摘 3 だけ（low）。安全の境界は弱まっていない。「未検証の変更を正式ナレッジへ反映しない」禁則と preview→hook-confirm→authorize→execute は残り、L174 で親の検査が足されて、境界はむしろ強くなった。 4 条件の結論: C1 矛盾なし（指摘 4 は契約が名指しで決めているので、矛盾ではなく書き足りない形）。C2 は置き場所の書き足りなさが low 1 件。C3 は言い方のずれが low 4 件で、実行は壊れない。C4 依存関係は整合している。 4 製品のどれか 1 つだけで動かしたとき: Bash は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` を使い、L118 でシェルごとに PLUGIN_ROOT を入れる。Claude Code 以外の root は 3 製品の plugin.json で決まる。2 つの worker の起動口は 4 製品分ある。preview の exact reply は親が受けるので、AskUserQuestion の読み替え（Antigravity の ask_question か会話）にも依存しない。詰まる分岐は無い。指摘 3 は字面どおりに走らせると止まるが、L118 と同じ節の他の行から直せる。 feedback_contract.criteria（IN1、OUT1）は全件を見た。IN1 はゴールシーク検証の内側ループと Phase1-detect に、OUT1 は外側ループと Phase2・Phase3・router/registry の同期に対応する。 BD-004: description の「差分を検知したいとき」は Phase1-detect に、「6カテゴリへ分類・格納したいとき」は Phase2-extract・Phase3-split-check と router.json の更新に、それぞれ 1:1 で対応する。PASS。 指摘にしなかったもの: 外部変更の手順の `--project-root \"$PWD\"` は repo 共通の生成ブロックで、guarded-publication-contract が「cwd を project_root に固定する」と決めているので指摘にしていない。L229 の「必ず」は、較正の lint が境界の文脈として keep と判定したので指摘にしていない。`.codex/agents/*.toml` が古いことは、team-lead の指示どおり指摘にしていない。"
 }

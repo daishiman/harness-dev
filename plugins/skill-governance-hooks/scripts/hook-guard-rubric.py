@@ -49,6 +49,7 @@ from pathlib import Path
 GUARDED_SUFFIXES = (
     "ref-skill-design-rubric/rubric.json",
     "ref-skill-design-rubric/references/rubric.json",
+    "skills/run-build-skill/references/rubric.json",
 )
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -58,10 +59,7 @@ def registry_guarded_suffixes() -> set[str]:
     bases = (Path.cwd(), Path(os.environ.get("PROJECT_ROOT", Path.cwd())),
              REPO_ROOT)
     registries = dict.fromkeys(
-        base / relative for base in bases for relative in (
-            "plugins/skill-governance-config/config/rubric-registry.json",
-            "creator-kit/config/rubric-registry.json",  # older consumer installs
-        )
+        base / "plugins/skill-governance-config/config/rubric-registry.json" for base in bases
     )
     for registry in registries:
         if not registry.exists():

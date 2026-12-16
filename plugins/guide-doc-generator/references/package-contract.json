@@ -19,9 +19,7 @@
       "handout-extract",
       "handout-verify"
     ],
-    "hooks": [
-      "guard-handout-external-ref.py"
-    ]
+    "hooks": []
   },
   "distribution": {
     "distributable": true,

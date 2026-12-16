@@ -3,7 +3,7 @@
   "$id": "https://harness/run-build-skill/schemas/goal-seek-loop.schema.json",
   "title": "goal-seek-loop-progress",
   "description": "with-goal-seek 配線を持つ生成スキルが、ゴールシークループの各周回で eval-log/<skill>-progress.json に記録する実行時状態の契約。これにより配布先のどの環境でも『ゴールへ向けて自動ループを回す』挙動が観測可能・再現可能になる。",
-  "x-scope-note": "ランタイムの進捗状態 (出力)。入力ゴール定義は run-goal-elicit/schemas/goal-spec.schema.json (構造化 checklist)。混用しない: 本スキーマは周回ごとに更新される状態ログ、goal-spec は不変の達成目標。",
+  "x-scope-note": "ランタイムの進捗状態 (出力)。入力ゴール定義は 同じディレクトリの goal-spec.schema.json (構造化 checklist)。混用しない: 本スキーマは周回ごとに更新される状態ログ、goal-spec は不変の達成目標。",
   "type": "object",
   "required": ["skill", "goal", "iteration", "checklist", "status"],
   "additionalProperties": false,
@@ -88,12 +88,12 @@
     "status": {
       "type": "string",
       "enum": ["in_progress", "completed", "handed_off"],
-      "description": "in_progress=未達項目あり / completed=全 done / handed_off=max_loops 到達で open_issues を上位へ差し戻し。"
+      "description": "in_progress=未達項目あり / completed=全 done / handed_off=これ以上回さず open_issues を上位へ差し戻す (例: max_loops 到達、drift_signal の停滞が 2 周続く、実行に要るものが無く周回を始められない。理由は open_issues に書く)。"
     },
     "open_issues": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "max_loops 到達でも未達/blocked の項目と理由。人間 or 上位 orchestrator への差し戻し対象。"
+      "description": "handed_off で差し戻すときの未達/blocked の項目と理由 (max_loops 到達・drift の停滞・周回を始められなかった理由を含む)。人間 or 上位 orchestrator への差し戻し対象。"
     },
     "original_goal_hash": {
       "type": "string",
@@ -107,7 +107,7 @@
     },
     "intermediate_artifacts": {
       "type": "array",
-      "description": "各周回末に追記する中間成果物アンカー。original_goal は不変、current_goal_snapshot/delta/merged_directive_for_next を周回ごとに更新し、次周回 Step2 (手順生成) の必須入力にする。集約化ドリフト圧縮機構 (references/goal-seek-paradigm.md「中間成果物」)。",
+      "description": "各周回末に追記する中間成果物アンカー。original_goal は不変、current_goal_snapshot/delta/merged_directive_for_next を周回ごとに更新し、次周回 Step2 (手順生成) の必須入力にする。集約化ドリフト圧縮機構 (../../run-skill-feedback/references/goal-seek-paradigm.md「中間成果物」)。",
       "items": {
         "type": "object",
         "required": ["iteration", "original_goal", "current_goal_snapshot", "delta_from_original", "merged_directive_for_next", "drift_signal"],
@@ -122,7 +122,7 @@
           "drift_signal": {
             "type": "string",
             "enum": ["initial", "aligned", "compressing", "stagnant", "widening", "oscillating"],
-            "description": "前周回との比較。initial=iteration0で前周回無し / aligned=差分ゼロ / compressing=縮んでいる / stagnant=2周連続で変化なし (要アプローチ転換) / widening=広がっている (差し戻し検討) / oscillating=2周連続で正負反転 (打ち切り検討)。判定主体: ループ実行SubAgent (fork内自己評価)、判定タイミング: Step4検証後・Step5反復判定前。"
+            "description": "前周回との比較。initial=iteration0で前周回無し / aligned=差分ゼロ / compressing=縮んでいる / stagnant=2周連続で変化なし (要アプローチ転換) / widening=広がっている (差し戻し検討) / oscillating=2周連続で正負反転 (打ち切り検討)。判定主体: ループを回す主体の自己評価 (既定は親の inline、fork 時は SubAgent)、判定タイミング: Step4検証後・Step5反復判定前。"
           }
         }
       }

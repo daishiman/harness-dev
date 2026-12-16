@@ -2,42 +2,69 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "assign-plugin-package-evaluator",
-    "skill_md_sha256": "4223a15837e5b3400560be61b43909ea1a5f4958ecfdf89d01424b8a9b54b57c",
-    "reviewed_skill_md_sha256": "4223a15837e5b3400560be61b43909ea1a5f4958ecfdf89d01424b8a9b54b57c",
-    "skill_dir_digest": "b02da22c3670c0fcb24b93f149f58b2eea75ac7093d744c8919d72f4b085bd06"
+    "skill_md_sha256": "63e636faf9919051b5e1e45c3bb17635889a3ecaafa2ac59fee06c9fb98fb587",
+    "reviewed_skill_md_sha256": "63e636faf9919051b5e1e45c3bb17635889a3ecaafa2ac59fee06c9fb98fb587",
+    "skill_dir_digest": "3762e630b7f886e916fbaf5d2cfc68e8cf37c12607e442936b7ac942c97392e1"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-16T03:12:34.320018Z",
-  "iterations": 1,
-  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+    "inconsistency": 2,
+    "dependency_break": 1,
+    "smell": 1
   },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:46:55Z",
+  "iterations": 2,
+  "human_review_required": false,
+  "notes": "経路 4 (文書全体の読み直し) で再評価した (iteration 2)。手順 1: `python3 scripts/lint-content-review.py --print-target harness-creator/assign-plugin-package-evaluator` の出力を target にそのまま写した。手順 2: `git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/harness-creator/skills/assign-plugin-package-evaluator plugins/harness-creator/skills/assign-plugin-package-evaluator` で SKILL.md 44 行、prompts/R1-run-pkg-check.md 62 行、references/evaluator-contract.md 13 行、scripts/validate-plugin-package.py 21 行の変更を見た。前回 (cr-findings-fix4.md の評価役 4) の指摘の確認: (1) [medium / dependency_break] 呼び出し元の記述が B と合わない → 解消。SKILL.md:40 は「B は manifest のコマンドで機械検査を行い、揃ったら本評価者を最後に 1 回起動」、R1:129 も同じ。B の側に ## 評価者による完了検査 (B SKILL.md:197-201) と resource-map.yaml:27-29 の completion_evaluation ができ、plugin-composition.yaml:134 の B→A の calls の辺と合う。(2) [low] PKG-005 の行の x → 未解消。SKILL.md:96 は x に「ファイル名から拡張子を除いた参照名」という定義を足したが、同じ行の agents/<name>.md と x は今も結ばれていない。今回の指摘 4。(3) [low] fork の記述のずれ → 解消。Key Rule 6 (SKILL.md:58) は context: fork を Claude Code の設定と位置づけて正本の完了検査の行へリンクし、R1:34 は独立した読み取り専用の文脈を指定する。references/evaluator-contract.md:17-19 の見出しの下に本文と正本へのリンクがある。「fork 強制」は grep で 0 件。(4) [low] Key Rules の番号の飛びと述語の欠け → 解消。SKILL.md:53-58 は 1〜6 の連番になり、evaluator-contract.md:23 に述語「記す」が入った。(5) frontmatter に criteria が無い → 未解消。指摘ではなく記録として残す。frontmatter に feedback_contract が無く、skill-local の skill-build-trace.json も無い。そのため指示書の 4 条件 C1 矛盾なし・C2 漏れなし・C3 整合・C4 依存関係が壊れていない を criteria_evaluated に書いた。lint-content-review.py の _expected_criteria_ids は空集合を返す。読んだもの: SKILL.md 全文 (167 行)、prompts/R1-run-pkg-check.md 全文、references/evaluator-contract.md、schemas/findings.schema.json、scripts/validate-plugin-package.py の --check の解釈 (1123-1135) と check_pkg_005・check_pkg_014、対になる ../run-plugin-package-check/ の SKILL.md・R1・R2・workflow-manifest.json・resource-map.yaml・aggregate-pkg-findings.py、正本 harness-calibration-canon.md の ## 製品別の設定と配置 と ### 完了検査の回数と書き戻し、../run-skill-feedback/references/goal-seek-paradigm.md の ## 評価系 (assign-*-evaluator) の扱い (158 行に実在)。A と B の整合: A:45 の pkg_ids (003・006・008) と B:184,199 と resource-map.yaml:29 が一致する。A:49「集約用ログへの記録は呼出元」と B:201 が一致する。A の出力は findings.schema.json の最上位に status が無く pkg_checks を持つので、B の aggregate の evaluator 形式 (aggregate-pkg-findings.py:200-217) で読める。コマンド: `validate-plugin-package.py --plugin harness-creator --check pkg-001` は rc=2 で stderr は「unsupported --check value: pkg-001」。Gotcha 2 の script の動きとは合う。`validate-plugin-package.py --help` の --check は「pkg-002〜pkg-008 / pkg-014 のカンマ区切り、または all」。`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider` で validate_plugin_package・render_pkg_findings・aggregate などの 5 つのテストファイルが 271 passed。未検査: 評価者として PKG-003・006・008 の意味判定を harness-creator に対して実際に行ってはいない。Claude Code で A を Skill (context: fork) として起動するか、正本 canon:131 の Agent の subagent_type で起動するかの実機の確認もしていない。validate-plugin-package.py:1019 の check_pkg_014 が engine の値として run-goal-seek を今も受け付ける理由は確かめていない (scripts/ は digest の外)。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
       "C1",
       "C2",
       "C3",
-      "C4",
-      "C5"
+      "C4"
     ],
     "positive_feedback": [
-      "対象範囲はcatalog、実行規則はcheck_pkg_007へ集約し、SKILL/R1の規則複製とLLMのPKG007手動判定を除去した。",
-      "script_refsはYAMLとして機械検証され、候補の先勝ち・配布内解決・実体単位集約が同じ実装と回帰テストに束縛される。",
-      "通常起動へ検査を追加せず、開発・配布時のpackage検査とrepo build lintへ責務を分けた。"
+      "前回の medium (呼び出し元の記述が B と合わない) は、SKILL.md:40 と R1:129、B の ## 評価者による完了検査 (B SKILL.md:197-201) が同じ流れを書くことで直っている。流れは、機械検査が揃ったら最後に 1 回、PKG-003・006・008 をまとめて渡すというもの。",
+      "「script が機械判定する条件」と「評価者が読んで判定する条件」を別の表に分けている (SKILL.md:89-112)。後者には「script で判定しない理由」の列があり、どこから意味判定が要るかを PKG ID ごとに追える。",
+      "入力 (SKILL.md:43-47、R1:55-56) が pkg_ids と mechanical_findings に絞られた。出力の記録は呼出元が行うこと (SKILL.md:49) も、B の SKILL.md:201 と aggregate の evaluator 形式の読み取りに合っている。"
     ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 1,
-    "hook_trigger": "manual-authorized-pkg007-scope-reassessment",
-    "next_action": "none"
+    "negative_feedback": [
+      "[low / dependency_break] Gotcha 2 (SKILL.md:155) は「prompts/R1-run-pkg-check.md の unsupported_pkg_id エラー」を指すが、R1 にも skill のどこにも unsupported_pkg_id は無い (grep で 0 件)。R1:27 の CONST_003 は「対象外の指定は呼出元へ返す」という評価者の振る舞いで、Gotcha が書く script の exit 2 とは別のもの。script 自体は今も unsupported --check value で rc=2 になる (実測)。",
+      "[low / inconsistency] R1-run-pkg-check.md:12 のメタの表は、responsibility を「R1 (PKG-002〜008 / PKG-014 worker 実行)」と書いたまま。同じファイルの R1:27,40-41,55-56 は、意味判定 (PKG-003・006・008) だけを担当し、機械検査の実行は担当しないと書く。",
+      "[low / inconsistency] Key Rule 2 (SKILL.md:54) とチェックリスト (SKILL.md:75) は、skill-only のとき「PKG-003/005/006/007/008/014 を not_applicable として返す（PKG-002/004 のみ実行）」と書く。しかし評価者の入力は pkg_ids (SKILL.md:45 の 003・006・008) で、002・004 の実行と 005・007・014 の扱いは B の manifest の側にある。R1:112 は「指定された意味判定の ID」に直してあり、食い違う。評価者が 005・007・014 の not_applicable を返しても、aggregate の重さは 0 なので集約は狂わない。",
+      "[low / smell] SKILL.md:96 の PKG-005 の行は、x に「ファイル名から拡張子を除いた参照名」という定義を足した。しかし同じ文の「が指す agents/<name>.md」とは結ばれず、x がどの値の名前なのかが文から読めない。"
+    ],
+    "iteration": 2,
+    "iteration_limit": 3,
+    "hook_trigger": "manual-full-content-review",
+    "next_action": "improve"
   },
-  "notes": "独立評価者 /root/system_analyst（APE実装者とは別）が、今回ユーザー承認の明示script_refs＋既存root検査という限定変更を再評価した。旧reviewは上限到達INCOMPLETEとしてindependent-review-history/before-authorized-pkg007-scopeへ両verdictを原本byteのまま凍結保存した。今回の承認はuser-authorization.jsonのscopeと実行コスト条件に対応し、以前の上限を黙って延長したものではない。今回の限定再評価は1回で終了する。前回の30思考法9+12+9件の観測を再利用したが、30思考分析やlive trialを新たに走らせたとは申告しない。変更hunkとその契約節、check_pkg_007とhelper/YAML解析、関連テスト名・既存199 passedログを確認した。親から報告された23plugin package gate PASSとVENDORED330/feedback lint PASSは補助証拠であり、本評価者が全pluginの再走を行った証拠ではない。C1: scopeがcatalogと36章で一致し、SKILL/R1が実行規則を複製せずcheck_pkg_007を参照する。単発採点・入力エラーexit2・subprocess異常skipも整合。C2: 明示script_refsとroot scriptsが機械検査され、YAML型/重複key/解決先の先勝ち/外部・broken symlink/実体単位集約/属性とI/O失敗が実装・テストで定まる。他の*_refsと本文は今回のPKG007から除外する明示scopeであり、それらの存在・実行属性まで本PASSが保証するとは主張しない。C3: field名evidence/suggested_fix・catalogへの参照・構造化fork入力が契約に一致し、規約採点は機械rubricへ委ねた。C4: PKG009の例外はPKG007の配布内解決を免除しない。helperにはAST機械判定と006の追加意味判断がある。開発時検査と通常起動を分離し、この変更は通常のskill起動へ追加LLM/追加repo走査/検査ループを持ち込まない。旧レビューの適用内6指摘は、scope明文化・機械化・実体単位finding・AST判定・R1再列挙除去により解消。旧対象外のhook/slug指摘には後続実装とテストがあり、007手動追加201参照という前提も解消した。C5: rubricはrender-findings-score.pyが100/80、機械high違反0でPASS生成し、pending BD-004のみ独立に判断した。targetは評価前後ともprint-targetから採取して一致し、実ファイルSHAも一致した。sha_rebindsは作らずgenuine新規生成。"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Gotchas"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "Additional Resources"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Key Rules",
+        "完了チェックリスト (Checklist)"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "script が機械判定する条件"
+      ]
+    }
+  }
 }

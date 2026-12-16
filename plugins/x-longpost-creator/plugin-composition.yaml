@@ -6,7 +6,7 @@
 name: x-longpost-creator
 description: キャッチコピーとメモ (または音声の文字起こし) から X の長文投稿・短文投稿を作成する plugin。文体適用・テーマ抽出・言語化という創造の判断を LLM に残し、文字数・タイトル長・見出し構造・絵文字ゼロという数えられる判断を Node.js スクリプトへ寄せる。
 kind: plugin-composition
-version: 1.3.13
+version: 1.4.9
 owner: team-content
 since: 2026-08-31
 last-audited: 2026-08-31
@@ -25,13 +25,13 @@ contract:
     - "見出し1 (タイトル) は 50 文字以内とし、超過時に末尾を切り詰めないこと。リライトへ戻す (enforcement: scripts/validate-title.js exit 0 + scripts/generate-filename.js exit 1)"
     - "見出し1の直後に見出し2が 3〜8 個存在すること (enforcement: scripts/validate-headings.js --strict-h2-count exit 0)"
     - "タイトル文字列を見出し1・長文Bの先頭行・`# タイトル` セクション・ファイル名の 4 箇所で一字一句一致させること (enforcement: scripts/validate-headings.js --file の 4 箇所一致検証)"
-    - "長文Aの Markdown 見出しを除いた本文と、長文Bの先頭タイトルを除いた本文を空白・改行正規化した結果が同値であること。長文Bの `【…】` 見出し行は比較対象外 (enforcement: scripts/validate-headings.js --file の F4)"
-    - "長文Bの非空本文行に2文以上を詰めないこと (文末記号は0個または1個で、あるなら行末。`【…】` 見出し行は対象外。文脈改行により1文が複数行にまたがるのは正しい) (enforcement: scripts/validate-headings.js --file の F5)"
+    - "長文Aの Markdown 見出しを除いた本文と、長文Bの先頭タイトルを除いた本文を空白・改行正規化した結果が同値であること。長文Bの `【…】` 行のうち見出しに数えた行 (F6 と同じ数え方) は比較対象外とし、長文Aの本文にもある `【…】` 行 (告知の題名など) は B に残して比べる (enforcement: scripts/validate-headings.js --file の F4)"
+    - "長文Bの非空本文行に2文以上を詰めないこと (文末記号は0個または1個で、あるなら行末。`【…】` 見出し行は対象外。文脈改行により1文が複数行にまたがるのは正しい。文の切れ目は format-blocks.js が長文Bを割る点と同じで、scripts/lib/text-rules.js の共有関数1か所で決める。括弧の中の「？」「！」は文の切れ目に数えない) (enforcement: scripts/validate-headings.js --file の F5)"
     - "長文Bの見出しは `【見出し文言】` の単独1行で、長文Aの見出し2と文言・順序が一致すること (先頭タイトル行と本文行は囲まない) (enforcement: scripts/validate-headings.js --file の F6)"
-    - "長文投稿 A/B を 1800〜2200 文字に収めること (enforcement: scripts/count-chars.js --min 1800 --max 2200)"
+    - "長文投稿 A/B を 1800〜2500 文字に収めること (enforcement: scripts/count-chars.js --min 1800 --max 2500)"
     - "長文投稿と短文投稿を同時に作る場合、投稿9｜要約型 (400〜499文字) を必ず出力すること。8投稿だけで完了扱いにしない (enforcement: scripts/count-chars.js --min 400 --max 499)"
     - "同一の規定を複数ファイルに実体で持たないこと。正本1箇所＋参照のみとし、所在は ref-x-longpost-canon を正本とする (enforcement: manual + ref-x-longpost-canon)"
-    - "環境固有の実パスを plugin 内のどのファイルにも書かないこと。出力先の解決は XLP_OUTPUT_DIR → XLP_VAULT_ROOT の順のみとし、既定値へのフォールバックは持たず、どちらも未設定なら fail-closed で停止する (enforcement: scripts/generate-filename.js の終了コード 1)"
+    - "環境固有の実パスを plugin 内のどのファイルにも書かないこと。出力先の解決は 引数 → XLP_OUTPUT_DIR → XLP_VAULT_ROOT/05_Project/X の順のみとし (scripts/lib/xlp-paths.js の1か所で解く)、既定値へのフォールバックは持たず、どれも無ければ fail-closed で停止する (enforcement: scripts/generate-filename.js の終了コード 1、出力先を読むほかの script の終了コード 2)"
     - "検証スクリプトが PASS するまで出力を確定しないこと (enforcement: 各 SKILL.md の実行手順 + script exit code)"
 
 capabilities:
@@ -82,6 +82,24 @@ capabilities:
   - { kind: script, ref: scripts/validate-visual-assets.js, tier: core }
   - { kind: script, ref: scripts/record-thumbnail-review.js, tier: core }
   - { kind: script, ref: scripts/embed-visual-paths.js, tier: core }
+  # 1.4.0 で vault 側のスキルから移した script。長文Bの生成 (format-blocks)・完成ファイルの
+  # 最終検証 (verify-longpost / xl-check)・本人の書き方の読み取りと照合 (extract-recent-style /
+  # check-recent-style / style-ledger)・届け方の学び (reach-learnings)・
+  # 速く作る順番の組み立て (prep / role-pack / assemble / apply-review / place)。
+  # 置き場は scripts/lib/xlp-paths.js の1か所で解く。scripts/lib/ と scripts/style-profile-lib.js は
+  # 各 CLI が require する部品で、単独では実行しないので列挙しない。
+  - { kind: script, ref: scripts/format-blocks.js, tier: core }
+  - { kind: script, ref: scripts/verify-longpost.js, tier: core }
+  - { kind: script, ref: scripts/xl-check.js, tier: core }
+  - { kind: script, ref: scripts/extract-recent-style.js, tier: core }
+  - { kind: script, ref: scripts/check-recent-style.js, tier: core }
+  - { kind: script, ref: scripts/style-ledger.js, tier: core }
+  - { kind: script, ref: scripts/reach-learnings.js, tier: core }
+  - { kind: script, ref: scripts/prep.js, tier: core }
+  - { kind: script, ref: scripts/role-pack.js, tier: core }
+  - { kind: script, ref: scripts/assemble.js, tier: core }
+  - { kind: script, ref: scripts/apply-review.js, tier: core }
+  - { kind: script, ref: scripts/place.js, tier: core }
 
 # Capability 間 DAG。各 run-* skill が実際に Read する prompts と実行する scripts を列挙する
 # (SKILL.md 本文からの実参照を機械抽出して起こした)。ref-x-longpost-canon は正本索引なので
@@ -110,18 +128,41 @@ dependencies:
   - { from: skills/run-x-longpost-create, to: scripts/update-neta-file.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/validate-headings.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/validate-title.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/verify-longpost.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/format-blocks.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/xl-check.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/check-recent-style.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/extract-recent-style.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/style-ledger.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/reach-learnings.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/prep.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/role-pack.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/assemble.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/apply-review.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/place.js, type: calls }
   # run-x-multipost-create
   - { from: skills/run-x-multipost-create, to: skills/ref-x-longpost-canon, type: reads }
   - { from: skills/run-x-multipost-create, to: prompts/x-longpost-create-multi-posts.md, type: reads }
   - { from: skills/run-x-multipost-create, to: prompts/x-longpost-structure-transcript.md, type: reads }
+  - { from: skills/run-x-multipost-create, to: prompts/x-longpost-apply-style-genome.md, type: reads }
   - { from: skills/run-x-multipost-create, to: scripts/check-no-emoji.js, type: calls }
   - { from: skills/run-x-multipost-create, to: scripts/count-chars.js, type: calls }
   - { from: skills/run-x-multipost-create, to: scripts/log_usage.js, type: calls }
+  - { from: skills/run-x-multipost-create, to: scripts/check-recent-style.js, type: calls }
+  - { from: skills/run-x-multipost-create, to: scripts/extract-recent-style.js, type: calls }
+  - { from: skills/run-x-multipost-create, to: scripts/reach-learnings.js, type: calls }
+  - { from: skills/run-x-multipost-create, to: scripts/style-ledger.js, type: calls }
+  - { from: skills/run-x-multipost-create, to: scripts/verify-longpost.js, type: calls }
   # run-x-shortpost-optimize
   - { from: skills/run-x-shortpost-optimize, to: skills/ref-x-longpost-canon, type: reads }
   - { from: skills/run-x-shortpost-optimize, to: prompts/x-longpost-short-post-optimizer.md, type: reads }
+  - { from: skills/run-x-shortpost-optimize, to: prompts/x-longpost-apply-style-genome.md, type: reads }
   - { from: skills/run-x-shortpost-optimize, to: scripts/check-no-emoji.js, type: calls }
   - { from: skills/run-x-shortpost-optimize, to: scripts/log_usage.js, type: calls }
+  - { from: skills/run-x-shortpost-optimize, to: scripts/count-chars.js, type: calls }
+  - { from: skills/run-x-shortpost-optimize, to: scripts/check-recent-style.js, type: calls }
+  - { from: skills/run-x-shortpost-optimize, to: scripts/extract-recent-style.js, type: calls }
+  - { from: skills/run-x-shortpost-optimize, to: scripts/style-ledger.js, type: calls }
   # run-x-visual-generate
   - { from: skills/run-x-visual-generate, to: skills/ref-x-longpost-canon, type: reads }
   - { from: skills/run-x-visual-generate, to: prompts/x-longpost-analyze-visual-structure.md, type: reads }

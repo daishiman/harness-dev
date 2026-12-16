@@ -56,11 +56,11 @@ def registered_sets(manifest: dict) -> dict[str, set[str]]:
 
 
 def infer_skill_category(name: str) -> str:
-    if name == "run-skill-create":
+    if name.startswith("run-") and name.endswith("-orchestrator"):
         return "orchestrator"
-    if name.startswith(("run-build", "run-skill-elicit", "run-skill-rename")):
+    if name.startswith(("run-build", "run-skill-rename")):
         return "generator"
-    if name.startswith(("assign-", "run-elegant-review")):
+    if name.startswith("assign-"):
         return "evaluator"
     if name.startswith("run-skill-rubric-governance"):
         return "governance"
@@ -171,8 +171,7 @@ def main() -> int:
         # 本スクリプトは legacy manifest.json (harness-creator plugin 内) 専用。
         # 新形式 plugin.json plugin のルート marketplace.json / bundles.json への
         # 登録は責務外であり、`scripts/validate-plugin-completeness.py --fix`
-        # (append-only・冪等・書込後自己再検証) が担う (run-skill-create workflow-manifest
-        # step3.5 bundle-register に配線済)。ここでは plugin.json の必須キーのみ検査して
+        # (append-only・冪等・書込後自己再検証) が担う。ここでは plugin.json の必須キーのみ検査して
         # proposals 空で返す (ルート2 SSOT は触らない)。
         plugin = json.loads(plugin_manifest_path.read_text(encoding="utf-8"))
         required = ("name", "version", "description")

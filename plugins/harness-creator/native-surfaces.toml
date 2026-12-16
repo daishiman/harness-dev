@@ -27,14 +27,19 @@ event = "PostToolUse"
 # 成功した tool 呼び出しで記録するのは Skill の意味的失敗と Codex の exit code だけ。
 # Claude の Bash / Edit / Write の失敗は PostToolUseFailure で届き、成功応答には exit code が
 # 無いので、ここで拾っても 1 件も記録されない (毎回 python を起動するだけになる)。
-# Codex 名はそのまま Codex の matcher になる (build-hook-registry.py の translate_matcher)。
-matcher = "Skill|shell_command|exec_command|apply_patch"
+# だから Claude (hooks/hooks.json) の matcher は Skill だけにし、Codex には codex_matcher を使う。
+# Codex には PostToolUseFailure が無く、shell (shell と exec_command) は Bash、apply_patch は
+# apply_patch として当たる (codex_hooks.md「Tool coverage」)。Codex に Skill の tool は無い。
+matcher = "Skill"
+codex_matcher = "Bash|apply_patch"
 command = "python3 \"$CLAUDE_PLUGIN_ROOT/hooks/external-intelligence-observe.py\""
 delivery = "plugin"
-# Codex は plugin_hooks が removed で plugin 配下 hooks.json を読まない。
-# Codex への配達は build-hook-registry.py が生成する project 層 hook-router が担うため、
-# plugin delivery の products は claude のみが真。
-products = ["claude"]
+# Codex も plugin の hooks を読む (.codex-plugin/plugin.json の hooks。codex_plugins_build.md 861-916)。
+# Claude と Codex で matcher が違うので、Codex の manifest の hooks は build-hook-registry.py が
+# codex_matcher で作る hooks/codex-hooks.json を指す。plugin を有効にしていない利用者には
+# 同じ関数で作る registry を .codex/hooks.json の hook-router が配り、有効にしている plugin の
+# hook は router が実行時に飛ばす (二重に動かさない)。
+products = ["claude", "codex"]
 
 # 失敗した tool 呼び出しからも lesson を回収する。PostToolUseFailure は Claude 専用
 # イベントなので products から codex を外す (Codex では発火せず、宣言すると虚偽になる)。
@@ -42,7 +47,7 @@ products = ["claude"]
 id = "harness-creator-external-intelligence-observe-failure"
 owner = "harness-creator"
 event = "PostToolUseFailure"
-matcher = "Bash|shell_command|exec_command|apply_patch|Skill|Edit|Write"
+matcher = "Bash|Skill|Edit|Write"
 command = "python3 \"$CLAUDE_PLUGIN_ROOT/hooks/external-intelligence-observe.py\""
 delivery = "plugin"
 products = ["claude"]

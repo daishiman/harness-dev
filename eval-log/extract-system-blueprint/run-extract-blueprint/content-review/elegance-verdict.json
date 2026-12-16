@@ -1,78 +1,77 @@
 {
-  "target": {
-    "plugin": "extract-system-blueprint",
-    "skill": "run-extract-blueprint",
-    "skill_md_sha256": "f3a7d1f84e1ce2cbbf509c5ccc52fd049c87aa387c9849a42cbd877bde75ce52",
-    "reviewed_skill_md_sha256": "f3a7d1f84e1ce2cbbf509c5ccc52fd049c87aa387c9849a42cbd877bde75ce52",
-    "skill_dir_digest": "ad3861788f12727a1bb7b0451095d355abac1c57a8d0e493a92782de68bcc6b8"
+ "target": {
+  "plugin": "extract-system-blueprint",
+  "skill": "run-extract-blueprint",
+  "skill_md_sha256": "9d0414bd4fa34ebf9923948eeb1715778633a22db86c0e124d24325d3d94a651",
+  "reviewed_skill_md_sha256": "9d0414bd4fa34ebf9923948eeb1715778633a22db86c0e124d24325d3d94a651",
+  "skill_dir_digest": "9cdf6eef9d1b20396737ae0b688f442db66b5b7830865b5e75fc675ea2e86694"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 1,
+  "omission": 1,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 2
+ },
+ "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。SKILL.md を直した main とは別の context で、Read/Glob/Grep だけを持つ)",
+ "reviewed_at": "2026-12-16T02:58:04.603Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "request budget の引き継ぎ (<run-dir>/crawl-resume-state.json、同じ run の --continue-run --scope-manifest-in、--resume での C12 --start-run --coverage-manifest-in --discovered-urls と、--continue-run を付けない C09) は、SKILL.md:151, 358、R1-fetch.md:35-37, 79-87、runbook.md:127-134、fetch-snapshot.py:1341-1352, 1369-1375、authz-classify.py:938-946、関連 test の間で食い違いなく揃っている。",
+   "render_gaps の条件 (exit 3 の browser-unavailable と cause、exit 0 で screenshot が null なら screenshot-failed、snapshot-unavailable は載せない) は、SKILL.md:153, 170, 357、R1-fetch.md:83、runbook.md:103-106、frontend-surface-analyzer.md:70-76、doc-emit.py:1016-1067 の照合ロジックで一致している。",
+   "exit 1 は止めて .esb-authz を退避し R2 へ進まない、exit 3 は止めずに続ける、という扱いは SKILL.md:151, 169, 215, 348、R1-fetch.md:84、runbook.md:104-106 で一貫している。workflow-manifest.json の R1 の fatal_exit_codes [1,2] とも整合する。",
+   "WebFetch を使わないことは本文 (SKILL.md:340, 357, R1-fetch.md:102) で禁じるだけでなく、C08 hook が無条件に exit2 で塞いでいる (pre-fetch-authz-guard.py:323-326)。文書と機械層が二重になっている。",
+   "pre-choice の最小 draft は screens[] が空なので、doc-emit.py:1087 は鍵画面の捕捉を求めない。このため C15 を diagnose の後に回す設計 (SKILL.md:106, R3-document.md:45) が --check-screens と矛盾しない。",
+   "SKILL.md:112 で、post-choice の「以下」に pre-choice の R1/R3 手順を含めないことと、C1 から再開することを明記しており、統合による手順の二重実行を防いでいる。読んだ範囲では、二つの改訂の統合による文の重複は見つからなかった。"
+  ],
+  "negative_feedback": [
+   "[low / contradiction] R1-fetch.md 2.5 の 5 と frontend-surface-analyzer.md は「from_cache: true の行は本文が別の dir にあるので、その index では描けない (snapshot-unavailable)」と書いている。しかし C09 は cache hit のとき本文を今の out-dir の bodies/ へ写し、body_path を書き換えて from_cache: True を付ける。したがって from_cache の行もその index の dir の中にあり、C15 の is_relative_to 検査を通る。指示どおり body_path のある dir の index を渡しても同じ dir になるので結果は変わらないが、snapshot-unavailable の原因の説明として事実と食い違う。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:83, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/agents/frontend-surface-analyzer.md:73, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/fetch-snapshot.py:1010, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/fetch-snapshot.py:1014, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/browser-render.py:182 直し方: R1-fetch.md:83 の from_cache の一文を削るか、「cache hit の本文も C09 が今の out-dir の bodies/ へ写すので、その index で描ける」に直す。agent L73 の原因の列挙から「別 dir の cache 行」を外す。",
+   "[low / inconsistency] SKILL.md の CL-1、R1-fetch.md、runbook.md、browser-render.py の header は「失敗した試みも 1 回ごとに browser_render[] へ追記する」と書いている。しかし _render は _authorize (L245) を ledger への追記 (gap() の L251、成功時の L323 付近) より前で呼んでいるので、exit 1 (認可外) と exit 2 では browser_render[] に何も残らない。exit 1 は run を止め、render-result.json には残るので、実害は小さい。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/browser-render.py:12, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/browser-render.py:245, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/browser-render.py:251, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/SKILL.md:169, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:83, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/references/runbook.md:80 直し方: 文書側を「描画を試みた起動 (exit 0/3) を 1 回ごとに追記する。exit 1/2 は render-result.json だけに残る」に揃える。全件を残したいなら、script 側で認可拒否も ledger に追記する。",
+   "[low / omission] SKILL.md の配線では、post-choice の C1 が「this_run に snapshot の無い画面」を C09 の --continue-run で取り直すとしているが、どの out-dir に書くかと、2.5 の 4 の ledger の写しをやり直すかが書かれていない。C09 は covered の画面を飛ばし (fetch-snapshot.py:1403)、out-dir の snapshot-index.json を書き直す (:1488)。このため pages/02 を使い回すと、pre-choice で取った画面の行が index から消え、その鍵画面の C15 は snapshot-unavailable になる。新しい dir に書くと、R1-fetch.md:83 の「入口は pages/01、それ以外は pages/02」という前提から外れる。SKILL.md:183 の差し戻しで戻せるので、影響は小さい。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/SKILL.md:215, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:82, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:83, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/fetch-snapshot.py:1403, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/scripts/fetch-snapshot.py:1488 直し方: R1-fetch.md 2.5 に、C1 が追加で C09 を呼ぶときは新しい連番の dir (pages/03 など) に書き、4 の ledger の写しをその dir からやり直してから 5 を行う、と書き足す。5 の --snapshot-index には、その URL の行がある dir の index を渡すと明記する。",
+   "[low / smell] agent の L18 は「対象 origin への通信は R1 の C1 が起動する C12 の robots 事前確認と C09」と書いているが、C12 の bootstrap は pre-choice の main context が行い、C1 は post-choice の照合 item である (SKILL.md:106, 215, 321)。L48 は鍵画面を「C09 が今 run で取った画面から」選ぶと書いており、R1-fetch.md 2.2 の「C15 が描ける画面から」(行がちょうど 1 つ・200・truncated でない) より緩い。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/agents/frontend-surface-analyzer.md:18, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/agents/frontend-surface-analyzer.md:48, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/prompts/R1-fetch.md:38, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/SKILL.md:321 直し方: L18 を「R1 (bootstrap と取得は main context、diagnose の後の補完は C1) が起動する C12 と C09」に直す。L48 の括弧の中は R1-fetch.md 2.2 の「C15 が描ける画面」の定義を指すだけにして、言い換えをやめる。",
+   "[low / smell] OUT1 の被覆として置かれた test_out1 は、docstring で「生成物が…雛形生成に着手できる粒度であることを受入検証する (reconstruction-rehearsal)」と言っている。しかし実際には doc-emit.py --check-apply を apply-recommendations の fixture に掛けているだけで、これは C14 側の gate である。C01 の blueprint も、scaffold を導出できるかも検査していない。OUT1 の実際の合否は C02 の emit-verdict.py が reconstruction の値で決める。 根拠: /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/tests/test_extract_blueprint_criteria_coverage.py:51, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/run-extract-blueprint/tests/test_extract_blueprint_criteria_coverage.py:69, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py:322, /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge/plugins/extract-system-blueprint/EVALS.json:33 直し方: test_out1 で、doc-emit の --extraction / --verify-draft が fact と inference を分けて出すことを確かめ、emit-verdict.py の reconstruction 規則 (scaffold_derivable=false なら FAIL) を叩く。それができないなら、docstring を「--check-apply の fact/inference 区別の機械強制を被覆する。scaffold 粒度は C02 の verdict で判定する」に直す。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "criteria の判定: IN1 PASS: authz/fetch の決定論ゲートは skill-local test が self-test を実起動して exit0 を要求している (test_extract_blueprint_criteria_coverage.py:39-48)。mermaid と doc の検査は R3 と EVALS に配線されている (SKILL.md:331, EVALS.json:9-12)。budget 超過 0 と並列 1 については、C12 の --start-run (authz-classify.py:938-946) と C09 の --continue-run・budget_sha256 照合 (fetch-snapshot.py:1341-1352) が、test_preflight_and_run_budget.py と test_authz_and_fetch.py:110-296 で裏付けられている。C15 は file:// で名前解決と proxy を塞いでいるので通信しない (browser-render.py:86-94, 192-199)。未観測を無断で inference にしないことは SKILL.md:149, 337 に書かれている。 / OUT1 PASS: fact と根拠つき推測の区別は SKILL.md:149, 171 と R2-analyze.md:79 に書かれている。追加ヒアリングなしで着手できるかの逆テストは C02 の rubric CL-1 (evaluation-rubric.md:16-20) にある。合否は emit-verdict.py:322-328 が reconstruction の top_level_missing / open_questions / scaffold_derivable で決めるので、最後の検査で観測できる合否に結び付いている。ただし skill-local の OUT1 test は別の gate を叩いている (elegance:5)。実行はしていない。 / OUT2 PASS: 起動の順序 (C03 を先に、C04・C05・C13 を並列に、最後に C06 へ fan-in) は SKILL.md:152, 216, 327 で揃っている。diagnose の後に draft の絶対 path と sink-status.json に固定した draft_hash を返すことは SKILL.md:346 に書かれ、直接起動したときの C02 の起動は SKILL.md:347 にある。verify_by は live-trial で、本レビューでは実行していない。\nBD-004: PASS\nRead/Grep/Glob だけで検証した。scripts の --self-test、pytest、live-trial (OUT2) は実行していない。test_doc_emit.py は関数名を確認しただけで本文は読んでいない。test_guard.py、commands/extract-blueprint.md、schemas/system-blueprint.schema.json、C03 以外の 4 体の agent は通読していない。R2-analyze.md と R3-document.md は該当箇所だけ確認した。参考として、browser-render.py:258-268 はバイナリの解決を snapshot 検査より先に行うので、ブラウザと snapshot の両方が欠けると binary-not-found (render_gaps の対象) として返る。ただし R1-fetch.md:38 で描ける画面だけを鍵画面に選ぶので実害は小さいと判断し、finding には数えていない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "prompts/R1-fetch.md"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 5
+  "elegance:2": {
+   "sections": [
+    "browser-render.py"
+   ]
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-16T02:25:22Z",
-  "iterations": 3,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "前回の medium (elegance:1: `--resume` の run で前の run の行が今回の選択の穴を隠す) は解けた。ゴールシーク配線の箇条 2 が `--resume` を含むどの run も最初の周回の前に 2 つの file を archive へ移すと定めたので、consumption 検査が読む file には今回の run の行しか無い。SKILL.md から取り出した移す処理と埋め込み検査で再現すると、移さない旧配線で `--resume` の run が C1 を飛ばした場合は exit 0 (task-graph consumption OK: 5 traced iterations) で穴が隠れたが、新しい配線では今回の file が exit 1 (iteration 0: dependency not previously selected for C2) になり、archive の dir は exit 0、正しく C1 を選んだ `--resume` の run は exit 0 だった。",
-      "移す先の dir を `os.mkdir` で新しく作れたときだけ移す方式は、POSIX の `os.rename` が移す先を黙って上書きする道を閉じている。移す処理の 3 通りは、(i) file が無いと exit 0 で何も作らない (archive の root も作らない)、(ii) 2 つの file があると exit 0 で両方が `run-extract-blueprint-archive/<UTC>/` へ移る、(iii) 移す先の dir が既にあると exit 1 (archive dir already exists; not starting loops) で、live の file も既存の archive も触られない。archive の root が file のときも exit 1 になる。止まる道はどれも周回の前に効くので fail-closed で、ゲートを緩める方向の変更は無い。",
-      "移す処理を『original_goal を決めたあと、post-choice の最初の周回の前』に置き、accept-as-is (周回 0 回) はどちらの file にも触れないと書いたので、pre-choice と post-choice の境目と run の境目が一致する。C1 の done trace (提示済み digest と guard receipt の選択・照合) は必ず新しい file の最初の周回に入り、『選択証跡なきdone を作らない』と矛盾しない。",
-      "外した『`--resume` の run で既存の 1 行目と original_goal を比べる』規則で、不変の性質は失われていない。validator が守る『1 file = 1 つの original_goal』は run ごとに file を分けたことで構造的に保たれ (validate() を直接呼んだ再現で、移したあとの新しい run、ゴールを変えた `--resume` の run、同じゴールの `--resume` の run のどれも、今回の file と archive の両方が exit 0)、goal-seek-paradigm の『original_goal は全周回で不変』も 1 つの loop の中の性質である。失ったのは、`--resume` の run の間でゴールが変わったことを機械で止める働きだけで、本文にこれに依る主張は無い (変更前の基準 before.md にもこの比較は無かった)。",
-      "`--resume` の意味を、Purpose & Output Contract の入力の行、ゴールシーク配線の箇条 2、R1-fetch の責務 (`--coverage-manifest-in` への再投入)、Key Rules 3 の multi-run resume で同じ語 (前 run の site coverage manifest から crawl を続ける新しい run) にそろえた。共有の goal-spec を読み取りだけにし、一致しないときは skill のゴール文と `spec_ref=inferred` を使う設計は、goal-seek-loop.schema.json の spec_ref と goal-seek-paradigm の iteration=0 の推定の規定に合う。progress の iteration を 0 から数え直し、original_goal_hash を今回の original_goal から求める規則も schema の定義と合う。",
-      "前回の low のうち、elegance:2 (`--resume` の入力契約と止まったあとの戻り方、accept-as-is の扱い)、elegance:7 (archive が溜まる件。`.gitignore` に `eval-log/run-extract-blueprint-archive/` を足し、残す理由を監査、消す主体を利用者と書いた) は解け、elegance:3 (決定論の不足) も移す処理を本文の python の block にしたことで実質解けた。"
-    ],
-    "negative_feedback": [
-      "[low / 差分由来・採否の判定] url の照合で、`goal` か `purpose` の文中から url を取り出す境目が決まっていない。再現では、『https://a.example.com/の章別…』や『対象は「https://a.example.com」。』は、空白で区切って取り出すと今回の url と一致せず、ASCII の url 文字だけで取り出すと一致した。既定 port (`https://a.example.com:443/`) はどちらの取り出し方でも一致しない。一致しないときは黙って `spec_ref=inferred` に倒れ、goal-spec の `constraints` と `forbidden_loosening` が落ちる (禁則と Key Rules の面では安全側)。`purpose` の文中の url での一致は、今回の url を比べる相手として挙げただけの別の依頼のゴールを採る余地も残す (前回 elegance:4 の残り)。取り出し方 (例: `https?://` から非 ASCII か空白の手前までを取り、末尾の句読点を除く) と既定 port の除去を書くか、goal-spec に対象 url の欄を持たせて比べる。一致しなかったことを完了レポートに書くとよい。",
-      "[low / 差分由来・言い方の狭さ] goal-spec の `constraints` と `forbidden_loosening` を『足すだけで、上の禁則・Key Rules 3 の低負荷不変を緩める根拠にはしない』と書いているが、守る対象として挙げているのは禁則と Key Rules 3 だけである。Key Rules 1・2・4 (fact ≠ inference ≠ gap、proposer ≠ approver、認可外へ egress しない) と完了チェックリストの gate も緩めない対象であることは文脈から読めるが、書かれていない。『本 skill の禁則・Key Rules・完了チェックリストのどれも緩める根拠にしない』と書くとよい。",
-      "[low / 差分由来・run の境目の運用] (a) 同じ root で 2 つの run が並行すると、後の run が先の run の live の file を移し、先の run はその後、新しい file へ追記するので trace が混ざる。変更前の『すべて同じ file へ追記』でも壊れていたので退行ではないが、『1 つの root で同時に動かす run は 1 つ』の前提を書くか、lock を置くとよい。(b) 2 つ目の rename だけが失敗すると (再現: OSError で exit 1)、本文どおり止まるので live の file に混ざった trace はできないが、やり直すと 1 つの run の 2 つの file が別の dir に分かれる (監査のときに対応がたどりにくい)。(c) 周回の途中で止まった run をやり直すと、その run の trace も archive へ移り、iteration は 0 から始まる。goal-seek-loop.schema.json の `last_consumed_intermediate_iteration` の説明にある crash recovery の道を本 skill では取らないことを、1 文書くとよい。",
-      "[low / 差分由来 + 差分外の既存 (前回 elegance:5)] root の決め方が節によって違う。移す処理と consumption 検査は `ESB_RUNTIME_ROOT` (`git -C PLUGIN_ROOT rev-parse --show-toplevel`、だめなら PLUGIN_ROOT) を使い、goal anchor の節は `--intermediate eval-log/...` を相対 path で渡し、validator は cwd の git で root を決める (repo でなければ cwd)。repo の中の plugin を repo の中で使う今の配置では一致するが、install した plugin (PLUGIN_ROOT が利用者の repo の外) では、goal-spec・archive・consumption 検査が plugin 側の eval-log を、goal anchor が cwd 側の eval-log を見て食い違いうる。箇条 1・2 の『repo-root (非 repo 環境では plugin-root)』の repo がどの repo かも決まっていない。あわせて、移す処理の block の 1 行目 `ESB_RUNTIME_ROOT=\"$(git …)\"` は `Bash(python3 *)` の pattern の外なので、許可の確認が出うる (consumption 検査と同じ形)。作者は follow-up に回した。",
-      "[low / 差分外の既存・判定外 (前回 elegance:6)] validate-goal-seek-anchor.py は REQUIRED_KEYS を確かめる前に `rows[0][\"original_goal\"]` を読むので、1 行目に original_goal が無いと KeyError の traceback で落ちる (非 0 なので止まりはするが、本文の『exit 1=配線バグ扱い』とは出方が違う)。0 行の file は『OK: 0 rows』で exit 0 になる。今回の配線では、移したあと最初の追記より前に goal anchor 検査を走らせると file 不在で exit 1 になるので『必ず追記後に起動する』は守られるが、空の file を作ってしまった場合は通る。作者は follow-up に回した。"
-    ],
-    "iteration": 3,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:full-rereview-after-scoped-finding",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
   },
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "ゴールシーク配線"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "ゴールシーク配線"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "ゴールシーク配線"
-      ]
-    },
-    "elegance:4": {
-      "sections": [
-        "ゴールシーク配線",
-        "ゴールシーク検証（task-graph consumption）",
-        "ゴールシーク検証（goal anchor）"
-      ]
-    },
-    "elegance:5": {
-      "sections": [
-        "ゴールシーク検証（goal anchor）"
-      ]
-    }
+  "elegance:4": {
+   "sections": [
+    "agents/frontend-surface-analyzer.md"
+   ]
   },
-  "notes": "【profile=incremental / focused combined review / 全体の再レビュー】iteration 2 の FAIL (medium 1 件) を作者が直したあとの全体の再レビューで、feedback_loop.iteration は 3 (iteration_limit 3 の最後の回)。変更を書いた本人とは別の context の評価者として、SKILL.md の全文 (347 行) を 1 context で読み、結果を elegance (C1-C4) と rubric (render-findings-score.py が書く) の 2 verdict に分けて書いた。sha_rebinds は書いていない (全体の再レビューなので連鎖は始まり直す)。 【target】lint-content-review.py --print-target の出力をそのまま写した。skill_md_sha256 f3a7d1f8… は shasum -a 256 で測った値と一致した。 【読んだもの】SKILL.md 全文と SP/scoped-eb/before.md (sha256 0a2a0f01…) との diff (入力の行、ゴールシーク配線の箇条 1・2 と移す処理の block、consumption 検査の冒頭の 1 文)、git diff -- .gitignore、goal-seek-paradigm.md、goal-spec.schema.json、goal-seek-loop.schema.json (iteration・original_goal_hash・spec_ref・last_consumed_intermediate_iteration)、validate-goal-seek-anchor.py、同じ SKILL.md の task-graph consumption 検査と goal anchor 検査、prompts/R1-fetch.md、component-inventory.json の C01 の goal_seek、run-blueprint-apply の ゴールシーク配線、frontmatter の allowed-tools と feedback_contract.criteria (IN1・OUT1 を全件 criteria_evaluated に入れた)。 【C1 矛盾なし】`--resume` の意味が入力の行・箇条 2・R1-fetch・Key Rules 3 で一致する。consumption 検査の冒頭の『今回の run の trace だけ』と goal anchor の『初回』は、箇条 2 の 1 file = 1 run と、progress の original_goal_hash を今回の original_goal から求める規則に合う。 【C2 漏れなし】run の境目 (いつ移すか、止まる条件、止まったあとの戻り方、accept-as-is、archive の残し方、progress の数え直し) が書かれた。残る抜けは url の取り出し方、並行 run と中断した run の扱いで、いずれも low。 【C3 整合性】goal-seek-loop.schema.json (iteration 0 始まり、spec_ref の inferred、original_goal_hash) と goal-seek-paradigm (goal アンカーは単一系、iteration=0 の推定) に合う。rubric rule で採点できる規約整合 (PD-002 など) は rubric 側に任せ、ここに重ねて書いていない。 【C4 依存関係整合】test の _task_graph_verifier() が取り出す consumption 検査の block と、validator への path の渡し方は変わっていない。新しい block の python は Bash(python3 *) の範囲で動き、C08 hook (matcher Bash|WebFetch) は URL を含まない Bash を通す。 【再現】/private/tmp/claude-501/-Users-dm-orca-workspaces-harness-harness-creator---/f6429ecb-7e3e-4750-b72b-ebfe022771f9/scratchpad/scoped-eb/full3/cases-20261116T021922Z-581000/results.json (scratch の sim3.py が SKILL.md から移す処理と consumption 検査を取り出し、validator の validate() を import して回した)。移す処理: (i) file 無し exit 0・何も作らない、(ii) 2 file exit 0・両方が同じ dir へ、(iii) 移す先あり exit 1・live と既存 archive は無傷、(iv) progress だけ exit 0・1 つ移す、(v) 2 つ目の rename 失敗 exit 1・やり直すと別の dir、(vi) archive の root が file exit 1。consumption: 旧配線で C1 を飛ばした `--resume` の run exit 0 (穴が隠れる)、新配線の今回の file exit 1、archive exit 0、正しく選んだ `--resume` の run exit 0。validator: (a) 移したあとの新しい run は今回の file・archive とも exit 0、(b) ゴールを変えた `--resume` の run (移す) は両方 exit 0、同じゴールも exit 0、(c) 移さなかった場合はゴールが変わると exit 1 (original_goal_hash drift)、同じゴールだと exit 0 で consumption も exit 0 になり穴が隠れる。 【前回 7 件の行方】1 (medium) 解消、2 解消、3 実質解消、4 一部解消 (残りを elegance:1 へ)、5 未対応 (elegance:4 へ)、6 未対応 (elegance:5 へ)、7 解消。 【判定】C1-C4 に medium 以上の違反は無く、残る指摘は 5 件とも low なので PASS。rubric verdict は score 90 / threshold 80 で PASS、high 違反 0 (medium の PD-002 は差分外の既存で、前回の rubric verdict にもあった)。"
+  "elegance:5": {
+   "sections": [
+    "tests/test_extract_blueprint_criteria_coverage.py"
+   ]
+  }
+ }
 }

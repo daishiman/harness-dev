@@ -5,7 +5,7 @@ kind: agent
 version: 1.3.2
 owner: harness maintainers
 tools: Read, Glob, Grep, Write, Agent
-isolation: fork
+context_isolation: fork
 ---
 
 # 完成画像レビューの統合担当

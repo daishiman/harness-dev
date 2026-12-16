@@ -44,7 +44,14 @@ def _entry(from_sha, to_sha, ids=("elegance:1",), replay=None):
 
 def _verdict(kind, sha, negative, **target_extra):
     return {
-        "target": {"plugin": PLUGIN, "skill": SKILL, "skill_md_sha256": sha, **target_extra},
+        "target": {
+            "plugin": PLUGIN,
+            "skill": SKILL,
+            "skill_md_sha256": sha,
+            # digest は必須。既定は作った時点の skill ディレクトリ (target_extra で上書きできる)
+            "skill_dir_digest": LCR._skill_dir_digest(PLUGIN, SKILL),
+            **target_extra,
+        },
         "review_kind": kind,
         "verdict": "PASS",
         "reviewer": "tester",
@@ -325,27 +332,27 @@ def test_reference_change_makes_the_verdict_stale_when_the_digest_is_recorded(tr
     assert len(errors) == 2 and all(err.startswith("stale-dir-digest:") for err in errors)
 
 
-def test_verdict_without_a_digest_ignores_reference_changes(tree):
+def test_verdict_without_a_digest_is_a_violation(tree):
+    # 以前は digest の無い verdict が references/ の変更を素通りさせていた。今は再レビューを求める
     cur = tree["current"]
-    _write_pair(tree, _verdict("elegance", cur, []), _verdict("rubric", cur, []))
-    (tree["md"].parent / "references").mkdir()
-    (tree["md"].parent / "references" / "guide.md").write_text("x\n", encoding="utf-8")
-    assert _errors(tree) == []
+    _write_pair(
+        tree,
+        _verdict("elegance", cur, [], skill_dir_digest=None),
+        _verdict("rubric", cur, [], skill_dir_digest=None),
+    )
+    errors = _errors(tree)
+    assert len(errors) == 2 and all(err.startswith("schema: target.skill_dir_digest missing") for err in errors)
 
 
-def test_changed_only_picks_up_reference_changes_only_for_verdicts_with_a_digest(tree, monkeypatch):
+def test_changed_only_picks_up_reference_changes_whatever_the_verdict_holds(tree, monkeypatch):
     cur = tree["current"]
-    digest = LCR._skill_dir_digest(PLUGIN, SKILL)
     changed = {(PLUGIN, SKILL): {"references/guide.md"}}
     monkeypatch.setattr(LCR, "_git_changed_paths", lambda base: changed)
 
-    _write_pair(tree, _verdict("elegance", cur, []), _verdict("rubric", cur, []))
-    assert LCR._git_changed_skills("origin/main") == set()
-
     _write_pair(
         tree,
-        _verdict("elegance", cur, [], skill_dir_digest=digest),
-        _verdict("rubric", cur, [], skill_dir_digest=digest),
+        _verdict("elegance", cur, [], skill_dir_digest=None),
+        _verdict("rubric", cur, [], skill_dir_digest=None),
     )
     assert LCR._git_changed_skills("origin/main") == {(PLUGIN, SKILL)}
 
@@ -360,16 +367,16 @@ def test_changed_only_picks_up_reference_changes_only_for_verdicts_with_a_digest
 
 def test_print_target_emits_the_target_for_a_new_verdict():
     proc = subprocess.run(
-        [sys.executable, str(SCRIPT), "--print-target", "harness-creator/run-goal-seek"],
+        [sys.executable, str(SCRIPT), "--print-target", "harness-creator/run-build-skill"],
         capture_output=True, text=True, cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stderr
     target = json.loads(proc.stdout)
-    md = ROOT / "plugins" / "harness-creator" / "skills" / "run-goal-seek" / "SKILL.md"
+    md = ROOT / "plugins" / "harness-creator" / "skills" / "run-build-skill" / "SKILL.md"
     sha = hashlib.sha256(md.read_bytes()).hexdigest()
     assert target == {
         "plugin": "harness-creator",
-        "skill": "run-goal-seek",
+        "skill": "run-build-skill",
         "skill_md_sha256": sha,
         "reviewed_skill_md_sha256": sha,
         "skill_dir_digest": LCR.FC.content_review_dir_digest(md.parent),

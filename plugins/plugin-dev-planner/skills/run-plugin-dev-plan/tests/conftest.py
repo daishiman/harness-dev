@@ -422,14 +422,14 @@ def valid_plugin_meta(distributable: bool = False) -> dict:
             "enabled": True,
             "notion_sink": {
                 "config_key": "improvement-request",
-                "schema_ref": "doc/notion-schema/improvement-request.schema.json",
+                "schema_ref": "installers/doc/notion-schema/improvement-request.schema.json",
                 "resolution": "notion_config",
             },
             "portability": "vendored" if distributable else "repo-bundled",
         },
-        # Claude/Codex 両 platform への install 契約 (core)。opt-out 無しの既定形。
+        # 4 製品への install 契約 (core)。opt-out 無しの既定形。
         "install": {
-            "platforms": ["claude", "codex"],
+            "platforms": ["claude", "codex", "antigravity", "grok"],
             "codex_manifest": ".codex-plugin/plugin.json",
             "registries": ["harness-local", "codex-repo"],
             "strict_validate": True,

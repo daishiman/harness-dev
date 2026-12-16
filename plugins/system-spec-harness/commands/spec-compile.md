@@ -44,13 +44,13 @@ Marketplace から install した場合の呼び出し名は通常 `/system-spec
 
 ```bash
 SSH="${CLAUDE_PLUGIN_ROOT:-plugins/system-spec-harness}"
-SPEC_DIR="${CLAUDE_PROJECT_DIR:-.}/system-spec"  # spec-state.json の正本位置 (SSOT・hook 保護対象と同一)
+SPEC_DIR="${CLAUDE_PROJECT_DIR:-$PWD}/system-spec"  # spec-state.json の正本位置 (SSOT・hook 保護対象と同一)
 # 収集マトリクスの網羅性 (未収集セル 0) + 上位概念 U1-U9・decisions・goalトレース (C9/C10) を一括検証
 # --require-foundation は requirements_foundation の U1-U9 (値ありまたは明示 N/A) と
 # validate_decisions (options 2-3件・free/low-cost 1件以上・user_decision 契約・goalトレース) も走らせる
 python3 "$SSH/scripts/validate-coverage-matrix.py" --matrix "$SPEC_DIR/spec-state.json" --require-complete --require-foundation
 # 取得対象一覧 ↔ fetched-references.json の出典を全件突合 (形式・全件・host 一致)
-python3 "$SSH/scripts/validate-source-citation.py" --targets "$SPEC_DIR/spec-state.json" --references "$SPEC_DIR/fetched-references.json" --repo-root "$CLAUDE_PROJECT_DIR"
+python3 "$SSH/scripts/validate-source-citation.py" --targets "$SPEC_DIR/spec-state.json" --references "$SPEC_DIR/fetched-references.json" --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}"
 ```
 
 - 両者 exit0 = 章立てコンパイルに足る入力健全性 (網羅性 + 上位概念確定 + 意思決定契約 + 出典突合) を満たす。1 段目のコンパイル本体 (C03) へ進む。

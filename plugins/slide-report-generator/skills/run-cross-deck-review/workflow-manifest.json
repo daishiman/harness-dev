@@ -97,7 +97,7 @@
         "R2-parallel-analysis",
         "R3-report"
       ],
-      "_role": "独立 context (isolation: fork) で機械チェック結果を一次根拠に Agent A/B/C の 3 レンズ分析 (単一 fork context 内・再 fork しない) × 4 条件を実行する read-only worker。Task の name 参照で起動"
+      "_role": "独立 context (context_isolation: fork) で機械チェック結果を一次根拠に Agent A/B/C の 3 レンズ分析 (単一 fork context 内・再 fork しない) × 4 条件を実行する read-only worker。Task の name 参照で起動"
     },
     {
       "id": "prompt-R2-agent-cross-deck-reviewer",

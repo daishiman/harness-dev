@@ -2,21 +2,22 @@
   "target": {
     "plugin": "guide-doc-generator",
     "skill": "run-handout-extract",
-    "skill_md_sha256": "379ef274f41d13da427caae9c82cfed937c4951fff2a662ddd393ed9bcc6f3e9",
-    "reviewed_skill_md_sha256": "53f34692c302ed889fb1d2a8054aaa6ae589f9ddfe9620354295b456ea334d41"
+    "skill_md_sha256": "16ba6eefc3f81f4e5c29c0fd580fa2b914da4f92b61186d9dbb7e9b71ec6f807",
+    "reviewed_skill_md_sha256": "16ba6eefc3f81f4e5c29c0fd580fa2b914da4f92b61186d9dbb7e9b71ec6f807",
+    "skill_dir_digest": "b315385f4d6861ab56467fa351894835cc73f761f43dee23486892a4d876e242"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
+    "omission": 1,
     "inconsistency": 0,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "runtime-profile-core-focused-review",
-  "reviewed_at": "2026-08-24T00:45:09Z",
-  "iterations": 1,
+  "reviewer": "codex-subagent:intake_review",
+  "reviewed_at": "2026-12-15T11:21:13+00:00",
+  "iterations": 2,
   "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
@@ -26,29 +27,25 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "inline/subagent がHTML抽出の重い独立処理を親contextから分ける既存責務と一致し、出力契約と検証経路を変えていない。"
+      "C1 PASS。初回の R1〜R3 と、検証未通過時の部分結果の扱いが明確である。",
+      "C2 PASS。HTML の信頼境界と、構造破損時の成果物なしが実装と手順で一致する。",
+      "C3 PASS。正規化、再レンダリング、自己完結性検査、元と再生成の2比較が一貫する。",
+      "C4 PASS。C12/C11/C16/C20 の実コマンドをつないだ合成検証で両比較が等価となり、元 HTML の内容を維持した。"
     ],
-    "negative_feedback": [],
-    "iteration": 1,
+    "negative_feedback": [
+      "[low / omission] 初回提示の節から、破損時に成果物がないことを規定する R1 と Gotchas を参照できると明確。"
+    ],
+    "iteration": 2,
     "iteration_limit": 3,
-    "hook_trigger": "manual:runtime-profile-migration",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "runtime-profile migration の incremental focused combined review。current SKILL.md 全文と変更依存を読み、(a)矛盾なし (b)漏れなし (c)規約整合 (d)依存関係整合で今回導入の未解決 medium/high 0、L0 rubric high severity 0 を確認した。既存の変更差分外 medium は focused scope 外。",
-  "sha_rebinds": [
-    {
-      "from_sha": "53f34692c302ed889fb1d2a8054aaa6ae589f9ddfe9620354295b456ea334d41",
-      "to_sha": "e4070d35659d4cd5059dc72fb936608d79ab05ce876445e0628225f8af27ae40",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:46Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "e4070d35659d4cd5059dc72fb936608d79ab05ce876445e0628225f8af27ae40",
-      "to_sha": "379ef274f41d13da427caae9c82cfed937c4951fff2a662ddd393ed9bcc6f3e9",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:54Z",
-      "tool": "sync-content-review-sha"
+  "notes": "IN1・OUT1 は実装と合成 fixture で確認した。OUT2 の実在する手書き HTML を使った製品上の対話は未実施。",
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Pre-choice usable artifact execution"
+      ]
     }
-  ]
+  }
 }

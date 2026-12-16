@@ -2,41 +2,335 @@
 
 本ファイルは [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に準拠し、`harness-creator` plugin (旧名 `skill-creator`) の変更履歴を記録する。設計書 33 章 `change-governance` に紐付き、SemVer に従う。
 
-## 1.4.74 — 2026-12-14
+## [Unreleased]
+
+- 2026-12-14 に main が取得した Claude Code の公式仕様キャッシュと取得履歴を取り込んだ。
+
+- 完了契約形式の本文検査を配置検査と共有し、削除済みのコマンドとスキルへの Claude Code のリンクを整理した。
+
+- 移行済みのプランは現在稼働する後継の実体を検査する。配布契約の参照とエージェント投影のずれも修正した。
+
+- main が 2026-11-30 と 2026-12-07 に取得した Claude Code 公式仕様と取得履歴を取り込み、仕様索引と配布用の指紋を同期した。
+
+## 1.4.108 — 2026-12-16
+
+- rubric の緊急パッチに適用する CI の待機条件と、事後レビューの記録・否決時の手順を明確にした。猶予 0 日の理由の記録先、人が判定するルールの登録方法、合格点変更の提案と影響評価の書き方をそろえた。
+- 監査の出力先と問題報告のコマンド、監査・作成・改善を無人で実行するときの許可の指定方法を明確にした。
+- `assign-` で始まらないスキルの brief に `pair` があると、変換前に `$.pair` を示して止める。
+- run-build-skill と run-skill-rubric-governance の content-review の verdict は、上の 3 件の改訂を remote の改訂と統合したあとの全体を独立 reviewer にレビューさせて出し直した (elegance・rubric とも PASS、指摘は low のみ)。
+
+## 1.4.107 — 2026-12-14
+
+- 独立レビューの起動引数とプレースホルダーを検査し、ルーブリック承認手順と配布時の参照先を揃えた。
+- main 取り込み後の確定差分に合わせて、ローカル配布の指紋と各ホストのバージョンを同期した。
+
+## 1.4.106 — 2026-12-14
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
 
-## 1.4.73 — 2026-12-07
+## 1.4.105 — 2026-12-14
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
 
-## 1.4.72 — 2026-11-30
+## 1.4.104 — 2026-12-14
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+
+## 1.4.103 — 2026-12-14
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+
+## 1.4.102 — 2026-12-13
+
+- 同じスキルの成果物の写しが重なる場合は既存の key とパスを表示して拒否する。Codex の作業領域内に写しを保存する手順を追加した。
+- 移行 brief を個別に検証して生成仕様へ変換する。評価スキルの相手を `pair` として生成物へ引き継ぐ。
+- フィードバックのゴールシーク記録をスキル名付きの goal-spec と `original_goal` に揃えた。
+- rubric 改正の発効後に猶予を置き、同じ提案の終了時に最終状態と承認の証跡を記録する手順を定めた。
+- 無人実行の手順に Claude Code の指示の位置と Grok の HOME 隔離・許可の合流を反映し、Antigravity の許可の挙動は今回未確認と記録した。
+- 移行した ref をモデルから読めるようにし、仮名の brief を構築前に止める。複数入力の出典と名前を同じ移行 session で扱う。
+- rubric の猶予中は現行採点を維持して改正後の違反を警告に出す。巻き戻しと違反率の基準を提案の終了記録にそろえた。
+- 旧版の入れ子の写しは差分の確認後に退避できる。写しの重なりは大文字小文字を区別せず検出する。
+- フィードバックの goal-spec を共有 schema の形にそろえ、実行時に固定ゴールを照合する。外部変更を中止した preview は guard で閉じる。
+- フィードバックのゴールシークで固定目標の hash を算出し、診断へ進む前に古い preview を閉じる手順と schema の参照先を揃えた。
+- 移行した run の呼び出し可否を明示し、変換時に違反した欄の JSON パスを表示する。
+- rubric ごとに猶予を直列化し、新規 rule の警告を採点と件数から外す。猶予終了後に再採点する。
+- 成果物の写しを更新するときに確認済みの差分を照合し、パスの重なりは既存ファイルの実体で判定する。
+- rubric の猶予中も緊急パッチを発効できるようにし、猶予終了時は現行版と緊急修正を保つ。終了日を実際の発効から数え、人による判定、severity、合格点の切り替え手順を定めた。
+- content-review の digest と配布スキルの指紋から、除外後に中身が残らないディレクトリを外す。ローカルに空のディレクトリが残っていても、別の checkout と同じ値になる。
+- 移行 brief の文字列が schema の最小文字数を下回ると、該当する JSON パスを示して変換を止める。
+- 成果物のパスが未作成の場合は、大文字小文字の違いを含めて改訂の重複を安全側に判定する既存の挙動をテストで固定した。
+
+## 1.4.101 — 2026-12-13
+
+- 成果物の写しをスキルごとに分け、別の成果物で効果を観測してから知見を検証済みにする。
+- 作成前の知見の検索は製品によらず 1 回行い、UserPromptSubmit が注入した候補も合わせて選ぶ。注入文が促す adopt は呼ばず、効果を見てから再利用を記録する。
+- handoff が無い依頼の案内と、wrap の base・移行 brief の引き渡しを揃えた。
+- 同梱のフィードバック受付で relation を確認し、ゴールシークの記録先と schema 参照を整えた。
+
+## 1.4.100 — 2026-12-13
+
+- 成果物の写しと差分から意図を読み、次の生成に知見を反映する経路と、生成スキルへ同梱できる配線を追加した。
+- 実行中の選択と問い合わせの基準、初稿提示から改善範囲を選ぶ handoff の記録、移行 brief の受け渡しを整えた。
+- 共有するゴールシークの schema 参照と、配布契約・評価材の参照を実体に合わせた。
+
+## 1.4.99 — 2026-12-13
+
+- `run-codex-plugin-install` に、並行作業で入った 1.4.86 の変更を取り込んだ。goal-seek の正本を `run-skill-feedback` へ移したことに合わせて、そこへのリンク 2 か所を直した。
+
+## 1.4.98 — 2026-12-13
+
+- after5 の完了検査・Grok の入口・予算の観測を較正の正本に反映した。
+- 初稿の提示と承認の記録、配布の機械検査と独立判定の手順を現行の契約に合わせた。
+- 移行 brief の変換手順、改名の巻き戻し手順、root の回帰検査と coverage 台帳の参照先を更新した。
+
+## 1.4.97 — 2026-12-13
+
+- 正本の「完了検査の回数と書き戻し」を製品表と出典の後ろへ移し、`run-build-skill` から回数の決まりと製品別の起動方法へ個別にリンクした。
+
+## 1.4.96 — 2026-12-13
+
+### ハーネスの較正と単一入口（2 周目の修正 3）
+
+- Codex と Grok の完了検査の観測を反映し、起動し直す回数と評価対象の版を記す手順を正本へまとめた。監査では利用者の時間枠に合わせて報告・差分案・測定案を先に仕上げる。
+- 出力先を指定した棚卸しは標準出力に要約を返し、入口・フック・MCP に文書で確認できる読み手を記す。較正 lint の固定予算候補から終了コード名を外した。
+- 読み手ごとに異なる安全の境界は監査報告の不具合節で扱う。README の開発・配布案内を手順一覧に集約した。
+
+## 1.4.95 — 2026-12-13
+
+### ハーネスの較正と単一入口（2 周目の修正 2）
+
+- 四製品の完了検査の起動順と引数を製品表に集約した。明示の監査は `modes.audit` から直接始め、成果物が揃ったところで完了検査を起動する。
+- 棚卸しに入口の読込候補とフックの参照先を記録し、欠落は不具合候補に出す。固定予算の候補から、上限を示す名前を持たないトークン使用量を外した。
+- 確度を指摘対象の直接証拠で判断する。古い型を撤去するときの置き換え、実装が監査範囲の外にある道具の変更、不具合の差分、聞き取りの相手を定めた。
+
+## 1.4.94 — 2026-12-13
+
+### ハーネス監査の修正
+
+- 単一入口に三モードの出力契約と作業境界を戻し、監査報告の見本、未導入のキットの呼び出し方、製品別の完了検査を正本にそろえた。
+- 棚卸しは英語の固定順、長い番号付き手順、上限名を持つ整数値、全ツール後のレビューを拾う。Python の予算は定義、参照、執行候補を見分けられるようにした。監査日時に時差を含め、報告が証拠から確度を判断する。
+- 差分案を監査範囲内の指摘に絞り、旧ツールの撤去を伴う置き換えを定めた。計画上限の変更は測定案で扱い、較正の外にある不具合は別に報告する。
+- セッション終了時の評価集計は、明示された保存先を使う場合を除き、集計元のリポジトリ自身でだけドラフトを書き込む。Antigravity の待機時の集計も同じ条件にそろえた。
+
+## 1.4.93 — 2026-12-12
+
+### ハーネスの較正と単一入口
+
+- 監査・改善・作成を `run-build-skill` の三モードに集約した。Claude Code は `capability-build` から呼び出し、Codex・Antigravity・Grok も自製品の入口だけで同じ作業を進められる。無人実行の権限設定と、未導入のキットを直接読む例も追加した。
+- 生成を共通仕様の `--spec` に統一した。既存の brief は先に作成仕様へ変換する。旧テンプレート・固定フェーズ・中間モデルレビューを撤去し、種別に合う機械検査と独立した最後の検査を使う。作成した成果物は四製品のプロジェクトやプラグインの形へ投影する。
+- 計画の時間・トークン上限と暴走防止の上限を分け、対象製品の設定名を使って effort を示す。対象文面の元の言語と運用条件を保持し、作成時は指定言語を使う。
+- 棚卸しと較正 lint が配置に依存せず指示・コード・設定・報告の手掛かりを拾う。監査可能な部位を正本の一表にまとめ、予算、重複する道具、無人報告について検証できる差分を出す。
+- 対象をその場で読み、棚卸しからキット自身と出力先を除外する。監査の証拠・差分案・測定案は指定先に保存する。必要な承認、証拠の指紋、書込の範囲を定める既存の契約を維持する。
+- モデルの観測を三モードの終了時に聞き取り、モデル変更時に前の監査と照合する。現役の診断・機械検査を利用する側へ寄せ、撤去した入口の参照を更新した。
+
+## 1.4.86 — 2026-12-12
+
+### Changed
+
+- 導入スキルの「失敗時」で、`--check` の marketplace 未登録は照合前のエラーで未導入と判断し、一覧で対象が見つからない場合と同じ承認・導入手順に進むよう明記した。
+- `verification failed` を受けて一覧を確認するとき、Claude Code はユーザースコープの項目で対象の有無と状態を確認するよう明記した。
+
+
+
+## 1.4.85 — 2026-12-12
+
+### Changed
+
+- 導入スキルの「失敗時」に、`--check` で marketplace が未登録の場合の扱い、一覧での確認、未導入の場合に承認からやり直す手順を明記した。
+- local clone route の終了状態の表で、`invalid` になる照合条件と `pending_user_gate` になる条件を実装に合わせた。
+
+## 1.4.84 — 2026-12-12
+
+### Changed
+
+- 導入スキルの「失敗時」に、4 製品で照合が exit 3 になった場合の対処を追加した。未導入の確認と導入後の確認を分け、Antigravity の隔離先外エラーでは出力された導入先のパスを伝える。
+- local clone route の終了状態の表に、照合で対象が一覧に無い場合も `invalid` (exit 3) になることを追記した。
+- 導入スキルの「入力」に、Antigravity の隔離で `HOME` を変更する理由と、観測した挙動に基づくことを追記した。
+
+## 1.4.83 — 2026-12-12
+
+### Changed
+
+- 導入スキルの Gotcha 4 で、Antigravity の版・digest の不一致は exit 1 (`stale_runtime`)、一覧に対象がない場合は exit 3 (`invalid`) と明記した。
+- 配布スキルのゴールシークループに `antigravity` (2段目) を追加した。`--all --check` の出力には消える entry の名前が含まれないため、`--all --apply` 後に `git diff .agents/plugins/marketplace.json` で消えた entry を確認する手順を追記した。
+
+## 1.4.82 — 2026-12-12
+
+### Fixed
+
+- Antigravity の一覧に対象プラグインが無ければ、`--check` と導入後の照合は exit 3 と `status=invalid` を返す。導入コマンドが完了していれば、そのプラグイン名を receipt に残す。
+
+### Changed
+
+- 導入スキルは、再照合で使う引数と隔離先の絶対パスを明記した。agy が隔離先の外に書いた可能性がある場合は、対象プラグインと既定の導入先を利用者に伝える。
+- 配布スキルは、生成前の差分確認に `sync-plugin-platforms.py --check` を使い、生成後に parity audit を行う。全件の手順にも生成前の `--all --check` を加えた。
+
+## 1.4.81 — 2026-12-12
+
+### Added
+
+- `install-local-plugins.py` と bundle 導入で `--antigravity-home <dir>` を指定できる。agy の呼び出しだけに隔離先の `HOME` を渡し、導入先がその外に出ていれば導入結果の照合を exit 3 で止める。
+
+### Changed
+
+- `run-codex-plugin-package` に全件の capability parity 検査と、Antigravity 向けの全件処理が失敗したときの再実行手順を記載した。導入の引き渡しはローカル clone の4製品と Git ref の Codex 単独に対応する。
+
+### Fixed
+
+- `run-codex-plugin-install` は経路ごとの receipt を照合し、Antigravity の有効化の保留を引き継ぐ。bundle と隔離先を含めて導入時の引数で再照合し、Grok の内容が変わった場合は再導入前に信頼を確認し直す。
+
+## 1.4.80 — 2026-12-12
+
+### Changed
+
+- `run-codex-plugin-package` はプラグイン単独と全件の両方で Antigravity 用配布物まで生成・照合する。明示された導入依頼は 4 製品とも `run-codex-plugin-install` に引き渡し、Antigravity のローカル clone への導入には `--platform antigravity` を使う。
+- `run-skill-create` と Antigravity の `/marketplace-register` の導入案内を共通の入口にそろえた。
+
+### Fixed
+
+- `run-codex-plugin-install` のローカル clone 手順へのリンクと 4 製品の表記を修正した。
+- `install-bundle.sh --check` は導入状態とリポジトリ設定を照合する。設定の適用を省くため、照合だけでリポジトリ設定が変わる問題を解消した。
+
+## 1.4.79 — 2026-12-12
+
+### Changed
+
+- `install-local-plugins.py` で Claude Code・Codex・Grok・Antigravity の導入と照合ができる。対象は `--plugin` で指定した 1 件、`--all` で全件、`--bundle` で名前付きの構成を選べる。
+- `sync-plugin-platforms.py --all --antigravity` が、全 plugin の Antigravity 用配布物の生成と照合に対応した。
+- `install-bundle.sh` 経由で入る Claude Code の plugin ID は `@skills` から `@harness-local` に変わった。別の目録から選択対象が導入済みの場合は、すべての製品への導入を始める前に競合 ID を表示して停止する。
+- `agy` の無い環境では Antigravity の実機導入は未確認。厳格検証、導入、導入先の照合は偽の CLI を使うテストで確認した。
+
+## 1.4.78 — 2026-12-12
+
+### Fixed (2026-12-12 content-review の指摘を直した)
+
+- **`lint-harness-calibration.py`**: HC-09 の強調語検出で「解決して」「判決して」などの誤警告を解消し、副詞の「決して」の検出を回帰テストで確認するようにした。
+- **run-skill-rubric-governance**: 承認から猶予を経て発効する流れ、削除提案の適用時点、編集 hook で停止した際の再開条件を明記した。CI ゲートがある場合に取得済みの承認を成果物として記録する条件も明記した。
+- **`lint-skill-runtime-profiles.py`**: 本文と宣言がそろった `assign-blueprint-fidelity-evaluator`、`run-extract-blueprint`、`run-intake-revise`、`run-notion-intake-publish`、`run-skill-intake` の 5 件を `IMPLICIT_POLICY_BASELINE` から削除し、通常の検査対象に戻した。
+
+### Changed (2026-12-12 重複と過剰な仕組みの見直し・4 製品の読み替え)
+
+- **4 製品の読み替え**: [共有契約](skills/ref-cross-platform-runtime/references/runtime-portability.md) に plugin root と project root の解決方法をまとめた。worker と評価役の起動方法は [正本の製品別対応表](references/harness-calibration-canon.md#製品別の設定と配置) を参照する。
+- **`scripts/extract-plugin-root.py` 0.3.0**: `.antigravity-plugin/plugin.json` だけを持つ Antigravity の配布物も plugin root と認める。repo の正本と全 plugin の写し 46 本を同じ内容にした (`lint-vendored-ssot`)。test に Antigravity だけの配布物の例を足した。
+- **`scripts/notion_config.py` (正本) と写し 24 本**: plugin の名前を `.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` の `plugin.json` のどれからでも読む。これまで Claude Code の manifest だけを読んでいたので、Codex・Antigravity・Grok だけを入れた環境では設定の置き場が skill の dir へ落ちていた。test を足した。
+- **自己採点の rubric を消した**: `references/quality-rubric.md` を消した (skill-intake の同名の写しも)。本文自身が「approver の代わりにしない」と書く確認の段で、独立評価と同じ観点を前に 1 度多く見ていた。agent は完了チェックリストを 1 回当てる形に寄せた。
+- **run-skill-rubric-governance の記録を台帳 1 本にした**: どの手順も書いていなかったフェーズ別の記録 (`log/<phase>.jsonl`)・`schemas/output.schema.json`・発効のときの `eval-log/rubric-versions.md` への追記の約束を消し、記録は発効の台帳 `log/governance-log.jsonl` だけにした。巻き戻しの計画が読む版の一覧は、巻き戻しを考える時点で手で書くと書いた。`governance-params.json` は repo に無く、`.example` を写して作ると書いた。
+- **同じ名前の `lint-rubric-violation.py` 2 本**: 改名はせず (改名は被覆の記録の再レビューが要る)、SKILL.md で path と役割 (skill-governance-lint の時系列の招集判定と、この skill の rule 別の件数) を書き分けた。
+- **run-build-skill のひな形**: `agent-team`・`orchestrator` の template は、書くファイルの持ち主を hook で確かめる前提をやめ、ブリーフで teammate ごとに書くファイルを割り振る形にした。`build-steps.md` も合わせた。持ち主を確かめていた repo の hook (`hook-check-file-ownership` ほか、効いていなかった 5 本) は消した。
+- **`wrap-git-commit-safe` の preflight (動きが変わる)**: 効いていなかった警告を消した (exit 0 の stdout はモデルに届かず、`decision: warn` は PreToolUse の値に無い)。止める 2 つ (秘密情報の scan と保護ブランチへの force push) は残し、押し先が読めない force push は Claude Code の `permissionDecision: "ask"` で利用者に確かめる。Antigravity の `git_guard` (`scripts/manage-antigravity-hooks.py`) もこの ask を読み、読めない出力は deny にする。Codex の hook は ask を扱わないので、Codex では押し先が読めない force push は確認なしで通る。
+- **`scripts/build-hook-registry.py`**: Codex で `$skill` から起動したときの companion の hook が生成から落ちないよう条件を直し、test を足した。
+- **`skills/run-elegant-review/scripts/sync-content-review-sha.py`**: `skill_dir_digest` の無い verdict は付け替えを拒むようにした。repo の `scripts/lint-content-review.py` も digest の無い verdict を違反として数える (SKILL.md の外の references や scripts の変更を見逃さないため)。
+- **`scripts/antigravity-hook-bridge.py`**: 実行ビットを付けた (`validate-plugin-packages` が止まっていた)。
+- **test**: `tests/test_sync_plugin_platforms.py` の hook を持つ plugin の一覧から guide-doc-generator を外した (hook を消したため)。
+- **README**: 4 製品への入れ方と製品の違いの表を写さず、repo の README「Part 1: 導入」と harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` を指す形にした。
+
+### Added (2026-12-11 全 plugin の Antigravity 版を組み立てる)
+
+- **build-antigravity-plugin の投影**: `agents/*.md` を Antigravity のカスタムエージェントへ、`commands/*.md` を入口スキルへ、生成が Claude Code の定義から写すようにした。手で書いた `.antigravity-plugin/agents/`・`skills/` があればそちらを使う。これまで agent・command を持つ plugin は手書きの定義が無いと exit 3 で止まり、16 plugin が Antigravity で使えなかった。
+- **SKILL.md の 24,000 バイト**: 本文が超えたときは、生成が `## ` 見出しで切って後ろの節を `SKILL-continued.md` へ移し、SKILL.md の末尾に案内を残す。ソースの SKILL.md は書き換えないので、正本は 1 つのまま、内容レビューの sha も変わらない (13 skill が該当)。
+- **配布物の範囲**: ソースが git の中にあるときは、git が管理しているか ignore されていないファイルだけを配るようにした (1 段目の `sync-plugin-platforms` と同じ範囲)。`vendor/node_modules` や `.claude/handoff` のような手元だけのファイルが配布物に入り、digest が手元と CI でずれていた。
+- **`scripts/antigravity-hook-bridge.py`**: Claude Code 用の hook を Antigravity から呼ぶ汎用の橋渡し。payload と結果を両製品の形に直す。PreToolUse は失敗したときに deny、PostToolUse の通知は会話ごとに貯めて次の呼び出しの前に渡す。`hooks.json` が使うときだけ配布物に入る。12 plugin の `.antigravity-plugin/hooks.json` はこれを使う。テストは `tests/test_antigravity_hook_bridge.py`。
+- **creator の小型版**: `--creator` の配布物に `sync-codex-agents.py` と橋渡しを入れた (agent の投影が読み込む)。
+
+### Changed (2026-12-11 Antigravity の CI を全 plugin で止める形にする)
+
+- **governance-check.yml**: Antigravity の段から、宣言の無い plugin の exit 3 を飛ばして summary に書く分岐を外し、全 plugin を `--apply` と `--check` で組み立てる。全 plugin が組み立てられるようになったので、飛ばす経路は不具合を隠すだけになった。
+- **`references/antigravity-packaging.md`**: 投影・SKILL の分割・配布物の範囲・hook の橋渡し (対応するイベントと、写せないイベント) を書き、CI の説明を新しい段に合わせた。
+
+### Fixed (2026-12-11 再評価で出た low の指摘と、CI とローカルの差を直す)
+
+- **validate-mcp-route**: plugin の中を歩くときに gitignore 済みのものを外すようにした (`git ls-files --others --ignored --exclude-standard --directory`)。bundle を作る `services/plugin-mcp/scripts/build-bundles.ts` も同じ外し方にした。clean checkout の CI には無いファイルを数えて、ローカルでだけ経路の検査と bundle がずれていた。git の外ではこれまでどおり全部を数える。
+- **CI の当て方**: `governance-check.yml` を、どの base への PR でも、どのブランチへの push でも、手動でも走るようにし、比べる base を `origin/${GITHUB_BASE_REF:-main}` にした。Claude Code・Codex・Grok 向けの投影を `sync-plugin-platforms.py` で確かめる段を足し、Antigravity の段は全 plugin を回して、宣言の無い plugin も exit 3 の理由を job summary に書く。`harness-creator-kit-ci.yml` の push に `feat/**` を足した。`references/antigravity-packaging.md` の CI の説明をこれに合わせた。
+- **run-codex-plugin-install**: argument-hint から `installed` を外した。helper の既定の `installed` は実行の時点で PATH を見るので、preview の argv から入れる製品が読めない。ユーザーが挙げた製品か PATH にある CLI を preview の前に決めて渡し、挙げた製品の CLI が無ければ preview の前にそう伝える、と入力の節に書いた。
+- **run-codex-plugin-package**: `--all` は Antigravity 向けを作らないので、`--all` の handoff に、plugin ごとに `--plugin plugins/<name> --antigravity` の `--apply` と `--check` を回すという次の手を書くようにした。
+- **run-migrate-audit**: レビューの局面に、誤分類を直すこと、`obsolete-candidate:` と `connector-candidate:` の印、強調語で縛っている always-on の書き直しの提案、`summary.kept_in_claude_md` を減らすことを並べた。`rationale` の書き方 (audit.py の `matched: ...` / `default fallback` を残し、印を先頭に、書き直しの提案は手がかりの後に、1 行で) を Gotcha に書いた。
+- **run-skill-rubric-governance**: `solo_operator_mode` のあいだは major を承認しないが、下書きは置いてよいと書いた。版の同期で `upstream_version_pin` も L0 の `rubric_version` に合わせ、`check-rubric-sync.py` はこれを見ないので手で確かめると書いた。
+- **run-build-skill の low 6 件**: orchestrator template の周回上限を `loop_bounds.content_review_inner_reeval` と名指しした (frontmatter に `feedback_contract` が無く、`feedback_contract.max_iterations` を指しても数が引けなかった)。build-steps.md の Gotchas から数の目安を外して Key Rules とそろえ、`native-surface-operations.md` を plugin root への相対リンクにし、存在しない「build 完了契約」§ を「配置先」§ に直した。agent-team template は分け方の記録先を `eval-log/<skill>-progress.json` または利用者への応答と名指しした。render-combinators.py が task-graph のときに注入する文から「必ず」と太字を外した。
+- **run-skill-live-trial / run-build-skill**: `goal-seek-loop.schema.json` の `handed_off` を、max_loops 到達だけでなく、実行に要るものが無く周回を始められないときの差し戻しも含む意味にした。live-trial の「未実施の出口」に、progress.json がまだ無いときの作り方を書いた。poll の既定の打切り秒が `convergence-policy.json` の `loop_bounds.trial_acceptance` と揃っていることを `tests/test_live_trial_poll_bounds_match_policy.py` で確かめる。
+
+### Fixed (2026-12-11 ローカルで CI を再現したときだけ落ちる差を消す)
+
+- **lint-ssot-duplication**: `--plugin-dir` で集めたファイルから gitignore 済みのもの (hook が書く `.claude/handoff/` の session handoff など) を `git check-ignore` で外すようにした。clean checkout の CI には無いファイルなので、数えると `scripts/run-ci-checks.sh` でだけ `--strict` が DUP-PASSAGE で落ちていた。git が無いときと repo の外では従来どおり全件を見る。
+
+### Fixed (2026-12-11 内容レビューで FAIL だった skill を直す)
+
+- **wrap-git-commit-safe**: 決定論の scan と commit を Pre-choice 節へ移した。accept-as-is の経路にも `pre-commit-secret-scan.py` を通らない commit が残らず、LLM の目視で guard を済ませる余地を消した。空の index (`git diff --cached --quiet` が exit 0 で `--allow-empty` が無い) は commit せず `skipped` を返す局面も足した。scan の path は repository root からの相対をやめ、本文と allowed-tools の両方を `${CLAUDE_SKILL_DIR}` にそろえた (Claude Code が両方を同じ path に置き換える。Codex・Grok・Antigravity ではこの `SKILL.md` の dir に読み替える)。scan のファイルを開けず python3 が findings の JSON 無しに exit 2 で止まったときは `aborted-scan-error` と書いた。
+- **run-skill-create**: Step 4a.7 の Antigravity の結果 (配布先 `antigravity.path`・`native_validation.status`、exit 3 のときの blocked の理由) を完了レポートの `antigravity_distribution` に載せるようにし、出力一覧と CL-13 に置き場所を足した。`not-run` の扱いと `agy plugin install` の案内は配布の正本を参照する。blocked として扱う exit 3 の範囲を定義の不足と `agy` の厳格検証が通らないことの両方に広げて manifest とそろえ、manifest の 4a.7 の comment は Key Rule 6 を正本として指す形に置き換えた。Gate 2 のテンプレートに承認後の 4a.7 の書き込みを出し、`goal_seek.max_loops: 5` が数える周回を Gate の差戻しや `feedback_contract.max_iterations` と分けて書いた。
+- **run-elegant-review**: ハーネス較正の正本からの外れは `condition_signal: smell` で出し `condition` を付けないと R2 に値で書き、3 レーンの分類と gate の結果が割れないようにした。Codex CLI が無いときの扱いを `workflow-manifest.json` の `delegate_codex_criteria` に `skip_when`・`fallback` として入れ、SKILL.md の B5 は manifest を正本として参照する形に置き換えた。委譲を見送った記録は `review-<scope_mode>.md` の散文に書き、未達を数える `open_issues` と分けた。
+- **run-migrate-audit**: always-on の書き直しと `obsolete-candidate:` の削除は `rationale` で提案するだけで、入力の CLAUDE.md は書き換えないと非責務と分類規則に書いた。`obsolete-candidate:` を付けた section は削除の提案なので `summary.kept_in_claude_md` に数えないと、完了チェックリスト・Gotcha・出力 schema の説明にそろえて書いた (`audit.py` は印を見ずに always-on を全部数えるので、レビューで付けた数だけ引く)。
+- **run-skill-rubric-governance**: 提案 md の `draft` を `kind` で 2 つに分け、手書きの改正案 (`kind: rubric-update-proposal`) も `templates/proposal.json` を埋めてから `diff-rubric-impact.py` に渡すと書いた。発効の手順に、改正した rule を直書きしている採点コードとその test を同じ commit で追従させる段を足した (`check-rubric-sync.py` は 2 つの rubric.json しか比べない)。承認の項目に、major は Approver 2 名以上、`solo_operator_mode` が有効なあいだは major を起票しない、を足した。
+- **PD-002 改正の下書き (`proposals/2026-12-11-pd002-emphasis-words.md`)**: 「rubric と採点コードを別々に変えると `check-rubric-sync.py` が食い違いを出す」という誤った記述を直し、L2 の版の追従と採点コードの test を足した。reviewers 表に 2 人目の approver の行を「未定・未着手」で足した。承認はまだ誰も記録していない。
+- **run-skill-live-trial**: claude・codex のどちらの CLI も無い環境の「未実施の出口」を決めた。verdict を作らず (`environment.runtime` は claude か codex しか取れないため)、進行の JSON の `open_issues` に理由を書いて `handed_off` で終える。task.md に書く上限の秒数を、poll が実際に打ち切る実効値 (`HARD_CAP` と scenario の `max_wall_clock_s` の小さい方) にした。
+- **run-codex-plugin-install**: 信頼の境界を Purpose の 1 段落にまとめた。Claude Code・Codex の hook trust はユーザーが確かめるまで残し、Grok はユーザーが信頼すると答えたときだけ `--trust-grok` で入れる。入れる製品は preview の前に決めて `--platform` に並べ、preview と承認する範囲に Grok への導入・信頼・入れ直しの副作用を出す。Grok を信頼しないときは grok を外して成功まで進める。Antigravity だけの環境の案内と、Grok の `stale_runtime` は版を上げずに直ることを足した。
+- **run-codex-plugin-package**: 4 製品へ配る入口として、1 段目 (Claude Code・Codex・Grok) と 2 段目 (Antigravity、単体指定だけ) を本文・prompt・手順・workflow で書き分けた。workflow に `antigravity` phase を置き、exit 3 は `blocked` として記録して先へ進む。symlink の規則を「plugin の中を指すものも 0 件」に改め、agent の frontmatter の `hooks`・`mcpServers`・`permissionMode` の Gotcha と、parity audit の `--repo-root` を足した。
+
+### Removed (2026-12-11 使われていない経路と足場を消し、正本を 1 つにする)
+
+- **旧 sync 経路**: repo の `scripts/sync-skills-to-claude.sh` と Makefile の `sync`・`sync-check` を消した。native 投影の正本は C01 の `scripts/sync-native-surfaces.py` (`make native-surfaces`・`make native-surfaces-check`) だけにした。旧 script は project で有効でない plugin にも symlink を作ろうとしていた。pre-commit は旧 sync の代わりに C01 の `--check` を書き込みなしで当てる。
+- **文書の手順**: `references/native-surface-operations.md`・`references/capability-build-runtime-contract.md`・`skills/run-build-skill/references/build-steps.md` の symlink 手順を `make native-surfaces` に置き換えた。
+- **`scripts/antigravity-hooks.py` を `scripts/manage-antigravity-hooks.py` に改名**: script 名の動詞の規則 (`lint-script-naming`) に合わせた。`.antigravity-plugin/hooks.json` と `source-contracts.json` を新しい名前にした。
+- **テスト**: `tests/test_record_task_graph_knowledge.py` に文字列として残っていた、退役済みの symlink・settings ゲートのテスト群を消した。
+- **installer の一式**: repo の `installers/install.sh`・`install.ps1`・`uninstall.sh`・`manifest.json`・`migrate-from-project.sh`・`harness-creator-kit/README.md`・`bootstrap/` を消した。macOS では OS の判定 (`mac`) が manifest の `requirements.os` に無いので止まり、配る元の `installers/skills`・`scripts`・`agents`・`config` も無く、どの OS でも動いていなかった。配布は `plugins/<plugin>/` の plugin package と `/plugin install` だけにした。設計書の 22・23・24・25・28・32・33 章、設計書の README、`マルチ企業展開/README.md` を、plugin package を正本とする書き方に置き換えた。`installers/harness-creator-kit/CONVENTIONS.md` は script 規約の写しとして残す (`test_root__lint_script_naming.py` が読む)。
+- **`scripts/build-antigravity-plugin.py --skill`**: 単体スキルを Antigravity 向けに包む入口を消した。スキル 1 件でも同名のプラグインにまとめて `--plugin` で出力する。入口は `--creator` と `--plugin` の 2 つになった。
+- **設計書の相対リンク**: `doc/` を `installers/doc/` へ移したときに 1 段ずれた相対リンクを、`system-briefing-book-設計ノート.md`・`x-longpost-creator-設計ノート.md`・`notion-schema/README.md` で直した。`参考Skill/` の下は別 project からの写しで、移す前から切れていたので触っていない。
+
+### Fixed (2026-12-11 重いゴールシークの起動条件と、Antigravity 配布の依存 plugin の探し方)
+
+- **`goal_seek.activation_state`**: fork しない、または `max_loops` が 2 以上のゴールシークを持つ entrypoint 11 本に、ループを始める状態を書いた。値は `workflow-manifest.json` の `phase_activation` から決まる (`run-skill-create` は `gate_review_started`、ほかの 10 本は `semantic_evaluator_started`)。`scripts/lint-entrypoint-artifact-first.py` が、成果物を先に渡す entrypoint の重いループにこの key を求めている。
+- **`scripts/build-antigravity-plugin.py`**: 依存 plugin `skill-governance-adapters` を `<source>/..` の兄弟 dir から探すのをやめ、同梱の `extract-plugin-root.py` の `resolve()` で探すようにした。install 先の cache では dir 名が version になり、兄弟 dir の名前で探すと見つからなかった。manifest の `name` で照合する。
+- **hook の入口の数え方**: `scripts/audit-capability-parity.py` と PKG-006 (`skills/assign-plugin-package-evaluator/scripts/validate-plugin-package.py`) は、`hooks/` 直下の `*.py`・`*.sh` に加えて、`hooks.json` が `PLUGIN_ROOT` の path で直接呼ぶ `hooks/` の外の script も hook の入口として数える。`skill-governance-adapters` は guard を `scripts/` から直接呼ぶ形にして symlink を消した。それ以来、配線された入口を「hooks.json に無い」と誤って報告していた。
+- **`scripts/sync-plugin-platforms.py` の symlink 検査**: 見る範囲を配布物 (`git ls-files --cached --others --exclude-standard`。git の外では `.build`・`node_modules` などを除いた全部) に絞った。plugin の木の全部を見ていたので、ignore された `vendor/node_modules/.bin` の symlink で `--all --check` が止まっていた。数え方は `scripts/build-plugin-release.py` の配布物の集合と同じにした。
+- **`run-goal-seek`**: 本文の `Skill(run-goal-seek)` を「この skill」に書き換えた。`lint-dependency-direction` が自分への依存 (循環) として数えていた。
+- **`run-skill-rubric-governance`**: 設計書 26・27・28 章の path を `installers/doc/` の下に直した。
+- **`scripts/lint-harness-calibration.py`**: 実行ビットを付けた。
+
+## 1.4.77 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 1.4.78 までの変更は 1.4.78 の節にまとめて書いた。
+
+## 1.4.76 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 1.4.78 までの変更は 1.4.78 の節にまとめて書いた。
+
+## 1.4.75 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 1.4.78 までの変更は 1.4.78 の節にまとめて書いた。
+
+## 1.4.74 — 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 1.4.78 までの変更は 1.4.78 の節にまとめて書いた。
+
+## 1.4.73 — 2026-12-11
+
+- リリース生成器による配布版の採番を記録した。
+
+## 1.4.72 — 2026-12-11
+
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.71 — 2026-11-23
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.70 — 2026-11-16
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.69 — 2026-11-16
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.68 — 2026-11-16
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.67 — 2026-11-16
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.66 — 2026-11-16
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.65 — 2026-11-14
 
@@ -69,7 +363,7 @@
 
 ## 1.4.64 — 2026-11-09
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.63 — 2026-11-03
 
@@ -88,15 +382,15 @@
 
 ## 1.4.60 — 2026-11-02
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.59 — 2026-11-02
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.58 — 2026-11-02
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## 1.4.57 — 2026-11-02
 
@@ -120,7 +414,116 @@
 - JSON形式のplugin-composition.yamlを既存の構造検査へ接続し、破損・型不正を拒否する。最上位の版だけを変更し、整形と入れ子の値を保持する。
 - manifest集合に基づく監査とplatform同期の動的照合を保持し、feedback非搭載pluginの免除条件を検証する。
 
-## [Unreleased]
+
+## 以前の未採番記録（2026-11-26〜12-11）
+
+### Changed (2026-12-11 ハーネスの較正の正本を作り、4 製品でも 1 製品だけでも使えるようにする)
+
+「モデルがもう要らない古い足場を外す」という考え方を、harness-creator が作るハーネスと、harness-creator 自身の評価・改善に当てた。Grok を 4 製品目として扱い、利用者が 1 製品しか入れていなくても作成・評価・配布が最後まで進むようにした。
+
+- **較正の正本 `references/harness-calibration-canon.md` (新規)**: 4 つの分類 (外す・製品ごとに設定し直す・測って残す・モデルが知りえない事実と安全の層を残す)、当初の較正規則、6 つの領域の推奨、ループ節の資源の条件、製品別の対応表 (Claude Code・Codex・Antigravity・Grok)、当て方と測り方を 1 か所に置いた。決定論の検査 `scripts/lint-harness-calibration.py` を `references/lint-matrix.json` に `harness-calibration` (build-preflight・ci) として載せ、`run-build-skill` の Step 4 と `harness-creator-kit-ci.yml` から当てる。止めるのは error (HC-01・HC-02・HC-03・HC-06・HC-10、境界の語が近ければ warn) だけで、強調語は warn か keep。アンチパターンを禁じる文と、その無駄を言う譲歩の文は指摘しない。
+- **生成テンプレート**: `agent-team` の役割の固定と強調語をやめ、文脈で teammate を分ける形にした。`with-subagent`・`orchestrator`・`hook-skeleton`・`hook-integrated`・`workflow-skeleton` の「必ず」を理由の文に書き換え、重複していた最大反復回数の節を消した。資源の条件は新しい節にせず、ゴールシークループの節に `render-frontmatter.py` の `_generated_resource_policy()` から入れる。
+- **Grok を 4 製品目に**: 「3 製品」の記述を置き換えた。Grok の検査と導入 (`grok plugin validate`・`grok plugin install --trust`) と、Grok のプラグインのエージェントの制約は `references/antigravity-packaging.md` を正本にした。`plugin.json` 3 つの description に Grok を入れた。
+- **4 製品への配布を既定に (動きが変わる)**: `/capability-build`・`/plugin-compose`・`/run-skill-create`・`/run-codex-plugin-package` から `--antigravity` を消し、指定なしで 4 製品向けに出力するようにした。Antigravity 向けの定義が足りないプラグインは、ほかの 3 製品向けを出力したうえで不足する部品を報告する。スキル 1 件でも同名のプラグインにまとめて同じ手順で配る。
+- **導入スクリプト (動きが変わる)**: `scripts/install-local-plugins.py` を Claude Code・Codex・Grok に対応させた。`--platform` の既定は `installed` で、PATH に CLI がある製品だけに入れ、無い製品は `skipped_platforms` に理由と一緒に残す。製品を必須にするときは `claude,codex,grok` の部分集合をカンマで並べる。`both` は廃止し、渡すと exit 3 で止まる。Grok は `grok plugin validate` の後に `grok plugin install <plugin dir> --trust` で入れ、利用者の信頼判断として `--trust-grok` を付けたときだけ書く (無ければ何も書かず `pending_user_gate`)。Grok のローカル導入は copy で `grok plugin update` が効かないため、中身が変わったプラグインは `uninstall --keep-data` してから入れ直す。どの CLI も無いときは Antigravity の配布手順を案内して止まる。`--all` の `--help` を実装 (`--all` か `--plugin` が必須) に合わせた。導入を案内する文書 (`README.md`・`/marketplace-register`・`run-codex-plugin-install` とその route 説明・ルートの README) を同じ表記に置き換えた。
+- **Grok と Antigravity で壊れる形を 1 段目で止める (`scripts/sync-plugin-platforms.py`)**: プラグインの中の symlink を、外を指すものに限らずすべて拒むようにした。Grok の install は copy で symlink を落とし、Antigravity の変換は symlink を拒むためである。プラグインのエージェントの frontmatter に `hooks`・`mcpServers`・`permissionMode` を書くことも拒む。Claude Code は plugin の agent ではこの 3 つを読み捨て、Grok は受け付けない。hooks は `hooks/hooks.json`、MCP は `.mcp.json` に置く。
+- **CI (`harness-creator-kit-ci.yml`・`governance-check.yml`)**: 2 つの workflow に同じ検査が写してあった 4 段 (script 参照・native surface 投影・全 plugin の能力と composition の契約・lint 被覆) を、全 PR で走る `harness-creator-kit-ci.yml` だけに残した。native surface 投影の検査は、`--check` が何も書かないことを `git status --porcelain` で確かめる。`governance-check.yml` には、`.antigravity-plugin/` を持つプラグインを runner の中で `--antigravity --apply` してから `--check` で同じ digest に戻ることを確かめる段を足した (先に 1 段目を `--check` で通す)。
+- **初稿の診断の runtime**: `build-review-launch.py` の `RUNTIME_ADAPTERS` を正本にし、`claude-code`・`codex`・`antigravity`・`grok` のどれか 1 つで起動できるようにした。ゲートの `REVIEW_RUNTIMES` と 2 つのスキーマを揃え、4 か所の一致をテストで確かめる。
+- **CLI が無い製品の検査**: 実行できない検査は通ったことにせず、未実施と理由を `open_issues` に残して先へ進む (`references/antigravity-runtime.md`、`run-skill-live-trial`、`run-elegant-review` の Codex 委譲、`skill-improve`)。PKG-001 の skip は通過と見なさず、Grok だけの環境では `grok plugin validate` の結果を代わりの証跡にする。
+- **評価と改善の側**: 正本に沿った変更が減点や差し戻しにならないよう、次を置き換えた。`build-steps.md` の Key Rules の数の目安、`quality-rubric.md` の自己採点の「必ず」、`run-skill-iter-improve` の編集の候補 (削除を入れた)、`run-migrate-audit` の always-on の扱い (`obsolete-candidate:`)、`run-skill-elicit` の境界の問い (制約をいつ・なぜと一緒に聞く)、`run-skill-live-trial` の task.md 契約 (予算を実走する model に見せる)、`run-elegant-review` の分析担当の参照資料 (正本を読む。外れは C3 にしない)。
+- **rubric の改正提案 (draft)**: `run-skill-rubric-governance/proposals/2026-12-11-pd002-emphasis-words.md`。PD-002 が `MUST`・`NEVER`・`必ず` を禁則の記述と数える点を外す案で、133 本中 12 本が不合格に変わる厳格化 (2.0.0)。発効は承認の後。
+
+### Changed (2026-12-11 agent の context の分け方を `context_isolation` へ移す)
+
+Claude Code の subagent の公式の `isolation` は `worktree` (一時的な git worktree で動かす) だけを値に持つ。この repo が同じ key に `fork` / `inherit` を入れていたため、公式の意味とぶつかっていた。context の分け方は repo 独自の `context_isolation` (`fork` | `inherit`) に移した。
+
+- **移行期間の規則**: `context_isolation` を正本にする。旧表記の `isolation: fork|inherit` だけを持つ agent は、`validate-frontmatter.py` が改名を促す `warn:` を出して通す (exit 0)。schema と `validate-build-trace.py` は旧表記を黙って受け付ける。旧表記と `context_isolation` を併記すると error にする。公式の `isolation: worktree` は `context_isolation` と併記できる。どちらも無いときは missing の error にする。
+- **`capability-manifest.schema.json` (kindAgent)**: `context_isolation` を足し、`isolation` の必須を外した。`anyOf` で「`context_isolation` か旧表記のどちらか」を課し、`not` で旧表記との併記を拒む。
+- **`build-subagent.py`**: `--context-isolation fork|inherit` (既定は assign-* が fork、ほかは inherit) と `--worktree` を足した。旧 `--isolation` は隠し引数として残し、`fork|inherit` は `--context-isolation`、`worktree` は `--worktree` として扱う。2 つを同時に渡すと argparse が拒む。
+- **`validate-build-trace.py`**: agent の検査と self-test の失敗ケース (`agent-missing-context-isolation`) を新しい key に合わせた。
+- **agent 7 本** (`agents/elegant-*.md`・`run-build-skill-subagent.md`): frontmatter と本文を `context_isolation: fork` にした。repo の `.codex/agents/*.toml` は `sync-codex-agents.py --apply` で作り直した。
+- **雛形と文書**: `templates/agent-skeleton.md`・`templates/workflow-skeleton.md`・`references/build-steps.md`・`sync-codex-agents.py` の docstring を新しい key に合わせた。
+- テスト: `tests/scripts-plugins/` の `validate_frontmatter`・`build_subagent`・`validate_build_trace`・`lint_capability_manifest` に、新しい key・旧表記・併記・不正な値のケースを足した。
+
+### Fixed (2026-12-11 Antigravity の公式仕様に合わせる)
+
+- **`scripts/manage-antigravity-hooks.py`** (旧 `antigravity-hooks.py`): Antigravity の Stop hook は出力の `decision` を必須とし、`"continue"` 以外は停止を許す。集計 (`aggregate`) は、成否に関わらず `{"decision": "stop"}` を返すようにした。
+- **`.antigravity-plugin/hooks.json`**: matcher を、文書にある tool 名 (`run_command|read_file|write_file|edit_file`) にした。文書に無い `load_skill` を外した。
+- **`references/antigravity-runtime.md`**: Stop の振る舞いの説明を、上の実装に合わせた。
+- テスト: `tests/test_antigravity_hooks.py` に、Stop の `decision` (6 ケース) と matcher の tool 名の検査を足した。
+
+### Changed (2026-12-11 Codex の公式仕様 (codex-cli 0.172.0) に合わせる)
+
+Codex の公式文書と照らしたずれ 14 件 (G1〜G14) を直した。
+
+- **hook の配り方 (`scripts/hook-router.py`・`scripts/build-hook-registry.py`)**: router は残し、Codex で plugin として有効になっている plugin の hook は router が配らない (`codex_plugin_skips`。Codex と同じ順に config.toml を重ねて判定する)。子 handler の stdout の JSON は 1 つにまとめ、deny と block を優先する (`merge_outputs`)。Codex が受け付けない欄は外す。`SessionEnd`・`Interrupt` では、3 秒の期限を子の handler で分け合う。router の command は git root 基準にした。command が変わったので、Codex の利用者は hook を信頼し直す必要がある。
+- **Codex 用の hooks.json (`hooks/codex-hooks.json`、新規)**: Claude と Codex で matcher を分けるため、`native-surfaces.toml` の `codex_matcher` から `build-hook-registry.py` が作る。`.codex-plugin/plugin.json` の `hooks` はこれを指す。shell の観測は Codex で `Bash|apply_patch` に発火する (前は `Bash` が無く、一度も発火しなかった)。
+- **`references/codex-hook-map.json`**: Codex のイベントを 14 個にした。timeout の上限は `SessionEnd`・`Interrupt` の 3 秒、`onFailure`・`additionalContextLimit` は許可にした。確かめられない `read_file` の写しを外した。
+- **`scripts/hook_payload.py` (新規)**: PostToolUse の hook が、Claude の `tool_input.file_path` と Codex の `apply_patch` の patch 本文の両方から、編集したパスを取る共通部品。`run-build-skill/scripts/lint-capability-manifest.py` はこれを使い、Codex でも検査する。
+- **`scripts/sync-plugin-platforms.py`**: hook の `type` に `mcp_tool` を許した。`interface` に `composerIcon`・`logo` が無いときと、`shortDescription` が 30 字を超えるときに警告する。harness-creator の `assets/` に画像を置き、`category` を marketplace と同じ `Development Tools` にした。
+- **`scripts/check-native-surface-parity.py`**: 同じ plugin の hook が router と plugin の両方から届く二重配達を、plugin 単位で検出する。
+- **自動起動の抑止**: `disable-model-invocation: true` の skill には、Codex 用の `agents/openai.yaml` (`policy.allow_implicit_invocation: false`) を置く。`run-build-skill` の `templates/agents-openai.yaml` と `render-combinators.py` が作り、`scripts/lint-skill-runtime-profiles.py` が欠けを検出する。`run-codex-plugin-install` に置いた。
+- **Codex の custom agent (`scripts/sync-codex-agents.py`、新規)**: `agents/*.md` から repo の `.codex/agents/<name>.toml` を作る (`--check`・`--dry-run`・`--apply`)。印の付いたファイルだけを書く。subagent の `tools` と `model` は Codex に写せないので、制限は developer_instructions の文で伝える。
+- テストを足した: `tests/test_hook_payload.py`・`test_hook_router_codex.py`・`test_render_combinators_codex_policy.py`・`test_sync_codex_agents.py` (新規)、`test_build_hook_registry.py`・`test_check_native_surface_parity.py`・`test_lint_skill_runtime_profiles.py`・`test_sync_plugin_platforms.py` ほか (追記)。
+
+### Changed (2026-12-11 prompt と harness の監査の所見を直す)
+
+対象モデルを `claude-opus-5-5` として、skills 側 40 件・agents 側 24 件の prompt の所見と、harness の所見を直した。意図して残したものは、監査の報告に理由を書いた。
+
+- **`assign-skill-design-evaluator`**: 評価する rule の系列を本文に並べず、rubric を正本にした。出力契約 (`references/evaluator-contract.md`) を `render-findings-score.py` の実出力に合わせて書き直し、`schemas/evaluator-output.schema.json` で 19 のキーを必須にした。永続化のパイプの `tee /dev/tty` を `tee /dev/stderr` に替えた (端末の無い実行で書き込みに失敗しないように)。
+- **`wrap-git-commit-safe`**: commit 手順を持たない `run-build-skill` を wrap すると書いていたのを、自分で `git commit` を実行し、その前に検査を置く形に直した。allowed-tools を本文の検査コマンドに合わせ、`-n` などの省略形の検出を `pre-commit-secret-scan.py` と `preflight-git-commit.py` に足した。
+- **`delegate-codex-skill-review`**: codex の呼び出しを `references/codex-connection.md` の形に揃えた。
+- **`run-codex-plugin-package`**: 手順を `references/execution-steps.md` (新規) に出し、install は `run-codex-plugin-install` に任せるだけにした。共有の `eval-log/goal-spec.json` を読まないようにした。
+- **`run-goal-seek`**: 2 か所で食い違っていた停止条件を揃え、記録の形を `references/loop-records.md` (新規) に出した。
+- **`run-build-skill/prompts/R3-template-select.md`**: template は `validate-build-plan.py` の結果を写すだけにし、prompt で選び直さない。
+- **7 層 prompt と agent**: Layer 4 に無い上限の参照、存在しないパスやテンプレート、読み取り専用の SubAgent へのファイル更新の指示などを直した。
+- **そのほかの skill**: `run-goal-elicit`・`run-migrate-audit`・`run-skill-rename`・`run-skill-rubric-governance`・`run-plugin-package-check`・`run-skill-elicit` などで、allowed-tools の不足、同じ禁止の繰り返し、日付つきの「今の状態」、実在しない置き場所を直した。
+- **harness の所見**: PEP 723 の頭書きを script 8 本に足した。`references/lint-matrix.json` の文を直した。
+- **`wrap-git-commit-safe` の scan (動きが変わる)**: `pre-commit-secret-scan.py` は index しか読まないのに、git が commit の直前に作業ツリーの内容を index へ入れる引数 (`-a` / `-i` / `-o` / `-p`、`--all` / `--include` / `--only` / `--interactive` / `--patch` / `--pathspec-from-file`、位置引数と `--` の後ろの pathspec) を通していた。これらを `unscanned arg:` として exit 2 で止める。`-uno` のように同じ引数に付けた値は flag として読まず、1 つの引数に複数の問題があればすべて記録する。`preflight-git-commit.py` は `git commit … credentials.json` も拒否する。`schemas/wrap-io.schema.json` の `output.status` に `aborted-unscanned-args` を足した。`preflight-git-commit.py` は `git push origin +feature/x` のように refspec の先頭の `+` で ref ごとに force する push にも警告を出す (main/master を名指しすれば従来どおり exit 2)。schema の `scan_findings` は scan の findings の文字列をそのまま写す文字列の配列にし、`skipped` の条件 (index に変更が無く `--allow-empty` も無い) を書いた。
+- **content-review で保留になった 8 本**: C1〜C4 の違反を直した。`run-skill-rename` (完了条件に `validate-frontmatter.py`、実在しない `lint-skill-name.py --name` の削除、`eval-log/rename-verify.json` の出力。`residual_refs` を「`$OUT_BASE/` 配下の SKILL.md の `pair:` / `Skill()` に残る旧名」と定義し、参照元の旧名を置き換える編集を CONST_001 の例外として書いた。5.6 の旧名保持の規則は 2.2 の CONST_001 と ID がぶつかっていたので CONST_004 にし、実在しない `renamed-from` を外して `aliases:` の猶予期間 (第15条) にした。ハンドオフの順を `workflow-manifest.json` の phases に、Layer 4・6 の上限を SKILL.md の `max_iterations: 3` に揃えた)、`run-goal-elicit` (実在しない「Step 4.4」と `open_issues` の出し先)、`run-migrate-audit` (実在しない `## 検証` と、根拠の無い「累積閾値」)、`run-skill-rubric-governance` (検証の参照先と、PostToolUse hook の動き。記録を、フェーズ別の記録 `log/<phase>.jsonl` (schema の対象) と発効の台帳 `log/governance-log.jsonl` (形は `references/governance-board.md`「ログ形式」) の 2 つに分けて呼び分け、台帳の必須キーとキーの表を書いた。発効の行を `status: "closed"` で台帳へ追記して rubric.json と同じ commit に入れること、solo_operator_mode の 3 条件を満たすときだけ兼任できること (条件 3 は別 context の LLM reviewer が確かめる)、hash は compute の後に派生へ同期して `check-rubric-sync.py` で確かめる順序、Layer 4・6 の上限 3、5.6 の CONST の ID の衝突 (CONST_004・CONST_005 に改名) を直した。台帳の既存の行は書き換えていない。repo の `tests/scripts-plugins/test_harness_creator__diff_rubric_impact.py` が Gotcha を見分ける目印も、新しい文言に合わせた)、`delegate-codex-skill-review` (request の形を io-contract の input に合わせ、返さない `verdict: skipped` を消し、rubric を `attachments[]` に入れる。codex 未導入時の扱いを SKILL.md の BLOCK に揃え、どこからも読まれない `options.skip_if_no_codex` を外した。`codex_version` は確かに知っているときだけ書く任意の欄にし、preflight が codex を起動せず PATH だけを見ることと、タイムアウト時に自動で再試行しないことを実装どおりに書いた)、`run-codex-plugin-package` (節の参照と `package-contract.json` の path)、`run-plugin-package-check` (正本と食い違っていた上限 3 回と、`skip_reason` の文字列。`workflow-manifest.json` に無い並列実行の記述を `step` の順と `phase_gate` に直し、R2 の phase に `all` を足した)、`wrap-git-commit-safe` (上の scan に合わせて本文・`references/resource-map.yaml` を直し、force push の警告の範囲を実装どおりに書いた。検査は commit の「前後」ではなく前にだけ置くので、本文をそう直した)。
+- **MCP の経路の参照**: 入口の本文が指す path のうち、自分の skill の中と読まれてしまう書き方 6 か所を直した (`<skill>/agents/openai.yaml`、`plugins/<plugin>/…`、`../<skill>/…`、`python3 scripts/…`)。`services/plugin-mcp/scripts/unresolved-refs-baseline.json` の harness-creator の基準を 30 から 29 に下げた (全体は 78 件)。
+
+### Changed (2026-11-27 MCP の経路の事実を 1 か所にまとめる)
+
+- **`skills/ref-pkg-contract/SKILL.md` の「MCP の経路」**: MCP の経路について文書が書く事実の正本にした。pack の中身、`CLAUDE_SKILL_DIR`、部品ごとの MCP の入口と Claude Code・Codex での書き先の表、取り消した後の効き方（接続の取消と権限の取消の違い）をここに書く。`README.md`・`run-skill-create`・`services/plugin-mcp` の文書は、事実を写さずにここを指す。
+- 1.4.54 の下に残っていた古い `## [Unreleased]` の見出しに「(旧・版未定)」を付け、この節と見分けられるようにした。どの版のものかは利用者が決める。
+
+### Changed (2026-11-27 MCP の経路の規則と文を、1 つの正本から作る)
+
+- **`services/plugin-mcp/src/mcp/prep-text.ts` の `PREP_TEXT`**: `revokeConnection`・`revokePermission`・`cleanup` を足した。`revoke` は、前の 2 つをつないだ文にした（接続の取消は MCP を止めるが、受け取った download の URL は 10 分の期限まで使える。権限の取消は download も止める）。`cleanup` は、取り消した後も手元に残るものと片付け方の文で、`skills/ref-pkg-contract/SKILL.md` の片付けの手順もこれに合わせた。
+- **slug の形と、要るコマンドの一覧**: MCP の URL（`MCP_PATH_RE`）と runtime pack の URL の slug の形を、`services/plugin-mcp/src/api/slug.ts` の `SLUG_PATTERN` 1 つから作るようにした。手元の準備に要るコマンドの一覧は `src/mcp/local.ts` の `needsList` にまとめ、instructions と `prepare_runtime` の応答がどちらもこれを出す。
+- **目録と plugin-spec**: 目録に `skippedPlugins`（経路から外したプラグインの slug と reason）を足した。plugin-spec（`src/api/plugin-spec.ts`）の `excluded` の各項に、外した理由の一覧 `reasons` を足した。
+- **`services/plugin-mcp/src/route-table.ts`**: 部品の種類ごとの届け方の表の正本にした。build は規則を `build/bundles/route-rules.json` に書き出し、`scripts/validate-mcp-route.py --check-catalog` はそれを読んで自分の写しと照らす（違えば exit 3）。
+- **build を止める条件**: 入口の本文が指す path のうち解けないものを `scripts/refs-ratchet.ts` で数え、プラグインごとの基準（`scripts/unresolved-refs-baseline.json`。今は合わせて 79 件）より増えたら止める。減ったら止めずに、基準を下げるよう言う。.md の頭書きを読めないときも止める（`scripts/frontmatter.ts`）。
+- **Codex の hook の写し方**: Python の側は `scripts/validate-mcp-route.py` の `codex_hook_of` 1 つにし、`scripts/build-hook-registry.py` はそれを import して使う。これで、matcher の Claude の名前（`Bash`・`Edit`・`Write`・`Agent`）を `references/codex-hook-map.json` の `matcherAliases` のとおり残すようになった。repo の `.codex/hooks.json` と `.codex/hooks/registry.json` を作り直し、`tests/test_hook_router.py` の期待値をこの規則に合わせた（Codex に届く hook は 29 → 30）。
+- **`skills/ref-pkg-contract/schemas/package-contract.schema.json`**: `$defs/oneLineText`（`mcp_distribution` の 1 行の文の形）を足した。
+
+### Added (2026-11-27 governance-log の行を機械で確かめる)
+
+- repo 直下に `scripts/validate-governance-log.py` と `tests/test_validate_governance_log.py` を足し、`.github/workflows/governance-check.yml` から呼ぶようにした。60 行目から先の行が policy の `change_log.required_fields` を欠くか、前の行が追記以外の形で変わると止まる。1〜59 行目の欠けは WARN だけにする。
+
+### Added (2026-11-26〜27 認証付き MCP の経路 (G4) を、plugin を作る流れに組み込む)
+
+repo の `services/plugin-mcp`（Cloudflare Worker 1 つ）は、ログインした人だけに plugin を MCP で配る。skill の本文を読ませ、commands を MCP の prompt と `get_command` に、agents を `get_agent(name)` に出し、plugin の木全体（tests と dot file を除く）を 1 つの tar.gz（runtime pack）にまとめて、権限のある利用者にだけ `prepare_runtime` から渡す。これまでは plugin を作ったあとに目録を手で作り直していた。Harness Creator が plugin を作るたびに、MCP の経路も同じ流れで作り直して検査するようにした。経路の事実は `skills/ref-pkg-contract/SKILL.md` の「MCP の経路」を読む。
+
+- **`mcp_distribution`（package-contract の新しいキー）**: `references/package-contract.json` に書く。書かなければ `{"route": "included"}` と読む。`route`・`reason`・`guide`・`local_runtime` の形は `skills/ref-pkg-contract/schemas/package-contract.schema.json` が正本。required は足していないので、既存の contract はそのまま通る。harness-creator 自身の contract には `included` と `{"mode": "pack"}` を明記した。
+- **`scripts/validate-mcp-route.py`**: 目録を作る build（`services/plugin-mcp/scripts/build-bundles.ts`）と同じ規則で、載せる前提を確かめる。`services/plugin-mcp` が無い repo では、目録の照合を n/a にする。excluded の plugin は MR-004 の slug と「目録に無い」ことだけを見る。
+  - MR-001 contract の `mcp_distribution` の形（guide・local_runtime を含む）。
+  - MR-002 manifest の name・description・version。
+  - MR-003 SKILL.md の頭書きの name と description。
+  - MR-004 名前と置き場所（64 字まで、予約名 `_plugin`・`_agents`・`_commands`、plugin 直下の dir、`_plugin-mcp`、plugin の外を指す symlink）。
+  - MR-005 本文になるファイル・agents と commands の .md・`hooks/hooks.json` が UTF-8 で読める。
+  - MR-006（`--check-catalog`）生成済みの目録・経路の一覧・runtime pack が、手元から build が作るものと一致する。一致しなければ、目録の作り直しを忘れている。
+  - MR-007 guide の例が指す skill が実在し、利用者が呼べる。
+  - MR-008 手元で動かす部品（agents・commands・hooks.json）が build の規則で読める。hooks.json は local_runtime が off でも確かめる。
+  - warnings に出すもの: guide が無い（skill の説明から作った例が出る）、agent・command の description が無い、Codex に写せない hook がある、local_runtime が off で hook を配らない、MCP の上では動かない script・TS 版を run_script で出す script の件数。
+- **写しを同じ表で照合する**: 判定の規則は `services/plugin-mcp/scripts/mcp-route.ts` の実装が正本で、`validate-mcp-route.py` はその写し。両者が共有する例の表 `services/plugin-mcp/scripts/mcp-route-cases.json` を、TS の試験と `tests/test_validate_mcp_route.py` の両方で回す。定数と予約名は Python の試験が TS の字面と突き合わせる。JS と Python で `\s` の範囲が違う字は、すべて禁じた。
+- **`references/codex-hook-map.json`（新設）**: Claude Code の hook を Codex の `.codex/hooks.json` へ写す対応表の正本。`build-hook-registry.py` と目録の build がここから読み、Codex で動かない event・tool・field は `codexUnreachable` に出す。
+- **run-skill-create の Step 3.57・3.58**: 3.56 の後ろに `mcp-route-sync`（目録を作り直す）と `mcp-route-check`（`validate-mcp-route.py --check-catalog`）を足した。`local-marketplace-register` は 3.58 の後に動く。`services/plugin-mcp` が無い repo では、3.57 は N/A になる。
+- **Gate 2.5 と CL-4e**: Gate 2.5 で `mcp_distribution` の値（excluded の理由、guide、local_runtime）を確かめる。目録は `.gitignore` の対象で diff に出ないため、承認するのは contract の値だけになる。完了の checklist の CL-4e は、目録を作り直してから照合が exit 0 になり、WARN を完了レポートに転記すること。
+- **composition と CI**: `plugin-composition.yaml` に MCP の経路の invariant・`validate-mcp-route.py` の capability・`run-skill-create` からの依存を足した。`.github/workflows/harness-creator-kit-ci.yml` に、目録を作って照合し TS の試験を回す job `mcp-route-catalog` を足した。
+
+## [Unreleased] (旧・版未定)
 
 ### Changed (2026-10-09 rubric 1.5.0 と、cooldown・承認の照合の修正, ubm-goal-setting の elegant-review 継続 run)
 
@@ -271,10 +674,6 @@ install 先は `<cache>/<marketplace>/<plugin>/<version>/` なので、`<plugin 
 
 実装済み・版確定待ち。次回リリース時に版番号を確定して本セクションを正式リリースへ昇格する。
 
-## [1.4.54] - 2026-11-02
-
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
-
 ## [1.4.53] - 2026-10-31
 
 - プラグイン全体の契約テストで件数の固定値をやめ、Claude/Codex の定義ファイル・監査結果・配布登録の集合を照合する。flyer-studio の追加後も全プラグインを検査し、契約や登録の欠落を検出する。
@@ -308,11 +707,11 @@ HarnessHub にだけ残っていた plugin の写しの変更を、正本 (harne
 
 ## [1.4.50] - 2026-10-26
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## [1.4.49] - 2026-10-19
 
-- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- リリース生成器による配布版の採番を記録した。
 
 ## [1.4.48] - 2026-10-12
 

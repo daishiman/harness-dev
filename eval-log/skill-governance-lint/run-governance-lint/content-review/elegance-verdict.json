@@ -1,54 +1,49 @@
 {
-  "target": {
-    "plugin": "skill-governance-lint",
-    "skill": "run-governance-lint",
-    "skill_md_sha256": "9994f635a58c21f943304f86d829b193ab24ae26b2945a880fdb316c0d4e0c9b",
-    "reviewed_skill_md_sha256": "a01dfa842bf1f1f81376c991ce5cc9d028abaf7658ddac859801ed4a927da36d"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-10-11T13:50:36Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "artifact kind から候補 lint を列挙し、各 `--help` で引数を確かめてから実行し、exit code を独立に保持するという直列の筋が inline/inline に合っており、非0 を自動修正へ畳まない境界も変わっていない。",
-      "本文の実行はすべて python3 で始まる lint/validator の呼び出しで、`Bash(python3 *)` への絞り込みで失われる操作は無い。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
-  },
-  "notes": "読んだもの: SKILL.md 全文と差分、本文が参照する scripts/lint-* と validate-* の実体。確かめたこと: 参照先はすべて実在する。python3 以外の実行ファイルを呼ぶ指示は無い。criteria: IN1（実在 entrypoint から lint を選び help と exit code を独立に確認）と OUT1 は本文で満たされる。既存・差分外の注意: lint script の多くは argparse を持たず、SKILL.md:72 の `--help` が help として働かない（引数なしと同じ動作になるか usage で終わる）。今回の差分とは無関係のため件数に入れていない。今回の差分（`git diff 03050251`）は allowed-tools の `Bash` を `Bash(python3 *)` に絞った1行だけで、本文は変わっていない。rubric 1.6.0 の high 規則（FM-001・NM-001・BD-001・BD-003、KL-001 は対象外）はすべて合格。BD-002（Gotchas 見出しの欠如、medium）は既存・差分外のため notes に記すだけで件数に入れていない。plugins/<plugin>/commands/ からこのスキルを呼ぶ command は無い。迷った例: 本文のコマンドは `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/...\"` の形で先頭は python3 だが、`${...}` の展開を含むコマンドが `Bash(python3 *)` の prefix 許可でそのまま通るかはホストの実装に依存するため、FAIL にせず記録する。incremental の focused review で、exhaustive の30思考法は実施していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "a01dfa842bf1f1f81376c991ce5cc9d028abaf7658ddac859801ed4a927da36d",
-      "to_sha": "00f95b163b0c566b703f70415c6015ea52a1cfb49ca1ec0b3358e07336438ee4",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:48Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "00f95b163b0c566b703f70415c6015ea52a1cfb49ca1ec0b3358e07336438ee4",
-      "to_sha": "9994f635a58c21f943304f86d829b193ab24ae26b2945a880fdb316c0d4e0c9b",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:56Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+ "target": {
+  "plugin": "skill-governance-lint",
+  "skill": "run-governance-lint",
+  "skill_md_sha256": "5703206b3fb976b292c9cef44d2dbd658cbd5bc1b48185db06f5290150d9aa70",
+  "reviewed_skill_md_sha256": "5703206b3fb976b292c9cef44d2dbd658cbd5bc1b48185db06f5290150d9aa70",
+  "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:30:53Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "Runtime root contract (45-50 行目) が 4 製品 (Claude Code・Codex・Antigravity・Grok) と 3 種の manifest を名指しし、上方探索で見つけた manifest の name が `skill-governance-lint` であることまで確かめる。runtime-portability.md の「product別 plugin root 契約」(:49-52) どおりで、ゴールシーク実行 (64 行目) が command を `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/<lint>.py\" <target>` の形で示すので、Codex・Antigravity・Grok のどれか 1 つだけを使う場合でも root の決め方で詰まらない。",
+   "ゴールシーク実行が引数を script 先頭の `# inputs:` で確かめると決め、「つまずきやすい点」(72 行目) が `--help` の出力や exit code を引数の確認に使わないと書く。plugin の scripts/ 21 本のうち argparse を持つのは 6 本だけで、21 本すべてが先頭に `# inputs:` を持つ。`--help` を path や検査対象と読む lint (lint-skill-name.py は exit 1、check-rubric-sync.py は検査を走らせる。10:08 の評価のときに実際に動かして確かめた) で、出力を help と取り違えることが無くなった。IN1 も「各helpまたはscript headerの引数」に改まり、手順とそろっている。",
+   "Purpose & Output Contract が対象を `scripts/lint-*.py` / `validate-*.py` / `check-*.py` の総称で指し、個々の lint の名前を本文に並べていない (例として check-rubric-sync.py だけを挙げる)。この回に lint-template-variables.py を消しても参照は切れず、Key Rules の「非0を自動修正や成功へ畳まない」「複数lintは独立結果として保持する」が検証の `lint | target | exit | finding` の表と対になっている。"
+  ],
+  "negative_feedback": [
+   "[low / smell] 節「ゴールシーク実行」。64 行目は「script先頭の`# inputs:`のargvで引数を確かめて」と書き、command を位置引数の `<target>` 1 つの形で示す。しかし lint-external-refs.py と lint-rubric-violation.py の `# inputs:` には argv の行が無く、`--skills-dir`・`--log-dir` などの option を並べている。check-rubric-sync.py は `argv: no required arguments` で対象を取らない。`# inputs:` を読めば引数は分かるので手順は詰まらないが、「argv で」と「`<target>`」の書き方は 21 本のうち 3 本に当てはまらない。low とする。直し方の案: 「script先頭の`# inputs:`に書かれた引数 (argv の行か option の並び) で確かめ、`python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/<lint>.py\" <その引数>` の形で実行する」と書き直す。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "評価中の変更について: 最初の verdict は 10:08 に書いた。その後この SKILL.md は 10:22:26 と 10:24:29 に書き換わった。10:24:51 に書いた 2 度目の verdict は、target こそ今の sha 5703206b3fb9 を指していたが、判定の文は 10:22:26 の版を読んで書いたもので、50 行目の言い回しの指摘は今の版には当たらなかった。今の版 (sha 5703206b3fb9) を全文読み直して判定し直した。\n読んだもの: SKILL.md 全文 (72 行) と HEAD との差分、plugin の CHANGELOG の [Unreleased]、前回の verdict ($PACK の prev-elegance.json。PASS・指摘 0 件)。ほかに plugin の scripts/ 21 本の先頭の `# inputs:` と argparse の有無 (argparse は extract-plugin-root.py・lint-dependency-direction.py・lint-external-refs.py・lint-path-canonical.py・lint-rubric-violation.py・lint-skill-dep-step7.py の 6 本)、ref-cross-platform-runtime の runtime-portability.md「product別 plugin root 契約」、plugins/harness-creator/scripts/audit-capability-parity.py。lint-skill-name.py・lint-forbidden-deps.py・check-rubric-sync.py は、10:08 の評価のときに `--help` を付けて実際に動かした (書込は無い)。\n10:08 の版への私の指摘と、今の版での判定: (1) medium・Claude Code 以外の 3 製品で root の決め方が無い → 直った (frontmatter の runtime_root_policy: host-skill-path、Runtime root contract の節、command の形)。(2) low・`--help` が働かない lint がある → 直った (`# inputs:` で確かめ、つまずきやすい点で `--help` を使わないと決めた)。(3) low・check-rubric-sync.py が選ぶ範囲から外れる → 直った (`check-*.py` を範囲に入れた)。10:22:26 の版で low とした「repo root の同名の写しに当たる」の言い回しは、10:24:29 の版で文ごと消え、当たらなくなった。今の版の指摘は、`# inputs:` の argv と `<target>` の書き方の low 1 件だけ。\n前回の verdict の指摘の判定: 前回は指摘 0 件で、`--help` の件は notes にだけ書かれていた。それも今の版で直っている。前回の PASS の判断は変えない。\n実在の確認: plugin の scripts/ は 21 本で、SKILL.md が名指しする lint-skill-name.py と check-rubric-sync.py は実在する。この回に消した lint-template-variables.py・lint-plugin-lint-coverage・validate-spec-doc-sync・.pre-commit-config.yaml への参照は 0 件。\n4 条件の結論: C1 矛盾は無い。C2 漏れは無い。C3 整合性は 1 件 (low): 64 行目の書き方が 3 本の script に当てはまらない。C4 依存関係: 総称で指す lint は実在し、名指しの 2 本の振る舞いは実際に動かしたとおり。\n4 製品の単独動作: Claude Code では CLAUDE_PLUGIN_ROOT、Codex・Antigravity・Grok では SKILL.md の絶対 path からの上方探索と manifest の name の確認で root が決まり、どれか 1 製品だけでも手順は詰まらない。agent の起動は無い。\naudit-capability-parity.py を skill-governance-lint に当てた結果は PASS (fail 0、error 0)。\nmedium 以上は 0 件なので PASS。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "ゴールシーク実行"
+   ]
+  }
+ }
 }

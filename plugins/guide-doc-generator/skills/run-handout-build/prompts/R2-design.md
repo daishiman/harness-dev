@@ -261,7 +261,7 @@ R3 へ実在パスの配列を `style_reference_paths` として渡す。同時�
 
 ### 5.1 担当 agent
 
-- handout-content-architect (C05)。`isolation: fork` で起動する。
+- handout-content-architect (C05)。`context_isolation: fork` で起動する。
 
 ### 5.2 ゴール定義
 

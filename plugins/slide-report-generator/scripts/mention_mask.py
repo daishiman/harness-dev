@@ -4,7 +4,7 @@
 検査器が壊れる形の 1 つに「**実体でないものを実体として読む**」がある。2026-08-14 に
 別の検査器・別の言語・別のファイル種で独立に 3 回出た。
 
-  1. validate-linebreak-position.mjs が slide-template-single.html:2873 の
+  1. `<br>` の位置を見る検査器 (試作。2026-12-12 に削除) が slide-template-single.html:2873 の
      `{ pattern: /([。！？])(?!<br>)/g }` を改行の欠陥として検出。検査器自身のパターン定義
   2. 同じ検査器が d3-slide-template.html:952 の `${d.label}` を検出。
      テンプレートリテラルのソース断片
@@ -67,7 +67,6 @@
 
 行番号と文字位置が元ファイルと一致し続けるようにするため。lint-contract-drift.py の
 経路マーカーは位置で効くので、長さが変わると照合先が変わる。
-validate-linebreak-position.mjs の maskNonProse も同じ理由で同長置換にしてある。
 
 ## 剥がした量を見せる
 
@@ -80,9 +79,6 @@ from __future__ import annotations
 import re
 
 # html: 読者が読む文章でも、実装として効く記述でもない領域。
-# validate-linebreak-position.mjs の NON_PROSE と同じ 3 種を同じ順で持つ。
-# 突合は tests/test_mention_mask.py が node 側を実際に走らせて行う
-# (どちらかを変えたら落ちる)。
 _HTML_NON_PROSE = re.compile(
     r"<script\b[^>]*>[\s\S]*?</script\s*>"
     r"|<style\b[^>]*>[\s\S]*?</style\s*>"
@@ -125,7 +121,6 @@ def dropped(raw: str, masked: str, pattern: re.Pattern) -> int:
     """剥がしたことで対象が何件減ったかを数える。
 
     件数を出さずに剥がすと、剥がしすぎて対象が 0 件になった状態が「違反 0 件」と
-    同じ見た目になる。validate-linebreak-position.mjs が checked を出しているのと
-    同じ理由で、こちらも減った数を出す。
+    同じ見た目になる。だから減った数を出す。
     """
     return len(pattern.findall(raw)) - len(pattern.findall(masked))

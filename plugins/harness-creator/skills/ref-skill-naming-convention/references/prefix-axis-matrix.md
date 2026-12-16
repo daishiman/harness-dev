@@ -11,7 +11,7 @@
 | `run-` | user, model | inline | yes | none |
 | `ref-` | sibling-skill (Read) | inline | no | none |
 | `assign-*-generator` | sibling-skill | fork | yes | external | role=生成。典型例: `assign-skill-design-generator` |
-| `assign-*-evaluator` | sibling-skill | fork | no  | external | role=採点・検証。典型例: `assign-skill-design-evaluator` |
+| `assign-*-evaluator` | sibling-skill | fork | no  | external | role=採点・検証。典型例: `assign-plugin-package-evaluator` |
 | `wrap-` | user, model | inline | depends | none |
 | `delegate-` | user, model | fork | yes | none |
 
@@ -26,7 +26,7 @@
 - **context**: `inline`（呼び出し元と同コンテキストで動作）
 - **依存形態**: `depends on base skill`（base が存在しない場合は成立しない）
 - **必須フィールド**: `base_skill`（被せる対象の Skill 名）
-- **典型例**: `wrap-run-skill-create-strict`（厳格版プロファイル）
+- **典型例**: `wrap-release-with-approval`（厳格版プロファイル）
 
 ### delegate-（別 agent への委譲）
 - **定義**: 別 agent / 別 context へ task を受け渡す委譲スキル

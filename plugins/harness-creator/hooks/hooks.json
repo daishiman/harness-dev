@@ -2,7 +2,7 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Skill|shell_command|exec_command|apply_patch",
+        "matcher": "Skill",
         "hooks": [
           {
             "type": "command",
@@ -23,7 +23,7 @@
         ]
       },
       {
-        "matcher": "Edit",
+        "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",
@@ -47,7 +47,7 @@
     ],
     "PostToolUseFailure": [
       {
-        "matcher": "Bash|shell_command|exec_command|apply_patch|Skill|Edit|Write",
+        "matcher": "Bash|Skill|Edit|Write",
         "hooks": [
           {
             "type": "command",

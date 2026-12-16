@@ -5,7 +5,7 @@ kind: agent
 version: 1.3.2
 owner: harness maintainers
 tools: Read, Glob, Grep, Write, Bash(python3 *), Agent
-isolation: fork
+context_isolation: fork
 ---
 
 # 提案の独立評価担当

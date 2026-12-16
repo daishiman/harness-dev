@@ -384,10 +384,25 @@ def test_list_child_ids_paginates():
     assert calls[0][0].startswith("/blocks/PID/children?page_size=100")
 
 
-def test_archive_children_deletes_each():
-    deleted = []
-    PUB._archive_children(lambda p, method=None: deleted.append((p, method)), ["x", "y"])
-    assert deleted == [("/blocks/x", "DELETE"), ("/blocks/y", "DELETE")]
+def test_replace_page_contents_archives_old_children_after_append(tmp_path):
+    # 旧 children の削除は、新 children の追加とプロパティ更新が済んでから行う
+    # (先に消すと API 失敗時に空ページが残る)。成功時は復元記録を committed で閉じる。
+    rec = []
+    fetch = _make_fetch(rec)
+    current = fetch("/pages/PID", method="GET")
+    rec.clear()
+    body = {"properties": {"名前": {"title": [{"text": {"content": "新名"}}]}},
+            "children": [{"type": "paragraph"}, {"type": "paragraph"}]}
+    rollback = tmp_path / "notion-rollback-1.json"
+
+    PUB._replace_page_contents(fetch, "PID", current, body, 1, rollback)
+
+    calls = [(p, m) for p, m, _ in rec]
+    appends = [i for i, (p, m) in enumerate(calls) if p == "/blocks/PID/children" and m == "PATCH"]
+    prop_patch = calls.index(("/pages/PID", "PATCH"))
+    delete = calls.index(("/blocks/old1", "DELETE"))
+    assert len(appends) == 2 and max(appends) < prop_patch < delete
+    assert json.loads(rollback.read_text(encoding="utf-8")) == {"page_id": "PID", "status": "committed"}
 
 
 # ===================== main() : 引数検証 / fail-closed =====================
@@ -569,7 +584,15 @@ def test_main_dry_run_update_with_page_id(monkeypatch, capsys, tmp_path):
 def _make_fetch(recorder, *, page_url="https://notion/created",
                 created_id="new-pid", existing_db=None, raise_on=None,
                 http_error_cls=None):
-    """notion_fetch の挙動を模す。recorder に (path, method, body) を蓄積。"""
+    """notion_fetch の挙動を模す。recorder に (path, method, body) を蓄積。
+
+    update 経路 (_replace_page_contents) は、追加したブロックの ID が返ること・更新前の
+    プロパティを取得できること・更新後に子ブロックを列挙し直して予定と一致することを
+    確かめてから成功を返す。そのため子ブロックは状態として持ち、追加と削除を反映する。
+    """
+    children = ["old1"]
+    added = []
+
     def fetch(path, method="GET", body=None):
         recorder.append((path, method, body))
         if raise_on and raise_on(path, method):
@@ -578,9 +601,23 @@ def _make_fetch(recorder, *, page_url="https://notion/created",
             return {"id": created_id, "url": page_url, "created_time": "t0"}
         if method == "GET" and path.startswith("/pages/"):
             parent = {"type": "database_id", "database_id": existing_db} if existing_db else {}
-            return {"url": page_url, "parent": parent, "last_edited_time": "t1"}
-        if method == "GET" and "/children" in path:
-            return {"results": [{"id": "old1"}], "has_more": False}
+            properties = {"名前": {"type": "title", "title": [
+                {"type": "text", "text": {"content": "旧名"}}]}}
+            return {"url": page_url, "parent": parent, "last_edited_time": "t1",
+                    "properties": properties}
+        if "/children" in path:
+            if method == "GET":
+                return {"results": [{"id": bid} for bid in children], "has_more": False}
+            ids = []
+            for _ in (body or {}).get("children", []):
+                added.append(f"new{len(added) + 1}")
+                ids.append(added[-1])
+            children.extend(ids)
+            return {"results": [{"id": bid} for bid in ids]}
+        if method == "DELETE" and path.startswith("/blocks/"):
+            bid = path.rsplit("/", 1)[-1]
+            if bid in children:
+                children.remove(bid)
         return {}
     return fetch
 

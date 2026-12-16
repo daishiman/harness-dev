@@ -102,7 +102,7 @@ feedback_contract:
       verify_by: test
     - id: OUT2
       loop_scope: outer
-      text: run-skill-live-trial で対話を実走し、AskUserQuestion のゲートを越えて Phase3 対話→Phase5 検証→Phase6 Daily.md の埋め込み更新まで自走完遂し目標設定ファイルが実生成されることを実行証拠で確認する。
+      text: 対象製品で対話を実走し、AskUserQuestion のゲートを越えて Phase3 対話→Phase5 検証→Phase6 Daily.md の埋め込み更新まで自走完遂し目標設定ファイルが実生成されることを実行証拠で確認する。
       verify_by: live-trial
 artifact_delivery: artifact-delivery-v1
 ---
@@ -127,10 +127,11 @@ UBM（北原さん式ゴールセッティング）の目標設定（1年=1年 /
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Code では、プラグインのルートとして `CLAUDE_PLUGIN_ROOT` を使う。
-- Codex では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.codex-plugin/plugin.json` か `.claude-plugin/plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
+- Claude Code 以外（Codex・Antigravity・Grok）では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のどれかの `plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
 - 作業ディレクトリ（`cwd`）からプラグインのルートを推測しない。置き換える前のプレースホルダをそのままシェルへ渡さない。シェルを呼ぶたびに、その中で解決済みの絶対パスを `PLUGIN_ROOT` に入れる。
 - `prompts/` の下のファイルも、このスキルの決まりに従う。
 <!-- /runtime-root-contract:v1 -->
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 ## 選ぶ前の実成果物の作成
 
@@ -248,7 +249,7 @@ python3 "$PLUGIN_ROOT/skills/run-ubm-goal-setting/scripts/validate-cross-level.p
 
 ### ゴールシーク検証
 
-共通アンカーは `../../references/goal-seek-anchor-contract.md` を Read し、初回固定と各周回の追記を行う。完了前に親が frontmatter の progress/intermediate を `project_root` から絶対パスへ解決して次を実行し、終了コード 0 を必須とする。
+共通アンカーは `../../references/goal-seek-anchor-contract.md` を Read し、初回固定と各周回の追記を行う。完了前に親が frontmatter の progress/intermediate を `../../references/agent-root-contract.md` の `project_root` から絶対パスへ解決して次を実行し、終了コード 0 を必須とする。
 
 ```bash
 python3 "$PLUGIN_ROOT/scripts/validate-inline-goal-seek-anchor.py" \
@@ -259,7 +260,7 @@ python3 "$PLUGIN_ROOT/scripts/validate-inline-goal-seek-anchor.py" \
 - **内側ループ（IN2）**: 続けて `validate-goal-linkage.py` を実行する。IN1 の C4（所属不明）・C5（参照先の実在）は不合格だが、**C6（支える行動の無い成果目標）は警告で rc を上げず、括弧で始まる見出し名はすべて免除する**。IN2 は同じ照合規則（成果目標名の切り出し・空白を落とした完全一致・グループ見出しの解釈）を `validate-goal-output.py` から読み込んで使い、支える行動の無い成果目標・`・` で複数の成果目標を指す見出し・`（土台）`／`（関係維持）` 以外の括弧名・月報のグループ見出しのラベルずれを不合格にする。rc=0 になるまで改善する（rc=3 を合格として扱わない理由も表にある）。IN1〜IN3 の rc は**値そのものと引数**を記録する（記録の形は「目的と出力契約」、rc の取り方は`references/validation-gates.md` のとおり）。
 - **内側ループ（IN3）**: 正本の回す条件に当たるとき（作成中の下書きと同じ期の peer を合わせて期報と月報が揃うとき）、`validate-cross-level.py` を実行する。**IN1 / IN2 はどちらも1本のファイルしか見ないため、期報の数字を直して月報・週報へ追随させ忘れても rc=0 で通る**（層をまたぐ値を突き合わせる口が存在しない＝分母0件）。この穴を IN3 が埋める。期アンカーを渡した層（1年・期報・月報・週報）で並記して照合し、抽出できなかったアンカーは不一致と別枠で列挙する。照合する期アンカーの一覧の正本は `references/data-contract.md` §3.1.3 の「四層横断照合（validate-cross-level.py）の対象一覧」。1年層の引数は `references/validation-gates.md` の「IN3 の1年層の引数」に従う。
 - **外側ループ（OUT1）**: 1年目標/週報/月報/期報を実際に生成し `validate-goal-output.py` が合格することを受入テストで確認する。未達の指摘は再実行で反映し、OUT1 の周回上限（5周）までに収束させる。
-- **振る舞いの受け入れ確認（OUT2）**: 静的な内容レビュー（`content-review`）とは分離し、`run-skill-live-trial` で AskUserQuestion のゲート → Phase3 対話 → Phase5 検証 → Phase6 Daily.md の埋め込み更新と目標設定ファイル実生成までを実走証拠として確認する。
+- **振る舞いの受け入れ確認（OUT2）**: 静的な内容レビュー（`content-review`）とは分離し、対象製品で AskUserQuestion のゲート → Phase3 対話 → Phase5 検証 → Phase6 Daily.md の埋め込み更新と目標設定ファイル実生成までを実走証拠として確認する。
 
 ## 守ること
 

@@ -2,22 +2,24 @@
   "target": {
     "plugin": "prompt-creator",
     "skill": "run-prompt-elicit",
-    "skill_md_sha256": "376f9a5e8c55b224787dc198bde5eebfea9d3e5a395acd59d040a8c51b197aee",
-    "reviewed_skill_md_sha256": "862cd2266eac65047ef86d0f3320dd01f0d591c9070785f18ad457868adc484f"
+    "skill_md_sha256": "8cc55e9d674830ba9a9aeda4c2465dd2366933aa1dd18888fb9faa6ef7e3d82c",
+    "reviewed_skill_md_sha256": "8cc55e9d674830ba9a9aeda4c2465dd2366933aa1dd18888fb9faa6ef7e3d82c",
+    "skill_dir_digest": "8cad026e933b311466f9bd4c24104d14707e884510f592087efaa633d9701500"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+    "inconsistency": 2,
+    "dependency_break": 1,
+    "smell": 1
   },
-  "reviewer": "runtime-profile-core-focused-review",
-  "reviewed_at": "2026-08-24T00:45:09Z",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
+  "reviewed_at": "2026-12-12T18:33:13Z",
   "iterations": 1,
   "human_review_required": false,
+  "notes": "経路 4 (文書全体の再レビュー)。コマンドと結果: (1) python3 scripts/lint-content-review.py --print-target prompt-creator/run-prompt-elicit → exit 0。target はその出力をそのまま写した。(2) git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/prompt-creator/skills/run-prompt-elicit plugins/prompt-creator/skills/run-prompt-elicit → SKILL.md:111 (goal-seek-paradigm.md の正本を run-skill-feedback/references へ)、prompts/R1-interview.md:70 (「run-elegant-review の convergence-policy loop_bounds 慣行に倣う」を削除)、references/elicit-question-bank.md:10 (target_skill の例) が変わった。(3) plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md、../run-prompt-create/schemas/prompt-brief.schema.json、schemas/hearing-result.schema.json、references/resource-map.yaml が挙げる各 file、agents/prompt-creator-interview-user.md、../run-prompt-creator-7layer/references/writing-style-principles.md を test -e で確かめ、実在。doc/prompt-creator/ と installers/doc/prompt-creator/ は無い。(4) interview agent (agents/prompt-creator-interview-user.md:13,58,61,66) は R1-interview.md を SSOT とし、3-5 問・導出確認・上限 (owner skill の feedback_contract.max_iterations) が SKILL.md と合う。(5) PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/scripts-plugins/test_prompt_creator__validate_prompt.py tests/scripts-plugins/test_prompt_creator__validate_prompt_r4.py → 79 passed。(6) render-findings-score.py --rubric-refs plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json --target plugins/prompt-creator/skills/run-prompt-elicit (書き込みなし) → score 100、指摘 0、pending_human は BD-004。criteria は frontmatter の IN1・IN2・OUT1 を全部評価した。OUT1 の verify_by: elegant-review は CRITERIA_VERIFY_BY の語彙として扱った。未検査: ヒアリングの実走 (AskUserQuestion と --batch の分岐) はしていない。tests/criteria に run_prompt_elicit の test は無く、IN2 専用の test は流していない。判定: medium 以上の指摘は無く、low 4 件なので PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -26,29 +28,43 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "inline/inline が質問集約とbrief確定を単一contextで扱う責務に適合し、batch時の非対話契約も維持している。"
+      "ヒアリングの正本を prompts/R1-interview.md に一本化し、interview agent を重複定義しない薄いアダプタにする作りが、SKILL.md・R1・agent の 3 か所で一貫している (OUT1)。",
+      "standalone モードの brief の埋め方を brief schema の if/then/else に機械正本として持たせ、Key Rule 5 はそれを説明するだけにしている。",
+      "置き換えた goal-seek-paradigm.md の参照は移動先の run-skill-feedback/references に実在し、消えた run-elegant-review への依存を R1-interview.md から外したので、配布先で単独に動く。"
     ],
-    "negative_feedback": [],
+    "negative_feedback": [
+      "[low / inconsistency] references/elicit-question-bank.md:9-10 の質問は「どの skill のどの responsibility (R-id) を充填しますか?」なのに、置き換えた例「作成した仕様を承認者に示すプロンプト」は skill 名でも R-id でもなく、プロンプトの用途の説明になった。旧例 (`run-skill-create` の `R2 (gate-review)`) が示していた「skill 名 + R-id」の答え方が読み取れない。prompt-brief.schema.json の target_skill には pattern が無いので、例どおりの文が入っても schema では止まらない。",
+      "[low / smell] prompts/R1-interview.md:70 は出所の「run-elegant-review の convergence-policy loop_bounds 慣行に倣う」を消し、「最大 3 周」だけが残った。SKILL.md:134 と agents/prompt-creator-interview-user.md:58 は上限の出所を feedback_contract.max_iterations とするが、R1 からはそれが読めず、Gotcha 4 の「目的+背景」併記にも合わない。",
+      "[low / dependency_break] Gotcha 4 (SKILL.md:150) は「doc/prompt-creator/ の writing-style-principles に従い」とするが、doc/prompt-creator/ は無い (installers/doc/ にも無い)。実体は ../run-prompt-creator-7layer/references/writing-style-principles.md。frontmatter の source (SKILL.md:39)、Key Rule 1 (SKILL.md:95)、R1-interview.md:3、elicit-question-bank.md:3 も同じ場所を挙げるが、こちらは出典としての言及なので違反にしない。",
+      "[low / inconsistency] 局面カタログの worker の起動の行 (SKILL.md:141) は「この SKILL.md から `../..` を plugin root として読み替える」と決め打ちし、runtime-portability.md と harness-calibration-canon.md が求める manifest の存在と name の一致の確認を書いていない。"
+    ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:runtime-profile-migration",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
-  "notes": "runtime-profile migration の incremental focused combined review。current SKILL.md 全文と変更依存を読み、(a)矛盾なし (b)漏れなし (c)規約整合 (d)依存関係整合で今回導入の未解決 medium/high 0、L0 rubric high severity 0 を確認した。既存の変更差分外 medium は focused scope 外。",
-  "sha_rebinds": [
-    {
-      "from_sha": "862cd2266eac65047ef86d0f3320dd01f0d591c9070785f18ad457868adc484f",
-      "to_sha": "ed12f9dfc718a91a45697296936d8492dcdbba7e0c4d06a20dab43cd69b04774",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:47Z",
-      "tool": "sync-content-review-sha"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "局面カタログ (順序は都度判断)",
+        "Additional Resources"
+      ]
     },
-    {
-      "from_sha": "ed12f9dfc718a91a45697296936d8492dcdbba7e0c4d06a20dab43cd69b04774",
-      "to_sha": "376f9a5e8c55b224787dc198bde5eebfea9d3e5a395acd59d040a8c51b197aee",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:56Z",
-      "tool": "sync-content-review-sha"
+    "elegance:2": {
+      "sections": [
+        "ゴールシークループ"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Gotchas",
+        "Key Rules"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "局面カタログ (順序は都度判断)"
+      ]
     }
-  ]
+  }
 }

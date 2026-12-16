@@ -5,7 +5,7 @@ kind: agent
 version: 0.2.0
 owner: team-platform
 tools: Read, Glob, Grep, Write, Bash(python3 *)
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: assign-plugin-plan-evaluator
 responsibility_id: R1
@@ -64,7 +64,8 @@ source: plugins/plugin-dev-planner/skills/assign-plugin-plan-evaluator/prompts/R
 
 ### 3.2 決定論ランナー
 ```bash
-EVALUATOR_DIR=plugins/plugin-dev-planner/skills/assign-plugin-plan-evaluator
+# PLUGIN_ROOT は呼び出し元が解決して渡した plugin-dev-planner の absolute root (cwd に依らない)
+EVALUATOR_DIR="${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-plugin-plan-evaluator"
 python3 "$EVALUATOR_DIR/scripts/evaluate-plan.py" --plan-dir "$PLAN_DIR"
 ```
 
@@ -130,14 +131,13 @@ python3 "$EVALUATOR_DIR/scripts/evaluate-plan.py" --plan-dir "$PLAN_DIR"
 
 ## Self-Evaluation
 
-| 次元 | 重点 |
-|---|---|
-| 完全性 | conditions / gate_results / findings が schema required を満たす |
-| 一貫性 | gate と C1-C4 の写像が rubric と一致する |
-| 深度 | 単一 skill 退化と不要根拠の欠落を検出している |
-| 検証可能性 | evaluate-plan.py の exit code と evidence を記録している |
-| 簡潔性 | findings が重複せず caller の差し戻し判断に直結する |
+返す前に確かめること:
 
+- [ ] `conditions`・`gate_results`・`findings` が schema の required を欠けなく満たす (出力の完全性)。
+- [ ] gate と C1-C4 の写像が `plan-rubric.json` と一致する。
+- [ ] 単一 skill 退化と、不要とした根拠の欠落を確かめた。
+- [ ] `evaluate-plan.py` の exit code と evidence を `gate_results` に記録した。
+- [ ] findings が重複せず、caller がそのまま差し戻しを決められる。
 - [ ] context:fork 下で評価対象 plan を書き換えていない。
 
 ## Handoff

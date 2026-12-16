@@ -1,0 +1,135 @@
+{
+  "target_id": "claude-custom-connectors",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://claude.com/docs/connectors/building/authentication",
+      "retrieved_at": "2026-11-24T13:12:16Z",
+      "points": [
+        "認証方式は 3 通り: OAuth 2.0 / static credential (Owner が request header に入れる。beta) / 認証なし",
+        "逐語: \"The same authentication infrastructure backs claude.ai, Claude Desktop, Claude mobile, Claude Code, and Cowork, so the requirements here apply to all of them.\"",
+        "custom connector の client 識別は 3 通り: Anthropic が host する CIMD / DCR / 顧客が登録して dialog に入れる OAuth client ID",
+        "CIMD は認可サーバー metadata が `\"client_id_metadata_document_supported\": true` と `token_endpoint_auth_methods_supported` の `\"none\"` を両方広告したときだけ選ばれ、それ以外は DCR に fallback する",
+        "高 traffic の server は DCR より CIMD を推奨 (DCR は新規接続ごとに client を登録する)",
+        "hosted アプリ (web / Desktop / mobile / Cowork) の redirect URI は `https://claude.ai/api/mcp/auth_callback`。Claude Code は RFC 8252 の loopback redirect (`http://localhost/callback` と `http://127.0.0.1/callback`、port 不問) を使う",
+        "sign-in の開始には 401 が必須で、200 の WWW-Authenticate は無視される。401 の WWW-Authenticate に `resource_metadata` (RFC 9728) を示す",
+        "PRM の `resource` は利用者が入力する MCP server URL と完全一致が必要。`authorization_servers` は先頭 1 件だけを使う",
+        "PKCE S256 が必須。WWW-Authenticate の `scope` で要求 scope を制御でき、`offline_access` が広告されていれば付加する",
+        "認可サーバーも Anthropic の egress range から到達できる必要がある。逐語: \"Anthropic's outbound traffic to your server originates from `160.79.104.0/21`.\"",
+        "`client_credentials` grant (machine-to-machine) は非対応",
+        "discovery / registration / token endpoint は 10 秒、refresh は 30 秒以内に応答する必要がある"
+      ]
+    },
+    {
+      "url": "https://claude.com/docs/sitemap.xml",
+      "retrieved_at": "2026-11-24T13:12:33Z",
+      "points": [
+        "逐語: loc https://claude.com/docs/connectors/building/authentication の `<lastmod>2026-11-12T17:46:25.679Z</lastmod>`",
+        "逐語: loc https://claude.com/docs/connectors/custom/add-unlisted の `<lastmod>2026-11-20T15:08:39.316Z</lastmod>`"
+      ]
+    },
+    {
+      "url": "https://claude.com/docs/connectors/custom/remote-mcp",
+      "retrieved_at": "2026-11-24T13:09:40Z",
+      "status": "supplementary",
+      "note": "ページに更新日も版も無く、sitemap にも載っていないため主 URL にしない。補足の事実だけを残す",
+      "points": [
+        "Free プランの custom connector は 1 つまで。Team / Enterprise では Owner が組織に追加し、member が各自接続する",
+        "逐語: \"Claude connects to your remote MCP server from Anthropic's cloud infrastructure\"。mobile apps を含む全クライアントで同じで、server は公開インターネットから到達できる必要がある",
+        "Request headers は beta で最大 4 つ。OAuth 接続では Authorization header を設定できない",
+        "認証設定は後から変えられない。URL が `/sse` で終わると SSE として扱う"
+      ]
+    },
+    {
+      "url": "https://claude.com/docs/connectors/custom/remote-mcp",
+      "retrieved_at": "2026-11-24T13:40:03Z",
+      "status": "supplementary",
+      "note": "13:09:40Z と同じページの再取得。主 URL にはしない",
+      "points": [
+        "逐語: \"On the Free plan, you can add one custom connector.\" Pro / Max / Ultra の個数上限の記載は無い",
+        "逐語: \"On Team and Enterprise plans, an Owner adds the connector for the organization, and members then connect with their own account.\"",
+        "逐語: \"A remote MCP server gives Claude tools that can read data from applications, create, modify, or delete data, and take actions on your behalf.\"",
+        "逐語: \"You can't change authentication settings after you add a connector.\""
+      ]
+    },
+    {
+      "url": "https://claude.com/docs/connectors/building",
+      "retrieved_at": "2026-11-24T23:51:09Z",
+      "status": "supplementary",
+      "purpose": "Round I の I2 (Claude のモバイルアプリと claude.ai で MCP の prompts・resources を使えるか) の裏付け",
+      "points": [
+        "逐語: \"Claude connects to your server from claude.ai, Claude Desktop, Claude mobile, Cowork, and Claude Code, and the same connector infrastructure backs all of them.\"",
+        "逐語: \"Your server can expose these to Claude: Tools, prompts, and resources / Text and image-based tool results / Text and binary resources\"",
+        "未対応として挙げられているもの: \"Resource subscriptions\" / \"Sampling\" / \"Advanced or draft capabilities, apart from file transfers, which are in beta\"",
+        "逐語: \"A local server runs on the user's computer. To package one for the Claude desktop app, see ... MCPB\"",
+        "transport は Streamable HTTP を推奨し、HTTP+SSE は非推奨",
+        "tool の結果の上限は claude.ai と Desktop が約 150,000 文字、Claude Code が 25,000 tokens。tool 呼出しの timeout は claude.ai と Desktop が 240 秒、Claude Code は MCP_TOOL_TIMEOUT で設定する",
+        "対応する OAuth の仕様版は 2025-03-26・2025-06-18・2025-11-25",
+        "redirect は https://claude.ai/api/mcp/auth_callback と loopback",
+        "モバイルアプリの画面で prompts・resources がどう表示されるかは記載が無い",
+        "ページに更新日の表記は無い (sitemap の lastmod は下の 23:54:09Z の取得に記録)"
+      ]
+    },
+    {
+      "url": "https://claude.com/docs/plugins/platform-support",
+      "retrieved_at": "2026-11-24T23:51:10Z",
+      "status": "supplementary",
+      "purpose": "Round I の I1・I2 (手元の MCP server と remote MCP が Claude のどの画面で使えるか) の裏付け",
+      "points": [
+        "Chat の列は claude.ai の web・desktop app・mobile apps を指す",
+        "Remote MCP server (http / sse、URL 固定) は Chat で逐語: \"Listed on the plugin's Connectors tab; works once you add or connect it there\"。Cowork と Claude Code では Loads",
+        "Local MCP server は Chat で逐語: \"Ignored\"。Cowork では \"Loads when the Cowork session runs on your computer\"、Claude Code では Loads",
+        "URL に ${user_config.*} を含む MCP は Chat では Ignored",
+        "Skills は 3 つとも Loads。Commands は Chat で \"Loads as a skill\"。Agents と Hooks は Chat で Ignored。bin/ は Chat と Cowork で \"Can't be installed\"、Claude Code で Loads",
+        "Chat と Cowork の plugin は claude.ai のアカウントに install し、Claude Code の plugin は machine に install する。アカウントに install したものは Claude Code に synced plugin として出る",
+        "自分で追加できる marketplace は 25 個まで。plugin は 5,000 files・200 MB まで",
+        "Owner は plugin ごとに Not available / Available to install / Installed by default / Required を選べる",
+        "ページに更新日の表記は無い (sitemap の lastmod は下の 23:54:09Z の取得に記録)"
+      ]
+    },
+    {
+      "url": "https://claude.com/docs/sitemap.xml",
+      "retrieved_at": "2026-11-24T23:54:09Z",
+      "points": [
+        "逐語: loc https://claude.com/docs/connectors/building の `<lastmod>2026-11-24T17:53:50.978Z</lastmod>`",
+        "逐語: loc https://claude.com/docs/plugins/platform-support の `<lastmod>2026-11-12T17:46:24.228Z</lastmod>`",
+        "逐語: loc https://claude.com/docs/connectors/building/authentication の `<lastmod>2026-11-12T17:46:25.679Z</lastmod>` (主 URL。13:12:33Z の取得から変わっていない)"
+      ]
+    },
+    {
+      "url": "https://claude.com/docs/connectors/building/authentication",
+      "method": "curl -sI",
+      "retrieved_at": "2026-11-25T07:45:27Z",
+      "points": [
+        "HTTP/2 200",
+        "HTTP の `last-modified: Wed, 25 Nov 2026 07:11:00 GMT` は取得当日の時刻で、site の build 時刻とみられ内容の更新日を示さない。last_updated の根拠には使わない"
+      ]
+    },
+    {
+      "url": "https://claude.com/docs/sitemap.xml",
+      "retrieved_at": "2026-11-25T07:45:38Z",
+      "points": [
+        "逐語: `<loc>https://claude.com/docs/connectors/building/authentication</loc>` の `<lastmod>2026-11-12T17:46:25.679Z</lastmod>` (主 URL。前回から変わっていない)",
+        "参考: lazy-authentication の lastmod は 2026-11-20T15:08:39.316Z、enterprise-managed-auth の lastmod は 2026-11-24T16:18:27.932Z (いずれも主 URL ではない)"
+      ]
+    },
+    {
+      "url": "https://claude.com/docs/connectors/building/authentication",
+      "retrieved_at": "2026-11-25T07:45:47Z",
+      "points": [
+        "ページに \"Last updated\" や日付の表記は無い",
+        "認証方式の表: `oauth_dcr` と `oauth_cimd` は \"Supported by default\"、`oauth_anthropic_creds` は developer portal で client を入れれば Supported、`custom_connection` は要問合せ、`static_headers` は逐語 \"Beta, for a limited set of organizations\"、`none` は \"Supported by default\"",
+        "逐語: \"The same authentication infrastructure backs claude.ai, Claude Desktop, Claude mobile, Claude Code, and Cowork, so the requirements here apply to all of them.\"",
+        "逐語: \"A `401` is required to start sign-in, and Claude ignores a `WWW-Authenticate` header on a `200` response\"。PRM の `resource` は利用者が入力する URL と完全一致が必要で、`authorization_servers` は先頭 1 件だけを使う",
+        "CIMD は認可サーバー metadata が `\"client_id_metadata_document_supported\": true` と `token_endpoint_auth_methods_supported` の `\"none\"` を両方広告したときだけ選ばれ、それ以外は DCR に fallback する",
+        "逐語: \"Your authorization server must support S256 PKCE.\" `offline_access` が `scopes_supported` にあれば付加して refresh token を得る",
+        "hosted アプリの redirect URI は `https://claude.ai/api/mcp/auth_callback`。Claude Code はこの client を使わず、自前の CIMD と loopback redirect (`localhost` と `127.0.0.1` の port 不問の一致) を使う",
+        "逐語: \"Claude gives your discovery, registration, and token endpoints 10 seconds to respond and refresh requests 30 seconds\"。`client_credentials` grant は非対応",
+        "逐語: \"Anthropic's outbound traffic to your server originates from `160.79.104.0/21`.\"",
+        "CIMD の説明は MCP spec 2025-11-25 の anchor を参照している",
+        "前回 (2026-11-24T13:12:16Z) の要点から仕様上の変更は見当たらない"
+      ]
+    }
+  ],
+  "version_basis": "sitemap の lastmod 2026-11-12 (主 URL、2026-11-25T07:45:38Z に再確認) を last_updated とする (前回から変わらない)。HTTP の last-modified は build 時刻とみられるため使わない"
+}

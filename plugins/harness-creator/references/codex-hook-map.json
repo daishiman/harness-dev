@@ -1,0 +1,57 @@
+{
+  "description": "Claude Code の hook (plugins/*/hooks/hooks.json) を Codex の project の .codex/hooks.json へ写すための対応表の正本。plugins/harness-creator/scripts/build-hook-registry.py (repo の .codex/hooks/registry.json を作る) は codex_hook_of を通してこの表を読む。services/plugin-mcp の build (scripts/mcp-route.ts の codexHookSettings) がこの表で写し、runtime pack の _plugin-mcp/manifest.json の hooks.codex に入れる。runtime.py は表を持たずに manifest を読む。Codex で動かない event・tool・field は黙って落とさず hooks.codexUnreachable に出す。",
+  "sources": [
+    "codex-cli 0.172.0 の公式 docs (https://learn.chatgpt.com/docs/hooks を 2026-12-10 に GET)。codexEvents は Hooks の event 表 (14 個)、toolMap・matcherAliases は Tool coverage と matcher 表 (shell と unified exec は Bash、apply_patch は apply_patch・Edit・Write、spawn_agent は Agent)、eventTimeoutMaxSeconds は「SessionEnd と Interrupt は既定 1 秒・上限 3 秒」、codexHandlerFields は handler の field の説明 (timeout・statusMessage・async・additionalContextLimit) の根拠",
+    "openai/codex の codex-rs (2026-12-10 に読んだ HEAD) の protocol/src/hooks.rs の HookHandlerConfig と core/src/tools/hook_names.rs。onFailure (continue | block) はここにだけ書かれている。read_file という名前の一般の tool は無いので、Read は Codex で当たらない tool として扱う"
+  ],
+  "codexEvents": [
+    "PreModelRequest",
+    "PostModelRequest",
+    "PreToolUse",
+    "PermissionRequest",
+    "PostToolUse",
+    "PreCompact",
+    "PostCompact",
+    "SessionStart",
+    "SessionEnd",
+    "UserPromptSubmit",
+    "SubagentStart",
+    "SubagentStop",
+    "Stop",
+    "Interrupt"
+  ],
+  "toolScopedEvents": [
+    "PreToolUse",
+    "PostToolUse",
+    "PostToolUseFailure",
+    "PermissionRequest"
+  ],
+  "toolMap": {
+    "Bash": ["Bash"],
+    "Edit": ["apply_patch"],
+    "Write": ["apply_patch"],
+    "MultiEdit": ["apply_patch"],
+    "NotebookEdit": ["apply_patch"],
+    "Read": [],
+    "Skill": [],
+    "Task": [],
+    "WebFetch": [],
+    "WebSearch": [],
+    "Glob": [],
+    "Grep": []
+  },
+  "matcherAliases": ["Edit", "Write", "Agent"],
+  "eventTimeoutMaxSeconds": {
+    "SessionEnd": 3,
+    "Interrupt": 3
+  },
+  "codexHandlerFields": ["type", "command", "timeout", "statusMessage", "async", "onFailure", "additionalContextLimit"],
+  "rules": [
+    "matcher が空 (書いていない) か \".*\" なら、どの event でもそのまま写す (どの tool にも当たる)。",
+    "toolScopedEvents の matcher は | で分け、Codex の tool 名 (toolMap の値) はそのまま残し、toolMap の Claude 名は Codex 名に置き換える。matcherAliases の名前 (Edit・Write は apply_patch、Agent は spawn_agent の別名) は、Codex が別名として当てるので、置き換えた後も残す。Bash は Claude と Codex で同じ名前 (Codex は shell と exec_command の両方を Bash として当てる)。",
+    "toolMap で空の配列の名前と、表に無い名前は、Codex では当たらない tool として codexUnreachable に出す。全部が当たらなければ、その hook は写さない。",
+    "codexEvents に無い event の hook は写さず、codexUnreachable に出す。",
+    "codexHandlerFields に無い field (if・asyncRewake) を持つ hook は、Codex では同じ条件で動かせないので写さず、codexUnreachable に出す。onFailure は Codex も同じ値 (continue | block) で受けるのでそのまま写す。",
+    "eventTimeoutMaxSeconds の event (SessionEnd・Interrupt) は、timeout をその秒数までに切り詰める。timeout を書いていない hook にも、その秒数を入れる (Codex の既定 1 秒で切られないようにし、何秒で切られるかを manifest で分かるようにする)。"
+  ]
+}

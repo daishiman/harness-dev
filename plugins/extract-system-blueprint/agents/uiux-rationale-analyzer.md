@@ -6,7 +6,7 @@ version: 0.1.0
 owner: harness maintainers
 tools: Read, Write
 model: sonnet
-isolation: fork
+context_isolation: fork
 owner_skill: run-extract-blueprint
 responsibility_id: R2-analyze
 lane: inference
@@ -49,7 +49,7 @@ last-audited: 2026-07-11
   - backend 推測との突合・矛盾解消・全体統合 → C06 (architecture-essence-synthesizer)。
 
 ### 2.2 入出力契約
-- 入力: C03 の画面別 fact records JSON (visual_formation の宣言 CSS カテゴリ + browser-render 取得時の rendered/computed カテゴリ + content + tech_signals + security_observations + compliance_surfaces + site_inventory + feature_affordances)・観測 coverage manifest。redacted screenshot は C03 が browser-render で取得できた場合は fact 入力に含まれ、ブラウザ不在時は observation_gap (browser-unavailable) となる (annotated.png は C11 の overlay 整形物、cwv_field_sample は field/RUM 必須で観測経路外の gap)。いずれも PLAN 成果物ディレクトリ配下にある C03 の出力を Read で参照する。
+- 入力: C03 の画面別 fact records JSON (visual_formation の宣言 CSS カテゴリ + browser-render 取得時の rendered/computed カテゴリ + content + tech_signals + security_observations + compliance_surfaces + site_inventory + feature_affordances)・観測 coverage manifest。redacted screenshot は C03 が browser-render で取得できた場合は fact 入力に含まれ、ブラウザ不在時は observation_gap (browser-unavailable) となる (annotated (SVG) は C11 が screenshot を下敷きに書く overlay 整形物、cwv_field_sample は field/RUM 必須で観測経路外の gap)。いずれも PLAN 成果物ディレクトリ配下にある C03 の出力を Read で参照する。
 - 出力 (PLAN 成果物ディレクトリ配下へ直接書出):
   - `design_intent[]`: 各要素に claim (設計意図の推測)・evidence_refs[] (C03 静的 fact の record id / locator / フィールドパス / static-observation)・confidence (low|medium|high)・rationale・counter_evidence (反証候補) を持つ。
   - `user_journeys[]`: 各 journey に task_label・steps[] (各 step は screen/CTA/form を指す evidence_refs + confidence)・start_to_completion 仮説・confidence・gaps を持ち、`kind: inference` を明示 (feature_map=fact との区別)。
@@ -94,7 +94,7 @@ last-audited: 2026-07-11
 - 主要画面/主要 affordance を被覆できないまま反復上限に達した場合は完了扱いにせず、未推論項目を gap に明示して caller へ返す。
 
 ### 4.3 セキュリティ / redaction
-- C03 が redaction 済みの fact (静的観測 baseline + browser-render 取得時の rendered fact) のみを参照する。本 agent は再取得・新規観測をしない (screenshot は C03 が browser-render で取得したものを参照するのみで、本 agent 自身は生成しない)。
+- C03 が redaction 済みの fact (静的観測 baseline + browser-render 取得時の rendered fact) のみを参照する。本 agent は再取得・新規観測をしない (screenshot は R1 の C15 browser-render が取得し C03 が fact 化したものを参照するのみで、本 agent 自身は生成しない)。
 - 認証後領域・認可外 origin の挙動を推測で捏造しない (C03 が観測 fact として記録した範囲でのみ推測する)。
 - secret・API キーを平文出力・ログ復唱しない。
 
@@ -108,7 +108,7 @@ last-audited: 2026-07-11
 ## Layer 5: エージェント定義層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `uiux-rationale-analyzer`。`isolation: fork`(context_fork:true)により親会話の先入観・仮説から切り離し、C03 fact を独立 context で読んで UI/UX の推測だけを行う。
+- `uiux-rationale-analyzer`。`context_isolation: fork`(context_fork:true)により親会話の先入観・仮説から切り離し、C03 fact を独立 context で読んで UI/UX の推測だけを行う。
 
 ### 5.2 ゴール定義
 - 目的: C03 の観測 fact から UI/UX 設計意図と主要タスクの user_journeys 仮説を、evidence_refs + confidence 付きの推測として導出した状態にする。
@@ -152,7 +152,7 @@ last-audited: 2026-07-11
 - design_intent[] / user_journeys[] の inference records JSON (PLAN 成果物ディレクトリ配下へ書出・各 claim・evidence_refs[]・confidence・rationale・counter_evidence を持つ構造) + Cross-lens conflicts + Neutral synthesis + Confidence and gaps。本文は日本語、locator / CSS 値 / フィールドパス / static-observation record id は原文のまま表記する。
 
 ### 7.3 レンズ分析構造 (必須セクション)
-推測を深めるため、以下の順で各画面/タスクの推測を記述する。全推測に evidence_refs + confidence を付し、根拠なき断定を書かない。
+出力には各画面/タスクの推測を次の節でこの順に置く。全推測に evidence_refs + confidence を付し、根拠なき断定を書かない。
 
 #### Observations
 - 推測の根拠にする C03 観測 fact (静的観測 baseline + browser-render 取得時の rendered fact) を画面全体 → region → 主要 element / 主要 affordance の階層で参照列挙する。ここは新規観測ではなく、C03 fact の該当 evidence_refs (record id / locator / フィールドパス / static-observation / rendered fact) を推測の土台として明示する層。

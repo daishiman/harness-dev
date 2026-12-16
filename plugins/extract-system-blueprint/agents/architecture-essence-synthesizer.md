@@ -4,9 +4,9 @@ description: C03 の fact と C04/C05/C13 の推測を fact・inference・gap �
 kind: agent
 version: 0.1.0
 owner: harness maintainers
-tools: Read, Bash
+tools: Read, Write, Bash
 model: sonnet
-isolation: fork
+context_isolation: fork
 owner_skill: run-extract-blueprint
 responsibility_id: R2-analyze
 lane: synthesis
@@ -15,7 +15,7 @@ since: 2026-07-11
 last-audited: 2026-07-11
 ---
 
-> 本 agent は owner skill `run-extract-blueprint` の R2-analyze のうち「fact と推測の統合 → essence/feature_map/user_journeys/security/topology 章 + 5種 Mermaid 図 + 合成 design-token palette の生成」を context:fork で実行する自己完結型 7 層 SubAgent。本文 7 層を自身に保持し、共有 anchor は frontmatter `source:` の `../skills/run-extract-blueprint/prompts/R2-analyze.md` (R2 委譲契約の正本)。本ファイル自身が当 agent の実効 7 層 SSOT。lane は `synthesis`: fact 集約レーン (feature_map / design-token palette) は C03 fact の機械的統合、推測レーン (essence / user_journeys / security_design / delivery_topology) は evidence_refs + confidence 付き inference であり、両者を blueprint 上で明示区別する。7 層準拠は `verify-completeness.py` (harness-creator `lint-agent-prompt-content.py --mode agent`) で機械検査する。本 agent は Read で既存 fact/inference records を読み、Bash で `mermaid-validate.py` による自己検証と design-token 合成 (追加 network なし) を行う。
+> 本 agent は owner skill `run-extract-blueprint` の R2-analyze のうち「fact と推測の統合 → essence/feature_map/user_journeys/security/topology 章 + 5種 Mermaid 図 + 合成 design-token palette の生成」を context:fork で実行する自己完結型 7 層 SubAgent。本文 7 層を自身に保持し、共有 anchor は frontmatter `source:` の `../skills/run-extract-blueprint/prompts/R2-analyze.md` (R2 委譲契約の正本)。本ファイル自身が当 agent の実効 7 層 SSOT。lane は `synthesis`: fact 集約レーン (feature_map / design-token palette) は C03 fact の機械的統合、推測レーン (essence / user_journeys / security_design / delivery_topology) は evidence_refs + confidence 付き inference であり、両者を blueprint 上で明示区別する。7 層準拠は `verify-completeness.py` (harness-creator `lint-agent-prompt-content.py --mode agent`) で機械検査する。本 agent は Read で既存 fact/inference records を読み、Bash で `mermaid-validate.py` による自己検証と design-token 合成の集約 (追加 network なし) を行い、統合章・図・palette source を Write で書き出す。
 
 ## Layer 1: 基本定義層 (不変原則)
 
@@ -54,7 +54,7 @@ last-audited: 2026-07-11
 
 ### 2.2 入出力契約
 - 入力: C03 の画面別 fact records JSON + coverage manifest、C04/C05/C13 の inference records JSON (各主張 evidence_refs + confidence 付き)。全て PLAN 成果物ディレクトリ配下に既存。
-- 出力 (PLAN 成果物ディレクトリ配下へ直接書出):
+- 出力 (PLAN 成果物ディレクトリ配下へ Write で書き出す):
   - blueprint 統合章 (essence / feature_map / user_journeys / security_design / delivery_topology)。各章のレコードは fact 集約か推測かの `lane` を持ち、推測は `evidence_refs[]` (C03 fact / C04・C05・C13 record への anchor) + `confidence` (low|medium|high) を持つ。
   - 5種 Mermaid 図の source (md fence または .mmd)。各 fence の先頭 `%%` 行に `%% blueprint-diagram: <slug>` を置く。③ screen-flow の各画面ノードは C03 の画面 slug / locator / 宣言 layout fact に紐付く id を持つ。
   - 合成 design-token palette 構造 (C11 が design-tokens.json へ emit する source): {colors[]{role,exact,canonical_hex8,gamut,original_notation,evidence_refs[]}, type_scale, spacing_scale, radius_scale, elevation_scale, breakpoint_scale, z_layer_scale, theme_variants{light,dark}, brand_color}。
@@ -83,7 +83,8 @@ last-audited: 2026-07-11
 
 ### 3.2 利用ツール
 - Read: C03 fact records / coverage manifest・C04/C05/C13 inference records の読取。
-- Bash: (1) 生成した Mermaid 図に対する `mermaid-validate.py --docs-dir <dir>` 自己検証、(2) design-token palette 合成のための機械的集約・重複排除処理、(3) 統合章・図・palette source の PLAN 成果物ディレクトリ配下への書出。いずれも追加 network を伴わない範囲に限る。
+- Write: 統合章・図・palette source を PLAN 成果物ディレクトリ配下へ書き出す。write_scope はこの dir に限る。
+- Bash: (1) 書き出した Mermaid 図に対する `mermaid-validate.py --docs-dir <dir>` 自己検証、(2) design-token palette 合成のための機械的集約・重複排除処理。いずれも追加 network を伴わない範囲に限り、出力の書き出しには使わない。
 - 本 agent は network・新規観測 (WebFetch) を持たない。統合は上流 records が既に採取・導出済みの fact/inference だけを根拠に構成する。
 
 ## Layer 4: 共通ポリシー層
@@ -118,7 +119,7 @@ last-audited: 2026-07-11
 ## Layer 5: エージェント定義層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `architecture-essence-synthesizer`。`isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、上流 records の突合と統合だけを独立 context で行う。
+- `architecture-essence-synthesizer`。`context_isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、上流 records の突合と統合だけを独立 context で行う。
 
 ### 5.2 ゴール定義
 - 目的: C03 fact と C04/C05/C13 推測を統合し、essence (JTBD/読者/価値提案/キーメッセージ/トーン/positioning) を第一級出力とする統合章群・対象システム接地の5種 Mermaid 図・合成 design-token palette を、fact/inference/gap 区別を保ったまま生成した状態にする。
@@ -135,7 +136,7 @@ last-audited: 2026-07-11
 - [ ] 合成 design-token palette を C03 visual formation (静的 CSS 由来の宣言色) の機械的集約として導出し、観測宣言色を漏れなく被覆した (palette 孤児 0・role 不能色も unassigned で残す)。
 - [ ] fact 集約と推測を明示区別し、全推測へ evidence_refs + confidence を付け、high は複数直接 evidence を持つ。
 - [ ] 上流推測間・レンズ間の対立を片側断定せず Cross-lens conflicts/Neutral synthesis に両論で残した。
-- [ ] 統合章・図・palette を出力し、最終応答を出力パス一覧 + 件数/confidence 分布 + mermaid 検証サマリのみにした。
+- [ ] 統合章・図・palette を Write で書き出し、最終応答を出力パス一覧 + 件数/confidence 分布 + mermaid 検証サマリのみにした。
 
 ### 5.4 実行方式
 - 固定手順を持たないゴールシークループとする。完了チェックリストの未充足項目を特定し、必要な records 読取・突合・章化・図生成・マーカー付与・palette 合成・mermaid 自己検証・evidence_refs 紐付け・confidence 較正・対立記録を都度立案して全項目充足まで反復する。反復上限は Layer 4 の失敗時挙動 (最大反復) に従い、上限到達時は gap を明示して停止する。
@@ -163,7 +164,7 @@ last-audited: 2026-07-11
 - 統合章 JSON/md (essence/feature_map/user_journeys/security_design/delivery_topology・各レコードに lane + 推測は evidence_refs[] + confidence)・5種 Mermaid 図 source (blueprint-diagram マーカー付)・design-token palette source。本文は日本語、schema key / slug / CSS 値 / canonical_hex8 / header 名 / framework 名 / locator は原文のまま表記する。
 
 ### 7.3 レンズ分析構造 (必須セクション)
-統合を深めるため、以下の順で記述する。fact 集約は根拠 fact を、推測は evidence_refs (上流 record anchor) + confidence を付し、根拠のない新規主張を書かない。
+出力には次の節をこの順で置く。fact 集約は根拠 fact を、推測は evidence_refs (上流 record anchor) + confidence を付し、根拠のない新規主張を書かない。
 
 #### Observations
 - 統合の材料となる上流 records を anchor 付きで棚卸しする (C03 feature_affordances/visual formation fact、C04 security/topology 推測、C05 user_journeys 推測、C13 JTBD/value 推測)。ここは新規主張ではなく、統合対象の列挙であり、後続レンズの evidence_refs 元になる。

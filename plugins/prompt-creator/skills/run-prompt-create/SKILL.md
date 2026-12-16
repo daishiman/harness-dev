@@ -176,7 +176,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - user_choice: accept-as-is|diagnose
 - assumptions: [<brief の open_questions の要約 / 空配列なら仮定なし>]
 - release_event: <利用者の発言の引用> (or none。user_choiceとは別の明示event で、自動昇格なし)
-- exhaustive: not-supported (成果物全体を見直すときは run-elegant-review を明示的に呼ぶ)
+- exhaustive: not-supported (成果物全体の監査は run-build-skill の audit を利用者が明示的に呼ぶ)
 - p0_lint: PASS (Gate 2)
 - evaluator_result: PASS|FAIL (or not-run: accept-as-is)
 - improvement_depth: findings-only|light|standard|detailed (or not-run: 診断しなかったとき)
@@ -196,7 +196,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 4. **mode=update 時の改名**: update は既存 prompt の path のまま更新する (起動モード)。prompt 名変更は `run-skill-rename` 相当を経由 (本スキル対象外)。
 5. **context 予算**: SKILL.md / 各 prompt 300 行以下、`references/` は Phase 直前で必要分のみ読込。
 6. **manifest 二重管理禁止**: 手書き追加後も `lint-manifest-contents.py` を必ず通す。
-7. **評価の二重化禁止**: C1-C4 は design-evaluate の findings を正本とし、同じ成果物を elegant-review などで自動的に評価し直さない。成果物全体を 30 思考法で見直したいときは、利用者が `run-elegant-review` (harness-creator) または `/skill-improve` を明示的に呼ぶ。
+7. **評価の二重化禁止**: C1-C4 の自動評価は design-evaluate に集約し、その findings を判定の根拠にする。成果物全体を見直す場合は、利用者が harness-creator の `run-build-skill audit` を別に起動する。
 
 ## Additional Resources
 
@@ -208,4 +208,4 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - `schemas/findings.schema.json` — design-evaluate (assign-prompt-design-evaluator) の出力形式 (C1-C4)
 - `schemas/build-trace.schema.json` — Step 2 emit する Layer 別 coverage 形式
 - `prompts/R1-elicit.md` / `prompts/R2-gate-review.md` / `prompts/R3-governance-decide.md` — R1/R2/R3 責務別プロンプト
-- 子スキル: `run-prompt-elicit` (`--batch`), `run-prompt-creator-7layer`, `assign-prompt-design-evaluator`。governance は委譲先を持たず、Agent tool の `subagent_type=general-purpose` で起動した subagent が `prompts/R3-governance-decide.md` を読んで判定する。利用者が明示的に呼ぶ: `run-elegant-review` (harness-creator)
+- 子スキル: `run-prompt-elicit` (`--batch`), `run-prompt-creator-7layer`, `assign-prompt-design-evaluator`。governance は委譲先を持たず、Agent tool の `subagent_type=general-purpose` で起動した subagent が `prompts/R3-governance-decide.md` を読んで判定する。利用者が明示的に呼ぶ: `run-build-skill audit` (harness-creator)

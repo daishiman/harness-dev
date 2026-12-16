@@ -274,7 +274,7 @@ viewBox がスライド領域に伸縮するため、画面・印刷で完全に
 
 新規: `scripts/validate-units.js`（未作成。以下は要件であって実装の記述ではない）
 
-置き場所は plugin 直下の `scripts/`。`vendor/scripts/` は upstream をバイト単位で固定した複製で、ここに新規ファイルを置くと `scripts/lint-vendor-parity.py` が差分として検出する。
+置き場所は plugin 直下の `scripts/`。`vendor/scripts/` は描画エンジンの置き場で、検証用の新しい script はここに置かない。
 
 ### §6.1 検出ルール
 

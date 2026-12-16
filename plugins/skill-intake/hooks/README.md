@@ -4,10 +4,9 @@
 
 | ファイル | 種別 | 目的 |
 |---|---|---|
-| `hook-guard-skillgen.py` | PreToolUse(Skill\|Task\|Bash) / PostToolUse(Skill) / Stop / SessionEnd hook | **skill-intake 実行中にスキル生成 (`run-skill-create` / `run-build-skill` / `capability-build` / `run-build-skill-subagent`) が起動されるのをハーネス強制でブロック**。`run-skill-intake` 開始時に lock を立て (PreToolUse:Skill。`skill`/`skill_name`/`name` のキー揺れを網羅)、intake 実行中に Skill / Task / Bash 経由の生成呼び出しを検知すると exit 2 → ハーネスがツール実行を拒否。lock ファイル自体の削除・移動 (`rm`/`mv` 等) も exit 2 で封鎖し改ざん回避を防ぐ。lock の解除は **intake 正常終了 (PostToolUse:Skill) / SessionEnd / TTL 失効** のみ。**Stop では解除しない** (Stop は応答ターン毎に発火しうるため、intake が複数ターンに跨ると途中で lock が消え以降の生成が素通る fail-open を招く)。lock パスは `CLAUDE_PROJECT_DIR` を最優先 (cwd 揺れによる lock 分裂を防止)。**保証範囲**: Skill / Task 経路は名前正規化により決定的に遮断。Bash 経路は denylist 正規表現による best-effort であり、生成名を文字列に出さない間接起動 (変数展開・base64 等) は捕捉できない (汎用シェルの意味論を文字列から完全復元するのは原理的に不可)。LLM の指示遵守に依存しない保証層。実証: `tests/test_skill_intake_guard_skillgen.py` (CI: harness-creator-kit-ci.yml の pytest ステップで回帰検証)。 |
 | `pre-publish-secret-scrub.sh` | PreToolUse hook | Notion 公開前に `output/` 配下に Notion PAT / Internal Integration Secret / 汎用 Bearer / `.env` 形式キーが混入していないかを走査。検知で exit 2 → Claude Code が公開をブロック。 |
-| `pre-publish-schema-validate.py` | PreToolUse(Bash) hook | Notion 公開コマンド (`intake_publish_pipeline.py` / `publish_notion_page.py` / `render_notion_page.py`) の起動を捕捉し、`--intake[-file]` / 絶対パス / `output/<hint>/` / `fixtures/<...>/` から `intake.json` パスを抽出して `scripts/validate_intake_schema.py` 経由で `references/intake.schema.json` (required / enum / cross-field rules) に**実際に適合するか検証**する。schema FAIL は exit 2 でハーネスが公開をブロック。`--intake` を宣言しているのにパス抽出不能 / ファイル不在の場合も exit 2 (fail-closed: schema 検証を黙って素通りさせない)。`--intake` を取らない経路 (`render --ctx` 等) と検証対象外コマンドは exit 0 で pass-through。validator / schema 不在は exit 3 (環境不備)。Python stdlib のみで bash 委譲しない。 |
-| `post-publish-notify.sh` → `scripts/post_publish_notify.py` | publish pipeline 専用 post-step | `intake_publish_pipeline.py` が出力した成功 receipt (`status=published`, `exit_code=0`, `publish_event_id`) と hint を検証し、Slack incoming webhook へ最小ペイロードを送信。event ごとの atomic claim で重複送信を防止する。汎用 PostToolUse(Bash) には配線しない。Webhook 未登録時は silent skip。 |
+| `pre-publish-schema-validate.py` | PreToolUse(Bash) hook | Notion 公開コマンド (`intake_publish_pipeline.py` / `publish_notion_page.py` / `render_notion_page.py`) の起動を捕捉し (外部変更 guard の preview・execute に渡す `--command-json '<JSON argv>'` も含む)、JSON argv の `--intake` を先に読み、無ければ空白区切りの `--intake[-file]` / 絶対パス / `output/<hint>/` / `fixtures/<...>/` から `intake.json` パスを抽出して `scripts/validate_intake_schema.py` 経由で `references/intake.schema.json` (required / enum / cross-field rules) に**実際に適合するか検証**する。schema FAIL は exit 2 でハーネスが公開をブロック。`--intake` を宣言しているのにパス抽出不能 / ファイル不在の場合も exit 2 (fail-closed: schema 検証を黙って素通りさせない)。JSON argv の `--intake` の値が展開前の変数 (`$` やバッククォート) のときも exit 2。JSON argv の `--intake` が intake.json 以外を指すとき、検証せず exit 0 で通すのは改訂候補 `context-revision-<rev>.json` に `--intake-sha256 <64 桁の 16 進>` が付いているときだけで、stderr に注記を出す (承認した bytes との照合は公開処理が行う)。それ以外のファイル名は exit 2。`--intake` を取らない経路 (`render --ctx` 等) と検証対象外コマンドは exit 0 で pass-through。validator / schema 不在は exit 3 (環境不備)。Python stdlib のみで bash 委譲しない。 |
+| `../scripts/post_publish_notify.py` | publish pipeline 専用 post-step（`intake_publish_pipeline.py` が直接呼ぶ。hook ではない） | `intake_publish_pipeline.py` が出力した成功 receipt (`status=published`, `exit_code=0`, `publish_event_id`) と hint を検証し、Slack incoming webhook へ最小ペイロードを送信。event ごとの atomic claim で重複送信を防止する。汎用 PostToolUse(Bash) には配線しない。Webhook 未登録時は silent skip。 |
 | `../scripts/post-keychain-add.sh` | 手動実行 | Keychain 登録直後に `security find-generic-password` で取得可否を検証。本体は表示せず長さと prefix のみ出力。自動 hook ではないため `scripts/` に置く。 |
 
 ## 配線方法
@@ -48,8 +47,11 @@ chmod +x plugins/skill-intake/hooks/*.sh
 
 ### 3. 手動検証
 
+`PLUGIN_ROOT` に skill-intake をインストールしたディレクトリの絶対パスを設定します。
+
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/post-keychain-add.sh
+PLUGIN_ROOT="/絶対パス/skill-intake"
+bash "$PLUGIN_ROOT/scripts/post-keychain-add.sh"
 # → OK: トークン取得成功 (長さ=64, prefix=ntn_...)
 ```
 
@@ -73,9 +75,12 @@ security add-generic-password \
   -U
 ```
 
-登録後は `python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/keychain_get_secret.py \
-  --service slack-incoming-webhook --account <keychain-prefix> --check`
-で取得可否を確認する。
+登録後は §3 で設定した `PLUGIN_ROOT` を使い、`<keychain-prefix>` を登録時の account 名に置き換えて確認します。
+
+```bash
+python3 "$PLUGIN_ROOT/scripts/keychain_get_secret.py" \
+  --service slack-incoming-webhook --account "<keychain-prefix>" --check
+```
 
 #### no-op 条件
 

@@ -53,7 +53,7 @@ runtime_root_policy: host-skill-path
 
 # 作りたいものを少ない往復で聞き取り、制作の基準を固定する
 
-共通の判断手順・実行形式・所有と記録は[stage-common](../../references/stage-common.md)に必ず従う。聞き方の指針は[interview-guide](references/interview-guide.md)、質問の正本は[intake-questions.json](../../references/intake-questions.json)。知識は[指針 ID の索引](../../references/design-knowledge-index.json)で usedBy に intake を含む DD07（公開範囲）と DD11（表現様式）だけを、必要になったときに読む。
+共通の判断手順・実行形式・所有と記録は[stage-common](../../references/stage-common.md)に従う。聞き方の指針は[interview-guide](references/interview-guide.md)、質問の正本は[intake-questions.json](../../references/intake-questions.json)。知識は[指針 ID の索引](../../references/design-knowledge-index.json)で usedBy に intake を含む DD07（公開範囲）と DD11（表現様式）だけを、必要になったときに読む。
 
 ## Purpose & Output Contract（目標と入出力）
 
@@ -67,10 +67,11 @@ runtime_root_policy: host-skill-path
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Code では、プラグインのルートとして `CLAUDE_PLUGIN_ROOT` を使う。
-- Codex では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.codex-plugin/plugin.json` か `.claude-plugin/plugin.json`）を持つ最も近い祖先で、定義の `name` が `flyer-studio` と一致することを確認し、その祖先を論理上の `PLUGIN_ROOT` とする（[stage-common](../../references/stage-common.md#起点と実行形式)の「`skills/<stage>/SKILL.md` の 2 階層上」と同じ場所になる）。
-- 定義ファイルが読めない・不正・`name` が一致しない場合は、スクリプトを実行せず診断を返す。
+- Claude Code 以外（Codex・Antigravity・Grok）では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のどれかの `plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
 - 作業ディレクトリ（`cwd`）からプラグインのルートを推測しない。置き換える前のプレースホルダをそのままシェルへ渡さない。シェルを呼ぶたびに、その中で解決済みの絶対パスを `PLUGIN_ROOT` に入れる。
 <!-- /runtime-root-contract:v1 -->
+
+見つけた祖先では、定義の `name` が `flyer-studio` と一致することを確かめる（[stage-common](../../references/stage-common.md#起点と実行形式)の「`skills/<stage>/SKILL.md` の 2 階層上」と同じ場所になる）。定義ファイルが読めない・不正・`name` が一致しない場合は、スクリプトを実行せず診断を返す。
 
 ## 選ぶ前の実成果物の作成
 

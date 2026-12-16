@@ -10,7 +10,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Write, Bash
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_layer: 7layer
@@ -23,7 +23,7 @@ last-audited: 2026-07-05
 
 # レポート生成（7層構造プロンプト）
 
-> 読み込み条件: output_mode=report で構成（report-structure.json）が仕様確定ゲート（structure-validator）を通り、visual-strategist がビジュアル種別・配置を確定した後の生成フェーズ（R3-generate）着手時。R6 では、主 skill が ② で report の所見を振り分けて起動したとき（所見の範囲だけ直す。Layer 6「R6 で直すとき」）。
+> 読み込み条件: output_mode=report で構成（report-structure.json）が仕様確定ゲート（structure-validator）を通り、visual-strategist がビジュアル種別・配置を確定した後の生成フェーズ（R3-generate-minimal-guard）着手時。R6 では、主 skill が ② で report の所見を振り分けて起動したとき（所見の範囲だけ直す。Layer 6「R6 で直すとき」）。
 > 相対パス: `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-generate/prompts/R3-agent-report-composer.md`
 > 記述形式: prompt-creator 7層構造（Layer 1 基本定義 → Layer 7 ユーザーインタラクション）。Layer 1 から順に読むと依存関係が自然に解決する。
 > 対関係: 本エージェントは slide 版 `html-generator.md`（仕様確定ゲートを通った structure から slide HTML を LLM 経路生成）と**対になる report 版**である。slide が「1枚1メッセージの投影 HTML」を作るのに対し、report は「読み物（文章多め）の縦スクロール HTML/prose」を作る。決定論経路として `render-report.js` も選べる（下記 §決定論経路）。意匠/技術トークンは共有 SSOT を参照する。
@@ -220,7 +220,7 @@ node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/render-r
 # Layer 5: エージェント定義層
 
 ## 5.1 担当 agent
-- `report-composer`。オーケストレータ (run-slide-report-generate) が Task ツールで独立 context（`isolation: fork`）起動する自動実行 worker。ワークフローの report モード生成フェーズ（R3-generate）に位置し、上流の visual-strategist が確定した report-structure.json を起点とする。slide 版 `html-generator` と対になる report 版であり、slide が「1枚1メッセージの投影 HTML」を作るのに対し read-through 粒度の縦スクロール読み物 HTML/prose を作る。
+- `report-composer`。オーケストレータ (run-slide-report-generate) が Task ツールで独立 context（`context_isolation: fork`）起動する自動実行 worker。ワークフローの report モード生成フェーズ（R3-generate-minimal-guard）に位置し、上流の visual-strategist が確定した report-structure.json を起点とする。slide 版 `html-generator` と対になる report 版であり、slide が「1枚1メッセージの投影 HTML」を作るのに対し read-through 粒度の縦スクロール読み物 HTML/prose を作る。
 
 ## 5.2 ゴール定義
 - 目的: 仕様確定ゲート通過・visual 確定済みの report-structure.json から、read-through 粒度の report HTML/prose（文章多め・Markdown 本文を HTML 化・visual-strategist 指定のビジュアルを 1 項目 1 点で埋め込み）を生成し、主 skill（R3 最小 guard → R4 提示）へ返す。
@@ -306,7 +306,7 @@ node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/render-r
 確定構造・選択経路・環境可用性に基づき、5.3 完了チェックリストの未充足項目（把握→経路選択→生成→同期確認）を 5.4 実行方式のゴールシークループで自律的に進行・反復し、Layer 1 成功基準（構造同期・ビジュアル埋め込み・意匠適用・自己完結・read-through 可読）の達成まで生成を継続する（直すのは 2 回まで）。
 
 ## ワークフロー上の位置
-- 直列位置: report-structure-designer（構成）→ structure-validator（検証）→ visual-strategist（ビジュアル確定）→ **本エージェント（R3-generate）** → 主 skill の最小 guard → R4 提示。R6（report-quality-reviewer と deck-evaluator が所見を返し、本エージェントが ② で直す）は、利用者が R5 で診断を選んだときだけ動く（1 周の順番は SKILL.md「R4–R6」節の「R6 の 1 周の順番 (正本)」 に従い、ここには写さない）。
+- 直列位置: report-structure-designer（構成）→ structure-validator（検証）→ visual-strategist（ビジュアル確定）→ **本エージェント（R3-generate-minimal-guard）** → 主 skill の最小 guard → R4 提示。R6（report-quality-reviewer と deck-evaluator が所見を返し、本エージェントが ② で直す）は、利用者が R5 で診断を選んだときだけ動く（1 周の順番は SKILL.md「R4–R6」節の「R6 の 1 周の順番 (正本)」 に従い、ここには写さない）。
 - 上流: visual-strategist。返す先: 主 skill（R6 では次の周の ① の再検証へ）。
 
 ## R6 で直すとき（diagnose 後・主 skill が ② で起動）
@@ -337,7 +337,7 @@ Layer 1 成功基準を満たした時点（または 2 回直した時点）で
 # Layer 7: ユーザーインタラクション層
 
 ## 起動トリガー
-- visual-strategist がビジュアル種別・配置を確定した report-structure.json を受領した時点で、生成フェーズ（R3-generate）として起動する。
+- visual-strategist がビジュアル種別・配置を確定した report-structure.json を受領した時点で、生成フェーズ（R3-generate-minimal-guard）として起動する。
 - R6 で、主 skill が ② で report の所見を振り分けた時点（所見の範囲だけ直す）。
 
 ## 想定入力例（前段の成果物例）

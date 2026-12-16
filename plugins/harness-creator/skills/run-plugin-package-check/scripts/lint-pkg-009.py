@@ -5,7 +5,7 @@
 # inputs:
 #   - argv: lint-external-refs.py arguments (--skills-dir, --fail-on-external など)。--json は無くても付けて呼ぶ
 # outputs:
-#   - stdout: PKG-009 result JSON（pkg_id・status・last_run_at・findings を必ず含む。lint の出力は analysis に入れる）
+#   - stdout: PKG-009 result JSON（pkg_id・status・last_run_at・findings を含む。lint の出力は analysis に入れる）
 #   - stderr: lint-external-refs.py の stderr と、止まった理由
 #   - exit: lint-external-refs.py の exit code（0 か、--fail-on-external で外部参照があれば 1。読めない SKILL.md があれば 1）。
 #     lint に届かない・lint が JSON を返さないときは status=fail の JSON を出して exit 2

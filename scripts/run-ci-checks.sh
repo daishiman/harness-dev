@@ -12,7 +12,7 @@
 #   CI_CHECKS_SKIP_JOBS="plugin-tests"  指定した job id の段を飛ばす (空白区切り)。飛ばした段は
 #                                       サマリの Skipped に出る。CI と同じ範囲ではなくなるので、
 #                                       push 前の最終確認では使わない。
-#   STRICT_ALL_PLUGINS=1                段階導入中のローカル追加検査を error にする。
+#   STRICT_ALL_PLUGINS=1                continue-on-error: true の CI 段 (mode=soft) の失敗も error にする。
 #
 # 失敗したチェックを蓄積して全て表示するため、最初の失敗で抜けず continue する。
 set -u
@@ -25,8 +25,7 @@ PASSED=()
 WARNED=()
 SKIPPED=()
 
-# SS-201 段階導入: 新規拡張 plugin の既存違反は warning 止まり。
-# STRICT_ALL_PLUGINS=1 で error 化 (将来の既定化を見据えた opt-in)。
+# continue-on-error: true の CI 段は、CI と同じく失敗しても warning にとどめる。STRICT_ALL_PLUGINS=1 で error にする。
 STRICT_ALL_PLUGINS="${STRICT_ALL_PLUGINS:-0}"
 
 run() {
@@ -38,7 +37,7 @@ run() {
   fi
 }
 
-# 段階導入用: 失敗しても STRICT_ALL_PLUGINS=1 でない限り warning 扱い
+# mode=soft の段: 失敗しても STRICT_ALL_PLUGINS=1 でない限り warning 扱い
 run_soft() {
   local label="$1"; shift
   if "$@"; then
@@ -46,7 +45,7 @@ run_soft() {
   elif [ "$STRICT_ALL_PLUGINS" = "1" ]; then
     FAILED+=("$label")
   else
-    echo "[WARN] $label failed (段階導入中: STRICT_ALL_PLUGINS=1 で error 化)" >&2
+    echo "[WARN] $label failed (continue-on-error の段: STRICT_ALL_PLUGINS=1 で error 化)" >&2
     WARNED+=("$label")
   fi
 }
@@ -106,28 +105,9 @@ else
   FAILED+=("extract-ci-workflow-steps (CI の段を書き出せない)")
 fi
 
-# ── ローカル追加検査 (CI に無いもの) ──
-run "lint-skill-tree (prompt-creator)"     python3 plugins/skill-governance-lint/scripts/lint-skill-tree.py --skills-dir plugins/prompt-creator/skills
-# native surface は scope 付きの gate で見る (無条件の build-claude-symlinks.py --check は使わない)
-run "native-surfaces --check"              python3 plugins/harness-creator/scripts/sync-native-surfaces.py --repo-root . --check
-# CI は --self-test だけ。被覆率が下がっていないかはローカルで ratchet する
-run "harness-coverage-ratchet"             python3 scripts/validate-harness-coverage.py --ratchet
-
-# completeness / frontmatter (全 plugin 段階導入: SS-201)
-# harness-creator / prompt-creator は CI の strict 段が正。その他 plugin は
-# 既存違反の棚卸しが済むまで run_soft (warning) で観測し breakage を避ける。
-for skills_dir in plugins/*/skills; do
-  [ -d "$skills_dir" ] || continue
-  plugin="$(basename "$(dirname "$skills_dir")")"
-  case "$plugin" in
-    harness-creator|prompt-creator) continue ;;  # CI の strict 段で検査済み
-  esac
-  run_soft "lint-skill-tree ($plugin)"         python3 plugins/skill-governance-lint/scripts/lint-skill-tree.py --skills-dir "$skills_dir"
-  run_soft "lint-skill-completeness ($plugin)" python3 plugins/skill-governance-lint/scripts/lint-skill-completeness.py --skills-dir "$skills_dir"
-  run_soft "validate-frontmatter ($plugin)"    python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py --skills-dir "$skills_dir"
-done
-
-# lint-rubric-refs-exist は CI の governance job へ fail-closed で移した (harness-aor)。上の CI の段として実行される。
+# ローカルだけの追加検査は置かない。CI の段と同じものだけを走らせ、手元と CI の合否をずらさない
+# (skill の tree / completeness / frontmatter は governance-check の全 plugin 巡回、被覆率の ratchet と
+# native surface の検査は harness-creator-kit-ci の段として上で走る)。
 
 # ── サマリ ──
 echo
@@ -135,7 +115,7 @@ echo "========================================"
 echo "PASS: ${#PASSED[@]} / WARN: ${#WARNED[@]} / SKIP: ${#SKIPPED[@]} / FAIL: ${#FAILED[@]}"
 echo "========================================"
 if (( ${#WARNED[@]} > 0 )); then
-  echo "Warned checks (段階導入中、STRICT_ALL_PLUGINS=1 で error 化):"
+  echo "Warned checks (continue-on-error の段、STRICT_ALL_PLUGINS=1 で error 化):"
   for w in "${WARNED[@]}"; do echo "  - $w"; done
 fi
 if (( ${#SKIPPED[@]} > 0 )); then

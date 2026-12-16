@@ -1,13 +1,20 @@
 name: governance-check
 
+# main 向けの PR に限らず、どの PR でも、どの branch への push でも回す。P0/P1 の承認漏れと
+# content-review の外れを、main へ出す前の作業の branch で見つけるため。手でも回せる。
 on:
   pull_request:
-    branches: [main]
   push:
-    branches: [main]
+    branches: ['**']
+  workflow_dispatch:
+
+# 同じ ref の古い run は止める (push を重ねたとき、最後の 1 回だけ見る)。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  change-category-guard:
+  category-approval:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,20 +23,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # このジョブは長く stdlib だけで足りていたが、artifact-delivery の
-      # generator/lint が YAML frontmatter を読むため PyYAML を必要とする。
-      # 依存は requirements-dev.txt を正本にし、job 側で個別 pin しない。
+      # PR は向き先、push と手動実行は main と照合する。
+      - name: guard change category (P0/P1 proposal gate)
+        run: python3 scripts/guard-change-category.py --base "origin/${GITHUB_BASE_REF:-main}"
+
+  governance-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # artifact-delivery などの依存はテストと同じ正本から導入する。
       - name: install python dependencies
         run: python3 -m pip install --quiet -r requirements-dev.txt
-      - name: guard change category (P0/P1 proposal gate)
-        run: python3 scripts/guard-change-category.py --base origin/main
+      # 60 行目から先の行に policy の change_log.required_fields が揃っているか。1〜59 行目は欠けを WARN で出すだけ。
+      # 前の行の削除・書き換え・並べ替えも止める。境目の理由は script の LEGACY_ROWS に書いてある。
+      - name: validate governance-log (33章 change_log required_fields・追記だけ)
+        run: python3 scripts/validate-governance-log.py --base "origin/${GITHUB_BASE_REF:-main}"
       - name: lint script naming (28章 §4)
         run: python3 scripts/lint-script-naming.py
       - name: lint skill description (03章 R1-R5)
         run: python3 scripts/lint-skill-description.py
-      - name: lint dependency direction
-        run: python3 scripts/lint-dependency-direction.py --skills-dir plugins/harness-creator/skills
-        continue-on-error: false
       - name: lint feedback_protocol SSOT (schema/SKILL.md/upsert 整合 - offline)
         run: python3 scripts/lint-feedback-protocol.py --strict
         continue-on-error: false
@@ -49,15 +66,19 @@ jobs:
         run: python3 scripts/lint-prompt-contract-drift.py --all
         continue-on-error: false
       - name: notion schema drift check (3DB SSOT vs Notion)
-        if: ${{ env.NOTION_TOKEN != '' }}
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-        run: python3 scripts/sync-notion-schema.py --check
+        run: |
+          if [ -n "$NOTION_TOKEN" ]; then
+            python3 scripts/sync-notion-schema.py --check
+          fi
       - name: notion relation invariants (1:1 hearing↔plugin / N:1 request→plugin / TITLE 重複なし)
-        if: ${{ env.NOTION_TOKEN != '' }}
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-        run: python3 scripts/lint-notion-relations.py
+        run: |
+          if [ -n "$NOTION_TOKEN" ]; then
+            python3 scripts/lint-notion-relations.py
+          fi
       - name: check plugin external refs (PKG-009)
         # 正本は skill-governance-lint の lint-external-refs.py。許可は各 plugin の
         # references/package-contract.json (depends_on・owned-vendored・repo_refs) から読み、
@@ -70,16 +91,8 @@ jobs:
           done
           exit "$status"
         continue-on-error: false
-      - name: check script drift
-        run: bash scripts/check-scripts-drift.sh
-        continue-on-error: false
-      # CI は read-only。修復は operator がローカルで make native-surfaces
-      # (C01 apply -> C01 check) を実行して差分を review/commit する。
-      - name: check repository-native capability projections
-        run: |
-          make native-surfaces-check
-          test -z "$(git status --porcelain -- .claude .codex .agents/plugins/marketplace.json plugins/harness-creator/native-surfaces.toml plugins/harness-creator/.codex-plugin/plugin.json)"
-        continue-on-error: false
+      # script 参照・native surface 投影・全 plugin の能力と composition の契約・lint 被覆の検査は
+      # harness-creator-kit-ci.yml が全 PR で走らせる。ここに写しを置かない。
       - name: validate plugin manifests and marketplace
         run: |
           jq -e '.plugins | length >= 1' .claude-plugin/marketplace.json
@@ -101,42 +114,40 @@ jobs:
               )
             ' .agents/plugins/marketplace.json >/dev/null
           done
-          jq -e '
-            .name == "harness-creator" and
-            (.version | type == "string" and length > 0) and
-            .skills == "./skills/" and
-            (.interface.defaultPrompt | type == "array" and length > 0) and
-            .hooks == "./hooks/hooks.json" and (has("x_harness") | not)
-          ' plugins/harness-creator/.codex-plugin/plugin.json
-          # observe hook は成功と失敗の 2 つの入口で縛る。observe の項目は matcher ではなく command で選ぶ。
-          # Claude の Bash の成功応答には exit code が無く、PostToolUse で拾っても 1 件も記録されない
-          # (起動の費用だけ掛かる)。そのため Bash は PostToolUse に入れず、失敗を PostToolUseFailure で拾う。
-          jq -e '
-            def observers: [.[]? | select(any(.hooks[]?; (.command // "") | contains("external-intelligence-observe.py")))];
-            def tokens: .matcher | split("|");
-            (.hooks.PostToolUse | observers) as $ok |
-            (.hooks.PostToolUseFailure | observers) as $ng |
-            (.hooks | has("SessionStart") | not) and
-            ($ok | length == 1) and
-            ($ng | length == 1) and
-            ($ok[0] | tokens | (index("Skill") != null) and (index("apply_patch") != null) and (index("Bash") == null)) and
-            ($ng[0] | tokens | (index("Bash") != null) and (index("apply_patch") != null)) and
-            ([$ok[0], $ng[0]] | all(.hooks | type == "array" and length == 1 and .[0].type == "command"))
-          ' plugins/harness-creator/hooks/hooks.json
+          # Codex manifest と hook の配線 (observe hook の matcher、Codex 用の hooks/codex-hooks.json) の正本は
+          # plugins/harness-creator/native-surfaces.toml。投影との一致は harness-creator-kit-ci.yml の
+          # 「Verify repository-native capability projections」と、次の段の sync-plugin-platforms --all --check が見る。
+          # ここに形を写さない。
           # 記録器は observe hook からの間接呼出しなので、配線だけでなく到達先の実在も縛る。
           # command 文字列だけを見ていると、observer が記録器を呼ばなくなっても気付けない。
           test -f plugins/harness-creator/skills/run-build-skill/scripts/auto-record-lesson.py
           grep -q 'auto-record-lesson\.py' plugins/harness-creator/hooks/external-intelligence-observe.py
           python3 -c 'import tomllib; c=tomllib.load(open("plugins/harness-creator/native-surfaces.toml","rb")); assert c["schema_version"] == 1; p=tomllib.load(open(".codex/config.toml","rb")); assert p["features"]["hooks"] is True and "hooks" not in p'
           python3 plugins/harness-creator/scripts/sync-codex-project-settings.py --repo-root . --contract plugins/harness-creator/native-surfaces.toml --check --json
-          python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root . --all --check
         continue-on-error: false
-      # manifest投影だけでなく、全pluginの公開面・意味代替・composition依存を
-      # 同じPRでfail-closed検証する。静的PASSとruntime activationは別判定。
-      - name: audit full Claude/Codex plugin fleet contracts
+      # 1 段目: 全 plugin の Claude Code・Codex・Grok 向けの形が、正本からの投影と一致するか。Grok の CLI は
+      # runner に無いので、Grok が読めない形 (plugin の中の symlink、Grok が無視する agent の key) はここで止める。
+      - name: check Claude Code, Codex and Grok projections (sync-plugin-platforms 1 段目)
+        run: python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root . --all --check
+        continue-on-error: false
+      # Codex には plugin から agent を配る口が無いので、worker の name 起動は repo の .codex/agents/*.toml が受ける。
+      # agent を持つ全 plugin の写しが正本 (agents/*.md) と一致するかを見る (既定の --plugin は harness-creator だけ)。
+      - name: check Codex custom agents for every plugin with agents
+        run: python3 plugins/harness-creator/scripts/sync-codex-agents.py --repo-root . --all --check
+        continue-on-error: false
+      # 2 段目: 全 plugin の Antigravity 版を .build/ に組み立て、同じ digest に戻ることを照合する。
+      # plugins/*/ にマニフェストが欠けたディレクトリがあれば、対象の列挙前に停止する。
+      # --apply が 1 段目の drift を書く前に、同じ run で全件の --check を通す。
+      # run-ci-checks.sh で前の段が落ちた場合も、この run は bash -e で停止する。
+      # runner に agy がなければ native_validation は not-run になる。
+      - name: build Antigravity packages for every plugin
         run: |
-          python3 plugins/harness-creator/scripts/audit-capability-parity.py --repo-root . --all
-          python3 plugins/skill-governance-lint/scripts/lint-plugin-composition.py plugins/*/plugin-composition.yaml
+          for dir in plugins/*/; do
+            test -f "${dir}.claude-plugin/plugin.json"
+          done
+          python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root . --all --check
+          python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root . --all --antigravity --apply
+          python3 plugins/harness-creator/scripts/sync-plugin-platforms.py --repo-root . --all --antigravity --check
         continue-on-error: false
       # marketplace ↔ plugins / bundles 双方向整合 (MK-001..003 / BD-001) を fail-closed 検査。
       # 実体ディレクトリ起点で全 plugin の marketplace + bundles 登録を強制し、登録漏れ
@@ -210,7 +221,6 @@ jobs:
             plugins/*/skills/run-skill-feedback/scripts
             plugins/ubm-goal-setting/skills/run-ubm-*/scripts
             plugins/harness-creator/skills/run-build-skill/scripts
-            plugins/harness-creator/skills/assign-skill-design-evaluator/scripts
             plugins/harness-creator/skills/assign-plugin-package-evaluator/scripts
             plugins/plugin-dev-planner/skills/run-plugin-dev-plan/scripts
             plugins/prompt-creator/skills/run-prompt-creator-7layer/scripts
@@ -239,17 +249,8 @@ jobs:
       - name: lint runtime profiles and workflow dependencies (all plugins)
         run: python3 plugins/harness-creator/scripts/lint-skill-runtime-profiles.py --repo-root .
         continue-on-error: false
-      - name: lint skill completeness (kind別必須サポート資産)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-completeness.py --skills-dir plugins/harness-creator/skills
-        continue-on-error: false
       - name: validate frontmatter SSOT self-test (commonCore必須集合のdrift検出)
         run: python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py --self-test
-        continue-on-error: false
-      - name: validate frontmatter (commonCore必須 + SemVer version 再発防止)
-        run: python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py --skills-dir plugins/harness-creator/skills
-        continue-on-error: false
-      - name: lint skill name (28章 §4)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-name.py --skills-dir plugins/harness-creator/skills
         continue-on-error: false
       - name: lint plugin composition self-test (fixture drift 検出)
         run: python3 plugins/skill-governance-lint/scripts/lint-plugin-composition.py --self-test
@@ -289,9 +290,6 @@ jobs:
       - name: validate build trace (再現性証跡 + RTM 段階導入 WARN)
         run: python3 plugins/harness-creator/skills/run-build-skill/scripts/validate-build-trace.py eval-log/skill-build-trace.json
         continue-on-error: false
-      - name: validate elegant-review phase order (Phase1→2→3 順序, composition invariant 対向)
-        run: python3 plugins/harness-creator/skills/run-elegant-review/scripts/validate-paradigm-coverage.py --phase-order eval-log
-        continue-on-error: false
       - name: criteria roster parity (量産追随の fail-closed。新 loop-kind skill は roster 再生成が必要)
         run: python3 tests/criteria/build_criteria_roster.py
         continue-on-error: false
@@ -305,107 +303,33 @@ jobs:
       - name: validate llm coverage (criteria 被覆 ≥80% fail-closed。検証実体は tests/criteria の parametrized genuine 実行)
         run: python3 scripts/validate-llm-coverage.py --all --threshold 80 --gate-new --since 2026-01-01
         continue-on-error: false
-      # ── prompt-creator conformance (harness-creator 仕様準拠) ──
-      # NOTE: harness-creator / prompt-creator は distributable:false (marketplace 非配布 = 層 A-internal) だが、
-      #   リポジトリ実体として lint / CI 対象であり続ける。配布除外と品質検査は独立した関心事であり
-      #   ("配布 ≠ リポジトリ存在")、以下の conformance step を残すことに矛盾はない。
-      - name: prompt-creator validate frontmatter (commonCore + SemVer)
-        run: python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py --skills-dir plugins/prompt-creator/skills
-        continue-on-error: false
-      - name: prompt-creator lint skill name (28章 §4)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-name.py --skills-dir plugins/prompt-creator/skills
-        continue-on-error: false
-      - name: prompt-creator lint skill description (03章 R1-R5)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-description.py --skills-dir plugins/prompt-creator/skills
-        continue-on-error: false
-      - name: prompt-creator lint skill completeness (kind別必須サポート資産)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-completeness.py --skills-dir plugins/prompt-creator/skills
-        continue-on-error: false
-      # ── contract-generator conformance (harness-creator 仕様準拠) ──
-      - name: contract-generator validate frontmatter (commonCore + SemVer)
-        run: python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py --skills-dir plugins/contract-generator/skills
-        continue-on-error: false
-      - name: contract-generator lint skill name (28章 §4)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-name.py --skills-dir plugins/contract-generator/skills
-        continue-on-error: false
-      - name: contract-generator lint skill description (03章 R1-R5)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-description.py --skills-dir plugins/contract-generator/skills
-        continue-on-error: false
-      - name: contract-generator lint skill completeness (kind別必須サポート資産)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-completeness.py --skills-dir plugins/contract-generator/skills
-        continue-on-error: false
-      # ── skill-intake conformance (harness-creator 仕様準拠) ──
-      # validate-frontmatter は run-intake-revise の effect enum 違反で FAIL するため未配線。
-      # lint-plugin-lint-coverage.py の ALLOWLIST に理由付きで宣言済み (後日是正)。
-      - name: skill-intake lint skill name (28章 §4)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-name.py --skills-dir plugins/skill-intake/skills
-        continue-on-error: false
-      - name: skill-intake lint skill description (03章 R1-R5)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-description.py --skills-dir plugins/skill-intake/skills
-        continue-on-error: false
-      - name: skill-intake lint skill completeness (kind別必須サポート資産)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-completeness.py --skills-dir plugins/skill-intake/skills
-        continue-on-error: false
-      # ── plugin-dev-planner conformance (harness-creator 仕様準拠・dogfooding) ──
-      # NOTE: plugin-dev-planner は distributable:false (marketplace 非配布 = 層 A-internal) で
-      #   lint-plugin-lint-coverage.py の required 集合 (marketplace 起点) には入らないが、
-      #   自分が生成 plan へ課す harness-creator 規律を自分自身へも適用する dogfooding として
-      #   conformance lint を明示配線する (配布除外と品質検査は独立した関心事)。
-      - name: plugin-dev-planner validate frontmatter (commonCore + SemVer)
-        run: python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py --skills-dir plugins/plugin-dev-planner/skills
-        continue-on-error: false
-      - name: plugin-dev-planner lint skill name (28章 §4)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-name.py --skills-dir plugins/plugin-dev-planner/skills
-        continue-on-error: false
-      - name: plugin-dev-planner lint skill description (03章 R1-R5)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-description.py --skills-dir plugins/plugin-dev-planner/skills
-        continue-on-error: false
-      - name: plugin-dev-planner lint skill completeness (kind別必須サポート資産)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-completeness.py --skills-dir plugins/plugin-dev-planner/skills
+      # ── skill の lint (全 plugin を plugins/*/skills から見つけて当てる。plugin ごとの手書き配線はしない) ──
+      # completeness (kind 別の必須の置き場) は、run skill に prompts/ を置かず SKILL.md に手順を持つ作りの
+      # plugin を COMPLETENESS_SKIP で外す。規則をこれらにも広げるか、規則を緩めるかは利用者が決める。
+      - name: skill lints for every plugin (frontmatter / name / description / tree / completeness)
+        env:
+          COMPLETENESS_SKIP: >-
+            extract-system-blueprint flyer-studio guide-doc-generator slide-report-generator
+            system-briefing-book x-longpost-creator skill-governance-adapters skill-governance-config
+            skill-governance-hooks skill-governance-lint skill-governance-migration skill-governance-secrets
+        run: |
+          rc=0
+          for d in plugins/*/skills; do
+            p=$(basename "$(dirname "$d")")
+            python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py --skills-dir "$d" || rc=1
+            python3 plugins/skill-governance-lint/scripts/lint-skill-name.py --skills-dir "$d" || rc=1
+            python3 plugins/skill-governance-lint/scripts/lint-skill-description.py --skills-dir "$d" || rc=1
+            python3 plugins/skill-governance-lint/scripts/lint-skill-tree.py --skills-dir "$d" || rc=1
+            case " $COMPLETENESS_SKIP " in *" $p "*) continue ;; esac
+            python3 plugins/skill-governance-lint/scripts/lint-skill-completeness.py --skills-dir "$d" || rc=1
+          done
+          exit "$rc"
         continue-on-error: false
       - name: plugin-dev-planner live surface audit (skills/agents/commands/hooks/scripts/tests)
         run: python3 plugins/plugin-dev-planner/skills/run-plugin-dev-plan/scripts/check-plugin-surface-audit.py --plugins-dir plugins --strict-manifest --expect-plan-ready plugin-dev-planner
         continue-on-error: false
       - name: plugin-dev-planner harness-coverage self-apply (12軸自己適用 dogfooding)
         run: python3 plugins/plugin-dev-planner/skills/run-plugin-dev-plan/scripts/check-harness-coverage-selfcheck.py
-        continue-on-error: false
-      # ── ubm-goal-setting conformance (harness-creator 仕様準拠) ──
-      # NOTE: ubm-goal-setting は distributable:false (marketplace 非配布 = 層 A-internal) で
-      #   lint-plugin-lint-coverage.py の required 集合 (marketplace 起点) には入らないが、
-      #   計画 (plugin-plans/ubm-goal-setting) が ci.workflow=governance-check を宣言するため
-      #   conformance lint を明示配線する (配布除外と品質検査は独立した関心事)。
-      # lint-skill-completeness は run skill 2 本の prompts/・workflow-manifest.json 不在で
-      # 現状 FAIL するため未配線 (後日是正。baseline を緩めた偽緑化はしない)。
-      - name: ubm-goal-setting validate frontmatter (commonCore + SemVer)
-        run: python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py --skills-dir plugins/ubm-goal-setting/skills
-        continue-on-error: false
-      - name: ubm-goal-setting lint skill name (28章 §4)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-name.py --skills-dir plugins/ubm-goal-setting/skills
-        continue-on-error: false
-      - name: ubm-goal-setting lint skill description (03章 R1-R5)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-description.py --skills-dir plugins/ubm-goal-setting/skills
-        continue-on-error: false
-      # ── extract-system-blueprint conformance (harness-creator 仕様準拠) ──
-      # NOTE: extract-system-blueprint は distributable:true (marketplace-bundle) で
-      #   .claude-plugin/marketplace.json に登録済みのため lint-plugin-lint-coverage.py の
-      #   required 集合 (marketplace 起点) に入っている。ここの明示配線は被覆メタ検査と
-      #   二重になるが、配布可否が将来 false へ変わっても品質検査だけは落ちないよう
-      #   独立配線として残す (配布除外と品質検査は独立した関心事)。
-      # per-plugin pytest (plugins/extract-system-blueprint/tests) は
-      #   harness-creator-kit-ci.yml の「Run plugin behavior tests (pytest, per-plugin)」
-      #   walk が plugins/**/test_*.py を全被覆するため本 workflow では重複させない。
-      - name: extract-system-blueprint validate frontmatter (commonCore + SemVer)
-        run: python3 plugins/skill-governance-lint/scripts/validate-frontmatter.py --skills-dir plugins/extract-system-blueprint/skills
-        continue-on-error: false
-      - name: extract-system-blueprint lint skill name (28章 §4)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-name.py --skills-dir plugins/extract-system-blueprint/skills
-        continue-on-error: false
-      - name: extract-system-blueprint lint skill description (03章 R1-R5)
-        run: python3 plugins/skill-governance-lint/scripts/lint-skill-description.py --skills-dir plugins/extract-system-blueprint/skills
-        continue-on-error: false
-      # ── plugin lint 被覆メタ検査 (新 plugin 追加時の配線忘れを fail-closed 検出) ──
-      - name: lint plugin lint coverage (marketplace 全 plugin の lint 被覆保証)
-        run: python3 scripts/lint-plugin-lint-coverage.py
         continue-on-error: false
       - name: lint dependency direction (全プラグイン, prompt-creator cross-plugin 参照解決)
         run: python3 scripts/lint-dependency-direction.py --skills-dir plugins
@@ -425,3 +349,20 @@ jobs:
         continue-on-error: false
       # prompt-placement(正本の向き: prompts=7層SSOT / agents=骨格。逆転禁止)は
       # harness-creator-kit-ci.yml が canonical lint で全PR・全プラグインを走査するため本workflowでは重複させない。
+
+  # 既存のチェック名は両方の成否を集約する。承認待ちでも検査の詳細は同時に取得できる。
+  change-category-guard:
+    if: always()
+    needs:
+      - category-approval
+      - governance-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require approval and governance validation
+        env:
+          CATEGORY_RESULT: ${{ needs.category-approval.result }}
+          VALIDATION_RESULT: ${{ needs.governance-validation.result }}
+        run: |
+          echo "category-approval=$CATEGORY_RESULT governance-validation=$VALIDATION_RESULT"
+          test "$CATEGORY_RESULT" = success
+          test "$VALIDATION_RESULT" = success

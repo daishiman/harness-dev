@@ -52,6 +52,13 @@ Codex: `$run-briefing` に「new <素材フォルダ>」か「revise <資料フ�
 
 ## 導入
 
+Claude Code では次の 2 行で入ります。Codex・Antigravity・Grok への入れ方は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にあります。
+
+```
+/plugin marketplace add daishiman/harness-dev
+/plugin install system-briefing-book@skills
+```
+
 Mac と Windows の手順は [setup.md](setup.md) にあります。必要なのは Node 22 以上と、Google Chrome か Microsoft Edge だけです。追加の部品 (npm や pip) は入れません。
 
 ## お手本

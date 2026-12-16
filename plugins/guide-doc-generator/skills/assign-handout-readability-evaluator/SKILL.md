@@ -32,11 +32,20 @@ responsibilities:
 rubric_refs:
   - ref-handout-design-system
 combinators: []
+runtime_root_policy: host-skill-path
 feedback_contract:
   skip_reason: "assign kind は評価委譲のみで自身は反復ループを持たない (evaluator verdict でカバーする)"
 ---
 
 # assign-handout-readability-evaluator
+
+## 守ること
+
+- 本 skill は判定基準を持たない。読みやすさの良し悪しを本 skill が判定しない。判定の
+  規則の正本は委譲先の handout-readability-reviewer (C06) にあり、ここにも持つと基準が
+  2 つになってずれる。
+- 資料を書き換えない。修正は C01 (run-handout-build) の責務。直す側と測る側を分けて
+  おくため。
 
 ## Purpose & Output Contract
 
@@ -45,9 +54,6 @@ feedback_contract:
 verdict を呼び出し元 (C01 run-handout-build) へ運ぶ。委譲する理由は品質の上乗せでは
 なく、生成した本人が自作を採点する構図 (proposer≠approver の崩れ) を構造で塞ぐこと
 にある。
-
-本 skill は判定基準を持たない。読みやすさの良し悪しを本 skill が判定しないこと、
-そして資料を書き換えないことが境界である。修正は C01 の責務。
 
 **委譲入力 (本 skill が組み立てて渡すもの)**
 
@@ -60,8 +66,8 @@ verdict を呼び出し元 (C01 run-handout-build) へ運ぶ。委譲する理�
 | `scope` | 任意。読む範囲を絞るときの section id 一覧。省略時は資料全体。指すのは「どこを読むか」だけで、どの軸をどれだけ厳しく見るかは変えない。節をまたぐ軸は C06 が `scope` に関わらず全体で見る |
 | `visual_evidence` | 任意。親が取得した実表示の証跡manifest。`skills/ref-handout-design-system/references/visual-evidence-contract.md`に従い現在のHTMLとの結び付きを読取専用で確認し、不足もそのままC06へ運ぶ |
 
-`gate_reports` は本 skill が収集する。`verify-handout-language.py` は
-`--json-report` つきで実行し、出力されたレポートのパスと exit code をそのまま載せる。
+`gate_reports` は本 skill が収集する。`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-handout-language.py`
+は `--json-report` つきで実行し、出力されたレポートのパスと exit code をそのまま載せる。
 収集はするが中身の合否を本 skill が解釈し直すことはしない。
 
 実表示証跡の取得・形式・不足の扱いは
@@ -69,15 +75,21 @@ verdict を呼び出し元 (C01 run-handout-build) へ運ぶ。委譲する理�
 C03はファイルの存在と現在のHTMLへの結び付きを確認するだけで、画面の良し悪しを
 判定しない。表示証跡が無くても文字のレビューへ渡せるが、その面は未確認として運ぶ。
 
-**回収する出力 (C06 の戻り値をそのまま返す)**
+**回収する出力 (C06 の戻り値をそのまま返す)**: トップレベルは `status` / `verdict` /
+`reviewed_as` / `findings` / `strengths` / `not_reviewed` / `blocked_reason`。
+`verdict` の値域は `PASS` と `FAIL`。`findings[]` の各要素は `severity` / `axis` /
+`location` (section_id と逐語引用) / `why_not_understood` (根拠) / `suggestion` (改善案) /
+`machine_gate_overlap`。項目が欠けた戻り値は不完全な verdict として扱い、補完も要約も
+せず、欠落を欠落のまま呼び出し元へ報告する。
 
-トップレベルは `status` / `verdict` / `reviewed_as` / `findings` / `strengths` /
-`not_reviewed` / `blocked_reason`。`verdict` の値域は `PASS` と `FAIL`。
-`findings[]` の各要素は `severity` / `axis` / `location` (section_id と逐語引用) /
-`why_not_understood` (根拠) / `suggestion` (改善案) / `machine_gate_overlap`。
+## Runtime root contract
 
-項目が欠けた戻り値は不完全な verdict として扱う。本 skill が補完も要約もせず、
-欠落を欠落のまま呼び出し元へ報告する。
+- `runtime_root_policy: host-skill-path` を適用する。
+- Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
+- `prompts/` 配下はこのowner Skill契約を継承する。
+- C06 の起動: Claude Code ではこの本文が frontmatter の `context: fork` と `agent:` により C06 の独立 context の中で動くので、C06 を起動し直さず、組み立てた委譲入力をそのまま C06 の入力として判定する。fork が効かない製品では、呼び出し側の context で動くこの本文が C06 を worker として起動する: Grok は `spawn_subagent` に `guide-doc-generator:handout-readability-reviewer` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/handout-readability-reviewer.toml` (name は `handout_readability_reviewer`) を使い、無ければ `spawn_agent` に上で解決した root の `agents/handout-readability-reviewer.md` 本文を `fork_turns="none"` で渡す。どれも子の完了を待って最終応答を受け取る。
 
 ## Key Rules
 

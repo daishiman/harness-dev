@@ -460,7 +460,7 @@
 @@ -1577,9 +1579,7 @@
  ${CLAUDE_SKILL_DIR}
  and
- ${CLAUDE_PROJECT_DIR}
+ ${CLAUDE_PROJECT_DIR:-$PWD}
 -in two places: the skill’s markdown content, and Bash rules in the
 -allowed-tools
 -frontmatter. In

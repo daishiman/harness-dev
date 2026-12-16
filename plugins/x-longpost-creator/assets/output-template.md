@@ -1,18 +1,21 @@
 # X長文投稿 出力テンプレート
 
-生成ファイルの雛形。実運用ファイル（05_Project/X の直近生成ファイル群）の標準形と一致させている。
+生成ファイルの雛形。実運用ファイル（出力先の直近の生成ファイル群）の標準形と一致させている。
 
+- 骨格の正本はこのファイル。ボルト側の `02_Configs/Templates/X長文投稿.md` は本人の Obsidian 用（読み取り専用。plugin には同梱していない）で、A/B の節が無いため Step 7 の展開と format-blocks が通らない
+- frontmatter の `excalidraw-open-md: true` と末尾の `# Excalidraw Data` の塊（空の図面）は、2026-09-19〜10-19 の投稿31本のうち30本にある形（2026-10-19 測定）。末尾の構成指示文（23/31本）は本人が AI に渡していた指示なので入れない。図解・サムネイル欄の `![[…]]` は投稿ごとに違うので入れない
 - TEMPLATE-START から TEMPLATE-END の2つのコメントマーカーの間だけが expand-template.js の展開対象（マーカー文字列はこの説明文には書かない。本体側の1組だけに置く）
 - 変数一覧・配置ルールは prompts/x-longpost-output-file.md §4.5 を参照
-- 未使用の変数（{{IdeaCompass}}・{{ハッシュタグ}}・{{文字起こし}} 等）には空文字を渡し、プレースホルダーを生成ファイルに残さない
-- スレッド分割を生成した場合のみ、`# 投稿文（長文）` の後に `# 投稿文（分割）` セクションを追記する（雛形には含めない）
+- 展開時に中身の無い変数（{{IdeaCompass}}・{{文字起こし}} 等）には空文字を渡し、プレースホルダーを生成ファイルに残さない。{{ハッシュタグ}} は空にせず10個を渡す（作り方は prompts/x-longpost-output-file.md §4.4）
+- スレッド分割を生成した場合のみ、`# 投稿文（長文）` の後に `# 投稿文（分割）` セクションを追記する（雛形には含めない。prompts/x-longpost-split-thread.md は任意で、本人が求めた回だけ Step 7 で足す。手順は skills/run-x-longpost-create/references/steps.md の Step 7）
 - 長文投稿と8投稿を同時作成する場合、`{{投稿文_短文}}` には投稿1〜8に加えて `## 投稿9｜要約型`（長文投稿パターンAを400〜499文字で要約したもの）を含める（prompts/x-longpost-create-multi-posts.md §5.3.5参照）
 - 旧構成（`output-template-legacy.md`）は plugin へ移植していない。本ファイルが唯一の雛形である
-- `{{投稿文_長文B}}` に渡す本文では、Aパターンの見出し2に対応する行を `【見出し文言】` の単独1行にする（R3）。先頭のタイトル行と本文行は囲まない
+- `{{投稿文_長文B}}` には空文字を渡す。展開の後に scripts/format-blocks.js が `## Bパターン（短文改行型）` のフェンスの中身を丸ごと長文Aから作り直す（作り方は skills/run-x-longpost-create/references/writing-guidelines.md §7）。雛形の B 側の `{{タイトル}}` 行もこのとき置き換わる。Aパターンの見出し2は B で `【見出し文言】` の単独1行になる（R3）。`【】` は手で書かない。検証は validate-headings.js --file の F4・F5・F6 と verify-longpost.js の L6（F4・F6 と L6 は同じ数え方でBの見出しを数える。skills/run-x-longpost-create/references/heading-structure-rules.md §3.3）
 
 <!-- TEMPLATE-START -->
 ---
 excalidraw-plugin: parsed
+excalidraw-open-md: true
 tags:
 notetoolbar: srs
 ---
@@ -85,4 +88,14 @@ noteサムネイル（1280×670px）
 """
 
 ---
+
+# Excalidraw Data
+
+## Text Elements
+%%
+## Drawing
+```json
+{"type":"excalidraw","version":2,"source":"https://github.com/zsviczian/obsidian-excalidraw-plugin/releases/tag/2.26.4","elements":[],"appState":{"gridSize":null,"viewBackgroundColor":"#ffffff"}}
+```
+%%
 <!-- TEMPLATE-END -->

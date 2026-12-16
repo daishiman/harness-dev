@@ -12,12 +12,15 @@ since: 2026-05-19
 version: 0.1.0
 merge_strategy: deep-merge
 conflict_policy: most-specific-wins
-source: doc/ClaudeCodeスキルの設計書/29-multi-project-rubric-composition.md
+source: installers/doc/ClaudeCodeスキルの設計書/29-multi-project-rubric-composition.md
 source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: quarterly
 responsibility_refs:
   - prompts/R1-search-summarize.md
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-domain-task-spec-rubric
@@ -47,9 +50,10 @@ L2 evaluator は `references/rubric.json` の `upstream` に本ファイル (`pl
 
 Phase 1-13 整合、SRP 分解粒度、ユビキタス言語整合などタスク仕様書固有の評価軸のみを追加する。汎用 rule は L0 に置く。
 
-### Step 3: rubric hash の検証
+## Gotchas
 
-`compute-rubric-hash.py` でハッシュを再生成し、registry に記録された値と一致することを確認する。
+- **upstream に書かれるまで採点に効かない**: 現在、本 rubric を `upstream` に持つ L2 evaluator は無い。rule を足しても、L2 evaluator の `references/rubric.json` の `upstream` に本ファイルを書くまでは、どの採点にも入らない。
+- L1 rubric 共通の注意 (L0 ルールの再記述・`threshold_override`・`conflict_policy`) は `ref-domain-rubric-template` の Gotchas を見る。
 
 ## Related
 

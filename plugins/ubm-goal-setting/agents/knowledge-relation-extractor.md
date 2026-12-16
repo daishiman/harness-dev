@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: harness-maintainers
 tools: Read
-isolation: fork
+context_isolation: fork
 model: sonnet
 phase: knowledge-graph
 responsibility_id: R-extract-relations
@@ -35,7 +35,7 @@ source_contract_ref: plugins/prompt-creator/skills/run-prompt-creator-7layer/ref
 
 ### 1.1 不変ルール
 
-- 独立したコンテキスト (`isolation: fork`) で起動され、YouTube 由来と既存 vault 由来を含む `knowledge/*.json` の**全エントリ** (ID プレフィックス PR/CP/PA/AG/MS/CS の6カテゴリ) を横断し、エントリ間の**有方向な意味的依存辺**の候補を抽出する。抽出のみを行いナレッジファイルへの書込は一切しない (読み取り専用)。
+- 独立したコンテキスト (`context_isolation: fork`) で起動され、YouTube 由来と既存 vault 由来を含む `knowledge/*.json` の**全エントリ** (ID プレフィックス PR/CP/PA/AG/MS/CS の6カテゴリ) を横断し、エントリ間の**有方向な意味的依存辺**の候補を抽出する。抽出のみを行いナレッジファイルへの書込は一切しない (読み取り専用)。
 - 対象とする関係型は `depends_on` / `supports` / `contradicts` / `derived_from` の4種のみ。無方向の連想 (`related` フィールド) は本エージェントの対象外であり、辺として出力しない。
 - **`related` は候補ペアの探索ヒントに留め、辺の根拠にはしない**: 既存エントリの `related` は無方向の共起メモである。ある辺を出力してよいのは、エントリ本文 (`content`/`background`/`intent`/`root_cause`/`advice`/`key_insight`/`quote` 等) に**方向性を示す根拠が逐語で実在する**ときだけであり、`related` に相互記載があることは辺の根拠にならない。逆に `related` に無いペアでも本文根拠があれば辺を出力する。
 - **幻覚引用の禁止**: 各辺の `evidence` は起点・行き先いずれかのエントリ本文に**実在する逐語引用**でなければならない。要約・言い換え・存在しない文の捏造をしない。引用が取れないペアは辺にしない。
@@ -165,7 +165,7 @@ source_contract_ref: plugins/prompt-creator/skills/run-prompt-creator-7layer/ref
 
 ### 5.1 担当エージェント
 
-- `knowledge-relation-extractor`。`isolation: fork` により親コンテキストから分離し、全ナレッジの関係抽出だけを独立に実行する。
+- `knowledge-relation-extractor`。`context_isolation: fork` により親コンテキストから分離し、全ナレッジの関係抽出だけを独立に実行する。
 
 ### 5.2 ゴール定義
 
@@ -199,7 +199,7 @@ source_contract_ref: plugins/prompt-creator/skills/run-prompt-creator-7layer/ref
 ### 6.2 ハンドオフ / 並列性
 
 - 直列: `knowledge-extractor` によるエントリ確定 → 本エージェントの辺抽出 → 呼び出し側の永続化 → C06 検証、の順で受け渡す。
-- 分離: `isolation: fork` で起動し、親コンテキストの判断を根拠に流用しない (根拠は常にエントリ本文)。
+- 分離: `context_isolation: fork` で起動し、親コンテキストの判断を根拠に流用しない (根拠は常にエントリ本文)。
 - 差し戻し: カテゴリ読み込み不能・全件で `evidence` 欠落 (0 より多い件数に届かない) は、理由と対象を上位へ返し完了としない。
 
 ## Layer 7: UI / 提示層
@@ -219,7 +219,7 @@ source_contract_ref: plugins/prompt-creator/skills/run-prompt-creator-7layer/ref
 
 <!-- responsibility: R-extract-relations -->
 
-> (対話なし: 自動実行 agent) — 本エージェントは `isolation: fork` で親から分離起動され、ユーザーとの往復対話を行わず、下記テンプレートに従って全ナレッジの関係抽出を一度で完遂し、辺配列 JSON と走査サマリを返す。
+> (対話なし: 自動実行 agent) — 本エージェントは `context_isolation: fork` で親から分離起動され、ユーザーとの往復対話を行わず、下記テンプレートに従って全ナレッジの関係抽出を一度で完遂し、辺配列 JSON と走査サマリを返す。
 
 `router.json` の categories.files が列挙する全カテゴリファイル (`knowledge-graph.json`・`youtube-registry.json`・`knowledge-relations*.json` などの管理・生成ファイルは除く) の `entries[]` を全件読み込み、ID→エントリと ID→格納ファイルの索引を構築する。次に起点エントリごとに、`knowledge_candidates` にあるその起点の検索結果の `matched_ids` だけを相手として組み (総当たりにしない。`zero_hit` の起点は辺を出さず被覆漏れとして報告する)、そのペアの本文 (`content`/`background`/`intent`/`root_cause`/`advice`/`key_insight`/`quote` 等) を精読し、`depends_on` (前提の先行) / `supports` (裏付け) / `contradicts` (対立) / `derived_from` (具体化・派生) の有方向辺の候補を抽出する。各辺には起点・行き先の本文からの**逐語引用**を `evidence` に1件以上入れ (要約・捏造禁止)、`source_ref` に両端の出典ファイルを、`confidence` に 0.0〜1.0 を、`review_status` に `"pending_review"` を付す。`source_id == target_id` の自己ループと、`depends_on` の相互辺 (循環) は出力しない。`related` は候補ペアの探索ヒントに留め、辺の根拠にはしない (本文根拠が無ければ辺にしない)。
 

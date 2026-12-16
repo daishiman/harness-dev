@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: extract-harness-run-metrics
-# purpose: Claude Code の transcript (JSONL) から、harness-creator の 1 回の実行 (既定は capability-build / run-skill-create の起動から完了レポートまで) について、利用者への質問の回数・AI の呼び出しと token (subagent は自分の transcript の累計)・読んだ bytes (yaml-spec-cache は別に)・検査 script を呼んだ回数・所要時間を数えて JSON で出す。区切りが見つからなければ推測で数えずに止める。
+# purpose: Claude Code の transcript (JSONL) から、harness-creator の 1 回の実行 (既定は capability-build / run-build-skill の起動から完了レポートまで) について、利用者への質問の回数・AI の呼び出しと token (subagent は自分の transcript の累計)・読んだ bytes (yaml-spec-cache は別に)・検査 script を呼んだ回数・所要時間を数えて JSON で出す。区切りが見つからなければ推測で数えずに止める。
 # inputs:
 #   - argv: <transcript.jsonl> [--start-skill REGEX] [--end-marker TEXT ...] [--run N] [--subagents-dir DIR] [--out PATH]
 #   - file: subagent の transcript (<transcript の stem>/subagents/agent-<id>.jsonl か、transcript と同じ dir の subagents/。--subagents-dir で上書き)
@@ -35,6 +35,8 @@
     final_context_tokens は結果の totalTokens と background の通知の <subagent_tokens> の和。
     これは各 agent の最後の呼び出しの context の大きさで、累計ではない (比べるときは usage を使う)。
   - main_tokens: 親の会話の token (assistant の usage を message.id ごとに 1 回だけ足す)。
+  - tokens_by_model: 親会話 (main) と subagent (agents) のモデル別 token。モデル名が
+    transcript に無い usage は unknown に計上する。料金への換算はしない。
   - read: Read の結果の bytes と、Bash の出力の bytes (cat / sed で読んだ分も context に入るため)。
     yaml-spec-cache を読んだ分 (Read と、yaml-spec-cache を名指しした Bash の出力) は別に数える。
   - checkers: Bash の command の文の先頭で script として呼んだ validate-* / lint-* / check-*
@@ -49,11 +51,11 @@ import json
 import re
 import shlex
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_START = r"^(harness-creator:)?(capability-build|run-skill-create)$"
+DEFAULT_START = r"^(harness-creator:)?(capability-build|run-build-skill)$"
 DEFAULT_END_MARKERS = ("gates_passed", "build_lint_receipt")
 CHECKER_SCRIPT_RE = re.compile(r"(?:^|/)((?:validate|lint|check)-[A-Za-z0-9_-]+)\.py$")
 PYTHON_RE = re.compile(r"(?:^|/)python(?:\d+(?:\.\d+)*)?$")
@@ -236,28 +238,44 @@ def invoked_checkers(command: str) -> list[str]:
     return found
 
 
-def _sum_usage(usages) -> Counter:
-    total = Counter()
-    for usage in usages:
+def _record_usage(messages: dict, message: dict) -> None:
+    usage = message.get("usage")
+    if not isinstance(usage, dict):
+        return
+    message_id = str(message["id"]) if message.get("id") else len(messages)
+    previous_model, _ = messages.get(message_id, ("unknown", {}))
+    model = message.get("model")
+    messages[message_id] = (model if isinstance(model, str) and model else previous_model, usage)
+
+
+def _usage_by_model(messages: dict) -> dict[str, Counter]:
+    by_model = defaultdict(Counter)
+    for model, usage in messages.values():
         for key in USAGE_KEYS:
             if isinstance(usage.get(key), int):
-                total[key] += usage[key]
-    return total
+                by_model[model][key] += usage[key]
+    return by_model
 
 
-def _subagent_usage(path: Path) -> tuple[Counter, list[str]]:
-    """subagent の transcript の usage の累計と、その中で起動された subagent の agentId。"""
+def _sum_usage(by_model: dict[str, Counter]) -> dict:
+    total = Counter()
+    for usage in by_model.values():
+        total.update(usage)
+    return dict(sorted(total.items()))
+
+
+def _subagent_usage(path: Path) -> tuple[dict[str, Counter], list[str]]:
+    """subagent のモデル別 usage と、その中で起動された subagent の agentId。"""
     usage_by_message, children = {}, []
     for event in _read_jsonl(path):
         if not isinstance(event, dict):
             continue
-        message = _message(event)
-        if event.get("type") == "assistant" and isinstance(message.get("usage"), dict):
-            usage_by_message[str(message.get("id") or f"#{len(usage_by_message)}")] = message["usage"]
+        if event.get("type") == "assistant":
+            _record_usage(usage_by_message, _message(event))
         extra = event.get("toolUseResult")
         if isinstance(extra, dict) and isinstance(extra.get("agentId"), str):
             children.append(extra["agentId"])
-    return _sum_usage(usage_by_message.values()), children
+    return _usage_by_model(usage_by_message), children
 
 
 def _children_by_meta(subagents_dir: Path | None) -> dict[str, list[str]]:
@@ -281,8 +299,9 @@ def _children_by_meta(subagents_dir: Path | None) -> dict[str, list[str]]:
     return children
 
 
-def subagent_totals(agent_ids: list[str | None], subagents_dir: Path | None) -> dict:
-    usage, found, missing, nested = Counter(), 0, 0, 0
+def subagent_totals(agent_ids: list[str | None], subagents_dir: Path | None) -> tuple[dict, dict[str, Counter]]:
+    usage = defaultdict(Counter)
+    found = missing = nested = 0
     by_meta = _children_by_meta(subagents_dir)
     queue = [(a, False) for a in agent_ids]
     seen: set[str] = set()
@@ -299,10 +318,11 @@ def subagent_totals(agent_ids: list[str | None], subagents_dir: Path | None) -> 
         found += 1
         nested += is_nested
         sub_usage, children = _subagent_usage(path)
-        usage.update(sub_usage)
+        for model, counts in sub_usage.items():
+            usage[model].update(counts)
         queue += [(c, True) for c in children + by_meta.get(agent_id, [])]
     return {"transcripts": {"found": found, "missing": missing, "nested": nested},
-            "usage": dict(sorted(usage.items()))}
+            "usage": _sum_usage(usage)}, usage
 
 
 def measure(events: list[dict], start_idx: int, end_idx: int, subagents_dir: Path | None = None) -> dict:
@@ -313,14 +333,12 @@ def measure(events: list[dict], start_idx: int, end_idx: int, subagents_dir: Pat
     asks = ask_questions = user_turns = queued_prompts = 0
     skills: Counter = Counter()
     checkers: Counter = Counter()
-    usage_by_message: dict[str, dict] = {}
+    usage_by_message: dict = {}
     notified_tokens: dict[str, int] = {}
 
     for event in window:
         if event.get("type") == "assistant":
-            message = _message(event)
-            if isinstance(message.get("usage"), dict):
-                usage_by_message[str(message.get("id") or f"#{len(usage_by_message)}")] = message["usage"]
+            _record_usage(usage_by_message, _message(event))
             for block in _blocks(event, "tool_use"):
                 uses[str(block.get("id", ""))] = block
                 name, args = block.get("name"), _input(block)
@@ -384,6 +402,10 @@ def measure(events: list[dict], start_idx: int, end_idx: int, subagents_dir: Pat
                 yaml_bytes += size
 
     started, ended = _ts(events[request_idx]), _ts(events[end_idx])
+    if (started.utcoffset() is None) != (ended.utcoffset() is None):
+        raise BoundaryError("開始と終了の timestamp でタイムゾーン指定の有無が一致しない")
+    main_by_model = _usage_by_model(usage_by_message)
+    subagents, agents_by_model = subagent_totals(agent_ids, subagents_dir)
     return {
         "boundaries": {
             "request_event": request_idx, "start_event": start_idx, "end_event": end_idx,
@@ -395,9 +417,13 @@ def measure(events: list[dict], start_idx: int, end_idx: int, subagents_dir: Pat
                       "user_turns": user_turns, "round_trips": asks + user_turns,
                       "queued_prompts": queued_prompts},
         "agents": {"launched": agent_count, "forked_skills": forked_skills,
-                   **subagent_totals(agent_ids, subagents_dir),
+                   **subagents,
                    "final_context_tokens": final_context, "final_context_unknown": final_unknown},
-        "main_tokens": dict(sorted(_sum_usage(usage_by_message.values()).items())),
+        "main_tokens": _sum_usage(main_by_model),
+        "tokens_by_model": {
+            scope: {model: dict(sorted(counts.items())) for model, counts in sorted(usage.items())}
+            for scope, usage in (("main", main_by_model), ("agents", agents_by_model))
+        },
         "read": {"calls": read_calls, "bytes": read_bytes, "yaml_spec_cache_bytes": yaml_bytes,
                  "bash_calls": bash_calls, "bash_output_bytes": bash_bytes},
         "checkers": dict(sorted(checkers.items())),

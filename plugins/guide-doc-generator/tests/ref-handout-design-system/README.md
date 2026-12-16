@@ -15,7 +15,7 @@ C04 は `kind: ref` の skill component なので、テストは skill の実行
 なく **SKILL.md の宣言的契約**を機械検査する。検査の軸は 5 つ。
 
 1. identity と権限 (frontmatter / `allowed-tools` が Read のみ / ref kind が実行系宣言を持たないこと)
-2. `output_contract` の 4 面が見出しとして存在すること
+2. C04 ブリーフの `output_contract` から読み取った全 6 面が見出しとして存在すること
 3. **語彙を複製していないこと** — 部品 id / 用途語彙 / `section_kind` を本文へ列挙せず、正本ファイルとその owner を指すこと (P03 Y-05 / Y-06 / Y-08)
 4. デザイン言語の規範 (アクセント 1 色 + 明度 4 段階 / CSS 変数駆動 / `palt` / `tabular-nums` / rise-in スタガー / アイコン様式 / 絵文字禁止)
 5. **自己完結** — ユーザーグローバル資産と絶対パスを参照せず、vendoring 実体が skill 配下に実在すること (R10)
@@ -26,7 +26,7 @@ C04 は `kind: ref` の skill component なので、テストは skill の実行
 |---|---|---|
 | `contract_lib.py` | 契約チェッカ本体 (判定器)。`check_skill(skill_dir) -> [Violation]` | — |
 | `fixtures_lib.py` | 受入例 (契約を満たす SKILL.md + vendoring 実体) を tempdir へ materialize | — |
-| `reject_cases.py` | 非受入例 33 件。受入例へ 1 箇所だけ違反を注入する | — |
+| `reject_cases.py` | 非受入例 36 件。受入例へ 1 箇所だけ違反を注入する | — |
 | `test_contract_checker.py` | 判定器が受入例を通し非受入例を落とすことを固定 | **緑** (実装に依存しない) |
 | `test_ref_handout_design_system.py` | 実 build_target への契約テスト (契約 id ごとに 1 メソッド) | **赤** |
 
@@ -61,6 +61,8 @@ R08 / R10 criterion と、同じ規範を実装する C11 / C15 のブリーフ�
 | AC-C04-8b | 面 2「CSS 変数トークン一覧」の見出し | brief `output_contract` |
 | AC-C04-8c | 面 3「アイコン規約」の見出し | brief `output_contract` |
 | AC-C04-8d | 面 4「文章設計の型」の見出し | brief `output_contract` |
+| AC-C04-8e | 面 5「カードとナビの視覚設計」の見出し | brief `output_contract` |
+| AC-C04-8f | 面 6「関係から選ぶ図解と詳細の開閉」の見出し | brief `output_contract` |
 | AC-C04-9 | 責務境界の見出しがあり、HTML の生成をしない / 検証をしない と明記し C11 と C16 を名指しする | brief `boundary` |
 | AC-C04-10 | 部品 id (`B\d{2}`) を本文へ列挙せず、`config/handout-parts.json` (owner C11) を**読んで答える**と書く | **P03 Y-05** / brief `output_contract` / `boundary` |
 | AC-C04-11 | 用途語彙を 1 行に 2 語以上並べず、`config/handout-purposes.json` (owner C23) を指す | **P03 Y-06** / brief `boundary` |
@@ -68,7 +70,7 @@ R08 / R10 criterion と、同じ規範を実装する C11 / C15 のブリーフ�
 | AC-C04-13 | アクセント 1 色 + 明度 4 段階を `--pop-primary` / `-pastel` / `-soft` / `-deep` の語彙で示す | goal-spec R10 / `script-brief-C11.json` algorithm 11 |
 | AC-C04-14 | アクセント実値が現れるのは `:root` ブロックだけ。以降は `var(--pop-*)` 参照 | goal-spec R10 (「アクセント定義箇所のみが変わる」) / C11 algorithm 11 |
 | AC-C04-15 | 値の正本は `assets/tokens/<theme>.json`。テーマ差し替え可能と明記し、散文に hex 実値を書かない | goal-spec R10 / `script-brief-C11.json` `theme_token_schema_ownership` |
-| AC-C04-16 | `text_limits.block_body_max_chars` (既定 400) に言及し、スキーマ owner が C11・折り畳み規則が C12 `CR-TEXT-FOLD` であると明記する (自分で決めない) | **RESOLUTION-R21 C52** |
+| AC-C04-16 | `text_limits.block_body_max_chars` に言及し、既定値を本文へ書き写さず、スキーマ owner が C11・折り畳み規則が C12 `CR-TEXT-FOLD` であると明記する (自分で決めない) | **RESOLUTION-R21 C52** / `script-brief-C11.json` `added_block` (既定値は改定済み) |
 | AC-C04-17 | `font-feature-settings: "palt"` と数値の `tabular-nums` | goal-spec R10 / C11 algorithm 12 |
 | AC-C04-18 | `rise-in` / `--stagger` インライン変数 / JS 非依存 / `prefers-reduced-motion` | goal-spec R10 / C11 algorithm 18 |
 | AC-C04-19 | `viewBox="0 0 24 24"` / `stroke="currentColor"` / `fill="none"` / `stroke-linecap="round"` の 4 点 | **goal-spec R08** / `script-brief-C15.json` `purpose` |
@@ -76,6 +78,7 @@ R08 / R10 criterion と、同じ規範を実装する C11 / C15 のブリーフ�
 | AC-C04-21 | 絵文字を使わない規範を持ち、SKILL.md 自身が絵文字を含まない | goal-spec R08 / C16 `CR-EMOJI` |
 | AC-C04-22 | `~/.claude` などユーザーグローバル資産と絶対パスへの参照が 0 件 (否定文脈での言及は可) | **goal-spec R10** |
 | AC-C04-23 | jp-web-design モードB「Pop・親しみ」を出所として明記し、skill 配下 `assets/` または `references/` に vendoring 実体があり SKILL.md がそれを参照する | **goal-spec R10** / P04 leaf の指示 |
+| AC-C04-24 | 本文が名指す `config/<file>.json#key` が plugin の正本ファイルに実在する | SKILL.md 面 5「参照先のキーが正本ファイルに存在しないときは未確定と答える」の前提 (参照専用 skill は参照先の実在が機能そのもの) |
 
 ### 絵文字判定について
 
@@ -88,7 +91,7 @@ R08 / R10 criterion と、同じ規範を実装する C11 / C15 のブリーフ�
 
 ## 非受入例 (reject fixture) と落ちるべき契約 id
 
-`reject_cases.py` の 33 件 + `test_contract_checker.py` 内の 2 件
+`reject_cases.py` の 36 件 + `test_contract_checker.py` 内の 2 件
 (SKILL.md 欠落 / frontmatter 欠落)。責務境界と SSOT に関する主なもの:
 
 | ケース | 注入する違反 | 落ちる契約 |
@@ -101,7 +104,9 @@ R08 / R10 criterion と、同じ規範を実装する C11 / C15 のブリーフ�
 | `section-kind-enumerated` | `section_kind` 値を列挙する | AC-C04-12 |
 | `var-reference-rule-missing` | アクセント実値を `:root` 外に直書きする | AC-C04-14 |
 | `accent-value-in-prose` | 散文に既定アクセントの hex を書く | AC-C04-15 |
+| `text-limit-value-quoted` | `block_body_max_chars` の既定値を本文へ書き写す | AC-C04-16 |
 | `text-limit-owner-claimed` | 文字数上限と折り畳み規則を C04 が決めると書く | AC-C04-16 |
+| `config-pointer-dangling` | 実在しない正本ファイルのキーを名指す | AC-C04-24 |
 | `stagger-needs-js` | スタガーを JavaScript で付与すると書く | AC-C04-18 |
 | `icon-viewbox-free` | viewBox を 24x24 以外にする | AC-C04-19 |
 | `sprite-owner-claimed` | sprite 生成を C04 が行うと書く | AC-C04-20 |
@@ -116,7 +121,7 @@ R08 / R10 criterion と、同じ規範を実装する C11 / C15 のブリーフ�
 | `skill-brief-C04.json` に `AC-C04-*` の採番が無い | C01 と同様、skill brief は inventory からの決定論射影で受入検査 id を持たない。本テストで採番したため、ブリーフ側に採番が入るときは README の対応表を正本と突き合わせること |
 | デザイン言語の中身 (アクセント 4 段階 / palt / tabular-nums / rise-in / アイコン様式) が C04 のブリーフに書かれていない | ブリーフの `output_contract` は「CSS 変数トークン一覧 / アイコン規約」という**面の名前**までしか持たない。中身の正本は goal-spec R08 / R10 と、それを実装する C11 algorithm 11-18 / C15 にある。本テストはそこから起こしたので、C04 と C11 の記述が食い違うと C11 側が正本 (C04 は参照回答なので描画の実装に従う) |
 | vendoring 先が skill 配下 (`skills/ref-handout-design-system/assets/`) か plugin root (`plugins/guide-doc-generator/assets/`) か未確定 | R10 は「plugin の `assets/` へ vendoring」としか書かず、C11 は plugin root の `assets/tokens/*.json` を実体解決で読む。テーマトークンの**値**の正本を二重化しないため、本テストは「C04 配下にあるのはモードB の**規範記述**であり、トークン値の正本は plugin root 側 (owner C11)」という切り分けで固定した。P03 で別の裁定が出た場合は AC-C04-23 の探索先を直す |
-| `text_limits.block_body_max_chars` の既定 400 を C04 が引用してよいか | 数値の正本はテーマトークンファイル (スキーマ owner C11) なので、本来 C04 は値を持つべきでない。ただし「参照回答」の skill が既定値を答えられないと trigger「デザイントークンの値を引く」に応えられない。本テストは「既定値の引用は可・上限を決める主体は自分でないと明記すること」で固定した (AC-C04-16) |
+| `text_limits.block_body_max_chars` の既定 400 を C04 が引用してよいか | 数値の正本はテーマトークンファイル (スキーマ owner C11) なので、本来 C04 は値を持つべきでない。ただし「参照回答」の skill が既定値を答えられないと trigger「デザイントークンの値を引く」に応えられない。当初は「既定値の引用は可」で固定したが、C11 が既定を 400 → 100 → 180 と改定した後も SKILL.md の 400 が残り、`"400" in body` の検査は食い違いを素通しした。いまは「値はテーマのトークンファイルを開いて答え、本文へ書き写さない」で固定している (AC-C04-16)。値の問いには面 2 の指す `assets/tokens/<theme>.json` を開けば答えられる |
 | 絵文字判定の実行主体 | CR-EMOJI の実装は C16 が公開する `scan_emoji` だが、それは P05 の成果物であり P04 時点では import できない。本テストは層 1 の部分集合を自前で持つ。P06 で C16 実装と同一 fixture を突き合わせる余地がある |
 
 ## P05 実装者への注意

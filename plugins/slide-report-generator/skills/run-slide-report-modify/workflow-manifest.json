@@ -29,7 +29,7 @@
     {
       "id": "R2-local-modify",
       "step": 2,
-      "title": "slide-report-modifier を name 起動 (isolation: fork) し mode 分岐で規範に従い指定箇所のみを局所差分修正。slide=modification-rules.md CONST_001-013 で index.html⇔structure.* 同期、report=report-modification-rules.md RCONST_001-013 で report-structure.json を正に編集し render-report.js で report.html を再レンダ・sidecar 履歴追記",
+      "title": "slide-report-modifier を name 起動 (context_isolation: fork) し mode 分岐で規範に従い指定箇所のみを局所差分修正。slide=modification-rules.md CONST_001-013 で index.html⇔structure.* 同期、report=report-modification-rules.md RCONST_001-013 で report-structure.json を正に編集し render-report.js で report.html を再レンダ・sidecar 履歴追記",
       "gate": "C2",
       "dependsOn": [
         "R1-identify-target"

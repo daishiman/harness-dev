@@ -35,7 +35,7 @@
 
 ### 2.2 ドメインルール
 - 各コンポーネントに `id` (例 C01・`^C[0-9]{2,}$`) / `component_kind` ∈ {skill, sub-agent, slash-command, hook, script} / `depends_on` を必ず確定する
-- `component_kind == skill` の場合のみ `skill_kind` ∈ {run, ref, wrap, assign, delegate} を **top-level sub-field** として持つ (`component_kind` との衝突回避・fallback `kind`。非 skill 4 種は skill 形状を強制しない)。後段ルーティングは component_kind で分岐 (skill→run-skill-create / 非 skill→親 skill build)
+- `component_kind == skill` の場合のみ `skill_kind` ∈ {run, ref, wrap, assign, delegate} を **top-level sub-field** として持つ (`component_kind` との衝突回避・fallback `kind`。非 skill 4 種は skill 形状を強制しない)。後段ルーティングは component_kind で分岐 (skill→run-build-skill の作成 / 非 skill→該当 kind)
 - **component 粒度 (P02)**: 独立 builder を持つ kind (skill / sub-agent / slash-command / hook) は各実体を独立 component にする。builder を持たない script は複数 skill 共有 / 独立検証 / 280 行超のいずれか (no-split threshold) を満たす時のみ独立 component に昇格し、単一 skill 専用 script は親 skill の build へ畳む (専用 script を 1 実体ずつ component に割る水増しを防ぐ)
 - buildable 実体数 N は 5 (kind 数) でも 13 (フェーズ数) でもなく、対象プラグインが持つ実体の数に依存して変動する (input でなく output)。各 component は唯一の実 `build_target` を持つこと (build_target 無し=水増しは `detect-unassigned.py` が弾く)
 - 依存は DAG (循環禁止)。top-sort 可能な順序を保証する (inventory の component DAG は `verify-index-topsort.py` が非循環検査)
@@ -78,7 +78,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- run-plugin-dev-plan 配下の architect SubAgent (R2/R3、`isolation: fork`)
+- 初回提示では main context が R2 を実行する。診断周回で委譲する場合は architect SubAgent (R2/R3、`context_isolation: fork`) へ確定済み goal-spec を渡す。
 
 ### 5.2 ゴール定義
 - **目的**: 構想を単一責務コンポーネント目録 (`components[]` = buildable 実体軸の機械 SSOT) + 依存 DAG + envelope 設計に変換する

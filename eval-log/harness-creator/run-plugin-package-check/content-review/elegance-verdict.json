@@ -2,22 +2,24 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-plugin-package-check",
-    "skill_md_sha256": "fd58848c62c24513de66c60bf0ee405bd58d23a916b28f2ee03ca2453e4b8334",
-    "reviewed_skill_md_sha256": "4570962d23bb959e33bd806c6f75701bea14954b18a9bba1c9e94ee4038cfd3a"
+    "skill_md_sha256": "ca9f027016d61e35bbb12485adfcbca923c059eb9606fa46d390073a91bdeaee",
+    "reviewed_skill_md_sha256": "ca9f027016d61e35bbb12485adfcbca923c059eb9606fa46d390073a91bdeaee",
+    "skill_dir_digest": "35d0b7c40fec73ad7ad91fcd5216c2cc3c90234ae01241f46988b261d9c487d2"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 2,
+    "omission": 3,
+    "inconsistency": 1,
     "dependency_break": 0,
     "smell": 1
   },
-  "reviewer": "independent focused combined review (Claude subagent, pr85 re-review k)",
-  "reviewed_at": "2026-10-10T14:26:03Z",
-  "iterations": 3,
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:46:55Z",
+  "iterations": 2,
   "human_review_required": false,
+  "notes": "経路 4 (文書全体の読み直し) で再評価した (iteration 2)。手順 1: `python3 scripts/lint-content-review.py --print-target harness-creator/run-plugin-package-check` の出力を target にそのまま写した。手順 2: `git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/harness-creator/skills/run-plugin-package-check plugins/harness-creator/skills/run-plugin-package-check` で SKILL.md 44 行、prompts/R1-orchestrate.md 26 行、prompts/R2-gate-decide.md 10 行、references/resource-map.yaml 6 行、workflow-manifest.json 16 行、scripts/aggregate-pkg-findings.py 18 行ほか 2 script の 1 行ずつの変更を見た。前回 (cr-findings-fix4.md の評価役 4) の指摘の確認: (1) [medium / contradiction] fork と直接呼び出しの矛盾 → 解消。SKILL.md:115 は script を直接呼ぶ、:70 の OUT1 は「機械検査と独立した評価者の判定を反映」、:138 のチェックリストから fork の記述が消え、references/resource-map.yaml:27-29 は completion_evaluation、prompts/R1-orchestrate.md:42 は「集約前に一度だけ依頼」。(2) [medium / omission] 評価者の判定が無い → 一部。SKILL.md:184 の [完了検査]、:197-201 の新しい節、R1:153 のループ 4 に置き場と手順ができ、aggregate は pkg-*/ をすべて読んで重い status を採る (aggregate-pkg-findings.py:248-260) ので、評価者の fail・skip は集約に効く。ただし評価者のログが無い場合は検出しない。実害は orchestrator が手順を飛ばしたときだけなので、今回の指摘 1 として low に残した。(3) [medium / dependency_break] aggregate が消えた delegate_args を読む → 解消。aggregate-pkg-findings.py:139-159 は manifest の --check の args を読む。テストが通る (下記)。(4) [low] 「3 つは責務直交」 → 解消。grep で 0 件 (節ごと消えた)。(5) [low] 反復上限が消えた → 解消。R1:118-120 と R2:112-114 に §4.4 が戻り、R2 の未検査の根拠と FAIL 時の対応は出力の exemptions[]・next_action (R2:62-73) に置き場がある。(6) [low] 経過時間の置き場 → 一部。SKILL.md:147 と R1:120 は「stdout の報告/サマリ」と置き場を決めたが、R1:105-111 (§4.2) のサマリの形に欄が無い。今回の指摘 3。(7) [low] 消えた skill-create を指す → 解消。R2:155 は「governance または run-build-skill の改善」で run-build-skill は実在する。読んだもの: SKILL.md 全文 (228 行)、prompts/R1-orchestrate.md と R2-gate-decide.md の全文、references/resource-map.yaml、workflow-manifest.json、schemas/run-report.schema.json、scripts/aggregate-pkg-findings.py の全文、対になる ../assign-plugin-package-evaluator/ の SKILL.md・prompts/R1-run-pkg-check.md・references/evaluator-contract.md・schemas/findings.schema.json、正本 plugins/harness-creator/references/harness-calibration-canon.md の ## 実行時の資源・## 製品別の設定と配置・### 完了検査の回数と書き戻し、plugin-composition.yaml:134。B と A の整合: B:199「最後に 1 回まとめて渡す」と A:40、B:201「結果は B が pkg-<id>/ に記す」と A:49「記録は呼出元」、A の出力 (findings.schema.json の最上位に status が無く pkg_checks を持つ) は aggregate の evaluator 形式 (aggregate:200-217) で読める。plugin-composition.yaml:134 の B→A の calls の辺は完了検査の呼び出しとして正しい。実在とアンカー: SKILL.md の相対リンク (goal-seek-paradigm.md、harness-calibration-canon.md#実行時の資源 と #製品別の設定と配置、antigravity-packaging.md、../assign-plugin-package-evaluator/SKILL.md、#評価者による完了検査) と resource-map の参照先はすべて実在し、見出しも合う。コマンド: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider` で aggregate・lint_pkg_009・render_pkg_findings・run_pkg_015・validate_plugin_package の 5 つのテストファイルが 271 passed (前回は 2 failed / 246 passed)。tests/criteria の `test_criterion_is_genuinely_verified[harness-creator/run-plugin-package-check::OUT1]` はこの verdict を書く前は FAIL の verdict のために落ちていた (想定どおり)。`validate-plugin-package.py --plugin harness-creator --check pkg-001` は rc=2 (unsupported --check value)。criteria: IN1 は局面カタログと完了条件、aggregate の exit (aggregate:337 で fail>0 なら 1) とテストで、IN2 は 27章 §3.1 のパス・run-report schema・pkg_check_failed の 1 行の記述とテストで、OUT1 は ref-pkg-contract への委ね (Key Rule 1) と評価者による完了検査の節で、それぞれ文面を評価した。未検査: harness-creator に対する B の実走 (全 phase の検査と集約) と、評価者 (A) による PKG-003・006・008 の意味判定の実走はしていない。正本 canon:131 の起動の形 (Agent の subagent_type) で A をどう起動するかは実機で確かめていない。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -26,37 +28,49 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "j 回目の [medium]（run を区別せず mtime が最新のログを採るので、偽の緑と偽の赤が出る）は直った。aggregate は --run と --phase を必須にし、`pkg-*/<run>.json` だけを読む（L241-242）。偽の緑の再現（ag1 の s_otherrun。r1 は全 pass、r2 は pkg-batch が無い）: r2 は rc1 で、PKG-002〜008 が「この run のログが無い」の fail。偽の赤の再現（s_redother。別の run に pkg-011 の fail と pkg-batch の fail がある）: r1 の phase 0 は rc0。ログが 0 件（s_none）は rc1 で verdict_note が付く。",
-      "fail-closed の各経路を fixture で確かめた。壊れた JSON・壊れた symlink・ディレクトリの pkg-batch は、manifest の step 2 が割り当てた PKG-002〜008 の fail になり、traceback は出ない。同じ run の食い違い（s_conflict）は fail を採る。skill-only の evaluator ログだけなら、PKG-002/004 は pass、ほか 13 件は not_applicable（Key Rule 4・R1 L135 と一致）。skill-only と bundle の混在は not_applicable を使わない。phase 2 の全 pass で PKG-013 は 013a のログから単一の key に畳まれ（R2 CONST_004 と一致）、rc0。--run・--plugin の traversal、--phase 3、--out がディレクトリはどれも rc2。",
-      "IN2: 出力 16 件を run-report.schema.json で検証し、errors 0。pkg_check_failed は fail の 9 run に 1 行ずつで、pass の run では書かない（Gotcha 4・Key Rule 6 と一致）。j 回目の low の R1 CONST_002 と §4.2 は、pkg-batch と「同じ run だけ読む」を足して直った（R1 L24・L103）。Step 9（L193-197）の記述は、script の引数（--run・--phase・--pkg・--out）と、読む範囲・fail の数え方に一致する。",
-      "OUT1: PKG の定義は ref-pkg-contract に置いている。PKG-002〜008/014 は evaluator へ fork で委譲している（Key Rule 2、Step 2・7）。Step 5/5.5/6 の役割を分けた表（L204-214）も保たれている。C5: render-findings-score.py の機械採点は 97/100（threshold 80）で、減点は NM-003 の low 1 件だけ。pending_human の BD-004 は LLM judge として PASS と判定した。description の「出荷前に検査したい」は L105 の --phase all の注記が受け、「PKG-001〜015 gate を一括実行したい」は局面カタログ Step 0-10 が受ける。"
+      "前回の 3 件の medium (fork と直接呼び出しの矛盾・評価者の判定の欠落・delegate_args の読み残し) は、SKILL.md:115・:197-201、resource-map.yaml:27-29、aggregate:139-159 で直っている。関係するテストも 271 passed に戻った。",
+      "新しい「## 評価者による完了検査」節 (SKILL.md:197-201) は 3 点を短く決めている。script の pass を最終 pass にしないこと、結果を pkg-<id>/ に記すこと、判定が得られない ID を未検査の skip にすること。aggregate の重い status を採る規則 (aggregate:259) とも R2:48 とも合う。",
+      "機械検査のログが無い ID と status を読めないログを fail と数える fail-closed の方針は、SKILL.md:190 と aggregate:267-275 で揃っている。"
     ],
     "negative_feedback": [
-      "[low / omission / scripts/aggregate-pkg-findings.py:210-219] pkg_id も pkg_checks も無く、status だけを持つログ（例 `{\"status\":\"pass\"}`）が pkg-batch にあると、fallback の PKG-002〜008 の 7 件がすべてその status になる。再現: ag1 の s_bare（pkg-001・pkg-009 は pass、pkg-batch は `{\"status\":\"pass\"}`）で --phase 0 を流すと、rc0・9 件 pass になる。evaluator はこの形を書かないので、実害の経路は手書きのログに限られる。しかし docstring 33-37行の fail-closed の趣旨に合わない。直し方: ID を 2 件以上割り当てた出力先では、evaluator 形式か pkg_id を求め、それ以外は読めないログとして fail にする。",
-      "[low / inconsistency / prompts/R1-orchestrate.md:64] 出力契約に「schemas/run-report.schema.json（additionalProperties: false）」とある。しかし schema で閉じているのは pkg_checks の key だけで、トップレベルは開いている。aggregate は run・phase・verdict_note をトップレベルに出し、schema の検証は通る（ag1 の出力 16 件で errors 0）。R1 だけを読むと、これらを違反とみなしうる。直し方: 「pkg_checks の key は PKG-001〜015 に閉じる」と書き、任意のキーとして run・phase・verdict_note を挙げる。",
-      "[low / inconsistency / SKILL.md:21-68（frontmatter）] j 回目から続いている。goal_seek と feedback_contract はあるが combinators の宣言が無い。そのため、pair の evaluator の PKG-014 がこの skill を fail にする（validate-plugin-package.py --plugin harness-creator --check pkg-014 の F-PKG014-017/018）。直し方: combinators を宣言するか、PKG-014 の規則を fleet の規約に合わせる。",
-      "[low / smell / rubric NM-003] j 回目から続いている。scripts/ に .sh がある（smoke-plugin-uninstall.sh など）。機械採点の -3 はこの 1 件。"
+      "[low / omission] 完了検査の結果の欠落を機械では検出しない。aggregate-pkg-findings.py:248-275 は機械検査のログが無い ID を fail と数えるが、評価者の判定ログ (pkg-003/・pkg-006/・pkg-008/) が無いときは pkg-batch の pass をそのまま最終の status にする。workflow-manifest.json にも完了検査の step は無い。SKILL.md:184,197-201 と R1:153 に従えば正しく動くが、orchestrator が完了検査を飛ばすと、SKILL.md:201「script の pass は最終 pass として扱わない」に反した pass が集約に残る。",
+      "[low / inconsistency] SKILL.md:110 の完了条件「skip（claude CLI が無い環境の PKG-001 だけ）は fail に数えず」は、SKILL.md:201 で完了検査の未検査も status: skip と記すようになったため、範囲が古い。実際は PKG-003 などの skip も exit 1 にならず (aggregate:337)、R2:48 が FAIL にする。チェックリスト SKILL.md:143 はこの動きと合っている。",
+      "[low / omission] SKILL.md:143,147 と R1:120 は、未検査の理由・開始時刻・経過時間・停止理由を stdout の報告やサマリに記すと書く。しかし R1:105-111 (§4.2) のサマリの形にはその欄が無く、R1:186 は前置きと後書きを禁じている。正本 canon:144 が求める「評価役が見た成果物の版」の置き場も無い。",
+      "[low / omission] references/resource-map.yaml:16-33 の scripts と external_scripts に、PKG-002〜008・014 を担う ../assign-plugin-package-evaluator/scripts/validate-plugin-package.py が無い。SKILL.md:115 と workflow-manifest.json はこの script を使うが、Progressive Disclosure の起点からは辿れない。",
+      "[low / smell] 評価者の起動の形が文面からは 1 つに決まらない。正本 canon:131 の Claude Code の行は、Agent の subagent_type にキットの評価役名を渡す。canon:144 は、評価役に elegant-initial-draft-evaluator の契約を渡すと書く。一方 SKILL.md:199 は、skill である assign-plugin-package-evaluator にまとめて渡すと書く。Skill (context: fork) で呼ぶのか、Agent に A の判定条件を渡すのかは読み手に任されている。どちらの形でも独立した文脈にはなる。"
     ],
-    "iteration": 3,
+    "iteration": 2,
     "iteration_limit": 3,
-    "hook_trigger": "manual:20261010-pr85-rereview-k",
-    "next_action": "none"
+    "hook_trigger": "manual-full-content-review",
+    "next_action": "improve"
   },
-  "notes": "作者とは別 context の独立評価者（pkg）が、incremental profile の focused combined review で 1 context でまとめて判定した。判定した観点は C1 矛盾、C2 漏れ、C3 規約、C4 依存、C5 rubric の high が 0。対象は worktree の現物（SKILL.md sha256 4570962d23bb959e33bd806c6f75701bea14954b18a9bba1c9e94ee4038cfd3a）。流したコマンドと rc: shasum -a 256 SKILL.md（2 スキルとも担当表の値に一致）。PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider -q で tests/scripts-plugins/test_harness_creator__{aggregate_pkg_findings,run_pkg_015,lint_pkg_009,validate_plugin_package,render_pkg_findings}.py と tests/scripts-root/test_root__validate_plugin_packages.py を流し、208 passed・rc0。python3.9 では aggregate と validate の test が 168 passed。python3 scripts/validate-plugin-packages.py は rc0（22 plugin、blocking failure 0、advisory は PKG-004・PKG-014）。lint-script-frontmatter は validate-plugin-package.py と aggregate-pkg-findings.py の両方で OK。validate-plugin-package.py --plugin harness-creator --check pkg-014 は rc1（findings 34 件）。fixture は scratchpad の work-pkg/fx1（validate 用の 22 plugin）と work-pkg/ag1（aggregate 用の fixture repo、CLAUDE_PROJECT_DIR で指定）。aggregate-pkg-findings.py を ag1 で 21 通り流した。CLAUDE_PROJECT_DIR を ag1 に向け、manifest は実物を使った。rc0: s_allpass・s_otherrun r1・s_redother・s_skillonly・s_p014 phase 0・s_bare・s_phase2。rc1: s_otherrun r2・s_none・s_brokenbatch・s_symlink・s_conflict・s_p014 phase 2・s_mixmode・s_dir・--pkg 指定。rc2: --run の traversal 2 件、--plugin の traversal、--phase 3、--out がディレクトリ。Step の出力形式も確かめた。run-plugin-validate-strict.sh・lint-pkg-009.py・sandbox-plugin-lifecycle.py・validate-plugin-permissions.py・run-pkg-015.py は、どれも pkg_id と status を持つ JSON を出し、aggregate が読める。機械採点: render-findings-score.py --kind skill は rc0、score 97、threshold 80、rubric_version 1.5.0、rubric_hash sha256:9bd1769fadf425abfbf1283930c2e890767d972dc18772d5667f7da4bee1b452、composition_hash sha256:b00ef4ebdae05a5455a2f1c477ba6975ca815d23c7e6592e11d9e3e9fd6cb241。findings は NM-003 の low 1 件。pending_human は BD-004 の 1 件で、LLM judge として PASS と判定した。前回の [medium] の確認: j の偽の緑（s_otherrun r2）は rc1 で、PKG-002〜008 がログ無しの fail になった。偽の赤（s_redother）は rc0 になった。よって直ったと判断した。IN1 は満たす。前回の low のうち、R1 CONST_002 は直った。combinators と NM-003 は残っている。新しい low は 2 件: aggregate の単発形式の fallback と、R1 L64 の additionalProperties の記述。criteria_evaluated は frontmatter の feedback_contract.criteria にある IN1・IN2・OUT1 の全件。判定: high と medium が 0 件なので、elegance と rubric の両方を PASS とした（low 4 件は negative_feedback に残す）。評価の射程は、静的な設計の妥当性と、最小 fixture での script の実行まで。Claude Code に plugin を入れて hook を発火させる live trial や、Skill 経由の fork 委譲の実走はしていない。incremental profile の focused combined review なので、30 種の思考法は使っていない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "4570962d23bb959e33bd806c6f75701bea14954b18a9bba1c9e94ee4038cfd3a",
-      "to_sha": "dc8bc0e09b2edbfb28eb4b740dec4999d788025ff7c864cbf94b6e27c5174a5b",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:46Z",
-      "tool": "sync-content-review-sha"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "評価者による完了検査",
+        "局面カタログ（順序は都度判断）"
+      ]
     },
-    {
-      "from_sha": "dc8bc0e09b2edbfb28eb4b740dec4999d788025ff7c864cbf94b6e27c5174a5b",
-      "to_sha": "fd58848c62c24513de66c60bf0ee405bd58d23a916b28f2ee03ca2453e4b8334",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:55Z",
-      "tool": "sync-content-review-sha"
+    "elegance:2": {
+      "sections": [
+        "Purpose & Output Contract"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "完了チェックリスト (Checklist)",
+        "ゴールシークループ"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "Key Rules"
+      ]
+    },
+    "elegance:5": {
+      "sections": [
+        "評価者による完了検査"
+      ]
     }
-  ]
+  }
 }

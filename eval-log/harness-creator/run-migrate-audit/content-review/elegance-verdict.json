@@ -2,21 +2,21 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-migrate-audit",
-    "skill_md_sha256": "bc2f3a9ac8ad8663785b63d307aa11b9b29382085b655c2d2e14ac12199d8bc5",
-    "reviewed_skill_md_sha256": "bc2f3a9ac8ad8663785b63d307aa11b9b29382085b655c2d2e14ac12199d8bc5",
-    "skill_dir_digest": "e3fb28933d3787fdd49e917a63b29885177a88c5c084215d87dd0f9be6a26018"
+    "skill_md_sha256": "62cf59583aad095845b4e11c889084b779078629c655a6d6629588dddc5e96bf",
+    "reviewed_skill_md_sha256": "62cf59583aad095845b4e11c889084b779078629c655a6d6629588dddc5e96bf",
+    "skill_dir_digest": "4d12ea767f655d895a0501b6602e5dcea9d0c98219f9126e7ffb7c9ee4b17b43"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
+    "omission": 2,
+    "inconsistency": 2,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-15T09:34:38Z",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、これまでの 2 周の評価役とも別)",
+  "reviewed_at": "2026-12-13T11:46:30Z",
   "iterations": 3,
   "human_review_required": false,
   "feedback_loop": {
@@ -28,15 +28,46 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "iteration 2 の指摘 1 (初回の移行で lint の項目が満たせない) が解消した。基準線の有無は、lint を回す前に移行先の */SKILL.md の件数で決める。0 件か dir が無いときは「基準線なし」を引き渡しの提示に書き、2 つの lint を N/A にする。1 件以上なら、2 つとも exit 0 を求める。この規則が、ゴール (L143)・目的・背景 (L147)・完了チェックリスト (L158-160)・ゴールシークループ (L171)・局面カタログ (L181-185) と、frontmatter の IN1 (L41) で同じ言い方になっている。局面カタログ L182-183 の終了コードの説明は、委譲先のコードと一致する。step7 は、dir が無い・対象 0 件・Step 7-4 を確かめられないときに 2、条件違反で 1 を返す。dependency-direction は、dir が無い・循環があるときに 2、方向違反で 1 を返す。そのうえで「exit を見て N/A にしない」と書いてあるので、lint の失敗を N/A に言い換えられない。",
-      "IN1 の書き換えは基準を緩めていない。旧文の無条件の「全PASS」は、既存の skill が 0 件のときは step7 が必ず exit 2 になるので、満たせない基準だった。新しい文では、1 件以上のときの要求 (step7 の 5 条件の全 PASS) は旧文と同じままである。N/A になるのは、守るべき既存の依存が無いときだけである。その判定は lint の結果ではなく件数で行う。yaml.safe_load と feedback_contract_ssot で読め、validate_criteria のエラーは 0 件である。",
-      "iteration 2 の指摘 2・3 も解消した。L126 は「validate-frontmatter.py は owner があることしか見ないので止まらない。残っていないことは本 skill の完了チェックリストで確かめる」となり、委譲先の挙動 (required に owner があるだけで、TODO_SET_OWNER を検出する検査はリポジトリのどこにも無い) と一致する。L193 の Additional Resources は、doc/ClaudeCodeスキルの設計書/20-migration-path.md を指す。iteration 1 で直した 4 点 (9 行目の connector-candidate の扱い・古い path・出力 contract の JSON 例と schema の一致・引き渡し brief と to-brief.py の出力形の一致) も、崩れていない。"
+      "2 周目の指摘 4 件を、文面だけでなく機械の検査でも止める形で直した。run の brief は、disable_model_invocation が無いと移行用の schema の分岐 (skill-brief.schema.json:136) で止まる。確定名の重なりは to-brief.py:65 で exit 2 になり、同じ入力の重なりは audit.py:116 で exit 1 になる。input_files には uniqueItems (output.schema.json:25) が付いた。拒んだときは、stderr に `$.disable_model_invocation (required)` の形で JSON パスと条件が出る。出力先の tmp/e2e で、否定の経路 16 通りを実走して確かめた。",
+      "日本語の見出しを持つ 2 ファイル (計 9 節) を 1 つの session で流した。audit、名前の確定、to-brief、1 件ずつの convert、--spec での生成をすべて実走した。生成した 6 件 (ref 3、run 1、assign 1、delegate 1) に validate-frontmatter、lint-dependency-direction、lint-skill-dep-step7 を当てると、すべて exit 0 だった。ref は disable-model-invocation: false で到達できる。true を選んだ run には DMI true と agents/openai.yaml が書かれ、pair の相手が無いときは step7 が exit 1 で止める。",
+      "引き渡しの単位を、一覧、1 件ずつの brief、生成仕様の 3 つにはっきり分けた (:148-150)。:179 の完了チェックリストも同じ置き場で確かめるので、下流に渡すファイルと検査の対象が一致している。生成器が内容の異なる既存ファイルを拒み、同じ内容なら再実行できることも実走で確かめた。これにより、:152 の「生成前に既存名を確認する」が実際の動きと合っている。"
     ],
-    "negative_feedback": [],
+    "negative_feedback": [
+      "[low / omission] 生成の手順にある `--target-dir <出力先>` と、移行先 skills dir (既定は `.claude/skills/`) との関係が書かれていない。render-frontmatter.py は `<target-dir>/skills/<name>/SKILL.md` に書く (--help は「部品を生成するプラグインのルート」)。そのため移行先 skills dir をそのまま `--target-dir` に渡すと、`.claude/skills/skills/<name>/` に生成される。この場合、:203 で上位 orchestrator が回し直す lint は、生成したスキルを数えずに exit 0 になる。:150 の `validate-frontmatter.py --skills-dir <生成した skills dir>` も、ずれたディレクトリに対して通ってしまう。根拠: plugins/harness-creator/skills/run-migrate-audit/SKILL.md:150, :176, :203、plugins/harness-creator/skills/run-build-skill/scripts/render-frontmatter.py:31, :643。再現: tmp/e2e/repo4 で、既存の ref を 1 件置いた `.claude/skills` を `--target-dir` に渡して run-deploy-release を生成した。exit 0 で `.claude/skills/skills/run-deploy-release/SKILL.md` ができ、`lint-skill-dep-step7.py --skills-dir .claude/skills` は「1 skills」で exit 0 だった。直し方の案: :150 に「`--target-dir` は skills dir の親 (移行先が `.claude/skills` なら `.claude`) を渡す」と書く。:203 には「回し直した lint の件数が、基準線の件数と brief の件数の和になっていることを確かめる」を足す。",
+      "[low / omission] 評価役の assign 候補に `-evaluator` を付ける決まりが、レビューの手順にも名前の確認にも無い。pair の要求は、schema でも step7 の (2) でも、名前が `assign-*-evaluator` の形のときだけ働く。そのため、評価の節を `assign-code-review` のように名付けると、pair の無い評価役が通る。命名規約では role-suffix は推奨にとどまる (第3条)。一方で「評価専用 Skill は assign- と -evaluator」とも定めている。根拠: plugins/harness-creator/skills/run-migrate-audit/SKILL.md:149, :170, :200、plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json:140、plugins/skill-governance-lint/scripts/lint-skill-dep-step7.py:329、plugins/harness-creator/skills/ref-skill-naming-convention/SKILL.md:36、plugins/harness-creator/skills/ref-skill-naming-convention/references/decision-table.md:6。再現: e2e の評価の brief を `assign-code-review` に改名し、pair を外した。そのうえで --convert-brief、--spec での生成、validate-frontmatter、lint-skill-dep-step7 を走らせると、すべて exit 0 だった (tmp/e2e/repo2)。直し方の案: :200 のレビューと :170 の名前の確認に、「評価や採点を担う assign は `assign-<対象>-evaluator` と名付け、pair を書く (ref-skill-naming-convention の decision-table)」を足す。",
+      "[low / inconsistency] frontmatter の inner criteria の書き方が、検証の実態とずれている。IN2 の文面は、audit.py・to-brief.py・--convert-brief の 3 つの script が拒むことと、完了チェックリストの 2 項目を述べている。ところが verify_by は lint である。criteria の test が inner の criteria に当てるのは、汎用の lint (validate-frontmatter、lint-skill-tree、lint-feedback-contract) だけである。IN2 の中身を確かめているのは test_migrate_to_brief.py の test だけである。また IN1 は lint-skill-dep-step7 だけを挙げ、完了チェックリスト (:177) とゴールシークループ (:193) が同じく求める lint-dependency-direction を挙げていない。根拠: plugins/harness-creator/skills/run-migrate-audit/SKILL.md:43-48, :177-178, :193、tests/criteria/test_all_skills_criteria.py:18-19, :109-117、plugins/skill-governance-migration/tests/test_migrate_to_brief.py:195-204, :207-233, :240-248。再現: tests/criteria/test_all_skills_criteria.py -k run-migrate-audit を走らせた。IN1 と IN2 は PASS になったが、この test は IN2 の文面にある 3 つの拒否を実行していない。直し方の案: IN2 の verify_by を test にし、test_migrate_to_brief.py を検証の場所として示す。IN1 の文面に lint-dependency-direction を足す。どちらも Checklist から導いて書く。",
+      "[low / inconsistency] R1 の Layer 3 は、ディレクトリから「prompt/markdown/yaml」を抽出すると書く。しかし audit.py は `^#{1,3}\\s+` の行を見出しとして節を切る。そのため YAML のコメントが節になり、コメントの文で分類される。根拠: plugins/harness-creator/skills/run-migrate-audit/prompts/R1-audit.md:47, :94、plugins/skill-governance-migration/scripts/migrate/audit.py:65-83、plugins/harness-creator/skills/run-migrate-audit/SKILL.md:88。再現: `# デプロイ設定` と `# Step 1 で本番へ反映する` のコメントを持つ conf.yaml を audit に渡した。結果は exit 0 で、節は 2 件になった。always-on の「デプロイ設定」と、run の「Step 1 で本番へ反映する」である (tmp/e2e/handoff/yaml.json)。直し方の案: R1 の抽出の対象を Markdown に限る。YAML を扱うなら、別の分け方を使うことを 5.7 に書く。いずれにせよ、レビューで誤分類を直す手順 (:200) で拾える。"
+    ],
     "iteration": 3,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "iteration 3 (max_iter の最後) の全体の再レビュー (focused combined review、1 context)。今の SKILL.md の全体 (sha bc2f3a9a…) を読み、frontmatter の IN1 の差分 (git diff) も確かめた。委譲先として、lint-skill-dep-step7.py と lint-dependency-direction.py の main と終了コード、validate-frontmatter.py の owner の扱い、リポジトリ全体の TODO_SET_OWNER を読んだ。空の dir と無い dir での 2 つの lint の終了コードは、iteration 2 で実際に回して確かめた値と一致する。C1: 矛盾は無い (基準線の規則は 7 節と IN1 で同じ)。C2: 既存の skill が 0 件のときの扱いが入り、漏れは無い。C3: 本文・frontmatter・references・schema がそろっている。C4: 委譲先の挙動の記述 (終了コード・validate-frontmatter が見るもの) が、コードと一致する。判定に影響しない観察が 2 つある。(a) 件数は */SKILL.md で数えるが、lint-dependency-direction.py は rglob で下の階層まで探す。下の階層にだけ SKILL.md がある配置は、標準の .claude/skills/<name>/SKILL.md ではないので、実害は無い。(b) ゴールシークループの「`## 検証`/lint へ寄せ」は goal-seek-paradigm.md の Step 4 の書き方で、本 skill に `## 検証` 節は無い。HEAD 版からある書き方で、局面カタログの lint がその役を担っている。rubric は score 87/threshold 80 で PASS、high 違反は無い (FM-005 low と PD-002 medium は以前からある。BD-004 は judgments で PASS)。"
+  "notes": "経路 4 (全体の再レビュー) の 3 周目で、exhaustive の上限の周。指摘は low の 4 件だけで、medium 以上は無いので PASS とした。target は lint-content-review.py --print-target の出力をそのまま写した。手順 7 で再実行し、sha と digest が手順 1 と同じことを確かめた。\n走らせたコマンドと結果 (出力は cr7d/run-migrate-audit/tmp/ の下):\n- lint-goal-seek.py を SKILL.md に当てた: exit 0、warning 3。main-2 の SKILL.md でも同じ 3 件が出るので回帰ではない。--skills-dir plugins/harness-creator/skills でも exit 0。\n- scripts/lint-vendored-ssot.py: exit 0 (358 件が一致)。validate-frontmatter.py を SKILL.md に当てた: exit 0 (warning は source-tier の降格の 1 件)。\n- pytest test_migrate_to_brief.py: 14 passed。\n- tests/scripts-plugins の 13 ファイル (lint_goal_seek、step7、dependency_direction とその _branches、validate_frontmatter の 3 本、render_findings_score、validate_build_plan、build_trace_r3、plugin_package、phase3_artifact_delivery_contract、sync_content_review_sha): 1137 passed。\n- tests/criteria/test_all_skills_criteria.py -k run-migrate-audit: IN1 と IN2 は passed。OUT1 と OUT2 は failed で、理由は eval-log の elegance-verdict が FAIL のまま置き換えられていないこと。この review の結果を待つ状態で、skill の欠陥ではない。\n- e2e (tmp/e2e):\n  - 2 ファイル 9 節の audit: exit 0 で、output.schema.json に valid。\n  - 同じ入力の重なりは exit 1、ディレクトリを入力にすると exit 1。確定名の重なりは to-brief が exit 2。\n  - 仮名と未記入の brief は convert で exit 2 (stderr に JSON パスが出る)。\n  - 確定した 6 件: convert も生成も exit 0。validate-frontmatter、依存方向、step7 も exit 0。\n  - 同じ内容の再生成は exit 0、内容が違うと exit 2。\n- render-findings-score.py --write-rubric-verdict: exit 0。rubric verdict は PASS (score 100/80、scored 19/20、BD-004 は judgments で PASS)。\n前回の指摘の解消の内訳:\n- 2 周目 (cr7c) の 4 件は、すべて解消。\n  - (1) medium の run の DMI: schema で必須になり、:149 と :172 に書かれた。true なら DMI true と openai.yaml が書かれることを実走で確かめた。ただし、移行で作った run の frontmatter には danger も effect も書かれない。そのため step7 の (4) は、移行で作った run に対しては今も判定の材料が無い。危険かどうかは、レビューでの DMI の選択だけで守られる。\n  - (2) R1 の追従: 5.7 の :94-97 で直った。\n  - (3) 重なり: audit.py:116、to-brief.py:65、uniqueItems で直った。いずれも実走で確かめた。\n  - (4) 拒んだ理由: stderr に JSON パスと条件が出る。拒む条件の 7 通りを含め、実走で確かめた。\n- 1 周目 (cr7) の 3 件は、どれも戻っていない。ref の unreachable は step7 で 0 件、仮名は exit 2、複数入力は実走で動いた。\n確かめていないこと:\n- run-build-skill の SKILL.md の手順全体と、その完了検査。生成は render-frontmatter.py を直接呼んで行った。\n- レビューと欄を埋める作業。人の判断を、自作のスクリプトの固定値で模した。\n- 実際のモデルと Codex が自動で起動するときの挙動。\n- repo 全体の test と CI。\n- OUT1 と OUT2 の下流での使いやすさ。文面と e2e の範囲で判断した。\nWT の git status --porcelain -uall は、評価の前後とも 10528 行で、内容も同じだった。",
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "引き渡し brief",
+        "ゴールシーク実行 > 局面カタログ (順序は都度判断)"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "引き渡し brief",
+        "ゴールシーク実行 > 完了チェックリスト (Checklist)",
+        "ゴールシーク実行 > 局面カタログ (順序は都度判断)"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "ゴールシーク実行 > 完了チェックリスト (Checklist)",
+        "ゴールシーク実行 > ゴールシークループ"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "Boundary"
+      ]
+    }
+  }
 }

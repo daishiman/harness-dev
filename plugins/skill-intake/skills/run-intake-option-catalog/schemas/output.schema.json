@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://harness/run-intake-option-catalog/options.schema.json",
+  "title": "options.json",
+  "description": "Phase 6 出力。カタログから選んだ連携と、利用者が除外した連携。id がカタログにあるかは scripts/validate-options-json.py が照合する。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["selected_integrations", "rejected"],
+  "definitions": {
+    "catalog_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "references/integration-catalog.md の「サービス一覧」の id 列の値。"
+    },
+    "tier": {"type": "string", "enum": ["required", "optional"]}
+  },
+  "properties": {
+    "selected_integrations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "tier"],
+        "properties": {
+          "id": {"$ref": "#/definitions/catalog_id"},
+          "name": {"type": "string", "minLength": 1},
+          "tier": {"$ref": "#/definitions/tier"}
+        }
+      }
+    },
+    "rejected": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "reason"],
+        "properties": {
+          "id": {"$ref": "#/definitions/catalog_id"},
+          "name": {"type": "string", "minLength": 1},
+          "tier": {"$ref": "#/definitions/tier"},
+          "reason": {"type": "string", "pattern": "\\S", "description": "空白だけの文字列は不可。"}
+        }
+      }
+    },
+    "plugin_scale": {
+      "type": "boolean",
+      "description": "plugin 規模の構想 (hook・command など複数の部品) が明示されたときだけ true で書く。run-intake-next-action の decide-mode.py が mode P の判定に読む。"
+    },
+    "component_requests": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "利用者が求めた部品の種類 (skill・hook・command・agent・mcp など)。明示されたときだけ書く。"
+    }
+  }
+}

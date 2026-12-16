@@ -13,7 +13,7 @@ entrypoint: run-rubric-sync
 
 # /rubric-sync
 
-`$ARGUMENTS` を `--issue NUMBER` としてパースし、指定 issue の rubric/schema/template 同期を **順序保証つき**で手動オーケストレーションする薄いラッパ。判定・提案・適用・監査のロジックは一切持たず、**C01 triage → C03 独立 verdict → C02 propose → C04 独立 audit → ユーザー明示承認 → C02 限定 apply → C10 close 前検証**の起動順序を強制するだけである。本 command の責務は「対象 issue の確定と各段の起動順序の強制」であり、影響有無・監査可否・承認は各段の独立主体に委ねる。パス解決はすべて `$CLAUDE_PLUGIN_ROOT` 起点。
+`$ARGUMENTS` を `--issue NUMBER` としてパースし、指定 issue の rubric/schema/template 同期を **順序保証つき**で手動オーケストレーションする薄いラッパ。判定・提案・適用・監査のロジックは一切持たず、**C01 triage → C03 独立 verdict → C02 propose → C04 独立 audit → ユーザー明示承認 → C02 限定 apply → C10 close 前検証**の起動順序を強制するだけである。本 command の責務は「対象 issue の確定と各段の起動順序の強制」であり、影響有無・監査可否・承認は各段の独立主体に委ねる。plugin root は run-rubric-sync の「Runtime root contract」で解く (`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}`)。
 Marketplace から install した場合の呼び出し名は通常 `/spec-drift-guardian:rubric-sync`。
 
 **proposer≠approver をコマンド層でも二重化する**: 提案者と承認者を別 context に分離する原則を、順序強制によって二重に敷く。
@@ -28,36 +28,36 @@ Marketplace から install した場合の呼び出し名は通常 `/spec-drift-
    - `--issue` が無い / 番号が数値でない場合は argument-hint (`[--issue NUMBER]`) を表示し、**何も起動せず停止**する。issue 未指定時は「どの spec-drift issue を同期するか」を確認する案内を出す (例: `bd`/`gh issue list` などで対象 issue 番号を確認し `--issue <番号>` を付けて再実行する旨)。
 
 2. **Step1 — トリアージ (C01)**: `Skill(run-spec-drift-triage, args="--issue <NUMBER>")` を起動する。
-   - C01 は対象 issue の全未triage完全 diff を `complete=true`/digest 一致で再構成し、hunk 単位に構造化した上で artifact kind/path と name/type/required/enum/semantics 各軸の before/after/evidence を判定し、`triage-report` schema 準拠のレポートを `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json` へ emit する。
+   - C01 は対象 issue の全未triage完全 diff を `complete=true`/digest 一致で再構成し、hunk 単位に構造化した上で artifact kind/path と name/type/required/enum/semantics 各軸の before/after/evidence を判定し、`triage-report` schema 準拠のレポートを `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json` へ emit する。
    - 完全性を証明できない入力 (truncated preview 等) は C01 が fail-closed で拒否する。C01 が triage-report を確定する前に失敗したら、その理由をそのまま提示して**停止**する。
 
 3. **Step2 — 独立 verdict (C03) と一致確認**: `Task(spec-impact-verifier, context:fork, args="--issue <NUMBER>")` で **C03 `spec-impact-verifier` サブエージェント (`agents/spec-impact-verifier.md`) を独立 context で起動**する。
-   - C03 は C01 の triage-report を再読せず、C11 の complete diff へ C08/C09 を独立に再実行して影響を **再導出**し、`triage-verdict` schema 準拠の判定を `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-verdict.json` へ emit する (`issue`/`diff_sha256`/`rederived_impacts`/`agree`/`findings`/`verdict_sha256`)。
+   - C03・C04 に渡す入力は `run-rubric-sync` の「境界」に従う。C03 は C11 の完全 diff に C08/C09 を独立に再実行して影響を再導出し、C01 の結果と突合して `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json` に記録する。
    - `triage-verdict.diff_sha256` が `triage-report.diff_sha256` と一致し、かつ **`agree=true`** であることを確認する。
    - **`agree=false` / verdict 不在 / `diff_sha256` 不一致**なら、C01/C03 の一致が取れていないため **propose へ進まず停止**する。C03 の `findings[]` (見逃し/誤検出/値不一致) を差し戻し理由として提示する。
    - **no-change (影響なし) でも本 Step は必須**である。triage-report が「影響あり artifact/軸なし」であっても、C03 の独立 verdict が無ければ close ゲート (`independently_verified_no_change`) に到達できない。影響なしを C01 の自己申告だけで確定しない (proposer≠approver)。
-     - `agree=true` かつ再導出でも影響ありフィールドが 0 件 (no-change) の場合は、Step3〜Step5 (propose/audit/承認/apply) を **スキップ**し、Step6 の close 前検証 (C10) へ進む。close ゲートは `independently_verified_no_change` を目標とする。
+     - `agree=true` かつ再導出でも影響ありフィールドが 0 件 (no-change) の場合は、Step3〜Step6 (propose/audit/承認/apply) を **スキップ**し、Step7 の close 前検証 (C10) へ進む。close ゲートは `independently_verified_no_change` を目標とする。
 
 4. **Step3 — propose (C02 propose mode)**: 影響ありフィールドがある場合、`Skill(run-rubric-sync, args="--issue <NUMBER> --mode propose")` を起動する。
-   - C02 propose は **read-only**。影響ありフィールドへの最小 Edit 差分・対象パス (allowlist `plugins/harness-creator/**/rubric.json`・templates・schema 内)・4 軸・変更前後・`pre_image_sha256` を組み立て、`sync-proposal` schema 準拠 (`status=proposed`) の提案を `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-proposal.json` へ emit する。
+   - C02 propose は **read-only**。影響ありフィールドへの最小 Edit 差分・対象パス (allowlist `plugins/harness-creator/**/rubric.json`・templates・schema 内)・4 軸・変更前後・`pre_image_sha256` を組み立て、`sync-proposal` schema 準拠 (`status=proposed`) の提案を `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json` へ emit する。
    - この段では**一切ファイルを書き換えない** (`status=proposed`/`post_image_sha256=null`)。
 
 5. **Step4 — 独立 audit (C04)**: `Task(rubric-sync-auditor, context:fork, args="--issue <NUMBER>")` で **C04 `rubric-sync-auditor` サブエージェント (`agents/rubric-sync-auditor.md`) を独立 context で起動**する。
-   - C04 は sync-proposal を独立監査し、4 軸の反映漏れ (omissions)・過剰変更 (excesses)・allowlist 逸脱 (allowlist_violations)・pre-image hash 不一致を判定し、`sync-audit-verdict` schema 準拠の判定を `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-audit-verdict.json` へ emit する。
+   - C04 は sync-proposal を独立監査し、4 軸の反映漏れ (omissions)・過剰変更 (excesses)・allowlist 逸脱 (allowlist_violations)・pre-image hash 不一致を判定し、`sync-audit-verdict` schema 準拠の判定を `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-audit-verdict.json` へ emit する。
    - `sync-audit-verdict.proposal_sha256` が `sync-proposal.proposal_sha256` と一致し、かつ **`verdict=PASS`** であることを確認する。
    - **`verdict!=PASS` / verdict 不在 / `proposal_sha256` 不一致**なら **apply へ進まず停止**する。C04 の omissions/excesses/allowlist_violations を差し戻し理由として提示する。
 
-6. **Step5 — ユーザー明示承認 (proposer≠approver の要)**: C04 が PASS を出した後、適用対象 (target_path・4 軸・proposed_diff) を提示し、`AskUserQuestion` でユーザーの**明示承認**を取る。
-   - 承認は sync-proposal の `approval` (`granted`/`by`/`evidence`) に記録される前提とし、**`granted=true` の明示承認が無い限り apply しない**。承認が得られない / 保留の場合は apply へ進まず停止する (sync-proposal は `status=proposed` のまま = close 不可)。
+6. **Step5 — ユーザー明示承認 (proposer≠approver の要)**: C04 が PASS を出した後、適用対象 (target_path・4 軸・proposed_diff) を提示し、`AskUserQuestion` でユーザーの明示承認を得る。利用できる対話手段と承認の記録は `run-rubric-sync` の R3 の G2 に従う。
+   - 適用対象とともに提示した `proposal_sha256` と利用者の回答を Step6 の R3 に渡す。承認が得られない場合や保留の場合はここで停止する (sync-proposal は `status=proposed` のまま)。
    - C04 の audit PASS を承認の代替にしない。監査 (C04) と承認 (ユーザー) は別主体である。
 
 7. **Step6 — 限定 apply (C02 apply mode)**: 明示承認取得後、`Skill(run-rubric-sync, args="--issue <NUMBER> --mode apply")` を起動する。
-   - C02 apply は **C04 `verdict=PASS` とユーザー明示承認の両方が揃うときだけ**、sync-proposal の allowlist 対象パスへ Edit 差分を適用する。適用前に実ファイルと `pre_image_sha256` を照合し drift を fail-closed。
+   - C02 apply は、同一提案への **C04 `verdict=PASS` と利用者の明示承認**を受けて `sync-rubric.py` を起動する。スクリプトが適用前に実ファイルと `pre_image_sha256` を照合し、allowlist 対象に対する全候補を検証する。
    - 適用後、`post_image_sha256` (実ファイルの実 hash) と validator 結果を記録し、sync-proposal を `status=applied_verified` へ更新する。
    - **allowlist 対象外パス・hash drift・監査/承認不備**は変更 0 件で fail-closed。
 
-8. **Step7 — close 前検証 (C10)**: `python3 $CLAUDE_PLUGIN_ROOT/scripts/check-triage-complete.py --issue <NUMBER> --triage-report $CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json --triage-verdict $CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-verdict.json --sync-proposal $CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-proposal.json --sync-audit-verdict $CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-audit-verdict.json --target-root $CLAUDE_PROJECT_DIR` を実行する。
-   - C10 は 4 artifact・独立 verdict・明示承認・実ファイルの post-image を突合し、**`applied_verified`** (影響ありを承認済み限定適用+post-image 検証済み) または **`independently_verified_no_change`** (影響なしを独立 verdict で確認済み) のいずれかだけを **OK** とする。
+8. **Step7 — close 前検証 (C10)**: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-triage-complete.py" --issue <NUMBER> --triage-report ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json --triage-verdict ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-verdict.json --sync-proposal ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json --sync-audit-verdict ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-audit-verdict.json --target-root ${CLAUDE_PROJECT_DIR:-$PWD}` を実行する。
+   - 上記は影響ありの場合の呼び出し。影響なしを C03 が確認した場合は `--sync-proposal` と `--sync-audit-verdict` を省き、C01 と C03 の証跡を渡す。影響ありの場合は提案・監査・明示承認と実ファイルの post-image も照合する。C10 は**`applied_verified`** (影響ありを承認済み限定適用+post-image 検証済み) または **`independently_verified_no_change`** (影響なしを独立 verdict で確認済み) のいずれかだけを **OK** とする。
    - **上記 2 状態以外はすべて `INCOMPLETE`** とする。proposal-only (`status=proposed` のまま)・未承認・未適用・hash/validator 不一致・独立 verdict 不在は close 不可。
    - C10 の出力 (OK|INCOMPLETE + status + 理由) をそのまま提示する。
 
@@ -68,7 +68,7 @@ Marketplace から install した場合の呼び出し名は通常 `/spec-drift-
 [Step2] C03 spec-impact-verifier (独立 context) → triage-verdict.json
           agree=true か? ── NO → 停止 (C01/C03 不一致・findings 提示)
                            └ YES ┬ 影響ありフィールドあり → Step3 へ
-                                  └ no-change (影響なし)    → Step3〜Step5 をスキップして Step7 へ
+                                  └ no-change (影響なし)    → Step3〜Step6 をスキップして Step7 へ
 [Step3] C02 run-rubric-sync --mode propose (Skill, read-only) → sync-proposal.json (status=proposed)
 [Step4] C04 rubric-sync-auditor (独立 context) → sync-audit-verdict.json
           verdict=PASS か? ── NO → 停止 (omissions/excesses/allowlist_violations 提示)

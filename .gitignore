@@ -66,8 +66,6 @@ plugins/*/.artifact-delivery/
 # 旧名 .guard-key は cf93ab33 で commit され公開済みなので、新しい guard は読まない。
 # receipt は publication-manifest と eval-log が参照するので、追跡を続ける。
 .artifact-delivery/external-mutation/.guard-key*
-# skill-intake 実行中フラグ lock (hook-guard-skillgen.py が生成・解除する揮発状態)
-eval-log/intake-locks/
 # sync-native-surfaces.py の lock と native surface の projection evidence (揮発状態)
 .build/
 # .claude/{agents,skills,commands} は build-claude-symlinks.py が

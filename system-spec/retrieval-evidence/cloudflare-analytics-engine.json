@@ -1,0 +1,42 @@
+{
+  "target_id": "cloudflare-analytics-engine",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/analytics/analytics-engine/pricing/",
+      "retrieved_at": "2026-11-24T22:24:05Z",
+      "page_last_updated": "2026-04-23",
+      "points": [
+        "Workers Free: 書込みは \"100,000 included per day\"、読取りクエリは \"10,000 included per day\"",
+        "Workers Paid の超過: 書込み \"+$0.25 per additional million\"、読取りクエリ \"+$1.00 per additional million\"",
+        "逐語: \"Currently, you will not be billed for your use of Workers Analytics Engine.\"",
+        "Free で日次の枠を超えたときの扱い (止まるか・捨てられるか) は記載が無い。保持期間は本ページに記載が無い"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/analytics/analytics-engine/limits/",
+      "retrieved_at": "2026-11-24T22:24:05Z",
+      "page_last_updated": "2026-04-23",
+      "points": [
+        "逐語: \"Data written to Workers Analytics Engine is stored for three months.\"",
+        "逐語: \"You can write a maximum of 250 data points per Worker invocation (client HTTP request).\"",
+        "1 data point あたり blob 20 個・double 20 個・index 1 個まで。blob の合計は 16 KB 以下、index は 96 バイト以下",
+        "sampling は本ページに記載が無い"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/analytics/analytics-engine/sampling/",
+      "retrieved_at": "2026-11-24T22:24:19Z",
+      "page_last_updated": "2026-04-23",
+      "points": [
+        "逐語: \"At write time, we sample if data points are written too quickly into one index.\"",
+        "逐語: \"We sample again at query time if the query is too complex.\"",
+        "逐語: \"There is no guarantee you can retrieve any one individual record.\"",
+        "逐語: \"You cannot necessarily reconstruct exact sequences of events.\"",
+        "監査ログ (audit log) 用途への適否は記載が無い"
+      ]
+    }
+  ],
+  "official_basis": "developers.cloudflare.com は Cloudflare 公式の開発者文書",
+  "version_basis": "料金・上限・sampling の各ページの JSON-LD dateModified 2026-04-23 を last_updated とする"
+}

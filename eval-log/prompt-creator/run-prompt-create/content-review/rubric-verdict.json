@@ -2,9 +2,9 @@
   "target": {
     "plugin": "prompt-creator",
     "skill": "run-prompt-create",
-    "skill_md_sha256": "9500e344f5c264fe10d54a735f64939cacce536fbab993e75ad6d5d099af5e90",
-    "reviewed_skill_md_sha256": "9500e344f5c264fe10d54a735f64939cacce536fbab993e75ad6d5d099af5e90",
-    "skill_dir_digest": "975b70caec3e7d0ea7c91e1f03cf44091b9b7839c3eb6e9ca78efc309821c011"
+    "skill_md_sha256": "58dc548c0b21bd27ca8266330ca527b980cf52241d50e362067dad2992d1e5f6",
+    "reviewed_skill_md_sha256": "58dc548c0b21bd27ca8266330ca527b980cf52241d50e362067dad2992d1e5f6",
+    "skill_dir_digest": "ef3ae6ac85f64bec3040bb0d5883a5afb35140ab7dee03df3a929b74f8667662"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -15,8 +15,8 @@
     "dependency_break": 0,
     "smell": 1
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-14T11:35:06Z",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:52:50Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -27,16 +27,15 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "governance reviewer の起動手段が、allowed-tools の Agent・manifest governance.subagent=general-purpose・Key Rules 4・Gotchas 2・R3 で同じ形に揃い、main context は R3 を読まず governance の handoff も書かないことが 1 か所 (manifest governance.execution) に書かれている。",
-      "release_event が handoff schema の field (recorded_at・user_quote) になり、記録する phase (diagnostic-choice / design-evaluate / accept-as-is のあとの report) と読む側 (governance.condition_evidence) が対応している。"
+      "description の「端から端まで」は起動モードと End-to-End Flow に、「Gate/eval-log 連鎖」は p0-lint の Gate 2 と Key Rule 5 の handoff の保存に、それぞれ対応している。"
     ],
     "negative_feedback": [
-      "[medium] PD-002: body head 30 lines lack a Key Rule / 禁則 (MUST / NEVER / 禁止 / 必ず / '## 守ること') (progressive-disclosure)"
+      "[medium] PD-002: body head 30 lines lack a Key Rule / 禁則 （禁則の指示語または「## 守ること」） (progressive-disclosure)"
     ],
     "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "render-findings-score が機械採点 (score 90/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。"
+  "notes": "render-findings-score が機械採点 (score 90/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/20) と LLM 判定 1 件 (BD-004) から生成した。"
 }

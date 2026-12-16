@@ -65,7 +65,7 @@
 | confirmed system-spec (caller) | architecture_refs が指す caller repo 内 artifact | lineage 引用元 |
 
 ### 3.2 外部ツール / API
-- Task ツールで `system-dev-plan-elicitor` を独立 context (fork) 起動する。
+- `system-dev-plan-elicitor` を worker として独立 context (fork) で起動する (製品ごとの起動口は SKILL.md の Runtime root contract)。
 - 事前に C09 (`resolve-project-context.py`) が repo root / realpath containment を確定し、C08 (`check-implementation-readiness.py`) が system-spec index/requirements/architecture graph を `complete` と判定している前提。
 - network なし。Read は caller repo 内 feature-context / confirmed artifacts、Write は現在 run の staging `goal-spec.json` に限定。
 
@@ -126,4 +126,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-Task ツールで `system-dev-plan-elicitor` を独立 context (fork) 起動し、`--feature-id` と `--feature-context` (9 フィールド JSON) と confirmed system-spec を読んで、単一 feature の digest-bound goal-spec を staging `goal-spec.json` へ確定する。`graph_node_id` と `--feature-id` が不一致、または purpose/goal/scope_in/scope_out/acceptance/architecture_refs のいずれかが欠落・root 外なら fail-closed で停止し missing fields を caller へ返す (feature 分割・workstream 分解・task 生成はしない)。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は goal-spec の staging path・source digest・充足 checklist サマリのみ、前置き禁止。
+`system-dev-plan-elicitor` を worker として独立 context (fork) で起動し、`--feature-id` と `--feature-context` (9 フィールド JSON) と confirmed system-spec を読んで、単一 feature の digest-bound goal-spec を staging `goal-spec.json` へ確定する。`graph_node_id` と `--feature-id` が不一致、または purpose/goal/scope_in/scope_out/acceptance/architecture_refs のいずれかが欠落・root 外なら fail-closed で停止し missing fields を caller へ返す (feature 分割・workstream 分解・task 生成はしない)。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は goal-spec の staging path・source digest・充足 checklist サマリのみ、前置き禁止。

@@ -11,7 +11,7 @@
 | skill | run-plugin-dev-plan |
 | responsibility | R1 (構想 → goal-spec 確定) |
 | layers_covered | [L1, L2, L4, L5] |
-| output_schema | schemas/plugin-goal-spec.schema.json (purpose/background/goal/checklist は run-goal-elicit の汎用 goal-spec から継承) |
+| output_schema | schemas/plugin-goal-spec.schema.json (purpose/background/goal/checklist は goal-spec の作成 の汎用 goal-spec から継承) |
 | reproducible | true |
 
 ## Layer 1: 基本定義層 (不変原則)
@@ -37,7 +37,7 @@
 ### 2.2 ドメインルール
 - 単語置換でなく目的駆動。UBM 機能開発固有物 (IPC/Cloudflare/スクショ/PR) のみ除外し、harness-creator ネイティブ規律 (TDD/評価/goal-seek/feedback-contract) は伝播対象として goal-spec に保持する
 - 入口で成果物種別を分類する。`skill` 単体で足りる要求、既存 plugin の小更新で足りる要求、plugin packaging / marketplace / manifest 境界を持つ要求を混同しない
-- plugin と判定した場合は `.claude-plugin/plugin.json`、marketplace、update cachebuster、`validate-plugin-completeness.py` の物理契約を後続 R3 の `plugin_meta` へ渡す意図を goal-spec に残す。Claude Code と Codex の両方へ install して使えることは、ユーザーが言わなくても既定の受入条件として checklist に入れる (片方だけでよいと明言された場合に限り、その理由を goal-spec に残す)
+- plugin と判定した場合は `.claude-plugin/plugin.json`、marketplace、update cachebuster、`validate-plugin-completeness.py` の物理契約を後続 R3 の `plugin_meta` へ渡す意図を goal-spec に残す。Claude Code・Codex・Antigravity・Grok へ install して使えることは、ユーザーが言わなくても既定の受入条件として checklist に入れる (一部の製品だけでよいと明言された場合に限り、外す製品と理由を goal-spec に残す)
 - 対象 plugin 名から `target_plugin_slug` を決定論的に導出し、`plan_dir` を `plugin-plans/<target_plugin_slug>/` (または `--out-dir`) に固定する。全成果物は plugin 別 `PLAN_DIR` 配下に置き、`plugin-plans/` 直下へ散らさない
 - checklist 各項目は `{id:^C[0-9]+$, criterion, done, verify_by ∈ {reasoning,script,lint,test,human}}`。手順を checklist にしない
 - criterion は EARS 形推奨 (「<状態/イベント> のとき <観測可能な結果> を満たす」・指針=`references/purpose-driven-requirements.md` SDD 節・非強制)。id は R3 が index 完了チェックリスト/受入確認で引用する RTM の追跡キー (`check-requirements-coverage.py` が被覆を機械検査)
@@ -57,7 +57,7 @@
 | improvement_handoff | path | no | E3 改善成果物ハンドオフ (`schemas/improvement-handoff.schema.json` 準拠・harness-creator の `emit-improvement-handoff.py` が emit)。`mode=update` 時のみ受理し `findings[]` を再生成材料として消費、`source_improvement` を記録する |
 
 ### 2.4 出力契約
-- schema: `schemas/plugin-goal-spec.schema.json` 準拠。purpose/background/goal/checklist の抽出は harness-creator run-goal-elicit の goal-spec 概念に倣い、plugin 固有アンカーは専用 schema で検証する
+- schema: `schemas/plugin-goal-spec.schema.json` 準拠。purpose/background/goal/checklist の抽出は harness-creator goal-spec の作成 の goal-spec 概念に倣い、plugin 固有アンカーは専用 schema で検証する
 - 必須フィールド: purpose / background / goal / checklist(≥1) / target_plugin_slug / plan_dir
 - provenance (任意・E1/E3 由来時は必須): `intake_json` 消費時は `source_intake: {ref, schema_version}`、`improvement_handoff` 消費時は `source_improvement: {ref, schema_version}` を goal-spec に記録する。欠落は `check-plugin-goal-spec.py` が後方互換で WARN 受理する
 - 出力先: `<PLAN_DIR>/goal-spec.json` (既定 `<PLAN_DIR>` = `plugin-plans/<plugin-slug>/`)
@@ -70,7 +70,7 @@
 |---|---|---|
 | purpose_driven | references/purpose-driven-requirements.md | 目的ドリブン要件定義の規約確認時 |
 | plugin_contract | references/plugin-creator-contract.md | plugin packaging / marketplace 境界の分類時 |
-| goal_seek | plugins/harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md | ゴール推定方針の確認時 |
+| goal_seek | plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md | ゴール推定方針の確認時 |
 
 ### 3.2 外部ツール / API
 - Read / Write / Glob / Grep (CLI / MCP 不使用)
@@ -90,7 +90,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `agents/plugin-dev-plan-elicitor.md` (本ファイルを authoring source とする自己完結型 7 層 SubAgent)。`isolation: inherit` で起動する。R1 は会話履歴・構想文から最尤ゴールを推定するため親 context を必要とし、fork すると推定材料を失う (context-fork しない)
+- 初回提示では main context が R1 を実行する。診断周回で委譲する場合は `agents/plugin-dev-plan-elicitor.md` を `context_isolation: inherit` で起動し、構想の文脈を引き継ぐ。
 
 ### 5.2 ゴール定義
 - **目的**: 曖昧なプラグイン構想を、後段が消費できる goal-spec に固める

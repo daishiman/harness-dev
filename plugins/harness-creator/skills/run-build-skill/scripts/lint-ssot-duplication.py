@@ -6,6 +6,7 @@
 #   - argv: --plugin-dir <dir> | <file>...
 #   - flags: --strict (smell も exit 1 にする)
 #   - files: repo の scripts/lint-vendored-ssot.py 台帳と登録正本（存在時のみ）
+#   - git: --plugin-dir で gitignore 済みを外すための check-ignore（git と repo がある時のみ）
 # outputs:
 #   - stdout: OK status / 重複候補レポート
 #   - stderr: ERROR (契約矛盾) / WARN (smell) の findings
@@ -17,7 +18,7 @@
 # ///
 """harness-creator が「上書き更新で一本化」する前段の重複解析を機械化する lint。
 
-検出ルール (run-elegant-review C1/C2 クラスタ・references/goal-seek-paradigm.md の SSOT 思想):
+検出ルール (重複する規約と参照先の照合):
   ERROR (常に exit 1):
     - DUP-SCHEMA-ID: 同一 `$id` を持つ JSON schema が 2 ファイル以上 (どちらが正本か曖昧)。
   WARN (--strict 時のみ exit 1):
@@ -25,6 +26,7 @@
     - DUP-REQUIRED-SET: redirect でない schema が同一の `required` 集合を持つ (同一成果物の二重定義疑い)。
     - DUP-PASSAGE: 同一の連続本文パッセージ (既定 6 行窓) が 2 ファイル以上に点在 (正本へ参照化すべき再掲)。
       templates/ proposals/ 配下と `<!-- name:vN -->` 囲みの機械生成ブロックは伝搬例外。
+      --plugin-dir では gitignore 済みのファイル (session handoff などのローカル生成物) を数えない。
 
 「両方残す」を防ぎ「正本 1 つ + 参照」へ寄せる判断材料を出すのが目的。Exit 0 = ok, 1 = violation, 2 = usage error。
 """
@@ -33,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -181,11 +184,12 @@ def registered_vendored_passage_copies(md_files: list[Path]) -> set[Path]:
 
 def check_passages(md_files: list[Path]) -> list[str]:
     # templates/ 配下は「生成物に焼き込む唯一の実体コピー」= 伝搬例外
-    # (goal-seek-paradigm.md「コンテキスト分離」節の伝搬例外)。テンプレ間の意図的重複は対象外にする。
+    # (テンプレートは生成のたびに同じ本文を焼き込むので、写しが並ぶのは正本の欠如ではない)。
+    # テンプレ間の意図的重複は対象外にする。
     # proposals/ 配下は aggregate-evals.py (SessionEnd hook) が EVALS.json の集計から日付ごとに
     # 吐く自動生成ドラフト。同じ集計からは同じ本文が再出力されるため、パッセージ一致は正本の
     # 欠如ではなく再出力の必然であり、参照先にできる正本がそもそも無い。除外しないと 2 件目の
-    # ドラフトが入った時点で --strict が必ず落ち、日付別ドラフトを残す提案運用と両立しない。
+    # ドラフトが入った時点で --strict が失敗し、日付別ドラフトを残す提案運用と両立しない。
     md_files = [p for p in md_files if not (PASSAGE_EXCLUDE_DIRS & set(p.parts))]
     verified_copies = registered_vendored_passage_copies(md_files)
     md_files = [path for path in md_files if path.absolute() not in verified_copies]
@@ -220,6 +224,32 @@ def check_passages(md_files: list[Path]) -> list[str]:
 
 # ---- 収集 / main -------------------------------------------------------
 
+def drop_git_ignored(files: list[Path], root: Path) -> list[Path]:
+    """gitignore 済みのローカル生成物 (hook が書く session handoff など) を外す。
+
+    clean checkout の CI には無いファイルなので、数えるとローカルでだけ落ちる。
+    git が無い、または repo の外なら何も外さない (従来どおり全件)。
+    """
+    if not files:
+        return files
+    names = [str(p.absolute()) for p in files]
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), "check-ignore", "--stdin", "-z"],
+            input="\0".join(names) + "\0",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return files
+    # 0 = 1 件以上 ignored / 1 = 該当なし / 128 = repo の外など
+    if done.returncode != 0:
+        return files
+    ignored = set(filter(None, done.stdout.split("\0")))
+    return [p for p, name in zip(files, names) if name not in ignored]
+
+
 def collect(argv: list[str]) -> tuple[list[Path], bool]:
     strict = "--strict" in argv
     argv = [a for a in argv if a != "--strict"]
@@ -230,7 +260,7 @@ def collect(argv: list[str]) -> tuple[list[Path], bool]:
         if not d.is_dir():
             return [], strict
         files = sorted(p for p in d.glob("**/*") if p.suffix in (".md", ".json"))
-        return files, strict
+        return drop_git_ignored(files, d), strict
     return [Path(p) for p in argv], strict
 
 

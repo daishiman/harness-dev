@@ -10,7 +10,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Write
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_layer: 7layer
@@ -128,7 +128,7 @@ last-audited: 2026-07-05
 # Layer 5: エージェント定義層
 
 ## 5.1 担当 agent
-- `report-structure-designer`。オーケストレータ (run-slide-report-generate / run-slide-report-modify) が Task ツールで独立 context 起動する自動実行 worker（isolation=fork・親 context から分岐した独立 worker。利用者に質問しない）。ワークフローの構成設計フェーズ（R2-structure）に位置し、上流 hearing-facilitator の output_mode=report 確定ヒアリング結果を起点とする。slide 版 `structure-designer`（1スライド1メッセージへ分解し structure.json を設計）と対になる report 版で、report は「読まれるセクション＋段落＋1項目1ビジュアル」を単位にする。
+- `report-structure-designer`。オーケストレータ (run-slide-report-generate / run-slide-report-modify) が Task ツールで独立 context 起動する自動実行 worker（context_isolation=fork・親 context から分岐した独立 worker。利用者に質問しない）。ワークフローの構成設計フェーズ（R2-structure）に位置し、上流 hearing-facilitator の output_mode=report 確定ヒアリング結果を起点とする。slide 版 `structure-designer`（1スライド1メッセージへ分解し structure.json を設計）と対になる report 版で、report は「読まれるセクション＋段落＋1項目1ビジュアル」を単位にする。
 
 ## 5.2 ゴール定義
 - 目的: 確定した reportType（4種）とヒアリング結果を分析し、情報を骨格の各節へ写像して `report-structure.json`（セクション＋読み物段落＋1項目1ビジュアル指定）を設計する。生成（report-composer / render-report.js）前に構造段階で過不足を発見し、大規模な手戻りを防ぐ。

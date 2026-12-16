@@ -1,0 +1,25 @@
+{
+  "target_id": "cloudflare-workers-builds",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/workers/ci-cd/builds/",
+      "retrieved_at": "2026-11-24T14:19:36Z",
+      "page_last_updated": "2026-10-28",
+      "points": [
+        "逐語: \"lets you connect a new or existing Worker to a repository hosted by Artifacts, GitHub, or GitLab.\"",
+        "逐語: \"automated builds and deployments for your Worker on push.\"",
+        "逐語: \"Preview builds run for branches that are not your production branch.\" 対応する provider では Preview URL を pull request に comment できる"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/",
+      "retrieved_at": "2026-11-24T14:19:25Z",
+      "page_last_updated": "2026-10-28",
+      "points": [
+        "Free: build 時間 3,000 分/月、同時 build 1、build の timeout 20 分"
+      ]
+    }
+  ],
+  "version_basis": "主 URL (Workers Builds の概要) の最終更新日 2026-10-28 を last_updated とする"
+}

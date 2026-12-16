@@ -12,7 +12,9 @@ Exit codes: 0=pass / 1=warn / 2=fail / 64=usage error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import runpy
 import sys
 from pathlib import Path
 
@@ -235,12 +237,62 @@ def _render_markdown(report: dict, verdict: str, thresholds: dict) -> str:
         )
     lines.append("")
     if verdict == "fail":
-        lines.append("> verdict=fail: render_notion_page.py を停止し handoff へ差し戻してください。")
+        lines.append("> verdict=fail: 公開 pipeline はここで止まります。score の低い section を intake 側へ差し戻して埋めてから、公開をやり直してください。")
     elif verdict == "warn":
-        lines.append("> verdict=warn: 公開は可だが canonical 再生成を検討してください。")
+        lines.append("> verdict=warn: 公開 pipeline は pass 以外では止まります。section を埋めるか、canonical を変えた後なら canonical 再生成を検討してください (snapshot の作り直し)。")
     else:
         lines.append("> verdict=pass: Notion 公開を続行してよい状態です。")
     return "\n".join(lines) + "\n"
+
+
+def verify_phase9_projection(context: dict, blocks_file: Path | None, output_dir: Path, markdown_path: Path) -> dict:
+    """P9 の正本と P10 が送る候補を比較し、早期成果で未確定の引渡しを求めない。"""
+    sys.path.insert(0, str(SKILL_DIR.parents[1] / "scripts"))
+    from _jsonschema_compat import ValidationError
+    from convert_md_to_json import phase_publication_sections
+    from render_notion_page import render_phase_publication
+
+    failure = None
+    try:
+        publication = context["publication"]
+        markdown = markdown_path.read_text(encoding="utf-8")
+        if publication["markdown_sha256"] != hashlib.sha256(markdown.encode("utf-8")).hexdigest():
+            raise ValueError("公開候補の Markdown が Phase 9 の内容と一致しない")
+        if list(publication["sections"].items()) != phase_publication_sections(markdown):
+            raise ValueError("公開候補の本文が Phase 9 の内容と一致しない")
+        expected = render_phase_publication(context)
+        actual = json.loads(blocks_file.read_text(encoding="utf-8")) if blocks_file else None
+        if actual != expected:
+            raise ValueError("公開候補ブロックが検証済み Phase 9 の内容と一致しない")
+        visuals = publication["visuals"]["sections"]
+        draft_visuals = json.loads((output_dir / "visuals.json").read_text(encoding="utf-8"))["sections"]
+        def index_visuals(sections):
+            return {
+                section: [(row["figure_id"], row["type"], Path(row["png_path"]).name) for row in figures]
+                for section, figures in sections.items()
+            }
+        if index_visuals(draft_visuals) != index_visuals(visuals):
+            raise ValueError("公開候補の図解一覧が Phase 7 の成果物と一致しない")
+        for section, figures in visuals.items():
+            for figure in figures:
+                path = (output_dir / figure["png_path"]).resolve()
+                if not path.is_relative_to((output_dir / "visuals").resolve()) or (
+                    hashlib.sha256(path.read_bytes()).hexdigest() != figure["sha256"]
+                ):
+                    raise ValueError(f"{section} の図解が Phase 9 の内容と一致しない")
+        actual_images = [block for block in actual["children"] if block["type"] == "image"]
+        if len(actual_images) != sum(len(figures) for figures in visuals.values()):
+            raise ValueError("Phase 7 の図解が公開候補に揃っていない")
+    except (OSError, ValueError, TypeError, KeyError, ValidationError) as exc:
+        failure = str(exc)
+    score = 0 if failure else 1
+    return {
+        "sections": [{"section_key": "phase9_publication", "present": failure is None,
+                      "granularity_score": score * 100, "missing_fields": [], "missing_slots": [],
+                      "warnings": [failure] if failure else []}],
+        "overall_score": score * 100, "overall_score_ratio": float(score),
+        "forced_fail": failure is not None,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -250,6 +302,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pass-threshold", type=float, default=0.85)
     p.add_argument("--warn-threshold", type=float, default=0.70)
     p.add_argument("--out-dir", type=Path, default=None, help="既定は context.json と同階層")
+    p.add_argument("--markdown", type=Path, help="承認済み改訂 Markdown")
+    p.add_argument("--blocks", type=Path, help="Phase 9 の成果物から実際に生成した公開候補")
     args = p.parse_args(argv)
 
     if not (0.0 <= args.warn_threshold < args.pass_threshold <= 1.0):
@@ -262,16 +316,35 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[validate-notion-fidelity] snapshot not found: {args.snapshot}", file=sys.stderr)
         return 64
 
+    out_dir = args.out_dir or args.context.parent
+    markdown = args.markdown or out_dir / "intake.md"
     context = json.loads(args.context.read_text(encoding="utf-8"))
     snapshot = json.loads(args.snapshot.read_text(encoding="utf-8"))
-    report = evaluate(context, snapshot)
+    if "publication" in context:
+        report = verify_phase9_projection(context, args.blocks, out_dir, markdown)
+    else:
+        legacy = context.get("legacy_publication")
+        report = evaluate(legacy["legacy_context"] if legacy else context, snapshot)
+        if legacy:
+            scripts = SKILL_DIR.parents[1] / "scripts"
+            sys.path.insert(0, str(scripts))
+            try:
+                from render_notion_page import render
+                render_legacy = runpy.run_path(str(scripts / "render-intake-final.py"))["render_legacy_context"]
+                text = markdown.read_text(encoding="utf-8")
+                if (hashlib.sha256(text.encode("utf-8")).hexdigest() != legacy["markdown_sha256"]
+                        or text != render_legacy(legacy["legacy_context"])
+                        or not args.blocks
+                        or json.loads(args.blocks.read_text(encoding="utf-8")) != render(context)):
+                    report["forced_fail"] = True
+            except (OSError, ValueError, KeyError, RuntimeError):
+                report["forced_fail"] = True
     verdict, code = _decide_verdict(
         report["overall_score_ratio"], report["forced_fail"], args.pass_threshold, args.warn_threshold
     )
     report["verdict"] = verdict
     report["thresholds"] = {"pass": args.pass_threshold, "warn": args.warn_threshold}
 
-    out_dir = args.out_dir or args.context.parent
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "fidelity-report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

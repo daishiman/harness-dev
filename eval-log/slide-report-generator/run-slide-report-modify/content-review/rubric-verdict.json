@@ -1,1 +1,58 @@
-{"target": {"plugin": "slide-report-generator", "skill": "run-slide-report-modify", "skill_md_sha256": "0b0b22950daad9f97a55141a139b2e34571974a280a630600115a6bd80dd5e0a", "reviewed_skill_md_sha256": "dd3e4e5607604870c42acffdb39f100a9579766a98d5705da8c2dda5b98ba613"}, "review_kind": "rubric", "verdict": "PASS", "reviewer": "cr-merge-guard-migration-v1 (focused combined content review, incremental profile)", "reviewed_at": "2026-08-21T00:00:00Z", "iterations": 1, "human_review_required": false, "feedback_loop": {"loop_scope": "both", "criteria_evaluated": ["IN1", "OUT1"], "positive_feedback": ["局所修正という単一責務が、境界節の三方向の委譲 (新規生成/横断検証/下流 agent dispatch) と Gotchas の『全書き換え禁止』で閉じている。", "mode 判定 (slide/report) を成果物の実ファイル構成から行い、曖昧時は --mode を優先して validate-output-mode.py で値域検証する、という決定順序が書かれている。"], "negative_feedback": ["low: 散文 2 箇所 (:91,:171) の plugin root 表記が旧形で残る。"], "iteration": 1, "iteration_limit": 3, "hook_trigger": "manual:merge-guard-migration-recheck", "next_action": "none"}, "notes": "frontmatter 全項目と本文を通読。feedback_contract.criteria id は tests/criteria/criteria_roster.py:73 の (IN1, OUT1) と一致。artifact_delivery.state_machine は lint-entrypoint-artifact-first.py の正準定義と一致し、lint-entrypoint-artifact-first.py / lint-artifact-delivery.py はいずれも OK。high severity 0。", "sha_rebinds": [{"from_sha": "dd3e4e5607604870c42acffdb39f100a9579766a98d5705da8c2dda5b98ba613", "to_sha": "b78b2c9353c11af51751f42de0838033ad07f39974e09550e0e82934ff1ed5aa", "replay": "artifact-delivery-v1", "rebound_at": "2026-11-14T04:29:50Z", "tool": "sync-content-review-sha"}, {"from_sha": "b78b2c9353c11af51751f42de0838033ad07f39974e09550e0e82934ff1ed5aa", "to_sha": "0b0b22950daad9f97a55141a139b2e34571974a280a630600115a6bd80dd5e0a", "replay": "diagnostic-choice-2way", "rebound_at": "2026-11-14T04:42:58Z", "tool": "sync-content-review-sha"}]}
+{
+  "target": {
+    "plugin": "slide-report-generator",
+    "skill": "run-slide-report-modify",
+    "skill_md_sha256": "3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074",
+    "reviewed_skill_md_sha256": "a0204a7261656565086c9ea38343d88238e0deb27de0fcc7fe6a4c75a01c13d3",
+    "skill_dir_digest": "f3e0834507b412f73cf45614717470f871f04123f6b0c44d062fd0cba562cc1d"
+  },
+  "review_kind": "rubric",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "reviewer": "assign-skill-design-evaluator",
+  "reviewed_at": "2026-12-12T00:56:34Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "旧形の root 式を SKILL.md・prompts・manifest から消した (skill 配下の旧形は 0 件)。Runtime root contract の Codex の読み替え (75 行目) と、.codex/agents の slide-report-modifier.toml・deck-evaluator.toml がそろい、R2 の修正担当と R3 の deck-evaluator を Codex でも起動できる。",
+      "workflow-manifest.json の resources 13 件は全件解決し、各 phase は gate (C1/C2/C3) と fatal_exit_codes を持つ。「追加リソース」の説明どおりで、agents/slide-report-modifier.md の Phase (R2-local-modify) と context_isolation (fork) も prompt と一致する。",
+      "frontmatter の OUT1 を verify_by: evaluator に改め、「受入テストが無いのに test と綴ると写像が空洞化する」という理由を行内に残した。generate の OUT1 と同じ扱いにそろえた判断は、ほかの skill にも横展開できる。"
+    ],
+    "negative_feedback": [],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。",
+  "sha_rebinds": [
+    {
+      "from_sha": "a0204a7261656565086c9ea38343d88238e0deb27de0fcc7fe6a4c75a01c13d3",
+      "to_sha": "3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074",
+      "scoped_review": {
+        "sections": [
+          "run-slide-report-modify > Runtime root contract",
+          "run-slide-report-modify > Gotchas"
+        ],
+        "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+        "reviewed_at": "2026-12-12T01:36:51Z",
+        "review_ref": "scoped-reviews/3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074.json",
+        "review_sha256": "5e682ec715820d607cccf029a5d8b42281fef4ab1fed3e59e48c9416d7584740"
+      },
+      "rebound_at": "2026-12-12T01:51:32Z",
+      "tool": "sync-content-review-sha"
+    }
+  ]
+}

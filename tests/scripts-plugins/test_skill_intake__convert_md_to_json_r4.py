@@ -332,3 +332,30 @@ def test_cli_writes_file(tmp_path):
     assert res.returncode == 0, res.stderr
     data = json.loads(dst.read_text(encoding="utf-8"))
     assert data["5_axes"]["share_target"] == "経営チーム。"
+
+
+def test_cli_preserves_explicit_notion_target_across_regeneration(tmp_path):
+    src = tmp_path / "intake.md"
+    src.write_text("# 入力の再生成\n\n## 出力先\nNotion\n", encoding="utf-8")
+    output = src.with_suffix(".json")
+    target = {"mode": "update", "page_id": "12345678-1234-1234-1234-123456789abc", "source": "arg"}
+    output.write_text(json.dumps({"notion_target": target}), encoding="utf-8")
+    first = _run_cli(str(src), str(output))
+    assert first.returncode == 0, first.stderr
+    first_payload = output.read_bytes()
+    assert json.loads(first_payload)["notion_target"] == target
+    second = _run_cli(str(src), str(output))
+    assert second.returncode == 0, second.stderr
+    assert output.read_bytes() == first_payload
+
+
+def test_cli_keeps_corrupt_existing_intake_for_destination_recovery(tmp_path):
+    src = tmp_path / "intake.md"
+    src.write_text("# 入力の再生成\n", encoding="utf-8")
+    output = src.with_suffix(".json")
+    existing = '{"notion_target": "unexpected"}'
+    output.write_text(existing, encoding="utf-8")
+    result = _run_cli(str(src), str(output))
+    assert result.returncode == 2
+    assert "notion_target" in result.stderr
+    assert output.read_text(encoding="utf-8") == existing

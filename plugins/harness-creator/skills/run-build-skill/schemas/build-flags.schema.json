@@ -74,12 +74,12 @@
     "no_feedback_loop": {
       "type": "boolean",
       "default": false,
-      "description": "Step 11.6 feedback-deploy phase を skip する opt-out フラグ (default-ON のため明示指定時のみ false→true)。drift リスクを引き受ける場合に限り使用し、trace.layer_decisions に理由記録必須。harness-creator 自身は自動除外のため本フラグ不要。"
+      "description": "生成時のフィードバック用資産の同梱 を skip する opt-out フラグ (default-ON のため明示指定時のみ false→true)。drift リスクを引き受ける場合に限り使用し、trace.layer_decisions に理由記録必須。harness-creator 自身は自動除外のため本フラグ不要。"
     },
     "skip_content_review": {
       "type": "boolean",
       "default": false,
-      "description": "Step 12 content-review phase を skip する opt-out フラグ。内容変更なし等の明確な理由がある場合のみ true にでき、trace.layer_decisions と feedback_contract.skip_reason に理由記録必須。"
+      "description": "構築時の content-review を skip する opt-out フラグ。内容変更なし等の明確な理由がある場合のみ true にでき、trace.layer_decisions と feedback_contract.skip_reason に理由記録必須。"
     },
     "feedback_contract": {
       "type": "object",
@@ -105,7 +105,7 @@
           "properties": {
             "enabled": {"type": "boolean", "default": true},
             "max_iterations": {"type": "integer", "minimum": 1, "default": 3},
-            "criteria_ref": {"type": "string", "description": "外側ループ criteria の参照先。例: run-elegant-review/references/convergence-policy.json"},
+            "criteria_ref": {"type": "string", "description": "外側ループ criteria の参照先。例: run-build-skill/references/convergence-policy.json"},
             "negative_feedback": {"type": "string", "enum": ["required", "optional", "none"], "default": "required"},
             "positive_feedback": {"type": "string", "enum": ["required", "optional", "none"], "default": "required"}
           }
@@ -151,6 +151,7 @@
       "properties": {
         "enabled": {"type": "boolean", "default": false},
         "enables_phase": {"type": "string", "const": "references"},
+        "revision_learning": {"type": "boolean", "default": false, "description": "利用者の修正から学ぶ runtime 配線を付ける。"},
         "pattern": {
           "type": "string",
           "enum": ["index-search", "router-registry"],
@@ -168,14 +169,14 @@
     },
     "with_goal_seek": {
       "type": "object",
-      "description": "loop 実行系 (run/wrap/delegate) にゴールシークの実行可能機構 (goal-spec ロード / 周回 progress JSON / 打ち切り規約 / 任意で run-goal-seek への fork 委譲) を配線する横断 combinator。default-ON。--no-goal-seek が外すのは render 時の配線だけで、lint の合否は変えない。repo 外の生成物では warning のままだが、repo 内に入った配線の無い loop 系スキルは plugin を問わず lint-goal-seek.py の ratchet が exit 1 で落とす (通すには配線を戻すか、### ゴールシーク配線を持たない理由 の見出しの下に理由を書いて宣言する。GRANDFATHERED_WARNINGS は既存負債の台帳で、ほかの plugin の baseline は追記禁止)。ループ本体は inline (本 Skill 内 AI 推論) で自己完結し外部依存ゼロ (with-knowledge と対称)。正本仕様は references/goal-seek-paradigm.md。",
+      "description": "周回を持つ既存スキルの配線。lint-goal-seek.py が実行条件と記録を照合する。本文の契約は run-skill-feedback/references/goal-seek-paradigm.md を参照する。",
       "additionalProperties": false,
       "properties": {
         "enabled": {"type": "boolean", "default": true, "description": "loop 実行系では既定 true。assign/ref は対象外。"},
         "applies_to": {"type": "array", "items": {"type": "string", "enum": ["run", "wrap", "delegate"]}, "default": ["run", "wrap", "delegate"]},
         "combinator": {"type": "string", "const": "with-goal-seek.patch"},
         "progress_schema": {"type": "string", "const": "schemas/goal-seek-loop.schema.json"},
-        "engine": {"type": "string", "enum": ["inline", "run-goal-seek", "task-graph"], "default": "inline", "description": "inline=既定。Goal+Checklist と検証契約を保ったまま本 Skill 内で自己完結し、追加 engine 資産を同梱しない。run-goal-seek=重い周回を明示的に分離する場合のみ使う。task-graph=実在する依存グラフを brief.goal_seek.engine で明示した場合のみ、checklist depends_on の依存順消費・self-reflect と 4 つの engine script を同梱する。機能は残すが「必要かもしれない」という推測で既定起動しない。"},
+        "engine": {"type": "string", "enum": ["inline", "run-goal-seek", "task-graph"], "default": "inline", "description": "inline=既定。Goal+Checklist と検証契約を保ったまま本 Skill 内で自己完結し、追加 engine 資産を同梱しない。既存の分離指定は保存済み入力の互換用。task-graph=実在する依存グラフを brief.goal_seek.engine で明示した場合のみ、checklist depends_on の依存順消費・self-reflect と 4 つの engine script を同梱する。機能は残すが「必要かもしれない」という推測で既定起動しない。"},
         "engine_profile": {"type": "string", "enum": ["goal-loop", "checklist-graph"], "description": "task-graph は checklist-graph 固定。planner の task-spec graph / parallel dispatch / envelope・projection / spec-improvement outer loop と同等ではない。build-plan.schema.json 側導出は非 task-graph を空文字 \"\" で表す (相互写像: goal-loop⇔\"\"・task-graph 時のみ両層 checklist-graph で一致し frontmatter-value parity 検査対象)。"},
         "full_task_spec_graph": {"type": "boolean", "const": false, "description": "現 task-graph engine の fail-closed capability claim。full planner-equivalent graph を実装するまで true を許可しない。"},
         "max_loops": {"type": "integer", "minimum": 1, "default": 5},

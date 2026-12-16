@@ -1,19 +1,22 @@
 {
-  "hooks": "./hooks/hooks.json",
+  "portable_manifest": true,
+  "hooks": "./hooks/codex-hooks.json",
   "interface": {
     "displayName": "Harness Creator",
-    "shortDescription": "Build and govern repository-local capabilities",
-    "longDescription": "Create, validate, and govern skills, hooks, commands, agents, prompts, workflows, and plugin composition while preserving product-native loading contracts.",
+    "shortDescription": "ハーネスを監査・改善・作成",
+    "longDescription": "共通の指針で指示と実行基盤を監査し、実測に基づいて改善し、製品の標準形式に合わせて作成します。",
     "developerName": "harness maintainers",
-    "category": "Internal-Tooling",
+    "category": "Development Tools",
+    "composerIcon": "./assets/composer-icon.png",
+    "logo": "./assets/logo.png",
     "capabilities": [
       "Read",
       "Write"
     ],
     "defaultPrompt": [
-      "Build a repository capability from its handoff plan.",
-      "Check Claude and Codex native settings for drift.",
-      "Review this plugin against its capability contracts."
+      "run-build-skill でこのハーネスを監査して。",
+      "run-build-skill で修正一件の前後を測って。",
+      "run-build-skill で新しいスキルを作って。"
     ]
   }
 }

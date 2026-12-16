@@ -2,22 +2,23 @@
   "target": {
     "plugin": "system-spec-harness",
     "skill": "run-system-spec-compile",
-    "skill_md_sha256": "be88c1c40c8d9d494da36f3002c346095848e24e76ff53972adbd1644eece95e",
-    "reviewed_skill_md_sha256": "d793d397edd7469061171069fb217ac1f537bbd05d95c9b26c4d614bc5e8cd82"
+    "skill_md_sha256": "f331dc3533845a976727ed1f7cd07fc47335868852d9903a44404eb636777417",
+    "reviewed_skill_md_sha256": "f331dc3533845a976727ed1f7cd07fc47335868852d9903a44404eb636777417",
+    "skill_dir_digest": "fd076c1c7c76976c267f891a8eb350bc244706388d176cb8010ef4e4803d4f22"
   },
+  "review_kind": "rubric",
   "verdict": "PASS",
-  "reviewer": "cr2-run-system-spec-compile (独立 focused combined reviewer。SKILL.md の作者ではない)",
-  "reviewed_at": "2026-10-29T21:31:20Z",
-  "iterations": 1,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 2,
-    "inconsistency": 2,
+    "omission": 0,
+    "inconsistency": 0,
     "dependency_break": 0,
-    "smell": 3
+    "smell": 1
   },
+  "reviewer": "assign-skill-design-evaluator",
+  "reviewed_at": "2026-12-12T01:00:26Z",
+  "iterations": 1,
   "human_review_required": false,
-  "review_kind": "rubric",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -25,42 +26,17 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "[正・追加節は最小で効いている] SKILL.md L89 (frontmatter 末尾の `runtime_root_policy: host-skill-path`) と L132-138 (`## Runtime root contract` 5 箇条) の 2 か所だけが前回 sha からの差分であることを、L89 と L132-139 を除いた再構成の sha256 が 389b3ede… に一致することで確かめた。同じ再構成を scratchpad の仮 plugin に置いて audit-capability-parity.py の `_portable_root_violations` (L504-579) にかけると、旧版は `runtime_root_policy_missing` (path=skills/run-system-spec-compile/SKILL.md)、現行版は違反 0 件になった。実 plugin (plugins/system-spec-harness) に対しても違反 0 件、`_runtime_root_contract_missing` (L459-501) も [] で、英語の組 RUNTIME_ROOT_CONTRACT_TOKENS (L50-61) の 10 トークンがすべて本文にある。",
-      "[正・兄弟 skill と同一の文面と置き場所] L132-138 の節は run-system-spec-elicit/SKILL.md L138-144 の同名節と文字単位で同一 (正規表現で節を切り出して比較し True)。frontmatter の位置も elicit L113 と同じく `---` の直前。節の位置は Purpose & Output Contract (L105-130) の直後・最初の実行行がある手順 0 (L165) より前で、elicit の並び (Purpose L129 → Runtime root L138) と同じ。読み手はコマンドより先に root の決め方を読める。見出しが英語の `## Post-choice selected improvement execution` (L96) と同じ言語なので、auditor の言語不一致検査 (L567-570) にも当たらない。",
-      "[正・手順 0 と矛盾しない] 追加節が縛るのは plugin root (L135-137: Claude Code は `CLAUDE_PLUGIN_ROOT`、Codex は SKILL.md の絶対パスから manifest を持つ祖先を探す、`cwd` から plugin root を推測しない)。手順 0 (L165) の `$CLAUDE_PROJECT_DIR` と「`--repo-root` を省くと cwd 起点になる」は project root (入出力と knowledge_ref の解決起点) の話で、対象が別。この分け方は harness-creator の run-build-skill/SKILL.md L197 (「plugin rootをcwd・repo相対位置から推測せず…生成物の出力先だけを `$CLAUDE_PROJECT_DIR` / cwd / `$CLAUDE_SKILL_OUT_BASE` で解決する」) と同じ。compile-spec-doc.py の `--repo-root` 既定値も `.` (L2373-2375、help は「既定: cwd」) で、L165 の注意書きと一致する。L165 の compile 行 `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-compile/scripts/compile-spec-doc.py\"` は L135・L137 (Claude Code での fallback と、呼ぶたびに PLUGIN_ROOT を設定する) どおりで、auditor の DUAL_ROOT_RE にも合う (実測 executable=True・dual=True)。",
-      "[正・prompts/ まで覆う] L138「`prompts/` 配下はこのowner Skill契約を継承する」は prompts/R2-render.md L22・L27 の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-knowledge-graph.py ...` を覆う。この 2 行は python3 を前置していないため auditor の EXECUTABLE_RE (audit-capability-parity.py L37-41) では実行行と判定されない (実測 executable=False) が、契約の文面は auditor が見ている範囲より広く、R2 の実行指示にも同じ root 規則を効かせている。validate-knowledge-graph.py は実行権限と `#!/usr/bin/env python3` を持つので、R2 の書き方のまま直接実行できる。",
-      "[正・script 側も cwd に頼らない] compile-spec-doc.py は plugin 側の資源を `Path(__file__).resolve().parents[...]` で引く (L82 の設計知識 references、L86 の validate-design-knowledge-refs.py、L152 の validate-knowledge-graph.py)。正本 ref-cross-platform-runtime/references/runtime-portability.md L47-52 の「実行script自身も `__file__`相対でrootを解決する」を満たしており、SKILL.md の契約と script の実装の向きがそろっている。",
-      "[正・前回から維持] `require_valid_knowledge_refs` は validator を subprocess で呼び (compile-spec-doc.py L86 の path、L2349-2350 で `--repo-root` を渡す)、判定規則を compile 側に複製していない。今回の追加は本文の規則に触れていないので、前回 PASS の根拠 (#1-#7 の解消) はそのまま有効。"
+      "手順 0 の project root を 11 か所すべて `${CLAUDE_PROJECT_DIR:-$PWD}` に置き換えた。これで Codex でも Skill の shell で空にならず、cwd に戻る。SKILL.md と prompts に裸の `$CLAUDE_PROJECT_DIR` は 0 件。knowledge_ref の解決規則 (project 起点、写しが無ければ validator 自身の plugin root) も同じ式で書かれ、plugin 全体の決め方とそろった。",
+      "Runtime root contract の上方探索の行を、Claude Code 以外の 3 製品 (Codex・Antigravity・Grok) と 3 種の manifest に広げた。言い方は runtime-portability.md「product別 plugin root 契約」と同じ。この skill は名前付きの agent を起動しないので、worker の起動の行を持たないのも正本の範囲 (「agents/<name>.md を worker として起動する Skill」) と合っている。",
+      "構成 9 節、Key Rules 6〜8 (逐語のフェンス・旧版の印・既存章の片付け)、完了チェックリスト、Feedback Contract が、compile-spec-doc.py と tests の実際の振る舞いと対応している。skill の tests は通る (doc-fetch と合わせて 115 passed)。"
     ],
     "negative_feedback": [
-      "[low / inconsistency・新規 (今回の追加節で目立つようになった既存箇所)] 手順 0 (SKILL.md L165) は 3 つの validator を `validate-coverage-matrix.py --matrix ...` のように script 名だけで書き、同じ行の compile コマンドが使う `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/...\"` の形を取っていない。兄弟 skill は validator も完全な形で書いている (run-system-spec-elicit/SKILL.md L195、run-system-spec-doc-fetch/SKILL.md L185-186)。validator は plugin 直下の `scripts/` にあり、compile-spec-doc.py は skill 直下の `scripts/` にあるので、名前だけだと skill 側の scripts/ を探す読み違いが起きうる。Feedback Contract IN1 (L216) の `../../scripts/validate-*.py` は SKILL.md の置き場所からの相対表記 (script_refs L28-31 と同じ) だが、shell でそのまま使うと cwd 起点になり、L137「`cwd` からplugin rootを推測せず」と噛み合わない。また L165 の `$CLAUDE_PROJECT_DIR` は引用符が無い (doc-fetch L186 は `\"$CLAUDE_PROJECT_DIR\"`)。追加節が誤っているのではなく、追加節が求める形に手順 0 の他の呼び出しがまだ揃っていない。直し方: L165 の 3 validator を `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-coverage-matrix.py\" ...` の形にし、`\"$CLAUDE_PROJECT_DIR\"` を引用符で囲む。",
-      "[low / inconsistency・#4 の残り (持ち越し、実物で再確認)] frontmatter の feedback_contract IN1 (SKILL.md L68) の text は今も 3 つの validator を名前だけで挙げ、`--require-complete` を書いていない。本文の手順 0 (L165) と Feedback Contract IN1 (L216) は付けている。直し方: L68 を「validate-coverage-matrix.py (--require-complete)、validate-source-citation.py、validate-design-knowledge-refs.py が exit0」とする。",
-      "[smell (持ち越し、実物で再確認)] tests/test_compile_spec_doc_knowledge.py L136 は今も plugin 相対の `skills/ref-system-design-knowledge/references/ddd.md#中核概念` を `--repo-root PLUGIN_ROOT` (L148) で通しており、意図を説明するコメントも無い。SKILL.md L165 と spec-state-contract.md の design_applications 節が正とする書き方は harness 配置 (`plugins/system-spec-harness/...`) なので、テストを手本に読むと正でない書き方を写しやすい。直し方: harness 配置の参照に変えるか、「repo root 起点の解決を確かめるため、あえて plugin 相対で書く」とコメントを添える。",
-      "[smell・#8 継続 (followup 扱い、実物で再確認)] 章構成の番号の振り方が今も 2 つある。SKILL.md L116-124 は frontmatter を 1 と数える (承認節 = 4、上流指針 = 5、設計知識 = 8)。references/chapter-template.md L29 (「承認節 (3)」)・L40 (上流指針 = 4)・L43 (設計知識 = 7) は frontmatter を数えない。SKILL.md L204 の「4 の承認節」「5 の上流指針節」は SKILL.md 側の番号。今回の追加で SKILL.md の行番号は前回 (L113-123・L195) から 9 行ずれただけで、ずれの中身は変わっていない。直し方: 番号をそろえるか、互いを見出しの名前で参照する。",
-      "[low / omission・C1 継続 (followup 扱い、実物で再確認)] `_verbatim_texts` (compile-spec-doc.py L1029-1048) は今も対象外セルの reason と objectives の text / measure を含まない。再確認の際に、`qa_log[].design_applications` の principle / rationale / tradeoffs も含まないことに気づいた。Key Rules 6 (SKILL.md L179) はこれらを逐語に数え、Key Rules 8 (L181) の片付けの範囲は「Key Rules 6 でフェンスに閉じ込める逐語」なので、文面の範囲と実装の範囲がずれている。旧 compile がこれらの逐語から見出しを漏らしていたかは確かめていないので、実害の有無は未確認。",
-      "[low / omission・C2 継続 (followup 扱い、実物で再確認)] 要件定義書の表のセル (render_decisions の L1662、render_requirements_definition の L1706・L1714・L1738) は今も逐語を `_table_cell` (L936) に通さず f-string でそのまま埋めている。",
-      "[smell・C3 継続 (followup 扱い、実物で再確認)] doctrine の表のセル (compile-spec-doc.py L820) は今も改行を空白に潰しており、`_table_cell` (L936-943) の `<br>` 規約と系統が違う。"
+      "[medium] PD-002: body head 30 lines lack a Key Rule / 禁則 (MUST / NEVER / 禁止 / 必ず / '## 守ること') (progressive-disclosure)"
     ],
     "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "機械採点 (現行 SKILL.md で再実行): render-findings-score.py --rubric-refs plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json --target plugins/system-spec-harness/skills/run-system-spec-compile (rubric skill-design 1.6.0、rubric_hash sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9、composition_hash sha256:d9d604499d13a401b6d0b67d60e133b09bb702ae022118b7725ba2c32bd048f7) → rc 0、score 87 / threshold 80 / passed true (前回と同じ)。findings: FM-005 low (description の先頭句「収集済み仕様」が動詞でない)、PD-002 medium (本文の先頭 30 行に Key Rule / 禁則が無い)。high は 0 で (e) を満たす。追加節は L132 から始まり本文先頭 30 行の外なので、PD-002 の判定には影響していない。pending_human BD-004 は reviewer が判定して PASS とした (前回と同じ判断: description の 2 つのトリガー「…ドキュメントセットへまとめたいとき」「ヒアリング結果を仕様書へコンパイルしたいとき」はどちらも手順 0-3 (L165-168) に対応する)。本 verdict は、同じ focused combined review の結果を 2 つの verdict に分けた互換 projection であり、elegance 側と同じ (a)〜(d) の判定を共有する。残りの指摘は negative_feedback に書いた (elegance-verdict.json と同じ内容)。 focused combined review (incremental profile) による、SKILL.md 変更後の再評価。30 思考法は使っていない。前回 verdict (sha 389b3ede…、iteration 2 で PASS) から SKILL.md が変わったため、content-review-protocol.md の retarget 規約 (L122: 1 byte でも変われば独立 context で genuine に再評価) に従って行った。実物で確かめたこと (審査対象への書き込みはせず、cwd は /private/tmp、PYTHONDONTWRITEBYTECODE=1、-p no:cacheprovider): (1) shasum -a 256 SKILL.md = d793d397edd7469061171069fb217ac1f537bbd05d95c9b26c4d614bc5e8cd82 (依頼の値と一致、228 行)。L89 と L132-139 を除いた再構成は 389b3ede… に一致し、差分は依頼の説明どおり 2 か所だけ。(2) pytest plugins/harness-creator/tests/test_audit_capability_parity.py → 64 passed。pytest plugins/system-spec-harness/skills/run-system-spec-compile/tests → 63 passed。(3) audit-capability-parity.py を import して実 plugin と旧版/現行版の仮 plugin (scratchpad/cr2/probe-oldnew) にかけた。旧版は runtime_root_policy_missing 1 件、現行版と実 plugin は 0 件。(4) scripts/validate-frontmatter.py SKILL.md → ok。scripts/lint-feedback-contract.py --all → rc 0、compile への警告なし。(5) 書く前の lint-content-review.py --all は compile の stale-sha 2 件だけで FAIL (rc 1)。判定: 前回の high/critical は 0 のまま。追加節は (a) 手順 0 の project root の記述や R2-render の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` 行と矛盾せず、(b) prompts/ まで覆い、(c) 兄弟 skill と同一の文面・置き場所・見出し言語で、(d) auditor の依存関係を満たす。新規の指摘は手順 0 の validator の書き方の揃い (low) 1 件だけで、残りは前回からの持ち越し 6 件 (low 3: #4・C1・C2、smell 3: テストの参照の書き方・#8・C3。うち #8・C1・C2・C3 は followup 扱い) なので、high/critical 0 として PASS とした。範囲外の観察 (本 skill の findings には数えない): (i) 追加節の Codex の箇条は repo 内 68 個の Runtime root contract のうち 64 個と同じ定型で、正本 runtime-portability.md L50 にある「manifest `name` 一致の確認」を inline の文面はどれも書いていない。repo 全体の定型の話。(ii) 手順 0 の `$CLAUDE_PROJECT_DIR` は Codex で設定される保証が無いが、project root の解決は run-build-skill/SKILL.md L197 が `$CLAUDE_PROJECT_DIR` / cwd を認めており、elicit・doc-fetch も同じ書き方なので plugin 全体の話。(iii) 前回 notes の範囲外観察 (run-system-spec-elicit の apply-spec-transition.py の fix-qa-knowledge-ref) は今回確かめていないので持ち越さない。SKILL.md・script・test は変更していない。直しは作者側が行う。",
-  "sha_rebinds": [
-    {
-      "from_sha": "d793d397edd7469061171069fb217ac1f537bbd05d95c9b26c4d614bc5e8cd82",
-      "to_sha": "03b9ad915bc6b0e220a66ba10053a290c4647948bf066af65e8faa3a975ab440",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:51Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "03b9ad915bc6b0e220a66ba10053a290c4647948bf066af65e8faa3a975ab440",
-      "to_sha": "be88c1c40c8d9d494da36f3002c346095848e24e76ff53972adbd1644eece95e",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:59Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 90/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。"
 }

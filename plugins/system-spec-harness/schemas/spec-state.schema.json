@@ -279,6 +279,50 @@
               }
             }
           }
+        },
+        "design_application_reorders": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sorted_at",
+              "before",
+              "after",
+              "writer",
+              "reason"
+            ],
+            "properties": {
+              "sorted_at": {
+                "type": "string",
+                "minLength": 1
+              },
+              "before": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "after": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "writer": {
+                "const": "sort-qa-design-applications"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         }
       },
       "additionalProperties": false

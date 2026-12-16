@@ -103,12 +103,12 @@
     "lint_target_sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
-      "description": "Step 4 の lint が全て exit 0 になったときの生成 skill ディレクトリ全体の digest (feedback_contract_ssot.directory_content_sha256。__pycache__ と .DS_Store は除く)。run-skill-create の p0-lint は、今のディレクトリの digest と一致するときだけ build の lint 結果を使い回す。build 後にディレクトリ内のどれかが変わっていれば covered_scripts をその場で再実行する。"
+      "description": "生成時の lint が全て exit 0 になったときの生成 skill ディレクトリ全体の digest (feedback_contract_ssot.directory_content_sha256。__pycache__ と .DS_Store は除く)。作成の機械検査 は、今のディレクトリの digest と一致するときだけ build の lint 結果を使い回す。build 後にディレクトリ内のどれかが変わっていれば covered_scripts をその場で再実行する。"
     },
     "lint_brief_sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
-      "description": "Step 4 の lint が全て exit 0 になったときに validate-build-plan --check が読んだ brief ファイルの bytes の sha256 (shasum -a 256 の値)。derive-verification-contract.py --evidence-dir は、これと lint_target_sha256・build_mode が今と一致する unit だけ、contract の validate-build-plan をその場で 1 回走らせ、exit 0 なら Step 12 の build-conformance の receipt にする (agent が走らせて記録する往復を省く)。値の無い古い trace や brief 無しの build は使い回さない。"
+      "description": "生成時の lint が全て exit 0 になったときに validate-build-plan --check が読んだ brief ファイルの bytes の sha256 (shasum -a 256 の値)。derive-verification-contract.py --evidence-dir は、これと lint_target_sha256・build_mode が今と一致する unit だけ、contract の validate-build-plan をその場で 1 回走らせ、exit 0 なら 構築時の build-conformance の receipt にする (agent が走らせて記録する往復を省く)。値の無い古い trace や brief 無しの build は使い回さない。"
     },
     "skill_path": {"type": "string", "minLength": 1, "description": "生成した skill のディレクトリ (repo root からの相対パス)。"},
     "target_skill_path": {"type": "string", "minLength": 1, "description": "skill_path の旧名。読むのは validate-build-trace.py だけで、新しい trace は skill_path を書く。"},
@@ -123,7 +123,7 @@
     "output_routing_model": {"type": "object", "description": "status=PASS|N/A (N/A なら reason)。中身の検査の正本は validate-build-trace.py の optional_models。"},
     "four_conditions": {
       "type": "object",
-      "description": "run-elegant-review の最終4条件。C1=矛盾なし、C2=漏れなし、C3=整合性あり、C4=依存関係整合。content-review / evaluator / trace の意味的最終判定をここへ集約する。",
+      "description": "独立した完了検査の4条件。C1=矛盾なし、C2=漏れなし、C3=整合性あり、C4=依存関係整合。content-review / evaluator / trace の意味的最終判定をここへ集約する。",
       "additionalProperties": false,
       "required": ["C1", "C2", "C3", "C4"],
       "properties": {
@@ -141,7 +141,7 @@
         "max_iterations": {
           "type": "integer",
           "minimum": 1,
-          "description": "content-review の評価→改善→再評価の上限。数値正本は run-elegant-review/references/convergence-policy.json#loop_bounds。"
+          "description": "content-review の評価→改善→再評価の上限。数値正本は run-build-skill/references/convergence-policy.json#loop_bounds。"
         },
         "skip_reason": {
           "type": "string",
@@ -251,8 +251,8 @@
       "required": ["prompt_creator_invocation", "source_contract_ref", "content_lint"],
       "properties": {
         "prompt_creator_invocation": {
-          "type": "boolean",
-          "description": "prompt-creator (run-prompt-creator-7layer 相当) を経由して本文7層を生成したか。false は単独生成=禁止。"
+          "const": true,
+          "description": "run-prompt-creator-7layer を使って本文を生成した証跡。直接生成する経路では、policy が required でない場合にこの証跡ブロックを省略する。"
         },
         "source_contract_ref": {
           "type": "string",

@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/harness-creator-完全解剖.md",
+  "artifact": "installers/doc/harness-creator-完全解剖.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

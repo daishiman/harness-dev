@@ -6,7 +6,7 @@ marketplace から **plugin 単独で install** / clone された先 (cwd 非依
 
 | 層 | 対象ファイル | 壊れ方 | 機械担保 lint |
 |---|---|---|---|
-| **層0: marketplace / install** | Claude `marketplaces/local/.claude-plugin/marketplace.json` + Codex `.agents/plugins/marketplace.json` | 2製品で基準rootが違うのに同じcwd相対pathをCLIへ渡し、別directoryからpluginが見えない | `install-local-plugins.py --all --check` + installer pytest |
+| **層0: marketplace / install** | Claude `marketplaces/local/.claude-plugin/marketplace.json` + Codex `.agents/plugins/marketplace.json` (Grok は marketplace を使わず plugin dir を直接指定) | Claude・Codex で基準rootが違うのに同じcwd相対pathをCLIへ渡し、別directoryからpluginが見えない。Grok は導入時に copy して symlink を落とす | `install-local-plugins.py --all --check` + installer pytest + `sync-plugin-platforms.py --all --check` (symlink を拒む) |
 | **層1: runtime hook script (実行時 import)** | `plugin.json hooks[].command` の script | 単独 install で自 plugin 外を import-time 依存し raise → 全フックが exit≠0 で毎回クラッシュ | `scripts/lint-runtime-portability.py` + `scripts/lint-vendored-ssot.py` |
 | **層2: README ドキュメント層 (導入者コピペ)** | `plugins/*/README.md` + `references/*-setup.md` 等 setup 手順の bash/sh フェンス | 導入者が素のターミナルへコピペ → `$CLAUDE_PLUGIN_ROOT` 空展開で先頭が `/lib/...` になり `No such file` | `scripts/lint-readme-plugin-root-portability.py` |
 
@@ -45,11 +45,21 @@ python3 /absolute/path/to/harness/plugins/harness-creator/scripts/install-local-
 - Codex hookはsession cwdで実行されるため、hook内の`./scripts/x.py`は使用しない。
 - 共通hook commandの正規形は`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/x.py`とする。
 - SKILL.mdまたは配下promptが同梱resourceをshell実行する場合、owner SKILLはfrontmatter
-  `runtime_root_policy: host-skill-path`と`Runtime root contract`本文を持つ。Codexではホスト提示の
-  absolute `SKILL.md` pathから`.codex-plugin/plugin.json`または`.claude-plugin/plugin.json`を持つ
-  祖先を上方探索し、manifest `name`一致を確認したrootを各shell invocation内の論理`PLUGIN_ROOT`とする。
+  `runtime_root_policy: host-skill-path`と`Runtime root contract`本文を持つ。Claude Code以外
+  (Codex・Antigravity・Grok) ではホスト提示のabsolute `SKILL.md` pathから`.claude-plugin/plugin.json`・
+  `.codex-plugin/plugin.json`・`.antigravity-plugin/plugin.json`のいずれかを持つ祖先を上方探索し
+  (Antigravityの配布物は最後の1つだけを持つ)、manifest `name`一致を確認した
+  rootを各shell invocation内の論理`PLUGIN_ROOT`とする。
   cwd推測とliteral placeholderは禁止し、promptはowner Skill契約を継承する。実行script自身も
   `__file__`相対でrootを解決する。
+- 起動済みの Codex や Grok で未導入のキットを使う場合は、そのセッションで利用者が指定したキットの
+  `SKILL.md` を読み、同じ上方探索でキットの manifest と名前を照合して、補助スクリプトを絶対パスで呼ぶ。
+  `<キット>/skills/<スキル名>/SKILL.md` の配置では、スキルディレクトリの二つ上が照合候補になる。
+  ルートを確定する条件は manifest の存在と名前の一致。
+- 成果物の置き場 (project root) は、hook の外の shell では `${CLAUDE_PROJECT_DIR:-$PWD}` と書く。Claude Code と
+  Grok は `CLAUDE_PROJECT_DIR` を hook にだけ渡し、Codex は設定しないので、Skill の shell では空になる。hook script も
+  同じ順 (環境変数、無ければ cwd) で解き、決め方を 1 つにする。
+- worker と評価役の起動は [正本の製品別対応表](../../../references/harness-calibration-canon.md#製品別の設定と配置) の「委譲の器」と「完了検査」に従う。
 
 ---
 
@@ -77,7 +87,7 @@ plugin 外 (repo-root `scripts/` 等) は存在しない。トップレベルで
    - 例: `scripts/feedback_contract_ssot.py` → `plugins/harness-creator/scripts/feedback_contract_ssot.py`
    - 例: `plugins/harness-creator/scripts/notion_config.py` → `plugins/skill-intake/scripts/notion_config.py`
 
-2. **fail-soft ローダ**: 共有モジュールの解決は次の優先順で行い **絶対に raise しない**。
+2. **fail-soft ローダ**: 共有モジュールの解決は次の優先順で行い **読込に失敗したときは fallback を使う**。
    - (a) env `PLUGIN_ROOT/scripts/<module>.py`、次に`CLAUDE_PLUGIN_ROOT/scripts/<module>.py`
      (Codexは両方、Claude Codeは後者をhook実行時に設定)
    - (b) `Path(__file__).parents` の上方探索 (vendored plugin 内コピーを dev/install 双方で発見)

@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/32-creator-kit-implementation-ledger.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/32-creator-kit-implementation-ledger.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

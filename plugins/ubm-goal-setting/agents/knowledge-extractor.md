@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: harness-maintainers
 tools: Read, Write, Edit, Bash
-isolation: fork
+context_isolation: fork
 ---
 
 ルートの必須入力・解決・停止条件は、親から受け取った `plugin_root` の下の `references/agent-root-contract.md` を Read して適用する。親が解決した絶対パスだけを使う。

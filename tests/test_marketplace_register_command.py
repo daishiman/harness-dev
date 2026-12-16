@@ -84,7 +84,9 @@ class MarketplaceRegisterCommandTest(unittest.TestCase):
         self.assertEqual(len(commands), 2)
         for command in commands:
             self.assertIn("/absolute/path/to/harness/plugins/harness-creator/scripts/install-local-plugins.py", command)
-            self.assertIn("--all --platform both", command)
+            # 既定 (installed) のまま案内し、片方の CLI しか無い利用者も同じ手順で導入できるようにする
+            self.assertIn("--all", command)
+            self.assertNotIn("--platform", command)
         self.assertNotIn("--check", commands[0])
         self.assertIn("--check", commands[1])
         self.assertNotIn("--scope project", self.text)
@@ -97,7 +99,7 @@ class MarketplaceRegisterCommandTest(unittest.TestCase):
             self.assertIn("--all --check", args)
 
     def test_package_scope_and_runtime_scope_are_distinct(self) -> None:
-        self.assertIn("manifest と両製品の repository catalog", self.text)
+        self.assertIn("manifest と Claude Code・Codex の repository catalog", self.text)
         self.assertIn("実導入する製品だけ", self.text)
         self.assertNotRegex(self.text, r"非配布[^\n]*[0-9]+ plugin")
         self.assertIn("NEVER_DISTRIBUTE", self.text)

@@ -11,11 +11,11 @@ since: 2026-05-24
 
 # /plugin-compose
 
-`$ARGUMENTS` の `<plugin-name>` 配下の `plugin-composition.yaml` を読み、capabilities と dependencies を編集または新規生成する。
+`$ARGUMENTS` のプラグイン名から、対象の `plugin-composition.yaml` の capabilities と dependencies を編集または新規生成する。
 
 ## 振る舞い
 
-1. `plugins/$ARGUMENTS/plugin-composition.yaml` の存在を確認。無ければ template から雛形を生成。
+1. `plugins/<plugin-name>/plugin-composition.yaml` の存在を確認。無ければ template から雛形を生成。
 2. 配下の `skills/ agents/ hooks/ commands/ prompts/ workflows/` (存在するもの) を走査し、現状 capabilities[] を実体から再計算。skill 配下に内包される `prompts/` や `workflow-manifest.json` は親 skill の内部資産として扱い、top-level Capability には昇格しない。
 2'. **計画に対する完全性照合 (決定論 gate)**: 直近の `component-inventory.json` (`/plugin-dev-plan` の産物) が参照可能なら、`scripts/validate-plan-coverage.py` で計画 `components[]` の各 `build_target` と build 実体を照合する (目視・AI 判断でなく機械照合):
 
@@ -28,7 +28,8 @@ since: 2026-05-24
 3. yaml の `capabilities[]` と差分を提示し、追加/削除/更新を確定。
 4. `dependencies` (他 plugin への参照) は `.claude-plugin/bundles.json` と整合を取る。ただし bundle 登録そのものは行わず、必要な manual 登録箇所を差分として報告する。
 5. `dependencies` の DAG を topological sort で確認し、循環があれば保存前に停止する。
-6. 保存後に yaml lint と `ref-skill-design-rubric` の最小チェック、次に走らせる `/run-plugin-package-check <plugin-name>` と `/capability-review plugins/<plugin-name> plugin` を案内する。
+6. 保存後に yaml lint と `ref-skill-design-rubric` の最小チェック、次に走らせる `/run-plugin-package-check <plugin-name>` と `capability-build audit plugins/<plugin-name>` を案内する。
+7. 保存した構成で、[4 製品向けの配布手順](../references/antigravity-packaging.md)の 2 段同期を行う。Claude Code（Grok も読む）・Codex 向けを揃えてから Antigravity 向けを足し、製品ごとの生成先と検証結果を提示する。Antigravity 向けが定義不足で止まったときは、不足する部品を並べて報告し、他の製品の結果は取り消さない。
 
 ## 引数
 
@@ -44,5 +45,5 @@ since: 2026-05-24
 
 ## 注意
 
-- 本 command は yaml 編集のみ。capability の新規作成は `/capability-build` を併用する。
+- capability の新規作成は `/capability-build` を併用する。
 - bundles.json への登録は別途 manual で行う (依存解決は install-bundle が担う)。

@@ -32,6 +32,6 @@ Skill は hook と協調可能。`hooks/<event>.py` を Skill 内に置く。
 
 ## 注意
 
-- frontmatter は invocation 判定で **必ず** 読まれる → description は短く
+- frontmatter は invocation 判定で 読まれる → description は短く
 - 本文 300 行は body のみ。frontmatter 行は数えない
 - references/ は遅延ロード → 詰めても本体 token は増えない

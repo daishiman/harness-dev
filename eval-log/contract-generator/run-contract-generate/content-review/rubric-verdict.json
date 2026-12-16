@@ -2,20 +2,21 @@
   "target": {
     "plugin": "contract-generator",
     "skill": "run-contract-generate",
-    "skill_md_sha256": "f3805424d6fe9b5c2066088982bdf51a07ae7583cad24e6ffafdc7dec0a9abbe",
-    "reviewed_skill_md_sha256": "da22f8cb04909fa131fb364169d43fefbf2c8605fea195d72aeadc7f621a19bf"
+    "skill_md_sha256": "bf4ad4ed2b122986cc1c8fb704e9a76cfc62e3d3f262d94df6c410def88460d3",
+    "reviewed_skill_md_sha256": "bf4ad4ed2b122986cc1c8fb704e9a76cfc62e3d3f262d94df6c410def88460d3",
+    "skill_dir_digest": "c60b2766f6e5e6b07528513e8393f2174609c8bc1eb7829f41a83c3dd161c5ca"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 1,
+    "omission": 0,
+    "inconsistency": 0,
     "dependency_break": 0,
     "smell": 1
   },
-  "reviewer": "install-portability focused combined content review (incremental profile, independent evaluator context)",
-  "reviewed_at": "2026-10-04T22:29:05Z",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:50:10Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -26,36 +27,15 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "IN1: 差分は guard block に限られ、docx_fill.py 末尾の残存チェックによる未置換プレースホルダ検出の記述には触れていない。",
-      "IN2: 黄色 run だけを差し込み対象にする規則と validate.py の差込前検証は変わっていない。resolver は読み取り専用で、法務承認済 .docx にも台帳にも書かない。",
-      "OUT1: draft の停止条件（Docs 黄色版生成、Slack 通知、台帳 draft 化）と、finalize・template-sync への責務分離は保たれている。外部変更は従来どおり receipt flow だけを通り、install 先でも guard に確実に届くようになった。",
-      "rubric の high severity に当たる問題（外部変更の無承認実行、guard の迂回、存在しない参照先）は 0。resolver・guard script・plugin.json の dependencies は実在して整合する。"
+      "description が挙げる成果 (Docs 生成と Slack 通知) と、チェックリストの『draft の停止条件はここまで』(:134) が同じ範囲を指している。PDF の確定を run-contract-finalize に渡す境界が、発動条件の側からも読み取れる。"
     ],
     "negative_feedback": [
-      "[low / omission / 差分由来] 「other Bash is blocked while the confirmation is pending」は、遮断が completion か cancellation の receipt、または TTL 900 秒の失効まで続くこと（execute 失敗時や未確認時も含む）を書いておらず、解除手段の cancel action も載っていない（cancel の漏れは差分前から）。外部変更の安全性には影響しない。elegance 側と同じ finding の投影。",
-      "[low / inconsistency / 差分外・既存] Pre-choice 節の「remote mutation preview … preview receipt」が guard の preview を指すのかが曖昧で、そう読むと accept-as-is のときに pending が TTL まで残る。今回の差分が作った曖昧さではない。",
-      "[low / smell / 依存先 resolver] resolver の探索段階 5・6 は当該 marketplace 外や Codex 側 cache の copy を返しうる。name 一致確認と receipt 契約で fail-closed は保たれる。"
+      "[medium] PD-002: body head 30 lines lack '## Purpose' / '## Output Contract' (or '## 目的と出力契約') (progressive-disclosure)"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:install-portability",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "elegance 側と同一の focused combined review（独立 evaluator context）の rubric 投影。ref-skill-design-rubric の全 rule を機械実行して数値 score を出したのではなく、差分（guard block の差し替え）が frontmatter の feedback_contract.criteria 全 3 件（IN1/IN2/OUT1）の対象を崩していないこと、rubric の high severity に当たる問題が 0 であることを、実読と決定論の確認（resolver の exit 0/1/2 の実測、cache 模擬、build-artifact-delivery.py --check、lint-sibling-plugin-paths.py、lint-vendored-ssot.py、pytest 28 件 pass）で確かめた。finding は low 3 件だけで high と medium は 0。PASS の射程は design claim（静的設計 adequacy）に限り、live trial や criteria acceptance の証拠を代替しない。30 思考法は実施しておらず、実施も申告しない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "da22f8cb04909fa131fb364169d43fefbf2c8605fea195d72aeadc7f621a19bf",
-      "to_sha": "c8d0ef44f0727a03fc9a78b94b3f737e10364952daa21b41624b00c88dc92904",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:44Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "c8d0ef44f0727a03fc9a78b94b3f737e10364952daa21b41624b00c88dc92904",
-      "to_sha": "f3805424d6fe9b5c2066088982bdf51a07ae7583cad24e6ffafdc7dec0a9abbe",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:52Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 90/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/20) と LLM 判定 1 件 (BD-004) から生成した。"
 }

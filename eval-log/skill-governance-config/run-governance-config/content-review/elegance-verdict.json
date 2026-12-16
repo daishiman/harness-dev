@@ -1,53 +1,48 @@
 {
-  "target": {
-    "plugin": "skill-governance-config",
-    "skill": "run-governance-config",
-    "skill_md_sha256": "60cd94a8a1fd4c76d58762ae934d9bc04606bc5e7b72df752f307bc3c1f67306",
-    "reviewed_skill_md_sha256": "dd1c12c2d35c3bc0a372938373fa8f564b659edcd29edd854d1165c6cfcda055"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-08-24T00:00:00Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "read-only の registry/policy/example 棚卸しを inline/inline と宣言し、allowed-tools が Read/Glob のままなので secret生成や設定反映へ越境しない。config と composition ref の実在を確認できる。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
-  },
-  "notes": "現行 bytes、git diff、criteria、plugin-composition、config 参照を再確認。runtime-profile/frontmatter/tree lint は exit 0。full goal-seek wiring 未注入の warning 3件は推奨扱いで exit 0。 high/medium findingは0。incremental focused reviewであり、exhaustive 30思考法は実施していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "dd1c12c2d35c3bc0a372938373fa8f564b659edcd29edd854d1165c6cfcda055",
-      "to_sha": "f166a739eb4375e25e1b3b4687393a4f08d05ae35dd269ac67ba96c348901cff",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:48Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "f166a739eb4375e25e1b3b4687393a4f08d05ae35dd269ac67ba96c348901cff",
-      "to_sha": "60cd94a8a1fd4c76d58762ae934d9bc04606bc5e7b72df752f307bc3c1f67306",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:56Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+ "target": {
+  "plugin": "skill-governance-config",
+  "skill": "run-governance-config",
+  "skill_md_sha256": "60cd94a8a1fd4c76d58762ae934d9bc04606bc5e7b72df752f307bc3c1f67306",
+  "reviewed_skill_md_sha256": "60cd94a8a1fd4c76d58762ae934d9bc04606bc5e7b72df752f307bc3c1f67306",
+  "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 1,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:08:03Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "Read と Glob だけで動く read-only の棚卸しに責務を絞り、設定の反映を別の owner workflow へ渡すと Key Rules に書いている。`.example` を実 credential 入りの設定として扱わないことと、secret の値を表示も生成もしないことを分けて書き、secrets の扱いを skill-governance-secrets と取り合わない。",
+   "検証の節が、dangling な参照・JSON として読めないもの・未解決の placeholder の 3 つを明示させ、ゴールシーク実行の `required / present / unresolved / owner` の表と対になっている。報告の形が 1 つに決まっている。"
+  ],
+  "negative_feedback": [
+   "[low / omission] Key Rules は「plugin rootは`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}`として扱う」とだけ書く。Codex・Antigravity・Grok ではこの 2 つの変数が注入されないので、Claude Code 以外の製品で `config/` をどこから読むかが書かれていない。この skill は Read と Glob だけで shell を使わないので、runtime-portability.md が Runtime root contract を求める対象 (同梱の resource を shell で動かす Skill) には入らない。repo root にも config/ に似た物があり、取り違えの余地はあるが、read-only なので害は小さく low とする。直し方の案: 「Claude Code 以外ではこの SKILL.md の path から manifest を上へ辿った plugin root の config/ を読む」と 1 行足すか、正本の「product別 plugin root 契約」を指す。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "読んだもの: SKILL.md 全文、前回の verdict ($PACK の prev-elegance.json。PASS・指摘 0 件)、skill.diff と refs.diff (references は無い)。ほかに plugin の config/ の一覧、ref-cross-platform-runtime の runtime-portability.md「product別 plugin root 契約」。\n実在の確認: plugin の config/ は実在し、adapter-registry.json・*.example・governance-policy.json・INSTALL_HOOKS.md などがある。この回に消した lint-plugin-lint-coverage・lint-template-variables・validate-spec-doc-sync・.pre-commit-config.yaml への参照は 0 件。\n前回の指摘の判定: 前回は指摘 0 件。今回の 1 件 (low) は新しく見つけたもの。前回の PASS の判断は変えない。\n4 条件の結論: C1 矛盾は無い。C2 漏れは 1 件 (low): Claude Code 以外での root の決め方。C3 整合性: 検証の節と報告の表が対になっている。C4 依存関係: config/ の物は実在する。\n4 製品の単独動作: shell も agent も使わない。Claude Code では CLAUDE_PLUGIN_ROOT から読む。ほかの 3 製品では、root が書かれていないので、SKILL.md の位置から推す必要がある (指摘 1)。read-only なので、推し違えても何も壊さない。\nrubric の機械採点 (dry-run) は 87 点 (FM-005、BD-002)。前回と同じく、rubric の減点として扱い、elegance の指摘にはしない。\nmedium 以上は 0 件なので PASS。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Key Rules"
+   ]
+  }
+ }
 }

@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "skill-intake",
+  "skill": "run-skill-intake",
+  "from_sha": "23339010b2ac5e2fb2ddf176933c626ae2bd43fa6b1eba8583f4f9f1a254f7e1",
+  "to_sha": "bdc123dcdd43e3a46e9952d419fde92d9a332846f7a425083edb84778fba82fe",
+  "sections": [
+    "run-skill-intake > Key Rules"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T05:19:44Z"
+}

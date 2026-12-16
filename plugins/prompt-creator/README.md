@@ -48,44 +48,19 @@
 
 ## 2. セットアップ (clone 開発環境)
 
-prompt-creator は `distributable: false` の開発基盤 plugin です。marketplace 一覧・配布 bundle には出ず、`/plugin install` の対象ではありません。利用する場合はリポジトリを clone し、repo 内の正本を `.claude/` symlink 経由で使います。
-
-### 手順 2-1. リポジトリを clone
+prompt-creator は `distributable: false` の開発基盤 plugin です。公開目録 `skills` と配布 bundle には載りません。clone の中で使うなら、repo root で次を実行すると `.claude/` 配下が `plugins/prompt-creator/` の正本へ symlink されます。
 
 ```bash
-git clone git@github.com:OWNER/harness.git
-cd harness
+make native-surfaces
 ```
 
-(SSH 鍵未設定なら HTTPS でも可)
-
-```bash
-git clone https://github.com/OWNER/harness.git
-cd harness
-```
-
-### 手順 2-2. 開発用 symlink を同期
-
-```bash
-make sync
-```
+clone から Claude Code・Codex・Grok の user 領域へ入れる手順と、Antigravity への入れ方は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にあります。
 
 ---
 
 ## 3. チーム共有
 
-チームで prompt-creator を使う場合も marketplace 配布ではなく、同じリポジトリを clone した開発環境で使います。`.claude/` 配下は `make sync` で `plugins/prompt-creator/` の正本へ symlink されます。
-
-### 手順 3-1. 最新化
-
-```bash
-git pull
-make sync
-```
-
-### 手順 3-2. チームメンバー側の作業
-
-各メンバーは clone 済み worktree で `make sync` を実行します。配布ユーザー向けの marketplace install では prompt-creator は利用できません。
+チームでも、各メンバーが clone した worktree で [2. セットアップ](#2-セットアップ-clone-開発環境) を実行します。最新化は [10. アップデート](#10-アップデート--アンインストール) のとおりです。
 
 ---
 
@@ -134,7 +109,7 @@ P0 lint のあと、生成したプロンプトの現物をすぐに提示しま
 | 5 | governance 承認 (release を明示したときだけ) | `harness-creator:run-skill-rubric-governance` (判定は `R3-governance-decide.md`) |
 | 3d | 完了レポート | `run-prompt-create` |
 
-成果物全体を 30 思考法で見直したいときは、`harness-creator:run-elegant-review` を明示的に呼びます (自動では起動しません)。
+成果物全体の監査を別に依頼するときは、`harness-creator:run-build-skill` の `audit` を使います。
 
 ### 5-2. 生成 worker を直接起動
 
@@ -164,7 +139,7 @@ P0 lint のあと、生成したプロンプトの現物をすぐに提示しま
 
 ## 6. harness-creator との連携
 
-`harness-creator` の `run-build-skill` Step 7.5 で `--with-prompts` フラグ付き呼び出しがあると、本 plugin がループ起動します。`owner_agent` が渡された場合のみ、生成中の SubAgent `.md` の **Prompt Templates** と **Self-Evaluation** セクションを自動充填します。
+`run-prompt-create` は生成時に `run-prompt-creator-7layer` を起動します。`owner_agent` が渡された場合のみ、生成中の SubAgent `.md` の **Prompt Templates** と **Self-Evaluation** セクションを自動充填します。
 
 連携が動作しているかは次のログで確認できます。
 
@@ -237,7 +212,7 @@ python3 "$PROMPT_CREATOR_ROOT/skills/run-prompt-creator-7layer/scripts/log-usage
 
 ### Q1. marketplace に prompt-creator が出ない
 
-正常です。prompt-creator は `distributable: false` のため marketplace 一覧・配布 bundle・`/plugin install` の対象外です。利用する場合は [セットアップ](#2-セットアップ-clone-開発環境) のとおり repo を clone して `make sync` を実行してください。
+正常です。prompt-creator は `distributable: false` のため公開目録 `skills` と配布 bundle に載りません。利用する場合は [セットアップ](#2-セットアップ-clone-開発環境) のとおり repo を clone して `make native-surfaces` を実行してください。
 
 ### Q2. `/skill` に `run-prompt-creator-7layer` が出ない
 
@@ -255,14 +230,7 @@ Claude Code を再起動 (`Ctrl+C` → `claude`) し、`.claude/skills/run-promp
 readlink -f .claude/skills/run-prompt-creator-7layer
 ```
 
-正本パスが返らない場合は再作成:
-
-```bash
-ln -sf ../../plugins/prompt-creator/skills/run-prompt-creator-7layer .claude/skills/run-prompt-creator-7layer
-ln -sf ../../plugins/prompt-creator/agents/prompt-creator-interview-user.md .claude/agents/prompt-creator-interview-user.md
-ln -sf ../../plugins/prompt-creator/agents/prompt-creator-generate-prompt.md .claude/agents/prompt-creator-generate-prompt.md
-ln -sf ../../plugins/prompt-creator/agents/prompt-creator-review-prompt.md .claude/agents/prompt-creator-review-prompt.md
-```
+正本パスが返らない場合は、repo root で `make native-surfaces` を実行し直します。
 
 ### Q5. LOGS.md が更新されない
 
@@ -281,12 +249,12 @@ ls -l plugins/prompt-creator/LOGS.md plugins/prompt-creator/skills/run-prompt-cr
 ```bash
 cd /path/to/harness
 git pull
-make sync
+make native-surfaces
 ```
 
 ### アンインストール
 
-prompt-creator は marketplace install されないため、通常のアンインストール操作はありません。使わない場合は clone 済み worktree から離れるか、`.claude/` symlink を再生成・削除してください。
+clone の中で使っている場合、アンインストールの操作はありません。使わない場合は clone 済み worktree から離れるか、`.claude/` symlink を再生成・削除してください。clone から user 領域へ入れた場合の外し方は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にあります。
 
 ---
 
@@ -304,5 +272,5 @@ prompt-creator は marketplace install されないため、通常のアンイ�
 - Claude Code Plugin docs: https://code.claude.com/docs/en/plugins
 - Plugin reference: https://code.claude.com/docs/en/plugins-reference
 - Marketplace docs: https://code.claude.com/docs/en/plugin-marketplaces
-- harness root README: `../../README.md`
+- harness root README: https://github.com/daishiman/harness-dev/blob/main/README.md
 - harness-creator: `../harness-creator/`

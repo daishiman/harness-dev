@@ -1,0 +1,28 @@
+{
+  "target_id": "codex-cli-install",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://github.com/openai/codex",
+      "retrieved_at": "2026-11-24T14:43:44Z",
+      "points": [
+        "導入方法は Mac / Linux 向けの curl script、Windows 向けの PowerShell command、`npm install -g @openai/codex`、`brew install --cask codex`、GitHub Releases からの実行ファイルの取得",
+        "逐語: \"You can also go to the latest GitHub Release and download the appropriate binary for your platform.\"",
+        "Node.js が実行に要るかどうかと実装言語は、このページに記載が無い",
+        "README の配布物の一覧は macOS (arm64・x86_64) と Linux (x86_64・arm64)。Windows は導入 command だけを記す"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/openai/codex/releases/latest",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T14:46:08Z",
+      "points": [
+        "tag_name: rust-v0.172.0",
+        "published_at: 2026-11-24T00:03:55Z",
+        "assets に codex-aarch64-apple-darwin.tar.gz / .dmg、codex-aarch64-pc-windows-msvc.exe、codex-aarch64-unknown-linux-musl.tar.gz など OS ごとの実行ファイルが並ぶ"
+      ]
+    }
+  ],
+  "official_basis": "github.com/openai は OpenAI 直営の org",
+  "version_basis": "README に版表記が無いため、取得時点の Codex 最新 release 0.172.0 を version とする"
+}

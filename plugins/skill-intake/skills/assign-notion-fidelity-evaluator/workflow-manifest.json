@@ -3,16 +3,16 @@
   "schemaVersion": 1,
   "workflowId": "assign-notion-fidelity-evaluator",
   "skill": "assign-notion-fidelity-evaluator",
-  "description": "Notion ページ描画直前に section_canonical_map 基準で粒度を機械検証する。canonical snapshot 派生→fidelity check→delta report の 3 責務を順に実行する。",
+  "description": "Notion ページを描画した後・公開する直前に、section_canonical_map 基準で粒度を機械検証する。canonical snapshot の派生 (保守作業) → fidelity check → delta report の 3 責務を持つ。",
   "phases": [
     {
       "id": "P1-snapshot",
       "step": 1,
-      "title": "canonical-page-snapshot.json を section_canonical_map.json から決定論派生",
+      "title": "canonical-page-snapshot.json を section_canonical_map.json から決定論派生 (正本を変えたときの保守作業)",
       "gate": "C1",
       "dependsOn": [],
       "entryHook": null,
-      "exitHook": "validate-snapshot-hash",
+      "exitHook": null,
       "resourceIds": ["ref-canonical-snapshot", "ref-abstraction-contract"],
       "fatal_exit_codes": [64]
     },
@@ -25,18 +25,18 @@
       "entryHook": null,
       "exitHook": null,
       "resourceIds": ["ref-fidelity-rules", "ref-granularity-rubric", "schema-fidelity-report"],
-      "fatal_exit_codes": [2, 3]
+      "fatal_exit_codes": [1, 2, 64]
     },
     {
       "id": "P3-delta-report",
       "step": 3,
-      "title": "差分を delta-report.json として出力 (描画 GO/NO-GO 判定付き)",
+      "title": "差分を fidelity-report.md に書き出す (公開 pipeline の GO/NO-GO は exit code で渡す)",
       "gate": "C3",
       "dependsOn": ["P2-fidelity-check"],
       "entryHook": null,
       "exitHook": null,
       "resourceIds": ["schema-fidelity-report"],
-      "fatal_exit_codes": [2, 3]
+      "fatal_exit_codes": [1, 2]
     }
   ],
   "resources": [

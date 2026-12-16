@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "profile_id": "jp-web-design/catalog-default",
+  "profile_version": "1.0.0",
+  "profile_digest": "617ce4a2cc48fc2e241640c4a7607b5dfa688a265ad1cb602a8f20b29923542c",
+  "mode": "hiraga-liquid-glass",
+  "app_state": "new",
+  "eligibility": "new-app",
+  "reviewed_upgrade": false,
+  "source_catalog": "assets/reference/catalog.html",
+  "entry_css": "web/index.css",
+  "assets": [
+    {
+      "path": "src/styles/aidd/hiraga-color-system.css",
+      "sha256": "02c56ffee2f041b8589f25c3385c72345c61ea162911fe276f5daf997ffdf995"
+    },
+    {
+      "path": "src/styles/aidd/catalog-default.css",
+      "sha256": "4f43d5990dd46f8c05b05f3b3455ce58bb152b42152e1d531442582bf75b85ea"
+    }
+  ],
+  "adopted_components": [
+    {
+      "screen": "login",
+      "runtime_marker": "login",
+      "source_files": [
+        "web/screens/Login.tsx"
+      ],
+      "components": [
+        "button",
+        "field"
+      ]
+    },
+    {
+      "screen": "my-plugins",
+      "runtime_marker": "my-plugins",
+      "source_files": [
+        "web/screens/MyPlugins.tsx",
+        "web/ui.tsx",
+        "web/App.tsx"
+      ],
+      "components": [
+        "app-shell",
+        "navigation",
+        "button",
+        "field",
+        "empty-state"
+      ]
+    },
+    {
+      "screen": "plugin-guide",
+      "runtime_marker": "plugin-guide",
+      "source_files": [
+        "web/screens/PluginGuide.tsx",
+        "web/ui.tsx",
+        "web/App.tsx"
+      ],
+      "components": [
+        "app-shell",
+        "navigation",
+        "button",
+        "field",
+        "status",
+        "empty-state"
+      ]
+    },
+    {
+      "screen": "guide",
+      "runtime_marker": "guide",
+      "source_files": [
+        "web/screens/Guide.tsx",
+        "web/App.tsx"
+      ],
+      "components": [
+        "app-shell",
+        "navigation",
+        "button"
+      ]
+    },
+    {
+      "screen": "plugins",
+      "runtime_marker": "plugins",
+      "source_files": [
+        "web/screens/PluginsHome.tsx",
+        "web/screens/AccessSheet.tsx",
+        "web/ui.tsx",
+        "web/App.tsx"
+      ],
+      "components": [
+        "app-shell",
+        "navigation",
+        "button",
+        "field",
+        "status",
+        "modal",
+        "toast",
+        "empty-state"
+      ]
+    },
+    {
+      "screen": "users",
+      "runtime_marker": "users",
+      "source_files": [
+        "web/screens/Users.tsx",
+        "web/components/connections.tsx",
+        "web/screens/AccessSheet.tsx",
+        "web/ui.tsx",
+        "web/App.tsx"
+      ],
+      "components": [
+        "app-shell",
+        "navigation",
+        "button",
+        "field",
+        "table",
+        "status",
+        "modal",
+        "toast",
+        "empty-state"
+      ]
+    },
+    {
+      "screen": "usage",
+      "runtime_marker": "usage",
+      "source_files": [
+        "web/screens/Usage.tsx",
+        "web/ui.tsx",
+        "web/App.tsx"
+      ],
+      "components": [
+        "app-shell",
+        "navigation",
+        "field",
+        "table",
+        "status",
+        "empty-state"
+      ]
+    },
+    {
+      "screen": "audit",
+      "runtime_marker": "audit",
+      "source_files": [
+        "web/screens/Audit.tsx",
+        "web/ui.tsx",
+        "web/App.tsx"
+      ],
+      "components": [
+        "app-shell",
+        "navigation",
+        "button",
+        "field",
+        "table",
+        "status",
+        "modal",
+        "toast",
+        "empty-state"
+      ]
+    },
+    {
+      "screen": "account",
+      "runtime_marker": "account",
+      "source_files": [
+        "web/screens/Account.tsx",
+        "web/components/connections.tsx",
+        "web/components/totp.tsx",
+        "web/ui.tsx",
+        "web/App.tsx"
+      ],
+      "components": [
+        "app-shell",
+        "navigation",
+        "button",
+        "field",
+        "table",
+        "status",
+        "toast",
+        "empty-state"
+      ]
+    }
+  ],
+  "exceptions": [],
+  "samples_copied": false
+}

@@ -19,7 +19,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-from _common import ContractError
+from _common import ContractError, markdown_fence_after
 
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 ANGLE_PLACEHOLDER = re.compile(r"<[^>\n]+>")
@@ -47,15 +47,9 @@ def _markdown_shape(
     headings: list[tuple[int, int, str]] = []
     fence: str | None = None
     for index in range(start, len(lines)):
-        marker = lines[index].lstrip()[:3]
-        if fence is not None:
+        previous, fence = fence, markdown_fence_after(lines[index], fence)
+        if previous is not None or fence is not None:
             visible_lines[index] = ""
-            if marker == fence:
-                fence = None
-            continue
-        if marker in {"```", "~~~"}:
-            visible_lines[index] = ""
-            fence = marker
             continue
         match = HEADING.match(lines[index])
         if match:

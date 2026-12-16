@@ -2,6 +2,133 @@
 
 本ファイルは [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に準拠し、`skill-intake` plugin の変更履歴を記録する。skill-creator 設計書 33 章 `change-governance` に紐付き、SemVer に従う。
 
+## [Unreleased]
+
+## [0.1.43] - 2026-12-16
+
+- run-intake-revise: 旧形式 (`legacy_publication`) の正本の改訂でも `build-publication-revision.py` を使い、直した `legacy_context` を `--legacy-context` で渡す。公開処理はどちらの形でも上位の `5_axes` から本文の先頭の「メタ情報」ブロックを作る。ところが旧形式の手順は `legacy_context` と `markdown_sha256` だけを直していたので、共有相手などを変えてもメタ情報が古い値のまま載っていた。script は、候補 Markdown が `legacy_context` の描画と同じ bytes であることを確かめてから上位の項目を作り直す。旧形式では派生項目を手で作り直すので、`build-intake-json.py` と同じ派生の規則を正本と候補の `legacy_context` に当て、正本では合っていた規則を候補が破っていれば落とす (`purpose.true_purpose` だけを直して §0 の `executive_summary.true_purpose` を直し忘れた候補が、§0 と §3 の食い違ったまま載るのを防ぐ)。正本の時点で合っていない規則は止めない。派生項目の変化は `derived:` 行に出る。`build-intake-json.py` の派生の規則は `_check_derived` 1 か所に集めた (`executive_summary.handoff_mode` と `value_realized_score` の照合も移した)。これで旧形式の経路も context の経路と同じ規則で照らされる。書き方が自由な `executive_summary.design_choices` は照らさず、採用した選択肢を変えたら作り直して P4 の差分で前後を示すと SKILL.md に書いた。予行では、公開前の契約・描画・既定の snapshot に対する粒度の採点を、公開処理の fidelity guard と同じ閾値で通す。
+- run-intake-revise の verdict は、この変更の後の全体を独立 reviewer がもう一度レビューした結果 (elegance・rubric とも PASS、指摘は low のみ) で作り直した。
+
+## [0.1.42] - 2026-12-16
+
+- run-intake-revise: 昇格の予行をする script を `scripts/rehearse-promotion.py` から `scripts/validate-promotion.py` へ改名した。script 名は `<動詞>-<対象>.py` で書き、動詞は許可された一覧から選ぶという命名規約があり、`rehearse` はその一覧に無い。SKILL.md、R1-main.md、resource-map.yaml、workflow-manifest.json、test の名前もあわせて直した。予行の中身は変えていない。
+- run-intake-revise の verdict は、改名した後の全体を独立 reviewer にもう一度レビューさせて出し直した (4 回目。elegance・rubric とも PASS、指摘は low のみ)。
+- run-intake-finalize: Phase 9 は `context.json` があれば上の 0.1.41 の経路 (context.json → render → `build-intake-json.py` → `record-finalize-gates.py`) で、無ければ Phase の成果物から `intake-final.md` と公開用の写し `intake-publication.json` を直接作る。成果物が足りないときは `retry_phase=Pn` で戻る段を示して止める。`context.json` も Phase の成果物も無い従来の分割コンテキストは、寄せ集めて描かずに `retry_phase=P1` で止める。`render-intake-final.py` に `--context` か `--out` を渡したときは候補の Markdown だけを書き、写しと manifest は書かない。
+- run-intake-finalize: `record-finalize-gates.py` は v2 の intake.json と公開写しの intake.json を受け付ける。公開写しでは Phase 4・5 の成果物を写してから検査し、どちらでもない入力は exit 2 で拒む。`schemas/output.schema.json` は先頭の if/then で 2 つの形を分け、公開写しには `publication` と `notion_target` を求める。
+- run-intake-finalize: 新しく実行するときは phase 成果物の経路を既定にし、context.json の経路は同じ出力先に正本の context.json が既にあるときだけ使うと SKILL.md・R1-main.md・validation-flow.md・workflow-manifest.json・resource-map.yaml に書いた。2 つの経路は混ぜられない。context.json の経路の render は intake-final.md だけを書き、公開候補を書かない。`convert_md_to_json.py` は隣に context.json があるときと旧形式 (`legacy_context`) の公開候補を exit 2 で拒み、`record-finalize-gates.py` は `legacy_publication` だけを持つ旧形式と、隣に context.json がある公開写しを exit 2 で拒む。`legacy_publication` は以前の実行が残した写しを公開・改訂で読むためだけに残る。
+- run-intake-finalize: `convert_md_to_json.py` は `intake-request.json` から組み立て表の規則で `notion_target` を導いて公開写しに入れ、一時ファイルからの置き換えで原子的に書く。page を取り出せない・二つの指定が別のページを指す・既存の intake.json と食い違うときは何も書かずに `retry_phase=P1` で止める。`record-finalize-gates.py` は公開写しの `publication.markdown_sha256` を intake.md と照らし、convert の後で intake.md が変わっていれば render を FAIL (P9) にする。差し戻し表に convert の行と、この照合の行を足した。
+- pre-publish-schema-validate フックと `validate_intake_schema.py`: 公開写しの intake.json を中身で見分けて `schemas/output.schema.json` と notion_target の契約で検査し、v2 契約に合わないことだけでは止めない。承認済みの `--intake-sha256` を伴う公開写しの改訂候補 (`intake-revision-<n>.json`) も同じ検査に通す。
+- 公開処理: `convert_md_to_json.py` は `intake-publication.json` の `markdown_sha256` とセクションが intake.md と一致するときだけ取り込む。Notion ページには Phase 7 の PNG を添付する。添付の前に、写しに記録した sha256 と、成果物の `visuals/` の中にある 20 MB 以下の PNG であることを確かめ、Notion の受領を確かめられなければ止める (`--artifact-dir`)。改訂の公開では `--intake-markdown` で承認済みの Markdown を照合する。
+- run-intake-visualize: Mermaid の図も PNG にして添付用のファイルを作る。`verify-visuals.py` はすべての図の `png_path` を、図解ディレクトリの中にある PNG かどうかで検査し、引数が足りなければ exit 2 で止める。
+- run-intake-revise: 公開写しが正本のときの改訂手順を `references/publication-copy-revision.md` に置いた。この場合の昇格は sha の照合だけで行い、gate は通し直さない (gate は Phase 4・5 の成果物を写し直すので、Gate R で合意した §3・§6 を上書きするため)。
+- run-intake-revise: 公開写しの経路の P4 に `scripts/build-publication-revision.py` を足した。候補 Markdown から候補 JSON の `publication.sections`・`markdown_sha256`・派生する「真の課題」を作り直し、公開前の契約と公開処理の fidelity guard と同じ照合を予行して、通ったときだけ候補 JSON を書く (落ちたら exit 62)。Markdown だけを直して digest を書き換えた候補が、Gate R と外部変更の承認の後に fidelity guard で止まるのを防ぐ。SKILL.md・R1-main.md のチェックリストと昇格の検査は経路ごとに書き分け、公開写しの §0 の扱い・Gate R の差分と SHA-256・昇格で `intake-publication.json` を書き換えないことを reference に書いた。fidelity guard で止まったかは、今回の execute が書き直した `notion-log.json` だけで判断する。
+- run-notion-intake-publish: intake.json が公開写しのときは `context.json` を求めない。
+- run-notion-intake-publish: 「1. 引数正規化とローカル検査」で `output/<hint>/notion-rollback*.json` を全部読み、`in_progress`・`needs_recovery`・読めない記録が 1 つでもあれば exit 1 で止める。公開処理が確かめるのは `--rollback-out` に渡した記録 1 つだけなので、`/intake-revise` が `notion-rollback-<rev>.json` に残した未解決の記録を見ずに同じページを上書きしていた。名前が `.resolved.json`・`.superseded.json` で終わる記録は片付け済みとして飛ばす。`/intake-revise` の P1 も `/intake-publish` の `notion-rollback.json` と他の rev の記録を見る。公開前の検査の説明を、v2 は `intake.schema.json`、公開写しは `output.schema.json` に照らすと直し、再公開の契約と抽象化の契約でも公開写しなら `context.json` が要らないことに揃えた。exit の表には render の検証エラーが exit 1 になることと、前回の復元記録が残りうることを書いた。手順のコードブロックが pipeline の段の script を直接起動しないことを test で検査する。
+- `_jsonschema_compat.py` は `patternProperties`・`minProperties`・`maxProperties` を扱う。`quality_gate.py` は公開用の写しを意味の検査から外し、正本の側で判定する。
+- run-intake-finalize: `intake-request.json` の `notion_target` と前回の intake.json を、両方の経路に共通する入力として書いた (phase 成果物の経路でも convert がこれで `notion_target` を導いて照らすため)。context.json の経路は、正本の context.json を組み立て直さずに render と build の入力にする。run-intake-revise の昇格が残した改訂を上書きしないためで、組み立て直すのは利用者が明示したときだけ。そのときは `backup-reassemble-<UTC 時刻>/` へ退避し、すべての entry がそろってから置き換え、collect で止まったときは既存の context.json を残す。
+- run-intake-revise: `build-publication-revision.py` は、§3 か §6 の本文が変わっても正本のまま残す構造化した値 (`sections.3_purpose_excavator`、§6 の mermaid の元の `procedure`) を `kept:` 行で示す。Gate R ではそれを合意した変更と分けて示し、真の目的や現状の手順そのものを変えるときは新しい `/intake` を案内する。
+- run-notion-intake-publish: 公開の痕跡が無く intake.json の `notion_target` が `mode=update` のときは、その `page_id` で `MODE=revise` にする。以前は初回 create と判定して exit 51 で止まり、案内も create へ書き換える方向だった。`pre-publish-secret-scrub.sh` は一致した場所 (file:line) だけを stderr に出し、一致した値は出さない。
+- run-intake-finalize・run-intake-revise・run-notion-intake-publish の verdict は、2 つの改訂を統合した後の全体を独立 reviewer にレビューさせて出し直した。
+
+## [0.1.41] - 2026-12-16
+
+- run-intake-finalize: Phase 9 の intake.json を新しい `scripts/build-intake-json.py` で context.json から v2 契約 (`intake.schema.json`) の形に組む。順序は context.json の組み立て → render → build → `record-finalize-gates.py` とした。`record-finalize-gates.py` は v2 でない intake.json を exit 2 で拒み、検査の結果は validation だけに書き戻す。`convert_md_to_json.py` は v1 の旧経路で、Phase 9 では使わない。
+- run-intake-revise: 正本の写しに合意した変更を入れた改訂候補 (`context-revision-<rev>.json` と `intake-revision-<rev>.md`) を作り、Gate R でその SHA-256 を示す。同じページの更新に成功したら正本 4 ファイルを候補の内容へ昇格する。昇格に失敗したら `backup-<rev>/` から戻して exit 63 で止め、やり直しでは公開しない。新しい `scripts/rehearse-promotion.py` は Gate R の前に同じ再生成を一時ディレクトリで通し、公開した後に昇格が落ちる候補を先に止める。
+- run-intake-revise: 外部変更の argv をテンプレート 1 つにまとめ、`--intake-sha256` と bytes が合わない改訂候補では公開処理を exit 2 で止める。revision_no は revision-log.jsonl に追記された行だけを数え、失敗した試行や昇格のやり直しは同じ番号を使う。
+- 公開処理: 同じページの更新では、新しいブロックをすべて追加してからプロパティを更新し、旧ブロックを退避する。途中で失敗したら追加したブロックを取り消し、旧ブロックと旧プロパティの復元を照合して `notion-rollback-<rev>.json` に記録する (`restored`・`in_progress`・`needs_recovery`)。
+- run-notion-intake-publish: 再公開の契約と抽象化の契約を、改訂候補と承認した SHA-256 の照合に合わせて書き直した。
+- pre-publish-schema-validate フック: JSON argv の中の対象 script と flag を読んで検査の対象を決める。intake.schema.json の検査を外すのは、Gate R で承認した改訂候補 (`context-revision-<n>.json`) を `--intake` に渡すときだけにした。
+- `validate_intake.py` は v1 (`5_axes`・`five_axes.rows[]`) と v2 (`sections.6_five_axes_summary.axes[]`) の両方から 5 軸と user_profile を読み、正規化は `check_completeness` を正本にする。
+- `references/` の組み立て表・prompt・template・schema・rubric と elicitation-techniques の識別子を v2 契約に揃えた。`techniques_used` には表示名ではなく識別子を書く。
+- run-intake-finalize・run-intake-revise・run-notion-intake-publish の content-review の verdict を独立レビューで出し直した。
+
+## [0.1.40] - 2026-12-15
+
+- run-intake-interview: 回答を記録する前に、会話で把握した社名と個人名を `{{var_*}}` に置き換える。`validate-interview-json.py --known-names-stdin` が標準入力の名前一覧と法人格のパターンで、置き換え漏れを検査する。照合に使う名前は成果物にも引数にもログにも書き出さない。
+- run-intake-interview: procedure 軸の overview_fallback を、前回と今回の回答がどちらも抽象と判定されたときに `validate-answer-abstraction.py` が `procedure_mode` で返す決定論の切替にした (`--previous-procedure-answer`)。
+- run-intake-next-action: `decide-mode.py` は Notion の page id の正規化を共通の `notion_config` に揃え、公開結果の page_id が不正なら拒む。mode=D で分割案を挙げられないときの E への格下げは、追認の前に行う。
+- `convert_md_to_json.py` は既存の intake.json の `notion_target` を引き継ぐ。`render-intake-final.py` は context.json があればそれだけを読み、Phase 1 の intake.json の `notion_target` と違えば止まる。
+
+## [0.1.39] - 2026-12-13
+
+- build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+- フィードバックのゴールシークで固定目標の hash を算出し、診断へ進む前に古い preview を閉じる手順と schema の参照先を揃えた。
+
+## [0.1.38] - 2026-12-13
+
+- 同梱のフィードバック受付で relation を確認し、ゴールシークの記録先と schema 参照を整えた。
+
+## [0.1.37] - 2026-12-13
+
+- 同梱のゴールシーク文書から周回状態 schema の正本を引けるようにした。
+
+## [0.1.36] - 2026-12-13
+
+- 下流への引き渡しの説明を現行の生成・監査・改善モードと公開証跡の実行契約に合わせた。
+- 同梱の改善手順に、ハンドオフ生成器はローカルの findings だけを受け取る境界を反映した。
+
+## [0.1.35] - 2026-12-12
+
+### Changed
+
+- harness-creator と共通のフィードバックスキルと、単独導入向けの同梱資産を同期した。
+
+## [0.1.34] - 2026-12-12
+
+- harness-creator の入口統合に伴い、同梱のフィードバックと較正資料の参照を更新した。
+
+## [0.1.33] - 2026-12-12
+
+### Fixed (2026-12-12 MCP の配布物で解けない参照を直した)
+
+- **run-skill-intake**: P6 の検証スクリプトを、委譲先の skill ディレクトリを含む `$PLUGIN_ROOT` からのパスで示した。
+
+## [0.1.32] - 2026-12-12
+
+### Fixed (2026-12-12 content-review の指摘を直した)
+
+- **`lint_subagent_seven_layer.py`**: エージェントの 7 層 lint が、必須キーを維持したまま追加の frontmatter キーとキー順の変更を受け入れるようにした。
+- **run-intake-visualize**: 図解の起動例をプラグインルート契約に合わせ、出力先を実装に合わせた。
+- **run-intake-revise**: 改訂の起動例と共通参照のスクリプト起動をプラグインルート基準にそろえた。`/intake-revise` から起動できるようにした。
+- **run-intake-option-catalog**: 連携候補の検査を実装に合わせた。
+- **run-skill-intake**:
+  - `/intake` から起動できるようにした。共有参照の旧担当名を現行の責務に合わせ、旧依存図を実行順の正本への参照に置き換えた。
+  - Notion トークンを Keychain に登録する案内を 1 つにそろえ、単独配布用の写しと正本のずれを CI で検出できるようにした。端末で確かめるコマンドはインストール先の絶対パスで実行できるようにした。
+  - スキル生成を止めるロック式の hook を削除した。`/intake` では本文の読み込み後にロックが外れ、`/run-skill-intake` の直接起動ではロックが作られないため、Phase 11 の推奨で終了する決まりは Key Rule 9 などに記載した。
+  - phase の二重管理を検査するという lint の誤記と不要な強調語を削り、実行順と依存関係の正本を明記した。
+  - Keychain の設定案内に、実行時に解決したプラグインルートの絶対パスを添えるようにした。
+- **run-notion-intake-publish**: `/intake-publish` から起動できるようにした。Notion への変更は利用者の確認を伴う既存の receipt フローを通る。
+- **run-intake-interview**: 4 製品で質問を 1 問ずつ提示できるようにし、無人実行で回答や追認が得られない場合の扱いを明記した。5 軸の抽象回答と現状手順の判定を分け、現状手順の収集と完全性検査を完了条件に組み込んだ。ヒアリングに測れる KPI を入れる理由も記載した。
+- **run-intake-next-action**: 修正可能な検査違反は、初回を含めて最大 3 周まで検査できるようにした。
+- **`record-finalize-gates.py`**: Phase 9 で検証結果を記録するスクリプトを命名規約に沿って改名し、文書・マニフェスト・テストの参照を更新した。
+- **run-intake-finalize**: Phase 9 の書き戻し前に `intake.json` を出力スキーマで検査し、合わないときは理由と復旧先を記録するようにした。失敗後の再開を呼び出し元の契約にそろえ、完了のチェックでは Phase 9 の検査結果をそのまま使う。
+
+### Fixed (2026-12-12 worker の起動の行と本文の食い違い)
+
+- run-intake-visualize: worker を起こさない skill なので、worker の起動の行を消した。
+- run-skill-intake: worker の起動の行に、本文と allowed-tools の `Task` は `Agent` の旧名だと書いた。
+
+### Changed (2026-12-12 重複と過剰な仕組みの見直し・4 製品の読み替え)
+
+- **plugin root の探し方**: `scripts/extract-plugin-root.py` と run-skill-feedback の写しを harness-creator の正本 0.3.0 に合わせた。`.antigravity-plugin/plugin.json` だけを持つ Antigravity の配布物も plugin root と認める。 run-skill-feedback の `notion_config.py` も 3 製品の `plugin.json` から plugin の名前を読み、Claude Code 以外だけを入れた環境でも設定の置き場を plugin root に決める。
+- **4 製品の読み替え**: SKILL.md の plugin root の行を、Claude Code 以外 (Codex・Antigravity・Grok) では 3 製品の manifest のどれかを持つ祖先を探す形にした。agent を起動する skill には、起動口の読み替え (Claude Code は `Agent` に name、Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` へ `agents/<name>.md` の本文、Antigravity は同名 subagent を `invoke_subagent`、Grok は `spawn_subagent` に `<plugin名>:<name>`) と、子の完了を待ってから結果を受け取ることを 1 行で書いた。読み替えの中身は harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` に置き、ここでは 1 行で指す。
+- **`hooks/post-publish-notify.sh` を消した**: 誰も呼んでいなかった。composition と package-contract の宣言も外した。
+- **`references/quality-rubric.md` を消した**: harness-creator の自己採点の rubric の写しで、summarizer の参照からも外した。
+- **agents 4 本**: `context_isolation: fork` を書いた (無いと validate-frontmatter が通らない)。
+- **README**: 4 製品への入れ方と製品の違いの表を写さず、repo の README「Part 1: 導入」と harness-creator の `skills/ref-cross-platform-runtime/references/runtime-portability.md` を指す形にした。
+
+### Added (2026-12-11 Antigravity から hook を呼ぶ)
+
+- **Antigravity の hook**: `.antigravity-plugin/hooks.json` を足し、公開前の秘密情報とスキーマの検査を `antigravity-hook-bridge.py` 経由で `run_command` に配線した。
+
+## [0.1.31] - 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 0.1.32 までの変更は 0.1.32 の節にまとめて書いた。
+
+## [0.1.30] - 2026-12-11
+
+- build-plugin-release.py の途中の自動採番で作られた版。この版から 0.1.32 までの変更は 0.1.32 の節にまとめて書いた。
+
 ## [0.1.29] - 2026-11-16
 
 - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。

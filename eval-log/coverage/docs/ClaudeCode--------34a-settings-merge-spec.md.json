@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/34a-settings-merge-spec.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/34a-settings-merge-spec.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

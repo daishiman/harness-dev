@@ -268,9 +268,9 @@ def test_main_no_steps_section_placeholder(tmp_path, monkeypatch, capsys):
         skill_name="nosteps", skill_md=str(skill), output_dir=str(out_dir))
     assert rc == 0
     content = (out_dir / "nosteps-subagent.md").read_text(encoding="utf-8")
-    assert "Refer to the source skill purpose and output contract." in content
-    assert "### 5.3 Completion checklist" in content
-    assert "## Layer 7:" in content
+    assert "Return the requested result with traceable evidence" in content
+    assert "## Completion criteria" in content
+    assert "## Boundaries" in content
 
 
 def test_main_no_purpose_uses_description_and_placeholder(tmp_path, monkeypatch, capsys):
@@ -283,8 +283,8 @@ def test_main_no_purpose_uses_description_and_placeholder(tmp_path, monkeypatch,
     assert rc == 0
     content = (out_dir / "np-subagent.md").read_text(encoding="utf-8")
     # Purpose不在でも親の出力契約を検証する7層を生成し、descriptionを目的として保持する。
-    assert "## Layer 1: Basic definition\n\njust a desc" in content
-    assert "The output satisfies the purpose and output contract above." in content
+    assert "## Goal\n\njust a desc" in content
+    assert "Report unmet criteria and observations to the parent." in content
     assert "Output contract not specified" not in content
 
 
@@ -311,7 +311,7 @@ def test_main_empty_tools_defaults_to_read_only(tmp_path, monkeypatch, capsys):
     content = (out_dir / "notools-subagent.md").read_text(encoding="utf-8")
     assert yaml.safe_load(content.split("---", 2)[1])["tools"] == "Read"
     assert "Read only: return evidence and advice" in content
-    assert "model: opus" in content  # model 行は常にある
+    assert "model: inherit" in content  # model 行は常にある
 
 
 def test_main_creates_nested_output_dir(tmp_path, monkeypatch, capsys):

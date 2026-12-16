@@ -6,25 +6,25 @@ type: reference
 
 # 外部連携カタログ
 
-`skill-intake-option-presenter` SubAgent が提示する選択肢の正本。各サービスで「ここまで取れる／ここまで自動化できる」を平易に書く。
+`run-intake-option-catalog` が AskUserQuestion で提示する選択肢の正本。「サービス一覧」の `id` 列が、options.json に書く `id` の正本になる。各サービスで「ここまで取れる／ここまで自動化できる」を平易に書く。
 
 ## サービス一覧
 
-| サービス | 一言 | 主用途 | 認証 |
-|----------|------|--------|------|
-| Google Forms | 申込フォーム | 質問・回答収集 | OAuth |
-| Google Drive | クラウド保管 | ファイル保存・共有 | OAuth |
-| Google Sheets | 表計算 | 集計・一覧化 | OAuth |
-| Google Calendar | 予定表 | スケジュール取得・登録 | OAuth |
-| Gmail | メール | 送受信・検索 | OAuth |
-| Slack | チャット | 通知・対話 | Bot Token |
-| Notion | ノート / DB | ページ・データベース | PAT or Internal Integration |
-| Discord | コミュニティ | スレッド配信 | Webhook / Bot |
-| GitHub | コード / Issue | リポジトリ操作 | PAT |
-| OpenAI | AI 生成 | 要約・生成・Whisper | API Key |
-| Anthropic | AI 生成 | 要約・生成 | API Key |
-| arxiv | 論文 DB | 論文検索・取得 | 無認証 |
-| Whisper | 音声→文字 | 文字起こし | API Key（OpenAI） |
+| id | サービス | 一言 | 主用途 | 認証 |
+|----|----------|------|--------|------|
+| `google-forms` | Google Forms | 申込フォーム | 質問・回答収集 | OAuth |
+| `google-drive` | Google Drive | クラウド保管 | ファイル保存・共有 | OAuth |
+| `google-sheets` | Google Sheets | 表計算 | 集計・一覧化 | OAuth |
+| `google-calendar` | Google Calendar | 予定表 | スケジュール取得・登録 | OAuth |
+| `gmail` | Gmail | メール | 送受信・検索 | OAuth |
+| `slack` | Slack | チャット | 通知・対話 | Bot Token |
+| `notion` | Notion | ノート / DB | ページ・データベース | PAT or Internal Integration |
+| `discord` | Discord | コミュニティ | スレッド配信 | Webhook / Bot |
+| `github` | GitHub | コード / Issue | リポジトリ操作 | PAT |
+| `openai` | OpenAI | AI 生成 | 要約・生成・Whisper | API Key |
+| `anthropic` | Anthropic | AI 生成 | 要約・生成 | API Key |
+| `arxiv` | arxiv | 論文 DB | 論文検索・取得 | 無認証 |
+| `whisper` | Whisper | 音声→文字 | 文字起こし | API Key（OpenAI） |
 
 ---
 
@@ -129,7 +129,7 @@ type: reference
 
 ---
 
-## 提示テンプレート（option-presenter 用）
+## 提示テンプレート（run-intake-option-catalog 用）
 
 ```
 あなたの「<目的>」を満たすには、以下の選択肢があります。

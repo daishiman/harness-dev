@@ -3,23 +3,23 @@
   "purpose": "run-plugin-dev-plan が引用する plugin 境界外の契約級 upstream の鮮度台帳 (SSOT)。引用=path/ID 参照の原則を保ったまま、引用先の変質 (silent drift) を sha256 pin で機械検知する。pin 対象は「契約級・低頻度変更・plugin 境界を跨ぐ引用」のみに限定する (高頻度ファイルの pin は常時赤=オオカミ少年化するため登録禁止)。同 plugin 内の self-relative 参照は pin 対象外 (既存 parity test の責務)。検証器: scripts/check-upstream-pins.py (in-repo=hash 再計算 fail-closed / standalone=verified_at 開示)。matrix_rows は references/harness-creator-spec-reflection.md の行 ID で、pin drift 時に再監査すべき行を指す。pin bump (sha256/verified_at 更新) は該当行の再監査と同一変更で行うこと。",
   "pins": [
     {
-      "path": "plugins/harness-creator/skills/run-skill-create/schemas/skill-brief.schema.json",
-      "sha256": "0862aadd7f53c96ae1ce397489fade55b3ef07abf77053e26d5860e446fbd8c0",
-      "verified_at": "2026-11-16",
+      "path": "plugins/harness-creator/skills/run-build-skill/schemas/skill-brief.schema.json",
+      "sha256": "fdfa5d3576c5758590354f4e30487be803c489c397f5fa8e418f7f1443a9b291",
+      "verified_at": "2026-12-16",
       "matrix_rows": [
         "E1"
       ]
     },
     {
       "path": "plugins/harness-creator/scripts/feedback_contract_ssot.py",
-      "sha256": "16f249b93e51b8011bd064ba64218c65e622c28538053c5d2ea989bba6fecce9",
-      "verified_at": "2026-11-16",
+      "sha256": "1ea5e2b99661cf2565c9787e0bc074954b0c15444250ee844a8d47cde1c58fb9",
+      "verified_at": "2026-12-14",
       "matrix_rows": [
         "B1"
       ]
     },
     {
-      "path": "plugins/harness-creator/skills/run-elegant-review/references/4-conditions.json",
+      "path": "plugins/harness-creator/skills/run-build-skill/references/4-conditions.json",
       "sha256": "6580020709637a4437ca5a9d05c6c171662b6b97b663f7c4ba42c9d8b66e4b03",
       "verified_at": "2026-07-02",
       "matrix_rows": [
@@ -27,25 +27,25 @@
       ]
     },
     {
-      "path": "plugins/harness-creator/skills/run-elegant-review/references/convergence-policy.json",
-      "sha256": "cbb98cb59ae073b39b3453efc549c69df0263bff79015dbaa76fda571ef2dd5c",
-      "verified_at": "2026-11-16",
+      "path": "plugins/harness-creator/skills/run-build-skill/references/convergence-policy.json",
+      "sha256": "2033f3158b37e7863d7569981691f7c8637ef381f7fdd70455cb036cd554cc10",
+      "verified_at": "2026-12-14",
       "matrix_rows": [
         "A4"
       ]
     },
     {
-      "path": "plugins/harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md",
-      "sha256": "6a2058f4dd56cf33a211124169fc14c5805fbd742e69169a2f6b927f88f243ec",
-      "verified_at": "2026-11-16",
+      "path": "plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md",
+      "sha256": "103382e724d10bffc7794fe6dd95cd9a4cf443baddb69ed31c65fe2baf107120",
+      "verified_at": "2026-12-14",
       "matrix_rows": [
         "D1"
       ]
     },
     {
-      "path": "doc/harness-coverage-spec.md",
-      "sha256": "561ad7f20e65310ccae0f83c7da4838a2a65e87a4fcaa1fc941334e0910103f2",
-      "verified_at": "2026-11-14",
+      "path": "installers/doc/harness-coverage-spec.md",
+      "sha256": "cecc2b56735f4ea5016f1c6ea0f14229205a3db94c148b57a9cba366fb464d17",
+      "verified_at": "2026-12-12",
       "matrix_rows": [
         "C1",
         "G6"
@@ -53,14 +53,14 @@
     },
     {
       "path": "plugins/harness-creator/scripts/notion_config.py",
-      "sha256": "6ff261964cfc93bf90d046a331204fa1e66c56e20bfeb147c07b08ffaef22cc3",
-      "verified_at": "2026-11-16",
+      "sha256": "25fcd21c0b053095f47804d37742c9f60bfb04472889098c60f7227aa051cff8",
+      "verified_at": "2026-12-12",
       "matrix_rows": [
         "B4"
       ]
     },
     {
-      "path": "doc/notion-schema/improvement-request.schema.json",
+      "path": "installers/doc/notion-schema/improvement-request.schema.json",
       "sha256": "d9a0384b55c59d83e3f8ccbe9e127a723a0bda1ff5d3c71f62172363a9f9c35d",
       "verified_at": "2026-07-02",
       "matrix_rows": [

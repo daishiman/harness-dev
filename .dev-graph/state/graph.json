@@ -1,5 +1,5 @@
 {
-  "graph_revision": 28,
+  "graph_revision": 29,
   "nodes": [
     {
       "acceptance": [],
@@ -2929,6 +2929,1428 @@
       "title": "元ブランチ全残存を最終統合し仕様反映して追加PRへ公開する",
       "tracker_binding": "none",
       "updated_at": "2026-11-16T05:28:08.821327Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "specification",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "specification",
+          "candidate_path": "specs/plugin-mcp.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する specification。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "specs/plugin-mcp.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "spec-plugin-mcp",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "arch-plugin-mcp",
+        "feature-plugin-mcp"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "specification",
+      "template_version": "1.0.0",
+      "title": "プラグインを指定の利用者だけに remote MCP で届ける仕様",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "architecture",
+      "artifact_subtypes": [
+        "frontend",
+        "backend",
+        "infrastructure",
+        "data",
+        "security"
+      ],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "architecture",
+          "candidate_path": "architecture/plugin-mcp.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する architecture。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "architecture/plugin-mcp.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "arch-plugin-mcp",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "spec-plugin-mcp"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "architecture",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp の1 Worker 構成 (MCP・OAuth・管理 UI・D1/KV)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [
+        "権限のある人が Claude Code と Codex の両方で導入して tool を呼べる",
+        "権限の無い人・取り消した人・止めた人・非公開のプラグインへの接続と呼び出しが拒否される (成功0件)",
+        "1つのプラグインの権限だけを取り消した人の token の更新が拒否される",
+        "管理 UI だけで利用者の追加・削除、権限の付与・取消、公開・非公開の6操作を終えられる",
+        "script の TS 版がパリティ試験で元と同じ結果を返す",
+        "KV と D1 の使用量が無料枠の7割以内に収まり、超えたら警告が出る"
+      ],
+      "architecture_refs": [
+        "arch-plugin-mcp"
+      ],
+      "artifact_kind": "feature",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "feature",
+          "candidate_path": "features/plugin-mcp.md",
+          "confidence": 1.0
+        }
+      ],
+      "classification_confidence": 1.0,
+      "classification_reason": "declared by the C14 macro contract (run-dev-graph-decompose)",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "features/plugin-mcp.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": "harness-creator の MCP が1 Worker に載り、権限のある人は両クライアントで tool を呼べ、権限の無い人・取り消した人は拒否され、運用者は管理 UI だけで6操作を終えられる",
+      "graph_node_id": "feature-plugin-mcp",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": "同じ repo のプラグインを、MCP の経路でログインした指定の利用者だけに Claude Code と Codex から使わせ、取消を次の呼び出しから効かせる",
+      "related_nodes": [
+        "spec-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [],
+      "scope_in": [
+        "services/plugin-mcp の1 Worker (MCP・OAuth・管理 API・管理 UI)",
+        "D1 の権限と監査・KV の OAuth grant",
+        "呼び出しごとの3点確認と監査",
+        "Cron の削除・集計・警告",
+        "script の TypeScript 版とパリティ試験"
+      ],
+      "scope_out": [
+        "各プラグインの機能の変更",
+        "不特定多数への公開・販売",
+        "有料プラン前提の構成",
+        "hook と手元のファイル・git を扱う script の MCP 提供",
+        "プラグインの経路 (GitHub marketplace) の利用制限"
+      ],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "feature",
+      "template_version": "1.0.0",
+      "title": "プラグインの MCP の経路 (指定利用者だけの remote MCP)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "document",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する document。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "docs/plugin-mcp.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "doc-plugin-mcp",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "feature-plugin-mcp"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "document",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp の実装の手引き",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t01-scaffold.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t01-scaffold.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t01-scaffold.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t01-scaffold",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/wrangler.jsonc",
+        "services/plugin-mcp/tsconfig.json",
+        "services/plugin-mcp/vite.config.ts",
+        "services/plugin-mcp/vitest.config.ts"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T01: 土台 (wrangler.jsonc・tsconfig・vite・vitest)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t02-d1-schema.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t02-d1-schema.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t01-scaffold"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t02-d1-schema.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t02-d1-schema",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/migrations/",
+        "services/plugin-mcp/seed/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T02: D1 の migration と seed",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t03-build-bundles.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t03-build-bundles.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t01-scaffold"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t03-build-bundles.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t03-build-bundles",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/scripts/build-bundles.ts",
+        "services/plugin-mcp/src/bundles/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T03: build-bundles (プラグイン本文の同梱と一覧 JSON)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t04-oauth.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t04-oauth.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t04-oauth.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t04-oauth",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/oauth/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T04: OAuth (AS は1つ、ResourceServer はプラグインごと、PRM、tokenExchangeCallback)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t05-check-audit.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t05-check-audit.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t05-check-audit.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t05-check-audit",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/domain/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T05: check-and-audit (往復1回) と ratelimit",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t06-mcp-handler.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t06-mcp-handler.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t03-build-bundles",
+        "task-plugin-mcp-t04-oauth",
+        "task-plugin-mcp-t05-check-audit"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t06-mcp-handler.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t06-mcp-handler",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/mcp/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T06: MCP (stateless の createMcpHandler、tools・prompts・resources・instructions)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t07-admin-api.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t07-admin-api.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema",
+        "task-plugin-mcp-t05-check-audit"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t07-admin-api.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t07-admin-api",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/api/",
+        "services/plugin-mcp/src/auth/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T07: Hono の管理 API と Better Auth + TOTP",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t08-admin-ui.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t08-admin-ui.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t07-admin-api"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t08-admin-ui.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t08-admin-ui",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/web/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T08: React の管理画面 (権限の格子、狭い画面では一覧から詳細)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t09-cron.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t09-cron.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema",
+        "task-plugin-mcp-t05-check-audit"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t09-cron.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t09-cron",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/cron/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T09: Cron (90日の削除、usage_daily、7割の警告)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t10-continuation-parity.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t10-continuation-parity.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t06-mcp-handler"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t10-continuation-parity.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t10-continuation-parity",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/scripts/",
+        "services/plugin-mcp/test/parity/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T10: continuation token、script の TS 版、パリティ試験",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
     }
   ],
   "schema_version": "1.0.0"

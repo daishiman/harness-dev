@@ -17,7 +17,7 @@
 # ///
 """harness-creator が生成する実行系 Skill のゴールシーク準拠を機械検証する lint。
 
-ルール (run-build-skill SKILL.md Key Rule 18 / references/goal-seek-paradigm.md):
+ルール (run-skill-feedback/references/goal-seek-paradigm.md):
   - 実行系 kind (run / wrap / delegate / assign / orchestrator / agent / hook) は
     `## ゴールシーク実行` 見出しを持つこと。
   - 固定手順の連番羅列 (`## 手順` セクション直下の番号付き / `### Step N:` の 2 連以上が
@@ -102,7 +102,7 @@ WIRING_HEADING_RE = re.compile(r"^###\s*ゴールシーク配線(?!" + _NO_WIRIN
 # (1) jsonl パス, (2) 不変アンカー original_goal, (3) 次周回必須入力 merged_directive_for_next の 3 トークン全部が
 # `### ゴールシーク配線` セクション内に出現することを要件化する。
 INTERMEDIATE_REQUIRED_TOKENS = ("intermediate.jsonl", "original_goal", "merged_directive_for_next")
-# 量産スキルが中間成果物の機械検証 bash を埋め込んでいるかの token 検査 (run-goal-seek/SKILL.md と同型)。
+# 量産スキルが中間成果物の機械検証 bash を埋め込んでいるかの token 検査 (共通のアンカー検査と同型)。
 VERIFICATION_REQUIRED_TOKENS = ("required_keys", "original_goal_hash", "hashlib.sha256")
 # `### ゴールシーク配線` + 直後に並置される `### ゴールシーク検証` 両方を scope 内に取り込む。
 # 停止条件を ## level に緩めることで、中間成果物トークンと検証 bash トークンを同一 wiring_text で AND 検査可能になる
@@ -267,7 +267,7 @@ def no_wiring_declaration(path: Path, body: str, has_wiring: bool, findings: lis
         findings.append(
             f"{path}: '{NO_WIRING_HEADING}' と '{WIRING_HEADING}' が両方ある "
             "(配線を持つなら宣言を消し、持たないなら配線を消すこと。"
-            "with-goal-seek combinator を当て直すと配線が戻る)"
+            "実際の宣言に合わせて必要な配線を記す)"
         )
         valid = False
     return valid
@@ -343,7 +343,7 @@ def lint_file(path: Path) -> tuple[list[str], list[str]]:
         if not wiring_match and not declared:
             warnings.append(
                 f"{path}: '{WIRING_HEADING}' が無い "
-                "(with-goal-seek combinator で goal-spec/progress JSON/fork 委譲を配線推奨)"
+                "(実行形態に必要な入力、進捗、委譲の配線を確認する)"
             )
         # 中間成果物トークンは「配線サブセクション内に AND で全 3 トークン揃う」ことを要件化する。
         # 配線サブが無くても (上記 warning とは別系統で) 中間成果物欠落を独立に警告する。
@@ -356,9 +356,9 @@ def lint_file(path: Path) -> tuple[list[str], list[str]]:
             warnings.append(
                 f"{path}: ゴールシーク配線に中間成果物アンカー必須トークン {missing_tokens} "
                 "が不在 (3 トークン AND 必須: intermediate.jsonl + original_goal + "
-                "merged_directive_for_next。with-goal-seek combinator 再適用で注入)"
+                "merged_directive_for_next。中間成果物の契約を照合する)"
             )
-        # 量産スキルにも機械検証 bash が注入されているか検査 (run-goal-seek/SKILL.md と同型 SSOT)。
+        # 量産スキルにも機械検証 bash が注入されているか検査 (共通のアンカー検査と同型 SSOT)。
         # WIRING_SECTION_RE が ## level まで拡張されたため `### ゴールシーク検証` も同 scope に含まれる。
         # wiring_text 限定 AND 検査により body 全体 scope の偽陰性/偽陽性を排除する。
         missing_verify = [t for t in VERIFICATION_REQUIRED_TOKENS if t not in contract_text]
@@ -366,7 +366,7 @@ def lint_file(path: Path) -> tuple[list[str], list[str]]:
             warnings.append(
                 f"{path}: ゴールシーク配線に機械検証 bash 必須トークン {missing_verify} "
                 "が不在 (3 トークン AND 必須: required_keys + original_goal_hash + hashlib.sha256。"
-                "with-goal-seek combinator 再適用で注入。run-goal-seek/SKILL.md と同型機械検査)"
+                "中間成果物の契約を照合する。共通のアンカー検査と同型機械検査)"
             )
 
         # engine:task-graph を concrete 宣言する生成 SKILL.md のみ、consumption verifier /
@@ -384,28 +384,19 @@ def lint_file(path: Path) -> tuple[list[str], list[str]]:
                 findings.append(
                     f"{path}: engine:task-graph 宣言スキルに consumption verifier / dependency graph "
                     f"knowledge consult トークン {missing_tg} が不在 "
-                    "(with-goal-seek 再適用で task-graph 変種配線を注入すること)"
+                    "(task-graph の実行資産と消費証跡を確認する)"
                 )
 
     return findings, warnings
 
 
-# --- SSOT drift 自己検査 -----------------------------------------------------
-# goal_seek 既定値は物理的に複数ファイルへ分散する (Python定数 / JSON schema / patchテキスト)。
-# with-knowledge の lint-knowledge-loop.py check_schema_drift() と同型に、分散コピーの一致を
-# 機械保証する。escaped quote(\") と raw quote(") の両方を許容し同一検査器で抽出する。
-_RENDER = Path(__file__).resolve().parent / "render-combinators.py"
-_PATCH = Path(__file__).resolve().parents[1] / "templates" / "combinators" / "with-goal-seek.patch"
-_BUILD_FLAGS = Path(__file__).resolve().parents[1] / "schemas" / "build-flags.schema.json"
-_LOOP_SCHEMA = Path(__file__).resolve().parents[1] / "schemas" / "goal-seek-loop.schema.json"
-_ENGINE_RE = re.compile(r"goal_seek\.engine \| default\(\\?\"([\w-]+)\\?\"\)")
-_FORK_RE = re.compile(r"goal_seek\.fork \| default\(\\?\"([\w-]+)\\?\"\)")
-_MAXLOOPS_RE = re.compile(r"goal_seek\.max_loops \| default\((\d+)\)")
-# 中間成果物ログファイル名の SSOT 検証 (render定数 / patch / schema description で同名であること)。
-_INTERMEDIATE_PATH_RE = re.compile(r"eval-log/\{\{skill_name\}\}-intermediate\.jsonl")
-
-# --- engine:task-graph 変種 (route C04 追加検査) の SSOT トークン ---------------------
-# 既存 check_default_drift() のロジックには触れず、check_task_graph_variant() として追加する。
+# 選択された実行形態の schema と、同梱する検査器・参照資料を照合する。
+_BUILD = Path(__file__).resolve().parents[1]
+_BUILD_FLAGS = _BUILD / "schemas/build-flags.schema.json"
+_BRIEF_SCHEMA = _BUILD / "schemas/skill-brief.schema.json"
+_LOOP_SCHEMA = _BUILD / "schemas/goal-seek-loop.schema.json"
+_REFERENCE = _BUILD.parent / "run-skill-feedback/references/goal-seek-paradigm.md"
+_ANCHOR = _BUILD / "templates/goal-seek-runtime/scripts/validate-inline-goal-seek-anchor.py"
 _TASK_GRAPH_ENGINE_VALUE = "task-graph"
 # (c-1) consumption verifier トークン: 依存順消費 (ready 集合の最小 id を拘束選択) と
 #        self-reflect 追記 item の完了 gate を intermediate.jsonl トレースで機械検査する証跡。
@@ -432,217 +423,57 @@ _CONCRETE_TASK_GRAPH_ENGINE_RE = re.compile(
 )
 
 
-def _extract_defaults(text: str) -> dict[str, str | None]:
-    """Python 定数 / patch テキストから engine/fork/max_loops の既定値を抽出する。"""
-    e = _ENGINE_RE.search(text)
-    f = _FORK_RE.search(text)
-    m = _MAXLOOPS_RE.search(text)
-    return {
-        "engine": e.group(1) if e else None,
-        "fork": f.group(1) if f else None,
-        "max_loops": m.group(1) if m else None,
-    }
-
-
 def check_default_drift() -> list[str]:
-    """render定数 / patch / build-flags schema / goal-seek-loop schema の既定値一致を検証する。"""
-    findings: list[str] = []
+    """既存資産の既定値と実行記録の契約を照合する。"""
     try:
-        render = _extract_defaults(_RENDER.read_text(encoding="utf-8"))
-        patch = _extract_defaults(_PATCH.read_text(encoding="utf-8"))
-        build_flags = json.loads(_BUILD_FLAGS.read_text(encoding="utf-8"))
-        loop_schema = json.loads(_LOOP_SCHEMA.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
-        return [f"self-test: source read error: {e}"]
-
-    bf_gs = (
-        build_flags.get("properties", {}).get("with_goal_seek", {}).get("properties", {})
+        build = json.loads(_BUILD_FLAGS.read_text(encoding="utf-8"))
+        brief = json.loads(_BRIEF_SCHEMA.read_text(encoding="utf-8"))
+        loop = json.loads(_LOOP_SCHEMA.read_text(encoding="utf-8"))
+        reference = _REFERENCE.read_text(encoding="utf-8")
+        anchor = _ANCHOR.read_text(encoding="utf-8")
+        flags = build["properties"]["with_goal_seek"]["properties"]
+        profile = brief["properties"]["goal_seek"]["properties"]
+        loop_props = loop["properties"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return [f"self-test: 既定値の資料を読めない: {exc}"]
+    defaults = (
+        ("engine", flags.get("engine", {}), profile.get("engine", {})),
+        ("fork", profile.get("fork", {}), loop_props.get("fork_context", {})),
+        ("max_loops", flags.get("max_loops", {}), loop_props.get("max_loops", {})),
     )
-    ls_props = loop_schema.get("properties", {})
-    bf_engine = bf_gs.get("engine", {}).get("default")
-    bf_maxloops = bf_gs.get("max_loops", {}).get("default")
-    ls_fork = ls_props.get("fork_context", {}).get("default")
-    ls_maxloops = ls_props.get("max_loops", {}).get("default")
-
-    # render定数 と patch は逐語一致すべき (apply_patch_file fallback 経路の静かな乖離防止)
-    for key in ("engine", "fork", "max_loops"):
-        if render[key] is None:
-            findings.append(f"self-test: render-combinators.py から goal_seek.{key} 既定を抽出できない")
-        if patch[key] is None:
-            findings.append(f"self-test: with-goal-seek.patch から goal_seek.{key} 既定を抽出できない")
-        if render[key] != patch[key]:
-            findings.append(
-                f"self-test: goal_seek.{key} 既定が render定数({render[key]}) と patch({patch[key]}) で不一致"
-            )
-
-    # engine: render ↔ build-flags schema
-    if render["engine"] != bf_engine:
-        findings.append(
-            f"self-test: engine 既定 drift — render({render['engine']}) vs build-flags.schema({bf_engine})"
-        )
-    # fork: render ↔ goal-seek-loop schema (fork_context)
-    if render["fork"] != ls_fork:
-        findings.append(
-            f"self-test: fork 既定 drift — render({render['fork']}) vs goal-seek-loop.schema.fork_context({ls_fork})"
-        )
-    # max_loops: render ↔ 両 schema (int 比較)
-    rml = int(render["max_loops"]) if render["max_loops"] else None
-    if rml != bf_maxloops:
-        findings.append(
-            f"self-test: max_loops 既定 drift — render({rml}) vs build-flags.schema({bf_maxloops})"
-        )
-    if rml != ls_maxloops:
-        findings.append(
-            f"self-test: max_loops 既定 drift — render({rml}) vs goal-seek-loop.schema({ls_maxloops})"
-        )
-
-    # 中間成果物アンカー: render定数 / patch / schema の三者一致を検査する。
-    # ファイル名 (eval-log/<skill>-intermediate.jsonl) は patch と render に必ず登場し、
-    # schema 側は intermediate_artifacts プロパティと description 内 jsonl 言及を持つ。
-    render_text = _RENDER.read_text(encoding="utf-8")
-    patch_text = _PATCH.read_text(encoding="utf-8")
-    render_has_intermediate = bool(_INTERMEDIATE_PATH_RE.search(render_text))
-    patch_has_intermediate = bool(_INTERMEDIATE_PATH_RE.search(patch_text))
-    schema_has_intermediate = "intermediate_artifacts" in loop_schema.get("properties", {})
-    if not render_has_intermediate:
-        findings.append(
-            "self-test: render-combinators.py から intermediate.jsonl 配線が欠落"
-        )
-    if not patch_has_intermediate:
-        findings.append(
-            "self-test: with-goal-seek.patch から intermediate.jsonl 配線が欠落"
-        )
-    if not schema_has_intermediate:
-        findings.append(
-            "self-test: goal-seek-loop.schema.json に intermediate_artifacts プロパティが欠落"
-        )
-    # 必須キーの一致 (schema が要求する全キーが render/patch 説明文に出現すること)。
-    if schema_has_intermediate:
-        items_schema = loop_schema["properties"]["intermediate_artifacts"]["items"]
-        required_keys = set(items_schema.get("required", []))
-        for key in required_keys:
-            if key not in render_text:
-                findings.append(
-                    f"self-test: intermediate_artifacts.{key} が render-combinators.py 配線テキストに不在"
-                )
-            if key not in patch_text:
-                findings.append(
-                    f"self-test: intermediate_artifacts.{key} が with-goal-seek.patch 配線テキストに不在"
-                )
-        # drift_signal の enum 値集合が schema と render/patch (描画される文書) で一致するか検査
-        # (F-LS-003 / F-MD-002)。schema が真の SSOT。render/patch には description で enum 値が列挙されている。
-        drift_enum = set(
-            items_schema.get("properties", {}).get("drift_signal", {}).get("enum", [])
-        )
-        for value in drift_enum:
-            # 各 enum 値が render/patch のどちらかに最低 1 回出現していること。
-            # patch は短いので render のみで OK としても良いが SSOT 透明性のため両方検査。
-            if value not in render_text and value not in patch_text:
-                findings.append(
-                    f"self-test: drift_signal enum '{value}' が render/patch どちらにも出現しない "
-                    "(schema と配線テキストの enum drift)"
-                )
-
-    # 機械検証 bash の SSOT 三者一致 (render定数 ↔ patch ↔ run-goal-seek/SKILL.md)。
-    # 量産スキルへの自動注入 (render経由) と patch経由配信 と engine 本体 bash の三者全部に
-    # 同型機構が存在することを保証する (F-LS-001 / F-SS-002 / F-MD-001 解消: patch 経路 drift 防止)。
-    run_goal_seek = (
-        Path(__file__).resolve().parents[2] / "run-goal-seek" / "SKILL.md"
-    )
-    if not run_goal_seek.exists():
-        findings.append(
-            "self-test: run-goal-seek/SKILL.md が不在で engine 本体側 bash の SSOT 照合不能 "
-            "(F-SS-009: silent skip ではなく error 化。harness-creator deploy に run-goal-seek 必須)"
-        )
-    else:
-        rgs_text = run_goal_seek.read_text(encoding="utf-8")
-        for token in VERIFICATION_REQUIRED_TOKENS:
-            if token not in render_text:
-                findings.append(
-                    f"self-test: 機械検証 bash トークン '{token}' が render-combinators.py に不在 "
-                    "(量産スキルへの自動注入が機能しない)"
-                )
-            if token not in patch_text:
-                findings.append(
-                    f"self-test: 機械検証 bash トークン '{token}' が with-goal-seek.patch に不在 "
-                    "(patch 経路 apply 時に検証 bash が欠落し集約化ドリフト検出が無効化される)"
-                )
-            if token not in rgs_text:
-                findings.append(
-                    f"self-test: 機械検証 bash トークン '{token}' が run-goal-seek/SKILL.md に不在 "
-                    "(engine 本体側の bash が同型でない)"
-                )
-
-    # engine:task-graph 変種の追加検査を append する (既存検査ロジックは不変)。
-    findings.extend(check_task_graph_variant())
+    findings = [
+        f"self-test: {key} の既定値が欠けているか一致しない"
+        for key, first, second in defaults
+        if "default" not in first or first["default"] != second.get("default")
+    ]
+    items = loop_props.get("intermediate_artifacts", {}).get("items", {})
+    if "eval-log/<skill>-intermediate.jsonl" not in reference or not items:
+        findings.append("self-test: 中間成果物の保存先または schema が欠けている")
+    for key in items.get("required", ()):
+        if key not in reference:
+            findings.append(f"self-test: 中間成果物の資料に {key} がない")
+    for value in items.get("properties", {}).get("drift_signal", {}).get("enum", ()):
+        if value not in reference:
+            findings.append(f"self-test: 中間成果物の資料に drift_signal の {value} がない")
+    for token in VERIFICATION_REQUIRED_TOKENS:
+        if token not in anchor:
+            findings.append(f"self-test: 中間成果物の検査器に {token} がない")
+    findings.extend(check_task_graph_variant(flags, loop_props, reference))
     return findings
 
 
-def check_task_graph_variant() -> list[str]:
-    """engine:task-graph 変種 (route C03) の SSOT 整合 + consumption verifier トークン存在を検査する (route C04)。
-
-    (a) build-flags.schema.json の engine enum に 'task-graph' が存在し、render-combinators.py の
-        配線にも 'task-graph' の言及がある (enum と配線コメントの整合)。
-    (b) goal-seek-loop.schema.json の checklist item に depends_on additive フィールド (array/default[])
-        が存在する (依存充足順に必須・後方互換)。
-    (c) render-combinators.py の task-graph 配線サブセクションに consumption verifier トークン
-        (依存順消費 + self-reflect 完了 gate) と dependency graph knowledge consult トークンが揃う。
-    既存 check_default_drift() の検査には一切干渉せず、追加検査としてのみ機能する (回帰防止)。
-    """
+def check_task_graph_variant(flags, loop_props, reference) -> list[str]:
+    """明示的な依存順実行で必要な schema と参照資料の識別子を照合する。"""
     findings: list[str] = []
-    try:
-        render_text = _RENDER.read_text(encoding="utf-8")
-        build_flags = json.loads(_BUILD_FLAGS.read_text(encoding="utf-8"))
-        loop_schema = json.loads(_LOOP_SCHEMA.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
-        return [f"self-test(task-graph): source read error: {e}"]
-
-    # (a) engine enum に task-graph が存在し render 配線にも言及がある。
-    engine_enum = (
-        build_flags.get("properties", {}).get("with_goal_seek", {})
-        .get("properties", {}).get("engine", {}).get("enum", [])
-    )
-    if _TASK_GRAPH_ENGINE_VALUE not in engine_enum:
-        findings.append(
-            f"self-test(task-graph): build-flags.schema の with_goal_seek.engine enum に "
-            f"'{_TASK_GRAPH_ENGINE_VALUE}' が不在 ({engine_enum})"
-        )
-    if _TASK_GRAPH_ENGINE_VALUE not in render_text:
-        findings.append(
-            "self-test(task-graph): render-combinators.py 配線に 'task-graph' engine の言及が不在 "
-            "(build-flags enum と配線コメントの整合が取れていない)"
-        )
-
-    # (b) checklist item に depends_on additive フィールド。
-    item_props = (
-        loop_schema.get("properties", {}).get("checklist", {})
-        .get("items", {}).get("properties", {})
-    )
-    dep = item_props.get("depends_on")
-    if dep is None:
-        findings.append(
-            "self-test(task-graph): goal-seek-loop.schema の checklist item に depends_on additive "
-            "フィールドが不在 (engine:task-graph の依存充足順算出に必須)"
-        )
-    elif dep.get("type") != "array" or dep.get("default") != []:
-        findings.append(
-            "self-test(task-graph): depends_on は additive/後方互換のため type=array かつ default=[] "
-            f"である必要がある (現状 type={dep.get('type')} default={dep.get('default')})"
-        )
-
-    # (c) consumption verifier + dependency graph knowledge consult トークン。
-    for tok in _TASK_GRAPH_WIRING_TOKENS:
-        if tok not in render_text:
-            findings.append(
-                f"self-test(task-graph): consumption verifier トークン '{tok}' が render-combinators.py "
-                "の task-graph 配線に不在 (依存順消費/self-reflect 完了 gate の機械検査が生成 SKILL.md へ注入されない)"
-            )
-    for tok in _TASK_GRAPH_KNOWLEDGE_TOKENS:
-        if tok not in render_text:
-            findings.append(
-                f"self-test(task-graph): dependency graph knowledge consult トークン '{tok}' が "
-                "render-combinators.py の task-graph 配線に不在 (C06/C07 同梱・consult 手順が欠落)"
-            )
+    if _TASK_GRAPH_ENGINE_VALUE not in flags.get("engine", {}).get("enum", ()):
+        findings.append("self-test(task-graph): engine の選択肢に task-graph がない")
+    dependency = loop_props.get("checklist", {}).get("items", {}).get("properties", {}).get("depends_on", {})
+    if dependency.get("type") != "array" or dependency.get("default") != []:
+        findings.append("self-test(task-graph): depends_on に配列と空の既定値が必要")
+    tokens = (*_TASK_GRAPH_WIRING_TOKENS[:5], "status==done", *_TASK_GRAPH_KNOWLEDGE_TOKENS)
+    for token in tokens:
+        if token not in reference:
+            findings.append(f"self-test(task-graph): 資料に {token} がない")
     return findings
 
 
@@ -669,29 +500,16 @@ WARNING_KINDS = (
 GRACE_UNREGISTERED_MARK = "grace 未登録"
 # 実測 2026-10-10 21:46:10 時点で `--skills-dir plugins/harness-creator/skills`
 # (CI が回す scope・SKILL.md 32 本) が出していた warning 37 件。返済したら削る。
-# run-build-skill と run-skill-create の 6 件は `### ゴールシーク配線を持たない理由` の宣言で返した
+# 作成経路統合前の 6 件は `### ゴールシーク配線を持たない理由` の宣言で返した
 # (harness-bqr)。残りの扱いは harness-gn7e。
 GRANDFATHERED_WARNINGS: frozenset[tuple[str, str]] = frozenset(
     {
-        ("plugins/harness-creator/skills/delegate-codex-skill-review/SKILL.md", "intermediate-tokens"),
-        ("plugins/harness-creator/skills/delegate-codex-skill-review/SKILL.md", "verification-tokens"),
-        ("plugins/harness-creator/skills/delegate-codex-skill-review/SKILL.md", "wiring-section"),
-        ("plugins/harness-creator/skills/run-goal-elicit/SKILL.md", "intermediate-tokens"),
-        ("plugins/harness-creator/skills/run-goal-elicit/SKILL.md", "verification-tokens"),
-        ("plugins/harness-creator/skills/run-goal-elicit/SKILL.md", "wiring-section"),
-        ("plugins/harness-creator/skills/run-goal-seek/SKILL.md", "wiring-section"),
         ("plugins/harness-creator/skills/run-migrate-audit/SKILL.md", "intermediate-tokens"),
         ("plugins/harness-creator/skills/run-migrate-audit/SKILL.md", "verification-tokens"),
         ("plugins/harness-creator/skills/run-migrate-audit/SKILL.md", "wiring-section"),
         ("plugins/harness-creator/skills/run-plugin-package-check/SKILL.md", "intermediate-tokens"),
         ("plugins/harness-creator/skills/run-plugin-package-check/SKILL.md", "verification-tokens"),
         ("plugins/harness-creator/skills/run-plugin-package-check/SKILL.md", "wiring-section"),
-        ("plugins/harness-creator/skills/run-skill-elicit/SKILL.md", "intermediate-tokens"),
-        ("plugins/harness-creator/skills/run-skill-elicit/SKILL.md", "verification-tokens"),
-        ("plugins/harness-creator/skills/run-skill-elicit/SKILL.md", "wiring-section"),
-        ("plugins/harness-creator/skills/run-skill-live-trial/SKILL.md", "intermediate-tokens"),
-        ("plugins/harness-creator/skills/run-skill-live-trial/SKILL.md", "verification-tokens"),
-        ("plugins/harness-creator/skills/run-skill-live-trial/SKILL.md", "wiring-section"),
         ("plugins/harness-creator/skills/run-skill-rename/SKILL.md", "intermediate-tokens"),
         ("plugins/harness-creator/skills/run-skill-rename/SKILL.md", "verification-tokens"),
         ("plugins/harness-creator/skills/run-skill-rename/SKILL.md", "wiring-section"),

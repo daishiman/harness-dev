@@ -8,7 +8,7 @@
       "kind": "run",
       "verdict": "baseline",
       "findings": [],
-      "note": "初版。長文投稿の生成統括 (Phase 0 文字起こし構造化 → Phase 1 入力解析 → Phase 1.5 タイトル確定 → Phase 2 文章生成 → Phase 3 出力整形 → Phase 3.5 Idea Compass)。機械検証は check-no-emoji.js / validate-title.js / validate-headings.js --strict-h2-count / count-chars.js --min 1800 --max 2200 / generate-filename.js の 5 経路。いずれも PASS するまで出力を確定しない fail-closed。validate-headings.js --file は F1-F3 のタイトル整合に加え F4 のA/B本文同値と F5 のB本文1文1行を FAIL 判定する。H5 と F1-F5 の強制範囲は呼び出し方に依存する (known_limitations 参照)。"
+      "note": "初版。長文投稿の生成統括 (Phase 0 文字起こし構造化 → Phase 1 入力解析 → Phase 1.5 タイトル確定 → Phase 2 文章生成 → Phase 3 出力整形 → Phase 3.5 Idea Compass)。機械検証は check-no-emoji.js / validate-title.js / validate-headings.js --strict-h2-count / count-chars.js --min 1800 --max 2500 / generate-filename.js の 5 経路。いずれも PASS するまで出力を確定しない fail-closed。validate-headings.js --file は F1-F3 のタイトル整合に加え F4 のA/B本文同値、F5 のB本文の1行に2文を詰めないこと、F6 のB見出しの【】表記とAの見出し2との一致を FAIL 判定する。H5 と F1〜F6 の強制範囲は呼び出し方に依存する (known_limitations 参照)。"
     },
     {
       "date": "2026-08-31",

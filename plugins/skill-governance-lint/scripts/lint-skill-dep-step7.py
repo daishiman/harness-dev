@@ -14,7 +14,7 @@
 # dependencies: []
 # requires-python: ">=3.9"
 # ///
-"""doc/20-migration-path.md Step 7「依存関係を lint する」の5条件と、command の Skill 経路を機械検証する。
+"""installers/doc/ClaudeCodeスキルの設計書/20-migration-path.md Step 7「依存関係を lint する」の5条件と、command の Skill 経路を機械検証する。
 
 検査対象:
   (1) wrap-* に base: フィールドがある

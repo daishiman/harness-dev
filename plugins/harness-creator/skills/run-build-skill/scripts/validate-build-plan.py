@@ -9,14 +9,14 @@
 # inputs:
 #   - argv: [--brief <skill-brief.json>] [--out <path>] [--check --skill-dir <dir>] [--mode create|update] [--stage draft|release] [--flags <json-object>] | --self-test | --help
 #   - file: --brief の JSON object (省略時は eval-log/skill-brief.json)・--skill-dir 配下の生成物 (--check / --mode update)
-#   - file: この skill の templates/<kind>.md・templates/combinators/*.patch (必須セクションの正本)・templates/task-graph-engine/scripts/* (byte parity の比較元)
+#   - file: この skill の templates/capability.md (必須セクションの正本)・templates/task-graph-engine/scripts/* (byte parity の比較元)
 #   - file: --check で読む周辺: --skill-dir の隣の <pair>/SKILL.md、<plugin>/agents/*.md と cwd の .claude/agents/*.md (subagent 派生)
 #   - file: 同じ dir の lint-capability-graph-knowledge.py (import して canonical_engine_refs を呼ぶ)
 # outputs:
 #   - stdout: plan JSON (既定) / OK summary (--check) / NOTE (--brief・--check・--out のどれも無く、既定の brief も無いとき)
 #   - stderr: findings (--check で欠落があるとき) / invalid input・error の 1 行 (exit 2)
 #   - file: --out の指定先へ plan JSON (同じ dir の一時ファイルに書いてから置き換える)
-#   - exit: 0=OK (plan を出した・--check で欠落なし・NOTE で skip) / 1=--check で欠落あり / 2=usage error・不正な入力 (未知の引数、--check に --skill-dir が無い、--out が空、--mode が create・update 以外か update に --skill-dir が無い、明示した --brief か --check・--out で要る brief が無い、brief・--flags が JSON object でない、--flags に未知の key・型違い、brief の型が崩れている (kind が無い・未知、assign の role_suffix に template が無い、responsibilities の id が schema の形でない・prompt_required が bool でない、hook_events に空の event、goal_seek が object でない、JSON の入れ子が深すぎる)、SKILL.md が symlink か UTF-8 で読めない、--out に書けない、依存する lint・template・combinator を読めない)
+#   - exit: 0=OK (plan を出した・--check で欠落なし・NOTE で skip) / 1=--check で欠落あり / 2=usage error・不正な入力 (未知の引数、--check に --skill-dir が無い、--out が空、--mode が create・update 以外か update に --skill-dir が無い、明示した --brief か --check・--out で要る brief が無い、brief・--flags が JSON object でない、--flags に未知の key・型違い、brief の型が崩れている (kind が無い・未知、assign の role_suffix に template が無い、responsibilities の id が schema の形でない・prompt_required が bool でない、hook_events に空の event、goal_seek が object でない、JSON の入れ子が深すぎる)、SKILL.md が symlink か UTF-8 で読めない、--out に書けない、依存する lint・共通テンプレートを読めない)
 # contexts: [C, E]
 # network: false
 # write-scope: --out の指定先 (Step 1 では eval-log/build-plan.json) と、置き換えまでの同じ dir の一時ファイル。--out の親 dir が無ければ作る (mkdir -p)。入力・usage・--check の読み取りで exit 2 になるときは書く前に止める
@@ -32,9 +32,7 @@
 - **CLI モード**: `--check` なし = plan を stdout へ出力 (`--out <path>` 併用で
   ファイル保存)。`--check --skill-dir <dir>` = 充足検査。`--emit` フラグは存在しない
   (導出はオプションなしの既定動作)。
-- **セクション正本はテンプレート**: 必須セクション集合は templates/<kind>.md の
-  `## ` 見出しと、有効フラグに対応する combinators/*.patch の `+## ` 見出しから
-  パースする (別マトリクスを持たない = SSOT)。
+- 共通の生成器が使う見出しを検査し、既存の明示プロファイルは該当資産も照合する。
 - **check はディスク実体が真実**: trace の自己申告でなく生成物ファイル・セクション
   の実在と非スタブ (見出し直下に本文がある) を検査する。
 - brief が無い呼び出しで NOTE を出して exit 0 にするのは、--brief・--check・--out の
@@ -47,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import importlib.util
 import json
 import os
 import re
@@ -56,7 +55,7 @@ from pathlib import Path
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_DIR = SKILL_ROOT / "templates"
-COMBINATORS_DIR = TEMPLATES_DIR / "combinators"
+CAPABILITY_TEMPLATE = "capability.md"
 
 LOOP_KINDS = {"run", "wrap", "delegate"}
 
@@ -65,22 +64,8 @@ ACCEPTANCE_TIERS = ("static", "fork", "live")
 # 実セッションでしか挙動を観測できない静的信号 (allowed-tools 内のツール名)。
 _LIVE_SIGNAL_TOOLS = {"Skill", "Agent", "AskUserQuestion"}
 
-# kind (+role_suffix) → kind テンプレート。selection_rules (template-selection.schema.json
-# examples[0]) は composite 付き一致を持つため、composite 無し brief の fallback を兼ねる。
-KIND_TEMPLATE_FALLBACK = {
-    ("run", ""): "run.md",
-    ("ref", ""): "ref.md",
-    ("wrap", ""): "wrap.md",
-    ("delegate", ""): "delegate.md",
-    ("assign", "evaluator"): "assign-evaluator.md",
-    ("assign", "generator"): "assign-generator.md",
-}
-# skill-brief.schema.json の kind enum。無い・綴り違いの kind は template を引けず必須セクションが
-# 空になる (検査しないまま PASS) ので、derive_plan が不正入力 (exit 2) にする。
+# skill-brief.schema.json と名称規約の語彙。生成する骨格は種別で分けない。
 BRIEF_KINDS = ("ref", "run", "wrap", "assign", "delegate")
-# assign の role_suffix は template を持つ generator / evaluator だけ (template-selection.schema.json の
-# match.role_suffix enum と render-combinators.py の with-assign-<role>.patch)。未指定は
-# render-combinators.py selected_patches と同じく generator として読む。
 ASSIGN_ROLES = ("generator", "evaluator")
 ASSIGN_DEFAULT_ROLE = "generator"
 
@@ -94,13 +79,12 @@ CLI_OPT_OUT_FLAGS = ("no_feedback_loop", "skip_content_review", "no_goal_seek")
 CLI_OPT_IN_FLAGS = ("with_prompts", "with_evaluator", "with_hooks", "with_subagent", "with_knowledge")
 CLI_STRING_FLAGS = ("verification_profile", "build_stage")
 
-# flag → (combinator patch, 検査対象の追加資産)。パッチ見出しはファイルから動的パース。
-FLAG_PATCH = {
-    "with_evaluator": "with-evaluator.patch",
-    "with_hooks": "with-hooks.patch",
-    "with_subagent": "with-subagent.patch",
-    "with_knowledge": "with-knowledge.patch",
-    "with_goal_seek": "with-goal-seek.patch",
+# 既存プロファイルの照合では、宣言に対応する証拠の節も確認する。
+PROFILE_SECTIONS = {
+    "with_evaluator": "Evaluator 連携",
+    "with_hooks": "Hook Wiring",
+    "with_subagent": "Subagent / Agent Team 連携",
+    "with_knowledge": "ナレッジループ",
 }
 
 KNOWLEDGE_SCRIPTS = (
@@ -133,9 +117,9 @@ CHECKLIST_GRAPH_CAPABILITY_GAPS = (
 )
 
 HEADING_RE = re.compile(r"^(#{2,3})\s+(.*)$")
-PATCH_HEADING_RE = re.compile(r"^\+(#{2,3})\s+(.*)$")
 # テンプレート由来の未展開プレースホルダ ({{skill_name}} 等)。抽象化変数
-# ({{PROJECT_ROOT}} 等の大文字) は lint-template-variables の管轄なので対象外。
+# ({{PROJECT_ROOT}} 等の大文字) は template 変数 (定義は skill-governance-config の
+# template-variable-registry.json) なので対象外。
 TEMPLATE_VAR_RE = re.compile(r"\{\{\s*[a-z][a-zA-Z0-9_.| ()\"']*\}\}")
 
 
@@ -146,14 +130,14 @@ def _normalize_heading(text: str) -> str:
 
 
 class CheckerDependencyError(RuntimeError):
-    """plan の導出・--check が頼る template・combinator・peer の lint を読めない・使えない。
+    """plan の導出・--check が頼る 共通テンプレートや周辺の lint を読めない・使えない。
 
     判定できないので「要求なし」「参照なし」に倒さず exit 2 にする。
     """
 
 
 def _read_dependency(path: Path, what: str) -> str:
-    """template・combinator を読む。無い・読めないときは CheckerDependencyError (空の要求集合で PASS させない)。"""
+    """共通テンプレートを読む。無い・読めないときは CheckerDependencyError (空の要求集合で PASS させない)。"""
     if not path.is_file():
         raise CheckerDependencyError(f"{what} が無い: {path}")
     try:
@@ -162,39 +146,18 @@ def _read_dependency(path: Path, what: str) -> str:
         raise CheckerDependencyError(f"{what} を読めない: {path} ({type(exc).__name__})") from exc
 
 
-def _template_headings(path: Path) -> list[str]:
-    """テンプレート本文の ##/### 見出しを返す (frontmatter/コメントブロック除外)。
-
-    template が無い・読めない・## 見出しを 1 つも持たないときは CheckerDependencyError にする
-    (必須セクションが空のまま --check を通さない)。
-    """
-    headings: list[str] = []
-    in_fm = 0
-    for line in _read_dependency(path, "kind template").splitlines():
-        if line.strip() == "---" and in_fm < 2:
-            in_fm += 1
-            continue
-        if in_fm < 2:
-            continue
-        m = HEADING_RE.match(line)
-        if m and m.group(1) == "##":  # 必須集合は ## のみ (### は本文裁量)
-            headings.append(_normalize_heading(m.group(2)))
+def _template_headings(path: Path, language: str = "ja") -> list[str]:
+    """共通の生成器が使う見出しを、実際のテンプレートから読む。"""
+    renderer = Path(__file__).resolve().with_name("render-frontmatter.py")
+    module_spec = importlib.util.spec_from_file_location("harness_plan_renderer", renderer)
+    module = importlib.util.module_from_spec(module_spec)
+    try:
+        module_spec.loader.exec_module(module)
+        headings = module.contract_headings(path, language)
+    except (OSError, ValueError, KeyError) as exc:
+        raise CheckerDependencyError(f"共通テンプレートの見出しを読めない: {path} ({exc})") from exc
     if not headings:
-        raise CheckerDependencyError(f"kind template に ## 見出しが無い: {path}")
-    return headings
-
-
-def _patch_headings(patch_name: str) -> list[str]:
-    """combinator patch が足す ## 見出し。patch が無い・読めないときは CheckerDependencyError。
-
-    with-goal-seek.patch のように ### しか足さない patch もあるので、見出し 0 件は正常として扱う。
-    """
-    path = COMBINATORS_DIR / patch_name
-    headings = []
-    for line in _read_dependency(path, "combinator patch").splitlines():
-        m = PATCH_HEADING_RE.match(line)
-        if m and m.group(1) == "##":
-            headings.append(_normalize_heading(m.group(2)))
+        raise CheckerDependencyError(f"共通テンプレートに見出しが無い: {path}")
     return headings
 
 
@@ -258,6 +221,12 @@ def derive_flags(brief: dict, cli_flags: dict | None = None) -> dict:
     kind = str(brief.get("kind", "")).strip()
     prompt_policy = str(brief.get("prompt_creator_policy", "")).strip().lower()
     responsibilities = brief.get("responsibilities") or []
+    knowledge = brief.get("knowledge_loop")
+    if knowledge is not None and not isinstance(knowledge, dict):
+        raise ValueError("brief.knowledge_loop はオブジェクトまたは null を指定する")
+    revision_learning = (knowledge or {}).get("revision_learning", False)
+    if not isinstance(revision_learning, bool):
+        raise ValueError("brief.knowledge_loop.revision_learning は真偽値を指定する")
     flags = {
         "with_prompts": bool(responsibilities) and prompt_policy != "skip",
         "with_evaluator": brief.get("generate_pair_evaluator") is True,
@@ -275,6 +244,8 @@ def derive_flags(brief: dict, cli_flags: dict | None = None) -> dict:
     for key in ("with_prompts", "with_evaluator", "with_hooks", "with_subagent", "with_knowledge"):
         if cli.get(key) is True:
             flags[key] = True
+    if revision_learning:
+        flags["with_knowledge"] = {"enabled": True, "revision_learning": True}
     return flags
 
 
@@ -340,7 +311,7 @@ def derive_goal_seek_engine(brief: dict) -> str:
     """brief.goal_seek.engine の明示値を型安全かつ決定論的に正規化する。
 
     無指定 ("") の loop kind は derive_plan が最小構成 `inline` へ
-    defaulting する。task-graph / run-goal-seek は brief で明示された
+    defaulting する。追加のエンジンは brief で明示された
     場合だけ使い、複雑性を「必要かもしれない」という推測で追加しない。
     """
     goal_seek = brief.get("goal_seek")
@@ -375,27 +346,18 @@ def derive_goal_seek_fork(brief: dict) -> str:
 
 
 def resolve_template(brief: dict) -> tuple[str, str, str]:
-    """brief の kind / role_suffix から (kind, role_suffix, template) を決める。引けなければ ValueError。
-
-    - kind は skill-brief.schema.json の enum だけ受け付ける (無い・綴り違いは exit 2)。
-    - assign の role_suffix は template を持つ generator / evaluator だけ (template-selection.schema.json
-      と render-combinators.py の with-assign-<role>.patch)。schema が許す contributor / delegate も
-      template が無いので exit 2。未指定 (null / "") は render-combinators.py selected_patches と同じく
-      generator。ただし skill_name の role suffix (-generator / -evaluator、lint-skill-name.py 第5条) と
-      食い違うときは、違う template の要求で検査しないよう exit 2 にする。
-    - assign 以外の role_suffix (workflow 等) は template の選択に使わないので、そのまま plan に写す。
-    """
+    """brief の種別と役割を照合し、共通テンプレートを返す。"""
     kind = str(brief.get("kind", "")).strip()
     if kind not in BRIEF_KINDS:
         raise ValueError(f"brief.kind must be one of {list(BRIEF_KINDS)}, got {brief.get('kind')!r}")
     role_suffix = str(brief.get("role_suffix", "") or "").strip()
     if kind != "assign":
-        return kind, role_suffix, KIND_TEMPLATE_FALLBACK[(kind, "")]
+        return kind, role_suffix, CAPABILITY_TEMPLATE
     explicit = bool(role_suffix)
     role = role_suffix or ASSIGN_DEFAULT_ROLE
     if role not in ASSIGN_ROLES:
         raise ValueError(
-            f"brief.role_suffix={role_suffix!r} has no assign template (expected one of {list(ASSIGN_ROLES)})"
+            f"brief.role_suffix={role_suffix!r} has no assign template role (expected one of {list(ASSIGN_ROLES)})"
         )
     name = str(brief.get("skill_name", "") or "").strip()
     name_role = next((r for r in ASSIGN_ROLES if name.endswith(f"-{r}")), "")
@@ -405,7 +367,7 @@ def resolve_template(brief: dict) -> tuple[str, str, str]:
             f"{source}={role!r} が skill_name={name!r} の role suffix -{name_role} と食い違う"
             " (brief に role_suffix を明示する)"
         )
-    return kind, role, KIND_TEMPLATE_FALLBACK[(kind, role)]
+    return kind, role, CAPABILITY_TEMPLATE
 
 
 def _responsibility_prompt_ids(brief: dict) -> list[str]:
@@ -447,18 +409,14 @@ def derive_plan(brief: dict, cli_flags: dict | None = None) -> dict:
     goal_seek_fork = derive_goal_seek_fork(brief) if flags["with_goal_seek"] else ""
     # engine 既定 = inline: 実在する依存グラフが brief で明示されない
     # loop kind へ task-graph engine と 4 スクリプトを予防的に同梱しない。
-    # 明示値は常に優先。render-combinators._brief_requests_task_graph と同一規則。
+    # 明示値は常に優先。sync-runtime-assets の _profile_requests_task_graph と同一規則。
     engine_defaulted = False
     if not goal_seek_engine and kind in LOOP_KINDS and flags["with_goal_seek"]:
         goal_seek_engine = "inline"
         engine_defaulted = True
 
-    sections = _template_headings(TEMPLATES_DIR / template)
-    for flag, patch in FLAG_PATCH.items():
-        if flags.get(flag):
-            for h in _patch_headings(patch):
-                if h not in sections:
-                    sections.append(h)
+    sections = _template_headings(TEMPLATES_DIR / template, brief.get("output_language", "ja"))
+    sections.extend(heading for flag, heading in PROFILE_SECTIONS.items() if flags.get(flag))
 
     deliverables: list[dict] = [
         {"id": "skill-md", "type": "file", "path": "SKILL.md", "source": "kind"},
@@ -474,6 +432,24 @@ def derive_plan(brief: dict, cli_flags: dict | None = None) -> dict:
                 }
             )
     if flags["with_knowledge"]:
+        if isinstance(flags["with_knowledge"], dict):
+            sections.append("修正から学ぶ")
+            deliverables.extend((
+                {
+                    "id": "knowledge-script:record-revision.py",
+                    "type": "template-copy",
+                    "path": "scripts/record-revision.py",
+                    "template": "../../scripts/record-revision.py",
+                    "source": "brief.knowledge_loop.revision_learning",
+                },
+                {
+                    "id": "frontmatter:knowledge_loop.revision_learning",
+                    "type": "frontmatter-value",
+                    "path": "knowledge_loop.revision_learning",
+                    "expected": "true",
+                    "source": "brief.knowledge_loop.revision_learning",
+                },
+            ))
         deliverables.append(
             {"id": "knowledge-dir", "type": "dir", "path": "knowledge", "source": "brief.knowledge_loop"}
         )
@@ -663,11 +639,8 @@ def derive_plan(brief: dict, cli_flags: dict | None = None) -> dict:
     }
     if goal_seek_engine == "task-graph":
         plan["materializer"] = {
-            "tool": "scripts/render-combinators.py",
-            "command": (
-                "python3 scripts/render-combinators.py --brief <skill-brief.json> "
-                "--materialize-task-graph-engine <skill-dir>"
-            ),
+            "tool": "scripts/sync-runtime-assets.py",
+            "command": "python3 scripts/sync-runtime-assets.py --task-graph <skill-dir>",
             "idempotent": True,
         }
     return plan
@@ -964,7 +937,7 @@ def check_plan(plan: dict, skill_dir: Path) -> list[str]:
             ):
                 errs.append(
                     f"byte drift: {path} != {d.get('template')} "
-                    "(task-graph engine assets must be unmodified template copies)"
+                    "(正本と同じバイト列が必要)"
                 )
         elif dtype == "dir":
             if not (skill_dir / path).is_dir():
@@ -1061,15 +1034,15 @@ def _self_test() -> int:
     assert plan["flags"]["build_stage"] == "draft"
     ids = {d["id"] for d in plan["required_deliverables"]}
     assert {"prompt:R1", "prompt:R2", "knowledge-dir", "evaluator-pair", "subagent"} <= ids
-    assert "目的と出力契約" in plan["required_sections"]
-    assert "評価・改善ループ契約" in plan["required_sections"]
+    assert "ゴール" in plan["required_sections"]
+    assert "完了検査" in plan["required_sections"]
     assert "ナレッジループ" in plan["required_sections"]
 
     # ref: 評価セクション不要・フラグ全 false
     ref_plan = derive_plan({"skill_name": "ref-demo", "kind": "ref"})
     assert ref_plan["flags"]["feedback_contract_required"] is False
-    assert "評価・改善ループ契約" not in ref_plan["required_sections"]
-    assert "手順" in ref_plan["required_sections"]
+    assert "完了検査" in ref_plan["required_sections"]
+    assert "実行順" not in ref_plan["required_sections"]
 
     # acceptance_tier: 静的信号からの決定論導出 (D8)
     assert derive_acceptance_tier("ref", False, []) == "static"
@@ -1101,8 +1074,8 @@ def _self_test() -> int:
     p = derive_plan({"kind": "run", "responsibilities": [{"id": "R1"}, {"id": "R2", "prompt_required": False}]})
     assert [d["id"] for d in p["required_deliverables"] if d["id"].startswith("prompt:")] == ["prompt:R1"]
 
-    # assign の role_suffix 未指定は generator の template。allowed-tools は inline・flow・block を同じに読む
-    assert derive_plan({"kind": "assign"})["template"] == "assign-generator.md"
+    # assign の役割を省略した場合は generator として照合する。allowed-tools は inline・flow・block を同じに読む
+    assert derive_plan({"kind": "assign"})["template"] == CAPABILITY_TEMPLATE
     for fm in ("allowed-tools: Read, Skill", "allowed-tools: [Read, Skill]", "allowed-tools:\n  - Read\n  - Skill"):
         assert _frontmatter_allowed_tools(f"---\n{fm}\n---\n") == ["Read", "Skill"], fm
 
@@ -1113,28 +1086,28 @@ def _self_test() -> int:
         d = Path(td) / "skills" / "run-demo"
         d.mkdir(parents=True)
         (d / "SKILL.md").write_text(
-            "---\nname: run-demo\nkind: run\n---\n\n# run-demo\n\n## 目的と出力契約\n\n本文。\n",
+            "---\nname: run-demo\nkind: run\n---\n\n# run-demo\n\n## ゴール\n\n本文。\n",
             encoding="utf-8",
         )
         errs = check_plan(plan, d)
-        assert any("評価・改善ループ契約" in e for e in errs), errs
+        assert any("完了検査" in e for e in errs), errs
         assert any("prompt" in e for e in errs), errs
         # プレースホルダ検出
         (d / "SKILL.md").write_text(
-            "---\nname: run-demo\n---\n\n## 目的と出力契約\n\n{{description}}\n", encoding="utf-8"
+            "---\nname: run-demo\n---\n\n## ゴール\n\n{{description}}\n", encoding="utf-8"
         )
         errs = check_plan(plan, d)
         assert any("unexpanded" in e for e in errs), errs
         # スタブ検出 (見出しのみ)
         (d / "SKILL.md").write_text(
-            "---\nname: run-demo\n---\n\n## 目的と出力契約\n\n## 境界\n\nx\n", encoding="utf-8"
+            "---\nname: run-demo\n---\n\n## ゴール\n\n## 境界\n\nx\n", encoding="utf-8"
         )
         errs = check_plan(derive_plan({"kind": "ref"}), d)
-        assert any("stub section" in e and "目的と出力契約" in e for e in errs), errs
+        assert any("stub section" in e and "ゴール" in e for e in errs), errs
         # acceptance_tier 宣言 < 導出 (run kind なのに static 宣言) を検出
         (d / "SKILL.md").write_text(
             "---\nname: run-demo\nkind: run\nacceptance_tier: static\n---\n\n"
-            "## 目的と出力契約\n\n本文。\n",
+            "## ゴール\n\n本文。\n",
             encoding="utf-8",
         )
         errs = check_plan(derive_plan({"kind": "run"}), d)
@@ -1142,7 +1115,7 @@ def _self_test() -> int:
         # 宣言 >= 導出 (live 宣言) は違反にならない
         (d / "SKILL.md").write_text(
             "---\nname: run-demo\nkind: run\nacceptance_tier: live\n---\n\n"
-            "## 目的と出力契約\n\n本文。\n",
+            "## ゴール\n\n本文。\n",
             encoding="utf-8",
         )
         errs = check_plan(derive_plan({"kind": "run"}), d)
@@ -1240,7 +1213,7 @@ def _run(args: argparse.Namespace) -> int:
             return 2
         print(
             f"NOTE: brief not found ({bp}) — フラグ明示の単発 build とみなし skip。"
-            "量産経路 (run-skill-create) では brief が必須のため本ゲートが有効になる。",
+            "既存の計画から渡された brief があるときに使う。",
         )
         return 0
     try:

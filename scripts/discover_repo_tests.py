@@ -19,7 +19,7 @@
     機構A: `pytest tests/`(repo-root tests/ を再帰) + plugins/skill-governance-lint/tests/
     機構B: root=Path("plugins") の os.walk で test_*.py / *_test.py を収集
   両者の和集合 = 「repo-relative パスの先頭成分が tests/ または plugins/」。
-  この境界の外 (repo-root 直下 / scripts/ / doc/ / 新規 top-level dir) に置かれた
+  この境界の外 (repo-root 直下 / scripts/ / installers/doc/ / 新規 top-level dir) に置かれた
   test は、どちらの機構にも拾われず *無言で未実行* になりうる。過去 harness-creator-kit-ci.yml に
   「これが無いと一度も実行されず保証が無言で腐る」という反応的な穴埋めコメントが
   3 箇所再発しているのは、探索契約が検証可能な SSOT になっていない症状である。
@@ -63,6 +63,7 @@ EXCLUDE_DIR_NAMES: frozenset[str] = frozenset(
         ".ruff_cache",
         ".tox",
         "build",
+        ".build",  # gitignore 済みの手元の build 出力 (antigravity の stage など)
         "dist",
         "vendor",
     }
@@ -71,13 +72,16 @@ EXCLUDE_DIR_NAMES: frozenset[str] = frozenset(
 # pytest が収集するテストファイル名パターン (harness-creator-kit-ci.yml 機構B と同一規約)。
 TEST_GLOBS: tuple[str, ...] = ("test_*.py", "*_test.py")
 
-# CI がテストを実行する到達 top-level。各成分が harness-creator-kit-ci.yml の実行 step に対応する:
+# CI がテストを実行する到達 root (repo-relative の dir)。各値が harness-creator-kit-ci.yml の実行 step に対応する:
 #   "tests"   -> 機構A: `python3 -m pytest tests/ ...` が tests/ を再帰実行
 #   "plugins" -> 機構B: root=Path("plugins") の os.walk が plugins/ 配下を収集実行
-# repo-relative パスの *先頭成分* がこの集合に属する test が「CI 到達」とみなされる。
-# この定数を更新するときは harness-creator-kit-ci.yml の実行 step も必ず連動させること
-# (連動の機械検証は run-plugin-dev-plan/tests/test_ci_integration.py へ将来昇格)。
-CI_REACHABLE_TOP_LEVEL: tuple[str, ...] = ("tests", "plugins")
+#   "services/plugin-mcp/test/runtime"
+#             -> 機構C: mcp-route-catalog job の `python3 -I -m pytest services/plugin-mcp/test/runtime ...`
+# repo-relative パスの成分の並びが、どれかの値の成分の並びで始まる test が「CI 到達」とみなされる
+# (1 成分の値は、先頭成分との一致と同じ)。名前は過去の 1 成分だけの頃のまま。
+# この定数を更新するときは harness-creator-kit-ci.yml の実行 step と、
+# lint-test-discovery-coverage.py の CI_RUN_EVIDENCE も必ず連動させること (check_evidence_parity が照合する)。
+CI_REACHABLE_TOP_LEVEL: tuple[str, ...] = ("tests", "plugins", "services/plugin-mcp/test/runtime")
 
 
 def repo_root_default() -> Path:
@@ -112,7 +116,13 @@ def discover_test_files(root: Path) -> list[PurePosixPath]:
 
 def is_ci_reachable(rel: PurePosixPath) -> bool:
     """repo-relative パスが CI のテスト実行で到達する位置にあるか。"""
-    return bool(rel.parts) and rel.parts[0] in CI_REACHABLE_TOP_LEVEL
+    # 成分の並びで前方一致させる (文字列の前方一致だと runtimeX/ や runtime-old/ まで拾う)。
+    # top-level の "services" にしないのは、services/ の下で CI が回さない test まで到達と数えないため。
+    # 空の値 ("" や ".") は成分が無く、すべての path に一致してしまうので数えない。
+    return any(
+        root_parts and rel.parts[: len(root_parts)] == root_parts
+        for root_parts in (PurePosixPath(r).parts for r in CI_REACHABLE_TOP_LEVEL)
+    )
 
 
 def orphan_test_files(root: Path) -> list[PurePosixPath]:

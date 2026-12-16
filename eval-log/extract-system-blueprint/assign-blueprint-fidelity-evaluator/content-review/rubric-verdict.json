@@ -2,8 +2,9 @@
   "target": {
     "plugin": "extract-system-blueprint",
     "skill": "assign-blueprint-fidelity-evaluator",
-    "skill_md_sha256": "203ae6592872cee0007886a614cd445d70211eab8a79544c15d687ce8431b140",
-    "reviewed_skill_md_sha256": "df32fbdcd67224d049ee49383e472b3703bc99142f4500bec7b4f2264352c81d"
+    "skill_md_sha256": "0cb1f53c77b762bdda11267fb0598aa4e27070ee1eef8a50aa2584f3d20d77fd",
+    "reviewed_skill_md_sha256": "0cb1f53c77b762bdda11267fb0598aa4e27070ee1eef8a50aa2584f3d20d77fd",
+    "skill_dir_digest": "afd48346535c0ec9792c87e20e95781ef37ff12b081d560c32b49bc29b6a61bc"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -14,8 +15,8 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "install-portability focused combined content review (incremental profile, independent evaluator context)",
-  "reviewed_at": "2026-10-04T22:32:19Z",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2026-12-16T02:37:45Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -25,32 +26,15 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "記述規約: 兄弟 plugin の文書の引用が、本文引用の規約『<name> plugin の `<path>` (出典表記)』に沿っている。参照先と引用した節見出しはどちらも実在する。",
-      "依存整合: 引用は実行時の依存ではなく出典の表示であり、skill の実行経路 (mermaid-validate.py / doc-emit.py / recount-palette-orphans.py / emit-verdict.py) はすべて自 plugin 内で `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` から解決される。runtime_root_policy: host-skill-path と Runtime root contract 節も揃っている。",
-      "proposer != approver (context: fork、Write/Edit 非保持) と draft_hash 束縛 verdict の設計は差分の影響を受けていない。"
+      "鍵画面の数え方 (出所は site_inventory.key_screens だけ、null の扱い、(a)(b)(c)) が 9 つの資料で揃っている。SKILL.md:163 の Gotcha 7、R1-evaluate.md:109 の E2、rubric の CL-2、verdict.schema.json:61、emit-verdict.py:141-145 (null で CL-2 finding が無ければ exit 2) と :311 (null は通す)、doc-emit.py:1087 (screens が空でないときだけ検査) と :1157、frontend-surface-analyzer.md:65-75。統合による食い違いは見つからなかった。test_doc_emit.py:534-568 は screens が空のケース (:561-565) も押さえている。",
+      "C15 の file:// オフライン再描画は 4 つの層で揃っている。rubric:110-115 は C15 を budget にも間隔にも計上せず、mode=snapshot-offline と digest の一致を求める。emit-verdict.py:168-177 は mode!=snapshot-offline を受理せず、再描画できなかった行に限って digest None を許す。browser-render.py:249-268 では exit 3 の reason (browser-unavailable+cause / snapshot-unavailable) が status=browser-unavailable、rendered=false、screenshot_sha256=None の行になる。",
+      "render_gaps を裏付ける条件の定義が一致している。SKILL.md:163 の (b) (reason ごとの status / cause / rendered / screenshot / screenshot_requested)、doc-emit.py:1054-1066 (url ごとの最後の記録との照合)、doc-emit.py:70-71 と system-blueprint.schema.json:332-349 の enum (snapshot-unavailable は render_gaps に書けない) が同じことを言い、test_doc_emit.py:637-703 が裏付けのある場合と無い場合を両方網羅している。"
     ],
     "negative_feedback": [],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:install-portability",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "rubric 観点 (single responsibility、fail-closed、記述規約整合、依存関係整合、L0 rubric の high severity) で、現行 SKILL.md と今回の差分 (L87 の引用書き換え 1 行) を照合した。引用先の実在と、skill 配下に親ディレクトリ起点の兄弟参照が無いこと (scripts/lint-sibling-plugin-paths.py exit 0) を確認した。criteria_evaluated は frontmatter feedback_contract の IN1/OUT1 全件。high/medium/low の finding は 0 件で PASS とする。PASS の射程は design claim (静的設計 adequacy) に限る。",
-  "sha_rebinds": [
-    {
-      "from_sha": "df32fbdcd67224d049ee49383e472b3703bc99142f4500bec7b4f2264352c81d",
-      "to_sha": "203ae6592872cee0007886a614cd445d70211eab8a79544c15d687ce8431b140",
-      "scoped_review": {
-        "sections": [
-          "ゴールシーク実行"
-        ],
-        "reviewer": "assign-skill-design-evaluator",
-        "reviewed_at": "2026-11-15T08:55:04Z",
-        "review_ref": "scoped-reviews/203ae6592872cee0007886a614cd445d70211eab8a79544c15d687ce8431b140.json",
-        "review_sha256": "9b6edf23cbd320f35488f0a4a452fc301426ec8df7bbc227dfa53d3248cf71b5"
-      },
-      "rebound_at": "2026-11-15T08:57:39Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/20) と LLM 判定 1 件 (BD-004) から生成した。"
 }

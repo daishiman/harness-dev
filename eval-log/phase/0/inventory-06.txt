@@ -1,3 +1,0 @@
-cli-contract-frozen.txt
-review-approval.json
-test-result.txt

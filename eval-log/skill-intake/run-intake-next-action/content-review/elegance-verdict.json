@@ -2,8 +2,9 @@
   "target": {
     "plugin": "skill-intake",
     "skill": "run-intake-next-action",
-    "skill_md_sha256": "498953729d301c90226ce12facb654dbe8c0392ee6884460a03d4e70957a2acf",
-    "reviewed_skill_md_sha256": "c42dde530f7871b585f941d26c688e397dce66a3c02f1d3dc8eb4941c84a2228"
+    "skill_md_sha256": "c7951cb217dd7fb5e5639402f5b1d7df5bb91f1d554ce0a41584b26f424cdc48",
+    "reviewed_skill_md_sha256": "c7951cb217dd7fb5e5639402f5b1d7df5bb91f1d554ce0a41584b26f424cdc48",
+    "skill_dir_digest": "0cd221f41ed6b4d783a9f422170b056d857fb32cf4ffa3fd47a86487a7521119"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
@@ -14,8 +15,8 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-08-24T00:00:00Z",
+  "reviewer": "codex-subagent:intake_review",
+  "reviewed_at": "2026-12-15T06:01:43+00:00",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -26,29 +27,16 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "summaryからA/B/C/D/E/Pを決定論判定して推奨を返し生成skillを起動しない軽量責務にinline/inlineが適合する。P11 delegate refとoutput schemaは実在する。"
+      "C1 PASS。分割案の補完と E への切替を追認前に行うため無人でも最終形が検査を通る。",
+      "C2 PASS。mode E は P1 から再ヒアリングへ戻る案内がある。",
+      "C3 PASS。初回提示前に公開確認・候補の後処理・追認・最終検査を配置し、提出済み成果物の診断と区別する。",
+      "C4 PASS。共有 Notion ID 正規化を使い、不正 ID と不正な各 JSON 形状を終了コード2で拒否する。"
     ],
     "negative_feedback": [],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "現行全文、diff、manifest/prompt/schema、composition P11 edge、criteriaをfresh review。runtime-profile/frontmatter/tree lintはexit 0。legacy wiring warning 3件は非ブロッキング。 high/medium findingは0。incremental focused reviewであり、exhaustive 30思考法は実施していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "c42dde530f7871b585f941d26c688e397dce66a3c02f1d3dc8eb4941c84a2228",
-      "to_sha": "db50412ae6999c25c603ae388f400c8225f4d19568bb25888c2eae98f6d912a6",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:49Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "db50412ae6999c25c603ae388f400c8225f4d19568bb25888c2eae98f6d912a6",
-      "to_sha": "498953729d301c90226ce12facb654dbe8c0392ee6884460a03d4e70957a2acf",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:57Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "notes": "合成入力の D の再現性と E の最終形、不正 ID、3種の不正 JSON、無許可バイパス、未知パターン、view URL を独立コンテキストで検証。各ホストでの追認操作と Notion 公開は未実走。"
 }

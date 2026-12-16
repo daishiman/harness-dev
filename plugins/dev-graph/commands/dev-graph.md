@@ -91,7 +91,7 @@ external Skill `run-system-dev-plan`へdispatchする。大きな未分解構想
 
 ### node
 
-`run-dev-graph-node`を呼び、preview後に`build-graph-node.py`の`add|update|bind-github|link-github`へ検証済みJSONを渡す。更新は許可されたfieldの`node_patch`と、見出し単位の`set_sections`／`append_sections`だけで行い、本文を全書換しない。`graph_node_id`は不変で、`artifact_kind`からcontent rootを決める。graphとcontentは単一transactionで書き、失敗時はrollbackする。exact-13 feature package（P01..P13）はbuild-graph-nodeでは受けず、`register-package.py`がall-or-noneで登録する。
+`run-dev-graph-node`を呼び、preview後に`build-graph-node.py`の`add|update|reimport-spec|bind-github|link-github`へ検証済みJSONを渡す。更新は許可されたfieldの`node_patch`と、見出し単位の`set_sections`／`append_sections`だけで行い、本文を全書換しない。`graph_node_id`は不変で、`artifact_kind`からcontent rootを決める。graphとcontentは単一transactionで書き、失敗時はrollbackする。exact-13 feature package（P01..P13）はbuild-graph-nodeでは受けず、`register-package.py`がall-or-noneで登録する。
 
 ### next
 
@@ -118,7 +118,7 @@ external Skill `run-system-dev-plan`へdispatchする。大きな未分解構想
 
 ### sync
 
-`run-dev-graph-sync`を呼ぶ。bindingごとの単一authorityを守り、GitHub bindingは`gh-bridge.py`と`diff-github-issues.py`／`diff-github-project-fields.py`、Beads bindingは`bd-bridge.py`が担う。last-synced snapshotとの3-way差分を作り、close/deleteは物理削除せずclosed/tombstonedへ収束させ、Projectsの部分失敗はalias単位`pending_retry`として残す。同一状態の2回目は`changes=0`で、GitHubの両計画は`converged=true`を完了条件にする。PR完了は`reconcile-github-lifecycle.py`でdefault branchへのmergeと`required_pull_requests=all|any`を検証した場合だけ採用する。
+`run-dev-graph-sync` を呼ぶ。`--decisions PATH` は Issue・Projects の選択、`--retry-from PATH` は失敗した C14 投影の再実行、`--reconcile-lifecycle` は保留中の完了イベントの確認に渡す。snapshot を基準に title・状態・Projects field の差分を作り、各 binding 固有の書込経路を保つ。GitHub の両計画が収束し、観測済みの snapshot を記録した時点を完了とする。
 
 ### render
 

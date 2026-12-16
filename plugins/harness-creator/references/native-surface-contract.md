@@ -7,7 +7,7 @@ freshness を read-only 検査する正本。
 
 Product 間の実行可能な共通意味論は `plugins/harness-creator/native-surfaces.toml`
 を単一正本とする。event / matcher / command / owner / `delivery=plugin|project` を
-ここから Claude/Codex 各 adapter へ写像し、1 hook に必ず1つの delivery owner だけを
+ここから Claude/Codex 各 adapter へ写像し、1 hook に1つの delivery owner だけを
 割り当てる。Codexの同一 project layerで `.codex/hooks.json` と inline `[hooks]` を
 併用しない。plugin delivery の hook を project layer にも配線しない。
 
@@ -19,6 +19,7 @@ Product 間の実行可能な共通意味論は `plugins/harness-creator/native-
   - https://developers.openai.com/plugins/build/plugins
   - https://code.claude.com/docs/en/plugins-reference
   - https://code.claude.com/docs/en/hooks
+- **追補 (2026-12-11)**: root `plugin.json` の `extensions.com.openai` が `.codex-plugin/plugin.json` より優先され、両者が merge されないことを、Codex CLI 0.176.0 / 0.165.0 の app-server (`plugin/list` と `skills/list`) で実測した (`native-surface-operations.md` §4.4)。上の checked_at と実測 version は契約全体の値なので変えない。
 
 ## Native surface 対照表
 
@@ -26,7 +27,7 @@ Product 間の実行可能な共通意味論は `plugins/harness-creator/native-
 |---|---|---|---|
 | repo skill | `.claude/skills` projection | `.agents/skills` または plugin `skills/` | confirmed |
 | project hook | `.claude/settings.json` | `.codex/hooks.json` / `.codex/config.toml` | confirmed (project owner) |
-| plugin hook | 標準path `hooks/hooks.json` を自動検出（manifestはcustom pathのみ） | `.codex-plugin/plugin.json` → `hooks/hooks.json` | confirmed (install/enable/trust 必須) |
+| plugin hook | 標準path `hooks/hooks.json` を自動検出（manifestはcustom pathのみ） | root `plugin.json` の `extensions.com.openai.hooks`（この object が無ければ `.codex-plugin/plugin.json` の `hooks`）→ `hooks/hooks.json` | confirmed (install/enable/trust 必須) |
 | plugin discovery | Claude plugin manifest | `.agents/plugins/marketplace.json` の `source.path=./plugins/<slug>` → plugin install | confirmed |
 | Claude-style agent | `.claude/agents` | 公式 plugin file mapping 未確認 | unsupported/deferred |
 | Claude-style command | `.claude/commands` | 公式 plugin file mapping 未確認 | unsupported/deferred |
@@ -48,7 +49,7 @@ Codex manifest の `skills` は実在する `./skills/` だけを許可する。
 repo marketplace は plugin 名に一致する単一 entry が
 `source={"source":"local","path":"./plugins/<slug>"}` を持つ。各 entry は
 `policy.installation` (`NOT_AVAILABLE|AVAILABLE|INSTALLED_BY_DEFAULT`)、
-`policy.authentication` (`ON_INSTALL|ON_USE`)、非空 `category` を必ず持つ。
+`policy.authentication` (`ON_INSTALL|ON_USE`)、非空 `category` を持つ。
 
 ## State ownership 対照表
 
@@ -59,6 +60,7 @@ repo marketplace は plugin 名に一致する単一 entry が
 | `.codex/hooks.json` | project adapter (foreign/Beads hooks preserve) | common SSOT の project-delivery 差分のみ可 |
 | `.codex/config.toml` | project adapter | `[features].hooks=true` の managed key のみ可 |
 | `plugins/harness-creator/.codex-plugin` / `hooks` | plugin source | build/update 時のみ可 |
+| `plugins/harness-creator/plugin.json` (Codex の root manifest) | plugin source (`sync-plugin-platforms.py` が生成) | build/update 時のみ可 |
 | `.agents/plugins/marketplace.json` | project adapter (foreign entries preserve) | common SSOT に明示された entry のみ可 |
 | `.agents/skills/beads` | bd/tool | 禁止 |
 | `~/.codex/config.toml` / trust store | user/product | 禁止 |
@@ -132,7 +134,7 @@ C02 は以下の fenced JSON block のみを決定論 parse する (prose は人
       "key": "plugin_hook",
       "classification": "confirmed",
       "claude": "hooks/hooks.json(product-default-autodiscovery)",
-      "codex": ".codex-plugin/plugin.json+hooks/hooks.json",
+      "codex": "plugin.json#extensions.com.openai.hooks|.codex-plugin/plugin.json+hooks/hooks.json",
       "owner": "plugin-source",
       "write_policy": "build-or-update-only",
       "trust_required": true,
@@ -175,6 +177,7 @@ C02 は以下の fenced JSON block のみを決定論 parse する (prose は人
   "state_ownership": [
     {"state": ".claude-managed-projection", "owner": "repo-generator", "auto_write": "fingerprint-diff-only"},
     {"state": "plugins/harness-creator/.codex-plugin", "owner": "plugin-source", "auto_write": "build-or-update-only"},
+    {"state": "plugins/harness-creator/plugin.json", "owner": "plugin-source", "auto_write": "build-or-update-only"},
     {"state": ".agents/plugins/marketplace.json", "owner": "repo", "auto_write": "explicit-entry-only"},
     {"state": ".agents/skills/beads", "owner": "bd-tool", "auto_write": "forbidden"},
     {"state": "~/.codex/config.toml", "owner": "user-product", "auto_write": "forbidden"},

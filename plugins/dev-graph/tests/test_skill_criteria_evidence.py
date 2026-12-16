@@ -19,7 +19,7 @@ LINT = REPO / "scripts" / "lint-content-review.py"
 LIVE_TRIAL_LINT = REPO / "scripts" / "lint-live-trial-verdict.py"
 CRITERIA_SCHEMA = PLUGIN / "schemas" / "criteria-scenario-verdict.schema.json"
 LIVE_TRIAL_ROOT = (
-    REPO / "plugins" / "harness-creator" / "skills" / "run-skill-live-trial"
+    REPO / "plugins" / "harness-creator" / "skills" / "run-build-skill"
 )
 LIVE_TRIAL_SCHEMA = LIVE_TRIAL_ROOT / "schemas" / "live-trial-verdict.schema.json"
 LIVE_TRIAL_VERDICT = LIVE_TRIAL_ROOT / "scripts" / "live-trial-verdict.py"
@@ -28,7 +28,7 @@ CONTENT_REVIEW_SCHEMA = (
     REPO / "plugins/harness-creator/skills/run-build-skill/schemas/content-review-verdict.schema.json"
 )
 CONTENT_REVIEW_POLICY = (
-    REPO / "plugins/harness-creator/skills/run-elegant-review/references/convergence-policy.json"
+    REPO / "plugins/harness-creator/skills/run-build-skill/references/convergence-policy.json"
 )
 
 

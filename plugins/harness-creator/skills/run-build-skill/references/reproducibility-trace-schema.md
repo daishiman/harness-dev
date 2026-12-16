@@ -1,8 +1,8 @@
 # reproducibility-trace-schema
 
 `eval-log/skill-build-trace.json` に保存する再現性トレースの schema。
-run-build-skill Step 3.5 はこの schema に従って各キーを埋めること。
-`references/build-steps.md#reproducibility-trace` も参照する。
+[生成](../SKILL.md#生成) で build trace を記録するときは、この schema に従う。
+[構築の実行契約](../../../references/capability-build-runtime-contract.md) も参照する。
 
 ## 必須キー
 
@@ -25,7 +25,7 @@ run-build-skill Step 3.5 はこの schema に従って各キーを埋めるこ�
 - `plugin_boundary_model`: 設計書34に基づく plugin境界、外部参照棚卸し、Phase gate、移行禁止条件の証跡
 - `meta_harness_model`: 設計書35に基づく observables、ログスキーマ、hook opt-in、再現性しきい値の証跡
 - `variable_contract`: 具体値からテンプレート変数への写像、既定値、必須性、不適用条件、source_trace
-- `prompt_generation_model`: brief.responsibilities[] と prompt-creator の Step 7.5 ループの突合トレース。後述スキーマ参照
+- `prompt_generation_model`: brief.responsibilities[] ごとのプロンプト生成の記録。後述スキーマ参照
 
 ## `prompt_generation_model` スキーマ
 
@@ -76,7 +76,7 @@ run-build-skill Step 3.5 はこの schema に従って各キーを埋めるこ�
 ## バリデーション
 
 `scripts/validate-build-trace.py` が上記キーの存在と PASS/FAIL/N/A 理由を検証する。
-N/A の場合は理由を必ず添えること（空欄禁止）。
+N/A の場合は理由を添えること（空欄禁止）。
 
 `prompt_generation_model` については追加で次を検証:
 

@@ -1,40 +1,63 @@
 {
-  "target": {
-    "plugin": "harness-creator",
-    "skill": "run-build-skill",
-    "skill_md_sha256": "fe8b01a4a26960fb48d45770b4b19e7fb1e003a78b31d8d90ec6489509b5d429",
-    "reviewed_skill_md_sha256": "fe8b01a4a26960fb48d45770b4b19e7fb1e003a78b31d8d90ec6489509b5d429",
-    "skill_dir_digest": "7b8fe53a1e1d5e076ef677020b0c6c5bf564c46d204b5a7ec49eeedb39d1bdb8"
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "run-build-skill",
+  "skill_md_sha256": "d04fc67d49c0cd56e509c0f85f52031c8f0a592ff85c6616bab783225d3a82fa",
+  "reviewed_skill_md_sha256": "d04fc67d49c0cd56e509c0f85f52031c8f0a592ff85c6616bab783225d3a82fa",
+  "skill_dir_digest": "ec252f39698cfac34ea1c23370622ae93a337d514da698d2014992da638ec861"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 2
+ },
+ "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。PR #93 で remote の改訂と main の未コミット改訂を統合した後の全体レビュー)",
+ "reviewed_at": "2026-12-15T23:57:22.954Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "製品表の Claude Code の無人実行例 (SKILL.md:106) は、canon:142 の実走結果 (指示を -p の直後に置き、--allowedTools 'Bash(python3 -I <絶対パス>/… *)' で許可する) と一致している。統合した 2 つの改訂のあいだで許可の指定方法が食い違っていない。",
+   "CHANGELOG の『assign- 以外の brief の pair を $.pair で止める』改訂は、render-frontmatter.py:545-551 が skill-brief.schema.json の $defs.pair_for_assign をそのまま読む作りで、schema と script に条件を二重に書いていない。test:639-694 が jsonschema と script の判定の一致を固定している。",
+   "check-generated (extract-harness-audit-evidence.py:620-691, 847) は生成時と同じ関数で期待値を作り直し、較正 lint を通して exit 1 で止める。IN1 を利用者側で観測できる合否に落とせている。",
+   "完了検査の手順を canon:152 の 1 か所にまとめ、SKILL.md:185-187 は参照だけにしているので、契約が二重に書かれない。",
+   "workflow-manifest の requires_before と completion (workflow-manifest.json:21/33/49) が SKILL.md#修正から学ぶ の手順 1 (L165) と手順 5 (L176) に対応しており、各モードの入口と出口で処理が抜けにくい。"
+  ],
+  "negative_feedback": [
+   "[low / smell] 監査の節の冒頭で『[修正から学ぶ] を参照して着手する。』(L117) と『[実行契約の modes.audit] に従って着手する。』(L119) が続き、『着手する』が二重になっている。改善 (L133) と生成 (L143) は前者の 1 文だけで、manifest の requires_before (workflow-manifest.json:21) が既に修正から学ぶを先頭に置いている。2 つの改訂を統合したときに文が重なった跡と読める。 根拠: plugins/harness-creator/skills/run-build-skill/SKILL.md:117, plugins/harness-creator/skills/run-build-skill/SKILL.md:119, plugins/harness-creator/skills/run-build-skill/SKILL.md:133, plugins/harness-creator/skills/run-build-skill/SKILL.md:143, plugins/harness-creator/skills/run-build-skill/workflow-manifest.json:21 直し方: L117 と L119 を 1 文にまとめる (例: 『[修正から学ぶ] の着手前の処理を済ませ、[実行契約の modes.audit] に従って作業する。製品の発見コマンドで…』)。改善・生成と書き方を揃える。",
+   "[low / inconsistency] slash command の argument-hint に、skill の argument-hint とモード表にある audit の `--scope prompt|harness|all` が無い。Claude Code から command で起動する利用者には scope 指定が見えない。 根拠: plugins/harness-creator/commands/capability-build.md:4, plugins/harness-creator/skills/run-build-skill/SKILL.md:4, plugins/harness-creator/skills/run-build-skill/SKILL.md:84 直し方: commands/capability-build.md:4 の argument-hint を SKILL.md:4 と同じ `audit <対象> [--scope prompt|harness|all] | …` にする。",
+   "[low / smell] R5 の完了条件の節で『利用者の依頼と完成条件を結びつけ』と書いている。同じ prompt の L6・L12 と評価役の agent (L22) は『完了条件』で、評価役が別の基準と読むおそれがある表記ゆれ。 根拠: plugins/harness-creator/skills/run-build-skill/prompts/R5-initial-draft-evaluate.md:14, plugins/harness-creator/skills/run-build-skill/prompts/R5-initial-draft-evaluate.md:6, plugins/harness-creator/agents/elegant-initial-draft-evaluator.md:22 直し方: R5 L14 の『完成条件』を『完了条件』にする。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "criteria の判定: IN1 PASS: 生成物の雛形 templates/capability.md:3/7/11 にゴール・理由・完了条件の見出しがあり、render-frontmatter.py が spec から生成する。SKILL.md:157-159 の check-generated は extract-harness-audit-evidence.py:620-691 で _capability_files を再計算して現物と照合し (spec-artifact、L630-655)、較正 lint の error を fail にし (L683-687)、種別ごとの検査を加える (L688)。status が pass でなければ exit 1 になる (L847)。brief 経路の検査は render-frontmatter.py:545-551 で schema を直接読み、tests/scripts-plugins/test_harness_creator__validate_build_plan.py:600-694 で jsonschema との判定一致を確かめている。 / OUT1 PASS: SKILL.md:185-187 は書き手から独立した読み取り専用の文脈で最後に 1 回検査すると定め、詳細は canon に任せる。harness-calibration-canon.md:152 は、評価役に elegant-initial-draft-evaluator の契約・完成物・完了条件・実施した検査だけを渡し、証拠が得られない条件は『未検査』とし、成果物の版を記録すると定める。agents/elegant-initial-draft-evaluator.md:4 は tools を Read, Glob, Grep に限り、L24 で条件ごとに充足・未達・未検査と証拠を返すと定める。SKILL.md:92 と :194 で対象側の agent を使わないことも押さえている。\nBD-004: PASS\nRead/Glob/Grep だけで検査した。pytest、lint-skill-description.py、render-frontmatter.py、extract-harness-audit-evidence.py はどれも実行しておらず、description の trigger 語の数は TRIGGER_RE `(?:とき|場合|際|時に)` と目で照合した。Bash が使えないため git diff で統合前の 2 版を比べておらず、文の二重化や前提の食い違いは現物の文面と CHANGELOG [Unreleased] L16-17 からの推定である。main-2 の作業コピーの SKILL.md と ci-merge 版は全行一致を確認した。次の 2 点は finding にしていない。(a) render-frontmatter.py:578 は brief の trigger_conditions を ' / ' でつないで description にするので、description lint を通らない spec ができうる。ただし SKILL.md:145 に spec として確認する手順があり、check-generated が fail-closed で止めるので実害は無いと判断した。(b) skill-brief.schema.json:52 の output_language は enum ['ja'] だけで多言語の script と幅が違うが、x-rtm-exempt に意図が書かれているので不整合とはみなさなかった。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "監査"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "reset-observer-independent-doc-integration",
-  "reviewed_at": "2026-11-16T04:56:58Z",
-  "iterations": 1,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+  "elegance:2": {
+   "sections": [
+    "commands/capability-build.md"
+   ]
   },
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "IN3",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "goal-seekの内外loopの意味と数値正本を保ったまま、配布先で解決先が曖昧になるローカル説明リンクをowner-qualifiedへ改めている。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual-incremental-doc-integration-review",
-    "next_action": "none"
-  },
-  "notes": "snapshot aa9c63c09b242ca81714e4357fe78ee9f6a50b66のfull-review PASSとSKILL bytes一致を検証して再利用し、統合後のモデル読込docs差分だけを独立に読んだfresh focused review。scoped CLIは同一SKILL shaでnoopのためdirectory-only変更には不適用。full再読・30分析・liveの主張なし。 対象docsのpatch・hashとC1-C4根拠を同じrun-dirへ保存。自作runtime code/秘密処理/privacy transcriptは再承認・変更していない。"
+  "elegance:3": {
+   "sections": [
+    "prompts/R5-initial-draft-evaluate.md"
+   ]
+  }
+ }
 }

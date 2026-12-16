@@ -1,0 +1,18 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "slide-report-generator",
+  "skill": "run-slide-report-modify",
+  "from_sha": "a0204a7261656565086c9ea38343d88238e0deb27de0fcc7fe6a4c75a01c13d3",
+  "to_sha": "3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074",
+  "sections": [
+    "run-slide-report-modify > Runtime root contract",
+    "run-slide-report-modify > Gotchas"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T01:36:51Z"
+}

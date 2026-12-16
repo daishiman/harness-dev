@@ -6,7 +6,7 @@
 
 agentは読み取り専用の助言役（advisor）と書き込み・検査役（writer）の2型で、共通の7層骨格を使う。許可ツールと役割の禁止事項を一致させ、Layer5は目的・背景・達成ゴール・完了チェックリスト・実行方式を持つ。決定論の操作制約はLayer3、依存順序と受渡しはLayer6で保持する。
 
-生成器: build-subagent.py --language auto|ja|en --role auto|advisor|writer。スキル骨格: render-combinators.py --language ja|en|auto（autoは --target-skill 必須）、--has-prompts は実際にpromptsを所有するときだけ指定する。
+生成器: build-subagent.py --language auto|ja|en --role auto|advisor|writer。スキル骨格は render-frontmatter.py --spec の output_language に従う。
 
 ## 配布の表示文
 

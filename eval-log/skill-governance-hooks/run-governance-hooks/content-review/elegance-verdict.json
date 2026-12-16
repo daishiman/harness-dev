@@ -1,53 +1,66 @@
 {
-  "target": {
-    "plugin": "skill-governance-hooks",
-    "skill": "run-governance-hooks",
-    "skill_md_sha256": "49bd04b2d57f16856943cbbfc6e6d0af30a6a3e081b9a7c1c7047810732c37d8",
-    "reviewed_skill_md_sha256": "5577e5695d0f21132d049bc57643534b56489907af166c16164576984bd2945b"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "independent-content-reviewer (focused combined review, incremental profile)",
-  "reviewed_at": "2026-08-24T00:00:00Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
+ "target": {
+  "plugin": "skill-governance-hooks",
+  "skill": "run-governance-hooks",
+  "skill_md_sha256": "43dfb3bffe6f2493c1fbaf5bab5e9abf6cbecdface54262b40f05df008155ada",
+  "reviewed_skill_md_sha256": "b9080d00ad1220801335e369bd7d01f8b257c5da86a46bdd72c0802b3258734f",
+  "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:29:14Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "Runtime root contract (45-50 行目) が 4 製品 (Claude Code・Codex・Antigravity・Grok) と 3 種の manifest を名指しし、上方探索で見つけた manifest の name が `skill-governance-hooks` であることまで確かめる。ゴールシーク実行 (64 行目) が command を `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/<hook>.py\" < <fixture.json>` の形で示すので、Codex・Antigravity・Grok のどれか 1 つだけを使う場合でも root の決め方で詰まらない。",
+   "IN1 の機械根拠を「hook 実体を fixture stdin で起動したときの exit code」と決め、hook script 自身が検証 script を兼ねると書いている。この回に hook 5 本と検証 script を消したあとも、別の検証 script を前提にしない形なので、検証の節は今の hook-guard-rubric.py (exit 0=allow / 2=deny を header に持つ) にそのまま当てはまる。",
+   "「つまずきやすい点」(72-73 行目) が、extract-plugin-root.py は hook でなく helper であること、plugin が hooks/hooks.json を持たず配線の参照元が project の settings であること、command が repo root の同名の写しを指しうることを書く。.claude/settings.json:32 の command は `python3 ${CLAUDE_PROJECT_DIR}/scripts/hook-guard-rubric.py` で、repo root の写しを指しており、記述と合う (2 本は今 cmp で同じ)。"
+  ],
+  "negative_feedback": [
+   "[low / smell] 節「Key Rules」。59 行目は、書き込む hook を隔離するとき `CLAUDE_PROJECT_DIR` を外すと決め、その理由を「project rootは`${CLAUDE_PROJECT_DIR:-$PWD}`で決まる」と書く。しかし今ある唯一の hook の hook-guard-rubric.py は CLAUDE_PROJECT_DIR を読まず、:58-59 で cwd・`PROJECT_ROOT` env・script の位置 (`parents[3]`) から registry を探す。外す env を 1 つに決め打ちすると、別の env を読む hook では隔離が効かない。今は書き込む hook が無い (hook-guard-rubric.py は write-scope none) ので、手順を誤らせはしない。low とする。直し方の案: 「hook の header とコードが読む env (CLAUDE_PROJECT_DIR・PROJECT_ROOT など) を確かめてすべて外し、隔離cwdで実行する」と、hook ごとに確かめる形にする。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "評価中の変更について: 最初の verdict は 10:08 に、その時点の版 (SKILL.md の sha 5ebf538c9e98) で書いた。その後 10:21:54 にこの SKILL.md が書き換わり (description、frontmatter の runtime_root_policy、Runtime root contract の節、Key Rules の隔離の書き方、ゴールシーク実行の command、検証の「隔離cwd」、「つまずきやすい点」の節)、10:08 の私の指摘 3 件に応える形になった。target を lint-content-review.py --print-target の今の値 (sha b9080d00ad12) にして、今の版で判定し直した。\n読んだもの: SKILL.md 全文 (73 行) と HEAD との差分、前回の verdict ($PACK の prev-elegance.json。PASS・指摘 0 件)。ほかに plugin の scripts/ の一覧 (hook-guard-rubric.py・extract-plugin-root.py) と hook-guard-rubric.py の header と :53-75、その HEAD との差分 (registry の旧 path を外しただけ)、.claude/settings.json・.codex/hooks.json・.codex/hooks/registry.json の配線、ref-cross-platform-runtime の runtime-portability.md「product別 plugin root 契約」、plugins/harness-creator/scripts/audit-capability-parity.py。\n10:08 の版への私の指摘と、今の版での判定: (1) medium・Claude Code 以外の 3 製品で root の決め方が無い → 直った (frontmatter の runtime_root_policy: host-skill-path、Runtime root contract の節、command の形)。(2) medium・description の「対象file ownership」が消えた hook を前提にしている (BD-004 も FAIL) → 直った (description を今の手順に合わせた)。(3) low・「上記env」の指す先が無く、隔離 cwd だけでは足りない → 直った (59 行目で CLAUDE_PROJECT_DIR を外して隔離 cwd、68 行目で「隔離cwdへ書かれた成果物」にそろえた)。今の版の指摘は、外す env の決め打ちの low 1 件だけ。\n前回の verdict の指摘の判定: 前回は指摘 0 件。前回の PASS の判断は変えない。\n実在の確認: plugin の scripts/ に残るのは hook-guard-rubric.py (write-scope none。PreToolUse で rubric の編集を止める) と extract-plugin-root.py だけ。plugin に hooks/hooks.json は無い。.claude/settings.json:32 が repo root の scripts/hook-guard-rubric.py を配線し、.codex/hooks.json と .codex/hooks/registry.json には hook-guard-rubric の参照が無い (Codex では未配線と報告される形)。SKILL.md と references に、消えた hook 5 本、lint-plugin-lint-coverage・lint-template-variables・validate-spec-doc-sync・.pre-commit-config.yaml への参照は 0 件。\n4 条件の結論: C1 矛盾は無い。C2 漏れは無い。C3 整合性は 1 件 (low): 外す env の決め打ちが今の hook と合わない。C4 依存関係: 残っている hook と helper は実在し、つまずきやすい点の配線の記述は settings と合う。\n4 製品の単独動作: Claude Code では CLAUDE_PLUGIN_ROOT、Codex・Antigravity・Grok では SKILL.md の絶対 path からの上方探索と manifest の name の確認で root が決まり、どれか 1 製品だけでも手順は詰まらない。agent の起動は無い。\naudit-capability-parity.py を skill-governance-hooks に当てた結果は PASS (fail 0、error 0)。\nmedium 以上は 0 件なので PASS。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Key Rules"
+   ]
+  }
+ },
+ "sha_rebinds": [
+  {
+   "from_sha": "b9080d00ad1220801335e369bd7d01f8b257c5da86a46bdd72c0802b3258734f",
+   "to_sha": "43dfb3bffe6f2493c1fbaf5bab5e9abf6cbecdface54262b40f05df008155ada",
+   "scoped_review": {
+    "sections": [
+     "run-governance-hooks > つまずきやすい点"
     ],
-    "positive_feedback": [
-      "hook fixture を一時書込先へ隔離して同一文脈で event/matcher/exit 契約を確認する責務と inline/inline が整合する。composition の hook surface と script 参照は維持されている。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual:fresh-review",
-    "next_action": "none"
-  },
-  "notes": "現行 SKILL.md、差分、composition、hook/script ref、criteria を fresh review。runtime-profile/frontmatter/tree lint は exit 0。legacy goal-seek warning 3件は最小 profile 外の推奨 wiring。 high/medium findingは0。incremental focused reviewであり、exhaustive 30思考法は実施していない。",
-  "sha_rebinds": [
-    {
-      "from_sha": "5577e5695d0f21132d049bc57643534b56489907af166c16164576984bd2945b",
-      "to_sha": "881da6ec110ad5610a42da0c9fb758fd8034f9c9c2ada171d27d685321c84e8f",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:48Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "881da6ec110ad5610a42da0c9fb758fd8034f9c9c2ada171d27d685321c84e8f",
-      "to_sha": "49bd04b2d57f16856943cbbfc6e6d0af30a6a3e081b9a7c1c7047810732c37d8",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:56Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+    "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+    "reviewed_at": "2026-12-12T05:19:44Z",
+    "review_ref": "scoped-reviews/43dfb3bffe6f2493c1fbaf5bab5e9abf6cbecdface54262b40f05df008155ada.json",
+    "review_sha256": "a154f5dfac6e7a26a4042b7ee36097f3a387b98cadab7d36d3ee46f53e6c1153"
+   },
+   "rebound_at": "2026-12-12T05:20:46Z",
+   "tool": "sync-content-review-sha"
+  }
+ ]
 }

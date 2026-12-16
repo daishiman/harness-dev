@@ -1,0 +1,73 @@
+{
+  "policy": "plugins/harness-creator/skills/run-elegant-review/references/convergence-policy.json",
+  "formula": {
+    "delta_neg": "|条件つき指摘の件数(今回) − 同(前回)| ÷ 同(前回)。condition を持つ指摘 (smell を除く) を数える",
+    "delta_pos": "|total_score(今回) − total_score(前回)|",
+    "note": "convergence-policy.json は delta_neg・delta_pos の式を定めていない (delta_threshold=0.10 だけを定める)。この式は orchestrator が決めたもので、人の確認に回す"
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "file": "findings-iter1.json",
+      "loop_count": 0,
+      "issues": 66,
+      "condition_issues": 56,
+      "by_condition": {
+        "C1": 7,
+        "C2": 29,
+        "C3": 10,
+        "C4": 10
+      },
+      "total_score": 0.45
+    },
+    {
+      "iteration": 2,
+      "file": "findings-iter2.json",
+      "loop_count": 1,
+      "issues": 40,
+      "condition_issues": 30,
+      "by_condition": {
+        "C1": 2,
+        "C2": 11,
+        "C3": 8,
+        "C4": 9
+      },
+      "total_score": 0.605
+    },
+    {
+      "iteration": 3,
+      "file": "findings.json",
+      "loop_count": 2,
+      "issues": 37,
+      "condition_issues": 32,
+      "by_condition": {
+        "C1": 2,
+        "C2": 15,
+        "C3": 7,
+        "C4": 8
+      },
+      "total_score": 0.66
+    }
+  ],
+  "deltas": [
+    {
+      "from": 1,
+      "to": 2,
+      "delta_neg": 0.464,
+      "delta_neg_direction": "減った",
+      "delta_pos": 0.155
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "delta_neg": 0.067,
+      "delta_neg_direction": "増えた",
+      "delta_pos": 0.055
+    }
+  ],
+  "threshold": 0.1,
+  "halt_condition": "converged_with_failures",
+  "status": "incomplete",
+  "iteration_count": 2,
+  "safety_valve_fired": false
+}

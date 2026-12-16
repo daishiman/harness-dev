@@ -9,7 +9,7 @@ source-tier: internal
 
 # ゴールシーク・パラダイム（正本）
 
-> harness-creator が生成する**ループ実行系 Capability**（run / wrap / delegate / orchestrator / agent / agent-team / hook-integrated）は、達成手順を固定で列挙しない。ユーザーへ追加ヒアリングするのではなく、AI が既存コンテキストを仮想ヒアリング結果として扱い、**最適ゴール + 目的・背景 + 完了チェックリスト** を推定する。そのうえで、チェックリストが全充足するまで「手順を都度生成して実行する」ループを回す。`assign-*` は評価系のため Goal/Checklist 形は使うが、runtime loop は配線せず一度の採点で完結する。
+> 利用者の作業に周回が必要な場合は、達成手順を固定で列挙しない。ユーザーへ追加ヒアリングするのではなく、AI が既存コンテキストを仮想ヒアリング結果として扱い、**最適ゴール + 目的・背景 + 完了チェックリスト** を推定する。そのうえで、チェックリストが全充足するまで「手順を都度生成して実行する」ループを回す。`assign-*` は評価系のため Goal/Checklist 形は使うが、runtime loop は配線せず一度の採点で完結する。
 
 ## なぜ固定手順を書かないか
 
@@ -25,7 +25,7 @@ source-tier: internal
 1. ユーザーの直近依頼、明示制約、禁止事項
 2. 会話履歴に含まれる目的・背景・成功条件
 3. 対象ファイル、関連 manifest/schema/reference、直近 diff
-4. 既存の `goal-spec.json` / handoff / eval-log があればその未達項目
+4. 配線節が定める既存の `eval-log/<skill>-goal-spec.json`、handoff、eval-log があればその未達項目
 
 候補ゴールが複数ある場合は、(a) ユーザー負担最小、(b) 観測可能性、(c) 既存制約との整合、(d) 完了チェックリスト化しやすさ、の順で 1 件に絞る。根拠が弱い判断は `constraints` に仮定として残し、実行を止めるほどの不明点だけ `open_questions` または `open_issues` に記録する。
 
@@ -42,8 +42,8 @@ source-tier: internal
 
 | Capability | Goal/Checklist 構造 | runtime loop wiring | 扱い |
 |---|---:|---:|---|
-| `run` / `wrap` / `delegate` | 必須 | 必須 (default-ON) | `with-goal-seek` が `goal_seek:` と progress/intermediate 記録を注入 |
-| `orchestrator` / `agent` / `agent-team` / `hook-integrated` | 必須 | 必須相当 | 専用テンプレート側で Gate / hook / SubAgent 境界として配線 |
+| 周回を宣言した `run` / `wrap` / `delegate` | 完了条件を記す | 周回の記録を持つ | 既存の `goal_seek:` と progress/intermediate を照合する |
+| エージェント・フックを持つ構成 | 担当範囲と完了条件を記す | 周回が必要なときに記述 | フックや委譲の境界は対象の仕様から読む |
 | `assign-*` evaluator | 必須 | 対象外 | 採点網羅性を checklist で担保し、一度の read-only 採点で終了 |
 | `ref-*` | 対象外 | 対象外 | 参照用。手順なし |
 
@@ -71,35 +71,33 @@ source-tier: internal
 | 独立 context が必要な場合だけ fork | 重い中間試行による親 context 汚染を防ぐ |
 | fork 時は最終成果物 + `handoff-*.json` 要約のみ返す | 親は結論だけ保持する |
 
-> `run-goal-seek` は分離が明示的に必要な重い周回のための選択肢であり、通常の生成スキルの必須依存ではない。
+> 追加の実行文脈は、分離が必要な周回を扱う場合に選ぶ。
 
-## 実行可能機構としての配線（with-goal-seek combinator）
+## 周回の記録を検査する
 
-ゴールシークは「散文で書く」だけでなく、生成スキルに**実行可能な機構として配線**される。これにより、配布先のどの環境でも「ユーザーの悩み（要望）をゴールに変換し、達成まで自律ループを回す」挙動が同じ仕組みで再現される。
+既存スキルに `goal_seek:` がある場合は、その宣言に沿って記録を照合する。task-graph の実行資産を置く場合は、harness-creator の `skills/run-build-skill/scripts/sync-runtime-assets.py --task-graph <skill-dir>` で対象と範囲を指定する。
 
-- **default-ON の対象**: loop 実行系 kind（`run` / `wrap` / `delegate`）は `render-combinators.py` が `with-goal-seek.patch` を**既定で自動適用**する。`assign-*`（一発採点でループしない評価系）と `ref-*`（read-only）は対象外。
-  - **`--no-goal-seek` が外すのは render 時の配線だけ**で、lint の合否は変えない。repo 外の生成物（`$OUT_BASE`）では配線の不足は warning（exit 0）のままだが、repo 内に入った配線の無い loop 系スキルは、plugin を問わず、単体の SKILL.md を渡して lint しても `lint-goal-seek.py` の ratchet が exit 1 で落とす（ratchet は repo 相対 path を持つすべての SKILL.md に掛かる）。harness-creator のスキルは CI scope（`--skills-dir plugins/harness-creator/skills`）で、ほかの plugin のスキルは全 plugin 走査（`--skills-dir plugins --baseline scripts/goal-seek-lint-baseline.json`）で落ちる。通すには配線を戻すか、配線を持たないと宣言する。`GRANDFATHERED_WARNINGS` は既存負債の台帳で新しい登録先ではなく、baseline は追記禁止。
-  - **配線を持たない宣言**: `### ゴールシーク配線を持たない理由` の見出しを置き、その下に理由を書く（次の見出しまでが理由）。宣言があれば配線系の 3 warning を出さない。理由が空（空白・HTML コメントだけ・未展開の `{{...}}`）の宣言と、`### ゴールシーク配線` と並んだ宣言は violation。周回が短く、周回の記録を別の成果物（build trace・handoff JSON など）が持つスキルに使う。宣言したスキルに with-goal-seek を当て直すと配線が戻り、両立の violation で気づける。
-- **frontmatter `goal_seek:`**: `engine` と `fork` の 2 軸はどちらも既定 `inline`。Goal・Checklist・周回上限は維持し、task-graph / run-goal-seek / subagent / agent-team は brief で必要性が明示された場合だけ選ぶ。`needs_independent_context: true` の無指定 fork は `subagent` へ決定論導出する。加えて `max_loops`（既定5）を持つ。goal-spec・progress・intermediate の path は下の `### ゴールシーク配線` の本文に書き、frontmatter には同じ値を重ねない。例外は本文が `goal_seek.<key>` の名前で値を読ませる skill（例: frontmatter の progress / intermediate を展開させる skill）で、その key だけを残す。
+- リポジトリの `lint-goal-seek.py` は既存の ratchet を適用する。配線を持たないスキルは `### ゴールシーク配線を持たない理由` に観測可能な理由を記す。同じスキルで配線と例外を両立させない。
+- **frontmatter `goal_seek:`**: `engine` と `fork` の 2 軸はどちらも既定 `inline`。Goal・Checklist・周回上限は維持し、task-graph / subagent / agent-team は brief で必要性が明示された場合だけ選ぶ。`needs_independent_context: true` の無指定 fork は `subagent` へ決定論導出する。加えて `max_loops`（既定5）を持つ。goal-spec・progress・intermediate の path は下の `### ゴールシーク配線` の本文に書き、frontmatter には同じ値を重ねない。例外は本文が `goal_seek.<key>` の名前で値を読ませる skill（例: frontmatter の progress / intermediate を展開させる skill）で、その key だけを残す。
 - **`### ゴールシーク配線` サブセクション**: goal-spec のロード、周回 progress JSON 記録、コンテキスト分離、打ち切り規約を本文に明記する。
-- **周回状態の契約**: 各周回の状態は `schemas/goal-seek-loop.schema.json` 準拠の `eval-log/<skill>-progress.json`（`iteration` / 各 checklist 項目 `{id,text,status}` / `open_issues` / `status`）に記録する。観測可能性をこの JSON で担保する。
+- **周回状態の契約**: 各周回の状態は harness-creator の `skills/run-build-skill/schemas/goal-seek-loop.schema.json` 準拠の `eval-log/<skill>-progress.json`（`iteration` / 各 checklist 項目 `{id,text,status}` / `open_issues` / `status`）に記録する。観測可能性をこの JSON で担保する。
 - **lint 強制**: `lint-goal-seek.py` が Goal/Checklist と配線を、repo 横断の `plugins/harness-creator/scripts/lint-skill-runtime-profiles.py` が全 loop Skill の engine/fork、workflow 依存、委譲先、Task Graph 資産を検査する。後者は「対象データがDAG」と「Skill自身がruntime DAG」を分け、後者に実在する `depends_on` と消費証跡がある場合だけ Task Graph を認める。両方とも CI で fail-closed 実行する。
 
-> この二層（散文で意図を示し、combinator + schema + lint で機構を強制する）により、再現性は仕組みで担保しつつ、ループ Step 2 の「何をするか」は AI の自由度に委ねる。
+> 散文で意図を示し、schema と lint で周回の記録を検査する。ループ Step 2 で何をするかは AI が状況に応じて選ぶ。
 
 ## 中間成果物（ドリフト圧縮アンカー）
 
-固定手順を持たないループは、放置すると AI が確率的に最尤＝**一般的に集約化された解**へ流れ、初期ユーザーゴール（具体寄りの要望）からドリフトする。これを防ぐため、**各周回の末で「中間成果物」を必ずスナップショットし、次周回の入力に必ず混ぜる**。これがアンカーとなり、初期ゴールから離れた瞬間に踏み直せる。
+固定手順を持たないループは、放置すると AI が確率的に最尤＝**一般的に集約化された解**へ流れ、初期ユーザーゴール（具体寄りの要望）からドリフトする。これを防ぐため、各周回の末で「中間成果物」をスナップショットし、次周回の入力に混ぜる。これがアンカーとなり、初期ゴールから離れた瞬間に踏み直せる。
 
 ### 中間成果物の役割
 - **アンカー**: 「最初にユーザーが求めたゴール」を不変保持し、毎周回そこへ視線を戻す。
 - **差分検知**: 今周回の手順生成が向かっている「現在ゴール」と「初期ゴール」の差分を観測可能にする。
-- **掛け合わせ入力**: 次周回の Step 2（手順生成）には *初期ゴール × 現在ゴール × 差分要約* を必ず入力として与える。AI が単独で再導出させない。
+- **掛け合わせ入力**: 次周回の Step 2（手順生成）には *初期ゴール × 現在ゴール × 差分要約* を入力として与え、AI に単独で再導出させない (再導出すると初期ゴールから離れるため)。
 
 ### 周回ごとに残す 5 要素 (+ drift_signal)
 | キー | 内容 | Writer | Timing | Source |
 |---|---|---|---|---|
-| `original_goal` | 初期に確定した（or 推定した）ユーザーゴール。**全周回で不変**。SHA-256 を `progress.original_goal_hash` に固定し毎周回照合する。 | iteration=0 で確定 | 初回 Anchor Step | `goal-spec.json.goal` or AI推定 |
+| `original_goal` | 初期に確定した（or 推定した）ユーザーゴール。**全周回で不変**。SHA-256 を `progress.original_goal_hash` に固定し毎周回照合する。 | iteration=0 で確定 | 初回 Anchor Step | `eval-log/<skill>-goal-spec.json` の `goal` |
 | `current_goal_snapshot` | 今周回で AI が向かっている到達点を 1 文で明示。 | ループ実行 SubAgent | Anchor Step (Step 4 検証後) | Step 2 で立てた手順の意図 |
 | `delta_from_original` | `original_goal` と `current_goal_snapshot` の差分（抽象化しすぎ／論点ズレ／粒度ズレを言語化）。差分なしなら空文字。 | ループ実行 SubAgent | Anchor Step | 両ゴールの自然言語比較 |
 | `merged_directive_for_next` | 差分を埋めるため次周回 Step 2 に渡す指示。「`original_goal` の具体性を保ったまま `delta` を圧縮せよ」型。 | ループ実行 SubAgent | Anchor Step | delta + original_goal |
@@ -115,7 +113,7 @@ source-tier: internal
 ### iteration=0 (初期化規定)
 
 1 周目は前周回が存在しないため特例:
-- `original_goal`: `goal-spec.json.goal` をそのまま転記。無ければ AI 推定値を採用し `goal-spec.constraints` に「inferred」と記録。
+- `original_goal`: `eval-log/<skill>-goal-spec.json` の `goal` をそのまま転記する。最初に確定した到達状態を `goal` に保存し、AI が推定した場合は同ファイルの `constraints` に「inferred」を記録する。
 - `current_goal_snapshot`: Step 2 で立てた初回手順の意図を 1 文化。
 - `delta_from_original`: 空文字 (比較対象が無いため)。
 - `merged_directive_for_next`: 「`original_goal` の具体性を全て保ったまま手順を立てよ」固定文。
@@ -123,7 +121,21 @@ source-tier: internal
 - `original_goal_hash`: SHA-256(`original_goal`) を `progress.json` トップに 1 度だけ書き、以降全周回で照合。改竄検知時は `open_issues` に `anchor_mutation` を記録して停止。
 
 ### 配線契約
-- 各周回末に `eval-log/<skill>-intermediate.jsonl` へ 1 行追記（append-only ログ）。schema は `schemas/goal-seek-loop.schema.json` の `intermediate_artifacts[]`。
+
+入力は harness-creator の `skills/run-build-skill/schemas/goal-spec.schema.json` に従う。初回に次の形で `eval-log/<skill>-goal-spec.json` を保存する。
+
+```json
+{
+  "purpose": "現場の指摘を改善の判断に使えるようにする。",
+  "background": "利用者からスキルの挙動について指摘を受け取った。",
+  "goal": "利用者の指摘と確認できた根拠が、改善依頼として記録されている。",
+  "checklist": [
+    {"id": "C1", "criterion": "改善依頼の登録 ID が発行されている。", "done": false}
+  ]
+}
+```
+
+- 各周回末に `eval-log/<skill>-intermediate.jsonl` へ 1 行追記（append-only ログ）。schema は harness-creator の `skills/run-build-skill/schemas/goal-seek-loop.schema.json` の `intermediate_artifacts[]`。
 - 次周回 Step 2 の手順生成プロンプトは、直前の `merged_directive_for_next` と `original_goal` を**必須入力**として読み込む。読まずに新手順を立てるのは違反。
 - `delta_from_original` が 2 周連続で縮まらない、または `original_goal` から逸れる方向に拡大した場合、Step 5（反復/差し戻し）でアプローチを切り替える。
 
@@ -136,10 +148,10 @@ source-tier: internal
 
 ## 達成判定 (GOAL VERIFICATION)
 
-`drift_signal` (軌道監視) とは別軸の**達成判定**。収束停止 (全 `[x]` 宣言・ループ終了) の前に、fresh agent 1 体 — 改善履歴・score を共有しない別個体 (score 急変の独立判定 agent とも別個体) — が `original_goal` (正本 `goal-spec.json.goal`) に対し **PASS | FAIL + blocker 列挙のみ**を返す。点数出力は禁止 (score が proxy 化し Goodhart 罠へ戻るため)。
+`drift_signal` (軌道監視) とは別軸の**達成判定**。収束停止 (全 `[x]` 宣言・ループ終了) の前に、fresh agent 1 体 — 改善履歴・score を共有しない別個体 (score 急変の独立判定 agent とも別個体) — が `original_goal` (正本 `eval-log/<skill>-goal-spec.json` の `goal`) に対し **PASS | FAIL + blocker 列挙のみ**を返す。点数出力は禁止 (score が proxy 化し Goodhart 罠へ戻るため)。
 
 - blocker が 1 件でも残存すれば FAIL。score gate 通過でも FAIL なら **PASS 詐欺疑い**として blocker を次周回の対象に積む。
-- goal アンカーの正本は `goal-spec.json.goal` / `original_goal` の単一系であり、別系の goal 宣言 (`--goal` 等) は本正本への読取 / 初期化エイリアスに限る (二重宣言禁止)。
+- goal アンカーの正本は `eval-log/<skill>-goal-spec.json` の `goal`。別系の goal 宣言 (`--goal` 等) は、この正本の読取または初期化に使う。
 
 ## チェックリストの良し悪し
 
@@ -150,7 +162,7 @@ source-tier: internal
 
 ゴール達成後、成果物を後続 Capability へ渡す。
 
-- **汎用ハンドオフ**: `eval-log/handoff-<skill>.json`（`schemas/handoff.schema.json` 準拠）へ成果物パスと達成チェックリストを出力。後続 skill が拾う疎結合方式。
+- **汎用ハンドオフ**: 受け渡し先の入力契約の schema に従い、`eval-log/handoff-<skill>.json` へ成果物パスと達成チェックリストを出力する。
 - **主要連携の明示**: 受け渡し先が確定している場合は `## ハンドオフ` 節に `次工程: <skill 名>` と入力契約を明記する。
 
 ## ref-* は対象外
@@ -163,7 +175,7 @@ evaluator は一度の採点で完結する read-only 工程。ループは回�
 
 > **P8 整合**: 評価器（`assign-*`）は read-only 単発で**ループしない**。評価→改善の**ループ**は `feedback_contract` / content-review が回す（評価器自身ではない）。内/外ループの説明は [harness-creator 正本のループ分類](https://github.com/daishiman/harness-dev/blob/main/plugins/harness-creator/skills/run-build-skill/references/content-review-protocol.md#ループ分類) を参照。
 
-有界反復の数値正本（SSOT）は `run-elegant-review/references/convergence-policy.json` の `loop_bounds`。本ファイルの goal-seek `max_loops` 既定 5 は `loop_bounds.goal_seek_inner`（手順反復＝AI が文脈から手順を都度導出する内ループの上限）であり、content-review の inner 評価→改善 **再評価** 上限 3（`inner_loop.max_iterations`）とは**別ループ**（同名 'inner' の 3 と 5 を混同しない）。ここでは参照のみ（重複宣言しない）。
+有界反復の根拠は harness-creator の `skills/run-build-skill/references/convergence-policy.json` の `loop_bounds`。配布先では各実行の設定を読む。本ファイルの goal-seek `max_loops` 既定 5 は `loop_bounds.goal_seek_inner`（手順反復＝AI が文脈から手順を都度導出する内ループの上限）であり、content-review の inner 評価→改善 **再評価** 上限 3（`inner_loop.max_iterations`）とは**別ループ**（同名 'inner' の 3 と 5 を混同しない）。ここでは参照のみ（重複宣言しない）。
 
 内ループ × 正フィードバック（従来の空白セル）= 小機能単位で見つけた良手順パターンは、生成スキルの `knowledge/`（Loop A, [[ref-knowledge-loop]]）へ蓄積・横展開する。
 
@@ -176,7 +188,7 @@ task-graph 変種は **別状態ファイル（task-graph.json 相当）を一�
 
 - **ready 集合の算出**: 各周回冒頭で `scripts/extract-ready-set-from-checklist.py <progress.json>` が `depends_on` 全充足かつ `status==pending` の item を id 昇順（`^C[0-9]+$` は数値昇順）で `{"ready":[...]}` として返す。base ループ Step1「未達 `[ ]` を任意特定」を **task-graph 変種に限り**「ready 集合の**最小 id item のみ**を拘束的に選択・実行」へ上書き置換する（`inline` は従来どおり任意選択）。これにより依存順序保証が「助言」でなく「拘束」になる。
 - **self-reflect 追記**: 発見した新規タスクは `scripts/build-self-reflection-entry.py <progress.json> --id <新id> --text <達成条件> --depends-on <...>` で checklist 末尾へ追記する。追記 item は done-judge が毎回スキャンする**同じ checklist 配列**の一部になるため「発見したが完了判定に反映されない」非統合が構造的に発生しない。追記は既存 item を一切書き換えず（新規シンク）、id 重複・未知 depends_on・追記後サイクルを fail-closed 検査する。
-- **consumption verifier**: 各周回末に `intermediate.jsonl` へ `ready_set`（算出時点の ready）と `selected_item`（実際に選択した id）を additive 追記し、ループ完了時に「毎周回 `selected_item` が `ready_set` の最小 id と一致＝依存順消費」と「self-reflect 追記 item が `status==done` まで全体 done 判定を gate」を機械検査する（`references/goal-seek-paradigm.md` 中間成果物アンカー検査と同型）。
+- **consumption verifier**: 各周回末に `intermediate.jsonl` へ `ready_set`（算出時点の ready）と `selected_item`（実際に選択した id）を additive 追記し、ループ完了時に「毎周回 `selected_item` が `ready_set` の最小 id と一致＝依存順消費」と「self-reflect 追記 item が `status==done` まで全体 done 判定を gate」を機械検査する（この資料の中間成果物アンカー検査と同型）。
 - **done 記述＝発火条件**: item 完了は progress.json の該当 item への `status: done` 記述で確定し、その記述自体が次周回 ready 再計算の入力＝次 item の発火条件になる（完了記述→ready 再計算→次 item 発火の連鎖）。
 - **max_loops の bound 連動**: 1 周回 1 item 消費×消費完全性の拘束下では done 化 item 数 ≤ max_loops。よって `goal_seek.max_loops` は checklist item 数＋self-reflect 追記余裕以上（目安: item 数×1.5）に設定する。不足は completed を構造的に不能にするため、consumption verifier が bound 不足を早期診断し、max_loops 到達時は handed_off で上位が bound を引き上げて再入する。
 

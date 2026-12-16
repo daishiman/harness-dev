@@ -45,7 +45,7 @@ config schema (JSON):
     "hearing-sheet":       {"db_id": "..."},
     "improvement-request": {"db_id": "..."}
   },
-  "schema_dir": "doc/notion-schema"
+  "schema_dir": "installers/doc/notion-schema"
 }
 
 トークン本体は Keychain を正とする。CI / dry-run で `INTAKE_ALLOW_ENV_TOKEN=1`
@@ -86,15 +86,19 @@ def find_repo_root(start: Optional[Path] = None) -> Optional[Path]:
     return None
 
 
+_MANIFEST_DIRS = (".claude-plugin", ".codex-plugin", ".antigravity-plugin")
+
+
 def _manifest_name(root: Path) -> Optional[str]:
-    """<root>/.claude-plugin/plugin.json の name。読めなければ None。"""
-    try:
-        manifest = json.loads(
-            (root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")
-        )
-    except (OSError, ValueError):
-        return None
-    return manifest.get("name") if isinstance(manifest, dict) else None
+    """<root> の 3 製品の plugin.json のうち、最初に読めたものの name。どれも読めなければ None。"""
+    for d in _MANIFEST_DIRS:
+        try:
+            manifest = json.loads((root / d / "plugin.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(manifest, dict) and manifest.get("name"):
+            return manifest["name"]
+    return None
 
 
 def _self_plugin_name() -> Optional[str]:

@@ -29,6 +29,7 @@ feedback_contract:
       text: backupとrollbackが確定しユーザー承認された場合だけapplyし部分適用を成功へ畳まずchanged pathsと残件を報告している
       verify_by: evaluator
 artifact_delivery: artifact-delivery-v1
+runtime_root_policy: host-skill-path
 ---
 
 ## Pre-choice usable artifact execution
@@ -41,21 +42,31 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 # run-governance-migration
 
+## Runtime root contract
+
+- `runtime_root_policy: host-skill-path` を適用する。
+- Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索し、manifest `name` が `skill-governance-migration` であることを確かめて論理 `PLUGIN_ROOT` を解決する。
+- `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
+
 ## Purpose & Output Contract
 
 `scripts/migrate/`の実在migrationから対象versionに合うものを選び、dry-runと検証結果を返す。
 
 ## Key Rules
 
-- plugin rootは`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}`で解決する。
 - source/target versionとbackup/rollbackを確定するまでapplyしない。
 - migrationの順序を飛ばさない。
 - 非0や部分適用を成功へ畳まない。
 
 ## ゴールシーク実行
 
-現在version、目標version、該当migrationを確定し、help/dry-run/checkの順で検証する。applyはユーザー承認後のみ行う。
+現在version、目標version、該当migrationを確定し、help/dry-run/checkの順で検証する: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/migrate/<migration>.py" --help`。applyはユーザー承認後のみ行う。applyの前に、書き換わる対象をbackup先へ写し (`python3 -c` と `shutil.copy2`)、対象ごとのsha256を`hashlib`で取ってbefore digestとする。rollback commandは、そのbackupを元のpathへ写し戻すコマンドとする。
 
 ## 検証
 
 before/after digest、changed paths、rollback command、残件を返す。
+
+## つまずきやすい点
+
+- `scripts/migrate/`のscriptはbackupもdigestも取らない。`backfill-source-tier.py`は`--dry-run`を付けないと`--skills-dir`の下のSKILL.mdをその場で書き換えるので、backupとbefore digestを取ってから走らせる。

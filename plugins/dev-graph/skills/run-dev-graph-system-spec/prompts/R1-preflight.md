@@ -1,36 +1,37 @@
 # Prompt: R1-preflight
 
-> system-spec-harness versionが>=0.1.0 <1.0.0でrequired 4 entry pointsを持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
+> system-spec-harness の版が composition の依存範囲にあり、必須の4つの入口を持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
 
 ## Layer 1: 基本定義層
 
 - `responsibility_id`: `R1-preflight`
 - `skill`: `run-dev-graph-system-spec`
-- 不変目的: system-spec-harness versionが>=0.1.0 <1.0.0でrequired 4 entry pointsを持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
+- 不変目的: system-spec-harness の版が composition の依存範囲にあり、必須の4つの入口を持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
 - 成功条件は Layer 2 の受入条件と Layer 5 の二値 checklist の同時充足とする。
 
 ## Layer 2: ドメイン層
 
 ### 入力契約
 
-- system-spec-harness manifest、version、exports。
-- 版の範囲は `plugin-composition.yaml` の `external_dependencies.system-spec-harness.version` を正本にする。不変目的にある `>=0.1.0` は計画時の値で、範囲の判定には使わない。
+- 開始時に保存した C24 receipt の絶対パス `CONTEXT_RECEIPT` と dev-graph の plugin root。最初に [Runtime root contract](../SKILL.md#runtime-root-contract) の resolver で `SYSTEM_SPEC_ROOT` を解決する。resolver が成功した場合だけ依存先の manifest と entry points を読む。
+- 版の範囲は dev-graph の composition の `external_dependencies.system-spec-harness.version` を正本にする。
 
 ### 出力契約
 
-- version rangeとrequired 4 entry pointのavailability receipt。
+- 検証済み `SYSTEM_SPEC_ROOT`、生成元の版、4 つの entry points の確認結果、委譲先が書く仕様ディレクトリの検査結果。
 
 ### 責務境界
 
-- 不一致時fallback/複製へ進まず外部pluginを変更しない。
+- 依存先が不在または検査で不一致なら、診断を示して停止する。fallback や複製による回避と外部 plugin の変更は禁止する。
 
 ### 受入条件
 
-- version が `plugin-composition.yaml` の範囲に入り、かつ elicit/doc-fetch/compile/evaluator 実在になる。
+- manifest の `name` が `system-spec-harness` で、`version` が composition の範囲に入る。entry points は `$SYSTEM_SPEC_ROOT/references/package-contract.json#entry_points.skills` で確認し、`run-system-spec-elicit`、`run-system-spec-doc-fetch`、`run-system-spec-compile`、`assign-system-spec-completeness-evaluator` が実在する場合に通過とする。
+- elicit の前に `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/build-evaluation-context.py" --context-receipt "$CONTEXT_RECEIPT" --preflight` を実行する。委譲先が書く仕様ディレクトリと C24 が固定した取込元が一致し、exit 0 であることを確認する。
 
 ## Layer 3: インフラ層
 
-- 使用資産: Readとmanifest検査。
+- 使用資産: `"$PLUGIN_ROOT/scripts/extract-plugin-root.py"`、`scripts/build-evaluation-context.py`、manifest、package contract。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層
@@ -47,12 +48,13 @@
 
 ### 5.2 ゴール定義
 
-- 目的: system-spec-harness versionが>=0.1.0 <1.0.0でrequired 4 entry pointsを持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
+- 目的: system-spec-harness の版が composition の依存範囲にあり、必須の4つの入口を持つことを確認し、不一致/未導入ならfallbackせず診断付きfail-closedにする
 - 達成ゴール: version rangeとrequired 4 entry pointのavailability receiptが生成され、受入条件を満たした状態になっている。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 
-- [ ] version が `plugin-composition.yaml` の範囲に入り、かつ elicit/doc-fetch/compile/evaluator 実在になる
+- [ ] version が composition の範囲に入り、かつ elicit/doc-fetch/compile/evaluator 実在になる
+- [ ] C24 receipt に対する preflight が exit 0 になり、委譲先の書込先と取込元が一致している
 
 ## Layer 6: オーケストレーション層
 

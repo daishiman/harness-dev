@@ -1,57 +1,286 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://harness/run-intake-finalize/intake.schema.json",
-  "title": "intake.json",
-  "description": "Phase 9 出力。harness-creator への引き渡し JSON。validation field は quality_gate / cross_check の結果を保持する。トップレベル形状の正本は scripts/convert_md_to_json.py の convert() 出力 (本 schema はその実出力に追従する)。",
-  "$comment": "additionalProperties:false のまま convert_md_to_json.py が emit する全キー (user_profile / 5_axes / open_questions / integrations / raw_meta) を列挙して schema を実出力へ追従させた。コード挙動は不変。",
+  "title": "intake.json (Phase 9 確定後)",
+  "description": "Phase 9 出力のうち、確定後に満たすべき形だけを定める。intake.json は 2 種類あり、schema_version の有無で分ける。v2 は build-intake-json.py が context.json から書いたもの (schema_version 2.0.0) で、中身 (sections・notion_target・notion_db_properties など) の正本はプラグインの references/intake.schema.json。record-finalize-gates.py が cross-field rule を含めてそちらでも検証する。公開写しは phase 成果物の経路 (新しく実行するときの既定) で convert_md_to_json.py が intake.md を変換し、render-intake-final.py の intake-publication.json を publication として、intake-request.json から導いた notion_target とともに埋め込んだもの。legacy_publication は以前の実行が残した旧形式の写しを公開・改訂で読むためだけに残る形で、今の Phase 9 は作らず、record-finalize-gates.py も受け付けない。どちらにも、PENDING で置かれた validation が PASS か FAIL に確定していることと failures[] の形を求める。",
   "type": "object",
-  "additionalProperties": false,
-  "required": ["skill_name_hint", "pattern", "sections", "validation"],
+  "required": [
+    "sections",
+    "validation"
+  ],
   "properties": {
-    "skill_name_hint": {"type": "string", "minLength": 1},
-    "pattern": {"type": "string", "enum": ["A", "B", "C", "D", "E"]},
-    "user_profile": {
-      "type": "string",
-      "description": "利用者プロファイル節の抽出テキスト (pick_user_profile)。未検出時は空文字。"
+    "validation": {
+      "$ref": "#/$defs/validation"
+    }
+  },
+  "if": {
+    "required": [
+      "schema_version"
+    ]
+  },
+  "then": {
+    "$ref": "#/$defs/v2"
+  },
+  "else": {
+    "$ref": "#/$defs/publication_projection"
+  },
+  "$defs": {
+    "v2": {
+      "description": "build-intake-json.py の出力。ここでは骨格だけを見る。",
+      "required": [
+        "schema_version",
+        "sections",
+        "notion_target",
+        "validation"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "2.0.0"
+        },
+        "sections": {
+          "type": "object"
+        },
+        "notion_target": {
+          "type": "object"
+        }
+      }
     },
-    "5_axes": {
-      "type": "object",
-      "description": "5 軸サマリ (output_target / info_source / share_target / true_problem / knowledge_assets)。§6 に intent_contract fenced JSON があれば intent_contract キーも入る。"
-    },
-    "sections": {
-      "type": "object",
-      "description": "セクション ID をキーとし render 済み構造化データを保持する。実体は intake-final-schema.json (aggregator references) を参照。"
-    },
-    "open_questions": {
-      "type": "array",
-      "description": "未解決論点 (convert_md_to_json.py では既定 [])。"
-    },
-    "integrations": {
-      "type": "array",
-      "items": {"type": "string"},
-      "description": "front-matter integrations をカンマ分割した連携先リスト。"
-    },
-    "raw_meta": {
-      "type": "object",
-      "description": "intake.md front-matter の生 key/value マップ。"
+    "publication_projection": {
+      "description": "convert_md_to_json.py の変換結果、intake-request.json から導いた Notion 出力先、render-intake-final.py の公開写し (publication)。publication を持つときは notion_target も必須。legacy_publication は旧形式の写しを読むためだけの形。",
+      "additionalProperties": false,
+      "required": [
+        "skill_name_hint",
+        "pattern",
+        "sections",
+        "validation"
+      ],
+      "properties": {
+        "skill_name_hint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pattern": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E"
+          ]
+        },
+        "user_profile": {
+          "type": "string",
+          "description": "利用者プロファイル節の抽出テキスト (pick_user_profile)。未検出時は空文字。"
+        },
+        "5_axes": {
+          "type": "object",
+          "description": "5 軸サマリ (output_target / info_source / share_target / true_problem / knowledge_assets)。§6 に intent_contract fenced JSON があれば intent_contract キーも入る。"
+        },
+        "sections": {
+          "type": "object",
+          "description": "セクション ID をキーとし render 済み構造化データを保持する。実体は intake-final-schema.json (aggregator references) を参照。"
+        },
+        "open_questions": {
+          "type": "array",
+          "description": "未解決論点 (convert_md_to_json.py では既定 [])。"
+        },
+        "integrations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "front-matter integrations をカンマ分割した連携先リスト。"
+        },
+        "raw_meta": {
+          "type": "object",
+          "description": "intake.md front-matter の生 key/value マップ。"
+        },
+        "publication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "markdown_sha256",
+            "sections",
+            "visuals",
+            "meta",
+            "notion_db_properties"
+          ],
+          "properties": {
+            "markdown_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sections": {
+              "type": "object",
+              "minProperties": 12,
+              "maxProperties": 12,
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "visuals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sections",
+                "catalog_version"
+              ],
+              "properties": {
+                "catalog_version": {
+                  "type": "string"
+                },
+                "sections": {
+                  "type": "object",
+                  "minProperties": 12,
+                  "maxProperties": 12,
+                  "patternProperties": {
+                    "^§(0|1|2|3|4|5|6|7|8|9|10|11)$": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "figure_id",
+                          "type",
+                          "png_path",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "figure_id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "type": {
+                            "enum": [
+                              "mermaid",
+                              "svg"
+                            ]
+                          },
+                          "png_path": {
+                            "type": "string",
+                            "pattern": "^visuals/.+[.]png$"
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "caption": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "meta": {
+              "type": "object"
+            },
+            "notion_db_properties": {
+              "type": "object"
+            }
+          }
+        },
+        "legacy_publication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "markdown_sha256",
+            "legacy_context"
+          ],
+          "properties": {
+            "markdown_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "legacy_context": {
+              "type": "object"
+            }
+          }
+        },
+        "notion_target": {
+          "type": "object",
+          "description": "convert_md_to_json.py が intake-request.json から組み立て表の規則 (notion_target) で導いた Notion 出力先。形はプラグインの references/intake.schema.json の notion_target に従い、validate_intake_schema.py がそちらでも検査する。"
+        },
+        "validation": {
+          "$ref": "#/$defs/validation"
+        }
+      },
+      "if": {
+        "required": [
+          "publication"
+        ]
+      },
+      "then": {
+        "required": [
+          "notion_target"
+        ]
+      },
+      "else": {
+        "required": [
+          "legacy_publication"
+        ]
+      }
     },
     "validation": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["render", "quality_gate", "cross_check"],
+      "required": [
+        "render",
+        "quality_gate",
+        "cross_check"
+      ],
       "properties": {
-        "render": {"type": "string", "enum": ["PASS", "FAIL"]},
-        "quality_gate": {"type": "string", "enum": ["PASS", "FAIL"]},
-        "cross_check": {"type": "string", "enum": ["PASS", "FAIL"]},
+        "render": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "quality_gate": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "cross_check": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "procedure_completeness": {
+          "type": "object",
+          "description": "validate-procedure-completeness.py の stdout (complete / mode / missing / contamination)。record-finalize-gates.py が quality_gate の前に入れる。"
+        },
         "failures": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["where", "reason", "retry_phase"],
+            "required": [
+              "where",
+              "reason",
+              "retry_phase"
+            ],
             "properties": {
-              "where": {"type": "string"},
-              "reason": {"type": "string"},
-              "retry_phase": {"type": "string"}
+              "where": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "retry_phase": {
+                "type": "string"
+              }
             }
           }
         }

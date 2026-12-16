@@ -2,13 +2,12 @@
   "target": {
     "plugin": "system-spec-harness",
     "skill": "assign-system-spec-completeness-evaluator",
-    "skill_md_sha256": "966417926982b2bccc7ecc3c0a7a8a0e52f9b3cc5518981481d1aff36397d9fb"
+    "skill_md_sha256": "684c22352728eb4e92b5366ecfd98987c3b532427df59e9dc726935bf3d8107e",
+    "reviewed_skill_md_sha256": "684c22352728eb4e92b5366ecfd98987c3b532427df59e9dc726935bf3d8107e",
+    "skill_dir_digest": "5b103da1320231957b37b9c7cef5874de02e5436cf0153af3c66b43298a12d16"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "/root/ci6_content_review",
-  "reviewed_at": "2026-11-02T06:50:20.102740+00:00",
-  "iterations": 2,
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
@@ -16,6 +15,9 @@
     "dependency_break": 0,
     "smell": 0
   },
+  "reviewer": "codex-subagent:ubm_delta_review",
+  "reviewed_at": "2026-12-15T04:33:49+00:00",
+  "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
@@ -26,15 +28,15 @@
       "C4"
     ],
     "positive_feedback": [
-      "runtimeをloader/corroboration/attribution/aggregate/resumeへ伝播し、Codex時legacy/mixed/破損台帳全体を拒否する。",
-      "memory indexを信用せずprotected原本を再openして照合。未知・明示空・不一致runtimeを拒否しClaude既定互換を保持する。",
-      "独立reviewerが初回counterexampleと同じmemory-only入力を再実行し、拒否への変化を確認。env/argv詐称への限界とhost外側照合をR2へ明記した。"
+      "C1: スナップショット、状態、出典、独立監査の全てで評価対象を同じ絶対ルートに固定し、マトリクスは機械ゲートと C07/C06 の両方で評価。",
+      "C2: 通常レポートも発行直前にスナップショットを再取得し変更時は再評価。",
+      "C3/C4: C08 の監査入力と Codex ミラーが正本と揃い、正規 sync --check の終了コード0と3件一致を独立に確認。"
     ],
     "negative_feedback": [],
-    "iteration": 2,
+    "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual: PR87 CI修復の独立incremental combined design再確認",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "{\"claim_type\": \"design\", \"baseline\": \"95027738\", \"previous_finding\": \"CI6-RUNTIME-DOWNGRADE-001 resolved\", \"independent_execution\": \"memory-only counterexample含む9否定ケースと両target正本採点\", \"author_execution_reviewed_separately\": \"213 tests +5subtests / adversarial11 / collector89\", \"live_acceptance_claimed\": false, \"full_30_paradigm_rerun\": false, \"runner_sha256\": \"599a2f7de5a0665eef37baa2eaa858ff74c5fe46caca07b6d5babcad6cce973a\", \"initial_fail_preserved\": \"eval-log/dev-graph/ci-repair-2026-11-02/codex-native-iteration6/initial-content-review-fail.json\", \"prior_verdicts_preserved\": \"eval-log/dev-graph/ci-repair-2026-11-02/codex-native-iteration6/content-review-originals.json\", \"score_ref\": \"eval-log/dev-graph/ci-repair-2026-11-02/codex-native-iteration6/final-content-system-spec-harness-score.json\"}"
+  "notes": "R1 の15条件、R2 の8条件に手順上の対応を確認した独立静的評価。現行版からの利用者対話や公式サイト再取得の実走は範囲外。"
 }

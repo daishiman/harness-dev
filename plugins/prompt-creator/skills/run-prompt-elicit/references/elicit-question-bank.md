@@ -7,7 +7,7 @@
 1. **prompt_name** — このプロンプトの slug (kebab-case) は?
    - 例: `elicit`, `gate-review`, `governance-decide`
 2. **target_skill + responsibility_id** — どの skill のどの responsibility (R-id) を充填しますか?
-   - 例: `run-skill-create` の `R2 (gate-review)`
+   - 例: 作成した仕様を承認者に示すプロンプト
    - skill 非紐付け (standalone) なら「なし」+ 出力先パスを確認
 3. **goals + checklist** — 何が出来上がれば「完了」ですか? (成果状態で)。その達成を第三者が YES/NO で判定する条件は?
    - Layer 5 ゴール定義 / 完了チェックリストの材料 (手順は聞かない)

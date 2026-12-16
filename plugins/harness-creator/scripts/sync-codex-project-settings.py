@@ -84,17 +84,20 @@ def load_contract(path: Path) -> dict:
             raise ContractError("hook.products must contain non-empty strings")
         if hook.get("delivery") not in {"plugin", "project"}:
             raise ContractError("hook delivery must be exactly plugin or project")
-        # Codex 0.148.0 は plugin_hooks が removed で、plugin 配下 hooks.json を
-        # 読まない。delivery=plugin のまま products に codex を書くと「Codex でも
-        # 動く」という到達不能な主張になる (projector は plugin-delivered handler を
-        # .codex/hooks.json から除去するため、宣言と実体が両方 Codex を外す)。
-        # Codex への配達は build-hook-registry.py が生成する project 層 router が担う。
-        if hook["delivery"] == "plugin" and "codex" in hook["products"]:
-            raise ContractError(
-                f"hook {hook['id']}: delivery=plugin cannot reach Codex "
-                "(plugin_hooks is removed). Codex delivery goes through "
-                ".codex/hooks.json の hook-router (build-hook-registry.py)"
-            )
+        # delivery=plugin でも products に codex を書いてよい。Codex (0.172.0) は plugin の
+        # hooks も読む (codex_hooks.md「Plugin hooks」、codex_plugins_build.md 861-916:
+        # .codex-plugin/plugin.json の hooks、無ければ hooks/hooks.json)。この projector は
+        # plugin 配達の handler を project 層 (.codex/hooks.json) から除くだけで、Codex へは
+        # plugin の manifest が配る。plugin を有効にしていない利用者へは build-hook-registry.py
+        # の hook-router が配り、有効にしている plugin の hook は router が実行時に飛ばす。
+        # codex_matcher は Codex だけで使う matcher (Claude と当てたい tool が違うとき)。Codex の名前で書く。
+        # delivery=plugin なら build-hook-registry.py が hooks/codex-hooks.json と registry に、
+        # delivery=project ならこの projector が .codex/hooks.json の group の matcher に使う。
+        if "codex_matcher" in hook:
+            if not isinstance(hook["codex_matcher"], str) or not hook["codex_matcher"]:
+                raise ContractError(f"hook {hook['id']}: codex_matcher must be a non-empty string")
+            if "codex" not in hook["products"]:
+                raise ContractError(f"hook {hook['id']}: codex_matcher needs codex in products")
     return data
 
 
@@ -239,7 +242,8 @@ def desired_hooks(existing: dict, contract: dict) -> dict:
         if hook["delivery"] != "project":
             continue
         group = {
-            "matcher": hook.get("matcher", ""),
+            # .codex/hooks.json は Codex だけが読むので、Codex 用の matcher があればそれを使う。
+            "matcher": hook.get("codex_matcher", hook.get("matcher", "")),
             "hooks": [{"type": "command", "command": managed_command(hook)}],
         }
         hooks_obj.setdefault(hook["event"], []).append(group)

@@ -1,62 +1,55 @@
 {
-  "target": {
-    "plugin": "guide-doc-generator",
-    "skill": "run-handout-build",
-    "skill_md_sha256": "61dab5778d69696b5e35e8717d04421807357a0ae803c890b45cd3e8526529e8",
-    "reviewed_skill_md_sha256": "059d17dacf900e8e0487ed80d1d334acf72cac0600103d3371abf1cbbbb75efc"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-10-31T10:02:26Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 1
-  },
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "C1",
-      "C2",
-      "C3",
-      "C4",
-      "IN1",
-      "OUT1",
-      "OUT2",
-      "OUT3"
-    ],
-    "positive_feedback": [
-      "選定証跡のwriterをC01、複製のwriterをC19に分け、構成ハッシュと実部品への接続を検査する。",
-      "実表示未確認を静的ゲートとの重複除外から分け、未取得のままreleaseの全面合格へ進めない。"
-    ],
-    "negative_feedback": [
-      "既存のPD-002 medium: SKILL.md本文冒頭30行に規定キーワードによる禁則がない。HEADにも存在する指摘で、今回差分による退行ではない。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 1,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "notes": "profile=incrementalのfocused combined review。対象本文・差分・変更に直接つながる責務プロンプトと選定/実表示証跡契約を読み、新規の意味義務を1 contextで評価した。C1: 選定・描画・配置・独立レビューの責務に矛盾なし。C2: 新規設計の選定検査、既存構成の未実施開示、専用作図不能時の未達開示、実表示不足の保持が記載されている。C3: 今回変更sliceはpolicy・共通証跡契約・G1/G2停止条件と整合。C4: C01→C05/C11/C19/C03の接続とwriter境界が明示され、変更による循環なし。IN1はG1/C12と選定検査へ、OUT1はC09集約とC19同梱へ、OUT2は同梱構成からのバイト一致再生成へ、OUT3はdraft停止・工程開示・releaseへの繰越へ設計上写像されている。OUT3を含め実行挙動の合格は主張しない。30方法・behavior実走は未実施。既存PD-002は非変更sliceの残存観察としてsmellに記録。対象・証跡ファイルの書込みなし。",
-  "sha_rebinds": [
-    {
-      "from_sha": "059d17dacf900e8e0487ed80d1d334acf72cac0600103d3371abf1cbbbb75efc",
-      "to_sha": "a8ad7f57f174af10904e8e6d320f4630dbed56660e9fb6cf39624285b843c51b",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:45Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "a8ad7f57f174af10904e8e6d320f4630dbed56660e9fb6cf39624285b843c51b",
-      "to_sha": "61dab5778d69696b5e35e8717d04421807357a0ae803c890b45cd3e8526529e8",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:54Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+ "target": {
+  "plugin": "guide-doc-generator",
+  "skill": "run-handout-build",
+  "skill_md_sha256": "d7abd63aa4d312380679e649be5fadd06007e0de0dec41ede56a19921b27e6a5",
+  "reviewed_skill_md_sha256": "d7abd63aa4d312380679e649be5fadd06007e0de0dec41ede56a19921b27e6a5",
+  "skill_dir_digest": "80752de1e5c8b9450d7d39b9828a1696404a06a49d78d350bef1ea3ceff67726"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:29:24Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "C1",
+   "C2",
+   "C3",
+   "C4",
+   "IN1",
+   "OUT1",
+   "OUT2",
+   "OUT3"
+  ],
+  "positive_feedback": [
+   "frontmatter に `runtime_root_policy: host-skill-path` を足し、「## Runtime root contract」を置いた。Claude Code は `CLAUDE_PLUGIN_ROOT`、ほかの 3 製品は SKILL.md の absolute path から manifest を持つ祖先を探す、cwd から推測しない、prompts は継承する、と書いてあるので、Codex で plugin だけを入れた環境でも `agents/<name>.md` と `scripts/*.py` の場所が決まる。文面は同じ版の run-extract-blueprint と一致する。",
+   "worker の起動を Runtime root contract の 1 か所に集め、ゴールシーク配線の行は「独立 context の worker として起動する (起動の仕方は Runtime root contract)」と指すだけになった。4 製品の起動口と「子の完了を待って最終応答を受け取る」がそろい、Codex の `fork_turns=\"none\"` の条件も agents の `context_isolation: fork` と合う。",
+   "「## 守ること」を本文の 22 行目に置き、ゲート結果を数え直さない・決定論ゲートを外さない・draft の停止を completed と報告しない、の 3 つを理由つきで集めた。Gotchas からは同じ行を消したので二重にならず、強調語にも頼っていない。SKILL.md の HC-09 の warn 3 件 (旧 L206・L402・L403) も消えた。"
+  ],
+  "negative_feedback": [
+   "[low / smell] 較正 lint の HC-09 が prompts に 7 件の warn を出す: prompts/R1-elicit.md:35 と 140 (「必ず『仮置き』として一覧にし」「必ず埋める」)、R2-design.md:25・96・130 (「必ず正本を読む」「必ず要点を並べる部品を置く」「必ず検討する」)、R3-render.md:80 (見出し「描画が必ず備える面」)、R5-refine.md:26 (「HTML は必ず R3-render の決定論経路で作り直す」)。frontmatter の R5-refine の summary (SKILL.md:61) にも同じ「必ず」がある。prompts は 1 回目のレビューから変わっておらず、1 回目は SKILL.md だけを lint に当てたので範囲の外だった。実行は壊れないが、SKILL.md で外した強調語が worker の読む prompt に残っている。直し方の案: どの行も直後か同じ文に理由があるので、「必ず」を外した普通の文にする (例: 「描画が備える面」「HTML は R3-render の決定論経路で作り直す」)。R2a-design-config.md:47 は keep なので触らない。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
+  }
+ },
+ "notes": "読んだもの: 現在の SKILL.md 全文 (416 行)、prev-elegance.json (negative 4 件と finding_locations)、prev-rubric.json、skill.diff (1 回目にレビューした版との差)、refs.diff (skills/ の下の差は無い)、直す前の写し (fix-before。prompts の R1・R2・R3・R5 は今と同じ)、prompts/R2-design.md・R2a-design-config.md の委譲先と context_isolation の行、prompts の script 表、agents/handout-content-architect.md と handout-readability-reviewer.md の frontmatter (どちらも context_isolation: fork)、.codex/agents の toml 2 本、harness-creator の runtime-portability.md の「worker の起動」(58〜67 行目)、run-extract-blueprint の Runtime root contract (diff を取ると文面が同じ)。\n実在確認: script_refs の 13 本と schema_refs・command_refs・agent_refs は 1 回目の確認から変わっていない。agents 2 本と .codex/agents の toml 2 本を ls で確かめた。prompts の script 表は `../../../scripts/*.py` を prompt からの相対で書き、Runtime root contract の「prompts/ 配下は owner Skill 契約を継承する」で PLUGIN_ROOT の下へ読み替えられる。\n1 回目の指摘の判定: elegance:1 (owner Skill 契約が無く「host-skill-path」「解決済み root」が定義されていない、medium) 直った。frontmatter の runtime_root_policy と Runtime root contract が入り、両方の語がこの文書の中で定義された。elegance:2 (worker の行に Antigravity・Grok・完了待ちが無い、low) 直った。4 製品と完了待ちがそろった。直し方の案だった「正本を 1 行で指す形」ではなく読み替えを写す形のままだが、写しは正本と食い違っておらず、同じ plugin 群の run-extract-blueprint・assign-handout-readability-evaluator と同じ書き方なので、持ち越さない。elegance:3 (SKILL.md の HC-09 の warn 3 件、low) 直った。L206・L402・L403 の「必ず」が消え、SKILL.md 本文の HC-09 は 0 件。prompts の 7 件は 1 回目の範囲の外なので、新しい low として書いた。elegance:4 (PD-002: 冒頭 30 行に禁則の目印が無い、low) 直った。本文 22 行目 (SKILL.md:189) に「## 守ること」がある。rubric の機械採点でも確かめる。\n製品ごとの詰まり: plugin root は 4 製品とも決まる。worker は Claude Code が `Agent`、Codex が toml か `spawn_agent` に本文、Antigravity が `invoke_subagent`、Grok が `spawn_subagent` で起こせる。C03 は Skill で呼び、assign-handout-readability-evaluator は disable-model-invocation: false なので model から届く (lint-skill-dep-step7 の guide-doc-generator は全条件 PASS)。どの 1 製品だけの環境でも止まる手順は見当たらない。ゴールシークの記録先 (eval-log/...) は cwd からの相対だが、repo の goal-seek を持つ skill に共通の書き方で、1 回目も指摘していないので今回も指摘にしない。\n4 条件: C1 矛盾なし (守ること・G2・ゲート集約の節が「数え直さない」で一致する)。C2 漏れなし (1 回目の owner Skill 契約と製品の読み替えが入った)。C3 整合性 (SKILL.md・prompts・agents の context_isolation・toml が一致する。prompts の強調語だけ low)。C4 依存関係整合 (script・agent・C03・schema が実在する)。\n較正 lint: error 0 / warn 7 (すべて prompts の HC-09) / keep 2 (HC-08 の SKILL.md:352 ゴールシークループと、HC-09 の R2a-design-config.md:47)。HC-08 は goal_seek.max_loops があるので keep は正しい。\nhigh・medium は 0 件なので PASS。30 思考法は実施していない。"
 }

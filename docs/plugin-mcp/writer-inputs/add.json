@@ -1,0 +1,1046 @@
+{
+  "expected_graph_revision": 28,
+  "artifacts": [
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "specification",
+      "slug": "plugin-mcp",
+      "title": "プラグインを指定の利用者だけに remote MCP で届ける仕様",
+      "depends_on": [],
+      "related_nodes": [
+        "arch-plugin-mcp",
+        "feature-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する specification。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "specification",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的と成功状態": "同じ repo のプラグインを、MCP の経路 (Cloudflare Workers の remote MCP) で、ログインした指定の利用者だけに Claude Code と Codex から使わせる。成功状態は、権限のある人が両クライアントで導入して tool を呼べ (S1)、権限の無い人と取り消した人が接続と呼び出しを拒否され (S2)、管理 UI だけで利用者・権限・公開の6操作を終えられる (O4) こと。",
+        "スコープ": "対象は services/plugin-mcp/ の1 Worker (/<plugin>/mcp・管理 UI・Hono API・OAuth)、D1 の権限と監査、KV の OAuth grant、Cron の集計、プラグイン本文の同梱、script の TypeScript 版。対象外は各プラグインの機能の変更、不特定多数への公開・販売、有料プラン前提の構成、hook と手元のファイル・git を扱う script の MCP 提供、プラグインの経路 (GitHub marketplace) の利用制限。",
+        "用語と主体": "運用者 (SH1) が管理 UI で権限を与える。指定利用者 (SH2) は MCP の経路で使い、指定外の人 (SH3) は拒否される。E6 は利用者の status、E7 は許可リスト、E8 はプラグインの公開状態、E10 は利用者×プラグインの権限、E12 は監査ログ、E14 は KV の OAuth grant。「公開」は D1 上の公開状態の切替だけを指す。",
+        "ユースケースとユーザーフロー": "利用者は /<plugin>/mcp を Claude Code / Codex に登録し、OAuth (PRM → 認可 → Google ログイン → 許可リスト照合) を経て token を得る。以後の各呼び出しで3点確認と監査を受け、get_skill・get_reference などの tool と prompts・resources を使う。運用者は管理 UI の権限の格子で付与・取消し、公開を切り替え、usage_daily で稼働を見る。",
+        "機能要件": "- プラグインごとの MCP server を1 Worker の path で分ける (dec-worker-topology)。\n- 認可サーバは1つ、ResourceServer はプラグインごと。PRM を公開し、audience を検証する (dec-mcp-auth)。\n- 呼び出しごとに E6 が active・E10 が有効・E8 が公開中を、不変条件4つを守る D1 への往復1回で確かめて監査を書く。\n- token の更新では tokenExchangeCallback で E6・E10・E8 を D1 の1クエリで確かめ、どれかが偽なら invalid_grant で grant ごと消す。\n- MCP は stateless の createMcpHandler で tools・prompts・resources・instructions を出す (dec-mcp-capabilities)。batch の要求は拒否し、notification は D1 に触れない。\n- 管理 UI (Vite+React SPA) と Hono API、Better Auth + TOTP (dev だけ password login)。\n- Cron で監査ログの90日削除、usage_daily の集計、無料枠の7割での警告。\n- script は TypeScript 版を Worker で動かし、パリティ試験で元と同じ結果を確かめる (dec-script-runtime)。",
+        "非機能要件": "Workers Free の範囲 (CPU 10ms・メモリ128MB・非圧縮64MiB・global scope 1秒以内) を全プラグインで分け合う。1呼び出しの予算は固定費込みで8ms。KV の書込みは1日1,000回の7割 (700回) を予算にし、新しい認可は1日あたり約160件 (約10人分) までとして導入を数日に分ける。D1 の読み取りは呼び出し数×5行で見積もる。",
+        "UI・状態遷移": "管理 UI の最上位の束は「権限」。PC では利用者×プラグインの格子の表、狭い画面では一覧から詳細へ進む。小さな画面でも全機能を残す。利用者の status は active / suspended、権限は有効 / 取消、プラグインは公開 / 非公開を切り替える。画面は判定を持たず、値は API が導く。",
+        "ビジネスルールと検証": "3点確認のどれかが偽、または確認と監査の往復が失敗したら拒否する (fail closed)。呼び出しの中で書く行は2行以下。一括操作は D1 の batch() で全部戻す。監査ログは書き換えず、管理者だけが行を消せる。応答の大きさが収まらない分は、通常は get_reference に回し、maxResultSizeChars の宣言は予備の手段とする。",
+        "API契約": "MCP: POST /<plugin>/mcp (JSON-RPC。batch は拒否)。OAuth: /.well-known/oauth-authorization-server、/.well-known/oauth-protected-resource/<plugin>/mcp、/authorize、/token、/register。管理: /api/* (Hono。利用者・権限・公開・usage の CRUD)。詳細は arch-plugin-mcp の backend と security。",
+        "データモデル": "D1 に Better Auth の表 (E1〜E5)、許可リスト (E7)、プラグインの公開状態 (E8)、権限 (E10、利用者×プラグイン)、監査ログ (E12、event の種別で token の交換と /register も区別)、usage_daily を置く。KV には workers-oauth-provider の grant と token (E14) だけを置く。",
+        "認証・認可": "管理 UI は Better Auth の Google ログイン (hd は設定せず、email_verified と許可リストで deny by default) と TOTP。MCP は workers-oauth-provider の OAuth 2.1。access token の検証と、呼び出しごとの3点確認の2層で止める。",
+        "エラー・例外・回復": "3点確認の失敗は JSON-RPC のエラーで拒否し、監査に残す。D1 の往復が失敗したら拒否する。KV の上限に達した日の新しい認可の拒否は T8 の受け入れた残る危険とする。deploy の失敗は wrangler の rollback で前の版に戻す。",
+        "イベント・非同期処理": "Cron が1日1回、監査ログの90日を過ぎた行を消し、前日の usage_daily を集計し、無料枠の7割を超えたら警告を出す。MCP の notification は D1 に触れない。event 駆動の連携は採らない。",
+        "可観測性": "Workers Logs (保持3日)、Workers Issues の自動通知 (open beta)、管理 UI の usage_daily の3つで気付く。tool の実行の失敗と回数の制限で止めた呼び出しは監査ログに無いので Workers Logs で見る。",
+        "互換性・移行・リリース": "harness-creator から始めて他のプラグインへ展開する。D1 は migration で表を作り、seed で初期の許可リストと公開状態を入れる。プラグインの経路 (GitHub marketplace) は変えない。",
+        "テストと受入条件": "権限の無い人・取り消した人・止めた人・非公開のプラグインについて、接続と呼び出しが拒否される試験 (O2 は0件)。1つのプラグインの権限だけを取り消した人の token の更新が拒否される試験。script の TS 版のパリティ試験。Claude Code と Codex の両方で導入して tool を呼べる確認。",
+        "未決事項": "client の登録を1クライアントで1回とみなす前提 (agent-inference)、tokenExchangeCallback の挙動、1呼び出しの固定費は実装の試験で確かめる。P が10を超える見込みになったら、束ねた入口を利用者に問い直す。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [],
+      "artifact_subtypes": [
+        "frontend",
+        "backend",
+        "infrastructure",
+        "data",
+        "security"
+      ],
+      "subtype_sections": {
+        "frontend": {
+          "Rendering and application pattern": "Vite+React の SPA を Worker の static assets から配る。Next.js+OpenNext は無料枠を MCP と分け合うので採らない。",
+          "Routes, screens and navigation": "最上位の束は「権限」。権限・利用者・プラグイン・稼働状況・監査ログの画面を持つ。",
+          "Component and design-system boundaries": "権限の画面は、PC では格子の表、狭い画面では一覧から詳細の2つの表示を持つ。",
+          "State and data flow": "画面は判定を持たず、業務の値は API が導く。一括操作は API で1つの batch にする。",
+          "Backend integration": "同じ Worker の Hono の /api/* から取る。認証は Better Auth の session cookie。",
+          "Performance and observability": "静的ファイルは assets-first。稼働状況は usage_daily だけを読む。LCP は測ってから見直す目安。",
+          "Frontend verification": "格子と一覧の両方の表示で6操作を終えられることを確かめる。狭い画面で全機能が残ることを確かめる。"
+        },
+        "backend": {
+          "Runtime and architecture pattern": "Workers の1 Worker。MCP は stateless の createMcpHandler、管理は Hono。use case 中心で、3点確認を1つの use case にまとめる。",
+          "Domain and module boundaries": "oauth・mcp・domain (check-and-audit)・api・cron・bundles に分ける。Better Auth の表は library に任せる。",
+          "API and service contracts": "tool は get_skill と get_reference などの固定の群。prompts・resources・instructions も出す。batch の JSON-RPC は拒否する。応答が収まらない分は get_reference に回す。",
+          "Data and transaction behavior": "3点確認と監査は不変条件4つを守る D1 への往復1回。一括操作は batch() で全部戻す。",
+          "Async processing": "Cron が1日1回、削除・集計・警告を行う。notification は D1 に触れない。",
+          "Security and resilience": "確認か監査が失敗したら拒否する (fail closed)。回数の制限は ratelimit binding で行う。",
+          "Operations and verification": "1呼び出しの固定費を測り、script に使える予算 (8ms − 固定費) を決める。パリティ試験で TS 版を確かめる。"
+        },
+        "infrastructure": {
+          "Environments and topology": "dev と production の2環境。1 Worker に /<plugin>/mcp・管理 UI・API・OAuth を同居させる。",
+          "Compute and storage": "Workers Free (CPU 10ms・128MB)、D1 (権限と監査)、KV (OAuth grant)、static assets、Cron Trigger。",
+          "IaC and delivery": "wrangler.jsonc を正本にし、GitHub Actions から deploy する。D1 は migration を先に当てる。",
+          "Secrets and access": "Google の client secret と暗号鍵は wrangler secret に置き、repo やログに出さない。",
+          "Reliability and recovery": "deploy の失敗は rollback で戻す。D1 は Time Travel で戻せる。KV の上限に達した日の新しい認可の拒否は T8 の受け入れた残る危険。",
+          "Infrastructure verification": "無料枠の7割での警告と、usage_daily の値が見積り (呼び出し数×5 など) と合うことを確かめる。"
+        },
+        "data": {
+          "Data domains and ownership": "権限の正本は D1 の1か所。Better Auth の表 (E1〜E5) は library が持つ。KV は grant と token だけ。",
+          "Logical and physical model": "E7 許可リスト、E8 公開状態、E10 利用者×プラグインの権限、E12 監査ログ、usage_daily。",
+          "Access and consistency": "権限 (E10) を整合性の単位にする。取消は D1 で即時に効く。KV は結果整合なので権限の正本にしない。",
+          "Lifecycle and governance": "監査ログは90日で消す。行の書き換えは設けず、管理者だけが行を消せる。",
+          "Migration and recovery": "migration で表を作り seed で初期値を入れる。誤操作は Time Travel で戻す。",
+          "Data verification": "D1 の書込みは監査の行数×2と消した行数、読み取りは呼び出し数×5、KV の書込みは token の交換と /register の回数から見積もり、usage_daily と照らす。"
+        },
+        "security": {
+          "Assets, actors and threat model": "脅威は T1〜T4・T6〜T11・T13 の11件。T13 (契約が切れた人が public な repo から入れて使い続ける) は受け入れたリスク。",
+          "Identity and authorization": "Google ログイン + 許可リスト (deny by default)。OAuth 2.1 の token 検証と呼び出しごとの3点確認の2層。",
+          "Data and secret protection": "grant の props は token で包んだ鍵で暗号化される。secret は wrangler secret に置く。",
+          "Application and supply-chain controls": "audience を検証し、resource はプラグインごとに分ける。batch の JSON-RPC を拒否する。",
+          "Detection and response": "監査ログ・Workers Logs・Workers Issues で気付き、管理 UI で利用者を止めるか権限を取り消す。",
+          "Security verification": "権限の無い人・取り消した人・止めた人・非公開のプラグインの拒否試験 (成功0件)。権限だけを取り消した人の token の更新の拒否試験。"
+        }
+      },
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "architecture",
+      "slug": "plugin-mcp",
+      "title": "plugin-mcp の1 Worker 構成 (MCP・OAuth・管理 UI・D1/KV)",
+      "depends_on": [],
+      "related_nodes": [
+        "spec-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する architecture。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "architecture",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "Architecture overview": "1つの Cloudflare Worker に、プラグインごとの /<plugin>/mcp、OAuth の認可サーバ、管理 UI の静的配信、Hono の管理 API を path で同居させる。権限の正本は D1、OAuth の grant は KV に置く。",
+        "Context and drivers": "指定の利用者だけに MCP を出し、取消を次の呼び出しから効かせる (G2)。管理 UI で権限を運用する (G3)。Cloudflare の無料枠に収める (C2)。プラグインを量産しても雛形が変わらない (G4)。",
+        "Goals and non-goals": "目標は3点確認の規則を1か所で守ること、無料枠の上限を非機能要件として守ること。非目標はプラグインの配布、hook や手元のファイル・git を扱う script の MCP 化、有料プランの前提。",
+        "System context and boundaries": "trust boundary は、利用者の端末と Worker、Worker と D1・KV、GitHub Actions と Cloudflare の3つ。Google は管理 UI と MCP のログインの IdP。Claude Code・Codex・Claude アプリが MCP の client。",
+        "Container and component view": "- 入口: /<plugin>/mcp は薄い adapter (stateless の createMcpHandler)。\n- OAuth: OAuthAuthorizationServer は1つ、OAuthResourceServer はプラグインごと。\n- use case: check-and-audit (3点確認と監査) を MCP と管理 API の両方から呼ぶ。\n- 管理: Hono の /api/* と Better Auth。\n- 静的: Vite+React の SPA を assets-first で配る。run_worker_first は /api/*・/<plugin>/mcp・OAuth の path だけ。\n- Cron: 90日の削除・usage_daily・7割の警告。\n- bundles: build-bundles が プラグイン本文を同梱し、一覧 JSON を作る。",
+        "Cross-cutting contracts": "3点確認と監査は不変条件4つを守る D1 への往復1回 (1文か、同じ batch の中の INSERT と SELECT)。失敗したら拒否する。token の更新は tokenExchangeCallback で E6・E10・E8 を1クエリで確かめる。応答の大きさは get_reference に回すのが通常で、maxResultSizeChars は予備。",
+        "Architecture decisions": "dec-mcp-auth は workers-oauth-provider (opt-b)。dec-worker-topology は1 Worker を path で分ける (opt-b)。dec-permission-store は D1 (opt-a)。dec-mcp-capabilities は固定の tool 群 (opt-a)。dec-script-runtime は script を Worker で動かす (opt-a、TS 版とパリティ試験)。dec-plugin-distribution は配布の権限を MCP の認可と同じデータで扱う (opt-b)。",
+        "Delivery, migration and rollback": "wrangler で deploy し、D1 は migration を先に当てる。失敗したら wrangler rollback で前の版へ戻す。harness-creator を最初に載せ、他のプラグインへ展開する。",
+        "Risks and verification": "1つの不具合や deploy の失敗が全プラグインに及ぶ。CPU とメモリを共有する。KV の書込みの上限で新しい認可が止まる日がある (T8)。拒否の試験・パリティ試験・固定費の計測で確かめる。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "feature",
+      "slug": "plugin-mcp",
+      "title": "プラグインの MCP の経路 (指定利用者だけの remote MCP)",
+      "depends_on": [],
+      "related_nodes": [
+        "spec-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "macro": {
+        "purpose": "同じ repo のプラグインを、MCP の経路でログインした指定の利用者だけに Claude Code と Codex から使わせ、取消を次の呼び出しから効かせる",
+        "goal": "harness-creator の MCP が1 Worker に載り、権限のある人は両クライアントで tool を呼べ、権限の無い人・取り消した人は拒否され、運用者は管理 UI だけで6操作を終えられる",
+        "scope_in": [
+          "services/plugin-mcp の1 Worker (MCP・OAuth・管理 API・管理 UI)",
+          "D1 の権限と監査・KV の OAuth grant",
+          "呼び出しごとの3点確認と監査",
+          "Cron の削除・集計・警告",
+          "script の TypeScript 版とパリティ試験"
+        ],
+        "scope_out": [
+          "各プラグインの機能の変更",
+          "不特定多数への公開・販売",
+          "有料プラン前提の構成",
+          "hook と手元のファイル・git を扱う script の MCP 提供",
+          "プラグインの経路 (GitHub marketplace) の利用制限"
+        ],
+        "acceptance": [
+          "権限のある人が Claude Code と Codex の両方で導入して tool を呼べる",
+          "権限の無い人・取り消した人・止めた人・非公開のプラグインへの接続と呼び出しが拒否される (成功0件)",
+          "1つのプラグインの権限だけを取り消した人の token の更新が拒否される",
+          "管理 UI だけで利用者の追加・削除、権限の付与・取消、公開・非公開の6操作を終えられる",
+          "script の TS 版がパリティ試験で元と同じ結果を返す",
+          "KV と D1 の使用量が無料枠の7割以内に収まり、超えたら警告が出る"
+        ],
+        "architecture_refs": [
+          "arch-plugin-mcp"
+        ]
+      },
+      "sections": {
+        "Handoff": "実装は services/plugin-mcp/ で行い、T01〜T10 の task node (tasks/plugin-mcp-t01-scaffold.md 〜 tasks/plugin-mcp-t10-continuation-parity.md) で追跡する。tracker_binding は none。completion policy は manual で、node の登録や draft PR の作成だけで done にしない。仕様の正本は system-spec/spec-state.json。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "document",
+      "slug": "plugin-mcp",
+      "title": "plugin-mcp の実装の手引き",
+      "depends_on": [],
+      "related_nodes": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "feature-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する document。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "document",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "task",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "plugin-mcp の仕様・構成・task の対応と、実装と運用で守る規則を1か所にまとめる。",
+        "対象読者": "services/plugin-mcp/ を実装する人と、管理 UI で権限と公開を運用する人 (SH1)。",
+        "要約": "1 Worker に MCP・OAuth・管理 UI を置き、権限の正本を D1 にする。呼び出しごとに3点確認と監査を往復1回で行い、取消を次の呼び出しから効かせる。実装は T01〜T10 に分ける。",
+        "本文": "- 仕様: system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。\n- task の流れ: T01 土台 → T02 D1 → (T03 bundles・T04 OAuth・T05 確認と監査) → T06 MCP・T07 管理 API → T08 管理画面・T09 Cron → T10 continuation token と script の TS 版。\n- 守る規則: 3点確認と監査は不変条件4つを守る往復1回。token の更新は E6・E10・E8 を1クエリで確かめる。新しい認可は1日あたり約160件まで。応答は get_reference に回すのが通常。script を分けても予算を超えるものは G4 の一覧へ。",
+        "決定事項": "dec-mcp-auth (workers-oauth-provider)、dec-worker-topology (1 Worker を path で分ける)、dec-permission-store (D1)、dec-mcp-capabilities (固定の tool 群)、dec-script-runtime (Worker で動かす)、dec-plugin-distribution (同じ権限データ)。",
+        "運用・更新方法": "仕様を変えるときは system-spec の writer で spec-state.json を変えて compile し、この文書と arch の node を update する。usage_daily の警告が出たら、新しい認可の導入を翌日以降に回す。",
+        "関連資料": "system-spec/00-requirements-definition.md、auth.md、backend.md、database.md、infrastructure.md、security.md、frontend.md、ui-ux.md、maintenance-ops.md。node: spec-plugin-mcp, arch-plugin-mcp, feature-plugin-mcp。",
+        "変更履歴": "2026-11-25: system-spec の Round P4 までの確定内容から、spec・arch・feature・doc と task T01〜T10 を C02 add で新規登録。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/wrangler.jsonc",
+        "services/plugin-mcp/tsconfig.json",
+        "services/plugin-mcp/vite.config.ts",
+        "services/plugin-mcp/vitest.config.ts"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t01-scaffold",
+      "title": "plugin-mcp T01: 土台 (wrangler.jsonc・tsconfig・vite・vitest)",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "1 Worker の土台を作り、後の task が同じ設定の上で動くようにする。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T01。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: なし (spec と arch だけ)。",
+        "出力と成果物": "services/plugin-mcp/wrangler.jsonc、services/plugin-mcp/tsconfig.json、services/plugin-mcp/vite.config.ts、services/plugin-mcp/vitest.config.ts と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp に依存する。",
+        "実装対象": "wrangler.jsonc に D1・KV・ratelimit・static assets (run_worker_first は /api/*・/<plugin>/mcp・OAuth の path だけ)・Cron を宣言する。tsconfig、vite (SPA)、vitest (workers の pool) を整える。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/wrangler.jsonc、services/plugin-mcp/tsconfig.json、services/plugin-mcp/vite.config.ts、services/plugin-mcp/vitest.config.ts) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "pnpm の型検査と空の vitest が通り、wrangler dev で Worker が起動する。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/migrations/",
+        "services/plugin-mcp/seed/"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t02-d1-schema",
+      "title": "plugin-mcp T02: D1 の migration と seed",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t01-scaffold"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "権限の正本となる D1 の表を作る。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T02。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: T01 (tasks/plugin-mcp-t01-scaffold.md)。",
+        "出力と成果物": "services/plugin-mcp/migrations/、services/plugin-mcp/seed/ と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp、T01 (tasks/plugin-mcp-t01-scaffold.md) に依存する。",
+        "実装対象": "Better Auth の表 (E1〜E5)、許可リスト (E7)、公開状態 (E8)、権限 (E10)、監査ログ (E12。event の種別を持つ)、usage_daily と索引の migration を書き、初期の許可リストと公開状態の seed を用意する。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/migrations/、services/plugin-mcp/seed/) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "migration が空の D1 に当たり、seed の後に3点確認の SELECT が索引を使う。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/scripts/build-bundles.ts",
+        "services/plugin-mcp/src/bundles/"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t03-build-bundles",
+      "title": "plugin-mcp T03: build-bundles (プラグイン本文の同梱と一覧 JSON)",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t01-scaffold"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "プラグインの skill と reference を Worker に同梱し、MCP から引けるようにする。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T03。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: T01 (tasks/plugin-mcp-t01-scaffold.md)。",
+        "出力と成果物": "services/plugin-mcp/scripts/build-bundles.ts、services/plugin-mcp/src/bundles/ と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp、T01 (tasks/plugin-mcp-t01-scaffold.md) に依存する。",
+        "実装対象": "plugins/<plugin>/ の skill と reference を読み、Worker に同梱する本文と一覧 JSON を作る。hook と手元のファイル・git を扱う script は外し、外したものを一覧に残す。plugins/ は読むだけで変えない。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/scripts/build-bundles.ts、services/plugin-mcp/src/bundles/) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "一覧 JSON が harness-creator の skill を全部含み、外したものが一覧に出て、Worker の大きさが非圧縮64MiB に収まる。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/src/oauth/"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t04-oauth",
+      "title": "plugin-mcp T04: OAuth (AS は1つ、ResourceServer はプラグインごと、PRM、tokenExchangeCallback)",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "MCP の接続を OAuth 2.1 で受け、権限の無い人に token を出さない。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T04。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: T02 (tasks/plugin-mcp-t02-d1-schema.md)。",
+        "出力と成果物": "services/plugin-mcp/src/oauth/ と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp、T02 (tasks/plugin-mcp-t02-d1-schema.md) に依存する。",
+        "実装対象": "OAuthAuthorizationServer を1つ、OAuthResourceServer をプラグインごとに作り、PRM を公開して audience を検証する。認可のときに props へプラグインを入れる。tokenExchangeCallback で E6・E10・E8 を D1 の1クエリで確かめ、どれかが偽なら invalid_grant で grant ごと消す。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/src/oauth/) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "権限の無い人に token が出ず、1つのプラグインの権限だけを取り消した人の更新が拒否され、他のプラグインの resource の token が受け付けられない。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/src/domain/"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t05-check-audit",
+      "title": "plugin-mcp T05: check-and-audit (往復1回) と ratelimit",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "呼び出しごとの3点確認と監査を1つの use case にまとめる。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T05。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: T02 (tasks/plugin-mcp-t02-d1-schema.md)。",
+        "出力と成果物": "services/plugin-mcp/src/domain/ と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp、T02 (tasks/plugin-mcp-t02-d1-schema.md) に依存する。",
+        "実装対象": "E6 が active・E10 が有効・E8 が公開中の確認と監査の書込みを、不変条件4つを守る D1 への往復1回 (1文か、同じ batch の中の INSERT と SELECT) で行う。失敗したら拒否する。回数の制限を ratelimit binding で行う。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/src/domain/) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "3点のどれかが偽のときと往復が失敗したときに拒否され、呼び出しで書く行が2行以下で、監査ログに残る。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/src/mcp/"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t06-mcp-handler",
+      "title": "plugin-mcp T06: MCP (stateless の createMcpHandler、tools・prompts・resources・instructions)",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t03-build-bundles",
+        "task-plugin-mcp-t04-oauth",
+        "task-plugin-mcp-t05-check-audit"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "プラグインごとの /<plugin>/mcp で MCP の機能を出す。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T06。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: T03 (tasks/plugin-mcp-t03-build-bundles.md), T04 (tasks/plugin-mcp-t04-oauth.md), T05 (tasks/plugin-mcp-t05-check-audit.md)。",
+        "出力と成果物": "services/plugin-mcp/src/mcp/ と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp、T03 (tasks/plugin-mcp-t03-build-bundles.md)、T04 (tasks/plugin-mcp-t04-oauth.md)、T05 (tasks/plugin-mcp-t05-check-audit.md) に依存する。",
+        "実装対象": "stateless の createMcpHandler で get_skill と get_reference などの tool、prompts、resources、instructions を出す。batch の JSON-RPC は拒否し、notification は D1 に触れない。応答が収まらない分は get_reference に回し、maxResultSizeChars は予備にする。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/src/mcp/) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "Claude Code と Codex の両方で導入して tool を呼べ、batch が拒否され、notification で D1 への往復が起きない。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/src/api/",
+        "services/plugin-mcp/src/auth/"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t07-admin-api",
+      "title": "plugin-mcp T07: Hono の管理 API と Better Auth + TOTP",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema",
+        "task-plugin-mcp-t05-check-audit"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "管理 UI が使う API と管理者のログインを作る。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T07。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: T02 (tasks/plugin-mcp-t02-d1-schema.md), T05 (tasks/plugin-mcp-t05-check-audit.md)。",
+        "出力と成果物": "services/plugin-mcp/src/api/、services/plugin-mcp/src/auth/ と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp、T02 (tasks/plugin-mcp-t02-d1-schema.md)、T05 (tasks/plugin-mcp-t05-check-audit.md) に依存する。",
+        "実装対象": "Hono の /api/* で利用者・権限・公開・usage を扱う。一括操作は batch() で全部戻す。Better Auth の Google ログイン (hd なし、email_verified と許可リスト) と TOTP を入れ、password login は dev だけにする。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/src/api/、services/plugin-mcp/src/auth/) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "6操作が API で終えられ、一括操作の途中の失敗で全部戻り、production で password login が無効になっている。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/web/"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t08-admin-ui",
+      "title": "plugin-mcp T08: React の管理画面 (権限の格子、狭い画面では一覧から詳細)",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t07-admin-api"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "運用者が管理 UI だけで権限と公開を運用できるようにする。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T08。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: T07 (tasks/plugin-mcp-t07-admin-api.md)。",
+        "出力と成果物": "services/plugin-mcp/web/ と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp、T07 (tasks/plugin-mcp-t07-admin-api.md) に依存する。",
+        "実装対象": "最上位の束を「権限」にし、PC では利用者×プラグインの格子、狭い画面では一覧から詳細へ進む表示を作る。画面は判定を持たず、値は API から取る。稼働状況は usage_daily だけを読む。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/web/) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "PC と狭い画面の両方で6操作を終えられ、小さな画面でも全機能が残る。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/src/cron/"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t09-cron",
+      "title": "plugin-mcp T09: Cron (90日の削除、usage_daily、7割の警告)",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema",
+        "task-plugin-mcp-t05-check-audit"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "上限到達に気付けるようにし、監査ログを保持期間で消す。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T09。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: T02 (tasks/plugin-mcp-t02-d1-schema.md), T05 (tasks/plugin-mcp-t05-check-audit.md)。",
+        "出力と成果物": "services/plugin-mcp/src/cron/ と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp、T02 (tasks/plugin-mcp-t02-d1-schema.md)、T05 (tasks/plugin-mcp-t05-check-audit.md) に依存する。",
+        "実装対象": "1日1回、監査ログの90日を過ぎた行を消し、前日の呼び出し数・拒否の数・D1 の書込みと読み取り (呼び出し数×5)・KV の書込み (token の交換と /register の回数) を usage_daily に集計し、無料枠の7割を超えたら警告を出す。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/src/cron/) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "集計値が監査ログの行数と合い、7割を超えた値で警告が出る。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    },
+    {
+      "project_id": "plugin-mcp",
+      "domain": "plugin-distribution",
+      "tracker_binding": "none",
+      "owners": [
+        "harness-maintainers"
+      ],
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "priority": null,
+      "start_date": null,
+      "target_date": null,
+      "iteration": null,
+      "resource_scope": [
+        "services/plugin-mcp/src/scripts/",
+        "services/plugin-mcp/test/parity/"
+      ],
+      "artifact_subtypes": [],
+      "subtype_sections": {},
+      "api_contracts": [],
+      "source_lineage": {
+        "origin_kind": "manual",
+        "source_plugin": null,
+        "source_path": null,
+        "source_version": null,
+        "source_digest": null,
+        "imported_at": null
+      },
+      "artifact_kind": "task",
+      "slug": "plugin-mcp-t10-continuation-parity",
+      "title": "plugin-mcp T10: continuation token、script の TS 版、パリティ試験",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t06-mcp-handler"
+      ],
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "classification": {
+        "reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+        "decision": "auto",
+        "candidates": [
+          {
+            "artifact_kind": "task",
+            "confidence": 0.97
+          },
+          {
+            "artifact_kind": "document",
+            "confidence": 0.03
+          }
+        ]
+      },
+      "sections": {
+        "目的": "script を Worker の予算の中で動かし、元と同じ結果を返すことを確かめる。",
+        "背景": "feature-plugin-mcp の実装を、services/plugin-mcp/ で T01〜T10 に分けて進める。この task はその T10。",
+        "入力と前提条件": "system-spec/ (00-requirements-definition.md と各章。正本は system-spec/spec-state.json、Round P4 まで反映)。先行 task: T06 (tasks/plugin-mcp-t06-mcp-handler.md)。",
+        "出力と成果物": "services/plugin-mcp/src/scripts/、services/plugin-mcp/test/parity/ と、その試験。",
+        "依存関係": "spec-plugin-mcp、arch-plugin-mcp、T06 (tasks/plugin-mcp-t06-mcp-handler.md) に依存する。",
+        "実装対象": "1呼び出しの固定費を測り、script に使える予算 (8ms − 固定費) を決める。予算を超える script は3回以下に分けて continuation token (512文字以内) で続ける。3回以下に分けても予算に収まらないもの、副作用があって予算を超えるもの、token が512文字に収まらないものは G4 の一覧へ回す。TS 版を書き、パリティ試験で元と比べる。",
+        "Write scope と競合制約": "書くのは resource_scope (services/plugin-mcp/src/scripts/、services/plugin-mcp/test/parity/) だけ。plugins/ と .claude-plugin/marketplace.json は変えない。他の task の範囲は戻さない。",
+        "GitHub publication": "tracker_binding は none。confirmed・pass の後に bind-github で切り替えるまで、GitHub の issue にはしない。秘密を PR やログに出さない。",
+        "実行手順": "1. 先行 task の成果を確かめる。2. 試験を先に書く。3. 実装する。4. 型検査と vitest を流す。5. 結果を検証方法の記録に残す。",
+        "受入条件": "パリティ試験が全部通り、G4 の一覧に外したものと理由が載る。",
+        "検証方法": "services/plugin-mcp/ で型検査と vitest を流し、受入条件の各項目を試験で確かめる。拒否の試験は成功0件であることを数える。",
+        "リスクとロールバック": "1 Worker なので不具合が全プラグインに及ぶ。deploy の前に dev で確かめ、失敗したら wrangler rollback と D1 の Time Travel で戻す。",
+        "Handoff": "completion policy は manual。node は draft・pending のままで、実装と試験の証跡がそろうまで done にしない。"
+      }
+    }
+  ]
+}

@@ -1,90 +1,60 @@
 {
-  "target": {
-    "plugin": "harness-creator",
-    "skill": "run-elegant-review",
-    "skill_md_sha256": "e27bc85ecafe032eecc3e4cba4e27099c0ae4b303526af381165626d9fcb3464",
-    "reviewed_skill_md_sha256": "e27bc85ecafe032eecc3e4cba4e27099c0ae4b303526af381165626d9fcb3464",
-    "skill_dir_digest": "66645e64a165a55350f2fcd78cbcd5f3b2e64521d911df0412a950e7773647c4"
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "run-elegant-review",
+  "skill_md_sha256": "f6efa19e82b1c7d0abeed0b9961ab449dbdb1d5aef33a6aac75329c49aa427c3",
+  "reviewed_skill_md_sha256": "f6efa19e82b1c7d0abeed0b9961ab449dbdb1d5aef33a6aac75329c49aa427c3",
+  "skill_dir_digest": "0efb00f3c603d37b74ce4a5c926514cb8eaf0b3734149a002c53f46987c08ad9"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 1,
+  "dependency_break": 1,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:03:19Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "worker の起動の行を、正本 (runtime-portability.md「product別 plugin root 契約」の「worker の起動」) へのリンク 1 行にし、本文を写さず、何がそこにあるか (4 製品の起動口、plugin だけを入れた Codex の渡し方と fork_turns、子の完了を待つこと) だけを括弧で添えた。正本が変わってもこの skill は古くならない。",
+   "halt_conditions の status の対応表に converged_with_failures→incomplete を足し、convergence-policy.json の 4 条件と 1:1 になった。「停止条件」の 4 項目とも合う。",
+   "強調語を外すとき、「意味変更を伴う修正は false にする (Phase 3 が自動で当てるため)」「解除条件を同時に定める (終了条件の無い免除は検査を恒久的に無効にするため)」のように理由を添えた文にした。承認の境界の「必ず別 SubAgent context」(321 行) は残し、較正の lint でも keep になっている。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] Gotcha 11 (SKILL.md 369 行) は、強調語を外したときに「35 章 observable は step6 が PASS・FAIL によらず emit する」と書き換えられた。しかし「35 章 observable 配線（B8）」(325 行)・workflow-manifest.json の observable.trigger・emit-observable.py (107 行で、FAIL が無く safety_valve_fired も偽なら何も書かずに return 0) は、emit するのは 4 条件のどれかが FAIL か safety_valve_fired=true のときだけと決めている。PASS・FAIL によらないのは step6 を走らせることで、emit ではない。Gotcha 11 の文脈 (安全弁) で読めば「安全弁が働いたら 4 条件の結果によらず emit」と取れるが、文だけを読むと PASS の回にも event が出ると読める。直し方の案: 「safety_valve_fired=true なら、4 条件の PASS・FAIL によらず step6 が event を emit する」と主語と条件を書く。",
+   "[low / dependency_break] この SKILL.md は同梱の script を shell で走らせる (182 行 `python3 scripts/validate-paradigm-coverage.py`、229 行 `python3 scripts/build-verdict.py`、174〜177 行 `../run-build-skill/templates/task-graph-engine/scripts/...`) のに、frontmatter に runtime_root_policy: host-skill-path も Runtime root contract の節も無い。runtime-portability.md の「product別 plugin root 契約」は、同梱の資源を shell で走らせる skill にこの 2 つを求め、cwd の推測を禁じている。しかも 182 行は skill 相対の scripts/... と project root 相対の eval-log/... を 1 つのコマンドに混ぜているので、cwd が project root なら script が見つからず (repo の root に scripts/validate-paradigm-coverage.py は無い)、skill の dir なら eval-log の場所がずれる。新しい worker の行が指す正本の「上で決めた root」も、この契約で決める root である。直し方の案: frontmatter に runtime_root_policy: host-skill-path を足し、Runtime root contract の節で SKILL_DIR (Claude Code は CLAUDE_SKILL_DIR、ほかの製品はホストが示した SKILL.md の絶対 path の dir) を決める。script は \"$SKILL_DIR/scripts/...\"、成果物は \"${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/...\" と書き分ける。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "全体の再評価 (FAIL の後の 2 回目)。読んだもの: BRIEF-fix-review.md、SKILL.md 全文 (376 行)、prev-elegance.json、skill.diff、refs.diff (variable-template-contract.md の強調語 2 か所)、harness-creator.plugin.diff (CHANGELOG と feedback-to-improvement-runbook.md)、workflow-manifest.json の observable と phase3 の step6、references/convergence-policy.json の halt_conditions、scripts/emit-observable.py の発火条件、runtime-portability.md の「product別 plugin root 契約」と「worker の起動」。実在確認: リンク先の ref-cross-platform-runtime/references/runtime-portability.md と見出し「product別 plugin root 契約」、agents/elegant-* 6 本 (どれも context_isolation: fork)、.antigravity-plugin/agents/ に同名の 6 本と run-build-skill-subagent、frontmatter の script_refs・reference_refs (1 回目に全件確認済みで、今回の差分は参照を足し引きしていない)。repo の root に scripts/validate-paradigm-coverage.py は無い。較正の lint は error 0・warn 0・keep 2 (321 行の承認の境界の HC-09、160 行の HC-08)。1 回目の指摘の判定: #1 [medium / inconsistency] worker の起動の行が正本と合わない→直った (正本へのリンク 1 行になり、Antigravity・Grok・子の完了待ちは正本で決まる。「解決済み root」の語も消えた)。#2 [low / smell] 強調語 4 か所→直った (lint の warn は 0。ただし 369 行の書き換えで新しい指摘 1 が生まれた)。#3 [low / omission] converged_with_failures の欠け→直った (229 行の括弧が policy の 4 条件と一致)。持ち越しは無い。新しい指摘: Gotcha 11 の emit の条件の書き方 (指摘 1)、同梱 script の root の決め方 (指摘 2。1 回目は挙げていないが、worker の行が正本の root を指すようになったので、ここで挙げる)。4 条件の結論: C1 矛盾なし→PASS。C2 漏れなし→PASS。C3 整合性→PASS (low 1 件)。C4 依存関係整合→PASS (low 1 件)。4 製品の単独動作: worker の起動は正本で 4 製品とも決まる (Antigravity は写された同名 subagent が実在、Grok は harness-creator:<name>)。Codex CLI が無い環境では Phase 3 の委譲を見送る (manifest の skip_when)。同梱 script の path は cwd に頼るが (指摘 2)、どの製品でも model が skill の dir を補えば動く。feedback_contract: IN1・IN2 は validate-paradigm-coverage.py と findings.schema.json で、OUT1 は完了条件・停止条件・CL-9 の force_pass 禁止で、OUT2 は「proposer ≠ approver」の節と Gotcha 6 で満たす。BD-004 は PASS。high と medium は 0 件なので PASS。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Gotchas",
+    "35 章 observable 配線（B8）"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 7
-  },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-15T17:58:59+09:00",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "frontmatter の goal_seek から progress / intermediate の 2 キーを消しても、path は何も失われていない。本文「ゴールシーク配線（task-graph 変種）」が eval-log/run-elegant-review-progress.json と eval-log/run-elegant-review-intermediate.jsonl を、checklist の射影先・extract-ready-set-from-checklist.py の引数・周回トレースの追記先・--task-graph-trace の検証コマンドの 4 か所で名指し、workflow-manifest.json の phase3-execute.completion_signal.task_graph_trace_command も同じ 2 path を持つ。消したキーを読む箇所は repo に無い (git grep で SKILL.md 本文と manifest の 6 行だけ)。lint-goal-seek は本文の bash fence を、lint-skill-runtime-profiles は engine / fork / engine_profile / full_task_spec_graph だけを、validate-paradigm-coverage.py は argv の 2 path と progress.json の max_loops を読む。共通正本 goal-seek-paradigm.md の『path は本文の ゴールシーク配線 に書き、frontmatter には同じ値を重ねない。本文が goal_seek.<key> の名前で読ませる key だけを残す』のとおり、本文が名前で読む goal_seek.max_loops (=12) だけが残っている。path の形も正本の eval-log/<skill>-progress.json / eval-log/<skill>-intermediate.jsonl と一致する。",
-      "残った goal_seek の 6 キーは本文とすべて対応する。activation_state=semantic_evaluator_started は「Post-choice selected improvement execution」と「ゴールシーク配線（task-graph 変種）」冒頭の起動条件、engine=task-graph / engine_profile=checklist-graph / full_task_spec_graph=false は『checklist へ射影し、別の task-graph 状態は作らない』、fork=agent-team は『3 分析者を Agent Team へ read-only で fan-out し、Phase 3 のみ write ownership』、max_loops=12 は『1 周回 1 checklist item の消費上限』と一致し、goal-seek-loop.schema.json の『progress.max_loops は frontmatter goal_seek.max_loops と一致させる』の参照先も残っている。spec キーはこの版にも前回 PASS の版にも無く、ゴールは本文の「ゴール (Goal)」に直接書かれている。",
-      "artifact_delivery を契約 id 1 行 (artifact-delivery-v1) にし、workflow-manifest.json の artifact_delivery_contract も contract + phase_activation だけに縮めたので、状態機械の正本は lint-entrypoint-artifact-first.py の CANONICAL_CONTRACT 1 か所になる。初回の 2 択 (accept-as-is→handoff_complete / diagnose→semantic_evaluator_started、release / exhaustive は explicit-only) が本文「Pre-choice usable artifact execution」「Post-choice selected improvement execution」と一致し、phase_activation=all-legacy-phases-after-semantic_evaluator_started は本文の『既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録された場合だけ実行する』と同じことを言う。この skill では旧 4 択の light/standard/detailed が本文のどこにも挙動として結び付いていなかったので、2 択化で消えた依存は無い。",
-      "本文の数値はすべて references/convergence-policy.json と一致する。既定 5 周 = loop_bounds.goal_seek_inner.value、max_iter=3・Phase 3 の max_iter=3・停止条件の max_iterations(=3) = loop_bounds.content_review_outer_reeval.value = parameters.max_iterations = halt_conditions.max_iterations_reached.rule = feedback_contract.max_iterations = workflow-manifest の completion_signal.max_iterations、Δ閾値 0.10 = parameters.delta_threshold。30 思考法の配分 9/9/12 は thought-methods.yaml の count と methods の件数、workflow-manifest の thought_methods_count と一致する。task-graph engine の正本 4 script は実在し、validate-paradigm-coverage.py --task-graph-trace は progress 不在で exit 1 を返す (本文の fail-closed の約束どおり)。"
-    ],
-    "negative_feedback": [
-      "[low/smell・以前から] 「ゴールシーク配線（task-graph 変種）」の `content_review_outer_reeval.max_iterations=3` は、convergence-policy.json の実際の形 (loop_bounds.content_review_outer_reeval = {param: max_iterations, value: 3}) では dot path として辿れない。値は正しいので矛盾ではない。直し方: references/orchestration-flow.md と同じく `references/convergence-policy.json#/loop_bounds/content_review_outer_reeval/value` (param=max_iterations) と書く。",
-      "[low/smell・以前から] 「ゴールシークループ」の『既定 5 周 / max_iter=3』と、直後の「ゴールシーク配線（task-graph 変種）」の goal_seek.max_loops=12 (1 周回 1 checklist item の消費上限) の関係が本文に無い。references/orchestration-flow.md の「ループ制御」は max_loops と max_iterations が別契約だとは書くが、paradigm 既定の 5 周がこの変種では使われないことは書かない。初見の読者はどちらの周回上限が効くか迷う。直し方: 「ゴールシークループ」の括弧に『task-graph 変種では下記 max_loops=12 が上書き』を 1 句足す。",
-      "[low/smell・以前から] references/convergence-policy.json の run_model_action_budget (scope は create/build の 1 run_id、bound_sources は run-build-skill と run-skill-create の上限だけを見る) に、「収束ループ設計（解像度 3 層 + 両輪フィードバック + 安全弁）」の本文、policy の purpose 文、resource-map.yaml の convergence-policy.json の topic のどれも触れていない。この skill を単独で起動したときの Phase 1-3 がこの予算に数えられるのかが、このファイルを開いた読者に分からない。直し方: 本文の『詳細は references/convergence-policy.json 参照』の後に『run_model_action_budget は create/build の run_id 用で、本 skill 単独起動の周回は loop_bounds で縛る』を 1 文足し、purpose 文と resource-map の topic にも budget を足す。",
-      "[low/smell・以前から] 「完了条件（4 条件 → 観測 signal）」の括弧書き『(converged→`complete` / diverged→`human_escalate` / max_iterations_reached→`incomplete`)』に converged_with_failures→`incomplete` が無い。halt_conditions は 4 キーあり、同じ SKILL.md の「停止条件」と schemas/findings.schema.json の run_status の説明には 4 件そろっているので矛盾ではない。直し方: 括弧に『converged_with_failures→`incomplete`』を足す。",
-      "[low/smell・以前から] 「停止条件」の安全弁は `iteration_count >= max_iterations(=3)` → incomplete / human_review だが、prompts/R3-phase3-execute.md の出力指示・反復上限・safety_valve のチェック項目は『max_iterations=3 超過』(同じ prompt の Layer 1 は `iteration_count >= 3 (max)`)、references/orchestration-flow.md は『(max 3 loops, 超過時 escalate)』『3 反復でも 4 条件未達なら escalate-to-human イベント発火』と書く。『到達』と『超過』、incomplete/human_review と escalate の語が揺れ、3 周目の後に 4 周目を回すのか、diverged の human_escalate と同じ扱いなのかが読み分けにくい。数値と status の正本 (halt_conditions) は 1 つなので矛盾ではない。直し方: R3 と orchestration-flow の該当句を『iteration_count >= 3 で停止 (status=incomplete, human_review)』にそろえる。",
-      "[low/smell・以前から] frontmatter script_refs の scripts/sync-content-review-sha.py は本文に一度も出てこない (resource-map.yaml には read_when 付きで載っている)。「Phase 3: 改善実行（ファンイン）」で改善を当てた後、content-review verdict の sha をいつ・誰が・どの条件で結び直すのかが SKILL.md からは辿れない。直し方: Phase 3 の出力か失敗時アクションの近くに『content-review verdict の sha は sync-content-review-sha.py だけが結び直す (手順の正本は run-build-skill/references/content-review-protocol.md)』を 1 行足す。",
-      "[low/smell・新規、共通の変更 2 の副作用] 2 択化で、初回の選択は『改善の深さを選ぶ』(旧 light/standard/detailed) から『診断を受ける』(diagnose) に変わった。ところが本文はいまも「Post-choice selected improvement execution」の見出しと、「出力（v2 schema 固定）」の『auto_fixable=true は選択済み改善として最小パッチを適用し』で『選んだ改善』を前提にしており、この skill で何が・いつ『選ばれる』のかを書いていない。共通の方針 (lint-entrypoint-artifact-first.py の DIAGNOSTIC_CHOICES の注記、run-build-skill / run-goal-seek の本文) は『深さは診断の所見を見せた後に 1 回だけ聞く』だが、この skill は Phase 2 の所見の後に問いを挟まず Phase 3 へ進む。挙動自体は決まっている (agents/elegant-improvement-executor.md 2.2 の既定で selected_finding_ids=全 finding・max_rounds=3、書き込みは dry_run=false かつ auto_fixable=true に限られ、Gotchas 8 で auto_fixable は単純な修正だけ) ので矛盾や漏れではないが、diagnose を選んだ利用者には、所見を見る前に自動の最小パッチが当たりうることが本文から読み取りにくい。直し方: 「Post-choice selected improvement execution」に『本 skill は診断後に深さを聞かない。Phase 3 の範囲は全 finding と options.max_iterations で、対象への書き込みは dry_run=false かつ auto_fixable=true の最小パッチに限る (所見だけ見たいときは --dry-run)』を 1 文足す。所見の提示後に 1 回だけ聞く形にそろえるなら、Phase 2 と Phase 3 の間にその問いを置く。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "notes": "全体の再レビュー (focused combined review) を 1 context で実施した。SKILL.md e27bc85e の全文、workflow-manifest.json、references (convergence-policy.json / orchestration-flow.md / resource-map.yaml / thought-methods.yaml の件数)、prompts/R3-phase3-execute.md の該当句、schemas/findings.schema.json の run_status、agents/elegant-improvement-executor.md の引数表、共通正本 goal-seek-paradigm.md の frontmatter goal_seek と task-graph 変種の節、goal-seek-loop.schema.json の max_loops、lint-entrypoint-artifact-first.py の CANONICAL_CONTRACT と 2 択化の注記を読んだ。前回 PASS の版 9deff953 との差分は frontmatter goal_seek の progress / intermediate の 2 行の削除だけ (diff で確認)。skill_dir_digest は前回と同じ 66645e64 で、SKILL.md 以外のモデルが読む文書は変わっていない。 C1 矛盾なし: 本文の 5 / 3 / 0.10 / 12 と 9/9/12 は policy・manifest・thought-methods.yaml と一致し、2 択は CANONICAL_CONTRACT と一致、残った goal_seek の 6 キーは本文と食い違わない。 C2 漏れなし: progress / intermediate の path は本文 4 か所と manifest に残り、消したキーを読む箇所は無い。必須の契約・停止条件・出力は書かれている。残るのは書き足しの提案 (negative 2・3・4・6・7、いずれも smell)。 C3 整合性: 語の揺れが prompts/R3 と orchestration-flow に残るが数値と status の正本は 1 つ (negative 1・5、smell)。規約整合は rubric verdict に任せた。 C4 依存関係整合: 正本 4 script は実在し、frontmatter・本文・resource-map が同じ path を指す。trace 検証は argv の path で動き、frontmatter の消したキーに依存しない。 実行した検査 (すべて exit 0): lint-goal-seek (SKILL.md)、lint-skill-runtime-profiles --plugin harness-creator --skill run-elegant-review (task-graph/agent-team 1)、validate-frontmatter、lint-entrypoint-artifact-first、lint-artifact-delivery (23 plugins)。validate-paradigm-coverage.py --task-graph-trace は存在しない path で exit 1 (fail-closed を確認)。sync-content-review-sha.py は読んだだけで走らせていない。30 思考法は使っていない。",
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "ゴールシーク配線（task-graph 変種）"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "ゴールシークループ",
-        "ゴールシーク配線（task-graph 変種）"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "収束ループ設計（解像度 3 層 + 両輪フィードバック + 安全弁）"
-      ]
-    },
-    "elegance:4": {
-      "sections": [
-        "完了条件（4 条件 → 観測 signal）"
-      ]
-    },
-    "elegance:5": {
-      "sections": [
-        "収束ループ設計（解像度 3 層 + 両輪フィードバック + 安全弁） > 停止条件"
-      ]
-    },
-    "elegance:6": {
-      "sections": [
-        "実行フロー（v2 各フェーズ 4 項目明示） > Phase 3: 改善実行（ファンイン）"
-      ]
-    },
-    "elegance:7": {
-      "sections": [
-        "Post-choice selected improvement execution",
-        "入出力契約 > 出力（v2 schema 固定）"
-      ]
-    }
+  "elegance:2": {
+   "sections": [
+    "ゴールシークループ",
+    "ゴールシーク配線（task-graph 変種）",
+    "完了条件（4 条件 → 観測 signal）"
+   ]
   }
+ }
 }

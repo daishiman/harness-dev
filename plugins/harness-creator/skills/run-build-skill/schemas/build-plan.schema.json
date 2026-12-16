@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://harness/run-build-skill/schemas/build-plan.schema.json",
   "title": "Build Plan",
-  "description": "validate-build-plan.py (--check なし実行、--out でファイル保存) が skill-brief から決定論導出する必須成果物集合。フラグ・必須セクション・必須資産の要否をモデル判断から機械層へ移すための作業リスト正本。セクション集合の導出元は templates/<kind>.md と combinators/*.patch の見出し (別正本を持たない)。",
+  "description": "validate-build-plan.py (--check なし実行、--out でファイル保存) が skill-brief から決定論導出する必須成果物集合。フラグ・必須セクション・必須資産の要否をモデル判断から機械層へ移すための作業リスト正本。共通テンプレートと、明示した実行形態に必要な資産を照合する。",
   "type": "object",
   "additionalProperties": false,
   "required": ["skill_name", "kind", "flags", "required_sections", "required_deliverables", "goal_seek_engine", "engine_profile", "full_task_spec_graph", "capability_gaps"],
@@ -44,15 +44,29 @@
         "with_evaluator": { "type": "boolean", "description": "brief.generate_pair_evaluator == true" },
         "with_hooks": { "type": "boolean", "description": "brief.hook_events 非空 または brief.with_hooks == true" },
         "with_subagent": { "type": "boolean", "description": "brief.with_subagent_hint == true" },
-        "with_knowledge": { "type": "boolean", "description": "brief.knowledge_loop 非空" },
+        "with_knowledge": {
+          "description": "brief.knowledge_loop 非空。修正から学ぶ配線を明示した場合は設定の内容を持つ。",
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled", "revision_learning"],
+              "properties": {
+                "enabled": { "const": true },
+                "revision_learning": { "const": true }
+              }
+            }
+          ]
+        },
         "with_goal_seek": { "type": "boolean", "description": "kind ∈ {run,wrap,delegate} (opt-out は CLI --flags のみ)" },
         "feedback_contract_required": { "type": "boolean", "description": "kind ∈ {run,wrap,delegate}" },
-        "feedback_loop_deploy": { "type": "boolean", "description": "default-ON (Step 11.5)" },
-        "content_review": { "type": "boolean", "description": "default-ON (Step 12)" },
+        "feedback_loop_deploy": { "type": "boolean", "description": "生成時のフィードバック用資産の同梱。既定は有効。" },
+        "content_review": { "type": "boolean", "description": "構築時の content-review。既定は有効。" },
         "verification_profile": {
           "type": "string",
           "enum": ["incremental", "exhaustive", "build-only"],
-          "description": "Step 12/13の検証量。無指定はincremental。"
+          "description": "構築の実行契約の検証 profile。無指定は incremental。"
         },
         "build_stage": {
           "type": "string",

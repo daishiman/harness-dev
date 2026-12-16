@@ -130,3 +130,103 @@ def test_other_plugin_prefix_is_not_rewritten(tmp_path):
     ref = "plugins/other-plugin/skills/ref-system-design-knowledge/references/ddd.md#中核概念"
     findings = mod.collect_findings(_state(ref), tmp_path)
     assert len(findings) == 1 and "参照先が実在しない" in findings[0]
+
+
+# decisions[].knowledge_refs (任意 field) は「その判断に使った設計知識」を残す。qa の解釈と違い、
+# 判断 1 件に複数の知識を並べるので、実在に加えて重複と C14 の位相順 (上位概念→下位概念) も課す。
+# 順位は catalog の depends_on から計算する値なので、テストは並びを直書きせず先頭と末尾を使う。
+CARD_DIR = "plugins/system-spec-harness/skills/ref-system-design-knowledge/references"
+
+
+def _card(file_name: str, anchor: str = "中核概念") -> str:
+    return f"{CARD_DIR}/{file_name}#{anchor}"
+
+
+def _decision_state(refs) -> dict:
+    return {"decisions": [{"id": "dec-a", "knowledge_refs": refs}]}
+
+
+def _first_and_last_cards() -> tuple[str, str]:
+    order = mod.knowledge_topo_files()
+    assert len(order) >= 2
+    return _card(order[0]), _card(order[-1])
+
+
+def test_decision_refs_in_topo_order_pass(tmp_path):
+    upper, lower = _first_and_last_cards()
+    assert mod.collect_findings(_decision_state([upper, lower]), tmp_path) == []
+
+
+def test_decision_refs_against_topo_order_are_reported(tmp_path):
+    upper, lower = _first_and_last_cards()
+    findings = mod.collect_findings(_decision_state([lower, upper]), tmp_path)
+    assert len(findings) == 1
+    assert "decisions[dec-a].knowledge_refs" in findings[0] and "位相順" in findings[0]
+
+
+def test_decision_refs_duplicates_are_reported(tmp_path):
+    upper, _ = _first_and_last_cards()
+    findings = mod.collect_findings(_decision_state([upper, upper]), tmp_path)
+    assert len(findings) == 1 and "重複" in findings[0]
+
+
+@pytest.mark.parametrize("refs", [[], "plugins/x.md#y", None])
+def test_decision_refs_must_be_a_non_empty_list(tmp_path, refs):
+    findings = mod.collect_findings(_decision_state(refs), tmp_path)
+    assert len(findings) == 1 and "非空の文字列配列必須" in findings[0]
+
+
+def test_decision_refs_missing_card_and_anchor_are_reported(tmp_path):
+    upper, _ = _first_and_last_cards()
+    refs = [upper, f"{CARD_DIR}/no-such-card.md#中核概念", _card(mod.knowledge_topo_files()[-1], "無い見出し")]
+    findings = mod.collect_findings(_decision_state(refs), tmp_path)
+    assert len(findings) == 2
+    assert "参照先が実在しない" in findings[0] and "見出しが参照先に存在しない" in findings[1]
+
+
+def test_project_document_ranks_after_every_card_even_with_a_card_file_name(repo):
+    # refs/clean-architecture.md は card と同じ file 名だが、card の配置ではないので card 扱いしない。
+    # project の doctrine 文書は全 card の後ろに置く (card より先に置くと位相順違反)。
+    upper, lower = _first_and_last_cards()
+    project_doc = "refs/clean-architecture.md#中核概念"
+    assert mod.collect_findings(_decision_state([upper, lower, project_doc]), repo) == []
+    findings = mod.collect_findings(_decision_state([project_doc, upper]), repo)
+    assert len(findings) == 1 and "位相順" in findings[0]
+
+
+def test_decision_without_knowledge_refs_is_not_checked(tmp_path):
+    state = {"decisions": [{"id": "dec-a"}, "not-a-dict"]}
+    assert mod.collect_findings(state, tmp_path) == []
+    assert mod.count_checked(state) == 0
+
+
+def test_unavailable_topo_order_fails_closed(tmp_path, monkeypatch):
+    # catalog が読めないとき、順位を推測で埋めて PASS にしない。
+    upper, lower = _first_and_last_cards()
+    monkeypatch.setattr(mod, "_TOPO_FILES", None)
+    monkeypatch.setattr(mod, "_KNOWLEDGE_CATALOG", tmp_path / "absent-catalog.json")
+    findings = mod.collect_findings(_decision_state([upper, lower]), tmp_path)
+    assert len(findings) == 1 and "C14 の位相順を確かめられない" in findings[0]
+
+
+def test_count_checked_includes_decision_refs(tmp_path):
+    upper, lower = _first_and_last_cards()
+    state = _state(_card("ddd.md"), _card("ddd.md"))
+    state["decisions"] = [
+        {"id": "dec-a", "knowledge_refs": [upper, lower]},
+        {"id": "dec-b", "knowledge_refs": "not-a-list"},
+        {"id": "dec-c"},
+    ]
+    # qa 2 件 + dec-a 2 件 + 形の壊れた dec-b を 1 件 (findings が出るのに検査 0 件と表示しない)。
+    assert mod.count_checked(state) == 5
+
+
+def test_cli_json_reports_decision_findings_and_checked(tmp_path, capsys):
+    upper, lower = _first_and_last_cards()
+    state = _decision_state([lower, upper])
+    state_path = tmp_path / "spec-state.json"
+    state_path.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    assert mod.main(["--matrix", str(state_path), "--repo-root", str(tmp_path), "--json"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["checked"] == 2
+    assert len(payload["findings"]) == 1 and "位相順" in payload["findings"][0]

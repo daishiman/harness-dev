@@ -1,0 +1,6 @@
+# Codex は SKILL.md の disable-model-invocation を読まない。明示呼び出し ($<skill>) 専用の
+# skill は、ここで Codex の暗黙起動を止める (既定は true)。SKILL.md の
+# disable-model-invocation: true と揃える。値は引用しない (文字列になると読めない)。
+# 生成: run-build-skill/scripts/render-frontmatter.py。検査: scripts/lint-skill-runtime-profiles.py。
+policy:
+  allow_implicit_invocation: false

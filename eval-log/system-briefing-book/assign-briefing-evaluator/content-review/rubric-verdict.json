@@ -2,8 +2,8 @@
   "target": {
     "plugin": "system-briefing-book",
     "skill": "assign-briefing-evaluator",
-    "skill_md_sha256": "3b8276173a561569b2f4354408db891a4b4e2d1a679ff0a6ec8d94edf9b5ea60",
-    "reviewed_skill_md_sha256": "3b8276173a561569b2f4354408db891a4b4e2d1a679ff0a6ec8d94edf9b5ea60",
+    "skill_md_sha256": "07e85111d399f4b5f4ee6f738c454a0d0e504255c7df707d18ddc60d30d8ed3e",
+    "reviewed_skill_md_sha256": "07e85111d399f4b5f4ee6f738c454a0d0e504255c7df707d18ddc60d30d8ed3e",
     "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "review_kind": "rubric",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-14T08:36:20Z",
+  "reviewed_at": "2026-12-12T01:22:23Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -29,8 +29,9 @@
       "rubric-high-severity-zero"
     ],
     "positive_feedback": [
-      "Purpose & Output Contract が本文の先頭にあり、冒頭 (:56) で「資料の編集は禁止する (Key Rules)」と禁則と正本の節を一緒に示している。受け取るもの・深さ・返すものは表と正本への参照に分かれている。",
-      "終了コードは execution-contract.md §3 を正本としたうえで、render の exit 3 だけを例外として手順 1 (:109) と Gotchas (:125) に書き、例外の理由 (validate を通ったあとなのでブラウザが無いときに限られる) も添えている。"
+      "差し戻しの理由だった execution-contract.md §1 の書き方が直っている。Runtime root contract (:45) のリンク文が §1 の見出し「1. どのホストでも同じ呼び方」と一致し、§1 のホストの違いが出る所の表の独立レビューの行が Codex の toml/spawn_agent と fork_turns=\"none\"、Antigravity の invoke_subagent を書くようになった。この skill は briefing-reviewer を起動するので worker 起動の行 (:52) を残したのも正しく、briefing-reviewer.md が isolation から context_isolation: fork へ直ったことで :52 の fork_turns=\"none\" の分岐が実際に効く。sync-codex-agents.py --plugin system-briefing-book --check は noop (1/1)。",
+      "受け取るもの・深さ・返すもの・手順が表と番号でそろい、render の exit 3 だけを正本 (execution-contract §3) の例外として Gotchas に重ねて書くなど、例外の置き場所がはっきりしている。render-board-png.mjs の --check-only・--allow-warn と validate-briefing-docs.mjs の --stage の値は usage と一致する。",
+      "Key Rules が独立性 (作り手の意図や前の指摘を渡さない)・編集の禁止・指摘を減らさない・外へ上げない、の 4 つに絞られ、briefing-reviewer.md の Layer 4・5 と食い違わない。"
     ],
     "negative_feedback": [],
     "iteration": 1,

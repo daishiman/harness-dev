@@ -39,7 +39,7 @@ GitHub Actions の `update-yaml-spec.yml` から週次起動される。
 取得に失敗した source は、前回の cache に同じ name・URL の良い本文があればそれを残す
 (無ければ `FETCH_FAILED:` の行を置く)。どちらでも exit 2 にする。
 
-監視対象は設計書 `doc/ClaudeCodeスキルの設計書/15-official-source-notes.md` の
+監視対象は設計書 `installers/doc/ClaudeCodeスキルの設計書/15-official-source-notes.md` の
 依存宣言 (Skills / Subagents / Hooks / Settings / Permissions / Agent Teams …) と
 一致させる。ここに無い依存宣言があれば SOURCES 側の取りこぼしなので追加する。
 

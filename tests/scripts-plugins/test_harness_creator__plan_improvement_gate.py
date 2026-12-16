@@ -22,7 +22,7 @@ RUN_BUILD = REPO_ROOT / "plugins/harness-creator/skills/run-build-skill"
 SCRIPT = RUN_BUILD / "scripts/build-improvement-gate.py"
 LAUNCH_SCRIPT = RUN_BUILD / "scripts/build-review-launch.py"
 PROOF_SCRIPT = RUN_BUILD / "scripts/build-usable-draft-proof.py"
-METHODS = REPO_ROOT / "plugins/harness-creator/skills/run-elegant-review/references/thought-methods.yaml"
+COMPLETION_CONTRACT = REPO_ROOT / "plugins/harness-creator/skills/run-build-skill/references/4-conditions.json"
 LEVELS = RUN_BUILD / "references/improvement-levels.json"
 REVIEW_SCHEMA = RUN_BUILD / "schemas/initial-draft-review.schema.json"
 DECISION_SCHEMA = RUN_BUILD / "schemas/improvement-decision.schema.json"
@@ -279,7 +279,7 @@ def _claim(mod, tmp_path: Path, *, plan: dict | None = None) -> dict:
         artifact_presentation_receipt=presentation,
         pre_diagnostic_choice_event=pre_diagnostic_choice,
         state_dir=state_dir,
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
     return {
@@ -362,7 +362,6 @@ def _review(mod, env: dict, *, findings: list[dict] | None = None, recommended: 
         "runtime": "codex",
     }
     findings = findings if findings is not None else _default_findings(env["manifest"][0]["path"])
-    finding_ids = [finding["id"] for finding in findings]
     condition_refs = {
         key: [finding["id"] for finding in findings if key in finding["condition_signals"]]
         for key in ("C1", "C2", "C3", "C4")
@@ -371,11 +370,10 @@ def _review(mod, env: dict, *, findings: list[dict] | None = None, recommended: 
     for key, refs in condition_refs.items():
         severities = {finding["severity"] for finding in findings if finding["id"] in refs}
         verdict = "FAIL" if "critical" in severities else "PARTIAL" if refs else "PASS"
-        conditions[key] = {"verdict": verdict, "summary": f"{key} diagnosis", "finding_refs": refs}
-    method_ids = mod.load_method_ids(METHODS)
+        conditions[key] = {"verdict": verdict, "summary": f"{key} diagnosis", "finding_refs": refs, "evidence_refs": ["EVD-001"]}
     produced_at = mod._parse_datetime(launch.get("consumed_at", env["pre_diagnostic_choice"]["occurred_at"]), "launch consumed_at") + timedelta(microseconds=1)
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": env["plan"]["run_id"],
         "subject": env["plan"]["subject"],
         "baseline_fingerprint_sha256": env["claim"]["baseline_fingerprint_sha256"],
@@ -386,24 +384,7 @@ def _review(mod, env: dict, *, findings: list[dict] | None = None, recommended: 
         "evaluator": {"id": "elegant-initial-draft-evaluator", "context_count": 1, "runtime": launch["runtime"]},
         "review_mode": "diagnostic-only",
         "edited_target": False,
-        "thought_reset": {
-            "performed": True,
-            "physical_deletion_performed": False,
-            "parent_history_used": False,
-            "fresh_target_read": True,
-            "attested_at": _rfc3339(produced_at),
-        },
         "evidence": [{"id": "EVD-001", "path": env["manifest"][0]["path"], "line": 1}],
-        "method_observations": [
-            {
-                "method_id": method_id,
-                "rationale": f"{method_id} applies its canonical lens to this artifact",
-                "observation": f"{method_id} observation",
-                "evidence_refs": ["EVD-001"],
-                "finding_refs": finding_ids if index == 0 else [],
-            }
-            for index, method_id in enumerate(method_ids)
-        ],
         "findings": findings,
         "four_conditions": conditions,
         "recommended_level": recommended,
@@ -421,7 +402,7 @@ def _complete(mod, env: dict, review: dict | None = None, *, raw_sha: str | None
         pre_diagnostic_choice_event=env["pre_diagnostic_choice"],
         review=review, review_source_sha256=raw_sha,
         claim_id=env["claim"]["initial_review"]["claim_id"],
-        methods_path=METHODS, levels_path=LEVELS,
+        completion_contract_path=COMPLETION_CONTRACT, levels_path=LEVELS,
     )
     return review, result
 
@@ -458,7 +439,7 @@ def _select(mod, env: dict, completed: dict, level: str, *, choice: dict | None 
         pre_diagnostic_choice_event=env["pre_diagnostic_choice"],
         selected_level=level, choice_event=choice,
         exhaustive_confirmation_event=exhaustive, risk_acknowledgement_event=risk,
-        methods_path=METHODS, levels_path=LEVELS,
+        completion_contract_path=COMPLETION_CONTRACT, levels_path=LEVELS,
     )
 
 
@@ -472,7 +453,7 @@ def test_not_ready_plan_cannot_enter_the_proof_gated_review(mod, tmp_path: Path)
     scope = _scope_with_proof(mod, tmp_path, [target], state_dir, proof)
     manifest = scope["target_manifest"]
     with pytest.raises(mod.GateError, match="stage_gate"):
-        mod.build_gate(plan, target_manifest=manifest, target_scope=scope, usable_draft_proof=proof, state_dir=state_dir, methods_path=METHODS, levels_path=LEVELS)
+        mod.build_gate(plan, target_manifest=manifest, target_scope=scope, usable_draft_proof=proof, state_dir=state_dir, completion_contract_path=COMPLETION_CONTRACT, levels_path=LEVELS)
     assert list(state_dir.glob("*.json")) == []
 
 
@@ -496,7 +477,7 @@ def test_verification_plan_fails_closed(mod, tmp_path: Path, mutate, match):
     scope = _scope_with_proof(mod, tmp_path, [target], state_dir, proof)
     manifest = scope["target_manifest"]
     with pytest.raises(mod.GateError, match=match):
-        mod.build_gate(plan, target_manifest=manifest, target_scope=scope, usable_draft_proof=proof, state_dir=state_dir, methods_path=METHODS, levels_path=LEVELS)
+        mod.build_gate(plan, target_manifest=manifest, target_scope=scope, usable_draft_proof=proof, state_dir=state_dir, completion_contract_path=COMPLETION_CONTRACT, levels_path=LEVELS)
 
 
 @pytest.mark.parametrize(
@@ -516,7 +497,7 @@ def test_all_seven_capability_kinds_require_producer_proof_before_gate_claim(mod
         target_scope=scope,
         usable_draft_proof=proof,
         state_dir=state_dir,
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
     assert result["status"] == "awaiting-artifact-presentation"
@@ -534,7 +515,7 @@ def test_all_seven_capability_kinds_require_producer_proof_before_gate_claim(mod
         artifact_presentation_receipt=presentation,
         pre_diagnostic_choice_event=pre_choice,
         state_dir=state_dir,
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
     assert claimed["status"] == "initial-review-required"
@@ -566,7 +547,7 @@ def test_usable_draft_proof_fails_closed_on_status_kind_digest_upstream_or_gate_
             target_scope=scope,
             usable_draft_proof=proof,
             state_dir=state_dir,
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
             levels_path=LEVELS,
         )
 
@@ -587,16 +568,12 @@ def test_usable_draft_proof_rejects_tampered_upstream_receipt_after_production(m
             target_scope=scope,
             usable_draft_proof=proof,
             state_dir=state_dir,
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
             levels_path=LEVELS,
         )
 
 
-def test_method_and_level_ssots_fail_closed_when_drifted(mod, tmp_path: Path):
-    methods = tmp_path / "thought-methods.yaml"
-    methods.write_text('version: "1"\ntotal: 1\n  - id: only-one\n', encoding="utf-8")
-    with pytest.raises(mod.GateError, match="30 unique"):
-        mod.load_method_ids(methods)
+def test_improvement_bounds_reject_invalid_levels(mod, tmp_path: Path):
     levels = json.loads(LEVELS.read_text(encoding="utf-8"))
     levels["levels"]["light"]["max_rounds"] = "many"
     levels_path = tmp_path / "levels.json"
@@ -614,12 +591,6 @@ def test_low_level_contract_helpers_fail_closed(mod, tmp_path: Path):
         mod._require_exact_keys([], required={"id"}, label="receipt")
     with pytest.raises(mod.GateError, match="missing required"):
         mod._require_exact_keys({}, required={"id"}, label="receipt")
-    with pytest.raises(mod.GateError, match="cannot read thought-methods"):
-        mod.load_method_ids(tmp_path / "missing-methods.yaml")
-    versionless = tmp_path / "versionless.yaml"
-    versionless.write_text("total: 30\n", encoding="utf-8")
-    with pytest.raises(mod.GateError, match="version is required"):
-        mod._method_catalog_version(versionless)
     invalid_levels = tmp_path / "invalid-levels.json"
     invalid_levels.write_text("{", encoding="utf-8")
     with pytest.raises(mod.GateError, match="cannot read improvement level"):
@@ -718,12 +689,12 @@ def test_artifact_fingerprint_excludes_run_id_but_changes_with_target_or_contrac
     target = tmp_path / "target.md"
     target.write_text("v1", encoding="utf-8")
     manifest = mod.build_target_manifest([target], root=tmp_path)
-    first = mod.baseline_fingerprint(_verification_plan(run_id="run-a"), manifest, methods_path=METHODS)
-    second = mod.baseline_fingerprint(_verification_plan(run_id="run-b"), manifest, methods_path=METHODS)
+    first = mod.baseline_fingerprint(_verification_plan(run_id="run-a"), manifest, completion_contract_path=COMPLETION_CONTRACT)
+    second = mod.baseline_fingerprint(_verification_plan(run_id="run-b"), manifest, completion_contract_path=COMPLETION_CONTRACT)
     assert first == second
     target.write_text("v2", encoding="utf-8")
     changed = mod.build_target_manifest([target], root=tmp_path)
-    assert mod.baseline_fingerprint(_verification_plan(run_id="run-b"), changed, methods_path=METHODS) != first
+    assert mod.baseline_fingerprint(_verification_plan(run_id="run-b"), changed, completion_contract_path=COMPLETION_CONTRACT) != first
 
 
 def test_durable_claim_authorizes_only_once_even_under_concurrency(mod, tmp_path: Path):
@@ -738,7 +709,7 @@ def test_durable_claim_authorizes_only_once_even_under_concurrency(mod, tmp_path
         mod, plan=plan, proof=proof, manifest=manifest
     )
     def invoke():
-        return mod.build_gate(plan, target_manifest=manifest, target_scope=scope, usable_draft_proof=proof, artifact_presentation_receipt=presentation, pre_diagnostic_choice_event=pre_choice, state_dir=state_dir, methods_path=METHODS, levels_path=LEVELS)
+        return mod.build_gate(plan, target_manifest=manifest, target_scope=scope, usable_draft_proof=proof, artifact_presentation_receipt=presentation, pre_diagnostic_choice_event=pre_choice, state_dir=state_dir, completion_contract_path=COMPLETION_CONTRACT, levels_path=LEVELS)
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: invoke(), range(2)))
     assert sorted(result["initial_review"]["authorized"] for result in results) == [False, True]
@@ -767,7 +738,7 @@ def test_review_without_consumed_launch_is_rejected(mod, tmp_path: Path):
             state_dir=env["state_dir"],
             review=review,
             claim_id=env["claim"]["initial_review"]["claim_id"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
             levels_path=LEVELS,
         )
 
@@ -783,7 +754,7 @@ def test_launch_receipt_transition_is_visible_and_review_must_match_request(mod,
         artifact_presentation_receipt=env["presentation"],
         pre_diagnostic_choice_event=env["pre_diagnostic_choice"],
         state_dir=env["state_dir"],
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
     assert in_progress["initial_review"]["launch"] == launch
@@ -801,7 +772,7 @@ def test_launch_receipt_transition_is_visible_and_review_must_match_request(mod,
             state_dir=env["state_dir"],
             review=review,
             claim_id=env["claim"]["initial_review"]["claim_id"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
             levels_path=LEVELS,
         )
 
@@ -817,7 +788,7 @@ def test_launch_receipt_transition_is_visible_and_review_must_match_request(mod,
         state_dir=env["state_dir"],
         review=review,
         claim_id=env["claim"]["initial_review"]["claim_id"],
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
     assert completed["status"] == "awaiting-improvement-choice"
@@ -844,7 +815,7 @@ def test_real_launch_adapter_consumes_claim_then_gate_accepts_its_bound_review(m
         state_dir=env["state_dir"],
         review=review,
         claim_id=env["claim"]["initial_review"]["claim_id"],
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
     assert completed["status"] == "awaiting-improvement-choice"
@@ -901,7 +872,7 @@ def test_sibling_launch_receipt_is_strictly_bound_to_claim_artifact_and_run(mod,
             artifact_presentation_receipt=env["presentation"],
             pre_diagnostic_choice_event=env["pre_diagnostic_choice"],
             state_dir=env["state_dir"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
             levels_path=LEVELS,
         )
 
@@ -914,7 +885,7 @@ def test_completed_review_is_reused_by_another_run_for_same_artifact(mod, tmp_pa
     second_presentation, second_pre_choice = _presentation_and_prechoice(
         mod, plan=second_plan, proof=second_proof, manifest=env["manifest"]
     )
-    reused = mod.build_gate(second_plan, target_manifest=env["manifest"], target_scope=env["scope"], usable_draft_proof=second_proof, artifact_presentation_receipt=second_presentation, pre_diagnostic_choice_event=second_pre_choice, state_dir=env["state_dir"], methods_path=METHODS, levels_path=LEVELS)
+    reused = mod.build_gate(second_plan, target_manifest=env["manifest"], target_scope=env["scope"], usable_draft_proof=second_proof, artifact_presentation_receipt=second_presentation, pre_diagnostic_choice_event=second_pre_choice, state_dir=env["state_dir"], completion_contract_path=COMPLETION_CONTRACT, levels_path=LEVELS)
     assert reused["status"] == "awaiting-improvement-choice"
     assert reused["initial_review"]["authorized"] is False
     assert reused["initial_review"]["reused_from_run_id"] == env["plan"]["run_id"]
@@ -928,7 +899,7 @@ def test_target_change_after_claim_or_review_cannot_use_stale_receipt(mod, tmp_p
     changed_scope = _scope_with_proof(mod, tmp_path, [env["target"]], env["state_dir"], env["proof"])
     changed = changed_scope["target_manifest"]
     with pytest.raises(mod.GateError, match="target manifest digest"):
-        mod.build_gate(env["plan"], target_manifest=changed, target_scope=changed_scope, usable_draft_proof=env["proof"], artifact_presentation_receipt=env["presentation"], pre_diagnostic_choice_event=env["pre_diagnostic_choice"], state_dir=env["state_dir"], review=review, claim_id=env["claim"]["initial_review"]["claim_id"], methods_path=METHODS, levels_path=LEVELS)
+        mod.build_gate(env["plan"], target_manifest=changed, target_scope=changed_scope, usable_draft_proof=env["proof"], artifact_presentation_receipt=env["presentation"], pre_diagnostic_choice_event=env["pre_diagnostic_choice"], state_dir=env["state_dir"], review=review, claim_id=env["claim"]["initial_review"]["claim_id"], completion_contract_path=COMPLETION_CONTRACT, levels_path=LEVELS)
 
 
 def test_target_change_after_completed_review_blocks_the_choice(mod, tmp_path: Path):
@@ -945,7 +916,7 @@ def test_target_change_after_completed_review_blocks_the_choice(mod, tmp_path: P
             artifact_presentation_receipt=env["presentation"],
             pre_diagnostic_choice_event=env["pre_diagnostic_choice"],
             selected_level="standard", choice_event=choice,
-            methods_path=METHODS, levels_path=LEVELS,
+            completion_contract_path=COMPLETION_CONTRACT, levels_path=LEVELS,
         )
 
 
@@ -955,16 +926,16 @@ def test_prompt_contract_change_invalidates_the_artifact_fingerprint(mod, tmp_pa
     manifest = mod.build_target_manifest([target], root=tmp_path)
     prompt = tmp_path / "prompt.md"
     prompt.write_text("contract v1", encoding="utf-8")
-    first = mod.baseline_fingerprint(_verification_plan(), manifest, methods_path=METHODS, prompt_path=prompt)
+    first = mod.baseline_fingerprint(_verification_plan(), manifest, completion_contract_path=COMPLETION_CONTRACT, prompt_path=prompt)
     prompt.write_text("contract v2", encoding="utf-8")
-    second = mod.baseline_fingerprint(_verification_plan(), manifest, methods_path=METHODS, prompt_path=prompt)
+    second = mod.baseline_fingerprint(_verification_plan(), manifest, completion_contract_path=COMPLETION_CONTRACT, prompt_path=prompt)
     assert first != second
 
 
 def test_strict_review_and_all_three_schemas_validate(mod, tmp_path: Path):
     env = _claim(mod, tmp_path)
     review = _review(mod, env)
-    mod.validate_review(review, env["plan"], env["manifest"], claim_id=env["claim"]["initial_review"]["claim_id"], expected_run_id=env["plan"]["run_id"], launch_receipt=env["launch"], target_scope=env["scope"], methods_path=METHODS)
+    mod.validate_review(review, env["plan"], env["manifest"], claim_id=env["claim"]["initial_review"]["claim_id"], expected_run_id=env["plan"]["run_id"], launch_receipt=env["launch"], target_scope=env["scope"], completion_contract_path=COMPLETION_CONTRACT)
     schema = json.loads(REVIEW_SCHEMA.read_text(encoding="utf-8"))
     assert list(Draft7Validator(schema, format_checker=FormatChecker()).iter_errors(review)) == []
     for path in (DECISION_SCHEMA, EVENT_SCHEMA):
@@ -984,7 +955,7 @@ def test_evidence_line_must_exist_in_the_current_target_file(mod, tmp_path: Path
             expected_run_id=env["plan"]["run_id"],
             launch_receipt=env["launch"],
             target_scope=env["scope"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
         )
 
 
@@ -1004,7 +975,7 @@ def test_evidence_symlink_escape_is_rejected_even_when_manifest_was_previously_v
             expected_run_id=env["plan"]["run_id"],
             launch_receipt=env["launch"],
             target_scope=env["scope"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
         )
 
 
@@ -1021,7 +992,7 @@ def test_missing_evidence_file_is_rejected_even_with_a_stale_manifest(mod, tmp_p
             expected_run_id=env["plan"]["run_id"],
             launch_receipt=env["launch"],
             target_scope=env["scope"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
         )
 
 
@@ -1047,7 +1018,7 @@ def _finding_location_env(mod, tmp_path: Path, *, finding_payload: bytes = b"fin
         artifact_presentation_receipt=presentation,
         pre_diagnostic_choice_event=pre_choice,
         state_dir=state_dir,
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
     env = {
@@ -1084,7 +1055,7 @@ def test_finding_location_line_must_exist_in_the_current_utf8_file(mod, tmp_path
             expected_run_id=env["plan"]["run_id"],
             launch_receipt=env["launch"],
             target_scope=env["scope"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
         )
 
 
@@ -1099,7 +1070,7 @@ def test_finding_location_file_must_be_valid_utf8(mod, tmp_path: Path):
             expected_run_id=env["plan"]["run_id"],
             launch_receipt=env["launch"],
             target_scope=env["scope"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
         )
 
 
@@ -1115,7 +1086,7 @@ def test_finding_location_rejects_file_changed_after_manifest(mod, tmp_path: Pat
             expected_run_id=env["plan"]["run_id"],
             launch_receipt=env["launch"],
             target_scope=env["scope"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
         )
 
 
@@ -1134,7 +1105,7 @@ def test_finding_location_rejects_symlink_escape_even_when_evidence_is_separate(
             expected_run_id=env["plan"]["run_id"],
             launch_receipt=env["launch"],
             target_scope=env["scope"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
         )
 
 
@@ -1150,7 +1121,6 @@ def test_semantically_duplicate_findings_are_rejected_even_with_different_ids(mo
     duplicate["description"] = "Critical   issue。"
     duplicate["recommendation"] = "✓ FIX CRITICAL."
     review["findings"].append(duplicate)
-    review["method_observations"][0]["finding_refs"].append("IDR-005")
     review["four_conditions"]["C1"]["finding_refs"].append("IDR-005")
     with pytest.raises(mod.GateError, match="semantic duplicate"):
         mod.validate_review(
@@ -1161,7 +1131,7 @@ def test_semantically_duplicate_findings_are_rejected_even_with_different_ids(mo
             expected_run_id=env["plan"]["run_id"],
             launch_receipt=env["launch"],
             target_scope=env["scope"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
         )
 
 
@@ -1185,7 +1155,6 @@ def test_identifier_distinct_findings_are_not_merged(mod, tmp_path: Path):
     duplicate["id"] = "IDR-005"
     duplicate["title"] = "Compiler error E123"
     review["findings"].append(duplicate)
-    review["method_observations"][0]["finding_refs"].append("IDR-005")
     review["four_conditions"]["C1"]["finding_refs"].append("IDR-005")
     mod.validate_review(
         review,
@@ -1195,7 +1164,7 @@ def test_identifier_distinct_findings_are_not_merged(mod, tmp_path: Path):
         expected_run_id=env["plan"]["run_id"],
         launch_receipt=env["launch"],
         target_scope=env["scope"],
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
     )
 
 
@@ -1219,7 +1188,7 @@ def test_remediation_paths_allow_future_files_inside_a_directory_target(mod, tmp
         artifact_presentation_receipt=presentation,
         pre_diagnostic_choice_event=pre_choice,
         state_dir=state_dir,
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
     env = {
@@ -1244,7 +1213,7 @@ def test_remediation_paths_allow_future_files_inside_a_directory_target(mod, tmp
         expected_run_id=plan["run_id"],
         launch_receipt=env["launch"],
         target_scope=scope,
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
     )
 
 
@@ -1270,7 +1239,7 @@ def test_remediation_paths_are_closed_to_exact_authoritative_target_scope(mod, t
             expected_run_id=env["plan"]["run_id"],
             launch_receipt=env["launch"],
             target_scope=env["scope"],
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
         )
 
 
@@ -1278,35 +1247,29 @@ def test_remediation_paths_are_closed_to_exact_authoritative_target_scope(mod, t
     ("mutate", "match"),
     [
         (lambda r: r.update(extra=True), "additional properties"),
-        (lambda r: r.update(schema_version=2), "schema_version"),
+        (lambda r: r.update(schema_version=1), "schema_version"),
         (lambda r: r.update(run_id="other-run"), "run_id/subject"),
         (lambda r: r.update(review_claim_id="IRC-wrong"), "claim id"),
         (lambda r: r.update(baseline_fingerprint_sha256="0" * 64), "baseline_fingerprint"),
         (lambda r: r["evaluator"].update(runtime="other"), "evaluator contract"),
         (lambda r: r["evaluator"].update(runtime="claude-code"), "runtime does not match"),
         (lambda r: r.update(edited_target=True), "diagnostic-only"),
-        (lambda r: r["thought_reset"].update(performed=False), "thought reset"),
         (lambda r: r.update(produced_at="not-a-date"), "date-time"),
         (lambda r: r.update(evidence=[]), "non-empty array"),
         (lambda r: r["evidence"][0].update(id="bad"), "evidence id"),
         (lambda r: r["evidence"][0].update(path="other.md"), "evidence location"),
         (lambda r: r["evidence"][0].update(section=1), "evidence section"),
-        (lambda r: r["method_observations"].pop(), "exactly 30"),
-        (lambda r: r["method_observations"][1].update(rationale=r["method_observations"][0]["rationale"]), "method-specific"),
-        (lambda r: r["method_observations"][0].update(observation=""), "empty method observation"),
-        (lambda r: r["method_observations"][0].update(evidence_refs=[]), "evidence_refs"),
-        (lambda r: r["method_observations"][0].update(finding_refs=["IDR-001", "IDR-001"]), "unique array"),
-        (lambda r: r["method_observations"][1].update(method_id=r["method_observations"][0]["method_id"]), "all 30 canonical"),
         (lambda r: r.update(findings="not-an-array"), "must be an array"),
         (lambda r: r["findings"][0].update(id="bad"), "finding id"),
         (lambda r: r["findings"][0].update(severity="urgent"), "severity/flags"),
         (lambda r: r["findings"][0].update(title=""), "title is empty"),
         (lambda r: r["findings"][0].update(condition_signals=[]), "condition_signals"),
-        (lambda r: r["method_observations"][0].update(finding_refs=["IDR-999"]), "unknown findings"),
-        (lambda r: [item.update(finding_refs=[]) for item in r["method_observations"]], "every finding"),
         (lambda r: r["findings"][0]["location"].update(path="other.md"), "location"),
         (lambda r: r.update(four_conditions={"C1": r["four_conditions"]["C1"]}), "exactly C1-C4"),
         (lambda r: r["four_conditions"]["C1"].update(summary=""), "invalid four_conditions"),
+        (lambda r: r["four_conditions"]["C1"].update(evidence_refs=[]), "requires evidence"),
+        (lambda r: r["four_conditions"]["C1"].update(evidence_refs=["EVD-002"]), "requires evidence"),
+        (lambda r: r["four_conditions"]["C1"].update(evidence_refs=["EVD-001", "EVD-001"]), "requires evidence"),
         (lambda r: r["four_conditions"]["C1"].update(finding_refs=[]), "linkage"),
         (lambda r: r["four_conditions"]["C1"].update(verdict="PASS"), "must FAIL"),
         (lambda r: (r["findings"][1].update(severity="high"), r["four_conditions"]["C2"].update(verdict="PASS")), "cannot PASS"),
@@ -1322,7 +1285,7 @@ def test_review_contract_fails_closed_on_malformed_or_semantically_inconsistent_
     review = _review(mod, env)
     mutate(review)
     with pytest.raises(mod.GateError, match=match):
-        mod.validate_review(review, env["plan"], env["manifest"], claim_id=env["claim"]["initial_review"]["claim_id"], expected_run_id=env["plan"]["run_id"], launch_receipt=env["launch"], target_scope=env["scope"], methods_path=METHODS)
+        mod.validate_review(review, env["plan"], env["manifest"], claim_id=env["claim"]["initial_review"]["claim_id"], expected_run_id=env["plan"]["run_id"], launch_receipt=env["launch"], target_scope=env["scope"], completion_contract_path=COMPLETION_CONTRACT)
 
 
 def test_findings_and_per_level_actionable_previews_are_shown_before_choice(mod, tmp_path: Path):
@@ -1455,11 +1418,6 @@ def test_decision_schema_contains_executor_contract_and_no_auto_promotion(mod, t
     assert decision["baseline_target_manifest_sha256"] == completed["contract_binding"]["target_manifest_sha256"]
     assert decision["auto_promote_release"] is False
     assert decision["auto_promote_exhaustive"] is False
-
-
-def test_review_schema_supports_only_the_two_declared_runtimes():
-    schema = json.loads(REVIEW_SCHEMA.read_text(encoding="utf-8"))
-    assert schema["properties"]["evaluator"]["properties"]["runtime"]["enum"] == ["claude-code", "codex"]
 
 
 def test_cli_fails_closed_without_durable_state_and_target(tmp_path: Path):
@@ -1672,12 +1630,13 @@ def test_level_policy_and_two_runtime_surfaces_are_aligned():
     assert levels["default"] == "ask"
     assert levels["offered_order"] == ["accept-draft", "light", "standard", "detailed", "release"]
     assert levels["levels"]["exhaustive"]["offered_by_default"] is False
-    for surface in (COMMAND, RUN_BUILD / "SKILL.md"):
-        text = surface.read_text(encoding="utf-8")
-        assert "AskUserQuestion" in text
-        assert "elegant-initial-draft-evaluator" in text
-        assert "30思考法" in text
-        assert "release" in text and "exhaustive" in text and "自動昇格" in text
+    assert "entrypoint: run-build-skill" in COMMAND.read_text(encoding="utf-8")
+    text = (RUN_BUILD / "SKILL.md").read_text(encoding="utf-8")
+    contract = (REPO_ROOT / "plugins/harness-creator/references/capability-build-runtime-contract.md").read_text(encoding="utf-8")
+    stage = contract.split("## build stage", 1)[1].split("\n## ", 1)[0]
+    assert "elegant-initial-draft-evaluator" in stage
+    assert "利用者の選択範囲" in text
+    assert "release/exhaustiveは明示decisionだけ" in stage
     composition = (REPO_ROOT / "plugins/harness-creator/plugin-composition.yaml").read_text(encoding="utf-8")
     assert "agents/elegant-initial-draft-evaluator" in composition
     assert "scripts/build-improvement-gate.py" in composition
@@ -1697,7 +1656,7 @@ def test_usable_proof_alone_cannot_claim_or_authorize_initial_review(mod, tmp_pa
         target_scope=scope,
         usable_draft_proof=proof,
         state_dir=state_dir,
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
 
@@ -1730,7 +1689,7 @@ def test_accept_as_is_after_actual_presentation_finishes_without_claim_or_agents
         artifact_presentation_receipt=presentation,
         pre_diagnostic_choice_event=choice,
         state_dir=state_dir,
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
 
@@ -1761,7 +1720,7 @@ def test_detailed_prechoice_is_required_and_bound_before_claim(mod, tmp_path: Pa
         artifact_presentation_receipt=presentation,
         pre_diagnostic_choice_event=choice,
         state_dir=state_dir,
-        methods_path=METHODS,
+        completion_contract_path=COMPLETION_CONTRACT,
         levels_path=LEVELS,
     )
 
@@ -1812,7 +1771,7 @@ def test_presentation_and_prechoice_fail_closed_on_tamper_or_invalid_order(
             artifact_presentation_receipt=presentation,
             pre_diagnostic_choice_event=choice,
             state_dir=state_dir,
-            methods_path=METHODS,
+            completion_contract_path=COMPLETION_CONTRACT,
             levels_path=LEVELS,
         )
     assert not list(state_dir.glob("initial-draft-review-*.json"))
@@ -1821,7 +1780,7 @@ def test_presentation_and_prechoice_fail_closed_on_tamper_or_invalid_order(
 # --- run-level model-action budget (convergence-policy.json#/run_model_action_budget) ---
 
 BUDGET_SCRIPT = RUN_BUILD / "scripts/validate-run-model-budget.py"
-BUDGET_POLICY = REPO_ROOT / "plugins/harness-creator/skills/run-elegant-review/references/convergence-policy.json"
+BUDGET_POLICY = REPO_ROOT / "plugins/harness-creator/skills/run-build-skill/references/convergence-policy.json"
 
 
 def _budget():
@@ -1897,7 +1856,7 @@ def test_reused_review_in_a_later_run_launches_no_evaluator_and_reserves_nothing
     second_plan = _verification_plan(run_id="build-20260820-02")
     second_proof = _usable_draft_proof(tmp_path, second_plan, capability_artifact=tmp_path / env["proof"]["capability_artifact"]["path"])
     presentation, pre_choice = _presentation_and_prechoice(mod, plan=second_plan, proof=second_proof, manifest=env["manifest"])
-    reused = mod.build_gate(second_plan, target_manifest=env["manifest"], target_scope=env["scope"], usable_draft_proof=second_proof, artifact_presentation_receipt=presentation, pre_diagnostic_choice_event=pre_choice, state_dir=env["state_dir"], methods_path=METHODS, levels_path=LEVELS)
+    reused = mod.build_gate(second_plan, target_manifest=env["manifest"], target_scope=env["scope"], usable_draft_proof=second_proof, artifact_presentation_receipt=presentation, pre_diagnostic_choice_event=pre_choice, state_dir=env["state_dir"], completion_contract_path=COMPLETION_CONTRACT, levels_path=LEVELS)
     assert reused["status"] == "awaiting-improvement-choice"
     budget_mod, _ = _budget()
     assert budget_mod.read_ledger(env["state_dir"], "build-20260820-02")["entries"] == []
@@ -2140,10 +2099,10 @@ def test_cli_decision_out_without_a_selection_is_refused_before_the_claim(tmp_pa
         ("--usable-draft-proof", _NON_UTF8),
         ("--artifact-presentation-receipt", _NON_UTF8),
         ("--levels", b"\xff"),
-        ("--methods", b"\xff"),
+        ("--completion-contract", b"\xff"),
         ("--budget-policy", _DEEP_JSON),
     ],
-    ids=["G3-plan-non-utf8", "plan-deeply-nested", "proof-non-utf8", "presentation-non-utf8", "G9-levels-non-utf8", "methods-non-utf8", "budget-policy-deeply-nested"],
+    ids=["G3-plan-non-utf8", "plan-deeply-nested", "proof-non-utf8", "presentation-non-utf8", "G9-levels-non-utf8", "completion-contract-non-utf8", "budget-policy-deeply-nested"],
 )
 def test_cli_unreadable_inputs_exit_2_without_traceback_or_claim(tmp_path: Path, flag: str, payload: bytes):
     mod = _load_module()

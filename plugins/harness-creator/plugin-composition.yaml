@@ -5,7 +5,7 @@
 name: harness-creator
 description: Codex / Claude Code のハーネス (Skill / Agent / Hook / Command / Composition / Prompt / Workflow の統一 Capability と評価・統治機構の総体) を構築・評価・統治するメタプラグイン。
 kind: plugin-composition
-version: 1.4.74
+version: 1.4.108
 owner: team-platform
 since: 2026-05-17
 last-audited: 2026-07-13
@@ -22,7 +22,6 @@ contract:
     # enforcement 注記: 機械執行(lint/hook)がある項目はその名前を、無い項目は manual を併記する。
     - "全 Capability は CapabilityManifest を持ち kind を宣言すること (enforcement: hook:PostToolUse-EditWrite/lint-capability-manifest)"
     - "rubric_refs は L0→L1→L2 deep-merge 順を保つこと (enforcement: manual。skill-governance-lint/scripts/lint-rubric-refs-exist.py は存在のみ検証し順序は未検証。manual 維持の理由: rubric.json 側に layer 宣言フィールドが無く順序の機械突合はスキーマ拡張コスト過大、意図的残置)"
-    - "elegant-review は Phase1(reset) → Phase2(3並列分析) → Phase3(改善) の順序を保つこと (enforcement: skills/run-elegant-review/scripts/validate-paradigm-coverage.py --phase-order。run dir の Phase1-3 成果物の存在+mtime 順序を機械検査)"
     - "hook の副作用境界(side_effect_scope)は manifest 上で宣言されたもののみ (enforcement: manual。manual 維持の理由: script ヘッダ規約 write-scope は存在するが宣言との自動突合は費用対効果で見送り、意図的残置)"
     - "cross-plugin 参照は repo clone 開発環境で存在確認できる internal plugin に限定すること。harness-creator / prompt-creator は marketplace / bundle 配布対象ではない。許可の正本は references/package-contract.json で、install 先でも要る plugin は depends_on に、循環になるので depends_on に入れられない兄弟 plugin と設計書は repo_refs に宣言する (enforcement: skill-governance-lint/scripts/lint-external-refs.py --fail-on-external。repo_refs は参照ごとに repo clone での実在を確かめ、使われていない宣言は contract error にする)"
     - "Codex marketplace 単独 install で壊れる plugin 境界外 symlink を禁止する。外部 plugin は任意の開発時依存として明示し、harness-creator の配布必須資産にしない (enforcement: standalone package test + skill-governance-lint/scripts/lint-external-refs.py --fail-on-external)"
@@ -30,16 +29,13 @@ contract:
     - "runtime hook script は自 plugin root 外を import-time に fail-closed 依存しないこと(必須共有モジュールは plugin 内へ vendoring し byte 一致 lint で正本と同期/ローダは fail-soft で raise しない)。単独 install でも全フックが exit 0 を維持する。参照: skills/ref-cross-platform-runtime/references/runtime-portability.md 層1 (enforcement: scripts/lint-runtime-portability.py + scripts/lint-vendored-ssot.py)"
     - "配布 plugin (kind=plugin) を生成し外部依存(API/DB/秘密)の疎通確認手順が要るなら、install 位置を __file__ 相対で自己解決する doctor スクリプトを同梱し README の疎通確認はチャット委譲(/<name>-doctor or 自然文)を一次導線とすること。README bash/sh フェンスに一次手順の裸root変数 / repo 相対 python3 plugins/<name>/... / os.environ 添字を書かず、生パスは開発者補足へ降格し fallback 形 ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-plugins/<name>}} で書く(導入者の生ターミナル空展開事故を防ぐ)。参照: skills/ref-cross-platform-runtime/references/runtime-portability.md 層2 (enforcement: scripts/lint-readme-plugin-root-portability.py)"
     - "全宣言面(lint 集合/完了条件/ゲート/評価 sink)は機械可読正本と対向突合 lint を持つこと。新しい宣言面を追加する際は突合 lint を同時に配線し、突合を持たない manual 宣言は理由注記付きの意図的残置のみ許容する。manual 宣言の残存数は ratchet 監視され増加は CI FAIL (enforcement: skill-governance-lint/scripts/lint-declaration-coverage.py)"
-    - "run-skill-live-trial / run-skill-iter-improve (実行 acceptance 系) は量産先 plugin へ配備せず (feedback-deploy の配備対象は run-skill-feedback のみ) リモート CI でも実走しない (D14)。harness-creator 自身の Codex 配布可否と、量産先に含める capability の範囲は分離する (enforcement: run-build-skill workflow-manifest feedback-deploy 配備対象限定 + Codex standalone package test)"
-    - "behavioral claim (自走/入れ子 Skill/対話 gate/goal 適合) の受け入れ証拠は live-trial verdict (schema 適合 + skill_dir_tree_sha 一致 + overall.verdict=PASS + tier=live 非降格) + transcript のみとし、静的レビュー成果物を Gate D の収束根拠に混ぜないこと (enforcement: scripts/lint-live-trial-verdict.py — D13 パイロットゲート中は record-only WARN、P3 常設化 go/no-go で --enforce 昇格)"
-    - "project native surface projection の owner は scripts/sync-native-surfaces.py (C01)、plugin manifest/repo marketplace projection の owner は scripts/sync-plugin-platforms.py とする。Claude/Codex共通local user installは scripts/install-local-plugins.py、Codex local/Git単独installは scripts/install-codex-plugin.py へ明示分離し、hook trustは pending_user_gate のまま保持する (enforcement: tests/test_native_surface_repo_integration.py + tests/test_sync_plugin_platforms.py + tests/test_install_local_plugins.py + tests/test_install_codex_plugin.py)"
+    - "project native surface projection の owner は scripts/sync-native-surfaces.py (C01)、plugin manifest/repo marketplace projection の owner は scripts/sync-plugin-platforms.py とする。Claude/Codex/Grok共通local user installは scripts/install-local-plugins.py、Codex local/Git単独installは scripts/install-codex-plugin.py へ明示分離し、hook trustは pending_user_gate のまま保持する (enforcement: tests/test_native_surface_repo_integration.py + tests/test_sync_plugin_platforms.py + tests/test_install_local_plugins.py + tests/test_install_codex_plugin.py)"
     - "構築時 component DAG と完成後 Skill runtime DAG を別契約とし、対象データが graph であることだけで task-graph engine を選ばない。loop Skill は engine/fork を明示し、workflow dependsOn と委譲先は解決可能かつ非循環であること (enforcement: scripts/lint-skill-runtime-profiles.py)"
     - "native-surfaces.toml は共通 hook delivery と Codex discovery の期待意味論、`.claude-plugin/plugin.json` + `.codex-plugin-overrides.json` はCodex package入力、`.codex-plugin/plugin.json` + root marketplaceはsync-plugin-platforms.pyの生成物とする。生成物を次回desired入力へ戻さず、非公式 `.agents/settings.json`・`.agents/{agents,commands,hooks}`・plugin/project hook重複を禁止する (enforcement: scripts/check-native-surface-parity.py + scripts/sync-plugin-platforms.py --all --check)"
+    - "認証付き MCP (repo の services/plugin-mcp) への配り方は references/package-contract.json の mcp_distribution (route・reason・guide・local_runtime) だけで決め、値の決め方と手元で動かす部品 (hook・command・agent) の決まりは skills/ref-pkg-contract/SKILL.md の「MCP の経路」を正本とする。contract の形は schema、判定の規則は services/plugin-mcp/scripts/mcp-route.ts の実装、services/plugin-mcp/scripts/mcp-route-cases.json は TS と Python が共有する例の表、scripts/validate-mcp-route.py は同じ表に従う写しで、写しを足さない。目録 (services/plugin-mcp/build/bundles/) は生成物で手で書かず、run-build-skill から既存の目録生成器で作り直し、手元と目録の一致を MR-001〜MR-008 で照合する (enforcement: scripts/validate-mcp-route.py --all --check-catalog + tests/test_validate_mcp_route.py + services/plugin-mcp/test/scripts/mcp-route.test.ts + services/plugin-mcp/test/scripts/mcp-route-rules.test.ts + .github/workflows/harness-creator-kit-ci.yml の job mcp-route-catalog)"
 
 capabilities:
   - { kind: skill, ref: skills/assign-plugin-package-evaluator, tier: core }
-  - { kind: skill, ref: skills/assign-skill-design-evaluator, tier: core }
-  - { kind: skill, ref: skills/delegate-codex-skill-review, tier: core }
   - { kind: skill, ref: skills/ref-claude-code-skill-spec, tier: core }
   - { kind: skill, ref: skills/ref-cross-platform-runtime, tier: core }
   - { kind: skill, ref: skills/ref-domain-rubric-template, tier: core }
@@ -55,32 +51,18 @@ capabilities:
   - { kind: skill, ref: skills/run-build-skill, tier: core }
   - { kind: skill, ref: skills/run-codex-plugin-install, tier: core }
   - { kind: skill, ref: skills/run-codex-plugin-package, tier: core }
-  - { kind: skill, ref: skills/run-elegant-review, tier: core }
-  - { kind: skill, ref: skills/run-goal-elicit, tier: core }
-  - { kind: skill, ref: skills/run-goal-seek, tier: core }
   - { kind: skill, ref: skills/run-migrate-audit, tier: core }
   - { kind: skill, ref: skills/run-plugin-package-check, tier: core }
-  - { kind: skill, ref: skills/run-skill-create, tier: core }
-  - { kind: skill, ref: skills/run-skill-elicit, tier: core }
   - { kind: skill, ref: skills/run-skill-feedback, tier: core }
-  - { kind: skill, ref: skills/run-skill-iter-improve, tier: core }
-  - { kind: skill, ref: skills/run-skill-live-trial, tier: core }
   - { kind: skill, ref: skills/run-skill-rename, tier: core }
   - { kind: skill, ref: skills/run-skill-rubric-governance, tier: core }
   - { kind: skill, ref: skills/wrap-git-commit-safe, tier: core }
-  - { kind: agent, ref: agents/elegant-improvement-executor, tier: core }
   - { kind: agent, ref: agents/elegant-initial-draft-evaluator, tier: core }
-  - { kind: agent, ref: agents/elegant-logical-structural-analyst, tier: core }
-  - { kind: agent, ref: agents/elegant-meta-divergent-analyst, tier: core }
-  - { kind: agent, ref: agents/elegant-reset-observer, tier: core }
-  - { kind: agent, ref: agents/elegant-system-strategic-analyst, tier: core }
   - { kind: agent, ref: agents/run-build-skill-subagent, tier: core }
   - { kind: command, ref: commands/capability-build, tier: core }
-  - { kind: command, ref: commands/capability-review, tier: core }
   - { kind: command, ref: commands/install-bundle, tier: core }
   - { kind: command, ref: commands/marketplace-register, tier: core }
   - { kind: command, ref: commands/plugin-compose, tier: core }
-  - { kind: command, ref: commands/skill-improve, tier: core }
   - { kind: hook, ref: "hook:PostToolUse/external-intelligence-observe", tier: core }
   - { kind: hook, ref: "hook:PostToolUseFailure/external-intelligence-observe", tier: core }
   - { kind: hook, ref: "hook:PostToolUse-EditWrite/lint-capability-manifest", tier: core }
@@ -89,7 +71,6 @@ capabilities:
   - { kind: hook, ref: "hook:SessionEnd/aggregate-evals",             tier: core }
 
   # === Skills (kind=skill) ===
-  # 実行 acceptance 系 (Gate D / anti-goodhart)。交換可能な葉 (D12)、ローカル開発環境限定 (D14)
   # contract-generator 由来の cross-plugin symlink skill は Codex 単独 install に含めない。
 
   # === Agents (kind=agent) ===
@@ -99,14 +80,22 @@ capabilities:
   # === Native surface orchestration (kind=script) ===
   - { kind: script, ref: scripts/check-native-surface-parity.py, tier: core }
   - { kind: script, ref: scripts/sync-codex-project-settings.py, tier: core }
-  # Codex は plugin_hooks が removed で plugin 配下 hooks.json を読まない。この 2 本が
-  # Codex 側の唯一の hook 配達経路 (registry 生成 + 単一 entry point の dispatch)。
+  # Codex は plugin の hooks も読む (.codex-plugin/plugin.json の hooks)。この 2 本は、Codex で
+  # plugin を有効にしていない repo 利用者へ hook を配る project 層の経路 (registry 生成 + 単一
+  # entry point の dispatch)。有効にしている plugin の hook は router が実行時に飛ばし、二重に動かさない。
+  # build-hook-registry.py は Codex の manifest が指す hooks/codex-hooks.json も同じ関数で作る。
   - { kind: script, ref: scripts/build-hook-registry.py, tier: core }
   - { kind: script, ref: scripts/hook-router.py, tier: core }
   - { kind: script, ref: scripts/sync-plugin-platforms.py, tier: core }
+  - { kind: script, ref: scripts/build-antigravity-plugin.py, tier: core }
   - { kind: script, ref: scripts/install-codex-plugin.py, tier: core }
+  - { kind: script, ref: scripts/validate-mcp-route.py, tier: core }
   - { kind: script, ref: scripts/sync-native-surfaces.py,        tier: core }
   - { kind: script, ref: scripts/lint-skill-runtime-profiles.py, tier: core }
+  - { kind: script, ref: scripts/sync-codex-agents.py, tier: core }
+  - { kind: script, ref: scripts/extract-harness-audit-evidence.py, tier: core }
+  - { kind: script, ref: scripts/lint-harness-calibration.py, tier: core }
+  - { kind: script, ref: skills/run-build-skill/scripts/render-frontmatter.py, tier: core }
   - { kind: script, ref: scripts/record-task-graph-knowledge.py, tier: core }
   - { kind: script, ref: skills/run-build-skill/scripts/build-external-intelligence.py, tier: core }
   - { kind: script, ref: skills/run-build-skill/scripts/build-external-intelligence-runtime.py, tier: core }
@@ -120,19 +109,17 @@ capabilities:
   # === Hooks (kind=hook) — plugin.json 配線と1対1対応 ===
 
 dependencies:
-  # 主要 DAG。lint で循環検出。実行引き渡しは build → live-trial → iter-improve の単方向。
-  # iter-improve が build の説明を参照することは実行依存ではないため、逆向き edge として宣言しない。
-  - { from: skills/run-skill-create,        to: skills/run-skill-elicit,            type: calls }
-  - { from: skills/run-goal-seek,           to: skills/run-goal-elicit,             type: calls }
-  - { from: skills/run-skill-create,        to: skills/run-build-skill,             type: calls }
-  - { from: skills/run-skill-create,        to: skills/run-codex-plugin-package,    type: calls }
+  # 実部品の呼出し関係。循環は lint で検査する。
   - { from: skills/run-build-skill,         to: agents/run-build-skill-subagent,    type: calls }
   - { from: skills/run-build-skill,         to: agents/elegant-initial-draft-evaluator, type: calls }
-  - { from: skills/run-build-skill,         to: agents/elegant-improvement-executor, type: calls }
+  - { from: skills/run-build-skill,         to: scripts/extract-harness-audit-evidence.py, type: calls }
+  - { from: skills/run-build-skill,         to: skills/run-build-skill/scripts/render-frontmatter.py, type: calls }
+  - { from: skills/run-build-skill,         to: scripts/sync-plugin-platforms.py, type: calls }
+  - { from: skills/run-build-skill,         to: scripts/sync-codex-agents.py, type: calls }
+  - { from: scripts/extract-harness-audit-evidence.py, to: scripts/lint-harness-calibration.py, type: calls }
   - { from: skills/run-build-skill,         to: skills/ref-skill-design-rubric,     type: reads }
   - { from: skills/run-build-skill,         to: skills/ref-claude-code-skill-spec,  type: reads }
   - { from: skills/run-build-skill,         to: skills/ref-skill-naming-convention, type: reads }
-  - { from: skills/run-build-skill,         to: skills/run-goal-seek,               type: emits }
   - { from: skills/run-build-skill,         to: skills/ref-knowledge-loop,          type: reads }
   - { from: skills/run-build-skill,         to: skills/run-build-skill/scripts/build-external-intelligence.py, type: calls }
   - { from: skills/run-build-skill,         to: skills/run-build-skill/scripts/build-external-intelligence-runtime.py, type: calls }
@@ -144,36 +131,20 @@ dependencies:
   - { from: skills/run-build-skill,         to: skills/run-build-skill/scripts/validate-run-model-budget.py, type: calls }
   - { from: skills/run-build-skill,         to: skills/run-build-skill/scripts/validate-improvement-result.py, type: calls }
   - { from: skills/run-build-skill,         to: skills/run-skill-feedback,          type: emits }
-  - { from: skills/run-build-skill,         to: skills/assign-skill-design-evaluator, type: calls }
-  - { from: skills/run-build-skill,         to: skills/run-elegant-review,          type: calls }
-  - { from: skills/run-elegant-review,      to: skills/delegate-codex-skill-review, type: delegates }
-  - { from: skills/run-skill-elicit,        to: skills/ref-knowledge-loop,          type: reads }
-  - { from: skills/run-elegant-review,      to: agents/elegant-reset-observer,      type: calls }
-  - { from: skills/run-elegant-review,      to: agents/elegant-logical-structural-analyst, type: calls }
-  - { from: skills/run-elegant-review,      to: agents/elegant-meta-divergent-analyst, type: calls }
-  - { from: skills/run-elegant-review,      to: agents/elegant-system-strategic-analyst, type: calls }
-  - { from: skills/run-elegant-review,      to: agents/elegant-improvement-executor, type: calls }
-  - { from: skills/assign-skill-design-evaluator, to: skills/ref-skill-design-rubric, type: evaluates }
   - { from: skills/run-plugin-package-check,      to: skills/assign-plugin-package-evaluator, type: calls }
   - { from: skills/run-plugin-package-check,      to: skills/ref-pkg-contract, type: reads }
   - { from: skills/assign-plugin-package-evaluator, to: skills/ref-pkg-contract, type: evaluates }
   - { from: skills/run-skill-rubric-governance,   to: skills/ref-skill-design-rubric, type: extends }
   - { from: commands/capability-build,      to: skills/run-build-skill,             type: calls }
   - { from: commands/capability-build,      to: scripts/sync-native-surfaces.py,    type: calls }
-  - { from: commands/capability-review,     to: skills/run-elegant-review,          type: calls }
-  - { from: commands/skill-improve,         to: skills/run-elegant-review,          type: calls }
-  - { from: commands/skill-improve,         to: agents/elegant-improvement-executor, type: calls }
   - { from: commands/plugin-compose,        to: skills/run-build-skill,             type: calls }
-  - { from: skills/run-build-skill,         to: skills/run-skill-live-trial,        type: calls }
-  - { from: skills/run-skill-live-trial,    to: skills/run-elegant-review,          type: reads }
-  - { from: skills/run-skill-live-trial,    to: skills/run-skill-iter-improve,      type: emits }
-  - { from: skills/run-skill-iter-improve,  to: skills/run-elegant-review,          type: reads }
   - { from: "hook:PostToolUse-EditWrite/lint-capability-manifest", to: skills/run-build-skill, type: calls }
   - { from: "hook:PostToolUse/external-intelligence-observe", to: skills/run-build-skill/scripts/auto-record-lesson.py, type: calls }
   - { from: "hook:PostToolUseFailure/external-intelligence-observe", to: skills/run-build-skill/scripts/auto-record-lesson.py, type: calls }
   - { from: skills/run-build-skill/scripts/auto-record-lesson.py, to: skills/run-build-skill/scripts/build-external-intelligence.py, type: calls }
   - { from: scripts/sync-native-surfaces.py, to: scripts/sync-codex-project-settings.py, type: calls }
   - { from: skills/run-codex-plugin-package, to: scripts/sync-plugin-platforms.py, type: calls }
+  - { from: scripts/sync-plugin-platforms.py, to: scripts/build-antigravity-plugin.py, type: calls }
   - { from: skills/run-codex-plugin-install, to: scripts/install-codex-plugin.py, type: calls }
   - { from: scripts/sync-native-surfaces.py, to: scripts/check-native-surface-parity.py, type: calls }
 

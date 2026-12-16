@@ -34,65 +34,38 @@ def _load():
 mod = _load()
 
 
-# --- check_task_graph_variant (実 SSOT で整合) ---
-def test_task_graph_variant_clean():
-    assert mod.check_task_graph_variant() == []
-
-
 def test_default_drift_includes_task_graph_and_passes():
-    # check_default_drift が check_task_graph_variant を包含し、実 SSOT で緑であること。
     assert mod.check_default_drift() == []
 
 
-# --- 欠落検出 (SSOT パスを temp へ差し替え) ---
-def _temp_sources(tmp_path, *, engine_enum, has_depends, render_tokens):
-    bf = tmp_path / "build-flags.json"
-    bf.write_text(json.dumps({"properties": {"with_goal_seek": {"properties": {
-        "engine": {"enum": engine_enum, "default": "inline"}}}}}))
-    ls_props = {"id": {}, "text": {}, "status": {}}
-    if has_depends:
-        ls_props["depends_on"] = {"type": "array", "default": []}
-    ls = tmp_path / "loop.json"
-    ls.write_text(json.dumps({"properties": {"checklist": {"items": {"properties": ls_props}}}}))
-    render = tmp_path / "render.py"
-    render.write_text(render_tokens)
-    return bf, ls, render
+def _runtime_contract():
+    flags = json.loads(mod._BUILD_FLAGS.read_text(encoding="utf-8"))
+    loop = json.loads(mod._LOOP_SCHEMA.read_text(encoding="utf-8"))
+    reference = mod._REFERENCE.read_text(encoding="utf-8")
+    return flags["properties"]["with_goal_seek"]["properties"], loop["properties"], reference
 
 
-def test_variant_detects_missing_enum(tmp_path, monkeypatch):
-    bf, ls, render = _temp_sources(
-        tmp_path, engine_enum=["inline"], has_depends=True,
-        render_tokens="task-graph " + " ".join(mod._TASK_GRAPH_WIRING_TOKENS + mod._TASK_GRAPH_KNOWLEDGE_TOKENS),
-    )
-    monkeypatch.setattr(mod, "_BUILD_FLAGS", bf)
-    monkeypatch.setattr(mod, "_LOOP_SCHEMA", ls)
-    monkeypatch.setattr(mod, "_RENDER", render)
-    findings = mod.check_task_graph_variant()
-    assert any("engine enum" in f for f in findings)
+def test_task_graph_variant_clean():
+    assert mod.check_task_graph_variant(*_runtime_contract()) == []
 
 
-def test_variant_detects_missing_depends_on(tmp_path, monkeypatch):
-    bf, ls, render = _temp_sources(
-        tmp_path, engine_enum=["inline", "task-graph"], has_depends=False,
-        render_tokens="task-graph " + " ".join(mod._TASK_GRAPH_WIRING_TOKENS + mod._TASK_GRAPH_KNOWLEDGE_TOKENS),
-    )
-    monkeypatch.setattr(mod, "_BUILD_FLAGS", bf)
-    monkeypatch.setattr(mod, "_LOOP_SCHEMA", ls)
-    monkeypatch.setattr(mod, "_RENDER", render)
-    findings = mod.check_task_graph_variant()
-    assert any("depends_on" in f for f in findings)
+def test_variant_detects_missing_enum():
+    flags, loop, reference = _runtime_contract()
+    flags["engine"]["enum"].remove("task-graph")
+    assert any("engine の選択肢" in line for line in mod.check_task_graph_variant(flags, loop, reference))
 
 
-def test_variant_detects_missing_token(tmp_path, monkeypatch):
-    bf, ls, render = _temp_sources(
-        tmp_path, engine_enum=["inline", "task-graph"], has_depends=True,
-        render_tokens="task-graph (consumption verifier token 欠落)",
-    )
-    monkeypatch.setattr(mod, "_BUILD_FLAGS", bf)
-    monkeypatch.setattr(mod, "_LOOP_SCHEMA", ls)
-    monkeypatch.setattr(mod, "_RENDER", render)
-    findings = mod.check_task_graph_variant()
-    assert any("consumption verifier" in f or "consult" in f for f in findings)
+def test_variant_detects_missing_depends_on():
+    flags, loop, reference = _runtime_contract()
+    del loop["checklist"]["items"]["properties"]["depends_on"]
+    assert any("depends_on" in line for line in mod.check_task_graph_variant(flags, loop, reference))
+
+
+def test_variant_detects_missing_token():
+    flags, loop, reference = _runtime_contract()
+    reference = reference.replace("selected_item", "")
+    assert any("資料に selected_item がない" in line
+               for line in mod.check_task_graph_variant(flags, loop, reference))
 
 
 # --- per-file concrete engine 検出 ---

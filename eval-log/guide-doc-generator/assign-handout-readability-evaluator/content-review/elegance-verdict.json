@@ -1,41 +1,51 @@
 {
-  "target": {
-    "plugin": "guide-doc-generator",
-    "skill": "assign-handout-readability-evaluator",
-    "skill_md_sha256": "ab3dc510b10a2876b8a3e8ef1b797fbcf93bd1d31f7168c70ce5299dfca521a4"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-10-31T10:02:26Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 1
-  },
-  "feedback_loop": {
-    "loop_scope": "outer",
-    "criteria_evaluated": [
-      "C1",
-      "C2",
-      "C3",
-      "C4"
-    ],
-    "positive_feedback": [
-      "C03を存在・HTMLハッシュの確認と無加工転送に限定し、画面の良し悪しはC06へ保持している。",
-      "証跡がなくても文字レビューを続けられ、不足を未確認として渡す契約になっている。"
-    ],
-    "negative_feedback": [
-      "既存のPD-002 medium: SKILL.md本文冒頭30行に規定キーワードによる禁則がない。HEADにも存在し、今回差分による退行ではない。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 1,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "notes": "profile=incrementalのfocused combined review。C1: C03は証跡の結び付きだけを確認し、画面評価・verdict再判定・資料修正をしないため既存責務と矛盾なし。C2: visual_evidenceの任意入力、現在HTMLとの照合、不在/不一致/未取得の転送が本文とR1チェックリストにある。C3: 共通visual-evidence-contractと整合し、証跡不在を実表示合格と扱わない。C4: C01取得→C03確認/転送→C06判定という接続と独立context境界が保たれている。feedback_contractはskip_reasonのみでcriteria配列なし。架空のIN/OUT IDを追加していない。既存PD-002は非変更sliceの残存観察としてsmellに記録。30方法・behavior実走は未実施。読取専用。"
+ "target": {
+  "plugin": "guide-doc-generator",
+  "skill": "assign-handout-readability-evaluator",
+  "skill_md_sha256": "2539d3f654c2fd44971f78aeb42cdffd4c7d227352f347d3c537d8f44d624e5d",
+  "reviewed_skill_md_sha256": "2539d3f654c2fd44971f78aeb42cdffd4c7d227352f347d3c537d8f44d624e5d",
+  "skill_dir_digest": "daf4c66ec1cd4e6c028b21e383c258123fe25d5b2997f1a404b73b817dd89c31"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 0,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:25:34Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "C1",
+   "C2",
+   "C3",
+   "C4"
+  ],
+  "positive_feedback": [
+   "1 回目の contradiction を案 B で解いた。Runtime root contract が「Claude Code ではこの本文が `context: fork` と `agent:` で C06 の中で動くので起動し直さない」「fork が効かない Codex・Antigravity・Grok では呼び出し側の文脈から C06 を起こし、完了を待つ」と分けて書く。prompts/R1-review-readability.md の道具の節と 5.1 も同じ言い方にそろった。",
+   "frontmatter に `runtime_root_policy: host-skill-path` を足し、Runtime root contract を置いた。決定論ゲートの script も `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-handout-language.py` の絶対 path で呼ぶようになり、plugin だけを入れた環境でも C06 の定義と script の場所が決まる。",
+   "境界の 2 文を本文の先頭の「## 守ること」へ移し、それぞれに理由 (基準が 2 つになるとずれる・直す側と測る側を分ける) を付けた。強調語に頼らずに禁則が冒頭 30 行に入った。"
+  ],
+  "negative_feedback": [
+   "[low / smell] frontmatter の allowed-tools に `Task` が残る。Runtime root contract のとおり、Claude Code ではこの本文が C06 の fork の中で動き、C06 を起動し直さないので、Claude Code で `Task` を使う場面は無い。fork が効かない製品の起動口 (`spawn_subagent`・`invoke_subagent`・`spawn_agent`) は allowed-tools では許可されない。実行は壊れないが、読み手が「この skill は Claude Code でも子を起こす」と取る余地を残す。直し方の案: allowed-tools から `Task` を外し `[Read, Bash(python3 *)]` にする (C06 の道具 `Read, Bash` と同じになる)。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Runtime root contract"
+   ]
+  }
+ },
+ "notes": "読んだもの: 現在の SKILL.md 全文 (123 行)、prev-elegance.json (negative 4 件と finding_locations)、prev-rubric.json (PD-002 の medium)、skill.diff (1 回目にレビューした版との差)、refs.diff (prompts/R1-review-readability.md の 3 か所)、plugin.diff (skills/ の外は .pytest_cache だけで、.gitignore で無視される)、prompts/R1-review-readability.md の道具・担当 agent・ゴール・提示形式の節、agents/handout-readability-reviewer.md の frontmatter (tools: Read, Bash、context_isolation: fork、prompt_ref は本 skill の R1)、.codex/agents/handout-readability-reviewer.toml の name、harness-creator の runtime-portability.md の「product別 plugin root 契約」と「worker の起動」。\n実在確認: `../../agents/handout-readability-reviewer.md`、`../../scripts/verify-handout-language.py`、`prompts/R1-review-readability.md`、`skills/ref-handout-design-system/references/visual-evidence-contract.md`、rubric_refs の `ref-handout-design-system` を ls で確かめた。Codex の toml は `.codex/agents/handout-readability-reviewer.toml` で name は `handout_readability_reviewer` (本文の書き方と一致)。較正 lint は error 0 / warn 0 / keep 0。lint-skill-dep-step7 (guide-doc-generator) は全条件 PASS で、本 skill は user-invocable: false・disable-model-invocation: false なので C01 から model 経由で到達できる。\n1 回目の指摘の判定: elegance:1 (fork の中の本文が C06 を起動せよと書く contradiction) 直った。案 B を採り、Claude Code では起動し直さない、ほかの製品では呼び出し側から起こす、と Runtime root contract に分けて書いた。Purpose & Output Contract の「C06 へ委譲し」は、Claude Code では harness の fork による委譲、ほかの製品では worker の起動として、どちらでも成り立つ。R1 prompt の「Task (独立 context での委譲)」も Runtime root contract を指す形になった。残る allowed-tools の `Task` は low として新たに書いた。elegance:2 (runtime_root_policy と Runtime root contract が無い) 直った。elegance:3 (worker の行の製品漏れと完了待ち) 直った。Grok (`guide-doc-generator:handout-readability-reviewer`)・Antigravity (`invoke_subagent`)・Codex (toml、無ければ `spawn_agent` に本文と `fork_turns=\"none\"`) と「子の完了を待つ」が入った。elegance:4 (PD-002: 冒頭 30 行に禁則の目印が無い) 直った。「## 守ること」が本文 3 行目にある。\n製品ごとの詰まり: Claude Code は fork で C06 の中で動く。Codex・Antigravity・Grok は Runtime root contract の起動口で C06 を起こす。plugin root は manifest の祖先探索で決まる。どの 1 製品だけの環境でも止まる手順は見当たらない。安全の境界 (資料を書き換えない・判定基準を持たない・親の会話を渡さない・前回の findings を渡さない) は 1 回目の版から弱まっていない。\n4 条件: C1 矛盾なし (fork と委譲の食い違いは解けた)、C2 漏れなし (委譲入力・回収・blocked の差し戻しがそろう)、C3 整合性 (SKILL.md・R1 prompt・C06 の定義・Codex の toml が一致。allowed-tools の `Task` だけ low)、C4 依存関係整合 (agent・script・ref・visual-evidence-contract が実在)。high・medium は 0 件で PASS。\n30 思考法は実施していない。"
 }

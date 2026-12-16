@@ -44,7 +44,13 @@ def test_expected_review_kind_unknown():
 
 def _good_verdict(plugin, skill, sha, review_kind="elegance"):
     return {
-        "target": {"plugin": plugin, "skill": skill, "skill_md_sha256": sha},
+        "target": {
+            "plugin": plugin,
+            "skill": skill,
+            "skill_md_sha256": sha,
+            # digest は必須 (無い verdict は違反)。作った時点の skill ディレクトリに結ぶ
+            "skill_dir_digest": LCR._skill_dir_digest(plugin, skill),
+        },
         "review_kind": review_kind,
         "verdict": "PASS",
         "reviewer": "tester",
@@ -349,15 +355,15 @@ def test_read_kind_undecodable_skill_md_returns_none(skill_tree):
 def test_print_target_drops_a_trailing_slash():
     # 再現: --print-target p1/run-x/ は skill "run-x/" を出して rc0 だった (その target は target-mismatch になる)
     proc = subprocess.run(
-        [sys.executable, str(SCRIPT), "--print-target", "harness-creator/run-goal-seek/"],
+        [sys.executable, str(SCRIPT), "--print-target", "harness-creator/run-build-skill/"],
         capture_output=True, text=True, cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stderr
     target = json.loads(proc.stdout)
-    assert (target["plugin"], target["skill"]) == ("harness-creator", "run-goal-seek")
+    assert (target["plugin"], target["skill"]) == ("harness-creator", "run-build-skill")
 
 
-@pytest.mark.parametrize("spec", ["harness-creator//run-goal-seek", "harness-creator/run-goal-seek/references"])
+@pytest.mark.parametrize("spec", ["harness-creator//run-build-skill", "harness-creator/run-build-skill/references"])
 def test_print_target_rejects_nested_paths(spec):
     proc = subprocess.run(
         [sys.executable, str(SCRIPT), "--print-target", spec], capture_output=True, text=True, cwd=ROOT

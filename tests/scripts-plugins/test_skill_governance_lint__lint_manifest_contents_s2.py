@@ -393,19 +393,18 @@ def test_main_legacy_settings_example_validation(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert rc == 1
     assert "missing permissions.deny" in out
-    assert "missing FileChanged hook" in out
-    assert "missing TaskCreated hook" in out
+    assert "missing PreToolUse hook-guard-rubric" in out
 
 
 def test_main_legacy_settings_example_valid(tmp_path, monkeypatch, capsys):
-    # deny 非空 + FileChanged / TaskCreated 有り -> settings 由来の finding 無し
+    # deny 非空 + rubric の守り有り -> settings 由来の finding 無し
     kit = _point_module_at(tmp_path, monkeypatch)
     (kit / "config").mkdir(exist_ok=True)
     (kit / "config" / "claude-settings-hooks.json.example").write_text(
         json.dumps(
             {
                 "permissions": {"deny": ["Bash(rm:*)"]},
-                "hooks": {"FileChanged": [], "TaskCreated": []},
+                "hooks": {"PreToolUse": [{"hooks": [{"command": "python3 scripts/hook-guard-rubric.py"}]}]},
             }
         ),
         encoding="utf-8",

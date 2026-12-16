@@ -6,7 +6,7 @@ version: 1.3.2
 owner: harness maintainers
 # toolsは書かない: 制作開始時にホストの画像生成/編集ツール(MCP)を発見して使うため、全ツールを継承する。
 tools-inherit: true
-isolation: inherit
+context_isolation: inherit
 ---
 
 # 制作・修正担当

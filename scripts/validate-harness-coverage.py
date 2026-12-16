@@ -4,7 +4,7 @@
 # purpose: ハーネス仕様「全 artifact 種別 × 二軸(機械的/LLM性能評価) で テストカバレッジ >=80%」の整備状況を横断集計する。
 # inputs:
 #   - argv: [--threshold 80] [--json <path>] [--gate]
-#   - reads: eval-log/code-coverage.json, eval-log/llm-coverage.json, eval-log/*/*/content-review/*-verdict.json
+#   - reads: eval-log/code-coverage.json, eval-log/llm-coverage.json, eval-log/*/*/content-review/*-verdict.json, scripts/lint-vendored-ssot.py (VENDORED_PAIRS)
 # outputs:
 #   - stdout: 種別×二軸のダッシュボード + 総合 PASS/FAIL
 #   - eval-log/harness-coverage.json
@@ -27,6 +27,10 @@
 honest 原則: まだ計測機構が無い種別×軸は instrumented=false として報告し、
 総合 spec_met を false にする (未計測を緑に偽装しない)。Goodhart 回避。
 
+写しは数えない: lint-vendored-ssot.py の VENDORED_PAIRS に写しとして載り、いま正本と
+byte 一致する scripts は母数から外す。写しの評価は正本の記録が代わりに持つ
+(一致していない写しは外さず、別の実装として数える)。
+
 事前に `make coverage` と `validate-llm-coverage.py --all` を走らせ eval-log の
 *-coverage.json を生成しておくと機械的軸が埋まる。
 """
@@ -34,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import re
 import sys
@@ -41,7 +46,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGINS_DIR = ROOT / "plugins"
-DOC_DIR = ROOT / "doc"
+DOC_DIR = ROOT / "installers" / "doc"
 EVAL_LOG = ROOT / "eval-log"
 
 
@@ -189,23 +194,46 @@ def _script_files() -> list[Path]:
     return out
 
 
+VENDORED_SSOT_LINT = ROOT / "scripts" / "lint-vendored-ssot.py"
+
+
+def _vendored_pairs() -> list[tuple[Path, Path]]:
+    """lint-vendored-ssot.py の VENDORED_PAIRS (正本, 写し) を読む。写しの表はその script にだけ置く。"""
+    spec = importlib.util.spec_from_file_location("_lint_vendored_ssot", VENDORED_SSOT_LINT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return list(mod.VENDORED_PAIRS)
+
+
+def _byte_identical_copies(pairs: list[tuple[Path, Path]]) -> set[Path]:
+    """表に写しとして載り、いま正本と byte 一致するファイル。一致しない写しは外さない。"""
+    return {copy for canonical, copy in pairs
+            if canonical.is_file() and copy.is_file()
+            and canonical.read_bytes() == copy.read_bytes()}
+
+
 def measure_scripts(threshold: float) -> dict:
     cov = _load_json(EVAL_LOG / "code-coverage.json")
     mech = round(cov["totals"]["percent_covered"], 1) if cov else None
     # LLM性能評価軸 = code-review verdict(eval-log/coverage/scripts/<slug>.json) が PASS の script 割合
-    scripts = _script_files()
+    physical = _script_files()
+    copies = _byte_identical_copies(_vendored_pairs())
+    scripts = [f for f in physical if f not in copies]
     le_cov = sum(1 for f in scripts
                  if _llm_eval_ok(_cov_record("scripts", _slug(str(f.relative_to(ROOT)))), threshold))
     lp = _pct(le_cov, len(scripts)) if scripts else 100.0
     return {
         "type": "scripts",
         "count": len(scripts),
+        "physical_count": len(physical),
+        "vendored_copies": len(physical) - len(scripts),
         "mechanical": {"instrumented": mech is not None, "coverage_pct": mech,
                        "met": (mech is not None and mech >= threshold),
                        "note": "pytest-cov 行カバレッジ (subprocess 込み)"},
         "llm_eval": {"instrumented": True, "coverage_pct": lp,
                      "met": lp >= threshold,
-                     "note": "code-review verdict(eval-log/coverage/scripts) PASS の script 割合"},
+                     "note": "code-review verdict(eval-log/coverage/scripts) PASS の script 割合"
+                             " (lint-vendored-ssot の byte 一致の写しは正本で 1 回だけ評価)"},
     }
 
 

@@ -1,61 +1,79 @@
 {
-  "target": {
-    "plugin": "dev-graph",
-    "skill": "run-dev-graph-render",
-    "skill_md_sha256": "3b01d9d218a6d73f1c6efe49a7f2fffa5d023fd5ffde21459905a1f66201b47e",
-    "reviewed_skill_md_sha256": "25b0d1afbfd4d8739f92a057496fe0c85945c24c6c986b415e13000478ab25c1"
+ "target": {
+  "plugin": "dev-graph",
+  "skill": "run-dev-graph-render",
+  "skill_md_sha256": "3b01d9d218a6d73f1c6efe49a7f2fffa5d023fd5ffde21459905a1f66201b47e",
+  "reviewed_skill_md_sha256": "3b01d9d218a6d73f1c6efe49a7f2fffa5d023fd5ffde21459905a1f66201b47e",
+  "skill_dir_digest": "1645ac6087896b5f543207e079a1f7efbdd38f52822eb9556ebaae8e0273f026"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 2,
+  "inconsistency": 3,
+  "dependency_break": 0,
+  "smell": 1
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T01:01:02Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "OUT1"
+  ],
+  "positive_feedback": [
+   "手順 4 で registration receipt との照合を script に任せ、不一致の exit 1 では成果物を出さずに止める (L79)。描画と検証を 1 本の script に閉じた fail-closed の型になっている。",
+   "graph を read-only と明記し (L83・L147)、HTML 以外の graph/content を変更しない境界をはっきりさせている。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 前回 N1・直っていない。L114 の「全 checklist と feedback_contract.criteria が PASS のときだけ完了する」は、L106 の「各周回で inner criterion を検証し、完了後は outer criterion を…評価する」と比べて、どちらの完了かを書き分けない。5 周の内ループの完了に outer の OUT1 を含めると読むと、outer は内ループの完了後にしか評価しないので終わらない。直し方: run-dev-graph-status の L116 と同じく、内ループの完了は全 checklist と IN1、skill の完了はそのうえで OUT1 と content-review の PASS、と書き分ける。",
+   "[low / omission] 前回 N2・直っていない。run-dev-graph-status の L114 にある「semantic_evaluator_started に入ったら少なくとも 1 回 Agent で分離 context の評価役を起こし、verdict を progress に記録する」に当たる配線が無い (L112 は未達 responsibility の fork だけ)。誰が独立に照合したかを記録から確かめられない。直し方: 評価役に HTML の path・renderer の receipt・渡した registration receipt を渡し、外部参照 0・counts/digest・receipt の照合を独立に確かめさせる bullet を足す。",
+   "[low / omission] 前回 N3・直っていない。registration receipt の入手経路が無い。argument-hint (L12) に --receipt が無く、prompts/R1-elicit.md の入力は graph・scope・output path だけで receipt を聞かない。手順 4 (L79) は「あれば渡す」なので、通常の実行では照合が黙って省かれうる。直し方: argument-hint に [--receipt PATH]... を足し、R1 で scope 内の feature の receipt path を確定させる (無い feature は理由を progress に記録する)。",
+   "[low / inconsistency] 前回 N4・直っていない。prompts/R3-render.md (L21・L36) は exit 1 の stderr を receipt_mismatch の JSON と書くが、receipt が読めない・形が違うとき (ContractError) も exit 1 で、stderr は JSON でない 1 行の文になる。また Gotchas の L145「照合するのは Y と expected_count、子 task の集合と node_ids だけにする」は、手順 4 と OUT1 にある source_digest の照合を落として読める。直し方: 壊れた receipt は ContractError の文で exit 1 になると書き足し、L145 は「件数と集合で照合するのは…」とするか source_digest を足す。",
+   "[low / inconsistency] 前回 N5・直っていない (plan 側)。inventory C05 の R3-render の summary と deterministic_checks に --receipt の照合が無く、手順 4 と R3-render.md と食い違う。EVALS.json の C05 OUT1 の marker も expected_count・node_ids を含まないので、Criteria acceptance から receipt の照合が消えても criteria test は落ちない。直し方: plugin-dev-planner の update の流れで C05 に --receipt を足し、EVALS.json の C05 OUT1 に expected_count・node_ids の marker を足す。",
+   "[low / smell] 前回 N6・直っていない。allowed-tools (L13) に Write が無く、L83 は graph を read-only とするが、配線 (L110-113) は $DEV_GRAPH_ROOT/eval-log/ に goal-spec・progress・intermediate を書く。直し方: eval-log の goal-seek 記録は graph/content の外の自己記録だと本文に書くか、記録の書き方 (Bash 経由など) を明記する。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "読んだもの: SKILL.md 全文、frontmatter の criteria、$PACK の skill.diff・refs.diff・前回の elegance/rubric verdict、runtime-portability.md (L41-66) の Runtime root contract と worker 起動の読み替え、harness-calibration-canon.md の委譲の器 (L108)、plugin-composition.yaml、package-contract.json、agents/*.md の 4 本、.codex/agents/ の dev-graph の TOML。 実在を確かめたもの: render-graph-html.py の --receipt、prompts/R3-render.md の L21・L36・L65、prompts/R1-elicit.md の入力、inventory C05、EVALS.json の C05。 前回の指摘: N1〜N6 はどれも直っていない (render の SKILL.md は前回レビューした版から差分が無い)。どれも low なので持ち越した。 4 条件: C1 矛盾なし。C2 は low の漏れが 2 件 (評価役の配線、receipt の入手経路)。C3 は low の不整合が 3 件と smell が 1 件。C4 依存の破れなし。high と medium は 0 件なので PASS。 4 製品 (Claude Code・Codex・Antigravity・Grok) での単独動作と BD-004 も見た。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "reviewer": "cr-dg4 (independent focused combined reviewer; not the SKILL.md author dg-render-status)",
-  "reviewed_at": "2026-10-12T07:58:49Z",
-  "iterations": 3,
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 2,
-    "inconsistency": 3,
-    "dependency_break": 0,
-    "smell": 1
+  "elegance:2": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
   },
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "OUT1"
-    ],
-    "positive_feedback": [
-      "OUT1 の X/Y の定義が全体でそろった。frontmatter OUT1 (L54) は inventory C05 と完全一致し (test_run_skill_frontmatter_is_inventory_exact が pass)、Purpose の完了条件、手順4 (L94)、checklist L116、Criteria acceptance、Gotchas L160-161、R3-render.md の受入条件・checklist・Layer 6 が「Y=expected_count、子 task の集合=node_ids、lineage=source_digest、X は applied_count と照合しない」で一致する。applied_count が done の数でない理由も Gotchas に書かれ、前の文 (X/Y と applied/expected の一致) が正しい描画でも満たせなかった矛盾が解けた。",
-      "render-graph-html.py の --receipt は契約どおりに動く。照合は HTML を書く前 (L127-132) に行い、不一致は stdout 空・exit 1・stderr の receipt_mismatch JSON で、前の HTML を残す (test_render_receipt の digest 不一致の test)。source_digest は `sha256:` を外して比べ、register-package.py L245・L262 が lineage に bare hex を書くのと合う。lineage は normalized の外に持つので、receipt なしの HTML は基準の sha と1バイトも変わらない (baseline の test)。描かない feature の receipt は feature_not_rendered で止まることも手で確かめた。"
-    ],
-    "negative_feedback": [
-      "inconsistency (low、作者申告どおり残る): ゴールシーク配線 L129 の「全 checklist と `feedback_contract.criteria` が PASS のときだけ完了する」は、L121 の「各周回で inner criterion を検証し、完了後は outer criterion を…評価する」と、どちらの「完了」かが書き分けられていない。5周の内ループの完了に outer の OUT1 を含めると読むと、outer は内ループ完了後にしか評価しないので終わらない。checklist L117 (ブラウザ live trial) も OUT1 と重なる。直し方: status の L122・L131 と同じく、内ループの完了は全 checklist と IN1、skill の完了はそのうえで OUT1 と content-review の PASS、と書き分ける。",
-      "omission (low): status の L129 に足した「`semantic_evaluator_started` に入ったら少なくとも1回 `Agent` で分離 context の評価役を起こし、verdict を progress に記録する」に当たる配線が render に無い (L127 は未達 responsibility の fork だけ)。goal_seek.activation_state は semantic_evaluator_started なので、誰が独立に照合したかを記録から確かめられない。直し方: 評価役に HTML の path・renderer receipt・渡した registration receipt を渡し、外部参照0・counts/digest・receipt_checks を独立に照合させる bullet を足す。",
-      "omission (low): registration receipt の入手経路が無い。R3 の入力契約 (R3-render.md L16) は receipt を受け取るが、argument-hint (L12) に `--receipt` が無く、R1-elicit の入力 (R1-elicit.md L16) は graph・scope・output path だけで receipt を聞かない。register-package.py の receipt は呼出元が選んだ path に置かれるので、決まった置き場も無い。手順4は「あれば渡す」で、checklist L116 は receipt を渡さない描画も通すため、通常の実行では照合が黙って省かれうる。直し方: argument-hint に `[--receipt PATH]...` を足し、R1-elicit で scope 内の feature の receipt path を確定させる (無い feature は理由を progress に記録する)。",
-      "inconsistency (low): 手順4 (L94) と R3-render.md Layer 3 (L36) は exit 1 の stderr を `receipt_mismatch` の JSON と書くが、receipt が読めない・形が違うとき (load_receipt の ContractError) も exit 1 で、stderr は JSON でない1行の文になる (scratchpad で確認。HTML は書かない)。また Gotchas L160 の「照合するのは Y と `expected_count`、子 task の集合と `node_ids` だけにする」は、手順4・OUT1 にある source_digest の照合を落として読める。直し方: 壊れた receipt は ContractError の文で exit 1 になると書き足し、L160 は「件数と集合で照合するのは…」とするか source_digest を足す。",
-      "inconsistency (low、plan 側。Beads 行き): inventory C05 の R3-render の summary と deterministic_checks に `--receipt` の照合が無く、SKILL.md 手順4・R3-render.md と食い違う。EVALS.json の C05 OUT1 の marker (「ブラウザ」「svgグラフ」「追加ランタイム依存なく」) も expected_count・node_ids を含まないので、Criteria acceptance から receipt の照合が消えても criteria test は落ちない。直し方: plugin-dev-planner の update の流れで C05 に `--receipt` を足し、EVALS.json の C05 OUT1 に `expected_count`・`node_ids` の marker を足す。",
-      "smell (low、前から残る): allowed-tools (L13) に Write が無く、L98 は graph を read-only とするが、配線 L126・L128 は `$DEV_GRAPH_ROOT/eval-log/` に goal-spec・progress・intermediate を書く。直し方: eval-log の goal-seek 記録は graph/content の外の自己記録だと本文に書くか、記録の書き方 (Bash 経由など) を明記する。"
-    ],
-    "iteration": 3,
-    "iteration_limit": 3,
-    "hook_trigger": "manual: team-lead request to re-take content-review of render/status after dg-render-status rewrote SKILL.md, responsibility prompt and render-graph-html.py (--receipt for render; R3 summary/IN1 and goal-seek wiring for status); incremental focused combined review, 4th request",
-    "next_action": "none"
+  "elegance:3": {
+   "sections": [
+    "Purpose & Output Contract"
+   ]
   },
-  "notes": "4条件 (矛盾なし・漏れなし・規約整合・依存関係整合) の判定。high と medium の矛盾・依存の切れは0件で、low の findings は negative_feedback に場所と直し方を残した。判定方法: incremental の focused combined review を1つの context で行い、矛盾なし・漏れなし・規約整合・依存関係整合・rubric high severity 0 を一度に判定した (30思考法は使っていない)。dg-render-status の書き換え (render の --receipt と OUT1、status の R3 summary・IN1・評価役・not_applicable・内外ループ) を、SKILL.md・responsibility prompt・script_refs の script・inventory C05/C18・EVALS.json で確かめた。read-only で回したもの: test_render_receipt・test_skill_criteria_contracts・test_skill_mass_production_contracts (合わせて 75 passed。inventory と frontmatter の完全一致を含む)、test_acceptance_gaps_a2・test_runtime_coverage (22 passed)、lint-skill-name.py / lint-skill-tree.py (2 skill とも exit 0)、lint-entrypoint-artifact-first.py (OK、127 inventory)、build-artifact-delivery.py --check (OK、22 plugins)。render-graph-html.py は scratchpad の graph で、壊れた receipt と描かない feature の receipt の2経路も手で試した (どちらも exit 1・HTML なし)。どれも作業ツリーを変えていない (前後の git status が同一)。verify_by=live-trial の criterion は、受入条件と script/test の対応を静的に評価しただけで、実機のブラウザ表示と host 対話はこの verdict の対象外である。inventory と完全一致を test が求める frontmatter の文、plan 側 (inventory・EVALS.json) の文、PD-001・FM-005 は、team-lead の決定で Beads に回すので low として残した。",
-  "sha_rebinds": [
-    {
-      "from_sha": "25b0d1afbfd4d8739f92a057496fe0c85945c24c6c986b415e13000478ab25c1",
-      "to_sha": "608b29ad5abcd5d862fe05ad7f9bd3bf87d95b075e79b06e723cbad779efa733",
-      "replay": "artifact-delivery-v1",
-      "rebound_at": "2026-11-14T04:29:44Z",
-      "tool": "sync-content-review-sha"
-    },
-    {
-      "from_sha": "608b29ad5abcd5d862fe05ad7f9bd3bf87d95b075e79b06e723cbad779efa733",
-      "to_sha": "3b01d9d218a6d73f1c6efe49a7f2fffa5d023fd5ffde21459905a1f66201b47e",
-      "replay": "diagnostic-choice-2way",
-      "rebound_at": "2026-11-14T04:42:53Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  "elegance:4": {
+   "sections": [
+    "Purpose & Output Contract",
+    "Gotchas"
+   ]
+  },
+  "elegance:5": {
+   "sections": [
+    "Criteria acceptance"
+   ]
+  },
+  "elegance:6": {
+   "sections": [
+    "ゴールシーク配線"
+   ]
+  }
+ }
 }

@@ -98,16 +98,24 @@ def test_classify_sink_adapter_is_p0():
 
 def test_classify_p1_doc_paths_are_structural():
     assert G.classify_change(
-        "doc/ClaudeCodeスキルの設計書/33-change-governance/README.md"
+        "installers/doc/ClaudeCodeスキルの設計書/33-change-governance/README.md"
     ) == "P1_structural"
     assert G.classify_change(
-        "doc/ClaudeCodeスキルの設計書/06-classification-and-naming/x.md"
+        "installers/doc/ClaudeCodeスキルの設計書/06-classification-and-naming/x.md"
     ) == "P1_structural"
 
 
 def test_classify_plugin_json_is_structural():
     # 既存 plugin manifest の変更は構造変更。
     assert G.classify_change("kits/foo/.claude-plugin/plugin.json") == "P1_structural"
+
+
+def test_classify_review_snapshot_separately_from_active_rubric():
+    archive = "eval-log/task/08/claude-skills.before/ref-skill-design-rubric/references/rubric.json"
+    active = "plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json"
+    assert G.classify_change(archive, "D") == "P2_content"
+    assert G.classify_change(archive.replace("/references/", "/"), "D") == "P2_content"
+    assert G.classify_change(active, "D") == "P1_structural"
 
 
 def test_classify_rubric_json_is_structural():
@@ -126,7 +134,7 @@ def test_classify_p3_cosmetic_suffixes():
 
 
 def test_classify_doc_references_examples_templates_are_p2():
-    assert G.classify_change("doc/anything.md") == "P2_content"
+    assert G.classify_change("installers/doc/anything.md") == "P2_content"
     assert G.classify_change("kits/foo/references/x.md") == "P2_content"
     assert G.classify_change("kits/foo/examples/y.md") == "P2_content"
     assert G.classify_change("kits/foo/templates/z.md") == "P2_content"
@@ -661,8 +669,8 @@ def test_cli_classifies_non_ascii_paths_without_user_git_config(tmp_path):
 
     git("init", "-q")
     git("config", "core.quotePath", "true")
-    doc33 = repo / "doc" / "ClaudeCodeスキルの設計書" / "33-change-governance"
-    doc27 = repo / "doc" / "ClaudeCodeスキルの設計書" / "27-rubric-governance-runbook"
+    doc33 = repo / "installers" / "doc" / "ClaudeCodeスキルの設計書" / "33-change-governance"
+    doc27 = repo / "installers" / "doc" / "ClaudeCodeスキルの設計書" / "27-rubric-governance-runbook"
     doc33.mkdir(parents=True)
     doc27.mkdir(parents=True)
     (doc33 / "README.md").write_text("v1\n", encoding="utf-8")
@@ -671,8 +679,8 @@ def test_cli_classifies_non_ascii_paths_without_user_git_config(tmp_path):
     git("commit", "-q", "-m", "base")
     git("tag", "base")
     (doc33 / "README.md").write_text("v2\n", encoding="utf-8")
-    git("mv", "doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook/旧い手順.md",
-        "doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook/新しい手順.md")
+    git("mv", "installers/doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook/旧い手順.md",
+        "installers/doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook/新しい手順.md")
     git("commit", "-q", "-am", "change")
 
     policy = ROOT / "plugins" / "skill-governance-config" / "config" / "governance-policy.json"
@@ -682,7 +690,7 @@ def test_cli_classifies_non_ascii_paths_without_user_git_config(tmp_path):
     )
     assert proc.returncode == 1, proc.stderr  # 承認の記録が無いので P1 は block
     cats = {c["path"]: c["category"] for c in json.loads(proc.stdout)["changes"]}
-    base = "doc/ClaudeCodeスキルの設計書/"
+    base = "installers/doc/ClaudeCodeスキルの設計書/"
     assert cats == {
         base + "33-change-governance/README.md": "P1_structural",
         # リネームは元のパス（削除と同じ扱い）と新しいパスの両方を P1 として照合する。

@@ -78,7 +78,7 @@
 
 - Read (HTML / 構成データ / json-report のパス確認)
 - Bash(python3 *) (決定論ゲートの `--json-report` つき実行と exit code の収集、実表示証跡と現在のHTMLの読取専用ハッシュ確認)
-- Task (独立 context での委譲)
+- 独立 context での委譲 (起動の仕方は SKILL.md の Runtime root contract。Claude Code ではこの prompt 自体が C06 の独立 context の中で動くので起動し直さない)
 - 書き込み系ツールは持たない。
 
 ## Layer 4: 共通ポリシー
@@ -101,8 +101,8 @@
 
 ### 5.1 担当 agent
 
-- handout-readability-reviewer (C06)。`context: fork` で起動し、親 context の情報
-  集合を引き継がない。
+- handout-readability-reviewer (C06)。親 context の情報集合を引き継がない独立 context
+  で動かす (作り方は SKILL.md の Runtime root contract)。
 
 ### 5.2 ゴール定義
 
@@ -150,8 +150,8 @@
 
 ### 7.1 提示形式
 
-- 委譲先の戻り値 (JSON) をそのまま返す。人向けの要約を付ける場合も、元の JSON を
-  必ず併記して置き換えない。
+- 委譲先の戻り値 (JSON) をそのまま返す。人向けの要約を付ける場合も元の JSON を併記し、
+  要約で置き換えない (C01 は逐語引用で修正箇所を探すため)。
 
 ### 7.2 言語
 

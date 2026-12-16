@@ -2,7 +2,7 @@
 
 Claude Code と Codex、Mac と Windows のどれでも、同じスクリプトを同じ引数で呼び、同じ結果を得るための約束。
 
-## 1. どちらのホストでも同じ呼び方
+## 1. どのホストでも同じ呼び方
 
 - スキルの手順はどれも、plugin の `scripts/` にある Node のスクリプト (`.mjs`) を呼ぶだけ。ホストごとの別の道具を使わない。npm の部品は使わないので `npm install` は要らない。
 - 呼び方は 1 つにそろえる。
@@ -19,8 +19,8 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/<名前>.mjs" <引数>
 | ホスト | 決め方 |
 | --- | --- |
 | Claude Code | `CLAUDE_PLUGIN_ROOT` をそのまま使う |
-| Codex | ホストが示した `SKILL.md` の絶対パスから上へたどり、`.claude-plugin/plugin.json` (か `.codex-plugin/plugin.json`) を持つフォルダを `PLUGIN_ROOT` にする |
-| どちらでも | 今いるフォルダから推測しない。`<PLUGIN_ROOT>` のような置き換え前の文字をそのまま shell に渡さない。shell を呼ぶたびに、決めた絶対パスを `PLUGIN_ROOT` に入れる |
+| Claude Code 以外 (Codex・Antigravity・Grok) | ホストが示した `SKILL.md` の絶対パスから上へたどり、`.claude-plugin/plugin.json`・`.codex-plugin/plugin.json`・`.antigravity-plugin/plugin.json` のどれかを持つフォルダを `PLUGIN_ROOT` にする (Antigravity の配布物は最後の 1 つだけを持つ) |
+| どれでも | 今いるフォルダから推測しない。`<PLUGIN_ROOT>` のような置き換え前の文字をそのまま shell に渡さない。shell を呼ぶたびに、決めた絶対パスを `PLUGIN_ROOT` に入れる |
 
 ```bash
 # ホストが示したパスから解決した PLUGIN_ROOT を使用する (個人の配置先を固定しない)
@@ -29,14 +29,14 @@ node "$PLUGIN_ROOT/scripts/validate-briefing-docs.mjs" --dir "/path/to/素材/�
 
 ### ホストの違いが出る所
 
-| 所 | Claude Code | Codex |
+| 所 | Claude Code | Claude Code 以外 (Codex・Antigravity・Grok) |
 | --- | --- | --- |
-| 入口 | `/briefing-build`、`/briefing-revise`、Skill run-briefing | `$run-briefing new ...` / `$run-briefing revise ...` |
+| 入口 | `/briefing-build`、`/briefing-revise`、Skill run-briefing | Skill run-briefing を名前で呼ぶ (Codex は `$run-briefing new ...` / `$run-briefing revise ...`) |
 | 質問 | AskUserQuestion | 同じ形の質問を文で出す (選択肢、先頭が「(おすすめ)」) |
-| 独立レビュー | Skill assign-briefing-evaluator (fork) が briefing-reviewer を動かす | 別の会話 (別のエージェント) で briefing-reviewer.md の内容を渡す |
+| 独立レビュー | Skill assign-briefing-evaluator (fork) が briefing-reviewer を動かす | 別の会話 (別のエージェント) で briefing-reviewer を動かす。Codex は `.codex/agents/briefing-reviewer.toml` が無ければ `spawn_agent` に `agents/briefing-reviewer.md` の本文を `fork_turns="none"` で渡し、Antigravity は同名の subagent を `invoke_subagent` で呼ぶ |
 | PNG を目で見る | Read で PNG を開く | 画像を開ける道具で開く |
 
-どちらでも、書くファイル、通す検査、止まる確認点は同じ。
+どのホストでも、書くファイル、通す検査、止まる確認点は同じ。
 
 ## 2. スクリプトと引数
 

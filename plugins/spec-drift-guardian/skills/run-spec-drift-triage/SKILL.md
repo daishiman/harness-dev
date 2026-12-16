@@ -81,9 +81,10 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
+- この skill は worker を起動しない (独立判定の C03 `spec-impact-verifier` は `commands/rubric-sync.md` が起動する)。
 
 > 検知済み spec-drift issue の**影響トリアージ**を行う run skill。C11 (`aggregate-issue-diffs.py`) がローカル git から再構成した issue 単位の**全未triage完全 diff** を、C08 (`parse-spec-diff.py`) で hunk 化し C09 (`map-field-impact.py`) で影響候補へ写像したうえで、name/type/required/enum/semantics 各軸の影響を before/after/evidence 付きで判定し、`triage-report` schema 準拠の JSON を emit する。**提案・適用 (C02)・独立判定 (C03) はやらない**。
 
@@ -99,7 +100,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - **入力の正体は「C11 がローカル git から再構成した全未triage完全 diff」**。検知・issue 起票は既存 workflow (`update-yaml-spec.yml` / `ref-yaml-spec-fetcher`) の責務であり、本 skill は行わない。
 
 **出力**:
-- `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json` — `../../schemas/triage-report.schema.json` 準拠。`issue` / `base_commit` / `source_commit` / `diff_sha256` / `complete` / `impacts[]` (`artifact_kind` / `artifact_path` / `axis` / `before` / `after` / `impacted` / `evidence`) を持つ。
+- `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json` — `../../schemas/triage-report.schema.json` 準拠。`issue` / `base_commit` / `source_commit` / `diff_sha256` / `complete` / `impacts[]` (`artifact_kind` / `artifact_path` / `axis` / `before` / `after` / `impacted` / `evidence`) を持つ。
 - 完了レポート (日本語、JSON キー・CLI 引数・軸名は英語)。
 
 **完了条件**: C11 出力が `complete=true` かつ commit pair / digest を伴い、C08/C09 の必須キー欠落 0 件 (IN1) で、triage-report が schema 準拠かつ 4 軸 + semantics の判定が fixture matrix に対し threshold 内 (OUT1) を満たす。
@@ -133,7 +134,7 @@ LLM が担うのは、C09 の影響候補が実 hunk 証拠と整合するかの
             → map-field-impact.py --stdin → 影響候補 (artifact kind/path, 4軸+semantics, before/after/evidence)
             ─[必須キー欠落 0 件が IN1]─▶
 [R3 triage] LLM: 各軸判定を hunk 証拠と照合し妥当性確認 → triage-report 組み立て
-            → $CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json
+            → ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json
 ```
 
 1. **R1-elicit** (`prompts/R1-elicit.md`): 対象 issue を確定し、events FILE を組み立て、`aggregate-issue-diffs.py` で未triage 全 diff 集合を集約する。`complete=true` と commit pair / digest を確認できないときは判定に進まず停止する。
@@ -177,7 +178,7 @@ post-choice のみ main context で未達項目を1つ選び、決定論検査�
 
 ### ゴールシーク配線
 
-初回に `${CLAUDE_PROJECT_DIR}/eval-log/run-spec-drift-triage-goal-spec.json` を読み、その `goal` を `original_goal` として転記する (無ければ上の `### ゴール (Goal)` の文を推定ゴールとして採用し、goal-spec の `constraints` に inferred と記録する)。`original_goal` は初回に SHA-256 化し、progress (`${CLAUDE_PROJECT_DIR}/eval-log/run-spec-drift-triage-progress.json`) の `original_goal_hash` へ固定する。各周回は intermediate JSONL (`${CLAUDE_PROJECT_DIR}/eval-log/run-spec-drift-triage-intermediate.jsonl`) へ `original_goal/current_goal_snapshot/delta_from_original/merged_directive_for_next/drift_signal` を append し、次周回は直前の `merged_directive_for_next` を必須入力とする。
+初回に `${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-goal-spec.json` を読み、その `goal` を `original_goal` として転記する (無ければ上の `### ゴール (Goal)` の文を推定ゴールとして採用し、goal-spec の `constraints` に inferred と記録する)。`original_goal` は初回に SHA-256 化し、progress (`${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-progress.json`) の `original_goal_hash` へ固定する。各周回は intermediate JSONL (`${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-intermediate.jsonl`) へ `original_goal/current_goal_snapshot/delta_from_original/merged_directive_for_next/drift_signal` を append し、次周回は直前の `merged_directive_for_next` を必須入力とする。
 
 ### ゴールシーク検証
 
@@ -185,8 +186,8 @@ post-choice 周回の各回末に、次の共通 validator で intermediate.json
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
-  "${CLAUDE_PROJECT_DIR:?caller project root is required}/eval-log/run-spec-drift-triage-progress.json" \
-  "${CLAUDE_PROJECT_DIR}/eval-log/run-spec-drift-triage-intermediate.jsonl"
+  "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-progress.json" \
+  "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-intermediate.jsonl"
 ```
 
 ## Gotchas

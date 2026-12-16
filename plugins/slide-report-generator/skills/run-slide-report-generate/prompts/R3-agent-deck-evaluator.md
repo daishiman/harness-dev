@@ -10,7 +10,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Bash
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-generate
 prompt_layer: 7layer
@@ -68,7 +68,7 @@ last-audited: 2026-07-05
 |--------|------|--------------|--------------|----------------|
 | `vendor/scripts/evaluate-deck.js` | D1〜D4 の機械判定・`evaluation-report.json` 生成（**slide 対象**。report は report rubric で LLM 評価主体・§D） | Step 0（取得。次の周の ① での再評価も Step 0 で行う） | `evaluation-report.json` が既に存在し再評価不要なとき（Step 0）/ output_mode=report で slide 用機械評価が適用できないとき | `<deck-dir>` |
 | `vendor/scripts/verify-slides.js` | スクリーンショット撮影による視覚裏取り（chromium要） | Step 2 の D1〜D3 裏取りが必要なとき | chromium 未導入時 | slide=`<index.html> <out>` / report=`<report.html> <out>` |
-| `hooks/hook-postgen-eval.py` | 生成完了（中核ファイル書込）を検知し、最小guard の結果と、現物提示・利用者選択（accept-as-is / diagnose）を促す advisory だけを返す fail-soft hook（index.html=slide / report.html=report を判定）。本エージェントや機械評価は起動しない | 中核ファイル書込検知時 | — （本エージェントの起動条件ではない） | — |
+| `hooks/hook-postgen-eval.py` | 中核ファイル書込を検知し、最小guard が落ちたときだけその中身を返す fail-soft hook（PASS は無音。提示と選択は R4/R5）（index.html=slide / report.html=report を判定）。本エージェントや機械評価は起動しない | 中核ファイル書込検知時 | — （本エージェントの起動条件ではない） | — |
 | `schemas/evaluation-report.schema.json` | `evaluation-report.json` の形（契約）確認 | Step 0（読込検証） | — | — |
 | `schemas/structure.schema.json` / `schemas/report-structure.schema.json` | mode 別の構成契約確認（slide=structure / report=report-structure） | Step 2（構成適合の照合） | 対象 mode 外の schema | — |
 | `references/post-generation-evaluation.md` | 評価次元・30種思考法マッピング・4条件の正本参照 | Step 2 / Step 3 | — | — |
@@ -245,14 +245,14 @@ node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/evaluate
 
 ## 完了判定
 - 合格（その周の評価が PASS）: 4条件すべて PASS かつ機械 `verdict=PASS`。1 回の起動は、Layer 1 成功基準（白紙5疑問・全30種カバレッジ・D5評価・4条件判定・改善指示・返却）を満たして主 skill へ返した時点で完了とする（不合格でも、所見を返せば起動は完了）。
-- 起動トリガ: R6 の ①（利用者が R5 で diagnose を選んだとき。次の周の ① も同じ）、利用者が評価を明示的に求めたとき、または run-slide-report-modify で slide-report-modifier が直したあとの最終確認時。フック `hooks/hook-postgen-eval.py` は最小guard の結果と提示・選択の advisory を返すだけで、本エージェントも重い機械評価も起動しない。
+- 起動トリガ: R6 の ①（利用者が R5 で diagnose を選んだとき。次の周の ① も同じ）、利用者が評価を明示的に求めたとき、または run-slide-report-modify で slide-report-modifier が直したあとの最終確認時。フック `hooks/hook-postgen-eval.py` は最小guard が落ちたときだけ知らせ、本エージェントも重い機械評価も起動しない。
 
 ---
 
 # Layer 7: ユーザーインタラクション層
 
 ## 起動トリガ
-- 選択後: 成果物を R4 で提示したあと、利用者が R5 で diagnose を選んだとき（R6）。accept-as-is のときは起動しない。フック `hooks/hook-postgen-eval.py` は本エージェントを起動しない（最小guard と提示・選択の advisory だけを返す）。
+- 選択後: 成果物を R4 で提示したあと、利用者が R5 で diagnose を選んだとき（R6）。accept-as-is のときは起動しない。フック `hooks/hook-postgen-eval.py` は本エージェントを起動しない（最小guard が落ちたときだけ知らせる）。
 - 手動: ユーザーが評価を求めたとき、または run-slide-report-modify で slide-report-modifier が直したあとの最終確認時。
 
 ## 想定入力例（前段の成果物例）

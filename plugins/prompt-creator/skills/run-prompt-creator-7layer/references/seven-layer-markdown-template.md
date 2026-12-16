@@ -137,5 +137,5 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 ## harness-creator 連携
 
 - `run-build-skill` の scaffold は `seven-layer-format.md` を正本とし、本テンプレを提示形式の補助として参照して `.md` を生成する。
-- `run-skill-create` の P0 lint は `prompts/*.md` を優先検出し、`.yaml` のみ存在する場合は warn を出す (block しない)。
-- 詳細は `doc/ClaudeCodeスキルの設計書/23a-prefix-driven-internal-structure.md` の prompt 形式節を参照。
+- 生成したプロンプトの配置は `lint-prompt-placement.py` の検査範囲で確認する。
+- 詳細は `installers/doc/ClaudeCodeスキルの設計書/23a-prefix-driven-internal-structure.md` の prompt 形式節を参照。

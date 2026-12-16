@@ -1,6 +1,6 @@
 {
   "name": "dev-graph",
-  "version": "0.1.37",
+  "version": "0.1.50",
   "dependencies": [
     "skill-governance-adapters"
   ],

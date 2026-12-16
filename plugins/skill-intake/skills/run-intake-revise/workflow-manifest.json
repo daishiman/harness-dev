@@ -4,23 +4,23 @@
   "schemaVersion": 1,
   "workflowId": "run-intake-revise",
   "skill": "run-intake-revise",
-  "description": "既存 intake への追加要望を対話聞き取りし、Gate R 承認後に同一 Notion ページを PATCH 更新する。最大 5 回 / All-or-Nothing / 内部解析非開示。",
+  "description": "既存 intake への追加要望を対話で聞き取り、改訂候補を Gate R と外部変更の承認後に同一 Notion ページへ反映し、公開証跡と照合して正本へ昇格する。最大 5 回 / All-or-Nothing / 内部解析非開示。",
   "phases": [
     {
       "id": "P1-load",
       "step": 1,
-      "title": "既存 intake (intake.json/md/notion-url/internal-analysis) のロードと page-id 抽出",
+      "title": "入力と公開記録のロード、page_id 照合、revision_no 決定、残った復元記録の確認、validate-notion-ready --check-api",
       "gate": "C1",
       "dependsOn": [],
       "entryHook": null,
       "exitHook": null,
-      "resourceIds": ["ref-resource-map"],
-      "fatal_exit_codes": [44, 51, 60]
+      "resourceIds": ["ref-resource-map", "script-validate-notion-ready", "ref-keychain-setup", "ref-publication-copy-revision"],
+      "fatal_exit_codes": [44, 51, 60, 62]
     },
     {
       "id": "P2-hear",
       "step": 2,
-      "title": "AskUserQuestion で対象章 / 変更内容 / 変更理由を収集",
+      "title": "AskUserQuestion で対象章 / 変更内容 / 変更理由を収集し revision-request-<rev>.json に保存",
       "gate": "C2",
       "dependsOn": ["P1-load"],
       "entryHook": null,
@@ -36,24 +36,24 @@
       "dependsOn": ["P2-hear"],
       "entryHook": null,
       "exitHook": "analyze-user-intent",
-      "resourceIds": [],
-      "fatal_exit_codes": [2]
+      "resourceIds": ["script-analyze-user-intent"],
+      "fatal_exit_codes": [62]
     },
     {
       "id": "P4-preview",
       "step": 4,
-      "title": "差分プレビュー (該当章の text/figure/parameter diff) と要約理解テキスト提示",
+      "title": "改訂候補 (context の経路は context-revision-<rev>.json、公開写しの経路は intake-revision-<rev>.json。派生項目の作り直しを含む) と intake-revision-<rev>.md の作成、予行 (validate-promotion か build-publication-revision)、PNG/mermaid 検査、差分・要約・SHA-256 の提示",
       "gate": "C4",
       "dependsOn": ["P3-analyze"],
       "entryHook": null,
       "exitHook": null,
-      "resourceIds": [],
-      "fatal_exit_codes": [2]
+      "resourceIds": ["script-render-intake-final", "script-validate-promotion", "script-build-publication-revision", "ref-publication-copy-revision", "ref-intake-final-source-map", "script-verify-notion-assets"],
+      "fatal_exit_codes": [62]
     },
     {
       "id": "P5-gateR",
       "step": 5,
-      "title": "Gate R (apply / re-revise / cancel) 判定",
+      "title": "Gate R (apply / re-revise / cancel) 判定と承認 SHA-256 の記録",
       "gate": "C5",
       "dependsOn": ["P4-preview"],
       "entryHook": null,
@@ -64,13 +64,13 @@
     {
       "id": "P6-patch",
       "step": 6,
-      "title": "render-intake-final.py で正本再生成 → intake_publish_pipeline.py --revise --page-id で PATCH 更新",
+      "title": "正規の外部変更 argv を receipt flow で実行して同一ページを更新 → 公開証跡と照合後に候補を正本へ昇格",
       "gate": "C6",
       "dependsOn": ["P5-gateR"],
       "entryHook": null,
       "exitHook": "intake-publish-pipeline-revise",
-      "resourceIds": [],
-      "fatal_exit_codes": [2, 44, 51]
+      "resourceIds": ["script-intake-publish-pipeline", "script-render-intake-final", "script-build-intake-json", "script-record-finalize-gates", "ref-publication-copy-revision"],
+      "fatal_exit_codes": [2, 44, 51, 52, 62, 63]
     },
     {
       "id": "P7-log",
@@ -81,7 +81,7 @@
       "entryHook": null,
       "exitHook": null,
       "resourceIds": ["schema-revision-log"],
-      "fatal_exit_codes": [2, 61]
+      "fatal_exit_codes": [61]
     },
     {
       "id": "P8-self-update",
@@ -102,6 +102,18 @@
   "resources": [
     {"id": "schema-revision-log", "kind": "schema", "path": "./schemas/output.schema.json", "phaseIds": ["P7-log"]},
     {"id": "ref-resource-map", "kind": "reference", "path": "./references/resource-map.yaml", "phaseIds": ["P1-load"]},
+    {"id": "ref-keychain-setup", "kind": "reference", "path": "../../references/keychain-setup.md", "phaseIds": ["P1-load"]},
+    {"id": "script-validate-notion-ready", "kind": "script", "path": "../../scripts/validate-notion-ready.py", "phaseIds": ["P1-load"]},
+    {"id": "script-analyze-user-intent", "kind": "script", "path": "../../scripts/analyze_user_intent.py", "phaseIds": ["P3-analyze"]},
+    {"id": "script-render-intake-final", "kind": "script", "path": "../../scripts/render-intake-final.py", "phaseIds": ["P4-preview", "P6-patch"]},
+    {"id": "script-verify-notion-assets", "kind": "script", "path": "../../scripts/verify_notion_assets.py", "phaseIds": ["P4-preview"]},
+    {"id": "script-intake-publish-pipeline", "kind": "script", "path": "../../scripts/intake_publish_pipeline.py", "phaseIds": ["P6-patch"]},
+    {"id": "script-build-intake-json", "kind": "script", "path": "../../scripts/build-intake-json.py", "phaseIds": ["P6-patch"]},
+    {"id": "script-validate-promotion", "kind": "script", "path": "./scripts/validate-promotion.py", "phaseIds": ["P4-preview"]},
+    {"id": "script-build-publication-revision", "kind": "script", "path": "./scripts/build-publication-revision.py", "phaseIds": ["P4-preview"]},
+    {"id": "ref-publication-copy-revision", "kind": "reference", "path": "./references/publication-copy-revision.md", "phaseIds": ["P1-load", "P4-preview", "P6-patch"]},
+    {"id": "ref-intake-final-source-map", "kind": "reference", "path": "../../references/intake-final-source-map.yaml", "phaseIds": ["P4-preview"]},
+    {"id": "script-record-finalize-gates", "kind": "script", "path": "../run-intake-finalize/scripts/record-finalize-gates.py", "phaseIds": ["P6-patch"]},
     {"id": "script-update-question-bank", "kind": "script", "path": "../../scripts/update_question_bank.py", "phaseIds": ["P8-self-update"]}
   ]
 }

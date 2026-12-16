@@ -6,14 +6,12 @@
 方針:
   - 純関数 (parse_frontmatter / is_execution_skill / body_after_frontmatter /
     skill_prefix / checklist_region / lint_file / collect_targets /
-    _extract_defaults / check_default_drift) を実ファイルから importlib でロードして直接呼ぶ。
+    check_default_drift) を実ファイルから importlib でロードして直接呼ぶ。
   - lint_file は tmp_path に「合格 fixture」と「各違反 fixture」を書いて実入力で
     findings / warnings を assert する。
   - main は in-process 呼び出し (capsys で stdout/stderr と return code) と
     subprocess(sys.executable) の双方で exit code / 出力を assert する。
-  - check_default_drift / --self-test は repo 実ファイル (render-combinators.py /
-    with-goal-seek.patch / 各 schema / run-goal-seek/SKILL.md) を読むため、
-    現リポジトリ状態で drift なし=0 を期待する (SSOT 整合の回帰検出も兼ねる)。
+  - 既定値と実行の契約を、同梱 schema・資料・検査器で照合する。
 """
 import importlib.util
 import json
@@ -415,246 +413,58 @@ def test_collect_targets_skills_dir_not_a_dir(MOD, tmp_path):
     assert MOD.collect_targets(["--skills-dir", str(nonexist)]) == []
 
 
-# --- _extract_defaults ---
-
-
-def test_extract_defaults_parses_tokens(MOD):
-    txt = (
-        'goal_seek.engine | default("run-goal-seek")\n'
-        'goal_seek.fork | default("team")\n'
-        "goal_seek.max_loops | default(8)\n"
-    )
-    d = MOD._extract_defaults(txt)
-    assert d == {"engine": "run-goal-seek", "fork": "team", "max_loops": "8"}
-
-
-def test_extract_defaults_handles_escaped_quotes(MOD):
-    txt = 'goal_seek.engine | default(\\"run-goal-seek\\")\n'
-    d = MOD._extract_defaults(txt)
-    assert d["engine"] == "run-goal-seek"
-
-
-def test_extract_defaults_missing_returns_none(MOD):
-    d = MOD._extract_defaults("nothing relevant here")
-    assert d == {"engine": None, "fork": None, "max_loops": None}
-
-
-# --- check_default_drift (repo 実ファイル: 現状態で整合=空) ---
-
-
 def test_check_default_drift_clean_repo(MOD):
-    drift = MOD.check_default_drift()
-    assert drift == [], f"unexpected SSOT drift: {drift}"
-
-
-# --- check_default_drift: 故障注入 (各 drift 分岐を実入力で踏む) ---
-# render定数 / patch / 各 schema / run-goal-seek を tmp_path の壊れた fixture に差し替え、
-# 既定値乖離 / 中間成果物欠落 / enum drift / 検証 bash トークン欠落の findings を実発火させる。
-
-# render-combinators 相当: engine/fork/max_loops 既定 + intermediate.jsonl + 全 required キー +
-# drift_signal enum 全値 + 検証 bash トークンを内包する「整合テキスト」。
-_GOOD_RENDER = (
-    'engine: {{goal_seek.engine | default("inline")}}\n'
-    'fork: {{goal_seek.fork | default("subagent")}}\n'
-    "max_loops: {{goal_seek.max_loops | default(5)}}\n"
-    "eval-log/{{skill_name}}-intermediate.jsonl\n"
-    "iteration original_goal current_goal_snapshot delta_from_original "
-    "merged_directive_for_next drift_signal\n"
-    "initial aligned compressing stagnant widening oscillating\n"
-    "required_keys original_goal_hash hashlib.sha256\n"
-    # engine:task-graph 変種 (C04 check_task_graph_variant) の consumption verifier /
-    # dependency graph knowledge consult トークン。整合 fixture は task-graph 配線も携帯する。
-    "task-graph extract-ready-set-from-checklist.py build-self-reflection-entry.py ready_set selected_item "
-    "依存順消費 self-reflect 完了 gate extract-capability-dependency-graph.py "
-    "build-capability-graph-knowledge-entry.py dependency graph knowledge\n"
-)
-_GOOD_PATCH = _GOOD_RENDER  # patch 側も同型で逐語一致させる
-_GOOD_RGS = "required_keys original_goal_hash hashlib.sha256\n"
-_GOOD_BUILD_FLAGS = {
-    "properties": {
-        "with_goal_seek": {
-            "properties": {
-                # engine enum は task-graph を含む (check_task_graph_variant (a))。
-                "engine": {"default": "inline", "enum": ["inline", "run-goal-seek", "task-graph"]},
-                "max_loops": {"default": 5},
-            }
-        }
-    }
-}
-_GOOD_LOOP_SCHEMA = {
-    "properties": {
-        "fork_context": {"default": "subagent"},
-        "max_loops": {"default": 5},
-        # checklist item に depends_on additive フィールド (check_task_graph_variant (b))。
-        "checklist": {
-            "items": {
-                "properties": {
-                    "depends_on": {"type": "array", "default": []},
-                }
-            }
-        },
-        "intermediate_artifacts": {
-            "items": {
-                "required": [
-                    "iteration",
-                    "original_goal",
-                    "current_goal_snapshot",
-                    "delta_from_original",
-                    "merged_directive_for_next",
-                    "drift_signal",
-                ],
-                "properties": {
-                    "drift_signal": {
-                        "enum": [
-                            "initial",
-                            "aligned",
-                            "compressing",
-                            "stagnant",
-                            "widening",
-                            "oscillating",
-                        ]
-                    }
-                },
-            }
-        },
-    }
-}
-
-
-def _install_drift_fixtures(MOD, tmp_path, monkeypatch, *,
-                            render=_GOOD_RENDER, patch=_GOOD_PATCH,
-                            build_flags=None, loop_schema=None, rgs=_GOOD_RGS):
-    import json as _json
-
-    render_p = tmp_path / "render-combinators.py"
-    patch_p = tmp_path / "with-goal-seek.patch"
-    bf_p = tmp_path / "build-flags.schema.json"
-    ls_p = tmp_path / "goal-seek-loop.schema.json"
-    rgs_dir = tmp_path / "run-goal-seek"
-    rgs_dir.mkdir()
-    rgs_p = rgs_dir / "SKILL.md"
-    render_p.write_text(render, encoding="utf-8")
-    patch_p.write_text(patch, encoding="utf-8")
-    bf_p.write_text(_json.dumps(build_flags or _GOOD_BUILD_FLAGS), encoding="utf-8")
-    ls_p.write_text(_json.dumps(loop_schema or _GOOD_LOOP_SCHEMA), encoding="utf-8")
-    rgs_p.write_text(rgs, encoding="utf-8")
-    monkeypatch.setattr(MOD, "_RENDER", render_p)
-    monkeypatch.setattr(MOD, "_PATCH", patch_p)
-    monkeypatch.setattr(MOD, "_BUILD_FLAGS", bf_p)
-    monkeypatch.setattr(MOD, "_LOOP_SCHEMA", ls_p)
-    # run-goal-seek は parents[2] / "run-goal-seek" / "SKILL.md" で解決される。
-    # __file__ の探索を tmp 化するのは難しいため、check_default_drift 内の
-    # Path(...).exists() を満たすよう run-goal-seek を直接差し替えできない。
-    # → run-goal-seek パスは monkeypatch できないので、整合 fixture では本物の
-    #   run-goal-seek/SKILL.md (トークン保持) を使い、検証 bash トークン分岐のみ
-    #   render/patch 側欠落で踏む。
-    return {"render": render_p, "patch": patch_p}
-
-
-def test_drift_fixtures_all_consistent_no_findings(MOD, tmp_path, monkeypatch):
-    # 整合 fixture では (run-goal-seek は本物を使うため) findings は空であること。
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch)
     assert MOD.check_default_drift() == []
 
 
-def test_drift_render_extract_failure(MOD, tmp_path, monkeypatch):
-    # render から engine/fork/max_loops を抽出不能 -> "抽出できない" findings
-    bad = "no goal_seek tokens at all\nintermediate.jsonl original_goal\n"
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, render=bad, patch=bad)
-    drift = MOD.check_default_drift()
-    assert any("render-combinators.py から goal_seek." in d for d in drift)
-    assert any("with-goal-seek.patch から goal_seek." in d for d in drift)
+def _override_source(mod, monkeypatch, tmp_path, attr, content):
+    path = tmp_path / getattr(mod, attr).name
+    path.write_text(content, encoding="utf-8")
+    monkeypatch.setattr(mod, attr, path)
 
 
-def test_drift_render_patch_mismatch(MOD, tmp_path, monkeypatch):
-    patch = _GOOD_PATCH.replace('default("inline")', 'default("run-goal-seek")')
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, patch=patch)
-    drift = MOD.check_default_drift()
-    assert any("render定数" in d and "patch" in d for d in drift)
+@pytest.mark.parametrize(("source", "location", "expected"), [
+    ("_BUILD_FLAGS", ("properties", "with_goal_seek", "properties", "engine"), "engine"),
+    ("_BRIEF_SCHEMA", ("properties", "goal_seek", "properties", "fork"), "fork"),
+    ("_LOOP_SCHEMA", ("properties", "max_loops"), "max_loops"),
+])
+def test_drift_in_existing_schema_defaults(MOD, tmp_path, monkeypatch, source, location, expected):
+    data = json.loads(getattr(MOD, source).read_text(encoding="utf-8"))
+    field = data
+    for key in location:
+        field = field[key]
+    del field["default"]
+    _override_source(MOD, monkeypatch, tmp_path, source, json.dumps(data))
+    assert any(expected + " の既定値" in line for line in MOD.check_default_drift())
 
 
-def test_drift_engine_vs_build_flags(MOD, tmp_path, monkeypatch):
-    bf = {
-        "properties": {
-            "with_goal_seek": {
-                "properties": {
-                    "engine": {"default": "run-goal-seek"},  # render は inline -> drift
-                    "max_loops": {"default": 5},
-                }
-            }
-        }
-    }
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, build_flags=bf)
-    drift = MOD.check_default_drift()
-    assert any("engine 既定 drift" in d for d in drift)
-
-
-def test_drift_fork_and_maxloops_vs_loop_schema(MOD, tmp_path, monkeypatch):
-    ls = _json_deepcopy(_GOOD_LOOP_SCHEMA)
-    ls["properties"]["fork_context"]["default"] = "agent-team"  # render は subagent
-    ls["properties"]["max_loops"]["default"] = 9  # render は 5
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, loop_schema=ls)
-    drift = MOD.check_default_drift()
-    assert any("fork 既定 drift" in d for d in drift)
-    assert any("max_loops 既定 drift" in d and "goal-seek-loop.schema" in d for d in drift)
-
-
-def test_drift_maxloops_vs_build_flags(MOD, tmp_path, monkeypatch):
-    bf = _json_deepcopy(_GOOD_BUILD_FLAGS)
-    bf["properties"]["with_goal_seek"]["properties"]["max_loops"]["default"] = 7
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, build_flags=bf)
-    drift = MOD.check_default_drift()
-    assert any("max_loops 既定 drift" in d and "build-flags.schema" in d for d in drift)
-
-
-def test_drift_intermediate_path_missing(MOD, tmp_path, monkeypatch):
-    # render/patch から intermediate.jsonl 行を除去 -> 配線欠落 findings
-    render = _GOOD_RENDER.replace("eval-log/{{skill_name}}-intermediate.jsonl\n", "")
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, render=render, patch=render)
-    drift = MOD.check_default_drift()
-    assert any("render-combinators.py から intermediate.jsonl 配線が欠落" in d for d in drift)
-    assert any("with-goal-seek.patch から intermediate.jsonl 配線が欠落" in d for d in drift)
+@pytest.mark.parametrize(("token", "expected"), [
+    ("eval-log/<skill>-intermediate.jsonl", "中間成果物の保存先"),
+    ("current_goal_snapshot", "中間成果物の資料に current_goal_snapshot"),
+    ("oscillating", "drift_signal の oscillating"),
+])
+def test_drift_in_runtime_reference(MOD, tmp_path, monkeypatch, token, expected):
+    reference = MOD._REFERENCE.read_text(encoding="utf-8").replace(token, "")
+    _override_source(MOD, monkeypatch, tmp_path, "_REFERENCE", reference)
+    assert any(expected in line for line in MOD.check_default_drift())
 
 
 def test_drift_schema_missing_intermediate_artifacts(MOD, tmp_path, monkeypatch):
-    ls = {"properties": {"fork_context": {"default": "subagent"},
-                         "max_loops": {"default": 5}}}
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, loop_schema=ls)
-    drift = MOD.check_default_drift()
-    assert any("intermediate_artifacts プロパティが欠落" in d for d in drift)
+    loop = json.loads(MOD._LOOP_SCHEMA.read_text(encoding="utf-8"))
+    del loop["properties"]["intermediate_artifacts"]
+    _override_source(MOD, monkeypatch, tmp_path, "_LOOP_SCHEMA", json.dumps(loop))
+    assert any("中間成果物" in line for line in MOD.check_default_drift())
 
 
-def test_drift_required_key_absent_from_render_patch(MOD, tmp_path, monkeypatch):
-    # render/patch から required キー "current_goal_snapshot" を抜く
-    render = _GOOD_RENDER.replace("current_goal_snapshot ", "")
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, render=render, patch=render)
-    drift = MOD.check_default_drift()
-    assert any("current_goal_snapshot が render-combinators.py" in d for d in drift)
-    assert any("current_goal_snapshot が with-goal-seek.patch" in d for d in drift)
-
-
-def test_drift_enum_value_absent(MOD, tmp_path, monkeypatch):
-    # render/patch どちらからも enum 値 "oscillating" を抜く
-    render = _GOOD_RENDER.replace(" oscillating", "")
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, render=render, patch=render)
-    drift = MOD.check_default_drift()
-    assert any("drift_signal enum 'oscillating'" in d for d in drift)
-
-
-def test_drift_verify_token_absent_from_render_patch(MOD, tmp_path, monkeypatch):
-    # render/patch から検証 bash トークン hashlib.sha256 を抜く (run-goal-seek は本物=保持)
-    render = _GOOD_RENDER.replace("hashlib.sha256", "")
-    _install_drift_fixtures(MOD, tmp_path, monkeypatch, render=render, patch=render)
-    drift = MOD.check_default_drift()
-    assert any("hashlib.sha256' が render-combinators.py に不在" in d for d in drift)
-    assert any("hashlib.sha256' が with-goal-seek.patch に不在" in d for d in drift)
+def test_drift_anchor_verification_token_absent(MOD, tmp_path, monkeypatch):
+    source = MOD._ANCHOR.read_text(encoding="utf-8").replace("hashlib.sha256", "")
+    _override_source(MOD, monkeypatch, tmp_path, "_ANCHOR", source)
+    assert any("中間成果物の検査器に hashlib.sha256" in line for line in MOD.check_default_drift())
 
 
 def test_drift_source_read_error(MOD, tmp_path, monkeypatch):
-    # _RENDER を存在しないパスにして read error 経路 (early return) を踏む
-    monkeypatch.setattr(MOD, "_RENDER", tmp_path / "nope.py")
-    drift = MOD.check_default_drift()
-    assert drift and "source read error" in drift[0]
+    monkeypatch.setattr(MOD, "_REFERENCE", tmp_path / "missing.md")
+    assert any("資料を読めない" in line for line in MOD.check_default_drift())
 
 
 # --- main: in-process ---
@@ -1181,9 +991,8 @@ def test_no_wiring_declaration_quoted_in_prose_is_not_a_declaration(MOD, tmp_pat
     assert {MOD.warning_kind(w) for w in warnings} == set(MOD.WARNING_KINDS)
 
 
-@pytest.mark.parametrize("skill", ["run-build-skill", "run-skill-create"])
-def test_declared_harness_creator_skills_need_no_grace(MOD, skill):
-    rel = f"plugins/harness-creator/skills/{skill}/SKILL.md"
+def test_run_build_skill_needs_no_grace(MOD):
+    rel = "plugins/harness-creator/skills/run-build-skill/SKILL.md"
     findings, warnings = MOD.lint_file(ROOT / rel)
     assert findings == []
     assert warnings == []

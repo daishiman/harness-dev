@@ -24,9 +24,9 @@ scripts:
   pkg_015: scripts/run-pkg-015.py
   aggregate: scripts/aggregate-pkg-findings.py
 
-delegate_skills:
-  pkg_002_008: assign-plugin-package-evaluator
-  pkg_014: assign-plugin-package-evaluator
+completion_evaluation:
+  skill: assign-plugin-package-evaluator
+  pkg_ids: [PKG-003, PKG-006, PKG-008]
 
 external_scripts:
   pkg_009: plugin:skill-governance-lint/scripts/lint-external-refs.py

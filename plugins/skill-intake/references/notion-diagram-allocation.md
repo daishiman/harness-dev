@@ -21,7 +21,7 @@
 
 ## 重複防止検証
 
-`scripts/lint_subagent_seven_layer.py` の `SE-intake-viz-uniqueness` ルールが `intake-final-context.json.section_diagrams[].asset_id` を走査し、章間 (§5 例外) で重複を発見したら exit 1。
+`references/rubric.json` の `SE-intake-viz-uniqueness` が、`context.json` の `section_diagrams[].asset_id` が章間 (§5 例外) で重複しないことを宣言する。検査の実装 (verifier `asset_id_unique_across_sections`) はまだ無く、`scripts/lint_subagent_seven_layer.py` は phase-output の rule を評価しない。今は `section_diagrams` が空の map なので、重複は起きない。
 
 ## 章ごとに「構成 / ワークフロー / 仕組み」のどれを使うか
 
@@ -45,14 +45,14 @@ for d in diagrams:
     if d.get('legend'): blocks.append(paragraph(f"凡例: {d['legend']}"))
 ```
 
-`intake-final-schema.json` に `section_diagrams` (object: section_key → array of diagram object) を追加。生成は `visualizer` SubAgent が `render-intake-final.py` 実行前に各章用 mermaid を組み立てる。
+`intake-final-schema.json` には `section_diagrams` (object: section_key → array of diagram object) がある (必須。空の map も通る)。ただし今は章別の図に producer が無い。Phase 7 の `visuals.json` は図の型と PNG の置き場だけを持ち Mermaid の本文を持たないので、Phase 9 (run-intake-finalize) は context.json を組み立てるとき空の map `{}` を置き、図を作らない (`intake-final-source-map.yaml` の `section_diagrams`)。上のレンダラーは空の章を飛ばすので、Notion に章別の図は出ない。`render-intake-final.py` も組み立て済みの context.json を読むだけで、図を作らない。章別の図を出すには、先に run-intake-visualize の出力に章ごとの Mermaid の本文を足す。それまで rubric の SE-intake-viz-coverage は warn に留める。
 
 ## 段階導入
 
 | 段階 | 範囲 | 状態 |
 |---|---|---|
 | 段階 1 (本セッション) | 割当表確定 + rubric ルール追加 (SE-intake-viz-uniqueness / coverage / parameters) + 本ドキュメント正本化 | 完了 |
-| 段階 2 (次セッション) | section_canonical_map.json の viz_slots 全章書き換え + intake-final-schema.json への section_diagrams 追加 | 未着手 |
-| 段階 3 (次セッション) | render_notion_page.py の 10 章レンダラーに mermaid 追加 + visualizer SubAgent への section_diagrams 生成責務追加 | 未着手 |
+| 段階 2 | section_canonical_map.json の viz_slots 全章書き換え + intake-final-schema.json への section_diagrams 追加 | 完了 |
+| 段階 3 | render_notion_page.py の 10 章レンダラーに mermaid 追加 + visualizer SubAgent への section_diagrams 生成責務追加 | レンダラーは完了 (`_render_section_diagrams`)。visualizer の生成責務は未着手なので、今は章別の図が出ない |
 | 段階 4 (次セッション) | analyze_user_intent.py で内部解析 → render 時に最適解選択 | 未着手 |
 | 段階 5 (次セッション) | `/intake-revise <hint>` コマンドで Claude Code チャット往復 → Notion 上書き反映 | 未着手 |

@@ -21,8 +21,12 @@ import sys
 TARGET = pathlib.Path(__file__).resolve().parent.parent / "skills/wrap-git-commit-safe/scripts/preflight-git-commit.py"
 
 if not TARGET.is_file():
-    # 委譲先が無い状態で黙って成功すると、hook が働いていないのに緑に見える。
+    # Claude Code の PreToolUse では exit 2 がコマンドを止める。
     print(f"wrap-git-commit-safe: delegate target missing: {TARGET}", file=sys.stderr)
-    raise SystemExit(1)
+    raise SystemExit(2)
 
-os.execv(sys.executable, [sys.executable, str(TARGET), *sys.argv[1:]])
+try:
+    os.execv(sys.executable, [sys.executable, str(TARGET), *sys.argv[1:]])
+except OSError as exc:
+    print(f"wrap-git-commit-safe: cannot start delegate: {exc}", file=sys.stderr)
+    raise SystemExit(2)

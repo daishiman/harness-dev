@@ -40,17 +40,17 @@ draft は**release 完了ではないが、利用者が試せる正常な引き�
 | `deterministic` | script/schema/lint | `checker.argv` を実行しreceiptを記録 |
 | `semantic` | 独立LLM裁定 | machine proof後に残る意味差分だけを1つのbatchで判定 |
 | `observational` | fork/live harness | 静的に証明不能な挙動だけを観測 |
-| `audit` | 30思考法catalog | `exhaustive` 明示時のみ。通常runtime fan-outに使わない |
+| `audit` | 範囲を広げた完了検査 | `exhaustive` 明示時のみ。通常runtime fan-outに使わない |
 
 各 fingerprint は claim、入力pathの内容digest、checker契約、上流 obligation の fingerprint から決定論導出する。このため上流や入力の変更は下流だけを無効化し、無関係な兄弟claimのPASS証拠は維持される。
 
 ## 実行契約
 
 1. build前は `derive-route-build-obligations.py --handoff ...` でrouteとtask-graphの `direct-task` を `generative` obligationへcompileする。route全JSONでなくroute-local inventory/task node/spec sliceをfingerprint化するため、無関係なroute変更を全buildへ伝播させない。`phase-gate` は依存proofのstate projectionでありAgent workにしない。`reuse` route/taskはSubAgentを起動せずdone証拠を投影し、`generation_queue` だけをbuildする。
-2. build後は graph全体の build unit を `derive-verification-contract.py --unit-manifest ... --evidence-dir <plannerと同じdir>` で1契約へまとめる。routeごとにreview sessionを作らない。`--evidence-dir` を付けると、trace (skill_name が build plan と一致するもの) の `reproducibility_gates.lint=PASS`・`build_mode`・`lint_target_sha256` (今の skill dir の digest)・`lint_brief_sha256` (今の brief の sha256) がすべて今と一致する unit を候補にし、derive が contract の checker argv (`validate-build-plan --check`) をその場で走らせ、exit 0 のときだけ `record-verification-evidence.py` 経由で build-conformance の receipt にする。trace は agent が書く自己申告で、digest は skill dir と brief しか覆わない。validate-build-plan が読む pair skill・plugin の agents・templates・checker 自身が Step 4 の後に変わっても、走らせ直した結果が receipt になる。1つでも欠けるか、checker が通らないか、planner がその obligation を `check` 以外 (今の PASS・FAIL・矛盾) と判定していれば何も書かず、従来どおり `check` が残る。contract と fingerprint はこの指定で変わらない。
+2. build後は graph全体の build unit を `derive-verification-contract.py --unit-manifest ... --evidence-dir <plannerと同じdir>` で1契約へまとめる。routeごとにreview sessionを作らない。`--evidence-dir` を付けると、trace (skill_name が build plan と一致するもの) の `reproducibility_gates.lint=PASS`・`build_mode`・`lint_target_sha256` (今の skill dir の digest)・`lint_brief_sha256` (今の brief の sha256) がすべて今と一致する unit を候補にし、derive が contract の checker argv (`validate-build-plan --check`) をその場で走らせ、exit 0 のときだけ `record-verification-evidence.py` 経由で build-conformance の receipt にする。trace は agent が書く自己申告で、digest は skill dir と brief しか覆わない。validate-build-plan が読む pair skill・plugin の agents・templates・checker 自身が 生成時の lint の後に変わっても、走らせ直した結果が receipt になる。1つでも欠けるか、checker が通らないか、planner がその obligation を `check` 以外 (今の PASS・FAIL・矛盾) と判定していれば何も書かず、従来どおり `check` が残る。contract と fingerprint はこの指定で変わらない。
 3. `plan-verification-obligations.py` を実行する。このscriptはLLMを起動せず `reuse/generate/check/adjudicate/observe/audit/defer/blocked/remediate/escalate` を出力する。
 4. `generate/check` を先に実行し、成果物・stdout・report等を `record-verification-evidence.py` でfingerprintへ束縛する。plannerを再実行して上流proof済みのclaimをready化する。
-5. `llm_batches[]` ごとに1 contextだけ起動し、`obligation_ids` と `context_paths` だけを渡す。全repository、全route report、30思考法本文を無条件ロードしない。1 context が複数の次元を読んでも、合否は次元ごとの証拠に分けて出す。content-review では elegance を LLM が判定し、rubric の合否は `render-findings-score.py --write-rubric-verdict` が機械採点から書く。LLM が rubric に渡すのは、機械で採点できない rule の判定だけである (`content-review-protocol.md`)。
+5. `llm_batches[]` ごとに1 contextだけ起動し、`obligation_ids` と `context_paths` だけを渡す。全repository、全route reportを無条件ロードしない。1 context が複数の次元を読んでも、合否は次元ごとの証拠に分けて出す。content-review では elegance を LLM が判定し、rubric の合否は `render-findings-score.py --write-rubric-verdict` が機械採点から書く。LLM が rubric に渡すのは、機械で採点できない rule の判定だけである (`content-review-protocol.md`)。
 5a. 選んだ指摘を直したあとの再判定は、次の 3 点に絞る。(1) 選んだ指摘が解消したか。(2) 変わった hunk に新しい C1-C4 違反や rubric の high 違反が無いか。(3) criteria の被覆。すでに PASS した節は読み直さない。結び直しは LLM を使わない経路から先に試す。順番は `--finding-ids` → `--replay` → 変わった節だけを読む `--scoped-review` → 全体の再レビュー。差分が小さいというだけで、LLM の読み直しなしに結び直すことはしない。
 6. `observe` は `observation_tier` の最小環境だけで実走する。PASS receiptが現在なら再実走しない。
 7. `INCONCLUSIVE`、低confidence、同fingerprintの矛盾証拠は `escalate` とする。Agentを自動増殖させず、人間または明示 `exhaustive` へ渡す。`--evidence-dir` に中身を読めない receipt (一覧を取れないサブディレクトリ、開けない・非 UTF-8・JSON でない `*.json`) が1件でもあると、どの obligation の今の FAIL かを否定できないので、PASS を持つ obligation も再利用せず `escalate` (`reason=unreadable-receipt-blocks-reuse`) とし、該当ファイルを plan の `unreadable_receipts[]` に `{path, error}` で列挙する。直すか片付けるのは人間である。
@@ -59,7 +59,7 @@ draft は**release 完了ではないが、利用者が試せる正常な引き�
 
 receiptは実行器が取得できる場合に `usage.input_tokens` / `output_tokens` / `elapsed_ms` / `estimated_cost_usd` を記録する。同一command invocationは固定 `run_id` を全plan/receiptへ渡し、1 contextが複数receiptを生成する場合は同じ `model_action_id` を付ける。plannerはこのjoin keyで生成・semantic batch・live観測の累積actionを重複なく数える。`cost_summary` はproof reuse率、回避した実行数、今回のgeneration/check/semantic/observation件数、semantic context bytesを返す。品質指標はAgent数や思考法数でなく、`新規finding / model action`、proof reuse率、反復finding率で観測する。
 
-`budget_gate.status=blocked` のplanからmodel workを起動してはならない。既定incrementalはsemantic batch 1個、同一runの累積model action 4個までで、1 batchがcontext byte上限を超える場合も停止する。対象sliceを狭めるか、利用者が明示的に予算を上書きして再planする。これは静かな品質低下ではなく、費用・時間・contextの拡大を承認境界へ変換するfail-closed契約である。run全体 (初回診断・改善・検証) の上限は `run-elegant-review/references/convergence-policy.json#/run_model_action_budget` の1か所が正本で、各ループ上限から計算した最悪ケースと一致することを `validate-run-model-budget.py` が検査する。`--state-dir <gateのstate dir>` (実在するdir) を渡すと、plannerは本planの検証actionをその台帳へ予約し、残りを `budget_gate.run_budget` に出す。足りなければ何も書かず `run-model-action-budget-exceeded` でblockする。gateとlauncherも起動前に同じ台帳へ予約し、足りなければ `status=run-budget-exhausted` で何も起動しない。
+`budget_gate.status=blocked` のplanからmodel workを起動してはならない。既定incrementalはsemantic batch 1個、同一runの累積model action 4個までで、1 batchがcontext byte上限を超える場合も停止する。対象sliceを狭めるか、利用者が明示的に予算を上書きして再planする。これは静かな品質低下ではなく、費用・時間・contextの拡大を承認境界へ変換するfail-closed契約である。run全体 (初回診断・改善・検証) の上限は `run-build-skill/references/convergence-policy.json#/run_model_action_budget` の1か所が正本で、各ループ上限から計算した最悪ケースと一致することを `validate-run-model-budget.py` が検査する。`--state-dir <gateのstate dir>` (実在するdir) を渡すと、plannerは本planの検証actionをその台帳へ予約し、残りを `budget_gate.run_budget` に出す。足りなければ何も書かず `run-model-action-budget-exceeded` でblockする。gateとlauncherも起動前に同じ台帳へ予約し、足りなければ `status=run-budget-exhausted` で何も起動しない。
 
 台帳の約束は次の 5 つである。
 - **式の検査**: `load_budget` は毎回、components/total が `compute_worst_case(bounds)` と一致するかを確かめる。合計だけを揃えた水増しの policy では、gate・launcher・planner のどれも動かない。宣言との照合は CI の CLI が受け持つ。
@@ -74,13 +74,13 @@ brief のある create/update の build で、`validate-build-plan.py` と `vali
 
 | # | どこで | 引数 | 何を確かめるか | 残す理由 |
 |---|---|---|---|---|
-| P1 | Step 1 | `--brief --out` | (検査ではない) brief から `build-plan.json` を作る | 後の step が読む flags の出どころはここだけ |
-| P2 | Step 4 | `--brief --check --skill-dir` | plan が求める成果物が disk にあるか | lint を PASS と書く前の、唯一の突合。落ちたら Step 2 / 3.5 へ戻る |
-| P3 | Step 12 の derive の中 | 同上 (contract の checker argv) | P2 と同じ | trace の lint PASS・build_mode・2 つの digest が今と一致する unit だけ走る。digest は skill dir と brief しか覆わないが、`--check` は pair skill・plugin の agents・templates・checker 自身も読むので、P2 の結果を digest だけで使い回すとその外の変化を見逃す。agent が走らせて記録する往復は無くした (process は 1 本のまま)。一致しない unit は従来どおり `check` が残り、Step 12 で 1 回走る |
+| P1 | 生成の brief 入力時 | `--brief --out` | (検査ではない) brief から `build-plan.json` を作る | 構築時に読む flags の出どころはここだけ |
+| P2 | 生成時の lint | `--brief --check --skill-dir` | plan が求める成果物が disk にあるか | lint を PASS と書く前の、唯一の突合。未達は生成物または trace の該当箇所を直す |
+| P3 | 検証契約の導出時 | 同上 (contract の checker argv) | P2 と同じ | trace の lint PASS・build_mode・2 つの digest が今と一致する unit だけ走る。digest は skill dir と brief しか覆わないが、`--check` は pair skill・plugin の agents・templates・checker 自身も読むので、P2 の結果を digest だけで使い回すとその外の変化を見逃す。agent が走らせて記録する往復は無くした (process は 1 本のまま)。一致しない unit は従来どおり `check` が残り、構築の検証時に 1 回走る |
 | — | create の p0-lint | 走らせない | — | `build_lint_reuse` が P2 の receipt を使い回す。digest が違うときだけ `covered_scripts` として走らせ直す |
-| T1 | Step 4 | `<trace.json>` | Step 3.5 の初回記入 (lint は N/A) | lint を PASS と書く条件の一部。ここの findings で Step 3.5 を直す。Step 3.5 の中で同じ trace を検査していた 1 回は、これと重なるので外した |
-| T2 | R4 の最終記入の後 | `<trace.json>` | Step 4 が lint を PASS に、`lint_target_sha256`・`lint_brief_sha256` を書き、R4 の最終記入が残りを埋めた trace (最終記入はこの 3 つを書き換えない) | どちらの書き換えも手で JSON を直す作業。後の T3・T4 は生成物の manifest を見るだけで trace JSON を読まないので、ここで落とさないと壊れた trace が P3 と p0-lint の使い回しの判定に流れる |
-| T3 | Step 12.4 `build-usable-draft-proof.py` の中 | `--manifest <artifact>` (plugin-composition は `--bundle`) | 生成物の manifest (trace ではない) | proof に validator の path・sha256・exit・stdout digest を結び付ける。receipt の PASS の自己申告を信じない |
+| T1 | 生成時の lint | `<trace.json>` | 生成時に初めて記入した trace (lint は N/A) | lint を PASS と書く前に trace の指摘箇所を直す |
+| T2 | 生成時の trace の最終記入後 | `<trace.json>` | lint の PASS と `lint_target_sha256`・`lint_brief_sha256` を保存し、残りを最終記入で埋めた trace (最終記入はこの 3 つを書き換えない) | どちらの書き換えも手で JSON を直す作業。後の T3・T4 は生成物の manifest を見るだけで trace JSON を読まないので、ここで落とさないと壊れた trace が P3 と p0-lint の使い回しの判定に流れる |
+| T3 | build stage の `build-usable-draft-proof.py` 内 | `--manifest <artifact>` (plugin-composition は `--bundle`) | 生成物の manifest (trace ではない) | proof に validator の path・sha256・exit・stdout digest を結び付ける。receipt の PASS の自己申告を信じない |
 | T4 | `build-improvement-gate.py` の判定ごと | T3 と同じ | T3 と同じ | proof を作った後に生成物が変わっていないか (TOCTOU) を、判定のたびに確かめる |
 | T5 | rubric の機械採点 (REG-001、`render-findings-score.py`) | `<per-skill trace>` | `eval-log/<plugin>/<skill>/skill-build-trace.json` があるときだけ | 採点が trace の正本検査を通った build だけを数える |
 
@@ -92,25 +92,18 @@ brief のある create/update の build で、`validate-build-plan.py` と `vali
 
 完了時、今回だけで閉じる事実は保存しない。別案件でも判断を変えうる新規構造が証拠付きで得られた場合だけ `build-external-intelligence.py capture` を最大1件実行し、`--evidence-source` に issue/テスト系/調査元など意味的な出典を指定する。同じ失敗の自動観測は `auto-record-lesson.py` が PostToolUse から捕捉するため重ねて登録しない。対話操作の `possible_duplicate` (exit 3) は、`--merge-with` または根拠付き `--force-new --distinct-reason` で解決する。`promote` は verified 前に実行せず、`--approved-by` と `--approval-evidence-ref` を必須とする。
 
-## 30思考法の位置づけ
+## 独立した完了検査
 
-30思考法は二つの実行形態に分け、proofを混ぜない。
-
-| 形態 | 実行者 | 発火 | 効果 |
-|---|---|---|---|
-| 初回usable-draft診断 | `elegant-initial-draft-evaluator` 1context | usable draft完成後にartifact+contract fingerprintあたり起動認可は最大1回（別runは完了receiptを再利用） | 30レンズの簡潔な所見を先に提示し、改善深度をユーザーに聞く。release/audit proofは閉じない |
-| adversarial audit | reset + 3独立analyst | 利用者が `release + exhaustive` を別途明示 | 完全監査obligationを閉じる |
-
-初回診断は `initial-draft-review.schema.json` と `build-improvement-gate.py` で制御する。canonical method IDは `run-elegant-review/references/thought-methods.yaml` を再利用し、別の30件リストを持たない。所見提示後に `references/improvement-levels.json` の `accept-draft/light/standard/detailed/release` を質問し、回答前は `improvement.authorized=false`。`exhaustive` は既定表示せず、二重確認と `confirm_exhaustive=true` でのみ許可する。
+完成物と条件、検査で使う証拠を作成者の会話から切り離して渡す。既存の handoff で指定された完了条件は `initial-draft-review.schema.json` に従い、観測した位置とともに返す。利用者が選ぶ改善の範囲と、release や exhaustive への承認は取得した選択に束縛する。
 
 ### 初回診断の起動契約
 
-SKILL.md Step 12.6 の起動で `build-review-launch.py` と評価Agentが守る規則。親contextのAIが手順中に判断するものではない。
+[構築の実行契約の build stage](../../../references/capability-build-runtime-contract.md#build-stage---stage-draftrelease) で初回診断を起動するときに、`build-review-launch.py` と評価役が守る規則。
 
 - **配送lease**: launcherは `state_ref` と同じlockで `<state_ref>.launch.json` の単一active delivery leaseをatomicに取得し、gateのdurable claimを消費して `authorized=true / launch_count=1` のschema準拠requestを返す。active lease中の重複配送と再生は `authorized=false / launch_count=0` で拒否し、leaseがstaleになった場合は同一 `request_id / idempotency_key` で再配送する。同artifact+contractの完了receiptは別runでも再利用する。このleaseはexactly-once resultを保証せず、古いruntime実行が生存したまま再配送される可能性を受け入れる。unsupported runtime、durable state/identity不一致はfail-closedにする。
-- **起動順序**: 評価Agentはread-onlyで思考リセットを先に行い、target manifestをfresh readする。30 method observationは固有rationaleと実在evidenceを持ち、`launch_request_id` / durable claim / runtimeに束縛して返す。launcherは `artifact_created_at < artifact_presented_at < semantic_evaluator_started_at` を検査し、choice前の起動を拒否する。
+- **起動順序**: ランチャーが現物の提示、利用者の選択、評価の起動を時系列で照合する。検査するエージェントには対象と条件だけを渡し、観測位置を起動 envelope と結びつけて返す。
 
-承認receiptの扱い (捏造・代理選択の禁止) は AI 自身が守る行動規則なので、ここではなく SKILL.md Step 12.6 に置く。
+利用者の応答を記録するときは [守ること](../SKILL.md#守ること) に従う。
 
 ## 安全弁との違い
 

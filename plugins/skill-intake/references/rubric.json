@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "name": "skill-intake-rubric",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "skill-intake plugin 全 SubAgent / skill / phase 出力に対する機械検証 rubric。lint_subagent_seven_layer.py が評価し findings.schema.json 準拠で結果を返す。Layer 5 は l5-contract v2.0.0 (宣言型ゴールシーク) 準拠。",
   "scope": {
     "subagents_glob": "plugins/skill-intake/agents/skill-intake-*.md",
@@ -154,7 +154,7 @@
       "category": "notion_output_quality",
       "severity": "error",
       "applies_to": "phase-output",
-      "target_file": "output/*/intake-final-context.json",
+      "target_file": "output/*/context.json",
       "description": "section_diagrams[].asset_id が章間で重複していないか。重複は Notion ページ上で『同じような図解』が並ぶ原因。§5 の 5 枚内部だけ重複許容 (fig1-5 は同一 visualizer 配下の同質シリーズのため例外)。",
       "verifier": "asset_id_unique_across_sections",
       "exempt_sections": ["5_visualizer"]
@@ -162,10 +162,10 @@
     {
       "rule_id": "SE-intake-viz-coverage",
       "category": "notion_output_quality",
-      "severity": "error",
+      "severity": "warn",
       "applies_to": "phase-output",
-      "target_file": "output/*/intake-final-context.json",
-      "description": "§1〜§10 の全章に mermaid_source または image を含む section_diagrams が最低 1 枚存在する。§5 は 5 枚必須 (既存 figures フィールド)。図解漏れは『情報が漏れていると失敗』ルール直接違反。",
+      "target_file": "output/*/context.json",
+      "description": "§1〜§10 の全章に mermaid_source または image を含む section_diagrams が最低 1 枚存在する。§5 は 5 枚必須 (既存 figures フィールド)。図解漏れは『情報が漏れていると失敗』ルール直接違反。ただし今は章別の図に producer が無く (visuals.json は Mermaid の本文を持たない。intake-final-source-map.yaml の section_diagrams)、verifier section_has_diagram も実装していないので warn に留める。run-intake-visualize が章ごとの Mermaid を出すようになったら error に戻す。",
       "verifier": "section_has_diagram",
       "required_sections": ["1_assumption_challenger", "2_user_profile", "3_purpose_excavator", "4_option_presenter", "6_five_axes_summary", "7_design_decisions", "8_open_questions", "9_handoff_contract", "10_self_updater"],
       "min_per_section": 1
@@ -175,7 +175,7 @@
       "category": "notion_output_quality",
       "severity": "error",
       "applies_to": "phase-output",
-      "target_file": "output/*/intake-final-context.json",
+      "target_file": "output/*/context.json",
       "description": "各章の section_canonical_map で宣言された required_fields (absence_behavior=block) が全て埋まっている。パラメーター漏れは失敗扱い。",
       "verifier": "required_fields_present",
       "schema_ref": "section_canonical_map.json#/sections[]"

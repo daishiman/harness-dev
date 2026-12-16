@@ -108,7 +108,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ## ゴールシーク実行
 
-> 本 Skill は固定手順ではなく、下記ゴールへ向けて完了チェックリストの未達項目を埋める手順を都度生成して反復する。下記「局面カタログ」は順序固定の手順ではなく、未達項目に応じてループが選ぶ局面メニュー。正本: harness-creator `run-build-skill/references/goal-seek-paradigm.md`。
+> 本 Skill は固定手順ではなく、下記ゴールへ向けて完了チェックリストの未達項目を埋める手順を都度生成して反復する。下記「局面カタログ」は順序固定の手順ではなく、未達項目に応じてループが選ぶ局面メニュー。正本: harness-creator `run-skill-feedback/references/goal-seek-paradigm.md`。
 
 ### ゴール (Goal)
 
@@ -138,6 +138,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - **既存 brief 差分確認**: `eval-log/prompt-brief.json` が存在すれば既知項目を抽出し、差分のみをヒアリング対象化する。
 - **target_skill 突合**: `plugins/*/skills/<target_skill>/SKILL.md` から `responsibilities[]` を抽出し boundary / layers_required を推定 (導出確認必須)。standalone では skip。
 - **対話ヒアリング**: `Task(subagent_type=prompt-creator-interview-user)` で fork 起動。質問設計は `references/elicit-question-bank.md` (schema enum 従属) に従う。
+- worker の起動は この SKILL.md から `../..` を plugin root として読み替える: Claude Code は `Agent` (旧名 `Task`。本文と allowed-tools の `Task` も同じ道具) に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` にその plugin root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 - **brief 構築**: hearing-result を brief へ正規化する (goals / checklist / evaluation_priorities を脱落させない)。standalone は Key Rule 5 の brief 契約に従い output_path をユーザー指定値で埋め、target_skill / responsibility_id をキーごと省く。
 - **検証**: 完了チェックリストを schema validation と responsibilities[] 突合で再評価し、未達項目の局面へ戻る。
 

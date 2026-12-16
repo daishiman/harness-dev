@@ -83,10 +83,8 @@ def main() -> int:
         if not deny:
             findings.append("config/claude-settings-hooks.json.example missing permissions.deny")
         hooks = settings.get("hooks", {})
-        if "FileChanged" not in hooks:
-            findings.append("config/claude-settings-hooks.json.example missing FileChanged hook")
-        if "TaskCreated" not in hooks:
-            findings.append("config/claude-settings-hooks.json.example missing TaskCreated hook")
+        if "hook-guard-rubric.py" not in json.dumps(hooks.get("PreToolUse", [])):
+            findings.append("config/claude-settings-hooks.json.example missing PreToolUse hook-guard-rubric")
 
     if findings:
         for finding in findings:

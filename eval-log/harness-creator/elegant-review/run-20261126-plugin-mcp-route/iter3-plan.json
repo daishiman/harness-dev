@@ -1,0 +1,237 @@
+{
+ "iteration": 3,
+ "inputs": {
+  "findings.json": {
+   "sha256": "2fc7c2674946abddd9c4133f9cf351626c6fef0e584d051241369da77ba87564",
+   "loop_count": 1,
+   "issues": 40
+  },
+  "user_directives": "user-directives.json (UD-1 を最上位に置く)"
+ },
+ "rescoped": [
+  {
+   "id": "F-1607",
+   "premise": "obsolete",
+   "evidence": [
+    "https://developers.cloudflare.com/changelog/2026-09-04-increased-worker-size-limit/ (2026-09-04 に圧縮後の上限 3 MB Free・10 MB Paid を撤廃)",
+    "https://developers.cloudflare.com/workers/platform/limits/ (非圧縮 64 MiB は全 plan 共通。起動 1 秒、Free の CPU 10 ms/request)",
+    "dist/plugin_mcp の実測: 196 files・25.15 MiB (gzip 7.2 MB)"
+   ],
+   "action": "build-bundles.ts の上限のコメントに出典の URL と日付を書き、残る懸念 (起動 1 秒) を書く。上限そのものの値 64 MiB は変えない。",
+   "note": "分析担当は WebFetch を持たないので、この出典は orchestrator が確かめた主張として再検証の指示に渡す"
+  }
+ ],
+ "executors": [
+  {
+   "lane": "A",
+   "wave": 1,
+   "theme": "MCP の文と手元の runtime",
+   "write_scope": [
+    "services/plugin-mcp/src/mcp/",
+    "services/plugin-mcp/src/runtime/",
+    "services/plugin-mcp/src/api/admin.ts",
+    "services/plugin-mcp/src/auth/options.ts",
+    "services/plugin-mcp/src/oauth/",
+    "services/plugin-mcp/runtime/runtime.py",
+    "services/plugin-mcp/test/runtime/",
+    "services/plugin-mcp/test/mcp/ (plugin-spec.test.ts を除く)",
+    "services/plugin-mcp/test/api/admin.test.ts",
+    "services/plugin-mcp/test/api/http.test.ts",
+    "services/plugin-mcp/test/oauth/"
+   ],
+   "issues": [
+    "F-1301",
+    "F-1302",
+    "F-1603 (文面の部分)",
+    "F-1608",
+    "F-0622 (MCP 側)"
+   ],
+   "scope_note": "src/api・src/auth・src/oauth は取消の効き方を述べる文だけを直す (振る舞いは変えない)。"
+  },
+  {
+   "lane": "C",
+   "wave": 1,
+   "theme": "build と規則の表",
+   "write_scope": [
+    "services/plugin-mcp/scripts/",
+    "services/plugin-mcp/src/catalog.ts",
+    "services/plugin-mcp/src/api/plugin-spec.ts",
+    "services/plugin-mcp/src/route-table.ts (新規)",
+    "services/plugin-mcp/test/scripts/",
+    "plugins/harness-creator/scripts/validate-mcp-route.py",
+    "plugins/harness-creator/scripts/build-hook-registry.py",
+    "plugins/harness-creator/tests/test_validate_mcp_route.py",
+    "plugins/harness-creator/tests/test_build_hook_registry.py",
+    "plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json",
+    "services/plugin-mcp/test/mcp/plugin-spec.test.ts"
+   ],
+   "issues": [
+    "F-1001",
+    "F-1002",
+    "F-0012",
+    "F-0306 (最小: build の出力を読む)",
+    "F-0305",
+    "F-0309",
+    "F-1607",
+    "F-0016 (目録の側)",
+    "F-0006",
+    "F-0620 (build の側)",
+    "F-0304 (表の側)"
+   ]
+  },
+  {
+   "lane": "D",
+   "wave": 1,
+   "theme": "運用の手順と文書",
+   "write_scope": [
+    "services/plugin-mcp/package.json",
+    "services/plugin-mcp/README.md",
+    "services/plugin-mcp/docs/",
+    "plugins/harness-creator/CHANGELOG.md",
+    "plugins/harness-creator/README.md",
+    "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md",
+    "plugins/harness-creator/skills/run-skill-create/SKILL.md",
+    "plugins/harness-creator/skills/run-elegant-review/SKILL.md",
+    "scripts/validate-governance-log.py (新規)",
+    "tests/test_validate_governance_log.py (新規)",
+    ".github/workflows/governance-check.yml"
+   ],
+   "issues": [
+    "F-1602",
+    "F-0602 (README の部分)",
+    "F-1304",
+    "F-0620 (文書の側)",
+    "F-1901 (仮の印)",
+    "F-1604",
+    "F-1605",
+    "F-1902",
+    "F-0622 (文書の側)"
+   ]
+  },
+  {
+   "lane": "B",
+   "wave": 2,
+   "theme": "利用者と管理者の画面",
+   "write_scope": [
+    "services/plugin-mcp/web/",
+    "services/plugin-mcp/test/web/"
+   ],
+   "issues": [
+    "F-1306",
+    "F-1305",
+    "F-0319",
+    "F-0016 (画面の側)",
+    "F-0304 (画面の側)",
+    "F-0620 (api.ts の写し)",
+    "F-0622 (web 側)",
+    "F-0311",
+    "F-0006 (web 側)"
+   ],
+   "reason_for_wave_2": "A の PREP_TEXT の新しい key と、C の src/route-table.ts・目録の skippedPlugins を読むので、wave 1 の後に回す"
+  },
+  {
+   "lane": "D (続き)",
+   "wave": 2,
+   "theme": "CHANGELOG",
+   "write_scope": [
+    "plugins/harness-creator/CHANGELOG.md"
+   ],
+   "issues": [
+    "A と C の報告から CHANGELOG の Unreleased に追記する"
+   ]
+  }
+ ],
+ "contracts": [
+  "PREP_TEXT (src/mcp/prep-text.ts): 今ある key の名前は変えない (値は変えてよい)。revokeConnection・revokePermission・cleanup を足す。revoke は 2 つを並べた合成にして残す。runtime token の期限を文に書くなら、token.ts の値と文を試験で結ぶ。",
+  "接続の取消と権限の取消の効き方 (src/runtime/route.ts で確かめた事実): 接続の取消は MCP の呼び出しを止めるが、出した runtime token は期限 (10 分) まで download できる。権限の取消は MCP の呼び出しと download の両方を止める (token の期限内でも checkAndAudit が 403)。文はこの事実より強く書かない。",
+  "目録 (src/catalog.ts): skippedPlugins: {slug, reason}[] と excluded.reasons[] を足す。形を変えたら C が報告に書く。",
+  "src/route-table.ts: 部品の種類ごとの行 {kind, plugin_level_dir, via, inBody, inPack, adminLabel, userLabel, g4Label, keptAfterRevoke}。import の無い純粋な module にし、web からも読めるようにする。取消の文は持たない (PREP_TEXT の持ち物)。",
+  "build/bundles/route-rules.json: build-bundles が REASON_MAX・SKILL_ID_RE・除外の集合・束の名前・CODE_EXT・NEEDS_BY_EXT などを書き出す。Python の試験は TS の字面の正規化読みをやめてこれを読む。services/plugin-mcp が無い repo では今までどおり skip。",
+  "A は src/route-table.ts を import しない (同じ wave で C が作るため)。C は src/mcp/ と package.json を書かない。要るときは報告に書き、orchestrator が後で割り振る。"
+ ],
+ "deferred_to_user": [
+  {
+   "ids": [
+    "F-0601",
+    "F-0607",
+    "F-1603 (仕組みの部分)"
+   ],
+   "question": "runtime pack を決定事項として spec に加えるか、既定を off にするか。取消を手元まで届かせる lease を入れるか。接続の取消で token を止めるため、token に接続の id を入れるか、期限を短くするか。"
+  },
+  {
+   "ids": [
+    "F-1303"
+   ],
+   "question": "初回の自動準備 (UD-3) で、同意を 1 回にまとめて済ませる (要約を見せて 1 回で承認) か、項目ごとに確かめるか。"
+  },
+  {
+   "ids": [
+    "F-0614"
+   ],
+   "question": "アカウントの設定の要件と、本人に見せる個人データの範囲 (セッションの端末・IP)。"
+  },
+  {
+   "ids": [
+    "F-0310"
+   ],
+   "question": "利用者に届く範囲 (plugin ごとの lock) を、承認の対象にするか。"
+  },
+  {
+   "ids": [
+    "F-0615",
+    "F-0621"
+   ],
+   "question": "経路の規則の正本を harness-creator に置き (Python が単独で読める JSON)、services/plugin-mcp がそれを読む向きにするか。今回は build の出力を読む最小の形までにとどめる。"
+  },
+  {
+   "ids": [
+    "F-1606"
+   ],
+   "question": "変更の分類器の既定を『分からなければ P1』に変えるか。59 行目を P1 として起票し直すか。"
+  },
+  {
+   "ids": [
+    "F-0021",
+    "F-0308",
+    "F-0605"
+   ],
+   "question": "post_review を誰がいつ行うか。反復 3 の governance の行は、services/plugin-mcp の全ファイルの sha256 を載せて記録の漏れを埋める (orchestrator が C7 で追記)。"
+  },
+  {
+   "ids": [
+    "F-1003",
+    "F-0604"
+   ],
+   "question": "services/plugin-mcp をいつ commit するか。CI の job を足すか、pre-push hook にするか。"
+  },
+  {
+   "ids": [
+    "F-1901"
+   ],
+   "question": "CHANGELOG の古い Unreleased (:134) がどの版のものか。決まるまでは見出しに仮の印を付ける。"
+  },
+  {
+   "ids": [
+    "F-0602"
+   ],
+   "question": "依存の版を外の情報で確かめるか (今回は README の手順だけを直す)。"
+  }
+ ],
+ "snapshot": {
+  "before_write": [
+   "services/plugin-mcp を tar で写す。node_modules・dist・build・.dev.vars*・.wrangler・.pytest_cache・__pycache__・.artifact-delivery・.claude/handoff は入れない (先に大きさを見る)",
+   "services/plugin-mcp (同じ除外) と plugins/harness-creator・scripts・.github・tests の sha256 一覧",
+   "開始の時刻",
+   "git diff --binary -- plugins/harness-creator scripts .github tests を iter3-pre.patch に保存"
+  ],
+  "after_write": "sha256 一覧の差分で変えたファイルを機械的に出し、担当の write_scope の接頭辞で振り分ける。どの担当の範囲にも入らない変更は止めて調べる。executor の自己申告と照らす。"
+ },
+ "gates": [
+  "wave 1 の後: pnpm typecheck",
+  "wave 2 の後に順に: pnpm typecheck → pnpm test (vitest) → pnpm bundles → pnpm build → pytest (harness-creator の tests と test/runtime/test_runtime.py) → jp-web-design の verify (画面を変えたため)"
+ ],
+ "rollback": "反復 3 の変更で 4 条件が悪くなったら、写しを根拠に、この反復で変えた hunk だけを戻す。利用者の未 commit の変更には触れない。",
+ "revisions": [
+  "2026-11-27 10:10: 取消の文が server 側の src/api/admin.ts・src/auth/options.ts・src/oauth/ にもあるので A の範囲に足した。plugin-spec の試験は C に渡した。"
+ ]
+}

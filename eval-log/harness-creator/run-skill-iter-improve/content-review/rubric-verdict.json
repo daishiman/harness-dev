@@ -2,9 +2,9 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-iter-improve",
-    "skill_md_sha256": "7d02a30e50c83ecffd5b7e5a86e8d69260c00d1eb8ba37896df9943f12ae8ef1",
-    "reviewed_skill_md_sha256": "7d02a30e50c83ecffd5b7e5a86e8d69260c00d1eb8ba37896df9943f12ae8ef1",
-    "skill_dir_digest": "694d3b7ef260dc564e7595c0f18cae7dd4aeff5fbfbdf23ac6bc57ca3a36ed22"
+    "skill_md_sha256": "4cb146afb3f47fa13bee335c82cbafe83b2a25f6f249be6d7137e39985420d8a",
+    "reviewed_skill_md_sha256": "4cb146afb3f47fa13bee335c82cbafe83b2a25f6f249be6d7137e39985420d8a",
+    "skill_dir_digest": "d9670f9f5201850144f9c3a752d800876d6f741d4af9ff023f6950d5871ae197"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-15T20:46:00Z",
+  "reviewed_at": "2026-12-12T02:09:29Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -29,7 +29,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "description の起動条件 2 つと防御目的 3 つが、本文の起動導線・ゴールシーク配線・局面カタログ・INVARIANT 1 / 2 / 8 にそれぞれ当たり、本文に起動条件の無い手順も、手順の無い起動条件も無い。"
+      "120 行が、この skill が実際に起こす相手に合う書き方になった。まず「agents/ に定義を持つ agent を起こさない」と言い切る。次に「判定者独立性」の 3 役を、正本の言う「agents/ に定義を持たない独立の評価役」に当て、親の会話を渡さないこと (Codex は fork_turns=\"none\")、子の完了を待つことを書いた。どちらも正本 runtime-portability.md 58〜67 行へのリンクで指す。OUT2 と INVARIANT 2 の前提 (履歴を共有しない別個体) が、4 製品のどれでも崩れない。",
+      "Claude Code の道具の名前に頼る書き方を外した。fork prompt の核は「target skill <target> を <task args> で起動し」、集計は「子の完了を待ってから結果を読む。待ち方は worker の起動の正本に従う」になった。allowed-tools の外にあった `Bash(run_in_background=true)` の polling も消えた。",
+      "edit 局面に、較正の削除をこの skill の判定軸でどう測るかを書いた。較正の正本の「当て方と測り方」3 を残 blocker で読み替え、score は INVARIANT 3 のとおり判定に使わないと明記した。評価経路にある確認を消すときは touches_evaluation_path を true にする、という規則を理由つきで足し、較正という名目で独立判定を素通りする穴を閉じた。"
     ],
     "negative_feedback": [],
     "iteration": 1,

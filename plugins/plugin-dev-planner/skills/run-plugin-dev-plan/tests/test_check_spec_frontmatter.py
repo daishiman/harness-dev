@@ -129,7 +129,7 @@ def test_component_missing_build_target(tmp_path, specfm):
 
 
 def test_component_builder_mismatch(tmp_path, specfm):
-    errs = _inv_errs(tmp_path, specfm, component_entry("C01", "skill", overrides={"builder": "run-build-skill"}))
+    errs = _inv_errs(tmp_path, specfm, component_entry("C01", "skill", overrides={"builder": "parent-skill-build"}))
     assert any("builder" in e and "不整合" in e for e in errs)
 
 

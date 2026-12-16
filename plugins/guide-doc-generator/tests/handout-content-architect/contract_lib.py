@@ -39,7 +39,7 @@ REQUIRED_FRONTMATTER_KEYS = (
     "version",
     "owner",
     "tools",
-    "isolation",
+    "context_isolation",
     "model",
     "owner_skill",
     "prompt_ref",
@@ -263,7 +263,7 @@ def check_agent(agent_md) -> list:
     identity = {
         "name": AGENT_NAME,
         "kind": "agent",
-        "isolation": "fork",
+        "context_isolation": "fork",
         "owner_skill": "run-handout-build",
         "prompt_layer": "7layer",
     }
