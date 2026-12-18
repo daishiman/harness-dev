@@ -9,23 +9,28 @@
  *
  * 検査する制約（thumbnail-style-canon.md / x-longpost-design-thumbnail-prompt.md §4）:
  *   TL-01  5ブロックが STYLE / LAYOUT / CONTENT / TYPOGRAPHY / NEGATIVE の順に揃う
- *   TL-02  STYLE がサムネイル palette の全色（背景・文字・アクセント2色）を hex で書いている
- *   TL-03  図解 palette の混入がない（純白背景・赤アクセントの指定が残っていない）
+ *   TL-02  STYLE が visual-structure.json の thumbnails.palette の全色を hex で書いている
+ *          （配色は投稿ごとに選ぶ。2026-12-16 に固定の4色から切り替えた）
+ *   TL-03  図解の STYLE の混入がない（純白背景・白黒限定・黒塗りシルエット・アイコンリストの指定が残っていない）
  *   TL-04  NEGATIVE が人物の描画を禁じている（TS-03）
  *   TL-05  NEGATIVE が §3 の情報商材的意匠を分類ごとに禁じている（TS-09）
  *   TL-06  NEGATIVE が透過背景とアルファチャンネルを禁じている（TS-02）
  *   TL-07  LAYOUT が四辺 5% 余白と枠線禁止を書いている（TS-08）
  *   TL-08  LAYOUT の canvas 比率が kind と一致する（TS-01）
- *   TL-09  引用符で囲まれた日本語が2本以内で、各字数上限を満たす（TS-06）
+ *   TL-09  引用符で囲まれた日本語が2本以内で、各字数上限を満たす（TS-06。上限は
+ *          visual-spec.json の thumbnailText）
  *   TL-10  絵文字・禁止語を含まない（TS-10。判定器は check-no-emoji.js と共通）
  *   TL-11  引用した主文・補助句が visual-structure.json と一字一句一致する（TP-C03）
  *   TL-12  2本の STYLE / TYPOGRAPHY / NEGATIVE が完全一致する（TP-C02）
  *   TL-13  引用符の外（地の文）に日本語が無い（TP-C01）。TL-04〜TL-08 は英語の語句で
- *          照合するので、日本語で書いた指示は語句表を足さずにこの規則で止める
+ *          照合するので、日本語で書いた指示は語句表を足さずにこの規則で止める。核の語を
+ *          示す「」（TP-C11）は、中身が引用した主文・補助句の一部のときだけ地の文に数えない
+ *   TL-14  visual-structure.json の thumbnails.x と thumbnails.note で main / sub / emphasis /
+ *          icons が同じ値である（TS-12。--only で1枚に絞った実行でも回る）
  *
  * 使用例:
- *   node scripts/lint-thumbnail-prompt.js --image-dir /path/to/images
- *   node scripts/lint-thumbnail-prompt.js --image-dir /path/to/images --only x-thumb
+ *   node scripts/lint-thumbnail-prompt.js --image-dir /path/to/images --structure /path/to/images/visual-structure.json
+ *   node scripts/lint-thumbnail-prompt.js --image-dir /path/to/images --structure /path/to/images/visual-structure.json --only x-thumb
  *
  * 終了コード: 0 = 全件PASS / 1 = 1件以上の違反 / 2 = 引数・入出力エラー
  */
@@ -36,51 +41,58 @@ const fs = require("fs");
 const path = require("path");
 const VISUAL_SPEC = require("../skills/run-x-visual-generate/references/visual-spec.json");
 const { findEmoji } = require("./lib/text-rules.js");
+const { paletteEntries, structurePalette } = require("./lib/visual-palette.js");
 
 const BLOCKS = ["STYLE", "LAYOUT", "CONTENT", "TYPOGRAPHY", "NEGATIVE"];
 const THUMB_KINDS = Object.keys(VISUAL_SPEC.kinds).filter(
   (kind) => VISUAL_SPEC.kinds[kind].palette === "thumbnail"
 );
+const THUMB_TEXT = VISUAL_SPEC.thumbnailText;
+const THUMB_PALETTE = VISUAL_SPEC.palettes.thumbnail;
 
 // thumbnail-style-canon.md §3 の6分類。分類ごとに1語でも当たれば「その分類を禁じている」
 // とみなす。完全一致の文言を強制すると、言い回しの改善が違反になってしまうため。
 const NEGATIVE_TERM_GROUPS = [
-  { id: "文字の装飾", terms: ["outlined text", "text outline", "drop shadow", "3d text", "gradient text"] },
-  { id: "配色", terms: ["neon", "saturated", "high saturation", "vivid primary", "glowing"] },
+  // 影を禁じるのは文字だけ（TS-04）。サムネイルの象徴物には柔らかい影を許すので、
+  // 限定なしの "drop shadow" は分類の語に置かない（起動指示文の finishRule と食い違うため）。
+  { id: "文字の装飾", terms: ["outlined text", "text outline", "text shadow", "3d text", "gradient text"] },
+  // 高コントラストの配色（濃紺の地に黄色の核の語など）は投稿ごとに選んでよい（2026-12-16）。
+  // 禁じるのは光らせる・虹色にするといった煽りの配色だけで、彩度の高さそのものは禁じない。
+  { id: "配色", terms: ["neon", "glowing", "fluorescent", "rainbow"] },
   { id: "記号", terms: ["starburst", "star burst", "explosion", "speed lines", "sunburst", "lightning bolt", "crown"] },
   { id: "数字の煽り", terms: ["large number", "huge number", "circled number", "price"] },
-  { id: "版面", terms: ["diagonal band", "diagonal stripe", "decorative rule", "cluttered"] },
-  { id: "写実", terms: ["photographic", "photo-realistic", "photorealistic"] },
+  // 象徴物の背後に置く斜めの面1枚は support 色の役割として許す。禁じるのは要素の詰め込み。
+  { id: "版面", terms: ["cluttered", "decorative rule", "collage"] },
+  // 主役の象徴物と添える小物（合わせて3つまで）の質感・奥行きは許す。禁じるのは写真素材（ストックフォト・人物写真）。
+  { id: "写真素材", terms: ["stock photo", "photograph"] },
 ];
 
 // TS-03（人物禁止）と TS-02（不透明背景）は分類ではなく単一の要件なので別枠で見る。
 const HUMAN_TERMS = ["no human", "no person", "no people", "no human figures", "no silhouette"];
 const OPAQUE_TERMS = ["transparent background", "alpha channel"];
 
-// 図解 palette の混入。サムネイルは図解の STYLE を継承しない（TP-C02 の廃止）。
-const DIAGRAM_LEAK_TERMS = ["pure white background", "#ffffff", "red ✕", "single red"];
+// 図解の STYLE の混入。サムネイルは図解の STYLE を継承しない（TP-C02 の廃止）。
+// 語は x-longpost-design-diagram-prompt.md のブロック1（STYLE）の現行の定型文から取る。
+// 定型文を変えたら、テストの test_diagram_style_block_leak_is_rejected が実物の STYLE で照らす。
+// "#ffffff" はここに置かない。濃い地に白い文字を選んだ投稿では、文字色として正しく現れるため。
+// 1.4.0 まであった "red ✕" / "single red" は、図解から赤をやめた 1.5.0 で定型文から消えたため外した。
+const DIAGRAM_LEAK_TERMS = [
+  "pure white background",
+  "strictly black and white",
+  "strictly black-and-white",
+  "black (#000000) on white only",
+  "solid black filled silhouettes",
+  "attached icon list",
+];
 
-// palette のロール名の日本語表記。visual-spec.json の palettes.* が持つ hex 値の
-// キーだけを対象にし、"...Use" のような説明文フィールドは除外する。
+// palette のロール名の日本語表記。検査するロールは visual-spec.json の
+// palettes.thumbnail の requiredRoles / optionalRoles から導き、ここへ並べ直さない。
 const PALETTE_ROLE_LABELS = {
   background: "背景",
   text: "文字",
-  accent: "アクセント（構造）",
-  label: "アクセント（帯）",
+  accent: "アクセント",
+  support: "補助面",
 };
-
-/**
- * palette が実際に持つ色ロールを列挙する。
- *
- * ロール名をここへ直接並べず palette 側から導くのは、配色が増えたときに
- * lint が黙って検査対象から漏らすのを防ぐためである。未知のキーが来たら
- * 日本語名が無くてもキー名で報告し、「知らないから見なかった」を作らない。
- */
-function paletteRoles(palette) {
-  return Object.keys(palette)
-    .filter((key) => typeof palette[key] === "string" && palette[key].startsWith("#"))
-    .map((key) => ({ key, hex: palette[key], label: PALETTE_ROLE_LABELS[key] || key }));
-}
 
 function parseArgs(argv) {
   const args = {};
@@ -128,7 +140,6 @@ function lintOne(kind, promptPath, structure) {
   const text = fs.readFileSync(promptPath, "utf8");
   const lower = text.toLowerCase();
   const spec = VISUAL_SPEC.kinds[kind];
-  const palette = VISUAL_SPEC.palettes[spec.palette];
 
   const { blocks, order } = splitBlocks(text);
   const missing = BLOCKS.filter((b) => !blocks[b]);
@@ -140,18 +151,25 @@ function lintOne(kind, promptPath, structure) {
   }
 
   const style = blocks.STYLE || "";
-  // 検査するロールを palette から導く。ロール名をここへ並べると、規範に色が
-  // 増えたときに検査だけが取り残され、「規範にはあるがプロンプトには書かれて
-  // いない色」が課金前の関門を素通りする。
+  // 検査する色は、その投稿の構造データが選んだ palette から導く。規範の固定値と
+  // 照らすと、投稿ごとに選んだ配色がすべて違反になり、逆に選んだ色が書かれていない
+  // プロンプトが課金前の関門を素通りする。
   const styleLower = style.toLowerCase();
-  for (const role of paletteRoles(palette)) {
-    if (!styleLower.includes(role.hex.toLowerCase())) {
-      push("TL-02", `STYLE に${role.label}色 ${role.hex} の hex 指定がない。色名だけでは生成のたびに色味が動く`);
+  const palette = structurePalette(structure);
+  if (!palette) {
+    push("TL-02", "visual-structure.json に thumbnails.palette がない。STYLE の色を照らす正本が無い");
+  } else {
+    for (const { role, hex } of paletteEntries(palette, THUMB_PALETTE)) {
+      if (typeof hex !== "string" || !styleLower.includes(hex.toLowerCase())) {
+        push("TL-02", `STYLE に${PALETTE_ROLE_LABELS[role] || role}色 ${hex} の hex 指定がない。色名だけでは生成のたびに色味が動く`);
+      }
     }
   }
 
+  // 図解の定型文は複数行に折り返されているので、改行をまたいだ語も当たるよう空白を1つに畳んで照らす。
+  const flatLower = lower.replace(/\s+/g, " ");
   for (const leak of DIAGRAM_LEAK_TERMS) {
-    if (lower.includes(leak)) {
+    if (flatLower.includes(leak)) {
       push("TL-03", `図解 palette の指定が混入している: "${leak}"。サムネイルは図解の STYLE を継承しない`);
     }
   }
@@ -171,7 +189,13 @@ function lintOne(kind, promptPath, structure) {
     }
   }
 
-  const prose = text.replace(/"[^"]*"/g, "");
+  // 核の語（emphasis）は TP-C11 で引用符の外の「」に置く。核の語は主文の一部なので、
+  // 「」の中身が引用した文字列のどれかに含まれるときだけ地の文から外す。引用に無い
+  // 日本語を「」で囲んだ指示（例:「人物を描かない」）は外さず、TL-13 で止める。
+  const quotedAll = [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+  const prose = text
+    .replace(/"[^"]*"/g, "")
+    .replace(/「([^「」]+)」/g, (whole, inner) => (quotedAll.some((q) => q.includes(inner)) ? "" : whole));
   if (JAPANESE_RE.test(prose)) {
     push("TL-13", "引用符の外に日本語がある（TP-C01: 地の文は英語）。TL-04〜TL-08 は英語の語句で照合するため、日本語で書いた指示は検査されない。英語で書き直す");
   }
@@ -195,20 +219,19 @@ function lintOne(kind, promptPath, structure) {
   } else if (quoted.length > 2) {
     push("TL-09", `画像へ描く日本語が ${quoted.length} 本ある。主文1本 + 補助句1本まで（TS-06）`);
   }
-  const subMax = kind === "x-thumb" ? 16 : 20;
   quoted.forEach((s, i) => {
     const n = charLen(s);
-    const max = i === 0 ? 24 : subMax;
-    if (i === 0 && n < 6) {
-      push("TL-09", `主文が ${n} 字（下限 6 字。TS-06）: "${s}"`);
+    const max = i === 0 ? THUMB_TEXT.mainMax : THUMB_TEXT.subMax;
+    if (i === 0 && n < THUMB_TEXT.mainMin) {
+      push("TL-09", `主文が ${n} 字（下限 ${THUMB_TEXT.mainMin} 字。TS-06）: "${s}"`);
     }
     if (n > max) {
       push("TL-09", `引用文字列 ${i + 1} 本目が ${n} 字（上限 ${max} 字）: "${s}"`);
     }
   });
   const total = quoted.reduce((sum, s) => sum + charLen(s), 0);
-  if (total > 44) {
-    push("TL-09", `画像内の総字数が ${total} 字（上限 44 字。TS-06）`);
+  if (total > THUMB_TEXT.totalMax) {
+    push("TL-09", `画像内の総字数が ${total} 字（上限 ${THUMB_TEXT.totalMax} 字。TS-06）`);
   }
 
   const structureKey = kind === "x-thumb" ? "x" : "note";
@@ -237,6 +260,36 @@ function lintOne(kind, promptPath, structure) {
   }
 
   return violations;
+}
+
+// TS-12: 2サイズは同じコピー・同じ象徴物で、配置だけを変える。主文だけでなく副文・核の語・
+// 象徴物も比べる。どれか1つでもずれると、同じ投稿の2枚が別の主張に見えるため。
+const SAME_COPY_FIELDS = ["main", "sub", "emphasis", "icons"];
+
+function lintSameCopy(structure) {
+  const thumbs = (structure && structure.thumbnails) || {};
+  const x = thumbs.x;
+  const note = thumbs.note;
+  if (!x || typeof x !== "object" || !note || typeof note !== "object") {
+    return [{
+      kind: "x-thumb,note-thumb",
+      rule: "TL-14",
+      detail: "visual-structure.json に thumbnails.x と thumbnails.note の両方が要る（TS-12）",
+    }];
+  }
+  const out = [];
+  for (const field of SAME_COPY_FIELDS) {
+    const a = JSON.stringify(x[field] ?? null);
+    const b = JSON.stringify(note[field] ?? null);
+    if (a !== b) {
+      out.push({
+        kind: "x-thumb,note-thumb",
+        rule: "TL-14",
+        detail: `thumbnails.x.${field} と thumbnails.note.${field} が違う（x ${a} / note ${b}）。2枚は同じコピー・同じ象徴物で、配置だけを変える（TS-12）`,
+      });
+    }
+  }
+  return out;
 }
 
 function main() {
@@ -279,6 +332,9 @@ function main() {
     violations.push(...lintOne(kind, promptPath, structure));
   }
 
+  // TL-14 は構造データだけを見るので、--only で1枚に絞った実行でも回す。
+  // 1枚ずつ作り直す運用でも、もう1枚とコピーがずれたまま進まないようにするため。
+  violations.push(...lintSameCopy(structure));
 
   if (kinds.includes("x-thumb") && kinds.includes("note-thumb")) {
     const shared = ["STYLE", "TYPOGRAPHY", "NEGATIVE"];

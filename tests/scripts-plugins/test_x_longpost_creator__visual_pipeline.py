@@ -13,12 +13,14 @@
   build-visual-prompts.js   構造データの制約検証と meta 生成
   validate-visual-assets.js 生成 PNG の署名・比率・寸法・背景の不透明性の検証
   embed-visual-paths.js     投稿ファイルへの差し込み (冪等・誤爆回避)
-  generate-images-codex.js  codex 呼び出しの組み立て (--dry-run のみ。課金しない)
+  generate-images-codex.js  codex 呼び出しの組み立て (--dry-run と偽 codex のみ。課金しない)
+  run-visual-set.js         1投稿3枚の手順 (build→no-emoji→lint→generate→validate) の束ね
 """
 import copy
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -29,7 +31,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "plugins" / "x-longpost-creator" / "scripts"
-# 背景色の期待値は kind ごとに違う（図解は純白・サムネイルはオフホワイト）。
+# 背景色の期待値は kind ごとに違う（図解は純白・サムネイルは純白でない地）。
 # テスト側でも visual-spec.json を唯一の出所にして、規範と二重管理しない。
 SPEC_DATA = json.loads(
     (
@@ -45,52 +47,91 @@ pytestmark = pytest.mark.skipif(
 
 KINDS = ("diagram", "x-thumb", "note-thumb")
 
+
+def _review_checks(kind: str) -> dict:
+    """kind の目視5項目 (フラグ名 -> receipt のキー)。正本は visual-spec.json の reviewChecks。"""
+    return SPEC_DATA["reviewChecks"][SPEC_DATA["kinds"][kind]["palette"]]
+
+
+def _review_keys(kind: str) -> list:
+    return list(_review_checks(kind).values())
+
+
+def _review_flags(kind: str) -> list:
+    flags = []
+    for flag in _review_checks(kind):
+        flags.extend([flag, "PASS"])
+    return flags
+
 # 全制約を満たす構造データ。各テストはこれを1点だけ壊して違反を注入する。
 VALID_STRUCTURE = {
     "title": "スキルを作る前に決めるべきこと",
     "headline": "作る前に決めておくと手戻りがなくなる三つのこと",
     "primaryType": "T1",
     "nestedType": None,
+    # 情報量は見本 diagram-sample-cycle.png の基準 (2026-12-16): 見出しは「ラベル：中身」、
+    # 各ゾーンの組は 3〜5、図全体で 10〜16。5・5・3 の 13 組にしてあるのは、contrast で
+    # 先頭2枠に切っても 10、4枠に足しても 16 に収まるようにするため。
     "zones": [
         {
             "id": "z1",
-            "heading": "決めずに作り始める",
+            "heading": "以前の課題：決めずに作る",
             "chain": [
                 {"icon": "person silhouette typing", "label": "思いつき"},
                 {"icon": "scattered documents", "label": "散らばる"},
+                {"icon": "signpost turning", "label": "方針が変わる"},
+                {"icon": "circular arrow", "label": "作り直し"},
+                {"icon": "hourglass", "label": "時間が消える"},
             ],
             "conclusion": ["途中で方針が変わる", "作り直しが増える"],
         },
         {
             "id": "z2",
-            "heading": "先に境界を決める",
+            "heading": "解決策：先に境界を決める",
             "chain": [
                 {"icon": "single box with border", "label": "範囲"},
                 {"icon": "checklist", "label": "条件"},
                 {"icon": "lock", "label": "固定"},
+                {"icon": "crossed-out box", "label": "やらないこと"},
+                {"icon": "lightning bolt", "label": "判断が速い"},
             ],
             "conclusion": ["やらないことが決まる", "判断が速くなる"],
         },
         {
             "id": "z3",
-            "heading": "機械に判定させる",
+            "heading": "成果：機械に判定させる",
             "chain": [
                 {"icon": "gear", "label": "検査"},
                 {"icon": "check mark", "label": "合格"},
+                {"icon": "magnifying glass", "label": "中身だけ見る"},
             ],
             "conclusion": ["数えられる物は機械へ", "人は中身だけ見る"],
         },
+    ],
+    # 図の下の結論の文は必須 (VA-C12)。1〜2行・合計 40〜70 字。
+    "summary": [
+        "先に決めることで、作り直しと迷いが減る。",
+        "数えられるものは機械に任せ、人は中身を見る。",
     ],
     "thumbnails": {
         "x": {
             "main": "作る前に決めておくべき三つのこと",
             "sub": "手戻りが消える",
-            "icons": ["person silhouette", "gear"],
+            "emphasis": "三つ",
+            "icons": ["gear", "checklist"],
         },
+        # 2サイズは同じコピー・同じ象徴物で、配置だけを変える (TS-12)。違うと TL-14 で止まる。
         "note": {
-            "main": "スキルを作る前に決める三つのこと",
-            "sub": "スキル設計の前提",
-            "icons": ["checklist"],
+            "main": "作る前に決めておくべき三つのこと",
+            "sub": "手戻りが消える",
+            "emphasis": "三つ",
+            "icons": ["gear", "checklist"],
+        },
+        # 配色は投稿ごとに選ぶ (1.5.0)。役割とコントラストだけを build が検査する。
+        "palette": {
+            "background": "#F5F2EA",
+            "text": "#111111",
+            "accent": "#1F4FD8",
         },
     },
 }
@@ -163,7 +204,7 @@ def _make_png(
     """最小の実 PNG を書く。IHDR の寸法・color type と四隅の画素が検証対象になる。
 
     color_type / background を省略すると、ファイル名の kind に対応する正常な背景を書く
-    （図解は純白のグレースケール、サムネイル2種はオフホワイトの RGB）。こうしておくと
+    （図解は純白のグレースケール、サムネイル2種は純白でない淡色の RGB）。こうしておくと
     「背景以外を試すテスト」が背景の都合で落ちない。
 
     color_type=4 を渡すとアルファチャンネル付きになり、透過背景の事故を再現できる。
@@ -206,8 +247,8 @@ def _make_png(
 # --------------------------------------------------------------------------
 
 
-def test_valid_structure_standard_writes_two_thumbnail_meta(tmp_path):
-    """標準系: 必須サムネイル2種のmetaだけを書き、図解は明示時だけ作る。"""
+def test_valid_structure_standard_writes_meta_for_all_three_kinds(tmp_path):
+    """標準系 (1.5.0): 図解とサムネイル2種の3つの meta を書く。--only なしで3枚が既定。"""
     structure = _write_structure(tmp_path, VALID_STRUCTURE)
     proc = _run(
         "build-visual-prompts.js",
@@ -215,13 +256,168 @@ def test_valid_structure_standard_writes_two_thumbnail_meta(tmp_path):
         "--out-dir", str(tmp_path),
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert not (tmp_path / "diagram.meta.json").exists()
-    for kind in ("x-thumb", "note-thumb"):
+    assert list(KINDS) == SPEC_DATA["standardKinds"]
+    for kind in KINDS:
         meta = json.loads((tmp_path / f"{kind}.meta.json").read_text(encoding="utf-8"))
         assert meta["kind"] == kind
         # 生成していない出自を記録しない (generate-images-codex.js が実生成後に上書きする)
         assert meta["source"] is None
         assert meta["promptFile"] == f"{kind}.prompt.txt"
+    diagram = json.loads((tmp_path / "diagram.meta.json").read_text(encoding="utf-8"))
+    # layout を省いた構造データは three-panel に落ち、落ちたことが meta に残る
+    assert diagram["layout"] == SPEC_DATA["diagram"]["defaultLayout"] == "three-panel"
+    assert diagram["layoutDefaulted"] is True
+    for kind in ("x-thumb", "note-thumb"):
+        meta = json.loads((tmp_path / f"{kind}.meta.json").read_text(encoding="utf-8"))
+        assert meta["palette"] == VALID_STRUCTURE["thumbnails"]["palette"]
+
+
+def test_only_still_limits_build_to_requested_kinds(tmp_path):
+    """--only で一部の kind だけ作り直す経路は残す。"""
+    structure = _write_structure(tmp_path, VALID_STRUCTURE)
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(structure),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (tmp_path / "diagram.meta.json").exists()
+    assert not (tmp_path / "x-thumb.meta.json").exists()
+    assert not (tmp_path / "note-thumb.meta.json").exists()
+
+
+def _with_layout(layout: str, zone_count: int, nested=None):
+    structure = copy.deepcopy(VALID_STRUCTURE)
+    structure["layout"] = layout
+    structure["nestedType"] = nested
+    zones = structure["zones"]
+    while len(zones) < zone_count:
+        extra = copy.deepcopy(zones[-1])
+        extra["id"] = f"z{len(zones) + 1}"
+        extra["heading"] = "見直し：もう一度確かめる"
+        zones.append(extra)
+    structure["zones"] = zones[:zone_count]
+    return structure
+
+
+@pytest.mark.parametrize(
+    "layout, zone_count, primary",
+    [
+        pytest.param("three-panel", 3, "T1", id="three-panel-3"),
+        pytest.param("steps", 4, "T4", id="steps-4"),
+        pytest.param("cycle", 4, "T2", id="cycle-4"),
+        pytest.param("contrast", 2, "T3", id="contrast-2"),
+    ],
+)
+def test_layout_accepts_zone_counts_declared_in_visual_spec(tmp_path, layout, zone_count, primary):
+    """三分割の固定を緩めた (1.5.0): 版面は本文の構造に合わせて4種から選べる。"""
+    structure = _with_layout(layout, zone_count)
+    structure["primaryType"] = primary
+    spec_layout = SPEC_DATA["diagram"]["layouts"][layout]
+    assert spec_layout["zones"]["min"] <= zone_count <= spec_layout["zones"]["max"]
+    assert primary in spec_layout["fits"]
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    meta = json.loads((tmp_path / "diagram.meta.json").read_text(encoding="utf-8"))
+    assert meta["layout"] == layout
+    assert meta["layoutDefaulted"] is False
+
+
+@pytest.mark.parametrize(
+    "layout, zone_count",
+    [
+        pytest.param("three-panel", 4, id="three-panel-needs-exactly-3"),
+        pytest.param("contrast", 4, id="contrast-over-3"),
+        pytest.param("cycle", 2, id="cycle-under-3"),
+        pytest.param("radial", 3, id="unknown-layout"),
+    ],
+)
+def test_layout_rejects_zone_counts_outside_visual_spec(tmp_path, layout, zone_count):
+    structure = _with_layout(layout, zone_count)
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 1, proc.stdout
+    assert "VA-C02" in {v["rule"] for v in json.loads(proc.stdout)["violations"]}
+    assert not list(tmp_path.glob("*.meta.json"))
+
+
+def _set_palette(**roles):
+    def fn(s):
+        palette = s["thumbnails"]["palette"]
+        for role, value in roles.items():
+            if value is None:
+                palette.pop(role, None)
+            else:
+                palette[role] = value
+    return fn
+
+
+@pytest.mark.parametrize(
+    "mutator, expected_rule",
+    [
+        pytest.param(_set_palette(background=None), "TP-C08", id="background-missing"),
+        pytest.param(_set_palette(accent="blue"), "TP-C08", id="accent-not-hex"),
+        pytest.param(_set_palette(glow="#00FF00"), "TP-C08", id="unknown-role"),
+        pytest.param(_set_palette(background="#FFFFFF"), "TP-C08", id="pure-white-background"),
+        pytest.param(_set_palette(background="#FCFCFC"), "TP-C08", id="near-white-background"),
+        pytest.param(_set_palette(text="#BBBBBB"), "TP-C09", id="text-contrast-under-4_5"),
+        pytest.param(_set_palette(accent="#E8E2D0"), "TP-C09", id="accent-contrast-under-3"),
+    ],
+)
+def test_thumbnail_palette_violations_are_rejected(tmp_path, mutator, expected_rule):
+    """配色は投稿ごとに選べるが、役割・純白不可・コントラストは生成前に止める。"""
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, _mutate(mutator))),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 1, proc.stdout
+    assert expected_rule in {v["rule"] for v in json.loads(proc.stdout)["violations"]}
+
+
+def test_dark_palette_with_support_color_is_accepted(tmp_path):
+    """暗い地・高彩度のアクセント・面1枚の support は許す (1.5.0 で緩めた)。"""
+    structure = _mutate(_set_palette(
+        background="#14213D", text="#F6EBD9", accent="#F2C230", support="#C8352E",
+    ))
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_palette_is_required_even_when_only_thumbnails_are_built(tmp_path):
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, _mutate(lambda s: s["thumbnails"].pop("palette")))),
+        "--out-dir", str(tmp_path),
+        "--only", "x-thumb,note-thumb",
+    )
+    assert proc.returncode == 1
+    assert "TP-C08" in {v["rule"] for v in json.loads(proc.stdout)["violations"]}
+
+
+def test_emphasis_must_be_part_of_main_or_sub(tmp_path):
+    def fn(s):
+        s["thumbnails"]["x"]["emphasis"] = "本文に無い語"
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, _mutate(fn))),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 1
+    assert "TP-C10" in {v["rule"] for v in json.loads(proc.stdout)["violations"]}
 
 
 def _mutate(fn):
@@ -235,7 +431,8 @@ def _set_zone_count(s):
 
 
 def _set_long_label(s):
-    s["zones"][0]["chain"][0]["label"] = "七文字を超える札"
+    # 上限は visual-spec.json の diagram.text.labelMax (12 字)。15 字で落とす
+    s["zones"][0]["chain"][0]["label"] = "十三文字を確実に超える長い札だ"
 
 
 def _set_forbidden_word(s):
@@ -243,7 +440,7 @@ def _set_forbidden_word(s):
 
 
 def _set_emoji(s):
-    s["zones"][2]["heading"] = "機械に判定させる\U0001f680"
+    s["zones"][2]["heading"] = "成果：機械に判定させる\U0001f680"
 
 
 def _set_title_emoji(s):
@@ -267,11 +464,13 @@ def _set_nested_same_as_primary(s):
 
 
 def _set_short_headline(s):
-    s["headline"] = "短すぎる見出し"
+    # 下限は visual-spec.json の diagram.text.headlineMin (2026-12-16 に 20 字)。19 字で落とす
+    s["headline"] = "作る前に決めておくと手戻りがなくなる話"
 
 
 def _set_long_conclusion(s):
-    s["zones"][0]["conclusion"][1] = "二十字を明確に超えてしまう長さの結論文をここへ置く"
+    # 上限は visual-spec.json の diagram.text.conclusionLineMax (24 字)。29 字で落とす
+    s["zones"][0]["conclusion"][1] = "二十四字を明確に超えてしまう長さの結論文をここへ置いておく"
 
 
 def _set_too_many_icons(s):
@@ -282,7 +481,7 @@ def _set_too_many_icons(s):
     "mutator, expected_rule",
     [
         pytest.param(_set_zone_count, "VA-C02", id="zones-not-three"),
-        pytest.param(_set_long_label, "VA-C04", id="label-over-6-chars"),
+        pytest.param(_set_long_label, "VA-C04", id="label-over-12-chars"),
         pytest.param(_set_forbidden_word, "VA-C05", id="forbidden-word-boku"),
         pytest.param(_set_emoji, "VA-C06", id="emoji-in-heading"),
         pytest.param(_set_title_emoji, "VA-C06", id="emoji-in-title"),
@@ -291,7 +490,7 @@ def _set_too_many_icons(s):
         pytest.param(_set_bad_type, "VA-C03", id="unknown-structure-type"),
         pytest.param(_set_nested_same_as_primary, "VA-C03", id="nested-equals-primary"),
         pytest.param(_set_short_headline, "VA-C04", id="headline-too-short"),
-        pytest.param(_set_long_conclusion, "VA-C04", id="conclusion-over-20-chars"),
+        pytest.param(_set_long_conclusion, "VA-C04", id="conclusion-over-24-chars"),
         pytest.param(_set_too_many_icons, "TP-C04", id="thumbnail-icons-over-3"),
     ],
 )
@@ -319,38 +518,361 @@ def test_missing_arguments_exit_2(tmp_path):
 
 
 # --------------------------------------------------------------------------
+# 図解の情報量 (2026-12-16 の差し戻し「図解がシンプルすぎます」)
+# 正本は visual-spec.json の diagram.text。境界の値はここに書かず spec から読む。
+# --------------------------------------------------------------------------
+
+DIAGRAM_TEXT = SPEC_DATA["diagram"]["text"]
+# 字数だけを合わせる詰め物。禁止語 (僕・私・コメント・キャッチコピー) と英字を含まない。
+_FILLER = "さきにきめるとてもどりがへりはんだんがはやくなる"
+
+
+def _jp(n: int) -> str:
+    return (_FILLER * (n // len(_FILLER) + 1))[:n]
+
+
+def _set_heading_without_separator(s):
+    s["zones"][0]["heading"] = "以前の課題決めずに作る"
+
+
+def _set_heading_with_two_separators(s):
+    s["zones"][0]["heading"] = "以前：課題：決めずに作る"
+
+
+def _set_heading_with_empty_label(s):
+    s["zones"][0]["heading"] = "：以前の課題を決めずに作る"
+
+
+def _set_label_one_char(s):
+    s["zones"][0]["chain"][0]["label"] = "札"
+
+
+def _set_label_empty(s):
+    s["zones"][0]["chain"][0]["label"] = ""
+
+
+def _set_zone_with_two_pairs(s):
+    # z3 を 3 組から 2 組へ。合計は 12 で範囲内なので、ゾーン単位の下限だけが落ちる
+    s["zones"][2]["chain"] = s["zones"][2]["chain"][:2]
+
+
+def _set_zone_with_six_pairs(s):
+    # z3 を 3 組から 6 組へ。合計は 16 で範囲内なので、ゾーン単位の上限だけが落ちる
+    s["zones"][2]["chain"] = s["zones"][2]["chain"] + copy.deepcopy(s["zones"][2]["chain"])
+
+
+def _set_total_nine_pairs(s):
+    # 各ゾーン 3 組 (ゾーン単位は範囲内) で、図全体が 9 組
+    for zone in s["zones"]:
+        zone["chain"] = zone["chain"][:3]
+
+
+def _set_summary_missing(s):
+    s.pop("summary")
+
+
+def _set_summary_39_chars(s):
+    s["summary"] = [_jp(20), _jp(19)]
+
+
+def _set_summary_71_chars(s):
+    s["summary"] = [_jp(36), _jp(35)]
+
+
+def _set_summary_three_lines(s):
+    s["summary"] = [_jp(15), _jp(15), _jp(15)]
+
+
+def _set_summary_line_over_40(s):
+    s["summary"] = [_jp(41)]
+
+
+def _set_long_headline(s):
+    s["headline"] = _jp(33)
+
+
+@pytest.mark.parametrize(
+    "mutator, expected_rule, expected_field",
+    [
+        pytest.param(_set_heading_without_separator, "VA-C13", "zones[0].heading", id="heading-without-colon"),
+        pytest.param(_set_heading_with_two_separators, "VA-C13", "zones[0].heading", id="heading-with-two-colons"),
+        pytest.param(_set_heading_with_empty_label, "VA-C13", "zones[0].heading", id="heading-with-empty-label"),
+        pytest.param(_set_label_one_char, "VA-C04", "zones[0].chain[0].label", id="label-1-char"),
+        pytest.param(_set_label_empty, "VA-C04", "zones[0].chain[0].label", id="label-empty"),
+        pytest.param(_set_zone_with_two_pairs, "VA-C12", "zones[2].chain", id="zone-with-2-pairs"),
+        pytest.param(_set_zone_with_six_pairs, "VA-C12", "zones[2].chain", id="zone-with-6-pairs"),
+        pytest.param(_set_total_nine_pairs, "VA-C12", "zones", id="total-9-pairs"),
+        pytest.param(_set_summary_missing, "VA-C12", "summary", id="summary-missing"),
+        pytest.param(_set_summary_39_chars, "VA-C04", "summary", id="summary-39-chars"),
+        pytest.param(_set_summary_71_chars, "VA-C04", "summary", id="summary-71-chars"),
+        pytest.param(_set_summary_three_lines, "schema", "summary", id="summary-3-lines"),
+        pytest.param(_set_summary_line_over_40, "VA-C04", "summary[0]", id="summary-line-over-40"),
+        pytest.param(_set_short_headline, "VA-C04", "headline", id="headline-19-chars"),
+        pytest.param(_set_long_headline, "VA-C04", "headline", id="headline-33-chars"),
+    ],
+)
+def test_diagram_density_violation_is_rejected(tmp_path, mutator, expected_rule, expected_field):
+    """情報量の基準を1点だけ外したら exit 1 で止まり、欄と rule ID が報告される。"""
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, _mutate(mutator))),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 1, f"違反が素通りした: {proc.stdout}"
+    payload = json.loads(proc.stdout)
+    hits = {(v["rule"], v["field"]) for v in payload["violations"]}
+    assert (expected_rule, expected_field) in hits, hits
+    # 1点だけ壊したので、ほかの欄は巻き込まれていない
+    assert {field for _, field in hits} == {expected_field}, hits
+    assert payload["diagramChecks"] == "checked"
+    assert "density" in payload
+    assert not list(tmp_path.glob("*.meta.json"))
+
+
+def test_diagram_total_pairs_over_16_is_rejected(tmp_path):
+    """図全体の組は 16 まで。4枠の版面で各ゾーンを範囲内に保ったまま 17 組にすると落ちる。"""
+    structure = _with_layout("steps", 4)
+    structure["primaryType"] = "T4"
+    structure["zones"][2]["chain"].append({"icon": "flag", "label": "仕上げ"})
+    assert [len(z["chain"]) for z in structure["zones"]] == [5, 5, 4, 3]
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+    assert proc.returncode == 1, proc.stdout
+    payload = json.loads(proc.stdout)
+    assert {(v["rule"], v["field"]) for v in payload["violations"]} == {("VA-C12", "zones")}
+    assert payload["density"]["chainTotal"] == 17
+
+
+def _set_headline_chars(n):
+    def fn(s):
+        s["headline"] = _jp(n)
+    return fn
+
+
+def _set_summary_chars(*lengths):
+    def fn(s):
+        s["summary"] = [_jp(n) for n in lengths]
+    return fn
+
+
+def _set_total_ten_pairs(s):
+    # 4・3・3 の 10 組 (下限ちょうど)
+    s["zones"][0]["chain"] = s["zones"][0]["chain"][:4]
+    s["zones"][1]["chain"] = s["zones"][1]["chain"][:3]
+
+
+@pytest.mark.parametrize(
+    "mutator",
+    [
+        pytest.param(_set_headline_chars(DIAGRAM_TEXT["headlineMin"]), id="headline-20-chars"),
+        pytest.param(_set_headline_chars(DIAGRAM_TEXT["headlineMax"]), id="headline-32-chars"),
+        pytest.param(_set_summary_chars(20, 20), id="summary-40-chars"),
+        pytest.param(_set_summary_chars(35, 35), id="summary-70-chars"),
+        pytest.param(_set_summary_chars(DIAGRAM_TEXT["summaryLineMax"]), id="summary-one-line-40"),
+        pytest.param(_set_total_ten_pairs, id="total-10-pairs"),
+        pytest.param(lambda s: s["zones"][0]["chain"][0].update(label=_jp(2)), id="label-2-chars"),
+        pytest.param(lambda s: s["zones"][0]["chain"][0].update(label=_jp(12)), id="label-12-chars"),
+    ],
+)
+def test_diagram_density_boundaries_are_accepted(tmp_path, mutator):
+    """通る側: 基準の端の値 (20・32 字、合計 40・70 字、10 組、ラベル 2・12 字) は止めない。"""
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, _mutate(mutator))),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["diagramChecks"] == "checked"
+
+
+def test_diagram_total_pairs_16_is_accepted(tmp_path):
+    """通る側: 4枠で 5・5・3・3 の 16 組 (上限ちょうど)。"""
+    structure = _with_layout("steps", 4)
+    structure["primaryType"] = "T4"
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["density"]["chainTotal"] == DIAGRAM_TEXT["totalChainMax"]
+
+
+def test_diagram_density_is_reported_from_structure(tmp_path):
+    """合否の根拠になった量を出力に写す。文字の塊は下限だけを合否に使い（VA-C16）、上限は目安。"""
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, VALID_STRUCTURE)),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    density = json.loads(proc.stdout)["density"]
+    assert density == {
+        "headlineChars": 23,
+        "zones": 3,
+        "chainPerZone": [5, 5, 3],
+        "chainTotal": 13,
+        # iconRow（ゾーンの下の小さな絵記号の列）は置いていないので 0。pairs は chain と iconRow の和で、
+        # 組み立てる STYLE の「約 N 組」になる値。
+        "iconRowTotal": 0,
+        "pairs": 13,
+        "summaryLines": 2,
+        "summaryChars": 42,
+        # 見出し1 + ゾーン見出し3 + ラベル13 + 補足6 + 結論2
+        "textBlocks": 25,
+        "textBlocksMin": DIAGRAM_TEXT["textBlocksMin"],
+        "textBlocksGuideMax": DIAGRAM_TEXT["textBlocksGuideMax"],
+    }
+
+
+def test_text_blocks_above_guide_max_do_not_fail(tmp_path):
+    """文字の塊が目安の上限 (textBlocksGuideMax) を超えても、ほかの基準が範囲内なら止めない。"""
+    def fn(s):
+        s["zones"][2]["chain"].append({"icon": "flag", "label": "仕上げ"})
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, _mutate(fn))),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    density = json.loads(proc.stdout)["density"]
+    assert density["textBlocks"] > DIAGRAM_TEXT["textBlocksGuideMax"]
+
+
+def _contrast_with_text_blocks_just_below_min():
+    """VA-C16 だけが止める構造: contrast の2ゾーン・5組ずつ・補足の文なし・summary 1行。
+
+    見出し1 + ゾーン見出し2 + ラベル10 + summary 1 = 14。組の数・見出しの形・summary の行数と字数は
+    どれも範囲内なので、ほかの規則は出ない（ほかの下限を全部通る構造で VA-C16 だけが止める形）。
+    """
+    structure = _with_layout("contrast", 2)
+    structure["primaryType"] = "T3"
+    for zone in structure["zones"]:
+        zone.pop("conclusion", None)
+    structure["summary"] = [_jp(DIAGRAM_TEXT["summaryTotalMin"])]
+    return structure
+
+
+def test_text_blocks_below_min_is_rejected(tmp_path):
+    """下限ちょうど1つ下 (textBlocksMin - 1) は VA-C16 で止まり、ほかの規則は出ない。"""
+    structure = _contrast_with_text_blocks_just_below_min()
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    out = json.loads(proc.stdout)
+    assert [(v["field"], v["rule"]) for v in out["violations"]] == [("textBlocks", "VA-C16")], out["violations"]
+    assert out["density"]["textBlocks"] == DIAGRAM_TEXT["textBlocksMin"] - 1
+    assert not (tmp_path / "diagram.meta.json").exists()
+
+
+def test_text_blocks_at_min_is_accepted(tmp_path):
+    """下限ちょうど (textBlocksMin) は通る。上の構造に補足の文を1つ足しただけの差。"""
+    structure = _contrast_with_text_blocks_just_below_min()
+    structure["zones"][0]["conclusion"] = ["途中で方針が変わる"]
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["density"]["textBlocks"] == DIAGRAM_TEXT["textBlocksMin"]
+
+
+def test_only_thumbnails_skips_diagram_density_checks(tmp_path):
+    """サムネイルだけを作り直す回は、描かない図解の欄で止めない。同じ構造で図解を含めれば止まる。"""
+    def fn(s):
+        s.pop("summary")
+        for zone in s["zones"]:
+            zone["chain"] = zone["chain"][:2]
+        s["zones"][0]["heading"] = "見出しに区切りが無い"
+        s["headline"] = "短い"
+    structure = _write_structure(tmp_path, _mutate(fn))
+
+    proc = _run(
+        "build-visual-prompts.js", "--structure", str(structure),
+        "--out-dir", str(tmp_path), "--only", "note-thumb",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["diagramChecks"] == "skipped-not-in-only"
+    assert "density" not in payload
+    assert payload["promptChecks"] == {}
+
+    proc = _run(
+        "build-visual-prompts.js", "--structure", str(structure),
+        "--out-dir", str(tmp_path / "with-diagram"), "--only", "diagram,note-thumb",
+    )
+    assert proc.returncode == 1, proc.stdout
+    rules = {v["rule"] for v in json.loads(proc.stdout)["violations"]}
+    assert {"VA-C04", "VA-C12", "VA-C13"} <= rules, rules
+
+
+def test_only_thumbnails_still_checks_title_and_cross_field_rules(tmp_path):
+    """--only で外すのは図解の欄だけ。title の禁止語は --only によらず止める。"""
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, _mutate(_set_title_forbidden_word))),
+        "--out-dir", str(tmp_path), "--only", "note-thumb",
+    )
+    assert proc.returncode == 1, proc.stdout
+    assert "VA-C05" in {v["rule"] for v in json.loads(proc.stdout)["violations"]}
+
+
+# --------------------------------------------------------------------------
 # validate-visual-assets.js
 # --------------------------------------------------------------------------
 
 
 def test_correct_sizes_pass(tmp_path):
-    for kind in ("x-thumb", "note-thumb"):
+    for kind in KINDS:
         generation = SPEC_DATA["kinds"][kind]["generation"]
         _make_png(tmp_path / f"{kind}.png", generation["width"], generation["height"])
     proc = _run("validate-visual-assets.js", "--image-dir", str(tmp_path))
     assert proc.returncode == 0, proc.stdout
 
 
-def test_standard_validation_is_strict_and_thumbnail_only(tmp_path):
-    """標準経路は図解を要求せず、サムネイル2枚の実寸を厳密検証する。"""
-    x_spec = SPEC_DATA["kinds"]["x-thumb"]["generation"]
-    note_spec = SPEC_DATA["kinds"]["note-thumb"]["generation"]
-    _make_png(tmp_path / "x-thumb.png", x_spec["width"], x_spec["height"])
-    _make_png(tmp_path / "note-thumb.png", note_spec["width"], note_spec["height"])
+def test_standard_validation_is_strict_and_covers_all_three_kinds(tmp_path):
+    """標準経路 (1.5.0) は図解も含めた3枚の実寸を厳密検証する。"""
+    for kind in KINDS:
+        generation = SPEC_DATA["kinds"][kind]["generation"]
+        _make_png(tmp_path / f"{kind}.png", generation["width"], generation["height"])
 
     proc = _run("validate-visual-assets.js", "--image-dir", str(tmp_path))
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
     payload = json.loads(proc.stdout)
     assert payload["strict"] is True
-    assert [result["kind"] for result in payload["results"]] == [
-        "x-thumb", "note-thumb"
-    ]
+    assert [result["kind"] for result in payload["results"]] == list(KINDS)
 
     _make_png(tmp_path / "note-thumb.png", 2560, 1340)
     proc = _run("validate-visual-assets.js", "--image-dir", str(tmp_path))
     assert proc.returncode == 1
-    assert "size-mismatch" in json.loads(proc.stdout)["results"][1]["reasons"]
+    results = {r["kind"]: r for r in json.loads(proc.stdout)["results"]}
+    assert "size-mismatch" in results["note-thumb"]["reasons"]
+
+
+def test_standard_validation_fails_when_diagram_is_missing(tmp_path):
+    """図解を作り忘れた回を標準経路が見逃さない (図解は optional ではなくなった)。"""
+    for kind in ("x-thumb", "note-thumb"):
+        generation = SPEC_DATA["kinds"][kind]["generation"]
+        _make_png(tmp_path / f"{kind}.png", generation["width"], generation["height"])
+    proc = _run("validate-visual-assets.js", "--image-dir", str(tmp_path))
+    assert proc.returncode == 1, proc.stdout
+    proc = _run(
+        "validate-visual-assets.js", "--image-dir", str(tmp_path), "--only", "x-thumb,note-thumb",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
 def test_text_saved_as_png_is_detected(tmp_path):
@@ -472,7 +994,7 @@ def _prepare_post(tmp_path: Path) -> Path:
             generation["width"],
             generation["height"],
         )
-    for kind in ("x-thumb", "note-thumb"):
+    for kind in KINDS:
         image = (tmp_path / f"{kind}.png").resolve()
         (tmp_path / f"{kind}.review.json").write_text(
             json.dumps({
@@ -494,13 +1016,7 @@ def _prepare_post(tmp_path: Path) -> Path:
                         f'{SPEC_DATA["kinds"][kind]["generation"]["height"]}'
                     ),
                 },
-                "checks": {
-                    "noPeople": "PASS",
-                    "noInfoProduct": "PASS",
-                    "textReadableCorrect": "PASS",
-                    "gentleOffWhite": "PASS",
-                    "impact": "PASS",
-                },
+                "checks": {key: "PASS" for key in _review_keys(kind)},
             }),
             encoding="utf-8",
         )
@@ -587,7 +1103,7 @@ def test_embed_publishes_unique_assets_to_obsidian_attachment_dir(tmp_path):
             generation["width"],
             generation["height"],
         )
-    for kind in ("x-thumb", "note-thumb"):
+    for kind in KINDS:
         review = _record_review(work_dir, kind)
         assert review.returncode == 0, review.stdout + review.stderr
 
@@ -621,23 +1137,133 @@ def test_embed_publishes_unique_assets_to_obsidian_attachment_dir(tmp_path):
     assert {item["action"] for item in json.loads(proc.stdout)["embedded"]} == {"unchanged"}
 
 
-REVIEW_FLAGS = (
-    "--no-people", "PASS",
-    "--no-info-product", "PASS",
-    "--text-readable-correct", "PASS",
-    "--gentle-off-white", "PASS",
-    "--impact", "PASS",
-)
+def _embed_inputs_with_reviews(tmp_path: Path) -> tuple[Path, Path]:
+    work_dir = tmp_path / "work"
+    work_dir.mkdir()
+    post = tmp_path / "post.md"
+    post.write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+    for kind in KINDS:
+        generation = SPEC_DATA["kinds"][kind]["generation"]
+        _make_png(work_dir / f"{kind}.png", generation["width"], generation["height"])
+        review = _record_review(work_dir, kind)
+        assert review.returncode == 0, review.stdout + review.stderr
+    return work_dir, post
 
 
-def _record_review(image_dir: Path, kind: str) -> subprocess.CompletedProcess:
+def _env_without_xlp_paths() -> dict:
+    return {key: value for key, value in os.environ.items() if not key.startswith("XLP_")}
+
+
+def test_embed_stops_when_empty_attachment_dir_cannot_be_resolved(tmp_path):
+    """
+    Step 4 は `--attachment-dir "${XLP_ATTACHMENT_DIR}"` を渡すので、未設定なら値は空になる。
+    空を「指定なし」と読んで固定名の `![[diagram.png]]` を差し込み rc=0 で終えると、添付先に
+    画像が無いまま納品が済んだように見える。添付先が決まらなければ 2 で止め、投稿を変えない。
+    """
+    work_dir, post = _embed_inputs_with_reviews(tmp_path)
+    before = post.read_bytes()
+
+    proc = _run_with_env(
+        "embed-visual-paths.js",
+        "--file", str(post),
+        "--image-dir", str(work_dir),
+        "--attachment-dir", "",
+        env=_env_without_xlp_paths(),
+    )
+
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert "添付先を決められません" in proc.stderr
+    assert post.read_bytes() == before
+
+
+def test_embed_resolves_empty_attachment_dir_from_vault_root(tmp_path):
+    """空の値は deliver-visual-assets.js と同じ順で解く。XLP_VAULT_ROOT があれば 02_Configs/Extra へ置く。"""
+    work_dir, post = _embed_inputs_with_reviews(tmp_path)
+    vault = tmp_path / "vault"
+    attachment_dir = vault / "02_Configs" / "Extra"
+    attachment_dir.mkdir(parents=True)
+    env = _env_without_xlp_paths()
+    env["XLP_VAULT_ROOT"] = str(vault)
+
+    proc = _run_with_env(
+        "embed-visual-paths.js",
+        "--file", str(post),
+        "--image-dir", str(work_dir),
+        "--attachment-dir", "",
+        env=env,
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    body = post.read_text(encoding="utf-8")
+    for kind in KINDS:
+        published = attachment_dir / f"{post.stem}-{kind}.png"
+        assert published.is_file()
+        assert f"![[{published.name}]]" in body
+
+
+def _record_review(image_dir: Path, kind: str, flags=None) -> subprocess.CompletedProcess:
     return _run(
         "record-thumbnail-review.js",
         "--image-dir", str(image_dir),
         "--kind", kind,
         "--host", "codex",
-        *REVIEW_FLAGS,
+        *(flags if flags is not None else _review_flags(kind)),
     )
+
+
+def test_review_flags_in_spec_are_the_ones_users_were_told_about():
+    """目視の項目 (サムネイル5・図解6) が spec から黙って消えたり入れ替わったりしないことを固定する。"""
+    assert _review_keys("x-thumb") == [
+        "noPeople", "noInfoProduct", "textReadableCorrect", "highContrast", "impact",
+    ]
+    assert _review_keys("note-thumb") == _review_keys("x-thumb")
+    # informationDensity は 2026-12-16 の差し戻し「図解がシンプルすぎます」で足した6項目目。
+    # 見本 diagram-sample-cycle.png と同程度の情報量かを、画像を見て判定する。
+    assert _review_keys("diagram") == [
+        "whiteBackground", "monochrome", "silhouettePeople", "noForbiddenText",
+        "logicalStructure", "informationDensity",
+    ]
+
+
+def test_diagram_review_receipt_records_diagram_checks(tmp_path):
+    spec = SPEC_DATA["kinds"]["diagram"]["generation"]
+    image = tmp_path / "diagram.png"
+    _make_png(image, spec["width"], spec["height"])
+
+    proc = _record_review(tmp_path, "diagram")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    receipt = json.loads((tmp_path / "diagram.review.json").read_text(encoding="utf-8"))
+    assert receipt["kind"] == "diagram"
+    assert receipt["checks"] == {key: "PASS" for key in _review_keys("diagram")}
+    assert receipt["imageSha256"] == hashlib.sha256(image.read_bytes()).hexdigest()
+
+
+def test_review_rejects_flags_of_the_other_kind(tmp_path):
+    """図解にサムネの5項目を付けても receipt は書かれない (見るべき項目が違う)。"""
+    spec = SPEC_DATA["kinds"]["diagram"]["generation"]
+    _make_png(tmp_path / "diagram.png", spec["width"], spec["height"])
+
+    proc = _record_review(tmp_path, "diagram", flags=_review_flags("x-thumb"))
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    payload = json.loads(proc.stdout)
+    assert set(payload["unexpected"]) == set(_review_keys("x-thumb"))
+    assert set(payload["missing"]) == set(_review_keys("diagram"))
+    assert not (tmp_path / "diagram.review.json").exists()
+
+
+def test_review_fail_on_one_check_writes_no_receipt(tmp_path):
+    spec = SPEC_DATA["kinds"]["diagram"]["generation"]
+    _make_png(tmp_path / "diagram.png", spec["width"], spec["height"])
+    flags = _review_flags("diagram")
+    flags[flags.index("--monochrome") + 1] = "FAIL"
+
+    proc = _record_review(tmp_path, "diagram", flags=flags)
+
+    assert proc.returncode == 1
+    assert json.loads(proc.stdout)["failed"] == [{"key": "monochrome", "value": "FAIL"}]
+    assert not (tmp_path / "diagram.review.json").exists()
 
 
 def test_thumbnail_review_receipt_records_five_checks_and_image_hash(tmp_path):
@@ -660,13 +1286,7 @@ def test_thumbnail_review_receipt_records_five_checks_and_image_hash(tmp_path):
         "actual": f'{spec["width"]}x{spec["height"]}',
         "expected": f'{spec["width"]}x{spec["height"]}',
     }
-    assert receipt["checks"] == {
-        "noPeople": "PASS",
-        "noInfoProduct": "PASS",
-        "textReadableCorrect": "PASS",
-        "gentleOffWhite": "PASS",
-        "impact": "PASS",
-    }
+    assert receipt["checks"] == {key: "PASS" for key in _review_keys("x-thumb")}
 
 
 def test_thumbnail_review_rejects_wrong_dimensions_before_receipt(tmp_path):
@@ -794,7 +1414,7 @@ def test_receipt_from_every_listed_host_is_accepted_by_embed(tmp_path):
                 "--image-dir", str(work),
                 "--kind", kind,
                 "--host", host,
-                *REVIEW_FLAGS,
+                *_review_flags(kind),
             )
             assert proc.returncode == 0, proc.stdout + proc.stderr
             receipt = json.loads((work / f"{kind}.review.json").read_text(encoding="utf-8"))
@@ -820,7 +1440,7 @@ def test_record_stops_with_exit_2_for_host_without_known_image_tool(tmp_path, ho
         "--image-dir", str(tmp_path),
         "--kind", "x-thumb",
         "--host", host,
-        *REVIEW_FLAGS,
+        *_review_flags("x-thumb"),
     )
 
     assert proc.returncode == 2, proc.stdout + proc.stderr
@@ -899,11 +1519,11 @@ def test_dry_run_forbids_code_drawing_and_pins_size(tmp_path):
     # 事故3 対策: 指示しないと PIL/matplotlib のコード描画へ退化する
     for banned in ("PIL", "matplotlib", "code-based drawing"):
         assert banned in combined
-    for kind in ("x-thumb", "note-thumb"):
+    # 1.5.0 から図解も標準に入るので、3枚すべての寸法が指示に載る。
+    for kind in KINDS:
         generation = SPEC_DATA["kinds"][kind]["generation"]
         size = f'{generation["width"]}x{generation["height"]}'
         assert size in combined
-    assert "2560x1440" not in combined
     # shell 文字列ではなく executable + argv の契約を表示する。
     assert '"executable"' in combined
     assert '"argv"' in combined
@@ -912,18 +1532,24 @@ def test_dry_run_forbids_code_drawing_and_pins_size(tmp_path):
     assert not list(tmp_path.glob("*.png"))
 
 
-def test_standard_generation_targets_both_thumbnails_and_makes_diagram_optional(tmp_path):
+def test_standard_generation_targets_all_three_kinds(tmp_path):
     _prepare_generation_inputs(tmp_path)
 
     proc = _run("generate-images-codex.js", "--image-dir", str(tmp_path), "--dry-run")
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
     payload = _last_json_object(proc.stdout)
-    assert [result["kind"] for result in payload["results"]] == [
-        "x-thumb", "note-thumb"
-    ]
-    assert "diagram" not in [result["kind"] for result in payload["results"]]
+    assert [result["kind"] for result in payload["results"]] == list(KINDS)
     assert "1280x670" in proc.stdout
+
+    # --only で絞る道は残す。
+    proc = _run(
+        "generate-images-codex.js", "--image-dir", str(tmp_path),
+        "--only", "x-thumb,note-thumb", "--dry-run",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    payload = _last_json_object(proc.stdout)
+    assert [result["kind"] for result in payload["results"]] == ["x-thumb", "note-thumb"]
 
 
 def test_dry_run_requires_prompt_file(tmp_path):
@@ -1257,9 +1883,10 @@ def test_doc_table_matches_script_dimensions():
 # --------------------------------------------------------------------------
 # validate-visual-assets.js — 背景色 (lib/png-background.js)
 #
-# 背景色の規定は kind で違う。図解は純白、サムネイルはオフホワイトである。
+# 背景色の規定は kind で違う。図解は純白、サムネイルは純白でない地（色は投稿ごと）。
 # 規範に両方の指定が並存する以上、生成系はどちらへも転ぶ。サムネイルが純白で
 # 返っても単体では正常に見えるため、目視では捕まらない事故になる。
+# 1.5.0 でサムネイルの暗い地を許した（高コントラストの配色を投稿ごとに選ぶため）。
 # --------------------------------------------------------------------------
 
 
@@ -1306,7 +1933,23 @@ def test_pure_white_thumbnail_background_is_rejected(tmp_path):
     assert code == 1
     assert result["reason"] == "background-too-white"
     assert result["backgroundHex"] == "#FFFFFF"
-    assert result["expectedBackground"] == "off-white"
+    assert result["expectedBackground"] == SPEC_DATA["kinds"]["x-thumb"]["background"]["rule"]
+    assert result["expectedBackground"] == "not-white"
+
+
+def test_near_white_thumbnail_background_is_rejected(tmp_path):
+    """純白に近い地 (各チャンネルが maxChannel を超える) も貼り先と地続きになる。"""
+    limit = SPEC_DATA["kinds"]["x-thumb"]["background"]["maxChannel"]
+    near = (limit + 1, limit + 1, limit + 1)
+    _make_png(tmp_path / "x-thumb.png", 2560, 1024, background=near)
+    result, code = _validate_one(tmp_path, "x-thumb")
+    assert code == 1
+    assert result["reason"] == "background-too-white"
+
+    at_limit = (limit, limit, limit)
+    _make_png(tmp_path / "x-thumb.png", 2560, 1024, background=at_limit)
+    result, code = _validate_one(tmp_path, "x-thumb")
+    assert code == 0, result
 
 
 def test_off_white_diagram_background_is_rejected(tmp_path):
@@ -1317,12 +1960,24 @@ def test_off_white_diagram_background_is_rejected(tmp_path):
     assert result["reason"] == "background-not-white"
 
 
-def test_dark_thumbnail_background_is_rejected(tmp_path):
-    """色面や写真が全面に敷かれた場合。文字が読めなくなるので FAIL にする。"""
-    _make_png(tmp_path / "note-thumb.png", 2560, 1340, background=(0x2F, 0x48, 0x58))
+def test_dark_thumbnail_background_is_accepted(tmp_path):
+    """1.5.0 で緩めた判定: 濃紺の地に淡い文字のような暗い地を許す。
+
+    旧版は暗い地を background-too-dark で落としていた。文字の読みやすさは
+    構造データの palette のコントラスト (build の TP-C09) で課金前に見る。
+    """
+    _make_png(tmp_path / "note-thumb.png", 1280, 670, background=(0x14, 0x21, 0x3D))
     result, code = _validate_one(tmp_path, "note-thumb")
+    assert code == 0, result
+    assert result["backgroundStatus"] == "pass"
+    assert result["backgroundHex"] == "#14213D"
+
+
+def test_dark_diagram_background_is_still_rejected(tmp_path):
+    _make_png(tmp_path / "diagram.png", 2560, 1440, background=(0x14, 0x21, 0x3D))
+    result, code = _validate_one(tmp_path, "diagram")
     assert code == 1
-    assert result["reason"] == "background-too-dark"
+    assert result["reason"] == "background-not-white"
 
 
 def test_correct_background_passes_and_is_reported(tmp_path):
@@ -1358,52 +2013,92 @@ def test_up_filtered_png_background_is_decoded(tmp_path):
 # 止める層であり、ここが緑にならない限り generate へ進まない契約になっている。
 # --------------------------------------------------------------------------
 
-VALID_STYLE = """STYLE: A calm, minimal Japanese thumbnail graphic. The entire canvas is filled with an
-opaque warm off-white background (#F8F3E6), painted edge to edge as a solid rectangle.
-All text is set in #1A1A1A with no outline or shadow. Geometric objects may use a restrained
-paper-cut texture and shallow soft shadow, never dramatic 3D. Exactly two accent colors,
-each with a fixed role: #C1C2A0 (muted sage) is used only
-for structural elements such as connecting lines, rails and rings, never on text; #D87C45
-(terracotta) is used only for a single small band carrying the supporting phrase, and the
-text inside that band is white. No other color appears. Never use red."""
+THUMB_PROMPT_DOC = (
+    ROOT / "plugins" / "x-longpost-creator" / "prompts" / "x-longpost-design-thumbnail-prompt.md"
+)
+_THUMB_TEMPLATE_HEADS = (
+    ("style", "STYLE:"),
+    ("support", "{palette.support}"),
+    ("layout:x-thumb", "LAYOUT: 5:2"),
+    ("layout:note-thumb", "LAYOUT: 1.91:1"),
+    ("content", "CONTENT:"),
+    ("typography", "TYPOGRAPHY:"),
+    ("negative", "NEGATIVE:"),
+)
 
-VALID_LAYOUT = {
-    "x-thumb": """LAYOUT: 5:2 wide canvas. Split into a left text zone (65% width) and a right shape zone
-(35% width). The right zone holds one to three flat geometric shapes, no arrows between
-them. Keep at least 5% empty margin on all four sides. Do not draw a border frame around
-the canvas.""",
-    "note-thumb": """LAYOUT: 1.91:1 wide canvas. Centered vertical stack: a bold Japanese headline at the top,
-one horizontal row of up to three flat geometric shapes in the middle connected by at most
-one arrow chain. Keep at least 5% empty margin on all four sides. Do not draw a border
-frame around the canvas.""",
-}
 
+def _thumb_prompt_templates() -> dict:
+    """サムネイルプロンプト設計書 §6 のコードブロックを、ブロックの頭の語で引く。
+
+    テストの「正しいプロンプト」を手で書き写すと、設計書の定型文が変わっても
+    テストだけが古い文で緑のままになる。設計書のコードブロックそのものを
+    VALID_STRUCTURE で埋めたものを正例にし、設計書と検査器の同期をここで見る。
+    """
+    text = THUMB_PROMPT_DOC.read_text(encoding="utf-8")
+    found = {}
+    for block in re.findall(r"```\n(.*?)\n```", text, flags=re.S):
+        for key, head in _THUMB_TEMPLATE_HEADS:
+            if block.startswith(head):
+                assert key not in found, f"{THUMB_PROMPT_DOC.name} に {head} のブロックが2つある"
+                found[key] = block
+    missing = {key for key, _ in _THUMB_TEMPLATE_HEADS} - set(found)
+    assert not missing, f"{THUMB_PROMPT_DOC.name} §6 から読めないブロック: {sorted(missing)}"
+    return found
+
+
+_THUMB_TEMPLATES = _thumb_prompt_templates()
+
+
+def _fill_palette(template: str, palette: dict) -> str:
+    out = template
+    for role, hex_value in palette.items():
+        out = out.replace("{palette.%s}" % role, hex_value)
+    assert "{palette." not in out, out
+    return out
+
+
+def _render_style(palette: dict) -> str:
+    style = _fill_palette(_THUMB_TEMPLATES["style"], palette)
+    if palette.get("support"):
+        style += "\n" + _fill_palette(_THUMB_TEMPLATES["support"], palette)
+    return style
+
+
+def _render_content(thumb: dict) -> str:
+    """設計書の CONTENT ブロックを、§6 の省略規則 (sub/emphasis/icons) どおりに埋める。"""
+    lines = []
+    for line in _THUMB_TEMPLATES["content"].splitlines():
+        if "{sub}" in line and thumb.get("sub") is None:
+            continue
+        if "{emphasis}" in line and not thumb.get("emphasis"):
+            continue
+        if "{icons[1]" in line and len(thumb["icons"]) < 2:
+            continue
+        line = line.replace("{main}", thumb["main"])
+        line = line.replace("{sub}", thumb.get("sub") or "")
+        line = line.replace("{emphasis}", thumb.get("emphasis") or "")
+        line = re.sub(r"\{icons\[0\][^}]*\}", thumb["icons"][0], line)
+        line = re.sub(r"\{icons\[1\][^}]*\}", ", ".join(thumb["icons"][1:]), line)
+        assert "{" not in line, line
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _replaced(text: str, old: str, new: str) -> str:
+    """置換先が無いまま「壊したつもり」の正例を流さないよう、当たったことを確かめる。"""
+    assert old in text, f"置換対象が見つからない: {old!r}"
+    return text.replace(old, new)
+
+
+_THUMB_PALETTE = VALID_STRUCTURE["thumbnails"]["palette"]
+VALID_STYLE = _render_style(_THUMB_PALETTE)
+VALID_LAYOUT = {kind: _THUMB_TEMPLATES[f"layout:{kind}"] for kind in ("x-thumb", "note-thumb")}
 VALID_CONTENT = {
-    "x-thumb": (
-        f'CONTENT:\nMain line (very large bold): "{VALID_STRUCTURE["thumbnails"]["x"]["main"]}"\n'
-        f'Sub line: "{VALID_STRUCTURE["thumbnails"]["x"]["sub"]}"\n'
-        "Shapes: two overlapping speech bubbles"
-    ),
-    "note-thumb": (
-        f'CONTENT:\nMain line (very large bold): "{VALID_STRUCTURE["thumbnails"]["note"]["main"]}"\n'
-        f'Sub line: "{VALID_STRUCTURE["thumbnails"]["note"]["sub"]}"\n'
-        "Shapes: a check mark inside a circle"
-    ),
+    "x-thumb": _render_content(VALID_STRUCTURE["thumbnails"]["x"]),
+    "note-thumb": _render_content(VALID_STRUCTURE["thumbnails"]["note"]),
 }
-
-VALID_TYPOGRAPHY = """TYPOGRAPHY: All text is Japanese, rendered in a heavy sans-serif gothic typeface in #1A1A1A.
-Render every quoted Japanese string exactly as written, crisp and undistorted.
-Do not add any text that is not quoted above. Do not decorate the letterforms."""
-
-VALID_NEGATIVE = """NEGATIVE: no emoji, no human figures, no human silhouettes, no faces, no hands.
-The background must be an opaque, fully painted off-white rectangle covering the entire
-canvas; do NOT output a transparent background and do NOT include an alpha channel.
-No outlined text, no gradient text, no drop shadow, no 3d text, no italic emphasis.
-No neon, no highly saturated primary colors, no glowing elements, no dark backgrounds.
-No starburst, no explosion marks, no speed lines, no lightning bolt, no crown, no medal.
-No huge numbers promising results, no circled numbers, no price figures.
-No diagonal band splitting the canvas, no decorative rule, no cluttered composition,
-no more than three arrows. No photographic elements, no photorealistic rendering."""
+VALID_TYPOGRAPHY = _THUMB_TEMPLATES["typography"]
+VALID_NEGATIVE = _THUMB_TEMPLATES["negative"]
 
 
 def _write_thumb_prompts(tmp_path: Path, **override) -> Path:
@@ -1434,9 +2129,9 @@ def _lint(tmp_path: Path, *extra: str) -> tuple:
 
 
 def test_canonical_thumbnail_prompts_pass(tmp_path):
-    """規範の §6 に載っている文言そのままで緑になること。
+    """設計書 §6 のコードブロックを構造データで埋めた文言そのままで緑になること。
 
-    これが赤なら規範とスクリプトが食い違っており、利用者は仕様どおり書いても
+    これが赤なら設計書とスクリプトが食い違っており、利用者は仕様どおり書いても
     先へ進めない。仕様と検査器の同期を守る番人にあたるケースである。
     """
     _write_thumb_prompts(tmp_path)
@@ -1462,6 +2157,25 @@ def test_japanese_inside_quotes_is_not_tl13(tmp_path):
     assert "TL-13" not in {violation["rule"] for violation in out["violations"]}
 
 
+def test_emphasis_in_corner_brackets_from_quoted_copy_is_not_tl13(tmp_path):
+    """核の語は TP-C11 で引用符の外の「」に置く。主文の一部なので TL-13 の対象にしない。"""
+    _write_thumb_prompts(tmp_path)
+    emphasis = VALID_STRUCTURE["thumbnails"]["x"]["emphasis"]
+    prompt = (tmp_path / "x-thumb.prompt.txt").read_text(encoding="utf-8")
+    # 例外の経路を本当に通っていることを先に確かめる（「」が無ければこのテストは何も試さない）。
+    assert f"「{emphasis}」" in prompt
+    out, _ = _lint(tmp_path)
+    assert "TL-13" not in {violation["rule"] for violation in out["violations"]}
+
+
+def test_corner_brackets_not_in_quoted_copy_are_still_tl13(tmp_path):
+    """「」で囲んでも、引用した主文・補助句に無い日本語は地の文の指示なので TL-13 で止める。"""
+    _write_thumb_prompts(tmp_path, negative=VALID_NEGATIVE + "\nAvoid 「人物を描かない」.")
+    out, code = _lint(tmp_path)
+    assert code == 1, out
+    assert "TL-13" in {violation["rule"] for violation in out["violations"]}
+
+
 def _lint_with_structure(tmp_path: Path, *extra: str) -> tuple:
     structure = _write_structure(tmp_path, VALID_STRUCTURE)
     proc = _run(
@@ -1474,29 +2188,8 @@ def _lint_with_structure(tmp_path: Path, *extra: str) -> tuple:
 
 
 def _write_structure_matching_thumb_prompts(tmp_path: Path) -> None:
-    contents = {
-        "x-thumb": (
-            f'CONTENT:\nMain line (very large bold): "{VALID_STRUCTURE["thumbnails"]["x"]["main"]}"\n'
-            f'Sub line: "{VALID_STRUCTURE["thumbnails"]["x"]["sub"]}"\n'
-            "Shapes: two overlapping speech bubbles"
-        ),
-        "note-thumb": (
-            f'CONTENT:\nMain line (very large bold): "{VALID_STRUCTURE["thumbnails"]["note"]["main"]}"\n'
-            f'Sub line: "{VALID_STRUCTURE["thumbnails"]["note"]["sub"]}"\n'
-            "Shapes: a check mark inside a circle"
-        ),
-    }
-    for kind in ("x-thumb", "note-thumb"):
-        (tmp_path / f"{kind}.prompt.txt").write_text(
-            "\n\n".join((
-                VALID_STYLE,
-                VALID_LAYOUT[kind],
-                contents[kind],
-                VALID_TYPOGRAPHY,
-                VALID_NEGATIVE,
-            )) + "\n",
-            encoding="utf-8",
-        )
+    _write_structure(tmp_path, VALID_STRUCTURE)
+    _write_thumb_prompts(tmp_path)
 
 
 def test_lint_requires_structure_and_compares_main_and_sub_exactly(tmp_path):
@@ -1522,6 +2215,68 @@ def test_lint_requires_structure_and_compares_main_and_sub_exactly(tmp_path):
     assert "TL-11" in {item["rule"] for item in out["violations"]}
 
 
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        pytest.param("main", "決める三つのことを先に", id="main"),
+        pytest.param("sub", "迷いが消える", id="sub"),
+        pytest.param("emphasis", "前に", id="emphasis"),
+        pytest.param("icons", ["checklist"], id="icons"),
+    ],
+)
+def test_lint_rejects_thumbnails_whose_copy_differs_between_sizes(tmp_path, field, value):
+    """TL-14: 2サイズの主文・副文・核の語・象徴物が1つでも違えば止まる (TS-12)。
+
+    note 版のプロンプトも、ずらした構造データに合わせて書き直しておく。こうすると
+    TL-11 (プロンプトと構造データの照合) は通り、止める理由が TL-14 だけになる。
+    同じ構造データなら緑であることを先に確かめ、対照にする。
+    """
+    _write_structure_matching_thumb_prompts(tmp_path)
+    out, code = _lint_with_structure(tmp_path)
+    assert code == 0, out
+
+    drifted = copy.deepcopy(VALID_STRUCTURE)
+    drifted["thumbnails"]["note"][field] = value
+    structure = _write_structure(tmp_path, drifted)
+    note_blocks = [
+        VALID_STYLE,
+        VALID_LAYOUT["note-thumb"],
+        _render_content(drifted["thumbnails"]["note"]),
+        VALID_TYPOGRAPHY,
+        VALID_NEGATIVE,
+    ]
+    (tmp_path / "note-thumb.prompt.txt").write_text("\n\n".join(note_blocks) + "\n", encoding="utf-8")
+
+    for only in ([], ["--only", "x-thumb"], ["--only", "note-thumb"]):
+        proc = _run(
+            "lint-thumbnail-prompt.js",
+            "--image-dir", str(tmp_path),
+            "--structure", str(structure),
+            *only,
+        )
+        out = json.loads(proc.stdout)
+        assert proc.returncode == 1, (only, out)
+        assert {v["rule"] for v in out["violations"]} == {"TL-14"}, (only, out)
+        assert any(f"thumbnails.x.{field}" in v["detail"] for v in out["violations"]), (only, out)
+
+
+def test_lint_rejects_structure_missing_one_thumbnail_size(tmp_path):
+    """TL-14 は片方のサイズが構造データに無い場合も止める。"""
+    _write_structure_matching_thumb_prompts(tmp_path)
+    broken = copy.deepcopy(VALID_STRUCTURE)
+    del broken["thumbnails"]["note"]
+    structure = _write_structure(tmp_path, broken)
+    proc = _run(
+        "lint-thumbnail-prompt.js",
+        "--image-dir", str(tmp_path),
+        "--structure", str(structure),
+        "--only", "x-thumb",
+    )
+    out = json.loads(proc.stdout)
+    assert proc.returncode == 1, out
+    assert {v["rule"] for v in out["violations"]} == {"TL-14"}, out
+
+
 @pytest.mark.parametrize("block,rule", [("style", "TL-12"), ("typography", "TL-12"), ("negative", "TL-12")])
 def test_lint_requires_shared_blocks_to_be_byte_identical_for_both_thumbnails(
     tmp_path, block, rule
@@ -1545,6 +2300,8 @@ def test_lint_requires_shared_blocks_to_be_byte_identical_for_both_thumbnails(
 def test_thumbnail_main_text_accepts_six_characters_and_rejects_five(tmp_path):
     six = copy.deepcopy(VALID_STRUCTURE)
     six["thumbnails"]["x"]["main"] = "続ける工夫を"
+    # emphasis は main か sub の部分文字列でなければ TP-C10 で落ちる。字数だけを試すため揃える。
+    six["thumbnails"]["x"]["emphasis"] = "工夫"
     structure = _write_structure(tmp_path, six)
     proc = _run(
         "build-visual-prompts.js",
@@ -1564,54 +2321,85 @@ def test_thumbnail_main_text_accepts_six_characters_and_rejects_five(tmp_path):
         "--only", "x-thumb",
     )
     assert proc.returncode == 1
-    assert "VA-C04" in proc.stdout
+    assert [v["rule"] for v in json.loads(proc.stdout)["violations"]] == ["VA-C04"]
 
 
-def test_tl02_covers_every_palette_color_including_newly_added_ones(tmp_path):
-    """palette に色が増えたとき、TL-02 の検査対象が自動で追随すること。
+@pytest.mark.parametrize(
+    "palette",
+    [
+        pytest.param(dict(VALID_STRUCTURE["thumbnails"]["palette"]), id="light-3-roles"),
+        pytest.param(
+            {"background": "#14213D", "text": "#F6EBD9", "accent": "#F2C230", "support": "#C8352E"},
+            id="dark-with-support",
+        ),
+    ],
+)
+def test_tl02_follows_the_palette_chosen_for_each_post(tmp_path, palette):
+    """TL-02 は構造データが選んだ配色の全役割を照らす (1.5.0 で固定4色から切り替えた)。
 
-    検査するロールをスクリプト側へ並べていると、規範に色が増えても検査だけが
-    取り残され、「規範にはあるがプロンプトには書かれていない色」が課金前の
-    関門を素通りする。palette の全 hex について、その1色だけを STYLE から
-    落としたら必ず TL-02 が挙がることを確かめる。
+    検査する色を規範の固定値に置くと、投稿ごとに選んだ配色がすべて違反になり、
+    逆に選んだ色が書かれていないプロンプトが課金前の関門を素通りする。
+    選んだ配色の各色について、その1色だけを STYLE から落としたら必ず TL-02 が挙がる。
     """
-    palette = SPEC_DATA["palettes"]["thumbnail"]
-    hexes = [v for v in palette.values() if isinstance(v, str) and v.startswith("#")]
-    assert len(hexes) >= 4, "背景・文字・アクセント2色を想定している"
+    structure = copy.deepcopy(VALID_STRUCTURE)
+    structure["thumbnails"]["palette"] = palette
+    _write_structure(tmp_path, structure)
+    style = _render_style(palette)
 
-    for hex_value in hexes:
-        _write_thumb_prompts(
-            tmp_path,
-            style=VALID_STYLE.replace(hex_value, "an unspecified color"),
-        )
+    _write_thumb_prompts(tmp_path, style=style)
+    out, code = _lint(tmp_path)
+    assert code == 0, out
+
+    spec_palette = SPEC_DATA["palettes"]["thumbnail"]
+    assert set(palette) <= set(spec_palette["requiredRoles"] + spec_palette["optionalRoles"])
+    for role, hex_value in palette.items():
+        _write_thumb_prompts(tmp_path, style=_replaced(style, hex_value, "an unspecified color"))
         out, code = _lint(tmp_path)
-        assert code == 1, f"{hex_value} を消しても緑になった: {out}"
-        rules = {v["rule"] for v in out["violations"]}
-        assert "TL-02" in rules, f"{hex_value}: {out}"
+        assert code == 1, f"{role} {hex_value} を消しても緑になった: {out}"
+        assert "TL-02" in {v["rule"] for v in out["violations"]}, f"{role}: {out}"
+
+
+def test_tl02_rejects_structure_without_palette(tmp_path):
+    structure = copy.deepcopy(VALID_STRUCTURE)
+    del structure["thumbnails"]["palette"]
+    _write_structure(tmp_path, structure)
+    _write_thumb_prompts(tmp_path)
+    out, code = _lint(tmp_path)
+    assert code == 1
+    assert "TL-02" in {v["rule"] for v in out["violations"]}
 
 
 def _leak_diagram_style(_):
-    return {"style": VALID_STYLE.replace("opaque warm off-white background (#F8F3E6)", "pure white background")}
+    return {"style": _replaced(VALID_STYLE, _THUMB_PALETTE["background"], "pure white background")}
 
 
 def _drop_human_ban(_):
-    return {"negative": VALID_NEGATIVE.replace("no human figures, no human silhouettes, no faces, no hands", "no clutter")}
+    return {"negative": _replaced(
+        VALID_NEGATIVE,
+        "no human figures, no human silhouettes, no faces, no hands, no people pictograms",
+        "no clutter",
+    )}
 
 
 def _drop_symbol_group(_):
-    return {"negative": VALID_NEGATIVE.replace("No starburst, no explosion marks, no speed lines, no lightning bolt, no crown, no medal.", "")}
+    return {"negative": _replaced(
+        VALID_NEGATIVE,
+        "No starburst, no explosion marks, no speed lines, no lightning bolt, no crown, no medal.",
+        "",
+    )}
 
 
 def _drop_alpha_ban(_):
-    return {"negative": VALID_NEGATIVE.replace("do NOT include an alpha channel", "keep it clean")}
+    return {"negative": _replaced(VALID_NEGATIVE, "do NOT include an alpha channel", "keep it clean")}
 
 
 def _drop_margin(kind):
-    return {"layout": VALID_LAYOUT[kind].replace("Keep at least 5% empty margin on all four sides. ", "")}
+    return {"layout": _replaced(VALID_LAYOUT[kind], "Keep at least 5% empty margin on all four sides.", "")}
 
 
 def _wrong_ratio(kind):
-    return {"layout": VALID_LAYOUT[kind].replace("5:2 wide canvas", "4:3 wide canvas").replace("1.91:1 wide canvas", "4:3 wide canvas")}
+    label = SPEC_DATA["kinds"][kind]["ratio"]["label"]
+    return {"layout": _replaced(VALID_LAYOUT[kind], f"{label} wide canvas", "4:3 wide canvas")}
 
 
 def _too_many_quotes(kind):
@@ -1620,13 +2408,13 @@ def _too_many_quotes(kind):
 
 def _over_long_main(kind):
     main = VALID_STRUCTURE["thumbnails"]["x" if kind == "x-thumb" else "note"]["main"]
-    return {"content": VALID_CONTENT[kind].replace(
-        f'"{main}"', '"質問を足すよりも捨てていくほうがずっと早いという話"'
+    return {"content": _replaced(
+        VALID_CONTENT[kind], f'"{main}"', '"質問を足すよりも捨てていくほうがずっと早いという話"'
     )}
 
 
 def _forbidden_word(kind):
-    return {"content": VALID_CONTENT[kind].replace("Main line", "Main line for 僕")}
+    return {"content": _replaced(VALID_CONTENT[kind], "Main line", "Main line for 僕")}
 
 
 @pytest.mark.parametrize(
@@ -1657,6 +2445,47 @@ def test_each_prompt_violation_is_rejected(tmp_path, mutator, expected_rule):
     out, code = _lint(tmp_path)
     assert code == 1, out
     assert expected_rule in {v["rule"] for v in out["violations"]}, out
+
+
+DIAGRAM_PROMPT_DOC = (
+    ROOT / "plugins" / "x-longpost-creator" / "prompts" / "x-longpost-design-diagram-prompt.md"
+)
+# 図解の STYLE の定型文のうち、サムネイルに混ざったら図解の画風の持ち込みと分かる文の目印。
+_DIAGRAM_STYLE_SIGNATURES = (
+    "pure white background",
+    "strictly black and white",
+    "solid black filled silhouettes",
+    "attached icon list",
+)
+
+
+def _diagram_style_sentences() -> list:
+    text = DIAGRAM_PROMPT_DOC.read_text(encoding="utf-8")
+    blocks = [b for b in re.findall(r"```\n(.*?)\n```", text, flags=re.S) if b.startswith("STYLE:")]
+    assert len(blocks) == 1, f"{DIAGRAM_PROMPT_DOC.name} の STYLE ブロックが1つでない（{len(blocks)}）"
+    flat = " ".join(blocks[0].split())
+    return [s.strip() for s in re.split(r"(?<=\.)\s+", flat) if s.strip()]
+
+
+@pytest.mark.parametrize("signature", _DIAGRAM_STYLE_SIGNATURES)
+def test_diagram_style_block_leak_is_rejected(tmp_path, signature):
+    """図解プロンプト設計書の STYLE の実物の文をサムネイルへ混ぜると TL-03 が挙がる。
+
+    1.4.0 の検出語は "strictly black-and-white" だったが、図解の定型文は
+    "Strictly black and white" で、同じ混入を見逃していた。検出語の一覧と照らすのではなく、
+    設計書の STYLE ブロックから文を取り出して混ぜる。定型文を書き換えて目印の文が消えたら、
+    ここで止まる（lint-thumbnail-prompt.js の DIAGRAM_LEAK_TERMS も合わせて直す）。
+    改行で折り返した形のまま混ざっても当たることを、文の途中に改行を入れて確かめる。
+    """
+    hits = [s for s in _diagram_style_sentences() if signature in s.lower()]
+    assert hits, f"{DIAGRAM_PROMPT_DOC.name} の STYLE に {signature!r} を含む文が無い"
+    words = hits[0].split(" ")
+    wrapped = " ".join(words[: len(words) // 2]) + "\n" + " ".join(words[len(words) // 2 :])
+    for leaked in (hits[0], wrapped):
+        _write_thumb_prompts(tmp_path, style=VALID_STYLE + "\n" + leaked)
+        out, code = _lint(tmp_path)
+        assert code == 1, (leaked, out)
+        assert "TL-03" in {v["rule"] for v in out["violations"]}, (leaked, out)
 
 
 def test_zone_width_percentages_do_not_mask_missing_margin(tmp_path):
@@ -1727,6 +2556,7 @@ def test_thumbnail_instruction_does_not_force_diagram_palette(tmp_path):
 
     以前は kind によらず "pure white background" と "black-and-white" を強制して
     おり、プロンプト側がオフホワイトを正しく指定してもこの指示文が上書きしていた。
+    1.5.0 からサムネイルの色は投稿ごとの palette (meta.json の写し) から組む。
     """
     _prepare_generation_inputs(tmp_path)
     thumb = _run(
@@ -1735,12 +2565,10 @@ def test_thumbnail_instruction_does_not_force_diagram_palette(tmp_path):
     )
     assert thumb.returncode == 0, thumb.stdout + thumb.stderr
     thumb_out = thumb.stdout
-    palette = SPEC_DATA["palettes"]["thumbnail"]
-    assert palette["background"] in thumb_out
-    # アクセントは2色あり、役割が違う。片方だけを書くと生成系が
-    # もう片方を勝手に捨てるので、両方が指示文に載ることを要求する (TS-05)。
-    assert palette["accent"] in thumb_out
-    assert palette["label"] in thumb_out
+    palette = VALID_STRUCTURE["thumbnails"]["palette"]
+    # 3役すべてが指示文に載る。片方だけを書くと生成系がもう片方を勝手に決める (TS-05)。
+    for role in ("background", "text", "accent"):
+        assert palette[role] in thumb_out, role
     assert "black-and-white" not in thumb_out
     assert "human figure" in thumb_out
 
@@ -1751,8 +2579,70 @@ def test_thumbnail_instruction_does_not_force_diagram_palette(tmp_path):
     assert diagram.returncode == 0, diagram.stdout + diagram.stderr
     assert SPEC_DATA["palettes"]["diagram"]["background"] in diagram.stdout
     assert "black-and-white" in diagram.stdout
+    # 図解は白黒のみ (1.5.0 で赤の ✕ の例外をやめた)。
+    assert "No other color at all" in diagram.stdout
     # 図解側にサムネイルの配色が漏れていない
-    assert palette["accent"] not in diagram.stdout
+    for hex_value in palette.values():
+        assert hex_value not in diagram.stdout
+
+
+def test_thumbnail_generation_fails_closed_without_palette_in_meta(tmp_path):
+    """meta に palette が無い (古い build の残り) と、色を決めないまま課金させない。"""
+    _prepare_generation_inputs(tmp_path)
+    meta_path = tmp_path / "x-thumb.meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    del meta["palette"]
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+
+    proc = _run(
+        "generate-images-codex.js",
+        "--image-dir", str(tmp_path), "--only", "x-thumb", "--dry-run",
+    )
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "palette-missing" in proc.stdout
+    assert not list(tmp_path.glob("*.png"))
+
+
+def test_diagram_instruction_points_at_the_icon_list_granularity(tmp_path):
+    """図解の起動指示は添付のアイコンリストを粒度の正本として名指しし、写す範囲を4点に限る。
+
+    同梱の一覧は色つきの記号・グラデーション・写実のカラー人物を含む（利用者が渡したものを
+    差し替えずに正本にしている）。写す範囲を書かないと、一覧の色が白黒の図解へ写る。
+    """
+    _prepare_generation_inputs(tmp_path)
+    ref_dir = tmp_path / "refs"
+    env = _reference_env(ref_dir, [{"file": "icon-list.png", "kinds": ["diagram"]}])
+    _make_png(ref_dir / "icon-list.png", 64, 64)
+
+    proc = _run_with_env(
+        "generate-images-codex.js",
+        "--image-dir", str(tmp_path), "--only", "diagram", "--dry-run",
+        env=env,
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "granularity" in proc.stdout
+    assert "icon list" in proc.stdout
+    for point in ("line weight", "fill density", "level of simplification", "number of elements per icon"):
+        assert point in proc.stdout, point
+    assert "Do NOT copy their colors, gradients, realistic or colored human figures, or drawn faces" in proc.stdout
+    assert "black and white only" in proc.stdout
+    assert "no face drawn" in proc.stdout
+    # 見本は情報量の正本でもある（VS-09）。量だけを合わせ、引用とアイコンを省かせない。
+    assert "amount of information" in proc.stdout
+    assert "do NOT simplify the diagram by omitting" in proc.stdout
+
+
+def test_shipped_icon_list_is_first_diagram_reference_and_a_real_png():
+    """利用者が渡したアイコンリストが同梱され、図解の見本の先頭に宣言されている。"""
+    ref_root = ROOT / "plugins" / "x-longpost-creator" / "assets" / "reference-images"
+    manifest = json.loads((ref_root / "manifest.json").read_text(encoding="utf-8"))
+    diagram_refs = [e["file"] for e in manifest["images"] if "diagram" in e["kinds"]]
+    assert diagram_refs and diagram_refs[0] == "icon-list.png", diagram_refs
+    for entry in manifest["images"]:
+        head = (ref_root / entry["file"]).read_bytes()[:8]
+        assert head == b"\x89PNG\r\n\x1a\n", entry["file"]
 
 
 def test_reference_images_are_attached_and_copying_is_forbidden(tmp_path):
@@ -1769,8 +2659,11 @@ def test_reference_images_are_attached_and_copying_is_forbidden(tmp_path):
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     argv = json.loads(proc.stdout.splitlines()[1])["argv"]
-    assert argv[:2] == ["exec", "-i"]
-    assert argv[2] == str(ref_dir / "sheet.png")
+    # codex-cli 0.177.4 は exec の直後に指示文を置かないと受け付けない（2026-12-17 の全滅）。
+    # -i の組は指示文の後に並ぶ。
+    assert argv[0] == "exec"
+    assert argv[1] != "-i" and not argv[1].startswith("-")
+    assert argv[2:4] == ["-i", str(ref_dir / "sheet.png")]
     # 見本は粒度の参照であって複製の対象ではない
     joined = " ".join(argv)
     assert "Do NOT copy their composition" in joined
@@ -1841,3 +2734,1480 @@ def test_shipped_reference_manifest_declares_only_known_kinds():
         assert set(entry["kinds"]) <= valid, entry
         assert "/" not in entry["file"] and ".." not in entry["file"], entry
         assert entry["role"], entry
+
+
+# --------------------------------------------------------------------------
+# run-visual-set.js (1投稿3枚の手順を束ねる。合否は各 CLI の終了コードそのもの)
+# --------------------------------------------------------------------------
+
+def _drawn_text_line(structure: dict) -> str:
+    """図に描く文字（DP-C12 の欄）を全部引用した1行。手で書いた指示文が通るための最小の形。
+
+    VALID_STRUCTURE が持つ欄（見出し・ゾーン見出し・組のラベル・ゾーンの結論）だけを拾う。
+    bubble・callout・cycleCenter・iconRow を持つ構造データには使わない（そちらは組み立てた本文で見る）。
+    """
+    texts = [structure["headline"]]
+    for zone in structure["zones"]:
+        texts.append(zone["heading"])
+        texts.extend(f'{link.get("number") or ""}{link["label"]}' for link in zone["chain"])
+        texts.extend(zone.get("conclusion") or [])
+    return "CONTENT: Drawn text: " + " / ".join(f'"{text}"' for text in texts) + "\n"
+
+
+_DIAGRAM_PROMPT_TEXT = (
+    "16:9, pure white background, black only. Three panels of black pictograms joined by thick arrows.\n"
+    "LAYOUT: Bottom band: the summary sentences across the full width, below the panels.\n"
+    + _drawn_text_line(VALID_STRUCTURE)
+    + "CONTENT: Summary: "
+    + " / ".join(f'"{line}"' for line in VALID_STRUCTURE["summary"])
+    + "\n"
+)
+_STAGE_ORDER = ["build", "no-emoji", "lint", "generate", "validate"]
+
+
+def _prepare_visual_set(image_dir: Path) -> Path:
+    """設計役が置く入力 (構造データとプロンプト3本) だけを用意する。meta はまだ無い。"""
+    image_dir.mkdir(parents=True, exist_ok=True)
+    _write_structure(image_dir, VALID_STRUCTURE)
+    _write_thumb_prompts(image_dir)
+    (image_dir / "diagram.prompt.txt").write_text(_DIAGRAM_PROMPT_TEXT, encoding="utf-8")
+    return image_dir
+
+
+def _run_visual_set(image_dir: Path, *extra: str, env: dict | None = None) -> tuple:
+    summary_path = image_dir.parent / "summary.json"
+    args = ["--image-dir", str(image_dir), *extra, "--out", str(summary_path)]
+    if env is None:
+        proc = _run("run-visual-set.js", *args)
+    else:
+        proc = _run_with_env("run-visual-set.js", *args, env=env)
+    summary = None
+    if summary_path.exists():
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    return proc, summary
+
+
+def _stages_by_name(summary: dict) -> dict:
+    return {stage["name"]: stage for stage in summary["stages"]}
+
+
+def _fake_codex_by_size(tmp_path: Path) -> tuple:
+    """生成寸法で kind を見分け、kind ごとに別の session へ偽の PNG を置く偽 codex。
+
+    呼ばれた kind と、最初の -i (添付した見本の先頭) を calls.log に残す。
+    図解のたびにアイコンリストが添付されているかを、codex に渡った argv で確かめるため。
+    """
+    fake_dir = tmp_path / "fake-images"
+    fake_dir.mkdir()
+    branches = []
+    for index, kind in enumerate(KINDS, start=1):
+        generation = SPEC_DATA["kinds"][kind]["generation"]
+        _make_png(fake_dir / f"{kind}.png", generation["width"], generation["height"])
+        size = f'{generation["width"]}x{generation["height"]}'
+        branches.append(
+            f'  *"exactly {size} "*) kind={kind}; '
+            f"session=deadbeef-0000-0000-0000-00000000000{index} ;;\n"
+        )
+    fake_codex = tmp_path / "fake-codex"
+    fake_codex.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "--version" ]; then printf "fake-codex 9.9.9\\n"; exit 0; fi\n'
+        'case "$*" in\n'
+        + "".join(branches)
+        + '  *) echo "fake codex: unknown size" >&2; exit 98 ;;\n'
+        "esac\n"
+        'mkdir -p "$CODEX_HOME/generated_images/$session"\n'
+        'cp -f "$XLP_FAKE_DIR/$kind.png" "$CODEX_HOME/generated_images/$session/generated.png"\n'
+        # argv は exec <指示文> -i <見本>… の順。$2 が指示文で、最初の -i は $3。
+        'if [ "$3" = "-i" ]; then first_ref="$4"; else first_ref=none; fi\n'
+        'printf "%s\\t%s\\n" "$kind" "$first_ref" >> "$XLP_FAKE_DIR/calls.log"\n'
+        'printf "session id: %s\\n" "$session"\n',
+        encoding="utf-8",
+    )
+    fake_codex.chmod(0o755)
+    return fake_codex, fake_dir
+
+
+def test_run_visual_set_dry_run_covers_three_kinds_without_billing(tmp_path):
+    """--only なしの既定は3枚。dry-run は全段を通し、画像は1枚も作らない。"""
+    image_dir = _prepare_visual_set(tmp_path / "images")
+
+    proc, summary = _run_visual_set(image_dir, "--dry-run")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert summary is not None
+    assert summary["version"] == 1
+    assert (summary["ok"], summary["rc"], summary["stoppedAt"]) == (True, 0, None)
+    assert (summary["dryRun"], summary["parallel"]) == (True, False)
+    assert summary["kinds"] == SPEC_DATA["standardKinds"] == list(KINDS)
+    assert Path(summary["imageDir"]).resolve() == image_dir.resolve()
+    assert Path(summary["structurePath"]).resolve() == (image_dir / "visual-structure.json").resolve()
+    assert summary["startedAt"] and summary["finishedAt"]
+    assert [stage["name"] for stage in summary["stages"]] == _STAGE_ORDER
+    assert all(stage["rc"] == 0 for stage in summary["stages"])
+
+    stages = _stages_by_name(summary)
+    assert [item["kind"] for item in stages["no-emoji"]["files"]] == list(KINDS)
+    assert not stages["lint"].get("skipped")
+    assert stages["lint"]["argv"][-2:] == ["--only", "x-thumb,note-thumb"]
+    generate_argv = stages["generate"]["argv"]
+    assert stages["generate"]["parallel"] is False
+    assert "--require-reference-images" in generate_argv
+    assert "--dry-run" in generate_argv
+    assert stages["validate"] == {"name": "validate", "rc": 0, "skipped": True, "reason": "dry-run"}
+
+    assert [image["kind"] for image in summary["images"]] == list(KINDS)
+    assert all(image["exists"] is False for image in summary["images"])
+    assert not list(image_dir.glob("*.png"))
+
+    printed = json.loads(proc.stdout)
+    assert Path(printed["summary"]).resolve() == (tmp_path / "summary.json").resolve()
+    assert [stage["name"] for stage in printed["stages"]] == _STAGE_ORDER
+    assert printed["stages"][-1] == {"name": "validate", "rc": 0, "skipped": True}
+
+
+@pytest.mark.parametrize("parallel", [False, True], ids=["sequential", "parallel"])
+def test_run_visual_set_recovers_three_images_with_fake_codex(tmp_path, parallel):
+    """偽 codex で build から validate --strict までを通し、3枚の事実を summary に残す。"""
+    image_dir = _prepare_visual_set(tmp_path / "images")
+    codex_home = tmp_path / "codex-home"
+    codex_home.mkdir()
+    fake_codex, fake_dir = _fake_codex_by_size(tmp_path)
+    env = os.environ.copy()
+    env.update({
+        "XLP_CODEX_BIN": str(fake_codex),
+        "CODEX_HOME": str(codex_home),
+        "XLP_FAKE_DIR": str(fake_dir),
+    })
+
+    extra = ["--parallel"] if parallel else []
+    proc, summary = _run_visual_set(image_dir, *extra, env=env)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (summary["ok"], summary["rc"], summary["stoppedAt"]) == (True, 0, None)
+    assert (summary["dryRun"], summary["parallel"]) == (False, parallel)
+    assert [stage["name"] for stage in summary["stages"]] == _STAGE_ORDER
+
+    stages = _stages_by_name(summary)
+    generate = stages["generate"]
+    assert generate["rc"] == 0
+    assert generate["parallel"] is parallel
+    if parallel:
+        assert [run["kind"] for run in generate["runs"]] == list(KINDS)
+        for run in generate["runs"]:
+            assert run["rc"] == 0, run
+            assert "--require-reference-images" in run["argv"]
+            assert "--dry-run" not in run["argv"]
+            assert run["argv"][run["argv"].index("--only") + 1] == run["kind"]
+    else:
+        assert "--require-reference-images" in generate["argv"]
+        assert "--dry-run" not in generate["argv"]
+    validate = stages["validate"]
+    assert validate["rc"] == 0 and not validate.get("skipped")
+    assert "--strict" in validate["argv"]
+
+    for image in summary["images"]:
+        kind = image["kind"]
+        generation = SPEC_DATA["kinds"][kind]["generation"]
+        recovered = image_dir / f"{kind}.png"
+        assert image["exists"] is True, image
+        assert image["signature"] == "png"
+        assert (image["width"], image["height"]) == (generation["width"], generation["height"])
+        assert image["sha256"] == hashlib.sha256(recovered.read_bytes()).hexdigest()
+        assert recovered.read_bytes() == (fake_dir / f"{kind}.png").read_bytes()
+        assert Path(image["absolutePath"]).resolve() == recovered.resolve()
+        # codex が返した元の画像は {kind}.raw.png として残り、summary にも載る。
+        raw = image["raw"]
+        assert raw["exists"] is True and raw["signature"] == "png", raw
+        assert Path(raw["absolutePath"]).resolve() == (image_dir / f"{kind}.raw.png").resolve()
+        assert (raw["width"], raw["height"]) == (generation["width"], generation["height"])
+
+    # 3 kind とも1回ずつ codex へ渡り、図解の添付の先頭はアイコンリストだった。
+    calls = dict(
+        line.split("\t") for line in (fake_dir / "calls.log").read_text(encoding="utf-8").splitlines()
+    )
+    assert sorted(calls) == sorted(KINDS)
+    assert Path(calls["diagram"]).name == "icon-list.png"
+    diagram_meta = json.loads((image_dir / "diagram.meta.json").read_text(encoding="utf-8"))
+    assert diagram_meta["source"] == "codex-image2"
+    assert diagram_meta["referenceImages"]["attached"][0] == "icon-list.png"
+
+
+def test_run_visual_set_stops_at_generate_when_codex_fails(tmp_path):
+    """codex が絵を返さなければ generate で止まり、validate へ進まず画像も残らない。
+
+    autouse の偽 codex は起動されると exit 97 で落ちる。dry-run を付けない経路で
+    「作れなかったのに緑」にならないことを見る。
+    """
+    image_dir = _prepare_visual_set(tmp_path / "images")
+
+    proc, summary = _run_visual_set(image_dir, "--only", "diagram")
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert (summary["ok"], summary["rc"], summary["stoppedAt"]) == (False, 1, "generate")
+    assert [stage["name"] for stage in summary["stages"]] == _STAGE_ORDER[:4]
+    assert summary["stages"][-1]["rc"] != 0
+    assert summary["images"] == [{
+        "kind": "diagram",
+        "absolutePath": str(image_dir / "diagram.png"),
+        "exists": False,
+        "sha256": None,
+        "width": None,
+        "height": None,
+        "signature": None,
+        "raw": {
+            "absolutePath": str(image_dir / "diagram.raw.png"),
+            "exists": False,
+            "sha256": None,
+            "width": None,
+            "height": None,
+            "signature": None,
+        },
+    }]
+
+
+def test_run_visual_set_stops_at_lint_before_any_generation(tmp_path):
+    """サムネのプロンプトが構造データの配色を落としていたら、generate へ進まない。"""
+    image_dir = _prepare_visual_set(tmp_path / "images")
+    prompt = image_dir / "x-thumb.prompt.txt"
+    prompt.write_text(
+        _replaced(prompt.read_text(encoding="utf-8"), _THUMB_PALETTE["background"], "a calm color"),
+        encoding="utf-8",
+    )
+
+    proc, summary = _run_visual_set(image_dir, "--dry-run")
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert (summary["ok"], summary["rc"], summary["stoppedAt"]) == (False, 1, "lint")
+    assert [stage["name"] for stage in summary["stages"]] == _STAGE_ORDER[:3]
+    lint = summary["stages"][-1]
+    assert lint["rc"] == 1
+    assert "TL-02" in lint["stdoutTail"] + lint["stderrTail"]
+
+
+def test_run_visual_set_stops_at_build_when_structure_is_invalid(tmp_path):
+    """三分割の版面にゾーンが2つしかない構造データは build で止まる。"""
+    image_dir = _prepare_visual_set(tmp_path / "images")
+    _write_structure(image_dir, _mutate(_set_zone_count))
+
+    proc, summary = _run_visual_set(image_dir, "--dry-run")
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert (summary["ok"], summary["stoppedAt"]) == (False, "build")
+    assert [stage["name"] for stage in summary["stages"]] == ["build"]
+    assert summary["stages"][0]["rc"] == 1
+
+
+def test_run_visual_set_stops_at_no_emoji(tmp_path):
+    """手で書いた図解の指示文に絵文字があれば no-emoji で止まる。
+
+    既定では build が構造データから指示文を組み立てて上書きするので、手で書いた本文を
+    残す --keep-diagram-prompt の回で確かめる。
+    """
+    image_dir = _prepare_visual_set(tmp_path / "images")
+    (image_dir / "diagram.prompt.txt").write_text(
+        _DIAGRAM_PROMPT_TEXT + "Add a rocket \U0001F680 next to the title.\n", encoding="utf-8"
+    )
+
+    proc, summary = _run_visual_set(image_dir, "--dry-run", "--keep-diagram-prompt")
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert summary["stoppedAt"] == "no-emoji"
+    assert [stage["name"] for stage in summary["stages"]] == _STAGE_ORDER[:2]
+    files = {item["kind"]: item["rc"] for item in summary["stages"][-1]["files"]}
+    assert files["diagram"] != 0
+    assert files["x-thumb"] == 0 and files["note-thumb"] == 0
+
+
+def test_run_visual_set_only_diagram_skips_thumbnail_lint(tmp_path):
+    """--only で絞る道は残す。サムネを含まなければ lint は理由つきで飛ばす。"""
+    image_dir = _prepare_visual_set(tmp_path / "images")
+
+    proc, summary = _run_visual_set(image_dir, "--only", "diagram", "--dry-run")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert summary["kinds"] == ["diagram"]
+    stages = _stages_by_name(summary)
+    assert stages["lint"] == {"name": "lint", "rc": 0, "skipped": True, "reason": "no-thumbnail-kind"}
+    assert stages["generate"]["argv"][stages["generate"]["argv"].index("--only") + 1] == "diagram"
+    assert (image_dir / "diagram.meta.json").exists()
+    assert not (image_dir / "x-thumb.meta.json").exists()
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "unknown-kind",
+        "duplicate-kind",
+        "empty-only",
+        "unknown-arg",
+        "missing-only-value",
+        "missing-out",
+        "missing-structure",
+        "missing-dir",
+    ],
+)
+def test_run_visual_set_rejects_bad_input_with_rc2_and_no_summary(tmp_path, case):
+    image_dir = _prepare_visual_set(tmp_path / "images")
+    summary_path = tmp_path / "summary.json"
+    base = ["--image-dir", str(image_dir), "--dry-run"]
+    out = ["--out", str(summary_path)]
+    args = {
+        "unknown-kind": [*base, "--only", "bogus", *out],
+        "duplicate-kind": [*base, "--only", "diagram,diagram", *out],
+        "empty-only": [*base, "--only", ",", *out],
+        "unknown-arg": [*base, "--force", *out],
+        "missing-only-value": [*base, *out, "--only"],
+        "missing-out": base,
+        "missing-structure": [*base, *out],
+        "missing-dir": ["--image-dir", str(tmp_path / "nowhere"), "--dry-run", *out],
+    }[case]
+    if case == "missing-structure":
+        (image_dir / "visual-structure.json").unlink()
+
+    proc = _run("run-visual-set.js", *args)
+
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert not summary_path.exists()
+    assert json.loads(proc.stderr)["ok"] is False
+    # 引数の誤りでは段を1つも走らせない (meta も書かない)
+    assert not list(image_dir.glob("*.meta.json"))
+
+
+# --------------------------------------------------------------------------
+# 2026-12-17 の実運転 (codex-cli 0.177.4) で generate が全滅した件の再発防止。
+#   事故5: -i が指示文より前にあり、指示文まで画像パスとして読まれた
+#   事故6: codex を harness の中から起動していた (cwd)
+#   事故7: codex が規定と違う寸法の絵を返した (1671x941 など)
+# --------------------------------------------------------------------------
+
+# 12-17 に codex が実際に返した寸法。どれも縦横比のずれは 0.01 以内。
+_RAW_SIZES_20261217 = {
+    "diagram": (1671, 941),
+    "x-thumb": (1983, 793),
+    "note-thumb": (1733, 908),
+}
+
+
+def _fake_codex_recording(tmp_path: Path) -> tuple:
+    """受け取った argv と cwd を記録し、$XLP_FAKE_IMAGE を session へ置く偽 codex。
+
+    argv は NUL 区切りで書く (指示文が改行を含んでも1要素として読めるように)。
+    cwd が git のフォルダかどうかも、起動された時点で記録する。
+    """
+    record_dir = tmp_path / "fake-record"
+    record_dir.mkdir()
+    fake_codex = tmp_path / "fake-codex-recording"
+    fake_codex.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "--version" ]; then printf "fake-codex 9.9.9\\n"; exit 0; fi\n'
+        'printf "%s\\0" "$@" > "$XLP_FAKE_RECORD/argv.bin"\n'
+        'pwd -P > "$XLP_FAKE_RECORD/cwd.txt"\n'
+        'if [ -d .git ]; then echo yes > "$XLP_FAKE_RECORD/git.txt"; else echo no > "$XLP_FAKE_RECORD/git.txt"; fi\n'
+        "session=deadbeef-0000-0000-0000-000000000017\n"
+        'mkdir -p "$CODEX_HOME/generated_images/$session"\n'
+        'cp -f "$XLP_FAKE_IMAGE" "$CODEX_HOME/generated_images/$session/generated.png"\n'
+        'printf "session id: %s\\n" "$session"\n',
+        encoding="utf-8",
+    )
+    fake_codex.chmod(0o755)
+    return fake_codex, record_dir
+
+
+def _recording_env(tmp_path: Path, fake_codex: Path, record_dir: Path, image: Path, base: dict | None = None) -> dict:
+    codex_home = tmp_path / "codex-home"
+    codex_home.mkdir(exist_ok=True)
+    env = dict(base if base is not None else os.environ)
+    env.update({
+        "XLP_CODEX_BIN": str(fake_codex),
+        "CODEX_HOME": str(codex_home),
+        "XLP_FAKE_RECORD": str(record_dir),
+        "XLP_FAKE_IMAGE": str(image),
+    })
+    return env
+
+
+def _png_size(path: Path) -> tuple:
+    head = path.read_bytes()[:24]
+    assert head[:8] == b"\x89PNG\r\n\x1a\n", path
+    return struct.unpack(">II", head[16:24])
+
+
+def test_codex_argv_puts_instruction_first_and_runs_in_empty_git_workspace(tmp_path):
+    """argv は exec <指示文> -i <見本>… の順で、codex は harness の外の空の git フォルダで動く。
+
+    実際に codex へ渡った argv と cwd を偽 codex に記録させて見る (dry-run の表示ではなく)。
+    フラグを足していないことは、argv が指示文と -i の組だけでできていることで確かめる。
+    """
+    image_dir = tmp_path / "images"
+    image_dir.mkdir()
+    _prepare_generation_inputs(image_dir)
+    ref_dir = tmp_path / "refs"
+    base = _reference_env(ref_dir, [
+        {"file": "icon-list.png", "kinds": ["diagram"]},
+        {"file": "second.png", "kinds": ["diagram"]},
+    ])
+    _make_png(ref_dir / "icon-list.png", 64, 64)
+    _make_png(ref_dir / "second.png", 64, 64)
+    generation = SPEC_DATA["kinds"]["diagram"]["generation"]
+    generated = tmp_path / "diagram-generated.png"
+    _make_png(generated, generation["width"], generation["height"])
+    fake_codex, record_dir = _fake_codex_recording(tmp_path)
+    env = _recording_env(tmp_path, fake_codex, record_dir, generated, base=base)
+
+    proc = _run_with_env(
+        "generate-images-codex.js", "--image-dir", str(image_dir), "--only", "diagram", env=env,
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    argv = (record_dir / "argv.bin").read_bytes().split(b"\0")
+    assert argv[-1] == b""
+    argv = [item.decode("utf-8") for item in argv[:-1]]
+    assert argv[0] == "exec"
+    instruction = argv[1]
+    assert f'{generation["width"]}x{generation["height"]}' in instruction
+    assert not instruction.startswith("-")
+    assert argv[2:] == [
+        "-i", str(ref_dir / "icon-list.png"),
+        "-i", str(ref_dir / "second.png"),
+    ]
+
+    cwd = Path((record_dir / "cwd.txt").read_text(encoding="utf-8").strip())
+    assert cwd.name == "codex-workspace"
+    assert (record_dir / "git.txt").read_text(encoding="utf-8").strip() == "yes"
+    for outside in (ROOT.resolve(), image_dir.resolve()):
+        assert outside != cwd and outside not in cwd.parents, (outside, cwd)
+    # 一時の作業フォルダは終わったら片づける。
+    assert not cwd.exists()
+
+
+@pytest.mark.skipif(shutil.which("sips") is None, reason="sips が無い (macOS 以外)")
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_raw_image_off_size_is_resized_and_kept_in_japanese_folder(tmp_path, kind):
+    """12-17 の生の寸法は、比率のずれが許容内なので規定の寸法へ直して通す (通る側の対照)。
+
+    元の絵は {kind}.raw.png に残し、直した絵は validate --strict まで通る。
+    画像フォルダは日本語のパスにする (sips は英字の一時パスで回すので影響を受けない)。
+    """
+    image_dir = tmp_path / "画像フォルダ（テスト）"
+    image_dir.mkdir()
+    _prepare_generation_inputs(image_dir)
+    generation = SPEC_DATA["kinds"][kind]["generation"]
+    raw_width, raw_height = _RAW_SIZES_20261217[kind]
+    generated = tmp_path / "raw-from-codex.png"
+    if SPEC_DATA["kinds"][kind]["palette"] == "thumbnail":
+        _make_png(generated, raw_width, raw_height, background=OFF_WHITE)
+    else:
+        _make_png(generated, raw_width, raw_height)
+    fake_codex, record_dir = _fake_codex_recording(tmp_path)
+    env = _recording_env(tmp_path, fake_codex, record_dir, generated)
+
+    proc = _run_with_env(
+        "generate-images-codex.js", "--image-dir", str(image_dir), "--only", kind, env=env,
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    png = image_dir / f"{kind}.png"
+    raw = image_dir / f"{kind}.raw.png"
+    assert _png_size(png) == (generation["width"], generation["height"])
+    assert _png_size(raw) == (raw_width, raw_height)
+    assert raw.read_bytes() == generated.read_bytes()
+    result = _last_json_object(proc.stdout)["results"][0]
+    assert result["normalize"]["method"] == "sips -z"
+    assert result["normalize"]["ratioDrift"] <= SPEC_DATA["ratioTolerance"]
+    meta = json.loads((image_dir / f"{kind}.meta.json").read_text(encoding="utf-8"))
+    assert meta["source"] == "codex-image2"
+    normalize = meta["provenance"]["normalize"]
+    assert normalize["method"] == "sips -z"
+    assert normalize["raw"] == {
+        "file": f"{kind}.raw.png",
+        "width": raw_width,
+        "height": raw_height,
+        "sha256": hashlib.sha256(raw.read_bytes()).hexdigest(),
+    }
+    assert normalize["ratioTolerance"] == SPEC_DATA["ratioTolerance"]
+    assert meta["provenance"]["sha256"]["png"] == hashlib.sha256(png.read_bytes()).hexdigest()
+
+    validate = _run(
+        "validate-visual-assets.js", "--image-dir", str(image_dir), "--only", kind, "--strict",
+    )
+    assert validate.returncode == 0, validate.stdout + validate.stderr
+
+
+def test_raw_image_out_of_ratio_fails_and_writes_no_png(tmp_path):
+    """比率のずれが許容を超えた絵は直さずに FAIL (外れる側の対照)。raw だけが残る。"""
+    image_dir = tmp_path / "images"
+    image_dir.mkdir()
+    _prepare_generation_inputs(image_dir)
+    generated = tmp_path / "square-from-codex.png"
+    _make_png(generated, 1024, 1024, background=OFF_WHITE)
+    fake_codex, record_dir = _fake_codex_recording(tmp_path)
+    env = _recording_env(tmp_path, fake_codex, record_dir, generated)
+
+    proc = _run_with_env(
+        "generate-images-codex.js", "--image-dir", str(image_dir), "--only", "note-thumb", env=env,
+    )
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    result = _last_json_object(proc.stdout)["results"][0]
+    assert (result["ok"], result["reason"]) == (False, "ratio-out-of-tolerance")
+    assert result["normalize"]["ratioDrift"] > SPEC_DATA["ratioTolerance"]
+    assert result["normalize"]["raw"] == {"width": 1024, "height": 1024}
+    assert _png_size(image_dir / "note-thumb.raw.png") == (1024, 1024)
+    assert not (image_dir / "note-thumb.png").exists()
+    # 作れなかった絵の出自を meta に書かない。
+    meta = json.loads((image_dir / "note-thumb.meta.json").read_text(encoding="utf-8"))
+    assert meta["source"] is None
+    assert "provenance" not in meta
+
+
+def test_raw_images_are_not_picked_up_twice_by_validate_review_or_embed(tmp_path):
+    """{kind}.raw.png が並んでいても、validate --strict・review・embed は {kind}.png の3枚だけを扱う。"""
+    work_dir = tmp_path / "images"
+    image_dir = _prepare_visual_set(work_dir)
+    fake_codex, fake_dir = _fake_codex_by_size(tmp_path)
+    codex_home = tmp_path / "codex-home"
+    codex_home.mkdir()
+    env = os.environ.copy()
+    env.update({
+        "XLP_CODEX_BIN": str(fake_codex),
+        "CODEX_HOME": str(codex_home),
+        "XLP_FAKE_DIR": str(fake_dir),
+    })
+    proc, summary = _run_visual_set(image_dir, env=env)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert sorted(p.name for p in image_dir.glob("*.raw.png")) == sorted(f"{kind}.raw.png" for kind in KINDS)
+
+    validate = _run("validate-visual-assets.js", "--image-dir", str(image_dir), "--strict")
+    assert validate.returncode == 0, validate.stdout + validate.stderr
+    results = json.loads(validate.stdout)["results"]
+    assert [result["kind"] for result in results] == list(KINDS)
+    assert all(not Path(result["path"]).name.endswith(".raw.png") for result in results)
+
+    for kind in KINDS:
+        review = _record_review(image_dir, kind)
+        assert review.returncode == 0, review.stdout + review.stderr
+        receipt = json.loads((image_dir / f"{kind}.review.json").read_text(encoding="utf-8"))
+        assert Path(receipt["imagePath"]).name == f"{kind}.png"
+    assert sorted(p.name for p in image_dir.glob("*.review.json")) == sorted(f"{kind}.review.json" for kind in KINDS)
+
+    post_dir = tmp_path / "vault" / "05_Project" / "X"
+    attachment_dir = tmp_path / "vault" / "02_Configs" / "Extra"
+    post_dir.mkdir(parents=True)
+    attachment_dir.mkdir(parents=True)
+    post = post_dir / "X長文投稿-prompt作成 - 2026-12-17_寸法.md"
+    post.write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+    embed = _run(
+        "embed-visual-paths.js",
+        "--file", str(post),
+        "--image-dir", str(image_dir),
+        "--attachment-dir", str(attachment_dir),
+    )
+    assert embed.returncode == 0, embed.stdout + embed.stderr
+    payload = json.loads(embed.stdout)
+    assert sorted(item["kind"] for item in payload["artifacts"]) == sorted(KINDS)
+    assert sorted(p.name for p in attachment_dir.iterdir()) == sorted(f"{post.stem}-{kind}.png" for kind in KINDS)
+    assert ".raw.png" not in post.read_text(encoding="utf-8")
+
+
+def test_from_png_imports_a_hand_made_image_without_calling_codex(tmp_path):
+    """--from-png は codex を呼ばずに同じ寸法直しと meta の記録にかける。
+
+    autouse の偽 codex は起動されると exit 97 で落ちるので、呼んでいないことも分かる。
+    """
+    image_dir = tmp_path / "images"
+    image_dir.mkdir()
+    _prepare_generation_inputs(image_dir)
+    generation = SPEC_DATA["kinds"]["note-thumb"]["generation"]
+    hand_made = tmp_path / "hand-made.png"
+    _make_png(hand_made, generation["width"], generation["height"], background=OFF_WHITE)
+
+    proc = _run(
+        "generate-images-codex.js", "--image-dir", str(image_dir),
+        "--only", "note-thumb", "--from-png", str(hand_made),
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (image_dir / "note-thumb.png").read_bytes() == hand_made.read_bytes()
+    assert (image_dir / "note-thumb.raw.png").read_bytes() == hand_made.read_bytes()
+    meta = json.loads((image_dir / "note-thumb.meta.json").read_text(encoding="utf-8"))
+    assert meta["source"] == "codex-image2"
+    assert meta["referenceImages"]["attached"] is None
+    provenance = meta["provenance"]
+    assert provenance["origin"] == "from-png"
+    assert provenance["sessionId"] is None
+    assert provenance["executor"] is None
+    assert provenance["normalize"]["method"] == "copy"
+    assert provenance["sha256"]["references"] is None
+
+
+@pytest.mark.parametrize("case", ["no-only", "two-kinds", "not-png", "missing-value"])
+def test_from_png_rejects_ambiguous_or_non_png_input_with_rc2(tmp_path, case):
+    image_dir = tmp_path / "images"
+    image_dir.mkdir()
+    _prepare_generation_inputs(image_dir)
+    generation = SPEC_DATA["kinds"]["note-thumb"]["generation"]
+    hand_made = tmp_path / "hand-made.png"
+    _make_png(hand_made, generation["width"], generation["height"], background=OFF_WHITE)
+    text_as_png = tmp_path / "text.png"
+    text_as_png.write_text("I generated a description instead of an image.", encoding="utf-8")
+    base = ["--image-dir", str(image_dir)]
+    args = {
+        "no-only": [*base, "--from-png", str(hand_made)],
+        "two-kinds": [*base, "--only", "x-thumb,note-thumb", "--from-png", str(hand_made)],
+        "not-png": [*base, "--only", "note-thumb", "--from-png", str(text_as_png)],
+        # 値を書き忘れた --from-png を「指定なし」と読むと codex の実生成へ進む。
+        "missing-value": [*base, "--only", "note-thumb", "--from-png"],
+    }[case]
+
+    proc = _run("generate-images-codex.js", *args)
+
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert "must not be executed" not in proc.stderr
+    assert not list(image_dir.glob("*.png"))
+
+
+def _set_latin_headline(s):
+    s["headline"] = "Claude Codeで手戻りをなくす"
+
+
+def _set_latin_label(s):
+    s["zones"][0]["chain"][0]["label"] = "ＡＩ"
+
+
+def _set_latin_conclusion(s):
+    s["zones"][1]["conclusion"][0] = "PRで範囲を決める"
+
+
+def _set_latin_label_air(s):
+    # 許可リストの「AI」を含むが、それ以外の英字 R が残る
+    s["zones"][0]["chain"][0]["label"] = "AIR"
+
+
+def _set_latin_label_openai(s):
+    s["zones"][0]["chain"][0]["label"] = "OpenAI"
+
+
+def _set_latin_summary(s):
+    s["summary"][1] = "数えられるものはbotに任せ、人は中身を見る。"
+
+
+@pytest.mark.parametrize(
+    "mutator, at",
+    [
+        pytest.param(_set_latin_headline, "headline", id="headline"),
+        pytest.param(_set_latin_label, "zones[0].chain[0].label", id="fullwidth-ai-label"),
+        pytest.param(_set_latin_conclusion, "zones[1].conclusion[0]", id="conclusion"),
+        pytest.param(_set_latin_label_air, "zones[0].chain[0].label", id="ai-plus-latin"),
+        pytest.param(_set_latin_label_openai, "zones[0].chain[0].label", id="ai-inside-word"),
+        pytest.param(_set_latin_summary, "summary[1]", id="summary"),
+    ],
+)
+def test_drawn_text_with_latin_letters_is_rejected(tmp_path, mutator, at):
+    """VA-C11: 図に描く文字は日本語だけ (VS-06)。許すのは半角の「AI」だけで、全角の「ＡＩ」も止める。"""
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, _mutate(mutator))),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    hits = [v for v in json.loads(proc.stdout)["violations"] if v["rule"] == "VA-C11"]
+    assert [v["field"] for v in hits] == [at]
+    assert not (tmp_path / "diagram.meta.json").exists()
+
+
+def test_drawn_text_with_allowed_ai_passes(tmp_path):
+    """VA-C11 の対照: 本人の図解が使う「AI」の2文字は、見出し・ラベル・結論のどこでも通る。"""
+    assert SPEC_DATA["diagram"]["text"]["latinAllowlist"] == ["AI"]
+
+    def fn(s):
+        s["headline"] = "AIに任せる前に決めておくと手戻りがなくなる"
+        s["zones"][1]["heading"] = "解決策：AIに境界を渡す"
+        s["zones"][1]["chain"][0]["label"] = "AI"
+        s["zones"][2]["conclusion"][0] = "数える作業はAIへ"
+        s["summary"][1] = "数えられるものはAIに任せ、人は中身を見る。"
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, _mutate(fn))),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_undrawn_identifiers_with_latin_letters_pass(tmp_path):
+    """VA-C11 は描かない識別子 (zones[].id・chain[].icon) を見ない。英字のままで通る。"""
+    structure = copy.deepcopy(VALID_STRUCTURE)
+    structure["zones"][0]["id"] = "before-zone"
+    structure["zones"][0]["chain"][0]["icon"] = "laptop with AI chat bubble"
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+_BOTTOM_BAND_LINE = "LAYOUT: Bottom band: one or two short sentences across the full width, below the panels.\n"
+_SUMMARY_CONTENT_LINE = (
+    "CONTENT: Summary: "
+    + " / ".join(f'"{line}"' for line in VALID_STRUCTURE["summary"])
+    + "\n"
+)
+_PROMPT_WITH_SUMMARY = (
+    "LAYOUT: Three panels left to right.\n"
+    + _BOTTOM_BAND_LINE
+    + _drawn_text_line(VALID_STRUCTURE)
+    + _SUMMARY_CONTENT_LINE
+    + "TYPOGRAPHY: The bottom-band summary is small and clearly readable.\n"
+)
+
+
+def _build_with_diagram_prompt(tmp_path: Path, structure: dict, prompt: str | None):
+    if prompt is not None:
+        (tmp_path / "diagram.prompt.txt").write_text(prompt, encoding="utf-8")
+    return _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+    )
+
+
+def test_diagram_prompt_with_quoted_summary_and_bottom_band_passes(tmp_path):
+    """DP-C09 (通る側): summary の各行を引用符つきで書き、下の帯の1文を残したプロンプトは通る。"""
+    proc = _build_with_diagram_prompt(tmp_path, VALID_STRUCTURE, _PROMPT_WITH_SUMMARY)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "checked"}
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        pytest.param(_PROMPT_WITH_SUMMARY.replace(_SUMMARY_CONTENT_LINE, ""), id="summary-not-quoted"),
+        pytest.param(_PROMPT_WITH_SUMMARY.replace(_BOTTOM_BAND_LINE, "").replace("bottom-band ", ""), id="no-bottom-band"),
+        pytest.param(
+            _PROMPT_WITH_SUMMARY.replace(VALID_STRUCTURE["summary"][1], "人は中身だけを見ればよい。"),
+            id="summary-paraphrased",
+        ),
+    ],
+)
+def test_diagram_prompt_without_required_summary_is_rejected(tmp_path, prompt):
+    """DP-C09 (落ちる側): summary は必須なので、結論の文を引用しない・下の帯を書かないプロンプトは止める。"""
+    proc = _build_with_diagram_prompt(tmp_path, VALID_STRUCTURE, prompt)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    rules = [v["rule"] for v in json.loads(proc.stdout)["violations"]]
+    assert rules == ["DP-C09"]
+    assert not (tmp_path / "diagram.meta.json").exists()
+
+
+def test_diagram_prompt_check_is_reported_as_skipped_without_prompt(tmp_path):
+    """プロンプトがまだ無いときは照らしていないことを出力に残す (照らして通ったのと区別する)。"""
+    proc = _build_with_diagram_prompt(tmp_path, VALID_STRUCTURE, None)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "skipped-no-prompt"}
+
+
+def test_circled_numbers_outside_quotes_are_rejected(tmp_path):
+    """DP-C10: steps の丸数字を引用符の外に置くと、引用した文字列以外の字として描かれるので止める。"""
+    prompt = 'LAYOUT: Steps ① to ③ from left to right. Heading "以前の課題：決めずに作る".\n' + _PROMPT_WITH_SUMMARY
+    proc = _build_with_diagram_prompt(tmp_path, VALID_STRUCTURE, prompt)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert [v["rule"] for v in json.loads(proc.stdout)["violations"]] == ["DP-C10"]
+
+
+def test_numbers_described_in_words_pass_the_circled_number_check(tmp_path):
+    """DP-C10 の対照: 番号を言葉で指示し、丸数字を引用符の中にしか置かなければ通る。"""
+    prompt = (
+        "LAYOUT: Steps from left to right. Each step number is drawn as a bold black numeral "
+        'inside a thin black circle. Heading "①以前の課題：決めずに作る".\n'
+        + _PROMPT_WITH_SUMMARY
+    )
+    proc = _build_with_diagram_prompt(tmp_path, VALID_STRUCTURE, prompt)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "checked"}
+
+
+# --------------------------------------------------------------------------
+# 図解の指示文の組み立て（build の --write-diagram-prompt）
+# 粒度の正本は本人が「この粒度で毎回」と認めた 12-17・12-18 の作り直し（2026-12-16）。
+# 構造データの見本は skill 直下の examples/、量の基準は visual-spec.json の diagram.text。
+# --------------------------------------------------------------------------
+
+DIAGRAM_SPEC = SPEC_DATA["diagram"]
+DIAGRAM_PROMPT_SPEC = DIAGRAM_SPEC["prompt"]
+ARRANGEMENTS = DIAGRAM_SPEC["arrangements"]
+EXAMPLES_DIR = (
+    ROOT / "plugins" / "x-longpost-creator" / "skills" / "run-x-visual-generate" / "examples"
+)
+EXAMPLE_FILES = ("visual-structure-2026-12-17.json", "visual-structure-2026-12-18.json")
+
+# 本人が「シンプルすぎる」と差し戻した 12-17・12-18 の最初の構造データ（不合格の記録）。
+# 組の数が図全体で 7 と 9 しかなく、見出しも「ラベル：中身」の形になっていない。
+_THIN_THUMBNAILS = {
+    "palette": {"background": "#14213D", "text": "#F6EBD9", "accent": "#F2C230"},
+    "x": {"main": "考える力、減っていませんか", "sub": "発信源は自分から", "emphasis": "考える力", "icons": ["大きな電球", "小さなスタジオマイク"]},
+    "note": {"main": "考える力、減っていませんか", "sub": "発信源は自分から", "emphasis": "考える力", "icons": ["大きな電球", "小さなスタジオマイク"]},
+}
+THIN_STRUCTURES = {
+    "2026-12-17": {
+        "title": "AIに任せているうちに、考えることが明らかに減った。考える力を伸ばすためにしている工夫",
+        "headline": "発信源は自分から",
+        "primaryType": "T3",
+        "nestedType": "T2",
+        "layout": "contrast",
+        "zones": [
+            {"id": "before", "heading": "任せきり", "chain": [
+                {"icon": "話し手の黒塗り人物シルエットが吹き出しで伝える", "label": "伝える"},
+                {"icon": "文字のないノートパソコンが書類を整えて出す", "label": "整える"},
+                {"icon": "書類を見る目", "label": "見る"},
+            ], "conclusion": ["考えることが減った"]},
+            {"id": "turn", "heading": "成長したい", "chain": [
+                {"icon": "話し手の黒塗り人物シルエットが上向きの階段をのぼる", "label": ""},
+            ], "conclusion": ["使う所を変える"]},
+            {"id": "after", "heading": "自分の言葉が先", "chain": [
+                {"icon": "話し手の黒塗り人物シルエットの頭上に電球", "label": "考える"},
+                {"icon": "吹き出しから文字のないノートパソコンへ向かう矢印", "label": "頼む"},
+                {"icon": "話し手と相手の黒塗り人物シルエットが向かい合って話す", "label": "相談に乗る"},
+            ]},
+        ],
+        "thumbnails": _THIN_THUMBNAILS,
+    },
+    "2026-12-18": {
+        "title": "仕事やイベントがあって、やりたい活動ができていなかった。「学生向けにどうですか」の声かけ",
+        "headline": "向こうから声がかかった",
+        "primaryType": "T4",
+        "nestedType": None,
+        "layout": "steps",
+        "zones": [
+            {"id": "z1", "heading": "前からやりたかった", "chain": [
+                {"icon": "話し手の人物シルエット（ノートPCの横に立つ）", "label": ""},
+                {"icon": "背の高さが違う学生3人のシルエット（手前の矢印に✕）", "label": "小中高生"},
+            ], "conclusion": ["仕事やイベントでできず"]},
+            {"id": "z2", "heading": "毎月の勉強会", "chain": [
+                {"icon": "ホワイトボードの前で話す話し手と、座って聞く数人のシルエット", "label": "会議室"},
+                {"icon": "入口から見ている経営者のシルエット", "label": ""},
+            ], "conclusion": ["見てくださっていた方がいた"]},
+            {"id": "z3", "heading": "学生向けにどうですか", "chain": [
+                {"icon": "校舎とボールに✕（部活動がなくなる）", "label": "部活動"},
+                {"icon": "向かい合う2人のシルエット（左: 空の吹き出しで話しかける経営者 / 右: 手に何も持たずに聞く話し手）", "label": ""},
+            ], "conclusion": ["学生に何ができるか"]},
+            {"id": "z4", "heading": "週1回・2時間", "chain": [
+                {"icon": "開いた本", "label": "勉強"},
+                {"icon": "ゲームのコントローラー", "label": "ゲーム"},
+                {"icon": "絵筆と絵", "label": "絵"},
+            ]},
+        ],
+        "thumbnails": {
+            "palette": {"background": "#F6F0E6", "text": "#1C1C1C", "accent": "#D9480F"},
+            "x": {"main": "向こうから声がかかった", "sub": "前からやりたかったことに", "emphasis": "向こうから", "icons": ["中に何も書いていない大きな吹き出し（呼びかけが届く）", "小さな学校の机"]},
+            "note": {"main": "向こうから声がかかった", "sub": "前からやりたかったことに", "emphasis": "向こうから", "icons": ["中に何も書いていない大きな吹き出し（呼びかけが届く）", "小さな学校の机"]},
+        },
+    },
+}
+
+
+def _example(name: str) -> dict:
+    return json.loads((EXAMPLES_DIR / name).read_text(encoding="utf-8"))
+
+
+def _compose(tmp_path: Path, structure: dict, *only: str):
+    """構造データから diagram.prompt.txt を組み立てる回の build。"""
+    return _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", ",".join(only or ("diagram",)),
+        "--write-diagram-prompt",
+    )
+
+
+def _check_existing_prompt(tmp_path: Path):
+    """tmp_path の diagram.prompt.txt を、手で書いた本文と同じ物差し（compose なし）で照らす。"""
+    return _run(
+        "build-visual-prompts.js",
+        "--structure", str(tmp_path / "visual-structure.json"),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+
+
+def _rules(proc) -> list:
+    return [v["rule"] for v in json.loads(proc.stdout)["violations"]]
+
+
+def _fill(template: str, values: dict) -> str:
+    """visual-spec.json の雛形の {key} を埋める（build の fill と同じ1回置換）。"""
+    return re.sub(r"\{(\w+)\}", lambda m: str(values[m.group(1)]), template)
+
+
+def _q(text: str) -> str:
+    return f'"{text}"'
+
+
+def _zone_names(structure: dict) -> list:
+    layout = structure.get("layout") or "three-panel"
+    return DIAGRAM_PROMPT_SPEC["layouts"][layout]["zoneNames"][str(len(structure["zones"]))]
+
+
+def _expected_sentences(structure: dict) -> dict:
+    """吹き出し・囲み・並べ方・描かない物の文を、spec の雛形と構造データから作る。"""
+    content = DIAGRAM_PROMPT_SPEC["content"]
+    out = {"bubble": [], "callout": [], "arrangement": [], "doNotDraw": []}
+    for zone, zone_name in zip(structure["zones"], _zone_names(structure)):
+        arrangement = ARRANGEMENTS[zone.get("arrangement") or DIAGRAM_SPEC["defaultArrangement"]]
+        arrow = ""
+        if "arrows" in arrangement:
+            arrow = arrangement["arrows"][zone.get("arrow") or arrangement["defaultArrow"]]
+        out["arrangement"].append(
+            _fill(arrangement["layout"][str(len(zone["chain"]))], {"zone": zone_name, "arrow": arrow})
+        )
+        for link in zone["chain"]:
+            if link.get("bubble"):
+                shape = link.get("bubbleShape") or DIAGRAM_SPEC["defaultBubbleShape"]
+                out["bubble"].append(_fill(content["bubble"][shape], {"text": _q(link["bubble"])}).strip())
+            if link.get("callout"):
+                out["callout"].append(_fill(content["callout"], {"text": _q(link["callout"])}).strip())
+    for item in structure.get("doNotDraw") or []:
+        out["doNotDraw"].append(_fill(DIAGRAM_PROMPT_SPEC["doNotDraw"], {"item": item}))
+    return out
+
+
+@pytest.mark.parametrize("name", EXAMPLE_FILES)
+def test_density_example_composes_a_prompt_that_passes_its_own_checks(tmp_path, name):
+    """量の見本は build だけで指示文まで組み立てられ、手で書いた本文と同じ物差しでも通る。
+
+    12-17・12-18 の作り直しは指示文を手で組んでいた（build がその形を出せなかった）。
+    吹き出し・囲み・並べ方・描かない物の文が、spec の雛形どおりに本文へ入ることを見る。
+    """
+    structure = _example(name)
+
+    proc = _compose(tmp_path, structure)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    out = json.loads(proc.stdout)
+    assert out["promptChecks"] == {"diagram": "composed"}
+    assert out["composedPrompt"] == str(tmp_path / "diagram.prompt.txt")
+    assert out["density"]["textBlocks"] >= DIAGRAM_TEXT["textBlocksMin"], out["density"]
+    text = (tmp_path / "diagram.prompt.txt").read_text(encoding="utf-8")
+
+    again = _check_existing_prompt(tmp_path)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert json.loads(again.stdout)["promptChecks"] == {"diagram": "checked"}
+
+    blocks = text.rstrip("\n").split("\n\n")
+    assert [block.split(":", 1)[0] for block in blocks] == ["STYLE", "LAYOUT", "CONTENT", "TYPOGRAPHY", "NEGATIVE"]
+
+    # STYLE の「約 N 組・約 M 個」は build が測った量から出す（固定の数を書かない）
+    density = out["density"]
+    layout_prompt = DIAGRAM_PROMPT_SPEC["layouts"][structure["layout"]]
+    assert blocks[0] == "\n".join(
+        _fill(line, {
+            "pairs": density["pairs"],
+            "textBlocks": density["textBlocks"],
+            "zoneCount": DIAGRAM_PROMPT_SPEC["numberWords"][str(len(structure["zones"]))],
+            "zoneNounPlural": layout_prompt["zoneNounPlural"],
+        })
+        for line in DIAGRAM_PROMPT_SPEC["style"]
+    )
+
+    expected = _expected_sentences(structure)
+    assert expected["bubble"] and expected["arrangement"] and expected["doNotDraw"], expected
+    for key in ("arrangement", "bubble", "callout"):
+        for sentence in expected[key]:
+            assert sentence in text, (key, sentence)
+    negative_lines = blocks[4].split("\n")
+    for sentence in expected["doNotDraw"]:
+        assert sentence in negative_lines, sentence
+
+    # 引用の外は英語の描画の指示だけ。字として描かれる非 ASCII は引用の中にしか置かない
+    outside = re.sub(r'"[^"]*"', "", text)
+    stray = sorted({ch for ch in outside if ord(ch) > 127} - set(DIAGRAM_SPEC["instruction"]["allowedNonAscii"]))
+    assert stray == [], stray
+
+
+def test_density_examples_together_use_every_new_field():
+    """2本の見本で、吹き出し2種・囲み・円環の中央の一言・小さな絵記号の列・✕の矢印・描かない物を1回は使う。
+
+    見本に無い欄は analyze が写す手本を持たない。
+    """
+    used = set()
+    for name in EXAMPLE_FILES:
+        structure = _example(name)
+        if structure.get("doNotDraw"):
+            used.add("doNotDraw")
+        for zone in structure["zones"]:
+            used.add(f"arrangement:{zone.get('arrangement') or DIAGRAM_SPEC['defaultArrangement']}")
+            for key in ("cycleCenter", "iconRow"):
+                if zone.get(key):
+                    used.add(key)
+            if zone.get("arrow"):
+                used.add(f"arrow:{zone['arrow']}")
+            for link in zone["chain"]:
+                if link.get("bubble"):
+                    used.add(f"bubble:{link.get('bubbleShape') or DIAGRAM_SPEC['defaultBubbleShape']}")
+                if link.get("callout"):
+                    used.add("callout")
+                if link.get("number"):
+                    used.add("number")
+    wanted = {
+        "doNotDraw", "cycleCenter", "iconRow", "callout", "number", "arrow:crossed",
+        *(f"bubble:{shape}" for shape in DIAGRAM_SPEC["bubbleShapes"]),
+        *(f"arrangement:{name}" for name in ARRANGEMENTS if name != DIAGRAM_SPEC["defaultArrangement"]),
+    }
+    assert wanted <= used, sorted(wanted - used)
+
+
+@pytest.mark.parametrize("day", sorted(THIN_STRUCTURES))
+def test_thin_structure_sent_back_by_the_user_is_rejected_before_composing(tmp_path, day):
+    """「シンプルすぎる」と差し戻された最初の構造データは VA-C12 と VA-C16 で止まり、指示文を書かない。
+
+    VA-C16（文字の塊の下限）は VA-C12（組の数）と独立に、これだけでも止める。
+    """
+    proc = _compose(tmp_path, THIN_STRUCTURES[day])
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    out = json.loads(proc.stdout)
+    assert "VA-C12" in _rules(proc), out["violations"]
+    assert "VA-C16" in _rules(proc), out["violations"]
+    assert out["promptChecks"] == {"diagram": "skipped-structure-invalid"}
+    assert out["density"]["chainTotal"] < DIAGRAM_TEXT["totalChainMin"]
+    assert out["density"]["textBlocks"] < DIAGRAM_TEXT["textBlocksMin"]
+    assert not (tmp_path / "diagram.prompt.txt").exists()
+    assert not (tmp_path / "diagram.meta.json").exists()
+
+
+# ロゴは、icon の英語の指示が名指ししたサービスのものだけを黒一色の印で描いてよい
+# （icon-vocabulary.md §7・diagram-style-canon.md §4）。NEGATIVE の行は改行でつながるので、
+# 文は空白でつないだ形で照らす。
+_LOGO_RULE = (
+    "Draw a logo or brand mark only where a pictogram instruction above names that service's logo, "
+    "as one plain solid black mark with no wordmark and no service name written beside it; "
+    "no other logos or brand marks."
+)
+_KEPT_PROHIBITIONS = (
+    "Do NOT render any Latin letters, romaji or English words as text, except the two letters AI "
+    "where a quoted string contains them",
+    "Do NOT write any text on whiteboards",
+    "no emoji",
+    "no color other than black and white",
+)
+
+
+def test_negative_allows_only_the_logo_named_by_an_icon_instruction():
+    """「No logos, no brand marks.」の無条件の禁止を、名指ししたロゴだけを許す文に替えた。ほかの禁止は残る。"""
+    negative = " ".join(DIAGRAM_PROMPT_SPEC["negative"])
+
+    assert "No logos, no brand marks." not in negative
+    assert _LOGO_RULE in negative
+    for sentence in _KEPT_PROHIBITIONS:
+        assert sentence in negative, sentence
+
+
+@pytest.mark.parametrize("name", EXAMPLE_FILES)
+def test_composed_negative_carries_the_conditional_logo_rule(tmp_path, name):
+    """組み立てた指示文の NEGATIVE ブロックにも、条件つきのロゴの文と英字の禁止がそのまま入る。"""
+    proc = _compose(tmp_path, _example(name))
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    blocks = (tmp_path / "diagram.prompt.txt").read_text(encoding="utf-8").rstrip("\n").split("\n\n")
+    negative = blocks[4].replace("\n", " ")
+    assert negative.startswith("NEGATIVE:"), negative[:40]
+    assert "No logos, no brand marks." not in negative
+    assert _LOGO_RULE in negative
+    for sentence in _KEPT_PROHIBITIONS:
+        assert sentence in negative, sentence
+
+
+def _set_bubble(n, shape=None):
+    def fn(s):
+        s["zones"][0]["chain"][0]["bubble"] = _jp(n)
+        if shape is not None:
+            s["zones"][0]["chain"][0]["bubbleShape"] = shape
+    return fn
+
+
+def _set_callout(n):
+    def fn(s):
+        s["zones"][2]["chain"][0]["callout"] = _jp(n)
+    return fn
+
+
+def _set_zone_field(key, value):
+    def fn(s):
+        s["zones"][0][key] = value
+    return fn
+
+
+def _set_cycle_zone(chain_len, center_len=None):
+    def fn(s):
+        zone = s["zones"][2]
+        zone["arrangement"] = "cycle"
+        zone["chain"] = [copy.deepcopy(zone["chain"][i % 3]) for i in range(chain_len)]
+        if center_len is not None:
+            zone["cycleCenter"] = _jp(center_len)
+    return fn
+
+
+def _set_numbers(*numbers):
+    def fn(s):
+        for link, number in zip(s["zones"][0]["chain"], numbers):
+            link["number"] = number
+    return fn
+
+
+def _set_icon_row(n):
+    def fn(s):
+        s["zones"][0]["iconRow"] = [{"icon": "small gear", "label": "歯車"} for _ in range(n)]
+    return fn
+
+
+def _set_do_not_draw(items):
+    def fn(s):
+        s["doNotDraw"] = items
+    return fn
+
+
+def _set_japanese_icon(s):
+    s["zones"][0]["chain"][0]["icon"] = "歯車の絵"
+
+
+_BUBBLE_MAX = DIAGRAM_TEXT["bubbleMax"]
+_CALLOUT_MAX = DIAGRAM_TEXT["calloutMax"]
+
+
+@pytest.mark.parametrize(
+    "mutator",
+    [
+        pytest.param(_set_bubble(_BUBBLE_MAX), id="bubble-at-max"),
+        pytest.param(_set_bubble(DIAGRAM_TEXT["bubbleMin"], "thought"), id="thought-bubble-at-min"),
+        pytest.param(_set_callout(_CALLOUT_MAX), id="callout-at-max"),
+        pytest.param(_set_cycle_zone(3, DIAGRAM_TEXT["cycleCenterMax"]), id="cycle-center-at-max"),
+        pytest.param(_set_cycle_zone(4), id="cycle-without-center"),
+        pytest.param(_set_icon_row(DIAGRAM_TEXT["iconRowMax"]), id="icon-row-at-max"),
+        pytest.param(_set_do_not_draw(["any clock"] * DIAGRAM_SPEC["instruction"]["doNotDrawMax"]), id="do-not-draw-at-max"),
+    ],
+)
+def test_new_diagram_fields_at_their_limits_compose(tmp_path, mutator):
+    """上限・下限ちょうどの吹き出し・囲み・円環・絵記号の列・描かない物は組み立てまで通る。"""
+    proc = _compose(tmp_path, _mutate(mutator))
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "composed"}
+
+
+@pytest.mark.parametrize(
+    "mutator,expected_rule",
+    [
+        pytest.param(_set_bubble(_BUBBLE_MAX + 1), "VA-C04", id="bubble-over-max"),
+        pytest.param(_set_bubble(DIAGRAM_TEXT["bubbleMin"] - 1), "VA-C04", id="bubble-under-min"),
+        pytest.param(_set_callout(_CALLOUT_MAX + 1), "VA-C04", id="callout-over-max"),
+        pytest.param(_set_callout(DIAGRAM_TEXT["calloutMin"] - 1), "VA-C04", id="callout-under-min"),
+        pytest.param(_set_cycle_zone(3, DIAGRAM_TEXT["cycleCenterMax"] + 1), "VA-C04", id="cycle-center-over-max"),
+        pytest.param(_set_zone_field("arrangement", "spiral"), "VA-C14", id="unknown-arrangement"),
+        pytest.param(_set_zone_field("arrangement", "grid-2x2-z"), "VA-C14", id="grid-with-five-pairs"),
+        pytest.param(_set_zone_field("cycleCenter", "円の中の一言"), "VA-C14", id="cycle-center-on-row"),
+        pytest.param(_set_zone_field("arrow", "crossed"), "VA-C14", id="arrow-on-row"),
+        pytest.param(_set_bubble(4, "shout"), "VA-C14", id="unknown-bubble-shape"),
+        pytest.param(_set_numbers("①"), "VA-C14", id="number-on-one-pair-only"),
+        pytest.param(_set_numbers("②", "①", "③", "④", "⑤"), "VA-C14", id="numbers-out-of-order"),
+        pytest.param(_set_icon_row(DIAGRAM_TEXT["iconRowMax"] + 1), "VA-C14", id="icon-row-over-max"),
+        pytest.param(_set_icon_row(DIAGRAM_TEXT["iconRowMin"] - 1), "VA-C14", id="icon-row-under-min"),
+        pytest.param(_set_do_not_draw(["any clock"] * (DIAGRAM_SPEC["instruction"]["doNotDrawMax"] + 1)), "VA-C15", id="do-not-draw-over-max"),
+        pytest.param(_set_do_not_draw(["時計"]), "VA-C15", id="do-not-draw-in-japanese"),
+        pytest.param(_set_japanese_icon, "VA-C15", id="japanese-icon-when-composing"),
+    ],
+)
+def test_new_diagram_fields_outside_their_limits_are_rejected(tmp_path, mutator, expected_rule):
+    """上限・下限の外、未知の並べ方・形、置けない欄は1件だけ挙がり、指示文を書かない。"""
+    proc = _compose(tmp_path, _mutate(mutator))
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert _rules(proc) == [expected_rule], json.loads(proc.stdout)["violations"]
+    assert not (tmp_path / "diagram.prompt.txt").exists()
+
+
+def test_bubble_shape_without_bubble_is_rejected(tmp_path):
+    structure = _mutate(lambda s: s["zones"][0]["chain"][0].update(bubbleShape="thought"))
+
+    proc = _compose(tmp_path, structure)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert _rules(proc) == ["VA-C14"]
+
+
+def test_japanese_icon_is_checked_only_when_composing(tmp_path):
+    """VA-C15 の icon の検査は組み立てる回だけ。手で書く回は icon が指示文へ入らないので見ない。"""
+    structure = _mutate(_set_japanese_icon)
+
+    proc = _run(
+        "build-visual-prompts.js",
+        "--structure", str(_write_structure(tmp_path, structure)),
+        "--out-dir", str(tmp_path),
+        "--only", "diagram",
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "skipped-no-prompt"}
+
+
+def test_dp_c12_rejects_a_prompt_missing_one_drawn_label(tmp_path):
+    """DP-C12 の対照: 組み立てた本文は通り、ラベルの引用を1つ消すとそれだけが挙がる。"""
+    structure = _example("visual-structure-2026-12-18.json")
+    assert _compose(tmp_path, structure).returncode == 0
+    prompt_path = tmp_path / "diagram.prompt.txt"
+    text = prompt_path.read_text(encoding="utf-8")
+    label = structure["zones"][2]["chain"][1]["label"]
+    assert text.count(_q(label)) == 1, label
+    prompt_path.write_text(text.replace(_q(label), ""), encoding="utf-8")
+
+    proc = _check_existing_prompt(tmp_path)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    violations = json.loads(proc.stdout)["violations"]
+    assert [v["rule"] for v in violations] == ["DP-C12"]
+    assert "zones[2].chain[1]" in violations[0]["detail"], violations
+
+
+def test_write_diagram_prompt_without_diagram_kind_exits_2(tmp_path):
+    proc = _compose(tmp_path, VALID_STRUCTURE, "note-thumb")
+
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert not (tmp_path / "diagram.prompt.txt").exists()
+
+
+def test_run_visual_set_composes_the_diagram_prompt_by_default(tmp_path):
+    """既定では build が構造データから diagram.prompt.txt を組み立てて上書きする。"""
+    image_dir = _prepare_visual_set(tmp_path / "images")
+
+    proc, summary = _run_visual_set(image_dir, "--dry-run")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert summary["keepDiagramPrompt"] is False
+    build = _stages_by_name(summary)["build"]
+    assert "--write-diagram-prompt" in build["argv"], build["argv"]
+    text = (image_dir / "diagram.prompt.txt").read_text(encoding="utf-8")
+    assert text != _DIAGRAM_PROMPT_TEXT
+    assert text.startswith(DIAGRAM_PROMPT_SPEC["style"][0])
+
+
+def test_run_visual_set_keeps_a_hand_written_prompt_when_asked(tmp_path):
+    """--keep-diagram-prompt の回は手で書いた本文のバイトを変えず、DP-C01〜C12 で照らすだけにする。"""
+    image_dir = _prepare_visual_set(tmp_path / "images")
+    before = (image_dir / "diagram.prompt.txt").read_bytes()
+
+    proc, summary = _run_visual_set(image_dir, "--dry-run", "--keep-diagram-prompt")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert summary["keepDiagramPrompt"] is True
+    build = _stages_by_name(summary)["build"]
+    assert "--write-diagram-prompt" not in build["argv"], build["argv"]
+    assert (image_dir / "diagram.prompt.txt").read_bytes() == before
+
+
+def test_arrangements_in_visual_spec_are_complete():
+    """並べ方ごとに、位置の数・雛形・置ける欄が組の数の幅と食い違わない。"""
+    chain_range = range(DIAGRAM_TEXT["chainMin"], DIAGRAM_TEXT["chainMax"] + 1)
+    assert DIAGRAM_SPEC["defaultArrangement"] in ARRANGEMENTS
+    for name, arrangement in ARRANGEMENTS.items():
+        assert arrangement["label"], name
+        assert set(arrangement["layout"]) == set(arrangement["positions"]), name
+        for count, positions in arrangement["positions"].items():
+            assert int(count) in chain_range, (name, count)
+            assert len(positions) == int(count), (name, count)
+            assert len(set(positions)) == len(positions), (name, count)
+            assert "{zone}" in arrangement["layout"][count], (name, count)
+        allows = set(arrangement.get("allows", []))
+        assert allows <= {"cycleCenter", "arrow"}, (name, allows)
+        if "arrow" in allows:
+            assert arrangement["defaultArrow"] in arrangement["arrows"], name
+            assert all("{arrow}" in t for t in arrangement["layout"].values()), name
+        if "cycleCenter" in allows:
+            assert arrangement["center"] and arrangement["noCenter"], name
+    assert len(DIAGRAM_SPEC["numbers"]) >= DIAGRAM_TEXT["chainMax"]
+
+
+def test_prompt_templates_in_visual_spec_cover_every_count_the_validator_allows():
+    """版面・結論の行数・summary の行数・数の英語が、build の通す幅を全部持つ。"""
+    prompt = DIAGRAM_PROMPT_SPEC
+    for name, layout in DIAGRAM_SPEC["layouts"].items():
+        counts = {str(n) for n in range(layout["zones"]["min"], layout["zones"]["max"] + 1)}
+        assert set(prompt["layouts"][name]["zoneNames"]) == counts, name
+        assert set(prompt["layouts"][name]["middle"]) == counts, name
+        for count, names in prompt["layouts"][name]["zoneNames"].items():
+            assert len(names) == int(count), (name, count)
+    conclusion_lines = {str(n) for n in range(1, DIAGRAM_TEXT["conclusionMaxLines"] + 1)}
+    assert set(prompt["attachments"]["conclusion"]) == conclusion_lines
+    summary_lines = {str(n) for n in range(DIAGRAM_TEXT["summaryMinLines"], DIAGRAM_TEXT["summaryMaxLines"] + 1)}
+    assert set(prompt["layoutCommon"]["summaryLines"]) == summary_lines
+    biggest = max(
+        max(layout["zones"]["max"] for layout in DIAGRAM_SPEC["layouts"].values()),
+        DIAGRAM_TEXT["iconRowMax"],
+    )
+    assert {str(n) for n in range(1, biggest + 1)} <= set(prompt["numberWords"])
+    assert set(DIAGRAM_SPEC["bubbleShapes"]) == set(prompt["content"]["bubble"])
+    assert DIAGRAM_SPEC["defaultBubbleShape"] in DIAGRAM_SPEC["bubbleShapes"]
+
+
+def test_design_doc_style_block_is_the_spec_style_verbatim():
+    """設計文書のブロック1の枠は、spec の diagram.prompt.style を改行でつないだ写しである。
+
+    正本は spec の1か所。文書の枠は読む人のための写しなので、片方だけ直すと
+    設計役が古い STYLE で手書きする回が出る。1字ずつ照らす。
+    """
+    doc = (
+        ROOT / "plugins" / "x-longpost-creator" / "prompts" / "x-longpost-design-diagram-prompt.md"
+    ).read_text(encoding="utf-8")
+    section = doc.split("### ブロック1: STYLE", 1)[1].split("### ブロック2", 1)[0]
+    fenced = section.split("```\n")
+    assert len(fenced) >= 3, "ブロック1に ``` の枠が無い"
+    assert fenced[1].rstrip("\n") == "\n".join(DIAGRAM_PROMPT_SPEC["style"])
+
+
+DENSITY_SAMPLES = ("diagram-density-sample-1217.png", "diagram-density-sample-1218.png")
+# 量の見本を置く前（d6bcbeb07）に codex へ添付していた図解の見本。並びも含めて変えない。
+DIAGRAM_ATTACHMENTS = ["icon-list.png", "diagram-sample-cycle.png", "diagram-sample-contrast.png"]
+
+
+def test_density_samples_are_shipped_but_not_attached(tmp_path):
+    """本人が認めた量の見本2枚は同梱するが、codex へ添付する見本の組み合わせは変えない。
+
+    kinds を空にした宣言は、どの kind の添付にも入らない。新しい kind 名を書くと
+    reference-manifest-invalid で生成が止まるので、空にするのが唯一の置き方である。
+    """
+    ref_root = ROOT / "plugins" / "x-longpost-creator" / "assets" / "reference-images"
+    manifest = json.loads((ref_root / "manifest.json").read_text(encoding="utf-8"))
+    by_file = {entry["file"]: entry for entry in manifest["images"]}
+    for name in DENSITY_SAMPLES:
+        assert name in by_file, name
+        assert by_file[name]["kinds"] == [], name
+        assert "量の見本" in by_file[name]["role"], name
+        assert (ref_root / name).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", name
+
+    _prepare_generation_inputs(tmp_path)
+    env = dict(os.environ)
+    env.pop("XLP_REFERENCE_IMAGE_DIR", None)
+    proc = _run_with_env(
+        "generate-images-codex.js",
+        "--image-dir", str(tmp_path), "--only", "diagram", "--dry-run",
+        env=env,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    argv = json.loads(proc.stdout.splitlines()[1])["argv"]
+    attached = [Path(argv[i + 1]).name for i, arg in enumerate(argv) if arg == "-i"]
+    assert attached == DIAGRAM_ATTACHMENTS, attached
+
+
+ANALYZE_DOC = ROOT / "plugins" / "x-longpost-creator" / "prompts" / "x-longpost-analyze-visual-structure.md"
+
+
+def test_analyze_doc_limits_are_the_spec_values():
+    """構造化の文書が写した字数・件数は、添えた spec の鍵の値と一致する。
+
+    文書は「数字（鍵名）」の形で写す。鍵名を手がかりに spec を引き、数字を照らす。
+    鍵名を外して数字だけ書き換えると、ここで見つからずに落ちる。
+    """
+    doc = ANALYZE_DOC.read_text(encoding="utf-8")
+    ranges = re.findall(r"(\d+)〜(\d+)字（`(\w+)Min`・`(\w+)Max`", doc)
+    seen = set()
+    for low, high, key_min, key_max in ranges:
+        assert key_min == key_max, (key_min, key_max)
+        assert (int(low), int(high)) == (
+            DIAGRAM_TEXT[f"{key_min}Min"], DIAGRAM_TEXT[f"{key_max}Max"]
+        ), key_min
+        seen.add(key_min)
+    assert {"headline", "heading", "label", "bubble", "callout", "cycleCenter"} <= seen, seen
+
+    icon_row = re.search(r"`iconRow` は(\d+)〜(\d+)個（`iconRowMin`・`iconRowMax`）", doc)
+    assert icon_row, "iconRow の件数の写しが無い"
+    assert (int(icon_row[1]), int(icon_row[2])) == (DIAGRAM_TEXT["iconRowMin"], DIAGRAM_TEXT["iconRowMax"])
+
+    # 文字の塊の下限（VA-C16 が止める）と目安の上限（止めない）
+    for pattern, key in (
+        (r"(\d+)個以上（`textBlocksMin`）", "textBlocksMin"),
+        (r"(\d+)個（`textBlocksGuideMax`）", "textBlocksGuideMax"),
+    ):
+        found = re.search(pattern, doc)
+        assert found, key
+        assert int(found[1]) == DIAGRAM_TEXT[key], key
+
+    instruction = DIAGRAM_SPEC["instruction"]
+    for pattern, key in (
+        (r"(\d+)字以内（`iconMax`）", "iconMax"),
+        (r"0〜(\d+)要素（`doNotDrawMax`）", "doNotDrawMax"),
+        (r"各(\d+)字以内（`doNotDrawItemMax`）", "doNotDrawItemMax"),
+    ):
+        found = re.search(pattern, doc)
+        assert found, key
+        assert int(found[1]) == instruction[key], key
+
+
+CANON_DOC = (
+    ROOT / "plugins" / "x-longpost-creator" / "skills" / "run-x-visual-generate"
+    / "references" / "diagram-style-canon.md"
+)
+
+
+@pytest.mark.parametrize(
+    ("doc_path", "table_head", "lists_arrows"),
+    [
+        (ANALYZE_DOC, "| `arrangement` | 並べ方 |", False),
+        (CANON_DOC, "| arrangement | 並べ方 |", True),
+    ],
+    ids=["analyze", "canon"],
+)
+def test_doc_arrangement_table_is_the_spec_arrangements(doc_path, table_head, lists_arrows):
+    """文書の並べ方の表は、spec の arrangements と名前・組の数・付けられる欄が一致する。
+
+    列は文書ごとに違う（analyze は位置の列を持つ）が、3列目が組の数・最後の列が
+    付けられる欄なのは共通である。矢印の種類を表の中に書くのは canon だけで、
+    analyze は VA-C14 の行に書く。
+    """
+    doc = doc_path.read_text(encoding="utf-8")
+    assert table_head in doc, table_head
+    table = doc.split(table_head, 1)[1].split("\n\n", 1)[0]
+    rows = {}
+    for line in table.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        found = re.match(r"`([\w-]+)`(?:（既定）)?$", cells[0])
+        if found:
+            rows[found[1]] = (cells[2].split("・"), cells[-1])
+    assert set(rows) == set(ARRANGEMENTS), set(rows) ^ set(ARRANGEMENTS)
+    gated = {"cycleCenter", "arrow"}
+    for name, (counts, allows) in rows.items():
+        assert counts == sorted(ARRANGEMENTS[name]["positions"], key=int), (name, counts)
+        expected = set(ARRANGEMENTS[name].get("allows", []))
+        assert set(re.findall(r"`(\w+)`", allows)) & gated == expected, (name, allows)
+        if not expected:
+            assert allows in ("なし", "—"), (name, allows)
+        if lists_arrows and "arrow" in expected:
+            for arrow in ARRANGEMENTS[name]["arrows"]:
+                assert f"`{arrow}`" in allows, (name, arrow)
+
+
+def test_canon_attachment_table_is_the_spec_values():
+    """canon の「どのゾーンにも添えられる欄」の量は spec の値と一致する。"""
+    doc = CANON_DOC.read_text(encoding="utf-8")
+    instruction = DIAGRAM_SPEC["instruction"]
+    numbers = DIAGRAM_SPEC["numbers"]
+    expected = {
+        "`chain[].number`": f"{numbers[0]}〜{numbers[-1]}",
+        "`chain[].bubble`": f"{DIAGRAM_TEXT['bubbleMin']}〜{DIAGRAM_TEXT['bubbleMax']}字",
+        "`chain[].callout`": f"{DIAGRAM_TEXT['calloutMin']}〜{DIAGRAM_TEXT['calloutMax']}字",
+        "`zones[].iconRow[]`": (
+            f"{DIAGRAM_TEXT['iconRowMin']}〜{DIAGRAM_TEXT['iconRowMax']}個・"
+            f"ラベル各{DIAGRAM_TEXT['labelMin']}〜{DIAGRAM_TEXT['labelMax']}字"
+        ),
+        "`doNotDraw[]`": f"0〜{instruction['doNotDrawMax']}要素・各{instruction['doNotDrawItemMax']}字以内",
+    }
+    rows = {}
+    for line in doc.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) == 3:
+            for field in expected:
+                if cells[0].startswith(field):
+                    rows[field] = cells[2]
+    assert rows == expected

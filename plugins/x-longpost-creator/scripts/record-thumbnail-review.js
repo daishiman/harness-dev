@@ -1,10 +1,22 @@
 #!/usr/bin/env node
 /**
- * record-thumbnail-review.js - サムネイルの目視確認を画像hashへ結びつける。
+ * record-thumbnail-review.js - 図解・サムネイルの目視確認を画像hashへ結びつける。
  *
  * 製品ごとの道具（lib/presentation-tools.js の表）で指定フォルダの同じ絶対パスを
- * 開いた後に実行する。5項目がすべて PASS の場合だけ {kind}.review.json を書く。
+ * 開いた後に実行する。kind ごとの全項目（図解6・サムネイル5）がすべて PASS の場合だけ {kind}.review.json を書く。
  * embed-visual-paths.js は現在のPNG hashとreceiptが一致しない限り公開しない。
+ *
+ * 名前は thumbnail のままだが、2026-12-16 から図解（diagram）も対象にした（図解も標準の
+ * 3枚に入ったため）。確認項目の正本は visual-spec.json の reviewChecks で、kind の
+ * palette（diagram / thumbnail）ごとに違う:
+ *   diagram    --white-background --monochrome --silhouette-people --no-forbidden-text --logical-structure
+ *              --information-density（2026-12-16 の差し戻し「図解がシンプルすぎます」で足した6項目目）
+ *   thumbnail  --no-people --no-info-product --text-readable-correct --high-contrast --impact
+ *
+ * 使用例:
+ *   node scripts/record-thumbnail-review.js --image-dir <dir> --kind diagram --host claude-code \
+ *     --white-background PASS --monochrome PASS --silhouette-people PASS \
+ *     --no-forbidden-text PASS --logical-structure PASS --information-density PASS
  *
  * 終了コード: 0=receipt記録 / 1=確認NG / 2=引数・入出力エラー
  */
@@ -16,15 +28,15 @@ const childProcess = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { PRESENTATION_TOOLS, presentationToolFor } = require("./lib/presentation-tools");
+const VISUAL_SPEC = require("../skills/run-x-visual-generate/references/visual-spec.json");
 
-const THUMB_KINDS = new Set(["x-thumb", "note-thumb"]);
-const CHECK_ARGS = {
-  "--no-people": "noPeople",
-  "--no-info-product": "noInfoProduct",
-  "--text-readable-correct": "textReadableCorrect",
-  "--gentle-off-white": "gentleOffWhite",
-  "--impact": "impact",
-};
+const REVIEW_KINDS = VISUAL_SPEC.standardKinds;
+// 全 kind の確認フラグ。解析は和集合で受け、kind に合わないフラグは unexpected として落とす。
+const ALL_CHECK_ARGS = Object.assign({}, ...Object.values(VISUAL_SPEC.reviewChecks));
+
+function checkArgsFor(kind) {
+  return VISUAL_SPEC.reviewChecks[VISUAL_SPEC.kinds[kind].palette];
+}
 
 function parseArgs(argv) {
   const args = { checks: {} };
@@ -34,7 +46,7 @@ function parseArgs(argv) {
     else if (token === "--kind") args.kind = argv[++i];
     else if (token === "--host") args.host = argv[++i];
     else if (token === "--out") args.out = argv[++i];
-    else if (CHECK_ARGS[token]) args.checks[CHECK_ARGS[token]] = argv[++i];
+    else if (ALL_CHECK_ARGS[token]) args.checks[ALL_CHECK_ARGS[token]] = argv[++i];
   }
   return args;
 }
@@ -74,9 +86,9 @@ function validateStrict(imageDir, kind) {
 function main() {
   const args = parseArgs(process.argv);
   const tool = presentationToolFor(args.host);
-  if (!args.imageDir || !THUMB_KINDS.has(args.kind) || !tool) {
+  if (!args.imageDir || !REVIEW_KINDS.includes(args.kind) || !tool) {
     console.error(JSON.stringify({
-      error: `--image-dir <dir>、--kind x-thumb|note-thumb、--host ${Object.keys(PRESENTATION_TOOLS).join("|")} を指定してください`,
+      error: `--image-dir <dir>、--kind ${REVIEW_KINDS.join("|")}、--host ${Object.keys(PRESENTATION_TOOLS).join("|")} を指定してください`,
     }));
     process.exit(2);
   }
@@ -98,12 +110,14 @@ function main() {
     process.exit(1);
   }
 
-  const missing = Object.values(CHECK_ARGS).filter((key) => !(key in args.checks));
+  const expectedKeys = Object.values(checkArgsFor(args.kind));
+  const missing = expectedKeys.filter((key) => !(key in args.checks));
+  const unexpected = Object.keys(args.checks).filter((key) => !expectedKeys.includes(key));
   const failed = Object.entries(args.checks)
-    .filter(([, value]) => value !== "PASS")
+    .filter(([key, value]) => expectedKeys.includes(key) && value !== "PASS")
     .map(([key, value]) => ({ key, value }));
-  if (missing.length > 0 || failed.length > 0) {
-    console.log(JSON.stringify({ ok: false, missing, failed }, null, 2));
+  if (missing.length > 0 || unexpected.length > 0 || failed.length > 0) {
+    console.log(JSON.stringify({ ok: false, kind: args.kind, missing, unexpected, failed }, null, 2));
     process.exit(1);
   }
 

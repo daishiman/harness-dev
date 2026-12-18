@@ -1,0 +1,73 @@
+{
+  "title": "AIに任せているうちに、考えることが明らかに減った。考える力を伸ばすためにしている工夫",
+  "headline": "AIで考える力は落ちた？やりたいことの『発信源は自分から』",
+  "primaryType": "T1",
+  "nestedType": "T2",
+  "layout": "three-panel",
+  "zones": [
+    {
+      "id": "problem",
+      "heading": "課題：考えることが明らかに減った",
+      "arrangement": "cycle",
+      "chain": [
+        { "icon": "a solid black person silhouette with no face drawn, talking with an empty speech bubble toward a small robot", "label": "今の考えをAIに伝える" },
+        { "icon": "a small robot handing out a document sheet with a folded corner (lines only, no letters)", "label": "AIが整えて出す" },
+        { "icon": "a solid black person silhouette with no face drawn, holding a document sheet, with a small eye pictogram beside it", "label": "見て、また伝える" }
+      ],
+      "cycleCenter": "どんな作業もこのサイクル",
+      "iconRow": [
+        { "icon": "a smartphone with a blank screen", "label": "投稿" },
+        { "icon": "a presentation board on a stand with a simple bar chart", "label": "資料" },
+        { "icon": "two overlapping empty speech bubbles", "label": "壁打ち" }
+      ],
+      "conclusion": ["今まで自分で考えていたところを、AIに任せている"]
+    },
+    {
+      "id": "solution",
+      "heading": "解決策：発信源は自分から",
+      "arrangement": "grid-2x2-z",
+      "chain": [
+        { "number": "①", "icon": "a solid black person silhouette with no face drawn and a light bulb above the head, with a bold arrow from the person to a small robot", "label": "まず自分からAIに伝える" },
+        { "number": "②", "icon": "a solid black person silhouette with no face drawn speaking into a stand microphone, next to a screen showing only a play triangle", "label": "自分の言葉にして発信" },
+        { "number": "③", "icon": "a solid black person silhouette with no face drawn raising one hand toward a large light bulb", "label": "アイデアはまず自分で出す" },
+        { "number": "④", "icon": "a solid black person silhouette with no face drawn standing beside a small blank board and speaking to three seated listener silhouettes seen from behind", "label": "勉強会を開いて自分で話す" }
+      ],
+      "conclusion": ["アイデアをAIに丸投げで出してもらわない"]
+    },
+    {
+      "id": "change",
+      "heading": "変化：考える力を使うところを変えた",
+      "arrangement": "before-after",
+      "arrow": "plain",
+      "chain": [
+        { "icon": "a solid black person silhouette with no face drawn working at a desk with a laptop (blank screen)", "label": "作業するワーカー寄り" },
+        { "icon": "a solid black person silhouette with no face drawn speaking into a stand microphone with small sound-wave arcs", "label": "考えを発信する仕事" },
+        { "icon": "a standing solid black mentor silhouette with no face drawn", "label": "メンターの北原さん", "bubble": "信頼されるような人間に" },
+        { "icon": "two solid black person silhouettes with no faces drawn sitting face to face across a small table, one with an empty speech bubble", "label": "お悩み事の相談に乗る" }
+      ],
+      "conclusion": ["きっかけは、経営者としてまだまだ成長したい思い"]
+    }
+  ],
+  "summary": [
+    "考える力が明らかに減っているからこそ、自分の思いはまず自分からAIに伝え、",
+    "考える力をお悩み事の相談に使う。"
+  ],
+  "doNotDraw": [
+    "any text or letters inside the empty speech bubbles; only the mentor's speech bubble carries the quoted line"
+  ],
+  "thumbnails": {
+    "palette": { "background": "#14213D", "text": "#F6EBD9", "accent": "#F2C230" },
+    "x": {
+      "main": "考える力、減っていませんか",
+      "sub": "発信源は自分から",
+      "emphasis": "考える力",
+      "icons": ["大きな電球", "小さなスタジオマイク"]
+    },
+    "note": {
+      "main": "考える力、減っていませんか",
+      "sub": "発信源は自分から",
+      "emphasis": "考える力",
+      "icons": ["大きな電球", "小さなスタジオマイク"]
+    }
+  }
+}

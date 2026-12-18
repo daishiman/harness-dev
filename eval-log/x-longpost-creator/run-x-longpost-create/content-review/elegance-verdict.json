@@ -2,14 +2,14 @@
   "target": {
     "plugin": "x-longpost-creator",
     "skill": "run-x-longpost-create",
-    "skill_md_sha256": "d4d3e6d094d59fc57edcf9ae7d27160a03edff3fa0abaf97217a8ed05e123dab",
-    "reviewed_skill_md_sha256": "77e3daa6c6fde8a28138c1f2aa029578a3adedea2348639025d4622158a0829b",
-    "skill_dir_digest": "47dafbd2f7d05e4032c2f60dbd6cd979ed0d25db00a43471c36b0de1d078f122"
+    "skill_md_sha256": "9ca5c5e9ed86292b7fae445928e1201c157caee783a176f1dc435d98a58b842d",
+    "reviewed_skill_md_sha256": "9ca5c5e9ed86292b7fae445928e1201c157caee783a176f1dc435d98a58b842d",
+    "skill_dir_digest": "d3926f174e2ece79c0738140df7737e3e8e1013ea244941cc09ea2df54ce6cbd"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-11-29T03:18:16Z",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2026-12-16T09:08:30Z",
   "iterations": 3,
   "human_review_required": false,
   "findings_summary": {
@@ -17,8 +17,9 @@
     "omission": 0,
     "inconsistency": 0,
     "dependency_break": 0,
-    "smell": 0
+    "smell": 2
   },
+  "notes": "全体の再レビュー（content-review-protocol.md「改善後の再レビュー」の表の経路 4）の iteration 3（上限の回）。前回（2026-12-16T08:58:30Z、iteration 2、FAIL）の elegance:1（resource-map.md の build-visual-prompts.js の行が検査の ID の正本を run-x-visual-generate SKILL.md と書いていた C3）と elegance:3（ツリーに examples/ が無い smell）を直した後の再評価。SKILL.md は前回と同じ sha 9ca5c5e9、skill_dir_digest は 390c70f9 から d3926f17 に変わった（references/resource-map.md の冒頭ツリーと 139 行）。target は lint-content-review.py --print-target の出力をそのまま写した（2026-12-16T09:02:13Z に測って評価者へ渡し、評価の後の 09:08:58Z に測り直して同じ値）。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。PASS の理由: C1〜C4 の違反は 0 件。分母は今回変わった 5 か所（4 ファイル）と skill の 14 ファイル。前回の elegance:1 と elegance:3 は解消、elegance:2 は一部解消（CHANGELOG の「振る舞いは書き写さず」の句との食い違いは無くなり、書き写しそのものは main の時点から残っていると CHANGELOG [Unreleased] に明記した）で smell として残る。smell は C1〜C4 に数えず、前の回と同じ基準で FAIL の理由にしていない。IN2 は親（変更を書いた担当）が 08:52:58Z に回した結果（55 字のタイトルで ok:false・55文字・5文字超過・rc=1・作業フォルダのファイル []）を評価者が条件に照らして充足と判定した。generate-filename.js は今回の変更に含まれない。IN1 は成果物ファイルが無いので 6 本のスクリプトの実在と受け口の確認まで。OUT1（live-trial）と OUT2（human）は確かめておらず、negative_feedback に「[medium / 未実施]」として置いた。この 2 件は SKILL.md の欠陥ではないので finding_locations を付けず、C1〜C4 の件数にも入れていない（main の版の iteration 3 と同じ扱い）。評価者の限界: Bash を使っていないので sha256 と digest を自分で測っておらず、git diff も使っていない。fast-path.md・fast-path-roles.md・heading-structure-rules.md・heading-title-guide.md・optimize-length-details.md・writing-guidelines.md・script-llm-patterns.md・output-config.json は図解・サムネイル・Phase 4 の語の Grep だけで、全部は読み直していない。steps.md は 60〜119 行だけ読んだ。範囲外の所見（判定には入れていない）: (1) scripts/build-visual-prompts.js 冒頭のコメントの「DP-C09〜C12」は DP-C11 を含むように読めるが、実装が照らすのは DP-C09・DP-C10・DP-C12 だけ。評価の後に変更を書いた担当がコメントを「DP-C09・DP-C10・DP-C12」に直した（skill の外。09:08:58Z の --print-target で digest は d3926f17 のまま）。(2) TP-C04 が 2 つの設計書の両方の §4 に出てくるかは評価者が確かめきれていない。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -28,37 +29,32 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "2回目の C3（check-recent-style.js の終了コードの正本の向きが、宣言と実際とで逆）が解けている。resource-map.md の「### 語尾と言い回しのスクリプト」の148行は「ここにだけ書く」が「ここに書く」になり、「ただし check-recent-style.js の終了コード 2 の分け方だけは steps.md Step 8 のコマンドの注記を正本とし、下の「終了コード」の表と step-gates.md はそこを指す」と例外を明示した。steps.md 132行も同じ例外を書く。行き先は、steps.md の Step 8（293行の見出し）の299行が 2 の理由6つと --out の上書きを持ち、同じ節の「終了コード」の表（206行の見出し）の211行が「分け方は steps.md Step 8 のコマンドの注記」、step-gates.md 103行が steps.md Step 8 を指し、SKILL.md の「## Gotchas」の1（342行）が「スクリプトごとの理由は各コマンドの注記」とする。148行の宣言と、宣言が名指す4か所が全部合う。",
-      "extract-recent-style.js と style-ledger.js の終了コードは、steps.md 223行・307行が resource-map.md「語尾と言い回しのスクリプト」を指し、そこにある表（208〜212行。extract 0/1/2、style-ledger 0〜3）が持つ。148行の「ここに書く」「steps.md はここを指す」と、この2本についてはそのまま合う。",
-      "変更は説明どおりの2行だけだった。プラグイン全体（117ファイル）を前の回の写し（iteration 2 の置き場の直前、snap5）と比べ、変わったのは resource-map.md（749f13a6→fc587f5c）と steps.md（2f8015c4→e9667c08）の2ファイル、行の差分は148行と132行の2行で、足されたファイル・消えたファイルは0件（03:09:31Z に測定）。SKILL.md は 77e3daa6 のまま。",
-      "今回足された参照は148行の [steps.md](steps.md) の1つで、実在する。148行が「下の「終了コード」の表」と呼ぶ表（206行の見出し）と、132行が「下の Step 8」と呼ぶ節（293行の見出し）も、どちらも書いた位置より後ろに実在する。",
-      "D15 の約束どおり、未実施の criteria を criteria_evaluated に載せたまま、C1〜C4 の件数に入れず、finding_locations も付けていない。content-review-protocol.md 6行の「behavioral claim の受け入れは Gate D（run-skill-live-trial）の実走証拠のみ」とも合い、静的レビューの PASS で OUT1 の実挙動を主張していない。"
+      "resource-map.md 139 行（build-visual-prompts.js の行）が、検査の ID の正本を x-longpost-analyze-visual-structure.md と x-longpost-design-diagram-prompt.md の §4、値の正本を visual-spec.json と分けて名指しした。build-visual-prompts.js の冒頭のコメント（16 行の VA/TP、57 行の DP、17 行の数値）と一致し、リンク先の 2 本はどちらも実在して「## 4. 制約（最重要）」を持つ",
+      "CHANGELOG.md [Unreleased] の 32 行が、受け手の振る舞いと寸法の書き写しを main の時点から残していることと、今回は消していないことを明記した。意図して残したものか見落としかを後から区別できる",
+      "受け手側の run-visual-set.js 冒頭のコメント（12〜15 行）が、build が機械で照らす範囲（DP-C09・C10・C12）と手で書く設計役が守る範囲（DP-C01〜C12）を分けて書き、163 行の compose の分岐と build の keep の回の照合（違反で exit 1）に合う。README §3・§5 も run-visual-set.js が --require-reference-images を常に付けることと合う"
     ],
     "negative_feedback": [
-      "[medium / 未実施] OUT1（verify_by=live-trial）: キャッチコピーと文字起こしだけを与えた実起動をしていない。長文 A/B の2パターンが実ファイルとして出力され、現物パスと検証結果を提示した時点で止まるか、diagnose を選ぶまで評価もリライトも走らないかは未確認。",
-      "[medium / 未実施] OUT2（verify_by=human）: 出力された投稿が style-genome.md の8レベルの文体特徴を保ち、anti-ai-writing-guide.md の AI 臭6分類に当たる表現が残っていないかを、人が判断していない。未確認。"
+      "[low / smell] 前回の elegance:2 の残り: SKILL.md 329 行（Phase 4）の最後の文が受け手の寸法（図解 16:9・X 5:2・note 実 PNG 1280x670 の 3 枚）と run-visual-set.js の話を、references/resource-map.md 143〜146 行がフラグの有無で FAIL か WARN かが変わる条件・strict 検証と 1280x670・目視の項目数（図解 6・サムネイル 5）・3 枚とも receipt 必須を書き写している。今の値は受け手の run-x-visual-generate SKILL.md と一致し、CHANGELOG にも意図して残したと書いてあるので矛盾ではないが、受け手だけが変わると古くなる。直すなら SKILL.md 329 行の最後の文を「標準成果物と束ね方の正本は run-x-visual-generate SKILL.md」にし、resource-map.md 143〜146 行の用途の欄を 1 句に縮めて受け手の SKILL.md へのリンクに任せる。C1〜C4 には数えていない。",
+      "[low / smell] references/resource-map.md 57〜82 行の「references/（知識ベース）」の表に、自分の skill の resource-map.yaml の行が無い。SKILL.md 271 行は resource-map.md を「全リソースの地図」と呼ぶ。入口の SKILL.md 281 行には載っているので手順の中で迷う人は出ず、C2 にはしていない。resource-map.md 19 行と 30 行の「5本」は visual references の実在 6 ファイルのうち resource-map.yaml を数えていないが、30 行で 5 本と定義しているので矛盾ではない。直すなら表に resource-map.yaml の行（本スキルの references を「いつ開くか」で引く機械可読索引 | 読む reference を決めるとき）を足す。",
+      "[medium / 未実施] OUT1（verify_by=live-trial）: キャッチコピーと文字起こしだけを与えた実起動で、長文 A/B の 2 パターンが実ファイルとして出力され、現物パスと検証結果を提示した時点で停止すること。本レビューでは実起動していない。",
+      "[medium / 未実施] OUT2（verify_by=human）: 出力が style-genome.md の 8 レベルを保ち、anti-ai-writing-guide.md の AI 臭 6 分類が残っていないと書き手が判断できること。人が実物を読んで決めるもので、本レビューでは確かめていない。"
     ],
     "iteration": 3,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "PASS の理由: C1（矛盾）・C2（漏れ）・C3（整合）・C4（依存）の違反と smell は0件。2回目の C3 low（resource-map.md 148行と steps.md 299行の正本の向き）は解けている。iteration: 前の elegance verdict（iteration 2・iterations=2・iteration_limit=3・FAIL）から数えて、今回は 3 回目（上限）。方法: 判定した版は SKILL.md 77e3daa6c6fd…（379行）・steps.md e9667c08（361行）・step-gates.md 10dc216f・resource-map.md fc587f5c（402行）・workflow-diagrams.md 9fd78ebe・assets/output-template.md fea0103a・README.md 3fab8c72 で、03:09:31Z に測って team-lead から渡された値と全部一致した。--print-target の skill_dir_digest は 47dafbd2f7d0…（前の回は e0e25680）。プラグイン全体（117ファイル）を前の回の写しと比べ、変わった2ファイルの差分を読んだ。check-recent-style・終了コード・「ここにだけ」を106ファイルで走査し、148行が名指す4か所と、resource-map.md を正本として指す文を全部読んだ。criteria ごとに確かめたこと: IN1（script）は6本のコマンドの形と単位を Pre-choice の120行と照らし、(6) の 2 の扱いが Gotchas の1と合うことを確かめた（SKILL.md は前の回から変わっていない）。6本すべてを本物の成果物で rc 0 まで回したわけではない。IN2（script）は generate-filename.js を2回目に scratchpad の下だけを指す出力先で7通り回し、書いてある値と全部一致した。今回 generate-filename.js と steps.md 266行・step-gates.md 70行は変わっていないので回し直していない。OUT1（live-trial）と OUT2（human）は確かめておらず、negative_feedback に「[medium / 未実施]」として置いた。この2件は SKILL.md の欠陥ではないので finding_locations を付けず、C1〜C4 の件数にも入れていない。W8 が直さず判定を任せた所の扱い: (h) SKILL.md 270行と step-gates.md 3行は「終了コードの読み方の正本は steps.md」、script-llm-patterns.md 14行・217行は「各スクリプトの終了コードの正本は resource-map.md の scripts の表」と書き、正本を名乗る先が二つある。実際には、extract と style-ledger は steps.md（223行・307行）が resource-map.md を指し、verify-longpost は resource-map.md（123行）が steps.md を指し、check の 2 は resource-map.md（148行・211行）が steps.md を指す。どちらから入っても、行き先が自分の持たない所を名指しで次へ渡すので一段でたどれ、値も一致し、宣言に従って直した人が間違った所だけを直すことにはならない。偽の排他の宣言（2回目の「ここにだけ」）も無い。そのため C3 に数えなかった。ただし「正本」の語を厳しく一意と読めば C3（low）と取りうる。その読みを採るなら、上限の回なので verdict は INCOMPLETE・human_review_required=true・next_action=human_review になる。この2か所は iteration 2 の版から変わっておらず、2回目にも数えていない。(i) style-genome.md 39行は例外を書かずに resource-map.md「語尾と言い回しのスクリプト」「手直しの台帳の流れ」を指す。行き先の148行と211行に例外があるので、たどれば分かる。(j) prompts/x-longpost-apply-style-genome.md 167行と steps.md 299行は、resource-map.md 211行の 0/1/2 の意味を重ねて書いている。167行は「fast-path の回は resource-map.md を読まないので、ここで読む」と理由を書き、299行は Step 8 のほかのコマンドと同じ注記の形。値は一致し、148行が排他を言わなくなったので食い違いではない。ただし 211行の 0/1 の意味を変えるときは、この2か所も一緒に直す必要がある。(k) resource-map.md 226行の「ここにだけ書く」は「L に使わない向き」についての文で、走査した9件のうち文書は resource-map.md 184行・226行・234行と steps.md 132行（resource-map.md を指す）だけ、ほかは style-ledger.js 667行・759行・767行・768行と style-profile-lib.js 857行のコードだった。文書の中では成り立つ。前の回からの観察（low・C1〜C4 に数えない）は変わらず残る: (a) 355行の failure の記録の例は、どの段で止まっても `--phase \"Phase 3\"` になる。(b) fast-path.md（54行）にはスレッド分割の位置づけが無い。(c) assemble.js が手で直した作業ファイルを上書きせず返す 2 は「回せなかった」より「止めた」に近い。(d) steps.md 124行の prep の「2=止めた」はほかと呼び方が違う（理由は resource-map.md 129行）。(e) resource-map.md 134行の variety の 2 の理由に「出力先が決まらない」が無い。(f) prompts/x-longpost-create-multi-posts.md 280行の「同じ SKILL.md」があいまい。(g) steps.md 300行の variety は、初回に check が 2 のときに variety を回すかが書かれていない。範囲外の所見（判定には入れていない）: (1) check-recent-style.js の usage（67〜68行）の終了コードの説明には、出力先が決まらないときと比べる過去の投稿が無いときの 2 が明示されていない（62行・75行で 2 を返す）。(2) lint-content-review.py は、未実施の項目（negative_feedback の「[medium / 未実施]」）に finding_locations を付けても止めない。未実施には付けないという約束は、機械では確かめられない。(3) render-findings-score.py は rubric verdict の iterations と feedback_loop.iteration を 1 に固定して書く（1038行・1045行）ので、同時に置く rubric verdict の iterations=1 は回数を表さない。D15 と schema の文言: schema の criteria_evaluated の説明「未評価があれば verdict は PASS にしない」は、content-review-protocol.md 169行で「frontmatter の criteria の ID が criteria_evaluated に無いこと」を指すと書かれ、lint もその形で検査する。D15 は全 ID を載せるので機械の条件は満たす。一方で OUT1・OUT2 は中身を確かめておらず、「評価した」の語を厳しく読めば緊張が残る。同じ plugin の run-x-multipost-create と run-x-shortpost-optimize の elegance verdict も、iteration 3 で「[medium / 未実施]」を残したまま PASS で置かれている。",
-  "sha_rebinds": [
-    {
-      "from_sha": "77e3daa6c6fde8a28138c1f2aa029578a3adedea2348639025d4622158a0829b",
-      "to_sha": "d4d3e6d094d59fc57edcf9ae7d27160a03edff3fa0abaf97217a8ed05e123dab",
-      "scoped_review": {
-        "sections": [
-          "X長文投稿クリエーター > Runtime root contract"
-        ],
-        "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
-        "reviewed_at": "2026-12-12T00:53:21Z",
-        "review_ref": "scoped-reviews/d4d3e6d094d59fc57edcf9ae7d27160a03edff3fa0abaf97217a8ed05e123dab.json",
-        "review_sha256": "e76aedc7b66118583f7005c7a13f6454bc8d53442d77c0aa556d696b9dc7c9e9"
-      },
-      "rebound_at": "2026-12-12T00:59:04Z",
-      "tool": "sync-content-review-sha"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Phase 4: 図解・サムネイルの標準3枚の生成（別スキルへ引き継ぐ）",
+        "リソース一覧"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "リソース一覧"
+      ]
     }
-  ]
+  }
 }

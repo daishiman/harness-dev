@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
-  "version": 1,
+  "version": 2,
   "ratioTolerance": 0.01,
+  "standardKinds": ["diagram", "x-thumb", "note-thumb"],
   "textRules": {
     "forbiddenWords": ["\u50d5", "\u79c1", "\u30b3\u30e1\u30f3\u30c8", "\u30ad\u30e3\u30c3\u30c1\u30b3\u30d4\u30fc"],
     "allowedSymbols": ["\u2192", "\u2715"]
@@ -10,16 +11,347 @@
     "diagram": {
       "background": "#FFFFFF",
       "text": "#000000",
-      "accent": "#D32F2F",
-      "accentUse": "否定・失敗を示す ✕ 印と取り消し線に限る"
+      "colorRule": "白黒のみ。赤を含む有彩色を使わない。否定・失敗は黒の ✕ 印と取り消し線で表す"
     },
     "thumbnail": {
-      "background": "#F8F3E6",
-      "text": "#1A1A1A",
-      "accent": "#C1C2A0",
-      "accentUse": "図形をつなぐ線・台・輪など「構造」に使う。文字には乗せない",
-      "label": "#D87C45",
-      "labelUse": "補助句を載せる帯1枚だけ。帯の中の文字は白にする"
+      "source": "structure",
+      "structurePath": "thumbnails.palette",
+      "requiredRoles": ["background", "text", "accent"],
+      "optionalRoles": ["support"],
+      "roleUse": {
+        "background": "canvas 全面の単色。純白にしない",
+        "text": "主文と補助句の地の色",
+        "accent": "主文の中の核の語（emphasis）と象徴物の主色。1色だけ",
+        "support": "任意。象徴物の背後に置く面1枚だけの色（斜めの面・円など）"
+      },
+      "minContrast": {"text": 4.5, "accent": 3.0},
+      "backgroundMaxChannel": 250
+    }
+  },
+  "diagram": {
+    "defaultLayout": "three-panel",
+    "layouts": {
+      "three-panel": {"zones": {"min": 3, "max": 3}, "fits": ["T1"], "label": "三分割。左から右へ3パネルを太矢印でつなぐ"},
+      "steps": {"zones": {"min": 3, "max": 4}, "fits": ["T4", "T1"], "label": "ステップ。番号順の段を左から右（または上から下）へ並べる"},
+      "cycle": {"zones": {"min": 3, "max": 4}, "fits": ["T2"], "label": "循環。ゾーンを円環に置き、時計回りの矢印で閉じる"},
+      "contrast": {"zones": {"min": 2, "max": 3}, "fits": ["T3"], "label": "対比。左に BEFORE、右に AFTER。3つ目は中央の転換の契機"}
+    },
+    "text": {
+      "headlineMin": 20,
+      "headlineMax": 32,
+      "headingMin": 5,
+      "headingMax": 18,
+      "headingSeparator": "：",
+      "chainMin": 3,
+      "chainMax": 5,
+      "labelMin": 2,
+      "labelMax": 12,
+      "totalChainMin": 10,
+      "totalChainMax": 16,
+      "conclusionMaxLines": 2,
+      "conclusionLineMax": 24,
+      "summaryMinLines": 1,
+      "summaryMaxLines": 2,
+      "summaryLineMax": 40,
+      "summaryTotalMin": 40,
+      "summaryTotalMax": 70,
+      "latinAllowlist": ["AI"],
+      "textBlocksMin": 15,
+      "textBlocksGuideMax": 25,
+      "bubbleMin": 2,
+      "bubbleMax": 14,
+      "calloutMin": 2,
+      "calloutMax": 16,
+      "cycleCenterMin": 2,
+      "cycleCenterMax": 12,
+      "iconRowMin": 2,
+      "iconRowMax": 4
+    },
+    "numbers": ["①", "②", "③", "④", "⑤"],
+    "bubbleShapes": ["speech", "thought"],
+    "defaultBubbleShape": "speech",
+    "defaultArrangement": "row",
+    "arrangements": {
+      "row": {
+        "label": "横一列。左から右へ矢印でつなぐ",
+        "positions": {
+          "3": ["in the row, left", "in the row, center", "in the row, right"],
+          "4": ["in the row, far left", "in the row, center left", "in the row, center right", "in the row, far right"],
+          "5": ["in the row, far left", "in the row, left", "in the row, center", "in the row, right", "in the row, far right"]
+        },
+        "layout": {
+          "3": "{zone} layout: three pictograms in one row from left to right, connected by medium black arrows, each with its label directly under it.",
+          "4": "{zone} layout: four pictograms in one row from left to right, connected by medium black arrows, each with its label directly under it.",
+          "5": "{zone} layout: five pictograms in one row from left to right, connected by medium black arrows, each with its label directly under it."
+        }
+      },
+      "cycle": {
+        "label": "循環。円環に置き、時計回りの曲線矢印で閉じる。中央に一言（cycleCenter）を置ける",
+        "allows": ["cycleCenter"],
+        "positions": {
+          "3": ["on the circle, top", "on the circle, lower right", "on the circle, lower left"],
+          "4": ["on the circle, top-left", "on the circle, top-right", "on the circle, bottom-right", "on the circle, bottom-left"]
+        },
+        "layout": {
+          "3": "{zone} layout: three pictograms placed on a closed circle (top, lower right, lower left), connected by three curved black arrows running clockwise, the last arrow returning to the first pictogram. Each pictogram has its label directly under it.",
+          "4": "{zone} layout: four pictograms placed on a closed circle (top-left, top-right, bottom-right, bottom-left), connected by four curved black arrows running clockwise, the last arrow returning to the first pictogram. Each pictogram has its label directly under it."
+        },
+        "center": "{zone}: a short caption sits in the center of the circle.",
+        "noCenter": "{zone}: the center of the circle stays empty white."
+      },
+      "grid-2x2-z": {
+        "label": "2x2 の格子。左上・右上・左下・右下の Z の順に矢印でつなぐ（番号つきの手順に使う）",
+        "positions": {
+          "4": ["top-left", "top-right", "bottom-left", "bottom-right"]
+        },
+        "layout": {
+          "4": "{zone} layout: four pictograms in a 2x2 grid, read in Z order: top-left, then top-right, then a diagonal arrow down to bottom-left, then bottom-right. Medium black arrows connect them in that order. Each pictogram has its label directly under it."
+        }
+      },
+      "before-after": {
+        "label": "前から後へ。上の段に chain[0] と太い矢印と chain[1]、残りを下の段に並べる。arrow を crossed にすると矢印に ✕ を付ける",
+        "allows": ["arrow"],
+        "arrows": {
+          "plain": "",
+          "crossed": " that is crossed out by one bold black ✕ in its middle"
+        },
+        "defaultArrow": "plain",
+        "positions": {
+          "3": ["upper row, left", "upper row, right, after the arrow", "lower row, center"],
+          "4": ["upper row, left", "upper row, right, after the arrow", "lower row, left", "lower row, right"],
+          "5": ["upper row, left", "upper row, right, after the arrow", "lower row, left", "lower row, center", "lower row, right"]
+        },
+        "layout": {
+          "3": "{zone} layout: upper row = one pictogram on the left, one thick black arrow pointing right{arrow}, and one pictogram on the right. Lower row = the remaining pictogram, centered. Each pictogram has its label directly under it.",
+          "4": "{zone} layout: upper row = one pictogram on the left, one thick black arrow pointing right{arrow}, and one pictogram on the right. Lower row = the remaining two pictograms side by side. Each pictogram has its label directly under it.",
+          "5": "{zone} layout: upper row = one pictogram on the left, one thick black arrow pointing right{arrow}, and one pictogram on the right. Lower row = the remaining three pictograms side by side. Each pictogram has its label directly under it."
+        }
+      },
+      "hero-plus-grid": {
+        "label": "主役と格子。chain[0] を大きく上に置き、残りを下に1行（2〜3個）か 2x2（4個）で並べる",
+        "positions": {
+          "3": ["top, one larger main pictogram", "lower row, left", "lower row, right"],
+          "4": ["top, one larger main pictogram", "lower row, left", "lower row, center", "lower row, right"],
+          "5": ["top, one larger main pictogram", "lower grid, top-left", "lower grid, top-right", "lower grid, bottom-left", "lower grid, bottom-right"]
+        },
+        "layout": {
+          "3": "{zone} layout: one larger main pictogram at the top; under it, two smaller pictograms side by side. Each pictogram has its label directly under it.",
+          "4": "{zone} layout: one larger main pictogram at the top; under it, three smaller pictograms in one row. Each pictogram has its label directly under it.",
+          "5": "{zone} layout: one larger main pictogram at the top; under it, four smaller pictograms in a 2x2 grid. Each pictogram has its label directly under it."
+        }
+      }
+    },
+    "instruction": {
+      "asciiOnly": true,
+      "allowedNonAscii": ["→", "✕"],
+      "iconMax": 320,
+      "doNotDrawMax": 6,
+      "doNotDrawItemMax": 200
+    },
+    "drawnFields": [
+      {"path": "headline", "check": "DP-C12"},
+      {"path": "zones[].heading", "check": "DP-C12"},
+      {"path": "zones[].chain[]", "join": ["number", "label"], "check": "DP-C12"},
+      {"path": "zones[].chain[].bubble", "check": "DP-C12"},
+      {"path": "zones[].chain[].callout", "check": "DP-C12"},
+      {"path": "zones[].cycleCenter", "check": "DP-C12"},
+      {"path": "zones[].iconRow[].label", "check": "DP-C12"},
+      {"path": "zones[].conclusion[]", "check": "DP-C12"},
+      {"path": "summary[]", "check": "DP-C09"}
+    ],
+    "prompt": {
+      "numberWords": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six"},
+      "style": [
+        "STYLE: A clean Japanese infographic diagram for an X (Twitter) post, drawn as a full one-page explainer.",
+        "Every single pictogram and every label is short and simple, but the canvas as a whole carries rich",
+        "information: about {pairs} pictogram-and-label pairs and about {textBlocks} short text blocks, spread over {zoneCount} {zoneNounPlural}.",
+        "Pure white background (#FFFFFF). Strictly black and white: black (#000000) on white only,",
+        "with no other color anywhere and no gray fills. People are solid black filled silhouettes with no face",
+        "drawn; objects are simple black pictograms with uniform stroke weight. AI is shown as a simple black",
+        "robot pictogram (square head, two round eyes, one antenna). Match the attached icon list image in four",
+        "points only: line weight, fill density, level of simplification and the number of elements per icon.",
+        "Do not copy its colors, gradients or realistic people; the output is black and white only. Flat vector",
+        "pictogram style, no gradients, no shadows, no textures, no 3D. Show negation or failure only with a bold",
+        "black ✕ mark or a strike-through."
+      ],
+      "layoutCommon": {
+        "head": [
+          "LAYOUT: 16:9 canvas with white margins on all four sides.",
+          "Top band: one line of large, heavy, bold black Japanese title text, centered."
+        ],
+        "tail": [
+          "Fill every {zoneNoun} as densely as the attached diagram sample; do not leave any {zoneNoun} sparse.",
+          "Bottom band: the summary in {summaryLines} of bold black text, centered under the {zoneNounPlural} and outside any box."
+        ],
+        "summaryLines": {"1": "one line", "2": "two lines"}
+      },
+      "layouts": {
+        "three-panel": {
+          "zoneNoun": "panel",
+          "zoneNounPlural": "panels",
+          "zoneNames": {"3": ["Left panel", "Center panel", "Right panel"]},
+          "middle": {
+            "3": [
+              "Middle band: three tall rounded-rectangle panels side by side (left, center, right), each with a thin",
+              "black outline and a white inside. One thick solid black arrow pointing right sits between the left and",
+              "center panels, and one between the center and right panels. Each panel has a bold heading at its top."
+            ]
+          }
+        },
+        "steps": {
+          "zoneNoun": "step panel",
+          "zoneNounPlural": "step panels",
+          "zoneNames": {
+            "3": ["Step 1 panel", "Step 2 panel", "Step 3 panel"],
+            "4": ["Step 1 panel", "Step 2 panel", "Step 3 panel", "Step 4 panel"]
+          },
+          "middle": {
+            "3": [
+              "Middle band: three numbered step panels in one row from left to right, each a tall rounded rectangle",
+              "with a thin black outline, topped by its step number drawn as a bold black numeral inside a thin black",
+              "circle, then a bold heading. Number the steps from one in order. One continuous line of thick black",
+              "arrows runs through the steps in order."
+            ],
+            "4": [
+              "Middle band: four numbered step panels in one row from left to right, each a tall rounded rectangle",
+              "with a thin black outline, topped by its step number drawn as a bold black numeral inside a thin black",
+              "circle, then a bold heading. Number the steps from one in order. One continuous line of thick black",
+              "arrows runs through the steps in order."
+            ]
+          }
+        },
+        "cycle": {
+          "zoneNoun": "station",
+          "zoneNounPlural": "stations",
+          "zoneNames": {
+            "3": ["Top station", "Lower right station", "Lower left station"],
+            "4": ["Top-left station", "Top-right station", "Bottom-right station", "Bottom-left station"]
+          },
+          "middle": {
+            "3": [
+              "Middle band: three stations placed evenly on one large circle (top, lower right, lower left), each a",
+              "rounded rectangle with a thin black outline and a bold heading at its top, connected by thick curved",
+              "black arrows running clockwise; the last station's arrow returns to the first station to close the loop.",
+              "The center of the large circle stays empty white."
+            ],
+            "4": [
+              "Middle band: four stations placed evenly on one large circle (top-left, top-right, bottom-right,",
+              "bottom-left), each a rounded rectangle with a thin black outline and a bold heading at its top, connected",
+              "by thick curved black arrows running clockwise; the last station's arrow returns to the first station to",
+              "close the loop. The center of the large circle stays empty white."
+            ]
+          }
+        },
+        "contrast": {
+          "zoneNoun": "panel",
+          "zoneNounPlural": "panels",
+          "zoneNames": {
+            "2": ["Left panel", "Right panel"],
+            "3": ["Left panel", "Center panel", "Right panel"]
+          },
+          "middle": {
+            "2": [
+              "Middle band: two tall rounded-rectangle panels side by side, each with a thin black outline and a bold",
+              "heading at its top. The left panel shows the state before the change and the right panel the state",
+              "after it; one thick black arrow points from the left panel to the right panel. Mark the failure in the",
+              "left panel with a bold black ✕."
+            ],
+            "3": [
+              "Middle band: three tall rounded-rectangle panels side by side, each with a thin black outline and a bold",
+              "heading at its top. The left panel shows the state before the change, a narrower center panel holds the",
+              "turning point, and the right panel shows the state after it; thick black arrows point from the left",
+              "panel into the center panel and from it into the right panel. Mark the failure in the left panel with a",
+              "bold black ✕."
+            ]
+          }
+        }
+      },
+      "attachments": {
+        "iconRow": "{zone}: under the main pictograms, one row of {count} small pictograms, each with a tiny label under it.",
+        "conclusion": {
+          "1": "{zone}: at its bottom, one short bold sentence.",
+          "2": "{zone}: at its bottom, two short bold lines."
+        }
+      },
+      "content": {
+        "head": "CONTENT:",
+        "title": "Title (top band, largest text): {text}",
+        "heading": "{zone} heading: {text}",
+        "item": "{zone}, {position}: {icon}.{bubble} Label under it: {label}.{callout}",
+        "bubble": {
+          "speech": " It has one speech bubble above it containing {text}.",
+          "thought": " It has one cloud-shaped thought bubble above it, connected by two small circles, containing {text}."
+        },
+        "callout": " Under the label, one rounded callout box whose pointer points up toward this pictogram, containing {text}.",
+        "cycleCenter": "{zone}, caption in the center of the circle: {text}",
+        "iconRow": "{zone}, small icon row: {items}",
+        "iconRowItem": "{icon}, label {label}",
+        "iconRowSeparator": "; ",
+        "conclusion": "{zone}, bottom sentence: {lines}",
+        "summary": "Summary (bottom band, {summaryLines}): {lines}",
+        "lineSeparator": " / "
+      },
+      "typography": {
+        "lines": [
+          "TYPOGRAPHY: All text is Japanese, rendered in a heavy sans-serif gothic typeface, pure black. Some quoted",
+          "strings may contain the two letters AI: render them exactly as written, because they are part of the",
+          "intended Japanese text. The title is the largest text on the canvas. Zone headings are medium and bold.",
+          "Pictogram labels, bubble texts, callouts and captions are small and bold. The small sentences at the",
+          "bottom of each zone are small. The bottom-band summary is medium-small and bold, clearly smaller than the",
+          "title and clearly readable. Render every quoted Japanese string exactly as written, crisp and",
+          "undistorted, each on one line."
+        ],
+        "last": "Do not add any text that is not quoted above.",
+        "lastSteps": "Apart from the step numbers drawn inside circles as specified in LAYOUT, do not add any text that is not quoted above."
+      },
+      "negative": [
+        "NEGATIVE: no emoji, no colored backgrounds, no gradients, no shadows, no 3D rendering,",
+        "no photographic elements, no realistic people, no facial features or skin color on human",
+        "figures, no color other than black and white (no red, no gray fills, no accent color).",
+        "Do NOT copy the colors, gradients or realistic colored people of the attached icon list,",
+        "and do NOT copy the faces, the text or the pictograms drawn in any attached sample.",
+        "The background must be an opaque, fully painted white rectangle covering the entire canvas.",
+        "Do NOT output a transparent background, and do NOT include an alpha channel.",
+        "Do NOT produce flat rounded rectangles filled with paragraphs of text instead of pictograms.",
+        "Do NOT mix pictogram styles: no detailed or realistic icons next to simple ones; match the",
+        "attached icon list. Do NOT rearrange the zones into a different layout than specified.",
+        "Do NOT render garbled, distorted, or invented Japanese characters. Do NOT write sentences",
+        "longer than the quoted strings. Do NOT simplify the diagram by omitting information: draw",
+        "every quoted heading, label, bubble, callout, caption and summary sentence and every listed",
+        "pictogram, so the canvas is as rich as the attached diagram sample. Do NOT render any Latin",
+        "letters, romaji or English words as text, except the two letters AI where a quoted string",
+        "contains them: the English in this prompt is drawing instructions only. Draw a logo or brand",
+        "mark only where a pictogram instruction above names that service's logo, as one plain solid",
+        "black mark with no wordmark and no service name written beside it; no other logos or brand marks.",
+        "Do NOT write any text on whiteboards, boards, calendars, laptop or phone screens, signs,",
+        "documents, books or puzzle pieces: they stay blank or carry only simple lines."
+      ],
+      "doNotDraw": "Do NOT draw {item}."
+    }
+  },
+  "thumbnailText": {
+    "mainMin": 6,
+    "mainMax": 16,
+    "subMax": 14,
+    "totalMax": 24,
+    "iconsMin": 1,
+    "iconsMax": 3
+  },
+  "reviewChecks": {
+    "diagram": {
+      "--white-background": "whiteBackground",
+      "--monochrome": "monochrome",
+      "--silhouette-people": "silhouettePeople",
+      "--no-forbidden-text": "noForbiddenText",
+      "--logical-structure": "logicalStructure",
+      "--information-density": "informationDensity"
+    },
+    "thumbnail": {
+      "--no-people": "noPeople",
+      "--no-info-product": "noInfoProduct",
+      "--text-readable-correct": "textReadableCorrect",
+      "--high-contrast": "highContrast",
+      "--impact": "impact"
     }
   },
   "kinds": {
@@ -37,7 +369,7 @@
       "ratio": {"numerator": 5, "denominator": 2, "label": "5:2"},
       "palette": "thumbnail",
       "styleCanon": "thumbnail-style-canon.md",
-      "background": {"rule": "off-white", "minChannel": 225, "maxChannel": 250}
+      "background": {"rule": "not-white", "maxChannel": 250}
     },
     "note-thumb": {
       "generation": {"width": 1280, "height": 670},
@@ -45,7 +377,7 @@
       "ratio": {"numerator": 1280, "denominator": 670, "label": "1.91:1"},
       "palette": "thumbnail",
       "styleCanon": "thumbnail-style-canon.md",
-      "background": {"rule": "off-white", "minChannel": 225, "maxChannel": 250}
+      "background": {"rule": "not-white", "maxChannel": 250}
     }
   }
 }

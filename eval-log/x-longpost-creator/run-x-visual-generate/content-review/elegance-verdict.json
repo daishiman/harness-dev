@@ -1,60 +1,72 @@
 {
- "target": {
-  "plugin": "x-longpost-creator",
-  "skill": "run-x-visual-generate",
-  "skill_md_sha256": "e13aa2292979001b5dbf2aad077803fdffe928d1bda97db54bf34c8cc1744119",
-  "reviewed_skill_md_sha256": "e13aa2292979001b5dbf2aad077803fdffe928d1bda97db54bf34c8cc1744119",
-  "skill_dir_digest": "306214be2ab81f21f2b1ab147444c32cb01dd7f599ac179ccb32ca799aefb00c"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 1,
-  "dependency_break": 0,
-  "smell": 0
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T02:12:58Z",
- "iterations": 2,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "IN3",
-   "OUT1",
-   "OUT2"
-  ],
-  "positive_feedback": [
-   "画像を開く道具の対応を scripts/lib/presentation-tools.js の 1 か所に寄せ、record-thumbnail-review.js と embed-visual-paths.js がどちらもそれだけを見るようにした。SKILL.md の Step 2 の表（4 製品）とこの表の一致は test_skill_host_table_matches_presentation_tools が、4 製品の receipt が embed に受け入れられることと表に無い host が exit 2 で receipt を作らないことは別のテストが止める（106 件 PASS）。",
-   "「実行環境」の先頭に codex CLI が前提であることと、Step 1 の前に走らせる generate-images-codex.js --check-codex（実在と codex login status だけを課金なしで確かめ、exit 2 で導入と XLP_CODEX_BIN を案内する）が入り、構造解析と prompt の検査を済ませた後で codex-not-found に当たる道が閉じた。",
-   "重複していたクイックスタート・絶対遵守ルール・旧 Step 4 の同じコマンド列を Step 2〜4 の 1 本にまとめ、Purpose & Output Contract・守ること・Gotchas を本文の先頭近くと末尾に置き直した。寸法は visual-spec.json を正本にし、embed のラベルも spec から組む形にしたので、本文に寸法の数値が残っていない。"
-  ],
-  "negative_feedback": [
-   "[low / inconsistency] 表に無い製品での止め方の置き場所が、止める時点と合っていない。Step 2 の表の下（222 行）は『表に無い製品では record-thumbnail-review.js が終了コード 2 で止まるので、課金の前（Step 1 の前）に止める』と書くが、この文は Step 2 の generate-images-codex.js（課金）のコマンド列の後ろにあり、Step 1 の前に走らせる「実行環境」の確かめ（127〜131 行）は codex CLI だけを見る。上から順に手順を追う読み手は、表に無い製品で 2 枚を生成して課金してから止まることになる。4 製品はすべて表にあり、対象の製品では起きないので low とする。直し方の案: 「実行環境」の --check-codex の段落に『実行している製品が Step 2 の表（scripts/lib/presentation-tools.js）に無ければ、ここで止めて使える製品と理由を伝える』を 1 文足し、222 行はその節を指す形にする。",
-   "[low / omission] 目視で 1 項目でも FAIL だったときの進み方が本文に無い。Pre-choice の 107 行は『五つの目視項目を全て PASS として review receipt に…記録し』、Step 2 の記録のコマンド（227・228 行）は 5 つの値を PASS に固定した形だけを示す。record-thumbnail-review.js は FAIL を渡すと exit 1 で receipt を作らないが、そのあと作り直すのか、作り直しの課金を利用者に確かめるのかは書かれておらず、ベストプラクティスの『退化したら作り直す』が手がかりになるだけである。PASS 固定の例は、見ないまま PASS を渡す読み方も招く。直し方の案: 例の値を `<PASS|FAIL>` にし、Step 2 に『FAIL があれば receipt は作られない。その 1 枚を --only <kind> で prompt から作り直すか、図を見せて利用者に選んでもらう（作り直しは課金が増える）』を 1 行足す。107 行は『五つの目視項目を確かめ、全て PASS のときだけ…記録する』にする。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "Step 2: pre-choice の標準サムネイル2枚（Phase 4.2〜4.4）",
-    "実行環境"
-   ]
+  "target": {
+    "plugin": "x-longpost-creator",
+    "skill": "run-x-visual-generate",
+    "skill_md_sha256": "bb286bf94135a0ecafd8b094a3d95dc519fb7481d35a3e2800fb5bea4d597f44",
+    "reviewed_skill_md_sha256": "ae1a8386bb64a6df6d90289c0835b0f404711b25384bc8a030b6d452c12280d1",
+    "skill_dir_digest": "1cfc104c397d248c0d07171beb4d09aa53ea1befcbe506575935161a27c7298a"
   },
-  "elegance:2": {
-   "sections": [
-    "Pre-choice usable artifact execution",
-    "Step 2: pre-choice の標準サムネイル2枚（Phase 4.2〜4.4）"
-   ]
-  }
- },
- "notes": "読んだもの: 現在の SKILL.md 全文（282 行）、prev-elegance.json・prev-rubric.json、skill.diff、refs.diff（thumbnail-specs.md）、x-longpost-creator.plugin.diff、`git diff -- plugins/x-longpost-creator/scripts`（embed-visual-paths.js・record-thumbnail-review.js・generate-images-codex.js・lint-thumbnail-prompt.js・extract-plugin-root.py）、新規の scripts/lib/presentation-tools.js、assets/reference-images の manifest.json と README.md の差分、prompts/x-longpost-design-thumbnail-prompt.md の差分、assets/output-template.md のラベル行、run-x-longpost-create/SKILL.md の「実行環境」、harness-creator の runtime-portability.md の plugin root 契約と worker の起動、build-artifact-delivery.py の Runtime root contract の正規形、tests/scripts-plugins/test_x_longpost_creator__visual_pipeline.py の追加テスト。実在の確認: SKILL.md・thumbnail-specs.md・thumbnail prompt のリンクは欠落 0 件。script_refs の 8 本はすべて実在。消えた節（クイックスタート・絶対遵守ルール・入力要件・ワークフロー）をこの skill の references・resource-map.yaml・prompt から指す箇所は無い。Runtime root contract は build-artifact-delivery.py の RUNTIME_ROOT_CONTRACT_SECTION と一致し、extract-plugin-root.py の MANIFESTS も 3 種類。embed のラベルを spec から組んだ結果は『Xサムネイル（5:2）』『noteサムネイル（1280×670px）』で output-template.md と一致することを node で確かめた。テスト: pytest で visual_pipeline と contract_parity の 106 件が PASS。1 回目の指摘の判定: elegance:1（high / dependency_break、画像を開く道具と receipt が 2 製品だけ）は直った。Step 2 の表・presentation-tools.js・record の exit 2・embed の受け入れがすべて 4 製品で一致し、表に無い host（gemini・constructor・__proto__ など）は record が exit 2、host と tool の組が表と違う receipt は embed が review-receipt-not-passed で拒むことをテストが止めている。Antigravity と Grok の read_file が画像を開ける根拠は presentation-tools.js のコメント（build-antigravity-plugin.py:60 の Read→read_file の写像は実在を確かめた。製品側の文書は確かめていない）。host は自己申告なので偽の --host を書けば通る点は 1 回目と変わらず、表の外の値で通る道は閉じた。elegance:2（medium / omission、codex CLI が前提であること）は直った。「実行環境」127〜131 行と generate-images-codex.js の --check-codex（requireCodexExecutable と codex login status、どちらも失敗で exit 2）が一致し、147 行の経路も 4 製品になった。elegance:3（low / inconsistency、寸法の書き場所が複数）は直った。embed のラベルは visual-spec.json から組み、thumbnail-specs.md の表は写しと明記して test_doc_table_matches_script_dimensions がずれを止め、本文・prompt から寸法の数値が消えた。elegance:4（low / smell、否定の語句表が英語だけ）は直った。語句表を足す代わりに TL-13（引用符の外に日本語があれば止める）を入れ、prompt の TP-C01 の表と SKILL の Gotchas にも同じ規則が入った。これに合わせて NEGATIVE の『僕・私を描かない』は romanize した boku, watashi の指示に変わったが、引用文は TL-10・TL-11 で別に止まるので指摘にはしない。elegance:5（low / omission、未配置の見本）は直った。manifest.json から diagram-icon-sheet.png の宣言を外し、README に置くときの手順を書いた。新しい不整合: 表に無い製品で止める文の置き場所（low）を 1 件挙げた。ほかに、目視 FAIL のときの進み方が無い点（low、1 回目からある文面）を挙げた。4 条件: C1 矛盾なし（課金前の 2 層の検査、receipt と embed の hash 照合、図解 optional の扱いが本文・script・prompt で一致）、C2 漏れなし（codex CLI と 4 製品の道具は埋まった。目視 FAIL の進み方だけ low）、C3 整合性（寸法の正本は visual-spec.json に 1 つ、道具の正本は presentation-tools.js に 1 つ）、C4 依存関係整合（参照と script はすべて実在、テスト 106 件 PASS）。4 製品の単独動作: どの製品でも画像生成は codex exec を通るので、codex CLI の無い環境では Step 1 の前の --check-codex で止まり、導入と XLP_CODEX_BIN を案内する。codex CLI があれば 4 製品のどれでも receipt を作って embed まで進める。安全の境界（課金の前に止める仕組み、receipt と画像 hash の結びつき、fail-closed の embed）は弱まっていない。30 思考法は実施していない。"
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2026-12-18T15:48:14Z",
+  "iterations": 2,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "IN3",
+      "OUT1",
+      "OUT2"
+    ],
+    "positive_feedback": [
+      "前回の指摘1（invariant と VS-09 の矛盾）は直っている。contract.invariant の 3 項目めは「アイコンとラベルは1つずつ簡潔にしたうえで、図全体の情報量は見本にそろえること（VS-09。組や文字を間引いて疎い図にしない）」になった。これは diagram-style-canon.md の前書き（「超シンプル」はアイコン1つ1つと各ラベルが簡潔という意味で、図全体の情報量を減らす意味ではない）と VS-09 の行、Step 2 の目視項目「情報量が見本 diagram-sample-cycle.png と同程度」と同じ向きである。plugin 全体を「短いキーワード」「アイコン10個」「キーワードに絞」で grep すると、CHANGELOG の説明の 1 行しか出てこない（vault-history は除く）",
+      "前回の指摘2（空の --attachment-dir）は、前回と同じ手順を scratchpad/review2/work/val で回して直ったことを確かめた。XLP_ATTACHMENT_DIR と XLP_VAULT_ROOT を両方外すと rc=2 で「添付先を決められません…（固定名の埋め込みでは代用しない）」と出て、投稿の sha256 は変わらなかった（前回は rc=0 で ![[diagram.png]] が入っていた）。XLP_VAULT_ROOT だけを与えて 02_Configs/Extra が無いと、rc=2 で「添付ディレクトリが見つかりません」と出た。Extra を作ると rc=0 で、post-2026-12-19-diagram.png が Extra に置かれ、![[post-2026-12-19-diagram.png]] が差し込まれた。XLP_ATTACHMENT_DIR を与えると、XLP_VAULT_ROOT より先に使われた。空白だけの値も rc=2 で止まった。解決には deliver-visual-assets.js（361 行）と同じ lib/xlp-paths.js の tryAttachmentDir を使うので、置き場を解く処理は 1 か所のままである",
+      "embed の変更は deliver-visual-assets.js の前検査を壊していない。deliver は runChild で --file・--image-dir・--only だけを渡し（411 行）、--attachment-dir を付けない。embed は付いたかどうかを attachmentDirGiven で分けるので、付けない回は前と同じ動きになる。作業場所で --attachment-dir なしの回を回すと、前と同じく rc=0 で ![[diagram.png]] が入った（投稿の写しは捨てるので害はない）。tests/scripts-plugins/test_x_longpost_creator__visual_pipeline.py を -p no:cacheprovider と --basetemp=scratchpad で回すと 254 件が通った（新しい 2 本を含む）。回す前と後で git status は同じだった",
+      "前回の指摘3・4も直っている。thumbnail-specs.md §2 の図解の欄の数字は visual-spec.json と同じである。diagram.text の chainMin 3・chainMax 5・totalChainMin 10・totalChainMax 16・summaryTotalMin 40・summaryTotalMax 70、layouts のゾーン数 2〜4 と、VS-09 の「1行のタイトル」「ラベル：中身」の見出しに合う。x-longpost-design-thumbnail-prompt.md §9 の「図解は既定で build が組み立てる」「手で書くのは --keep-diagram-prompt の回だけ」「build → 絵文字 → lint → generate → validate」も、run-visual-set.js（163 行で kinds に diagram があり --keep-diagram-prompt が無い回だけ --write-diagram-prompt を渡す。段 2 が no-emoji）と SKILL.md Step 2 に合う",
+      "前回 PASS した部分は退化していない。examples の 2 本で build-visual-prompts.js --only diagram,x-thumb,note-thumb --write-diagram-prompt を回し直すと、どちらも rc=0・ok・promptChecks.diagram=composed だった。density も前回と同じ値だった（1217 は組 14・文字の塊 25・結論の文 53 字、1218 は組 13・文字の塊 25・結論の文 60 字）。組み立てた diagram.prompt.txt は前回の出力とバイト単位で一致し、check-no-emoji.js は rc=0 だった。SKILL.md のリンクと frontmatter の responsibility_refs・schema_refs・script_refs の参照先、diagram-sample-cycle.png・icon-list.png・manifest.json は、すべて実在する"
+    ],
+    "negative_feedback": [
+      "[low][C3 整合] 「固定名」が SKILL.md の中で 2 つの物を指すようになった。「実行環境」の XLP_IMAGE_DIR の行と、今回 Step 4 に足した文（「固定名の埋め込みへ黙って落とさない」）では、固定名は作業用の diagram.png（![[diagram.png]]）を指す。一方、Gotcha 15 の「同じ投稿に後から embed-visual-paths.js を回すと、欄が固定名の png に置き換わる」は、deliver-visual-assets.js の 6 行めの言い方（「置く名前が <投稿名>-<kind>.png 固定」）のとおり、Step 4 の形で置く [投稿basename]-{kind}.png（投稿ごとに同じ名前で上書きされる png）を指している。並べて読むと、Gotcha 15 は「embed は ![[diagram.png]] に置き換える」と読め、Step 4 の新しい文と食い違って見える。動きは正しい。作業場所で XLP_VAULT_ROOT を与えて回すと、欄は ![[post-2026-12-19-diagram.png]] になった。「2つを混ぜない」という指示もそのまま正しいので、重さは low とした。直し方: Gotcha 15 の末尾を「欄が [投稿basename]-{kind}.png（毎回同じ名前で上書きされる png）への参照に置き換わるので、2つを混ぜない」のように、置き換わった後の名前で書く",
+      "[low][C2 漏れ] Step 4 のコマンドより前に、Step 4 の embed と下の deliver-visual-assets.js のどちらを使うかが書かれていない。決め方（「ボルトの投稿（${XLP_VAULT_ROOT}/05_Project/X/ の下）へ納品するときは deliver-visual-assets.js を使う」）は、Step 4 の embed のコマンドと説明の後の H4 で初めて出てくる。run-x-longpost-create の投稿は、既定では ${XLP_VAULT_ROOT}/05_Project/X に出る（XLP_OUTPUT_DIR が未設定のとき）。Step 3 の「Step 4 へ進む」から上から順に読むと、ボルトの投稿でも先に embed を回しやすい。そのあと deliver を回すと、欄が埋まっているので stoppedAt=slot・rc=1 で止まる（何も変えないので安全で、--replace で替えられる。ただ、Extra に embed の画像が残る）。Gotcha 15 が名指しするのは、deliver の 2 回目と、deliver の後の embed である。embed の後に deliver を回す順は、「埋め込み済みの欄は上書きしない」という理由から読み取れるだけである。frontmatter の interface.outputs も、embed の側の「Obsidian添付先の投稿固有名画像」だけを挙げ、deliver の側の _visual/ の画像を挙げていない。これは今回の変更より前からある点で、退化ではない。直し方: Step 4 の最初のコマンドの前に「ボルトの投稿は下の『上書きせずに納品する・作り直した画像に差し替える』の deliver-visual-assets.js を使う。embed はそれ以外の投稿に使い、同じ投稿で2つを混ぜない（Gotcha 15）」の 1 文を置く。interface.outputs に _visual/ の画像を足すかは任意（frontmatter を変えると、また全体の再レビューになる）"
+    ],
+    "iteration": 2,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 1,
+    "inconsistency": 1,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Gotchas"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "Step 4: 最終 embed"
+      ]
+    }
+  },
+  "notes": "iteration 2 は全体の再レビューである（frontmatter の contract.invariant が変わったため、節に絞らなかった）。指摘は low の 2 件だけで、medium 以上は無い。そこで PASS とし、2 件を negative_feedback と finding_locations にも残した。どちらも 1 つの節の中で直せるので、直したあと --finding-ids elegance:1 / elegance:2 で結び直せる。ただし interface.outputs まで直すなら frontmatter が変わるので、全体の再レビューになる。条件ごとの判定。C1 矛盾なし=充足。前回の指摘1が解消し、新しい invariant は VS-09・diagram-style-canon.md の前書き・Step 2 の目視項目・ベストプラクティス・Anchors の 2026-12-16 の差し戻しと同じ向きである。Step 4 の新しい文は「実行環境」の表（env → ${XLP_VAULT_ROOT}/02_Configs/Extra の2段。未解決なら最終差し込み前に停止）、package-contract.json の 58 行、output-config.json の notes（どちらも未解決なら最終差し込みは行わない）と合う。C2 漏れなし=充足（low の指摘2 を残す）。C3 整合性=充足（low の指摘1 を残す）。thumbnail-specs.md §2 と thumbnail prompt §9 は、正本（visual-spec.json・run-visual-set.js・SKILL.md Step 2）と一致した。C4 依存関係整合=充足。前回の指摘2は作業場所で直ったことを確かめた。deliver-visual-assets.js の前検査は --attachment-dir を付けないので影響を受けない。Gotcha 15 が書く動き（deliver を 2 回目に回すと stoppedAt=slot・rc=1、embed を後から回すと欄が置き換わる）も変わっていない。ズレは言葉の 1 点だけである（指摘1）。embed のヘッダーのコメントは、空の値の扱い・使用例・終了コード（0/1/2。決まらない回は 2）とも、変更後のコードに合う。criteria ごとの判定。IN1=充足（examples 2 本で build が rc=0 になるのを観測した）。IN2=定義は充足。今回の変更は validate-visual-assets.js に触れていないので、前回の観測（量の見本で rc=0、PNG が無いと rc=1）がそのまま当てはまる。生成した 3 枚での exit 0 は、課金が要るので未検査。IN3=定義は充足。lint-thumbnail-prompt.js は変わっていない。実際のサムネイル 2 本の prompt での exit 0 は、この review で prompt を書いていないので未検査。OUT1=未検査（verify_by が live-trial で、実起動と課金が要る）。定義は、run-visual-set.json の rc、3 kind の review.json、embed の SHA の照合、そして今回の変更で添付先が決まらないと rc=2 で止まることで観測できる。OUT2=未検査（verify_by が human で、書き手の判断が要る）。前回の指摘1が解消したので、判定の拠り所（VS-09 と invariant）はそろった。指摘にしない小さな点。(1) 前回と同じく、図解の起動指示の \"the attached diagram sample\" は単数だが、見本は 2 枚添付される。generate-images-codex.js は今回変わっていない。(2) --markdown と空の --attachment-dir を一緒に渡すと、前は絶対パスの Markdown 記法になったが、今は添付先を解こうとし、決まらなければ rc=2 で止まる。SKILL.md は --markdown を使わず、ヘッダーの --markdown の使用例も --attachment-dir を付けないので、手順への影響は無い。(3) build の出力の density.pairs は iconRow を含めて数える（1217 は chainTotal 11 + iconRow 3 = 14）。VS-09 の「図全体で10〜16組」と thumbnail-specs §2 の数字は chain の組を数える（iconRow は数えない。diagram-style-canon.md §2 の付属の欄）。名前が紛らわしいが、判定の VA-C12 は chainTotal を見るので、skill の文書の食い違いではない。(4) CHANGELOG に 1.5.0 の見出しが 2 つある。本文で理由を書いており、skill の外なので指摘にしない。rubric 側の機械の指摘（FM-005 など）は rubric verdict が持つので、ここには重ねて書かない。作業は scratchpad/review2/work/ の中だけで行い、repo のファイルは変えていない（pytest の前と後で git status が同じことも確かめた）。",
+  "sha_rebinds": [
+    {
+      "from_sha": "ae1a8386bb64a6df6d90289c0835b0f404711b25384bc8a030b6d452c12280d1",
+      "to_sha": "bb286bf94135a0ecafd8b094a3d95dc519fb7481d35a3e2800fb5bea4d597f44",
+      "finding_ids": [
+        "elegance:1",
+        "elegance:2"
+      ],
+      "rebound_at": "2026-12-18T16:08:00Z",
+      "tool": "sync-content-review-sha"
+    }
+  ]
 }

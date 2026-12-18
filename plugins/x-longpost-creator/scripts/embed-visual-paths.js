@@ -9,9 +9,20 @@
  *
  * 冪等である。既に参照が入っている欄は置き換えるので、再生成後に何度実行してもよい。
  *
+ * 差し込む前に、各画像（図解・サムネ2種とも）に validate-visual-assets.js --strict の合格と、
+ * record-thumbnail-review.js が書いた {kind}.review.json（現在の画像 hash と一致し、
+ * visual-spec.json の reviewChecks の kind ごとの全項目（図解6・サムネイル5）がすべて PASS）を要求する。1件でも欠ければ何も書かない。
+ *
  * 記法は既定で Obsidian の埋め込み。--attachment-dir を指定すると、実運用投稿と
  * 同じく投稿 basename を含む一意名で画像を指定添付先へ公開し、その basename を
  * `![[...]]` で参照する。vault 外では --markdown で絶対パスの Markdown 記法にする。
+ *
+ * --attachment-dir の値が空（未設定の環境変数を展開した場合など）なら、deliver-visual-assets.js と
+ * 同じ lib/xlp-paths.js の順（XLP_ATTACHMENT_DIR → output-config.json の paths.obsidianAttachmentDir を
+ * XLP_VAULT_ROOT で解く）で添付先を決める。決まらなければ終了コード 2 で止め、投稿を変えない。
+ * 空の値を「指定なし」と読んで固定名の埋め込みへ落とすと、添付先に画像が置かれないまま
+ * rc=0 で終わるため（output-config.json の「どちらも未解決なら最終差し込みは行わない」）。
+ * --attachment-dir を付けない呼び方（deliver-visual-assets.js が投稿の写しで前検査だけを借りる回）は変えない。
  *
  * 使用例:
  *   node scripts/embed-visual-paths.js --file /path/to/post.md --image-dir /path/to/work --attachment-dir /vault/02_Configs/Extra
@@ -25,7 +36,15 @@ const childProcess = require("child_process");
 const crypto = require("crypto");
 const path = require("path");
 const { presentationToolFor } = require("./lib/presentation-tools");
+const xlpPaths = require("./lib/xlp-paths");
 const VISUAL_SPEC = require("../skills/run-x-visual-generate/references/visual-spec.json");
+
+// 目視確認の項目は kind の palette ごとに visual-spec.json の reviewChecks が正本。
+// 2026-12-16 から図解も標準の3枚に入ったので、3枚すべてに strict 検証と receipt を要求する。
+function expectedReviewKeys(kind) {
+  const paletteName = VISUAL_SPEC.kinds[kind].palette;
+  return Object.values(VISUAL_SPEC.reviewChecks[paletteName]).sort();
+}
 
 // ラベル行と画像種別の対応。寸法は visual-spec.json から組む（寸法をここに書かない）。
 // 組んだ文字列は assets/output-template.md のラベル行と一字一句一致させる。spec の比率や
@@ -45,7 +64,10 @@ function parseArgs(argv) {
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === "--file") args.file = argv[++i];
     else if (argv[i] === "--image-dir") args.imageDir = argv[++i];
-    else if (argv[i] === "--attachment-dir") args.attachmentDir = argv[++i];
+    else if (argv[i] === "--attachment-dir") {
+      args.attachmentDirGiven = true;
+      args.attachmentDir = argv[++i];
+    }
     else if (argv[i] === "--only") args.only = argv[++i];
     else if (argv[i] === "--markdown") args.markdown = true;
   }
@@ -57,7 +79,7 @@ function sha256File(filePath) {
 }
 
 function strictVisualProblem(imageDir, artifact) {
-  if (!artifact.slot.kind.endsWith("-thumb") || !fs.existsSync(artifact.source)) return null;
+  if (!fs.existsSync(artifact.source)) return null;
   const validator = path.join(__dirname, "validate-visual-assets.js");
   const proc = childProcess.spawnSync(
     process.execPath,
@@ -79,13 +101,13 @@ function strictVisualProblem(imageDir, artifact) {
 }
 
 function reviewProblem(imageDir, artifact) {
-  if (!artifact.slot.kind.endsWith("-thumb") || !fs.existsSync(artifact.source)) return null;
+  if (!fs.existsSync(artifact.source)) return null;
   const receiptPath = path.join(imageDir, `${artifact.slot.kind}.review.json`);
   if (!fs.existsSync(receiptPath)) {
     return {
       kind: artifact.slot.kind,
       reason: "review-receipt-missing",
-      detail: `${receiptPath} がありません。画像をホストの表示ツール（lib/presentation-tools.js）で開いて5項目を確認してください`,
+      detail: `${receiptPath} がありません。画像をホストの表示ツール（lib/presentation-tools.js）で開いて kind ごとの目視項目を確認してください`,
     };
   }
   let receipt;
@@ -95,6 +117,8 @@ function reviewProblem(imageDir, artifact) {
     return { kind: artifact.slot.kind, reason: "review-receipt-invalid", detail: err.message };
   }
   const checks = receipt.checks || {};
+  const expectedKeys = expectedReviewKeys(artifact.slot.kind);
+  const actualKeys = Object.keys(checks).sort();
   const presentation = receipt.presentation || {};
   const validation = receipt.validation || {};
   const expectedTool = presentationToolFor(presentation.host);
@@ -106,13 +130,13 @@ function reviewProblem(imageDir, artifact) {
     validation.strict !== true ||
     validation.kind !== artifact.slot.kind ||
     validation.actual !== validation.expected ||
-    Object.keys(checks).length !== 5 ||
+    actualKeys.join(",") !== expectedKeys.join(",") ||
     Object.values(checks).some((value) => value !== "PASS")
   ) {
     return {
       kind: artifact.slot.kind,
       reason: "review-receipt-not-passed",
-      detail: `${receiptPath} の5項目がすべてPASSではありません`,
+      detail: `${receiptPath} の目視項目がすべてPASSではありません`,
     };
   }
   if (receipt.imagePath !== path.resolve(artifact.source) || receipt.imageSha256 !== sha256File(artifact.source)) {
@@ -151,8 +175,22 @@ function main() {
     console.error(JSON.stringify({ error: `未知の種別: ${unknownKinds.join(", ")}` }));
     process.exit(2);
   }
-  if (args.attachmentDir) {
-    args.attachmentDir = path.resolve(args.attachmentDir);
+  if (args.attachmentDirGiven) {
+    const explicit = typeof args.attachmentDir === "string" && args.attachmentDir.trim() !== ""
+      ? args.attachmentDir.trim()
+      : null;
+    try {
+      args.attachmentDir = xlpPaths.tryAttachmentDir(explicit);
+    } catch (err) {
+      console.error(JSON.stringify({ error: `添付先を決められません: ${err.message}` }));
+      process.exit(2);
+    }
+    if (!args.attachmentDir) {
+      console.error(JSON.stringify({
+        error: "添付先を決められません。--attachment-dir に値を渡すか、XLP_ATTACHMENT_DIR か XLP_VAULT_ROOT を設定してください（固定名の埋め込みでは代用しない）",
+      }));
+      process.exit(2);
+    }
     if (!fs.existsSync(args.attachmentDir) || !fs.statSync(args.attachmentDir).isDirectory()) {
       console.error(JSON.stringify({ error: `添付ディレクトリが見つかりません: ${args.attachmentDir}` }));
       process.exit(2);

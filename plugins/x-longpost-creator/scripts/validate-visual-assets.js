@@ -8,10 +8,11 @@
  * color type）を直接読み、背景色は lib/png-background.js が IDAT を展開して四隅から採る。
  *
  * 背景色を FAIL にする理由:
- *   規定色は種別で違う（図解は純白 #FFFFFF、サムネイルはオフホワイト #F7F5F1）。
+ *   規定は種別で違う（図解は純白 #FFFFFF、サムネイルは投稿ごとに選んだ純白でない単色）。
  *   規範に両方の指定が並存する以上、生成系はどちらへも転ぶ。サムネイルが純白で返ると
  *   X / note の白い UI と地続きになって画像の輪郭が消えるが、単体で見ると正常なので
  *   目視では気づけない。規則は visual-spec.json の kinds.*.background に置く。
+ *   サムネイルの暗い背景は 2026-12-16 から許す（濃紺の地に明るい文字など）。
  *
  * 比率と寸法で扱いを分ける理由:
  *   比率が違う画像は貼り先（X のカード・note のヘッダ）でトリミングされて文字が欠けるため
@@ -42,9 +43,8 @@ const { classifyBackground } = require("./lib/png-background.js");
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 const EXPECTED = VISUAL_SPEC.kinds;
-const STANDARD_KINDS = Object.keys(EXPECTED).filter(
-  (kind) => EXPECTED[kind].palette === "thumbnail"
-);
+// 1投稿の標準成果物は図解1枚とサムネイル2枚の3枚（2026-12-16）。
+const STANDARD_KINDS = VISUAL_SPEC.standardKinds;
 
 function parseArgs(argv) {
   const args = {};
@@ -145,7 +145,7 @@ function main() {
     const sizeOk = header.width === exp.width && header.height === exp.height;
     const opaqueOk = !ALPHA_COLOR_TYPES.has(header.colorType);
 
-    // 背景色は kind ごとに規則が違う（図解は純白、サムネイルはオフホワイト）。
+    // 背景色は kind ごとに規則が違う（図解は純白、サムネイルは純白でない単色）。
     // 透過していると四隅の RGB を読んでも意味がないので、不透明なときだけ検査する。
     const background = opaqueOk
       ? classifyBackground(pngPath, kindSpec.background)
