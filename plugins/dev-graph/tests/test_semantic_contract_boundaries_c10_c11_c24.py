@@ -358,9 +358,19 @@ def test_c24_discovery_precedence_and_fail_closed_boundaries(tmp_path, monkeypat
     empty.mkdir()
     monkeypatch.chdir(empty)
     monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: type("CP", (), {"returncode": 1, "stdout": ""})())
-    with pytest.raises(mod.ContractError, match="cannot be resolved"):
-        mod.discover(None)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(
+        a[0], returncode=1, stdout="", stderr="not a git repository",
+    ))
+    # --basetemp が repo 内でも、マーカーの無い cwd というこのケースの前提を保つ。
+    parents = (empty, *empty.parents)
+    markers = {parent / ".git" for parent in parents}
+    configs = {parent / ".dev-graph" for parent in parents}
+    path_exists, is_dir = Path.exists, Path.is_dir
+    with monkeypatch.context() as no_repo:
+        no_repo.setattr(Path, "exists", lambda path: path not in markers and path_exists(path))
+        no_repo.setattr(Path, "is_dir", lambda path: path not in configs and is_dir(path))
+        with pytest.raises(mod.ContractError, match="cannot be resolved"):
+            mod.discover(None)
 
     root = tmp_path / "repo"
     root.mkdir()

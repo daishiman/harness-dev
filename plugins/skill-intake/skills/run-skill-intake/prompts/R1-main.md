@@ -59,8 +59,9 @@
 | manifest | workflow-manifest.json | phase 定義の SoT |
 | measure-value | ../../scripts/measure_value_realized.py | P9 exitHook の post-finalize 価値計測 |
 | update-question-bank | ../../scripts/update_question_bank.py | P9 exitHook の候補導出・重複排除・dry-run・承認後適用 |
-| verify-task-graph | scripts/validate-task-graph-progress.py | P11 exitHook の依存順消費・anchor 検査 |
+| verify-task-graph | scripts/validate-task-graph-progress.py | phase 起動前の P5 証跡検査、attempt 追記前の照合、P11 exitHook の依存順消費・anchor 検査 |
 | build-skipped-purpose | scripts/build-skipped-purpose.py | P5 を SKIP する直前 (SKILL.md の「P5 skip 時の purpose.json」) |
+| validate-purpose | scripts/validate-purpose.py | P5 exitHook。PASS・SKIP の記録前に purpose.json を検査 (SKILL.md の「P5 の exitHook」) |
 
 ### 3.2 外部ツール / API
 - Skill / SubAgent 起動 (workflow-manifest.json の delegateType / delegateName 駆動)
@@ -68,11 +69,11 @@
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 失敗時挙動
-- 任意 phase が FAIL → その attempt を `status=FAIL`・`error`・`exit_code` 付き、handoff なしで `eval-log/intake-trace.json` に追記し、`workflow_status=failed` にして停止する。
-- 再開は SKILL.md の「失敗からの再開」に従う: 原因の解消後、同じ trace で同じ phase を attempt+1 で再実行する (SKIP への切り替えは不可)。前段を作り直すときは trace・progress・intermediate をそれぞれ `python3 -c 'import os,sys; os.replace(sys.argv[1], sys.argv[2])' <元のパス> <退避先のパス>` で別名に退避して P1 から新しく実行する。
+- 任意 phase が FAIL → その attempt を `status=FAIL`・`error`・`exit_code` 付き、handoff なしで `eval-log/intake-trace.json` に追記し、`workflow_status=failed` にして停止する。失敗した delegate や exitHook の終了コードが非 0 ならその値を使う。delegate が終了コード 0 を返した後の handoff 検証失敗や、終了コードを持たない agent の失敗は `exit_code=1` とする。
+- 再開は SKILL.md の「失敗からの再開」に従う。原因の解消後、同じ trace で同じ phase を attempt+1 で再実行する (SKIP への切り替えは不可)。旧形式の P5 の証跡不足や前段の作り直しが必要な場合は、trace・progress・intermediate と P5 の写しを退避して P1 から始める。
 
 ### 4.2 観測 / ロギング
-- `eval-log/intake-trace.json` に各 phase の入出力パス、exit code、所要時間を残す。
+- `eval-log/intake-trace.json` に各 phase の入出力パス、exit code、所要時間を残す。P5 の証跡と終了コードは SKILL.md の「追記前の attempt 検査」に従う。
 
 ### 4.3 セキュリティ
 - Notion トークン等の secret は orchestrator のログに残さない (delegate 内で扱う)。
@@ -95,6 +96,7 @@
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 - [ ] Step 0 前提検証 PASS (`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-notion-ready.py" --check-api` exit 0)。PASS 済みなら API キー / Notion トークンをユーザーに再質問しない。exit 44 のときだけ `references/keychain-setup.md` を案内し停止
+  - exit 2 では停止し、stderr が示す Notion の設定ファイル・DB ID・利用テナントの資格情報参照設定を確認する。
 - [ ] orchestrator 内に業務ロジック (5 軸ヒアリング / 可視化 / Notion 公開等) が混入していない (薄さ維持)
 - [ ] 各 phase の出力が handoff-contract.md の次 phase 入力 schema に適合
 - [ ] P9 で `run-intake-finalize` が `intake.json` を生成した後、`measure_value_realized.py` 出力を `self-update.json` へ保存し、`update_question_bank.py --derive-from-intake` で `qb-candidates.json` を生成して dry-run 済み。`--apply` は別ターンの明示承認後だけで、`declining=true` では未実行
@@ -138,7 +140,7 @@ orchestrator 実行完了後に以下を自己確認する。未達項目があ�
 | 薄さ維持 | orchestrator 本体に 5 軸ヒアリング / 可視化 / Notion 公開のロジックが混入していない | PASS/FAIL |
 | hard stop 遵守 | `run-build-skill` 等のスキル生成 skill を起動していない | PASS/FAIL |
 | handoff 整合 | 各 phase 出力が handoff-contract.md の次 phase 入力 schema に適合している | PASS/FAIL |
-| 中断契約 | 任意 phase FAIL で即中断し、`eval-log/intake-trace.json` に status=FAIL・error・exit_code の行が残り workflow_status=failed になっている。再開は同じ phase の attempt+1 だけ | PASS/FAIL |
+| 中断契約 | 任意 phase FAIL で即中断し、`eval-log/intake-trace.json` に `status=FAIL`・`error`・非 0 の `exit_code` の行が残り workflow_status=failed になっている。再開は同じ phase の attempt+1 だけ | PASS/FAIL |
 | artifacts 完全性 | artifacts は実在 path のみを持ち、final exitHook PASS 前に workflow_status=completed へ遷移していない | PASS/FAIL |
 
 ---
@@ -147,6 +149,16 @@ orchestrator 実行完了後に以下を自己確認する。未達項目があ�
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-`{{initial_utterance}}` を起点に `workflow-manifest.json` の phases を dependsOn 充足順に起動し、各 attempt の delegate・handoff path/SHA・status を `intake-trace.json` に追記して次 phase へ渡せ。skip/retry は manifest の明示条件だけを使う。P5 を SKIP するときは SKIP 行の前に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-skill-intake/scripts/build-skipped-purpose.py" output/<hint>/interview.json --out output/<hint>/purpose.json` で purpose.json を作り、exit 1 なら SKIP せず P5 を実行せよ。phase が失敗したら FAIL 行 (error・exit_code 付き) を追記して workflow_status=failed で停止し、再開は同じ phase の attempt+1 だけとする (SKILL.md の「失敗からの再開」)。P9 では先に `run-intake-finalize` を起動し、生成された `intake.json` に対して exitHook の2つの script resource を起動せよ。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/measure_value_realized.py"` 出力を `self-update.json` へ保存し、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/update_question_bank.py" --derive-from-intake <intake.json> --out <qb-candidates.json>` の後に `--diff <qb-candidates.json>` を dry-run する。question-bank は別ターンの明示承認後だけ `--apply` する。P11 exitHook は trace/progress=in_progress、hook=RUNNING で `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-skill-intake/scripts/validate-task-graph-progress.py" eval-log/run-skill-intake-progress.json eval-log/run-skill-intake-intermediate.jsonl eval-log/intake-trace.json` を実行する。exit 0 後に hook=PASS・両 status=completed・P11 progress evidence digestを更新し、同じ verifierを再実行する。2回目 exit 0 後だけ完了を確定する。不在・不整合は FAIL とし、trace に error を記録すること。artifacts は実在 path だけを記録し、schemas/output.schema.json 準拠の JSON を出力せよ。前置き・後書き禁止。
+trace の `phases` は新規実行時に空の配列で初期化せよ。P5 までに実際の `output/<hint>/` のディレクトリ名を trace の `topic_hint` に記録し、後続 phase で同じ値を使え。各 phase の起動直前に `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-skill-intake/scripts/validate-task-graph-progress.py" --check-p5-before-phase eval-log/intake-trace.json <phase-id>` を実行せよ。再開時と P10 の公開直前も実行する。失敗時は追記・委譲を止める。証跡の不足や不整合は SKILL.md の「失敗からの再開」に従って退避して P1 から始めるよう案内し、同梱スキーマの不備は配布物の診断を伝えよ。
+
+各 attempt の JSON は trace へ追記する前に `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-skill-intake/scripts/validate-task-graph-progress.py" --check-attempt-exit-code eval-log/intake-trace.json` の標準入力に渡せ。`PASS`・`SKIP`・`RETRY` の `exit_code` は 0、`FAIL` は §4.1 の非 0 の値とし、検査が終了コード 0 を返してから追記せよ。
+
+`{{initial_utterance}}` を起点に `workflow-manifest.json` の phases を dependsOn 充足順に起動し、各 attempt の delegate・handoff path/SHA・status を `intake-trace.json` に追記して次 phase へ渡せ。skip/retry は manifest の明示条件だけを使う。P5 を SKIP するときは SKIP 行の前に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-skill-intake/scripts/build-skipped-purpose.py" output/<hint>/interview.json --out output/<hint>/purpose.json` で purpose.json を作り、manifest の `skipFallback` が指定するこのコマンドの exit 1 では深掘りを実行し、exit 2 では停止せよ。P5 の PASS・SKIP は、SKILL.md の「P5 の exitHook」に従って purpose.json の検査を通し、attempt ごとの写しと元ファイルの path・SHA-256 を exit_hook に記録してから追記せよ。`validate-purpose.py` の非 0 は P5 を FAIL にし、同梱スキーマの不備は配布物の問題として伝えよ。
+
+phase が失敗したら FAIL 行 (error・exit_code 付き) を追記して workflow_status=failed で停止し、再開は同じ phase の attempt+1 だけとする (SKILL.md の「失敗からの再開」)。
+
+P9 では先に `run-intake-finalize` を起動し、生成された `intake.json` に対して exitHook の2つの script resource を起動せよ。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/measure_value_realized.py"` 出力を `self-update.json` へ保存し、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/update_question_bank.py" --derive-from-intake <intake.json> --out <qb-candidates.json>` の後に `--diff <qb-candidates.json>` を dry-run する。question-bank は別ターンの明示承認後だけ `--apply` する。
+
+P11 exitHook は trace/progress=in_progress、hook=RUNNING で `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-skill-intake/scripts/validate-task-graph-progress.py" eval-log/run-skill-intake-progress.json eval-log/run-skill-intake-intermediate.jsonl eval-log/intake-trace.json` を実行する。exit 0 後に hook=PASS・両 status=completed・P11 progress evidence digestを更新し、同じ verifierを再実行する。2回目 exit 0 後だけ完了を確定する。不在・不整合は FAIL とし、trace に error を記録すること。artifacts は実在 path だけを記録し、schemas/output.schema.json 準拠の JSON を出力せよ。前置き・後書き禁止。
 
 **Phase 11 (next-action) 完了でワークフローは終了する。`next-action.json` の `mode` を推奨として提示したら停止し、`run-build-skill` の作成 等のスキル生成を続けて起動してはならない (Layer 1.1 hard stop)。**

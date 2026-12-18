@@ -30,7 +30,6 @@ import json
 import os
 import shutil
 import sys
-import urllib.error
 from datetime import datetime
 
 # 起動方法に依存せず同じ lib/ 内モジュールを import できるよう自身のディレクトリを先頭追加。
@@ -275,7 +274,7 @@ def check_connectivity(rep, cfg):
                 )
                 continue
             rep.line("pass", label, name)
-        except urllib.error.HTTPError as e:
+        except config_auth.GoogleAPIError as e:
             google_ok = False
             if e.code in (403, 404) and key.endswith("_folder_id"):
                 rep.line("fail", label, f"SAから見えません(id={cfg[key]})。README 前提条件の Drive 共有を実施してください", task="前提条件(Drive共有)")

@@ -38,7 +38,7 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
       verify_by: script
     - id: IN2
       loop_scope: inner
-      text: decide-mode.py が handoff 確定前に Notion 公開完了 precondition(notion-publish-result.json 存在 + notion-log.json.status=='published' + page_id の一致)を確かめて不成立は exit 2 で停止し(逸脱B封鎖)、--allow-skip は INTAKE_ALLOW_SKIP_PUBLISH_GATE=1 が無ければ exit 2、入力の欠落・parse 不能と未知の kickoff.pattern は exit 3 になる。mode=D で split_candidates が空の最終形は validate-next-action.py が exit 1 にする。tests/scripts-plugins/test_skill_intake__decide_mode.py と plugins/skill-intake/tests/test_next_action_validator.py が確かめる
+      text: decide-mode.py が handoff 確定前に Notion 公開完了 precondition(notion-publish-result.json 存在 + notion-log.json.status=='published' + page_id の一致 + notion-log.json.intake_sha256 と今の intake.json の SHA-256 の一致)を確かめて不成立は exit 2 で停止し(逸脱B封鎖)、--allow-skip は INTAKE_ALLOW_SKIP_PUBLISH_GATE=1 が無ければ exit 2、入力の欠落・parse 不能と未知の kickoff.pattern は exit 3 になる。mode=D で split_candidates が空の最終形は validate-next-action.py が exit 1 にする。tests/scripts-plugins/test_skill_intake__decide_mode.py と plugins/skill-intake/tests/test_next_action_validator.py が確かめる
       verify_by: test
     - id: OUT1
       loop_scope: outer
@@ -62,7 +62,7 @@ runtime_root_policy: host-skill-path
 
 intake の Phase 11 (呼び出し元は `run-skill-intake`)。Notion 公開の完了を確かめてから、4 つの intake JSON で引き渡しモードを決め、`next-action.json` に推奨として残す。mode A-E は `run-build-skill` 向け (`handoff_target="harness-creator"`)、mode P は `run-plugin-dev-plan` 向けの plugin 規模構想 (`handoff_target="plugin-dev-planner"`)。後続 skill の起動と Notion 公開そのものは行わない。
 
-- 入力: `output/<hint>/` の `summary.json`・`purpose.json`・`options.json`・`kickoff.json` と、同じ directory の `notion-publish-result.json`・`notion-log.json`。
+- 入力: `output/<hint>/` の `summary.json`・`purpose.json`・`options.json`・`kickoff.json` と、同じ directory の `notion-publish-result.json`・`notion-log.json`・`intake.json`。
 - 出力: `output/<hint>/next-action.json` (`schemas/output.schema.json` 準拠。形は「出力 JSON 形式」)。
 - 完了: 「完了チェックリスト」がすべて満たされ、`validate-next-action.py` が exit 0。
 - 完了レポート: 次に実行する 1 コマンドを添える。mode P は `/plugin-dev-plan "<構想要約>" --intake-json output/<hint>/intake.json --next-action-json output/<hint>/next-action.json`、mode A-D は `harness_creator_handoff_phase` に対応する `run-build-skill` の起動案内。mode E は `/run-skill-intake` の P1 から再ヒアリングする案内。handoff 先の skill が環境に無い単独 install では「Notion ページ共有までが完了形。推奨アクションは開発環境 (repo clone) 用」の 1 行を入れる (実行できない推奨を完了形と取り違えさせないため)。
@@ -75,7 +75,7 @@ intake の Phase 11 (呼び出し元は `run-skill-intake`)。Notion 公開の�
 4. mode を変えたら `harness_creator_handoff_phase` を `references/mode-catalog.md` の右列に合わせる。validator がこの対応を照合する。mode P で渡す § は plugin 共通の `../../references/handoff-contract.md`「plugin-dev-planner 分岐 (mode P)」が正本。
 5. `split_candidates[*].responsibility` に個人名・社名・固有プロダクト名を書かない (variable_abstraction)。
 6. 推奨を出して止まる: `run-build-skill` の作成・`run-plugin-dev-plan` を起動しない (allowed-tools に Skill・Task が無い)。生成を始めるのは利用者の別の操作。
-7. Notion 公開の完了は前提として確かめる: decide-mode.py は `notion-publish-result.json` があり、`notion-log.json.status=="published"` で、page_id が log・result・`intake.json` の `notion_target` と食い違わないときだけ進み、それ以外は exit 2 で止まる。`--allow-skip` は CI・dry-run 用で、環境変数 `INTAKE_ALLOW_SKIP_PUBLISH_GATE=1` が無いと効かない。利用者の intake では使わず、公開を先に済ませる。
+7. Notion 公開の完了は前提として確かめる: decide-mode.py は `notion-publish-result.json` があり、`notion-log.json.status=="published"` で、page_id が log・result・`intake.json` の `notion_target` と食い違わず、公開した内容が今の `intake.json` と同じとき (`notion-log.json.intake_sha256` が今の `intake.json` の SHA-256 と一致し、`published_input_sha256` が result と log で等しい) だけ進み、それ以外は exit 2 で止まる。digest を持たない以前の公開の記録も止める。そのときと公開後に `intake.json` が変わったときは、`/intake-publish <hint>` で同じページへ公開し直してから進める (記録の形は `../run-notion-intake-publish/references/republish-contract.md` の不変条件 5)。`--allow-skip` は CI・dry-run 用で、環境変数 `INTAKE_ALLOW_SKIP_PUBLISH_GATE=1` が無いと効かない。利用者の intake では使わず、公開を先に済ませる。
 
 ## Pre-choice usable artifact execution
 
@@ -115,7 +115,7 @@ python3 "$PLUGIN_ROOT/skills/run-intake-next-action/scripts/validate-next-action
 
 | script | exit 0 | その他の exit と扱い |
 |---|---|---|
-| `decide-mode.py` | `next-action.json` を書き、`mode=<X>` を出す | 2: Notion 公開の前提が無い (stderr の BLOCK 理由を見て公開を先に済ませる)。3: 入力の欠落・parse 不能、または `kickoff.pattern` が A-E・P 以外 |
+| `decide-mode.py` | `next-action.json` を書き、`mode=<X>` を出す | 2: Notion 公開の前提が無い (stderr の BLOCK 理由を見て公開を先に済ませる。公開後に `intake.json` が変わったときと digest の無い記録は、同じページへ公開し直す)。3: 入力の欠落・parse 不能、または `kickoff.pattern` が A-E・P 以外 |
 | `validate-next-action.py` | 最終形が通った | 1: schema・phase の対応・mode=D の分割案の違反 (stderr の `FAIL:` をすべて直す)。2: 引数・ファイル・JSON の誤り |
 
 ## ゴールシーク実行

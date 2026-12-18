@@ -10,7 +10,7 @@
 #   - eval-log/harness-coverage.json
 #   - exit: 0=計測完了(--gate無) / 1=--gate時に仕様未達 / 2=usage
 # requires-python = ">=3.10"
-# dependencies: []
+# dependencies: [lint-content-review.py]
 # contexts: [A, B, C, E]
 # network: false
 # write-scope: eval-log
@@ -169,10 +169,7 @@ def _llm_eval_ok(rec: dict | None, threshold: float) -> bool:
     le = rec.get("llm_eval")
     if not isinstance(le, dict) or str(le.get("verdict", "")).upper() != "PASS":
         return False
-    score = le.get("score")
-    if isinstance(score, (int, float)) and score > 1 and score < threshold:
-        return False
-    return True
+    return _passing_review_score(le, threshold)
 
 
 def _script_files() -> list[Path]:
@@ -237,22 +234,39 @@ def measure_scripts(threshold: float) -> dict:
     }
 
 
-def _skill_has_passing_verdict(plugin: str, skill: str, threshold: float) -> bool:
+def _content_review_checker():
+    spec = importlib.util.spec_from_file_location("_content_review", Path(__file__).with_name("lint-content-review.py"))
+    lint = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lint)
+    lint.PLUGINS_DIR = PLUGINS_DIR
+    lint.EVAL_LOG = EVAL_LOG
+    return lint
+
+
+_SCORE_SCALES = {1: 1, 100: 100, "ratio": 1, "percent": 100, "0-100": 100}
+
+
+def _passing_review_score(verdict: dict, threshold: float) -> bool:
+    score = verdict.get("score")
+    declared = verdict.get("score_scale", 100)
+    scale = _SCORE_SCALES.get(declared) if type(declared) in (int, str) else None
+    return (scale is not None and type(score) in (int, float)
+            and 0 <= score <= scale and score * (100 // scale) >= threshold)
+
+
+def _skill_content_review_gap(lint, plugin: str, skill: str, threshold: float) -> str | None:
     base = EVAL_LOG / plugin / skill / "content-review"
-    ok = 0
-    for name in ("elegance-verdict.json", "rubric-verdict.json"):
-        v = _load_json(base / name)
-        if not isinstance(v, dict):
-            return False
-        if str(v.get("verdict", "")).upper() != "PASS":
-            return False
-        score = v.get("score")
-        if isinstance(score, (int, float)) and score < threshold and score <= 1.0 * threshold:
-            # score が 0-100 表現で threshold 未満なら不合格 (0-1 表現は別途許容)
-            if score > 1:
-                return False
-        ok += 1
-    return ok == 2
+    for name in lint.REQUIRED_VERDICTS:
+        path = base / name
+        error = lint._guarded(lint._check_verdict, path, plugin, skill, name)
+        if error:
+            return f"{name}: {error}"
+        verdict = _load_json(path)
+        if not isinstance(verdict, dict):
+            return f"{name}: unreadable"
+        if ("score" in verdict or "score_scale" in verdict) and not _passing_review_score(verdict, threshold):
+            return f"{name}: score below threshold or invalid"
+    return lint._guarded(lint._check_pair, base)
 
 
 def _read_skill_kind(skill_dir: Path) -> str | None:
@@ -263,7 +277,7 @@ def _read_skill_kind(skill_dir: Path) -> str | None:
         return None
 
 
-def _skill_ref_review_ok(plugin: str, skill: str, threshold: float) -> bool:
+def _skill_ref_review_gap(plugin: str, skill: str, threshold: float) -> str | None:
     """ref-kind の ref-review verdict (source-traceability) が PASS か。
 
     ref は behavioral criteria/content-review を持たない代わりに、
@@ -271,7 +285,17 @@ def _skill_ref_review_ok(plugin: str, skill: str, threshold: float) -> bool:
     source-traceability(参照内容と source の整合)を担保する (ハーネス仕様 §kind 別パス)。
     """
     rec = _cov_record("skills", _slug(plugin, skill))
-    return _llm_eval_ok(rec, threshold)
+    if not isinstance(rec, dict):
+        return "missing reference review"
+    if (rec.get("artifact") != f"plugins/{plugin}/skills/{skill}/SKILL.md"
+            or rec.get("type") != "skills" or rec.get("kind") != "ref"
+            or not isinstance(rec.get("reviewed_by"), str) or not rec["reviewed_by"].strip()
+            or not isinstance(rec.get("checked"), list) or "source-traceability" not in rec["checked"]):
+        return "reference review has no matching target or reviewer evidence"
+    verdict = rec.get("llm_eval")
+    if not isinstance(verdict, dict) or verdict.get("verdict") != "PASS" or not _passing_review_score(verdict, threshold):
+        return "reference review failed or scored below threshold"
+    return None
 
 
 def measure_skills(threshold: float) -> dict:
@@ -283,13 +307,14 @@ def measure_skills(threshold: float) -> dict:
     # LLM性能評価軸 = kind 別の品質 verdict が PASS の skill 割合 (ref も除外せず計測)。
     #   - 非 ref: content-review (elegance+rubric) verdict=PASS
     #   - ref   : ref-review verdict=PASS (source-traceability。eval-log/coverage/skills/)
-    passing = 0
-    for plugin, skill, d in skills:
-        if _read_skill_kind(d) == "ref":
-            if _skill_ref_review_ok(plugin, skill, threshold):
-                passing += 1
-        elif _skill_has_passing_verdict(plugin, skill, threshold):
-            passing += 1
+    lint = _content_review_checker()
+    gaps = []
+    for plugin, skill, d in sorted(skills):
+        reason = (_skill_ref_review_gap(plugin, skill, threshold) if _read_skill_kind(d) == "ref"
+                  else _skill_content_review_gap(lint, plugin, skill, threshold))
+        if reason is not None:
+            gaps.append({"skill": f"{plugin}/{skill}", "reason": reason})
+    passing = len(skills) - len(gaps)
     le = _pct(passing, len(skills)) if skills else None
     return {
         "type": "skills",
@@ -301,7 +326,8 @@ def measure_skills(threshold: float) -> dict:
                        "note": "criteria+checklist 被覆 (validate-llm-coverage, loop-kind)"},
         "llm_eval": {"instrumented": True, "coverage_pct": le,
                      "met": (le is not None and le >= threshold),
-                     "note": "非ref=content-review verdict / ref=ref-review verdict(source-traceability) PASS 率"
+                     "passing_count": passing, "uncovered": gaps,
+                     "note": "非ref=現物と照合した content-review / ref=参照元との整合レビューの PASS 率"
                              " (owned-vendored byte 一致コピーは owner で 1 回だけ評価)"},
     }
 

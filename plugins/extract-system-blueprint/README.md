@@ -39,6 +39,8 @@ install 後の起動名は通常 `/extract-system-blueprint:extract-blueprint` (
 
 ### setup (初回設定)
 
+成果物のスキーマ検査には Python 3.10 以上と `jsonschema` が必要です。導入と確認の手順は [運用 runbook の初期設定](references/runbook.md#2-setup) を参照してください。
+
 外部サービス連携・MCP server・API トークンは**不要**。観測は stdlib Python (`html.parser` + `urllib`、外部ライブラリ導入なし) による保存済み HTML と linked CSS の**静的 DOM/HTML/CSS 解析を常時 baseline** とし、これに**任意のローカル headless Chrome (下記「setup (任意)」) の rendered fact を上乗せする両方併用**で行う (どちらもローカル完結・外部公開なし)。成果物は**ローカルのみ**へ生成する。詳細な運用手順は [`references/runbook.md`](references/runbook.md) を正本とする (ここでは要点のみ)。
 
 - **静的観測 (stdlib)** — `fetch-snapshot.py` (C09) が低負荷取得した HTML と linked CSS から `static-observation.json` (要素ツリー / 見出し階層 / nav・link / form / meta・OGP・JSON-LD / 宣言色 / font トークン / a11y semantic 等) を emit し、C03 (`frontend-surface-analyzer`) がそれを provenance 付き fact 化する。

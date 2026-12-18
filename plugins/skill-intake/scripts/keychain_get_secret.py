@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: keychain_get_secret
+# purpose: 指定の Notion 認証情報を macOS Keychain から取得
+# inputs: 接続設定または Keychain の参照名
+# outputs: 呼び出し元への取得結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """macOS Keychain から Notion トークンを取得する唯一の経路。"""
 
 import argparse

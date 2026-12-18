@@ -26,6 +26,7 @@ reopen フィクスチャは writer (apply-spec-transition.py) 正本キー reop
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -700,12 +701,12 @@ def test_sed_targets():
 
 def test_project_root_prefers_env(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
-    assert g.project_root() == tmp_path
+    assert g.project_root() == tmp_path.resolve()
 
 
 def test_project_root_falls_back_to_cwd(monkeypatch):
     monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
-    assert g.project_root() == Path.cwd()
+    assert g.project_root() == Path.cwd().resolve()
 
 
 # ── main() end-to-end (stdin→exit) ─────────────────────────────────────────
@@ -740,9 +741,30 @@ def test_main_c19_command_passes_via_stdin(tmp_path):
     assert _run_main(_bash("python3 - <<'PY'\nopen('system-spec/database.md', 'w')\nPY"), root) == 2
 
 
-def test_main_bad_stdin_passes(tmp_path):
+@pytest.mark.parametrize("raw", [b"{not json", b"\xff\xfe", b"", b"[]", b"null"],
+                         ids=["not-json", "not-utf8", "empty", "list", "null"])
+def test_main_unreadable_stdin_blocks(tmp_path, raw):
+    """入力を読めなければ書込み先が守る範囲の中か分からないので、JSON でない入力も UTF-8 でない入力も止める。"""
     root = _make_project(tmp_path)
-    proc = subprocess.run(
-        [sys.executable, str(HOOK)], input="{not json", text=True, capture_output=True, cwd=str(root)
-    )
-    assert proc.returncode == 0
+    proc = subprocess.run([sys.executable, "-I", "-B", str(HOOK)], input=raw, capture_output=True, cwd=str(root))
+    assert proc.returncode == 2
+    assert b"BLOCKED" in proc.stderr
+
+
+def test_main_keyboard_interrupt_blocks(tmp_path, monkeypatch, capsys):
+    """SIGINT で判定が終わらないときも 0 か 2 だけを返す (2 以外は tool を止めない)。"""
+    root = _make_project(tmp_path)
+    monkeypatch.chdir(root)
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(_wr(str(root / "notes.txt")))))
+
+    def interrupted(payload, project):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(g, "decide", interrupted)
+    try:
+        code = g.main()
+    except KeyboardInterrupt:
+        pytest.fail("KeyboardInterrupt が main() の外へ出た (process は 0 でも 2 でもない値で終わり、tool が進む)")
+    assert code == 2
+    assert "KeyboardInterrupt" in capsys.readouterr().err

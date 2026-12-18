@@ -15,7 +15,7 @@ from pathlib import Path
 import _harness as H
 
 # AC-C13-6 が名指しする、C13 に許される import。__future__ は依存ではないので除外しない。
-ALLOWED_IMPORTS = {"argparse", "base64", "json", "os", "pathlib", "sys", "__future__"}
+ALLOWED_IMPORTS = {"argparse", "base64", "json", "os", "pathlib", "re", "sys", "urllib.parse", "__future__"}
 
 # C27 違反として 0 件でなければならない外部パッケージ。
 FORBIDDEN_PACKAGES = {"PIL", "Pillow", "yaml", "requests", "numpy", "lxml", "bs4", "magic"}
@@ -41,10 +41,10 @@ def _imported_modules(source: str) -> set[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                names.add(alias.name.split(".")[0])
+                names.add(alias.name)
         elif isinstance(node, ast.ImportFrom):
             if node.level == 0 and node.module:
-                names.add(node.module.split(".")[0])
+                names.add(node.module)
     return names
 
 
@@ -55,19 +55,20 @@ class StdlibOnlyTest(unittest.TestCase):
 
     def test_no_third_party_imports(self):
         """AC-C13-6: import が標準ライブラリのみ。"""
-        non_stdlib = {m for m in self.imports if m not in sys.stdlib_module_names}
+        non_stdlib = {m for m in self.imports if m.split(".")[0] not in sys.stdlib_module_names}
         self.assertEqual(set(), non_stdlib, "標準ライブラリ外の import: {}".format(sorted(non_stdlib)))
 
     def test_forbidden_packages_absent(self):
-        hits = sorted(p for p in FORBIDDEN_PACKAGES if p in self.imports)
+        hits = sorted(module for module in self.imports if module.split(".")[0] in FORBIDDEN_PACKAGES)
         self.assertEqual([], hits, "C27 違反の import: {}".format(hits))
 
     def test_forbidden_stdlib_absent(self):
-        hits = sorted(m for m in FORBIDDEN_STDLIB if m in self.imports)
+        hits = sorted(module for module in self.imports
+                      if module != "urllib.parse" and module.split(".")[0] in FORBIDDEN_STDLIB)
         self.assertEqual([], hits, "使ってはならない標準ライブラリ: {}".format(hits))
 
     def test_imports_stay_within_declared_set(self):
-        """AC-C13-6 が列挙する 6 モジュールの範囲に収まる。"""
+        """ファイル参照と data URI の復号に使う標準ライブラリに限る。"""
         extra = sorted(self.imports - ALLOWED_IMPORTS)
         self.assertEqual([], extra, "AC-C13-6 の宣言外 import: {}".format(extra))
 

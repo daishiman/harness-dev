@@ -31,7 +31,7 @@ SKILL_ROOT = Path(__file__).resolve().parents[1]
 
 def _run(rel_path, *args):
     return subprocess.run(
-        [sys.executable, str(PLUGIN_ROOT / rel_path), *args],
+        [sys.executable, "-I", str(PLUGIN_ROOT / rel_path), *args],
         capture_output=True, text=True,
     )
 
@@ -49,16 +49,13 @@ def test_in1_authz_fetch_deterministic_gates_exit0():
 
 
 def test_out1_fact_inference_distinction_is_machine_enforced(tmp_path):
-    """OUT1: 生成物が根拠+確度つき推測として事実と明示区別され、雛形生成に着手できる粒度である
-    ことを受入検証する (reconstruction-rehearsal)。
+    """OUT1 のうち、C14 の --check-apply による fact/inference の区別と根拠の解決を検証する。
 
-    共有 C11 ゲート doc-emit.py --check-apply が「kind=inference かつ evidence_refs が blueprint anchor
-    へ 100% 解決するレコードのみ通す / kind=fact や anchor 未解決を落とす」ことを実起動で確認し、
-    fact/inference の明示区別と根拠追跡性が機械強制されている (無言 fact 化 0) ことを担保する。
+    雛形を導出できる粒度かどうかは C02 の reconstruction 判定が担う。
     """
     blueprint = tmp_path / "blueprint.json"
     blueprint.write_text(json.dumps({"anchors": ["hero"]}), encoding="utf-8")
-    # 根拠+確度つき推測 = 事実と明示区別された reconstruction-ready なレコード。
+    # 根拠と確度を持つ推測は C14 のゲートを通る。
     grounded = tmp_path / "grounded.json"
     grounded.write_text(json.dumps([{
         "kind": "inference", "category": "adopt", "claim": "backend uses a queue",
@@ -160,7 +157,7 @@ def test_task_graph_consumption_verifier_accepts_order_and_rejects_untraced_done
         json.dumps({"iteration": 1, "ready_set": ["C2"], "selected_item": "C2"}),
     )) + "\n", encoding="utf-8")
     accepted = subprocess.run(
-        [sys.executable, "-", str(progress), str(intermediate)],
+        [sys.executable, "-I", "-", str(progress), str(intermediate)],
         input=_task_graph_verifier(), capture_output=True, text=True,
     )
     assert accepted.returncode == 0, accepted.stderr
@@ -170,7 +167,7 @@ def test_task_graph_consumption_verifier_accepts_order_and_rejects_untraced_done
         encoding="utf-8",
     )
     rejected = subprocess.run(
-        [sys.executable, "-", str(progress), str(intermediate)],
+        [sys.executable, "-I", "-", str(progress), str(intermediate)],
         input=_task_graph_verifier(), capture_output=True, text=True,
     )
     assert rejected.returncode != 0

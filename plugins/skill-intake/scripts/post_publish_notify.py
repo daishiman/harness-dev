@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
 # name: post-publish-notify
 # purpose: Verify one Notion publish success receipt and attempt one deduplicated Slack notification.
 # inputs: [--receipt notion-log.json, --hint, optional macOS Keychain webhook]
@@ -7,8 +11,10 @@
 # contexts: [E]
 # network: true
 # write-scope: <receipt-dir>/.post-publish-notifications/
-# dependencies: [scripts/keychain_get_secret.py]
 # requires-python: ">=3.10"
+# dependencies: 冒頭の dependencies を参照
+# local-dependencies: ["scripts/keychain_get_secret.py"]
+# '''
 # ///
 """Deliver one optional Slack notification for one verified publish receipt.
 

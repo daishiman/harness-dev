@@ -12,7 +12,7 @@
 # contexts: [E, C]
 # network: false
 # write-scope: none
-# dependencies: []
+# dependencies: [scripts/_knowledge_input.py]
 # requires-python: ">=3.9"
 # ///
 """知識グラフ / 必須情報カタログ / doctrine anchor registry の 3 profile を機械検証する。
@@ -555,12 +555,18 @@ def validate_cross(taxonomy: dict, doctrine: dict, required_info: dict) -> tuple
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 def _load(path_str: str) -> tuple[dict | None, int]:
+    # CLI 読込だけで使う。コンパイラが使う validate_knowledge は I/O を持たない。
+    # 配布した plugin の中に bytecode cache (__pycache__) を書かない。
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from _knowledge_input import read_knowledge_text
+
     path = Path(path_str)
     if not path.is_file():
         print(f"入力ファイルが存在しない: {path_str}", file=sys.stderr)
         return None, 2
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_knowledge_text(path))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         print(f"JSON parse 失敗: {exc}", file=sys.stderr)
         return None, 2

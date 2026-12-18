@@ -9,7 +9,8 @@
 #          再描画できないときは exit 3 を返す: status=browser-unavailable と cause (binary-not-found /
 #          launch-failed / timeout)、または reason=snapshot-unavailable (描画に使える snapshot が一件に確定しない・
 #          digest 不一致)。C03 は該当観測を observation_gap として記録して静的 HTTP 観測へ縮退する (graceful)。
-#          --request-ledger の browser_render[] には、失敗した試みも含めて 1 回の起動ごとに 1 件を追記する。
+#          --request-ledger の browser_render[] には認可と引数検査を通過した試み (exit 0/3) を 1 件ずつ追記する。
+#          exit 1/2 は台帳に追記しない。
 # inputs:
 #   - argv: --url URL --out-dir DIR --authz-evidence FILE --request-budget FILE
 #           --snapshot-index FILE [--screenshot] [--viewport WxH] [--timeout SEC] [--browser-bin PATH]
@@ -18,7 +19,7 @@
 # outputs:
 #   - stdout: JSON {url, status, reason, cause, browser_bin, source_mode, rendered_dom_path, screenshot_path,
 #             elapsed_ms, notes} (exit 0 と exit 3 のとき。cause は browser-unavailable のときだけ値を持つ)
-#   - --result-out: JSON {url, exit_code, result, error} を exit に関わらず書く。result は stdout と同じ
+#   - --result-out: 引数のパース後に JSON {url, exit_code, result, error} を書く。result は stdout と同じ
 #                   JSON (exit 1/2 では null)、error は stderr と同じ文 (exit 0/3 では null)
 #   - stderr: deny|unknown / usage の violation
 #   - exit: 0=OK / 1=認可外 だけ / 2=usage / 3=再描画できない (browser-unavailable+cause または
@@ -35,7 +36,7 @@ browser-runtime MCP を廃した後の rendered-observation 取得経路。ロ�
 Chrome/Chromium バイナリを CLI (subprocess) で叩くだけで、MCP サーバーへは一切接続しない。
 描画するのは C09 が許可範囲で取得した本文 (``--snapshot-index`` の digest と一致するもの) だけで、
 一時ディレクトリへ書いた HTML を file:// で開き、名前解決と proxy を塞いで対象へ通信させない。
-呼び出しは R1-fetch の C1 が鍵画面ごとに ``Bash(python3 browser-render.py --url ... --snapshot-index ...
+呼び出しは R1-fetch の C1 が鍵画面ごとに ``Bash(python3 -I browser-render.py --url ... --snapshot-index ...
 --result-out ...)`` で行い、URL は C08 fetch-authz hook の認可境界内に入る (hook が Bash コマンドの URL を
 捕捉して AuthzEvidence を検査する)。本 script 自身も C12 の ``decide()`` を import 共有して二重に fail-closed する。
 
@@ -481,7 +482,7 @@ def _parse_args(argv):
     ap.add_argument("--request-ledger", default=None)
     ap.add_argument("--snapshot-index", default=None, help="C09 が発行した snapshot-index.json")
     ap.add_argument("--result-out", default=None,
-                    help="結果 JSON {url, exit_code, result, error} を exit に関わらず書く file。C03 は R2 でこれを読む")
+                    help="引数のパース後に結果 JSON {url, exit_code, result, error} を書く file。C03 は R2 でこれを読む")
     ap.add_argument("--self-test", action="store_true")
     return ap.parse_args(argv)
 

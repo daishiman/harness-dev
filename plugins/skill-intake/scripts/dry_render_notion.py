@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: dry_render_notion
+# purpose: intake を Notion のブロックにローカルで描画
+# inputs: intake.json と任意の出力先
+# outputs: ブロック JSON
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した出力先
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """dry_render_notion.py — intake.json を v2 経路で Notion-like block JSON にドライ展開する。
 
 目的 (T20):

@@ -1,3 +1,14 @@
+# /// script
+# name: guard-python-path-eval
+# purpose: インライン Python の抽象構文木からパス式と書き込み用のフラグを評価する。
+# inputs: ["Python: パス式、代入、import またはフラグを表す AST ノード"]
+# outputs: ["Python: 静的に求めたパス文字列や候補、書き込み判定。解決できない値は UNRESOLVED"]
+# requires-python: ">=3.11"
+# dependencies: []
+# contexts: [E]
+# network: false
+# write-scope: none
+# ///
 """Inline Python の path 式を副作用なしで評価する C10 guard support module。
 
 実行時の Python を起動せず、AST と定数伝播だけで path を組み立てる。評価不能な

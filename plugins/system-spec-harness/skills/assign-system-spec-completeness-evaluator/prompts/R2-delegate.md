@@ -50,7 +50,7 @@ Claudeの委譲規約:
 
 ### 2.2 ドメインルール (観点↔評価主体)
 - **matrix_coverage (primary C07 `system-spec-matrix-auditor` + sub-input C06 `system-spec-hearing-auditor`)**: C07 に `spec-state.json` を入力し、未収集セル放置 / 対象外理由妥当性 / 確定 qa_ref トレーサビリティ / 集約真理値表整合 / canonical platform 行全存在を監査させ、`validate-coverage-matrix.py` の両モード exit code を根拠に含める。C06 には同じ `spec-state.json` を入力し R6-audit-hearing の監査 5 軸 (聞き漏れ / 誘導質問 / 早期停止 / `state=確定` セルのトレーサビリティ / foundation 利用者根拠 (R6 の上位概念の遡及性)。軸の定義と数は `../../run-system-spec-elicit/prompts/R6-audit-hearing.md` が正本) で監査させ、重大度付きの検出を R6 Layer 6 の JSON 形で受け取る。確定セルと U1-U9 が誘導なく漏れなく引き出され Q&A と利用者一次入力に遡れることを **matrix_coverage の sub-input (網羅性・トレース補助根拠)** として併せる。C06 の JSON は書き換えずに R1 へ渡す (sub-input の判定は R1 が `aspect-criteria.md` 1a と `aggregate-completeness.py --hearing` で導く)。`decisions[]` の採択根拠は C05 `decision_guidance` の専有責務であり、C06 の起動 prompt に decisions の遡及監査を追加してはならない。caller が誤って要求しても C06 は担当外として合否へ含めない。
-- **design_knowledge_reflection (独立 auditor なし・C05 R1-score 自前評価)**: 本観点に監査 sub-agent を立てない。C06 は仕様書 Markdown を読まず設計知識を監査できないため、design_knowledge へ束縛しない (虚偽対応の撤去)。R2 は `spec_docs` (`system-spec/` 配下の全 Markdown) を R1 へ渡し、R1-score が各章の設計知識ポインタ存在 (機械層) + 原則の具体適用 (意味層) を自前評価する (存在確認だけで PASS にしない = Goodhart 防止)。
+- **design_knowledge_reflection (独立 auditor なし・C05 R1-score 自前評価)**: 本観点に監査 sub-agent を立てない。C06 は仕様書 Markdown を読まず設計知識を監査できないため、design_knowledge へ束縛しない (虚偽対応の撤去)。R2 は `spec_docs` (`SPEC_DOCSET_DIR` 配下の全 Markdown) を R1 へ渡し、R1-score が各章の設計知識ポインタ存在 (機械層) + 原則の具体適用 (意味層) を自前評価する (存在確認だけで PASS にしない = Goodhart 防止)。
 - **doc_freshness (C08 `system-spec-doc-freshness-auditor`)**: `fetched-references.json` + target 一覧を入力に、形式層と内容鮮度層を監査させる。
 - **R1 self-evaluated inputs**: `requirements_foundation`/`decisions[]`/deep knowledge validator結果/全prompt validator結果を改変せずR1へ渡し、foundation_trace/decision_guidance/design_knowledge_reflection/prompt_qualityを埋めさせる。
 - 各監査は担当軸のみに限定し、他観点へ重複判定を出さない (agent 側 SSOT の非干渉ルールに従う)。C06 の出力は matrix_coverage の sub-input としてのみ使い、独立観点に昇格させない。
@@ -59,10 +59,10 @@ Claudeの委譲規約:
 | field | required | 説明 |
 |---|---|---|
 | spec_repo_root | yes | Step 0 で固定した `SPEC_REPO_ROOT` の絶対パス。C08 へ明示する |
-| spec_state | yes | `spec-state.json` (C07 の主入力 + C06 の hearing 監査入力) |
-| fetched_refs | yes | `fetched-references.json` (C08 の主入力) |
+| spec_state | yes | Step 0 で固定した `SPEC_STATE` (`spec-state.json`。C07 の主入力 + C06 の hearing 監査入力) |
+| fetched_refs | yes | Step 0 で固定した `SPEC_REFERENCES` (`fetched-references.json`。C08 の主入力) |
 | targets | yes | 取得対象 target 一覧 (C08 の欠落突合用、`spec-state.json` の `targets[]`) |
-| spec_docs | yes | `system-spec/` 配下の全 Markdown (`Path.rglob("*.md")`)。R1-score の design_knowledge 自前評価へ透過する (監査 sub-agent へは渡さない。C06 は読めない) |
+| spec_docs | yes | Step 0 で固定した `SPEC_DOCSET_DIR` 配下の全 Markdown (`Path.rglob("*.md")`)。R1-score の design_knowledge 自前評価へ透過する (監査 sub-agent へは渡さない。C06 は読めない) |
 
 ### 2.4 出力契約
 - 各監査への task に Step 0 の絶対入力パスを明記する。C08 の `repo_root` には Step 0 の `SPEC_REPO_ROOT` を渡し、形式検査の起点を親と一致させる。

@@ -1,4 +1,17 @@
 #!/usr/bin/env python3
+# /// script
+# name: mention-mask
+# purpose: HTML 内の script・style・コメントを、位置と改行を保った空白に置き換える共通処理
+# inputs:
+#   - import: mask(text, kind) に HTML 文字列と種類 html、dropped(raw, masked, pattern) に置換前後の文字列と正規表現
+# outputs:
+#   - return: 置換後の文字列と範囲の一覧、または置換で減った正規表現の一致件数
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: []
+# requires-python: ">=3.10"
+# ///
 """実体と言及を構造で分ける共通型。
 
 検査器が壊れる形の 1 つに「**実体でないものを実体として読む**」がある。2026-08-14 に

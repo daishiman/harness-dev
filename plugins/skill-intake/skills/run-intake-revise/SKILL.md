@@ -124,7 +124,7 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 - 更新された Notion ページ (同じ page_id。子ブロックを入れ替え、プロパティを更新する)
 - `notion-rollback-<rev>.json`: 更新を試みたときに書く。成功しても `committed` で残る
 - `intake-published-<sha256>.json`: 公開に成功した候補の写し (公開処理が書く)
-- `backup-<rev>/` (昇格前の正本 4 ファイル) と、昇格した正本 `context.json` / `intake-final.md` / `intake.md` / `intake.json`
+- `backup-<rev>/` (昇格前の正本 4 ファイル。公開写しの正本では 3 ファイル) と、昇格した正本 `context.json` / `intake-final.md` / `intake.md` / `intake.json`。昇格は `notion-log.json` の `intake_sha256` を新しい `intake.json` の SHA-256 に結び直す
 - `revision-log.jsonl` への 1 行追記 (`schemas/output.schema.json` 準拠)
 - `question-bank-update.json` と `update_question_bank.py` の dry-run / apply 結果
 - 公開処理がほかに書くもの: `notion-log.json`、`notion-blocks.json`、`notion-publish-result.json`、`notion-url.txt`、`fidelity-report.md`
@@ -141,7 +141,7 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 6. **内部解析は見せない**: `internal-analysis.json` をそのまま見せない。Gate R の直前に「あなたの追加要望をこう理解しました」という要約だけを示す。
 7. **日本語成果物**: 本文・revision-log の `user_request` / `applied_changes` は日本語、schema key / CLI 引数 / page_id は英語。
 8. **question-bank は別承認**: 新しい質問候補を `question-bank-update.json` の `questions[]` に書き、`update_question_bank.py` をまず dry-run する。承認されたときだけ `--apply`。拒否なら同じ JSON に `status: skipped` / `skip_reason: question_bank_update_declined` を足して P8 を成功で止め、Notion の更新と revision-log を戻さない。
-9. **派生項目は作り直す**: 候補に入れるのは、合意した変更と、その変更から決まる派生項目だけ。派生項目は `../../references/intake-final-source-map.yaml` の規則で作り直す。`executive_summary.true_purpose` (`purpose.true_purpose` と同じ値)・`executive_summary.handoff_mode`・`executive_summary.design_choices`・`meta.vocabulary_tier`・`meta.status` (`summary.json` の approved から決まる値)・`meta.value_realized_score`・`notion_db_properties` がこれに当たる。§0 (`executive_summary`) は派生なので直接は変えない。`notion_target`・`meta.generated_at`・`artifacts` は変えない。派生して変わった項目は、P4 の context の差分で合意した変更と分けて示す。`design_choices` は書き方が自由なので機械では照らさない。採用した選択肢を変えたら作り直し、P4 の差分で前後の値を示す。ほかの項目は、作り直しが漏れていれば同じ規則で照らすので P4 の予行で落ちる (context の経路は `build-intake-json.py`、旧形式の公開写しは `build-publication-revision.py`)。`publication` の派生項目は `build-publication-revision.py` が作り直す。公開写しの §0 の扱いは `references/publication-copy-revision.md` で読み替える。
+9. **派生項目は作り直す**: 候補に入れるのは、合意した変更と、その変更から決まる派生項目だけ。派生項目は `../../references/intake-final-source-map.yaml` の規則で作り直す。`executive_summary.true_purpose` (`purpose.true_purpose` と同じ値)・`executive_summary.handoff_mode`・`executive_summary.design_choices`・`meta.vocabulary_tier`・`meta.status` (`summary.json` の approved から決まる値)・`meta.value_realized_score`・`notion_db_properties` がこれに当たる。§0 (`executive_summary`) は派生なので直接は変えない。`notion_target`・`meta.generated_at`・`artifacts` は変えない。派生して変わった項目は、P4 の差分で合意した変更と分けて示す。`design_choices` は書き方が自由で機械では照らさないので、採用した選択肢を変えたら作り直し、前後の値を示す。公開写しの経路は `references/publication-copy-revision.md` の「候補 (P4)」と「§0 の読み替え」で読み替える。
 
 ## 正規の外部変更 argv
 
@@ -158,40 +158,35 @@ MUTATION_ARGV_JSON='["python3","<PLUGIN_ROOT>/scripts/intake_publish_pipeline.py
 
 ## 公開成功後の昇格
 
-公開処理 (guard の `execute`) が 0 で終わったら、次の順で候補を正本にする。正本の書き換えはここでだけ行う。
+公開処理 (guard の `execute`) が 0 で終わったら、`promote-revision.py` で候補を正本にする。正本の書き換えはここでだけ行う。どちらの経路でも同じコマンドを使い、経路は script が正本から決める。
 
-1. 公開処理が標準出力に出した `intake_published_path` (`intake-published-<approved_sha256>.json`) の SHA-256 が `revision-request-<rev>.json` の `approved_sha256` と同じか確かめる。
-2. 正本 4 ファイル (`context.json` / `intake-final.md` / `intake.md` / `intake.json`) を `backup-<rev>/` へ写す。
-3. `context.json` を公開した写しで置き換える。
-4. run-intake-finalize と同じ再生成 (render → `intake.md` へ写す → `build-intake-json.py --revision` → `record-finalize-gates.py`) を行う。`--revision` は Gate R で承認した context を正本として写し、Phase 5 の `purpose.json` と今の `question-bank.md` との照合だけを外す (改訂では §3 が変わりうるうえ、元の run が bank へ apply した後は重複の数が変わるため)。v2 schema と cross-field rule の検査は Phase 9 と同じ。
-5. 新しい `intake-final.md` の SHA-256 が `approved_markdown_sha256` (Gate R で示した `intake-revision-<rev>.md` の値) と同じで、`record-finalize-gates.py` が 0 で終わったことを確かめる。
+```bash
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-intake-revise/scripts/promote-revision.py" output/<hint> --rev <rev>
+```
 
-1 か 5 で値が合わない、または 4 のどれかが 0 以外で終わったら、`backup-<rev>/` から 4 ファイルを戻して exit 63 で止める。Notion は承認した内容に更新済みなので、やり直しでは公開しない。P4 の `validate-promotion.py` が同じ候補で同じ再生成をすでに通しているので、ここで落ちる原因は、P4 の後に `output/<hint>/` の入力 (`interview.json`・`summary.json`・`intake-request.json` など) が変わったか、環境の失敗 (書き込み権限や空き容量) のどちらかになる。原因を直して 1〜5 だけをやり直し、P7 へ進む。
+script は次の順に行う。正本に触れるのは 5 だけで、1〜4 で止まれば正本は変わらない。
 
-原因を直しても 4 が候補の内容のせいで通らないときは、次の出口を使う。このとき Notion は承認した候補、正本は `backup-<rev>/` から戻した旧版で、revision-log に行は無い。
+1. 公開の証跡を照らす。`revision-request-<rev>.json` に Gate R の承認値 (`approved_sha256`・`approved_markdown_sha256`) があり、公開処理が書いた `intake-published-<approved_sha256>.json` (標準出力の `intake_published_path`) の SHA-256 が `approved_sha256` と同じで、`notion-log.json` と `notion-publish-result.json` の `published_input_sha256` も同じ値 (最後の公開がこの候補) であること。`revision-log.jsonl` に `<rev>` の行がある改訂は昇格し直さない。
+2. 一時ディレクトリで正本を作り直す。context の経路では、公開した写しを `context.json` にして、run-intake-finalize と同じ再生成 (render → `intake.md` へ写す → `build-intake-json.py --revision` → `record-finalize-gates.py`) を通す。`--revision` は Gate R で承認した context を正本として写し、目的文 (`true_purpose`・`underlying_motivation`) と Phase 5 の `purpose.json` との照合と、今の `question-bank.md` での重複の数え直しだけを外す (目的文は改訂で言い直せるうえ、元の run が bank へ apply した後は重複の数が変わるため)。§3 の `techniques_used` は P5 で使った技法の履歴なので改訂では変えず、`purpose.json` と違えば P5 へ戻して止まる (技法を変えたいときは、この skill の範囲外として P5 のやり直しを案内する)。v2 schema と cross-field rule の検査は Phase 9 と同じ。公開写しの経路は `references/publication-copy-revision.md` の「昇格」で読み替える。
+3. 新しい `intake-final.md` の SHA-256 が `approved_markdown_sha256` (Gate R で示した `intake-revision-<rev>.md` の値) と同じことを確かめる。
+4. `backup-<rev>/` が無ければ、昇格前の正本 4 ファイル (`context.json` / `intake-final.md` / `intake.md` / `intake.json`。公開写しの正本では 3 ファイル) を写して作る。あれば上書きしない。その `<rev>` で最初に昇格を試みたときの正本を残すため。
+5. 作り直した正本と、`intake_sha256` を新しい `intake.json` の SHA-256 に結び直した `notion-log.json` を、まとめて置き換える。`intake.json` と `notion-log.json` を最後に置き換えるので、途中で止まっても run-intake-next-action の照合は公開済みとみなさない。置き換えの途中で落ちたら、置き換えた分を元の bytes に戻す。
+
+| exit | 正本 | 次の行動 |
+|---|---|---|
+| 0 | 昇格した | P7 へ進む |
+| 1 | この実行の前のまま (1〜4 で止まった、または 5 の途中で落ちて戻した) | stderr の理由を示して exit 63 |
+| 2 | この実行の前のまま (入力が無い・経路が決まらない) | exit 63 |
+| 3 | 一部だけ置き換わり、戻し切れなかった (stderr に残ったファイル) | exit 63。原因 (書き込み権限・空き容量など) を直して同じコマンドをやり直す |
+
+Notion は承認した内容に更新済みなので、やり直しでは公開しない。やり直しは同じコマンドでよい。作り直しは公開した写しから行い、正本の今の状態に左右されないので、途中で止まった後でも、昇格が済んだ後でも同じ結果になる。ただし 1 の照合で止まった exit 1 (stderr が「承認した候補の公開を記録していない」。`published_input_sha256` を記録する前の版の公開処理が書いた証跡もこれに当たる) は、証跡を書くのが公開処理だけなので、同じコマンドをやり直しても通らない。同じ候補で P4 から再開し、P6 の receipt flow をもう一度通して公開の証跡を取り直してから昇格する。
+
+(context の経路) P4 の `validate-promotion.py` が同じ候補で同じ再生成 (同じコード) をすでに通しているので、2・3 で落ちる原因は、P4 の後に `output/<hint>/` の入力 (`interview.json`・`summary.json`・`intake-request.json` など) が変わったか、環境の失敗 (書き込み権限や空き容量) のどちらかになる。原因を直して同じコマンドをやり直し、P7 へ進む。公開写しの経路で止まる原因は `references/publication-copy-revision.md` の「昇格」に書く。
+
+原因を直しても 2・3 が候補の内容のせいで通らないとき (context の経路の exit 1) は、次の出口を使う。このとき Notion は承認した候補、正本は昇格前のままで、revision-log に行は無い。
 
 1. `notion-rollback-<rev>.json` を `notion-rollback-<rev>.superseded.json` へ移す。P1 が「前回の中断からの再開」に入らないようにするため。
 2. 同じ `<rev>` で P2 からやり直す。直した候補を P4 の予行に通し、Gate R と receipt flow を経て、同じページをもう一度更新する。公開処理が拒むのは `in_progress` / `needs_recovery` の記録だけなので、移した記録は妨げにならない。
-
-```bash
-# 2. 正本 4 ファイルの退避 (allowed-tools は python3 だけなので cp の代わりに python3 で写す)
-python3 -c 'import pathlib,shutil,sys; d=pathlib.Path(sys.argv[1]); b=d/("backup-"+sys.argv[2]); b.mkdir(exist_ok=True); [shutil.copy2(d/n, b/n) for n in ("context.json","intake-final.md","intake.md","intake.json") if (d/n).exists()]' output/<hint> <rev>
-
-# 3. 公開した写しを正本の context.json にする
-python3 -c 'import shutil,sys; shutil.copyfile(sys.argv[1], sys.argv[2])' output/<hint>/intake-published-<approved_sha256>.json output/<hint>/context.json
-
-# 4. 再生成 (run-intake-finalize の SKILL.md と同じ順)
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/render-intake-final.py" output/<hint>
-python3 -c 'import shutil,sys; shutil.copyfile(sys.argv[1], sys.argv[2])' output/<hint>/intake-final.md output/<hint>/intake.md
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/build-intake-json.py" output/<hint> --revision
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-intake-finalize/scripts/record-finalize-gates.py" output/<hint>/
-
-# 1・5. SHA-256 の確認
-python3 -c 'import hashlib,sys; [print(hashlib.sha256(open(p,"rb").read()).hexdigest(), p) for p in sys.argv[1:]]' output/<hint>/intake-published-<approved_sha256>.json output/<hint>/intake-final.md
-
-# 失敗時: 退避した 4 ファイル (公開写しの正本では 3 ファイル) を戻す
-python3 -c 'import pathlib,shutil,sys; d=pathlib.Path(sys.argv[1]); b=d/("backup-"+sys.argv[2]); [shutil.copy2(b/n, d/n) for n in ("context.json","intake-final.md","intake.md","intake.json") if (b/n).exists()]' output/<hint> <rev>
-```
 
 ## 復元記録の扱い
 
@@ -209,7 +204,7 @@ python3 -c 'import pathlib,shutil,sys; d=pathlib.Path(sys.argv[1]); b=d/("backup
 
 P1 で `notion-rollback-<rev>.json` が `committed` のまま残り、revision-log に `<rev>` の行が無いなら、前回は公開まで進んで記録の前に止まっている。`revision-request-<rev>.json` の `approved_sha256` を使って再開する。
 
-- `intake-published-<approved_sha256>.json` がある: `context.json` の SHA-256 が承認値と違えば「公開成功後の昇格」の 1 から行う。同じなら 5 の照合を行い、通らなければ 4 から行う。通ったら P7 へ進む。
+- `intake-published-<approved_sha256>.json` がある: 「公開成功後の昇格」のコマンドを実行する。昇格が済んでいても同じ結果になるので、正本の状態を見て途中から始める必要はない。0 なら P7 へ進む。1 の照合で止まったら (更新前の版で止まった公開の証跡など)、同じ節の「ただし」のとおり公開し直す。
 - 無い: 公開処理が Notion の入れ替えの後に 0 以外で終わった。Notion は候補の内容なので、同じ候補で P4 から再開し、P6 の receipt flow をもう一度通す。
 
 ## 下流の終了コードの扱い
@@ -224,7 +219,7 @@ P1 で `notion-rollback-<rev>.json` が `committed` のまま残り、revision-l
 | 公開処理 (guard の `execute` 経由) | 44 / 51 / 52 | 同じ値で返す。44 は更新の途中でも起こるので復元記録を確かめる |
 | 公開処理 | 2 で、今回の execute が書き直した `notion-log.json` の `stage` が `fidelity_guard` (入力の SHA-256 の不一致などで止まったときは log を書かないので、execute の前に控えた更新時刻から変わっていない log は読まない) | `fidelity-report.md` を示して P2 へ戻る (re-revise として数え、revision_no は進めない)。利用者が続けないなら exit 62 |
 | 公開処理 | それ以外の 0 以外 | exit 62。復元記録を「復元記録の扱い」に沿って読む |
-| 昇格の各段 | 0 以外・SHA-256 不一致 | exit 63 |
+| `promote-revision.py` (昇格) | 1 / 2 / 3 | exit 63 (正本の状態は「公開成功後の昇格」の表) |
 
 execute が 0 以外で終わったとき、外部変更の確認が得られなかったとき、利用者が中断したときは、先に Gotchas 6 の guard cancel を行う。
 
@@ -258,12 +253,12 @@ phase の順序は `workflow-manifest.json` の `dependsOn` (P1→P8) に従い�
 - [ ] P3: `analyze_user_intent.py` を実行し `internal-analysis.json` を作り直した (見せない)
 - [ ] P4 (context の経路): `context.json` の写しに、合意した変更と作り直した派生項目 (Key Rule 9) を入れた `context-revision-<rev>.json` を作り、候補の `render-intake-final.py` が 0 で終わった
 - [ ] P4 (公開写しの経路): `references/publication-copy-revision.md` の候補の手順で合意した変更を入れ (`legacy_publication` は `legacy_context` を直して `render-intake-final.py --context` で描き直し)、`build-publication-revision.py` (候補 JSON の作り直しと fidelity guard の予行。旧形式は `--legacy-context` 付き) が 0 で終わった。0 以外なら Notion を更新せず exit 62
-- [ ] P4 (context の経路): `validate-promotion.py` (昇格の予行) が 0。一時ディレクトリで「公開成功後の昇格」の 4 と同じ再生成 (render → `intake.md` へ写す → `build-intake-json.py --revision` → `record-finalize-gates.py`) を通し、render した `intake-final.md` の SHA-256 が候補 Markdown と同じことを確かめる。0 以外なら Notion を更新せず exit 62
+- [ ] P4 (context の経路): `validate-promotion.py` (昇格の予行) が 0。一時ディレクトリで「公開成功後の昇格」の 2 と同じ再生成 (同じコード。render → `intake.md` へ写す → `build-intake-json.py --revision` → `record-finalize-gates.py`) を通し、render した `intake-final.md` の SHA-256 が候補 Markdown と同じことを確かめる。0 以外なら Notion を更新せず exit 62
 - [ ] P4: `verify_notion_assets.py` が 0 (PNG / mermaid がすべてある)。0 以外なら Notion を更新せず exit 62
 - [ ] P4: 対象章の差分 (context の経路は context の差分と `intake-final.md` との Markdown の差分、公開写しの経路は `references/publication-copy-revision.md` の Gate R の項。どちらも派生した変更は分けて)、要約した理解、候補 JSON と Markdown の SHA-256 を示した
 - [ ] P5: Gate R で `apply` / `re-revise` / `cancel` を得た (re-revise は 5 回まで)。apply なら `approved_sha256` と `approved_markdown_sha256` を `revision-request-<rev>.json` に書いた
 - [ ] P6: 「正規の外部変更 argv」を作り、receipt flow (preview → 利用者の確認 → authorize → execute) だけで実行した。確認が得られない・中断・execute が 0 以外のときは guard cancel を行った
-- [ ] P6: 公開処理が 0 で終わり、「公開成功後の昇格」の 1〜5 がすべて通った (公開写しの経路は `references/publication-copy-revision.md` の昇格: 3・4 は写すだけ、5 は SHA-256 の照合だけで `record-finalize-gates.py` を通さない)
+- [ ] P6: 公開処理が 0 で終わり、`promote-revision.py` (「公開成功後の昇格」) が 0 で終わった (公開写しの経路は再生成せず、`record-finalize-gates.py` を通さない。`references/publication-copy-revision.md` の昇格)
 - [ ] P7: `revision-log.jsonl` に `{revision_no, timestamp, target_section, user_request, applied_changes, notion_page_url}` を 1 行追記した
 - [ ] P8: 「足りなかった質問」を `question-bank-update.json` の `questions[]` に書き、`update_question_bank.py` の dry-run 結果を示した
 - [ ] P8: 別承認が approve なら `update_question_bank.py --apply` exit 0 と追記数を確かめた。decline なら `status: skipped` / `skip_reason: question_bank_update_declined` を書き、P8 を成功で止めた
@@ -293,6 +288,9 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify_notion_assets.py" 
 
 # P4: Gate R で示す SHA-256 (公開写しの経路では context-revision-<rev>.json を intake-revision-<rev>.json に読み替える)
 python3 -c 'import hashlib,sys; [print(hashlib.sha256(open(p,"rb").read()).hexdigest(), p) for p in sys.argv[1:]]' output/<hint>/context-revision-<rev>.json output/<hint>/intake-revision-<rev>.md
+
+# P6: 公開成功後の昇格 (公開処理が 0 で終わった後だけ。どちらの経路も同じ。やり直しも同じコマンド)
+python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-intake-revise/scripts/promote-revision.py" output/<hint> --rev <rev>
 
 # P8: question-bank 追記候補の機械プレビュー (questions=[] でも実行)
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/update_question_bank.py" --diff output/<hint>/question-bank-update.json --hint <hint>
@@ -330,6 +328,7 @@ Step/Gate の機械可読定義は `workflow-manifest.json` (P1-load / P2-hear /
 - `../../scripts/update_question_bank.py` — question-bank 追記候補の dry-run / 明示承認後 apply
 - `references/publication-copy-revision.md` — `context.json` が無い公開写しの正本を改訂するときの読み替えの正本 (候補の作り直しと予行・§0・Gate R・argv の `--intake-markdown`・再生成しない昇格)
 - `scripts/validate-promotion.py` — P4 の昇格の予行 (一時ディレクトリで再生成を通し、候補 Markdown の SHA-256 と照らす)
+- `scripts/promote-revision.py` — P6 の公開成功後の昇格 (公開の証跡を照らし、一時ディレクトリで正本を作り直して、すべて通ったときだけ正本と `notion-log.json` の `intake_sha256` をまとめて置き換える)
 - `scripts/build-publication-revision.py` — 公開写しの経路の P4 (候補 Markdown から候補 JSON を作り直し、公開前の契約と fidelity guard の照合を予行する)
 - `../run-intake-finalize/SKILL.md` — 昇格で使う再生成 (render → `intake.md` へ写す → `build-intake-json.py --revision` → `record-finalize-gates.py`) の正本
 
@@ -347,4 +346,4 @@ Step/Gate の機械可読定義は `workflow-manifest.json` (P1-load / P2-hear /
 | 60 | revision 回数上限超過 (>5) | P1 | 新しい hint へ移る |
 | 61 | revision-log 追記または `update_question_bank.py` dry-run/apply の失敗 | P7 / P8 | `revision-log.jsonl` と `question-bank-update.json` を確かめ、直した後に P7/P8 から再実行する |
 | 62 | 前提の欠け・下流の失敗 | P1 / P3 / P4 / P6 | 「下流の終了コードの扱い」と復元記録を確かめる |
-| 63 | 公開後の昇格の失敗 (正本は `backup-<rev>/` から戻した) | P6 | 公開はせず「公開成功後の昇格」だけをやり直し、P7 へ進む |
+| 63 | 公開後の昇格の失敗 (`promote-revision.py` が 0 以外。正本の状態は「公開成功後の昇格」の表) | P6 | 公開はせず、原因を直して `promote-revision.py` だけをやり直し、P7 へ進む。公開の証跡の照合で止まったときだけは「公開成功後の昇格」のとおり公開し直す |

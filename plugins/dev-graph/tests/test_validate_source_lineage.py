@@ -73,6 +73,18 @@ class ValidateSourceLineageTest(unittest.TestCase):
         code, report = self.run_cli("--node-id", "spec-mismatch", "--graph", str(self.graph))
         self.assertEqual((code, [item["node"] for item in report["violations"]]), (1, ["spec-mismatch"]))
 
+    def test_current_source_version_can_require_reimport_of_unchanged_bytes(self) -> None:
+        node = imported("spec-auth", "system-spec/auth.md", self.digest)
+        self.write_graph([node])
+        code, report = self.run_cli("--source-version", "1.1.0")
+        self.assertEqual((code, report["reimport_node_ids"]), (1, ["spec-auth"]))
+        self.assertEqual([item["code"] for item in report["violations"]], ["lineage_version_mismatch"])
+
+        node["source_lineage"]["source_version"] = "1.1.0"
+        self.write_graph([node])
+        code, report = self.run_cli("--source-version", "1.1.0")
+        self.assertEqual((code, report["reimport_node_ids"], report["violations"]), (0, [], []))
+
     def test_usage_and_input_errors_exit_2(self) -> None:
         self.write_graph([imported("spec-auth", "system-spec/auth.md", self.digest)])
         code, report = self.run_cli("--node-id", "ghost")
@@ -82,6 +94,23 @@ class ValidateSourceLineageTest(unittest.TestCase):
         self.assertEqual((code, report["status"]), (2, "error"))
         self.graph.write_text(json.dumps({"nodes": "x"}), encoding="utf-8")
         self.assertEqual(self.run_cli()[0], 2)
+
+    def test_reimport_candidates_exclude_history_and_irrecoverable_files(self) -> None:
+        old = imported("spec-historical", "system-spec/auth.md", self.digest)
+        tombstoned = {**imported("spec-tombstoned", "system-spec/auth.md", self.digest), "status": "tombstoned"}
+        live = imported("spec-live", "system-spec/auth.md", self.digest)
+        self.write_graph([{**old, "status": "closed"}, tombstoned, live])
+        code, report = self.run_cli("--source-version", "2.0.0")
+        self.assertEqual((code, report["reimport_node_ids"]), (1, ["spec-live"]))
+        self.assertEqual([item["node"] for item in report["violations"]], ["spec-live"])
+        tombstoned["source_lineage"]["source_digest"] = "0" * 64
+        missing = imported("spec-missing", "system-spec/missing.md", self.digest)
+        for blocker, violation in ((tombstoned, "lineage_digest_mismatch"), (missing, "lineage_source_missing")):
+            with self.subTest(blocker=blocker["graph_node_id"]):
+                self.write_graph([blocker, live])
+                code, report = self.run_cli("--source-version", "2.0.0")
+                self.assertEqual((code, report["reimport_node_ids"]), (1, []))
+                self.assertEqual(report["violations"][0]["code"], violation)
 
 
 if __name__ == "__main__":

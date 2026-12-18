@@ -36,7 +36,7 @@
 - **C05 内部責務分割**: 公開入口 `aggregate-completeness.py` はレポート集約と CLI を保持し、fork 台帳の読取り・receipt 照合・run/session 束縛は import 専用 `audit_fork_attribution.py` が担う。入力、出力、exit code は変えない。
 
 ### データフロー
-`spec-state.json` (C01 出力・単一 writer=`apply-spec-transition.py`) → C02/C03/C05/C07 が消費。`fetched-references.json` (C02 出力) → C03/C08 が消費。`system-spec/*.md`+`index.md` (C03 出力・章 frontmatter が C11 判定ソース) → C05/C11 が参照。
+`spec-state.json` (C01 出力・単一 writer=`apply-spec-transition.py`) → C02/C03/C05/C07 が消費。`fetched-references.json` (C02 出力) → C03/C08 が消費。compile の出力先 (既定は `system-spec/`。`/spec-compile --out-dir` で変えられる) の章 `*.md`+`index.md`+`compile-provenance.json` (C03 出力・章 frontmatter が C11 判定ソース) → C05/C11 が参照。
 
 ### 動線
 1. `/spec-hearing-start` で往復ヒアリング開始。`--resume` で中断再開、`--status` で充足状況のみ表示。

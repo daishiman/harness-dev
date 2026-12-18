@@ -27,7 +27,8 @@ from urllib.parse import urlparse
 # harness に書かない (子の起動にも -B を渡す)。
 sys.dont_write_bytecode = True
 
-from _common import ContractError, atomic_json, dump, load_json, run, utc_now
+from _common import (LEASE_EVENTS_LOCK, ContractError, atomic_json, dump, load_json, lock_stream, lock_stream_or_busy,
+                     run, utc_now)
 
 PHASES = [f"P{i:02d}" for i in range(1, 14)]
 EVIDENCE_PHASES = {"P07", "P10", "P11"}
@@ -54,6 +55,22 @@ def _sha256(path: Path) -> str:
 
 def _json_digest(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _load_events(path: Path) -> dict[str, Any]:
+    return load_json(path) if path.exists() else {"schema_version": "1.0", "events": []}
+
+
+def _append_completion_event(path: Path, event: dict[str, Any]) -> dict[str, Any]:
+    # C27 も同じロックで events.json を更新する。C27 呼出しの前に解放する。
+    with path.with_name(LEASE_EVENTS_LOCK).open("a+b") as lock, lock_stream(lock):
+        events = _load_events(path)
+        for saved in events["events"]:
+            if saved.get("event_key") == event["event_key"]:
+                return saved
+        events["events"].append(event)
+        atomic_json(path, events)
+        return event
 
 
 def _invoke_json(argv: list[str], root: Path, label: str) -> dict[str, Any]:
@@ -534,6 +551,73 @@ def _needs_system_release(node: dict[str, Any]) -> bool:
     return any(item.get("state") in {"pending_review", "pending_merge"} for item in (node.get("execution_contexts") or []) if isinstance(item, dict))
 
 
+def _policy_digest(policy, members):
+    material = [policy, *(f"{repo}#{number}#{sha}#{eligible}" for repo, number, sha, eligible in members)]
+    return hashlib.sha256("\0".join(material).encode()).hexdigest()
+
+
+def _legacy_digests(policy, launch_repo, merged_prs, prior_links, observed):
+    # 旧 backfill-done は保存済みの成立 PR を repo の大文字小文字を無視して並べた。
+    members = sorted(merged_prs, key=lambda item: (item[0].casefold(), item[1]))
+    if any(repo == launch_repo for repo, _, _, _ in members):
+        yield _policy_digest(policy, members)
+    if observed is None:
+        return
+    # 旧 reconcile は既存のリンクと起動元 PR を表記どおりに並べ、未成立 PR も含めた。
+    for key in observed:
+        if key[0] != launch_repo.casefold():
+            continue
+        legacy = {*prior_links, (launch_repo, key[1])}
+        if {(repo.casefold(), number) for repo, number in legacy} == observed.keys():
+            yield _policy_digest(policy, ((repo, number, *observed[repo.casefold(), number])
+                                          for repo, number in sorted(legacy)))
+
+
+def _completion_identity(node_id, policy, merged_prs, events, *, repository_id, transaction_dir,
+                         prior_links=(), observed=None):
+    """現在の成立 PR の集合で、新旧いずれかの完了処理を一意に選ぶ。"""
+    members = sorted((repo.casefold(), number, sha, eligible) for repo, number, sha, eligible in merged_prs)
+    digest = _policy_digest(policy, members)
+    suffix = f"#task:{node_id}#policy:"
+    key = f"{members[0][0]}{suffix}{digest}"
+    complete = {row["event_key"] for row in events if row.get("type") == "completion"
+                and row.get("repository_id") == repository_id and row.get("graph_node_id") == node_id
+                and isinstance(row.get("event_key"), str) and row.get("policy_digest") == row["event_key"].split(suffix)[-1]}
+    pending = {}
+    for path in transaction_dir.glob("*.json"):
+        if not re.fullmatch(r"[a-f0-9]{64}", path.stem):
+            continue
+        row = load_json(path)
+        saved_key = row.get("event_key")
+        if (row.get("graph_node_id") != node_id or not isinstance(saved_key, str)
+                or hashlib.sha256(saved_key.encode()).hexdigest() != path.stem):
+            continue
+        if row.get("status") == "complete":
+            complete.add(saved_key)
+        else:
+            pending[saved_key] = (path, row)
+
+    def matches(candidate):
+        if candidate == key:
+            return True
+        launch_repo, separator, saved_digest = candidate.partition(suffix)
+        return bool(separator) and saved_digest in _legacy_digests(policy, launch_repo, merged_prs, prior_links, observed)
+
+    unfinished = sorted(candidate for candidate in pending if matches(candidate))
+    if len(unfinished) > 1:
+        details = []
+        for candidate in unfinished:
+            path, row = pending[candidate]
+            details.append(f"{path.name} key={candidate} status={row.get('status')} created_at={row.get('created_at')}")
+        raise ContractError("multiple matching pending completion transactions: " + "; ".join(details)
+                            + ". Compare C02 writer receipts and completion events before archiving an unapplied duplicate.")
+    if unfinished:
+        key = unfinished[0]
+    elif key not in complete:
+        key = next((candidate for candidate in sorted(complete) if matches(candidate)), key)
+    return key, key.split(suffix)[-1]
+
+
 def _backfill_done(
     *,
     root: Path,
@@ -624,16 +708,10 @@ def _backfill_done(
             )
     else:
         selected = max(linkages, key=lambda item: str(item["merged_at"]))
-    policy_material = [
-        completion_policy,
-        *[
-            f"{item['repo']}#{item['pr_number']}#{item['merge_commit_sha']}#True"
-            for item in linkages
-        ],
-    ]
-    policy_digest = hashlib.sha256("\0".join(policy_material).encode()).hexdigest()
-    event_key = (
-        f"{selected['repo']}#task:{node_id}#policy:{policy_digest}"
+    event_key, policy_digest = _completion_identity(
+        node_id, completion_policy,
+        [(item["repo"], item["pr_number"], item["merge_commit_sha"], True) for item in linkages],
+        events["events"], repository_id=context["repository_id"], transaction_dir=coord / "completion-receipts",
     )
     existing_event = next(
         (
@@ -729,8 +807,7 @@ def _backfill_done(
     else:
         atomic_json(transaction_path, transaction)
     if existing_event is None:
-        events.setdefault("events", []).append(event)
-        atomic_json(events_path, events)
+        event = _append_completion_event(events_path, event)
     return {
         "policy_decision": "complete",
         "backfill_mode": "verified_existing_done",
@@ -786,14 +863,22 @@ def main() -> int:
     root = Path(a.repo_root).resolve(strict=True)
     resolver = Path(a.context_resolver).resolve() if a.context_resolver else Path(__file__).with_name("resolve-repo-context.py")
     context = c24_context(root, resolver)
-    common = Path(str(context["git_common_dir"])).resolve()
+    coord = Path(str(context["git_common_dir"])).resolve() / "dev-graph"
+    if a.mode in {"reconcile", "backfill-done"} and not a.dry_run:
+        coord.mkdir(parents=True, exist_ok=True)
+        busy = ContractError("another C26 completion is running; retry after it finishes")
+        with (coord / "completion.lock").open("a+b") as lock, lock_stream_or_busy(lock, busy):
+            return _run(a, root, context, coord)
+    return _run(a, root, context, coord)
+
+
+def _run(a, root: Path, context: dict[str, Any], coord: Path) -> int:
     branch_value = context["branch"]
     branch = str(branch_value) if branch_value is not None else None
     head_oid = str(context["head_sha"])
     clean = not run(["git", "-C", str(root), "status", "--porcelain"], check=False).stdout.strip()
-    coord = common / "dev-graph"
     events_path = coord / "events.json"
-    events = load_json(events_path) if events_path.exists() else {"schema_version": "1.0", "events": []}
+    events = _load_events(events_path)
     transactions = sorted((coord / "completion-receipts").glob("*.json")) if (coord / "completion-receipts").is_dir() else []
     if a.mode == "drain-pending":
         dump({"pending_events": [item for item in events["events"] if not item.get("consumed_at")], "pending_transactions": [load_json(path) for path in transactions if load_json(path).get("status") != "complete"]})
@@ -852,26 +937,29 @@ def main() -> int:
     requested_pr = requested_facts.get("pull_request") or {}
     if requested_facts.get("repository", "").casefold() != a.repo.casefold() or requested_pr.get("number") != a.pr:
         raise ContractError("C12 lifecycle facts do not match requested repository/PR")
-    required_keys = {
-        (str(item.get("repo")), int(item.get("pr_number")))
+    requested_key = (a.repo.casefold(), a.pr)
+    prior_links = {
+        (str(item["repo"]), int(item["pr_number"]))
         for item in (node.get("pull_request_linkages") or [])
         if isinstance(item, dict) and item.get("repo") and item.get("pr_number")
     }
-    required_keys.add((a.repo, a.pr))
-    fact_sets: dict[tuple[str, int], dict[str, Any]] = {(a.repo, a.pr): requested_facts}
-    for linked_repo, linked_number in sorted(required_keys):
-        if (linked_repo, linked_number) not in fact_sets:
-            fact_sets[(linked_repo, linked_number)] = c12_lifecycle_facts(
-                root, gh_bridge, linked_repo, linked_number
-            )
+    repo_spellings = {}
+    for repo, number in sorted(prior_links):
+        repo_spellings.setdefault((repo.casefold(), number), repo)
+    repo_spellings.setdefault(requested_key, requested_facts["repository"])
+    fact_sets: dict[tuple[str, int], dict[str, Any]] = {requested_key: requested_facts}
+    for key, repo in sorted(repo_spellings.items()):
+        if key not in fact_sets:
+            fact_sets[key] = c12_lifecycle_facts(root, gh_bridge, repo, key[1])
     completion_policy = _completion_policy(root)
     bd_bridge = Path(a.bd_bridge).resolve() if a.bd_bridge else Path(__file__).with_name("bd-bridge.py")
     pr_decisions: list[dict[str, Any]] = []
     node_for_writer = dict(node)
-    for (linked_repo, linked_number), remote in sorted(fact_sets.items()):
+    for (repo_key, linked_number), remote in sorted(fact_sets.items()):
+        linked_repo = repo_spellings[repo_key, linked_number]
         remote_default = remote.get("default_branch") or {}
         linked_pr = remote.get("pull_request") or {}
-        if remote.get("repository", "").casefold() != linked_repo.casefold() or linked_pr.get("number") != linked_number:
+        if remote.get("repository", "").casefold() != repo_key or linked_pr.get("number") != linked_number:
             raise ContractError("C12 lifecycle facts do not match a linked repository/PR")
         merge = linked_pr.get("mergeCommit") or {}
         linked_sha = merge.get("oid") if isinstance(merge, dict) else merge
@@ -916,7 +1004,6 @@ def main() -> int:
     linkage = requested_decision["linkage"]
     default = facts.get("default_branch") or {}
     default_branch, remote_oid = default.get("name"), default.get("oid")
-    merge_sha = requested_decision["merge_commit_sha"]
     merged = requested_decision["merged"]
     ancestor = requested_decision["ancestor_verified"]
     synced_default = bool(remote_oid) and head_oid == remote_oid
@@ -926,15 +1013,17 @@ def main() -> int:
         else any(item["eligible"] for item in pr_decisions)
     )
     decision = remote_policy_satisfied and branch == default_branch and clean and synced_default
-    policy_material = [
-        completion_policy,
-        *[
-            f"{item['repo']}#{item['pr_number']}#{item['merge_commit_sha'] or 'unmerged'}#{item['eligible']}"
-            for item in pr_decisions
-        ],
-    ]
-    policy_digest = hashlib.sha256("\0".join(policy_material).encode()).hexdigest()
-    event_key = f"{a.repo}#task:{a.graph_node_id}#policy:{policy_digest}"
+    eligible = [item for item in pr_decisions if item["eligible"]]
+    identity_prs = eligible or pr_decisions
+    event_key, policy_digest = _completion_identity(
+        a.graph_node_id, completion_policy,
+        [(item["repo"], item["pr_number"], item["merge_commit_sha"] or "unmerged", item["eligible"])
+         for item in identity_prs],
+        events["events"], repository_id=context["repository_id"], transaction_dir=coord / "completion-receipts",
+        prior_links=prior_links,
+        observed={(item["repo"].casefold(), item["pr_number"]):
+                  (item["merge_commit_sha"] or "unmerged", item["eligible"]) for item in pr_decisions},
+    )
     needs_release = _needs_system_release(node)
     ledger = {
         "event_key": event_key,
@@ -943,7 +1032,7 @@ def main() -> int:
         "system_release": "pending" if needs_release else "not_applicable",
         "beads_close": "not_applicable" if node.get("tracker_binding") != "beads" else "pending",
     }
-    eligible_prs = [item["pull_request"] for item in pr_decisions if item["eligible"]]
+    eligible_prs = [item["pull_request"] for item in eligible]
     completion = _completion(node, eligible_prs, completion_policy) if remote_policy_satisfied else None
     rollup = feature_rollup(root, nodes, node, a.registration_receipt, completion)
     writer_request = _writer_request(event_key, graph_path, graph_revision, node_for_writer, a.repo, pr, linkage, task_artifact, rollup, completion) if decision and completion else None
@@ -984,17 +1073,17 @@ def main() -> int:
         transaction = load_json(transaction_path)
         if transaction.get("event_key") != event_key or transaction.get("graph_node_id") != a.graph_node_id:
             raise ContractError("completion transaction identity mismatch")
+        if transaction.get("status") == "complete":
+            completed_event = next((item for item in events["events"] if item.get("event_key") == event_key), None)
+            dump({**common_output, "policy_decision": "complete", "completion_step_ledger": transaction["steps"],
+                  "writer_request": transaction.get("writer_request"), "local_patch": transaction.get("writer_receipt"),
+                  "completion_event": completed_event, "system_release": transaction.get("system_release_receipt", "not_applicable"),
+                  "beads_reflux": transaction.get("beads_reflux", "not_applicable"), "pending_events": [], "conflicts": []})
+            return 0
         pinned_request = transaction.get("writer_request")
         if not isinstance(pinned_request, dict):
             raise ContractError("completion transaction has no pinned C02 request")
         writer_request = pinned_request
-        if transaction.get("status") == "complete":
-            completed_event = next((item for item in events["events"] if item.get("event_key") == event_key), None)
-            dump({**common_output, "policy_decision": "complete", "completion_step_ledger": transaction["steps"],
-                  "writer_request": writer_request, "local_patch": transaction.get("writer_receipt"),
-                  "completion_event": completed_event, "system_release": transaction.get("system_release_receipt", "not_applicable"),
-                  "beads_reflux": transaction.get("beads_reflux", "not_applicable"), "pending_events": [], "conflicts": []})
-            return 0
     else:
         transaction = {
             "schema_version": "1.1", "event_key": event_key, "graph_node_id": a.graph_node_id, "status": "pending_writer",
@@ -1035,14 +1124,12 @@ def main() -> int:
     atomic_json(transaction_path, transaction)
     event = next((item for item in events["events"] if item.get("event_key") == event_key), None)
     if not event:
-        event = {
+        event = _append_completion_event(events_path, {
             "type": "completion", "event_key": event_key,
             "repository_id": context["repository_id"],
-            "graph_node_id": a.graph_node_id, "merge_commit_sha": merge_sha, "policy_digest": policy_digest,
+            "graph_node_id": a.graph_node_id, "merge_commit_sha": eligible[0]["merge_commit_sha"], "policy_digest": policy_digest,
             "default_branch": default_branch, "remote_default_oid": remote_oid, "created_at": utc_now(),
-        }
-        events["events"].append(event)
-        atomic_json(events_path, events)
+        })
     transaction["steps"]["completion_event"] = "applied"
     transaction["status"] = "event_applied"
     atomic_json(transaction_path, transaction)

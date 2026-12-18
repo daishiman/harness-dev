@@ -38,7 +38,7 @@
 1. **抽出**: C01 の新責務 **R0-foundation** が U1-U9 を深掘りヒアリングで抽出し、`spec-state.json` の `requirements_foundation` へ確定する (マトリクス収集 R1-init の**手前**)。
 2. **トレース**: カテゴリ×プラットフォームの各セル確定時に `serves_goals: [<goal_id>, ...]` を記録し、その技術決定がどの上位概念 (U3 ゴール / U4 目標) に資するかを明示する。
 3. **検証 (anti-drift)**: validate が (a) `requirements_foundation` の U1-U6 非空、(b) 各確定セルが ≥1 の goal へトレース、(c) 逆に「どのゴールにも資さない技術収集」= drift 候補を surface する。
-4. **要件定義書**: C03 compile が `system-spec/00-requirements-definition.md` を**最初の章**として生成し、上位概念 (U1-U9) を明示する。以降の各技術章 frontmatter に `serves_goals` を持たせ、要件定義書=憲法として全章を貫通させる。
+4. **要件定義書**: C03 compile が compile の出力先 (既定は `system-spec/`) の `00-requirements-definition.md` を**最初の章**として生成し、上位概念 (U1-U9) を明示する。以降の各技術章 frontmatter に `serves_goals` を持たせ、要件定義書=憲法として全章を貫通させる。
 
 ## 要件 C9 (新規・上位概念抽出→要件定義 anchor)
 

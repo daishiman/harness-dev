@@ -1,11 +1,26 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: create_notion_database
+# purpose: ヒアリング用の Notion データベースを作成または更新
+# inputs: 公開先の設定、既存 DB の指定とスキーマ
+# outputs: データベースの識別子と操作結果
+# contexts: [C, E]
+# network: true
+# write-scope: 指定された Notion データベース
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Create a Notion DB under a parent page, or sync an existing DB to the expected schema.
 
 Usage:
   python3 create_notion_database.py --mode=create [--parent-page <PAGE_ID>|--parent-page-url <URL>] [--title "skillインタビュー"] [--dry-run]
   python3 create_notion_database.py --mode=sync --database-id <DB_ID> [--dry-run]
 
-Exit codes: 0=OK, 1=API error, 2=INPUT_ERROR, 44=KEYCHAIN_ERROR
+Exit codes: 0=成功 / 1=通信・その他の API や実行エラー / 2=入力または設定ファイルの不備 / 44=Keychain からトークンを取得できない、または HTTP 401
 """
 from __future__ import annotations
 
@@ -15,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 import notion_config
-from notion_http import NotionHttpError, notion_fetch
+from notion_http import NotionHttpError, notion_fetch, read_notion_config
 
 SCHEMA_PATH = (
     Path(__file__).resolve().parent.parent
@@ -84,13 +99,13 @@ def resolve_parent_page(args: dict[str, Any]) -> str | None:
     return (
         notion_config.canonical_notion_id(args.get('parentPage'))
         or notion_config.canonical_notion_id(args.get('parentPageUrl'))
-        or notion_config.get_parent_page_id()
+        or read_notion_config(notion_config.get_parent_page_id)
     )
 
 
 def configured_db_ids() -> set[str]:
     """config の databases.*.db_id 集合 (canonical UUID)。親ページ誤設定ガード用。"""
-    cfg = notion_config.load_config() or {}
+    cfg = read_notion_config(notion_config.load_config) or {}
     ids: set[str] = set()
     for entry in (cfg.get('databases') or {}).values():
         if not isinstance(entry, dict):
@@ -190,7 +205,7 @@ def main(argv: list[str]) -> int:
         return 0
     except NotionHttpError as e:
         sys.stderr.write(f'[create_notion_database] {e}\n')
-        return 44 if getattr(e, 'status', None) == 401 else 1
+        return e.exit_code
     except Exception as e:
         sys.stderr.write(f'[create_notion_database] {e}\n')
         return 1

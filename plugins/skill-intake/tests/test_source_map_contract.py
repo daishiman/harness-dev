@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import runpy
 from pathlib import Path
 
 import pytest
@@ -40,10 +41,24 @@ PRODUCER_SCHEMAS = {
 WHOLE_CONTEXT = "組み立て済みの context 全体"
 FILE_INPUT = re.compile(r"^(?P<file>[\w.-]+\.json) (?P<pointer>/\S*)$")
 CONTEXT_INPUT = re.compile(r"^(?P<path>[a-z_]+(?:\.[a-z_]+)*)")
+RESOLVE_SCHEMA_REF = runpy.run_path(str(PLUGIN_ROOT / "scripts/_jsonschema_compat.py"))["resolve_schema_ref"]
+
+
+def _expand_refs(node, root: dict, path: Path):
+    if isinstance(node, dict):
+        if "$ref" in node:
+            target, root, path = RESOLVE_SCHEMA_REF(root, node["$ref"], path)
+            return _expand_refs(target, root, path)
+        return {key: _expand_refs(value, root, path) for key, value in node.items()}
+    if isinstance(node, list):
+        return [_expand_refs(value, root, path) for value in node]
+    return node
 
 
 def _schema(file: str) -> dict:
-    return json.loads((PLUGIN_ROOT / PRODUCER_SCHEMAS[file]).read_text(encoding="utf-8"))
+    path = PLUGIN_ROOT / PRODUCER_SCHEMAS[file]
+    schema = json.loads(path.read_text(encoding="utf-8"))
+    return _expand_refs(schema, schema, path)
 
 
 def _deref(node: dict, root: dict) -> dict:

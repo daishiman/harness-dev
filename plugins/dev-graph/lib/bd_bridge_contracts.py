@@ -1,3 +1,14 @@
+# /// script
+# name: bd-bridge-contracts
+# purpose: Beads の課題・依存関係・作業領域の応答を検証し、課題更新の入力を正規化する。
+# inputs: ["Python: Beads の JSON 応答、期待する状態と依存 ID、課題更新引数"]
+# outputs: ["Python: 課題行、照合結果、正規化済みの更新値と argv。契約違反は ContractError"]
+# requires-python: ">=3.10"
+# dependencies: ["../scripts/_common.py"]
+# contexts: [A, B, C, E]
+# network: false
+# write-scope: none
+# ///
 """bd-bridge が受理する語彙 (exact-set) と、外部 I/O を持たない判定ロジック (import 専用 module)。
 
 `scripts/bd-bridge.py` は Beads への唯一の書込チョークポイントであり、そこで「何を

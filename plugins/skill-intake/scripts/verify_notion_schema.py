@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: verify_notion_schema
+# purpose: 期待する Notion DB のスキーマと現在のプロパティを照合
+# inputs: DB の設定と期待するプロパティ
+# outputs: 差分の判定と衝突記録
+# contexts: [C, E]
+# network: true
+# write-scope: 指定した衝突記録
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """期待スキーマと現状 DB の properties を突き合わせ conflicts を eval-log に出力。"""
 
 import argparse
@@ -95,7 +110,7 @@ def main():
         db = get_database(database_id)
     except NotionHttpError as e:
         print(f'[verify_notion_schema] {e}', file=sys.stderr)
-        return 44 if e.status == 401 else 1
+        return e.exit_code  # 2: 設定不備、44: HTTP 401 / Keychain 取得失敗、1: その他の通信失敗
 
     expected_names = set(schema['properties'].keys())
     conflicts = []

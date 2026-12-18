@@ -48,11 +48,16 @@ def record_iteration(skill, results, progress_dir, dry_run):
     iteration = prev.get("iteration", -1) + 1
     done = sum(1 for r in results if r["status"] == "completed")
     needs = [r for r in results if r["status"] == "needs-input"]
+    share_ready = [r for r in results if r["status"] == "share-ready"]
     drift = [r for r in results if r["status"] == "drift"]
     invalid = [r for r in results if r["status"] == "invalid"]
     snapshot = f"完了{done}/{len(results)} 残り(needs-input={len(needs)}, drift={len(drift)}, invalid={len(invalid)})"
 
-    if not (needs or drift or invalid):
+    if share_ready or (needs and skill == "run-contract-finalize"):
+        directive = " / ".join(f"{r['type']} row{r['row']} {r['note']}"
+                               for r in [*needs, *share_ready] if r.get("note"))
+        signal = "compressing"
+    elif not (needs or drift or invalid):
         directive, signal = "全対象完了。追加周回不要", "aligned"
     elif needs:
         directive, signal = "欠損必須列をAskUserQuestionで補完し台帳へ書戻して再実行", "compressing"
@@ -62,7 +67,7 @@ def record_iteration(skill, results, progress_dir, dry_run):
         directive, signal = "validateエラー(口座/日付/金額等)を台帳修正して再実行", "compressing"
 
     prev_remaining = prev.get("remaining")
-    remaining = len(needs) + len(drift) + len(invalid)
+    remaining = len(needs) + len(share_ready) + len(drift) + len(invalid)
     if prev_remaining is not None and prev_remaining == remaining and remaining > 0:
         signal = "stagnant"
         # stagnant 時は directive を昇格: SubAgent fork で根本原因分析を促す
@@ -90,6 +95,12 @@ def record_iteration(skill, results, progress_dir, dry_run):
         "merged_directive_for_next": merged_directive,
         "drift_signal": signal,
     }
+    confirmations = [
+        {"row": result["row"], "type": result["type"], **result["slack_share_confirmation"]}
+        for result in results if "slack_share_confirmation" in result
+    ]
+    if confirmations:
+        entry["slack_share_confirmations"] = confirmations
     with inter_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     prog_path.write_text(json.dumps({

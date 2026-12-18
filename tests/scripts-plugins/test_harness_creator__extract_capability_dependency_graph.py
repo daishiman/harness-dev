@@ -76,6 +76,31 @@ def test_discover_nodes_fallback_name(tmp_path):
     assert nodes[0]["id"] == "skill:run-b"
 
 
+def test_discover_nodes_keeps_active_hooks_and_excludes_retired_hooks(tmp_path, monkeypatch):
+    root = _harness(tmp_path, {"run-a": "x"})
+    (root / "hooks").mkdir()
+    (root / "hooks" / "active.py").write_text(
+        "# current hook\n# comment\n# retired-hook: since=2025-01-02 replaced_by=none\n",
+        encoding="utf-8",
+    )
+    (root / "hooks" / "retired.sh").write_text(
+        "#!/bin/sh\n# retired-hook: since=2025-01-02 replaced_by=none\ncat >/dev/null\nexit 0\n", encoding="utf-8",
+    )
+    unreadable = root / "hooks" / "unreadable.py"
+    unreadable.touch()
+    original_open = Path.open
+
+    def open_hook(path, *args, **kwargs):
+        if path == unreadable:
+            raise PermissionError(path)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_hook)
+    assert {node["id"] for node in mod.discover_nodes(root)} == {
+        "skill:run-a", "hook:active.py", "hook:unreadable.py",
+    }
+
+
 # --- extract_edges ---
 def test_extract_edges_via_harness(tmp_path):
     root = _harness(tmp_path, {

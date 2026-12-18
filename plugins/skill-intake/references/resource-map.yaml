@@ -43,7 +43,7 @@ references:
   elicitation-techniques:
     path: references/elicitation-techniques.md
     read_when: "skill-intake-purpose-excavator が深掘りの技法を選ぶとき"
-    purpose: "8 技法の適用条件・問いかけ例・誤用を参照し、対話の型を選ぶ"
+    purpose: "深掘り技法の適用条件・問いかけ例・誤用を参照し、対話の型を選ぶ"
 
   user-profile-dimensions:
     path: references/user-profile-dimensions.md

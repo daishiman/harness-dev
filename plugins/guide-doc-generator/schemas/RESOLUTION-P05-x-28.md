@@ -1,5 +1,8 @@
 # P05-x-28 裁定: assets / attachments の data URI 保持契約 (PAT-7)
 
+現行契約は [ROUNDTRIP-CONTRACT.md](ROUNDTRIP-CONTRACT.md) の素材項目を参照。C12 は復元用の
+`data_uri` を受理する。C13 が生成する集計・診断用フィールドは描画用出力に含まれる。
+
 - leaf: `P05-x-28` (write_scope: `plugins/guide-doc-generator`)
 - 起票時の見立て: 「AC-C20-06 と ROUNDTRIP-CONTRACT の 2 者が矛盾している」
 - **実測後の見立て: 当事者の数え違いだった。矛盾しているのは ROUNDTRIP-CONTRACT の 1 者だけである。**

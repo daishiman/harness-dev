@@ -106,3 +106,20 @@ def test_receipt_writer_commands_resolve_from_the_plugin_root() -> None:
     assert canonical in score
     assert "python3 scripts/build-resume-receipt.py" not in skill
     assert "python3 scripts/build-resume-receipt.py" not in score
+
+
+def test_the_evaluated_location_comes_from_the_compiler_not_from_spec_dir() -> None:
+    """評価する場所は compile と同じ解決 (paths --docset) だけが決め、spec_dir の親から組み立てない。"""
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    score = (SKILL_ROOT / "prompts" / "R1-score.md").read_text(encoding="utf-8")
+    step0 = skill.split("### Step 0:", 1)[1].split("### Step 1:", 1)[0]
+    resolver = "/skills/run-system-spec-compile/scripts/compile-spec-doc.py\" paths --docset"
+
+    for text in (step0, score):
+        assert resolver in text
+        assert '--spec-dir "$SPEC_DOCSET_DIR" --print-artifact-snapshot' in text
+        assert "SPEC_INPUT_DIR" not in text
+        assert "<repo-root>/system-spec" not in text
+        assert "$SPEC_REPO_ROOT/system-spec" not in text
+    assert "SPEC_INPUT_DIR" not in skill
+    assert "../run-system-spec-compile/scripts/compile-spec-doc.py" in _frontmatter_refs(skill, "script_refs")

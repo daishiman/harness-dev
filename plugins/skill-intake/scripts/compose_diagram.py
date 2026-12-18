@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: compose_diagram
+# purpose: 型付きのテンプレートに変数を入れて Mermaid 図を組み立てる
+# inputs: テンプレート種別と変数
+# outputs: Mermaid ソース
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した出力先
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Compose a Mermaid diagram from a typed template and variable dict."""
 from __future__ import annotations
 

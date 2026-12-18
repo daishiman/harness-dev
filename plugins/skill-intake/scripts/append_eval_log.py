@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: append_eval_log
+# purpose: セッションの評価記録を日別の JSONL に追記
+# inputs: JSON の評価記録と記録先
+# outputs: 日別の評価 JSONL
+# contexts: [C, E]
+# network: false
+# write-scope: 評価ログ
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Append a per-session record to eval-log/skill-intake/<date>.jsonl."""
 from __future__ import annotations
 

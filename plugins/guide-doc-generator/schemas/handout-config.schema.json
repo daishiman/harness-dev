@@ -259,7 +259,7 @@
       },
       "x_unique_by": "id",
       "x_order_significant": true,
-      "description": "画像ノード。**本 schema が記述するのは C13 前の著者構成データである。**C13 embed-assets.py は各 entry へ data_uri / embed_status / embed_source_path / embed_skip_reason / encoded_chars / source_bytes を、文書へ asset_embedding を足すが、いずれも本 schema に無く $defs.asset は additionalProperties:false なので、**C13 後の埋め込み済み構成データは本 schema では検証できない** (別の文書型である)。C20 が HTML から復元するのは後者であり、src に原本相対パス・data_uri にペイロードを持つ。裁定は schemas/ROUNDTRIP-CONTRACT.md の /assets/*/data_uri と RESOLUTION-P05-x-28.md。"
+      "description": "画像ノード。src に素材ディレクトリ相対パスまたは data URI を置く。HTML から原本パスと実体の両方を復元した場合は data_uri に実体を置ける。C13 の埋め込み処理で付く集計・診断用フィールドは描画用データだけが持つ。"
     },
     "attachments": {
       "type": "array",
@@ -268,7 +268,7 @@
       },
       "x_unique_by": "id",
       "x_order_significant": true,
-      "description": "添付ファイル。**本 schema が記述するのは C13 前の著者構成データである。**assets と同じく C13 が data_uri ほかを足し $defs.attachment は additionalProperties:false なので、C13 後の形は本 schema では検証できない。裁定は RESOLUTION-P05-x-28.md。"
+      "description": "添付ファイル。画像と同じく、復元された原本パスと実体を src と data_uri に保持できる。"
     },
     "diagrams": {
       "type": "array",
@@ -389,6 +389,9 @@
         "src": {
           "$ref": "#/$defs/local_source"
         },
+        "data_uri": {
+          "$ref": "#/$defs/embedded_source"
+        },
         "alt": {
           "type": "string",
           "minLength": 1,
@@ -442,6 +445,9 @@
         "src": {
           "$ref": "#/$defs/local_source"
         },
+        "data_uri": {
+          "$ref": "#/$defs/embedded_source"
+        },
         "fallback_hint": {
           "type": "string",
           "minLength": 1,
@@ -449,6 +455,11 @@
           "description": "data URI ダウンロードが効かない環境向けの代替手段テキスト。"
         }
       }
+    },
+    "embedded_source": {
+      "type": "string",
+      "pattern": "^data:[^,]*,.+$",
+      "description": "抽出時に原本パスと一緒に回収した実体。C13 が復号可能か検査する。"
     },
     "local_source": {
       "type": "string",

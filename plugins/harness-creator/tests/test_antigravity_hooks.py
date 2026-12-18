@@ -10,6 +10,7 @@ import sys
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/manage-antigravity-hooks.py"
+RETIRED = SCRIPT.with_name("antigravity-hooks.py")
 HOOKS = Path(__file__).resolve().parents[1] / ".antigravity-plugin/hooks.json"
 # Antigravity の tool 文書にある組み込み tool 名。文書に無い名前を matcher に書いても一致せず、
 # その tool の後処理が黙って抜け落ちる。MCP と browser の tool は接頭辞で名前が決まる。
@@ -44,6 +45,21 @@ def test_git_hook_uses_antigravity_permission_contract(command, decision):
 
 def test_malformed_command_fails_closed_with_a_json_result():
     assert invoke("git", {"toolCall": {"args": {}}})["decision"] == "deny"
+
+
+@pytest.mark.parametrize(("event", "payload", "key", "expected"), [
+    ("git", {"toolCall": {"args": {"CommandLine": "git add .env"}}}, "decision", "deny"),
+    ("aggregate", {}, "decision", "stop"),
+])
+def test_retired_entrypoint_returns_the_native_hook_result(event, payload, key, expected):
+    result = invoke(event, payload, RETIRED)
+    assert result == invoke(event, payload)
+    assert result[key] == expected
+
+
+def test_retired_notices_entrypoint_returns_the_same_response(tmp_path):
+    payload = {"cwd": str(tmp_path), "workspacePaths": [str(tmp_path)], "conversationId": "retired"}
+    assert invoke("notices", payload, RETIRED) == invoke("notices", payload) == {"injectSteps": []}
 
 
 @pytest.mark.parametrize("stdout", [

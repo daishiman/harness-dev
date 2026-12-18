@@ -11,8 +11,8 @@
 | `output/<hint>/notion-manifest.json` 存在 | `test -f` | exit 2 |
 | `output/` にトークンに見える文字列が無い | `bash "$PLUGIN_ROOT/hooks/pre-publish-secret-scrub.sh" </dev/null` | exit 2 |
 | 未解決の復元記録が無い (`notion-rollback*.json` のうち名前が `.resolved.json`・`.superseded.json` で終わらないものに、`in_progress`・`needs_recovery`・読めない記録が無い。`/intake-revise` の `notion-rollback-<rev>.json` も含む) | SKILL.md の 1 の python | exit 1 (SKILL.md の「復元記録の扱い」) |
-| Notion の準備 (`mmdc`・config・db_id・Keychain のトークン・DB の GET) | `validate-notion-ready.py --check-api` | `mmdc` 不在は exit 3、config・db_id の不備は exit 2、トークン無し・401 は exit 44 (Keychain セットアップ案内)、GET の失敗は exit 1 |
-| Notion DB スキーマ整合 | `verify_notion_schema.py --on-conflict skip-warn` | 差分があっても exit 0 (差分は `eval-log/notion-conflicts.json`)。config・db_id の不備は exit 2、401 は exit 44、GET の失敗は exit 1 |
+| Notion の準備 (`mmdc`・config・db_id・Keychain のトークン・DB の GET) | `validate-notion-ready.py --check-api` | `mmdc` 不在は exit 3、設定ファイル・db_id・利用テナントの資格情報参照設定の不備は exit 2、Keychain のトークン取得失敗・HTTP 401 は exit 44 (Keychain セットアップ案内)、その他の GET 失敗は exit 1 |
+| Notion DB スキーマ整合 | `verify_notion_schema.py --on-conflict skip-warn` | 差分があっても exit 0 (差分は `eval-log/notion-conflicts.json`)。設定ファイル・db_id・利用テナントの資格情報参照設定の不備は exit 2、Keychain のトークン取得失敗・HTTP 401 は exit 44、その他の GET 失敗は exit 1 |
 | `notion-manifest.json` が読める | pipeline の verify_assets (`verify_notion_assets.py`) | exit 2 (manifest の不正・不在) |
 | アセット (PNG/SVG) 全数揃い | pipeline の verify_assets (All-or-Nothing) | exit 1 (欠落・ハッシュ不一致) |
 
@@ -24,9 +24,9 @@
 |---|---|---|---|
 | 0 | publish 成功 | `publish` | `notion-url.txt` を読み次工程へ |
 | 1 | 検査 FAIL・停止 | 未解決の復元記録 (SKILL.md の 1)、`verify_assets` (アセット欠落・破損)、`render` (入力の検証エラー)、`quality_gate` (FAIL)、`publish` (Notion API の失敗 (401 以外)・未解決の復元記録)、接続検査の GET 失敗、`--on-conflict fail-stop` の blocking な差分 | 即停止。自動で再試行しない。`stage` と stderr を読み原因を直してから再実行 (未解決の復元記録は SKILL.md の「復元記録の扱い」) |
-| 2 | 入力・設定の不備、公開前ガードの停止 | precondition、secret-scrub、config・db_id、`manifest_missing`、`verify_assets` (manifest 不正)、`result_repair`、`render` (入力の読み込み失敗)、`fidelity_guard` (pass 以外。warn も)、`quality_gate` (blocks の不備・読み込み失敗)、`publish` (入力・設定の不備) | 即停止。retry せず原因解析。`fidelity_guard` なら `fidelity-report.md` を読む |
+| 2 | 入力・設定の不備、公開前ガードの停止 | precondition、secret-scrub、config・db_id・利用テナントの資格情報参照設定、`manifest_missing`、`verify_assets` (manifest 不正)、`result_repair`、`render` (入力の読み込み失敗)、`fidelity_guard` (pass 以外。warn も)、`quality_gate` (blocks の不備・読み込み失敗)、`publish` (入力・設定の不備) | 即停止。retry せず原因解析。`fidelity_guard` なら `fidelity-report.md` を読む |
 | 3 | 環境不備 | `validate-notion-ready.py` (`mmdc` 不在) | Mermaid CLI (`mmdc`) を入れてから再実行 |
-| 44 | トークン無し・401 | `validate-notion-ready.py`、`verify_notion_schema.py`、`publish` | Keychain の登録を案内 (`../../../references/keychain-setup.md`)。`publish` で出たときは `notion-rollback.json` の `status` も確かめる |
+| 44 | Keychain のトークン取得失敗・HTTP 401 | `validate-notion-ready.py`、`verify_notion_schema.py`、`publish` | Keychain の登録を案内 (`../../../references/keychain-setup.md`)。`publish` で出たときは `notion-rollback.json` の `status` も確かめる |
 | 51 | target 解決不能・食い違い | `target_resolution`、`target_mismatch`、`publish` (`--require-update` で page_id 無し・create 不許可) | 即停止。再公開なら `--page-id`/`--page-url` を付すか orphan を解消、初回なら `intake.json` の `notion_target` を確かめてから再実行 (`mode=update` は SKILL.md の 1 が `--revise` に直すので、create へ書き換えない。形が崩れていれば Phase 9 からやり直す) |
 | 52 | 対象 page が別 DB に属する | `publish` | 即停止。`--database-id` か対象 page を見直す |
 
@@ -50,6 +50,18 @@
 4. 失敗時も `notion-log.json` は書き出す (silent-fail 禁止)。`notion-url.txt` は
    成功 URL 確定時のみ書く (失敗時の空ファイル残置は初回翻訳ゲートを恒久 False 化し
    retry デッドエンドになるため。再実行での自動回復性を優先)。
+5. 公開の記録は、送った intake の bytes に結び付ける。pipeline は公開の前に `--intake` の
+   SHA-256 を取って publish に `--expect-intake-sha256` で渡し、publish は読んだ bytes が
+   違えば Notion に触れずに exit 2 で止まる。公開できたら `notion-publish-result.json` と
+   `notion-log.json` に `published_input_sha256` (送った bytes。後から変えない) を、log に
+   `intake_sha256` (この公開が表す `intake.json`。公開の時点では同じ値) を書く。
+   `intake_sha256` を結び直すのは `run-intake-revise` の昇格だけで、作り直した `intake.json`
+   を指すようにする。後続 (`run-intake-next-action` の `decide-mode.py` と harness-creator の
+   `validate-intake-publish-ready.py`) は、3 つの値がそろい、result と log の
+   `published_input_sha256` が等しく、`intake_sha256` が今の `intake.json` と一致するときだけ
+   公開済みとして扱う。digest を持たない以前の記録も止める (公開した内容と今の `intake.json`
+   が同じだと確かめる手段が無く、通せば公開後の書き換えを見逃す)。戻り方は
+   `/intake-publish <hint>` で同じページへ公開し直すことで、page は update なので増えない。
 
 ## 再公開拒否ルール
 

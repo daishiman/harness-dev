@@ -145,10 +145,11 @@ def test_classify_extras_none_when_all_expected():
 # --------------------------------------------------------------------------
 
 class _FakeNotionHttpError(Exception):
-    def __init__(self, message, status=None, body=None):
+    def __init__(self, message, status=None, body=None, exit_code=None):
         super().__init__(message)
         self.status = status
         self.body = body
+        self.exit_code = exit_code if exit_code is not None else (44 if status == 401 else 1)
 
 
 def _install_fakes(monkeypatch, *, db_id_value, get_database_impl):

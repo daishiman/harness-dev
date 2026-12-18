@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: ci_dogfooding_retest
+# purpose: プラグインの変更を受けて回帰検査の実行間隔を制御
+# inputs: カウンタと hook の入力
+# outputs: 実行回数の記録と回帰検査の結果
+# contexts: [C, E]
+# network: false
+# write-scope: 評価ログのカウンタ
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """ci_dogfooding_retest.py
 
 Gate 2 rubric の auto_retest_policy 実装。

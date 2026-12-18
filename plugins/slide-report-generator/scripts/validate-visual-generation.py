@@ -1,4 +1,20 @@
 #!/usr/bin/env python3
+# /// script
+# name: validate-visual-generation
+# purpose: 生成済みデッキの HTML と CSS を読み、効果・役割・強度などの視覚生成規約を検査する
+# inputs:
+#   - argv: デッキディレクトリまたは HTML のパス、任意の --rules・--json・--strict、または --self-test・--unimplemented
+#   - files: 視覚生成規約 Markdown とデッキ内の HTML・ローカル CSS
+# outputs:
+#   - stdout: デッキごとの指摘と集計（--json 指定時は JSON）、自己検査結果または未実装項目
+#   - stderr: 入力・規約・依存ライブラリの読込エラー
+#   - exit: 0=合格 / 1=不合格 / 2=引数不正 / 3=入力・規約・依存を読めない
+# contexts: [C, E]
+# network: false
+# write-scope: --self-test の一時ディレクトリのみ
+# dependencies: [beautifulsoup4, tinycss2]
+# requires-python: ">=3.10"
+# ///
 """生成則 (視覚生成規約 E1-E6 / VGCONST) の静的検査器。
 
 既存の検査器はいずれも上限 (超えるな) を見る禁止則であり、面の上に階層を

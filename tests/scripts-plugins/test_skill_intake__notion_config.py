@@ -26,7 +26,9 @@ SCRIPT = ROOT / "plugins" / "skill-intake" / "scripts" / "notion_config.py"
 def _load():
     spec = importlib.util.spec_from_file_location("notion_config_under_test", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    with pytest.MonkeyPatch.context() as imports:
+        imports.syspath_prepend(str(SCRIPT.parent))
+        spec.loader.exec_module(mod)
     return mod
 
 
@@ -161,13 +163,35 @@ def test_find_config_path_none_when_nothing(tmp_path, monkeypatch):
 
 
 # --- find_repo_root ----------------------------------------------------------
-def test_find_repo_root_requires_marker(tmp_path):
-    # .git だけでは採用しない (別 repo の盗み読み防止)
+@pytest.fixture
+def isolated_repo_marker(monkeypatch):
+    marker = ".l8-marker"
+    monkeypatch.setattr(NC, "REPO_MARKERS", (marker,))
+    return marker
+
+
+@pytest.mark.parametrize(("has_git", "has_marker"), [(True, False), (False, True), (True, True)],
+                         ids=["git-only", "marker-only", "both"])
+def test_find_repo_root_requires_git_and_marker(tmp_path, isolated_repo_marker, has_git, has_marker):
+    if has_git:
+        (tmp_path / ".git").mkdir()
+    if has_marker:
+        (tmp_path / isolated_repo_marker).touch()
+
+    expected = tmp_path.resolve() if has_git and has_marker else None
+    assert NC.find_repo_root(start=tmp_path) == expected
+
+
+def test_find_repo_root_uses_nearest_qualified_parent(tmp_path, isolated_repo_marker):
     (tmp_path / ".git").mkdir()
-    assert NC.find_repo_root(start=tmp_path) is None
-    # marker を足すと採用
-    (tmp_path / "marketplace.json").write_text("{}", encoding="utf-8")
-    assert NC.find_repo_root(start=tmp_path) == tmp_path.resolve()
+    (tmp_path / isolated_repo_marker).touch()
+    inner = tmp_path / "inner"
+    inner.mkdir()
+    (inner / ".git").mkdir()
+
+    assert NC.find_repo_root(start=inner) == tmp_path.resolve()
+    (inner / isolated_repo_marker).touch()
+    assert NC.find_repo_root(start=inner) == inner.resolve()
 
 
 # --- load_config -------------------------------------------------------------

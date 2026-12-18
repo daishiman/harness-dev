@@ -21,6 +21,7 @@
   (後ろの5つは状態を書き換える動詞。意味と境界は 28章 §4.1.1)
 - 例外節 (§4.4): sink_*.py / *_helper.py / audit_*.py
 - 例外節 (§4.6): adapters/*.py (Hexagonal Architecture adapter固有名)
+- 退役契約の雛形に一致するプラグインフックは、旧セッションが呼ぶ名前を保持する。
 - 禁止: アンダースコア(例外節を除く), check/run/main/utils/helper のみ命名
 
 usage:
@@ -44,7 +45,9 @@ import json
 import os
 import pathlib
 import re
+import runpy
 import sys
+from functools import lru_cache
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -85,6 +88,7 @@ PENDING_RENAME_PATTERNS = [
 # exit 1 にする。数えるのは cwd 以下の .py にある行頭の素の import で、stem 単位で
 # 照合する (同じ stem の複製どうしは区別しない)。そのファイル自身の行は数えない。
 PERMANENT_EXCEPTION_PATHS = {
+    "plugins/system-spec-harness/scripts/_knowledge_input.py": "from _knowledge_input import (validate-knowledge-graph.py / validate-knowledge-cards.py) — §4.3",
     # マルチテナント runtime の共有 module。plugin を跨いで 10 箇所から
     # `import tenant_runtime` される (contract-generator/lib/slack_common.py:21 他)。
     "scripts/tenant_runtime.py": "import tenant_runtime (10 箇所) — §4.3",
@@ -628,6 +632,11 @@ def classify_without_ledger(path: pathlib.Path):
     return ("OK", None)
 
 
+@lru_cache(maxsize=1)
+def retirement_classifier():
+    return runpy.run_path(str(pathlib.Path(__file__).with_name("validate-hook-retirement.py")))["is_retired_hook"]
+
+
 def classify(path: pathlib.Path):
     name = path.name
     posix = repo_key(path)
@@ -645,7 +654,13 @@ def classify(path: pathlib.Path):
     for pat in PENDING_RENAME_PATTERNS:
         if pat.match(name):
             return ("PENDING_RENAME", "hook-* prefix scheduled for rename (33章 Change Governance)")
-    return classify_without_ledger(path)
+    status, reason = classify_without_ledger(path)
+    parts = posix.split("/")
+    if status == "VIOLATION" and parts[0] == "plugins" and len(parts) >= 3:
+        plugin_dir = path.parents[len(parts) - 3]
+        if retirement_classifier()(path, plugin_dir):
+            return ("EXCEPTION", "起動済みセッション向けの退役フック")
+    return status, reason
 
 
 def pending_repayment_class(path: pathlib.Path):

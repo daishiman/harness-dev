@@ -27,7 +27,7 @@ SKILL_ROOT = PLUGIN_ROOT / "skills" / "run-blueprint-apply"
 
 def _check_apply(apply_path, blueprint_path):
     return subprocess.run(
-        [sys.executable, str(DOC_EMIT), "--check-apply", str(apply_path), "--blueprint", str(blueprint_path)],
+        [sys.executable, "-I", str(DOC_EMIT), "--check-apply", str(apply_path), "--blueprint", str(blueprint_path)],
         capture_output=True, text=True,
     )
 

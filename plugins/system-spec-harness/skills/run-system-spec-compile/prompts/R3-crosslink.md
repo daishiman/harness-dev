@@ -23,7 +23,7 @@
 ## Layer 3: インフラ層
 - **入力**: R2 の章別 Markdown 群 / `spec-state.json` / `fetched-references.json` の未割当参照。
 - **決定論ヘルパ**: `scripts/compile-spec-doc.py` の `render_index` / `compile_docset` (章 + index を一括生成)。
-- **ツール**: Read / Write (system-spec/) / Bash。
+- **ツール**: Read / Bash。index は決定論ヘルパ (`compile-spec-doc.py compile`) が章と一括で書く。本工程は SKILL.md 手順 0 で `paths` が解いた `out_dir` の `index.md` を Read して 5.3 の項目を検証し、index と章を `Write` / `Edit` で直接書かない (SKILL.md の Gotchas 1)。
 
 ## Layer 4: 共通ポリシー層
 - index の先頭に「要件定義書 (上位概念・憲法)」節を置き `00-requirements-definition.md` へリンク + 本質的目的/ゴールを俯瞰させる (要件 C9)。
@@ -55,7 +55,7 @@
 
 ## Layer 6: オーケストレーション層
 - 入力: R2 の章別 Markdown 群、`spec-state.json`、未割当出典。
-- 出力: `system-spec/index.md` と確定した章別文書セット。
+- 出力: `<out_dir>/index.md` (既定は `system-spec/index.md`) と確定した章別文書セット。`out_dir` は手順 0 で解いた値を使い、自分で組み立てない。
 - 確定章の保護違反は C11 hook へ従い、失敗を握り潰さない。
 
 ## Layer 7: ユーザーインタラクション層

@@ -21,11 +21,12 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile
 
-from hook_payload import read_payload
+read_payload = runpy.run_path(str(Path(__file__).with_name("hook_payload.py")))["read_payload"]
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path("eval-log/harness-creator/antigravity")

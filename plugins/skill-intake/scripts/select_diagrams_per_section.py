@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: select_diagrams_per_section
+# purpose: 節ごとの図の最小数と最大数を検査
+# inputs: 節と可視化候補
+# outputs: 検査結果と違反箇所
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Enforce min/max diagram count per section (1..3) and report violations."""
 from __future__ import annotations
 

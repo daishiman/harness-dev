@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: validate_mermaid
+# purpose: Mermaid ソースの構文をローカルで簡易検査
+# inputs: Mermaid ソース
+# outputs: 構文検査の結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Lightweight Mermaid syntax sanity validator (no external CLI)."""
 from __future__ import annotations
 

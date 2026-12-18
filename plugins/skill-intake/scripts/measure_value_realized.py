@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: measure_value_realized
+# purpose: 5 軸と可視化と未解決の問いから価値の実現度を計算
+# inputs: intake.json と任意の評価資料
+# outputs: スコアと内訳
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Compute the value-realized score (axes + visuals + open-question penalty)."""
 from __future__ import annotations
 

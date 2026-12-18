@@ -13,7 +13,6 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import sys
 from datetime import datetime, timedelta, timezone
@@ -24,7 +23,7 @@ from typing import Any
 # harness に書かない (子の起動にも -B を渡す)。
 sys.dont_write_bytecode = True
 
-from _common import ContractError, atomic_json, dump, git, load_json, run, utc_now
+from _common import LEASE_EVENTS_LOCK, ContractError, atomic_json, dump, git, load_json, lock_stream, run, utc_now
 
 ACTIVE = {"reserving", "claimed", "in_progress", "pending_review", "pending_merge", "claim_pending_local_repair"}
 
@@ -178,15 +177,14 @@ def read_only_snapshot(coord: Path) -> tuple[dict[str, Any], dict[str, Any]]:
         except FileNotFoundError:
             return None
     try:
-        lock = (coord / "leases.lock").open("r")
+        lock = (coord / LEASE_EVENTS_LOCK).open("rb")
     except FileNotFoundError:
         if ledger_path.exists():
             raise ContractError("lease coordination data exists without its lock")
-        # C26 can atomically publish completion events before any lease exists.
-        # Read that valid events-only state without initializing C27 storage.
+        # 旧 C26 がロックを作る前に保存した完了イベントも読み取れるようにする。
         before = signature(events_path)
         events = load_json(events_path) if before is not None else empty[1]
-        if (before != signature(events_path) or ledger_path.exists() or (coord / "leases.lock").exists()):
+        if (before != signature(events_path) or ledger_path.exists() or (coord / LEASE_EVENTS_LOCK).exists()):
             raise ContractError("lease coordination files changed while reading")
         if (not isinstance(events, dict) or events.get("schema_version") != "1.0"
                 or not isinstance(events.get("events"), list)
@@ -195,9 +193,8 @@ def read_only_snapshot(coord: Path) -> tuple[dict[str, Any], dict[str, Any]]:
         return empty[0], events
     except OSError as exc:
         raise ContractError(f"lease coordination lock cannot be read: {exc}") from exc
-    with lock:
-        # Mutation operations keep their existing exclusive lock on this file.
-        fcntl.flock(lock, fcntl.LOCK_SH)
+    # Mutation operations keep their existing exclusive lock on this file.
+    with lock, lock_stream(lock, shared=True):
         before = signature(ledger_path), signature(events_path)
         ledger = load_json(ledger_path) if before[0] is not None else empty[0]
         events = load_json(events_path) if before[1] is not None else empty[1]
@@ -233,10 +230,9 @@ def main() -> int:
         dump({**ctx, "workspace_identity": ledger.get("workspace_identity"), "leases": ledger["leases"], "events": events["events"]})
         return 0
     coord.mkdir(parents=True, exist_ok=True)
-    ledger_path, events_path, lock_path = coord / "leases.json", coord / "events.json", coord / "leases.lock"
+    ledger_path, events_path, lock_path = coord / "leases.json", coord / "events.json", coord / LEASE_EVENTS_LOCK
     bridge = Path(a.bd_bridge).resolve() if a.bd_bridge else Path(__file__).with_name("bd-bridge.py")
-    with lock_path.open("a+") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with lock_path.open("a+b") as lock, lock_stream(lock):
         ledger = load_json(ledger_path) if ledger_path.exists() else {"schema_version": "1.1", "workspace_identity": None, "leases": []}
         events = load_json(events_path) if events_path.exists() else {"schema_version": "1.0", "events": []}
         leases: list[dict[str, Any]] = ledger["leases"]

@@ -18,15 +18,17 @@
 
 ### 出力契約
 
-- 検証済み `SYSTEM_SPEC_ROOT`、生成元の版、4 つの entry points の確認結果、委譲先が書く仕様ディレクトリの検査結果。
+- 検証済み `SYSTEM_SPEC_ROOT`、`source_version`、`entry_points`、委譲先が書く仕様ディレクトリの検査結果。
 
 ### 責務境界
 
-- 依存先が不在または検査で不一致なら、診断を示して停止する。fallback や複製による回避と外部 plugin の変更は禁止する。
+- 依存先が不在、版が範囲外、または必須の入口が不足する場合は、診断を示して停止する。fallback や複製による回避と外部 plugin の変更は禁止する。
 
 ### 受入条件
 
 - manifest の `name` が `system-spec-harness` で、`version` が composition の範囲に入る。entry points は `$SYSTEM_SPEC_ROOT/references/package-contract.json#entry_points.skills` で確認し、`run-system-spec-elicit`、`run-system-spec-doc-fetch`、`run-system-spec-compile`、`assign-system-spec-completeness-evaluator` が実在する場合に通過とする。
+- `python3 -I "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/validate-goal-seek-round.py" source-info --context-receipt "$CONTEXT_RECEIPT" --system-spec-root "$SYSTEM_SPEC_ROOT"` の出力を生成契約と入口の証跡に使う。ここで読み取ったコンパイル契約の `source_version` を照合と取込に渡す。
+- 既存グラフは [lineage gate](../references/lineage-gate.md) を `--source-version` 付きで再実行する。本文が同じでも生成元の版が変わったノードは `reimport_node_ids` に従って再評価・再取込を案内する。
 - elicit の前に `python3 -B "$PLUGIN_ROOT/skills/run-dev-graph-system-spec/scripts/build-evaluation-context.py" --context-receipt "$CONTEXT_RECEIPT" --preflight` を実行する。委譲先が書く仕様ディレクトリと C24 が固定した取込元が一致し、exit 0 であることを確認する。
 
 ## Layer 3: インフラ層

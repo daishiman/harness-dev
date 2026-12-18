@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: lint_subagent_seven_layer
+# purpose: subagent 定義に必要な 7 層と構成を検査
+# inputs: subagent の Markdown 定義
+# outputs: 検査結果と違反箇所
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """skill-intake SubAgent の 7-layer 準拠を機械検証する lint。
 
 rubric: plugins/skill-intake/references/rubric.json

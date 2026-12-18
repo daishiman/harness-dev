@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["Jinja2"]
+# [tool.harness]
+# metadata = '''
+# name: render-intake-final
+# purpose: phase の成果物または既存 context から確定文書を描画
+# inputs: 成果物ディレクトリと任意の --context、--out
+# outputs: Markdown、phase 成果物の経路では公開候補と添付 manifest
+# contexts: [C, E]
+# network: false
+# write-scope: 成果物ディレクトリまたは指定した Markdown
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Render intake-final.md from per-phase JSON outputs or an assembled context.json.
 
 Usage:
@@ -26,7 +41,8 @@ context の検証 (どれか 1 つでも落ちたら何も書かずに exit 1):
   5. template が context に無い項目を読まないこと (StrictUndefined で止まったら
      その項目名を出して落とす。書きかけの intake-final.md は残さない)
 
-exit: 0 = 書いた / 1 = 入力の欠けか検証の不合格 (フェーズ成果物の欠けは retry_phase を示す) / 2 = 使い方の誤り
+exit: 0 = 書いた / 1 = 入力の欠けか検証の不合格 (フェーズ成果物の欠けは retry_phase を示す)
+      2 = 使い方の誤りまたは同梱スキーマの不備
 """
 from __future__ import annotations
 
@@ -82,7 +98,8 @@ def load_context(output_dir: Path, context_path: Path) -> dict:
     if not context_path.is_file():
         raise RenderInputError(
             f"context が無い: {context_path} "
-            "(Phase 9 の最初に intake-final-source-map.yaml の通りに組み立てる)"
+            "(--context または --out を指定したときは既存の context.json が必要。"
+            "新しく実行するときは引数なしで phase 成果物の経路を使う)"
         )
     try:
         context = json.loads(context_path.read_text(encoding="utf-8"))
@@ -138,10 +155,11 @@ def assemble_phase_report(output_dir: Path) -> tuple[str, dict]:
     data = {}
     for phase, (source, schema_rel) in enumerate(PHASE_SOURCES.items(), start=1):
         path = output_dir / f"{source}.json"
-        schema = json.loads((SKILLS / schema_rel).read_text(encoding="utf-8"))
         try:
             artifact = json.loads(path.read_text(encoding="utf-8"))
-            jsonschema.validate(instance=artifact, schema=schema)
+            jsonschema.validate_file(artifact, SKILLS / schema_rel)
+        except RecursionError as exc:
+            raise ValueError(f"retry_phase=P{phase} {path.name}: 入力が検査できる入れ子の深さを超えています") from exc
         except (OSError, ValueError, jsonschema.ValidationError) as exc:
             raise ValueError(f"retry_phase=P{phase} {path.name}: {exc}") from exc
         data[source] = artifact
@@ -224,10 +242,8 @@ def assemble_phase_report(output_dir: Path) -> tuple[str, dict]:
 
 def render_legacy_context(context: dict) -> str:
     """intake-final-schema.json の形の context をテンプレートで描画した Markdown を返す (書かない)。"""
-    schema = json.loads((REFERENCES / SCHEMA_NAME).read_text(encoding="utf-8"))
-
     try:
-        jsonschema.validate(instance=context, schema=schema)
+        jsonschema.validate_file(context, REFERENCES / SCHEMA_NAME)
     except jsonschema.ValidationError as exc:
         location = "/".join(str(part) for part in getattr(exc, "absolute_path", ()) or ())
         raise RenderInputError(f"context が intake-final-schema.json に合わない ({location or '<root>'}): {exc}") from exc
@@ -298,6 +314,9 @@ def main(argv: list[str] | None = None) -> int:
     out_path = Path(args.out).resolve() if args.out else None
     try:
         written = render(output_dir, context_path, out_path)
+    except jsonschema.SchemaError as exc:
+        print(f"render-intake-final: 同梱スキーマの不備: {exc}", file=sys.stderr)
+        return 2
     except (OSError, ValueError, jsonschema.ValidationError) as exc:
         print(f"render-intake-final: Phase 9 の入力を確認できません: {exc}", file=sys.stderr)
         return 1

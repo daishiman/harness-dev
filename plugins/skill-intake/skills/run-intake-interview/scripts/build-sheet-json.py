@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: build-sheet-json
+# purpose: ヒアリング用の Markdown シートを構造化する
+# inputs: sheet.md、任意の --depth と --out
+# outputs: 構造化 JSON またはエラー
+# contexts: [C, E]
+# network: false
+# write-scope: --out を指定した場合はそのファイル
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Build deterministic sheet.json five_axes from the Phase 4 sheet.md."""
 from __future__ import annotations
 

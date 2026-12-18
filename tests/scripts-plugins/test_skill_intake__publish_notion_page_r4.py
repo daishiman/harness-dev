@@ -13,6 +13,7 @@
 ファイル名は他ディレクトリの publish 系 (intake_publish_pipeline) と衝突しないよう
 `_r4` を付して新規作成 (pytest basename 衝突回避)。
 """
+import hashlib
 import importlib.util
 import json
 import sys
@@ -350,13 +351,14 @@ def test_resolve_none_when_nothing():
 
 def test_write_result_none_path_noop(tmp_path):
     # result_path が None なら何もしない (例外なし)
-    PUB._write_result(None, "pid", "url", "create", "db")
+    PUB._write_result(None, "pid", "url", "create", "db", "")
 
 
 def test_write_result_payload(tmp_path):
     p = tmp_path / "sub" / "result.json"
-    PUB._write_result(str(p), "pid-1", "https://u", "update", "db-1")
+    PUB._write_result(str(p), "pid-1", "https://u", "update", "db-1", "cd" * 32)
     d = json.loads(p.read_text(encoding="utf-8"))
+    assert d["published_input_sha256"] == "cd" * 32
     assert d["page_id"] == "pid-1"
     assert d["url"] == "https://u"
     assert d["database_id"] == "db-1"
@@ -438,10 +440,11 @@ def _install_fakes(monkeypatch, *, db_id="db-default", fetch=None, http_error=No
     nh = types.ModuleType("notion_http")
 
     class NotionHttpError(Exception):
-        def __init__(self, message, status=None, body=None):
+        def __init__(self, message, status=None, body=None, exit_code=None):
             super().__init__(message)
             self.status = status
             self.body = body
+            self.exit_code = exit_code if exit_code is not None else (44 if status == 401 else 1)
 
     nh.NotionHttpError = NotionHttpError
     nh.notion_fetch = fetch if fetch is not None else (lambda *a, **k: {})
@@ -642,6 +645,42 @@ def test_main_create_success(monkeypatch, capsys, tmp_path):
     saved = json.loads(Path(result_out).read_text(encoding="utf-8"))
     assert saved["page_id"] == "created-123"
     assert saved["mode"] == "create"
+    # 送った --intake の bytes の SHA-256 を stdout と result の両方に書く (S5: 公開した入力の照合)。
+    digest = hashlib.sha256(Path(intake).read_bytes()).hexdigest()
+    assert out["published_input_sha256"] == digest
+    assert saved["published_input_sha256"] == digest
+
+
+def test_main_update_records_published_input_sha256(monkeypatch, capsys, tmp_path):
+    intake = _valid_intake(tmp_path)
+    blocks = _valid_blocks(tmp_path)
+    rec = []
+    fetch = _make_fetch(rec, page_url="https://notion/updated", existing_db="db-x")
+    _install_fakes(monkeypatch, fetch=fetch)
+    monkeypatch.chdir(tmp_path)
+    result_out = tmp_path / "result.json"
+    digest = hashlib.sha256(Path(intake).read_bytes()).hexdigest()
+    _set_argv(monkeypatch, "--intake", intake, "--blocks", blocks, "--database-id", "db-x",
+              "--page-id", DASHED, "--result-out", str(result_out), "--expect-intake-sha256", digest)
+    assert PUB.main() == 0
+    assert json.loads(capsys.readouterr().out)["published_input_sha256"] == digest
+    assert json.loads(result_out.read_text(encoding="utf-8"))["published_input_sha256"] == digest
+
+
+def test_main_expect_intake_sha256_mismatch_exits_2_before_notion(monkeypatch, capsys, tmp_path):
+    # pipeline が読んだ後に --intake が変わったら、Notion に一度も触れずに止まり result も書かない。
+    intake = _valid_intake(tmp_path)
+    blocks = _valid_blocks(tmp_path)
+    rec = []
+    _install_fakes(monkeypatch, fetch=_make_fetch(rec))
+    monkeypatch.chdir(tmp_path)
+    result_out = tmp_path / "result.json"
+    _set_argv(monkeypatch, "--intake", intake, "--blocks", blocks, "--database-id", "db-x",
+              "--page-id", DASHED, "--result-out", str(result_out), "--expect-intake-sha256", "0" * 64)
+    assert PUB.main() == 2
+    assert "--expect-intake-sha256" in capsys.readouterr().err
+    assert rec == []
+    assert not result_out.exists()
 
 
 def test_main_create_paginates_remaining_children(monkeypatch, capsys, tmp_path):
@@ -724,6 +763,56 @@ def test_main_http_error_other_returns_1(monkeypatch, capsys, tmp_path):
     _set_argv(monkeypatch, "--intake", intake, "--blocks", blocks,
               "--database-id", "db-x", "--allow-create")
     assert PUB.main() == 1  # 401 以外 → 1
+
+
+def _load_real_notion_http(monkeypatch):
+    """実物の notion_http を読み込む。Notion への送信は urlopen を塞いで起きないようにする。"""
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    spec = importlib.util.spec_from_file_location("notion_http", SCRIPT.parent / "notion_http.py")
+    real = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(real)
+
+    def _no_network(*a, **k):
+        raise AssertionError("Notion へ送ってはいけない")
+
+    monkeypatch.setattr(real.urllib.request, "urlopen", _no_network)
+    return real
+
+
+def test_real_notion_http_error_maps_status_to_exit_code(monkeypatch):
+    real = _load_real_notion_http(monkeypatch)
+    assert real.NotionHttpError("x", status=401).exit_code == 44
+    assert real.NotionHttpError("x", status=500).exit_code == 1
+    assert real.NotionHttpError("x").exit_code == 1
+    assert real.NotionHttpError("x", exit_code=44).exit_code == 44
+
+
+def test_main_keychain_failure_returns_44_like_401(monkeypatch, capsys, tmp_path):
+    """Keychain から token を取れないときも exit 44 (表の「44 = Keychain 取得失敗または 401」)。
+
+    以前は KeychainError が NotionHttpError の外にあり、捕まらずに traceback の exit 1 になって
+    いた。実物の notion_http で token の解決だけを失敗させ、Keychain にも Notion にも触れない。
+    """
+    intake = _valid_intake(tmp_path)
+    blocks = _valid_blocks(tmp_path)
+    _install_fakes(monkeypatch)
+    monkeypatch.setattr(sys.modules["notion_config"], "load_config", lambda: None, raising=False)
+    monkeypatch.delenv("INTAKE_ALLOW_ENV_TOKEN", raising=False)
+    real = _load_real_notion_http(monkeypatch)
+
+    def _keychain_missing(*a, **k):
+        raise real.KeychainError("Keychain lookup failed (service=s, account=a)")
+
+    monkeypatch.setattr(real, "get_secret", _keychain_missing)
+    monkeypatch.setitem(sys.modules, "notion_http", real)
+    monkeypatch.chdir(tmp_path)
+    result = tmp_path / "notion-publish-result.json"
+    _set_argv(monkeypatch, "--intake", intake, "--blocks", blocks,
+              "--database-id", "db-x", "--allow-create", "--result-out", str(result))
+    assert PUB.main() == 44
+    err = capsys.readouterr().err
+    assert "Notion の token を取得できない" in err and "Keychain lookup failed" in err
+    assert not result.exists()
 
 
 def test_main_result_write_failure_returns_2(monkeypatch, capsys, tmp_path):

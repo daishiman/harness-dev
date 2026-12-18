@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: decide-mode
+# purpose: 公開済みであることを検証し、引き渡し先の mode を決める
+# inputs: --kickoff、--purpose、--options、--summary、--out と出力先にある公開の証跡
+# outputs: next-action.json または停止理由
+# contexts: [C, E]
+# network: false
+# write-scope: --out のファイル
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """kickoff/purpose/options/summary から mode を機械判定。LLM は呼ばない。
 
 precondition gate (逸脱B封鎖): skill 生成 (run-build-skill) へ進む handoff を確定する前に、
@@ -14,6 +29,7 @@ split_candidates は常に [] を返す。分割案の列挙と D→E の格下�
 """
 import argparse, json, os, sys
 from pathlib import Path
+import hashlib
 
 
 PUBLISH_RESULT_NAME = "notion-publish-result.json"
@@ -41,9 +57,44 @@ def load_json_object(path: Path):
     return data
 
 
+def check_publish_digest(intake_sha256: str, result: dict, log: dict, hint: str):
+    """公開の証跡が今の intake.json を公開したものかを SHA-256 で確かめる。返り値: (ok, reason)。
+
+    - notion-log.json の intake_sha256 (この公開が表す intake.json の SHA-256) が今の intake.json と一致する。
+    - notion-publish-result.json と notion-log.json の published_input_sha256 (送った bytes の SHA-256) が
+      空でなく一致する (同じ公開の記録である)。
+    digest を持たない過去の証跡は既定で止める (fail-closed)。警告で通すと、古い公開の証跡と
+    その後に変わった intake.json を取り違えたまま skill 生成へ進みうる。止めたときの戻り方は
+    同じページへの公開し直し (update なので page_id は変わらず、何度でも同じ結果になる) で、
+    データを壊さない。"""
+    republish = f"/intake-publish {hint} で同じページへ公開し直す"
+    log_digest = log.get("intake_sha256")
+    log_input = log.get("published_input_sha256")
+    result_input = result.get("published_input_sha256")
+    if not all(isinstance(v, str) and v for v in (log_digest, log_input, result_input)):
+        return False, (
+            "公開の証跡に intake.json の SHA-256 が無い (digest を記録する前の公開)。"
+            f"公開した内容が今の intake.json と同じかを確かめられないので、{republish}"
+        )
+    if log_input != result_input:
+        return False, (
+            "notion-publish-result.json と notion-log.json の published_input_sha256 が一致しない "
+            f"(別の公開の記録)。{republish}"
+        )
+    if log_digest != intake_sha256:
+        return False, (
+            f"公開後に intake.json が変わった (notion-log.json.intake_sha256={log_digest}, "
+            f"今の intake.json={intake_sha256})。{republish}。改訂の途中なら run-intake-revise の昇格を終える"
+        )
+    return True, ""
+
+
 def check_publish_precondition(out_path: Path):
     """skill 生成へ進む前提として Notion 公開完了を検証。
-    返り値: (ok: bool, reason: str)。out_path の親 (= output/<hint>/) を SSOT 位置とみなす。"""
+    返り値: (ok: bool, reason: str)。out_path の親 (= output/<hint>/) を SSOT 位置とみなす。
+
+    intake.json が必要で、notion-log.json の intake_sha256 がその SHA-256 と一致しなければ公開済みと
+    みなさない (check_publish_digest)。"""
     out_dir = out_path.resolve().parent
     result_path = out_dir / PUBLISH_RESULT_NAME
     log_path = out_dir / NOTION_LOG_NAME
@@ -71,23 +122,31 @@ def check_publish_precondition(out_path: Path):
     if "page_id" in log and canonical_notion_id(log_page_id) != result_page_id:
         return False, "notion-log.json.page_id と notion-publish-result.json.page_id が一致しない"
     intake_path = out_dir / INTAKE_JSON_NAME
-    if intake_path.exists():
-        try:
-            intake = load_json_object(intake_path)
-        except (OSError, ValueError) as e:
-            return False, f"{intake_path} 読込失敗: {e}"
-        target = intake.get("notion_target")
-        if target is not None and not isinstance(target, dict):
-            return False, "intake.json.notion_target が JSON object でない"
-        target = target or {}
-        target_id = target.get("page_id") or target.get("page_url")
-        target_page_id = canonical_notion_id(target_id)
-        if target_id and target_page_id != result_page_id:
-            return False, (
-                "notion_target.page_id と publish result page_id が一致しない "
-                f"(target={target_page_id}, result={result_page_id})"
-            )
-    return True, "Notion 公開完了を確認 (status=published, page_id 有り, target 一致)"
+    if not intake_path.exists():
+        return False, f"{intake_path} が存在しない (公開した内容と照合する intake.json が無い)"
+    try:
+        # 照合する SHA-256 と中身を同じ bytes から作る。
+        intake_bytes = intake_path.read_bytes()
+        intake = json.loads(intake_bytes.decode("utf-8"))
+        if not isinstance(intake, dict):
+            raise ValueError("JSON object が必要")
+    except (OSError, ValueError) as e:
+        return False, f"{intake_path} 読込失敗: {e}"
+    target = intake.get("notion_target")
+    if target is not None and not isinstance(target, dict):
+        return False, "intake.json.notion_target が JSON object でない"
+    target = target or {}
+    target_id = target.get("page_id") or target.get("page_url")
+    target_page_id = canonical_notion_id(target_id)
+    if target_id and target_page_id != result_page_id:
+        return False, (
+            "notion_target.page_id と publish result page_id が一致しない "
+            f"(target={target_page_id}, result={result_page_id})"
+        )
+    ok, reason = check_publish_digest(hashlib.sha256(intake_bytes).hexdigest(), result, log, out_dir.name)
+    if not ok:
+        return False, reason
+    return True, "Notion 公開完了を確認 (status=published, page_id 有り, target 一致, intake.json の SHA-256 一致)"
 
 
 NON_SKILL_COMPONENT_KINDS = {"hook", "command", "slash-command", "agent", "sub-agent", "mcp"}

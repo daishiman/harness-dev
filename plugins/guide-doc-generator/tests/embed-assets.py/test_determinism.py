@@ -137,20 +137,80 @@ class DeterminismTest(unittest.TestCase):
 
     def test_duplicate_reference_yields_identical_data_uri(self):
         """failure_modes: 同一素材が複数箇所から参照されても同じ data URI 文字列になる。"""
+        (self.assets_dir / "alias.png").symlink_to("hero.png")
         config = H.make_config(
             assets=[
                 H.image_asset("a", "hero.png"),
                 H.image_asset("b", "hero.png"),
                 H.image_asset("c", "./hero.png"),
+                H.image_asset("d", "alias.png"),
             ]
         )
         proc = H.run_embed(self, H.write_config(self.work, config, "dup.json"), self.assets_dir)
         self.assertEqual(0, proc.returncode, H.describe(proc))
         out = H.parse_stdout_json(self, proc)
         uris = {
-            H.data_uri_of(self, H.find_entry(self, out, "assets", i)) for i in ("a", "b", "c")
+            H.data_uri_of(self, H.find_entry(self, out, "assets", i)) for i in ("a", "b", "c", "d")
         }
         self.assertEqual(1, len(uris), "同一素材から異なる data URI が出ている")
+        self.assertEqual({"hero.png"}, {entry["src"] for entry in out["assets"]})
+
+    def test_embedded_sources_can_be_rebuilt_without_originals(self):
+        png = "data:image/png;base64,iVBORw0KGgo="
+        pdf = "data:application/pdf;base64,JVBERi0xLjQ="
+        asset = H.image_asset("hero", "./missing.png")
+        asset["data_uri"] = png
+        cfg = H.make_config(assets=[asset])
+        cfg["attachments"] = [{"id": "guide", "src": pdf}]
+        proc = H.run_embed(self, H.write_config(self.work, cfg, "restored.json"), self.assets_dir)
+        self.assertEqual(0, proc.returncode, H.describe(proc))
+        out = H.parse_stdout_json(self, proc)
+        self.assertEqual(("missing.png", png), (out["assets"][0]["src"], out["assets"][0]["data_uri"]))
+        self.assertEqual((pdf, pdf), (out["attachments"][0]["src"], out["attachments"][0]["data_uri"]))
+
+        (self.assets_dir / "missing.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        matched = H.run_embed(self, H.write_config(self.work, cfg, "matched.json"), self.assets_dir)
+        self.assertEqual(0, matched.returncode, H.describe(matched))
+        self.assertEqual(png, H.parse_stdout_json(self, matched)["assets"][0]["data_uri"])
+
+        (self.assets_dir / "missing.png").write_bytes(b"changed!")
+        rejected = H.run_embed(self, H.write_config(self.work, cfg, "changed.json"), self.assets_dir)
+        self.assertEqual(1, rejected.returncode, H.describe(rejected))
+        self.assertIn("原本と data_uri の内容が一致しない", H.describe(rejected))
+
+    def test_embedded_attachment_with_original_uses_the_original_mime(self):
+        (self.assets_dir / "readme.md").write_bytes(b"guide")
+        attachments = [{"id": "guide", "src": "./readme.md",
+                        "data_uri": "data:text/html;base64,Z3VpZGU="}]
+        cfg = H.make_config()
+        cfg["attachments"] = attachments
+        proc = H.run_embed(self, H.write_config(self.work, cfg, "mime.json"), self.assets_dir)
+        self.assertEqual(0, proc.returncode, H.describe(proc))
+        out = H.parse_stdout_json(self, proc)
+        self.assertEqual("data:text/markdown;base64,Z3VpZGU=", out["attachments"][0]["data_uri"])
+
+    def test_embedded_asset_without_original_cannot_be_discarded_over_the_limit(self):
+        cfg = H.make_config(assets=[{
+            **H.image_asset("hero", "missing.png"),
+            "data_uri": "data:image/png;base64,iVBORw0KGgo=",
+        }])
+        proc = H.run_embed(self, H.write_config(self.work, cfg, "only-copy.json"), self.assets_dir, max_bytes=7)
+        self.assertEqual(1, proc.returncode, H.describe(proc))
+        self.assertIn("埋め込み済みの実体", H.describe(proc))
+        self.assertEqual(b"", proc.stdout)
+
+    def test_embedded_asset_does_not_allow_an_escaping_reference(self):
+        outside = self.assets_dir.parent / "outside.png"
+        outside.write_bytes(b"\x89PNG\r\n\x1a\n")
+        (self.assets_dir / "alias.png").symlink_to(outside)
+        for src in ("../outside.png", "alias.png"):
+            with self.subTest(src=src):
+                cfg = H.make_config(assets=[{
+                    **H.image_asset("hero", src), "data_uri": "data:image/png;base64,iVBORw0KGgo=",
+                }])
+                proc = H.run_embed(self, H.write_config(self.work, cfg, "escape.json"), self.assets_dir)
+                self.assertEqual(2, proc.returncode, H.describe(proc))
+                self.assertIn("--assets-dir の外", H.describe(proc))
 
     def test_output_does_not_leak_absolute_paths(self):
         """機械依存の絶対パスが出力へ混ざると別マシンでバイト一致しない。"""

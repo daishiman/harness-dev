@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: convert_md_to_json
+# purpose: 承認済みの Markdown と公開写しを照合して intake.json を作る
+# inputs: intake.md と隣の公開候補・公開先の記録
+# outputs: intake.json または差し戻し理由
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した JSON と置き換え用の一時ファイル
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Convert intake.md (front-matter + sections) to intake.json.
 
 Phase 9 の phase 成果物の経路 (run-intake-finalize の SKILL.md) では、intake.md の隣に
@@ -178,16 +193,28 @@ def phase_publication_sections(markdown: str) -> list[tuple[str, str]]:
     return [(label, body.strip()) for label, body in zip(parts[1::2], parts[2::2])]
 
 
+def read_json(path: Path, retry_phase: str) -> Any:
+    """JSON を読む。開けない (権限・ディレクトリ等) か JSON として読めないときは、
+    差し戻し先を付けた ValueError にする (validation-flow.md)。"""
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except OSError as exc:
+        raise ValueError(f'{path.name} を開けない: {exc} (retry_phase={retry_phase})') from exc
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(f'{path.name} を JSON として読めない: {exc} (retry_phase={retry_phase})') from exc
+
+
 def derive_notion_target(request_path: Path) -> dict[str, Any]:
     """intake-request.json の notion_target から公開先を作る (intake-final-source-map.yaml の notion_target)。
 
     page_id か page_url の指定があれば mode=update でその page、指定が無ければ (ファイルが無い・null・
     database_id だけ) mode=create-explicit。database_id の指定はそのまま入れる。
     指定の誤りは P1 へ戻す (利用者に確かめ直して intake-request.json を作り直す。validation-flow.md)。
+    その名前のものがあるのに開けないとき (ディレクトリ・権限) も、指定が無いとは見なさずに P1 へ戻す。
     """
     requested: Any = None
-    if request_path.is_file():
-        request = json.loads(request_path.read_text(encoding='utf-8'))
+    if request_path.exists():
+        request = read_json(request_path, 'P1')
         if not isinstance(request, dict):
             raise ValueError('intake-request.json は JSON object が必要 (retry_phase=P1)')
         requested = request.get('notion_target')
@@ -218,7 +245,7 @@ def attach_publication(j: dict[str, Any], md: str, source: Path) -> bool:
     publication = source.with_name('intake-publication.json')
     if not publication.is_file():
         return False
-    payload = json.loads(publication.read_text(encoding='utf-8'))
+    payload = read_json(publication, 'P9: render からやり直す')
     if not isinstance(payload, dict) or payload.get('markdown_sha256') != hashlib.sha256(md.encode('utf-8')).hexdigest():
         raise ValueError('公開用の内容が intake.md と一致しません (retry_phase=P9: render からやり直す)')
     if 'legacy_context' in payload:
@@ -257,7 +284,7 @@ def main(argv: list[str]) -> int:
         derived = derive_notion_target(source.with_name('intake-request.json')) if attach_publication(j, md, source) else None
         existing_target = None
         if destination is not None and destination.exists():
-            existing = json.loads(destination.read_text(encoding='utf-8'))
+            existing = read_json(destination, 'P9')
             if not isinstance(existing, dict):
                 raise ValueError('既存の intake.json は JSON object が必要 (retry_phase=P9)')
             if 'notion_target' in existing:
@@ -272,7 +299,9 @@ def main(argv: list[str]) -> int:
         elif existing_target is not None:
             j['notion_target'] = existing_target
     except (OSError, ValueError) as e:
-        sys.stderr.write(f'input error: {e}\n')
+        # exit 2 は必ず差し戻し先を持つ (validation-flow.md)。個別の phase が無い失敗 (intake.md が読めない等) は P9。
+        message = str(e) if 'retry_phase=' in str(e) else f'{e} (retry_phase=P9)'
+        sys.stderr.write(f'input error: {message}\n')
         return 2
     text = json.dumps(j, ensure_ascii=False, indent=2) + '\n'
     if destination is not None:
