@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: verify_notion_assets
+# purpose: 添付するファイルの存在とハッシュを検査
+# inputs: Notion 添付 manifest
+# outputs: 添付アセットの検査結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """manifest.items の各エントリの存在確認と sha256_16 ハッシュ照合。"""
 
 import hashlib

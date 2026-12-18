@@ -40,7 +40,6 @@ script の絶対パスを指す。plugin 更新でパスが変わったら ``--i
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import subprocess
 import sys
@@ -54,7 +53,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "lib"))
 
-from _common import ContractError, atomic_json, json_bytes  # noqa: E402
+from _common import ContractError, atomic_json, json_bytes, lock_stream_or_busy  # noqa: E402
 from graph_envelope import envelope_violations  # noqa: E402
 
 DRIVER_NAME = "devgraph-json"
@@ -293,11 +292,8 @@ def _stage_blob(root: Path, stage: int, relpath: str) -> dict | None:
 def _write_under_c02_lock(graph_path: Path, merged: dict) -> None:
     # build-graph-node.py / register-package.py と同じ lock file。C02 writer と直列化する。
     lock_path = graph_path.with_name(f".{graph_path.name}.register.lock")
-    with lock_path.open("a+", encoding="utf-8") as stream:
-        try:
-            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise ContractError(f"another C02 writer holds {lock_path.name}") from exc
+    busy = ContractError(f"another C02 writer holds {lock_path.name}")
+    with lock_path.open("a+b") as stream, lock_stream_or_busy(stream, busy):
         atomic_json(graph_path, merged)
 
 

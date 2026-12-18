@@ -68,17 +68,15 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-intake-revise/scripts/
 
 ## 昇格
 
-SKILL.md「公開成功後の昇格」を次のように読み替える。
+SKILL.md「公開成功後の昇格」の `promote-revision.py` は、正本に `context.json` が無く `intake.json` が公開写しなら、この経路として次のように行う。コマンドと終了コードは context の経路と同じ。
 
-- 1・2: そのまま行う。
-- 3・4: 代わりに下のコードを実行する。`intake.json` を公開した写しに、`intake-final.md` と `intake.md` を候補 Markdown にする。
+- 1: そのまま行う。
+- 2・3: 再生成しない。候補 Markdown (`intake-revision-<rev>.md`) の SHA-256 が `approved_markdown_sha256` と同じことを確かめ、`intake.json` を公開した写しに、`intake-final.md` と `intake.md` を候補 Markdown にする。
 - `record-finalize-gates.py` は通さない。通すと、公開写しの §3 と §6 の手順が Phase 4・5 の成果物で上書きされ、公開した内容とずれる。
-- 5: `intake-final.md` の SHA-256 を照合するだけにする。合わなければ `backup-<rev>/` から戻して exit 63。
-- SKILL.md「前回の中断からの再開」の `context.json` は `intake.json` と読み替える。
-
-```bash
-python3 -c 'import shutil,sys; d=sys.argv[1]; shutil.copyfile(sys.argv[2], d+"/intake.json"); [shutil.copyfile(sys.argv[3], d+"/"+n) for n in ("intake-final.md","intake.md")]' output/<hint> output/<hint>/intake-published-<approved_sha256>.json output/<hint>/intake-revision-<rev>.md
-```
+- 4: そのまま行う (`context.json` が無いので退避は 3 ファイル)。
+- 5: そのまま行う。`intake.json` は公開した写しと同じ bytes なので、`notion-log.json` の `intake_sha256` は公開のときの値のままになる。
+- この経路で 1 か 3 が合わないのは、公開の後に `intake-published-<approved_sha256>.json` か候補 Markdown が変わったときか、環境の失敗のときだけである。再生成しないので、候補の内容が原因で止まることはない。
+- SKILL.md「前回の中断からの再開」も、同じコマンドをやり直すだけでよい。1 の公開の証跡の照合で止まったときは、context の経路と同じく同じ候補を公開し直す (SKILL.md「公開成功後の昇格」)。
 
 `intake-publication.json` と `notion-manifest.json` は、Phase 9 の render が残した途中の成果物で、昇格では書き換えない。
 

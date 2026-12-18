@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: update_question_bank
+# purpose: 質問候補を生成し承認された追加を重複なしで反映
+# inputs: 候補の入力、質問バンクと適用モード
+# outputs: 候補 JSON または適用記録
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した候補、質問バンクとその退避先
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Append new questions to the shared question-bank.md with dedup, snapshot, and rollback."""
 from __future__ import annotations
 

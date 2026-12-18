@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
 # name: validate-procedure-completeness
 # purpose: interview.json/intake.json の procedure ブロック完全性 (mode 別) と、handoff 対象 as-is フィールドへの to-be 語彙混入 (contamination) を決定論判定する共有ゲート。run-intake-interview の Phase4 完了チェックと quality_gate.py 経由の Phase9 ゲートの双方から参照される。
 # inputs:
@@ -12,6 +16,8 @@
 # network: false
 # write-scope: none
 # requires-python: ">=3.10"
+# dependencies: 冒頭の dependencies を参照
+# '''
 # ///
 """procedure ブロックの完全性 (mode 別) と as-is フィールドの to-be 汚染を機械判定する。
 

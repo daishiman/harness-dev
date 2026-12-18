@@ -126,12 +126,12 @@ def test_chapter_emits_the_sections_its_own_prose_references():
     修正前は「確定内容 (質疑録)」「To-Be / Delta」いずれも生成されず、章の本文が
     存在しない節を参照していた (宙に浮いた参照)。
     """
-    chapter = c.render_chapter(_spec(), "backend", {})
+    chapter = c.render_chapter(_spec(), "backend", {}, sources=c._ChapterSources())
     assert "## 確定内容 (質疑録)" in chapter
     assert "## To-Be / Delta" in chapter
     # 状態表・設計知識節の宣言文が名指す先と綴りが一致していること。
     assert "確定内容 (質疑録)" in c.render_state_table(_spec(), "backend")
-    assert "To-Be / Delta" in c.render_design_refs("backend", _spec())
+    assert "To-Be / Delta" in c.render_design_refs("backend", _spec(), sources=c._ChapterSources())
 
 
 def test_confirmed_section_materializes_qa_text_not_just_ids():
@@ -171,7 +171,7 @@ def test_every_canonical_category_receives_its_doctrine_authority():
     """
     by_id = {c_["concern_id"]: c_ for c_ in _REGISTRY["concerns"]}
     for cat_id, concern_ids in _REGISTRY["category_concern_map"].items():
-        body = c.render_doctrine_anchors(cat_id)
+        body = c.render_doctrine_anchors(cat_id, sources=c._ChapterSources())
         for cid in concern_ids:
             assert by_id[cid]["authority"] in body, f"{cat_id}: {cid} の authority が章に無い"
 
@@ -179,7 +179,7 @@ def test_every_canonical_category_receives_its_doctrine_authority():
 def test_unmapped_category_fails_closed():
     """registry に無いカテゴリは空節でごまかさず compile を止める。"""
     with pytest.raises(c.CompileError):
-        c.render_doctrine_anchors("no-such-category")
+        c.render_doctrine_anchors("no-such-category", sources=c._ChapterSources())
 
 
 # --------------------------------------------------------------------------- #
@@ -632,14 +632,14 @@ def test_doctrine_application_rejects_malformed_input():
 
 
 def test_compile_marks_the_doctrine_column_unfilled_when_absent():
-    out = c.render_doctrine_anchors("backend", {"doctrine_applications": {}})
+    out = c.render_doctrine_anchors("backend", {"doctrine_applications": {}}, sources=c._ChapterSources())
     assert "本章の確定セルへの反映" in out and "未記入" in out
 
 
 def test_compile_renders_the_recorded_doctrine_application():
     spec = {"doctrine_applications": {"backend": {
         "data-access": {"text": "集計表を D1 に持たない", "recorded_at": "2020-01-01T00:00:00Z"}}}}
-    out = c.render_doctrine_anchors("backend", spec)
+    out = c.render_doctrine_anchors("backend", spec, sources=c._ChapterSources())
     assert "集計表を D1 に持たない" in out
 
 
@@ -740,7 +740,7 @@ def test_chapter_materializes_the_approval_behind_an_excluded_cell():
     id だけでは、その承認が何をどこまで認めたものかを章から辿れない。確定セルに対する
     「確定内容 (質疑録)」と同じ実体化を、対象外セルの承認にも要求する。
     """
-    chapter = c.render_chapter(_appr_spec(), "backend", {})
+    chapter = c.render_chapter(_appr_spec(), "backend", {}, sources=c._ChapterSources())
     assert "## 対象外の承認範囲" in chapter
     assert APPR_NOTE in chapter, "承認 note の逐語が章に無い"
     assert chapter.count("### 承認: `appr-scope-001`") == 1, "5 セルが引用する承認を重複展開している"
@@ -752,7 +752,7 @@ def test_chapter_shows_the_qa_that_names_the_approval():
     approval_log の entry は {id, note} だけで質疑への参照キーを持たない。名指しという
     検証可能な関係だけを根拠に、承認の実体である問答を同じ節へ引き込む。
     """
-    chapter = c.render_chapter(_appr_spec(), "backend", {})
+    chapter = c.render_chapter(_appr_spec(), "backend", {}, sources=c._ChapterSources())
     assert "この承認を名指ししている質疑" in chapter
     assert "対象プラットフォームをどこまでにしますか" in chapter
     assert "回答時刻の訂正" in chapter, "qa の corrections が章へ投影されていない"
@@ -792,7 +792,7 @@ def test_reason_only_chapter_gets_no_empty_approval_section():
     「承認: <id>」としか言えないときだけなので、節の有無は approval_ref の有無に一致させる。
     節が無いことが根拠の隠蔽になっていないことを、理由の逐語が章にあることで併せて確かめる。
     """
-    chapter = c.render_chapter(_spec(), "backend", {})
+    chapter = c.render_chapter(_spec(), "backend", {}, sources=c._ChapterSources())
     assert "## 対象外の承認範囲" not in chapter
     assert "配信対象外" in chapter
 
@@ -891,7 +891,7 @@ def test_chapter_shows_what_the_timestamp_correction_changed():
     qa["answered_at"] = "2020-01-05T01:54:36Z"
     ts_state = {"qa_log": [qa]}
     w.apply_cell_op(ts_state, _ts_op(qa_id=qa["id"]))
-    chapter = c.render_chapter(spec, "backend", {})
+    chapter = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     assert "変更: `answered_at`" in chapter
     assert "2020-01-05T01:54:36Z" in chapter  # 旧値が消えていない
     assert "2020-01-05T00:26:23Z" in chapter  # 新値が出ている

@@ -1,3 +1,14 @@
+# /// script
+# name: graph-artifact-readiness
+# purpose: ノードの成果物本文をテンプレートの契約と照合し、見出しと記述の不足を検出する。
+# inputs: ["Python: 成果物の Markdown パス、種別、テンプレート契約、任意のノードまたはテンプレートのルート", "読むファイル: 渡した成果物の Markdown。ひな形のままの節を探すときは、テンプレート契約がその種別に指すテンプレートの Markdown（テンプレートのルート基準）も読む"]
+# outputs: ["Python: 欠けている必須見出し、または記述が空かひな形のままの節の一覧"]
+# requires-python: ">=3.10"
+# dependencies: ["../scripts/_common.py"]
+# contexts: [A, B, C, E]
+# network: false
+# write-scope: none
+# ///
 """C11 が artifact 本文の readiness を判定する部品 (import 専用 module)。
 
 heading の有無 (`missing_required_headings`) と、見出しはあるが本文が template の既定文のまま

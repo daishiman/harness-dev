@@ -4,14 +4,17 @@
 # version: 0.1.0
 # purpose: run-system-spec-compile の決定論コンパイラ。収集済み spec-state.json と取得済み fetched-references.json・設計知識参照から、章別 Markdown 複数ファイル + index.md を組み立てる。各章 frontmatter に確定マーカー (status: confirmed/draft + spec_cells + category) を付与し (C11 hook の判定ソース)、カテゴリ別収集状態 (未着手/収集中/確定/対象外+理由) と最新ドキュメント出典を反映する。ヒアリング継続やドキュメント再取得はしない (入力を組み立てるのみ)。
 # inputs:
-#   - argv: compile --spec spec-state.json --references fetched-references.json [--out-dir system-spec] [--repo-root .]
+#   - argv: compile [--spec spec-state.json] [--references fetched-references.json] [--out-dir DIR] [--repo-root .]
+#   - argv: paths [--repo-root .] [--out-dir DIR | --docset DIR] [--field NAME | --snapshot]
+#   - argv: source-version
 # outputs:
-#   - system-spec/<category>.md 章別 Markdown + system-spec/index.md
+#   - <out-dir>/<category>.md 章別 Markdown + <out-dir>/index.md (既定の out-dir は <repo-root>/system-spec)
+#   - <out-dir>/compile-provenance.json / paths と source-version の stdout (paths --snapshot は照合済み digest を含む)
 #   - exit: 0=OK / 1=入力/IO エラー / 2=usage error
 # contexts: [C, E]
 # network: false
-# write-scope: system-spec/ (章別 Markdown + index.md のみ)
-# dependencies: []
+# write-scope: --out-dir 配下 (章別 Markdown、index.md、compile-provenance.json)
+# dependencies: [scripts/_knowledge_input.py, scripts/validate-knowledge-graph.py, scripts/validate-design-knowledge-refs.py]
 # requires-python: ">=3.9"
 # ///
 """spec-state.json + fetched-references.json → 章立て仕様書ドキュメントセット (決定論)。
@@ -45,11 +48,18 @@ qa_log[].design_applications[].knowledge_ref が実在の card / 見出しを指
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
-from pathlib import Path
+import tempfile
+from functools import cached_property
+from pathlib import Path, PurePosixPath
+from types import ModuleType
+from typing import NamedTuple
 from urllib.parse import urlparse
 
 # --- plugin 共有定数 (apply-spec-transition.py / validate-coverage-matrix.py と SSOT 整合) ---
@@ -78,119 +88,179 @@ TERMINAL_AGGREGATES = {"確定", "対象外"}
 # 原則 (8 例に閉じる) を破るため、該当カテゴリ id を read_when 文字列にマッチさせて設計知識 .md を
 # 実行時導出する (category_design_refs)。非正準カテゴリでも空落ちさせず汎用ポインタを添える。
 DESIGN_REF_BASE = "ref-system-design-knowledge/references"
-_DESIGN_KNOWLEDGE_DIR = (
-    Path(__file__).resolve().parents[2] / "ref-system-design-knowledge" / "references"
-)
+_COMPILER_PATH = Path(__file__).resolve()
+_PLUGIN_ROOT = _COMPILER_PATH.parents[3]
 # knowledge_ref の実在ゲート。判定規則は validator が SSOT で、compile はここへ複製しない。
-KNOWLEDGE_REF_VALIDATOR = (
-    Path(__file__).resolve().parents[3] / "scripts" / "validate-design-knowledge-refs.py"
-)
-_READ_WHEN_PAIRS: list[tuple[str, str]] | None = None
-_DOCTRINE_REGISTRY: dict | None = None
+KNOWLEDGE_REF_VALIDATOR = _PLUGIN_ROOT / "scripts" / "validate-design-knowledge-refs.py"
+_KNOWLEDGE_RULES = _PLUGIN_ROOT / "scripts" / "_knowledge_input.py"
 
 
-def _resource_map_read_when() -> list[tuple[str, str]]:
-    """resource-map.yaml から (file, read_when) 対を stdlib 最小パーサで抽出する (キャッシュ)。
-
-    resource-map の list 構造 (`- file:` / `topic:` / `read_when:`) だけを解釈し、外部依存
-    (PyYAML) を増やさない。ファイル不在・IO エラーは空リスト (呼び出し側が汎用ポインタへ倒す)。
-    """
-    global _READ_WHEN_PAIRS
-    if _READ_WHEN_PAIRS is None:
-        pairs: list[tuple[str, str]] = []
-        try:
-            text = (_DESIGN_KNOWLEDGE_DIR / "resource-map.yaml").read_text(encoding="utf-8")
-        except OSError:
-            text = ""
-        cur_file: str | None = None
-        for raw in text.splitlines():
-            s = raw.strip()
-            if s.startswith("- "):
-                s = s[2:].strip()
-            if s.startswith("file:"):
-                cur_file = s[len("file:") :].strip()
-            elif s.startswith("read_when:") and cur_file:
-                pairs.append((cur_file, s[len("read_when:") :].strip()))
-                cur_file = None
-        _READ_WHEN_PAIRS = pairs
-    return _READ_WHEN_PAIRS
+def _exec_knowledge_rules(rules_bytes: bytes, rules_path: Path) -> ModuleType:
+    """_knowledge_input.py の bytes を module にする。sys.modules には載せない (hook と試験は別の木の compile も読む)。"""
+    module = ModuleType("_knowledge_input")
+    module.__file__ = str(rules_path)
+    # Python ソースの最初の読込は組込みの compile(bytes) が BOM と改行を扱う。
+    exec(compile(rules_bytes, str(rules_path), "exec", dont_inherit=True), vars(module))
+    return module
 
 
-def category_design_refs(cat_id: str) -> list[str]:
-    """resource-map.yaml の read_when にカテゴリ id が現れる設計知識 .md を実行時導出する。
-
-    SSOT = ref-system-design-knowledge/references/resource-map.yaml。ハードコード写像を排し、
-    read_when の対応関係のみを唯一の根拠にするため任意カテゴリへ開く (正準 8 例に閉じない)。
-    無マッチは空 (呼び出し側 render_design_refs が汎用ポインタを添える = 空落ち防止)。
-    """
-    refs: list[str] = []
-    for fname, read_when in _resource_map_read_when():
-        if fname.endswith(".md") and cat_id in read_when and fname not in refs:
-            refs.append(fname)
-    # C14: 章へ反映する順は resource-map の記載順ではなく知識グラフの topo_order
-    # (上位概念→下位概念)。catalog に無い file は記載順のまま後ろに置く (sorted は安定)。
-    rank = {fname: i for i, fname in enumerate(_knowledge_file_topo_order())}
-    return sorted(refs, key=lambda f: rank.get(f, len(rank)))
-
-
-_KNOWLEDGE_FILE_ORDER: list[str] | None = None
-
-
-def _knowledge_file_topo_order() -> list[str]:
-    """knowledge-catalog.json の topo_order を card の file 名の列で返す。
-
-    順序の計算は validate-knowledge-graph.py (C14 の決定論 gate) の validate_knowledge を
-    そのまま読み込んで使い、ここに位相ソートを複製しない。elicit R5 と compile が同じ順を
-    消費するため。catalog が読めない・違反がある場合は空 (= resource-map の記載順) に倒す。
-    """
-    global _KNOWLEDGE_FILE_ORDER
-    if _KNOWLEDGE_FILE_ORDER is None:
-        order: list[str] = []
-        try:
-            import importlib.util
-
-            gate = Path(__file__).resolve().parents[3] / "scripts" / "validate-knowledge-graph.py"
-            spec = importlib.util.spec_from_file_location("_validate_knowledge_graph", gate)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            catalog = json.loads(
-                (_DESIGN_KNOWLEDGE_DIR / "knowledge-catalog.json").read_text(encoding="utf-8")
-            )
-            findings, result = module.validate_knowledge(catalog)
-            if not findings:
-                by_id = {
-                    e.get("knowledge_id"): e.get("file")
-                    for e in catalog.get("entries") or []
-                    if isinstance(e, dict)
-                }
-                order = [by_id[k] for k in result.get("topo_order") or [] if by_id.get(k)]
-        except (OSError, json.JSONDecodeError, AttributeError, ImportError):
-            order = []
-        _KNOWLEDGE_FILE_ORDER = order
-    return _KNOWLEDGE_FILE_ORDER
-
-
-def _canonical_category_ids() -> list[str]:
-    """system-category-taxonomy.json (C04 SSOT) の正準カテゴリ id 群を返す。"""
-    try:
-        tax = json.loads(
-            (_DESIGN_KNOWLEDGE_DIR / "system-category-taxonomy.json").read_text(encoding="utf-8")
-        )
-    except (OSError, json.JSONDecodeError):
-        return []
-    return [c["id"] for c in tax.get("categories", []) if isinstance(c, dict) and c.get("id")]
-
-
-# 正準カテゴリ (taxonomy SSOT) の materialized view。値は resource-map の read_when から導出され
-# ハードコードでないためドリフトしない。描画は category_design_refs() を直接使い任意カテゴリへ開く
-# ため、本 dict は正準集合の参照・検証用 (R2-render の「resource-map の read_when 対応を写像」)。
-CATEGORY_DESIGN_REFS: dict[str, list[str]] = {
-    cat_id: category_design_refs(cat_id) for cat_id in _canonical_category_ids()
-}
+# 生成証跡に記録するパスの形の規則。validator が参照名を照らす規則と同じ関数 (project_relative_problem)。
+# 形の照合は章を描かないので、描画の資産として毎回読む _ChapterSources とは別に、読み込み時に 1 度読む。
+_PATH_RULES = _exec_knowledge_rules(_KNOWLEDGE_RULES.read_bytes(), _KNOWLEDGE_RULES)
 
 
 class CompileError(Exception):
     """入力契約違反 (必須キー欠落等) を検出したときに送出する。"""
+
+
+def _resource_map_read_when(text: str) -> list[tuple[str, str]]:
+    """resource-map の list 構造から (file, read_when) 対を抽出する。"""
+    pairs: list[tuple[str, str]] = []
+    cur_file: str | None = None
+    for raw in text.splitlines():
+        s = raw.strip()
+        if s.startswith("- "):
+            s = s[2:].strip()
+        if s.startswith("file:"):
+            cur_file = s[len("file:") :].strip()
+        elif s.startswith("read_when:") and cur_file:
+            pairs.append((cur_file, s[len("read_when:") :].strip()))
+            cur_file = None
+    return pairs
+
+
+class _ChapterSources:
+    """1 回のコンパイルで描画と生成契約 ID が共有する配布資産。"""
+
+    def __init__(self) -> None:
+        self._frozen = False
+        self._texts: dict[str, str | None] = {}
+        # 読んだ bytes の SHA-256 (読めなかった資産は None)。knowledge_ref の実在ゲートが同じ資産を
+        # 確かめた中身と、ここで描画と版に使う中身が同じことを照らす (compile_inputs)。
+        self._digests: dict[str, str | None] = {}
+        rules_path = (_PLUGIN_ROOT / "scripts" / "_knowledge_input.py").resolve()
+        if not rules_path.is_relative_to(_PLUGIN_ROOT):
+            raise CompileError(f"章の生成資産がプラグイン外を参照している: {rules_path}")
+        rules_bytes = rules_path.read_bytes()
+        self.knowledge_rules = _exec_knowledge_rules(rules_bytes, rules_path)
+        rules_key = rules_path.relative_to(_PLUGIN_ROOT).as_posix()
+        self._digests[rules_key] = _sha256(rules_bytes)
+        self._texts[rules_key] = self.knowledge_rules.knowledge_text(rules_bytes)
+        self._read(_COMPILER_PATH)
+        knowledge = _PLUGIN_ROOT / "skills" / DESIGN_REF_BASE
+        resource_map = self._read(knowledge / "resource-map.yaml")
+        catalog_path = (knowledge / "knowledge-catalog.json").resolve()
+        catalog = self._read(catalog_path)
+        try:
+            data = json.loads(catalog or "")
+        except json.JSONDecodeError:
+            data = {}
+        self.catalog = data if isinstance(data, dict) else {}
+        self._order_path = (_PLUGIN_ROOT / "scripts" / "validate-knowledge-graph.py").resolve()
+        self._order_source = self._read(self._order_path)
+        self._doctrine_source = self._read(knowledge / "doctrine-anchor-registry.json")
+
+        # 索引には card とあわせて運用手順書も載る。catalog 不正時も既定の手順書を除く。
+        lifecycle = self.catalog.get("lifecycle_ref") or "open-world-knowledge-lifecycle.md"
+        self.card_matches = [
+            (filename, when)
+            for filename, when in _resource_map_read_when(resource_map or "")
+            if filename.endswith(".md") and when and filename != lifecycle
+        ]
+        self.cards = {filename: self._read(knowledge / filename) for filename, _ in self.card_matches}
+        # knowledge_ref の実在ゲートが判定に読む資産の集合。手で選んだ key を並べず、ゲートと同じ
+        # データ (この描画が読んだ _knowledge_input.py の KNOWLEDGE_REF_GATE_ASSETS) から取る。
+        # gate_digests は compile も描画と版に読んだ資産の SHA-256 (読めなければ None)。読まない資産
+        # (ゲートの script 自身) は照らす中身を持たないので、鍵の集合 (gate_assets) にだけ入る。
+        self.gate_assets = tuple(self.knowledge_rules.KNOWLEDGE_REF_GATE_ASSETS)
+        self.gate_digests: dict[str, str | None] = {}
+        for key in self.gate_assets:
+            try:
+                own = (_PLUGIN_ROOT / key).resolve().relative_to(_PLUGIN_ROOT).as_posix()
+            except ValueError as exc:
+                raise CompileError(f"実在ゲートの判定資産がプラグイン外を参照している: {key}") from exc
+            if own in self._digests:
+                self.gate_digests[key] = self._digests[own]
+        self._frozen = True
+
+    def _read(self, path: Path) -> str | None:
+        path = path.resolve()
+        try:
+            key = path.relative_to(_PLUGIN_ROOT).as_posix()
+        except ValueError as exc:
+            raise CompileError(f"章の生成資産がプラグイン外を参照している: {path}") from exc
+        if key not in self._texts:
+            if self._frozen:
+                raise CompileError(f"章の生成資産が初期化時に登録されていない: {key}")
+            self._texts[key] = self._digests[key] = None
+            try:
+                data = path.read_bytes()
+            except OSError:
+                return None
+            self._digests[key] = _sha256(data)
+            try:
+                self._texts[key] = self.knowledge_rules.knowledge_text(data)
+            except UnicodeDecodeError:
+                pass
+        return self._texts[key]
+
+    def asset_key(self, path: Path) -> str | None:
+        """path が版に入る資産ならその key、そうでなければ None。
+
+        資産かどうかは symlink を解いた実パスで決める。project の `plugins/<name>` を install 先への
+        symlink にした利用側でも、字面の path と同じ資産を指せば版が受け持つ。plugin root の下でも、
+        初期化時に読んでいないファイル (README.md など) は版に入らないので None を返す。
+        """
+        try:
+            key = path.relative_to(_PLUGIN_ROOT).as_posix()
+        except (OSError, RuntimeError, ValueError):
+            return None
+        return key if key in self._texts else None
+
+    def asset_digest(self, key: str) -> str | None:
+        return self._digests.get(key)
+
+    @cached_property
+    def knowledge_file_order(self) -> list[str]:
+        """C14 の位相順を使う。catalog を利用できなければ resource-map の記載順へ倒す。"""
+        if self._order_source is None:
+            return []
+        try:
+            module = ModuleType("_validate_knowledge_graph")
+            module.__file__ = str(self._order_path)
+            # ハッシュに使った正規化済みソースを実行する (別読込や .pyc を経由しない)。
+            exec(compile(self._order_source, module.__file__, "exec", dont_inherit=True), vars(module))
+            findings, result = module.validate_knowledge(self.catalog)
+        except (AttributeError, ImportError, TypeError, ValueError):
+            return []
+        if findings:
+            return []
+        by_id = {
+            entry.get("knowledge_id"): entry.get("file")
+            for entry in self.catalog.get("entries") or []
+            if isinstance(entry, dict)
+        }
+        return [by_id[key] for key in result.get("topo_order") or [] if by_id.get(key)]
+
+    @cached_property
+    def doctrine_registry(self) -> dict:
+        try:
+            return json.loads(self._doctrine_source or "")
+        except json.JSONDecodeError as exc:
+            raise CompileError(f"doctrine-anchor-registry.json を読めない: {exc}") from exc
+
+    def version(self) -> str:
+        # JSON の null と空文字で、読めなかった資産と空ファイルを区別する。
+        payload = json.dumps(sorted(self._texts.items()), ensure_ascii=False, separators=(",", ":"))
+        return f"compile-v1:{hashlib.sha256(payload.encode('utf-8')).hexdigest()}"
+
+
+def category_design_refs(cat_id: str, *, sources: _ChapterSources) -> list[str]:
+    """read_when にカテゴリ id が現れる card を C14 の順に返す。"""
+    refs = dict.fromkeys(fname for fname, when in sources.card_matches if cat_id in when)
+    # catalog に無い file は resource-map の記載順のまま後ろに置く (sorted は安定)。
+    rank = {fname: i for i, fname in enumerate(sources.knowledge_file_order)}
+    return sorted(refs, key=lambda f: rank.get(f, len(rank)))
 
 
 # --------------------------------------------------------------------------- #
@@ -437,32 +507,19 @@ _DEEP_CARD_SECTIONS = (
 )
 
 
-def _markdown_sections(text: str) -> dict[str, str]:
-    matches = list(re.finditer(r"^##\s+(.+?)\s*$", text, re.M))
-    sections: dict[str, str] = {}
-    for index, match in enumerate(matches):
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-        sections[match.group(1).strip()] = text[match.end() : end].strip()
-    return sections
-
-
-def _card_title(text: str, fallback: str) -> str:
-    match = re.search(r"^#\s+(.+?)\s*$", text, re.M)
-    return match.group(1).strip() if match else fallback
-
-
-def _render_markdown_card(filename: str) -> list[str]:
+def _render_markdown_card(filename: str, sources: _ChapterSources) -> list[str]:
     """C04 deep cardの目的適合情報を参照先から章本文へ実体化する。"""
-    path = _DESIGN_KNOWLEDGE_DIR / filename
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise CompileError(f"設計知識cardを読めない: {filename}: {exc}") from exc
-    sections = _markdown_sections(text)
+    text = sources.cards[filename]
+    if text is None:
+        raise CompileError(f"設計知識cardを読めない: {filename}")
+    # 節の切り方は knowledge_ref の検査とカードの深度検査と同じ規則に従う。
+    rules = sources.knowledge_rules
+    sections = rules.markdown_sections(text, "##")
     missing = [heading for heading, _ in _DEEP_CARD_SECTIONS if not sections.get(heading)]
     if missing:
         raise CompileError(f"設計知識card {filename} の深度項目欠落: {missing}")
-    lines = [f"### {_card_title(text, filename)}", "", f"- 出典カード: `{DESIGN_REF_BASE}/{filename}`"]
+    title = rules.markdown_title(text) or filename
+    lines = [f"### {title}", "", f"- 出典カード: `{DESIGN_REF_BASE}/{filename}`"]
     for heading, label in _DEEP_CARD_SECTIONS:
         lines.extend(["", f"#### {label}", "", sections[heading]])
     return lines
@@ -639,9 +696,11 @@ def _render_qa_design_applications(spec: dict, cat_id: str) -> list[str]:
     return lines
 
 
-def render_design_refs(cat_id: str, spec: dict | None = None) -> str:
+def render_design_refs(
+    cat_id: str, spec: dict | None = None, *, sources: _ChapterSources
+) -> str:
     """設計知識をpathだけでなく、目的達成に使える意味項目まで章へ描画する。"""
-    refs = category_design_refs(cat_id)
+    refs = category_design_refs(cat_id, sources=sources)
     lines = [
         "## 適用された設計知識",
         "",
@@ -678,7 +737,7 @@ def render_design_refs(cat_id: str, spec: dict | None = None) -> str:
         for index, filename in enumerate(refs):
             if index:
                 lines.extend(["", "---", ""])
-            lines.extend(_render_markdown_card(filename))
+            lines.extend(_render_markdown_card(filename, sources))
 
     if spec is not None:
         candidates = [
@@ -719,19 +778,9 @@ def render_citations(refs: list[dict], *, empty_note: str) -> str:
     return "\n".join(lines)
 
 
-def _doctrine_registry() -> dict:
-    """doctrine-anchor-registry.json (C04 SSOT) を読む (キャッシュ)。"""
-    global _DOCTRINE_REGISTRY
-    if _DOCTRINE_REGISTRY is None:
-        path = _DESIGN_KNOWLEDGE_DIR / "doctrine-anchor-registry.json"
-        try:
-            _DOCTRINE_REGISTRY = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise CompileError(f"doctrine-anchor-registry.json を読めない: {exc}") from exc
-    return _DOCTRINE_REGISTRY
-
-
-def render_doctrine_anchors(cat_id: str, spec: dict | None = None) -> str:
+def render_doctrine_anchors(
+    cat_id: str, spec: dict | None = None, *, sources: _ChapterSources
+) -> str:
     """章の上流指針 (category → concern → authority) を doctrine registry から描画する。
 
     registry 自身が "C03 が各章生成時に category→concern→authority を上流判断として反映する"
@@ -748,7 +797,7 @@ def render_doctrine_anchors(cat_id: str, spec: dict | None = None) -> str:
     spec-state の doctrine_applications にある章固有の記述だけがそこを埋められる。
     未記入なら空欄で濁さず「未記入」と本文に出す。
     """
-    reg = _doctrine_registry()
+    reg = sources.doctrine_registry
     concern_map = reg.get("category_concern_map") or {}
     by_id = {c.get("concern_id"): c for c in reg.get("concerns") or [] if isinstance(c, dict)}
     concern_ids = concern_map.get(cat_id)
@@ -1558,12 +1607,17 @@ def render_to_be_delta(spec: dict, cat_id: str) -> str:
     return "\n".join(lines)
 
 
-def render_chapter(spec: dict, cat_id: str, refs_by_cat: dict[str, list[dict]]) -> str:
+def render_chapter(
+    spec: dict, cat_id: str, refs_by_cat: dict[str, list[dict]], *, sources: _ChapterSources
+) -> str:
     """1 カテゴリ章の完全な Markdown を組み立てる。
 
     節順は「状態 → 上流指針 → 確定内容 → 規範 (To-Be/Delta) → 参考 (設計知識) → 出典」。
     規範を参考資料より前に置くのは、章を上から読んだときに非規範の card を先に読ませて
     「採否: applied」を実装証拠と読み違えさせないため。
+
+    sources は版の算出と同じ 1 つを受け取る。ここで作り直すと、版に数えた資産と章に描いた
+    資産が別の読込になり、その間に資産が変わると版と章が食い違う。
     """
     label = category_label(spec, cat_id)
     agg = category_aggregate(spec, cat_id)
@@ -1598,13 +1652,13 @@ def render_chapter(spec: dict, cat_id: str, refs_by_cat: dict[str, list[dict]]) 
         render_state_table(spec, cat_id),
         "",
         *approvals,
-        render_doctrine_anchors(cat_id, spec),
+        render_doctrine_anchors(cat_id, spec, sources=sources),
         "",
         render_confirmed_content(spec, cat_id),
         "",
         render_to_be_delta(spec, cat_id),
         "",
-        render_design_refs(cat_id, spec),
+        render_design_refs(cat_id, spec, sources=sources),
         "",
         render_citations(
             refs,
@@ -1955,17 +2009,31 @@ def render_index(spec: dict, refs_by_cat: dict[str, list[dict]], unassigned: lis
 # --------------------------------------------------------------------------- #
 # コンパイル (組み立て) 本体                                                    #
 # --------------------------------------------------------------------------- #
-def compile_docset(spec: dict, refs_data: dict) -> dict[str, str]:
-    """spec-state + fetched-references から {ファイル名: Markdown 本文} を組み立てる (純関数)。"""
+class Docset(dict):
+    """{ファイル名: Markdown 本文} と、それを描いた配布資産の版。
+
+    版は描画に使った _ChapterSources から取る。生成証跡へ書く版を別のインスタンスで
+    計算し直すと、描いた資産と記録した版が食い違いうるため、CLI はこの値だけを書く。
+    """
+
+    def __init__(self, chapters: dict[str, str], *, source_version: str) -> None:
+        super().__init__(chapters)
+        self.source_version = source_version
+
+
+def compile_docset(
+    spec: dict, refs_data: dict, *, sources: _ChapterSources
+) -> Docset:
+    """spec-state + fetched-references と配布資産から {ファイル名: Markdown 本文} を組み立てる。"""
     cat_ids = _category_ids(spec)
     refs_by_cat, unassigned = references_by_category(spec, refs_data)
     docset: dict[str, str] = {}
     # 要件定義書 (上位概念・憲法) を最初の章として生成 (要件 C9)
     docset[REQUIREMENTS_CHAPTER] = render_requirements_definition(spec)
     for cat_id in cat_ids:
-        docset[f"{cat_id}.md"] = render_chapter(spec, cat_id, refs_by_cat)
+        docset[f"{cat_id}.md"] = render_chapter(spec, cat_id, refs_by_cat, sources=sources)
     docset["index.md"] = render_index(spec, refs_by_cat, unassigned)
-    return docset
+    return Docset(docset, source_version=source_version(sources=sources))
 
 
 def _split_preamble(
@@ -1974,7 +2042,7 @@ def _split_preamble(
     """本文を (前置き, [(## 見出し, 節本文), ...]) へ分ける。
 
     前置きは frontmatter + H1 + 集約サマリ (最初の ## より前) を指す。節は出現順を保つ。
-    _markdown_sections が dict を返すのに対し、本関数は**順序**を保つため list を返す。
+    知識カードの節 (共通規則の markdown_sections) が dict を返すのに対し、本関数は**順序**を保つため list を返す。
     章の構成 (節の並び) は既存章が権威、節の内容は compile が権威、という分離のため。
 
     フェンスの内側の行と skip (qa の逐語から漏れた見出し) は節の境界にしない。
@@ -2460,39 +2528,561 @@ def write_docset(docset: dict[str, str], out_dir: Path, *, spec: dict | None = N
 
 
 # --------------------------------------------------------------------------- #
+# 入力と出力の場所 (正本はここだけ)                                             #
+# --------------------------------------------------------------------------- #
+# spec-state.json と fetched-references.json は C01・C02 が書く入力で、正本の位置は
+# <project>/system-spec に固定する (guard hook と spec-state 契約が守る場所)。章・index.md・
+# compile-provenance.json は compile の出力で、--out-dir で場所を変えられる。既定の出力先も
+# 入力と同じ <project>/system-spec。どちらの場所も、ほかの部品は自分で組み立てずに `paths` から受け取る。
+DEFAULT_SPEC_DIRNAME = "system-spec"
+SPEC_STATE_NAME = "spec-state.json"
+REFERENCES_NAME = "fetched-references.json"
+PROVENANCE_NAME = "compile-provenance.json"
+PATH_FIELDS = ("project_root", "spec_state", "references", "out_dir", "provenance")
+_RECORDED_FIELDS = ("out_dir", "spec_state", "references")
+
+
+class SpecPaths(NamedTuple):
+    """解決済みの絶対パス。入力は spec_state と references、出力は out_dir と provenance。"""
+
+    project_root: Path
+    spec_state: Path
+    references: Path
+    out_dir: Path
+
+    @property
+    def provenance(self) -> Path:
+        return self.out_dir / PROVENANCE_NAME
+
+    def as_json(self) -> dict[str, str]:
+        return {name: str(getattr(self, name)) for name in PATH_FIELDS}
+
+    def recorded(self) -> dict[str, str] | None:
+        """生成証跡に残す場所 (project からの相対)。project の外を含むときは None。"""
+        try:
+            return {
+                name: getattr(self, name).relative_to(self.project_root).as_posix()
+                for name in _RECORDED_FIELDS
+            }
+        except ValueError:
+            return None
+
+
+def resolve_spec_paths(
+    project_root: str | Path,
+    out_dir: str | Path | None = None,
+    *,
+    spec_state: str | Path | None = None,
+    references: str | Path | None = None,
+) -> SpecPaths:
+    """入力と出力の場所を解く。相対パスは project root から解く (cwd に依らない)。
+
+    既定値も指定値と同じく symlink を解いた実パスにする。既定値だけを字面のまま返すと、
+    `system-spec` が別の dir を指す symlink のとき、compile が記録する書き先と評価側が
+    docset の実パスから解き直す場所が食い違う。
+    """
+    root = Path(project_root).resolve()
+    inputs = root / DEFAULT_SPEC_DIRNAME
+
+    def at(value: str | Path | None, default: Path) -> Path:
+        return (root / (default if value is None else value)).resolve()
+
+    return SpecPaths(
+        project_root=root,
+        spec_state=at(spec_state, inputs / SPEC_STATE_NAME),
+        references=at(references, inputs / REFERENCES_NAME),
+        out_dir=at(out_dir, inputs),
+    )
+
+
+def same_entity(a: Path, b: Path) -> bool:
+    """実パスが同じか、どちらも在って (st_dev, st_ino) が同じなら同じ実体 (hardlink・大文字小文字違いも含む)。"""
+    if a == b:
+        return True
+    try:
+        left, right = os.stat(a), os.stat(b)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return (left.st_dev, left.st_ino) == (right.st_dev, right.st_ino)
+
+
+def _default_out_dir(root: Path) -> Path:
+    return (root / DEFAULT_SPEC_DIRNAME).resolve()
+
+
+def _default_spec_state(root: Path) -> Path:
+    return (root / DEFAULT_SPEC_DIRNAME / SPEC_STATE_NAME).resolve()
+
+
+def require_default_inputs(paths: SpecPaths) -> None:
+    """既定の出力先 (system-spec/) へは、既定の正本 (system-spec/spec-state.json) からだけ compile する。
+
+    既定の場所の章は C11 hook が既定の正本で守る。別の spec-state から既定の場所へ書くと、
+    章の確定と再オープンをどちらの spec-state で判定するか決まらない。
+    """
+    root = paths.project_root
+    if same_entity(paths.out_dir, _default_out_dir(root)) and not same_entity(
+        paths.spec_state, _default_spec_state(root)
+    ):
+        raise CompileError(
+            f"既定の出力先 {DEFAULT_SPEC_DIRNAME}/ へは既定の正本 {DEFAULT_SPEC_DIRNAME}/{SPEC_STATE_NAME} からだけ"
+            f" compile する (--spec {paths.spec_state})。別の spec-state から compile するときは --out-dir で"
+            " 別の dir を指定する"
+        )
+
+
+# 記録した spec-state が既定の正本でないとき、compile はその隣に束ね記録を書く。C11 hook は書込み先の隣に
+# 束ね記録があれば、その spec-state を docset の判定の入力として守る (project を走査しない)。
+# 章の判定では、記録した spec-state の束ね記録にその docset の書き先が載っていることも照らす。
+BINDING_SUFFIX = ".compiled-docsets.json"
+
+
+def binding_path(spec_state: Path) -> Path:
+    return spec_state.with_name(spec_state.name + BINDING_SUFFIX)
+
+
+def _binding_docsets(spec_state: Path) -> list[str]:
+    data = json.loads(binding_path(spec_state).read_bytes().decode("utf-8"))
+    docsets = data.get("docsets") if isinstance(data, dict) else None
+    if not isinstance(docsets, list) or not all(isinstance(item, str) for item in docsets):
+        raise CompileError(f"{binding_path(spec_state)}: docsets は書き先の相対パスの列にする")
+    return docsets
+
+
+def binding_problem(spec_state: Path, out_dir: str) -> str | None:
+    """記録した spec-state の束ね記録に書き先 out_dir が無ければ、その理由を返す。"""
+    try:
+        docsets = _binding_docsets(spec_state)
+    except (OSError, ValueError, CompileError) as exc:
+        return f"記録した spec-state の束ね記録 {binding_path(spec_state).name} を確かめられない: {exc}。compile を再実行する"
+    if out_dir not in docsets:
+        return f"記録した spec-state の束ね記録に書き先 {out_dir!r} が無い。compile を再実行する"
+    return None
+
+
+def record_spec_state_binding(paths: SpecPaths) -> None:
+    """既定の正本でない spec-state から compile したとき、その隣の束ね記録へ書き先を足す。"""
+    recorded = paths.recorded()
+    if recorded is None or same_entity(paths.spec_state, _default_spec_state(paths.project_root)):
+        return
+    try:
+        docsets = _binding_docsets(paths.spec_state)
+    except (OSError, ValueError, CompileError):
+        docsets = []  # 読めない束ね記録は書き直す。載っていた docset は compile をやり直すまで照らせない。
+    payload = {
+        "spec_state": recorded["spec_state"],
+        "docsets": sorted({*docsets, recorded["out_dir"]}),
+    }
+    target = binding_path(paths.spec_state)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent, delete=False) as stream:
+        path = Path(stream.name)
+        try:
+            json.dump(payload, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+            stream.close()
+            os.replace(path, target)
+        finally:
+            path.unlink(missing_ok=True)
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _is_project_relative(value: object) -> bool:
+    """記録と参照に書くパスが正規形か (規則は _knowledge_input.project_relative_problem)。"""
+    return _PATH_RULES.project_relative_problem(value) is None
+
+
+def require_recordable_paths(paths: SpecPaths) -> None:
+    """生成証跡に記録する場所を、記録を照らすのと同じ規則で書けることを、書き込みより前に確かめる。
+
+    project root そのもの (`.`) や、`~`・drive 名で始まる名前、`\\` を含む名前の dir は、記録しても
+    照合が拒むので、書いた docset を評価も保護の照合もできない。project の外は recorded() が None。
+    """
+    for name, value in (paths.recorded() or {}).items():
+        problem = _PATH_RULES.project_relative_problem(value)
+        if problem:
+            raise CompileError(
+                f"{name}={getattr(paths, name)} を project からの相対パス {value!r} として記録できない ({problem})。"
+                "project の下の別の場所を指定する"
+            )
+
+
+def compile_inputs(
+    paths: SpecPaths, read: dict[Path, bytes], checked: dict[str, tuple[Path, str]], sources: _ChapterSources
+) -> tuple[dict[str, str] | None, dict[str, dict[str, str]] | None]:
+    """ゲートが実際に読んだ実体と中身を、開き直さず参照名に結び付ける。"""
+    inputs = None
+    references = None
+    if paths.recorded() is not None:
+        inputs = {path.relative_to(paths.project_root).as_posix(): _sha256(data) for path, data in read.items()}
+        references = {}
+    for name, (real, digest) in sorted(checked.items()):
+        key = sources.asset_key(real)
+        if key is not None:
+            if sources.asset_digest(key) != digest:
+                raise CompileError(
+                    f"knowledge_ref の参照先 {real} の中身が、実在ゲートが確かめたものと章の生成資産として"
+                    "読んだもので違う (compile の途中で書き換わった)。compile を再実行する"
+                )
+            if references is not None:
+                references[name] = {"asset": key}
+            continue
+        if inputs is None:
+            continue
+        if not real.is_relative_to(paths.project_root):
+            raise CompileError(
+                f"knowledge_ref の参照先 {real} (project の外) は章の生成資産 (版) にも無いため、compile が読んだ入力として"
+                "記録できない。project の中の文書か C04 card を引く"
+            )
+        relative = real.relative_to(paths.project_root).as_posix()
+        if inputs.setdefault(relative, digest) != digest:
+            raise CompileError(f"{relative}: 描画と実在ゲートが読んだ中身が違う。compile を再実行する")
+        references[name] = {"project": relative}
+    recorded = [*(inputs or {}), *(key for target in (references or {}).values() for key in target.values())]
+    for value in recorded:
+        problem = _PATH_RULES.project_relative_problem(value)
+        if problem:
+            raise CompileError(f"{value!r} を生成証跡に記録できない ({problem})。その名前の file を入力・参照にしない")
+    return inputs, references
+
+
+_OLD_PROVENANCE = "読んだ入力の中身または知識参照の対応を記録していない古い形の生成証跡。compile を再実行する"
+
+
+def _provenance_record(provenance: Path) -> tuple[dict, dict[str, str], str] | None:
+    """証跡の場所を検証し、同じ読込から中身と digest を返す。"""
+    repair = "生成証跡のパスを直すか、そこにあるファイル・ディレクトリを退けてから compile を再実行する"
+    try:
+        info = provenance.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        if not os.path.lexists(provenance):
+            return None
+        raise CompileError(f"{provenance} の symlink の行き先が無い。{repair}") from None
+    except OSError as exc:
+        raise CompileError(f"{provenance} を確かめられない: {exc}。{repair}") from exc
+    if not stat.S_ISREG(info.st_mode):
+        raise CompileError(f"{provenance} は通常のファイルでない。{repair}")
+    try:
+        content = provenance.read_bytes()
+        text = content.decode("utf-8")
+        data = json.loads(text)
+    except (OSError, ValueError) as exc:
+        raise CompileError(f"{provenance} を読めない: {exc}。{repair}") from exc
+    if not isinstance(data, dict):
+        raise CompileError(f"{provenance}: 生成証跡は JSON object にする。{repair}")
+    if "paths" in data and data["paths"] is None:
+        raise CompileError(
+            f"{provenance}: project の外の入力または出力から compile した docset は評価できない"
+        )
+    if "paths" not in data:
+        raise CompileError(f"{provenance}: {_OLD_PROVENANCE}")
+    recorded = data["paths"]
+    if not isinstance(recorded, dict) or set(recorded) != set(_RECORDED_FIELDS):
+        raise CompileError(f"{provenance}: paths は {list(_RECORDED_FIELDS)} だけを持つ")
+    for name, value in recorded.items():
+        if recorded_input_problem(None, value):
+            raise CompileError(f"{provenance}: paths.{name} は project からの相対パスにする: {value!r}")
+    return data, recorded, _sha256(content)
+
+
+def _recorded_input(project_root: str | Path, relative: str, expected: str | None) -> tuple[Path, str | None]:
+    """記録を解き、照合したその読込の SHA-256 を返す。"""
+    problem = recorded_input_problem(None, relative)
+    if problem:
+        raise CompileError(problem)
+    try:
+        root = Path(project_root).resolve()
+        real = (root / relative).resolve()
+    except (OSError, RuntimeError) as exc:
+        raise CompileError(f"{relative} (実パスに解けない: {exc})") from exc
+    if not real.is_relative_to(root):
+        raise CompileError(f"{relative} (実パスが project の外: {real})")
+    if expected is None:
+        return real, None
+    try:
+        actual = _sha256(real.read_bytes())
+    except OSError as exc:
+        raise CompileError(f"{relative} (読めない)") from exc
+    if actual != expected:
+        raise CompileError(f"{relative} (中身が違う)")
+    return real, actual
+
+
+def recorded_input_problem(
+    project_root: str | Path | None, relative: str, expected: str | None = None
+) -> str | None:
+    """生成証跡に記録した 1 件を照らす。root が無いときは記載名の形式を照らす。"""
+    if project_root is None:
+        problem = _PATH_RULES.project_relative_problem(relative)
+        return None if problem is None else f"{relative!r} (project からの相対パスではない: {problem})"
+    try:
+        _recorded_input(project_root, relative, expected)
+    except CompileError as exc:
+        return str(exc)
+    return None
+
+
+def _recorded_inputs(data: dict, paths: dict[str, str], provenance: Path) -> tuple[dict, dict]:
+    if "inputs" not in data:
+        raise CompileError(f"{provenance}: {_OLD_PROVENANCE}")
+    inputs = data["inputs"]
+    if not isinstance(inputs, dict):
+        raise CompileError(f"{provenance}: inputs は {{project からの相対パス: SHA-256}} にする")
+    missing = [paths[name] for name in ("spec_state", "references") if paths[name] not in inputs]
+    if missing:
+        raise CompileError(f"{provenance}: inputs に入力の正本 {missing} が無い")
+    for relative, expected in inputs.items():
+        if recorded_input_problem(None, relative) or not isinstance(expected, str) or not _SHA256_RE.fullmatch(expected):
+            raise CompileError(f"{provenance}: inputs の項目が project からの相対パスと SHA-256 ではない: {relative!r}")
+    if "knowledge_refs" not in data:
+        raise CompileError(f"{provenance}: {_OLD_PROVENANCE}")
+    references = data["knowledge_refs"]
+    if not isinstance(references, dict):
+        raise CompileError(f"{provenance}: knowledge_refs は参照名と参照先の対応にする。compile を再実行する")
+    return inputs, references
+
+
+def _verified_inputs(
+    paths: SpecPaths, data: dict, recorded: dict[str, str], inputs: dict, references: dict, *, snapshot: bool
+) -> dict[str, str]:
+    provenance = paths.provenance
+    verified = {}
+    for relative, expected in sorted(inputs.items()):
+        try:
+            real, digest = _recorded_input(paths.project_root, relative, expected)
+        except CompileError as exc:
+            raise CompileError(
+                f"{paths.out_dir}: compile が読んだ入力と今の入力が一致しない: {exc}。compile を再実行する"
+            ) from exc
+        for name in ("spec_state", "references"):
+            if relative == recorded[name] and real != getattr(paths, name):
+                raise CompileError(f"{relative}: 入力の行き先が照合の途中で変わった。compile を再実行する")
+        verified[real.relative_to(paths.project_root).as_posix()] = digest
+
+    sources = _ChapterSources() if references or snapshot else None
+    for name, target in references.items():
+        if not _is_project_relative(name) or not isinstance(target, dict) or len(target) != 1:
+            raise CompileError(f"{provenance}: knowledge_refs の項目が不正: {name!r}。compile を再実行する")
+        kind, key = next(iter(target.items()))
+        if not _is_project_relative(key) or not (
+            kind == "project" and key in inputs or kind == "asset" and sources.asset_digest(key) is not None
+        ):
+            raise CompileError(f"{provenance}: knowledge_refs の参照先が不正: {name!r}。compile を再実行する")
+        expected = (_PLUGIN_ROOT if kind == "asset" else paths.project_root) / key
+        try:
+            actual = sources.knowledge_rules.resolve_knowledge_path(name, paths.project_root, _PLUGIN_ROOT)
+        except (OSError, RuntimeError) as exc:
+            raise CompileError(f"{name}: 知識参照を解けない: {exc}。compile を再実行する") from exc
+        if actual != expected:
+            raise CompileError(f"{name}: 知識参照の行き先が記録と一致しない。compile を再実行する")
+    if snapshot and data.get("source_version") != source_version(sources=sources):
+        raise CompileError("compile-provenance.json が現在の生成契約と一致しません。compile を再実行してください")
+    return verified
+
+
+# C11 hook が --out-dir の docset を見分ける状態。
+DOCSET_ABSENT = "absent"
+DOCSET_ELSEWHERE = "elsewhere"
+DOCSET_MATCH = "match"
+DOCSET_UNVERIFIABLE = "unverifiable"
+
+
+def compiled_docset_origin(directory: str | Path, project_root: str | Path) -> tuple[str, str, str | None]:
+    """証跡の場所だけを照らし、match なら記録された正本の相対名も返す。
+
+    入力を書き換えても章の保護は続くので、入力の中身と記録形式の新旧はここでは照らさない。
+    """
+    try:
+        out = Path(directory).resolve()
+        provenance = out / PROVENANCE_NAME
+        record = _provenance_record(provenance)
+        if record is None:
+            return DOCSET_ABSENT, "", None
+        recorded = record[1]
+        real, _ = _recorded_input(project_root, recorded["out_dir"], None)
+        if same_entity(real, out):
+            root = Path(project_root).resolve()
+            spec_state, _ = _recorded_input(root, recorded["spec_state"], None)
+            if same_entity(spec_state, _default_spec_state(root)):
+                return DOCSET_MATCH, "", recorded["spec_state"]
+            if same_entity(out, _default_out_dir(root)):
+                return DOCSET_UNVERIFIABLE, (
+                    f"{provenance}: 既定の場所の docset なのに、記録した spec-state {recorded['spec_state']!r} が"
+                    f" 既定の正本 {DEFAULT_SPEC_DIRNAME}/{SPEC_STATE_NAME} でない。既定の正本から compile を再実行する"
+                ), None
+            problem = binding_problem(spec_state, recorded["out_dir"])
+            if problem:
+                # 照らせないが、記録した spec-state は返す (hook はその束ね記録を判定の入力として守る)。
+                return DOCSET_UNVERIFIABLE, f"{provenance}: {problem}", recorded["spec_state"]
+            return DOCSET_MATCH, "", recorded["spec_state"]
+        return DOCSET_ELSEWHERE, f"{provenance}: 記録した書き先 {recorded['out_dir']!r} はこの dir でない", None
+    except Exception as exc:
+        return DOCSET_UNVERIFIABLE, f"{directory}: 生成証跡を確かめられない: {exc}", None
+
+
+def compiled_docset_state(directory: str | Path, project_root: str | Path) -> tuple[str, str]:
+    """docset を 4 状態に分ける。判定途中の例外は unverifiable。"""
+    state, detail, _ = compiled_docset_origin(directory, project_root)
+    return state, detail
+
+
+def _verified_docset(
+    docset: str | Path, project_root: str | Path | None, *, snapshot: bool
+) -> tuple[SpecPaths, dict[str, str]]:
+    out = (Path(project_root or ".") / docset).resolve()
+    if not out.is_dir():
+        raise CompileError(f"docset のディレクトリが無い: {out}")
+    provenance = (out / PROVENANCE_NAME).resolve()
+    record = _provenance_record(provenance)
+    if record is None:
+        raise CompileError(
+            f"{out}: compile の生成証跡 ({PROVENANCE_NAME}) が無い。この docset は compile の出力と"
+            " 確かめられないので評価しない。compile を実行する"
+        )
+    data, recorded, provenance_digest = record
+    inputs, references = _recorded_inputs(data, recorded, provenance)
+    depth = len(PurePosixPath(recorded["out_dir"]).parts)
+    if depth >= len(out.parts):
+        raise CompileError(f"{out}: compile が記録した書き先 {recorded['out_dir']!r} と一致しない")
+    root = out.parents[depth - 1] if depth else out
+    paths = resolve_spec_paths(
+        root, recorded["out_dir"], spec_state=recorded["spec_state"], references=recorded["references"]
+    )
+    if paths.out_dir != out:
+        raise CompileError(f"{out}: compile が記録した書き先 {recorded['out_dir']!r} と一致しない")
+    if project_root is not None and Path(project_root).resolve() != paths.project_root:
+        raise CompileError(
+            f"{out}: compile が書いたときの project root {paths.project_root} が {project_root} と一致しない"
+        )
+    if not provenance.is_relative_to(root):
+        raise CompileError(f"{provenance}: 生成証跡が project の外にある。compile を再実行する")
+    verified = _verified_inputs(paths, data, recorded, inputs, references, snapshot=snapshot)
+    if snapshot:
+        verified[provenance.relative_to(root).as_posix()] = provenance_digest
+    return paths, verified
+
+
+def docset_paths(docset: str | Path, project_root: str | Path | None = None) -> SpecPaths:
+    """生成証跡がある docset の場所と入力を照合する (評価側の入口)。"""
+    return _verified_docset(docset, project_root, snapshot=False)[0]
+
+
+# --------------------------------------------------------------------------- #
 # CLI                                                                          #
 # --------------------------------------------------------------------------- #
-def load_json(path_str: str) -> dict:
+def load_json(path_str: str | Path) -> dict:
     return json.loads(Path(path_str).read_text(encoding="utf-8"))
 
 
-def require_valid_knowledge_refs(matrix_path: str, repo_root: str) -> None:
+def source_version(*, sources: _ChapterSources) -> str:
+    """章を生成する配布資産の版。プラグインの配布版やプロジェクト入力とは独立。"""
+    return sources.version()
+
+
+def write_compile_provenance(
+    paths: SpecPaths, version: str, written: list[Path], inputs: dict[str, str] | None,
+    references: dict[str, dict[str, str]] | None,
+) -> None:
+    # 最後に発行する。途中失敗した出力は、旧記録が残っていても章のハッシュ照合で止まる。
+    # paths は読んだ入力と書いた場所、inputs は読んだ入力の中身 (どちらも project からの相対)。
+    # 評価側は paths と docset の位置を、inputs と入力の今の中身を照合する。
+    payload = {
+        "source_version": version,
+        "artifacts": {p.name: _sha256(p.read_bytes()) for p in written},
+        "paths": paths.recorded(),
+        "inputs": inputs,
+        "knowledge_refs": references,
+    }
+    target = paths.provenance
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=paths.out_dir, delete=False) as stream:
+        path = Path(stream.name)
+        try:
+            json.dump(payload, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+            stream.close()
+            os.replace(path, target)
+        finally:
+            path.unlink(missing_ok=True)
+
+
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
+
+
+def require_valid_knowledge_refs(
+    matrix: bytes, repo_root: str, sources: _ChapterSources
+) -> dict[str, tuple[Path, str]]:
     """design_applications の knowledge_ref が実在の card / 見出しを指すことを確かめる。
 
     validate-coverage-matrix.py は design_applications の形状しか見ないため、存在しない
     card を引用した記録でも IN1 を通ってしまう。compile はその記録を章の「原則採否」へ
     描くので、根拠の無い引用を章へ固定する前にここで止める。規則は validator が正本で、
     compile 側には複製しない (二重実装はいずれ食い違う)。
+
+    matrix は compile が読んで描画に使う spec-state の bytes で、stdin で渡す (ゲートは spec-state を
+    開き直さない)。ゲートは判定した bytes の SHA-256 を返すので、渡した bytes と照らす。参照先の
+    解き方も validator が正本で、確かめた参照先と判定に使った bytes の SHA-256 を返す。compile は
+    それを読み直さずに照らして記録する (compile_inputs)。
+
+    ゲートは判定に読む plugin の資産 (_knowledge_input.KNOWLEDGE_REF_GATE_ASSETS) の全部の SHA-256 を
+    asset_digests で返す。compile は鍵の集合が自分の読んだ同じデータと一致すること、compile も描画と
+    版に読んだ資産の中身がゲートの判定した中身と同じことを照らし、違えば書く前に止める。
     """
     try:
         result = subprocess.run(
             [
                 sys.executable,
+                "-I", "-B",
                 str(KNOWLEDGE_REF_VALIDATOR),
                 "--matrix",
-                matrix_path,
+                "-",
                 "--repo-root",
                 repo_root,
+                "--json",
             ],
+            input=matrix,
             capture_output=True,
-            text=True,
             check=False,
         )
     except OSError as exc:
         raise CompileError(f"design knowledge_ref validator を実行できない: {exc}") from exc
-    if result.returncode != 0:
-        details = result.stdout.strip() or result.stderr.strip() or f"exit {result.returncode}"
+    stdout = result.stdout.decode("utf-8", errors="replace")
+    if result.returncode not in (0, 1):
+        details = result.stderr.decode("utf-8", errors="replace").strip() or stdout.strip()
+        raise CompileError(f"design knowledge_ref 実在ゲート失敗:\n{details or f'exit {result.returncode}'}")
+    try:
+        payload = json.loads(stdout)
+        findings = [str(item) for item in payload["findings"]]
+        checked_matrix = payload["matrix_sha256"]
+        digests = payload["digests"]
+        targets = {name: (Path(real), digests[real]) for name, real in payload["reference_targets"].items()}
+        asset_digests = payload["asset_digests"]
+        gate_keys = set(asset_digests)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise CompileError(f"design knowledge_ref validator の出力を読めない: {exc}") from exc
+    if result.returncode != 0 or findings:
+        details = "\n".join(f"VIOLATION: {item}" for item in findings) or f"exit {result.returncode}"
         raise CompileError(f"design knowledge_ref 実在ゲート失敗:\n{details}")
+    if checked_matrix != _sha256(matrix):
+        raise CompileError("design knowledge_ref 実在ゲートが確かめた spec-state が、compile の読んだ bytes と違う")
+    bad = [str(path) for path, digest in digests.items() if not (isinstance(digest, str) and _SHA256_RE.fullmatch(digest))]
+    if bad:
+        raise CompileError(f"design knowledge_ref validator の出力を読めない: digest が SHA-256 ではない: {bad}")
+    if gate_keys != set(sources.gate_assets) or any(
+        not (value is None or isinstance(value, str) and _SHA256_RE.fullmatch(value)) for value in asset_digests.values()
+    ):
+        raise CompileError("design knowledge_ref validator の出力を読めない: 判定資産の一覧が compile の資産の集合と違う")
+    differs = sorted(key for key, own in sources.gate_digests.items() if own != asset_digests[key])
+    if differs:
+        raise CompileError(
+            f"design knowledge_ref 実在ゲートと compile で判定に使う資産の中身が違う: {differs}。compile を再実行する"
+        )
+    if set(digests) != {str(path) for path, _ in targets.values()} or any(
+        not _is_project_relative(name) or not real.is_absolute() for name, (real, _) in targets.items()
+    ):
+        raise CompileError("design knowledge_ref validator の出力を読めない: 参照名と実体の対応が不正")
+    return targets
 
 
 def main(argv: list[str]) -> int:
@@ -2500,31 +3090,87 @@ def main(argv: list[str]) -> int:
         description="spec-state.json + fetched-references.json → 章立て仕様書ドキュメントセット"
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("source-version", help="章の生成契約の識別子を出力する")
+    p_paths = sub.add_parser("paths", help="入力と出力の場所を解いて JSON で出力する")
+    p_paths.add_argument("--repo-root", help="project root (既定: cwd。--docset では照合だけに使う)")
+    where = p_paths.add_mutually_exclusive_group()
+    where.add_argument("--out-dir", help="これから compile する出力先 (相対パスは --repo-root から解く)")
+    where.add_argument("--docset", help="compile が書いた docset (生成証跡の書き先と照合する)")
+    p_paths.add_argument("--snapshot", action="store_true", help="照合した入力と証跡の SHA-256 も返す (--docset 専用)")
+    p_paths.add_argument("--field", choices=PATH_FIELDS, help="1 つの値だけを出力する")
+    p_paths.add_argument(
+        "--require-evaluable",
+        action="store_true",
+        help="入力か出力が project の外にあるときは止める (評価へ渡す compile の前に使う)",
+    )
     p_compile = sub.add_parser("compile", help="章別 Markdown + index.md を組み立てる")
-    p_compile.add_argument("--spec", required=True, help="spec-state.json のパス")
-    p_compile.add_argument("--references", required=True, help="fetched-references.json のパス")
-    p_compile.add_argument("--out-dir", default="system-spec", help="出力ディレクトリ (既定 system-spec)")
+    p_compile.add_argument("--spec", help="spec-state.json のパス (既定: paths の spec_state)")
+    p_compile.add_argument("--references", help="fetched-references.json のパス (既定: paths の references)")
+    p_compile.add_argument(
+        "--out-dir",
+        help=f"出力ディレクトリ (既定: <repo-root>/{DEFAULT_SPEC_DIRNAME}。相対パスは --repo-root から解く)",
+    )
     p_compile.add_argument(
         "--repo-root",
         default=".",
-        help="knowledge_ref を解決する repository root (既定: cwd)",
+        help="project root。knowledge_ref と相対パスを解く起点 (既定: cwd)",
     )
     args = ap.parse_args(argv)
 
     try:
-        spec = load_json(args.spec)
-        refs_data = load_json(args.references)
+        if args.cmd == "source-version":
+            print(source_version(sources=_ChapterSources()))
+            return 0
+        if args.cmd == "paths":
+            if args.snapshot:
+                if args.docset is None or args.field:
+                    raise CompileError("--snapshot には --docset が必要。--field とは併用できない")
+                paths, verified = _verified_docset(args.docset, args.repo_root, snapshot=True)
+                print(json.dumps({"paths": paths.as_json(), "artifacts": verified}, ensure_ascii=False, indent=2))
+                return 0
+            if args.docset is not None:
+                resolved = docset_paths(args.docset, args.repo_root)
+            else:
+                resolved = resolve_spec_paths(args.repo_root or ".", args.out_dir)
+            if args.require_evaluable and resolved.recorded() is None:
+                raise CompileError(
+                    "入力と出力が project の中に無い。project の外へ書いた docset は評価できない: "
+                    + ", ".join(f"{name}={getattr(resolved, name)}" for name in _RECORDED_FIELDS)
+                )
+            if args.require_evaluable:
+                require_recordable_paths(resolved)
+            values = resolved.as_json()
+            print(values[args.field] if args.field else json.dumps(values, ensure_ascii=False, indent=2))
+            return 0
+        paths = resolve_spec_paths(
+            args.repo_root, args.out_dir, spec_state=args.spec, references=args.references
+        )
+        require_default_inputs(paths)
+        require_recordable_paths(paths)
+        # 入力は 1 度だけ読み、その bytes を解いて描画し、同じ bytes の SHA-256 を証跡に記録する。
+        # 読み直すと、描いた中身と記録した中身の間に入力が書き換わりうる。
+        read = {path: path.read_bytes() for path in (paths.spec_state, paths.references)}
+        spec = json.loads(read[paths.spec_state].decode("utf-8"))
+        refs_data = json.loads(read[paths.references].decode("utf-8"))
+        # 描画、版、ゲートの照合は 1 つの資産の読込を共有する。
+        sources = _ChapterSources()
         # 書き込みより前に止める。章を書いた後で落とすと、根拠の無い引用が残った章が出る。
-        require_valid_knowledge_refs(args.spec, args.repo_root)
-        docset = compile_docset(spec, refs_data)
-        written = write_docset(docset, Path(args.out_dir), spec=spec)
+        # ゲートへは描画に使う bytes を渡し、ゲートが確かめた digest をそのまま記録する。
+        checked = require_valid_knowledge_refs(read[paths.spec_state], str(paths.project_root), sources)
+        inputs, references = compile_inputs(paths, read, checked, sources)
+        # 版は描画に使った資産から取る (Docset.source_version)。別に読み直した資産の版は書かない。
+        docset = compile_docset(spec, refs_data, sources=sources)
+        written = write_docset(docset, paths.out_dir, spec=spec)
+        # 束ね記録を証跡より先に書く。証跡を書く前に落ちても、束ね記録に書き先が増えるだけで保護は緩まない。
+        record_spec_state_binding(paths)
+        write_compile_provenance(paths, docset.source_version, written, inputs, references)
     except (OSError, json.JSONDecodeError) as exc:
         print(f"IO/JSON error: {exc}", file=sys.stderr)
         return 1
     except CompileError as exc:
         print(f"CompileError: {exc}", file=sys.stderr)
         return 1
-    print(f"OK: {len(written)} ファイルを {args.out_dir}/ へ生成 " f"({', '.join(p.name for p in written)})")
+    print(f"OK: {len(written)} ファイルを {paths.out_dir}/ へ生成 " f"({', '.join(p.name for p in written)})")
     return 0
 
 

@@ -27,7 +27,7 @@
 ### 受入条件
 
 - system_spec realpathがcaller repo内でrepository_id/common-dir一致になる。
-- lineage gate が exit 0 なら `checked` と `--resume` の指定から再開・新規作成・preflight 結果の返却を決める。digest 不一致だけの場合は再取込候補を診断に含める。
+- lineage gate が exit 0 なら `checked` と `--resume` の指定から再開・新規作成・preflight 結果の返却を決める。結果に `reimport_node_ids` があれば再取込候補として R1 へ渡す。
 
 ## Layer 3: インフラ層
 

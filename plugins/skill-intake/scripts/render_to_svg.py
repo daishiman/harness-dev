@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: render_to_svg
+# purpose: Mermaid を mmdc で SVG に描画
+# inputs: Mermaid ソースと SVG 出力先
+# outputs: SVG または描画エラー
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した SVG
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Render a Mermaid source to SVG via `mmdc` (mmdc 必須; 不在は exit 3)."""
 from __future__ import annotations
 

@@ -3,12 +3,12 @@
 # name: build-resume-receipt
 # version: 0.2.0
 # purpose: Build a digest-bound C19 resume receipt only after the canonical evaluator report and fork ledger pass validation.
-# inputs: [argv --repo-root --report --fork-ledger --session --runtime claude|codex --output --print-artifact-snapshot]
+# inputs: [argv --repo-root --spec-dir --report --fork-ledger --session --runtime claude|codex --output --print-artifact-snapshot]
 # outputs: [system-spec/resume-receipt.json, stdout JSON or artifact snapshot JSON]
 # contexts: [E]
 # network: false
-# write-scope: caller-repo/system-spec/resume-receipt.json
-# dependencies: [aggregate-completeness.py, audit_fork_attribution.py]
+# write-scope: caller-repo/system-spec/resume-receipt.json, OS temp dir (snapshot で取ったゲート入力の写し。終了時に消す)
+# dependencies: [aggregate-completeness.py, audit_fork_attribution.py, compile-spec-doc.py]
 # requires-python = ">=3.11"
 # ///
 """Materialize the production resume receipt owned by the completeness evaluator."""
@@ -44,6 +44,7 @@ SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
 COVERAGE = PLUGIN_ROOT / "scripts" / "validate-coverage-matrix.py"
 SOURCE_CITATION = PLUGIN_ROOT / "scripts" / "validate-source-citation.py"
 SNAPSHOT_SCHEMA_VERSION = "system-spec-artifact-snapshot/v1"
+COMPILER = PLUGIN_ROOT / "skills/run-system-spec-compile/scripts/compile-spec-doc.py"
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -104,26 +105,59 @@ def receipt_contract() -> tuple[set[str], Path, Path, Path]:
         raise ValueError(f"resume receipt schema lacks gate artifact: {exc}") from exc
 
 
-def snapshot_artifacts(root: Path, required: set[str]) -> set[str]:
-    """Bind every system-spec Markdown body in addition to the fixed gate inputs."""
-    spec_root = root / "system-spec"
-    markdown = {
-        path.relative_to(root).as_posix()
-        for path in spec_root.rglob("*.md")
-        if path.is_file()
-    }
-    return required | markdown
+def compiler(*args: str) -> str:
+    process = subprocess.run([sys.executable, "-I", "-B", str(COMPILER), *args],
+                             capture_output=True, text=True, check=False)
+    if process.returncode:
+        raise ValueError(process.stderr.strip() or process.stdout.strip() or f"compile-spec-doc.py {args[0]} failed")
+    return process.stdout.strip()
 
 
-def build_artifact_snapshot(root: Path, required: set[str]) -> dict[str, Any]:
+def resolve_docset(root: Path, spec_dir: Path | None) -> dict[str, Path]:
+    """Resolve the evaluated docset and its inputs with the compiler's single path resolver."""
+    docset = spec_dir if spec_dir is not None else Path(compiler("paths", "--repo-root", str(root), "--field", "out_dir"))
+    resolved = json.loads(compiler("paths", "--docset", str(docset), "--repo-root", str(root)))
+    return {name: Path(value) for name, value in resolved.items()}
+
+
+def snapshot_artifacts(root: Path, paths: dict[str, Path], docset_files: set[str]) -> set[str]:
+    """Bind every docset Markdown body in addition to the fixed gate inputs."""
+    files = {paths["out_dir"] / name for name in docset_files}
+    files |= {path for path in paths["out_dir"].rglob("*.md") if path.is_file()}
+    return {contained(root, path, must_exist=True).relative_to(root).as_posix() for path in files}
+
+
+# G-matrix と G-source-citation が判定する入力。snapshot で取った bytes をそのまま判定に渡す。
+GATE_INPUTS = ("spec_state", "references")
+
+
+def capture_artifacts(
+    root: Path, paths: dict[str, Path], docset_files: set[str]
+) -> tuple[dict[str, Any], dict[str, bytes]]:
+    """Capture the exact evaluator inputs, excluding its self-referential report.
+
+    ゲートの入力 (spec-state と出典) は compile の照合より前に 1 度だけ読み、その bytes の digest が
+    snapshot の記録と同じことを確かめて返す。receipt のゲートはこの bytes を判定し、spec-state を
+    読み直さないので、snapshot の後で入力を差し替えても、判定した中身と receipt の digest は離れない。
+    """
+    held = {name: paths[name].read_bytes() for name in GATE_INPUTS}
+    bound = json.loads(compiler("paths", "--docset", str(paths["out_dir"]), "--repo-root", str(root), "--snapshot"))
+    if any(Path(bound["paths"][name]) != path for name, path in paths.items()):
+        raise ValueError("生成証跡に記録した場所が途中で変わりました。compile を再実行してください")
+    artifacts = bound["artifacts"]
+    for name, data in held.items():
+        relative = contained(root, paths[name], must_exist=False).relative_to(root).as_posix()
+        if artifacts.get(relative) != hashlib.sha256(data).hexdigest():
+            raise ValueError(f"{relative}: snapshot を取る間に中身が違うものに変わりました。評価をやり直してください")
+    # 人が追記した章も評価する。入力と証跡は compile が検査したときの digest をそのまま使う。
+    for relative in sorted(snapshot_artifacts(root, paths, docset_files) - artifacts.keys()):
+        artifacts[relative] = digest(root / relative)
+    return {"schema_version": SNAPSHOT_SCHEMA_VERSION, "artifacts": artifacts}, held
+
+
+def build_artifact_snapshot(root: Path, paths: dict[str, Path], docset_files: set[str]) -> dict[str, Any]:
     """Capture the exact evaluator inputs, excluding its self-referential report."""
-    return {
-        "schema_version": SNAPSHOT_SCHEMA_VERSION,
-        "artifacts": {
-            relative: digest(contained(root, Path(relative), must_exist=True))
-            for relative in sorted(snapshot_artifacts(root, required))
-        },
-    }
+    return capture_artifacts(root, paths, docset_files)[0]
 
 
 def atomic_json(path: Path, value: dict[str, Any]) -> None:
@@ -184,6 +218,11 @@ def knowledge_gate_projection(result: Any) -> tuple[Any, ...] | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo-root", required=True, type=Path)
+    parser.add_argument(
+        "--spec-dir",
+        type=Path,
+        help="the docset compile wrote (default: the compiler's default output under --repo-root)",
+    )
     parser.add_argument("--report", type=Path, help="canonical completeness report (schema default)")
     parser.add_argument("--fork-ledger", type=Path)
     parser.add_argument("--runtime", choices=("claude", "codex"))
@@ -199,11 +238,23 @@ def main(argv: list[str] | None = None) -> int:
         runtime = select_runtime(args.runtime)
         root = args.repo_root.resolve(strict=True)
         artifacts_required, canonical_report, state_relative, references_relative = receipt_contract()
-        evaluator_inputs = artifacts_required - {canonical_report.as_posix()}
-        current_snapshot = build_artifact_snapshot(root, evaluator_inputs)
+        fixed_inputs = {canonical_report, state_relative, references_relative}
+        docset_files = {Path(item).name for item in artifacts_required} - {item.name for item in fixed_inputs}
+        paths = resolve_docset(root, args.spec_dir)
+        current_snapshot, held = capture_artifacts(root, paths, docset_files)
         if args.print_artifact_snapshot:
             print(json.dumps(current_snapshot, ensure_ascii=False, indent=2))
             return 0
+        canonical = {
+            "out_dir": (root / canonical_report.parent).resolve(),
+            "spec_state": (root / state_relative).resolve(),
+            "references": (root / references_relative).resolve(),
+        }
+        if any(paths[name] != location for name, location in canonical.items()):
+            raise ValueError(
+                "a resume receipt binds only the docset compiled to the canonical location: "
+                f"{canonical_report.parent.as_posix()}"
+            )
 
         canonical_output = canonical_report.with_name("resume-receipt.json")
         report_arg = args.report or canonical_report
@@ -253,39 +304,48 @@ def main(argv: list[str] | None = None) -> int:
         if process.returncode != 0:
             raise ValueError(f"canonical evaluator validation failed: {process.stderr or process.stdout}")
 
-        state_path = contained(root, state_relative, must_exist=True)
-        references_path = contained(root, references_relative, must_exist=True)
-        checked_gate(
-            [
-                sys.executable,
-                str(COVERAGE),
-                "--matrix",
-                str(state_path),
-                "--require-complete",
-            ],
-            label="G-matrix",
-        )
-        checked_gate(
-            [
-                sys.executable,
-                str(SOURCE_CITATION),
-                "--targets",
-                str(state_path),
-                "--references",
-                str(references_path),
-                "--state",
-                str(state_path),
-                "--repo-root",
-                str(root),
-            ],
-            label="G-source-citation",
-        )
+        # 2 つのゲートは snapshot で取った bytes を判定する。ゲートの CLI はファイルを受けるので、
+        # その bytes を一時 dir へ写して渡す (canonical の spec-state を読み直す経路を持たない)。
+        with tempfile.TemporaryDirectory(prefix="resume-receipt-gates-") as scratch:
+            copies = {name: Path(scratch) / f"{name}.json" for name in GATE_INPUTS}
+            for name, path in copies.items():
+                path.write_bytes(held[name])
+            checked_gate(
+                [
+                    sys.executable,
+                    str(COVERAGE),
+                    "--matrix",
+                    str(copies["spec_state"]),
+                    "--require-complete",
+                ],
+                label="G-matrix",
+            )
+            checked_gate(
+                [
+                    sys.executable,
+                    str(SOURCE_CITATION),
+                    "--targets",
+                    str(copies["spec_state"]),
+                    "--references",
+                    str(copies["references"]),
+                    "--state",
+                    str(copies["spec_state"]),
+                    "--repo-root",
+                    str(root),
+                ],
+                label="G-source-citation",
+            )
         current_knowledge_gate = checked_json_gate(
             [sys.executable, str(AGGREGATE), "--knowledge-graph"],
             label="G-knowledge-graph",
         )
 
-        report = load_json(report_path)
+        # report は 1 度だけ読み、判定・snapshot の照合・receipt の digest を同じ bytes から作る。
+        report_bytes = report_path.read_bytes()
+        report = json.loads(report_bytes.decode("utf-8"))
+        if not isinstance(report, dict):
+            raise ValueError(f"JSON object required: {report_path}")
+        report_digest = hashlib.sha256(report_bytes).hexdigest()
         if report.get("verdict") != "PASS":
             raise ValueError("only a canonical PASS evaluator report can produce a resume receipt")
         report_snapshot = report.get("artifact_snapshot")
@@ -310,7 +370,7 @@ def main(argv: list[str] | None = None) -> int:
             )
 
         artifacts = dict(report_snapshot["artifacts"])
-        artifacts[canonical_report.as_posix()] = digest(report_path)
+        artifacts[canonical_report.as_posix()] = report_digest
         receipt = {
             "schema_version": "1.2",
             "producer": {
@@ -328,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
             "artifacts": artifacts,
             "evaluator": {
                 "report_path": report_path.relative_to(root).as_posix(),
-                "report_sha256": digest(report_path),
+                "report_sha256": report_digest,
                 "fork_ledger_path": ledger_path.relative_to(root).as_posix(),
                 "session_id": args.session,
             },

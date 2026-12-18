@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft7Validator, ValidationError
 
+from conftest import PHASE_PURPOSE
+
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 MEASURE = PLUGIN_ROOT / "scripts" / "measure_value_realized.py"
@@ -140,7 +142,10 @@ def _write_artifact(path: Path, text: str) -> dict[str, str]:
     return {"path": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def _phase_record(tmp_path: Path, phase: dict, attempt: int = 1, status: str = "PASS") -> dict:
+TOPIC_HINT = "test-topic"
+
+
+def _phase_record(eval_log: Path, phase: dict, attempt: int = 1, status: str = "PASS") -> dict:
     stamp = f"2026-08-24T00:{phase['step']:02d}:00Z"
     record = {
         "id": phase["id"],
@@ -156,9 +161,24 @@ def _phase_record(tmp_path: Path, phase: dict, attempt: int = 1, status: str = "
         "exit_code": 0,
     }
     if status == "PASS":
-        handoff = _write_artifact(tmp_path / f"{phase['id']}-attempt-{attempt}.json", "{}\n")
+        handoff = _write_artifact(eval_log / f"{phase['id']}-attempt-{attempt}.json", "{}\n")
         record["handoff_path"] = handoff["path"]
         record["handoff_sha256"] = handoff["sha256"]
+    if phase["id"] == "P5-excavation" and status in {"PASS", "SKIP"}:
+        purpose = PHASE_PURPOSE.copy()
+        if status == "SKIP":
+            purpose["techniques_used"] = ["skip:needs_excavation=false"]
+        else:
+            purpose["techniques_used"] = ["5whys" if attempt == 1 else "premortem"]
+        snapshot = f"p5-attempt-{attempt}/purpose.json"
+        original = f"../output/{TOPIC_HINT}/purpose.json"
+        contents = json.dumps(purpose)
+        evidence = _write_artifact(eval_log / snapshot, contents)
+        source = _write_artifact(eval_log / original, contents)
+        evidence.update(path=snapshot, source_path=original, source_sha256=source["sha256"])
+        record["exit_hook"] = {"name": "validate-purpose", "status": "PASS", "evidence": [evidence]}
+        if status == "PASS":
+            record.update(handoff_path=evidence["path"], handoff_sha256=evidence["sha256"])
     return record
 
 
@@ -211,6 +231,7 @@ def build_trace(
     return {
         "session_id": "test-session",
         "workflow_status": "in_progress",
+        "topic_hint": TOPIC_HINT,
         "phases": records,
         "artifacts": {"intake_md": intake_md["path"], "intake_json": intake_json["path"]},
     }
@@ -226,6 +247,8 @@ def run_graph_verifier(
     trace_mutator=None,
     write_trace: bool = True,
 ) -> subprocess.CompletedProcess[str]:
+    tmp_path = tmp_path / "eval-log"
+    tmp_path.mkdir(exist_ok=True)
     progress_path = tmp_path / "progress.json"
     intermediate_path = tmp_path / "intermediate.jsonl"
     trace_path = tmp_path / "intake-trace.json"
@@ -396,6 +419,53 @@ def test_task_graph_verifier_accepts_manifest_declared_skip_and_retry(tmp_path: 
         assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.parametrize("skip_p5", [False, True], ids=["excavated", "skipped"])
+@pytest.mark.parametrize(("violation", "diagnostic"), [
+    ("missing-hook", "exit_hook 証跡不足"),
+    ("digest", "evidence sha256 mismatch"),
+    ("mode", "purpose の exit_hook evidence が無効"),
+])
+def test_p5_requires_matching_exit_hook_evidence(tmp_path: Path, skip_p5, violation, diagnostic):
+    progress, rows = graph_payload()
+
+    def mutate(trace):
+        p5 = next(record for record in trace["phases"] if record["id"] == "P5-excavation")
+        if violation == "missing-hook":
+            del p5["exit_hook"]
+            return
+        evidence = p5["exit_hook"]["evidence"][0]
+        if violation == "digest":
+            evidence["sha256"] = "0" * 64
+        else:
+            path = tmp_path / "eval-log" / evidence["path"]
+            purpose = json.loads(path.read_text(encoding="utf-8"))
+            purpose["techniques_used"] = ["5whys"] if skip_p5 else ["skip:needs_excavation=false"]
+            contents = json.dumps(purpose)
+            evidence["sha256"] = _write_artifact(path, contents)["sha256"]
+            evidence["source_sha256"] = evidence["sha256"]
+            _write_artifact(tmp_path / "eval-log" / evidence["source_path"], contents)
+            if not skip_p5:
+                p5["handoff_sha256"] = evidence["sha256"]
+
+    result = run_graph_verifier(tmp_path, progress, rows, skip_p5=skip_p5, trace_mutator=mutate)
+    assert result.returncode == 1, result.stderr
+    assert "P5-excavation" in result.stderr and diagnostic in result.stderr
+
+
+def test_p5_exit_hook_must_cover_the_handoff_itself(tmp_path: Path):
+    progress, rows = graph_payload()
+
+    def mutate(trace):
+        p5 = next(record for record in trace["phases"] if record["id"] == "P5-excavation")
+        eval_log = tmp_path / "eval-log"
+        purpose = (eval_log / p5["handoff_path"]).read_text(encoding="utf-8")
+        p5["handoff_path"] = _write_artifact(eval_log / "another-purpose.json", purpose)["path"]
+
+    result = run_graph_verifier(tmp_path, progress, rows, trace_mutator=mutate)
+    assert result.returncode == 1, result.stderr
+    assert "purpose の exit_hook evidence が handoff と不一致" in result.stderr
+
+
 @pytest.mark.parametrize("violation", ["skip-reason", "retry-limit", "missing-hook", "hook-digest", "hook-state"])
 def test_task_graph_verifier_rejects_phase_and_exit_hook_drift(tmp_path: Path, violation: str) -> None:
     progress, rows = graph_payload()
@@ -436,31 +506,240 @@ def _insert_failed_attempt(trace: dict, phase_id: str, **overrides) -> dict:
     return failed
 
 
-def test_task_graph_verifier_accepts_resume_after_failed_attempt(tmp_path: Path) -> None:
+def _check_attempt_exit_code(record: dict, trace_path: Path | None = None) -> subprocess.CompletedProcess:
+    argv = [sys.executable, "-I", "-B", str(VERIFY_GRAPH), "--check-attempt-exit-code"]
+    if trace_path is not None:
+        argv.append(str(trace_path))
+    return subprocess.run(
+        argv,
+        input=json.dumps(record), capture_output=True, text=True, check=False,
+    )
+
+
+def _check_p5_before_phase(trace_path: Path, phase_id: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-I", "-B", str(VERIFY_GRAPH), "--check-p5-before-phase", str(trace_path), phase_id],
+        capture_output=True, text=True, check=False,
+    )
+
+
+@pytest.mark.parametrize("status", ["PASS", "SKIP"])
+def test_p5_append_check_requires_valid_hook_evidence(tmp_path: Path, status: str):
+    phases = json.loads(INTAKE_MANIFEST.read_text(encoding="utf-8"))["phases"]
+    phase = next(phase for phase in phases if phase["id"] == "P5-excavation")
+    eval_log = tmp_path / "eval-log"
+    record = _phase_record(eval_log, phase, status=status)
+    trace_path = eval_log / "intake-trace.json"
+    trace_path.write_text(json.dumps({"topic_hint": TOPIC_HINT, "phases": []}), encoding="utf-8")
+    complete = _check_attempt_exit_code(record, trace_path)
+    assert complete.returncode == 0, complete.stderr
+    missing_trace = _check_attempt_exit_code(record)
+    assert missing_trace.returncode == 1
+    assert "intake-trace.json のパスが必要" in missing_trace.stderr
+
+    del record["exit_hook"]
+    missing_hook = _check_attempt_exit_code(record, trace_path)
+    assert missing_hook.returncode == 1
+    assert "exit_hook 証跡不足" in missing_hook.stderr
+
+
+@pytest.mark.parametrize("status", ["PASS", "SKIP"])
+def test_p5_append_check_binds_snapshot_to_downstream_input(tmp_path: Path, status: str):
+    phases = json.loads(INTAKE_MANIFEST.read_text(encoding="utf-8"))["phases"]
+    phase = next(phase for phase in phases if phase["id"] == "P5-excavation")
+    eval_log = tmp_path / "eval-log"
+    record = _phase_record(eval_log, phase, status=status)
+    trace_path = eval_log / "intake-trace.json"
+    trace_path.write_text(json.dumps({"topic_hint": TOPIC_HINT, "phases": []}), encoding="utf-8")
+    evidence = record["exit_hook"]["evidence"][0]
+    if status == "SKIP":
+        alternate = tmp_path / "unrelated" / "purpose.json"
+        _write_artifact(alternate, (eval_log / evidence["path"]).read_text(encoding="utf-8"))
+        evidence["path"] = str(alternate)
+        diagnostic = "evidence の保存場所が不正"
+    else:
+        (eval_log / evidence["source_path"]).write_text("{}", encoding="utf-8")
+        diagnostic = "元ファイル: evidence sha256 mismatch"
+    result = _check_attempt_exit_code(record, trace_path)
+    assert result.returncode == 1, result.stderr
+    assert diagnostic in result.stderr
+
+
+@pytest.mark.parametrize(("violation", "diagnostic"), [
+    ("source-points-to-snapshot", f"元ファイルのパスは output/{TOPIC_HINT}/purpose.json が必要"),
+    ("source-digest-differs", "元ファイルと写しの SHA-256 が不一致"),
+    ("duplicate-evidence", "purpose の exit_hook evidence は1件が必要"),
+])
+def test_p5_append_checks_source_identity_and_evidence_count(tmp_path: Path, violation, diagnostic):
+    phases = json.loads(INTAKE_MANIFEST.read_text(encoding="utf-8"))["phases"]
+    phase = next(phase for phase in phases if phase["id"] == "P5-excavation")
+    eval_log = tmp_path / "eval-log"
+    record = _phase_record(eval_log, phase)
+    trace_path = eval_log / "intake-trace.json"
+    trace_path.write_text(json.dumps({"topic_hint": TOPIC_HINT, "phases": []}), encoding="utf-8")
+    evidence = record["exit_hook"]["evidence"]
+    source = eval_log / evidence[0]["source_path"]
+    if violation == "duplicate-evidence":
+        evidence.append(evidence[0].copy())
+    else:
+        source.write_text("{}", encoding="utf-8")
+        if violation == "source-points-to-snapshot":
+            evidence[0]["source_path"] = evidence[0]["path"]
+        else:
+            evidence[0]["source_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    result = _check_attempt_exit_code(record, trace_path)
+    assert result.returncode == 1, result.stderr
+    assert diagnostic in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("stage", ["P6-options", "P10-notion"])
+@pytest.mark.parametrize("legacy", ["missing-hook", "snapshot-only"])
+def test_legacy_p5_history_stops_partial_trace_before_publication(tmp_path: Path, stage, legacy):
+    eval_log = tmp_path / "eval-log"
+    trace_path = eval_log / "intake-trace.json"
+
+    def make_legacy(trace):
+        p5 = next(record for record in trace["phases"] if record["id"] == "P5-excavation")
+        if legacy == "missing-hook":
+            p5.pop("exit_hook")
+        else:
+            evidence = p5["exit_hook"]["evidence"][0]
+            del evidence["source_path"], evidence["source_sha256"]
+
+    progress, rows = graph_payload()
+    final = run_graph_verifier(tmp_path, progress, rows, trace_mutator=make_legacy)
+    if legacy == "missing-hook":
+        assert final.returncode == 1 and "P5-excavation: exit_hook 証跡不足" in final.stderr
+    trace = json.loads(trace_path.read_text(encoding="utf-8"))
+    next_index = next(i for i, record in enumerate(trace["phases"]) if record["id"] == stage)
+    pending = trace["phases"][next_index]
+    trace["phases"] = trace["phases"][:next_index]
+    trace_path.write_text(json.dumps(trace), encoding="utf-8")
+
+    appended = _check_attempt_exit_code(pending, trace_path)
+    before_delegate = _check_p5_before_phase(trace_path, stage)
+    for result in (appended, before_delegate):
+        assert result.returncode == 1, result.stderr
+        assert "P5-excavation" in result.stderr and "退避して P1 から" in result.stderr
+
+
+def test_p5_append_rechecks_current_input_after_gate_a_retry(tmp_path: Path):
+    progress, rows = graph_payload()
+    final = run_graph_verifier(tmp_path, progress, rows, retry_p8=True)
+    assert final.returncode == 0, final.stderr
+    trace_path = tmp_path / "eval-log" / "intake-trace.json"
+    trace = json.loads(trace_path.read_text(encoding="utf-8"))
+    p5 = [record for record in trace["phases"] if record["id"] == "P5-excavation"]
+    first, latest = [record["exit_hook"]["evidence"][0] for record in p5]
+    assert first["sha256"] != latest["sha256"]
+    next_index = next(i for i, record in enumerate(trace["phases"]) if record["id"] == "P10-notion")
+    pending = trace["phases"][next_index]
+    trace["phases"] = trace["phases"][:next_index]
+    trace_path.write_text(json.dumps(trace), encoding="utf-8")
+    checked = _check_attempt_exit_code(pending, trace_path)
+    assert checked.returncode == 0, checked.stderr
+    before_delegate = _check_p5_before_phase(trace_path, pending["id"])
+    assert before_delegate.returncode == 0, before_delegate.stderr
+
+    old_bytes = (trace_path.parent / first["path"]).read_bytes()
+    (trace_path.parent / latest["source_path"]).write_bytes(old_bytes)
+    checked = _check_attempt_exit_code(pending, trace_path)
+    assert checked.returncode == 1, checked.stderr
+    assert "元ファイル: evidence sha256 mismatch" in checked.stderr
+
+
+def test_gate_a_retry_requires_p5_evidence_from_the_new_attempt(tmp_path: Path):
+    progress, rows = graph_payload()
+    final = run_graph_verifier(tmp_path, progress, rows, retry_p8=True)
+    assert final.returncode == 0, final.stderr
+    trace_path = tmp_path / "eval-log" / "intake-trace.json"
+    trace = json.loads(trace_path.read_text(encoding="utf-8"))
+    records = trace["phases"]
+    retry = next(i for i, record in enumerate(records) if record["status"] == "RETRY")
+    new_p5 = next(i for i in range(retry + 1, len(records)) if records[i]["id"] == "P5-excavation")
+    first_p5 = next(record for record in records[:retry] if record["id"] == "P5-excavation")
+    evidence = first_p5["exit_hook"]["evidence"][0]
+    (trace_path.parent / evidence["source_path"]).write_bytes((trace_path.parent / evidence["path"]).read_bytes())
+    pending_p6 = records[new_p5 + 1]
+    assert pending_p6["id"] == "P6-options"
+    trace["phases"] = records[:new_p5]
+    trace_path.write_text(json.dumps(trace), encoding="utf-8")
+
+    for result in (_check_p5_before_phase(trace_path, pending_p6["id"]),
+                   _check_attempt_exit_code(pending_p6, trace_path)):
+        assert result.returncode == 1, result.stderr
+        assert "現在の試行に成功した P5 の証跡がない" in result.stderr
+
+
+def test_p5_preflight_reports_a_defective_schema_without_restart(tmp_path: Path, monkeypatch, capsys):
+    progress, rows = graph_payload()
+    assert run_graph_verifier(tmp_path, progress, rows).returncode == 0
+    verifier = load_module(VERIFY_GRAPH, "p5_preflight")
+    monkeypatch.setattr(verifier.subprocess, "run", lambda *args, **kwargs: subprocess.CompletedProcess(
+        args, 2, stderr="P5: 同梱スキーマの不備: unresolved $ref",
+    ))
+    trace_path = tmp_path / "eval-log" / "intake-trace.json"
+    assert verifier.main(["--check-p5-before-phase", str(trace_path), "P10-notion"]) == 1
+    stderr = capsys.readouterr().err
+    assert "同梱スキーマの不備" in stderr and "退避して P1 から" not in stderr
+
+
+@pytest.mark.parametrize(("status", "exit_code"), [("PASS", 1), ("FAIL", 0), ("SKIP", 1), ("RETRY", 1)])
+def test_task_graph_verifier_rejects_exit_code_that_disagrees_with_status(tmp_path, status, exit_code):
+    progress, rows = graph_payload()
+
+    def mutate(trace: dict) -> None:
+        if status == "FAIL":
+            record = _insert_failed_attempt(trace, "P6-options", exit_code=exit_code)
+        else:
+            record = next(record for record in trace["phases"] if record["status"] == status)
+            record["exit_code"] = exit_code
+        check = _check_attempt_exit_code(record)
+        assert check.returncode == 1
+        assert f"{status} の exit_code" in check.stderr
+        errors = list(_trace_schema_validator().iter_errors(trace))
+        assert any(list(error.absolute_path) == ["phases", trace["phases"].index(record), "status"] for error in errors)
+
+    result = run_graph_verifier(tmp_path, progress, rows, skip_p5=status == "SKIP",
+                                retry_p8=status == "RETRY", trace_mutator=mutate)
+    assert result.returncode == 1
+    assert f"{status} の exit_code" in result.stderr
+
+
+@pytest.mark.parametrize("failure", ["delegate-fail", "exit-hook-fail", "handoff-invalid", "agent-fail"])
+def test_task_graph_verifier_accepts_resume_after_failed_attempt(tmp_path: Path, failure: str) -> None:
     schema = json.loads(TRACE_SCHEMA.read_text(encoding="utf-8"))
-    for name in ("delegate-fail", "exit-hook-fail"):
-        case = tmp_path / name
-        case.mkdir()
-        progress, rows = graph_payload()
-        captured: dict = {}
+    progress, rows = graph_payload()
+    captured: dict = {}
 
-        def mutate(trace: dict) -> None:
-            if name == "delegate-fail":
-                _insert_failed_attempt(trace, "P6-options")
-            else:
-                evidence = [_write_artifact(case / "measure-stderr.txt", "measure failed\n")]
-                _insert_failed_attempt(
-                    trace,
-                    "P9-finalize",
-                    exit_code=1,
-                    error="measure_value_realized.py exit 1",
-                    exit_hook={"name": "measure-and-preview-self-update-inline", "status": "FAIL", "evidence": evidence},
-                )
-            captured["trace"] = trace
+    def mutate(trace: dict) -> None:
+        if failure == "delegate-fail":
+            record = _insert_failed_attempt(trace, "P6-options")
+        elif failure == "exit-hook-fail":
+            evidence = [_write_artifact(tmp_path / "eval-log" / "measure-stderr.txt", "measure failed\n")]
+            record = _insert_failed_attempt(
+                trace,
+                "P9-finalize",
+                exit_code=1,
+                error="measure_value_realized.py exit 1",
+                exit_hook={"name": "measure-and-preview-self-update-inline", "status": "FAIL", "evidence": evidence},
+            )
+        elif failure == "handoff-invalid":
+            record = _insert_failed_attempt(trace, "P3-profile", exit_code=1, error="handoff JSON 検証失敗")
+        else:
+            record = _insert_failed_attempt(trace, "P3-profile", exit_code=1, error="agent が成果物を返さなかった")
+        trace_path = tmp_path / "eval-log" / "intake-trace.json"
+        prefix = {**trace, "phases": trace["phases"][:trace["phases"].index(record)]}
+        trace_path.write_text(json.dumps(prefix), encoding="utf-8")
+        check = _check_attempt_exit_code(record, trace_path)
+        assert check.returncode == 0, check.stderr
+        captured["trace"] = trace
 
-        result = run_graph_verifier(case, progress, rows, trace_mutator=mutate)
-        assert result.returncode == 0, result.stderr
-        Draft7Validator(schema, format_checker=Draft7Validator.FORMAT_CHECKER).validate(captured["trace"])
+    result = run_graph_verifier(tmp_path, progress, rows, trace_mutator=mutate)
+    assert result.returncode == 0, result.stderr
+    Draft7Validator(schema, format_checker=Draft7Validator.FORMAT_CHECKER).validate(captured["trace"])
 
 
 @pytest.mark.parametrize(
@@ -474,7 +753,7 @@ def test_task_graph_verifier_rejects_invalid_failed_attempt(tmp_path: Path, viol
         if violation == "no-error":
             _insert_failed_attempt(trace, "P6-options").pop("error")
         elif violation == "handoff-recorded":
-            handoff = _write_artifact(tmp_path / "failed-handoff.json", "{}\n")
+            handoff = _write_artifact(tmp_path / "eval-log" / "failed-handoff.json", "{}\n")
             _insert_failed_attempt(trace, "P6-options", handoff_path=handoff["path"], handoff_sha256=handoff["sha256"])
         elif violation == "skip-ahead":
             # FAIL の後に別 phase へ進む (失敗 phase を飛ばす) 再開は拒否する。
@@ -504,6 +783,9 @@ def test_task_graph_verifier_rejects_skip_after_failed_attempt(tmp_path: Path) -
 
     def mutate(trace: dict) -> None:
         _insert_failed_attempt(trace, "P5-excavation").pop("skip_reason")
+        phase = next(phase for phase in json.loads(INTAKE_MANIFEST.read_text())["phases"] if phase["id"] == "P5-excavation")
+        retried = next(record for record in trace["phases"] if record["id"] == phase["id"] and record["status"] == "SKIP")
+        retried["exit_hook"] = _phase_record(tmp_path / "eval-log", phase, attempt=2, status="SKIP")["exit_hook"]
 
     result = run_graph_verifier(tmp_path, progress, rows, skip_p5=True, trace_mutator=mutate)
     assert result.returncode == 1
@@ -541,7 +823,9 @@ def test_task_graph_verifier_rejects_malformed_trace_without_traceback(tmp_path:
             trace["phases"][-1]["exit_hook"] = "RUNNING"
 
     if shape == "non-utf8-trace":
-        (tmp_path / "intake-trace.json").write_bytes(b'{"phases": "\xff\xfe"}')
+        eval_log = tmp_path / "eval-log"
+        eval_log.mkdir()
+        (eval_log / "intake-trace.json").write_bytes(b'{"phases": "\xff\xfe"}')
         result = run_graph_verifier(tmp_path, progress, rows, write_trace=False)
     else:
         result = run_graph_verifier(tmp_path, progress, rows, trace_mutator=mutate)
@@ -556,13 +840,15 @@ def _trace_schema_validator() -> Draft7Validator:
     return Draft7Validator(schema, format_checker=Draft7Validator.FORMAT_CHECKER)
 
 
-def _built_trace(tmp_path: Path) -> dict:
+def _built_trace(tmp_path: Path, *, retry_p8: bool = False) -> dict:
     progress, rows = graph_payload()
+    tmp_path = tmp_path / "eval-log"
+    tmp_path.mkdir()
     progress_path = tmp_path / "progress.json"
     intermediate_path = tmp_path / "intermediate.jsonl"
     progress_path.write_text(json.dumps(progress), encoding="utf-8")
     intermediate_path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-    return build_trace(tmp_path, progress_path, intermediate_path)
+    return build_trace(tmp_path, progress_path, intermediate_path, retry_p8=retry_p8)
 
 
 def test_failed_trace_stopping_at_fail_row_is_schema_valid(tmp_path: Path) -> None:
@@ -595,13 +881,46 @@ def test_exit_hook_evidence_is_required_only_while_running_or_passed(tmp_path: P
         assert list(validator.iter_errors(trace)), status
 
 
+@pytest.mark.parametrize(("violation", "keyword"), [
+    ("missing-topic-hint", "required"),
+    ("invalid-topic-hint", "pattern"),
+    ("duplicate-evidence", "maxItems"),
+    ("missing-source_path", "required"),
+    ("missing-source_sha256", "required"),
+    ("missing-exit-hook", "required"),
+])
+def test_p5_trace_schema_rejects_invalid_evidence(tmp_path: Path, violation, keyword) -> None:
+    trace = _built_trace(tmp_path)
+    validator = _trace_schema_validator()
+    validator.validate(trace)
+    p5_index = next(i for i, record in enumerate(trace["phases"]) if record["id"] == "P5-excavation")
+    record = trace["phases"][p5_index]
+    record_path = ("phases", p5_index)
+    evidence_path = (*record_path, "exit_hook", "evidence")
+    if violation == "missing-topic-hint":
+        del trace["topic_hint"]
+        error_path = ()
+    elif violation == "invalid-topic-hint":
+        trace["topic_hint"] = "../other"
+        error_path = ("topic_hint",)
+    elif violation == "missing-exit-hook":
+        del record["exit_hook"]
+        error_path = record_path
+    else:
+        evidence = record["exit_hook"]["evidence"]
+        if violation == "duplicate-evidence":
+            evidence.append(evidence[0].copy())
+            error_path = evidence_path
+        else:
+            del evidence[0][violation.removeprefix("missing-")]
+            error_path = (*evidence_path, 0)
+
+    errors = list(validator.iter_errors(trace))
+    assert [(error.validator, tuple(error.absolute_path)) for error in errors] == [(keyword, error_path)]
+
+
 def test_generated_trace_is_schema_valid_after_exit_hook_pass(tmp_path: Path) -> None:
-    progress, rows = graph_payload()
-    progress_path = tmp_path / "progress.json"
-    intermediate_path = tmp_path / "intermediate.jsonl"
-    progress_path.write_text(json.dumps(progress), encoding="utf-8")
-    intermediate_path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-    trace = build_trace(tmp_path, progress_path, intermediate_path, retry_p8=True)
+    trace = _built_trace(tmp_path, retry_p8=True)
     next(record for record in trace["phases"] if record["id"] == "P11-next-action")["exit_hook"]["status"] = "PASS"
     trace["workflow_status"] = "completed"
     schema = json.loads(TRACE_SCHEMA.read_text(encoding="utf-8"))

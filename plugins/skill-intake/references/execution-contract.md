@@ -49,12 +49,14 @@ Claude Code では `AskUserQuestion` で 1 問ずつ聞く。このツールが�
 | code | 意味 |
 |---|---|
 | 0 | OK / PASS |
-| 1 | FAIL (lint/検証で不整合検出) |
-| 2 | INPUT_ERROR (引数不足、ファイル不在、未知のフラグ) |
+| 1 | FAIL (lint/検証で不整合検出、Notion との通信失敗、応答が UTF-8 で読めない場合、HTTP 401 以外の API エラー) |
+| 2 | INPUT_ERROR (引数不足、ファイル不在、未知のフラグ、Notion の設定ファイルの不備、資格情報を解決するテナント設定の不備) |
 | 3 | DEPENDENCY_ERROR (mmdc 等の外部ツール不在で hard-fail させたいケース) |
-| 44 | KEYCHAIN_ERROR (macOS Keychain 取得失敗 / 空 / 非 macOS) |
+| 44 | KEYCHAIN_ERROR (macOS Keychain 取得失敗 / 空 / 非 macOS、または Notion API がトークンを拒否した HTTP 401) |
 
 orchestrator は exit≠0 を全て **次フェーズ中止**として扱う。44 は専用扱いで `references/keychain-setup.md` を案内して停止する。
+Notion の資格情報の設定で 2 が返ったときは、標準エラーに出た項目を手がかりに、選択したテナントと `keychain_prefix` などの資格情報の設定を確認する。
+Notion の設定ファイルを読み込めない場合も 2 を返す。DB の作成と同期は `--dry-run` でも同じ終了コードを使う。
 `render_to_image.py` / `render_to_svg.py` は Mermaid (.mmd) 経路で mmdc 不在時 exit 3 (`ok:false, reason=DEPENDENCY_ERROR`) が既定で、明示 `--allow-placeholder` (CI/テスト専用) 指定時のみ placeholder 生成で exit 0 とする。`render_to_image.py` の静的 SVG (.svg) 経路は mmdc 非依存 (同梱 PNG `assets/cvis-*.png` コピー → cairosvg fallback) で、両手段不可の場合のみ exit 3 (`reason=DEPENDENCY_ERROR`) とする。
 
 ## 出力規約

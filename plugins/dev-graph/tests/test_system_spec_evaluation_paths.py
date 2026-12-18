@@ -25,6 +25,7 @@ def evaluation_repo(tmp_path):
                     "-m", "fixture"], check=True)
     (root / "system-spec").mkdir()
     (root / "system-spec/index.md").write_text("# specification\n")
+    (root / "system-spec/compile-provenance.json").write_text("{}\n")
     env = {key: value for key, value in os.environ.items() if key != "CLAUDE_PROJECT_DIR"}
     proc = subprocess.run([sys.executable, "-B", str(RESOLVE), "--repo-root", str(root),
                            "--mode", "write"], env=env, check=True, capture_output=True, text=True)
@@ -79,6 +80,17 @@ def test_repeated_evaluation_preserves_prior_report(evaluation_repo):
     assert json.loads(previous_path.read_text()) == {"verdict": "PASS"}
 
 
+@pytest.mark.parametrize("output", [None, "eval-log/completeness.json"])
+def test_evaluation_rejects_missing_compile_provenance(evaluation_repo, output):
+    root, _, _ = evaluation_repo
+    (root / "system-spec/compile-provenance.json").unlink()
+    proc = run_prepare(evaluation_repo, root, output=output)
+    assert proc.returncode == 1
+    assert proc.stdout == ""
+    assert "compile-provenance.json" in proc.stderr
+    assert not (root / "eval-log").exists()
+
+
 @pytest.mark.parametrize("field", ["repo_root", "repository_id", "worktree_id", "git_common_dir", "git_dir"])
 def test_rejects_changed_context_identity(evaluation_repo, tmp_path, field):
     _, receipt, _ = evaluation_repo
@@ -114,6 +126,7 @@ def test_rejects_symlink_escape(evaluation_repo, tmp_path, link):
     outside.mkdir()
     if link == "system-spec":
         (root / link / "index.md").unlink()
+        (root / link / "compile-provenance.json").unlink()
         (root / link).rmdir()
     (root / link).symlink_to(outside, target_is_directory=True)
     proc = run_prepare(evaluation_repo, tmp_path)
@@ -130,6 +143,7 @@ def test_rejects_conflicting_project_environment(evaluation_repo, tmp_path):
 def test_preflight_checks_writer_location_before_spec_creation(evaluation_repo):
     root, receipt, env = evaluation_repo
     (root / "system-spec/index.md").unlink()
+    (root / "system-spec/compile-provenance.json").unlink()
     (root / "system-spec").rmdir()
 
     def preflight():

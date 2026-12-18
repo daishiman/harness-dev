@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: extract_open_questions
+# purpose: 未解決の問いに該当する文字列を抽出
+# inputs: intake.json
+# outputs: 問いの一覧
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Walk intake.json and surface strings that look like open questions."""
 from __future__ import annotations
 

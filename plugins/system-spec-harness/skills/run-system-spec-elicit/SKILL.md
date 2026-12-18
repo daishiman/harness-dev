@@ -142,7 +142,7 @@ runtime_root_policy: host-skill-path
 - **U ごとの根拠束縛 (`effective_source_refs`)**: schema 1.1 の確定 foundation は全 U に `effective_source_refs.U<N>.{qa_ref,approval_ref}` を持つ。writer と coverage validator は参照先の一意な実在、QA の question による対象 `U<N>` の明示、利用者一次入力の `source`、置き換え済み (`superseded_by`) でないこと、現行 approval との整合を強制する。canonical `qa-foundation-u1`〜`u9` は初回履歴として改変せず保持し、確定値を更新するときは変更対象 U の新 QA/approval とトップレベル `approval_ref` を同時に更新する (値だけを旧証拠へ付け替える操作は writer が拒否する)。既定の schema 1.0 で `effective_source_refs` を省いた state だけ canonical fallback を許す (1.1 は `--schema-version 1.1` の opt-in)。
 - **共有 foundation QA は例外契約**: 複数 U が同じ `qa_ref` を指すときだけ、各 binding に consumer 別の `evidence_quote` / `evidence_sha256` を必須とする。writer と coverage validator は question の U marker 集合、answer 内の quote 完全一致、quote hash、consumer 間の独立性、approval 同一性を機械検査し、C06 が quote の意味的な裏付けと逐語性を監査する。
 - 各 `確定` セルに `serves_goals: [<goal_id>, ...]` を付与 (confirm 同時付与 or `set-serves` op) し、どの上位概念に資するかを明示する。
-- C03 (`run-system-spec-compile`) は `requirements_foundation` を `system-spec/00-requirements-definition.md` (要件定義書=憲法) として先頭章に生成し、各技術章 frontmatter に `serves_goals` を持たせて全章を貫通させる。
+- C03 (`run-system-spec-compile`) は `requirements_foundation` を compile の出力先 (既定は `system-spec/`) の `00-requirements-definition.md` (要件定義書=憲法) として先頭章に生成し、各技術章 frontmatter に `serves_goals` を持たせて全章を貫通させる。
 - R1 初期化後の検証: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-coverage-matrix.py" --require-foundation` が U1-U9 (U1/U2/U3 は値必須、他は値または理由付きの明示 N/A)・decisions 契約・各確定セルの serves_goals トレース・drift 候補を機械検証する (opt-in)。
 
 ## 単一 transition writer 防御 (SSOT)

@@ -15,6 +15,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from urllib.error import HTTPError
 
 import pytest
 
@@ -36,6 +37,7 @@ def _load_module():
 
 
 MOD = _load_module()
+HTTP = sys.modules[MOD.notion_fetch.__module__]
 
 
 # ---- build_property_def ----
@@ -377,24 +379,34 @@ def test_main_missing_mode_returns_2(monkeypatch, capsys):
     assert "--mode=create|sync required" in capsys.readouterr().err
 
 
-def test_main_notion_http_error_401_maps_to_44(monkeypatch, capsys):
-    def _raise(*a, **k):
-        raise MOD.NotionHttpError("unauthorized", status=401)
+@pytest.mark.parametrize(
+    ("status", "exit_code", "message"),
+    [
+        (None, 44, "Notion の token を取得できない"),
+        (401, 44, "HTTP 401"),
+        (500, 1, "HTTP 500"),
+    ],
+    ids=["keychain-error", "unauthorized", "server-error"],
+)
+def test_main_uses_shared_http_exit_code(monkeypatch, capsys, status, exit_code, message):
+    def resolve_token():
+        if status is None:
+            raise HTTP.KeychainError("テスト用のトークン取得失敗")
+        return "test-token"
 
-    monkeypatch.setattr(MOD, "sync_db", _raise)
-    rc = MOD.main(["--mode=sync", "--database-id", "DB1"])
-    assert rc == 44
-    assert "unauthorized" in capsys.readouterr().err
+    requested_methods = []
 
+    def urlopen(request):
+        requested_methods.append(request.get_method())
+        assert status is not None, "トークンを取得できなければ HTTP リクエストは発生しない"
+        raise HTTPError(request.full_url, status, "テスト用の HTTP エラー", {}, None)
 
-def test_main_notion_http_error_other_maps_to_1(monkeypatch, capsys):
-    def _raise(*a, **k):
-        raise MOD.NotionHttpError("server error", status=500)
+    monkeypatch.setattr(HTTP, "_resolve_token", resolve_token)
+    monkeypatch.setattr(HTTP.urllib.request, "urlopen", urlopen)
 
-    monkeypatch.setattr(MOD, "sync_db", _raise)
-    rc = MOD.main(["--mode=sync", "--database-id", "DB1"])
-    assert rc == 1
-    assert "server error" in capsys.readouterr().err
+    assert MOD.main(["--mode=sync", "--database-id", "DB1"]) == exit_code
+    assert message in capsys.readouterr().err
+    assert requested_methods == ([] if status is None else ["GET"])
 
 
 def test_main_generic_exception_maps_to_1(monkeypatch, capsys):

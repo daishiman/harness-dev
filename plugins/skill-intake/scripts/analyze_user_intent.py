@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: analyze_user_intent
+# purpose: 利用者の回答からヒアリングの入口となる意図を整理
+# inputs: 回答の JSON と出力先
+# outputs: user-intent JSON
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した出力先
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """ユーザー入力 (AskUserQuestion 回答 + 自由発話) を内部解析し、
 真の要求 / 最適解候補 / 採用根拠を eval-log に残す裏処理。
 

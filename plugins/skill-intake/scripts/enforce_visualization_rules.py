@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: enforce_visualization_rules
+# purpose: Mermaid ソースを可視化の規則で検査
+# inputs: 対象の Mermaid ソース
+# outputs: 規則違反の検査結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Enforce the eight visualization-must rules on a Mermaid source."""
 from __future__ import annotations
 

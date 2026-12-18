@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: verify-visuals
+# purpose: 各セクションの図解数と出力先の PNG を検査する
+# inputs: visuals.json と図解の出力ディレクトリ
+# outputs: 検査結果と終了コード
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """visuals.json (output.schema.json 準拠) の網羅性/整合性を検証。
 
 schema 形状: {"catalog_version": str, "sections": {"§N": [{figure_id,type,png_path,caption?}]}}

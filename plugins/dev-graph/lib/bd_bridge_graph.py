@@ -1,3 +1,14 @@
+# /// script
+# name: bd-bridge-graph
+# purpose: Beads との照合に使うグラフ、照合用マニフェスト、仕様の参照元を読み取り、ノード ID を求める。
+# inputs: ["Python: リポジトリルート、任意のグラフやマニフェストのパス、ローカルの Git ref と読取用の git 関数", "読むファイル: .dev-graph/config.json、その local_state.graph が指すグラフの JSON、指定したマニフェストやグラフの JSON（この 3 つはリポジトリルートの下に限る）、config の content_roots の下の *.md（全文を UTF-8 として読み、照合に先頭 8192 文字を使う。I/O エラーのファイルは飛ばし、UTF-8 のデコードエラーは呼び出し元に返る）", "git で読むもの: ref を指定したときはその ref のグラフ、ref 横断の索引ではローカルとリモートの全 ref の一覧と各 ref のグラフ（読めない ref は飛ばす）"]
+# outputs: ["Python: グラフのパス、マニフェストと来歴、ノード ID の集合、仕様ファイルと ref の索引"]
+# requires-python: ">=3.10"
+# dependencies: ["../scripts/_common.py", "bd_bridge_contracts.py"]
+# contexts: [A, B, C, E]
+# network: false
+# write-scope: none
+# ///
 """bd-bridge が読む「graph 側の正本」— canonical graph・parity manifest・spec markdown (import 専用 module)。
 
 bridge の判定は Beads の状態だけでは決まらない。manifest の由来が新鮮か、orphan の

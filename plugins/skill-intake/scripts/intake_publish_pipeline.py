@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: intake_publish_pipeline
+# purpose: 描画と公開前検査を通った成果物を Notion へ公開
+# inputs: intake.json、アセットの manifest、公開先と実行モード
+# outputs: 描画結果、検査結果、公開記録
+# contexts: [C, E]
+# network: true
+# write-scope: 成果物ディレクトリと指定された Notion ページ
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """render → quality_gate → publish を単一 entry に統合する orchestrator。"""
 
 import argparse
@@ -72,8 +87,15 @@ def _write_repaired_result(result_path, page_id, page_url):
 
 def _write_log(
     log_path, url_path, status, exit_code, stage, page_id='', url='', mode='',
-    publish_event_id='',
+    publish_event_id='', published_input_sha256='',
 ):
+    """notion-log.json を書く (成否に関わらず)。
+
+    published_input_sha256 は publish が Notion へ送った --intake の bytes の SHA-256 で、後から
+    変えない。intake_sha256 は、この公開が表している output_dir/intake.json の SHA-256 で、公開の
+    時点では同じ値にする。run-intake-revise の昇格 (promote-revision.py) が intake.json を作り直した
+    ときだけ、新しい intake.json の値に結び直す。公開に至らなかった log では両方とも空にする。
+    照合する側は intake_sha256 が今の intake.json と一致しない証跡を公開済みとみなさない。"""
     try:
         Path(log_path).parent.mkdir(parents=True, exist_ok=True)
         # notion-url.txt は成功 URL 確定時のみ書く。失敗時に空ファイルを残すと
@@ -91,6 +113,8 @@ def _write_log(
                 'url': url,
                 'mode': mode,
                 'publish_event_id': publish_event_id,
+                'published_input_sha256': published_input_sha256,
+                'intake_sha256': published_input_sha256,
                 'logged_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
             }, f, ensure_ascii=False, indent=2)
             f.write('\n')
@@ -218,7 +242,11 @@ def main():
             approved_input = json.loads(source)
             candidate_markdown = Path(args.intake_markdown).read_bytes()
             projection = approved_input.get('publication') or approved_input.get('legacy_publication')
-            if projection and projection['markdown_sha256'] != hashlib.sha256(candidate_markdown).hexdigest():
+            # Markdown を照らせない候補 (context の候補など) に --intake-markdown を付けたら、照らさずに使わず止める。
+            if not isinstance(projection, dict):
+                raise ValueError('承認済み JSON に publication が無いので Markdown を照らせません '
+                                 '(--intake-markdown は公開写しの候補にだけ付ける)')
+            if projection.get('markdown_sha256') != hashlib.sha256(candidate_markdown).hexdigest():
                 raise ValueError('承認済み JSON に記録した Markdown の SHA-256 と一致しません')
         except (OSError, ValueError, KeyError, AttributeError) as exc:
             print(f'改訂 Markdown を検証できません: {exc}', file=sys.stderr)
@@ -257,6 +285,14 @@ def publish_pipeline(args, intake_path, out_dir, blocks_override=None, markdown_
     result_path = os.path.join(out_dir, 'notion-publish-result.json')
     url_path = os.path.join(out_dir, 'notion-url.txt')
     log_path = os.path.join(out_dir, 'notion-log.json')
+    # 公開する入力の SHA-256。publish に期待値として渡し、publish が読んだ bytes と同じであることを
+    # 確かめさせる (段の途中で入力が変わったら Notion に触れずに止まる)。
+    try:
+        input_sha256 = hashlib.sha256(Path(intake_path).read_bytes()).hexdigest()
+    except OSError as exc:
+        sys.stderr.write(f'intake を読み取れません: {exc}\n')
+        _write_log(log_path, url_path, 'failed', 2, 'read_intake')
+        return 2
 
     # revise 時の出力先 page_id を解決 (明示 --page-id 最優先)。gate の page_id 一貫性検査の期待値に使う。
     # publish と同一の抽出関数を再利用し、解決結果が publish 側と完全一致することを保証する。
@@ -397,7 +433,8 @@ def publish_pipeline(args, intake_path, out_dir, blocks_override=None, markdown_
 
     # Step 3: publish (stdout に publish 結果 JSON を出すので捕捉して result ファイルへ書き戻す)
     pub_argv = ['--intake', intake_path, '--blocks', blocks_path,
-                '--result-out', result_path, '--artifact-dir', out_dir]
+                '--result-out', result_path, '--artifact-dir', out_dir,
+                '--expect-intake-sha256', input_sha256]
     if args.database_id:
         pub_argv += ['--database-id', args.database_id]
     # 出力先 page_id を publish へ伝搬 (指定ページへの確実な出力)。
@@ -438,6 +475,8 @@ def publish_pipeline(args, intake_path, out_dir, blocks_override=None, markdown_
             url=page_url,
             mode=result.get('mode') or '',
             publish_event_id=publish_event_id,
+            # publish が送ったと報告した bytes の SHA-256 (publish は期待値と照らしてから送る)。
+            published_input_sha256=(result.get('published_input_sha256') or '') if status == 'published' else '',
         )
 
     if pub_status != 0:

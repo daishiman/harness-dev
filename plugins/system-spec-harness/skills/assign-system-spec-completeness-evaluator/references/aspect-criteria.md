@@ -11,11 +11,11 @@
 | `foundation_trace` | 上位概念trace | C05 R1-score | `requirements_foundation` / 00要件定義章 | `validate-coverage-matrix.py --require-foundation` |
 | `decision_guidance` | 意思決定支援 | C05 R1-score | `decisions[]` / 00要件定義章 | 同上 |
 | `matrix_coverage` | マトリクス網羅性 | `system-spec-matrix-auditor` (C07) + sub-input `system-spec-hearing-auditor` (C06) | `spec-state.json` | `validate-coverage-matrix.py` |
-| `design_knowledge_reflection` | 設計知識反映 | C05 R1-score が自前評価 (**独立 auditor なし**) | `system-spec/` 配下の全 Markdown (`Path.rglob("*.md")`) / `resource-map.yaml` | (機械層=ポインタ存在 / 意味層=原則の具体適用) |
+| `design_knowledge_reflection` | 設計知識反映 | C05 R1-score が自前評価 (**独立 auditor なし**) | `SPEC_DOCSET_DIR` (compile の出力先。既定は `system-spec/`) 配下の全 Markdown (`Path.rglob("*.md")`) / `resource-map.yaml` | (機械層=ポインタ存在 / 意味層=原則の具体適用) |
 | `doc_freshness` | 最新ドキュメント出典 | `system-spec-doc-freshness-auditor` (C08) | `fetched-references.json` | `validate-source-citation.py` (C08 内実行) |
 | `prompt_quality` | prompt-creator準拠 | C05 R1-score | 全`prompts/*.md` | `verify-completeness.py` + `validate-prompt.py` |
 
-> C06 (hearing-auditor) はヒアリング品質 (R6-audit-hearing の監査 5 軸。5 軸目の上位概念の遡及性 = foundation 利用者根拠を含む) を `spec-state.json` と利用者一次入力から監査するが、生成済み仕様書 Markdown の設計知識反映は読まない。そのため `design_knowledge_reflection` へ束縛するのは虚偽対応であり、C06 は `matrix_coverage` の sub-input (網羅性・トレースの補助根拠) に限定する。設計知識反映は C05 が `system-spec/` 配下の全 Markdown (`Path.rglob("*.md")`) と `resource-map.yaml` から自前評価する。
+> C06 (hearing-auditor) はヒアリング品質 (R6-audit-hearing の監査 5 軸。5 軸目の上位概念の遡及性 = foundation 利用者根拠を含む) を `spec-state.json` と利用者一次入力から監査するが、生成済み仕様書 Markdown の設計知識反映は読まない。そのため `design_knowledge_reflection` へ束縛するのは虚偽対応であり、C06 は `matrix_coverage` の sub-input (網羅性・トレースの補助根拠) に限定する。設計知識反映は C05 が `SPEC_DOCSET_DIR` 配下の全 Markdown (`Path.rglob("*.md")`) と `resource-map.yaml` から自前評価する。
 
 ## 観点別の合否判定
 
@@ -76,7 +76,7 @@ R1-score・R2-delegate・`scoring-rubric.json`・C06 の起動アダプタはこ
   確定の根拠に効く検出 (high と、主たる接地根拠の問への medium) は従来どおり FAIL のままである。
 
 ### 2. 設計知識反映 (design_knowledge_reflection / C05 自前評価・独立 auditor なし)
-- 本観点は独立 auditor を立てず C05 R1-score が `system-spec/` 配下の全 Markdown と `resource-map.yaml` を直接読んで評価する
+- 本観点は独立 auditor を立てず C05 R1-score が `SPEC_DOCSET_DIR` (Step 0 の `paths --docset` が解いた compile の出力先) 配下の全 Markdown と `resource-map.yaml` を直接読んで評価する
   (C06 は設計知識を読まないため束縛しない = 虚偽対応の撤去)。
 - **機械層**: コンパイル済み各章が `ref-system-design-knowledge` 由来の設計知識ポインタ節
   (クリーンアーキテクチャ / デザインパターン / API デザイン / セキュアバイデザイン / DDD /

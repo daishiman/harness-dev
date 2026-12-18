@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: validate-notion-ready
+# purpose: Notion の設定と認証の準備状況を値を出さずに検査
+# inputs: データベースの設定キーと任意の --check-api
+# outputs: 準備状況と検査結果
+# contexts: [C, E]
+# network: true
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Check Notion config, fixed DB target, and token availability without printing secrets."""
 from __future__ import annotations
 
@@ -46,14 +61,13 @@ def main() -> int:
         print(f"[check_notion_ready] databases.{args.database_key}.db_id missing", file=sys.stderr)
         return 2
 
-    token = notion_config.get_token(cfg)
-    if not token:
-        print(
-            "[check_notion_ready] token unavailable "
-            "(Keychain, or NOTION_TOKEN with INTAKE_ALLOW_ENV_TOKEN=1)",
-            file=sys.stderr,
-        )
-        return 44
+    from notion_http import NotionHttpError, get_database, resolve_token
+
+    try:
+        token = resolve_token()
+    except NotionHttpError as exc:
+        print(f"[check_notion_ready] {exc}", file=sys.stderr)
+        return exc.exit_code
 
     result = {
         "ok": True,
@@ -67,13 +81,11 @@ def main() -> int:
     }
 
     if args.check_api:
-        from notion_http import NotionHttpError, get_database
-
         try:
-            db = get_database(db_id)
+            db = get_database(db_id, token=token)
         except NotionHttpError as exc:
             print(f"[check_notion_ready] Notion database GET failed: {exc}", file=sys.stderr)
-            return 44 if getattr(exc, "status", None) == 401 else 1
+            return exc.exit_code
         result["api"] = "ok"
         result["database_title"] = "".join(t.get("plain_text", "") for t in db.get("title", []))
         result["property_count"] = len(db.get("properties", {}))

@@ -59,9 +59,10 @@
 | blueprint schema | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/schemas/system-blueprint.schema.json` | top-level shape 正本 |
 
 ### 3.2 外部ツール / API
-- 生成: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --extraction <json> --out-dir <dir> --request-ledger <f>`
-- 検査: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>`
-- `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/mermaid-validate.py" --docs-dir <dir>`
+- 生成: `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --extraction <json> --out-dir <dir> --request-ledger <f>`
+- C11 の正本スキーマ検査には隔離モードで読み込める `jsonschema` が必要。読み込めずに生成が止まった場合は `references/runbook.md` の初期設定を案内する。
+- 検査: `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>`
+- `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/mermaid-validate.py" --docs-dir <dir>`
 - network なし (C11 は書き込みのみ)。
 
 ## Layer 4: 共通ポリシー層
@@ -119,4 +120,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-取得台帳 (`<run-dir>/request-ledger.json`) を `--request-ledger` に指定する。C15 の PNG は source_url の取得画像をそのまま draft へ写し、加工画像は別に指定する。`doc-emit.py` で fact/inference/gap 区別済み抽出結果を `system-blueprint.schema.json` 準拠の章別 md/json + 5 種 Mermaid + 画面別 layout.json + 合成 design-tokens.json + site coverage manifest へ確定する (screenshot/computed-style は C15 が取れた画面だけ screens[] に載り、annotated/overlay は C11 が書く。未取得項目は理由付き observation_gap、ブラウザ由来で取れなかった画面は render_gaps)。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>` と `mermaid-validate.py --docs-dir <dir>` を exit0 まで通す。screens が空のときも被覆台帳を検査する。最後に `doc-emit.py --verify-draft <dir>` の標準出力を生成時の draft_hash と照合する。text 系 PII/認証後情報は redact する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成パス一覧・draft_hash・検査結果サマリのみ、前置き禁止。
+取得台帳 (`<run-dir>/request-ledger.json`) を `--request-ledger` に指定する。C15 の PNG は source_url の取得画像をそのまま draft へ写し、加工画像は別に指定する。`doc-emit.py` で fact/inference/gap 区別済み抽出結果を `system-blueprint.schema.json` 準拠の章別 md/json + 5 種 Mermaid + 画面別 layout.json + 合成 design-tokens.json + site coverage manifest へ確定する (screenshot/computed-style は C15 が取れた画面だけ screens[] に載り、annotated/overlay は C11 が書く。未取得項目は理由付き observation_gap、ブラウザ由来で取れなかった画面は render_gaps)。`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>` と `mermaid-validate.py --docs-dir <dir>` を exit0 まで通す。screens が空のときも被覆台帳を検査する。最後に `doc-emit.py --verify-draft <dir>` の標準出力を生成時の draft_hash と照合する。text 系 PII/認証後情報は redact する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成パス一覧・draft_hash・検査結果サマリのみ、前置き禁止。

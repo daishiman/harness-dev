@@ -47,6 +47,7 @@ R1-approve-and-finalize の正本。読み取り専用の起動定義は [contra
 - finalize 書込: PDF_URL / ステータス=completed / 更新日時。
 - 完了レポート: 行ごとの approved/waiting/completed と PDF リンク。
 - PDF は同案件の個人/法人フォルダへ保存し、承認通知スレッドに URL を再共有する。
+- 再実行は承認に対応する Drive ファイル ID を引き継ぐ。同じ Bot の PDF 返信があれば台帳を更新する。投稿結果を照合できない行は保留理由と PDF ID を利用者へ返し、元スレッドを確認した結果を SKILL.md の復旧手順に沿って扱う。
 
 ## Layer 3: インフラ層 (外部依存)
 

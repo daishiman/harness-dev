@@ -156,6 +156,18 @@ def test_skill_intake_manifest_delegate_and_dependency_closure() -> None:
             assert phase["outputSchemaId"] in phase["resourceIds"]
 
 
+def test_skill_intake_manifest_and_local_scripts_match() -> None:
+    manifest = json.loads((INTAKE_DIR / "workflow-manifest.json").read_text(encoding="utf-8"))
+    scripts_dir = INTAKE_DIR / "scripts"
+    local_paths = [
+        (INTAKE_DIR / resource["path"]).resolve()
+        for resource in manifest["resources"]
+        if resource["kind"] == "script" and (INTAKE_DIR / resource["path"]).resolve().is_relative_to(INTAKE_DIR)
+    ]
+    assert len(local_paths) == len(set(local_paths))
+    assert set(local_paths) == {path.resolve() for path in scripts_dir.rglob("*.py") if path.is_file()}
+
+
 def test_artifact_schema_accepts_component_or_legacy_subagent_producer() -> None:
     schema = json.loads(
         (PLUGIN_ROOT / "references" / "intake.schema.json").read_text(

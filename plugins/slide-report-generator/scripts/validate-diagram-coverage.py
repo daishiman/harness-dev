@@ -1,11 +1,23 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.10"
+# name: validate-diagram-coverage
 # purpose: 「面が視覚構造を持つか」を面ごとに数える被覆検査 (DC1-DC6)。既存の validate-svg-diagram.py は
 #          見つけた図の幾何・色 (上限) を、validate-diagram-information.py は見つけた図の情報 (下限) を見る。
 #          どちらも **図が 0 個の面には検査対象が存在しない** ので緑を返す (分母 0 の緑)。文字リストだけの
 #          deck は既存検査を全部通る。本検査器はその死角を踏み、分母 (全面数・除外後・判定できた数) を
 #          必ず出力する。CLI と import (pytest) 両対応・Python 標準ライブラリのみ。
+# inputs:
+#   - argv: 成果物 HTML または構成 JSON、任意の --min-ratio・--exempt-type・--json、または --self-test
+#   - files: 構成 JSON の検査では同梱の HTML テンプレートと描画用 CSS の実装を読む
+# outputs:
+#   - stdout: 面の件数と判定概要、--json 指定時は詳細 JSON も出力
+#   - stderr: 面ごとの指摘、除外や入力エラーの詳細
+#   - exit: 0=合格 / 1=被覆率不足 / 2=引数不正または判定対象なし / 3=入力不正または読取不能
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: []
+# requires-python: ">=3.10"
 # ///
 """図解被覆 (diagram coverage) の検査器。
 

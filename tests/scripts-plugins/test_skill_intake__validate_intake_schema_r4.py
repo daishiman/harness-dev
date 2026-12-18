@@ -143,9 +143,12 @@ def test_cross_field_one_none_reports_error():
     assert "b=None" in errs[0]
 
 
-def test_cross_field_non_equals_operator_ignored():
-    # operator が equals 以外なら何もしない。
-    assert VIS._check_cross_field_rules(_xrule(op="lt"), {"a": 1, "b": 2}) == []
+@pytest.mark.parametrize("operator", ["lt", None, ["equals"]])
+def test_main_unknown_cross_field_operator_fails_closed(mp_with_tmp, capsys, operator):
+    schema = _minimal_schema(_xrule(op=operator))
+    rc, err = _run_main(mp_with_tmp, schema, {"a": 1, "b": 1}, capsys=capsys)
+    assert rc == 1
+    assert f"未対応の cross-field operator: {operator!r}" in err
 
 
 def test_cross_field_multiple_rules_aggregate():
@@ -157,6 +160,29 @@ def test_cross_field_multiple_rules_aggregate():
     }
     errs = VIS._check_cross_field_rules(schema, {"a": 1, "b": 2, "c": 3, "d": 3})
     assert len(errs) == 1 and "[r1]" in errs[0]
+
+
+@pytest.mark.parametrize(("rules", "diagnostic"), [
+    (None, "規則の一覧は配列"),
+    ([None], "[x-cross-field-rules[0]] 規則はオブジェクト"),
+    ([{"operator": "equals", "left": "a", "right": "b"}], "[x-cross-field-rules[0]] id"),
+    ([{"id": " ", "operator": "other"}], "[x-cross-field-rules[0]] id"),
+    ([{"id": "equality", "operator": "equals", "left": "a", "right": []}], "[equality] right"),
+    ([{"id": "match", "operator": "sibling_matches", "left": "a", "sibling_path": "b"}], "[match] sibling_file"),
+    ([{"id": "skip", "operator": "sibling_equals", "left": "a",
+       "sibling_file": "interview.json", "sibling_path": "b", "right": False}], "[skip] sibling_equals"),
+])
+def test_main_malformed_cross_field_rules_report_violations(mp_with_tmp, capsys, rules, diagnostic):
+    rc, err = _run_main(mp_with_tmp, _minimal_schema({"x-cross-field-rules": rules}), {"a": "ok"}, capsys=capsys)
+    assert rc == 1
+    assert "cross-field violations" in err and diagnostic in err
+    assert "Traceback" not in err
+
+
+def test_malformed_rule_cannot_be_hidden_by_publication_filter():
+    schema = {"x-cross-field-rules": [{"operator": "equals", "left": "a", "right": "a"}]}
+    errors = VIS._check_cross_field_rules(schema, {"legacy_publication": {}})
+    assert len(errors) == 1 and "[x-cross-field-rules[0]] id" in errors[0]
 
 
 # --------------------------------------------------------------------------
@@ -183,12 +209,10 @@ def test_read_target_path_stdin_path_key(monkeypatch):
     assert VIS._read_target_path(["prog"]) == Path("/e/f.json").resolve()
 
 
-def test_read_target_path_stdin_no_candidate_exits_2(monkeypatch, capsys):
+def test_read_target_path_stdin_requires_candidate(monkeypatch):
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"unrelated": 1})))
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(ValueError, match="target path not provided"):
         VIS._read_target_path(["prog"])
-    assert exc.value.code == 2
-    assert "target path not provided" in capsys.readouterr().err
 
 
 # --------------------------------------------------------------------------
@@ -202,6 +226,21 @@ def test_main_schema_missing_returns_3(monkeypatch, tmp_path, capsys):
     assert "schema not found" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("schema_attribute", ["SCHEMA_PATH", "OUTPUT_SCHEMA_PATH"])
+@pytest.mark.parametrize("content", [b"{ broken JSON", b"\xff", b"[]", None])
+def test_main_unreadable_or_invalid_schema_returns_3(monkeypatch, tmp_path, capsys, schema_attribute, content):
+    broken_schema = tmp_path / "broken.schema.json"
+    if content is None:
+        broken_schema.mkdir()
+    else:
+        broken_schema.write_bytes(content)
+    monkeypatch.setattr(VIS, schema_attribute, broken_schema)
+    target = _write(tmp_path / "intake.json", {"publication": {}})
+    assert VIS.main(["prog", str(target)]) == 3
+    err = capsys.readouterr().err
+    assert "スキーマを読めない" in err and str(broken_schema) in err
+
+
 def test_main_invalid_stdin_payload_returns_2(monkeypatch, tmp_path, capsys):
     sp = _write(tmp_path / "schema.json", _minimal_schema())
     monkeypatch.setattr(VIS, "SCHEMA_PATH", sp)
@@ -209,6 +248,26 @@ def test_main_invalid_stdin_payload_returns_2(monkeypatch, tmp_path, capsys):
     rc = VIS.main(["prog"])
     assert rc == 2
     assert "invalid stdin payload" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("payload", [[], None, {"tool_input": "x"}, {"tool_input": None},
+                                     {"intake_json": 1, "path": "/valid.json"},
+                                     {"tool_input": {"file_path": []}}, {"path": " "}])
+def test_main_invalid_stdin_shape_returns_2(monkeypatch, capsys, payload):
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    assert VIS.main(["prog"]) == 2
+    assert "invalid stdin payload" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("content", [b"{ broken JSON", b"\xff", None])
+def test_main_unreadable_target_returns_2(tmp_path, capsys, content):
+    target = tmp_path / "intake.json"
+    if content is None:
+        target.mkdir()
+    else:
+        target.write_bytes(content)
+    assert VIS.main(["prog", str(target)]) == 2
+    assert "intake.json を読めない" in capsys.readouterr().err
 
 
 def test_main_target_not_found_returns_2(monkeypatch, tmp_path, capsys):
@@ -262,8 +321,7 @@ def test_main_cross_field_only_violation_returns_1(mp_with_tmp, capsys):
     assert "[consistency]" in err
 
 
-def test_main_schema_and_cross_field_both_violate_prefers_schema_report(mp_with_tmp, capsys):
-    # schema error が存在する場合は cross-field 単独ブランチに入らず schema violations を報告。
+def test_main_reports_schema_and_cross_field_violations(mp_with_tmp, capsys):
     schema = _minimal_schema(
         {
             "required": ["a", "b"],
@@ -276,7 +334,8 @@ def test_main_schema_and_cross_field_both_violate_prefers_schema_report(mp_with_
     rc, err = _run_main(mp_with_tmp, schema, {"a": "x"}, capsys=capsys)
     assert rc == 1
     assert "schema violations" in err
-    assert "cross-field violations" not in err
+    assert "cross-field violations" in err
+    assert "[x]" in err
 
 
 def test_main_truncates_after_20_errors(mp_with_tmp, capsys):
@@ -293,9 +352,17 @@ def test_main_truncates_after_20_errors(mp_with_tmp, capsys):
     assert "and 5 more" in err
 
 
-def test_main_stdin_mode_valid_returns_0(mp_with_tmp, capsys, tmp_path):
+@pytest.mark.parametrize("payload_template", [
+    {"intake_json": "valid"},
+    {"intake_json": "valid", "path": ""},
+    {"intake_json": "valid", "tool_input": {"file_path": None}, "path": "/unused.json"},
+    {"intake_json": "", "tool_input": {"file_path": "valid"}, "path": "/unused.json"},
+    {"intake_json": None, "tool_input": {"file_path": None}, "path": "valid"},
+    {"tool_input": None, "path": "valid"},
+])
+def test_main_stdin_mode_valid_returns_0(mp_with_tmp, capsys, tmp_path, payload_template):
     inst = _write(tmp_path / "inst.json", {"a": "yes"})
-    payload = json.dumps({"intake_json": str(inst)})
+    payload = json.dumps(payload_template).replace('"valid"', json.dumps(str(inst)))
     rc, err = _run_main(mp_with_tmp, _minimal_schema(), None, capsys=capsys, use_stdin=payload)
     assert rc == 0
     assert "PASS" in err
@@ -319,8 +386,12 @@ def test_production_schema_declares_handoff_cross_field_rule():
     rules = schema.get("x-cross-field-rules", [])
     ids = {r["id"] for r in rules}
     assert "handoff_mode_consistency" in ids
-    # cross-field checker が本番ルールでも欠落同士は通すことを genuine に確認。
-    assert VIS._check_cross_field_rules(schema, {}) == []
+
+
+def test_production_schema_uses_only_implemented_cross_field_operators():
+    schema = json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))
+    errors = VIS._check_cross_field_rules(schema, {})
+    assert not [error for error in errors if "未対応の cross-field operator" in error]
 
 
 def test_production_schema_main_rejects_empty_instance(monkeypatch, tmp_path, capsys):

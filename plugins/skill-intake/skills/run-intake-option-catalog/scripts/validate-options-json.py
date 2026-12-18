@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: validate-options-json
+# purpose: 選択肢をカタログ・出力スキーマ・項目間の規則に照らす
+# inputs: options.json、同梱のカタログと出力スキーマ
+# outputs: 検査結果と終了コード
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """options.json を検査する (SKILL.md の IN1・IN2)。
 
 検査:
@@ -8,7 +23,7 @@
   3. 同じ id が 2 回以上出てこない (selected と rejected の両方に入れない)
 
 usage: validate-options-json.py <options.json>
-exit: 0=PASS / 1=違反 (stderr に FAIL: を全項目) / 2=引数・ファイル・JSON の誤り、カタログが読めない
+exit: 0=PASS / 1=違反 (stderr に FAIL: を全項目) / 2=引数・ファイル・JSON の誤り、カタログまたは同梱スキーマの不備
 """
 from __future__ import annotations
 
@@ -45,11 +60,11 @@ def catalog_ids(path: Path = CATALOG_PATH) -> set:
 
 
 def violations(data, known_ids: set) -> list:
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    schema = jsonschema.read_schema(SCHEMA_PATH)
     validator = jsonschema.validators.validator_for(schema)(schema)
     errors = [
         f"{'.'.join(str(p) for p in err.absolute_path) or '<root>'}: {err}"
-        for err in validator.iter_errors(data)
+        for err in validator.iter_errors(data, schema_path=SCHEMA_PATH)
     ]
     if errors:  # 形が崩れているときは、後の照合をしない
         return errors
@@ -65,6 +80,7 @@ def violations(data, known_ids: set) -> list:
     return errors
 
 
+@jsonschema.schema_error_exit("validate-options-json")
 def main(argv) -> int:
     if len(argv) != 2:
         print(USAGE, file=sys.stderr)

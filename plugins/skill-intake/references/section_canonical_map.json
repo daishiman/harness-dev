@@ -97,14 +97,14 @@
       "section_key": "3_purpose_excavator",
       "title": "3. Phase: purpose-excavator（真の目的の発掘）",
       "responsible_subagent": ["skill-intake-purpose-excavator"],
-      "role_label": "5 Whys / JTBD / Reverse Brief / Magic Wand など8技法で真の目的を発掘する",
+      "role_label": "5 Whys / JTBD / Reverse Brief / Magic Wand などの技法 (名前の正本は intake.schema.json の sections.3_purpose_excavator.techniques_used の enum) で真の目的を発掘する",
       "purpose_slots": {
         "decides_what": "true_purpose (verb + object) / underlying_motivation / differentiation / output_priority",
         "ensures_what": "stated → excavated の差分が可視化され、ニュース要約等の表層類似スキルとの差別化が明文化される",
         "prevents_what": "stated と excavated が同義反復になる『とりあえず』型"
       },
       "required_fields": [
-        {"key": "techniques_used", "type": "array", "constraint": "8技法から使用したもの。例外: P5 を SKIP した経路 (interview.json.needs_excavation=false) だけは印 skip:needs_excavation=false の1要素 (技法との混在不可。intake.schema の excavation_skip_matches_interview で interview.json と照合)", "absence_behavior": "block"},
+        {"key": "techniques_used", "type": "array", "constraint": "intake.schema.json の sections.3_purpose_excavator.techniques_used の enum にある技法から、P5 で使ったもの。例外: P5 を SKIP した経路 (interview.json.needs_excavation=false) だけは印 skip:needs_excavation=false の1要素 (技法との混在不可。intake.schema の excavation_skip_matches_interview で interview.json と照合)", "absence_behavior": "block"},
         {"key": "rounds", "type": "integer", "constraint": ">=1", "absence_behavior": "block"},
         {"key": "agreement_loop_detected", "type": "boolean", "absence_behavior": "warn-fallback", "default": false},
         {"key": "true_purpose", "type": "string", "constraint": "verb + object 1文", "absence_behavior": "block"},

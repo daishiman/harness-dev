@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: publish_notion_page
+# purpose: 検査済みのブロックと画像を指定された Notion ページに反映
+# inputs: intake とブロック、公開先と承認済みの実行引数
+# outputs: 公開結果と復元記録
+# contexts: [C, E]
+# network: true
+# write-scope: 指定された Notion ページと公開・復元の記録先
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """intake.json と blocks.json を入力に Notion DB へページを投稿する。"""
 
 import argparse
@@ -257,8 +272,12 @@ def resolve_target_page_id(args):
     return None, None
 
 
-def _write_result(result_path, page_id, page_url, mode, database_id):
-    """page_id を idempotency-key として永続化。後続 gate が参照する確定スキーマ。"""
+def _write_result(result_path, page_id, page_url, mode, database_id, input_sha256):
+    """page_id を idempotency-key として永続化。後続 gate が参照する確定スキーマ。
+
+    published_input_sha256 は Notion へ送った --intake の bytes の SHA-256。照合する側
+    (run-intake-next-action の decide-mode.py、harness-creator の validate-intake-publish-ready.py) が、
+    同じ公開の notion-log.json と組になっていることをこれで確かめる。"""
     if not result_path:
         return
     import time
@@ -267,6 +286,7 @@ def _write_result(result_path, page_id, page_url, mode, database_id):
         'url': page_url,
         'database_id': database_id,
         'mode': mode,
+        'published_input_sha256': input_sha256,
         'published_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
     }
     Path(result_path).parent.mkdir(parents=True, exist_ok=True)
@@ -492,6 +512,8 @@ def main():
     parser.add_argument('--dry-run', dest='dry_run', action='store_true')
     parser.add_argument('--rollback-out', type=Path)
     parser.add_argument('--artifact-dir', type=Path, help='検証済み図解の出力ディレクトリ')
+    parser.add_argument('--expect-intake-sha256', dest='expect_intake_sha256',
+                        help='pipeline が読んだ --intake の SHA-256。ここで読んだ bytes と違えば Notion に触れずに exit 2')
     args = parser.parse_args()
 
     if not args.intake:
@@ -558,8 +580,14 @@ def main():
         # silent 禁止: 書込失敗は stderr へ (記録欠落を可視化)。
         print(f'[publish_notion_page] db-id-resolution.json write failed: {e}', file=sys.stderr)
 
-    with open(args.intake, 'r', encoding='utf-8') as f:
-        intake = json.load(f)
+    # --intake は一度だけ bytes で読み、送る内容とその SHA-256 を同じ bytes から作る。
+    intake_bytes = Path(args.intake).read_bytes()
+    input_sha256 = hashlib.sha256(intake_bytes).hexdigest()
+    if args.expect_intake_sha256 and args.expect_intake_sha256 != input_sha256:
+        print('--intake の SHA-256 が --expect-intake-sha256 と一致しません (公開の途中で入力が変わった)。'
+              'Notion には触れていません。入力を確かめてから公開し直してください。', file=sys.stderr)
+        return 2
+    intake = json.loads(intake_bytes.decode('utf-8'))
     extra_blocks = build_extra_body_blocks(intake, args)
     body = {
         'parent': {'database_id': database_id},
@@ -630,7 +658,8 @@ def main():
             res = _replace_page_contents(notion_fetch, page_id, current, body, MAX_FIRST, args.rollback_out)
             page_url = res.get('url')
             out = {'id': page_id, 'url': page_url, 'mode': 'update',
-                   'last_edited_time': res.get('last_edited_time')}
+                   'last_edited_time': res.get('last_edited_time'),
+                   'published_input_sha256': input_sha256}
         else:
             # ===== create mode: POST /pages → page_id を result へ書き戻し永続化 =====
             attach_local_images(all_children, images, notion_fetch)
@@ -643,7 +672,7 @@ def main():
             # 後続 children PATCH が失敗しても成功痕跡が残り、再実行は update mode で
             # 同一ページへ収束する (再 create によるページ重複を構造的に防ぐ)。
             try:
-                _write_result(args.result_out, page_id, page_url, 'create', database_id)
+                _write_result(args.result_out, page_id, page_url, 'create', database_id, input_sha256)
             except Exception as e:
                 print(f'[publish_notion_page] result write failed ({args.result_out}): {e}', file=sys.stderr)
                 return 2
@@ -651,18 +680,20 @@ def main():
                 chunk = remaining[i:i + MAX_FIRST]
                 notion_fetch(f'/blocks/{page_id}/children', method='PATCH', body={'children': chunk})
             out = {'id': page_id, 'url': page_url, 'mode': 'create',
-                   'created_time': res.get('created_time')}
+                   'created_time': res.get('created_time'),
+                   'published_input_sha256': input_sha256}
         # page_id を idempotency-key として永続化 (次回 update mode の入力)。
         try:
-            _write_result(args.result_out, page_id, page_url, out.get('mode'), database_id)
+            _write_result(args.result_out, page_id, page_url, out.get('mode'), database_id, input_sha256)
         except Exception as e:
             print(f'[publish_notion_page] result write failed ({args.result_out}): {e}', file=sys.stderr)
             return 2
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
     except NotionHttpError as e:
+        # 44 = 401 か Keychain から token を取れない (notion_http が両方を NotionHttpError にそろえる)。
         print(f'[publish_notion_page] {e}', file=sys.stderr)
-        return 44 if e.status == 401 else 1
+        return e.exit_code
     except (RuntimeError, ValueError, OSError, KeyError, TypeError) as e:
         print(f'[publish_notion_page] {e}', file=sys.stderr)
         return 1

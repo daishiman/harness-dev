@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: extract-canonical-snapshot
+# purpose: セクションの正本から Notion 公開品質の比較用スナップショットを作る
+# inputs: --source のセクション定義、--canonical-page-id、--out
+# outputs: 比較用スナップショット JSON と書き出し先
+# contexts: [C, E]
+# network: false
+# write-scope: --out のファイル
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Extract canonical-page-snapshot.json from section_canonical_map.json (DRY).
 
 references/section_canonical_map.json (v2) を派生元

@@ -21,6 +21,7 @@ precondition gate(逸脱B封鎖)を持つ。よって本テストは:
 を tmp_path 上の実ファイルで genuine に assert する(repo 非汚染)。
 handoff phase 文言は F-0313 で harness-creator 実在語彙 (Step 1 elicit 等) へ更新済み。
 """
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -88,20 +89,25 @@ def test_canonical_token_with_trailing_slash():
 # --------------------------------------------------------------------------
 
 def _write_published(out_dir: Path, page_id: str = DASHED, log_page_id=None,
-                     intake_target=None):
-    """published 状態の最小 fixture を out_dir に書き、out_path を返す。"""
+                     intake_target=None, digest=True, result_key="page_id"):
+    """published 状態の最小 fixture を out_dir に書き、out_path を返す。
+
+    intake.json は常に書く (intake_target を渡せば notion_target に入れる)。digest=True (既定) なら
+    pipeline と同じく、result と log に intake.json の SHA-256 を入れる。"""
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / MOD.PUBLISH_RESULT_NAME).write_text(
-        json.dumps({"page_id": page_id}), encoding="utf-8"
-    )
+    intake = {"notion_target": intake_target} if intake_target is not None else {"hint": "h"}
+    intake_text = json.dumps(intake)
+    (out_dir / MOD.INTAKE_JSON_NAME).write_text(intake_text, encoding="utf-8")
+    sha = hashlib.sha256(intake_text.encode("utf-8")).hexdigest()
+    result = {result_key: page_id}
     log = {"status": "published"}
+    if digest:
+        result["published_input_sha256"] = sha
+        log.update(published_input_sha256=sha, intake_sha256=sha)
+    (out_dir / MOD.PUBLISH_RESULT_NAME).write_text(json.dumps(result), encoding="utf-8")
     if log_page_id is not None:
         log["page_id"] = log_page_id
     (out_dir / MOD.NOTION_LOG_NAME).write_text(json.dumps(log), encoding="utf-8")
-    if intake_target is not None:
-        (out_dir / MOD.INTAKE_JSON_NAME).write_text(
-            json.dumps({"notion_target": intake_target}), encoding="utf-8"
-        )
     return out_dir / "decision.json"
 
 
@@ -190,11 +196,8 @@ def test_precondition_result_missing_page_id(tmp_path):
 
 def test_precondition_uses_id_fallback_for_page_id(tmp_path):
     # result が page_id でなく id を持つ場合も公開確定として扱う。
-    out_dir = tmp_path / "h"
-    out_dir.mkdir()
-    (out_dir / MOD.PUBLISH_RESULT_NAME).write_text(json.dumps({"id": DASHED}))
-    (out_dir / MOD.NOTION_LOG_NAME).write_text(json.dumps({"status": "published"}))
-    ok, _ = MOD.check_publish_precondition(out_dir / "decision.json")
+    out_path = _write_published(tmp_path / "h", result_key="id")
+    ok, _ = MOD.check_publish_precondition(out_path)
     assert ok is True
 
 
@@ -230,6 +233,57 @@ def test_precondition_intake_invalid_json(tmp_path):
 def test_precondition_intake_present_but_no_target_is_ok(tmp_path):
     # intake.json はあるが notion_target が無ければ一致チェックはスキップされ OK。
     out_path = _write_published(tmp_path / "h", page_id=DASHED, intake_target={})
+    ok, _ = MOD.check_publish_precondition(out_path)
+    assert ok is True
+
+
+# ----- 公開した intake.json の SHA-256 の照合 (S5) -----
+
+def test_precondition_missing_intake_blocks(tmp_path):
+    # intake.json が無ければ、公開した内容と照合できないので止める (以前は照合を飛ばして通していた)。
+    out_path = _write_published(tmp_path / "h")
+    (out_path.parent / MOD.INTAKE_JSON_NAME).unlink()
+    ok, reason = MOD.check_publish_precondition(out_path)
+    assert ok is False
+    assert MOD.INTAKE_JSON_NAME in reason and "が存在しない" in reason
+
+
+def test_precondition_legacy_evidence_without_digest_requires_republish(tmp_path):
+    # digest を持たない過去の証跡は既定で止める (fail-closed)。戻り方は同じページへの公開し直し。
+    out_path = _write_published(tmp_path / "h", digest=False)
+    ok, reason = MOD.check_publish_precondition(out_path)
+    assert ok is False
+    assert "SHA-256 が無い" in reason and "/intake-publish h" in reason
+
+
+def test_precondition_intake_changed_after_publish_blocks(tmp_path):
+    out_path = _write_published(tmp_path / "h")
+    (out_path.parent / MOD.INTAKE_JSON_NAME).write_text(json.dumps({"hint": "edited"}), encoding="utf-8")
+    ok, reason = MOD.check_publish_precondition(out_path)
+    assert ok is False
+    assert "公開後に intake.json が変わった" in reason
+
+
+def test_precondition_result_and_log_from_different_publishes_block(tmp_path):
+    out_path = _write_published(tmp_path / "h")
+    result_path = out_path.parent / MOD.PUBLISH_RESULT_NAME
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    result["published_input_sha256"] = "0" * 64
+    result_path.write_text(json.dumps(result), encoding="utf-8")
+    ok, reason = MOD.check_publish_precondition(out_path)
+    assert ok is False
+    assert "published_input_sha256 が一致しない" in reason
+
+
+def test_precondition_promotion_rebound_digest_is_ok(tmp_path):
+    # 改訂の昇格は log の intake_sha256 だけを作り直した intake.json に結び直す。送った bytes の
+    # published_input_sha256 は result と log で同じなら intake.json と違ってよい。
+    out_path = _write_published(tmp_path / "h")
+    out_dir = out_path.parent
+    for name in (MOD.PUBLISH_RESULT_NAME, MOD.NOTION_LOG_NAME):
+        data = json.loads((out_dir / name).read_text(encoding="utf-8"))
+        data["published_input_sha256"] = "c" * 64
+        (out_dir / name).write_text(json.dumps(data), encoding="utf-8")
     ok, _ = MOD.check_publish_precondition(out_path)
     assert ok is True
 
@@ -322,11 +376,9 @@ def test_cli_allow_skip_with_env_continues(tmp_path):
 def _published_inputs(tmp_path, **kw):
     """published fixture を out 親に置きつつ 4 入力も用意し、(paths, out) を返す。"""
     out_dir = tmp_path / "h"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / MOD.PUBLISH_RESULT_NAME).write_text(json.dumps({"page_id": DASHED}))
-    (out_dir / MOD.NOTION_LOG_NAME).write_text(json.dumps({"status": "published"}))
+    out = _write_published(out_dir)
     paths = _inputs(out_dir, **kw)
-    return paths, out_dir / "decision.json"
+    return paths, out
 
 
 def test_cli_published_mode_d_for_concatenated_verb(tmp_path):

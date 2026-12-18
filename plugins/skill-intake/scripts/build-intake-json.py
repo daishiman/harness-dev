@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: build-intake-json
+# purpose: context と各 phase の成果物を検査して v2 の intake.json を組み立てる
+# inputs: 成果物ディレクトリと任意の --context、--revision、--check
+# outputs: intake.json または差し戻し理由
+# contexts: [C, E]
+# network: false
+# write-scope: 成果物ディレクトリの intake.json と置き換え用の一時ファイル
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Build the v2 intake.json (references/intake.schema.json) from context.json.
 
 Usage:
@@ -23,13 +38,15 @@ source-map で derived の項目 (executive_summary.true_purpose・meta.status�
 書く前に、組み立てた結果を intake.schema.json と x-cross-field-rules で検査する。
 validation は PENDING で置き、検査の結果は record-finalize-gates.py が書き戻す。
 
---revision: Gate R で承認した改訂の context を正本として写す。Phase 5 の purpose.json と
-  question-bank.md は改訂の時点では当時の記録なので、それとの一致 (true_purpose・
-  underlying_motivation・techniques_used_str) と、今の bank に対する skipped_duplicates の
-  数え直しは照らさない (元の run が --apply した後は数が変わる)。ほかの検査はすべて同じ。
+--revision: Gate R で承認した改訂の context を正本として写す。目的文 (true_purpose・
+  underlying_motivation) は改訂で言い直せるので Phase 5 の purpose.json と照らさず、今の
+  question-bank.md に対する skipped_duplicates の数え直しもしない (元の run が --apply した後は
+  数が変わる)。§3 の techniques_used は P5 で実際に使った技法の履歴なので改訂でも書き換えず、
+  techniques_used_str が purpose.json の techniques_used と順序まで同じでなければ retry_phase=P5 で
+  止める (技法を変えるなら P5 をやり直して purpose.json を更新する)。ほかの検査はすべて同じ。
 --check: 検査だけ行い、intake.json を書かない。
 
-exit: 0 = 書いた / 1 = 入力の欠けか写せない値 (何も書かない) / 2 = 使い方の誤り
+exit: 0 = 成功 / 1 = 入力の欠けか写せない値 (何も書かない) / 2 = 使い方の誤り、同梱スキーマの不備
 """
 from __future__ import annotations
 
@@ -210,7 +227,12 @@ def _purpose_excavator(ctx: dict, purpose_json: dict, c: _Collector, revision: b
         techniques = []
     elif " → ".join(techniques) != p["techniques_used_str"]:
         if revision:
-            techniques = p["techniques_used_str"].split(" → ")
+            # techniques_used は P5 で実際に使った技法の履歴。目的文と違い Gate R の改訂では書き換えない。
+            # 改訂で値を受け入れると、§3 が purpose.json と食い違い、項目間の検査
+            # (excavation_techniques_match_purpose) も通らない。戻り先は技法をやり直せる P5
+            c.fail("改訂の context の purpose.techniques_used_str が purpose.json の techniques_used と違う"
+                   " (技法は P5 で使った履歴なので改訂では変えない。変えるなら P5 をやり直して purpose.json を"
+                   "更新する)", "P5")
         else:
             c.fail("context の purpose.techniques_used_str が purpose.json の techniques_used を ' → ' でつないだ値と違う", "P9")
     unknown = [t for t in techniques if t not in known]
@@ -522,7 +544,7 @@ def build(output_dir: Path, *, context_path: Path | None = None, revision: bool 
         c.fail("context の notion_target が前回の intake.json と一致しない (改訂で出力先を変えない)", "P9")
     _check_derived(ctx, c)
 
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    schema = jsonschema.read_schema(SCHEMA_PATH)
     known_techniques = schema["$defs"]["purpose_excavator"]["properties"]["techniques_used"]["items"]["enum"]
     hint = ctx["meta"]["skill_name_hint"]
     skipped_purpose = purpose_json.get("techniques_used") == [SKIP_MARKER]
@@ -569,7 +591,7 @@ def build(output_dir: Path, *, context_path: Path | None = None, revision: bool 
         raise BuildError(c.failures)
 
     validator = jsonschema.validators.validator_for(schema)(schema)
-    for err in sorted(validator.iter_errors(intake), key=lambda e: list(e.absolute_path)):
+    for err in sorted(validator.iter_errors(intake, schema_path=SCHEMA_PATH), key=lambda e: list(e.absolute_path)):
         loc = "/".join(str(p) for p in err.absolute_path) or "<root>"
         c.fail(f"intake.schema.json に合わない [{loc}] {err.message}", "P9")
     for message in _check_cross_field_rules(schema, intake, output_dir / "intake.json"):
@@ -591,11 +613,13 @@ def write_json_atomic(path: Path, data: dict) -> None:
         raise
 
 
+@jsonschema.schema_error_exit("build-intake-json")
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="build-intake-json.py", description=__doc__.splitlines()[0])
     parser.add_argument("output_dir")
     parser.add_argument("--revision", action="store_true",
-                        help="改訂の context を正本として写す (purpose.json・bank との照合を外す)")
+                        help="改訂の context を正本として写す (目的文と bank の件数は照らさない。"
+                             "技法の履歴は purpose.json と照らし、違えば P5 へ戻す)")
     parser.add_argument("--context", help="既定は <output_dir>/context.json")
     parser.add_argument("--check", action="store_true", help="検査だけ行い intake.json を書かない")
     try:

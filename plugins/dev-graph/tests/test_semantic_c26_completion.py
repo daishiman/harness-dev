@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import hashlib
 import importlib.util
 import io
@@ -7,6 +8,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -398,6 +401,22 @@ def test_c26_uses_default_c02_consumer_without_cli_injection(tmp_path, monkeypat
     assert code == 0 and repeated["policy_decision"] == "complete"
     assert json.loads(graph.read_text(encoding="utf-8"))["graph_revision"] == saved["graph_revision"]
 
+    def with_new_merge(_root, _bridge, _repo, number):
+        result = facts(node_id)
+        if number == 2:
+            result["pull_request"].update(number=2, url="https://example.test/o/r/pull/2", mergeCommit={"oid": "4" * 40})
+        return result
+
+    monkeypatch.setattr(module, "c12_lifecycle_facts", with_new_merge)
+    code, extended = call_main(module, monkeypatch, capsys, *args[:-1], "2")
+    assert code == 0 and extended["policy_decision"] == "complete"
+    assert extended["completion_event"]["event_key"] != completed["completion_event"]["event_key"]
+    final = json.loads(graph.read_text(encoding="utf-8"))["nodes"][0]
+    assert "https://example.test/o/r/pull/2" in final["completion_evidence"]["evidence_refs"]
+    assert [link["pr_number"] for link in final["pull_request_linkages"]] == [1, 2]
+    ledger = json.loads((root / ".git/dev-graph/events.json").read_text(encoding="utf-8"))
+    assert len(ledger["events"]) == 2
+
 
 def test_c26_backfill_done_uses_stored_verified_merge_and_is_idempotent(tmp_path, monkeypatch, capsys):
     root, graph, artifact, node_id = lifecycle_workspace(tmp_path)
@@ -504,8 +523,413 @@ def test_c26_local_first_transaction_calls_c27_before_beads_and_is_idempotent(tm
         "system_release": "applied", "beads_close": "applied",
     }
     assert order == ["C27-fail", "C27", "C28-fail", "C28"], "C27 local release must precede the final external Beads projection"
-    code, repeated = call_main(module, monkeypatch, capsys, *args)
+    case_variant = tuple("O/R" if arg == "o/r" else arg for arg in args)
+    code, repeated = call_main(module, monkeypatch, capsys, *case_variant)
     assert code == 0 and repeated["policy_decision"] == "complete" and order == ["C27-fail", "C27", "C28-fail", "C28"]
+    assert repeated["completion_event"]["event_key"] == request["event_key"]
+
+
+def test_c26_same_merged_set_has_one_event_key_across_repositories(tmp_path, monkeypatch, capsys):
+    module = load(SCRIPTS / "reconcile-github-lifecycle.py", "c26_cross_repository")
+    common = tmp_path / "common"
+    common.mkdir()
+    git_context(monkeypatch, module, common)
+    monkeypatch.setattr(module, "_completion_policy", lambda root: "any")
+    (tmp_path / "G.md").write_text(markdown("G"), encoding="utf-8")
+    graph = tmp_path / "graph.json"
+
+    def read_facts(root, bridge, repo, number):
+        result = facts()
+        result["repository"] = repo
+        result["pull_request"].update(number=number, url=f"https://example.test/{repo}/pull/{number}")
+        if repo == "other/open":
+            result["pull_request"].update(state="OPEN", merged=False, mergedAt=None, mergeCommit=None)
+        return result
+
+    monkeypatch.setattr(module, "c12_lifecycle_facts", read_facts)
+    linkages = [{"repo": "O/R", "pr_number": 1}, {"repo": "other/merged", "pr_number": 2}]
+    node = {"graph_node_id": "G", "artifact_kind": "task", "status": "active", "tracker_binding": "none",
+            "file_path": "G.md", "pull_request_linkages": linkages}
+    args = ("--repo-root", tmp_path, "--graph", graph, "--graph-node-id", "G", "--mode", "check")
+    graph.write_text(json.dumps({"graph_revision": 1, "nodes": [node]}), encoding="utf-8")
+    code, first = call_main(module, monkeypatch, capsys, *args, "--repo", "o/r", "--pr", "1")
+    assert code == 0, first
+
+    linkages.append({"repo": "other/open", "pr_number": 3})
+    graph.write_text(json.dumps({"graph_revision": 2, "nodes": [node]}), encoding="utf-8")
+    code, second = call_main(module, monkeypatch, capsys, *args, "--repo", "other/merged", "--pr", "2")
+    assert code == 0, second
+    assert second["writer_request"]["event_key"] == first["writer_request"]["event_key"]
+    assert len(second["required_pr_decisions"]) == 3
+    assert {item["repo"] for item in second["writer_request"]["task_patch"]["set"]["pull_request_linkages"]} >= {"O/R"}
+
+
+def _legacy_key(repo, *members, policy="all", node_id="G"):
+    digest = hashlib.sha256("\0".join((policy, *members)).encode()).hexdigest()
+    return f"{repo}#task:{node_id}#policy:{digest}", digest
+
+
+def test_c26_inherits_completed_legacy_backfill_with_casefolded_pr_order(tmp_path):
+    module = load(SCRIPTS / "reconcile-github-lifecycle.py", "c26_backfill_key")
+    members = [("Acme/Z", 3, "a" * 40, True), ("acme/a", 6, "b" * 40, True)]
+    legacy, digest = _legacy_key("Acme/Z", f"acme/a#6#{'b' * 40}#True", f"Acme/Z#3#{'a' * 40}#True")
+    event = {"type": "completion", "repository_id": "repo", "graph_node_id": "G",
+             "event_key": legacy, "policy_digest": digest}
+    # No live PR observations: this exercises only the old backfill-key path.
+    assert module._completion_identity("G", "all", members, [event], repository_id="repo",
+                                        transaction_dir=tmp_path) == (legacy, digest)
+
+
+def test_c26_reports_both_pending_records_without_adopting_wrongly_named_record(tmp_path):
+    module = load(SCRIPTS / "reconcile-github-lifecycle.py", "c26_duplicate_pending")
+    members = [("O/R", 1, "a" * 40, True)]
+    legacy, _ = _legacy_key("O/R", f"O/R#1#{'a' * 40}#True")
+    current, _ = _legacy_key("o/r", f"o/r#1#{'a' * 40}#True")
+    files = []
+    for key, status, stamp in ((legacy, "event_applied", "2026-12-15T02:00:00Z"),
+                               (current, "pending_writer", "2026-12-16T01:00:00Z")):
+        path = tmp_path / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+        path.write_text(json.dumps({"event_key": key, "graph_node_id": "G", "status": status, "created_at": stamp}))
+        files.append(path)
+    with pytest.raises(module.ContractError, match="multiple matching pending") as exc:
+        module._completion_identity("G", "all", members, [], repository_id="repo", transaction_dir=tmp_path)
+    assert all(path.name in str(exc.value) for path in files)
+    assert "event_applied" in str(exc.value) and "2026-12-16T01:00:00Z" in str(exc.value)
+    wrong_path = tmp_path / ("0" * 64 + ".json")
+    files[0].rename(wrong_path)
+    selected, _ = module._completion_identity("G", "all", members, [], repository_id="repo", transaction_dir=tmp_path)
+    assert selected == current and wrong_path.is_file()
+
+
+def test_c26_serializes_writers_in_the_common_git_directory(tmp_path, monkeypatch, capsys):
+    module = load(SCRIPTS / "reconcile-github-lifecycle.py", "c26_duplicate_writer")
+    coord = tmp_path / "common" / "dev-graph"
+    coord.mkdir(parents=True)
+    git_context(monkeypatch, module, coord.parent)
+    monkeypatch.setattr(module, "_run", lambda *args: pytest.fail("another C26 already holds the write lock"))
+    with (coord / "completion.lock").open("a+b") as stream, module.lock_stream(stream):
+        with pytest.raises(module.ContractError, match="another C26 completion is running"):
+            call_main(module, monkeypatch, capsys, "--repo-root", tmp_path, "--mode", "backfill-done")
+
+
+def windows(monkeypatch, common, locking) -> None:
+    """Run lock_stream's Windows branch against a recording msvcrt.locking."""
+    monkeypatch.setattr(common, "os", SimpleNamespace(name="nt", lseek=os.lseek, SEEK_SET=os.SEEK_SET, SEEK_CUR=os.SEEK_CUR))
+    monkeypatch.setitem(sys.modules, "msvcrt", SimpleNamespace(LK_NBLCK=2, LK_NBRLCK=4, LK_UNLCK=0, locking=locking))
+
+
+def posix(monkeypatch, common, flock) -> None:
+    """Run lock_stream's POSIX branch against a recording fcntl.flock."""
+    monkeypatch.setattr(common, "os", SimpleNamespace(name="posix"))
+    monkeypatch.setitem(sys.modules, "fcntl", SimpleNamespace(LOCK_SH=1, LOCK_EX=2, LOCK_NB=4, LOCK_UN=8, flock=flock))
+
+
+def test_dev_graph_lock_uses_the_first_byte_on_windows(tmp_path, monkeypatch):
+    import _common as common
+
+    calls = []
+
+    def locking(fd, mode, count):
+        calls.append((os.lseek(fd, 0, os.SEEK_CUR), mode, count))
+        if len(calls) <= 2:
+            raise OSError(errno.EACCES, "file region locked")
+
+    windows(monkeypatch, common, locking)
+    monkeypatch.setattr(common, "time", SimpleNamespace(sleep=lambda _: None))
+    path = tmp_path / "lock"
+    path.write_bytes(b"fixture")
+    with path.open("a+b") as writer:
+        writer.seek(0, os.SEEK_END)
+        with pytest.raises(BlockingIOError), common.lock_stream(writer, blocking=False):
+            pytest.fail("the contested lock was acquired")
+    with path.open("rb") as reader:
+        with pytest.raises(RuntimeError, match="abort"), common.lock_stream(reader, shared=True):
+            reader.seek(1)
+            raise RuntimeError("abort")
+        assert not reader.closed
+    assert calls == [(0, 2, 1), (0, 4, 1), (0, 4, 1), (0, 0, 1)]
+    assert path.read_bytes() == b"fixture"
+
+
+def test_windows_lock_keeps_the_position_of_a_buffered_reader(tmp_path, monkeypatch):
+    import _common as common
+
+    calls = []
+    windows(monkeypatch, common, lambda fd, mode, count: calls.append((os.lseek(fd, 0, os.SEEK_CUR), mode, count)))
+    path = tmp_path / "lock"
+    path.write_bytes(b"fixture")
+    with path.open("rb") as reader:
+        # The first read buffers the whole file, so the descriptor is at the end
+        # while the stream reports position 1.
+        assert reader.read(1) == b"f" and os.lseek(reader.fileno(), 0, os.SEEK_CUR) == 7
+        with common.lock_stream(reader, shared=True):
+            assert reader.read(2) == b"ix"
+        assert reader.read() == b"ture"
+    assert calls == [(0, 4, 1), (0, 0, 1)]
+
+
+@pytest.mark.parametrize("platform", ["nt", "posix"])
+def test_a_failed_release_does_not_hide_the_error_from_the_body(tmp_path, monkeypatch, platform):
+    import _common as common
+
+    def fail_release(fd, mode, *count):
+        if mode in (0, 8):
+            raise OSError(errno.EBADF, "release failed")
+
+    (windows if platform == "nt" else posix)(monkeypatch, common, fail_release)
+    with (tmp_path / "lock").open("a+b") as stream:
+        with pytest.raises(RuntimeError, match="abort"), common.lock_stream(stream):
+            raise RuntimeError("abort")
+        with pytest.raises(OSError, match="release failed"), common.lock_stream(stream):
+            pass
+
+
+def test_posix_lock_releases_after_the_body_returns_or_raises(tmp_path, monkeypatch):
+    import _common as common
+
+    calls = []
+    posix(monkeypatch, common, lambda fd, operation: calls.append((fd, operation)))
+    with (tmp_path / "lock").open("a+b") as stream:
+        fd = stream.fileno()
+        with common.lock_stream(stream):
+            assert calls == [(fd, 2)]
+        with pytest.raises(RuntimeError, match="abort"), common.lock_stream(stream, shared=True, blocking=False):
+            assert calls[-1] == (fd, 1 | 4)
+            raise RuntimeError("abort")
+    assert calls == [(fd, 2), (fd, 8), (fd, 1 | 4), (fd, 8)]
+
+
+def test_posix_lock_that_loses_reports_busy_without_releasing(tmp_path, monkeypatch):
+    import _common as common
+
+    calls = []
+
+    def flock(fd, operation):
+        calls.append(operation)
+        raise BlockingIOError(errno.EWOULDBLOCK, "held elsewhere")
+
+    posix(monkeypatch, common, flock)
+    with (tmp_path / "lock").open("a+b") as stream:
+        with pytest.raises(common.LockBusyError), common.lock_stream(stream, blocking=False):
+            pytest.fail("the contested lock was acquired")
+    assert calls == [2 | 4]
+
+
+@pytest.fixture
+def other_lock(tmp_path):
+    """Hold a second lock that the body of a writer then fails to take."""
+    import _common as common
+
+    path = tmp_path / "other.lock"
+    with path.open("a+b") as stream, common.lock_stream(stream):
+        yield path
+
+
+def take(path: Path) -> None:
+    import _common as common
+
+    with path.open("a+b") as stream, common.lock_stream(stream, blocking=False):
+        pytest.fail(f"{path.name} was taken while another holder had it")
+
+
+def c02_writer(tmp_path, monkeypatch, script: str, body):
+    module = load(SCRIPTS / f"{script}.py", f"i2_{script.replace('-', '_')}")
+    graph = tmp_path / "graph.json"
+    if script == "build-merged-graph":
+        monkeypatch.setattr(module, "atomic_json", lambda *args: body())
+        return graph.with_name(f".{graph.name}.register.lock"), lambda: module._write_under_c02_lock(graph, {})
+
+    def write():
+        with module._single_writer(graph):
+            body()
+
+    return graph.with_name(f".{graph.name}.register.lock"), write
+
+
+def c26_writer(tmp_path, monkeypatch, capsys, body):
+    module = load(SCRIPTS / "reconcile-github-lifecycle.py", "i2_reconcile_github_lifecycle")
+    coord = tmp_path / "common" / "dev-graph"
+    coord.mkdir(parents=True, exist_ok=True)
+    git_context(monkeypatch, module, coord.parent)
+    monkeypatch.setattr(module, "_run", lambda *args: body())
+    return coord / "completion.lock", lambda: call_main(module, monkeypatch, capsys, "--repo-root", tmp_path, "--mode", "backfill-done")
+
+
+@pytest.mark.parametrize(
+    ("writer", "busy"),
+    [
+        ("build-graph-node", "writer_busy: another C02 writer holds .graph.json.register.lock"),
+        ("register-package", "registration writer is already active"),
+        ("build-merged-graph", "another C02 writer holds .graph.json.register.lock"),
+        ("reconcile-github-lifecycle", "another C26 completion is running"),
+    ],
+)
+def test_only_the_writer_lock_itself_is_reported_as_busy(tmp_path, monkeypatch, capsys, other_lock, writer, busy):
+    import _common as common
+
+    def start(body):
+        if writer == "reconcile-github-lifecycle":
+            return c26_writer(tmp_path, monkeypatch, capsys, body)
+        return c02_writer(tmp_path, monkeypatch, writer, body)
+
+    lock_path, write = start(lambda: take(other_lock))
+    with pytest.raises(common.LockBusyError) as inner:
+        write()
+    assert not isinstance(inner.value, common.ContractError)
+    lock_path, write = start(lambda: pytest.fail("the writer ran while its lock was held"))
+    with lock_path.open("a+b") as stream, common.lock_stream(stream):
+        with pytest.raises(common.ContractError, match=busy) as contention:
+            write()
+    assert isinstance(contention.value.__cause__, common.LockBusyError)
+
+
+def test_documents_describe_the_lock_by_its_shared_helper():
+    stale = [
+        f"{doc.relative_to(PLUGIN)}:{number}"
+        for doc in sorted(PLUGIN.rglob("*.md"))
+        for number, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1)
+        if "fcntl" in line and not ("_common.lock_stream" in line and "msvcrt" in line)
+    ]
+    assert stale == [], "describe the lock as _common.lock_stream with both platform backends"
+
+
+def test_locking_commands_import_without_fcntl(monkeypatch):
+    # A module imported earlier in the run would hide a top-level fcntl import.
+    monkeypatch.delitem(sys.modules, "_common", raising=False)
+    monkeypatch.setitem(sys.modules, "fcntl", None)
+    for script in ("build-graph-node", "build-merged-graph", "manage-worktree-lease",
+                   "reconcile-github-lifecycle", "register-package"):
+        assert callable(load(SCRIPTS / f"{script}.py", f"startup_{script}").main)
+    assert callable(load(PLUGIN / "hooks/reconcile-task-lifecycle.py", "startup_lifecycle_hook").main)
+
+
+def test_c26_waits_for_lease_writer_before_reading_and_appending(tmp_path):
+    module = load(SCRIPTS / "reconcile-github-lifecycle.py", "c26_lease_writer_contention")
+    path = tmp_path / "events.json"
+    prior = {"type": "completion", "event_key": "prior"}
+    incoming = {"type": "completion", "event_key": "incoming"}
+    module.atomic_json(path, {"schema_version": "1.0", "events": [prior]})
+    attempted = threading.Event()
+
+    def append():
+        attempted.set()
+        return module._append_completion_event(path, incoming)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with (tmp_path / "leases.lock").open("a+b") as stream, module.lock_stream(stream):
+            result = pool.submit(append)
+            assert attempted.wait(2)
+            with pytest.raises(TimeoutError):
+                result.result(timeout=0.2)
+            prior["consumed_at"] = "2026-12-16T00:00:00Z"
+            module.atomic_json(path, {"schema_version": "1.0", "events": [prior]})
+        assert result.result(timeout=2) == incoming
+    assert module.load_json(path)["events"] == [prior, incoming]
+
+
+def test_c26_append_preserves_c27_event_consumption_during_reconciliation(tmp_path, monkeypatch, capsys):
+    root, graph, _, node_id = lifecycle_workspace(tmp_path)
+    module = load(SCRIPTS / "reconcile-github-lifecycle.py", "c26_event_ledger_race")
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    actual_run = module.run
+    git_context(monkeypatch, module, root / ".git")
+    monkeypatch.setattr(module, "run", lambda argv, *args, **kwargs: (
+        actual_run(argv, *args, **kwargs) if any(str(part).endswith("build-graph-node.py") for part in argv)
+        else SimpleNamespace(returncode=0, stdout="", stderr="")))
+    resolver = subprocess.run([sys.executable, "-B", str(SCRIPTS / "resolve-repo-context.py"),
+                               "--repo-root", str(root), "--mode", "read"], check=True, text=True,
+                              capture_output=True, cwd=root)
+    repo_id = json.loads(resolver.stdout)["repository_id"]
+    coord = root / ".git/dev-graph"
+    coord.mkdir(exist_ok=True)
+    events_path = coord / "events.json"
+    prior = {"type": "completion", "event_key": "prior", "graph_node_id": "other",
+             "repository_id": repo_id, "merge_commit_sha": "3" * 40, "policy_digest": "known"}
+    events_path.write_text(json.dumps({"schema_version": "1.0", "events": [prior]}))
+    (coord / "leases.json").write_text(json.dumps({"schema_version": "1.1", "leases": [
+        {"graph_node_id": "other", "state": "pending_review"},
+    ]}))
+
+    def facts_after_c27(*args):
+        # C26 has read the ledger. Another process now consumes a prior event via C27.
+        release = subprocess.run([sys.executable, "-B", str(SCRIPTS / "manage-worktree-lease.py"),
+                                   "--repo-root", str(root), "--op", "system-release", "--graph-node-id",
+                                   "other", "--completion-event-key", "prior"], cwd=root, text=True,
+                                 capture_output=True, timeout=10)
+        assert release.returncode == 0, release.stderr
+        assert json.loads(release.stdout)["lease"]["state"] == "released"
+        return facts(node_id)
+
+    monkeypatch.setattr(module, "c12_lifecycle_facts", facts_after_c27)
+    code, result = call_main(module, monkeypatch, capsys, "--repo-root", root, "--graph", graph,
+                             "--graph-node-id", node_id, "--repo", "o/r", "--pr", "1")
+    assert code == 0 and result["policy_decision"] == "complete"
+    consumed, completed = json.loads(events_path.read_text())["events"]
+    assert consumed["event_key"] == "prior" and consumed["consumed_at"]
+    assert completed == result["completion_event"]
+
+
+def test_c26_only_inherits_matching_legacy_event_when_node_has_multiple_completions(tmp_path, monkeypatch, capsys):
+    module = load(SCRIPTS / "reconcile-github-lifecycle.py", "c26_legacy_event")
+    common = tmp_path / "common"
+    events_path = common / "dev-graph" / "events.json"
+    events_path.parent.mkdir(parents=True)
+    git_context(monkeypatch, module, common)
+    monkeypatch.setattr(module, "c12_lifecycle_facts", lambda root, bridge, repo, number: {
+        **facts(), "repository": repo,
+        "pull_request": {**facts()["pull_request"], "number": number},
+    })
+    (tmp_path / "G.md").write_text(markdown("G", status="done"), encoding="utf-8")
+    graph = tmp_path / "graph.json"
+    node = {"graph_node_id": "G", "artifact_kind": "task", "status": "done", "tracker_binding": "none",
+            "file_path": "G.md", "pull_request_linkages": [{"repo": "O/R", "pr_number": 1}]}
+    graph.write_text(json.dumps({"graph_revision": 1, "nodes": [node]}), encoding="utf-8")
+
+    old_key, old_digest = _legacy_key("O/R", f"O/R#1#{'2' * 40}#True")
+    other_key, other_digest = _legacy_key("O/R", f"O/R#9#{'2' * 40}#True")
+    events_path.write_text(json.dumps({"events": [
+        {"type": "completion", "graph_node_id": "G", "repository_id": "github:o/r",
+         "policy_digest": digest, "event_key": key} for key, digest in (
+             (other_key, other_digest), (old_key, old_digest))
+    ]}), encoding="utf-8")
+    args = ("--repo-root", tmp_path, "--graph", graph, "--graph-node-id", "G", "--mode", "check")
+    code, same = call_main(module, monkeypatch, capsys, *args, "--repo", "o/r", "--pr", "1")
+    assert code == 0
+    assert same["writer_request"]["event_key"] == old_key
+    code, extended = call_main(module, monkeypatch, capsys, *args, "--repo", "o/r", "--pr", "2")
+    assert code == 0
+    assert extended["writer_request"]["event_key"] not in {old_key, other_key}
+
+
+def test_c26_resumes_legacy_pending_transaction_before_node_is_done(tmp_path, monkeypatch, capsys):
+    module = load(SCRIPTS / "reconcile-github-lifecycle.py", "c26_legacy_pending")
+    common = tmp_path / "common"
+    receipts = common / "dev-graph" / "completion-receipts"
+    receipts.mkdir(parents=True)
+    git_context(monkeypatch, module, common)
+    monkeypatch.setattr(module, "c12_lifecycle_facts", lambda *args: facts())
+    (tmp_path / "G.md").write_text(markdown("G"), encoding="utf-8")
+    graph = tmp_path / "graph.json"
+    graph.write_text(json.dumps({"graph_revision": 1, "nodes": [{
+        "graph_node_id": "G", "artifact_kind": "task", "status": "active",
+        "tracker_binding": "none", "file_path": "G.md",
+    }]}), encoding="utf-8")
+    args = ("--repo-root", tmp_path, "--graph", graph, "--graph-node-id", "G", "--repo", "o/r", "--pr", "1")
+    code, planned = call_main(module, monkeypatch, capsys, *args, "--mode", "check")
+    assert code == 0
+    old_key, _ = _legacy_key("O/R", f"O/R#1#{'2' * 40}#True")
+    request = {**planned["writer_request"], "event_key": old_key}
+    request.pop("request_digest")
+    request["request_digest"] = hashlib.sha256(
+        json.dumps(request, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    receipt = receipts / (hashlib.sha256(old_key.encode()).hexdigest() + ".json")
+    receipt.write_text(json.dumps({"status": "pending_writer", "graph_node_id": "G", "event_key": old_key,
+                                   "writer_request": request, "steps": {"event_key": old_key}}))
+    code, resumed = call_main(module, monkeypatch, capsys, *args, "--writer-request-only")
+    assert code == 0 and resumed["writer_request"] == request
+    assert sorted(path.name for path in receipts.glob("*.json")) == sorted([
+        receipt.name, receipt.stem + ".writer-request.json"])
 
 
 def test_c26_feature_rollup_requires_deep_p07_p10_p11_markdown_and_receipts(tmp_path):

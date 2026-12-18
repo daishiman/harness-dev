@@ -1,7 +1,6 @@
 """C27 read-only observations must work when native sandbox protects .git."""
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import importlib.util
 import json
@@ -60,17 +59,17 @@ def test_list_reads_readonly_pair_under_shared_lock_without_any_writes(tmp_path,
     before = {p.name:p.read_bytes() for p in coord.iterdir()}
     for path in coord.iterdir(): path.chmod(0o444)
     coord.chmod(0o555)
-    original_open, original_flock = Path.open, fcntl.flock
+    original_open, original_lock = Path.open, module.lock_stream
     locks = []
     def read_open(path, mode="r", *args, **kwargs):
         if path == coord or coord in path.parents:
             assert not any(flag in mode for flag in "wax+"), "observation attempted a writable open"
         return original_open(path, mode, *args, **kwargs)
-    def shared_lock(fd, operation):
-        locks.append(operation)
-        return original_flock(fd, operation)
+    def shared_lock(stream, *, shared=False):
+        locks.append(shared)
+        return original_lock(stream, shared=shared)
     monkeypatch.setattr(Path, "open", read_open)
-    monkeypatch.setattr(module.fcntl, "flock", shared_lock)
+    monkeypatch.setattr(module, "lock_stream", shared_lock)
     monkeypatch.setattr(sys, "argv", [str(module.__file__), "--repo-root", str(tmp_path), "--op", "list"])
     try:
         assert module.main() == 0
@@ -78,7 +77,7 @@ def test_list_reads_readonly_pair_under_shared_lock_without_any_writes(tmp_path,
         assert result["workspace_identity"] == "workspace-fixture"
         assert result["leases"][0]["state"] == "expired"  # projection only
         assert result["events"][0]["graph_node_id"] == "old"
-        assert locks == [fcntl.LOCK_SH]
+        assert locks == [True]
         assert {p.name:p.read_bytes() for p in coord.iterdir()} == before
     finally:
         coord.chmod(0o755)
@@ -102,21 +101,18 @@ def test_shared_reader_waits_for_exclusive_writer_to_finish_both_ledgers(tmp_pat
     module, coord = fixture(tmp_path, monkeypatch)
     seed(coord)
     attempted = threading.Event()
-    original = fcntl.flock
-    def observe(fd, operation):
-        if operation == fcntl.LOCK_SH: attempted.set()
-        return original(fd, operation)
-    monkeypatch.setattr(module.fcntl, "flock", observe)
-    with (coord/"leases.lock").open("a+") as writer, ThreadPoolExecutor(max_workers=1) as pool:
-        original(writer, fcntl.LOCK_EX)
-        (coord/"leases.json").write_text('{"leases":[{"graph_node_id":"new"}]}')
-        reading = pool.submit(module.read_only_snapshot, coord)
-        try:
+    original = module.lock_stream
+    def observe(stream, *, shared=False):
+        if shared: attempted.set()
+        return original(stream, shared=shared)
+    monkeypatch.setattr(module, "lock_stream", observe)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with (coord/"leases.lock").open("a+b") as writer, original(writer):
+            (coord/"leases.json").write_text('{"leases":[{"graph_node_id":"new"}]}')
+            reading = pool.submit(module.read_only_snapshot, coord)
             assert attempted.wait(2)
             assert not reading.done()
             (coord/"events.json").write_text('{"events":[{"graph_node_id":"new"}]}')
-        finally:
-            original(writer, fcntl.LOCK_UN)
         ledger, events = reading.result(timeout=2)
         assert ledger["leases"][0]["graph_node_id"] == events["events"][0]["graph_node_id"] == "new"
 
@@ -140,7 +136,7 @@ def test_c26_real_backfill_producer_events_only_is_read_without_creating_lease_s
         task_artifact={"sha256":hashlib.sha256(task.read_bytes()).hexdigest()},
         requested_repo=None, requested_pr=None, bd_bridge=SCRIPTS/"bd-bridge.py", expected_workspace_id=None)
     assert produced["completion_event"]["backfilled_from_durable_completion"] is True
-    assert not (coord/"leases.json").exists() and not (coord/"leases.lock").exists()
+    assert not (coord/"leases.json").exists() and (coord/"leases.lock").is_file()
     before = {str(p.relative_to(coord)):p.read_bytes() for p in coord.rglob("*") if p.is_file()}
     monkeypatch.setattr(sys,"argv",[str(module.__file__),"--repo-root",str(tmp_path),"--op","list"])
     assert module.main()==0

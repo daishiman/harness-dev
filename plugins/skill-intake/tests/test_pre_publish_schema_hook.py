@@ -42,6 +42,7 @@ def project(tmp_path: Path) -> Path:
     out = tmp_path / "output" / HINT
     out.mkdir(parents=True)
     shutil.copyfile(BASE_INTAKE, out / "intake.json")
+    shutil.copyfile(BASE_INTAKE.with_name("purpose.json"), out / "purpose.json")
     return tmp_path
 
 

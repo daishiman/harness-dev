@@ -463,9 +463,10 @@ class RegisterPackageInProcessCoverageTest(RegisterPackageTest):
         self.assertEqual(self.output.read_bytes(), before)
 
     def test_in_process_lock_contention_is_fail_closed(self) -> None:
+        from _common import lock_stream
+
         lock_path = self.output.with_name(f".{self.output.name}.register.lock")
-        with lock_path.open("a+") as stream:
-            RP.fcntl.flock(stream.fileno(), RP.fcntl.LOCK_EX | RP.fcntl.LOCK_NB)
+        with lock_path.open("a+b") as stream, lock_stream(stream):
             with self.assertRaisesRegex(RP.ContractError, "already active"):
                 RP._register(self.args())
 

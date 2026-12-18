@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: validate-next-action
+# purpose: 引き渡しモードと関連項目の整合性を検査する
+# inputs: next-action.json と同梱の出力スキーマ
+# outputs: 検査結果と終了コード
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """next-action.json の最終形を検査する (workflow-manifest.json P4-emit の exitHook)。
 
 decide-mode.py の出力に、呼び出し側 LLM が後処理 (分割案の列挙・D→E の格下げ・
@@ -10,7 +25,7 @@ decide-mode.py の出力に、呼び出し側 LLM が後処理 (分割案の列�
   3. mode=D なら split_candidates が 1 件以上 (空のままなら mode=E へ格下げする)
 
 usage: validate-next-action.py <next-action.json>
-exit: 0=PASS / 1=違反 (stderr に FAIL: を全項目) / 2=引数・ファイル・JSON の誤り
+exit: 0=PASS / 1=違反 (stderr に FAIL: を全項目) / 2=引数・ファイル・JSON の誤り、同梱スキーマの不備
 """
 from __future__ import annotations
 
@@ -41,11 +56,11 @@ def catalog_phases(path: Path = CATALOG_PATH) -> dict:
 
 
 def violations(data) -> list:
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    schema = jsonschema.read_schema(SCHEMA_PATH)
     validator = jsonschema.validators.validator_for(schema)(schema)
     errors = [
         f"{'.'.join(str(p) for p in err.absolute_path) or '<root>'}: {err}"
-        for err in validator.iter_errors(data)
+        for err in validator.iter_errors(data, schema_path=SCHEMA_PATH)
     ]
     if errors:  # 形が崩れているときは、後の照合をしない
         return errors
@@ -61,6 +76,7 @@ def violations(data) -> list:
     return errors
 
 
+@jsonschema.schema_error_exit("validate-next-action")
 def main(argv) -> int:
     if len(argv) != 2:
         print(USAGE, file=sys.stderr)

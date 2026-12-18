@@ -7,14 +7,13 @@
 # contexts: [E]
 # network: true
 # write-scope: validated lifecycle projection and git-common-dir hook scheduling ledger only
-# dependencies: [scripts/resolve-repo-context.py, scripts/reconcile-github-lifecycle.py, scripts/manage-worktree-lease.py, scripts/bd-bridge.py]
+# dependencies: [scripts/_common.py, scripts/resolve-repo-context.py, scripts/reconcile-github-lifecycle.py, scripts/manage-worktree-lease.py, scripts/bd-bridge.py]
 # requires-python: ">=3.11"
 # ///
 """C25 lifecycle hook. TaskCompleted never marks a task done."""
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import os
 import re
@@ -24,6 +23,11 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPTS))
+from _common import lock_stream
 
 DG_ID = re.compile(r"\[DG:([A-Za-z0-9._:-]+)\]")
 RECONCILE_COMMAND = re.compile(r"^\s*(?:git\s+(?:pull|merge|push)\b|gh\s+pr\s+merge\b)", re.I)
@@ -213,8 +217,7 @@ def claim_schedule_due(state_path: Path, interval_minutes: int, *, now: datetime
     current = now or _utc_now()
     lock_path = state_path.with_suffix(".lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+", encoding="utf-8") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+    with lock_path.open("a+b") as lock, lock_stream(lock):
         due, state = schedule_due(state_path, interval_minutes, now=current)
         inflight = _parse_time(state.get("inflight_since"))
         if inflight is not None and current < inflight + timedelta(minutes=max(10, interval_minutes * 2)):
@@ -229,8 +232,7 @@ def update_schedule_state(state_path: Path, *, owner: str, result: dict[str, Any
     current = now or _utc_now()
     lock_path = state_path.with_suffix(".lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+", encoding="utf-8") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+    with lock_path.open("a+b") as lock, lock_stream(lock):
         state = _read_object(state_path)
         state.update({"schema_version": "1.0", "owner": owner, "last_attempted_at": _iso(current), "last_result_ok": bool(result.get("ok"))})
         state.pop("inflight_since", None)
@@ -293,8 +295,7 @@ def dispatch_once(
     """Atomically reserve an event key and spawn exactly one detached C26 process."""
     lock_path = ledger_path.with_suffix(".lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+", encoding="utf-8") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+    with lock_path.open("a+b") as lock, lock_stream(lock):
         ledger = _read_object(ledger_path) or {"schema_version": "1.0", "events": []}
         events = ledger.get("events")
         if not isinstance(events, list):
@@ -355,7 +356,7 @@ def main() -> int:
         print(json.dumps(receipt, ensure_ascii=False))
         return 0
 
-    scripts = Path(__file__).resolve().parents[1] / "scripts"
+    scripts = SCRIPTS
     payload = read_payload()
 
     context = invoke(scripts / "resolve-repo-context.py", "--repo-root", str(root), "--mode", "read")

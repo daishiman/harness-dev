@@ -14,7 +14,7 @@ contract:
   intent: 単発列挙では抜け漏れるシステム構築仕様を、質問→回答→反映→再質問の往復ヒアリングでカテゴリ×canonical platform id の網羅マトリクスへ収束させ、決定論ゲート+独立評価で網羅性を保証した仕様書ドキュメントセットを生成する。
   interface:
     inputs: [user-hearing, system-category-taxonomy.json]
-    outputs: [spec-state.json, fetched-references.json, system-spec/*.md, index.md, 評価レポート]
+    outputs: [spec-state.json, fetched-references.json, "compile の出力先 (既定は system-spec/) の *.md", index.md, compile-provenance.json, 評価レポート]
   invariant:
     - 収集マトリクスの全セルは 未収集/対象外/確定 の3値で、対象外は理由付き・確定は qa_ref 付き
     - canonical platform id (web/mobile/tablet/desktop-windows/desktop-linux/desktop-macos) の6行が全存在すること

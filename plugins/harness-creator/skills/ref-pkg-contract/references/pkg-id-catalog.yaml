@@ -55,7 +55,7 @@ pkg_ids:
     package_modes: [bundle]
     severity: P0
     script: "assign-plugin-package-evaluator/scripts/validate-plugin-package.py --plugin <plugin> --check pkg-006"
-    description: "hooks/*.{py,sh} が settings 断片の hooks 配列で全て参照、逆方向の未登録なし"
+    description: "hooks/*.{py,sh} の現役フックは全て登録し、登録先は plugin 内に実在する。退役規約を満たすフックは現役一覧から外す"
 
   PKG-007:
     name: "script 存在 + 実行可能"

@@ -21,8 +21,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import posixpath
 import re
+import shlex
 import sys
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 
@@ -297,6 +300,93 @@ def _owner_declared_skills(
     return owner_plugin, declared
 
 
+# BEGIN hook-retirement parser
+from datetime import timedelta
+
+RETIREMENT_ZONE = timezone(timedelta(hours=14))
+SCRIPT_PATH = re.compile(r"(?:[\w.-]+/)*[\w.-]+\.(?:py|sh)", re.ASCII)
+MARKER = re.compile(r"# retired-hook: since=(\d{4}-\d{2}-\d{2}) replaced_by=(\S+)")
+PYTHON_DRAIN = """import sys
+
+if __name__ == "__main__":
+    sys.stdin.buffer.read()
+"""
+PYTHON_FORWARD = """import os
+import subprocess
+import sys
+from pathlib import Path
+
+if __name__ == "__main__":
+    target = (Path(__file__).resolve().parent / {relative}).resolve()
+    argv = [sys.executable, "-I", str(target), *sys.argv[1:]]
+    if sys.platform == "win32":
+        raise SystemExit(subprocess.run(argv, check=False).returncode)
+    os.execv(sys.executable, argv)
+"""
+SHELL_DRAIN = "cat >/dev/null\nexit 0\n"
+SHELL_FORWARD = 'exec "$(dirname -- "$0")"/{relative} "$@"\n'
+
+
+def retirement_date(now: datetime) -> date:
+    """UTC+14 の日付を上限にして、どの地域の当日も受け付ける。"""
+    return now.astimezone(RETIREMENT_ZONE).date()
+
+
+def valid_script(path: str) -> bool:
+    return SCRIPT_PATH.fullmatch(path) is not None and not {".", ".."}.intersection(path.split("/"))
+
+
+def parse_tombstone(path: str, source: str, today: date) -> tuple[date, str]:
+    """リポジトリ相対パスを受け取り、退役日・転送先の形式・本体を照合する。"""
+    parts = path.split("/", 2)
+    if len(parts) != 3 or parts[0] != "plugins" or not valid_script(parts[2]):
+        raise ValueError("退役ファイルにはプラグイン内の .py または .sh のパスが必要です")
+    local = parts[2]
+    if source.startswith("\ufeff"):
+        raise ValueError("退役ファイルの先頭の UTF-8 BOM を外してください")
+    shell = local.endswith(".sh")
+    shebang = "#!/bin/sh\n" if shell else "#!/usr/bin/env python3\n"
+    content = source.removeprefix(shebang)
+    if shell and content == source:
+        raise ValueError("退役するシェルスクリプトに #!/bin/sh がありません")
+    header, _, body = content.partition("\n")
+    match = MARKER.fullmatch(header)
+    if not match:
+        raise ValueError("冒頭に '# retired-hook: since=YYYY-MM-DD replaced_by=<相対パス|none>' が必要です")
+    since = date.fromisoformat(match[1])
+    if since > today:
+        raise ValueError("退役日が検査日より後です")
+    target = match[2]
+    if target == "none":
+        expected = SHELL_DRAIN if shell else PYTHON_DRAIN
+    else:
+        suffix = ".sh" if shell else ".py"
+        if not valid_script(target) or target == local or not target.endswith(suffix):
+            raise ValueError("replaced_by は同じプラグインの同じ種類のスクリプトを指してください")
+        relative = posixpath.relpath(target, posixpath.dirname(local))
+        expected = (
+            SHELL_FORWARD.format(relative=shlex.quote(relative))
+            if shell else PYTHON_FORWARD.format(relative=json.dumps(relative))
+        )
+    if body != expected:
+        raise ValueError("退役ファイルの処理が退役契約の雛形と一致しません")
+    return since, target
+
+
+def is_retired_hook(path: Path, plugin_dir: Path, *, today: date | None = None) -> bool:
+    """正規の退役ファイルだけを現役フックの列挙から外す。"""
+    try:
+        if path.suffix not in {".py", ".sh"} or path.is_symlink():
+            return False
+        local = path.relative_to(plugin_dir).as_posix()
+        source = path.read_bytes().decode("utf-8")
+        parse_tombstone(f"plugins/{plugin_dir.name}/{local}", source, today or retirement_date(datetime.now(timezone.utc)))
+    except (OSError, ValueError):
+        return False
+    return True
+# END hook-retirement parser
+
+
 def _wired_hook_scripts(plugin: Path) -> set[str]:
     """hook manifest が hooks/ の外から plugin root 経由で直接呼ぶ script の名前。
 
@@ -325,6 +415,7 @@ def _wired_hook_scripts(plugin: Path) -> set[str]:
                         and target is not None
                         and target.is_file()
                         and target.suffix in {".py", ".sh"}
+                        and not is_retired_hook(plugin / relative, plugin)
                     ):
                         names.add(target.name)
     return names
@@ -337,7 +428,10 @@ def _surface_names(plugin: Path, kind: str) -> list[str]:
     if kind == "skills":
         return [path.parent.name for path in paths]
     if kind == "hooks":
-        names = {path.name for path in paths if path.is_file() and path.suffix in {".py", ".sh"}}
+        names = {
+            path.name for path in paths
+            if path.is_file() and path.suffix in {".py", ".sh"} and not is_retired_hook(path, plugin)
+        }
         return sorted(names | _wired_hook_scripts(plugin))
     return [path.stem for path in paths]
 

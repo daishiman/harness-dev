@@ -25,6 +25,9 @@ scripts:
   - id: build_resume_receipt
     path: scripts/build-resume-receipt.py
     read_when: aggregate 検証・全 production gate・artifact snapshot 現在値照合が全て PASS した後だけ、resume receipt を atomic 生成する時
+  - id: spec_paths
+    path: ../run-system-spec-compile/scripts/compile-spec-doc.py
+    read_when: Step 0 で、評価する docset と spec-state・出典の場所を compile と同じ解決 (`paths --docset`) で求め、compile が記録した書き先との一致を照合する時
   - id: coverage_gate
     path: ../../scripts/validate-coverage-matrix.py
     read_when: マトリクス網羅性観点 (C07) の一次根拠を独立に回収する時 (C05 deterministic_check)
@@ -53,14 +56,14 @@ agents:
 
 evaluated_inputs:
   - id: spec_docs
-    path: system-spec/
-    read_when: 評価対象の章立て Markdown + index (C03 出力) を読む時
+    path: $SPEC_DOCSET_DIR/
+    read_when: 評価対象の章立て Markdown + index + compile-provenance.json (C03 出力。場所は Step 0 の `paths --docset` が解いた `out_dir` で、compile の出力先。既定は `system-spec/`) を読む時
   - id: spec_state
     path: system-spec/spec-state.json
-    read_when: 収集マトリクス (C01 出力) を読む時
+    read_when: 収集マトリクス (C01 出力。場所は Step 0 の `paths --docset` が解いた `spec_state`) を読む時
   - id: fetched_refs
     path: system-spec/fetched-references.json
-    read_when: 取得済み公式ドキュメント出典 (C02 出力) を読む時
+    read_when: 取得済み公式ドキュメント出典 (C02 出力。場所は Step 0 の `paths --docset` が解いた `references`) を読む時
 
 design_knowledge:
   - id: design_ref

@@ -9,6 +9,7 @@ effect: local-artifact
 owner: team-platform
 since: 2026-07-11
 version: 0.1.0
+argument-hint: "[--out-dir DIR]"
 source: plugins/system-spec-harness/skills/run-system-spec-compile/
 source-tier: internal
 last-audited: 2026-07-11
@@ -19,8 +20,8 @@ responsibility_refs:
   - prompts/R3-crosslink.md
 reference_refs:
   - references/resource-map.yaml
-# script_refs の validate-knowledge-graph.py は IN1 ゲートではないが R2-render が実行を指示する
-# (--profile knowledge --order で C14 位相順、--profile doctrine で C15 anchor 被覆)。宣言を本文より
+# script_refs の validate-knowledge-graph.py は IN1 ゲートではないが compile-spec-doc.py が同じプロセスの
+# 中で実行する (validate_knowledge で C14 位相順を得る。C15 anchor 被覆は --profile doctrine)。宣言を本文より
 # 狭くすると依存追跡が精読頼みになる。script_refs の中に置かないのは lint-plugin-composition が
 # block list の中のコメント行を受け付けないため。
 script_refs:
@@ -94,9 +95,19 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - `fetched-references.json` — 取得済み最新公式ドキュメントの出典記録 (C02 が取得)。
 - 設計知識参照 — `../ref-system-design-knowledge/references/*.md` (C04)。
 
-**出力**: `system-spec/` 配下の、**先頭にU1-U9と意思決定表を持つ要件定義書 (`00-requirements-definition.md`) + 章別 Markdown 複数ファイル (`<category>.md`) + `index.md`**。
+**出力**: `compile-spec-doc.py paths` が解いた `out_dir` (既定は `<project>/system-spec/`、引数 `--out-dir DIR` があれば `DIR/`。相対の `DIR` は project root から解く) 配下の、**先頭にU1-U9と意思決定表を持つ要件定義書 (`00-requirements-definition.md`) + 章別 Markdown 複数ファイル (`<category>.md`) + `index.md`**。
 
-**各技術章の構成** (順序厳守・構造の正本 = `references/chapter-template.md`、実装の正本 = `scripts/compile-spec-doc.py` の `render_chapter`):
+compile は最後に `compile-provenance.json` を発行する。生成した Markdown の SHA-256 と、コンパイラ本体・知識カード・表示順・上流指針の配布資産から得た生成契約の `source_version` を記録する。証跡の `paths` には入力と書き先を project 相対で残す。project の外の入力や書き先を使った場合は `null` にする。
+
+- `inputs` に、compile が読んだ `spec-state.json`、`fetched-references.json` と参照した project 内の文書の実パスを project 相対で記録し、それぞれに読んだ中身の SHA-256 を付ける。
+- `knowledge_refs` に、参照に使った名前と、その名前が指した実体を記録する。配布資産なら `{"asset": "<plugin 相対パス>"}`、project 内の文書なら `{"project": "<project 相対の実パス>"}` を使う。配布資産はインストール先が project の外でも記録できる。project の外の文書を引くときは章の生成契約に含まれている必要がある。
+- 実在ゲートと描画は同じ spec-state の bytes を使う。実在ゲートが読んだ参照先を開き直さずに digest を記録する。カードや順序の判定資産を両方が読んだ場合は、読んだ bytes が一致することも確かめる。
+
+C05 は書き先・入力の中身・知識参照の行き先を照合してから評価する。証跡が古い場合は compile を再実行する。証跡のパスが壊れている場合はパスを直すか、そこにあるファイル・ディレクトリを退けてから再実行する。評価・取込に渡す前に章を書き足した場合は、追記を保存したうえで compile を再実行し、統合後の章を評価する。
+
+生成契約には、表示順の検証コードや章に表示しないカードの節を含め、対象資産の正規化済みテキスト全体を含める。設計知識の `resource-map.yaml` で章に割り当てる Markdown がプラグイン外を参照すると、`compile` と `source-version` は `CompileError` で停止する。
+
+**各技術章の構成** (構成を決める実装 = `scripts/compile-spec-doc.py` の `render_chapter`、構造の参照資料 = `references/chapter-template.md`):
 
 1. 確定マーカー frontmatter (下記「章 frontmatter の確定マーカー仕様」)
 2. `# <label> (<category>)` 見出し + 集約サマリ
@@ -143,11 +154,11 @@ serves_goals: [G1, G2]    # 章が資する上位概念ゴール id (セル serv
 
 ## 単一 writer / 確定状態保全 (C01/C03)
 
-`system-spec/` への正本書込経路は **C03 (本 skill) の `scripts/compile-spec-doc.py`** に一本化する。確定済み章の確定状態 (spec-state 確定セル・対象外理由) は保全され、勝手な巻き戻しをしない。これは C01 (spec-state.json の単一 transition writer) と対をなす**二輪の単一 writer**であり、C11 hook はこの正本防御を二重化する fail-closed の補助防御にすぎない (正本防御は writer 側が担う)。spec-state 上でセルが R4-reopen 済み (再オープン) のときだけ、該当章を draft へ戻して再レンダリングできる。
+章立て文書セット (既定は `system-spec/`) への正本書込経路は **C03 (本 skill) の `scripts/compile-spec-doc.py`** に一本化する。確定済み章の確定状態 (spec-state 確定セル・対象外理由) は保全され、勝手な巻き戻しをしない。これは C01 (spec-state.json の単一 transition writer) と対をなす**二輪の単一 writer**であり、C11 hook はこの正本防御を二重化する fail-closed の補助防御にすぎない (正本防御は writer 側が担う)。spec-state 上でセルが R4-reopen 済み (再オープン) のときだけ、該当章を draft へ戻して再レンダリングできる。
 
 ## 手順 (責務プロンプト正本 = prompts/*.md)
 
-0. **IN1 compile 入口ゲート**: 出力を一切書く前に `validate-coverage-matrix.py --matrix ${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json --require-complete`、`validate-source-citation.py --targets ${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json --references ${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json --repo-root ${CLAUDE_PROJECT_DIR:-$PWD}`、`validate-design-knowledge-refs.py --matrix ${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json --repo-root ${CLAUDE_PROJECT_DIR:-$PWD}` を実行する。いずれかが非0なら compile へ進まず blocker を返す。`compile-spec-doc.py compile` は最後の実在ゲートを内蔵し、`--repo-root ${CLAUDE_PROJECT_DIR:-$PWD}` で同じ validator を呼ぶ。C04 deep card への `knowledge_ref` は harness repo の配置 (`plugins/system-spec-harness/skills/ref-system-design-knowledge/references/<card>.md#<見出し>`) で書かれており、`${CLAUDE_PROJECT_DIR:-$PWD}` に写しが無ければ validator が自身の plugin root で解決し直す (project 内の doctrine 文書は `${CLAUDE_PROJECT_DIR:-$PWD}` 起点。解決規則の正本は `../run-system-spec-elicit/references/spec-state-contract.md` の design_applications 節)。compile の呼び方は `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-compile/scripts/compile-spec-doc.py" compile --spec ${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json --references ${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json --out-dir ${CLAUDE_PROJECT_DIR:-$PWD}/system-spec --repo-root ${CLAUDE_PROJECT_DIR:-$PWD}` で、`--repo-root` を省くと cwd 起点になる。
+0. **IN1 compile 入口ゲート**: 最初に `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-compile/scripts/compile-spec-doc.py" paths --repo-root "${CLAUDE_PROJECT_DIR:-$PWD}" --require-evaluable` (引数に `--out-dir DIR` があれば `--out-dir DIR` も渡す) で入力と出力の場所を解く。`--require-evaluable` は、入力か出力が project の外にあるとき (C05 が評価できない docset になるとき) に、何も書かずに非0で止める。出力の `project_root`・`spec_state`・`references`・`out_dir` は絶対パスで、以後の呼び出しにはこの値をそのまま渡す。既定の場所 (`<project>/system-spec`) と、相対の `DIR` を project root から解く規則を持つのは `paths` だけで、ほかの手順は `system-spec/` を自分で組み立てない。`--out-dir` が変えるのは出力 (章・`index.md`・`compile-provenance.json`) の場所だけで、入力 (`spec-state.json`・`fetched-references.json`) は C01・C02 が書く `<project>/system-spec` から読む。出力を一切書く前に `validate-coverage-matrix.py --matrix <spec_state> --require-complete`、`validate-source-citation.py --targets <spec_state> --references <references> --repo-root <project_root>`、`validate-design-knowledge-refs.py --matrix <spec_state> --repo-root <project_root>` を実行する。いずれかが非0なら compile へ進まず blocker を返す。`compile-spec-doc.py compile` は最後の実在ゲートを内蔵し、`--repo-root <project_root>` で同じ validator を呼ぶ。C04 deep card への `knowledge_ref` は harness repo の配置 (`plugins/system-spec-harness/skills/ref-system-design-knowledge/references/<card>.md#<見出し>`) で書かれており、`<project_root>` に写しが無ければ validator が自身の plugin root で解決し直す (project 内の doctrine 文書は `<project_root>` 起点。解決規則の正本は `../run-system-spec-elicit/references/spec-state-contract.md` の design_applications 節)。compile の呼び方は `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-compile/scripts/compile-spec-doc.py" compile --spec <spec_state> --references <references> --out-dir <out_dir> --repo-root <project_root>` で、`--repo-root` を省くと cwd 起点になる。完了報告には `out_dir` の絶対パスを含め、C05 にはその値を `--spec-dir` として、`project_root` を `--repo-root` として渡す。
 1. **R1-assemble** (`prompts/R1-assemble.md`): spec-state.json の `requirements_foundation` (上位概念) を先頭章に、収集済みカテゴリ×プラットフォーム結果を各技術章に組み立てる (カテゴリ順・canonical platform 順・集約状態を真理値表導出)。
 2. **R2-render** (`prompts/R2-render.md`): 章立てに沿って章別 Markdown へレンダリングし、設計知識参照 (C04) と最新ドキュメント出典 (fetched-references) を各章へ、各技術章 frontmatter へ `serves_goals` (上位概念トレース) を反映する。
 3. **R3-crosslink** (`prompts/R3-crosslink.md`): 全章横断の `index.md` を生成し、要件定義書を先頭に、各章と収集マトリクス集約状態 (未着手/収集中/確定/対象外) を相互参照可能にする。
@@ -167,7 +178,7 @@ serves_goals: [G1, G2]    # 章が資する上位概念ゴール id (セル serv
 
 ## Gotchas
 
-1. `system-spec/*.md` を `Write` / `Edit` で直接書かない。正本経路は `scripts/compile-spec-doc.py` だけで、確定章への直接書込は C11 hook (`guard-confirmed-chapter-overwrite.py`) が fail-closed で遮断する。章の内容を変えたいときは spec-state 側を C01 の writer で直し、compile を回し直す。
+1. `out_dir` (既定は `system-spec/`) の `*.md` を `Write` / `Edit` で直接書かない。正本経路は `scripts/compile-spec-doc.py` だけで、出力先の確定章 (既定の場所も `--out-dir` に書いた docset も) への直接書込は C11 hook (`guard-confirmed-chapter-overwrite.py`) が fail-closed で遮断する。章の内容を変えたいときは spec-state 側を C01 の writer で直し、compile を回し直す。
 2. 章を直したくなったとき spec-state.json を書き換えない (入力非改変)。spec-state の変更は C01 `apply-spec-transition.py` の責務で、本 skill は読むだけ。
 3. `aggregate` / `status` を frontmatter へ手で書かない。真理値表からの再導出が正本で、手書き値は次の compile で上書きされる (宣言と実状態の乖離を残さない)。
 4. 確定章を draft へ戻せるのは spec-state 上でセルが R4-reopen 済みのときだけ。reopen していないセルの章を draft へ落とすのは確定の巻き戻しにあたる。
@@ -207,7 +218,7 @@ IN1/OUT1 の未達ゲートを起点に assemble/render/crosslink の該当責�
 `references/resource-map.yaml` を最初に読む。主要参照:
 
 - `scripts/compile-spec-doc.py` — 要件定義書 (00-requirements-definition.md) + 章別 Markdown + index.md の決定論コンパイラ (frontmatter 確定マーカー / serves_goals / 状態表 / 出典表 / 相互参照)
-- `references/chapter-template.md` — 章 Markdown の構造テンプレート
+- `references/chapter-template.md` — 章 Markdown の構造の参照資料
 - `prompts/R1-assemble.md` / `prompts/R2-render.md` / `prompts/R3-crosslink.md` — R1/R2/R3 責務別プロンプト
 - 入力: `spec-state.json` (C01) / `fetched-references.json` (C02) / `../ref-system-design-knowledge/references/*.md` (C04)
 - 決定論ゲート: `../../scripts/validate-coverage-matrix.py` (C12) / `../../scripts/validate-source-citation.py` (C13) / `../../scripts/validate-design-knowledge-refs.py` (`knowledge_ref` path / anchor 実在)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: diff-github-issues
-# purpose: Plan the C03 reconciliation of linked GitHub Issue title/state by updated_at (newer side wins; the same instant keeps GitHub and flags a manual confirmation) without writing anything.
+# purpose: Plan C03 Issue title/state reconciliation from the last shared values, with timestamps for legacy links and lifecycle rules for close and reopen.
 # inputs: ["argv: --repo-root PATH [--config PATH] [--graph PATH] [--remote FILE] [--decisions FILE] [--output PATH]"]
 # outputs: ["stdout: JSON plan with exports (gh-bridge argv), imports (C02 update input, including status=tombstoned for a deleted Issue), confirmations (manual confirmation flags), conflicts, missing_issues (retry/investigate) and deleted_issues (settled tombstones)"]
 # requires-python = ">=3.10"
@@ -32,9 +32,13 @@ Any other C02 update moves the node's updated_at and would tip this comparison, 
 plan again, and pass that plan to diff-github-project-fields.py --issue-plan, which holds its imports into every node
 still carrying a row here.
 
-An explicit remote reopen can reactivate a closed task. A completed or tombstoned node still requires lifecycle
-reconciliation. A remote close as COMPLETED is held when the node requires a merged PR. Local reopen remains a
-conflict because gh-bridge has no reopen write operation. Exact-13 members use the package owner's writer.
+An explicit remote reopen can reactivate a closed task when only GitHub changed since the shared base.
+Without a state base, confirmation is required because issue-fetch has no reopen timestamp.
+A completed or tombstoned node still requires lifecycle reconciliation. A new remote close as COMPLETED is held
+when the node requires a merged PR. A legacy shared closed state seeds the first observed close reason.
+Local reopen remains a
+conflict because gh-bridge has no reopen write operation. For local close, done projects as completed, and closed or
+tombstoned projects as not planned. Exact-13 members use the package owner's writer.
 A missing or unreadable timestamp is a conflict. The remote is read with gh-bridge issue-fetch (read-only) unless
 ``--remote`` supplies {issues: {"OWNER/REPO#N": {title, state, state_reason?, updated_at}}}.
 
@@ -171,6 +175,11 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
         base = link.get("field_snapshot") or {}
         equal = {}
         state_reason = issue.get("state_reason")
+        policy = (node.get("completion_evidence") or {}).get("policy")
+        trigger = (github.get("completion_policy") or {}).get("trigger")
+        expects_pr = policy in PR_COMPLETION_POLICIES or (
+            node.get("artifact_kind") == "task" and trigger == "linked_pr_merged"
+        )
         for field, local, remote_value in (("title", node.get("title"), issue.get("title")),
                                            ("state", local_state, str(issue.get("state") or "").lower())):
             row = {"graph_node_id": node_id, "repo": repo, "issue_number": number, "field": field, "local": local,
@@ -183,31 +192,49 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
                 conflicts.append({**row, "kind": "invalid-remote-value"})
                 continue
             if local == remote_value:
+                if (field == "state" and (base.get("state") != "closed" or base.get("state_reason") != "COMPLETED")
+                        and node.get("status") == "closed" and not package_member
+                        and row.get("remote_reason") == "COMPLETED" and expects_pr):
+                    conflicts.append({**row, "kind": "remote-close-awaiting-pr", "cause": "reason-changed"})
+                    continue
                 if field not in base or base[field] != local:
                     equal[field] = local
+                if field == "state":
+                    reason = row.get("remote_reason")
+                    if local == "closed" and reason in {"COMPLETED", "NOT_PLANNED", "DUPLICATE"} and reason != base.get("state_reason"):
+                        equal.update(state=local, state_reason=reason)
+                    elif local == "open" and base.get("state_reason") is not None:
+                        equal.update(state=local, state_reason=None)
                 continue
+            reopen_needs_confirmation = (
+                field == "state" and remote_value == "open" and row.get("remote_reason") == "REOPENED"
+                and field not in base and node.get("artifact_kind") == "task" and node.get("status") == "closed"
+            )
             if package_member:
                 side, kind = "local", "local-authority"
-            elif field in base and (local == base[field] or remote_value == base[field]):
+            elif not reopen_needs_confirmation and field in base and (local == base[field] or remote_value == base[field]):
                 row["base"] = base[field]
                 side, kind = ("remote", "remote-only") if local == base[field] else ("local", "local-only")
-            elif field not in base and (local_at is None or remote_at is None):
+            elif not reopen_needs_confirmation and field not in base and (local_at is None or remote_at is None):
                 conflicts.append({**row, "kind": "no-updated-at"})
                 continue
-            elif field not in base and local_at != remote_at:
+            elif not reopen_needs_confirmation and field not in base and local_at != remote_at:
                 side, kind = ("local", "local-newer") if local_at > remote_at else ("remote", "remote-newer")
             else:
-                conflict_kind = "both-changed" if field in base else "same-time"
+                conflict_kind = ("reopen-time-unverified" if reopen_needs_confirmation
+                                 else "both-changed" if field in base else "same-time")
                 if field in base:
                     row["base"] = base[field]
                 keys = (*BOUND_KEYS, "base") if field in base else BOUND_KEYS
-                if "remote_reason" in row:
-                    keys = (*keys, "remote_reason")
                 decision = decisions.get((node_id, field))
-                if decision is None or any(key not in decision or decision[key] != row[key] for key in keys):
+                if field == "state" and ("remote_reason" in row or "remote_reason" in (decision or {})):
+                    keys = (*keys, "remote_reason")
+                if decision is None or any(key not in row or key not in decision or decision[key] != row[key] for key in keys):
                     if decision is not None:
                         stale.append({**row, "decision": decision})
-                    confirmations.append({**row, "kind": conflict_kind, "adopted": "remote", "display_value": remote_value})
+                    adopted = "local" if reopen_needs_confirmation else "remote"
+                    confirmations.append({**row, "kind": conflict_kind, "adopted": adopted,
+                                          "display_value": row[adopted]})
                     continue
                 used.add((node_id, field))
                 side, kind = decision["choose"], f"decided-{conflict_kind}"
@@ -215,7 +242,8 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
                 if field == "title":
                     args = ["--op", "issue-update", "--repo", repo, "--number", str(number), f"--title={local}"]
                 elif local == "closed":
-                    args = ["--op", "issue-close", "--repo", repo, "--number", str(number)]
+                    reason = "completed" if node.get("status") == "done" else "not planned"
+                    args = ["--op", "issue-close", "--repo", repo, "--number", str(number), "--reason", reason]
                 else:
                     conflicts.append({**row, "kind": "unsupported-export", "cause": kind})  # gh-bridge cannot reopen
                     continue
@@ -223,11 +251,6 @@ def plan(graph: dict[str, Any], github: dict[str, Any], remote: dict[str, Any],
             elif field == "title":
                 imports.append({**row, "kind": kind, "node_patch": {"title": remote_value}})
             elif remote_value == "closed":
-                policy = (node.get("completion_evidence") or {}).get("policy")
-                trigger = (github.get("completion_policy") or {}).get("trigger")
-                expects_pr = policy in PR_COMPLETION_POLICIES or (
-                    node.get("artifact_kind") == "task" and trigger == "linked_pr_merged"
-                )
                 if row.get("remote_reason") == "COMPLETED" and expects_pr:
                     conflicts.append({**row, "kind": "remote-close-awaiting-pr", "cause": kind})
                 else:

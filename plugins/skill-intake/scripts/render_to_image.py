@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["CairoSVG"]
+# [tool.harness]
+# metadata = '''
+# name: render_to_image
+# purpose: Mermaid または静的 SVG を画像へ変換
+# inputs: 図のソース、出力先と描画オプション
+# outputs: 画像または欠落を示すテキスト
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した画像と隣のプレースホルダー
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Render diagram sources to PNG.
 
 - 入力 .mmd: 外部 `mmdc` CLI で Mermaid → PNG (mmdc 必須; 不在は exit 3)。

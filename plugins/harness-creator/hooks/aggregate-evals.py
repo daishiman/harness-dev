@@ -7,6 +7,10 @@
 #   - argv: hook runner が渡す引数
 # outputs:
 #   - 委譲先 script の stdout/stderr/exit code をそのまま返す
+# contexts: [D]
+# network: false
+# write-scope: 委譲先が解決する評価提案の保存先と OS 一時ディレクトリのロック
+# dependencies: [../skills/run-skill-rubric-governance/scripts/aggregate-evals.py]
 # ///
 """ホストのプロジェクトを解決し、集計を所管するスキルへ委譲する。"""
 import json

@@ -2,22 +2,29 @@
 # /// script
 # name: guard-confirmed-chapter-overwrite
 # version: 0.1.0
-# purpose: 確定済み仕様章 (system-spec/ の status:confirmed 章 かつ 正本 spec-state.json の
+# purpose: 確定済み仕様章 (compile の出力先の status:confirmed 章 かつ docset の正本 spec-state の
 #          対応セルが『確定』・非再オープン)・憲法章 (requirements_foundation 確定済みの要件定義書) と
 #          正本 spec-state.json 自身への Write/Edit/MultiEdit/Bash 動的書換を
 #          PreToolUse で遮断する defense-in-depth の層別 fail-closed hook (要件 C3 の派生安全要件)。
 #          Bash はコマンド文字列の字面ではなく書込み先の実パスで判定する。
 #          正本防御は C01/C03 の単一 writer/transition gate。本 hook は二重化の補助防御。
-#          正本位置は spec-state-contract.md「正本位置」節で確定した
-#          $CLAUDE_PROJECT_DIR/system-spec/spec-state.json の 1 経路のみ (配下 rglob 探索は持たない)。
+#          章は証跡が記録した正本か、証跡の無い既定の場所では system-spec/spec-state.json で判定する。
+#          章を守る判定が読むファイル (正本・記録した spec-state・生成証跡・束ね記録) は、
+#          確定章がある限り直接の書込みから守る (DECISION_INPUTS の表。正規の更新は script 経由)。
+#          章は既定の場所 (system-spec/) のほか、/spec-compile --out-dir で書いた docset
+#          (compile-provenance.json が記録した書き先と一致する dir の直下) も同じ判定で守る。
+#          証跡はあるのに照らせない dir (壊れている・読めない・形が違う) と読めない章は、
+#          確定章にあたりうる .md への書込みを止める (照らせないときは守る側に倒す)。
 # inputs:
 #   - stdin: PreToolUse hook JSON ({tool_name, tool_input{file_path|command}})
 #   - env: CLAUDE_PROJECT_DIR (正本 system-spec/spec-state.json の探索起点。未設定時は cwd)
 # outputs:
 #   - exit: 0=許可 / 2=ブロック(stderr に理由)。判定は層別:
 #           (1) 正本 spec-state.json への直接/動的書換は fail-closed (確定巻き戻し防御)。
-#           (2) status:confirmed 章 Write/Edit かつ 正本 spec-state 解決不能は confirmed 章限定で fail-closed。
-#           (3) それ以外の章判定は誤爆回避優先 (明確に protected でないものは通す)。
+#           (2) status:confirmed 章で正本 spec-state 解決不能は confirmed 章限定で fail-closed。
+#           (3) 確定章か確かめられない .md (docset の証跡を照らせない dir の status:confirmed 章・
+#               守る docset の中の読めない章) は fail-closed。
+#           (4) それ以外の章判定は誤爆回避優先 (明確に protected でないものは通す)。
 # contexts: [E]
 # network: false
 # write-scope: none
@@ -28,17 +35,25 @@
 
 判定ソース (章保護 = 2 系統の論理積・章粒度の集約):
   1. system-spec/ 配下の章 Markdown の frontmatter 確定マーカー `status: confirmed`
-     (対象パス自身を load して判定する。別ファイルの内容には依存しない)
+     (対象パス自身を load して判定する。別ファイルの内容には依存しない)。
+     `--out-dir` で書いた docset の章も同じに扱う。docset かどうかは、章と同じ dir の
+     compile-provenance.json が記録した書き先 (paths.out_dir を project root から解いた場所) が
+     その dir と一致するかで決める。照合は compile-spec-doc.py の compiled_docset_origin を使い、
+     書き先の検証を hook に二重に持たない。状態は 4 つ: 証跡が無い (absent)・記録の書き先が別と
+     確かめた (elsewhere、写した docset) dir の .md は章として扱わない。一致した (match) dir は証跡の paths.spec_state で判定する。証跡はあるのに照らせない (unverifiable: 壊れた JSON・読めない・形が違う・
+     場所を記録していない・compile を読み込めない) dir では、どの spec-state が正本か決められないので
+     再オープンで緩めず、status:confirmed の .md と読めない .md への書込みを止める。
   2. C03 実出力 frontmatter の `spec_cells:[<cat>.<pf>, ...]` (後方互換で単一
      `cell`/`cell_id`/`spec_cell` や `category`+`platform` も可) が指す全対応セルが
      正本 spec-state.json 上で終端状態 (確定 or 対象外) かつ再オープン対象を含まないこと
 
-正本位置 (SSOT): `spec-state.json` の判定ソースは `<root>/system-spec/spec-state.json` の 1 経路のみ。
-  配下 rglob フォールバックは持たない (同梱 fixture 等を判定ソースに拾う交差汚染を構造的に排除)。
+判定の正本は docset ごとに 1 つ。match なら証跡の paths.spec_state、証跡の無い既定の場所では
+  `<root>/system-spec/spec-state.json` を読む。配下の fixture 等を探索して補うことはしない。
 
 Write|Edit|MultiEdit:
-  (a) file_path が正本 spec-state.json (実パス一致) かつ確定 (非再オープン) セルを含むなら exit2
-      (Bash 経路と同格の直接書換/確定巻き戻し防御)。別位置の同名 spec-state.json は正本でなく通す。
+  (a) file_path が正本 spec-state.json (実パスか実体が一致) かつ確定セルを含む (読めないときも含む)
+      なら exit2 (確定巻き戻し防御)。正本でない判定の入力 (生成証跡・docset が記録した spec-state・
+      その束ね記録) も、書き換えると確定章の保護が外れうるなら exit2 (_input_write_reason)。
   (b) file_path が status:confirmed 章 かつ 上記 2 条件を満たす確定章なら exit2。
       spec_cells を持たない憲法章 (要件定義書・category:requirements-definition) も、
       requirements_foundation が confirmed なら確定物として exit2。
@@ -50,8 +65,9 @@ Write|Edit|MultiEdit:
 Bash:
   コマンド文字列に保護パスが現れるかではなく、書込み先の実パスで判定する。書込み先として集めるのは
   出力リダイレクト先、変更系コマンド (sed -i/tee/cp/mv/rm/dd/truncate/install/ln) の対象引数
-  (cp/mv/install/ln の宛先がディレクトリなら <宛先>/<元の basename>)、python (-c と heredoc の本文) の
-  open(...,'w'|'a'|'x'|'+')・Path.write_text・os.remove・shutil.move 等の対象引数。
+  (cp/mv/install/ln の宛先がディレクトリなら <宛先>/<元の basename>。mv と hard link の ln は元も)、
+  python (-c と heredoc の本文) の open(...,'w'|'a'|'x'|'+')・Path.write_text・os.remove・shutil.move・
+  os.link・Path.hardlink_to 等の対象引数。
   bash -c / eval は中身を同じ規則で再帰的に解析する。heredoc の本文はコードとして実行される
   (python/bash の stdin) ときだけ解析し、cat > f <<EOF のようなデータ本文は書込み先にしない。
   書込み先の $VAR / ${VAR} は、同じコマンド内の静的な代入 (VAR=value・env VAR=value) で一段解決する
@@ -59,7 +75,9 @@ Bash:
     - 書込み先が 正本 spec-state.json (system-spec/spec-state.json) か、実パス (symlink 解決後) が
       確定章なら exit2。
     - 書込み先を静的に特定できない (変数/glob/コマンド置換/find -exec/xargs 経由) 書込みがあり、
-      かつコマンドが保護領域 (system-spec/ 配下・パス境界一致) を参照するときは安全側で exit2。
+      かつコマンドが保護領域 (system-spec/ 配下・パス境界一致、または --out-dir で書いた docset の
+      dir かその直下のファイル) を参照するときは安全側で exit2。docset の参照は静的に読める語で見る
+      (build/spec/*.md は glob の手前の build/spec を見る。$OUT/x.md のように dir まで動的なものは見ない)。
       ただし書込み先の basename が静的に読め、.md でも spec-state.json でもなければ保護対象に
       なりえないので曖昧扱いしない ("$OUT/progress.json" や rm -rf **/__pycache__ は通す)。
       記録・生成物 (EXEMPT_NAMES: fetched-references.json / index.md / completeness-*.json) も同様。
@@ -69,10 +87,9 @@ Bash:
   として扱い、自plugin パスの `system-spec-harness/` 等を部分文字列で誤検出しない。
   引用が閉じない等で shell として解析できないときは、書込み指標があれば書込み先不明として扱う。
 
-fail-closed 方針 (層別): 書込み先を静的に特定できず保護領域を参照する Bash 書換 と、正本 spec-state 解決不能な
-confirmed 章 Write/Edit のみ安全側で拒否する (計画 C11 exit_semantics=fail-closed-exit2)。それ以外の章判定は
-「明確に protected と判定できないなら通す」を基本にする (誤爆回避優先)。全書換経路の正本防御は
-C01/C03 の単一 writer/transition gate が担う。本 hook は補助 (二重化)。
+fail-closed 方針: 章の正本や親ディレクトリを確認できない場合、保護対象の変更か判断できないため止める。
+  読めない正本で遮断するのは確定マーカーのある章への書込み。判定中に予期しない例外が起きた場合も
+  PreToolUse が遮断と解釈する exit 2 を返す。全書換経路の正本防御は C01/C03 の単一 writer が担う。
 
 block ゲートとの相補関係 (C16/C14): required-info-catalog.json の missing_effect=block item が未充足の
 間は、上流 C01 R2/R5 が confirm を含む writer apply/chunk に --required-info を付け、
@@ -89,6 +106,7 @@ import json
 import os
 import re
 import shlex
+import stat
 import sys
 from pathlib import Path
 
@@ -102,6 +120,7 @@ _CANONICAL_SUFFIX = f"{SPEC_DIR}/{SPEC_STATE_NAME}"
 # 章保護の終端セル状態 (確定 or 対象外)。両者とも settled であり確定章に含まれ得る
 # (例: security 章 = web/mobile/tablet 確定 + desktop×3 対象外 の混在でも status:confirmed)。
 TERMINAL_STATES = {"確定", "対象外"}
+_CELL_STATES = TERMINAL_STATES | {"未収集"}
 # writer (apply-spec-transition.py apply_cell_op reopen) が確定巻き戻し時に付す正本キー
 # (reopened_from/reopen_reason) + 後方互換キー。いずれかがあれば当該セルは R4-reopen 済み。
 _REOPEN_KEYS = ("reopened_from", "reopen_reason", "reopened", "reopen", "reopened_at", "reopened_by")
@@ -136,7 +155,8 @@ _PY_WRITE = re.compile(
     r"""|write_text\s*\("""
     r"""|\.write\s*\("""
     r"""|json\.dump\s*\("""
-    r"""|os\.(?:remove|unlink|rename|replace)\s*\("""
+    r"""|os\.(?:remove|unlink|rename|replace|link)\s*\("""
+    r"""|hardlink_to\s*\("""
     r"""|shutil\.(?:copy|move|rmtree)\s*\("""
 )
 # 出力リダイレクト (`>`/`>>`) の対象トークン。`2>&1` 等の fd 複製は (?!&) で除外。
@@ -176,6 +196,8 @@ _PY_FUNC_WRITERS = {
     "os.remove": (0,), "os.unlink": (0,), "os.rename": (0, 1), "os.replace": (0, 1),
     "shutil.copy": (1,), "shutil.copy2": (1,), "shutil.copyfile": (1,),
     "shutil.move": (0, 1), "shutil.rmtree": (0,),
+    # hard link は元に別名を足す (別名から書けば元が変わる) ので、元も書込み先に数える。
+    "os.link": (0, 1),
 }
 _PY_MODE = re.compile(r"^[rwaxbtU+]+$")
 # 入れ子の bash -c / eval を解析する深さの上限 (超えたら書込み先不明として扱う)。
@@ -185,15 +207,85 @@ _MAX_DEPTH = 3
 # ── パス種別判定 ────────────────────────────────────────────────────────────
 def _is_system_spec_md(p: Path) -> bool:
     """system-spec/ 配下の .md か (system-spec を完全なパスセグメントとして判定)。"""
-    return p.suffix == ".md" and SPEC_DIR in p.parts
+    if p.suffix != ".md":
+        return False
+    return any(
+        parent.name.casefold() == SPEC_DIR
+        and _same_file(parent, parent.with_name(SPEC_DIR), unknown=False)
+        for parent in p.parents
+    )
+
+
+# --out-dir に書いた docset の判定は compile-spec-doc.py が持つ (生成証跡の書き先の検証を 1 か所に保つ)。
+# 隣に compile-provenance.json がある章を判定するときに読み込む。
+_COMPILER = Path(__file__).resolve().parents[1] / "skills" / "run-system-spec-compile" / "scripts" / "compile-spec-doc.py"
+_PROVENANCE_NAME = "compile-provenance.json"
+_compiler_module = None
+
+
+def _compiler():
+    """compile-spec-doc.py を 1 度だけ読み込む (plugin の中に __pycache__ を書かない)。"""
+    global _compiler_module
+    if _compiler_module is None:
+        import importlib.util
+
+        sys.dont_write_bytecode = True
+        spec = importlib.util.spec_from_file_location("_system_spec_compiler", _COMPILER)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(spec.name, None)
+            raise
+        _compiler_module = module
+    return _compiler_module
+
+
+# docset の状態 (compile-spec-doc.py の DOCSET_* と同じ値)。default は既定の場所 (system-spec/ 配下)。
+_DOCSET_DEFAULT = "default"
+_DOCSET_ABSENT = "absent"
+_DOCSET_ELSEWHERE = "elsewhere"
+_DOCSET_MATCH = "match"
+_DOCSET_UNVERIFIABLE = "unverifiable"
+_DOCSET_STATES = frozenset({_DOCSET_ABSENT, _DOCSET_ELSEWHERE, _DOCSET_MATCH, _DOCSET_UNVERIFIABLE})
+
+
+def _docset_state(directory: Path, root: Path) -> tuple[str, str, str | None]:
+    """証跡と書き先の照合を compile に委ね、match なら記録された正本を受け取る。"""
+    provenance = directory / _PROVENANCE_NAME
+    try:
+        os.lstat(provenance)
+    except (FileNotFoundError, NotADirectoryError):
+        return _DOCSET_ABSENT, "", None
+    except OSError as exc:
+        return _DOCSET_UNVERIFIABLE, f"{provenance} を確かめられない: {exc}", None
+    try:
+        state, detail, source = _compiler().compiled_docset_origin(directory, root)
+    except Exception as exc:
+        return _DOCSET_UNVERIFIABLE, f"compile-spec-doc.py で {provenance} を照らせない: {exc}", None
+    if state not in _DOCSET_STATES:
+        return _DOCSET_UNVERIFIABLE, f"compile-spec-doc.py が想定外の状態 {state!r} を返した", None
+    # lstat では存在した証跡が照合までに消えたときは保護を外さない。
+    if state == _DOCSET_ABSENT:
+        return _DOCSET_UNVERIFIABLE, f"{provenance} が照合の途中で消えた", None
+    return state, detail, source
+
+
+def _docset_of(p: Path, root: Path) -> tuple[str, str, str | None]:
+    """.md の隣に一致する証跡があれば、既定の場所でもその証跡の正本を使う。"""
+    result = _docset_state(_resolve_target_path(p, root).parent, root)
+    if result[0] in (_DOCSET_ABSENT, _DOCSET_ELSEWHERE) and _is_system_spec_md(p):
+        return _DOCSET_DEFAULT, "", None
+    return result
 
 
 def project_root() -> Path:
     """正本 system-spec/spec-state.json の探索起点。env 優先・無ければ cwd。"""
     env = os.environ.get("CLAUDE_PROJECT_DIR", "").strip()
     if env and Path(env).is_dir():
-        return Path(env)
-    return Path.cwd()
+        return Path(env).resolve()
+    return Path.cwd().resolve()
 
 
 # ── frontmatter / spec-state 読み取り ───────────────────────────────────────
@@ -279,20 +371,25 @@ def canonical_spec_state_path(root: Path) -> Path:
     return root.absolute() / SPEC_DIR / SPEC_STATE_NAME
 
 
-def load_spec_state(root: Path) -> dict | None:
-    """正本位置 <root>/system-spec/spec-state.json のみを判定ソースに読む。
-
-    配下 rglob フォールバックは持たない (同梱 fixture 等の別 spec-state.json を
-    判定ソースに拾う交差汚染を構造的に排除する。spec-state-contract.md「正本位置」節)。
-    """
-    p = canonical_spec_state_path(root)
-    if not p.exists():
+def load_spec_state(root: Path, recorded: str | None = None) -> dict | None:
+    """docset の証跡に正本があればそれを読み、証跡のない既定の場所では既定の正本を読む。"""
+    p = _resolve_target_path(Path(recorded) if recorded is not None else canonical_spec_state_path(root), root)
+    if not p.is_relative_to(root.resolve()):
         return None
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else None
-    except (OSError, json.JSONDecodeError):
+        content = p.read_bytes()
+        text = content.decode("utf-8")
+        data = json.loads(text)
+    except (OSError, ValueError):
         return None
+    if not isinstance(data, dict) or not isinstance(data.get("matrix"), dict):
+        return None
+    if any(not isinstance(row, dict) for row in data["matrix"].values()):
+        return None
+    foundation = data.get("requirements_foundation", {})
+    if not isinstance(foundation, dict) or not isinstance(foundation.get("confirmed", False), bool):
+        return None
+    return data
 
 
 def _resolve_cell(spec: dict, category: str, platform: str):
@@ -314,16 +411,31 @@ def _cell_reopened(cell: dict) -> bool:
     return any(cell.get(k) for k in _REOPEN_KEYS)
 
 
-def _cell_terminal(cell) -> bool:
-    """セルが終端状態 (確定 or 対象外) かつ再オープンされていない (=保護対象) か。
+# セルの状態の読み方 (docset の種類に依らず 1 つ)。
+_CELL_TERMINAL = "terminal"  # 終端 (確定 or 対象外) で再オープンされていない: 章を守る
+_CELL_OPEN = "open"          # 未収集か再オープン済み: 章を守らない
+_CELL_INVALID = "invalid"    # dict でない・state が文字列でない・契約に無い状態 (収集中 など)・セルが無い
 
-    R4-reopen 済み (state が 未収集 へ戻る / reopen 正本キー付与) のセルは保護しない (通す)。
+
+def cell_status(cell) -> str:
+    """spec-state のセル 1 つを terminal / open / invalid に分ける。
+
+    invalid のセルを指す確定章はどの docset でも確かめられない (unverifiable) とし、
+    invalid のセルを含む spec-state は書込みの判定で「確定セルあり」とする。
     """
     if not isinstance(cell, dict):
-        return False
+        return _CELL_INVALID
+    state = cell.get("state")
+    if not isinstance(state, str) or state not in _CELL_STATES:
+        return _CELL_INVALID
     if _cell_reopened(cell):
-        return False
-    return cell.get("state") in TERMINAL_STATES
+        return _CELL_OPEN
+    return _CELL_TERMINAL if state in TERMINAL_STATES else _CELL_OPEN
+
+
+def _cell_terminal(cell) -> bool:
+    """セルが終端状態 (確定 or 対象外) かつ再オープンされていない (=保護対象) か。"""
+    return cell_status(cell) == _CELL_TERMINAL
 
 
 # ── 憲法章 (要件定義書) 判定 ────────────────────────────────────────────────
@@ -350,60 +462,82 @@ def _foundation_confirmed(spec: dict) -> bool:
 _V_PASS = "pass"                       # 明確に protected でない → 通す (誤爆回避優先)
 _V_PROTECTED = "protected"             # status:confirmed かつ全対応セル終端・非再オープン → exit2
 _V_CONFIRMED_UNRESOLVED = "confirmed_unresolved"  # confirmed だが正本 spec-state 解決不能 → 安全側 exit2
+_V_UNVERIFIABLE = "unverifiable"       # 確定章か確かめられない (証跡を照らせない dir の confirmed 章・読めない章) → exit2
 
 
 def chapter_verdict(p: Path, root: Path) -> str:
-    """章ファイル p の確定章判定を層別に返す (対象パス自身を load して判定)。
+    """章ファイル p の確定章判定 (chapter_judgement の判定だけ)。"""
+    return chapter_judgement(p, root)[0]
 
-    - `pass`: system-spec 外 / 新規 (ファイル不在) / draft / 再オープン・未終端セルを含む章。
-       誤爆回避優先で通す。
+
+def chapter_judgement(p: Path, root: Path) -> tuple[str, str]:
+    """章ファイル p の確定章判定を層別に返す (対象パス自身を load して判定)。(判定, 理由) の組。
+
+    - `pass`: 守る docset の外 (system-spec/ の外で、証跡が無いか記録の書き先が別と確かめた dir) /
+       新規 (ファイル不在) / draft / 再オープン・未終端セルを含む章。誤爆回避優先で通す。
     - `protected`: status:confirmed かつ対応セルが 1 つ以上解決でき、その全てが正本 spec-state 上で
        終端状態 (確定 or 対象外) かつ再オープン対象を含まない。security 章のような 確定+対象外 混在も
        status:confirmed なら (全セル終端ゆえ) 保護する。対応セルを持たない憲法章は
        requirements_foundation が confirmed なら保護する。
     - `confirmed_unresolved`: status:confirmed だが 正本 spec-state を load できない (F3 層別
        fail-closed)。誤爆範囲は confirmed 章に限定される。
+    - `unverifiable`: 確定章か確かめられない。docset の証跡を照らせない dir の status:confirmed 章
+       (どの spec-state が正本か決められないので、再オープンで緩めない) と、守る docset (既定の場所・
+       一致した docset・照らせない docset) の中で stat も読み込みもできない章。記録・生成物
+       (EXEMPT_NAMES) は照らせない dir でも通す。
 
     章の確定マーカー (status:confirmed) は対象パス自身の frontmatter から読む。spec-state は
     再オープン/未終端で保護を「緩める」ためだけに参照する (保護を作り出すのは章自身の confirmed)。
     """
-    if not _is_system_spec_md(p):
-        return _V_PASS
-    fpath = p if p.is_absolute() else (root / p)
-    if not fpath.is_file():
-        return _V_PASS  # 新規 Write
+    fpath = _role_spelling(p if p.is_absolute() else (root / p))
+    if fpath.suffix != ".md":
+        return _V_PASS, ""
+    docset, detail, source = _docset_of(fpath, root)
+    if docset in (_DOCSET_ABSENT, _DOCSET_ELSEWHERE):
+        return _V_PASS, ""
+    if docset == _DOCSET_UNVERIFIABLE and fpath.name in EXEMPT_NAMES:
+        return _V_PASS, ""
     try:
-        text = fpath.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return _V_PASS
+        info = os.stat(fpath)
+    except (FileNotFoundError, NotADirectoryError):
+        return _V_PASS, ""  # 新規 Write
+    except OSError as exc:
+        return _V_UNVERIFIABLE, f"章を確かめられない: {exc}。読めるようにしてから書く"
+    if not stat.S_ISREG(info.st_mode):
+        return _V_PASS, ""
+    try:
+        content = fpath.read_bytes()
+        text = content.decode("utf-8")
+    except (OSError, UnicodeError) as exc:
+        return _V_UNVERIFIABLE, f"章を読めない: {exc}。読めるようにしてから書く"
     fm = parse_frontmatter(text)
     if fm.get("status") != "confirmed":
-        return _V_PASS  # draft 等
+        return _V_PASS, ""  # draft 等
+    if docset == _DOCSET_UNVERIFIABLE:
+        return _V_UNVERIFIABLE, f"{detail}。{_UNVERIFIABLE_REMEDY}"
     # ここから status:confirmed。正本 spec-state が解決できないなら confirmed 章限定で fail-closed。
-    spec = load_spec_state(root)
+    spec = load_spec_state(root, source)
     if spec is None:
-        return _V_CONFIRMED_UNRESOLVED
+        return _V_CONFIRMED_UNRESOLVED, f"正本 {source or SPEC_STATE_NAME} を確かめられない"
     refs = _extract_cell_refs(fm)
     if not refs:
         # 憲法章は foundation を正本とする確定章。foundation 未確定の憲法章や
         # その他の対応セル不明章は誤爆回避で通す。
         if _is_constitution_chapter(p, fm) and _foundation_confirmed(spec):
-            return _V_PROTECTED
-        return _V_PASS
+            return _V_PROTECTED, ""
+        return _V_PASS, ""
     # 章粒度の集約: 全対応セルが終端かつ非再オープンのときだけ保護。1 つでも
     # 非終端 / 再オープン / 解決不能セルがあれば「明確に protected」でない → 通す。
-    for cat, plat in refs:
-        if not _cell_terminal(_resolve_cell(spec, cat, plat)):
-            return _V_PASS
-    return _V_PROTECTED
-
-
-def chapter_protected(p: Path, root: Path) -> bool:
-    """章 p が確定章 (全対応セル終端で保護対象) か。Bash 経路の確定章遮断に使う。
-
-    Write/Edit 経路の層別 fail-closed (`confirmed_unresolved`) は `chapter_verdict` を直接使う。
-    """
-    return chapter_verdict(p, root) == _V_PROTECTED
+    statuses = [cell_status(_resolve_cell(spec, cat, plat)) for cat, plat in refs]
+    for (cat, plat), status in zip(refs, statuses):
+        if status == _CELL_INVALID:
+            return _V_UNVERIFIABLE, (
+                f"正本 {source or _CANONICAL_SUFFIX} のセル {cat}/{plat} を確かめられない (無いか、状態が契約に無い)。"
+                "apply-spec-transition.py で正しい状態に直す"
+            )
+    if all(status == _CELL_TERMINAL for status in statuses):
+        return _V_PROTECTED, ""
+    return _V_PASS, ""
 
 
 # ── 正本 spec-state.json 直接書換ガード ─────────────────────────────────────
@@ -411,40 +545,227 @@ def _resolve_target_path(p: Path, root: Path) -> Path:
     """全 tool 共通: 相対 target は project root 起点、authority は symlink 解決後。"""
     p = p.expanduser()
     absolute = p if p.is_absolute() else root / p
-    try:
-        return absolute.resolve()
-    except (OSError, RuntimeError):
-        return absolute
+    return absolute.resolve()
 
 
 def _is_canonical_spec_state(p: Path, root: Path) -> bool:
     """対象が正本 spec-state.json (<root>/system-spec/spec-state.json) 自身か。
 
-    実パス一致でのみ True。別位置の同名 spec-state.json (テスト fixture 等) は正本でないため
-    False (交差汚染回避)。判定対象と判定ソースが常に同一ファイルになる。
+    実パスか実体 (st_dev, st_ino) が同じときだけ True。別位置の同名 spec-state.json (テスト fixture 等) は
+    正本でないため False (交差汚染回避)。どちらかを stat できない (無いのでなく、権限などで) ときは、
+    別名 (hardlink) の正本かもしれないので True (守る側)。
     """
-    return _resolve_target_path(p, root) == _resolve_target_path(canonical_spec_state_path(root), root)
+    return _same_file(
+        _resolve_target_path(p, root), _resolve_target_path(canonical_spec_state_path(root), root), unknown=True
+    )
+
+
+def has_confirmed_content(path: Path) -> bool:
+    """spec-state を書き換えると章の保護が外れうるか (書込みの判定用。確かめられなければ True)。
+
+    章の判定 (load_spec_state) とは読み方を分ける。章の判定は読めない正本で確定章を止める側に倒し、
+    書込みの判定は読めない正本を「確定セルあり」として書込みを止める側に倒す。
+    True: 終端 (確定 or 対象外) で再オープンされていないセルか invalid のセルがある、foundation が
+    確定済み、または読めない・UTF-8 でない・JSON でない・形が違う。False: ファイルが無い
+    (新規作成を妨げない)、またはすべてのセルが未収集か再オープン済みで foundation も確定していない。
+    """
+    try:
+        data = json.loads(path.read_bytes().decode("utf-8"))
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except Exception:
+        return True
+    if not isinstance(data, dict) or not isinstance(data.get("matrix"), dict):
+        return True
+    foundation = data.get("requirements_foundation", {})
+    if not isinstance(foundation, dict) or not isinstance(foundation.get("confirmed", False), bool):
+        return True
+    if foundation.get("confirmed"):
+        return True
+    for row in data["matrix"].values():
+        if not isinstance(row, dict):
+            return True
+        if any(cell_status(cell) != _CELL_OPEN for cell in row.values()):
+            return True
+    return False
 
 
 def spec_state_has_confirmed_cell(root: Path) -> bool:
-    """正本 spec-state.json に確定 (非再オープン) セルが 1 つでもあるか。
+    """正本 spec-state.json を書き換えると章の保護が外れうるか (has_confirmed_content を正本に掛ける)。"""
+    return has_confirmed_content(_resolve_target_path(canonical_spec_state_path(root), root))
 
-    True のとき正本 spec-state.json は確定巻き戻しの温床になり得るため直接 Write/Edit を遮断する。
-    確定セルなし (init 直後・全 未収集/対象外) は通す (新規作成/初期化を妨げない)。
+
+# ── 判定の入力 (章の保護の判定が読むファイル) ─────────────────────────────
+# compile-spec-doc.py の BINDING_SUFFIX と同じ値 (試験で一致を確かめる)。既定の正本でない spec-state から
+# compile すると、compile はその spec-state の隣に束ね記録を書く。hook は書込み先の隣に束ね記録があれば、
+# その spec-state を docset が記録した spec-state として守る (project を走査しない)。
+_BINDING_SUFFIX = ".compiled-docsets.json"
+_INPUT_CHAPTER = "chapter"        # 章自身 (status・spec_cells)
+_INPUT_PROVENANCE = "provenance"  # 章と同じ dir の compile-provenance.json (有無と中身で docset の種類が決まる)
+_INPUT_SPEC_STATE = "spec_state"  # 判定に使う spec-state (既定の場所は既定の正本、match は記録した spec-state)
+_INPUT_BINDING = "binding"        # 記録した spec-state の束ね記録 (既定の正本でない spec-state のとき)
+# docset の種類ごとに章の判定 (chapter_judgement) が読むファイル。唯一の表で、書込みの判定
+# (_input_write_reason) と試験 (入力を書き換えても保護が外れない) がこの表を使う。
+# - default: 証跡が無いか書き先が別なら既定の正本で、証跡が一致すれば記録した spec-state が既定の正本と
+#   同じ実体のときだけ既定の正本で判定する (それ以外は unverifiable)。どの道も既定の正本か遮断に行き着く。
+# - match: 記録した spec-state が既定の正本でなければ、その束ね記録に書き先があることも確かめる。
+# - unverifiable: 章の中身を読まずに止めるので spec-state は読まない。束ね記録に書き先が無くて照らせない
+#   ときは束ね記録を書き換えると match に変わるので、束ね記録も入力に数える。
+# - absent・elsewhere は system-spec/ の外の章を守らない。証跡を書き換えても保護は強まるだけ。
+DECISION_INPUTS = {
+    _DOCSET_DEFAULT: (_INPUT_CHAPTER, _INPUT_PROVENANCE, _INPUT_SPEC_STATE),
+    _DOCSET_MATCH: (_INPUT_CHAPTER, _INPUT_PROVENANCE, _INPUT_SPEC_STATE, _INPUT_BINDING),
+    _DOCSET_UNVERIFIABLE: (_INPUT_CHAPTER, _INPUT_PROVENANCE, _INPUT_BINDING),
+    _DOCSET_ABSENT: (_INPUT_PROVENANCE,),
+    _DOCSET_ELSEWHERE: (_INPUT_PROVENANCE,),
+}
+_UNVERIFIABLE_REMEDY = "compile を再実行して生成証跡を書き直す"
+_BLOCKING_VERDICTS = frozenset({"protected", "confirmed_unresolved", "unverifiable"})
+
+
+def _same_file(a: Path, b: Path, *, unknown: bool) -> bool:
+    """実パスが同じか、どちらも在って (st_dev, st_ino) が同じ (hardlink・大文字小文字違い) なら True。
+
+    どちらかが無い (FileNotFound・NotADirectory) なら別の実体。それ以外の理由で stat できないときは
+    unknown を返す。守る向きは呼ぶ側で決める: 正本かを問うなら True、判定の入力を数えるなら False
+    (別の実体とみなすと束ね記録も入力に入る)。
     """
-    spec = load_spec_state(root)
-    if not isinstance(spec, dict):
+    if a == b:
+        return True
+    try:
+        left, right = os.stat(a), os.stat(b)
+    except (FileNotFoundError, NotADirectoryError):
         return False
-    matrix = spec.get("matrix")
-    if not isinstance(matrix, dict):
-        return False
-    for row in matrix.values():
-        if not isinstance(row, dict):
-            continue
-        for cell in row.values():
-            if isinstance(cell, dict) and not _cell_reopened(cell) and cell.get("state") == CONFIRMED:
-                return True
-    return False
+    except OSError:
+        return unknown
+    return (left.st_dev, left.st_ino) == (right.st_dev, right.st_ino)
+
+
+def _binding_path(spec_state: Path) -> Path:
+    return spec_state.with_name(spec_state.name + _BINDING_SUFFIX)
+
+
+def _role_spelling(path: Path) -> Path:
+    """大小文字を区別しない実ファイルシステムでは予約名・拡張子の別表記も同じ役割にする。"""
+    folded = path.name.casefold()
+    if folded == _PROVENANCE_NAME:
+        candidate = path.with_name(_PROVENANCE_NAME)
+    elif folded.endswith(_BINDING_SUFFIX):
+        candidate = path.with_name(path.name[:-len(_BINDING_SUFFIX)] + _BINDING_SUFFIX)
+    elif path.suffix.casefold() == ".md":
+        candidate = path.with_suffix(".md")
+    else:
+        return path
+    return candidate if _same_file(path, candidate, unknown=False) else path
+
+
+def decision_inputs(chapter: Path, root: Path) -> list[tuple[str, Path]]:
+    """章 1 つの判定が読むファイルを (役割, 実パス) の列で返す (DECISION_INPUTS から引く)。"""
+    fpath = _resolve_target_path(chapter, root)
+    docset, _, source = _docset_of(fpath, root)
+    paths = {_INPUT_CHAPTER: fpath, _INPUT_PROVENANCE: fpath.parent / _PROVENANCE_NAME}
+    canonical = _resolve_target_path(canonical_spec_state_path(root), root)
+    if docset == _DOCSET_DEFAULT:
+        paths[_INPUT_SPEC_STATE] = canonical
+    elif source is not None:  # match と、束ね記録で照らせない unverifiable は記録した spec-state を返す
+        spec = _resolve_target_path(Path(source), root)
+        paths[_INPUT_SPEC_STATE] = spec
+        if not _same_file(spec, canonical, unknown=False):
+            paths[_INPUT_BINDING] = _binding_path(spec)
+    return [(role, paths[role]) for role in DECISION_INPUTS[docset] if role in paths]
+
+
+def _blocked_chapter_in(directory: Path, root: Path) -> str:
+    """dir の直下に、書込みを止める章 (確定章・確かめられない章) があればその名前を返す。"""
+    try:
+        with os.scandir(directory) as entries:
+            names = sorted(entry.name for entry in entries if entry.name.endswith(".md"))
+    except (FileNotFoundError, NotADirectoryError):
+        return ""
+    except OSError as exc:
+        return f"{directory} を列挙できない: {exc}"
+    for name in names:
+        if name not in EXEMPT_NAMES and chapter_verdict(directory / name, root) in _BLOCKING_VERDICTS:
+            return name
+    return ""
+
+
+def _input_write_reason(path: Path, root: Path) -> str:
+    """書込み先 (実パス) が、章を守る判定の入力 (章を除く) で、書き換えると保護が外れうるなら理由を返す。
+
+    正規の更新の手段は script (apply-spec-transition.py・compile-spec-doc.py) で、hook はその引数を
+    書込み先として読まないので通る。直接の書込み (Write/Edit/Bash の書込み先) だけを止める。
+    """
+    path = _role_spelling(path)
+    if _is_canonical_spec_state(path, root):
+        return "正本 spec-state.json (確定セルを含む)" if has_confirmed_content(path) else ""
+    if path.name == _PROVENANCE_NAME:
+        blocked = _blocked_chapter_in(path.parent, root)
+        return f"確定章のある docset の生成証跡 ({blocked})" if blocked else ""
+    if path.name.endswith(_BINDING_SUFFIX) and path.name != _BINDING_SUFFIX:
+        # 束ね記録は compile だけが書く。書き換えると照らせない docset が match に変わりうるので、
+        # 束ねる spec-state が在る (か確かめられない) 限り直接の書込みを止める。
+        spec = path.with_name(path.name[: -len(_BINDING_SUFFIX)])
+        try:
+            os.lstat(spec)
+        except (FileNotFoundError, NotADirectoryError):
+            return ""
+        except OSError:
+            pass
+        return f"spec-state {spec.name} の束ね記録"
+    try:
+        os.lstat(_binding_path(path))
+    except (FileNotFoundError, NotADirectoryError):
+        return ""
+    except OSError:
+        pass  # 束ね記録の有無を確かめられない: 記録した spec-state とみなす (守る側)
+    return "docset が記録した spec-state (確定セルを含む)" if has_confirmed_content(path) else ""
+
+
+def _linked_write_reason(path: Path, root: Path) -> str:
+    """既存の hard link の書込先が、別名の保護対象と同じ実体かを確認する。
+
+    通常のファイルには親以外の探索を行わない。複数のディレクトリエントリを
+    持つ実体だけを、project の中で inode と device を照らして判定する。
+    """
+    try:
+        # 呼出元で symlink を解いた実パス。別名の情報は中身を開かずに得る。
+        target = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return ""
+    except OSError as exc:
+        return f"別名の実体を確かめられない ({exc})"
+    if not stat.S_ISREG(target.st_mode) or target.st_nlink < 2:
+        return ""
+
+    identity = (target.st_dev, target.st_ino)
+    matching = 0
+    unreadable = None
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+                        continue
+                    if entry.inode() != target.st_ino:
+                        continue
+                    info = entry.stat(follow_symlinks=False)
+                    if (info.st_dev, info.st_ino) != identity:
+                        continue
+                    matching += 1
+                    alias = Path(entry.path)
+                    if _input_write_reason(alias, root) or chapter_verdict(alias, root) in _BLOCKING_VERDICTS:
+                        return f"保護対象と同じ実体 (hard link) の別名への書込み ({alias})"
+                    if matching == target.st_nlink:
+                        return ""
+        except OSError as exc:
+            unreadable = exc
+    if unreadable is not None:
+        return f"hard link の別名が保護対象か確かめられない ({unreadable})"
+    return ""
 
 
 # ── Bash 解析 (書込み先の実パスで判定) ─────────────────────────────────────
@@ -533,8 +854,23 @@ def _is_dir_target(token: str, root: Path) -> bool:
         return False
 
 
+def _is_hard_link(name: str, args: list[str]) -> bool:
+    """ln が symlink でなく hard link を作るか (-s・--symbolic・-sf などの組を見る)。"""
+    if name != "ln":
+        return False
+    return not any(
+        a in ("-s", "--symbolic") or (a.startswith("-") and not a.startswith("--") and "s" in a[1:])
+        for a in args
+    )
+
+
 def _copy_like_targets(name: str, args: list[str], root: Path) -> list[str]:
-    """cp/mv/install/ln の書込み先。宛先がディレクトリなら <宛先>/<元の basename>。mv は元も消える。"""
+    """cp/mv/install/ln の書込み先。宛先がディレクトリなら <宛先>/<元の basename>。
+
+    mv は元も消える。hard link (ln の -s なし) は元に別名を足し、別名から書けば元が変わるので、元も
+    書込み先に数える (守る章や spec-state の別名を作らせない)。symlink は実パスで判定するので数えない。
+    """
+    keep_source = name == "mv" or _is_hard_link(name, args)
     dest = None
     for idx, a in enumerate(args):
         if a == "-t" and idx + 1 < len(args):
@@ -547,9 +883,9 @@ def _copy_like_targets(name: str, args: list[str], root: Path) -> list[str]:
             return pos  # `ln -s x` のように宛先が cwd になる形。引数自体を候補にしておく
         dest, pos = pos[-1], pos[:-1]
         if not _is_dir_target(dest, root):
-            return pos + [dest] if name == "mv" else [dest]
+            return pos + [dest] if keep_source else [dest]
     joined = [f"{dest.rstrip('/')}/{Path(s).name}" for s in pos]
-    return pos + joined if name == "mv" else joined
+    return pos + joined if keep_source else joined
 
 
 def _sed_targets(args: list[str]) -> list[str]:
@@ -652,6 +988,9 @@ def _python_write_targets(code: str) -> list[str | None]:
                 out.append(_py_path_pattern(f.value))
         elif isinstance(f, ast.Attribute) and f.attr in ("write_text", "write_bytes", "unlink"):
             out.append(_py_path_pattern(f.value))
+        elif isinstance(f, ast.Attribute) and f.attr == "hardlink_to":  # alias.hardlink_to(元)
+            out.append(_py_path_pattern(f.value))
+            out.extend(_py_path_pattern(a) for a in node.args[:1])
     return out
 
 
@@ -799,25 +1138,78 @@ def _bash_write_targets(cmd: str, root: Path, depth: int = 0) -> list[str | None
     return [_resolve_vars(t, variables) if t else t for t in out]
 
 
+def _bash_chapter_reason(p: Path, root: Path, token: str) -> str:
+    """Bash の書込み先 p (章 .md) を止める理由。止めないなら空文字。
+
+    Write/Edit と同じ chapter_judgement を通し、正本や章を確かめられない場合も止める。
+    """
+    verdict, detail = chapter_judgement(p, root)
+    if verdict == _V_PROTECTED:
+        return f"確定章への書込み ('{token}') を遮断"
+    if verdict in (_V_UNVERIFIABLE, _V_CONFIRMED_UNRESOLVED):
+        return f"確定章か確かめられない章への書込み ('{token}') を遮断 ({detail})"
+    return ""
+
+
 def _protected_target_reason(token: str, root: Path) -> str:
     """静的に決まった書込み先 1 件が保護対象なら遮断理由、そうでなければ空文字。
 
     相対パスは root 起点で解決し、symlink を辿った実パスでも確定章 / 正本 spec-state を判定する。
+    dir の書込み先 (rm -r 等) は配下の章ごとに判定する。project 内に列挙できない dir があれば、
+    その中の確定章を確かめられないため止める。
     """
-    real = _resolve_target_path(Path(token), root)
+    real = _role_spelling(_resolve_target_path(Path(token), root))
     if _is_canonical_spec_state(real, root):
         return f"正本 spec-state.json への書込み ('{token}' の実パス) を遮断"
-    if chapter_protected(real, root):
-        return f"確定章への書込み ('{token}') を遮断"
+    reason = _input_write_reason(real, root)
+    if reason:
+        return f"{reason}への書込み ('{token}' の実パス) を遮断 (更新は apply-spec-transition.py か compile で行う)"
+    reason = _bash_chapter_reason(real, root, token)
+    if reason:
+        return reason
+    reason = _linked_write_reason(real, root)
+    if reason:
+        return reason
+    try:
+        is_dir = stat.S_ISDIR(os.stat(real).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return ""
+    except OSError as exc:
+        if real.is_relative_to(root):
+            return f"確かめられない書込み先 ('{token}': {exc}) の変更を遮断"
+        return ""
     # rm/mv/shutil.rmtree 等は directory 自体でなく配下の実体も変更する。
     # cp/install の directory 宛先は抽出側で実ファイルへ展開済みである。
-    if real.is_dir():
-        canon = _resolve_target_path(canonical_spec_state_path(root), root)
-        if canon.is_file() and canon.is_relative_to(real):
-            return f"正本 spec-state.json を含むディレクトリ ('{token}') の変更を遮断"
-        for chapter in real.rglob("*.md"):
-            if chapter_protected(chapter, root):
-                return f"確定章を含むディレクトリ ('{token}') の変更を遮断"
+    if not is_dir:
+        return ""
+    canon = _resolve_target_path(canonical_spec_state_path(root), root)
+    try:
+        canon_present = canon.is_file()
+    except OSError:
+        canon_present = True  # 確かめられないときは在るとみなす (守る側)
+    if canon_present and canon.is_relative_to(real):
+        return f"正本 spec-state.json を含むディレクトリ ('{token}') の変更を遮断"
+    pending = [real]
+    while pending:
+        directory = pending.pop()
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+                    elif entry.name.endswith(_BINDING_SUFFIX):
+                        reason = _input_write_reason(Path(entry.path), root)
+                        if reason:
+                            return f"{reason}を含むディレクトリ ('{token}') の変更を遮断"
+                    elif entry.name.endswith(".md"):
+                        verdict = chapter_verdict(Path(entry.path), root)
+                        if verdict == _V_PROTECTED:
+                            return f"確定章を含むディレクトリ ('{token}') の変更を遮断"
+                        if verdict in (_V_UNVERIFIABLE, _V_CONFIRMED_UNRESOLVED):
+                            return f"確定章か確かめられない章を含むディレクトリ ('{token}') の変更を遮断"
+        except OSError:
+            if directory.is_relative_to(root):
+                return f"列挙できない dir ('{directory}') があるため確定章を確かめられない ('{token}')"
     return ""
 
 
@@ -830,7 +1222,10 @@ def _may_hit_protected(token: str) -> bool:
     base = token.rstrip("/").rsplit("/", 1)[-1]
     if base in EXEMPT_NAMES:
         return False
-    return bool(_DYN_CHARS.search(base)) or base.endswith(".md") or base == SPEC_STATE_NAME
+    return (
+        bool(_DYN_CHARS.search(base)) or base.endswith(".md") or base == SPEC_STATE_NAME
+        or base == _PROVENANCE_NAME or base.endswith(_BINDING_SUFFIX)
+    )
 
 
 def _refs_canonical_spec_state(cmd: str) -> bool:
@@ -846,6 +1241,34 @@ def _refs_protected_area(cmd: str) -> bool:
     return bool(_PROTECTED_SEG.search(cmd))
 
 
+def _refs_compiled_docset(cmd: str, root: Path, targets: list[str] = ()) -> bool:
+    """コマンドが --out-dir に書いた docset (その dir か直下のファイル) を、静的に読める語で参照するか。
+
+    語の途中に変数や glob があれば、その手前の dir を見る (build/spec/*.md は build/spec を参照する)。
+    targets には、同じコマンドの代入で変数を解いた後の書込み先を渡す (OUT=build/spec; sed -i .. $OUT/*.md
+    の $OUT/*.md は、語のままでは手前の dir を持たない。既定の場所は system-spec の文字列で見分けるので、
+    この形でも止まる)。証跡を照らせない (unverifiable) dir も docset として数える (守る側)。
+    """
+    tokens = _shell_tokens(cmd)
+    for token in [*(tokens if tokens is not None else cmd.split()), *targets]:
+        head = _DYN_CHARS.split(token, 1)[0]
+        if head != token:
+            head = head.rsplit("/", 1)[0] if "/" in head else ""
+        if not head or head.startswith("-"):
+            continue
+        path = _resolve_target_path(Path(head), root)
+        try:
+            is_dir = stat.S_ISDIR(os.stat(path).st_mode)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError:
+            is_dir = False  # 中を確かめられない: 直下のファイルとみなし、その dir を照らす
+        directory = path if is_dir else path.parent
+        if _docset_state(directory, root)[0] in (_DOCSET_MATCH, _DOCSET_UNVERIFIABLE):
+            return True
+    return False
+
+
 def bash_decision(cmd: str, root: Path) -> tuple[int, str]:
     """Bash コマンドの許可 (0) / 遮断 (2) を書込み先の実パスで判定する。
 
@@ -856,18 +1279,23 @@ def bash_decision(cmd: str, root: Path) -> tuple[int, str]:
     except Exception:
         targets = [None]  # 解析器の想定外の失敗は書込み先不明として扱う (保護領域を参照するときだけ遮断)
     ambiguous = False
+    dynamic = []
     for t in targets:
         if t is None or _DYN_CHARS.search(t):
             ambiguous = ambiguous or t is None or _may_hit_protected(t)
+            if t:
+                dynamic.append(t)
             continue
         if t:
             reason = _protected_target_reason(t, root)
             if reason:
                 return 2, reason
     # 書込み先を静的に特定できず、保護領域を参照する → 安全側で遮断 (層別 fail-closed)。
-    if ambiguous and (_refs_protected_area(cmd) or _refs_canonical_spec_state(cmd)):
+    if ambiguous and (
+        _refs_protected_area(cmd) or _refs_canonical_spec_state(cmd) or _refs_compiled_docset(cmd, root, dynamic)
+    ):
         return 2, (
-            "保護領域 (system-spec/ 配下 または 正本 spec-state.json) を参照し、"
+            "保護領域 (system-spec/ 配下・--out-dir に書いた docset・正本 spec-state.json) を参照し、"
             "書込み先を静的に特定できない書換を安全側で遮断"
         )
     return 0, ""
@@ -882,23 +1310,34 @@ def decide(payload: dict, root: Path) -> tuple[int, str]:
         fp = ti.get("file_path") or ti.get("path") or ""
         if not fp:
             return 0, ""
-        path = _resolve_target_path(Path(fp), root)
+        path = _role_spelling(_resolve_target_path(Path(fp), root))
         # (a) 正本 spec-state.json 自身への直接書換 (確定セルあり) は Bash 経路と同格に遮断。
         #     別位置の同名 spec-state.json (fixture 等) は正本でなく通す (交差汚染回避)。
-        if _is_canonical_spec_state(path, root) and spec_state_has_confirmed_cell(root):
+        if _is_canonical_spec_state(path, root) and has_confirmed_content(path):
             return 2, (
                 f"正本 spec-state.json '{fp}' への直接 {tool} を遮断 "
                 "(確定セルを含む。確定変更は apply-spec-transition の R4-reopen 経由のみ)"
             )
+        reason = _input_write_reason(path, root)
+        if reason:
+            return 2, (
+                f"{reason} '{fp}' への直接 {tool} を遮断 "
+                "(章を守る判定の入力。spec-state は apply-spec-transition.py、証跡と束ね記録は compile で更新する)"
+            )
         # (b)(c) 確定章判定 (層別 fail-closed)。
-        verdict = chapter_verdict(path, root)
+        verdict, detail = chapter_judgement(path, root)
         if verdict == _V_PROTECTED:
             return 2, f"確定済み仕様章 '{fp}' への {tool} を遮断 (再オープン経由でのみ変更可)"
         if verdict == _V_CONFIRMED_UNRESOLVED:
             return 2, (
                 f"status:confirmed 章 '{fp}' への {tool} を遮断 "
-                "(正本 spec-state.json を解決できず確定状態を確認不能。confirmed 章限定の層別 fail-closed)"
+                f"({detail}。確定状態を確認不能)"
             )
+        if verdict == _V_UNVERIFIABLE:
+            return 2, f"確定章か確かめられない '{fp}' への {tool} を遮断 ({detail})"
+        reason = _linked_write_reason(path, root)
+        if reason:
+            return 2, f"{reason}: '{fp}' への {tool} を遮断"
         return 0, ""
     if tool == "Bash":
         cmd = ti.get("command") or ""
@@ -907,12 +1346,26 @@ def decide(payload: dict, root: Path) -> tuple[int, str]:
 
 
 def main() -> int:
+    """PreToolUse の入力を読み、0 (通す) か 2 (止める) を返す。ほかの終了コードは返さない。
+
+    exit 0 と 2 以外は PreToolUse の遮断にならず tool が進むので、判定が終わらないときは止める側に倒す。
+    - 入力が UTF-8 でない・JSON でない: 書込み先が分からず、守る範囲の中か確かめられない (L5j D3 の規則)。
+    - 判定中の例外と KeyboardInterrupt (SIGINT): 判定を終えられないので止める。SIGTERM・SIGKILL は
+      Python が例外にしないので、この関数では扱えない。
+    """
     try:
-        payload = json.load(sys.stdin)
-    except Exception:
-        # 解釈不能な入力は対象を特定できず「明確に protected」でない → 素通し (誤爆回避)。
-        return 0
-    code, reason = decide(payload, project_root())
+        try:
+            payload = json.load(sys.stdin)
+        except ValueError as exc:  # UnicodeDecodeError と JSONDecodeError は ValueError
+            code, reason = 2, (
+                f"hook の入力 (PreToolUse の JSON) を読めず、書込み先が守る範囲の中か確かめられない "
+                f"({type(exc).__name__}: {exc})"
+            )
+        else:
+            code, reason = decide(payload, project_root())
+    except (Exception, KeyboardInterrupt) as exc:
+        # 対象の範囲を確かめられないときも保護する。exit 1 は PreToolUse の遮断にならない。
+        code, reason = 2, f"書込み先の保護を確かめられない ({type(exc).__name__}: {exc})"
     if code == 2:
         sys.stderr.write(
             f"[{GUARD_NAME}] BLOCKED: {reason}。\n"

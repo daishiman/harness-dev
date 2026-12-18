@@ -14,7 +14,66 @@ from __future__ import annotations
 # ///
 
 import json
+import subprocess
+import sys
+import venv
 from pathlib import Path
+
+import pytest
+
+
+def test_schema_validation_requires_jsonschema_in_isolated_python(doc_emit, tmp_path, write_json):
+    env = tmp_path / "venv"
+    venv.create(env)
+    interpreter = str(env / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python"))
+    validator = Path(doc_emit.__file__).resolve().parents[1] / "schemas/validate-system-blueprint.py"
+    item = write_json(tmp_path / "blueprint.json", {"a": {"count": "x"}})
+    schema = write_json(tmp_path / "schema.json", {
+        "type": "object", "properties": {"a": {"type": "object", "properties": {"count": {"type": "integer"}}}},
+    })
+    validation_args = ["--blueprint", str(item), "--schema", str(schema)]
+    invalid = subprocess.run([sys.executable, "-I", str(validator), *validation_args], capture_output=True, text=True)
+    assert invalid.returncode == 1
+    assert json.loads(invalid.stdout)["valid"] is False
+    assert "a.count" in invalid.stderr
+
+    for args in (validation_args, ["--self-test"]):
+        missing = subprocess.run([interpreter, "-I", str(validator), *args], capture_output=True, text=True)
+        assert missing.returncode == 2
+        assert missing.stdout == ""
+        assert "隔離モードの Python で jsonschema を読み込めません" in missing.stderr
+
+    fixture = extraction_fixture()
+    fixture["screens"] = []
+    draft = tmp_path / "draft"
+    emit = subprocess.run([
+        interpreter, "-I", doc_emit.__file__, "--out-dir", str(draft),
+        "--extraction", str(write_json(tmp_path / "extraction.json", fixture)),
+        "--request-ledger", str(write_json(tmp_path / "ledger.json", _network_ledger())),
+    ], capture_output=True, text=True)
+    assert emit.returncode == 1
+    assert json.loads(emit.stdout)["stage"] == "schema-parity"
+    assert "隔離モードの Python で jsonschema を読み込めません" in emit.stderr
+    assert not (draft / "sink-status.json").exists()
+
+
+def test_schema_validation_resolves_sibling_schema_ref_without_deprecated_api(doc_emit, tmp_path, write_json):
+    validator = Path(doc_emit.__file__).resolve().parents[1] / "schemas/validate-system-blueprint.py"
+    schema = write_json(tmp_path / "probe.schema.json", {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "$id": "https://harness/extract-system-blueprint/probe.schema.json",
+        "type": "object",
+        "properties": {"c": {"$ref": "fact-inference-confidence.schema.json#/$defs/confidence"}},
+    })
+    item = write_json(tmp_path / "blueprint.json", {"c": {"level": "certain", "rationale": "x"}})
+    result = subprocess.run(
+        [sys.executable, "-I", "-W", "error::DeprecationWarning", str(validator),
+         "--blueprint", str(item), "--schema", str(schema)],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 1, result.stderr
+    assert json.loads(result.stdout)["valid"] is False
+    assert "c.level: 'certain' is not one of" in result.stderr
 
 
 def test_independent_palette_recount_uses_observed_color_properties(recount, doc_emit):
@@ -167,14 +226,8 @@ def test_verdict_reads_assessment_from_stdin_without_temp_file(tmp_path, write_j
     import subprocess
     import sys
 
-    assessment = {
-        "findings": [{"id": "f1", "severity": "high", "loc": "blueprint.json#/screens", "reason": "鍵画面 gap", "criterion": "CL-2"}],
-        "observation_completeness": {"silent_gaps": 0, "key_screen_gaps": 1, "reasoned_gaps": 0},
-        "load_policy_result": {"within_budget": True, "concurrency_ok": True, "notes": "fixture"},
-        "gate_results": {key: {"status": "pass", "exit_code": 0} for key in ("mermaid_validate", "doc_emit_check_screens")},
-        "recount": {"orphan_count": 0, "agrees_with_gate": True, "observed_count": 0, "palette_count": 1},
-        "reconstruction": {"top_level_missing": 0, "open_questions": 0, "scaffold_derivable": True},
-    }
+    assessment = _passing_assessment()
+    assessment["reconstruction"]["scaffold_derivable"] = False
     draft_dir, draft_hash = _verified_draft(doc_emit, tmp_path, write_json, capsys)
     command = [sys.executable, "-I", emitter.__file__, "--assessment", "-", "--draft-hash", draft_hash,
                "--draft-dir", draft_dir, "--evaluated-at", "2026-12-15T00:00:00+09:00"]
@@ -183,7 +236,10 @@ def test_verdict_reads_assessment_from_stdin_without_temp_file(tmp_path, write_j
                           capture_output=True, text=True, check=False)
     assert done.returncode == 1, done.stderr
     receipt = json.loads((out_dir / f"{draft_hash}.verdict.json").read_text(encoding="utf-8"))
-    assert receipt["verdict"] == "FAIL" and receipt["findings"] == assessment["findings"]
+    assert receipt["verdict"] == "FAIL" and receipt["findings"] == []
+    assert receipt["fail_reasons"] == ["最小スカフォールド骨子を追加ヒアリングなしで導出できない"]
+    assert json.loads(done.stdout)["fail_reasons"] == receipt["fail_reasons"]
+    assert receipt["fail_reasons"][0] in done.stderr
     assert sorted(path.name for path in tmp_path.iterdir()) == ["draft-src", "verdict"]
 
     broken_dir = tmp_path / "broken"
@@ -202,6 +258,74 @@ def _passing_assessment():
         "recount": {"orphan_count": 0, "agrees_with_gate": True, "observed_count": 1, "palette_count": 1},
         "reconstruction": {"top_level_missing": 0, "open_questions": 0, "scaffold_derivable": True},
     }
+
+
+def test_verdict_explains_browser_record_mismatches_in_receipt(emitter):
+    from jsonschema import Draft7Validator
+
+    url = "https://example.com/"
+    row = {"mode": "snapshot-offline", "url": url, "snapshot_sha256": "b" * 64,
+           "screenshot_sha256": "e" * 64}
+    ledger = {**_network_ledger(), "browser_render": [row]}
+    mismatched_png = emitter.bind_screenshots(
+        ledger, [{"screenshot_ref": "screens/home.png", "source_url": url}], {"screens/home.png": "a" * 64},
+    )
+    mismatched_snapshot = {**ledger, "browser_render": [{**row, "snapshot_sha256": "f" * 64}]}
+    schema = Path(emitter.__file__).resolve().parents[1] / "schemas/verdict.schema.json"
+    validator = Draft7Validator(json.loads(schema.read_text()))
+    for invalid_ledger, reason in (
+        (mismatched_png, "ブラウザ再描画元・スクリーンショットの取得記録を照合できません"),
+        (mismatched_snapshot, "ブラウザ再描画元の取得記録を照合できません"),
+    ):
+        receipt = emitter.build_receipt(_passing_assessment(), "a" * 64, "2026-12-16T00:00:00+09:00", invalid_ledger)
+        assert receipt["verdict"] == "FAIL" and receipt["findings"] == []
+        assert receipt["fail_reasons"] == [reason]
+        assert receipt["load_policy_result"]["notes"] == reason
+        validator.validate(receipt)
+
+
+@pytest.mark.parametrize(("changes", "reason"), [
+    pytest.param({"min_interval_ms": 1000}, "取得台帳の最小間隔 1000ms が必要な 2000ms を下回っています",
+                 id="minimum-interval"),
+    pytest.param({"required_interval_ms": 1000}, "取得台帳の必要最小間隔が 2000ms 以上の整数ではありません",
+                 id="required-interval"),
+    pytest.param({"budget_reset_on_retry": True}, "再試行時に取得予算がリセットされる設定です", id="budget-reset"),
+    pytest.param({"stopped": {"reason": "403", "attempt_count": 1}},
+                 "403 による停止記録が最後の取得試行と一致しません", id="inconsistent-stop"),
+])
+def test_verdict_explains_network_policy_violation(emitter, changes, reason):
+    ledger = {**_network_ledger(), **changes}
+    receipt = emitter.build_receipt(_passing_assessment(), "a" * 64, "2026-12-16T00:00:00+09:00", ledger)
+    assert receipt["verdict"] == "FAIL"
+    assert receipt["fail_reasons"] == [reason]
+    assert receipt["load_policy_result"]["notes"] == reason
+
+
+@pytest.mark.parametrize("status", [403, 429])
+def test_verdict_explains_missing_or_ignored_stop(emitter, status):
+    ledger = _network_ledger()
+    first = ledger["network_attempts"][0]
+    first["status"] = status
+    assert emitter.decide(_passing_assessment(), ledger) == ("FAIL", [f"{status} 後の停止記録がありません"])
+
+    ledger["stopped"] = {"reason": str(status), "attempt_count": 1}
+    assert emitter.decide(_passing_assessment(), ledger) == ("PASS", [])
+
+    ledger["network_attempts"].append({**first, "status": 200, "started_ms": 3000, "ended_ms": 3030})
+    assert emitter.decide(_passing_assessment(), ledger) == ("FAIL", [f"{status} 後の停止が必要な状態で取得を続けています"])
+
+    del ledger["stopped"]
+    ledger["network_requests"] = 2
+    ledger["consumed_this_run"] = ledger["cumulative"] = {"requests": 2, "bytes": 24, "pages": 2}
+    ledger["remaining_after"] = {"requests": 0, "bytes": 0, "pages": 0}
+    assert emitter.audit_network(ledger) == {
+        "within_budget": True,
+        "concurrency_ok": False,
+        "notes": f"{status} 後の停止が必要な状態で取得を続けています",
+    }
+    if status == 429:
+        first["retry_after_ms"] = 2500
+        assert emitter.decide(_passing_assessment(), ledger) == ("PASS", [])
 
 
 def test_verdict_refuses_url_in_assessment_without_receipt(tmp_path, write_json, emitter, doc_emit, capsys):
@@ -454,6 +578,10 @@ def test_doc_emit_cli_and_generated_contract(doc_emit, tmp_path, write_json, cap
     assert doc_emit.main(["--verify-draft", str(out), "--with-blueprint"]) == 0
     verified = json.loads(capsys.readouterr().out)
     assert verified["blueprint"] == blueprint
+    assert verified["blueprint"]["feature_map"]["per_screen_affordances"] == [{"screen_ref": "home", "ctas": ["Start"]}]
+    inferred = verified["blueprint"]["essence"]["core_problem_jtbd"]
+    assert inferred["kind"] == "inference" and inferred["evidence_refs"] == ["hero"]
+    assert inferred["confidence"]["level"] == "medium"
     assert verified["draft_hash"] == sink_status["draft_hash"]
     assert "screens/home.png" in verified["visual_files"]
     recommendations = write_json(tmp_path / "recommendations.json", {"recommendations": [{

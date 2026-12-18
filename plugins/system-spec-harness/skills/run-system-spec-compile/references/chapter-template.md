@@ -1,6 +1,6 @@
 # 章別 Markdown 構造テンプレート
 
-`scripts/compile-spec-doc.py` が各カテゴリ章 (`system-spec/<category>.md`) を生成する際の決定論構造。
+`scripts/compile-spec-doc.py` が各カテゴリ章 (`<out_dir>/<category>.md`。`out_dir` は compile の出力先で、既定は `system-spec/`) を生成する際の決定論構造。
 下記は形状の説明であり、実体は compile-spec-doc.py の `render_chapter` が生成する。
 
 **正本関係**: 章の**構造** (節の順序・frontmatter キー・各節が何を載せるか) の正本は本ファイル。その構造を**生成する実装**の正本は `scripts/compile-spec-doc.py` の `render_chapter`、受入は `../fixtures/expected-*.md` (`tests/` の下ではなく skill root 直下)。実装を変えたら本ファイルと golden を同じ commit で追随させる (実装だけ進んで説明が取り残されると、本ファイルを読んで書いた章が実体と食い違う)。

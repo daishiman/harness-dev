@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: quality_gate
+# purpose: 公開前の完全性、矛盾、ブロックの被覆をまとめて検査
+# inputs: intake と公開ブロック
+# outputs: 各検査の判定と総合結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """validate / completeness / contradictions + blocks coverage を統合する quality gate。"""
 
 import json

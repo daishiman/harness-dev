@@ -502,7 +502,8 @@
           "additionalProperties": false,
           "properties": {
             "title": {"type": "string", "minLength": 1},
-            "state": {"enum": ["open", "closed"]}
+            "state": {"enum": ["open", "closed"]},
+            "state_reason": {"enum": ["COMPLETED", "NOT_PLANNED", "DUPLICATE", null], "description": "両側が closed のときの GitHub の理由。両側が open に戻った時点で null にする。"}
           }
         },
         "linked_at": {

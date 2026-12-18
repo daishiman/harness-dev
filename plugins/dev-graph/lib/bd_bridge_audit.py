@@ -1,3 +1,14 @@
+# /// script
+# name: bd-bridge-audit
+# purpose: Beads の参照切れを棚卸しし、グラフからのノード削除で未解決の参照切れが増えないかを検査する。
+# inputs: ["Python: リポジトリルート、読取用の bd と git 関数、任意の ref 探索指定または削除前後のグラフと処分マニフェスト", "読むファイル（bd_bridge_graph 経由）: 棚卸しでは .dev-graph/config.json、canonical graph、content_roots の下の *.md。削除前検査では、リポジトリ内のパスで指定した削除前後のグラフ、削除後を省いたときの canonical graph、グラフの位置を求めるための .dev-graph/config.json（ref で指定したときと削除後を省いたとき）。処分マニフェストは読み込み済みの辞書で受け取る", "git で読むもの（bd_bridge_graph 経由）: ref 探索を指定した棚卸しではローカルとリモートの全 ref のグラフ、ref で指定した削除前後のグラフ"]
+# outputs: ["Python: 棚卸しまたは削除前検査の結果を表す辞書。処分指定が不正なら ContractError"]
+# requires-python: ">=3.10"
+# dependencies: ["../scripts/_common.py", "bd_bridge_contracts.py", "bd_bridge_graph.py"]
+# contexts: [A, B, C, E]
+# network: false
+# write-scope: none
+# ///
 """bd 起点の read-only 監査 — dangling external_ref の棚卸しと node 削除の事前 gate (import 専用 module)。
 
 ``scripts/bd-bridge.py`` の書込 op (create / update / dep-add など) が「graph → Beads へ書く」

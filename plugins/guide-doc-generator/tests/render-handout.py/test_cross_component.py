@@ -108,10 +108,21 @@ class GateHandoffTest(unittest.TestCase):
         `--config` を exit 0 で通ることも併せて固定する
         (ROUNDTRIP-CONTRACT.md §1: 出発点とは --config を通る構成データのこと)。
         """
+        self._check_round_trip(schema_dialect_config())
+
+    def test_round_trip_keeps_asset_payload_and_original_relative_paths(self):
+        config = schema_dialect_config()
+        for key, source in (("assets", "screens/画面.png"), ("attachments", "files/sample.txt")):
+            entry = config[key][0]
+            entry["data_uri"] = entry["src"]
+            entry["src"] = source
+        self._check_round_trip(config, embed=True)
+
+    def _check_round_trip(self, config, *, embed=False):
         self._require_peer("extract-handout-config.py")
         self._require_peer("validate-handout-config.py")
         work = Path(self._td.name)
-        source_path = H.write_config(work / "schema-dialect.json", schema_dialect_config())
+        source_path = H.write_config(work / "schema-dialect.json", config)
         normalized = work / "normalized.json"
         proc = run_peer("validate-handout-config.py",
                         ["--config", source_path, "--normalize", "--out", normalized])
@@ -138,7 +149,16 @@ class GateHandoffTest(unittest.TestCase):
                         ["--config", extracted, "--normalize", "--out", normalized_extract])
         self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
         regenerated = work / "regenerated.html"
-        res = H.run_render(["--config", normalized_extract, "--out", regenerated])
+        render_config = normalized_extract
+        if embed:
+            self._require_peer("embed-assets.py")
+            assets = work / "empty-assets"
+            assets.mkdir()
+            render_config = work / "render-config.json"
+            proc = run_peer("embed-assets.py", ["--config", normalized_extract, "--assets-dir", assets,
+                                               "--out", render_config])
+            self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
+        res = H.run_render(["--config", render_config, "--out", regenerated])
         self.assertEqual(0, res.returncode, res.stdout + res.stderr)
         proc = run_peer("verify-handout-selfcontained.py", ["--html", regenerated])
         self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)

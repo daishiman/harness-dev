@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
 # name: validate-answer-abstraction
 # purpose: 回答が抽象的か否かを abstract-answer-patterns.md の規則で機械判定し、needs_excavation を決定論化する。
 # inputs:
@@ -12,7 +16,8 @@
 # contexts: [interview phase 4]
 # network: false
 # write-scope: none
-# requires-python: ">=3.10"
+# dependencies: 冒頭の dependencies を参照
+# '''
 # ///
 """回答の抽象度を機械判定する (同じ回答 → 同じ判定、LLM の定性判断を排除)。
 

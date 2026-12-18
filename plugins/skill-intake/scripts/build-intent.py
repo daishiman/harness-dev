@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # /// script
+# requires-python = ">=3.8"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
 # name: build-intent
 # purpose: interview 回答を probe-pattern-table と intent-contract.schema に基づき決定論的に
 #          intent_contract の各 slot へ機械マッピングする。LLM 非依存・冪等。
@@ -15,6 +19,8 @@
 # network: false
 # write-scope: none
 # requires-python: ">=3.8"
+# dependencies: 冒頭の dependencies を参照
+# '''
 # ///
 """回答 -> intent_contract 正規化 (決定論・冪等)。
 

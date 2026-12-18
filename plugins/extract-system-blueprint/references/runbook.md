@@ -24,6 +24,19 @@ install 後の起動名は通常 `/extract-system-blueprint:extract-blueprint` (
 (2.3) の rendered fact を上乗せする**両方併用**で行う (どちらもローカル完結・外部公開なし)。成果物はローカル
 のみへ生成する。
 
+成果物生成の C11 は Python 3.10 以上を使い、同じ Python を隔離モード (`-I`) で起動して正本スキーマを検査する。
+`python3 -I -c 'import jsonschema'` が失敗する場合は、`jsonschema` を仮想環境に導入する。
+
+```bash
+python3 -I -m venv .venv-esb
+source .venv-esb/bin/activate
+python3 -I -m pip install jsonschema
+python3 -I -c 'import jsonschema'
+```
+
+確認後、その仮想環境の `python3` が選ばれる状態でプラグインを起動する。隔離モードではユーザー領域に導入したパッケージや
+`PYTHONPATH` は読み込まれない。依存を読み込めない場合、スキーマ検査は終了コード 2 を返し、C11 は生成結果を失敗として報告する。
+
 ### 2.1 静的観測 (stdlib)
 
 C09 (`fetch-snapshot.py`) が低負荷取得した保存済み HTML と linked CSS から `static-observation.json` を
@@ -77,15 +90,16 @@ headless Chrome/Chromium を Bash 経由 subprocess で起動**する `scripts/b
   を塞いだ `file://` で開くので、対象 origin にも第三者 origin にも通信せず、request budget も使わない。外部 CSS・
   JavaScript・API は再生しないので、それに依存する観測は理由付きで欠測にする (reason=`external-assets-not-replayed`)。
   remote font 由来の headless ハングは `--disable-remote-fonts --virtual-time-budget` で回避する。request ledger の
-  `browser_render[]` には失敗した試みも 1 回ごとに 1 件追記する。
+  `browser_render[]` には認可と引数検査を通過した試み (exit 0/3) を 1 回ごとに 1 件追記する。
+  exit 1/2 は台帳に追記しない。
 - **出力**: `rendered/<host>-<url-digest>.rendered.html` (JS 実行後 DOM) と `rendered/<host>-<url-digest>.screenshot.png`
-  (viewport screenshot、`--screenshot` 指定時)。`--result-out` には exit に関わらず `{url, exit_code, result, error}` を
+  (viewport screenshot、`--screenshot` 指定時)。引数のパース後は `--result-out` に `{url, exit_code, result, error}` を
   書く (`result` は stdout の JSON で exit 1/2 では null、`error` は stderr の文で exit 0/3 では null)。
 
 起動例:
 
 ```
-python3 "$CLAUDE_PLUGIN_ROOT/scripts/browser-render.py" \
+python3 -I "$CLAUDE_PLUGIN_ROOT/scripts/browser-render.py" \
   --url <url> \
   --out-dir <run-dir>/render/<screen_id> \
   --authz-evidence <authz-dir>/authz.json \
@@ -102,7 +116,7 @@ exit コード:
 |---|---|---|
 | `0` | 取得成功 (rendered DOM、`--screenshot` 指定時は screenshot も。screenshot だけ失敗したときは `screenshot_path` が null で `notes` に理由) | C03 が rendered fact として記録し、screenshot は C11 が draft 内へ写して annotated SVG の下敷きにする (screenshot だけ失敗なら screenshot を gap にし、その画面を `site_inventory.render_gaps` に reason=`screenshot-failed` で載せる) |
 | `1` | 認可外 (C12 が allow 以外)。描画しない | fail-closed。C1 は取得をやめ、`.esb-authz` を退避して報告し、run を終える (R2 へ進まない。次の run は `--resume`)。R2 に届いた場合だけ C03 は rendered 観測を blocked gap (reason に `error` の文) とし、`render_gaps` には載せない |
-| `2` | usage エラー (必須引数不足) | 呼び出し側を修正 |
+| `2` | usage エラー (必須引数不足・設定不備など) | 呼び出し側を修正 |
 | `3` | 再描画できない。`browser-unavailable` なら `cause` は `binary-not-found` (バイナリ解決不能)・`launch-failed` (dump-dom の起動失敗・非 0 終了)・`timeout`、`notes` に理由。照合できる snapshot が無い (200 で切り詰めの無い行が 1 件に決まらない・digest 不一致) ときは reason=`snapshot-unavailable` で `cause` は null | **graceful 縮退**。C1 は止めずに次の鍵画面へ進む。C03 は `observation_gap` (blocked) を記録し、静的 HTTP (C09 `urllib` snapshot) 観測のみで続行する。`browser-unavailable` (`cause` を添える) の画面は `site_inventory.render_gaps` に載せ、`snapshot-unavailable` は載せない (鍵画面の gap として残る) |
 
 ## 3. run
@@ -112,7 +126,7 @@ exit コード:
 ```
 
 - 提示されたローカル draft を `accept-as-is` で受け取ると完了する。`diagnose` を選んだ場合だけ C02 に進む。起動順は `/extract-blueprint` の「順序保証」を参照する。
-- C08 hook の bootstrap は**単一 Python 呼び** (`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/authz-classify.py" --url <url> --evidence-out <dir>/authz.json --budget-out <dir>/budget.json`) が正本 (`authz-classify.py` 自身が出力親dirを作る。C01 の allowed-tools は `Bash(python3 *)` のみで compound Bash は許可されない)。hook は呼び時点で dir 不在なら非アクティブで素通し、呼び完了時には dir+evidence が揃って以後の全 tool call が enforce される (evidence 不在窓なし)。**`mkdir` 単独先行は禁止**: dir 発見で hook が即アクティブ化し、C12 呼び自身が evidence 不在=fail-closed deny で遮断される (bootstrap deadlock)。`ESB_RUN=1` は hook が別プロセスで spawn されるため Bash セッション内 export では継承されず、セッション起動時 env としてのみ有効な補助上書き。
+- C08 hook の bootstrap は**単一 Python 呼び** (`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/authz-classify.py" --url <url> --evidence-out <dir>/authz.json --budget-out <dir>/budget.json`) が正本 (`authz-classify.py` 自身が出力親dirを作る。C01 の allowed-tools は `Bash(python3 *)` のみで compound Bash は許可されない)。hook は呼び時点で dir 不在なら非アクティブで素通し、呼び完了時には dir+evidence が揃って以後の全 tool call が enforce される (evidence 不在窓なし)。**`mkdir` 単独先行は禁止**: dir 発見で hook が即アクティブ化し、C12 呼び自身が evidence 不在=fail-closed deny で遮断される (bootstrap deadlock)。`ESB_RUN=1` は hook が別プロセスで spawn されるため Bash セッション内 export では継承されず、セッション起動時 env としてのみ有効な補助上書き。
 
 ### 3.1 crawl mode と全域被覆
 
