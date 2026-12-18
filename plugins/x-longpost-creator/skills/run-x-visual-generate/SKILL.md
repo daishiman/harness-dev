@@ -23,7 +23,7 @@ contract:
   invariant:
     - 本文に無い主張・数値・固有名詞を図解に足さないこと
     - 図解は純白背景・白黒のみ（赤も使わない）を保ち、人物は顔を描かない黒塗りシルエットで描き、アイコンは同梱のアイコンリストに線の太さ・塗りの密度・簡略度・1つのアイコンに込める要素の数をそろえ、一覧の色・グラデーション・写実の人物は写さないこと
-    - 図解の版面は本文の論理構造（ステップ・循環・対比・三分割）から選び、文字はタイトルと短いキーワードに絞ること
+    - 図解の版面は本文の論理構造（ステップ・循環・対比・三分割）から選び、アイコンとラベルは1つずつ簡潔にしたうえで、図全体の情報量は見本にそろえること（VS-09。組や文字を間引いて疎い図にしない）
     - サムネイル2種は投稿ごとに選ぶ純白でない単色背景・文字色・アクセント1色（任意で補助面1色）を高コントラストで使い、人物を描かず情報商材的意匠を使わないこと
     - 標準成功で diagram.png・x-thumb.png・note-thumb.png の3枚が揃うこと
     - 絵文字を画像内・プロンプト内・ファイル名のいずれにも入れないこと
@@ -186,7 +186,7 @@ codex は `codex exec <指示文> -i <見本>...` の順で呼ぶ（`-i` は値�
 | [references/thumbnail-specs.md](references/thumbnail-specs.md) | サムネイル2種の版面と図解との違い（寸法の表は visual-spec.json の写し） |
 | [references/visual-spec.json](references/visual-spec.json) | kind・生成/納品寸法・比率・palette・layout・字数・背景規則・目視項目・横断 text rule の機械可読正本 |
 | [references/resource-map.yaml](references/resource-map.yaml) | 「いつ何を開くか」の機械可読索引 |
-| [examples/visual-structure-2026-12-17.json](examples/visual-structure-2026-12-17.json)・[examples/visual-structure-2026-12-18.json](examples/visual-structure-2026-12-18.json) | 構造データの見本（本人が「この粒度で毎回」と認めた回）。粒度・枠の数・組の数・吹き出しの使い方を写し、文言と題材は写さない。`references/examples/` でなく skill 直下に置くのは、`lint-skill-tree` の第13条（フラットツリー）が `references/examples/` のような2段目のディレクトリを許さず、skill 直下の `examples/` は許可された置き場だから |
+| [examples/visual-structure-2026-12-17.json](examples/visual-structure-2026-12-17.json)・[examples/visual-structure-2026-12-18.json](examples/visual-structure-2026-12-18.json) | 構造データの見本（本人が「この粒度で毎回」と認めた回）。粒度・枠の数・組の数・吹き出しの使い方を写し、文言と題材は写さない。references の下に examples の段を作らず skill 直下に置くのは、`lint-skill-tree` の第13条（フラットツリー）が references の中に2段目のディレクトリを許さず、skill 直下の `examples/` は許可された置き場だから |
 | [diagram-density-sample-1217.png](../../assets/reference-images/diagram-density-sample-1217.png)・[diagram-density-sample-1218.png](../../assets/reference-images/diagram-density-sample-1218.png) | 図解の量の見本（上の2本から作った図解）。目視で生成物と並べて比べる側に使い、codex へは添付しない（`manifest.json` の `kinds` が空） |
 
 規定が食い違って見えたときの決着は `ref-x-longpost-canon` が正本索引として担う。
@@ -273,13 +273,15 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/record-thumbnail-review.js" 
 
 ### Step 4: 最終 embed
 
+ボルトの投稿（`${XLP_VAULT_ROOT}/05_Project/X/` の下。投稿の既定の出力先）へ納品するときは、このコマンドでなく下の「上書きせずに納品する・作り直した画像に差し替える」の `deliver-visual-assets.js` を使う。下の `embed-visual-paths.js` は、ボルトの外の投稿か、添付先へ同じ名前で置き直してよいときに使う。同じ投稿に2つを混ぜない（Gotchas の15）。
+
 ```bash
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/embed-visual-paths.js" \
   --file "[投稿ファイルの絶対パス]" --image-dir "${XLP_IMAGE_DIR}" \
   --attachment-dir "${XLP_ATTACHMENT_DIR}"
 ```
 
-`embed-visual-paths.js` は既定で3つの slot / image / strict 検証 / PASS receipt を事前検証し、receipt の SHA256 が現在の PNG と一致するときだけ差し込む。1枚だけ作り直したときは、その kind を `--only` で build / generate / validate / record し直し、最後の embed は3枚まとめて回す（既に差し込んだ欄は置き換わる）。
+`embed-visual-paths.js` は既定で3つの slot / image / strict 検証 / PASS receipt を事前検証し、receipt の SHA256 が現在の PNG と一致するときだけ差し込む。添付先は「実行環境」の表と同じ順（`--attachment-dir` の値 → `XLP_ATTACHMENT_DIR` → `${XLP_VAULT_ROOT}/02_Configs/Extra`）で決まり、`--attachment-dir` の値が空ならこの順で解き直す。どれでも決まらなければ終了コード2で止まり、投稿を変えない（固定名の埋め込みへ黙って落とさない）。1枚だけ作り直したときは、その kind を `--only` で build / generate / validate / record し直し、最後の embed は3枚まとめて回す（既に差し込んだ欄は置き換わる）。
 
 #### 上書きせずに納品する・作り直した画像に差し替える
 
@@ -320,7 +322,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/deliver-visual-assets.js" \
 12. **DP-C12 は `number` と `label` を空白なしでつないだ文字列で照らす**: 手で書く回に `"① まず…"` と空白を入れたり、`label` だけを引用したりすると、その組は引用漏れとして止まる。丸数字は `chain[].number` に置き、`label` の側に書かない（`number` を付けた組の `label` に丸数字があると VA-C14）。
 13. **組の数が VA-C12 の幅の外なら、VA-C14 はその組の数を報告しない**: 同じ1点を2つの規則で数えないためである。VA-C12 を直すと、今度はその arrangement に置けない組の数として VA-C14 が出ることがある。直したら build を回し直し、出なくなるまで繰り返す。
 14. **`--keep-diagram-prompt` を付けたまま構造データを直しても、図解の指示文は変わらない**: build は既存の `diagram.prompt.txt` を照らすだけで書き直さない。直した構造データを図に反映させたいときは `--keep-diagram-prompt` を外す。その回がどちらだったかは summary.json の `keepDiagramPrompt` と build 出力の `promptChecks.diagram`（`composed` / `checked`）で確かめる。
-15. **`deliver-visual-assets.js` を同じ投稿に2回目に回すと終了コード1で止まる**: 埋め込み済みの欄は上書きしないためである（`stoppedAt` が `slot`）。作り直した画像に替えるなら `--replace` を付け、`--only` で替える kind だけに絞る。同じ投稿に後から `embed-visual-paths.js` を回すと、欄が固定名の png に置き換わるので、2つを混ぜない。
+15. **`deliver-visual-assets.js` を同じ投稿に2回目に回すと終了コード1で止まる**: 埋め込み済みの欄は上書きしないためである（`stoppedAt` が `slot`）。作り直した画像に替えるなら `--replace` を付け、`--only` で替える kind だけに絞る。同じ投稿に後から `embed-visual-paths.js` を回すと、欄が `[投稿basename]-{kind}.png`（毎回同じ名前で上書きされる png）への参照に置き換わるので、2つを混ぜない。
 
 ## ベストプラクティス
 

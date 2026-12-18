@@ -2,16 +2,16 @@
   "target": {
     "plugin": "x-longpost-creator",
     "skill": "run-x-visual-generate",
-    "skill_md_sha256": "be36542bae37f1e7bbe32d68678063aeb13e63837b605b996ebf0d13b8b9cd5f",
-    "reviewed_skill_md_sha256": "be36542bae37f1e7bbe32d68678063aeb13e63837b605b996ebf0d13b8b9cd5f",
-    "skill_dir_digest": "5579cafc64888f65d37b7cefc202d28de3e0342918d2cccbf1efdeac9469a7d9"
+    "skill_md_sha256": "bb286bf94135a0ecafd8b094a3d95dc519fb7481d35a3e2800fb5bea4d597f44",
+    "reviewed_skill_md_sha256": "ae1a8386bb64a6df6d90289c0835b0f404711b25384bc8a030b6d452c12280d1",
+    "skill_dir_digest": "1cfc104c397d248c0d07171beb4d09aa53ea1befcbe506575935161a27c7298a"
   },
   "review_kind": "elegance",
-  "verdict": "INCOMPLETE",
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-16T06:30:00Z",
-  "iterations": 3,
-  "human_review_required": true,
+  "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2026-12-18T15:48:14Z",
+  "iterations": 2,
+  "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -22,48 +22,51 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "[解消の確認] iteration 2 の negative_feedback 1〜7 は、現物を読んで直っていることを確かめた。(1) アイコンリストの色: そろえる対象は線の太さ・塗りの密度・簡略度・1つのアイコンに込める要素の数の4点に限られ、「色・グラデーション・写実の人物は写さない。出力は白黒だけ」が SKILL.md（設計原則・実行環境）・diagram-style-canon.md の VS-03 / VS-11・icon-vocabulary.md・diagram prompt の STYLE と NEGATIVE・generate-images-codex.js の起動指示文・manifest.json・assets/reference-images/README.md・CHANGELOG に同じ向きで書かれている。(2) analyze prompt の「主文を変える場合も」の行は消え、X 版と note 版の main・sub・emphasis・icons の一致を TL-14 が見る。(3) thumbnail-sample-dark.png の kinds は note-thumb だけになった。(4) diagram-sample-contrast.png は残し、「人物は黒く塗ったシルエットで、顔は描かない。見本の顔は写さない」が manifest・README・diagram prompt・VS-03・起動指示文に入った。(5) 象徴物の数え方は「主役の象徴物は1つ。添える小物は2つまで（合わせて3つまで）」に統一された（analyze prompt・thumbnail prompt・build-visual-prompts.js・thumbnail-style-canon.md・SKILL.md 288 行）。(6) 禁止語は図解もサムネイルも逐語で書かない向きにそろい、両方のプロンプトにその旨がある。(7) visual-palette.js のコメントから generate-images-codex.js についての誤りが消えた（残った言い方は negative_feedback 3）。",
-      "[整合性] 要件6の4ファイル（visual-spec.json・thumbnail-style-canon.md・lint-thumbnail-prompt.js・validate-visual-assets.js）の値は一致する。字数は主文 6〜16・補助句 14 以内・合計 24 以内（visual-spec.json 54〜57 行 = TS-06 = build の検査 = lint の TL-09）、icons は 1〜3（visual-spec.json 58〜59 行）、背景の上限 250、コントラストの下限は文字 4.5・アクセント 3.0 で、どこも同じ値である。",
-      "[依存関係整合] TL-14 は --structure だけを読むので --only の有無にかかわらず回り（lint-thumbnail-prompt.js 265〜291・335 行、SKILL.md Gotchas 5）、main・sub・emphasis・icons のどれか1つがずれたときに TL-14 だけで止まる対照テストと、片方のサイズが構造データに無いときの対照テストがある（test_x_longpost_creator__visual_pipeline.py 1834〜1883 行）。1.4.x の TL-13 に置いた例外（「」の中身が同じプロンプトの引用符の中の文字列に含まれるときだけ地の文から外す）は CHANGELOG 1.5.0 の「緩めた判定」と一致し、引用に無い「」は止まり続けることも 1767・1778 行のテストが守る。icon-list.png が図解の添付の先頭になることもテスト（2221・2245・2505・2508 行）が守る。",
-      "[依存関係整合] 1.4.0 から 1.4.9 への載せ直しで、複数 CLI 対応（presentation-tools.js の --host の表、generate-images-codex.js の --check-codex、SKILL.md の Runtime root contract 187 行）は残っており、その上に3枚標準が当たっている。範囲外の差分（run-x-longpost-create/SKILL.md の Phase 4、resource-map.md の TL-01〜TL-14 と run-visual-set.js の行、plugin-composition.yaml の 1.5.0 と calls 辺、package-contract.json、EVALS.json、README.md）も3枚標準と矛盾しない。",
-      "[漏れなし] description の2つの発動条件（標準3枚・1枚だけの作り直し）は、実行手順の Step 1〜4 と、入力表の --only（95 行）・Post-choice（113 行）・Step 4 の 266 行・Gotchas 4〜5 にそれぞれ裏付けがある。run-visual-set.js の段（build → 絵文字 → lint → generate → validate）と --only の扱いは SKILL.md 207 行の説明と一致し、Gotchas 1〜8 はどれもスクリプトの実際の振る舞いに裏付けがある。Anchors（304〜311 行）は、赤をやめた理由・アイコンリストから写す4点・配色を役割とコントラストの下限で縛る理由・TL-14 へ振り直した理由を、日付と根拠つきで1行ずつ持つ（要件5の「理由を Anchors に1行書く」を満たす）。",
-      "[実測] visual pipeline の pytest は cd W で /usr/local/bin/python3 -m pytest -q -p no:randomly -p no:cacheprovider tests/scripts-plugins/test_x_longpost_creator__visual_pipeline.py（-k などのフィルタなし。-p no:cacheprovider は .pytest_cache を書かないため）を回し、rc=0・149 passed（2026-12-16T06:20Z〜06:24Z ごろ、224.29s）。XLP_CODEX_BIN は fixture で stub に向くため課金は起きていない。"
+      "前回の指摘1（invariant と VS-09 の矛盾）は直っている。contract.invariant の 3 項目めは「アイコンとラベルは1つずつ簡潔にしたうえで、図全体の情報量は見本にそろえること（VS-09。組や文字を間引いて疎い図にしない）」になった。これは diagram-style-canon.md の前書き（「超シンプル」はアイコン1つ1つと各ラベルが簡潔という意味で、図全体の情報量を減らす意味ではない）と VS-09 の行、Step 2 の目視項目「情報量が見本 diagram-sample-cycle.png と同程度」と同じ向きである。plugin 全体を「短いキーワード」「アイコン10個」「キーワードに絞」で grep すると、CHANGELOG の説明の 1 行しか出てこない（vault-history は除く）",
+      "前回の指摘2（空の --attachment-dir）は、前回と同じ手順を scratchpad/review2/work/val で回して直ったことを確かめた。XLP_ATTACHMENT_DIR と XLP_VAULT_ROOT を両方外すと rc=2 で「添付先を決められません…（固定名の埋め込みでは代用しない）」と出て、投稿の sha256 は変わらなかった（前回は rc=0 で ![[diagram.png]] が入っていた）。XLP_VAULT_ROOT だけを与えて 02_Configs/Extra が無いと、rc=2 で「添付ディレクトリが見つかりません」と出た。Extra を作ると rc=0 で、post-2026-12-19-diagram.png が Extra に置かれ、![[post-2026-12-19-diagram.png]] が差し込まれた。XLP_ATTACHMENT_DIR を与えると、XLP_VAULT_ROOT より先に使われた。空白だけの値も rc=2 で止まった。解決には deliver-visual-assets.js（361 行）と同じ lib/xlp-paths.js の tryAttachmentDir を使うので、置き場を解く処理は 1 か所のままである",
+      "embed の変更は deliver-visual-assets.js の前検査を壊していない。deliver は runChild で --file・--image-dir・--only だけを渡し（411 行）、--attachment-dir を付けない。embed は付いたかどうかを attachmentDirGiven で分けるので、付けない回は前と同じ動きになる。作業場所で --attachment-dir なしの回を回すと、前と同じく rc=0 で ![[diagram.png]] が入った（投稿の写しは捨てるので害はない）。tests/scripts-plugins/test_x_longpost_creator__visual_pipeline.py を -p no:cacheprovider と --basetemp=scratchpad で回すと 254 件が通った（新しい 2 本を含む）。回す前と後で git status は同じだった",
+      "前回の指摘3・4も直っている。thumbnail-specs.md §2 の図解の欄の数字は visual-spec.json と同じである。diagram.text の chainMin 3・chainMax 5・totalChainMin 10・totalChainMax 16・summaryTotalMin 40・summaryTotalMax 70、layouts のゾーン数 2〜4 と、VS-09 の「1行のタイトル」「ラベル：中身」の見出しに合う。x-longpost-design-thumbnail-prompt.md §9 の「図解は既定で build が組み立てる」「手で書くのは --keep-diagram-prompt の回だけ」「build → 絵文字 → lint → generate → validate」も、run-visual-set.js（163 行で kinds に diagram があり --keep-diagram-prompt が無い回だけ --write-diagram-prompt を渡す。段 2 が no-emoji）と SKILL.md Step 2 に合う",
+      "前回 PASS した部分は退化していない。examples の 2 本で build-visual-prompts.js --only diagram,x-thumb,note-thumb --write-diagram-prompt を回し直すと、どちらも rc=0・ok・promptChecks.diagram=composed だった。density も前回と同じ値だった（1217 は組 14・文字の塊 25・結論の文 53 字、1218 は組 13・文字の塊 25・結論の文 60 字）。組み立てた diagram.prompt.txt は前回の出力とバイト単位で一致し、check-no-emoji.js は rc=0 だった。SKILL.md のリンクと frontmatter の responsibility_refs・schema_refs・script_refs の参照先、diagram-sample-cycle.png・icon-list.png・manifest.json は、すべて実在する"
     ],
     "negative_feedback": [
-      "[low / C1 矛盾] サムネイルの影の扱いが、生成器へ渡る同じ指示の中で食い違う。prompts/x-longpost-design-thumbnail-prompt.md 156 行の NEGATIVE は \"No outlined text, no gradient text, no drop shadow, no 3d text, no italic emphasis.\" と、影を限定なしで禁じる（main の 1.4.9 では \"no text shadow\" と文字に限っていた）。一方 scripts/generate-images-codex.js 162 行の thumb の finishRule は \"The one main symbolic object and its at most two small props may have material texture, depth and a soft shadow\" と象徴物に柔らかい影を許し、同じ起動指示文の 173 行は \"Honor every constraint in the NEGATIVE block of the prompt file.\" と命じる。生成器には「影を付けない」と「象徴物には柔らかい影を付けてよい」が同時に渡る。規範側（thumbnail-style-canon.md の TS-04 16 行・§3 45 行）が禁じるのは影付きの文字だけで、finishRule のほうが規範に沿う。あわせて generate-images-codex.js 154〜155 行のコメント「質感・陰影・立体は kind によらず禁じる」は main からある古い記述で、今の thumb の finishRule と逆を言っている。直し方: thumbnail prompt の NEGATIVE を \"no text shadow\"（または \"no drop shadow on lettering\"）に戻す。lint-thumbnail-prompt.js 56 行の「文字の装飾」の分類は \"outlined text\" で満たされたままになり、2本の NEGATIVE は TL-12 で一致させる。154〜155 行のコメントは「図解は質感・陰影・立体を禁じ、サムネイルは象徴物にだけ許す。文字は kind によらず平らに描く」に直す。",
-      "[low / C3 不整合] references/resource-map.yaml 15 行（今回の差分で足した行）は icon-vocabulary.md を「概念とアイコンの対応の見本。粒度と画風の正本はアイコンリスト画像」と説明する。これは、icon-vocabulary.md 5〜7 行（粒度の正本は絵で、写すのは4点だけ。色と人物の描き方は絵ではなく canon に従う）、assets/reference-images/README.md 7 行（画風の正本は文章である）、SKILL.md 177 行（アイコンの粒度の見本）、run-x-longpost-create/references/resource-map.md 154 行（アイコンの粒度の正本は icon-list.png）、そして決定1（写すのは4点に限り、色は写さない）と食い違う。「画風の正本は画像」と読むと、色つきの一覧から色を写してよいと読める入口が索引に残る。generate-images-codex.js 22 行のコメント「アイコンの粒度と画風をそろえる」も同じく広い。直し方: resource-map.yaml 15 行を「粒度（線の太さ・塗りの密度・簡略度・要素の数の4点）の正本はアイコンリスト画像。色と人物の描き方は diagram-style-canon.md」に直し、generate-images-codex.js 22 行のコメントも「粒度（4点）」に絞る。",
-      "[low / smell] scripts/lib/visual-palette.js 7〜8 行のコメントは「build-visual-prompts.js（構造データの検査 TP-C08/TP-C09）と lint-thumbnail-prompt.js（TL-02）の2か所が同じ関数を使い、判定を1か所に保つ」と書く。実際には build は validateThumbnailPalette だけを使い（build-visual-prompts.js 38・211 行）、lint は paletteEntries と structurePalette だけを使う（lint-thumbnail-prompt.js 44・156・160 行）。validateThumbnailPalette は paletteEntries を呼ばない（visual-palette.js 54〜90 行）ので、2か所は同じ部品の別の関数を使っている。コントラストの判定そのものは build 側にしか無く、lint の TL-02 は色の一覧を取り出して照らすだけである。読んだ人が「lint でも同じコントラスト判定が回る」と誤解する。直し方: 「同じ部品を使う（build は TP-C08/TP-C09 の検査、lint は TL-02 のための色の一覧の取り出し）」に直す。CHANGELOG 1.5.0 の 43 行目にあたる「この部品を使うのは build と lint の2か所」は正しいので直さなくてよい。",
-      "[medium / 未実施] OUT1（verify_by=live-trial）: 確定した長文投稿1本を与えて codex を実起動し、標準3枚の生成・strict 検証・現物表示・review receipt の記録・embed まで通す live-trial は、本レビューでは行っていない（課金を伴うため）。色つきのアイコンリストを添付しても図解が白黒に保たれるか、negative_feedback 1 の影の指示の食い違いが実際の絵にどう出るかは、この live-trial でしか確かめられない。",
-      "[medium / 未実施] OUT2（verify_by=human）: 生成された図解が本文の論理構造を表し diagram-style-canon.md §5 の退化が無いこと、サムネイル2種に thumbnail-style-canon.md §5 の退化が無いことを書き手が判断する確認は行っていない。新しい規範で作った実生成物が無いため判定できない。"
+      "[low][C3 整合] 「固定名」が SKILL.md の中で 2 つの物を指すようになった。「実行環境」の XLP_IMAGE_DIR の行と、今回 Step 4 に足した文（「固定名の埋め込みへ黙って落とさない」）では、固定名は作業用の diagram.png（![[diagram.png]]）を指す。一方、Gotcha 15 の「同じ投稿に後から embed-visual-paths.js を回すと、欄が固定名の png に置き換わる」は、deliver-visual-assets.js の 6 行めの言い方（「置く名前が <投稿名>-<kind>.png 固定」）のとおり、Step 4 の形で置く [投稿basename]-{kind}.png（投稿ごとに同じ名前で上書きされる png）を指している。並べて読むと、Gotcha 15 は「embed は ![[diagram.png]] に置き換える」と読め、Step 4 の新しい文と食い違って見える。動きは正しい。作業場所で XLP_VAULT_ROOT を与えて回すと、欄は ![[post-2026-12-19-diagram.png]] になった。「2つを混ぜない」という指示もそのまま正しいので、重さは low とした。直し方: Gotcha 15 の末尾を「欄が [投稿basename]-{kind}.png（毎回同じ名前で上書きされる png）への参照に置き換わるので、2つを混ぜない」のように、置き換わった後の名前で書く",
+      "[low][C2 漏れ] Step 4 のコマンドより前に、Step 4 の embed と下の deliver-visual-assets.js のどちらを使うかが書かれていない。決め方（「ボルトの投稿（${XLP_VAULT_ROOT}/05_Project/X/ の下）へ納品するときは deliver-visual-assets.js を使う」）は、Step 4 の embed のコマンドと説明の後の H4 で初めて出てくる。run-x-longpost-create の投稿は、既定では ${XLP_VAULT_ROOT}/05_Project/X に出る（XLP_OUTPUT_DIR が未設定のとき）。Step 3 の「Step 4 へ進む」から上から順に読むと、ボルトの投稿でも先に embed を回しやすい。そのあと deliver を回すと、欄が埋まっているので stoppedAt=slot・rc=1 で止まる（何も変えないので安全で、--replace で替えられる。ただ、Extra に embed の画像が残る）。Gotcha 15 が名指しするのは、deliver の 2 回目と、deliver の後の embed である。embed の後に deliver を回す順は、「埋め込み済みの欄は上書きしない」という理由から読み取れるだけである。frontmatter の interface.outputs も、embed の側の「Obsidian添付先の投稿固有名画像」だけを挙げ、deliver の側の _visual/ の画像を挙げていない。これは今回の変更より前からある点で、退化ではない。直し方: Step 4 の最初のコマンドの前に「ボルトの投稿は下の『上書きせずに納品する・作り直した画像に差し替える』の deliver-visual-assets.js を使う。embed はそれ以外の投稿に使い、同じ投稿で2つを混ぜない（Gotcha 15）」の 1 文を置く。interface.outputs に _visual/ の画像を足すかは任意（frontmatter を変えると、また全体の再レビューになる）"
     ],
-    "iteration": 3,
+    "iteration": 2,
     "iteration_limit": 3,
     "hook_trigger": "manual",
-    "next_action": "human_review"
+    "next_action": "none"
   },
   "findings_summary": {
-    "contradiction": 1,
-    "omission": 0,
+    "contradiction": 0,
+    "omission": 1,
     "inconsistency": 1,
     "dependency_break": 0,
-    "smell": 1
+    "smell": 0
   },
   "finding_locations": {
     "elegance:1": {
       "sections": [
-        "Step 2: pre-choice の標準3枚（Phase 4.2〜4.4）"
+        "Gotchas"
       ]
     },
     "elegance:2": {
       "sections": [
-        "リソース一覧"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "Anchors（設計の根拠）"
+        "Step 4: 最終 embed"
       ]
     }
   },
-  "notes": "content-review の iteration 3（上限3。これが最後）として、対象を直した本人ではない評価役（assign-skill-design-evaluator）が全体を読み直した。iteration 2 の指摘は読んだが、直ったかは現物で確かめ、新しい問題も探した。target は cd W で python3 scripts/lint-content-review.py --print-target x-longpost-creator/run-x-visual-generate の出力をそのまま写した（2026-12-16T06:25:30Z と書く直前の 06:28:48Z に測り、2回とも rc=0 で同値。親が伝えた 06:01Z の値とも同じ）。rubric-verdict.json も同じ sha / digest で render-findings-score.py に書かせた。sha_rebinds と force_pass は書いていない。親が示した assign-skill-design-evaluator のディレクトリはこの worktree に無い（main の PR #93 で消えた）ため、評価役の契約は plugins/harness-creator/agents/elegant-initial-draft-evaluator.md、採点は plugins/harness-creator/skills/run-build-skill/scripts/render-findings-score.py と L0（ref-skill-design-rubric/references/rubric.json）・L2（run-build-skill/references/rubric.json）を使った。読んだもの: SKILL.md 全文 311 行、CHANGELOG 1.5.0 節、references（diagram-style-canon.md・icon-vocabulary.md・thumbnail-style-canon.md・thumbnail-specs.md・visual-spec.json・resource-map.yaml）、prompts 3 本（analyze-visual-structure・design-diagram-prompt・design-thumbnail-prompt）、scripts（run-visual-set.js・build-visual-prompts.js・generate-images-codex.js・lint-thumbnail-prompt.js・validate-visual-assets.js・record-thumbnail-review.js・lib/visual-palette.js・lib/presentation-tools.js）、assets/reference-images の manifest.json と README.md、main（74fcc8f65）との差分、範囲外の差分（run-x-longpost-create/SKILL.md・resource-map.md・plugin-composition.yaml・package-contract.json・EVALS.json・README.md）、visual pipeline のテスト。実行した検査: pytest（cd W、/usr/local/bin/python3 -m pytest -q -p no:randomly -p no:cacheprovider tests/scripts-plugins/test_x_longpost_creator__visual_pipeline.py、フィルタなし）rc=0・149 passed。codex の実起動はしていない。判定: C1 矛盾 1 件（影）・C3 不整合 1 件（resource-map.yaml）が残る。C2・C4 の違反は見つからなかった。smell 1 件、OUT1・OUT2 の未実施は件数の判定に含めていない。3件とも low で、どれも1〜2行の文言の修正で直る。上限 3 に達したため、content-review-protocol.md 34 行（上限到達時は INCOMPLETE + human_review_required=true で停止する）と 247 行（max_iter 到達で INCOMPLETE → human_review_required: true で停止、force_pass 禁止）に従い、verdict を FAIL ではなく INCOMPLETE、next_action を human_review にした。lint-content-review は verdict が PASS でないと rc=1 を返し、sync は FAIL / INCOMPLETE を拒否するので、PASS にするには人が直し方を決めたうえで新しい review を回す。件数に入れない観察: (a) TL-09 は CONTENT の引用だけを数え、TL-13 は全文の引用を外すので、CONTENT 以外のブロックに引用符付きの日本語を書くとどちらにも当たらない。1.4.9 からある挙動で今回の差分の外。(b) icon-list.png を先頭で添付するのは manifest.json の宣言順に依存するが、テスト（2505・2508 行）が守っている。直す順: negative_feedback 1（影。生成の結果に関わる）→ 2（索引の言い方）→ 3（コメント）。そのあと OUT1 の live-trial を1回回し、白黒と影の出方を実物で確かめる。"
+  "notes": "iteration 2 は全体の再レビューである（frontmatter の contract.invariant が変わったため、節に絞らなかった）。指摘は low の 2 件だけで、medium 以上は無い。そこで PASS とし、2 件を negative_feedback と finding_locations にも残した。どちらも 1 つの節の中で直せるので、直したあと --finding-ids elegance:1 / elegance:2 で結び直せる。ただし interface.outputs まで直すなら frontmatter が変わるので、全体の再レビューになる。条件ごとの判定。C1 矛盾なし=充足。前回の指摘1が解消し、新しい invariant は VS-09・diagram-style-canon.md の前書き・Step 2 の目視項目・ベストプラクティス・Anchors の 2026-12-16 の差し戻しと同じ向きである。Step 4 の新しい文は「実行環境」の表（env → ${XLP_VAULT_ROOT}/02_Configs/Extra の2段。未解決なら最終差し込み前に停止）、package-contract.json の 58 行、output-config.json の notes（どちらも未解決なら最終差し込みは行わない）と合う。C2 漏れなし=充足（low の指摘2 を残す）。C3 整合性=充足（low の指摘1 を残す）。thumbnail-specs.md §2 と thumbnail prompt §9 は、正本（visual-spec.json・run-visual-set.js・SKILL.md Step 2）と一致した。C4 依存関係整合=充足。前回の指摘2は作業場所で直ったことを確かめた。deliver-visual-assets.js の前検査は --attachment-dir を付けないので影響を受けない。Gotcha 15 が書く動き（deliver を 2 回目に回すと stoppedAt=slot・rc=1、embed を後から回すと欄が置き換わる）も変わっていない。ズレは言葉の 1 点だけである（指摘1）。embed のヘッダーのコメントは、空の値の扱い・使用例・終了コード（0/1/2。決まらない回は 2）とも、変更後のコードに合う。criteria ごとの判定。IN1=充足（examples 2 本で build が rc=0 になるのを観測した）。IN2=定義は充足。今回の変更は validate-visual-assets.js に触れていないので、前回の観測（量の見本で rc=0、PNG が無いと rc=1）がそのまま当てはまる。生成した 3 枚での exit 0 は、課金が要るので未検査。IN3=定義は充足。lint-thumbnail-prompt.js は変わっていない。実際のサムネイル 2 本の prompt での exit 0 は、この review で prompt を書いていないので未検査。OUT1=未検査（verify_by が live-trial で、実起動と課金が要る）。定義は、run-visual-set.json の rc、3 kind の review.json、embed の SHA の照合、そして今回の変更で添付先が決まらないと rc=2 で止まることで観測できる。OUT2=未検査（verify_by が human で、書き手の判断が要る）。前回の指摘1が解消したので、判定の拠り所（VS-09 と invariant）はそろった。指摘にしない小さな点。(1) 前回と同じく、図解の起動指示の \"the attached diagram sample\" は単数だが、見本は 2 枚添付される。generate-images-codex.js は今回変わっていない。(2) --markdown と空の --attachment-dir を一緒に渡すと、前は絶対パスの Markdown 記法になったが、今は添付先を解こうとし、決まらなければ rc=2 で止まる。SKILL.md は --markdown を使わず、ヘッダーの --markdown の使用例も --attachment-dir を付けないので、手順への影響は無い。(3) build の出力の density.pairs は iconRow を含めて数える（1217 は chainTotal 11 + iconRow 3 = 14）。VS-09 の「図全体で10〜16組」と thumbnail-specs §2 の数字は chain の組を数える（iconRow は数えない。diagram-style-canon.md §2 の付属の欄）。名前が紛らわしいが、判定の VA-C12 は chainTotal を見るので、skill の文書の食い違いではない。(4) CHANGELOG に 1.5.0 の見出しが 2 つある。本文で理由を書いており、skill の外なので指摘にしない。rubric 側の機械の指摘（FM-005 など）は rubric verdict が持つので、ここには重ねて書かない。作業は scratchpad/review2/work/ の中だけで行い、repo のファイルは変えていない（pytest の前と後で git status が同じことも確かめた）。",
+  "sha_rebinds": [
+    {
+      "from_sha": "ae1a8386bb64a6df6d90289c0835b0f404711b25384bc8a030b6d452c12280d1",
+      "to_sha": "bb286bf94135a0ecafd8b094a3d95dc519fb7481d35a3e2800fb5bea4d597f44",
+      "finding_ids": [
+        "elegance:1",
+        "elegance:2"
+      ],
+      "rebound_at": "2026-12-18T16:08:00Z",
+      "tool": "sync-content-review-sha"
+    }
+  ]
 }

@@ -203,10 +203,10 @@ NEGATIVE に禁止語（一人称の語・「コメント」「キャッチコ�
 
 ## 9. 次への接続
 
-サムネイル2枚は1投稿の標準3枚（図解・Xサムネイル・noteサムネイル）のうちの2枚である。図解の `diagram.prompt.txt` は `x-longpost-design-diagram-prompt.md` が同じ構造データから書く。
+サムネイル2枚は1投稿の標準3枚（図解・Xサムネイル・noteサムネイル）のうちの2枚である。図解の `diagram.prompt.txt` は既定で `build-visual-prompts.js` が同じ構造データから組み立てる（`run-visual-set.js` が build に `--write-diagram-prompt` を渡す）。`x-longpost-design-diagram-prompt.md` で手で書くのは、構造データの欄で表せない指示をその回だけ足すとき（`--keep-diagram-prompt`）に限る。
 
-1. 2本の `.prompt.txt` を書く（図解の1本と合わせて3本）
-2. `node scripts/run-visual-set.js --image-dir "${XLP_IMAGE_DIR}" --out "${XLP_IMAGE_DIR}/summary.json"` で build → lint → generate → validate を順に回す。lint（`lint-thumbnail-prompt.js`）が exit 0 でなければ生成へ進まない
+1. サムネイル2本の `.prompt.txt` を書く（図解の1本は build が組み立てるので、既定では書かない）
+2. `node scripts/run-visual-set.js --image-dir "${XLP_IMAGE_DIR}" --out "${XLP_IMAGE_DIR}/summary.json"` で build → 絵文字（`check-no-emoji.js`）→ lint → generate → validate を順に回す。lint（`lint-thumbnail-prompt.js`）が exit 0 でなければ生成へ進まない
 3. サムネイルだけを作り直すときは `--only x-thumb,note-thumb` を付ける（束ね役でも個別の `build-visual-prompts.js` / `generate-images-codex.js` / `validate-visual-assets.js` でも同じ）
 4. `thumbnail-style-canon.md` §5 の退化が無いか2枚とも目視する
 5. 2枚を製品の画像を開く道具（[`run-x-visual-generate` Step 2](../skills/run-x-visual-generate/SKILL.md) の一覧）で開き、kind ごとの5項目の PASS receipt を `record-thumbnail-review.js` で記録してから embed する

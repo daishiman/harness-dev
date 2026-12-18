@@ -1137,6 +1137,70 @@ def test_embed_publishes_unique_assets_to_obsidian_attachment_dir(tmp_path):
     assert {item["action"] for item in json.loads(proc.stdout)["embedded"]} == {"unchanged"}
 
 
+def _embed_inputs_with_reviews(tmp_path: Path) -> tuple[Path, Path]:
+    work_dir = tmp_path / "work"
+    work_dir.mkdir()
+    post = tmp_path / "post.md"
+    post.write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+    for kind in KINDS:
+        generation = SPEC_DATA["kinds"][kind]["generation"]
+        _make_png(work_dir / f"{kind}.png", generation["width"], generation["height"])
+        review = _record_review(work_dir, kind)
+        assert review.returncode == 0, review.stdout + review.stderr
+    return work_dir, post
+
+
+def _env_without_xlp_paths() -> dict:
+    return {key: value for key, value in os.environ.items() if not key.startswith("XLP_")}
+
+
+def test_embed_stops_when_empty_attachment_dir_cannot_be_resolved(tmp_path):
+    """
+    Step 4 は `--attachment-dir "${XLP_ATTACHMENT_DIR}"` を渡すので、未設定なら値は空になる。
+    空を「指定なし」と読んで固定名の `![[diagram.png]]` を差し込み rc=0 で終えると、添付先に
+    画像が無いまま納品が済んだように見える。添付先が決まらなければ 2 で止め、投稿を変えない。
+    """
+    work_dir, post = _embed_inputs_with_reviews(tmp_path)
+    before = post.read_bytes()
+
+    proc = _run_with_env(
+        "embed-visual-paths.js",
+        "--file", str(post),
+        "--image-dir", str(work_dir),
+        "--attachment-dir", "",
+        env=_env_without_xlp_paths(),
+    )
+
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert "添付先を決められません" in proc.stderr
+    assert post.read_bytes() == before
+
+
+def test_embed_resolves_empty_attachment_dir_from_vault_root(tmp_path):
+    """空の値は deliver-visual-assets.js と同じ順で解く。XLP_VAULT_ROOT があれば 02_Configs/Extra へ置く。"""
+    work_dir, post = _embed_inputs_with_reviews(tmp_path)
+    vault = tmp_path / "vault"
+    attachment_dir = vault / "02_Configs" / "Extra"
+    attachment_dir.mkdir(parents=True)
+    env = _env_without_xlp_paths()
+    env["XLP_VAULT_ROOT"] = str(vault)
+
+    proc = _run_with_env(
+        "embed-visual-paths.js",
+        "--file", str(post),
+        "--image-dir", str(work_dir),
+        "--attachment-dir", "",
+        env=env,
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    body = post.read_text(encoding="utf-8")
+    for kind in KINDS:
+        published = attachment_dir / f"{post.stem}-{kind}.png"
+        assert published.is_file()
+        assert f"![[{published.name}]]" in body
+
+
 def _record_review(image_dir: Path, kind: str, flags=None) -> subprocess.CompletedProcess:
     return _run(
         "record-thumbnail-review.js",
