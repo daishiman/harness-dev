@@ -97,7 +97,7 @@
 - R6 (diagnose のときだけ): **所見を返す** `ui-quality-reviewer` (slide) ／ `report-quality-reviewer` (report。読み物文体・段落密度・1項目1ビジュアル整合・reportType 骨格順守) ／ `deck-evaluator` (両 mode。生成後評価 30 種思考法・mode-aware)。**所見を受けて直す** R3 の生成担当 — `html-generator` (slide LLM 経路) ／ `slide-renderer` (slide 決定論経路。structure.json を直して再生成) ／ `report-composer` (report)、画像明示時は `ai-image-diagram-producer` — と、`layout-optimizer` (slide のレイアウト崩れを custom.css で直す)。起動順と振り分けの正本は SKILL.md「R4–R6」節の「R6 の 1 周の順番 (正本)」。
 
 **plugin-root glue (Bash python3)**:
-- `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/setup-playwright.py --install` — 初回/更新後にlockfile依存とOS/CPU別Chromiumをplugin-local `vendor/playwright-browsers/`へ復元。続く `validate-output-mode.py --preflight` は node/npm/browser/codex CLI を fail-soft 検出する。
+- `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/setup-playwright.py --install` — 初回/更新後にlockfile依存とOS/CPU別Chromiumをlockfileで固定された外部キャッシュへ復元。続く `validate-output-mode.py --preflight` は node/npm/browser/codex CLI を fail-soft 検出する。
 - `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-report-visual.py <report.html> --structure <report-structure.json> --require-structure --json` — report 決定論視覚ゲート (diagnose 後の R6 で実行。report gate は構造正本必須・欠落 exit 2、section 構造/1項目1ビジュアル/段落密度/placeholder/印刷・0=PASS/1=崩れ/2=usage)。slide の `verify-slides.js`/`validate-print.js` に対称な report 版。
 - `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-slide-skeleton.py` — ページひな形資産の契約検査 (S1 写像の全被覆 / S2 孤児・index ずれ / S3 media 種別 / S4 生成物の手編集検出 (html/css/js) / S5-S7 寸法・A4 印刷 / S8-S10 構造・ナビ・書体下限 / S11 色の 16 進直書き。0=PASS)。ひな形 HTML・`slide-skeleton.css`・`slide-skeleton.js`・`frame-contract.json`・`registry.json` のいずれかを触ったときに実行する (R3 の最小guard と並べて通す)。
 
@@ -127,7 +127,7 @@
 - R3 の最小guard (parse/open・空/破損・secret 混入・不可逆処理) が落ちた成果物は R4 で提示しない。落ちた guard と理由を提示して止める。
 - (R6・diagnose のときだけ) `evaluate-deck.js` が **exit 4 (FAIL)** → 未達指摘を findings 化して所見として提示し、利用者が選んだ深さの範囲だけ生成/品質補正へ反映して再評価する (周回上限は 4.4)。`verify-slides.js`/`validate-print.js` の視覚崩れ CRITICAL も同様に R6 の所見へ入れる。accept-as-is ではどれも走らせない。
 - **codex は画像生成器ではない**: `ai-image-diagram-producer` 起動時は着手前に実 text-to-image backend を確認する。`meta.source` は実体名 `codex-image2` を記録し plain `codex` は不可。
-- 環境エラーは `--preflight` で検出する。node/npm不在は停止、plugin-local Chromium欠落は `setup-playwright.py --install` を1回実行して再検査、codex CLI不在は画像明示時のみ停止する。mode 検証は常に fail-closed。
+- 環境エラーは `--preflight` で検出する。node/npm不在は停止、外部キャッシュのChromium欠落は `setup-playwright.py --install` を1回実行して再検査、codex CLI不在は画像明示時のみ停止する。mode 検証は常に fail-closed。
 
 ### 4.2 観測 / ロギング
 - 進捗・次アクションは `node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/workflow-manager.js" <out-dir> --check --next` で確認。この script は vendor 由来 (byte 携行・書換禁止) で、P2→P3 に `.approved` を求める旧い P 段の数え方を持つ。既定経路では `.approved` を作らないので「`.approved` マーカー未取得」と出るが、止まる理由にしない (`.approved` は利用者が構成レビューを明示的に求めた回だけ structure-validator が作る)。

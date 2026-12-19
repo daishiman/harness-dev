@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,10 +22,13 @@ CONTRACT = PLUGIN_ROOT / "assets" / "slide-templates" / "frame-contract.json"
 
 # 実描画が要るので plugin-local playwright が無い環境では skip する
 # (理由は test_slide_layout_output.py と同じ)。
-_PLAYWRIGHT = PLUGIN_ROOT / "vendor" / "node_modules" / "playwright"
+_RUNTIME_READY = subprocess.run(
+    [sys.executable, str(PLUGIN_ROOT / "scripts" / "setup-playwright.py"), "--check"],
+    capture_output=True, check=False,
+).returncode == 0
 pytestmark = pytest.mark.skipif(
-    not _PLAYWRIGHT.exists(),
-    reason=f"plugin-local playwright 未導入 ({_PLAYWRIGHT} 不在): 実描画検査は実行できない",
+    not _RUNTIME_READY,
+    reason="外部 Playwright ランタイム未導入: 実描画検査は実行できない",
 )
 
 # 面の骨格。canvas 1280x720 / stage は左 64・上 48 の 1152x616。

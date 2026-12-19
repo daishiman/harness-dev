@@ -29,4 +29,4 @@ disable-model-invocation: false
 
 - `$ARGUMENTS` (project-dir) が未指定の場合は、直近に生成した出力ディレクトリのパスを尋ねてから実行する。
 - workflow-manager の Phase 判定が効くのは `structure.md` を持つ slide デッキだけである。report mode の出力 (`report.html` / `report-structure.json`) と `structure.md` の無いディレクトリでは、その Phase を表示せず、「workflow-manager では判定できない」と示す。workflow-manager の「次のステップ」は旧い Phase の文面なので、どのディレクトリでも表示せず、次アクションは成果物の有無 (R2 の構成・R3 の生成物など) から示す。既定経路では `.approved` を作らないので、「`.approved` マーカー未取得」も次アクションにしない (exit code はそのまま示す)。読み替えの正本は `skills/run-slide-report-status/SKILL.md` の「workflow manager の出力の読み替え」。
-- `python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-output-mode.py" --preflight` で node/npm と plugin-local Chromium の状態を確認する。Chromium欠落時は、この command からは復元しない。preflight が示す `setup-playwright.py --install` を、利用者が回す remediation として示す。
+- `python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-output-mode.py" --preflight` で node/npm と 外部キャッシュのChromium の状態を確認する。Chromium欠落時は、この command からは復元しない。preflight が示す `setup-playwright.py --install` を、利用者が回す remediation として示す。

@@ -59,6 +59,7 @@ import { spawnSync } from 'child_process';
 import { parseArgs, hasFlag, EXIT_CODES, getDirname, VIEWPORT } from './utils.js';
 import {
   configurePluginLocalPlaywright,
+  runtimeDir,
   setupCommand,
 } from './playwright-runtime.js';
 
@@ -667,8 +668,8 @@ import { existsSync } from 'fs';
 const exe = chromium.executablePath();
 process.exit(exe && existsSync(exe) ? 0 : 7);
 `;
-  const r = spawnSync('node', ['--input-type=module', '-e', probe], {
-    cwd: resolve(__dirname, '..'), timeout: 30000
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', probe], {
+    cwd: runtimeDir, timeout: 30000
   });
   return r.status === 0;
 }
@@ -809,8 +810,8 @@ try {
   process.exit(9);
 }
 `;
-  const r = spawnSync('node', ['--input-type=module', '-e', js], {
-    cwd: resolve(__dirname, '..'), encoding: 'utf-8', timeout: 300000
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', js], {
+    cwd: runtimeDir, encoding: 'utf-8', timeout: 300000
   });
   if (r.status !== 0 || !r.stdout) {
     return { ok: false, error: (r.stderr || r.error?.message || 'unknown').toString().slice(0, 300) };
@@ -848,7 +849,7 @@ if (staticOnly) {
 } else if (!chromiumAvailable()) {
   dynamicStatus = 'skipped(no-chromium)';
   add('D1', 'warn', 'chromium未導入のためdynamic検証をスキップ',
-    `broken img/カードはみ出し/computedフォントの動的検証ができない。plugin-local Chromium を \`${setupCommand()}\` で復元後に再実行する。`, { check: 'dynamic.noChromium' });
+    `broken img/カードはみ出し/computedフォントの動的検証ができない。外部キャッシュのChromium を \`${setupCommand()}\` で復元後に再実行する。`, { check: 'dynamic.noChromium' });
 } else {
   const dyn = runDynamic();
   if (dyn.ok) { dynamicStatus = 'ran'; dynamicMeta = dyn.meta; }

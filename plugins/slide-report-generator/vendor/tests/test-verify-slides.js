@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Acceptance test for the Node/plugin-local verify-slides path.
+ * Acceptance test for the Node/lockfile-pinned verify-slides path.
  */
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';

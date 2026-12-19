@@ -17,7 +17,7 @@
 
 Checks the local slide-report-generator plugin without importing project
 dependencies. The gate intentionally stays small and stdlib-only so it can run
-before vendor/node_modules are installed.
+before the external Node runtime is installed.
 """
 from __future__ import annotations
 

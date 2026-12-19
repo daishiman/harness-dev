@@ -1,6 +1,8 @@
 /* QR を含む面のカードで title / desc の実効フォントサイズを両ビルドで採る。
    フォント寸法は表示中かどうかに依らないので、DOM 全体を走査する。 */
-import { chromium } from 'playwright';
+import { configurePluginLocalPlaywright, loadPlaywright } from './scripts/playwright-runtime.js';
+configurePluginLocalPlaywright();
+const { chromium } = loadPlaywright();
 import fs from 'fs';
 
 const S = '/private/tmp/claude-501/-Users-dm-dev-dev-ObsidianMemo/1c2b7bd2-b336-41c0-9516-e9fea598fe55/scratchpad';

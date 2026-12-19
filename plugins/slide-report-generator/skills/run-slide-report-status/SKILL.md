@@ -114,7 +114,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek
 - 次 action は、どの dir でも成果物の有無から言っており、workflow manager の「次のステップ」を写していない。
 - `--check` を phase が `P2_5`・`P3` の dir にだけ付けており、`P3_5` の deck には UI 検証の gate を回していないことを報告している。対象 dir に `screenshots/` を作っていない。
 - 既定経路の deck に、`.approved` が無いことだけを理由にした承認待ち・差し戻しを報告していない。exit code は読み替える前の値のまま報告している。
-- plugin-local runtime欠落は復元せずremediationとして報告する。
+- 外部キャッシュのruntime欠落は復元せずremediationとして報告する。
 
 ## Gotchas
 
