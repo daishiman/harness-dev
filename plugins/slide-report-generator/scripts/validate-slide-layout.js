@@ -773,9 +773,9 @@ async function run() {
   const inkMin = fp.min_block_ink_ratio;
   const voidMin = fp.min_largest_void_share;
 
-  const { configurePluginLocalPlaywright } = require(path.join(VENDOR, 'scripts', 'playwright-runtime.js'));
+  const { configurePluginLocalPlaywright, loadPlaywright } = require(path.join(VENDOR, 'scripts', 'playwright-runtime.js'));
   configurePluginLocalPlaywright();
-  const { chromium } = require(path.join(VENDOR, 'node_modules', 'playwright'));
+  const { chromium } = loadPlaywright();
 
   let errors = 0;
   let warnings = 0;

@@ -41,7 +41,7 @@ python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/setup-playwr
 python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-output-mode.py" --preflight
 ```
 
-Chromium は platform-specific のためgitには固定同梱せず、インストール先ごとに `vendor/playwright-browsers/` へ取得する。`vendor/package.json` の `postinstall` も同じinstallerを呼ぶため、`vendor/` で `npm ci` した場合もglobal Playwright cacheへは保存しない。runtimeは自身のファイル位置からplugin rootを解決するため、install先の絶対パスに依存しない。
+Node依存とChromiumは `package-lock.json` のSHA-256およびNodeのOS/CPU別に `~/.cache/slide-report-generator/` へ復元する。`SRG_RUNTIME_CACHE_DIR` にプラグイン外の絶対パスを指定して保存先を変更できる。`setup-playwright.py --install`（または `vendor/` で `npm run setup:playwright`）を使用することで、プラグイン本体の内容は保持され、CodexのHook承認も安定する。`npm test` はこの外部ランタイムとcoverage保存先を使用する。
 
 `vendor/package.json` / lockfile とPlaywright runtimeは additive semantic gate、upstream vendor本体はsha256 pinで検証する。検証の正本は `EVALS.json` の `harness.mechanical[]` と下記の品質コマンド。
 

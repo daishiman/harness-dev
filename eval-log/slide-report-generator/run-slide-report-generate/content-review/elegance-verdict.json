@@ -1,88 +1,62 @@
 {
- "target": {
-  "plugin": "slide-report-generator",
-  "skill": "run-slide-report-generate",
-  "skill_md_sha256": "54c148c52234243af2c7b510ea720671d1e2272272d6c18a99655a7c49ed0d49",
-  "reviewed_skill_md_sha256": "c975b057cf18eeadf53a7effd73dd2123a9f9b842ccd6e88e347930c0c1b4949",
-  "skill_dir_digest": "428c47617f4a74c193a23741250de93e68df924399a5e2d0c95af55e48800aaa"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 1,
-  "omission": 1,
-  "inconsistency": 1,
-  "dependency_break": 1,
-  "smell": 0
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T00:56:27Z",
- "iterations": 2,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "前回の medium (Codex で worker を起動できない) を 2 つの手で塞いだ。sync-codex-agents.py で .codex/agents に 17 本の TOML を作り、Runtime root contract (95 行目) に TOML が無いときの読み替え (`agents/<name>.md` の本文を `spawn_agent` に渡す。fork の agent だけ `fork_turns=\"none\"`) を書き、Gotchas (287 行目) に plugin だけを入れた Codex では TOML が無い理由を書いた。",
-   "agents/*.md 17 本と prompts の context_isolation・owner_skill・tools・prompt_ref・Phase がすべて一致し (hearing-facilitator だけ inherit)、Phase は workflow-manifest.json の phase id とも食い違わない。manifest の vendor script 20 本は「追加リソース」の列挙と 1 本も違わない。",
-   "「R6 の 1 周の順番 (正本)」に ai-image-diagram-producer の宛先が入り、prompts/R1-orchestrate.md 97 行目は並びを写さずに正本の節を指す。正本を 1 か所に置き、ほかは指すだけにする形が R6 で守られている。"
-  ],
-  "negative_feedback": [
-   "[low / omission] Runtime root contract の「worker の起動」(95 行目) は Claude Code と Codex の 2 製品しか書かず、Antigravity と Grok の起動の仕方が無い。ワークフロー節の冒頭 (122 行目) は製品ごとの読み替えをこの行に任せ、R1〜R3・R6 は `Task` で起動させる。そのため Grok で動かす読み手は、この行から自分の起動の仕方を引けない。Gotchas「agent は name 参照」(287 行目) は Antigravity には触れるが、Grok には触れない。runtime-portability.md の 58 行目以降と harness-calibration-canon.md 110 行目の読み替えは 4 製品ぶんある。しかし Gotchas の「配置非依存」(281 行目) が兄弟 plugin への参照を禁じるので、指す代わりに写すなら 4 製品をそろえる必要がある。Antigravity は build が agents/*.md を写し、Grok は agents/*.md を spawn_subagent で起動できるので、手順は詰まらない。そのため low。前回の medium の残り。直し方: 95 行目に「Antigravity は build が写した同名 subagent を `invoke_subagent` で、Grok は `spawn_subagent` に `slide-report-generator:<name>` を渡して起動する」を足す。287 行目にも Grok を足す。",
-   "[low / contradiction] prompts/R1-orchestrate.md の 2.4 出力契約 (63 行目) は、生成レポートを「generation-report.schema.json 準拠」と書く。一方で項目は output_mode / route / artifacts / open_instructions / assumptions[] / user_choice だけで、status と checks が無い。さらに「diagnose のときだけ findings[] を加える」と書く。Purpose & Output Contract の「出力」(105 行目) は今回 status・checks[]・findings[] を足して schema の required (output_mode, route, status, artifacts, open_instructions, assumptions, checks, findings。additionalProperties false) と揃った。しかし SKILL.md が「完全駆動の実行契約」と呼ぶ orchestrate だけが古いまま残った。orchestrate どおりに書くと status と checks が欠け、accept-as-is では findings も欠ける。生成レポートを schema で検査する script は無いので low。前回の low は一部だけ直った (SKILL.md は直り、orchestrate は直っていない)。直し方: 63 行目の列挙を SKILL.md 105 行目と同じにする。または「項目は SKILL.md の Purpose & Output Contract と schema を正とする」と 1 行で指し、列挙を消す。",
-   "[low / inconsistency] hearing-facilitator の description が「ヒアリングを独立 context で行い…」のままで、`context_isolation: inherit` (会話履歴を保持する) と食い違う。この文は agents/hearing-facilitator.md の 3 行目、prompts/R1-agent-hearing-facilitator.md の 8 行目、それを写した .codex/agents/hearing-facilitator.toml にある。ワークフロー節 (122 行目) と R1 (126 行目) は「hearing-facilitator だけ inherit」「会話履歴を保持」と正しく書くので、SKILL.md を読む人は取り違えにくい。ただ、agent の一覧で description だけを見て選ぶ場面では、fork の worker と読まれうる。前回の low (独立 context と isolation) は一部だけ直った。SKILL.md 122 行目と orchestrate 26・207 行目は直り、この description が残った。直し方: 2 か所の description を「会話履歴を引き継いだ context でヒアリングし…」に直し、sync-codex-agents.py --plugin slide-report-generator --apply で TOML を作り直す。",
-   "[low / dependency_break] 旧形の root 式 `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}` が vendor/assets に 6 件残る。vendor/assets/gas-deploy-guide.md の 81・94・113・121・132 行目 (build-image-manifest.js・build-single-html.js・build-deck-html.js・validate-ai-image-assets.js の起動行) と、vendor/assets/structure-template.md の 400 行目 (全面画像生成で必須とする validate-ai-image-assets.js) である。これらは prompts/R3-agent-html-generator.md (244・261・322・323 行目) と R3-agent-slide-renderer.md (116 行目) が読み、gas-deploy-guide.md は deploy-guide.md として成果物へ写る。Claude Code 以外では CLAUDE_PLUGIN_ROOT が空なので、写した行のままでは `/vendor/scripts/…` を指して失敗する。Gotchas の「配置非依存」(281 行目) が求める式とも食い違う。worker は SKILL.md の決定論チェックの式も持ち、失敗は見える形で起きるので low。直し方: 6 行を `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` に揃える。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "Runtime root contract",
-    "Gotchas"
-   ]
+  "target": {
+    "plugin": "slide-report-generator",
+    "skill": "run-slide-report-generate",
+    "skill_md_sha256": "c7e1abb8960c9b5b77d82f54b69b592d3ab1d7401d64fc4a58149e026f784817",
+    "reviewed_skill_md_sha256": "c7e1abb8960c9b5b77d82f54b69b592d3ab1d7401d64fc4a58149e026f784817",
+    "skill_dir_digest": "830cfad9316689aec9b5947993b819f28c9f2dabfa2378a0c698119bc05274eb"
   },
-  "elegance:2": {
-   "sections": [
-    "Purpose & Output Contract"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 1,
+    "omission": 0,
+    "inconsistency": 1,
+    "dependency_break": 1,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "ワークフロー (R1 → R2 → R3 生成/guard → R4 提示 → R5 選択 → R6 optional review)",
-    "R1: ヒアリングと mode 確定"
-   ]
-  },
-  "elegance:4": {
-   "sections": [
-    "Gotchas"
-   ]
-  }
- },
- "notes": "読んだもの: SKILL.md 全文 (331 行。sha256 は target.json と一致)、前回の elegance verdict (FAIL。medium 1・low 6) と rubric verdict (PASS 90。PD-002 medium)、skill.diff と refs.diff (基準 HEAD)、prompts/R1-orchestrate.md、R1-agent-hearing-facilitator.md、R2-agent-structure-validator.md、R3-agent-html-generator.md、R3-agent-slide-renderer.md、R3-agent-report-composer.md、R3-agent-report-quality-reviewer.md、R3-agent-ui-quality-reviewer.md、workflow-manifest.json、schemas/generation-report.schema.json、agents/*.md 17 本、.codex/agents の slide-report-generator 分 17 本、.codex-plugin/plugin.json、runtime-portability.md 41〜66 行目、harness-calibration-canon.md 95〜135 行目。実在確認: SKILL.md が挙げる script・hook・schema・reference・assets を ls で全件確かめた (欠け 0)。manifest の resources 70 件の path は全件解決し、vendor script 20 本は「追加リソース」の列挙と一致した。agents 17 本と prompts の context_isolation・owner_skill・tools・prompt_ref・Phase は一致した。削除された lint・hook・script (lint-vendor-parity.py、validate-linebreak-position.mjs、hook-* ほか) への参照は、3 skill・agents・commands から 0 件だった (references/known-unfixed.md の削除の記録だけ)。plugin 全体の grep (CHANGELOG を除く): 旧形の root 式は vendor/assets の 2 ファイルに 6 件、旧キー `isolation: fork|inherit` は 0 件。前回指摘の判定: (1) medium の Codex の worker 起動 → 直った (.codex/agents に 17 本、95 行目、287 行目)。Antigravity・Grok の書き分けが残る → elegance:1 (low)。(2) 生成レポートと schema → 一部だけ直った (SKILL.md 105 行目は直り、R1-orchestrate.md 63 行目は古い) → elegance:2。(3) R6 ② の ai-image-diagram-producer → 直った (180 行目。orchestrate 97 行目は正本を指す)。(4) html-generator の read_only → 直った (修正履歴の節への追記だけを許す)。(5) sync-checker.js と R6 の phaseIds → 直った (manifest に vendor-sync-checker。再生成で読む資源の phaseIds に R6)。(6) 旧名と版 → 直った (structure-validator の Phase 名、R3-generate-minimal-guard、ui-quality-reviewer 2.4.0・report-quality-reviewer 0.4.0 が changelog と一致。agents の adapter は一律 0.1.0 で、別の版として扱う)。(7) 「独立 context (isolation)」→ 一部だけ直った (122 行目と orchestrate 26・207 行目は直り、hearing-facilitator の description が残る) → elegance:3。rubric の PD-002 → 103 行目の「**禁止**:」が本文の先頭 30 行に入った (rubric verdict で確かめる)。新しい指摘: vendor/assets の旧形の root 式 → elegance:4。4 条件: C1 は orchestrate 2.4 と schema の食い違い (elegance:2、low)。C2 は Antigravity・Grok の起動の書き分けの欠け (elegance:1、low)。C3 は hearing-facilitator の description (elegance:3、low)。C4 は vendor/assets の root 式 (elegance:4、low) で、ほかの参照は全件解決する。4 製品: Claude Code と Codex は手順どおり起動できる。Antigravity は build が agents を写し、Grok は agents/*.md を spawn_subagent で起動できるので、詰まらない。feedback_contract: IN1 (validate-output-mode.py) と IN2 (validate-information-priority.py) は script が実在し、決定論チェックに入っている。OUT1 は R6 の deck-evaluator が確かめ、本文 269 行目も (outer・evaluator) で frontmatter と一致する。BD-004 は PASS。high と medium は 0 件なので PASS (iteration 2)。30 思考法は実施していない。",
- "sha_rebinds": [
-  {
-   "from_sha": "c975b057cf18eeadf53a7effd73dd2123a9f9b842ccd6e88e347930c0c1b4949",
-   "to_sha": "54c148c52234243af2c7b510ea720671d1e2272272d6c18a99655a7c49ed0d49",
-   "scoped_review": {
-    "sections": [
-     "run-slide-report-generate > Runtime root contract",
-     "run-slide-report-generate > Gotchas"
+  "reviewer": "srg_content_review (独立した内容レビュー担当)",
+  "reviewed_at": "2026-12-19T00:10:50Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1"
     ],
-    "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
-    "reviewed_at": "2026-12-12T01:36:51Z",
-    "review_ref": "scoped-reviews/54c148c52234243af2c7b510ea720671d1e2272272d6c18a99655a7c49ed0d49.json",
-    "review_sha256": "0c68c012cd259b677bfd97244ae9e3f34ee6ff7560d6606caf6a982a3a25945d"
-   },
-   "rebound_at": "2026-12-12T01:51:32Z",
-   "tool": "sync-content-review-sha"
-  }
- ]
+    "positive_feedback": [
+      "外部ランタイム移行の説明が SKILL.md の決定論チェック・追加リソース、R1-orchestrate の 3.2 と 4.1、R3-agent-deck-evaluator の復元手順、manifest の R1、generate command で一致する。setup-playwright.py の runtime_paths は package-lock.json の SHA-256 と Node の platform-arch から plugin 外の保存先を決め、依存復元と検査はそれぞれ --install/--check のままなので、既存の呼び方が有効である。",
+      "IN1 の mode/reportType の fail-closed 検査と IN2 の構成前情報優先度検査を、R1→R2 のハンドオフと完了チェックリストに写像している。OUT1 は diagnose 後の deck-evaluator・D5 と mode 別の視覚品質検査に対応し、accept-as-is に評価を強制していない。",
+      "6 phase の dependsOn は直列で、manifest の70 resource の path と phaseIds、frontmatter の16 responsibility refs と3 schema refs はすべて解決する。外部キャッシュへの移行で生成・提示・選択・選択後評価の責務や起動順は変わらない。"
+    ],
+    "negative_feedback": [
+      "[low / contradiction] R1-orchestrate.md 2.4 の生成レポートの列挙に status/checks がなく、findings は diagnose 時だけとある。generation-report.schema.json では status/checks/findings が required であり、SKILL.md の Purpose & Output Contract は正しく列挙する。既存の低重大度所見であり、SKILL.md と schema を正として読めば補える。実行契約側の出力項目を正本への参照に直すと解消する。",
+      "[low / inconsistency] hearing-facilitator の agent と R1-agent-hearing-facilitator.md の description は「独立 context」と記すが、双方の context_isolation と SKILL.md の R1 が指定するのは inherit。起動時は明示キーに従うため低重大度で、description を会話履歴を引き継ぐ旨に合わせると解消する。",
+      "[low / dependency_break] vendor/assets/gas-deploy-guide.md に5行、structure-template.md に1行の旧式 ${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT} が現存する。Claude Code 以外でその例を直接実行し SRG_ROOT が無い場合、PLUGIN_ROOT を解決済みでも /vendor/scripts を指す。SKILL.md の実行コマンドは新式であり今回の移行と無関係な既存低重大度所見だが、携行例の root 式を統一すると解消する。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual-incremental-content-review",
+    "next_action": "none"
+  },
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Purpose & Output Contract"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "R1: ヒアリングと mode 確定"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Gotchas"
+      ]
+    }
+  },
+  "notes": "現行 SKILL.md 全体、R1-orchestrate.md、変更された R3-agent-deck-evaluator.md の周辺節、manifest、generation-report.schema.json、hearing-facilitator の定義、vendor/assets の旧式参照、CLI実装、変更差分および既存所見を読み合わせた。初回レビューで指摘した旧 plugin-local 表記の混在は修正後の skill/command 全体の検索で解消を確認。C1: 外部キャッシュの保存先説明と CLI の実装が一致し、新規の矛盾0。生成レポートの既存所見1件。C2: 生成と再評価に必要な起動順、復元・検査の契約、停止条件の追加漏れ0。従来の4製品の起動記述不足も Runtime root contract で解消済み。C3: SKILL.md、prompt、manifest、command のランタイム説明に旧表記の残存0。hearing-facilitator の既存所見1件。C4: 70 resource と全 phaseIds、frontmatter参照は解決し、外部移行後も CLI の引数は一致する。vendor/assets の旧式参照のみ既存所見1件。IN1/IN2/OUT1 は設計上の検証経路と条件を確認した。今回の変更に由来する high/medium/low 所見は0、既存低重大度所見3件のため設計 adequacy は PASS。実際の生成・30種思考法の評価は本静的レビューの対象外。"
 }

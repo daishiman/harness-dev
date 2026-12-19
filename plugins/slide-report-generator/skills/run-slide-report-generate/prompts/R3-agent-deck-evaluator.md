@@ -76,7 +76,7 @@ last-audited: 2026-07-05
 | Read | 対象成果物の読込（slide=`structure.md`/`index.html`、report=`report-structure.*`/`report.html`） | Step 0 / Step 2 | — | — |
 | Bash | 上記 vendor スクリプトと `scripts/setup-playwright.py` の実行 | Step 0 / Step 2 | — | — |
 
-エラーハンドリング: plugin-local Chromium 未導入なら `setup-playwright.py --install` を実行し1回再評価する。復元不能時のみ静的評価へ縮退する。`evaluation-report.json` 不在なら Step 0 で生成。`evaluate-deck.js` 実行失敗時はエラー内容を提示し deck-dir の中核ファイル存在を確認。詳細は Layer 4 参照。
+エラーハンドリング: 外部キャッシュのChromium 未導入なら `setup-playwright.py --install` を実行し1回再評価する。復元不能時のみ静的評価へ縮退する。`evaluation-report.json` 不在なら Step 0 で生成。`evaluate-deck.js` 実行失敗時はエラー内容を提示し deck-dir の中核ファイル存在を確認。詳細は Layer 4 参照。
 
 ```bash
 node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/evaluate-deck.js" "<deck-dir>"
@@ -124,7 +124,7 @@ node "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/vendor/scripts/evaluate
 ## エラーハンドリング
 | 想定エラー | 対応アクション | 最大リトライ |
 |-----------|---------------|-------------|
-| plugin-local Chromium 未導入で動的検証不可 | `setup-playwright.py --install` で復元し再実行。復元不能時のみ静的評価で続行（graceful degradation） | 1（インストール後再実行） |
+| 外部キャッシュのChromium 未導入で動的検証不可 | `setup-playwright.py --install` で復元し再実行。復元不能時のみ静的評価で続行（graceful degradation） | 1（インストール後再実行） |
 | evaluation-report.json 不在 | Step 0 で `evaluate-deck.js` を実行して生成 | 1 |
 | evaluate-deck.js 実行失敗 | エラー内容を提示し、deck-dir の中核ファイル存在を確認 | 1 |
 | 改善ループが収束しない | 選んだ深さの周回数で打ち切り、未収束 finding を主 skill へ返す（CONST_003） | 選んだ深さ（0〜3） |

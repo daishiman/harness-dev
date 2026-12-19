@@ -1,74 +1,74 @@
 {
- "target": {
-  "plugin": "slide-report-generator",
-  "skill": "run-slide-report-status",
-  "skill_md_sha256": "e62bb85328a826b9e4b4a3475865c897586e467b0eba5d17ec90fc937d38abbb",
-  "reviewed_skill_md_sha256": "e62bb85328a826b9e4b4a3475865c897586e467b0eba5d17ec90fc937d38abbb",
-  "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 2,
-  "inconsistency": 2,
-  "dependency_break": 0,
-  "smell": 1
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T01:13:20Z",
- "iterations": 1,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "差し戻しの理由だった 2 点が直っている。ゴールシーク配線とゴールシーク検証の 4 か所 (:98・:99・:107・:108) が `${CLAUDE_PROJECT_DIR:-$PWD}` になり、CLAUDE_PROJECT_DIR を Skill の shell に渡さない Claude Code・Codex・Grok でも `:?` で止まらなくなった。agent を起動しない skill から worker 起動の行も消え、Runtime root contract (:52-58) は root の解決だけを書く。",
-   "vendor の workflow-manager.js が判定できる範囲 (structure.md を持つ deck だけ) と、判定できない dir の読み替え (report の成果物、structure.md の無い dir、.approved) が具体的で、P3_5 の gate が screenshots/ を書くことまで調べて --check を P2_5・P3 だけに絞っている。exit code を読み替え後もそのまま報告する約束もあり、IN1 を満たす。",
-   "検証の節が報告の根拠 (phase か成果物の有無か) と、してはいけない報告 (report への P0、.approved だけの差し戻し) を点検できる形で並べており、OUT1 の「推測せず報告する」を確かめやすい。"
-  ],
-  "negative_feedback": [
-   "[low / inconsistency] 前回からの持ち越し (直っていない)。workflow manager の出力の読み替え の 次 action の項 (:92) のかっこ書き「deck の deploy-guide.md と、決定論経路の structure.md は、R3 が一緒に書く」は、structure.md を R3 が書くのは決定論経路だけと読める。実際は LLM 経路の html-generator も R3 で structure.md を書く (run-slide-report-generate/prompts/R3-agent-html-generator.md :43 の「同梱ドキュメント2点（structure.md / deploy-guide.md）」)。次 action はどちらでも変わらない。直し方の案: かっこ書きを「deck の structure.md と deploy-guide.md は R3 も一緒に書く (deploy-guide.md は LLM 経路だけ)」にする。",
-   "[low / omission] 前回からの持ち越し (直っていない)。:92 の成果物の一覧に、R1 が file に残す唯一の成果物 vendor/assets/generated/style-genome.json (全面 AI 画像化のときだけ project-local に写す) が無い。この file だけがある dir は「generate の成果物が無い」と報告され、在る file が欠落 artifact の報告から落ちる。次 action は「R1 から」で実際も変わらない。直し方の案: 一覧に「vendor/assets/generated/style-genome.json は R1 の全面 AI 画像化の宣言 (次 action は変わらない)」を足す。",
-   "[low / omission] 前回からの持ち越し (直っていない) に、今回の直しで生じた端の場合を足す。ゴールシーク実行 (:73) の「read-only の検査」は何に対して read-only かを書かず、P2→P3 の gate が OS の一時 dir に phasegate-*/vs.json を作って消すことも書いていない。加えて、ゴールシーク配線の progress と intermediate を `${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/` にしたので、CLAUDE_PROJECT_DIR の無い Skill の shell で cwd が対象 project-dir (かその中) のとき、eval-log/ が対象 project の中にでき、Key Rules の「対象projectへ書き込まない」(:68) と IN1 の read-only に触れる。cwd が対象 dir と同じになるのは利用者が出力先へ移って呼んだときだけなので low。直し方の案: :73 を「対象 project には read-only の検査」にし、:82 の P2_5・P3 の説明に「P2→P3 の gate は validate-structure.js の report を OS の一時 dir に書き、読んだ後に消す」を足す。ゴールシーク配線に「$PWD が対象 project-dir かその中なら、progress と intermediate は対象の外 (例: 対象 dir の親の eval-log/) に置く」を足し、検証の節に「対象 dir に eval-log/ を作っていない」を足す。",
-   "[low / smell] 前回からの持ち越し (直っていない)。自動判定の P3 (structure.md と .approved があり index.html が無い) で --check を回すと、P3→P3_5 の gate は index.html・styles.css・scripts.js の有無を見るので必ず FAIL・exit 1 になる。この FAIL 行は :92 の次 action (「R3 の生成物が無い」) と同じことを言うだけで新しい情報が無い。害は無い。直し方の案: :82 に「自動判定の P3 では、gate は生成物の欠落を FAIL として出すだけである」と書き添える。",
-   "[low / inconsistency] Key Rules (:67) と本文のコマンドは plugin 資産を `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` で解くが、同じ働きの command (commands/slide-report-status.md) と slide-report-generator のほかの skill (run-slide-report-generate など) は `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` で解く。この SKILL.md には SRG_ROOT が 1 件も無いので、SRG_ROOT で plugin を指している環境では /slide-report-status と Skill run-slide-report-status が別の vendor を読みうる。直し方の案: Key Rules と 3 つのコマンドを `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` にそろえるか、command 側を SKILL.md と同じ式にする。"
-  ],
-  "iteration": 1,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "workflow manager の出力の読み替え"
-   ]
+  "target": {
+    "plugin": "slide-report-generator",
+    "skill": "run-slide-report-status",
+    "skill_md_sha256": "48c10018a5dad06451c9aff370b648838bc505ff230fcaa4653c98b1db903c0f",
+    "reviewed_skill_md_sha256": "48c10018a5dad06451c9aff370b648838bc505ff230fcaa4653c98b1db903c0f",
+    "skill_dir_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
-  "elegance:2": {
-   "sections": [
-    "workflow manager の出力の読み替え"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 2,
+    "inconsistency": 2,
+    "dependency_break": 0,
+    "smell": 1
   },
-  "elegance:3": {
-   "sections": [
-    "ゴールシーク実行",
-    "ゴールシーク配線"
-   ]
+  "reviewer": "srg_content_review (独立した内容レビュー担当)",
+  "reviewed_at": "2026-12-19T00:10:51Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "外部キャッシュ欠落時に復元せず remediation を提示する条件が、検証節と status command の双方にある。preflight は setup-playwright.py --check を呼び、inspect_runtime は依存復元の install_runtime/_runtime_lock へ入らない。外部環境の欠落と成果物の欠落を区別できる。",
+      "workflow-manager の判定対象を structure.md のある deck に限定して読み替える。--check は P2_5/P3 のみに絞り P3_5 のスクリーンショット書込を避け、非0を報告するため IN1 に対応する。report や R4/R5 の file 不在時の判定不能も明記し、OUT1 の推測しない報告へつなげている。",
+      "workflow-manager.js、phase-gate.js、validate-output-mode.py、validate-inline-goal-seek-anchor.py は現存し、キャッシュ移行後も --preflight の呼出し方式が同じである。目標探索の反復上限と欠測での停止条件がある。"
+    ],
+    "negative_feedback": [
+      "[low / inconsistency] 成果物と生成段の読み替えの括弧書きは structure.md を R3 で書くのが決定論経路だけのように読めるが、R3-agent-html-generator.md も structure.md を同梱する旨を明示する。段の判定値自体は変わらず、既存低重大度所見である。",
+      "[low / omission] 全面画像化時に hearing-facilitator の実行契約が必須とする project-local vendor/assets/generated/style-genome.json が、成果物の読み替え一覧にない。このファイルしかない段では次 action は R1 のままでも現存情報を報告できない。既存低重大度所見。",
+      "[low / omission] ゴールシーク配線の ${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/ は cwd が対象 project-dir の場合に対象へ progress/intermediate を書き得る。加えて P2→P3 gate は phase-gate.js 内で OS の一時ディレクトリへレポートを書くので、読み取り専用が対象 project を指すことを明記するとよい。限定条件の既存低重大度所見。対象内の cwd から呼ぶ場合には progress を対象外に置く規約が必要。",
+      "[low / smell] 自動判定が P3 の場合は index.html が存在せず、P3→P3_5 の scaffold gate は欠落で FAIL する。次 action の生成物欠落と内容が重なる点を説明できる。既存低重大度所見。",
+      "[low / inconsistency] Key Rules と script 呼出しの root 式は ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}。status command と他の SRG skill は ${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}} で、SRG_ROOT を個別設定した環境では参照先がずれ得る。既存低重大度所見。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual-incremental-content-review",
+    "next_action": "none"
   },
-  "elegance:4": {
-   "sections": [
-    "ゴールシーク実行"
-   ]
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "workflow manager の出力の読み替え"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "workflow manager の出力の読み替え"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "ゴールシーク実行",
+        "ゴールシーク配線"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "ゴールシーク実行"
+      ]
+    },
+    "elegance:5": {
+      "sections": [
+        "Key Rules"
+      ]
+    }
   },
-  "elegance:5": {
-   "sections": [
-    "Key Rules"
-   ]
-  }
- },
- "notes": "読んだもの: SKILL.md の全文 (122 行。skill dir にあるのは SKILL.md だけ)、前回の verdict (PASS、iterations 3、low 3・smell 1)、skill.diff (CLAUDE_PROJECT_DIR の :? を :-$PWD に、worker 起動の行を削除、manifest 探索を 3 製品に)、refs.diff、commands/slide-report-status.md、run-slide-report-generate の SKILL.md の出力先と prompts/R3-agent-html-generator.md、harness-creator の runtime-portability.md の project root の行。 実在を確かめたもの (すべて在る): scripts/validate-inline-goal-seek-anchor.py (argv 2 つ、env は読まない)、vendor/scripts の workflow-manager.js・phase-gate.js・verify-slides.js・validate-structure.js、scripts/validate-output-mode.py。workflow-manager.js は今回変わっていない。消えた vendor-digest-manifest.json はこの skill から参照されていない。 動かした検査: lint-harness-calibration.py は HC-09 warn 1 件 (:82「必ず P3_5 になる」)。これは論理の帰結を述べる「必ず」で命令ではないため、誤検知として指摘に入れていない。 直しの確認: :98・:99・:107・:108 が ${CLAUDE_PROJECT_DIR:-$PWD} になり、runtime-portability.md の「hook の外の shell では ${CLAUDE_PROJECT_DIR:-$PWD}」と一致する。worker 起動の行は無く、この skill は agent を起動しない (allowed-tools は Bash と Read)。差し戻しの理由は 2 点とも解消した。ただし $PWD への fallback で、cwd が対象 dir のときに eval-log/ が対象の中にできる端の場合が生じたので、3 件目に足した。 前回の指摘の判定: 1 (R3 と structure.md のかっこ書き) 直っていない → 1 件目。2 (style-genome.json) 直っていない → 2 件目。3 (read-only の対象と一時 dir) 直っていない → 3 件目に $PWD の端の場合と合わせて持ち越し。4 (P3 の --check は必ず FAIL) 直っていない → 4 件目。 4 条件: C1 矛盾なし。C2 漏れは成果物の一覧と read-only の範囲 (low 2)。C3 整合性は R3 のかっこ書きと SRG_ROOT の式 (low 2)。C4 依存関係は参照先の script がすべて実在し、引数も合う。 4 製品の単独動作: どの製品でも root は CLAUDE_PLUGIN_ROOT か SKILL.md からの上方探索で解け、project root は ${CLAUDE_PROJECT_DIR:-$PWD} で止まらない。agent を起動しないので worker の読み替えは要らない。 feedback_contract の criteria: IN1 は --verbose と preflight を回し --check を P2_5・P3 に絞り exit code を保つ手順が書かれており満たす (3 件目の端の場合を除く)。OUT1 は読み替えの節と検証の節で満たす。 判定: high 0・medium 0、low 4・smell 1 なので PASS。iterations は今回の依頼のとおり 1 とした。30 思考法は実施していない。成果物は編集していない。"
+  "notes": "現行 SKILL.md 全体、status command、workflow-manager.js/phase-gate.js の判定と file 検査、validate-output-mode.py の preflight、setup-playwright.py の --check 分岐、他スキルの成果物契約、変更差分と既存所見を照合した。C1: status は外部キャッシュの runtime 欠落を報告するだけで install を呼ばず矛盾0。C2: 通常の phase と欠測時の読み替えは明示する。全面画像の宣言ファイルと限定的な progress 保存先の既存低所見2件。C3: キャッシュ説明の旧表記は解消。成果物の所属段、root 式の既存所見2件、重複診断のsmell 1件。C4: script_refs と全参照CLIが存在し、--preflight が保持されている。IN1/OUT1 の設計経路を確認し、限定条件の読み取り専用問題は既存所見として記録する。変更起因 high/medium/low は0、既存低重大度所見5件のため設計 adequacy は PASS。実際の status 実行や read-only の実走証明は対象外。"
 }

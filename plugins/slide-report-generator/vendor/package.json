@@ -4,9 +4,8 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "postinstall": "node scripts/install-playwright-browser.js",
-    "setup:playwright": "node scripts/install-playwright-browser.js",
-    "test": "c8 --clean=true --silent --include scripts/render-report.js --include scripts/mermaid-render.js node tests/test-render-report.js && c8 --clean=false --check-coverage --lines 80 --per-file --reporter=text-summary --include scripts/render-report.js --include scripts/mermaid-render.js node tests/test-mermaid-render.js && node tests/test-cross-deck-consistency.js && node tests/test-playwright-runtime.js && node tests/test-verify-slides.js && node tests/test-style-css-integrity.js && node scripts/verify-report-runtime.js --self-test"
+    "setup:playwright": "python3 ../scripts/setup-playwright.py --install",
+    "test": "node scripts/run-vendor-tests.js"
   },
   "keywords": [],
   "author": "",

@@ -2,7 +2,9 @@
  * 12 面 x 2 観測点のスクショと、DOM から採った検証値のログ化。
  * Bash の stdout は当てにしないので、結果はすべてファイルへ書く。
  */
-import { chromium } from 'playwright';
+import { configurePluginLocalPlaywright, loadPlaywright } from './scripts/playwright-runtime.js';
+configurePluginLocalPlaywright();
+const { chromium } = loadPlaywright();
 import fs from 'fs';
 import path from 'path';
 

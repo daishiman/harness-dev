@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: setup-playwright
-# purpose: Playwright Node依存とOS/CPU別Chromiumをplugin-local vendor配下へ復元・検査する。
+# purpose: lockfileとOS/CPUで分離したプラグイン外のキャッシュへPlaywright依存を復元・検査する。
 # inputs:
 #   - CLI: --install または --check
 # outputs:
@@ -9,22 +9,24 @@
 #   - exit: 0=ready / 1=checkで未準備 / 2=install失敗
 # contexts: [glue]
 # network: true
-# write-scope: plugin-local vendor/node_modules, vendor/playwright-browsers
+# write-scope: SRG_RUNTIME_CACHE_DIR または ~/.cache/slide-report-generator 配下
 # dependencies: []
 # requires-python: ">=3.10"
 # ///
-"""Bootstrap a relocatable, plugin-local Playwright runtime.
+"""Restore the lockfile-pinned browser runtime outside the plugin bundle.
 
-Chromium is platform-specific, so the binary is restored after plugin install
-under ``vendor/playwright-browsers``. Runtime scripts force
-``PLAYWRIGHT_BROWSERS_PATH`` to that directory and never depend on the user's
-global Playwright cache.
+A plugin cache may be content-verified by its host. Generated Node modules,
+Chromium symlinks and coverage files must live in a separate runtime cache.
 """
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
+import hashlib
 import json
 import os
+import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -38,18 +40,85 @@ def plugin_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def _node_platform() -> str:
+    node = shutil.which("node")
+    if node:
+        try:
+            probe = subprocess.run(
+                [node, "-p", "process.platform + '-' + process.arch"],
+                capture_output=True, text=True, timeout=10, check=True,
+            ).stdout.strip()
+            if re.fullmatch(r"[a-z0-9]+-[a-z0-9]+", probe):
+                return probe
+        except (OSError, subprocess.SubprocessError):
+            pass
+    arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64"}.get(
+        platform.machine().lower(), platform.machine().lower()
+    )
+    return f"{sys.platform}-{arch}"
+
+
 def runtime_paths(root: Path) -> dict[str, Path]:
+    root = root.resolve()
     vendor = root / "vendor"
+    package_lock = vendor / "package-lock.json"
+    digest = hashlib.sha256(package_lock.read_bytes()).hexdigest() if package_lock.is_file() else "missing-lock"
+    cache = Path(os.environ.get("SRG_RUNTIME_CACHE_DIR") or Path.home() / ".cache" / "slide-report-generator")
+    if not cache.is_absolute():
+        raise ValueError("SRG_RUNTIME_CACHE_DIR must be an absolute path")
+    runtime = (cache / digest / _node_platform()).resolve()
+    if runtime.is_relative_to(root):
+        raise ValueError("Playwright runtime cache must be outside the plugin bundle")
+    modules = runtime / "node_modules"
     return {
         "root": root,
         "vendor": vendor,
-        "node_modules": vendor / "node_modules",
-        "browser_dir": vendor / "playwright-browsers",
-        "playwright_cli": vendor / "node_modules" / "playwright" / "cli.js",
-        "playwright_package": vendor / "node_modules" / "playwright" / "package.json",
+        "runtime": runtime,
+        "node_modules": modules,
+        "browser_dir": runtime / "playwright-browsers",
+        "playwright_cli": modules / "playwright" / "cli.js",
+        "playwright_package": modules / "playwright" / "package.json",
+        "mermaid_bundle": modules / "mermaid" / "dist" / "mermaid.min.js",
+        "c8_cli": modules / "c8" / "bin" / "c8.js",
+        "install_marker": runtime / ".npm-ready",
         "installer": vendor / "scripts" / "install-playwright-browser.js",
-        "package_lock": vendor / "package-lock.json",
+        "package_lock": package_lock,
     }
+
+
+@contextmanager
+def _runtime_lock(runtime: Path):
+    runtime.mkdir(parents=True, exist_ok=True)
+    with (runtime / ".install.lock").open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            if not lock.read(1):
+                lock.write(b"0")
+                lock.flush()
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        yield
+
+
+def _dependencies_ready(paths: dict[str, Path]) -> bool:
+    return bool(
+        paths["install_marker"].is_file()
+        and dependency_versions(paths)["current"]
+        and all(paths[key].is_file() for key in ("playwright_cli", "mermaid_bundle", "c8_cli"))
+    )
+
+
+def _prepare_npm_manifest(paths: dict[str, Path]) -> None:
+    manifest = json.loads((paths["vendor"] / "package.json").read_text(encoding="utf-8"))
+    # The source package's scripts execute the plugin's own code. Only the
+    # dependency manifest and lockfile belong in the external npm directory.
+    manifest.pop("scripts", None)
+    (paths["runtime"] / "package.json").write_text(json.dumps(manifest), encoding="utf-8")
+    shutil.copyfile(paths["package_lock"], paths["runtime"] / "package-lock.json")
 
 
 def playwright_env(paths: dict[str, Path]) -> dict[str, str]:
@@ -87,13 +156,17 @@ def _probe_chromium(paths: dict[str, Path], node: str | None) -> dict:
         "import { chromium } from 'playwright';"
         "import { existsSync } from 'fs';"
         "const executable = chromium.executablePath();"
-        "console.log(JSON.stringify({executable, exists: existsSync(executable)}));"
+        "const exists = existsSync(executable);"
+        "let headless = false;"
+        "if (exists) { try { const browser = await chromium.launch({headless: true, timeout: 10000});"
+        "await browser.close(); headless = true; } catch {} }"
+        "console.log(JSON.stringify({executable, exists, headless}));"
     )
     returncode = 1
     try:
         proc = subprocess.run(
             [node, "--input-type=module", "-e", probe],
-            cwd=paths["vendor"],
+            cwd=paths["runtime"],
             env=playwright_env(paths),
             capture_output=True,
             text=True,
@@ -112,7 +185,7 @@ def _probe_chromium(paths: dict[str, Path], node: str | None) -> dict:
             local = True
         except ValueError:
             local = False
-    ready = returncode == 0 and bool(payload.get("exists")) and local
+    ready = returncode == 0 and bool(payload.get("exists")) and bool(payload.get("headless")) and local
     return {"ready": ready, "executable": executable, "plugin_local": local}
 
 
@@ -127,15 +200,14 @@ def inspect_runtime(root: Path | None = None) -> dict:
             node
             and npm
             and paths["vendor"].is_dir()
-            and paths["node_modules"].is_dir()
-            and paths["playwright_cli"].is_file()
-            and versions["current"]
+            and _dependencies_ready(paths)
             and chromium["ready"]
         ),
         "detected": {
             "node": node,
             "npm": npm,
             "vendor": str(paths["vendor"]) if paths["vendor"].is_dir() else None,
+            "runtime": str(paths["runtime"]),
             "node_modules": (
                 str(paths["node_modules"]) if paths["node_modules"].is_dir() else None
             ),
@@ -165,62 +237,53 @@ def install_runtime(root: Path | None = None) -> tuple[dict, list[str]]:
         return result, steps
 
     try:
-        paths["browser_dir"].mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
+        with _runtime_lock(paths["runtime"]):
+            return _install_locked(paths, node, npm, steps)
+    except (OSError, ValueError) as exc:
         result = inspect_runtime(paths["root"])
-        result["warnings"].append(f"browser directory is not writable: {exc}")
+        result["warnings"].append(f"runtime setup failed: {exc}")
         return result, steps
+
+
+def _install_locked(paths: dict[str, Path], node: str, npm: str, steps: list[str]) -> tuple[dict, list[str]]:
+    paths["browser_dir"].mkdir(parents=True, exist_ok=True)
     env = playwright_env(paths)
-    versions = dependency_versions(paths)
-    if not paths["playwright_cli"].is_file() or not versions["current"]:
+    if not _dependencies_ready(paths):
+        paths["install_marker"].unlink(missing_ok=True)
+        _prepare_npm_manifest(paths)
         proc = subprocess.run(
             [npm, "ci", "--no-audit", "--no-fund"],
-            cwd=paths["vendor"],
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
+            cwd=paths["runtime"], env=env, capture_output=True, text=True, check=False,
         )
         steps.append("npm ci")
         if proc.returncode != 0:
             result = inspect_runtime(paths["root"])
-            result["warnings"].append(
-                f"npm ci failed: {(proc.stderr or proc.stdout)[-2000:]}"
-            )
+            result["warnings"].append(f"npm ci failed: {(proc.stderr or proc.stdout)[-2000:]}")
             return result, steps
+        paths["install_marker"].write_text("ready\n", encoding="utf-8")
 
     result = inspect_runtime(paths["root"])
     if result["ready"]:
         return result, steps
 
-    try:
-        proc = subprocess.run(
-            [node, str(paths["installer"])],
-            cwd=paths["vendor"],
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError as exc:
-        result["warnings"].append(f"Chromium installer failed to start: {exc}")
-        return result, steps
+    proc = subprocess.run(
+        [node, str(paths["installer"])],
+        cwd=paths["vendor"], env=env, capture_output=True, text=True, check=False,
+    )
     steps.append("playwright install chromium")
     result = inspect_runtime(paths["root"])
     if proc.returncode != 0:
-        result["warnings"].append(
-            f"Chromium install failed: {(proc.stderr or proc.stdout)[-2000:]}"
-        )
+        result["warnings"].append(f"Chromium install failed: {(proc.stderr or proc.stdout)[-2000:]}")
     return result, steps
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Restore/check plugin-local Playwright Chromium"
+        description="Restore/check the external Playwright runtime"
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--install", action="store_true", help="依存とChromiumを復元")
-    mode.add_argument("--check", action="store_true", help="network/writeなしで検査")
+    mode.add_argument("--check", action="store_true", help="ネット接続やプラグインの書換えを伴わず実起動を検査")
     return parser
 
 

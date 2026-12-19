@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: validate-output-mode
-# purpose: 下流送信前に output_mode (slide/report) と reportType (report 時 4 enum) の値域を fail-closed 検証する plugin-root glue。--preflight で node/npm/vendor/node_modules/codex CLI を fail-soft 検出する。CLI と import (pytest) 両対応。
+# purpose: 下流送信前に output_mode (slide/report) と reportType (report 時 4 enum) の値域を fail-closed 検証する plugin-root glue。--preflight で node/npm/外部Nodeランタイム/codex CLI を fail-soft 検出する。CLI と import (pytest) 両対応。
 # inputs:
 #   - CLI: --mode slide|report [--report-type <enum>] [--preflight] [--json]
 # outputs:
@@ -102,13 +102,13 @@ def _plugin_root() -> Path:
 
 
 def _playwright_preflight(root: Path) -> dict:
-    """Plugin-local Playwright を write/network なしで検査する。"""
+    """プラグイン外のPlaywrightをネット接続やプラグインの書換えを伴わず実起動検査する。"""
     setup_script = root / "scripts" / "setup-playwright.py"
     if not setup_script.is_file():
         return {
             "ready": False,
             "detected": {
-                "browser_dir": str(root / "vendor" / "playwright-browsers"),
+                "browser_dir": None,
                 "chromium_executable": None,
                 "plugin_local": False,
                 "playwright_expected_version": None,
@@ -130,7 +130,7 @@ def _playwright_preflight(root: Path) -> dict:
         return {
             "ready": False,
             "detected": {
-                "browser_dir": str(root / "vendor" / "playwright-browsers"),
+                "browser_dir": None,
                 "chromium_executable": None,
                 "plugin_local": False,
                 "playwright_expected_version": None,
@@ -143,7 +143,7 @@ def _playwright_preflight(root: Path) -> dict:
 
 
 def run_preflight():
-    """node/npm/vendor/node_modules/plugin-local Chromium/codex CLI を検出 (fail-soft)。
+    """node/npm/外部Nodeランタイム/Chromium/codex CLI を検出 (fail-soft)。
 
     返り値: {"ok": bool, "detected": {...}, "warnings": [str]}
     ok は「必須 (node/npm/vendor) が揃っているか」の目安。欠落は warnings に載るが
@@ -151,7 +151,6 @@ def run_preflight():
     """
     root = _plugin_root()
     vendor = root / "vendor"
-    node_modules = vendor / "node_modules"
 
     node = shutil.which("node")
     npm = shutil.which("npm")
@@ -163,7 +162,7 @@ def run_preflight():
         "node": node,
         "npm": npm,
         "vendor_dir": str(vendor) if vendor.is_dir() else None,
-        "node_modules": str(node_modules) if node_modules.is_dir() else None,
+        "node_modules": playwright_detected.get("node_modules"),
         "playwright_browser_dir": playwright_detected.get("browser_dir"),
         "playwright_chromium": playwright_detected.get("chromium_executable"),
         "playwright_plugin_local": bool(playwright_detected.get("plugin_local")),
@@ -186,14 +185,14 @@ def run_preflight():
         warnings.append("npm not found on PATH (vendor 依存インストールに必要)")
     if not vendor.is_dir():
         warnings.append(f"vendor dir missing: {vendor}")
-    if not node_modules.is_dir():
+    if not detected["node_modules"]:
         warnings.append(
-            "vendor/node_modules 未インストール "
+            "外部Nodeランタイム未インストール "
             "(setup-playwright.py --install で復元)"
         )
     if not playwright.get("ready"):
         warnings.append(
-            "plugin-local Playwright Chromium 未準備 "
+            "外部キャッシュのPlaywright Chromium 未準備 "
             f"(python3 \"{root / 'scripts' / 'setup-playwright.py'}\" --install)"
         )
         warnings.extend(playwright.get("warnings", []))
@@ -219,7 +218,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--preflight",
         action="store_true",
-        help="node/npm/vendor/node_modules/codex CLI 検出 (fail-soft)",
+        help="node/npm/外部Nodeランタイム/codex CLI 検出 (fail-soft)",
     )
     p.add_argument("--json", action="store_true", help="(既定で JSON 出力・互換用フラグ)")
     return p

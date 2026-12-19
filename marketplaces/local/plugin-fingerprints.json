@@ -67,8 +67,8 @@
       "fingerprint": "852a2bc761ac9ee47660fb86661208bc223cc5519cc6d80e32e437341dc52190"
     },
     "slide-report-generator": {
-      "version": "0.1.49",
-      "fingerprint": "651df62f2049967a3c5e59e7ebece83f0ed8c0a8242eea080efe065fccb2eb05"
+      "version": "0.1.52",
+      "fingerprint": "cdcb1fea3c3a24d9887ebfc22b401bc0d692c05ec5fb644897f55ba47f81b5a5"
     },
     "spec-drift-guardian": {
       "version": "0.1.31",

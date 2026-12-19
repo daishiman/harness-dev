@@ -1,74 +1,49 @@
 {
- "target": {
-  "plugin": "slide-report-generator",
-  "skill": "run-slide-report-modify",
-  "skill_md_sha256": "3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074",
-  "reviewed_skill_md_sha256": "a0204a7261656565086c9ea38343d88238e0deb27de0fcc7fe6a4c75a01c13d3",
-  "skill_dir_digest": "f3e0834507b412f73cf45614717470f871f04123f6b0c44d062fd0cba562cc1d"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 1,
-  "omission": 1,
-  "inconsistency": 0,
-  "dependency_break": 0,
-  "smell": 0
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T00:56:27Z",
- "iterations": 1,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "旧形の root 式を SKILL.md・prompts・manifest から消した (skill 配下の旧形は 0 件)。Runtime root contract の Codex の読み替え (75 行目) と、.codex/agents の slide-report-modifier.toml・deck-evaluator.toml がそろい、R2 の修正担当と R3 の deck-evaluator を Codex でも起動できる。",
-   "workflow-manifest.json の resources 13 件は全件解決し、各 phase は gate (C1/C2/C3) と fatal_exit_codes を持つ。「追加リソース」の説明どおりで、agents/slide-report-modifier.md の Phase (R2-local-modify) と context_isolation (fork) も prompt と一致する。",
-   "frontmatter の OUT1 を verify_by: evaluator に改め、「受入テストが無いのに test と綴ると写像が空洞化する」という理由を行内に残した。generate の OUT1 と同じ扱いにそろえた判断は、ほかの skill にも横展開できる。"
-  ],
-  "negative_feedback": [
-   "[low / contradiction] OUT1 の検証主体が、frontmatter と本文で食い違う。frontmatter の feedback_contract (49〜52 行目) は今回 verify_by: evaluator・「deck-evaluator が確認する」に改めた。しかし「ゴールシークと受入基準 (combinators)」の OUT1 (144 行目) は「(outer・test)」「受入テストが確認する」のまま残った。指定箇所以外が不変であることを確かめる受入テストは tests/ にも vendor/tests/ にも無い。さらに R3 (115 行目) が deck-evaluator を起動するのは report のときだけで、slide のときは verify-slides.js (と evaluate-deck.js・validate-print.js) が判定する。prompts/R1-orchestrate.md の出力指示 (217 行目) は「全 exit 0 (OUT1) で完了」とする。frontmatter の「deck-evaluator が確認する」も、slide の経路とは合わない。R3 と決定論チェックが完了の実体を具体的に書くので、読み手は手順を取り違えにくい。そのため low。前回の low (OUT1 の verify_by と実体のずれ) は一部だけ直った (frontmatter は直り、本文は直っていない)。直し方: 144 行目を「(outer・evaluator)」にし、検証主体を「R3 の mode 別ゲート (slide=verify-slides.js ほか、report=render-report.js 再レンダ整合・validate-report-visual.py と mode-aware deck-evaluator) が確かめる」と書く。frontmatter の OUT1 の text も同じ主語にそろえる。",
-   "[low / omission] Runtime root contract の「worker の起動」(75 行目) は Claude Code と Codex の 2 製品しか書かず、Antigravity と Grok の起動の仕方が無い。R2 (106 行目)・決定論チェック (134 行目の deck-evaluator)・「ゴールシークと受入基準 (combinators)」(141 行目)・Gotchas「agent は name 参照」(162 行目)・追加リソース (183 行目) は、`Task` で name 起動するとだけ書く。Antigravity は build が agents/*.md を写し、Grok は agents/*.md を spawn_subagent で起動できるので、手順は詰まらない。そのため low。前回の low (Codex の読み替えが無い) は直った (75 行目と .codex/agents の slide-report-modifier.toml・deck-evaluator.toml)。これは 4 製品のうち残りの 2 製品の分。直し方: 75 行目に「Antigravity は build が写した同名 subagent を `invoke_subagent` で、Grok は `spawn_subagent` に `slide-report-generator:<name>` を渡して起動する」を足す (generate・cross-deck と同じ文にそろえる)。"
-  ],
-  "iteration": 1,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "ゴールシークと受入基準 (combinators)"
-   ]
+  "target": {
+    "plugin": "slide-report-generator",
+    "skill": "run-slide-report-modify",
+    "skill_md_sha256": "b5c17fc3f981647086601a6ad642f251d9d77bf503285200183333059ff18d2d",
+    "reviewed_skill_md_sha256": "b5c17fc3f981647086601a6ad642f251d9d77bf503285200183333059ff18d2d",
+    "skill_dir_digest": "50ed500f38fba597f804d0e5723710991d3f5d257388a8e6a14de8855976ce39"
   },
-  "elegance:2": {
-   "sections": [
-    "Runtime root contract",
-    "Gotchas"
-   ]
-  }
- },
- "notes": "読んだもの: SKILL.md 全文 (183 行。sha256 は target.json と一致)、前回の elegance verdict (PASS。low 3) と rubric verdict (PASS)、skill.diff と refs.diff (基準 HEAD)、prompts/R1-orchestrate.md (OUT1・deck-evaluator・完了条件の箇所)、prompts/R2-agent-slide-report-modifier.md (root 式と参照資源の表)、workflow-manifest.json、schemas/modification-report.schema.json、agents/slide-report-modifier.md、.codex/agents の slide-report-modifier.toml・deck-evaluator.toml、generate の SKILL.md の OUT1 (比較のため)。実在確認: manifest の resources 13 件 (references 2 本、../../schemas の structure と report-structure、schemas/modification-report.schema.json、../../scripts の setup-playwright.py・validate-output-mode.py・validate-report-visual.py、../../vendor/scripts の verify-slides.js・evaluate-deck.js・validate-print.js・render-report.js・verify-report-runtime.js、prompts/R2-agent-slide-report-modifier.md) は全件実在した。phase は gate・fatal_exit_codes を持つ。grep で skill 配下の旧形の root 式 0 件、旧キー `isolation:` 0 件を確かめた。R2-agent-slide-report-modifier.md が参照する vendor/assets/structure-template.md の 400 行目には旧形の root 式が残る。これは全面画像の検証行で、generate の elegance:4 にまとめて挙げた。plugin の tests/ と vendor/tests/ に、修正の局所性を確かめる受入テストが無いことを確かめた。前回指摘の判定: (1) 役割行と Gotchas、prompts の旧形の root 式 → 直った (SKILL.md 77・157 行目、R1-orchestrate.md と R2-agent-slide-report-modifier.md の参照行)。(2) Codex での worker 起動の読み替え → 直った (75 行目と TOML 2 本)。Antigravity・Grok の書き分けが残る → elegance:2 (low)。(3) OUT1 の verify_by → 一部だけ直った (frontmatter は evaluator に直り、本文 144 行目は test のまま) → elegance:1 (low)。4 条件: C1 は OUT1 の検証主体の食い違い (elegance:1、low)。C2 は Antigravity・Grok の起動の書き分けの欠け (elegance:2、low)。C3 は agents・prompts・manifest が同じキー・同じ値 (context_isolation: fork、Phase R2-local-modify) を指す。C4 は参照が全件解決する。4 製品: Claude Code と Codex は手順どおり起動できる。Antigravity は build が agents を写し、Grok は spawn_subagent で起動できるので、詰まらない。feedback_contract: IN1 は決定論チェックの validate-output-mode.py に対応し、満たす。OUT1 は R3 のゲートと mode-aware deck-evaluator で確かめられるが、本文の書き方が frontmatter と食い違う (elegance:1)。BD-004 は PASS。high と medium は 0 件なので PASS。30 思考法は実施していない。",
- "sha_rebinds": [
-  {
-   "from_sha": "a0204a7261656565086c9ea38343d88238e0deb27de0fcc7fe6a4c75a01c13d3",
-   "to_sha": "3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074",
-   "scoped_review": {
-    "sections": [
-     "run-slide-report-modify > Runtime root contract",
-     "run-slide-report-modify > Gotchas"
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 1,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "reviewer": "srg_content_review (独立した内容レビュー担当)",
+  "reviewed_at": "2026-12-19T00:10:51Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
     ],
-    "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
-    "reviewed_at": "2026-12-12T01:36:51Z",
-    "review_ref": "scoped-reviews/3ebc7147b7bff022a09c125f7d051a253130775840cace45753d62ee22b66074.json",
-    "review_sha256": "5e682ec715820d607cccf029a5d8b42281fef4ab1fed3e59e48c9416d7584740"
-   },
-   "rebound_at": "2026-12-12T01:51:32Z",
-   "tool": "sync-content-review-sha"
-  }
- ]
+    "positive_feedback": [
+      "SKILL.md の決定論チェックと追加リソース、R1-orchestrate 3.3、manifest R1 が外部キャッシュ復元に同じ setup-playwright.py を指定する。Node の OS/CPU・lockfile ハッシュで保存先を分離する実装と整合し、既存 --install/--preflight の呼び方で修正後の実描画検証を準備できる。",
+      "局所修正の入力モードを IN1 で検証し、非対象箇所の不変性・正本同期を完了チェックリストの条件にしている。OUT1 の実行経路は R3 にあり、slide は verify-slides.js 等、report は再レンダ整合・実描画 bundle・静的ゲート・deck-evaluator を用いる。初回提示と diagnose 後の worker 起動境界も示す。",
+      "manifest の3 phase の依存関係、14 resource の path/phaseIds、frontmatter の schema/責務参照は全件解決する。Runtime root contract に4製品の worker 起動方法があり、キャッシュ先の変更で依存解決が新たに阻害されない。"
+    ],
+    "negative_feedback": [
+      "[low / contradiction] OUT1 の検証主体は frontmatter で evaluator/deck-evaluator、ゴールシークと受入基準の本文では outer・test/受入テストとなっている。R3 の実行契約では slide は verify-slides.js を中心とする機械評価、report は mode-aware deck-evaluator も用いる。既存低重大度所見であり R3 の手順自体は具体的である。検証主体と mode 別の実行契約を揃えると解消する。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual-incremental-content-review",
+    "next_action": "none"
+  },
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "ゴールシークと受入基準 (combinators)"
+      ]
+    }
+  },
+  "notes": "現行 SKILL.md 全体、R1-orchestrate.md の手順・mode別ゲート・停止条件、workflow-manifest.json、frontmatter参照、setup-playwright.py/validate-output-mode.py の CLI 契約、変更差分と前回所見を照合した。C1: 外部キャッシュ復元の表記は実装と一致。OUT1の検証主体の既存所見1件。C2: 依存復元・再描画ゲート、mode 判定、局所修正の必要事項に変更起因の漏れ0。4製品のworker起動説明も現行Runtime root contractで揃う。C3: SKILL.md、prompt、manifest のキャッシュ説明に旧表記残存0。C4: 全14 resource、phaseIds、schema/責務参照の解決を確認し、従来 CLI の呼出しを維持。IN1/OUT1 の設計上の検証経路を照合済み。変更起因の high/medium/low 所見は0、既存低重大度所見1件のため設計 adequacy は PASS。実成果物を編集する実走は対象外。"
 }

@@ -14,6 +14,7 @@ import { dirname, relative, resolve } from 'path';
 import { pathToFileURL } from 'url';
 import {
   configurePluginLocalPlaywright,
+  loadPlaywright as loadCachedPlaywright,
   setupCommand,
 } from './playwright-runtime.js';
 
@@ -38,7 +39,7 @@ function numberPx(value) {
 
 async function loadPlaywright() {
   try {
-    return await import('playwright');
+    return loadCachedPlaywright();
   } catch (error) {
     throw new Error(`playwright unavailable; run ${setupCommand()}: ${error.message}`);
   }
