@@ -352,6 +352,38 @@ def test_c24_enforces_symlink_containment_and_common_repository_ownership(tmp_pa
         call_main(mod, monkeypatch, capsys, "--repo-root", root)
 
 
+
+def test_c24_explicit_context_batches_git_path_queries(tmp_path, monkeypatch, capsys):
+    """A normal hook must not start duplicate Git processes for the same authority."""
+    mod = load(SCRIPTS / "resolve-repo-context.py", "resolve_contract_c24_batched")
+    root = tmp_path / "repo"
+    init_repo(root)
+    config_for(root)
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    actual_run = subprocess.run
+    calls = []
+
+    def track_git(argv, *args, **kwargs):
+        if argv and argv[0] == "git":
+            calls.append(tuple(argv))
+        return actual_run(argv, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", track_git)
+    code, captured = call_main(mod, monkeypatch, capsys, "--repo-root", root)
+    assert code == 0
+    result = json.loads(captured.out)
+    assert result["repository_id"] == "github:Acme/Demo"
+    assert result["root_trust_evidence"]["git_common_dir_ownership_verified"] is True
+    assert sum("--show-toplevel" in call for call in calls) == 1
+    assert sum("--git-common-dir" in call for call in calls) == 1
+    path_query = next(call for call in calls if "--git-common-dir" in call)
+    assert path_query[-6:] == (
+        "--git-common-dir", "--git-dir", "--git-path", "objects", "--git-path", "config"
+    )
+    assert sum("get-url" in call and "--git-dir" not in call for call in calls) == 1
+    assert len(calls) == 7
+
+
 def test_c24_discovery_precedence_and_fail_closed_boundaries(tmp_path, monkeypatch):
     mod = load(SCRIPTS / "resolve-repo-context.py", "resolve_contract_c24_discovery")
     empty = tmp_path / "empty"
