@@ -1,6 +1,94 @@
 # Spec Diff History
 
 このファイルは `.github/workflows/update-yaml-spec.yml` が週次自動更新する。最新が上。
+## 2026-12-21T03:55:16Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -504,11 +504,11 @@
+ add_dirs
+ in Python load the same way, because the SDK passes them as
+ --add-dir
+-. The
++. If you list a directory under
+ permissions.additionalDirectories
+-setting in
+-settings.json
+-grants file access only and loads none of these.
++instead, see
++how to load its skills
++.
+ Claude Code watches
+ .claude/skills/
+ in a directory you pass with
+@@ -587,7 +587,7 @@
+ , which omits bundled skills
+ Any of those locations and a
+ built-in command
+-In a local terminal session, your skill replaces the built-in command, but not its aliases. A project
++In a local terminal session, your skill can replace the built-in command, but not its aliases. A project
+ usage
+ skill replaces
+ /usage
+@@ -630,9 +630,9 @@
+ A plugin skill and a skill at any of the locations above
+ Both load, because plugin skills are namespaced as
+ /plugin-name:skill-name
+-Any of the above and the short name of a skill
++Any of the above and a skill
+ synced from your claude.ai account
+-The other skill or command. The synced skill is then listed and runs only under its full name. See
++See
+ When a synced skill name matches another command
+ ##### Use skills in Cowork and cloud sessions
+ Cowork
+@@ -678,24 +678,20 @@
+ skills locations
+ .
+ ###### Where synced skills load
+-In a Cowork or cloud session, Claude Code loads the skills enabled for your claude.ai account, and
++How you get the skills enabled for your claude.ai account depends on the session:
++Cowork and cloud sessions
++: Claude Code loads the skills, and
+ Skills in Cowork and cloud sessions
+ says how to choose which skills those sessions get.
+-In your terminal, Claude Code syncs those skills in sessions where you sign in with your claude.ai account. When the session starts, Claude Code downloads your account’s skills into
+-~/.claude/skills/synced/
+-in the background, then checks claude.ai for changes while the session runs. When a check finds that a skill was added, edited, or turned off on claude.ai, Claude Code adds, updates, or removes it in the running session without a restart. Syncing in terminal sessions requires Claude Code v2.1.273 or later.
+-The checks run less often while the session is idle:
+-While you or Claude work in the session
+-: a check runs about every 10 minutes.
+-While the session is idle
+-: a check runs about every 40 minutes. When you type in the session again, Claude Code checks within a few minutes if the last check was more than 10 minutes ago.
++Terminal sessions
++: Claude Code syncs the skills in sessions where you sign in with your claude.ai account. When the session starts, Claude Code downloads your account’s skills in the background. Syncing in terminal sessions requires Claude Code v2.1.273 or later.
+ A short
+ non-interactive
+-run can finish before a newly added skill downloads, in which case a later session downloads it. To make a non-interactive run download your skills and wait for the list before it answers the prompt, set
++run can finish before a newly added skill downloads, in which case a later session downloads it. On a machine that hasn’t synced your skills before, set
+ CLAUDE_CODE_SYNC_SKILLS
+ to
+ 1
+-.
++to make the run wait for the skill list before it answers the prompt.
+ To sync skills without
+ CLAUDE_CODE_SYNC_SKILLS
+ , a terminal session needs both of these:
+@@ -770,54 +766,31 @@
+ .
+ To stop syncing for everyone, an organization can turn off the
+ Plugins and skills
+-setting on claude.ai. The downloaded skills then stop loading and move to
+-~/.claude/skills/.trash/
+-, where you can recover the files until Claude Code
+-deletes them
+-.
+... (3284 more lines)
+```
+
 ## 2026-12-14T12:23:38Z
 
 実仕様ページに変更を検知。
