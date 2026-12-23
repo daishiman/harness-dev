@@ -21,8 +21,8 @@ importers:
         specifier: 1.7.20
         version: 1.7.20(@opentelemetry/api@1.10.0)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.3.7(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.22.3)(yaml@2.9.1)))
       hono:
-        specifier: 4.13.17
-        version: 4.13.17
+        specifier: 4.13.26
+        version: 4.13.26
       react:
         specifier: 19.1.10
         version: 19.1.10
@@ -1186,8 +1186,8 @@ packages:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
 
-  hono@4.13.17:
-    resolution: {integrity: sha512-vZIcbkvjOR5hHRWERbGkr8fGfF0GGM1ooYkuH448iO3b2AdVEr3AXZSw4Z3Kn+1L5z0CVoVeyV29VGYmFh05kQ==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   import-meta-resolve@4.2.0:
@@ -2523,7 +2523,7 @@ snapshots:
 
   gensync@1.0.0-beta.2: {}
 
-  hono@4.13.17: {}
+  hono@4.13.26: {}
 
   import-meta-resolve@4.2.0: {}
 
