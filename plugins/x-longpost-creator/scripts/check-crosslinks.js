@@ -29,7 +29,8 @@
  *   C6 WARN: 長文A・B・投稿9 に、この回の動画と違う動画の URL（youtu.be・youtube.com）がある
  *   C7 WARN: 案内文が、直前の投稿（3本まで）の同じ場所の案内文と同じ（2行の案内文は、1行でも同じなら知らせる）。または、この投稿の中で冒頭と投稿9が同じ
  *   C8 WARN: 案内文の行数が決まり（crosslinks-guide.md §2・§3）より多い。長文A の冒頭と投稿9 は1行、長文A の一番最後は2行まで。
- *        長文B は見ない（format-blocks が長文A から作るときに読点で行を割るので、1行の案内文も2行以上になる）
+ *        長文B は見ない（format-blocks が長文A から作るときに読点で行を割るので、1行の案内文も2行以上になる）。
+ *        同じ場所の検査が FAIL のときは出さない（冒頭は C1・C2、一番最後は C3・C4、投稿9 は C5。FAIL を先に直す）
  *   動画の URL を省く回でも、C1・C2・C5 の場所に youtu.be の URL があれば FAIL（文字起こしに無い URL を書いた形）
  *
  * 終了コード: 0=合格（省いた回も 0）/ 1=FAIL がある / 2=引数の誤り・読めない・設定の形が違う
@@ -205,9 +206,12 @@ function checkText(text, links, { longOnly = false, prev = [] } = {}) {
   for (const k of Object.keys(label)) for (const q of prev) for (const l of shared(now[k], q[k])) same.push(`${label[k]}の案内文が ${q.file} と同じ: ${l}`);
   for (const l of shared(now.lead, now.post9)) same.push(`冒頭と投稿9の案内文が同じ: ${l}`);
   if (same.length) checks.push({ id: 'C7', name: '案内文の使い回し', status: 'warn', detail: same.join(' / ') });
+  // 同じ場所の検査が FAIL なら、その場所の C8 は出さない（FAIL を先に直す。形が崩れた場所では本文の行まで数え、行数に意味が無い）
+  const placeIds = { lead: ['C1', 'C2'], end: ['C3', 'C4'], post9: ['C5'] };
+  const failedAt = (k) => checks.some((c) => placeIds[k].includes(c.id) && c.status === 'fail');
   const most = { lead: 1, end: 2, post9: 1 };
-  const over = Object.keys(most).filter((k) => now[k] && now[k].length > most[k]).map((k) => `${label[k]}の案内文が ${now[k].length}行（${most[k]}行まで）: ${now[k].join(' / ')}`);
-  if (over.length) checks.push({ id: 'C8', name: '案内文の行数', status: 'warn', detail: over.join(' / ') });
+  const over = Object.keys(most).filter((k) => now[k] && now[k].length > most[k] && !failedAt(k)).map((k) => `${label[k]}の案内文が ${now[k].length}行（${most[k]}行まで）: ${now[k].join(' / ')}`);
+  if (over.length) checks.push({ id: 'C8', name: '案内文の行数', status: 'warn', detail: `${over.join(' / ')}（URL と同じ段の上の行をすべて数える。本文との間に空行が無いと、本文の行も案内文に数える）` });
   const n = (s) => checks.filter((c) => c.status === s).length;
   return { ok: n('fail') === 0, rc: n('fail') ? 1 : 0, enabled: links.enabled, fail: n('fail'), warn: n('warn'), skipped: n('skip'), checks, links };
 }
@@ -346,6 +350,16 @@ function selftest() {
     ok('C8: 一番最後は2行まで出さず、3行で知らせる', endTwo.rc === 0 && !c8(endTwo) && endThree.rc === 0 && /最後の案内文が 3行/.test(c8(endThree)?.detail || ''), { endTwo, endThree });
     const longTwo = run(post({ nine: `続きです。\n動画で話しています。\n${V}` }), yt(V), '--long-only');
     ok('C8: --long-only の回は投稿9の行数を見ない', longTwo.rc === 0 && !c8(longTwo), longTwo);
+    const crlf = run(post().replace(/\n/g, '\r\n'), yt(V));
+    ok('C8: 改行が CRLF でも、決まりどおりなら FAIL も WARN も出さない（行の数え方は LF と同じ）', crlf.rc === 0 && crlf.j.fail === 0 && crlf.j.warn === 0 && ['C1', 'C2', 'C3', 'C4', 'C5'].every((id) => st(crlf, id) === 'pass'), crlf);
+    const crlfTwo = run(post({ lead: `この話です。\n動画でも話しています。\n${V}` }).replace(/\n/g, '\r\n'), yt(V));
+    ok('C8: 改行が CRLF でも、冒頭の案内文が2行なら LF と同じに知らせる', crlfTwo.rc === 0 && st(crlfTwo, 'C1') === 'pass' && /冒頭の案内文が 2行/.test(c8(crlfTwo)?.detail || ''), crlfTwo);
+    const noGap = run(post({ first: '書き出しの行です。\n' }), yt(V));
+    ok('C8: 書き出しと案内の間に空行が無いと C1・C2 が FAIL。FAIL の場所の行数は出さない（FAIL を先に直す）', noGap.rc === 1 && st(noGap, 'C1') === 'fail' && st(noGap, 'C2') === 'fail' && !c8(noGap), noGap);
+    const twoUrls = run(post({ nine: `続きは動画で話しています。\nhttps://example.com/other\n${V}` }), yt(V));
+    ok('C8: 投稿9で URL が2行続くと C5 が FAIL。案内文として読まないので行数も出さない', twoUrls.rc === 1 && st(twoUrls, 'C5') === 'fail' && !c8(twoUrls), twoUrls);
+    const nineNoGap = run(post({ nine: `本文の続きです。\n続きは動画で話しています。\n${V}` }), yt(V));
+    ok('C8: 投稿9で本文と案内の間に空行が無いと、本文の行も案内文に数えて知らせ、空行のことを添える（C5 は pass のまま）', nineNoGap.rc === 0 && st(nineNoGap, 'C5') === 'pass' && /投稿9の案内文が 2行/.test(c8(nineNoGap)?.detail || '') && /本文との間に空行が無いと/.test(c8(nineNoGap)?.detail || ''), nineNoGap);
 
     fs.writeFileSync(name('2026-01-04'), post({ lead: `前の回の案内です。\n${V}`, end: `ご質問はホームページからどうぞ。\n${Q}` }));
     const again = run(post(), yt(V));

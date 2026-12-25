@@ -254,7 +254,7 @@ runtime_root_policy: host-skill-path
 
 ### 分析の材料（post-material.json）を渡された場合
 
-本人が毎朝の分析の `post-material.json` のパスを渡した回だけ、日付を決めた後・書き手を立てる前に `read-post-material.js` で1回読む。schema が `post-material/1` でない・`auto_post` が false でないときは読まずに止め、X が完了でない日は理由を示すだけにする。読めた材料（次に書く1本の案）は本人に示すだけで、文字起こしを唯一の根拠にする決まり・字数・語尾・禁止事項は変えない。手順と rc の読み方の正本は [references/post-material-entry.md](references/post-material-entry.md)。渡されない回は何もしない。
+本人が毎朝の分析の `post-material.json` のパスを渡した回だけ、日付を決めた後・書き手を立てる前に `read-post-material.js` で1回読む。schema が `post-material/1` でない・`auto_post` が false でないときは材料を読まずに、渡されなかった回と同じ流れで進める（理由は本人に1行で示す）。X が完了でない日も材料を使わずに進め、理由を示すだけにする。読めた材料（次に書く1本の案）は本人に示すだけで、文字起こしを唯一の根拠にする決まり・字数・語尾・禁止事項は変えない。手順と rc の読み方の正本は [references/post-material-entry.md](references/post-material-entry.md)。渡されない回は何もしない。
 
 ---
 

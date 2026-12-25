@@ -10,7 +10,9 @@
  *   1. schema が post-material/1 でなければ読まずに止める（知らない版を推測で読まない）
  *   2. auto_post が false でなければ読まずに止める
  *   3. day が作る回の日付（--date）より --max-age-days 日（既定 3）を超えて前なら stale を立てる（止めない）
- *   4. x.state が「完了」でなければ x の中身は使わない（unavailable を返すだけ）
+ *      取り決めの外で、day が --date より後なら future を立てる（止めない。日付の取り違えを本人に示すため）
+ *   4. x.state が「完了」でなければ x の中身は使わない（idea を null・learning_ids を空にし、
+ *      unavailable・notice と読んだ日の欄を返す。idea の中の形は確かめない）
  *   5. 中身は材料として返すだけ。題名・本文・語尾・字数・禁止事項はここでは決めない
  *   6. youtube の欄は読まない（thumbnail_evidence の決まりは YouTube 側のもの）
  * 学びは learning_ids の ID だけを reach-learnings.js のカタログと照らす。学びの中身は返さない。
@@ -19,12 +21,14 @@
  *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js \
  *     --file <post-material.json> --date <作る回の日付 YYYY-MM-DD> [--max-age-days 3] [--out <結果.json>]
  *
- * 結果は JSON で stdout へ出す。--out を付けると同じ JSON をファイルにも書く。
+ * 結果は JSON で stdout へ出す。--out を付けると同じ JSON をファイルにも書く（.json に限る。
+ * 置き先のフォルダが無ければ作る）。ファイルの先頭の BOM は外してから読む。
  *
  * 終了コード:
- *   0 = 材料あり（x.state が完了で idea がある。古ければ stale: true）
+ *   0 = 材料あり（x.state が完了で idea がある。古ければ stale: true、--date より後なら future: true）
  *   1 = 読んだが使う材料が無い（x.state が完了でない、または idea が null）
- *   2 = 読まずに止めた（schema 違い・auto_post が false でない・ファイルが無い・JSON でない・形が違う・引数の誤り）
+ *   2 = 読まずに止めた（schema 違い・auto_post が false でない・ファイルが無い・ファイルでない・JSON でない・
+ *       形が違う・引数の誤り（--out が .json でないときも））
  *   3 = 想定外のエラー
  */
 
@@ -77,6 +81,10 @@ function parseArgs(argv) {
   if (!args.file) throw new ArgError("--file <post-material.json> を指定してください");
   if (!args.date) throw new ArgError("--date <作る回の日付 YYYY-MM-DD> を指定してください");
   if (!isDate(args.date)) throw new ArgError(`--date は YYYY-MM-DD の実在する日付で指定してください: ${args.date}`);
+  // 結果は JSON なので、--out も .json に限る（拡張子と中身を揃え、取り違えた置き先を上書きしないため）。
+  if (args.out !== undefined && path.extname(args.out).toLowerCase() !== ".json") {
+    throw new ArgError(`--out は .json のファイルで指定してください: ${args.out}`);
+  }
   return args;
 }
 
@@ -109,6 +117,8 @@ function shapeErrorOfX(x) {
   if (!STATES.includes(x.state)) return `x.state が取り決めの値（${STATES.join("|")}）ではありません: ${JSON.stringify(x.state)}`;
   if (!("idea" in x)) return "x.idea がありません（中身が無い日は null を置く取り決めです）";
   if (!isNullOrString(x.unavailable === undefined ? null : x.unavailable)) return "x.unavailable は null か文字列です";
+  // 決まり4: 完了でない日は idea を使わないので、その中の形でも止めない。
+  if (x.state !== DONE) return null;
   if (x.idea === null) return null;
   const idea = x.idea;
   if (!isPlainObject(idea)) return "x.idea は null かオブジェクトです";
@@ -145,10 +155,13 @@ function classifyLearningIds(ids) {
 function read(args) {
   const file = path.resolve(args.file);
   if (!fs.existsSync(file)) return stopped("file-not-found", `ファイルがありません: ${file}`, { file });
+  if (!fs.statSync(file).isFile()) return stopped("not-a-file", `ファイルではありません（フォルダなど）: ${file}`, { file });
 
   let data;
   try {
-    data = JSON.parse(fs.readFileSync(file, "utf8"));
+    // 先頭の BOM は外す（Windows のメモ帳などで保存した JSON に付く）。
+    const raw = fs.readFileSync(file, "utf8");
+    data = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
   } catch (error) {
     return stopped("invalid-json", `JSON として読めません: ${error.message}`, { file });
   }
@@ -171,6 +184,8 @@ function read(args) {
   // 決まり3: 古ければ止めずに印を付け、本人に示してから使う。
   const ageDays = daysBetween(data.day, args.date);
   const stale = ageDays > args.maxAgeDays;
+  // 取り決めの外: 分析日が作る回の日付より後なら、日付の取り違えを疑って本人に示す（止めない）。
+  const future = ageDays < 0;
   const base = {
     file,
     schema,
@@ -179,14 +194,18 @@ function read(args) {
     age_days: ageDays,
     max_age_days: args.maxAgeDays,
     stale,
+    future,
     x_state: data.x.state,
   };
   const notice = [];
   if (stale) {
     notice.push(`分析日 ${data.day} は作る回の日付 ${args.date} より ${ageDays} 日前です（${args.maxAgeDays} 日を超えています）。古いことを本人に示してから使います。`);
   }
+  if (future) {
+    notice.push(`分析日 ${data.day} は作る回の日付 ${args.date} より ${-ageDays} 日後です。日付の取り違えでないかを本人に示してから使います。`);
+  }
 
-  // 決まり4: 完了でない媒体の中身は使わない。理由だけを返す。
+  // 決まり4: 完了でない媒体の中身は使わない。idea を null にし、理由と読んだ日の欄を返す。
   if (data.x.state !== DONE) {
     const unavailable = data.x.unavailable || `X の state は「${data.x.state}」です`;
     return {
@@ -230,7 +249,11 @@ function main() {
   }
   const { rc, result } = read(args);
   const text = `${JSON.stringify(result, null, 2)}\n`;
-  if (args.out) fs.writeFileSync(path.resolve(args.out), text, "utf8");
+  if (args.out) {
+    const out = path.resolve(args.out);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, text, "utf8");
+  }
   process.stdout.write(text);
   process.exit(rc);
 }

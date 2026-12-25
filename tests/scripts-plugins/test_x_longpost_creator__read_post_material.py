@@ -7,7 +7,8 @@
   「古ければ示してから使う」「完了でない媒体の中身は使わない」「材料として示すだけ」
   「youtube の欄は X では読まない」の6つで、取り決めの正本は分析側にある。
   ここでは、その取り決めが求める試験4通り（正しい形・schema 違い・auto_post が true・
-  媒体が止まった日）に、古い日・学びの ID・引数の誤りを足して確かめる。
+  媒体が止まった日）に、古い日・作る回より後の日・学びの ID・ファイルの形（BOM・フォルダ）・
+  引数の誤り・--out の置き先を足して確かめる。
 
 回し方:
   - post-material.json は tmp_path に架空の値で作る（実名・実際の投稿文は使わない）
@@ -312,6 +313,32 @@ def test_完了でない日に_idea_が残っていても使わない(tmp_path: 
     assert "架空の題名" not in json.dumps(out, ensure_ascii=False)
 
 
+@pytest.mark.parametrize(
+    "state,mutate",
+    [
+        pytest.param("停止", lambda idea: idea.pop("learning_ids"), id="停止で-learning_ids-が無い"),
+        pytest.param("要判断", lambda idea: idea.update(title=""), id="要判断で題名が空"),
+    ],
+)
+def test_完了でない日は_idea_の形が崩れていても止めずに理由を返す(tmp_path: Path, state: str, mutate) -> None:
+    """完了でない日は idea を使わないので、その中の形の崩れでは bad-shape（rc 2）にせず rc 1 で返す（決まり4）。
+
+    使わない欄の崩れで止めると、媒体が止まった理由（unavailable）が本人に届かない。
+    """
+    data = copy.deepcopy(VALID)
+    data["x"]["state"] = state
+    data["x"]["unavailable"] = f"架空の理由 X は{state}"
+    mutate(data["x"]["idea"])
+    rc, out = _read(tmp_path, data)
+    assert rc == 1, out
+    assert out["reason"] == "x-not-complete"
+    assert out["x_state"] == state
+    assert out["unavailable"] == f"架空の理由 X は{state}"
+    assert out["idea"] is None
+    assert out["learning_ids"] == {"known": [], "unknown": []}
+    assert "架空の題名" not in json.dumps(out, ensure_ascii=False)
+
+
 def test_完了の日に分析側が書いた理由は材料と一緒に示す(tmp_path: Path) -> None:
     """完了で idea があっても、report_html を null にした理由が unavailable にあれば捨てずに返す。"""
     data = copy.deepcopy(VALID)
@@ -364,6 +391,25 @@ def test_古さの幅は引数で変えられる(tmp_path: Path) -> None:
     assert rc == 0, out
     assert out["max_age_days"] == 0
     assert out["stale"] is True
+
+
+def test_分析日が作る回の日付より後なら示すが止めない(tmp_path: Path) -> None:
+    """day が --date より後なら future を立てて notice で示すが、材料は返す。
+
+    取り決めの外で本スキルの側が足した確かめ（日付の取り違えを本人に示すため）。同じ日なら future は false。
+    """
+    rc, out = _read(tmp_path, VALID, "2031-04-08")
+    assert rc == 0, out
+    assert out["age_days"] == -2
+    assert out["future"] is True
+    assert out["stale"] is False
+    assert out["idea"]["id"] == "X-03"
+    assert any("2 日後です" in line and "取り違え" in line for line in out["notice"])
+
+    rc, out = _read(tmp_path, VALID, DAY)
+    assert rc == 0, out
+    assert out["future"] is False
+    assert not any("日後です" in line for line in out["notice"])
 
 
 # --- 学びは ID だけ ---------------------------------------------------------
@@ -421,6 +467,26 @@ def test_ファイルが無いか_JSON_でないときは止める(tmp_path: Pat
     assert json.loads(proc.stdout)["reason"] == "invalid-json"
 
 
+def test_file_がフォルダなら読まずに止める(tmp_path: Path) -> None:
+    """--file にフォルダを渡したら、読む前に rc 2（not-a-file）で止める（JSON の誤りと取り違えない）。"""
+    folder = tmp_path / "post-material.json"
+    folder.mkdir()
+    proc = _run(tmp_path, "--file", str(folder), "--date", DAY)
+    assert proc.returncode == 2, proc.stderr
+    assert json.loads(proc.stdout)["reason"] == "not-a-file"
+
+
+def test_先頭に_BOM_があっても読む(tmp_path: Path) -> None:
+    """BOM 付きの UTF-8 で保存されたファイルも、BOM を外して読む（invalid-json にしない）。"""
+    path = tmp_path / "post-material.json"
+    path.write_text("\ufeff" + json.dumps(VALID, ensure_ascii=False, indent=2), encoding="utf-8")
+    proc = _run(tmp_path, "--file", str(path), "--date", DAY)
+    assert proc.returncode == 0, proc.stdout
+    out = json.loads(proc.stdout)
+    assert out["ok"] is True
+    assert out["idea"]["id"] == "X-03"
+
+
 @pytest.mark.parametrize(
     "args",
     [
@@ -443,6 +509,25 @@ def test_out_に同じ結果を書く(tmp_path: Path) -> None:
     """--out を付けると stdout と同じ JSON をファイルにも書く（stdout を信用しにくい環境で読むため）。"""
     path = _write(tmp_path, VALID)
     out_path = tmp_path / "result.json"
+    proc = _run(tmp_path, "--file", str(path), "--date", DAY, "--out", str(out_path))
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(out_path.read_text(encoding="utf-8")) == json.loads(proc.stdout)
+
+
+def test_out_が_json_でなければ書かずに止める(tmp_path: Path) -> None:
+    """--out の拡張子が .json でなければ、引数の誤り（rc 2・bad-args）として何も書かない。"""
+    path = _write(tmp_path, VALID)
+    out_path = tmp_path / "result.md"
+    proc = _run(tmp_path, "--file", str(path), "--date", DAY, "--out", str(out_path))
+    assert proc.returncode == 2, proc.stdout
+    assert json.loads(proc.stderr)["reason"] == "bad-args"
+    assert not out_path.exists()
+
+
+def test_out_の置き先のフォルダが無ければ作って書く(tmp_path: Path) -> None:
+    """--out の親フォルダが無くても、作ってから書く（想定外の rc 3 にしない）。"""
+    path = _write(tmp_path, VALID)
+    out_path = tmp_path / "無いフォルダ" / "下" / "result.json"
     proc = _run(tmp_path, "--file", str(path), "--date", DAY, "--out", str(out_path))
     assert proc.returncode == 0, proc.stderr
     assert json.loads(out_path.read_text(encoding="utf-8")) == json.loads(proc.stdout)

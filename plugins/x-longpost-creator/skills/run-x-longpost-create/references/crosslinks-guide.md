@@ -74,7 +74,7 @@
 - 文字起こしのファイルが無い回（本文を貼り付けて渡された回）は、貼られた文章を1字も変えずに .txt へ写して渡す。冒頭に URL の行が無ければ、動画の案内は省かれる
 - 設定と直前の投稿は出力先から読む。xl-check を回すときは、環境変数 `XLP_OUTPUT_DIR` か `XLP_VAULT_ROOT` で出力先を決めておく（決まらないと同梱の初期値が読まれ、案内を見ない）
 - `--crosslinks` を渡さない xl-check は、案内を見ない。案内を入れる前の投稿を検査し直しても、結果は変わらない
-- 検査の項目（C1〜C8）と終了コードは [check-crosslinks.js](../../../scripts/check-crosslinks.js) の冒頭にある。案内文の行数（§2・§3）は C8 が WARN で知らせる（止めない）
+- 検査の項目（C1〜C8）と終了コードは [check-crosslinks.js](../../../scripts/check-crosslinks.js) の冒頭にある。案内文の行数（§2・§3）は C8 が WARN で知らせる（止めない。同じ場所の C1〜C5 が FAIL のときは出さないので、FAIL を先に直す）
 - 前回までとの重なり（reach-learnings variety）は、最後の案内を締めとして数えない
 
 ## 8. note・Facebook へ写すとき・ほかの SNS へのリンク

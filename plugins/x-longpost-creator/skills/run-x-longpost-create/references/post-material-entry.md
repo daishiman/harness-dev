@@ -17,7 +17,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
 ```
 
 - `--date` は Step 1 で決めた作成日（ファイル名に入る日付）を渡す
-- 値は `--out` のファイルで読む（stdout と同じ JSON）
+- 値は `--out` のファイルで読む（stdout と同じ JSON）。`--out` は .json にする（ほかの拡張子は `bad-args`）。置き先のフォルダが無ければ作る
 - 古いとみなす幅は `--max-age-days`（既定 3）。本人が幅を言った回だけ変える
 
 ## 2. 読む側の決まりと、スクリプトの返し方
@@ -27,7 +27,8 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
 | 1. `schema` が `post-material/1` でなければ読まずに止める（知らない版を推測で読まない） | `reason: "schema-mismatch"` を返し、中身を返さない | 2 |
 | 2. `auto_post` が false でなければ読まずに止める | `reason: "auto-post-not-false"` を返し、中身を返さない | 2 |
 | 3. `day` が作る回の日付より 3 日を超えて前なら、古いことを本人に示してから使う | `stale: true` と `age_days` を立て、`notice` に一文を入れる。止めない | 0 のまま |
-| 4. `x.state` が「完了」でない日は、x の中身を使わない | `reason: "x-not-complete"` と `unavailable` だけを返す（`idea` は null） | 1 |
+| 3 に足して（取り決めの外で、本スキルの側の確かめ）: `day` が作る回の日付より後なら、日付の取り違えでないかを本人に示してから使う | `future: true` を立て（`age_days` は負）、`notice` に「分析日 〔day〕 は作る回の日付 〔date〕 より 〔N〕 日後です」の一文を入れる。止めない。後でなければ `future: false` | 0 のまま |
+| 4. `x.state` が「完了」でない日は、x の中身を使わない | `idea` を null、`learning_ids` の known・unknown を空にして、`reason: "x-not-complete"`・`unavailable`・`notice` と、読んだ日の欄（`day`・`age_days`・`stale`・`future`・`x_state` など）を返す。`idea` の中の形は確かめない（使わない欄の崩れで止めないため） | 1 |
 | 5. 中身は材料として示すだけにする | `idea` の欄を写して返すだけで、題名・本文・語尾・字数・禁止事項は決めない | — |
 | 6. `youtube` の欄（`thumbnail_evidence` の決まりを含む）は YouTube 側のもの | 読まない。結果にも入れない。`thumbnail_evidence` の `rules` などの形も確かめない（YouTube 側の欄の崩れで X の材料を止めないため） | — |
 
@@ -36,7 +37,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
 ほかの rc:
 
 - 1（`reason: "no-idea"`）: `x.state` は完了だが `idea` が null。次に書く1本の材料が無い日
-- 2（`reason` が `file-not-found`・`invalid-json`・`bad-shape`・`bad-args`）: ファイルが無い・JSON として読めない・欄の形が取り決めと違う・引数の誤り。`bad-args` だけは stderr に出る
+- 2（`reason` が `file-not-found`・`not-a-file`・`invalid-json`・`bad-shape`・`bad-args`）: ファイルが無い・渡したパスがファイルでない（フォルダなど）・JSON として読めない（先頭の BOM は外してから読む）・欄の形が取り決めと違う・引数の誤り（`--out` が .json でないときも）。`bad-args` だけは stderr に出る
 - 3: 想定外のエラー
 
 `learning_ids` は学びの ID だけを `reach-learnings.js` のカタログと照らし、`known`（カタログにある）と `unknown`（無い・形が違う）に分けて返す。学びの中身は post-material.json にも結果にも入れない。
@@ -45,12 +46,12 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
 
 - **rc 2**: 材料を使わずに、渡されなかった回と同じ流れで進める。`reason` と `detail` を本人に1行で示す（例: 「post-material.json の schema が違うので読みませんでした」）。直すのは書く側で、本スキルの側では推測で読み替えない
 - **rc 1**: 材料を使わずに進める。`unavailable` の文をそのまま本人に示す
-- **rc 0**: `idea` を本人に示す。示すのは `day`（`stale` なら古いことを先に）・`title`・`first_line`・`aim`・`source`・`learning_ids` の known と unknown で、`notice` の文も添える。`unavailable` が null でなければ（完了の日でも、分析側がレポートの場所などを null にした理由が入る）、その文も添える
+- **rc 0**: `idea` を本人に示す。示すのは `day`（`stale` なら古いことを、`future` なら作る回の日付より後であることを先に）・`title`・`first_line`・`aim`・`source`・`learning_ids` の known と unknown で、`notice` の文も添える。`unavailable` が null でなければ（完了の日でも、分析側がレポートの場所などを null にした理由が入る）、その文も添える
 
 rc 0 のときの材料の扱い:
 
 - 本文の根拠は、これまでどおり文字起こし（とメモ）だけ。`draft`・`first_line` を本文や書き手の依頼文へ写さない（文字起こしの外の言葉が入るため）
-- 本人が「この案で」と言った回は、`title` か `aim` をキャッチコピーとして渡された扱いにする（[SKILL.md](../SKILL.md)「入力要件」のキャッチコピーと同じ扱い）。本人がキャッチコピーを別に渡していれば、そちらを使う。どちらを使うかを本スキルが決めない
+- 本人が「この案で」と言った回は、`title` か `aim` をキャッチコピーとして渡された扱いにする（[SKILL.md](../SKILL.md)「入力要件」のキャッチコピーと同じ扱い）。`title` と `aim` のどちらにするかは、本人が指した方を使う。指していなければ本人に聞く。本人がキャッチコピーを別に渡していれば、そちらを使う。どれを使うかを本スキルが決めない。fast-path の回は、決まった1行を [fast-path.md](fast-path.md) §1 段3 のとおり `catchcopy` で長文Aの書き手へ渡す（brief-vars-cc.json で long-a の brief を回し直す）
 - 題名・見出し・語尾・字数・禁止事項は、本スキルの手順と検査（Step 1.5 の書き方・xl-check.js ほか）が決める。材料の言い回しに合わせて規則を緩めない
 - `idea.id`（`X-03` など）は、分析側がその日のレポートの案に振る番号で、日をまたぐと同じ案を指すとは限らない。前の回の材料と照らす鍵にしない。記録するときは `day` と組で書く
 - 当てる学びは、これまでどおり Step 1.6 の `reach-learnings.js brief` の active で決める。`learning_ids` の known が brief の active と重なっていれば、そのことを本人に示すだけにする。unknown の ID は推測で読み替えない

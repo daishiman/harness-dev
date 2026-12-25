@@ -123,6 +123,7 @@ Phase 4: 最適化・出力
 | `xl-check.js` | Step 8 の verify・check と、見出し・絵文字・variety・塊の測定・投稿9の字数を同時に回してまとめる（中では各スクリプトを呼ぶだけで判定は変えない。終了コードは Step 8 の注記。見直し役の依頼文に貼る1行の値はまとめの `values_line`、書式は xl-check.js の冒頭） | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file <path> --out <まとめ.json> [--long-only] [--crosslinks <文字起こし か crosslinks.json>]` |
 | `check-crosslinks.js` | 動画と問い合わせ先への案内の URL を決める（links）・決めた場所にあるかを見る（xl-check の `--crosslinks` から呼ばれる）。決まりは [crosslinks-guide.md](crosslinks-guide.md) | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-crosslinks.js links --transcript <文字起こし> --date <作成日>` |
 | `prep.js` | fast-path の回の段1・段2（作成日 → transcript.txt・times.txt → extract-recent-style と reach-learnings brief を同時に → materials.txt・brief-vars.json → role-pack brief の memo・style・long-a・themes を同時に）。既存のスクリプトを呼ぶか出力を見出しで逐語に切り出すだけで、判定は持たない。値は prep.json で読む（段8に付けるものは `learnings.place_flag`）。0=できた（brief の rc 1 も 0）/ 2=止めた（`stopped_at` と `reason`）。引数は prep.js の冒頭と resource-map.md | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/prep.js --transcript <文字起こし> --work <作業フォルダ> [--long-only]`（文字起こしが無い回は `--no-transcript`。回し直しは `--overwrite`） |
+| `read-post-material.js` | 本人が渡した post-material.json（毎朝の分析の材料）を読む側の決まりで確かめ、X の材料を返す（Step 1 の後・書き手を立てる前に1回。渡されない回は回さない）。材料は本人に示すだけで、判定は持たない。値は `--out` の .json で読む。終了コードと結果の使い方は [post-material-entry.md](post-material-entry.md) | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js --file <post-material.json> --date <作成日> --out <結果.json>` |
 | `assemble.js`・`apply-review.js`・`place.js`・`role-pack.js` | fast-path の回の段2（構造化メモの控えを文字起こしに照らす）・段5+6（組み立て → xl-check）・段7（見直す本文の切り出し → 指摘の一覧 → 指摘を当てる → xl-check）・段8（置く → 旧/ へ移す → 時間の記録）・依頼文と読む節の切り出し。既存のスクリプトを呼ぶか正本を逐語で写すだけで、判定は持たない。引数と終了コードは各スクリプトの冒頭と resource-map.md | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/assemble.js --work <作業フォルダ> --date <作成日>` / `apply-review.js quotes --work <作業フォルダ> --out <quotes.json>` / `apply-review.js target --file <path> --out <rv-target.txt>` / `apply-review.js list --fixes <merged.txt> --file <path> --transcript <transcript.txt> --out <list.json>` / `place.js --work-file <path> --learn-dir <作業フォルダ>`（fast-path 以外の回は `--applied <ID,…> --skipped "<ID>:<理由>"`） |
 | `extract-recent-style.js` | 直近3日分の文字起こし・投稿と手直しの台帳から【書き手へ渡す材料】を作る（先に台帳の collect が自動で走る。プロファイルは os.tmpdir() 側に書き、assets には書かない） | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/extract-recent-style.js --exclude-date <作成日> --report <レポート.txt>` |
 | `check-recent-style.js` | 下書きの語尾と言い回しを本人の指示・声・台帳に照らす | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-recent-style.js --file <path> --out <レポート>` / `--text <txt>` / `--before <写し.md>` |
@@ -219,6 +220,7 @@ Phase 4: 最適化・出力
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/calculate-next-date.js \
   --neta-file "${XLP_NETA_FILE}"
 ```
+- 本人が毎朝の分析の post-material.json のパスを渡した回だけ、日付を決めたここで `read-post-material.js` を1回回す（手順と rc の読み方は [post-material-entry.md](post-material-entry.md)。渡されない回は飛ばす）
 
 ### Step 1.5: 直近3日分の書き方を読む（スクリプト・毎回必須）
 ```bash

@@ -40,7 +40,8 @@
     "xl_values": { "what": "xl-check の値を1行で（見直し1回目・2回目・新しい目。assemble が brief-vars-rv.json に書き、apply が直した後の値に書き換える）" },
     "rv1": { "what": "1回目の指摘の .txt（見直し2回目）", "default": "{work}/rv1-照らし合わせ役.txt・{work}/rv1-読み手役.txt" },
     "long_a": { "what": "長文A（タイトル・キャッチコピーも入る §5.1 の置き先）", "default": "{work}/long-a.txt" },
-    "short_posts": { "what": "短文（投稿1〜8）", "default": "{work}/posts-1-4.txt・{work}/posts-5-8.txt" }
+    "short_posts": { "what": "短文（投稿1〜8）", "default": "{work}/posts-1-4.txt・{work}/posts-5-8.txt" },
+    "catchcopy": { "what": "本人が渡したキャッチコピー（1行。無ければ既定の「なし」）", "default": "なし" }
   },
   "templates": {
     "5.1": {
@@ -53,6 +54,7 @@
         { "label": "控え4本のパス", "var": "hikae4" },
         { "label": "材料のパス", "var": "materials" },
         { "label": "本人の書き方（長文用）のパス", "var": "voice_long" },
+        { "label": "本人が渡したキャッチコピー", "var": "catchcopy" },
         { "label": "作業フォルダ", "var": "work" },
         { "label": "長文Aの置き先", "path": "{work}/long-a.txt", "what": "assemble.js が読む名前" },
         { "label": "長文Aの学びの置き先", "path": "{work}/learn-long-a.txt", "what": "fast-path §3 の学びの置き先。place.js --learn-dir が読む名前" },

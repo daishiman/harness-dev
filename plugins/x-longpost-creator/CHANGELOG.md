@@ -21,6 +21,12 @@
 - SKILL.md の Phase 4 にあった図解・サムネイルの寸法の書き写しを外し、正本（`skills/run-x-visual-generate/references/visual-spec.json`）を指す形にした。書き写していた値は正本と一致していた。プラグインの根からの path で書くのは、skill からの相対（`references/…`）だと MCP の束を作る段（`services/plugin-mcp` の bundles）が解けない参照に数えるため
 - crosslinks-guide.md に §8 を足した。長文を note・Facebook へ写すときも本文は同じにし、ほかの SNS へのリンクの一覧は足さない。案内はその回の動画とホームページの問い合わせだけにする。本人の判断（2026-12-25・「一旦」の扱い）「YouTubeの発信をしているっていうのと、全ての情報はこのホームページの方に反映させるというところにしているので、一旦は他のSNSのリンクとかは不要かなと思っています。」による。YouTube の概要欄のリンクはこのプラグインの範囲の外と書いた
 - 検査の項目の数え（C1〜C7）を書いていた crosslinks-guide.md・resource-map.md と、xl-check.js の説明を C8 まで直した
+- 評価と差分レビューの指摘を直した
+  - fast-path の回でも、本人が選んだキャッチコピーを長文A の書き手へ渡せるようにした。`assets/role-reading.json` の vars に `catchcopy`（既定は「なし」）を、`templates.5.1` の holes に穴を足し、fast-path-roles.md §5.1 と fast-path.md 段3 に、brief-vars-cc.json で long-a の brief を回し直す手順を書いた。`prep.js` は変えていない。long-a の pack の字数（78156 / 85972）は変わらない
+  - `read-post-material.js`: X が完了でない日は idea の中の形を確かめずに rc 1 で返す（前は idea の形が崩れていると rc 2 で止まっていた）。`--file` がファイルでなければ `not-a-file`（rc 2）。先頭の BOM を外して読む。分析日が作る回の日付より後なら `future: true` と notice を付ける（止めない）。`--out` は `.json` に限り（ほかは bad-args）、置き先のフォルダが無ければ作る
+  - `check-crosslinks.js` の C8: 同じ場所の検査（冒頭は C1・C2、一番最後は C3・C4、投稿9 は C5）が FAIL のときは出さない。detail に、本文との間に空行が無いと本文の行も案内文に数えることを添えた。selftest に5件足した（CRLF・空行なし・投稿9 で URL が2行）
+  - 試験 `test_x_longpost_creator__read_post_material.py` に7件足した
+  - 文書を実態に合わせた: post-material-entry.md（title と aim のどちらを使うかは本人が指す・決まり4で返すもの・future）、SKILL.md の入力要件、steps.md の Step 1 と scripts の表、resource-map.md の木と read-post-material.js の行、crosslinks-guide.md の C8 の説明
 
 ### 変えていないもの
 
