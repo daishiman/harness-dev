@@ -173,6 +173,7 @@ Phase 4: 最適化・出力
 | [output-template.md](../../../assets/output-template.md) | ファイル出力時（実運用標準形の雛形） |
 | `style-rules-confirmed.json` | 本人の指示（語尾・言い回し）。check の C（FAIL）の判定元。`<出力先>/_style/style-rules-confirmed.json` があればそれを使い、無ければ同梱の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/assets/style-rules-confirmed.json` を使う。本人が認めた指示は `<出力先>/_style/` 側に足す（同梱品は初期値で、ここには足さない） |
 | `role-reading.json` | 役ごとに読むファイルと節の正本（fast-path §6 はここを指すだけ。一覧は `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/role-pack.js list`）。role-pack.js が読む。ここに挙がった見出しを変えるときは一緒に直す（見出しが無いと role-pack が rc=2） |
+| `crosslinks.json` | 動画と問い合わせ先への案内の設定。`<出力先>/_style/crosslinks.json` があればそれだけを使い、無ければ同梱の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/assets/crosslinks.json`（「使わない」の初期値）を使う。prep.js と check-crosslinks.js が読む。本人の値は `<出力先>/_style/` 側に書き、同梱品には書かない（[crosslinks-guide.md](crosslinks-guide.md) §6） |
 
 ---
 
@@ -297,7 +298,7 @@ node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/format-blocks.js --file "[作
 ### Step 8: 最終検証（スクリプト・ここを通るまで完了と呼ばない）
 ```bash
 # --long-only は短文を作らない回に付ける。短文を見る項目（S1・S2・S3-1〜S3-9・S4・S5・BR1・BR3・BR6=投稿1〜8の1行平均13〜20字・BR7=1行30字以下でURLだけの行を除く）を対象外にし、そのときの 0 は対象外を除いた項目がすべて PASS の意味
-node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file "[作業ファイル]" --out "[まとめ.json]" [--long-only] [--crosslinks "[文字起こしファイル]"]   # --crosslinks は動画とホームページへの案内を見る（crosslinks-guide.md §7）。 下の verify・check と validate-headings・check-no-emoji・variety・format-blocks --check・投稿9の字数を同時に回す（直すたびの回し直しもこれ1回でよい。assemble.js・apply-review.js の中でも回る）。0=全部合格（verify と check が 0・投稿1〜8 の V3 の WARN 0・見出し・絵文字・投稿9 400〜499字）/ 1=不合格あり / 2=回せなかった（回せなかった検査が1つでもあれば、不合格の検査があっても2。測っている間にファイルが変わったときも2）。check のほかの WARN・variety の WARN・塊の目安外れは合否に入れないので、まとめの highlights を読んで決める
+node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file "[作業ファイル]" --out "[まとめ.json]" [--long-only] [--crosslinks "[文字起こしファイル]"]   # --crosslinks は動画とホームページへの案内を見る（crosslinks-guide.md §7）。 下の verify・check と validate-headings・check-no-emoji・variety・format-blocks --check・投稿9の字数を同時に回す（直すたびの回し直しもこれ1回でよい。assemble.js・apply-review.js の中でも回る）。0=全部合格（verify と check が 0・投稿1〜8 の V3 の WARN 0・見出し・絵文字・投稿9 400〜499字・`--crosslinks` を渡した回は check-crosslinks の FAIL 0）/ 1=不合格あり / 2=回せなかった（回せなかった検査が1つでもあれば、不合格の検査があっても2。測っている間にファイルが変わったときも2）。check のほかの WARN・variety の WARN・塊の目安外れは合否に入れないので、まとめの highlights を読んで決める
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js --file "[作業ファイル]" --title "[Step 4 の確定タイトル]" --strict-h2-count   # xl-check の中の validate-headings は --title を付けない（--strict-h2-count は付く）ので、H8 のタイトル一致はこの1回で見る。xl-check が 0 でも、これが 0 になるまで完了と呼ばない。0=PASS / 1=違反あり / 2=引数の誤り / 3=ファイルが読めない・パターンA直後のコードブロックが無い
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-longpost.js --file "[作業ファイル]" --out "[レポート]" [--long-only]   # 単独で回すとき（ここから3本は xl-check の中でも同じ判定で走る）。0=全項目PASS / 1=FAILあり / 2=回せなかった（引数の誤り・ファイルが無い・読めない・想定外のエラー）
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-recent-style.js --file "[作業ファイル]" --out "[レポート]"   # 語尾と言い回し。0=FAIL なし / 1=FAIL あり / 2=回せなかった（引数の誤り・出力先が決まらない・ファイルが無い・読めない・比べる過去の投稿が無い・想定外のエラー。判定していないので、--out のファイルは「回せなかった（終了コード2）: <理由>」で始まる内容で上書きされる）。0 になるまで直す。投稿1〜8の V3 の WARN も0にする（その回の言葉に戻すか、その文を削る。言葉を足して消さない）。V1・V2 は表示だけ

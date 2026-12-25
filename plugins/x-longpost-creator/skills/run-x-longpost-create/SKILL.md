@@ -3,8 +3,8 @@ name: run-x-longpost-create
 description: 文字起こし（あればキャッチコピーも）から X 長文投稿を作りたいとき、スタイルゲノム文体を適用した 1800〜2500 文字の 2 パターン投稿・タイトル・スレッド分割・ファイル出力まで通したいときに使う。
 disable-model-invocation: false
 user-invocable: true
-argument-hint: "[--catchcopy <text>] [--transcript <path>] [--memo <path>] [--with-multi-posts] [--output-dir <path>]"
-arguments: [catchcopy, transcript, memo, with_multi_posts, output_dir]
+argument-hint: "[--catchcopy <text>] [--transcript <path>] [--memo <path>] [--with-multi-posts] [--output-dir <path>] [--post-material <path>]"
+arguments: [catchcopy, transcript, memo, with_multi_posts, output_dir, post_material]
 allowed-tools:
   - Read
   - Write
@@ -20,7 +20,7 @@ owner: team-content
 contract:
   intent: 文字起こし（またはメモ。キャッチコピーは任意）から、スタイルゲノム 8 レベルと直近3日分の本人の書き方を適用した X 長文投稿を 2 パターン生成し、検証済みのファイルとして出力する。
   interface:
-    inputs: [catchcopy, transcript, memo, with_multi_posts, output_dir]
+    inputs: [catchcopy, transcript, memo, with_multi_posts, output_dir, post_material]
     outputs: ["X長文投稿-prompt作成 - YYYY-MM-DD_[タイトル].md", "Idea Compass セクション", "00ネタファイル更新"]
   invariant:
     - 絵文字を一切出力しないこと（判定は scripts/lib/text-rules.js の1か所。check-no-emoji.js が終了コード 0 を返すこと）
@@ -68,6 +68,7 @@ script_refs:
   - ../../scripts/extract-recent-style.js
   - ../../scripts/style-ledger.js
   - ../../scripts/reach-learnings.js
+  - ../../scripts/read-post-material.js
   - ../../scripts/prep.js
   - ../../scripts/assemble.js
   - ../../scripts/apply-review.js
@@ -251,6 +252,10 @@ runtime_root_policy: host-skill-path
 
 構造化済みメモを「メモ」として渡すと Phase 0 をスキップする。
 
+### 分析の材料（post-material.json）を渡された場合
+
+本人が毎朝の分析の `post-material.json` のパスを渡した回だけ、日付を決めた後・書き手を立てる前に `read-post-material.js` で1回読む。schema が `post-material/1` でない・`auto_post` が false でないときは読まずに止め、X が完了でない日は理由を示すだけにする。読めた材料（次に書く1本の案）は本人に示すだけで、文字起こしを唯一の根拠にする決まり・字数・語尾・禁止事項は変えない。手順と rc の読み方の正本は [references/post-material-entry.md](references/post-material-entry.md)。渡されない回は何もしない。
+
 ---
 
 ## ワークフロー
@@ -327,7 +332,7 @@ L1 表層 / L2 語彙 / L3 統語 / L4 談話 / L5 修辞 / L6 認知 / L7 価�
 
 ## Phase 4: 図解・サムネイルの標準3枚の生成（別スキルへ引き継ぐ）
 
-成果物テンプレートの `図解` / `Xサムネイル（5:2）` / `noteサムネイル（1280×670px）` の 3 欄は、本スキルでは空のまま残す。長文成果物を提示して accept-as-is / diagnose の選択を完了し、本セッションを handoff_complete にした後、ユーザーが画像生成を明示したときだけ `run-x-visual-generate` を**別セッション**として起動する。引き継ぐのは検証済み投稿ファイルの絶対パス 1 つだけである。引き継ぎ先の標準成果物は図解 16:9・X 5:2・note 実 PNG 1280x670 の3枚で、引き継ぎ先は `run-visual-set.js` で3枚を一度に作れる。
+成果物テンプレートの `図解` / `Xサムネイル（5:2）` / `noteサムネイル（1280×670px）` の 3 欄は、本スキルでは空のまま残す。長文成果物を提示して accept-as-is / diagnose の選択を完了し、本セッションを handoff_complete にした後、ユーザーが画像生成を明示したときだけ `run-x-visual-generate` を**別セッション**として起動する。引き継ぐのは検証済み投稿ファイルの絶対パス 1 つだけである。引き継ぎ先の標準成果物は図解・X サムネイル・note サムネイルの3枚で（寸法と比率の正本は `skills/run-x-visual-generate/references/visual-spec.json`。ここには書き写さない）、引き継ぎ先は `run-visual-set.js` で3枚を一度に作れる。
 
 - Step 8 の検証（`xl-check.js` と `place.js` の中の verify）が PASS し、パターン A が確定して出力先へ置かれていることを引き継ぎの前提とする。**確定前に引き継がない**（本文を直すと図解が本文とずれるため）
 - 画像生成は課金される。本スキルは起動も課金実行も自動で行わない

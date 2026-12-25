@@ -18,6 +18,9 @@ resources:
   - file: step-gates.md
     topic: SKILL.md から移した Step 0〜8 の要点と合否を決めるコマンドの一覧 (Step の正本は steps.md。ベストプラクティスは持たず steps.md を指す)
     read_when: Step ごとの合否を決めるコマンドを確かめるとき
+  - file: post-material-entry.md
+    topic: 毎朝の分析の post-material.json を、次に書く1本の材料として読む入口 (回す段・読む側の決まり6つと rc・材料の示し方)
+    read_when: 本人が post-material.json のパスを渡した回の、日付を決めた後・書き手を立てる前
   - file: writing-guidelines.md
     topic: 文章整形の規約と §8 表現ルール・§9 チェックルール索引 (他 reference からの中継点)
     read_when: 本文を整形するとき (必須)。§8 / §9 への参照は本ファイル経由で解決する

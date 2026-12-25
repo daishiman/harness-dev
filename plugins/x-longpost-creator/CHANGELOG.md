@@ -3,6 +3,30 @@
 本 plugin の変更履歴。plugin 化を機に v1.0.0 から新規開始する。
 移植元スキル（vault 内 `x-longpost-creator`）の履歴はこのファイルへ混ぜない。1.3.x までは移植元 3.14.0 から作った版である。1.4.0 で取り込んだ 3.31.0 までの変更履歴と使用記録は `references/vault-history/`（`changelog.md`・`LOGS.md`）に元の中身のまま写してある（読むだけ）。
 
+## 1.8.0 — 2026-12-25
+
+毎朝の SNS 分析が置く材料（post-material.json）を、長文1本を書く前に読む入口を足す版である。あわせて、1.7.0 の動画とホームページへの案内に残っていた軽い指摘5件を直し、長文を note・Facebook へ写すときの案内の決まりを書いた。`--post-material` を渡さない回と、案内の設定を置いていない出力先の動きは変わらない。
+
+### 変更
+
+- 分析の材料を読む入口（別の作業ブランチ `feat/xlp-post-material-entry-20261225` で作った9ファイルを、文字を変えずに取り込んだ）
+  - `scripts/read-post-material.js` を新設した。本人が `--post-material <path>` を渡した回だけ回し、schema `post-material/1` と `auto_post: false` を確かめてから、x の欄の材料だけを返す（youtube の欄は読まない）。0=材料あり / 1=使う材料が無い / 2=読まずに止めた / 3=想定外
+  - 手順の正本 `skills/run-x-longpost-create/references/post-material-entry.md` を新設した。材料は示すだけで、本文の根拠はこれまでどおり文字起こしとメモだけ
+  - SKILL.md の argument-hint・arguments・入力と script_refs、README・fast-path・resource-map（md と yaml）、plugin-composition（inputs・capabilities・calls の辺）に足した
+  - 試験 `tests/scripts-plugins/test_x_longpost_creator__read_post_material.py` を足した
+- 案内の検査 `scripts/check-crosslinks.js` に C8（WARN）を足した。長文A の冒頭と投稿9 の案内文が2行以上、一番最後の案内文が3行以上のときに知らせる（決まりは crosslinks-guide.md §2・§3）。長文B は format-blocks が読点で行を割るので見ない。rc は変えない。selftest に5件足した
+- `check-crosslinks.js` の USAGE に、冒頭の説明と parse がすでに受け付けていた `--output-dir <dir>` を足した
+- steps.md の「assets/（テンプレート）」の表に `crosslinks.json` の行を足した
+- step-gates.md と steps.md の Step 8 の完了の条件、resource-map の xl-check の行に、「`--crosslinks` を渡した回は check-crosslinks の FAIL 0」を足した（xl-check はすでにそう判定している。書いていなかっただけ）
+- SKILL.md の Phase 4 にあった図解・サムネイルの寸法の書き写しを外し、正本（`skills/run-x-visual-generate/references/visual-spec.json`）を指す形にした。書き写していた値は正本と一致していた。プラグインの根からの path で書くのは、skill からの相対（`references/…`）だと MCP の束を作る段（`services/plugin-mcp` の bundles）が解けない参照に数えるため
+- crosslinks-guide.md に §8 を足した。長文を note・Facebook へ写すときも本文は同じにし、ほかの SNS へのリンクの一覧は足さない。案内はその回の動画とホームページの問い合わせだけにする。本人の判断（2026-12-25・「一旦」の扱い）「YouTubeの発信をしているっていうのと、全ての情報はこのホームページの方に反映させるというところにしているので、一旦は他のSNSのリンクとかは不要かなと思っています。」による。YouTube の概要欄のリンクはこのプラグインの範囲の外と書いた
+- 検査の項目の数え（C1〜C7）を書いていた crosslinks-guide.md・resource-map.md と、xl-check.js の説明を C8 まで直した
+
+### 変えていないもの
+
+- `verify-longpost.js`・`check-recent-style.js`・`validate-headings.js`・`count-chars.js`・`xl-check.js` の判定と上限
+- check-crosslinks.js の C1〜C7 の判定
+
 ## 1.7.0 — 2026-12-25
 
 長文投稿と投稿9に、その回の YouTube 動画への案内と、自社ホームページの問い合わせページへの案内を入れる版である。本人の言葉「せっかくYouTubeの文字起こしからXの投稿文、長文投稿を書いているにも関わらず、このYouTubeの方への流入だったり誘導がなかったりしているので、それをもったいないなというふうに思う」を受けた。設定を置いていない出力先では、これまでと同じ動きのまま変わらない。1.6.0 は別の作業ブランチが使っている番号なので飛ばした。

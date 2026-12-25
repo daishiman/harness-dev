@@ -41,6 +41,7 @@
 - 投稿を2人で書くので、投稿4と投稿5は互いを見ずに書かれる。この2本の重なりは段5+6の xl-check の variety で見て、WARN があれば段7でまとめて直す
 - 長文だけの回: 段2の短文用の書き方・段3のテーマ割りと投稿1〜8・段4の投稿9を省き、prep・assemble・apply-review の apply と target・place に `--long-only` を付ける（prep は themes の brief を作らない）
 - 8投稿だけの回: xl-check は使わない（verify-longpost は長文のファイルを前提にしているため）。xl-check と verify を中で回す assemble・apply-review・place も、prep（作る brief の組が違う）も使わない。extract と brief を同時に回し、書いた後は steps.md Step 0 の「8投稿のみ」のとおり
+- 本人が post-material.json（毎朝の分析の材料）のパスを渡した回: 段1の prep が rc 0 になった後、段2で担当を立てる前に、[post-material-entry.md](post-material-entry.md) のとおりに1回読む。コマンド・決まり・rc の読み方はそちらが正本で、この1枚には写さない。材料は本人に示すだけで、brief・materials.txt・各段の手順は変えない
 
 ## 4. 時間の記録
 

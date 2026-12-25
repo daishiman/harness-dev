@@ -124,6 +124,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/lib/xlp-paths.js" --print
 |----|-----------|---------|
 | 書く前 | `extract-recent-style.js --report ...` | 本人の指示・本人の手直し・本人の声（直近3日分）から、書き手へ渡す材料を作る |
 | 書く前 | `reach-learnings.js brief` | 届け方の学び（書き出し・段の並び・終わり方）から、次に変える所を渡す。長文と 8 投稿の回だけで使い、短文1本の最適化には当てない |
+| 書く前 | `read-post-material.js --file ... --date ...` | 本人が毎朝の分析の `post-material.json` を渡した回だけ、読む側の決まり（版・自動投稿の印・日付の古さ・X の欄の状態）で確かめ、次に書く1本の材料を返す。材料は示すだけで、題名・本文・語尾・字数は既存の手順と検査が決める（手順は `skills/run-x-longpost-create/references/post-material-entry.md`） |
 | 書いた後 | `reach-learnings.js variety --file ...` | 書いた下書きで直前の投稿と重なる所を WARN で返す（合否には使わない） |
 | 組み立て | `prep.js` | fast-path の段1・段2のつなぎ（日付・作業フォルダ・書く前の材料）を1コマンドで回し、`prep.json` にまとめる |
 | 組み立て | `role-pack.js` | 役ごとに読む節を正本から逐語で切り出し、依頼文を1本にまとめる（どの節を読むかは `assets/role-reading.json`） |

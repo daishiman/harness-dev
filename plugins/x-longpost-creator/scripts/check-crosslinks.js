@@ -28,6 +28,8 @@
  *   C5 投稿9 の一番最後の行が動画の URL で、その上に案内文がある（--long-only では見ない）
  *   C6 WARN: 長文A・B・投稿9 に、この回の動画と違う動画の URL（youtu.be・youtube.com）がある
  *   C7 WARN: 案内文が、直前の投稿（3本まで）の同じ場所の案内文と同じ（2行の案内文は、1行でも同じなら知らせる）。または、この投稿の中で冒頭と投稿9が同じ
+ *   C8 WARN: 案内文の行数が決まり（crosslinks-guide.md §2・§3）より多い。長文A の冒頭と投稿9 は1行、長文A の一番最後は2行まで。
+ *        長文B は見ない（format-blocks が長文A から作るときに読点で行を割るので、1行の案内文も2行以上になる）
  *   動画の URL を省く回でも、C1・C2・C5 の場所に youtu.be の URL があれば FAIL（文字起こしに無い URL を書いた形）
  *
  * 終了コード: 0=合格（省いた回も 0）/ 1=FAIL がある / 2=引数の誤り・読めない・設定の形が違う
@@ -203,12 +205,15 @@ function checkText(text, links, { longOnly = false, prev = [] } = {}) {
   for (const k of Object.keys(label)) for (const q of prev) for (const l of shared(now[k], q[k])) same.push(`${label[k]}の案内文が ${q.file} と同じ: ${l}`);
   for (const l of shared(now.lead, now.post9)) same.push(`冒頭と投稿9の案内文が同じ: ${l}`);
   if (same.length) checks.push({ id: 'C7', name: '案内文の使い回し', status: 'warn', detail: same.join(' / ') });
+  const most = { lead: 1, end: 2, post9: 1 };
+  const over = Object.keys(most).filter((k) => now[k] && now[k].length > most[k]).map((k) => `${label[k]}の案内文が ${now[k].length}行（${most[k]}行まで）: ${now[k].join(' / ')}`);
+  if (over.length) checks.push({ id: 'C8', name: '案内文の行数', status: 'warn', detail: over.join(' / ') });
   const n = (s) => checks.filter((c) => c.status === s).length;
   return { ok: n('fail') === 0, rc: n('fail') ? 1 : 0, enabled: links.enabled, fail: n('fail'), warn: n('warn'), skipped: n('skip'), checks, links };
 }
 
 // ---------------------------------------------------------------- CLI
-const USAGE = 'usage: check-crosslinks.js links --transcript <f> [--date <YYYY-MM-DD>] [--out <json>] | --file <投稿> (--links <json>|--transcript <f>) [--long-only] [--out <json>] | selftest';
+const USAGE = 'usage: check-crosslinks.js links --transcript <f> [--date <YYYY-MM-DD>] [--out <json>] [--output-dir <dir>] | --file <投稿> (--links <json>|--transcript <f>) [--long-only] [--out <json>] [--output-dir <dir>] | selftest';
 
 function parse(argv) {
   const o = { cmd: 'check', longOnly: false };
@@ -330,6 +335,17 @@ function selftest() {
     ok('--long-only: 投稿9は見ない', long.rc === 0 && st(long, 'C5') === 'skip', long);
     const otherUrl = run(post({ first: '書き出しの行です。\nhttps://youtu.be/zzz\n\n' }), yt(V));
     ok('WARN: 違う動画の URL は止めずに知らせる', otherUrl.rc === 0 && st(otherUrl, 'C6') === 'warn', otherUrl);
+    const c8 = (r) => ((r.j && r.j.checks) || []).find((c) => c.id === 'C8');
+    ok('C8: 決まりどおりの行数なら出さない', !c8(good), good);
+    const leadTwo = run(post({ lead: `この話です。\n動画でも話しています。\n${V}` }), yt(V));
+    ok('C8: 冒頭の案内文が2行なら止めずに知らせる（場所はその場所だけ）', leadTwo.rc === 0 && st(leadTwo, 'C1') === 'pass' && c8(leadTwo)?.status === 'warn' && /冒頭の案内文が 2行/.test(c8(leadTwo).detail) && !/投稿9|最後/.test(c8(leadTwo).detail), leadTwo);
+    const nineTwo = run(post({ nine: `続きです。\n動画で話しています。\n${V}` }), yt(V));
+    ok('C8: 投稿9の案内文が2行なら知らせる', nineTwo.rc === 0 && st(nineTwo, 'C5') === 'pass' && /投稿9の案内文が 2行/.test(c8(nineTwo)?.detail || ''), nineTwo);
+    const endTwo = run(post({ end: `ご質問です。\nホームページからどうぞ。\n${Q}` }), yt(V));
+    const endThree = run(post({ end: `ご質問です。\nお気軽に。\nホームページからどうぞ。\n${Q}` }), yt(V));
+    ok('C8: 一番最後は2行まで出さず、3行で知らせる', endTwo.rc === 0 && !c8(endTwo) && endThree.rc === 0 && /最後の案内文が 3行/.test(c8(endThree)?.detail || ''), { endTwo, endThree });
+    const longTwo = run(post({ nine: `続きです。\n動画で話しています。\n${V}` }), yt(V), '--long-only');
+    ok('C8: --long-only の回は投稿9の行数を見ない', longTwo.rc === 0 && !c8(longTwo), longTwo);
 
     fs.writeFileSync(name('2026-01-04'), post({ lead: `前の回の案内です。\n${V}`, end: `ご質問はホームページからどうぞ。\n${Q}` }));
     const again = run(post(), yt(V));
