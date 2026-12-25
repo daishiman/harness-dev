@@ -4,22 +4,22 @@
     "skill": "run-x-longpost-create",
     "skill_md_sha256": "68633cac0f6083171d946ea92a00bb0ae05054665f6a32c1c8564eabe6c6bc7a",
     "reviewed_skill_md_sha256": "68633cac0f6083171d946ea92a00bb0ae05054665f6a32c1c8564eabe6c6bc7a",
-    "skill_dir_digest": "b2c2d6017180858ab44731619916176323e3adc36a197c0e4cd841c5e79cbd28"
+    "skill_dir_digest": "2784976d22f888aaa243c4cb1e23c8bf478b800f9ec7dbde2eed97ad08920a9b"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2026-12-25T06:33:27Z",
+  "reviewed_at": "2026-12-25T08:23:22Z",
   "iterations": 3,
   "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 2,
+    "omission": 1,
     "inconsistency": 1,
     "dependency_break": 0,
     "smell": 0
   },
-  "notes": "1.8.0 の全体の再レビュー（content-review-protocol.md の経路 4）の iteration 3（上限の回）。iteration 1 は FAIL（medium 1・low 5）、iteration 2 は PASS（high・medium 0、low 4）。iteration 2 の low 4件（resource-map.md の read-post-material.js の出力の欄、steps.md の言い方、fast-path.md 段3 のキャッチコピーの値の決まり、read-post-material.js が --out と --file が同じパスでも入力を上書きしていたこと）は、この回で4件とも解消と判定された。high・medium の指摘は0件、low が3件で、どれも SKILL.md の外（fast-path.md と post-material-entry.md）。評価した内容と食い違わないよう直さずに残した。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。target は lint-content-review.py --print-target の出力を写したもので、評価の前（2026-12-25T06:27:37Z）と後（2026-12-25T06:33:27Z）に測って同じ値だった（測ったのは評価者ではなく変更の担当）。selftest・pytest・build-plugin-release --check の実行も評価者の範囲外で、変更の担当が c9578bc85 の時点で回した（check-crosslinks selftest rc=0、contract_parity と read_post_material の pytest rc=0 で 62 passed、--check rc=0）。x-longpost の試験全部は、resource-map.md と CHANGELOG.md の文書だけの直しの前の作業ツリーで rc=0（374 passed）。評価者は IN1・IN2 も未検査と返した（6本の検証スクリプトと generate-filename.js を回していない。今回の差分はどちらにも触れていない）。",
+  "notes": "1.8.1（1.8.0 の評価が残した low 3件の直し）の内容レビューの iteration 3（上限の回）。iteration 1（commit 1c8bc2e3e）は PASS で low 5件（fast-path.md の5行の例外・段3 の山括弧の置き換えと返事を待つかどうか、post-material-entry.md §1 の mkdir・§3 の err.txt を読む順番と項目名、steps.md の stderr、read-post-material.js の冒頭のコメント）。2f39f9367 で5件を直した iteration 2 は PASS で、5件とも解消、新しく low 2件（fast-path.md 32行の書き手を立てた後に別の1行が届いたときの扱い、5行の一覧と43行の8投稿だけの回の食い違い）。36729ebf0 で2件を直したこの回は PASS で、2件とも解消と判定された。high・medium の指摘は0件、新しい low が2件（fast-path.md 32行の段4 の担当を止める順番、3行と5行の範囲の言い方）で、どちらも SKILL.md の外。評価した内容と食い違わないよう直さずに残した。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。target は lint-content-review.py --print-target の出力を写したもので、評価の前（2026-12-25T08:15:47Z）と後（2026-12-25T08:23:22Z）に測って同じ値だった（測ったのは評価者ではなく変更の担当）。selftest・pytest・build-plugin-release --check の実行は評価者の範囲外で、変更の担当が 36729ebf0 の作業ツリー（clean）で回した。x-longpost の試験7本 rc=0（374 passed）、version_surface_parity rc=0（4 passed）、governance と release の試験 rc=0（167 passed）、build-plugin-release --check は x-longpost だけ rc=0（OK 1 plugins）と全体 rc=0（OK 23 plugins）、check-crosslinks selftest rc=0（43/43）、git diff --check rc=0。評価者は IN1・IN2 も未検査と返した（6本の検証スクリプトと generate-filename.js を回していない。今回の差分はどちらにも触れていない）。rubric の FM-005（description の書き出しが動詞でない）は、4本のスキルに共通の形で、語の検査を通すためだけの書き換えになり、services/plugin-mcp の bundles にも同じ文が写っているため、この版では直さない。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -29,15 +29,14 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "read-post-material.js の isSameFile は path.resolve の文字の比べに加えて dev と ino の比べ（ino が 0 のときは除く）を二段で持ち、リンク・相対パスなどで同じファイルを指す書き方も止める。stat が失敗したら false にして、ほかの rc の理由と混ぜない",
-      "resource-map.md の read-post-material.js の行の出力の欄は、rc ごと・出る先（stdout・--out・stderr）ごとにキーを書き分け、呼ぶ側が実装を開かずに読む場所を決められる",
-      "fast-path.md 段3 のキャッチコピーの値の決まりは role-pack.js の makeResolver の実際の挙動に合わせ、`<` だけ・`>` だけは通るという境目まで書いてある",
-      "test_x_longpost_creator__read_post_material.py の同じパスの試験は rc と reason に加えて入力のバイト列が変わらないことまで確かめ、リンクを作れない環境では skip して偽の合格にしない"
+      "fast-path.md 段3 で、段7 に入った後に届いた1行の扱いに新しい境界を作らず、35行の「この段に入った後は assemble を回し直さない」を理由ごと使い回した。書く所が1か所で済み、食い違わない",
+      "立て直しで消すファイルを、assemble.js と place.js --learn-dir が読む実名（long-a.txt・learn-long-a.txt）で書き、古い学びが record に混ざる経路を置き先の正本（role-reading.json）と同じ名前で閉じた",
+      "fast-path.md 5行の閉じた一覧と43行のずれを、一覧に例外を足す形ではなく一覧の範囲を長文を作る回に絞り、範囲の外は run-x-multipost-create の SKILL.md へリンクする形で直した。手順を写さずに済んでいる",
+      "「止める → 止められなければ返答を待つ → 消す → 立て直す」の順番が、走っている書き手と主が同じファイルへ書き込む競合を先に避けている"
     ],
     "negative_feedback": [
-      "[low / inconsistency] references/fast-path.md 5行は、この1枚から呼んでよいスクリプトを「判断を持たずに束ねるものだけ」として6本挙げるが、44行は本人が post-material を渡した回に read-post-material.js を回させる。read-post-material.js は読む側の決まり（schema 違い・auto_post など）で止めるので、判断を持たない型ではない。直すなら5行の括弧の後に、本人が post-material を渡した回の read-post-material.js は例外（読む側の決まりで止めるが、材料の良し悪しは決めない。正本は post-material-entry.md）と足す。",
-      "[low / omission] references/fast-path.md 32行は、キャッチコピーの値の決まりに当たったら「値を直して回し直す」と書くだけで、本人が渡した・選んだ値の直し方（意味を変えない直しに限るか、直したことを本人に示すか）を書いていない。post-material-entry.md 54行の「どれを使うかを本スキルが決めない」と照らすと、主が黙って文言を書き換える余地が残る。直すなら32行の括弧の中に、直すのは改行と山括弧の字だけにし、直した1行を本人に示してから回し直す、意味が変わる直しが要るなら本人に聞く、と足す。",
-      "[low / omission] references/post-material-entry.md 20行は値を --out のファイルで読むと書き、40行は bad-args だけは stderr に出ると書くが、§1 の例のコマンド（13〜17行）に stderr の向け先が無い。同じパスの検査で、--out が在る入力ファイルそのものを指したまま bad-args になる道ができ、20行のとおりに --out を読むと入力の post-material.json を結果と取り違える。直すなら §1 のコマンドに stderr の控え（作業フォルダの post-material-read.err.txt など）を足し、§3 の rc 2 に、reason が bad-args・unexpected のときは --out を読まずにこの控えを読む、と1文足す。",
+      "[low / omission] references/fast-path.md 32行の「先の書き手を止め、止められなければ返答を待ち」は長文Aの書き手だけにかかり、段4 の投稿9（fast-path-roles.md §5.9）とアイデアコンパス・ハッシュタグの担当（§5.10）は「それぞれが書いたものも消し」としか書いていない。走っている担当が消された後に古い長文Aから post9.txt・learn-post9.txt・ic.txt・tags.txt を書き戻すと、立て直した担当が古いファイルを Edit で直すおそれと、古い学びの行が残って place --learn-dir が rc 2 で止まるおそれがある。直すなら「それぞれも先の書き手と同じく止め（止められなければ返答を待ち）、書いたもの（post9.txt・learn-post9.txt／ic.txt・tags.txt。role-reading.json の置き先）を消し」と、止める順番とファイル名を書く。",
+      "[low / inconsistency] references/fast-path.md 3行の書き出しが「長文投稿 + 8投稿の回を、…」のままで、5行の「長文を作る回（長文 + 8投稿・長文だけ）」と同じ前置きの中で範囲の言い方が2通りになった。42行が長文だけの回を足しているので矛盾ではなく、今回の hunk でもない前からの書き方。直すなら3行を「長文を作る回（長文投稿 + 8投稿・長文だけ）を、…」にして5行とそろえる。",
       "[medium / 未実施] OUT1（verify_by=live-trial）: 実際に起動して長文 A/B が実ファイルとして出ることは、本レビューでは確かめていない。",
       "[medium / 未実施] OUT2（verify_by=human）: 出力の文体を書き手が読んで判断することは、本レビューでは確かめていない。"
     ],
