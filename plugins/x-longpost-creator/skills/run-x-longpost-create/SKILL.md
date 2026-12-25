@@ -73,6 +73,7 @@ script_refs:
   - ../../scripts/apply-review.js
   - ../../scripts/place.js
   - ../../scripts/role-pack.js
+  - ../../scripts/check-crosslinks.js
 feedback_contract:
   activation_state: semantic_evaluator_started
   max_iterations: 3
@@ -160,7 +161,7 @@ runtime_root_policy: host-skill-path
 
 | 置き場 | 中身 |
 |--------|------|
-| `<出力先>/_style/` | 手直しの台帳（`style-ledger.js` が AI の初校と本人の手直しを貯める）と、本人の指示 `style-rules-confirmed.json` |
+| `<出力先>/_style/` | 手直しの台帳（`style-ledger.js` が AI の初校と本人の手直しを貯める）と、本人の指示 `style-rules-confirmed.json`、動画と問い合わせ先への案内の設定 `crosslinks.json`（[references/crosslinks-guide.md](references/crosslinks-guide.md) §6） |
 | `<出力先>/_reach/` | 届け方の学び（`reach-learnings.js` の brief・variety・record が読み書きする）と、回ごとの時間の記録 `runs/<投稿日>.json` |
 
 本人の指示 `style-rules-confirmed.json` は、`<出力先>/_style/style-rules-confirmed.json` があればそれを使い、無ければ同梱の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/assets/style-rules-confirmed.json` を使う。本人の指示を足す先は `<出力先>/_style/` 側で、同梱品は初期値として書き換えない。

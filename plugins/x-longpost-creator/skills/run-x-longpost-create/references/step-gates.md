@@ -48,6 +48,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/reach-learnings.js" brief --
 - `x-longpost-apply-style-genome.md` → スタイル適用（見出しは出力しない）
 - `x-longpost-optimize-length.md` → 2パターン生成・見出し2作成（タイトルは作らない。Step 4 の確定タイトルをそのまま見出し1に置く）
 - 書き手には Step 1.5 の【書き手へ渡す材料】と、Step 1.6 の brief の3つの節を渡す
+- 動画と問い合わせ先への案内（長文A・投稿9）は [crosslinks-guide.md](crosslinks-guide.md) §7 の手順で入れる
 
 ### Step 6 の要点: 文字数・見出し構造検証（スクリプト）
 ```bash
@@ -97,7 +98,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/format-blocks.js" --file "[�
 ### Step 8 の要点: 最終検証と配置（スクリプト・ここを通るまで完了と呼ばない）
 ```bash
 # --long-only は短文を作らない回に付ける。短文を見る項目（S1・S2・S3-1〜S3-9・S4・S5・BR1・BR3・BR6・BR7）を対象外にし、そのときの 0 は対象外を除いた項目がすべて PASS の意味
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js" --file "[作業ファイル]" --out "[作業フォルダ]/xl-check.json" [--long-only]   # verify・check・投稿9の字数・validate-headings・check-no-emoji・variety・format-blocks --check を同時に回す。0=全部合格 / 1=不合格あり / 2=回せなかった（回せなかった検査が1つでもあれば、不合格の検査があっても2。測っている間にファイルが変わったときも2）
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js" --file "[作業ファイル]" --out "[作業フォルダ]/xl-check.json" [--long-only] [--crosslinks "[文字起こしファイル]"]   # --crosslinks は動画とホームページへの案内を見る（crosslinks-guide.md §7）。 verify・check・投稿9の字数・validate-headings・check-no-emoji・variety・format-blocks --check を同時に回す。0=全部合格 / 1=不合格あり / 2=回せなかった（回せなかった検査が1つでもあれば、不合格の検査があっても2。測っている間にファイルが変わったときも2）
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js" --file "[作業ファイル]" --title "[Step 4 の確定タイトル]" --strict-h2-count   # xl-check の中の validate-headings は --title を付けない（--strict-h2-count は付く）ので、H8 のタイトル一致はこの1回で見る。0=PASS / 1=違反あり / 2=引数の誤り / 3=ファイルが読めない・パターンA直後のコードブロックが無い
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-longpost.js" --file "[作業ファイル]" --out "[作業フォルダ]/verify.txt" [--long-only]   # 単独で回すとき（xl-check の中でも同じ判定で走る）。0=全項目PASS / 1=FAILあり / 2=回せなかった
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-recent-style.js" --file "[作業ファイル]" --out "[作業フォルダ]/crs.txt"   # 語尾と言い回し。0=FAIL なし / 1=FAIL あり / 2=回せなかった（分け方は [steps.md](steps.md) Step 8 の同じコマンドの注記）。投稿1〜8の V3 の WARN も0にする（その回の言葉に戻すか、その文を削る。言葉を足して消さない）。V1・V2 は表示だけ

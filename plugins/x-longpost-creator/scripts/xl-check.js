@@ -5,6 +5,7 @@
  *
  * 使い方:
  *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file <投稿ファイルの絶対パス> [--long-only] [--out <summary.json>]
+ *        [--crosslinks <作業フォルダの crosslinks.json | 文字起こしのファイル>]
  *
  * 呼ぶスクリプトは本ファイルと同じフォルダ（__dirname）から解く。作業ディレクトリには依らない。
  * 判定の中身は変えない。7本は今のまま呼ぶだけで、7本の側には手を入れない。
@@ -29,6 +30,9 @@
  *        --check は必ず付ける（外すとファイルを書き換える）。目安（塊あたり行数など）を外れても rc 0 のままなので、
  *        目安の外れは notes に載せるだけで合否に使わない（同じ値の合否は verify の BR1〜BR7 が持つ）。
  *        rc 1 は閉じていない区切り線・長文Aの節が見つからないなど、測れない形 → 不合格
+ *   （8. --crosslinks を渡した回だけ）check-crosslinks.js --file <f> --links <.json> か --transcript <それ以外> [--long-only]
+ *        rc 0/1（決めた場所に動画・問い合わせの案内が無い）/2。URL の無い回・設定が無効の回は「省いた」（skip）で、不合格にしない。
+ *        C6・C7 の WARN は notes に載せるだけ。--crosslinks を渡さない回は起動もせず、まとめ・標準出力・rc は7本の回と同じ
  *
  * 全体の終了コード: 0=全部合格 / 1=どれか不合格 / 2=回せなかった検査がある（1 より優先）
  *   検査の前後で対象ファイルの sha256 が変わったときも 2（測っている間に書き換わった。判定が混ざる）
@@ -48,6 +52,7 @@
  *     長文A <N>字                                 （verify の L7 の字数）
  *     投稿9 <N>字[（範囲外）]                      （verify の S3-9 の字数。範囲は 400-499）
  *     投稿1〜8 1=<N>字[（範囲外）]・2=<N>字・…・8=<N>字（verify の S3-1〜S3-8 の字数。範囲は 180-220）
+ *     check-crosslinks FAIL <N>件・WARN <M>件      （--crosslinks を渡した回だけ。全部を省いた回は「check-crosslinks 省いた」）
  *   --long-only の回は、投稿9 と投稿1〜8 の2項目の代わりに「長文だけの回（投稿9・投稿1〜8 の値なし）」を置く
  *   検査名は verify-longpost・check-recent-style・投稿9の字数・validate-headings・check-no-emoji・reach-learnings variety・
  *   format-blocks・測っている間にファイルが変わった。rc=2 で不合格の検査もあるときは「回せなかった: …／不合格: …」
@@ -68,11 +73,12 @@ const TIMEOUT_MS = 180000;
 const POST9_RANGE = [400, 499];
 
 function parseArgs(argv) {
-  const o = { file: null, out: null, longOnly: false, help: false, bad: [] };
+  const o = { file: null, out: null, crosslinks: null, longOnly: false, help: false, bad: [] };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--file' && argv[i + 1] !== undefined) o.file = argv[++i];
     else if (a === '--out' && argv[i + 1] !== undefined) o.out = argv[++i];
+    else if (a === '--crosslinks' && argv[i + 1] !== undefined) o.crosslinks = argv[++i];
     else if (a === '--long-only') o.longOnly = true;
     else if (a === '-h' || a === '--help') o.help = true;
     else o.bad.push(a);
@@ -80,7 +86,7 @@ function parseArgs(argv) {
   return o;
 }
 
-const USAGE = 'usage: node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file <path> [--long-only] [--out <summary.json>]';
+const USAGE = 'usage: node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file <path> [--long-only] [--out <summary.json>] [--crosslinks <crosslinks.json|文字起こし>]';
 const sha256 = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const readIf = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (_) { return null; } };
 const parseJson = (s) => { try { return JSON.parse(s); } catch (_) { return null; } };
@@ -248,10 +254,30 @@ function evalBlocks(r, rep) {
   return { status: 'pass', counts, ...(notes.length ? { notes } : {}) };
 }
 
+/** check-crosslinks（--crosslinks を渡した回だけ）。案内を省いた項目は不合格にせず、理由を notes に残す */
+function evalCrosslinks(r) {
+  if (!ranOk(r, [0, 1])) return ERR(whyNot(r));
+  const j = parseJson(r.stdout);
+  if (!j || !Array.isArray(j.checks) || typeof j.ok !== 'boolean') return ERR('標準出力の JSON が読めない');
+  const of = (st) => j.checks.filter((c) => c.status === st);
+  const fails = of('fail');
+  if (j.ok !== (r.rc === 0) || j.ok !== (fails.length === 0)) return ERR(`終了コード ${r.rc}・ok=${j.ok}・FAIL の項目 ${fails.length} が食い違う`);
+  const say = (c) => `${c.id} ${c.name}: ${c.detail}`;
+  const notes = [...of('warn').map((c) => `WARN ${say(c)}`), ...of('skip').map((c) => `省いた ${say(c)}`)];
+  const judged = j.checks.length - of('skip').length;
+  return {
+    status: fails.length ? 'fail' : judged ? 'pass' : 'skip',
+    counts: { fail: fails.length, warn: of('warn').length, skipped: of('skip').length },
+    items: fails.map(say),
+    ...(judged ? {} : { reason: '案内を入れる URL が無い、または設定が無効（省いた理由は notes）' }),
+    ...(notes.length ? { notes } : {}),
+  };
+}
+
 // ---------------------------------------------------------------- values_line（書式は冒頭の説明）
 const CHECK_LABEL = {
   verify: 'verify-longpost', crs: 'check-recent-style', post9: '投稿9の字数', headings: 'validate-headings',
-  emoji: 'check-no-emoji', variety: 'reach-learnings variety', blocks: 'format-blocks', file_changed: '測っている間にファイルが変わった',
+  emoji: 'check-no-emoji', variety: 'reach-learnings variety', blocks: 'format-blocks', crosslinks: 'check-crosslinks', file_changed: '測っている間にファイルが変わった',
 };
 const LONG_ONLY_NOTE = '長文だけの回（投稿9・投稿1〜8 の値なし）';
 
@@ -303,6 +329,7 @@ function valuesOf(summary, verifyText) {
       `投稿9 ${post9 === null ? '不明' : `${post9}字${h.post9_in_range === false ? '（範囲外）' : ''}`}`,
       `投稿1〜8 ${formatPosts(posts)}`,
     ]),
+    ...(h.crosslinks ? [h.crosslinks.status === 'skip' ? 'check-crosslinks 省いた' : `check-crosslinks FAIL ${nOf(h.crosslinks.fail, '件')}・WARN ${nOf(h.crosslinks.warn, '件')}`] : []),
   ];
   return {
     xl_rc: summary.rc,
@@ -331,6 +358,8 @@ async function main() {
   if (o.out && /\.md$/i.test(o.out)) return bail('--out に .md は使わない（Obsidian の同期が消す）');
   const file = path.resolve(o.file);
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return bail(`ファイルが無い: ${file}`);
+  const crosslinks = o.crosslinks === null ? null : path.resolve(o.crosslinks);
+  if (crosslinks && (!fs.existsSync(crosslinks) || !fs.statSync(crosslinks).isFile())) return bail(`--crosslinks のファイルが無い: ${crosslinks}`);
 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'xl-check-'));
   const rep = {
@@ -346,6 +375,10 @@ async function main() {
     { name: 'emoji', script: 'check-no-emoji.js', args: ['--file', file], report: 'stdout' },
     { name: 'variety', script: 'reach-learnings.js', args: ['variety', '--file', file, '--out', rep.variety], report: rep.variety, gate: false },
     { name: 'blocks', script: 'format-blocks.js', args: ['--file', file, '--check', '--out', rep.blocks], report: rep.blocks },
+    ...(crosslinks ? [{
+      name: 'crosslinks', script: 'check-crosslinks.js', report: 'stdout',
+      args: ['--file', file, /\.json$/i.test(crosslinks) ? '--links' : '--transcript', crosslinks, ...(o.longOnly ? ['--long-only'] : [])],
+    }] : []),
   ];
   // format-blocks は --check を外すと対象を書き換える。並べ替えなどで落ちたら起動しない
   if (!jobs.find((j) => j.name === 'blocks').args.includes('--check')) return bail('format-blocks.js に --check が付いていない');
@@ -367,8 +400,9 @@ async function main() {
     blocks: evalBlocks(R.blocks, rep.blocks),
   };
   ev.post9 = evalPost9(ev.verify, rep.verify, o.longOnly);
+  if (crosslinks) ev.crosslinks = evalCrosslinks(R.crosslinks);
 
-  const order = ['verify', 'crs', 'post9', 'headings', 'emoji', 'variety', 'blocks'];
+  const order = ['verify', 'crs', 'post9', 'headings', 'emoji', 'variety', 'blocks', ...(crosslinks ? ['crosslinks'] : [])];
   const checks = order.map((name) => {
     const j = jobs.find((x) => x.name === name);
     const r = R[name];
@@ -421,6 +455,7 @@ async function main() {
       emoji_count: C.emoji.counts.count ?? null,
       variety_warn: C.variety.counts.warn ?? null,
       blocks_outside_guide: C.blocks.counts.outside ?? null,
+      ...(C.crosslinks ? { crosslinks: { status: C.crosslinks.status, fail: C.crosslinks.counts.fail ?? null, warn: C.crosslinks.counts.warn ?? null, skipped: C.crosslinks.counts.skipped ?? null } } : {}),
     },
     file_sha256: shaBefore,
     file_unchanged: !changed,
@@ -450,6 +485,7 @@ async function main() {
     ` | 投稿9 ${o.longOnly ? '対象外' : `${h.post9_chars ?? '?'}字`}` +
     ` | variety WARN${h.variety_warn ?? '?'}` +
     ` | blocks 目安外${h.blocks_outside_guide ?? '?'}` +
+    (h.crosslinks ? ` | 案内 ${h.crosslinks.status === 'skip' ? '省いた' : `FAIL${h.crosslinks.fail ?? '?'} WARN${h.crosslinks.warn ?? '?'} 省いた${h.crosslinks.skipped ?? '?'}`}` : '') +
     ` | ${o.out ? path.resolve(o.out) : summaryPath}\n`,
   );
   if (failed.length) process.stdout.write(`不合格: ${failed.join(' ')}\n`);

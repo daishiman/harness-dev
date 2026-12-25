@@ -1,7 +1,7 @@
-"""x-longpost-creator の scripts/ にある selftest 6本を回し、通った数が全体の数と同じかを確かめる。
+"""x-longpost-creator の scripts/ にある selftest 7本を回し、通った数が全体の数と同じかを確かめる。
 
 背景:
-  6本の selftest はどれも終了コードと「通った数/全体の数」を出すが、pytest から回す口が
+  7本の selftest はどれも終了コードと「通った数/全体の数」を出すが、pytest から回す口が
   無かった。終了コードだけを見ると、検査が1件も登録されないまま 0/0 で終わる形や、
   落ちた検査を数えたまま終了コード 0 を返す形を通してしまう。そこで終了コードに加えて
   要約の数を読み、「通った数 == 全体の数 > 0」まで確かめる。件数そのものは
@@ -9,9 +9,9 @@
 
 対象:
   plugins/x-longpost-creator/scripts/ の prep / place / assemble / apply-review /
-  role-pack / reach-learnings。要約の形はスクリプトごとに違うので、読み方を
+  role-pack / reach-learnings / check-crosslinks。要約の形はスクリプトごとに違うので、読み方を
   LINE_PATTERNS (1行の要約) と JSON_SUMMARY (JSON 1行の要約) に置く。
-  7本目の selftest が増えたときに読み方の登録漏れで空振りしないよう、scripts/ の中で
+  次の selftest が増えたときに読み方の登録漏れで空振りしないよう、scripts/ の中で
   「<自分の名前>.js selftest」と書いているファイルの集合が登録と同じであることも確かめる。
 
 回し方:
@@ -50,7 +50,7 @@ LINE_PATTERNS: dict[str, re.Pattern[str]] = {
     "role-pack": re.compile(r"^role-pack selftest: (?P<passed>\d+)/(?P<total>\d+) 通った", re.M),
 }
 # JSON 1行 ({"passed": …, "total": …, "failed": […]}) を要約として出すもの
-JSON_SUMMARY = ("reach-learnings",)
+JSON_SUMMARY = ("reach-learnings", "check-crosslinks")
 SELFTEST_SCRIPTS = tuple(sorted([*LINE_PATTERNS, *JSON_SUMMARY]))
 
 

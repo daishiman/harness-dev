@@ -112,6 +112,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/lib/xlp-paths.js" --print
 | 語尾・言い回し | `check-recent-style.js --file ...`（書きかけの文は `--text`） | 本人の指示・本人の声・本人の手直しに照らす。FAIL が1件でもあれば終了コード 1。短文の投稿1〜8 は `--file` のとき出る V3 の WARN も 0 にする |
 | ファイル1本の仕上げ | `verify-longpost.js --file ...` | タイトルとファイル名の一致・長文A/B（1800〜2500）・短文の本数と字数・ハッシュタグ・Idea Compass・改行と塊・禁止語をまとめて判定。0 = 全項目 PASS / 1 = FAIL あり / 2 = 回せなかった |
 | 仕上げの一括 | `xl-check.js --file ...` | verify-longpost・check-recent-style・`validate-headings.js --strict-h2-count`・check-no-emoji・reach-learnings variety・`format-blocks.js --check` を同時に回し、1つの JSON にまとめる。0 = 全部合格 / 1 = どれか不合格 / 2 = 回せなかった検査がある |
+| 動画とホームページへの案内 | `check-crosslinks.js --file ... --transcript ...` | 長文A/B の冒頭と一番最後・投稿9の最後に、決めた URL と案内文があるか。`_style/crosslinks.json` を置いた出力先でだけ働き、URL が無い回は「省いた」とする。0 = 合格・省いた / 1 = FAIL あり / 2 = 回せなかった。`xl-check.js` へ `--crosslinks` を渡すと一緒に回る |
 | ファイル名 | `generate-filename.js` | タイトル 50 文字超は終了コード 1（切り詰め禁止） |
 | 出力先 | `generate-filename.js` | `XLP_OUTPUT_DIR` も `XLP_VAULT_ROOT` も未設定なら終了コード 1（既定値へフォールバックしない） |
 

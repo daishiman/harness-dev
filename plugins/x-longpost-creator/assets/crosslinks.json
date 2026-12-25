@@ -1,0 +1,7 @@
+{
+  "schema": "x-longpost-crosslinks/1",
+  "note": "長文投稿と投稿9に入れる、動画と問い合わせ先への案内の設定。ここは初期値（使わない）だけを置く。本人の値は <出力先>/_style/crosslinks.json に書く。そのファイルがあればそれだけを使い、無ければこの初期値を使う（項目ごとには混ぜない）。video.enabled を true にすると、文字起こしのファイルの冒頭にある youtu.be の URL を案内する。contact.url に https:// で始まる URL を書くと、長文の一番最後で案内する。source に日付と本人の言葉を残す。書き方の正本は skills/run-x-longpost-create/references/crosslinks-guide.md。",
+  "video": { "enabled": false },
+  "contact": { "url": "" },
+  "source": ""
+}

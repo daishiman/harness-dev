@@ -30,6 +30,9 @@ resources:
   - file: optimize-length-details.md
     topic: 1800〜2500 文字へ収めるための加筆・圧縮の具体手順
     read_when: count-chars.js がレンジ外で終了コード 1 を返したとき
+  - file: crosslinks-guide.md
+    topic: 動画とホームページへの案内の正本 (長文の冒頭と一番最後・投稿9の置き場所と形・案内文の書き方・URL の取り方と設定・どの段で何をするか)
+    read_when: 長文A・投稿9を書くとき、および案内の設定 (_style/crosslinks.json) を変えるとき
   - file: script-llm-patterns.md
     topic: スクリプトで機械判定する範囲と LLM が判断する範囲の切り分け
     read_when: 検証をスクリプトへ寄せるか LLM に残すか迷ったとき

@@ -11,6 +11,7 @@
  * 添付先: 引数（--extra-dir など） → XLP_ATTACHMENT_DIR → output-config.json の paths.obsidianAttachmentDir（XLP_VAULT_ROOT で解く） → null
  * 00ネタ: 引数（--neta-file） → XLP_NETA_FILE → output-config.json の paths.netaFile（XLP_VAULT_ROOT で解く） → 止める
  * 本人の指示: ${出力先}/_style/style-rules-confirmed.json があればそれ、無ければ同梱の assets/style-rules-confirmed.json
+ * 案内のリンク: ${出力先}/_style/crosslinks.json があればそれ、無ければ同梱の assets/crosslinks.json（使わない初期値）
  * ボルトの判定: XLP_VAULT_ROOT の下、または上のどこかに .obsidian があるフォルダ
  *
  * CLI: node xlp-paths.js --print [--output-dir <dir>] [--neta-file <path>]
@@ -22,6 +23,7 @@ const path = require('path');
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const CONFIG_PATH = path.join(PLUGIN_ROOT, 'skills', 'run-x-longpost-create', 'references', 'output-config.json');
 const BUNDLED_STYLE_RULES = path.join(PLUGIN_ROOT, 'assets', 'style-rules-confirmed.json');
+const BUNDLED_CROSSLINKS = path.join(PLUGIN_ROOT, 'assets', 'crosslinks.json');
 const VAULT_TOKEN = '${XLP_VAULT_ROOT}';
 
 const HINT = [
@@ -128,14 +130,24 @@ function netaFile(explicit, env = process.env) {
   throw new XlpPathError('00ネタのファイルを決められません。--neta-file か XLP_NETA_FILE か XLP_VAULT_ROOT を設定してください。');
 }
 
-/** 本人の指示。出力先の _style/ にあればそちら、無ければ同梱品 */
-function styleRulesPath(explicitOutputDir, env = process.env) {
+/** 出力先の _style/ に name があればそちら、無ければ同梱品（2つを混ぜない） */
+function styleFileOr(name, bundled, explicitOutputDir, env) {
   const d = tryOutputDir(explicitOutputDir, env);
   if (d) {
-    const p = path.join(d, '_style', 'style-rules-confirmed.json');
+    const p = path.join(d, '_style', name);
     if (fs.existsSync(p)) return p;
   }
-  return BUNDLED_STYLE_RULES;
+  return bundled;
+}
+
+/** 本人の指示。出力先の _style/ にあればそちら、無ければ同梱品 */
+function styleRulesPath(explicitOutputDir, env = process.env) {
+  return styleFileOr('style-rules-confirmed.json', BUNDLED_STYLE_RULES, explicitOutputDir, env);
+}
+
+/** 動画と問い合わせ先への案内の設定。出力先の _style/ にあればそちら、無ければ同梱品 */
+function crosslinksPath(explicitOutputDir, env = process.env) {
+  return styleFileOr('crosslinks.json', BUNDLED_CROSSLINKS, explicitOutputDir, env);
 }
 
 function realOrResolved(p) {
@@ -184,6 +196,8 @@ function describe(opts = {}, env = process.env) {
   }
   out.styleRules = styleRulesPath(opts.outputDir, env);
   out.styleRulesBundled = out.styleRules === BUNDLED_STYLE_RULES;
+  out.crosslinks = crosslinksPath(opts.outputDir, env);
+  out.crosslinksBundled = out.crosslinks === BUNDLED_CROSSLINKS;
   return out;
 }
 
@@ -191,6 +205,7 @@ module.exports = {
   PLUGIN_ROOT,
   CONFIG_PATH,
   BUNDLED_STYLE_RULES,
+  BUNDLED_CROSSLINKS,
   XlpPathError,
   vaultRoot,
   requireVaultRoot,
@@ -203,6 +218,7 @@ module.exports = {
   tryAttachmentDir,
   netaFile,
   styleRulesPath,
+  crosslinksPath,
   findVaultRoot,
   isInside,
   describe,
