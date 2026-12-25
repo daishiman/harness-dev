@@ -13,11 +13,12 @@
 ```bash
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
   --file 〔本人が渡した post-material.json〕 --date 〔作る回の日付 YYYY-MM-DD〕 \
-  --out 〔作業フォルダ〕/post-material-read.json
+  --out 〔作業フォルダ〕/post-material-read.json \
+  2> 〔作業フォルダ〕/post-material-read.err.txt
 ```
 
 - `--date` は Step 1 で決めた作成日（ファイル名に入る日付）を渡す
-- 値は `--out` のファイルで読む（stdout と同じ JSON）。`--out` は .json にする（ほかの拡張子は `bad-args`。`--file` と同じパスのときも、入力を上書きしないよう `bad-args`。フォルダへのリンクを挟んで同じファイルを指す書き方も同じ）。置き先のフォルダが無ければ作る
+- 値は `--out` のファイルで読む（stdout と同じ JSON）。`--out` は .json にする（ほかの拡張子は `bad-args`。`--file` と同じパスのときも、入力を上書きしないよう `bad-args`。フォルダへのリンクを挟んで同じファイルを指す書き方も同じ）。置き先のフォルダが無ければ作る。`--out` に書かれるのは rc 0・1 と、rc 2 のうち `bad-args` 以外のとき。`bad-args` と rc 3 の `unexpected` は stderr にだけ出て `--out` は書かれないので、stderr を `post-material-read.err.txt` に落として読む
 - 古いとみなす幅は `--max-age-days`（既定 3）。本人が幅を言った回だけ変える
 
 ## 2. 読む側の決まりと、スクリプトの返し方
@@ -37,14 +38,15 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
 ほかの rc:
 
 - 1（`reason: "no-idea"`）: `x.state` は完了だが `idea` が null。次に書く1本の材料が無い日
-- 2（`reason` が `file-not-found`・`not-a-file`・`invalid-json`・`bad-shape`・`bad-args`）: ファイルが無い・渡したパスがファイルでない（フォルダなど）・JSON として読めない（先頭の BOM は外してから読む）・欄の形が取り決めと違う・引数の誤り（`--out` が .json でないとき・`--file` と同じパスのときも）。`bad-args` だけは stderr に出る
-- 3: 想定外のエラー
+- 2（`reason` が `file-not-found`・`not-a-file`・`invalid-json`・`bad-shape`・`bad-args`）: ファイルが無い・渡したパスがファイルでない（フォルダなど）・JSON として読めない（先頭の BOM は外してから読む）・欄の形が取り決めと違う・引数の誤り（`--out` が .json でないとき・`--file` と同じパスのときも）。rc 2 のうち `bad-args` だけは stdout と `--out` でなく stderr に出る
+- 3（`reason: "unexpected"`）: 想定外のエラー。`bad-args` と同じく stderr にだけ出る
 
 `learning_ids` は学びの ID だけを `reach-learnings.js` のカタログと照らし、`known`（カタログにある）と `unknown`（無い・形が違う）に分けて返す。学びの中身は post-material.json にも結果にも入れない。
 
 ## 3. 結果の使い方
 
 - **rc 2**: 材料を使わずに、渡されなかった回と同じ流れで進める。`reason` と `detail` を本人に1行で示す（例: 「post-material.json の schema が違うので読みませんでした」）。直すのは書く側で、本スキルの側では推測で読み替えない
+- **rc 2 の `bad-args` と rc 3（`unexpected`）**: `--out` を読まない（書かれていない。`--file` と同じパスを渡したときは `--out` が入力そのもので、別のパスでも前の回の結果が残っていることがある）。stderr の控え `post-material-read.err.txt` の `reason` と `detail` を本人に1行で示し、材料を使わずに進める。`bad-args` は引数を直せば回し直してよい
 - **rc 1**: 材料を使わずに進める。`unavailable` の文をそのまま本人に示す
 - **rc 0**: `idea` を本人に示す。示すのは `day`（`stale` なら古いことを、`future` なら作る回の日付より後であることを先に）・`title`・`first_line`・`aim`・`source`・`learning_ids` の known と unknown で、`notice` の文も添える。`unavailable` が null でなければ（完了の日でも、分析側がレポートの場所などを null にした理由が入る）、その文も添える
 
