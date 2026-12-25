@@ -5,13 +5,14 @@
 
 ## 1.8.1 — 2026-12-25
 
-1.8.0 の独立評価が残した軽い指摘3件を、手順書の文言で直す版である。スクリプトの判定と動きは変えていない。
+1.8.0 の独立評価が残した軽い指摘3件と、その直しを独立評価にかけて出た軽い指摘5件を、手順書の文言とスクリプトの冒頭のコメントで直す版である。スクリプトの判定と動きは変えていない。
 
 ### 変更
 
-- fast-path.md の冒頭の「この1枚から呼んでよいスクリプト」に、`scripts/read-post-material.js` を例外として足した。読む側の決まり（schema の違い・auto_post など）に当たると止めるので、判断を持たずに束ねる型ではないが、材料の良し悪しは決めない。回し方の正本は post-material-entry.md のまま
-- fast-path.md 段3 の `catchcopy` の値が role-pack で rc 2 になったときの直し方を書いた。主が直すのは字の形だけ（改行は外して1行につなぎ、半角の `<` `>` は全角の `＜` `＞` にする）で、直した1行を本人に示してから回し直す。空のときと、言葉を変える直しが要るときは本人に聞く（role-pack の穴の形は半角の山括弧だけを見るので、全角に替えれば止まらない）
-- post-material-entry.md: `bad-args` と rc 3（`unexpected`）は stderr にだけ出て `--out` が書かれないことを §1 と §2 に書き、§1 のコマンドに stderr を `post-material-read.err.txt` へ落とす形を足した。§3 に、この2つのときは `--out` を読まずに stderr の控えの `reason` と `detail` を本人に示して材料を使わずに進める項目を足した（前は rc 3 が stderr に出ることと、そのときの扱いを書いていなかった）
+- fast-path.md の冒頭の「この1枚から呼んでよいスクリプト」に、例外を2本足した。`scripts/read-post-material.js` は読む側の決まり（schema の違い・auto_post など）に当たると止めるので、判断を持たずに束ねる型ではないが、材料の良し悪しは決めない（回し方の正本は post-material-entry.md のまま）。`scripts/log_usage.js` は段8 まで進まずに止めた回だけ §4 のとおり回すもので、記録を書くだけで判定を持たない
+- fast-path.md 段3 の `catchcopy` の値が role-pack で rc 2 になったときの直し方を書いた。主が直すのは字の形だけ（改行は外して1行につなぎ、半角の `<` `>` は `〈` `〉` にする。xl-check.js の oneLine と同じ置き換え）で、直した1行を本人に示して回し直す（返事は待たず、本人が別の1行を返したらその1行で回し直す）。空のときと、言葉を変える直しが要るときは本人に聞く。role-pack の穴の形は半角の山括弧だけを見るので、`〈` `〉` に替えれば止まらない。全角の `＜` `＞` も穴には当たらないが、記号として数えられ、タイトルへ入ると run-x-visual-generate の図解の文字の検査 VA-C08 で止まるので使わない（`〈` `〉` は VA-C08・validate-title の T6・絵文字の検査のどれにも当たらないことを測った）
+- post-material-entry.md: `bad-args` と rc 3（`unexpected`）は stderr にだけ出て `--out` が書かれないことを §1 と §2 に書き、§1 のコマンドに stderr を `post-material-read.err.txt` へ落とす形と、その前の `mkdir -p 〔作業フォルダ〕` を足した（`2>` の向け先のフォルダが無いとシェルが rc 1 で止まり、スクリプトの rc 1「材料なし」と見分けられない。steps.md の流れでは作業フォルダを Step 7 で取るので、Step 1 の時点では無いことがある）。§3 の頭に、rc 2 と rc 3 のときは先に stderr の控えを読み、`bad-args` か `unexpected` があればそちらの項目、無ければ `--out` を読む順番を書いた（`--out` には前の回の結果が残っていることがあるため）。`bad-args` と `unexpected` のときは `--out` を読まずに控えの `reason` と `detail` を本人に示して材料を使わずに進める項目を足した（`unexpected` の `detail` はスタックトレースなので先頭の1行だけ）
+- steps.md のスクリプト一覧の `read-post-material.js` の行と、`read-post-material.js` の冒頭のコメントに、`bad-args` と rc 3 は stderr にだけ出て `--out` は書かれないことを足した（コメントだけで、コードは変えていない）
 
 ### 直さなかったもの
 
@@ -19,7 +20,7 @@
 
 ### 変えていないもの
 
-- すべてのスクリプトの判定・終了コード・出力（`read-post-material.js`・`role-pack.js` を含む）
+- すべてのスクリプトの判定・終了コード・出力（`read-post-material.js`・`role-pack.js` を含む。`read-post-material.js` は冒頭のコメントだけ直した）
 - SKILL.md
 
 ## 1.8.0 — 2026-12-25

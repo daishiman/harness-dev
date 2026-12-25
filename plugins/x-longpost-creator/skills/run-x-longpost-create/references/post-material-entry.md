@@ -11,6 +11,7 @@
 日付を決めた後（steps.md Step 1。fast-path では段1の prep が rc 0 になり、`prep.json` に作成日が入った後）、書き手を立てる前（fast-path では段2で構造化メモと書き方の担当を立てる前）に1回だけ回す。
 
 ```bash
+mkdir -p 〔作業フォルダ〕
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
   --file 〔本人が渡した post-material.json〕 --date 〔作る回の日付 YYYY-MM-DD〕 \
   --out 〔作業フォルダ〕/post-material-read.json \
@@ -19,6 +20,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
 
 - `--date` は Step 1 で決めた作成日（ファイル名に入る日付）を渡す
 - 値は `--out` のファイルで読む（stdout と同じ JSON）。`--out` は .json にする（ほかの拡張子は `bad-args`。`--file` と同じパスのときも、入力を上書きしないよう `bad-args`。フォルダへのリンクを挟んで同じファイルを指す書き方も同じ）。置き先のフォルダが無ければ作る。`--out` に書かれるのは rc 0・1 と、rc 2 のうち `bad-args` 以外のとき。`bad-args` と rc 3 の `unexpected` は stderr にだけ出て `--out` は書かれないので、stderr を `post-material-read.err.txt` に落として読む
+- 1行目の `mkdir -p` は `2>` のため。`--out` の置き先はスクリプトが作るが、`2>` の向け先はシェルが開くので、フォルダが無いとシェルが rc 1 で止まり、node は起動しない（スクリプトの rc 1「材料なし」と見分けられない）。fast-path では段1 の prep が作業フォルダを作っている
 - 古いとみなす幅は `--max-age-days`（既定 3）。本人が幅を言った回だけ変える
 
 ## 2. 読む側の決まりと、スクリプトの返し方
@@ -45,8 +47,10 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
 
 ## 3. 結果の使い方
 
-- **rc 2**: 材料を使わずに、渡されなかった回と同じ流れで進める。`reason` と `detail` を本人に1行で示す（例: 「post-material.json の schema が違うので読みませんでした」）。直すのは書く側で、本スキルの側では推測で読み替えない
-- **rc 2 の `bad-args` と rc 3（`unexpected`）**: `--out` を読まない（書かれていない。`--file` と同じパスを渡したときは `--out` が入力そのもので、別のパスでも前の回の結果が残っていることがある）。stderr の控え `post-material-read.err.txt` の `reason` と `detail` を本人に1行で示し、材料を使わずに進める。`bad-args` は引数を直せば回し直してよい
+rc 2 と rc 3 のときは、先に `post-material-read.err.txt` を読む（`2>` は回すたびに書き直すので、必ず今回の結果）。`bad-args` か `unexpected` の JSON があれば2つ目の項目、無ければ `--out` を読んで1つ目の項目のとおりにする。
+
+- **rc 2（`bad-args` 以外）**: 材料を使わずに、渡されなかった回と同じ流れで進める。`reason` と `detail` を本人に1行で示す（例: 「post-material.json の schema が違うので読みませんでした」）。直すのは書く側で、本スキルの側では推測で読み替えない
+- **rc 2 の `bad-args` と rc 3（`unexpected`）**: `--out` を読まない（書かれていない。`--file` と同じパスを渡したときは `--out` が入力そのもので、別のパスでも前の回の結果が残っていることがある）。stderr の控え `post-material-read.err.txt` の `reason` と `detail` を本人に1行で示し（`unexpected` の `detail` はスタックトレースなので、先頭の1行だけ）、材料を使わずに進める。`bad-args` は引数を直せば回し直してよい
 - **rc 1**: 材料を使わずに進める。`unavailable` の文をそのまま本人に示す
 - **rc 0**: `idea` を本人に示す。示すのは `day`（`stale` なら古いことを、`future` なら作る回の日付より後であることを先に）・`title`・`first_line`・`aim`・`source`・`learning_ids` の known と unknown で、`notice` の文も添える。`unavailable` が null でなければ（完了の日でも、分析側がレポートの場所などを null にした理由が入る）、その文も添える
 
