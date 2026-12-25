@@ -2,9 +2,9 @@
   "target": {
     "plugin": "x-longpost-creator",
     "skill": "run-x-longpost-create",
-    "skill_md_sha256": "0883796692954fe30383e30371474a91dc47cc9e4262f57f3573e462de00a6b1",
-    "reviewed_skill_md_sha256": "0883796692954fe30383e30371474a91dc47cc9e4262f57f3573e462de00a6b1",
-    "skill_dir_digest": "4432360a2c0d407e454f501054199d08a1ad643cec0679c2fe4ae0dc8aefd23b"
+    "skill_md_sha256": "68633cac0f6083171d946ea92a00bb0ae05054665f6a32c1c8564eabe6c6bc7a",
+    "reviewed_skill_md_sha256": "68633cac0f6083171d946ea92a00bb0ae05054665f6a32c1c8564eabe6c6bc7a",
+    "skill_dir_digest": "b2c2d6017180858ab44731619916176323e3adc36a197c0e4cd841c5e79cbd28"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 1
   },
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2026-12-25T02:02:21Z",
+  "reviewed_at": "2026-12-25T06:34:24Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -28,10 +28,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "案内の決まりを crosslinks-guide.md の1か所に置き、ほかの文書はそこを指している",
-      "同梱の設定を「使わない」の初期値にし、設定が無い出力先で materials.txt が変わらないことを prep.js の selftest（1064行）で見ている",
-      "URL が無い回・2種類以上ある回は推測せずに省き、理由を prep.json の warn と検査結果に残す",
-      "壊れた設定は初期値に落とさず rc 2 で止める（prep.js 541行、check-crosslinks.js 55-65行）"
+      "read-post-material.js の isSameFile は path.resolve の文字の比べに加えて dev と ino の比べを二段で持ち、リンクを挟んだ書き方でも同じファイルを指すなら止める",
+      "resource-map.md の read-post-material.js の行の出力の欄は、rc ごと・出る先（stdout・--out・stderr）ごとにキーを書き分け、呼ぶ側が実装を開かずに読む場所を決められる",
+      "fast-path.md 段3 のキャッチコピーの値の決まりは role-pack.js の makeResolver の実際の挙動に合わせ、通る境目まで書いてある"
     ],
     "negative_feedback": [
       "[low] FM-005: description first phrase '文字起こし（あればキャッチコピーも）から' is not a verb (frontmatter.description)"

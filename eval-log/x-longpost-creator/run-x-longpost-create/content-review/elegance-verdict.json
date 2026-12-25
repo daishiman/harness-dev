@@ -2,24 +2,24 @@
   "target": {
     "plugin": "x-longpost-creator",
     "skill": "run-x-longpost-create",
-    "skill_md_sha256": "0883796692954fe30383e30371474a91dc47cc9e4262f57f3573e462de00a6b1",
-    "reviewed_skill_md_sha256": "0883796692954fe30383e30371474a91dc47cc9e4262f57f3573e462de00a6b1",
-    "skill_dir_digest": "4432360a2c0d407e454f501054199d08a1ad643cec0679c2fe4ae0dc8aefd23b"
+    "skill_md_sha256": "68633cac0f6083171d946ea92a00bb0ae05054665f6a32c1c8564eabe6c6bc7a",
+    "reviewed_skill_md_sha256": "68633cac0f6083171d946ea92a00bb0ae05054665f6a32c1c8564eabe6c6bc7a",
+    "skill_dir_digest": "b2c2d6017180858ab44731619916176323e3adc36a197c0e4cd841c5e79cbd28"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2026-12-25T02:02:21Z",
+  "reviewed_at": "2026-12-25T06:33:27Z",
   "iterations": 3,
   "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
+    "omission": 2,
     "inconsistency": 1,
     "dependency_break": 0,
-    "smell": 4
+    "smell": 0
   },
-  "notes": "全体の再レビュー（content-review-protocol.md の経路 4）の iteration 3（上限の回）。iteration 1・2 はどちらも FAIL。前回（iteration 2）の指摘12件のうち10件は解消、残る2件は版の番号（評価の後に上げる手順）と SKILL.md 330行の寸法の書き写し（既存・範囲外）。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。high・medium の指摘は0件、low が6件で、評価した内容と食い違わないよう直さずに残した。target は lint-content-review.py --print-target の出力を写したもので、評価の前と後に測って同じ値だった（sha の照合は評価者ではなく変更の担当が行った）。selftest・lint・pytest の実行も評価者の範囲外で、変更の担当が別に回している。",
+  "notes": "1.8.0 の全体の再レビュー（content-review-protocol.md の経路 4）の iteration 3（上限の回）。iteration 1 は FAIL（medium 1・low 5）、iteration 2 は PASS（high・medium 0、low 4）。iteration 2 の low 4件（resource-map.md の read-post-material.js の出力の欄、steps.md の言い方、fast-path.md 段3 のキャッチコピーの値の決まり、read-post-material.js が --out と --file が同じパスでも入力を上書きしていたこと）は、この回で4件とも解消と判定された。high・medium の指摘は0件、low が3件で、どれも SKILL.md の外（fast-path.md と post-material-entry.md）。評価した内容と食い違わないよう直さずに残した。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。target は lint-content-review.py --print-target の出力を写したもので、評価の前（2026-12-25T06:27:37Z）と後（2026-12-25T06:33:27Z）に測って同じ値だった（測ったのは評価者ではなく変更の担当）。selftest・pytest・build-plugin-release --check の実行も評価者の範囲外で、変更の担当が c9578bc85 の時点で回した（check-crosslinks selftest rc=0、contract_parity と read_post_material の pytest rc=0 で 62 passed、--check rc=0）。x-longpost の試験全部は、resource-map.md と CHANGELOG.md の文書だけの直しの前の作業ツリーで rc=0（374 passed）。評価者は IN1・IN2 も未検査と返した（6本の検証スクリプトと generate-filename.js を回していない。今回の差分はどちらにも触れていない）。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -29,18 +29,15 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "案内の決まりを crosslinks-guide.md の1か所に置き、ほかの文書はそこを指している",
-      "同梱の設定を「使わない」の初期値にし、設定が無い出力先で materials.txt が変わらないことを prep.js の selftest（1064行）で見ている",
-      "URL が無い回・2種類以上ある回は推測せずに省き、理由を prep.json の warn と検査結果に残す",
-      "壊れた設定は初期値に落とさず rc 2 で止める（prep.js 541行、check-crosslinks.js 55-65行）"
+      "read-post-material.js の isSameFile は path.resolve の文字の比べに加えて dev と ino の比べ（ino が 0 のときは除く）を二段で持ち、リンク・相対パスなどで同じファイルを指す書き方も止める。stat が失敗したら false にして、ほかの rc の理由と混ぜない",
+      "resource-map.md の read-post-material.js の行の出力の欄は、rc ごと・出る先（stdout・--out・stderr）ごとにキーを書き分け、呼ぶ側が実装を開かずに読む場所を決められる",
+      "fast-path.md 段3 のキャッチコピーの値の決まりは role-pack.js の makeResolver の実際の挙動に合わせ、`<` だけ・`>` だけは通るという境目まで書いてある",
+      "test_x_longpost_creator__read_post_material.py の同じパスの試験は rc と reason に加えて入力のバイト列が変わらないことまで確かめ、リンクを作れない環境では skip して偽の合格にしない"
     ],
     "negative_feedback": [
-      "[low / inconsistency] CHANGELOG.md 9行目付近の最新は 1.7.0、評価した時点の plugin.json 2本と plugin-composition.yaml は 1.5.0。評価の後、同じ commit の中で版の記載箇所を 1.7.0 にそろえる。",
-      "[low / omission] references/steps.md 175行の assets/ の表に crosslinks.json の行が無い。同じ読み方をする style-rules-confirmed.json の行はある。resource-map.md 94行と crosslinks-guide.md §6 にはあるので、たどることはできる。直すなら表に1行を足し、§6 を指す。",
-      "[low / smell] references/step-gates.md 109行の完了の条件で、xl-check が 0 の中身を並べた括弧に案内の検査が無い。--crosslinks を渡した回は案内の FAIL でも xl-check が 1 になるので、合否は漏れない。",
-      "[low / smell] scripts/check-crosslinks.js 160行は、案内文が2行以上でも知らせない。crosslinks-guide.md §2・§3 は冒頭と投稿9の案内文を1行とする。長文Bは読点で折られて2行になりうるので、一律には見られない。",
-      "[low / smell] scripts/check-crosslinks.js 211行の USAGE に --output-dir が無い。冒頭の説明と引数の読み取りにはある。",
-      "[low / smell] SKILL.md 330行に受け手の寸法の書き写しがある。main からの既存の記述で、今回の変更では触れていない。",
+      "[low / inconsistency] references/fast-path.md 5行は、この1枚から呼んでよいスクリプトを「判断を持たずに束ねるものだけ」として6本挙げるが、44行は本人が post-material を渡した回に read-post-material.js を回させる。read-post-material.js は読む側の決まり（schema 違い・auto_post など）で止めるので、判断を持たない型ではない。直すなら5行の括弧の後に、本人が post-material を渡した回の read-post-material.js は例外（読む側の決まりで止めるが、材料の良し悪しは決めない。正本は post-material-entry.md）と足す。",
+      "[low / omission] references/fast-path.md 32行は、キャッチコピーの値の決まりに当たったら「値を直して回し直す」と書くだけで、本人が渡した・選んだ値の直し方（意味を変えない直しに限るか、直したことを本人に示すか）を書いていない。post-material-entry.md 54行の「どれを使うかを本スキルが決めない」と照らすと、主が黙って文言を書き換える余地が残る。直すなら32行の括弧の中に、直すのは改行と山括弧の字だけにし、直した1行を本人に示してから回し直す、意味が変わる直しが要るなら本人に聞く、と足す。",
+      "[low / omission] references/post-material-entry.md 20行は値を --out のファイルで読むと書き、40行は bad-args だけは stderr に出ると書くが、§1 の例のコマンド（13〜17行）に stderr の向け先が無い。同じパスの検査で、--out が在る入力ファイルそのものを指したまま bad-args になる道ができ、20行のとおりに --out を読むと入力の post-material.json を結果と取り違える。直すなら §1 のコマンドに stderr の控え（作業フォルダの post-material-read.err.txt など）を足し、§3 の rc 2 に、reason が bad-args・unexpected のときは --out を読まずにこの控えを読む、と1文足す。",
       "[medium / 未実施] OUT1（verify_by=live-trial）: 実際に起動して長文 A/B が実ファイルとして出ることは、本レビューでは確かめていない。",
       "[medium / 未実施] OUT2（verify_by=human）: 出力の文体を書き手が読んで判断することは、本レビューでは確かめていない。"
     ],
@@ -48,22 +45,5 @@
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
-  },
-  "finding_locations": {
-    "elegance:2": {
-      "sections": [
-        "手順の置き場"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "実行手順"
-      ]
-    },
-    "elegance:6": {
-      "sections": [
-        "Phase 4: 図解・サムネイルの標準3枚の生成（別スキルへ引き継ぐ）"
-      ]
-    }
   }
 }
