@@ -17,7 +17,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
 ```
 
 - `--date` は Step 1 で決めた作成日（ファイル名に入る日付）を渡す
-- 値は `--out` のファイルで読む（stdout と同じ JSON）。`--out` は .json にする（ほかの拡張子は `bad-args`）。置き先のフォルダが無ければ作る
+- 値は `--out` のファイルで読む（stdout と同じ JSON）。`--out` は .json にする（ほかの拡張子は `bad-args`。`--file` と同じパスのときも、入力を上書きしないよう `bad-args`。フォルダへのリンクを挟んで同じファイルを指す書き方も同じ）。置き先のフォルダが無ければ作る
 - 古いとみなす幅は `--max-age-days`（既定 3）。本人が幅を言った回だけ変える
 
 ## 2. 読む側の決まりと、スクリプトの返し方
@@ -37,7 +37,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js" \
 ほかの rc:
 
 - 1（`reason: "no-idea"`）: `x.state` は完了だが `idea` が null。次に書く1本の材料が無い日
-- 2（`reason` が `file-not-found`・`not-a-file`・`invalid-json`・`bad-shape`・`bad-args`）: ファイルが無い・渡したパスがファイルでない（フォルダなど）・JSON として読めない（先頭の BOM は外してから読む）・欄の形が取り決めと違う・引数の誤り（`--out` が .json でないときも）。`bad-args` だけは stderr に出る
+- 2（`reason` が `file-not-found`・`not-a-file`・`invalid-json`・`bad-shape`・`bad-args`）: ファイルが無い・渡したパスがファイルでない（フォルダなど）・JSON として読めない（先頭の BOM は外してから読む）・欄の形が取り決めと違う・引数の誤り（`--out` が .json でないとき・`--file` と同じパスのときも）。`bad-args` だけは stderr に出る
 - 3: 想定外のエラー
 
 `learning_ids` は学びの ID だけを `reach-learnings.js` のカタログと照らし、`known`（カタログにある）と `unknown`（無い・形が違う）に分けて返す。学びの中身は post-material.json にも結果にも入れない。

@@ -524,6 +524,32 @@ def test_out_が_json_でなければ書かずに止める(tmp_path: Path) -> No
     assert not out_path.exists()
 
 
+def test_out_が_file_と同じパスなら入力を上書きせずに止める(tmp_path: Path) -> None:
+    """--out が --file と同じパスなら、引数の誤り（rc 2・bad-args）として止め、入力のバイト列を変えない。
+
+    相対パスでも、解決した先が同じなら止める（cwd は tmp_path）。
+    フォルダへのリンクを挟んで同じファイルを指す書き方でも止める（macOS の /tmp と /private/tmp の形）。
+    リンクを作れない環境では、その書き方だけ確かめない。
+    """
+    path = _write(tmp_path, VALID)
+    before = path.read_bytes()
+    out_args = [str(path), path.name]
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(tmp_path, target_is_directory=True)
+    except OSError:
+        pass
+    else:
+        out_args.append(str(link / path.name))
+    for out_arg in out_args:
+        proc = _run(tmp_path, "--file", str(path), "--date", DAY, "--out", out_arg)
+        assert proc.returncode == 2, proc.stdout
+        err = json.loads(proc.stderr)
+        assert err["reason"] == "bad-args"
+        assert "--file" in err["detail"]
+        assert path.read_bytes() == before
+
+
 def test_out_の置き先のフォルダが無ければ作って書く(tmp_path: Path) -> None:
     """--out の親フォルダが無くても、作ってから書く（想定外の rc 3 にしない）。"""
     path = _write(tmp_path, VALID)

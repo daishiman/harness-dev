@@ -22,13 +22,15 @@
  *     --file <post-material.json> --date <作る回の日付 YYYY-MM-DD> [--max-age-days 3] [--out <結果.json>]
  *
  * 結果は JSON で stdout へ出す。--out を付けると同じ JSON をファイルにも書く（.json に限る。
- * 置き先のフォルダが無ければ作る）。ファイルの先頭の BOM は外してから読む。
+ * --file と同じファイルを指すパスは、リンクを挟んだ書き方も受け付けない（入力を結果で上書きするため）。
+ * 置き先のフォルダが無ければ作る）。
+ * ファイルの先頭の BOM は外してから読む。
  *
  * 終了コード:
  *   0 = 材料あり（x.state が完了で idea がある。古ければ stale: true、--date より後なら future: true）
  *   1 = 読んだが使う材料が無い（x.state が完了でない、または idea が null）
  *   2 = 読まずに止めた（schema 違い・auto_post が false でない・ファイルが無い・ファイルでない・JSON でない・
- *       形が違う・引数の誤り（--out が .json でないときも））
+ *       形が違う・引数の誤り（--out が .json でないとき・--file と同じパスのときも））
  *   3 = 想定外のエラー
  */
 
@@ -85,7 +87,27 @@ function parseArgs(argv) {
   if (args.out !== undefined && path.extname(args.out).toLowerCase() !== ".json") {
     throw new ArgError(`--out は .json のファイルで指定してください: ${args.out}`);
   }
+  // --out が --file と同じパスだと、読んだ post-material.json を結果で上書きしてしまうので止める。
+  if (args.out !== undefined && isSameFile(args.out, args.file)) {
+    throw new ArgError(`--out が --file と同じパスです。入力の post-material.json を結果で上書きするため止めました。--out には別のパスを指定してください: ${args.out}`);
+  }
   return args;
+}
+
+// 2つのパスが同じファイルを指すか。path.resolve した形が同じなら同じとみなす。
+// 形が違っても、どちらも在って同じ実体なら同じとみなす（macOS の /tmp と /private/tmp のような
+// リンクを挟んだ書き方を、文字の比べだけでは見落とすため）。--out がまだ無いなら、上書きは起きない。
+function isSameFile(a, b) {
+  if (path.resolve(a) === path.resolve(b)) return true;
+  let sa;
+  let sb;
+  try {
+    sa = fs.statSync(a);
+    sb = fs.statSync(b);
+  } catch {
+    return false;
+  }
+  return sa.ino !== 0 && sa.dev === sb.dev && sa.ino === sb.ino;
 }
 
 function isDate(value) {

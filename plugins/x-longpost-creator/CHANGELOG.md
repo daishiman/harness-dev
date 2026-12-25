@@ -27,6 +27,11 @@
   - `check-crosslinks.js` の C8: 同じ場所の検査（冒頭は C1・C2、一番最後は C3・C4、投稿9 は C5）が FAIL のときは出さない。detail に、本文との間に空行が無いと本文の行も案内文に数えることを添えた。selftest に5件足した（CRLF・空行なし・投稿9 で URL が2行）
   - 試験 `test_x_longpost_creator__read_post_material.py` に7件足した
   - 文書を実態に合わせた: post-material-entry.md（title と aim のどちらを使うかは本人が指す・決まり4で返すもの・future）、SKILL.md の入力要件、steps.md の Step 1 と scripts の表、resource-map.md の木と read-post-material.js の行、crosslinks-guide.md の C8 の説明
+  - `read-post-material.js`: `--out` が `--file` と同じパスなら bad-args（rc 2）で止める（前は入力の post-material.json を結果で上書きしていた）。相対パスでも、フォルダへのリンクを挟んだ書き方（macOS の /tmp と /private/tmp など）でも、同じファイルを指すなら止める。冒頭の説明、post-material-entry.md、resource-map.md の rc の欄にも足した
+  - 試験 `test_x_longpost_creator__read_post_material.py` に、上の止め方を確かめる1件を足した（同じパス・相対パス・リンクを挟んだパスの3通りで、rc 2・stderr の reason が bad-args・入力のバイト列が変わらない）
+  - resource-map.md の read-post-material.js の行の出力の欄を、スクリプトが返すキーに合わせた。書いていなかった `file`・`schema`・`date`・`max_age_days`・`detail` を足し、rc 0・1 と止めた回とで分けた（`detail` はどの reason のとき、stdout と stderr のどちらに出るかも）
+  - steps.md の scripts の表の read-post-material.js の行を「材料の良し悪しは決めない」に言い換えた（resource-map.md の同じ行と同じ言い方）
+  - fast-path.md 段3 に、`catchcopy` の値の決まり（1行の文字列。空・改行・`<…>` の形は role-pack が rc 2 で止める）を足した
 
 ### 変えていないもの
 
