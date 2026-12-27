@@ -10,14 +10,19 @@
  * 使い方:
  *   node check-crosslinks.js links --transcript <文字起こし> [--date <投稿日>] [--out <json>] [--output-dir <dir>]
  *       その回に案内する URL を決めて JSON で出す（書き手に渡す・後の検査で使う）。URL が無い回は url:null と理由。
+ *       video は { url, reason, from, line, line_text }（videoUrlOf）。from が 'body' の回は、拾った行を最後の報告に書く
  *       --date YYYY-MM-DD を渡すと、その日より前の投稿（3本まで）の案内文を previous に並べる（同じ文を書かないため）
  *   node check-crosslinks.js --file <投稿> (--links <links の JSON> | --transcript <文字起こし>) [--long-only] [--out <json>]
  *       [--output-dir <dir>]（リンクの設定と、直前の投稿を読む出力先）
  *   node check-crosslinks.js selftest
  *
- * 動画の URL の取り方: 文字起こしのファイルの最初の `## ` 見出しより前にある、youtu.be の URL だけの行を1字も変えずに使う
- *   （`## ` が無いファイルは先頭 20行だけを見る。本文の途中の URL は、ほかの動画の話のことがあるので拾わない）。
- *   無い・2種類以上あるときは推測せず、その回は「省いた」とする。
+ * 動画の URL の取り方（どれも1字も変えずに使う。`?` から後ろも含める）:
+ *   1. 文字起こしのファイルの最初の `## ` 見出しより前（`## ` が無いファイルは先頭 20行）にある、youtu.be の URL だけの行。
+ *      冒頭にあれば、本文に別の URL があっても冒頭を使う（冒頭の行はその回の動画として置いた行。本文の URL はほかの動画の話のことがある）
+ *   2. 冒頭に無いときは、ファイル全体の文の中から https://youtu.be/ の URL を探す。違う文字列の URL が1種類だけならそれを使い、
+ *      拾った行の番号と中身を links の video.from（'body'）・line・line_text に残す（主が最後の報告に書く）
+ *   冒頭に2種類以上ある・本文に2種類以上ある（`?` から後ろだけ違うものも別に数える）・どこにも無い・URL の終わりを決められないときは
+ *   推測せず、その回は「省いた」とする。youtube.com の URL は数えない。
  *
  * 検査（FAIL は rc 1、WARN は rc に入れない、省いた は合格でも不合格でもない）:
  *   案内文は、URL の行と同じ段（空行で区切った塊）の、URL より上の行すべて。
@@ -31,7 +36,7 @@
  *   C8 WARN: 案内文の行数が決まり（crosslinks-guide.md §2・§3）より多い。長文A の冒頭と投稿9 は1行、長文A の一番最後は2行まで。
  *        長文B は見ない（format-blocks が長文A から作るときに読点で行を割るので、1行の案内文も2行以上になる）。
  *        同じ場所の検査が FAIL のときは出さない（冒頭は C1・C2、一番最後は C3・C4、投稿9 は C5。FAIL を先に直す）
- *   動画の URL を省く回でも、C1・C2・C5 の場所に youtu.be の URL があれば FAIL（文字起こしに無い URL を書いた形）
+ *   動画の URL を省く回でも、C1・C2・C5 の場所に youtu.be の URL があれば FAIL（決めていない URL を書いた形）
  *
  * 終了コード: 0=合格（省いた回も 0）/ 1=FAIL がある / 2=引数の誤り・読めない・設定の形が違う
  * 標準出力: 検査は JSON 1つ { ok, rc, enabled, fail, warn, skipped, checks:[{id,name,status,detail}], links }
@@ -48,6 +53,13 @@ const HEAD_LINES = 20;
 const BACK = 3;
 const VIDEO_LINE = /^https:\/\/youtu\.be\/[\w-]+(?:\?\S*)?$/;
 const VIDEO_ANY = /https?:\/\/(?:www\.)?(?:youtu\.be\/|youtube\.com\/(?:watch|live|shorts))[^\s）)」]*/g;
+// 文の中の動画の URL（冒頭に URL だけの行が無い回だけ使う）。英数字・_・- の後ろに ? から始まる部分があれば含める
+const VIDEO_IN_TEXT = /https:\/\/youtu\.be\/[\w-]+(?:\?[\w\-%&=+]*)?/g;
+// VIDEO_IN_TEXT の直後がこの形なら、URL はそこで終わっている（行末・空白・日本語の文字・閉じかっこや引用符・句読点の後に同じもの）。
+// ほかの文字（/ . の後の英字 など）が続くときは、URL がどこで終わるかを決めない（途中で切った URL を使わない）
+const URL_END = /^(?:$|[^!-~]|[)\]}>"'*`]|[.,;:!?](?:$|[^!-~]|[)\]}>"'*`]))/;
+const LINE_TEXT_MAX = 200;
+const NO_HEAD = '文字起こしの冒頭（最初の `## ` より前）に youtu.be の URL だけの行が無く';
 const URL_LINE = /^https?:\/\/\S+$/;
 const RULE_LINE = /^[=＝-]{4,}$/;
 const NO_CONFIG = '案内の設定が無い（crosslinks.json が初期値のまま）';
@@ -67,16 +79,50 @@ function readConfig(outputDir, env = process.env) {
   return { file, bundled: file === xlp.BUNDLED_CROSSLINKS, video: j.video.enabled, contact: url };
 }
 
-/** 文字起こしの冒頭から動画の URL を取る。{ url, reason } のどちらかが null */
+/** 行の前後の空白を落とす。max 字を超える行は URL の前後だけを残し、切った側に … を付ける（字は code point で数える） */
+function clipLine(line, url, max = LINE_TEXT_MAX) {
+  const s = String(line).trim();
+  const cs = Array.from(s);
+  if (cs.length <= max) return s;
+  const i = Array.from(s.slice(0, Math.max(0, s.indexOf(url)))).length;
+  const n = Array.from(url).length;
+  const room = Math.max(0, Math.floor((max - n) / 2));
+  const a = Math.max(0, i - room);
+  const b = Math.min(cs.length, i + n + room);
+  return `${a > 0 ? '…' : ''}${cs.slice(a, b).join('')}${b < cs.length ? '…' : ''}`;
+}
+
+/**
+ * 文字起こしから動画の URL を取る（取り方はこのファイルの冒頭）。返す形 { url, reason, from, line, line_text }:
+ *   取れた: reason が null。from は 'head'（冒頭の URL だけの行）か 'body'（冒頭に無く、文の中から拾った）。
+ *          line はその行の番号（1始まり。同じ URL が何度もあれば最初の行）、line_text はその行（clipLine の形）
+ *   取れない: url・from・line・line_text が null で、reason に理由
+ */
 function videoUrlOf(text) {
   const lines = String(text || '').split(/\r?\n/);
   const at = lines.findIndex((l) => /^## /.test(l));
-  const head = lines.slice(0, at < 0 ? HEAD_LINES : at).map((l) => l.trim());
-  const urls = [...new Set(head.filter((l) => VIDEO_LINE.test(l)))];
-  if (urls.length === 1) return { url: urls[0], reason: null };
-  if (urls.length > 1) return { url: null, reason: `文字起こしの冒頭に動画の URL が ${urls.length}種類あり、どれかを決められない` };
-  if (!lines.some((l) => l.trim())) return { url: null, reason: '文字起こしが空' };
-  return { url: null, reason: '文字起こしの冒頭（最初の `## ` より前）に youtu.be の URL だけの行が無い' };
+  const none = (reason) => ({ url: null, reason, from: null, line: null, line_text: null });
+  const found = (url, from, i) => ({ url, reason: null, from, line: i + 1, line_text: clipLine(lines[i], url) });
+  const head = new Map();
+  lines.slice(0, at < 0 ? HEAD_LINES : at).forEach((l, i) => { const t = l.trim(); if (VIDEO_LINE.test(t) && !head.has(t)) head.set(t, i); });
+  if (head.size === 1) { const [[url, i]] = head; return found(url, 'head', i); }
+  if (head.size > 1) return none(`文字起こしの冒頭に動画の URL が ${head.size}種類あり、どれかを決められない`);
+  if (!lines.some((l) => l.trim())) return none('文字起こしが空');
+  const body = new Map();
+  const odd = [];
+  lines.forEach((l, i) => {
+    for (const m of l.matchAll(VIDEO_IN_TEXT)) {
+      if (!URL_END.test(l.slice(m.index + m[0].length))) odd.push(`${i + 1}行目 ${l.slice(m.index).match(/^[!-~]*/)[0].slice(0, 100)}`);
+      else if (!body.has(m[0])) body.set(m[0], i);
+    }
+  });
+  if (odd.length) return none(`${NO_HEAD}、文の中の youtu.be の URL がどこで終わるかを決められない（${odd.slice(0, 3).join(' / ')}${odd.length > 3 ? ` ほか${odd.length - 3}か所` : ''}）`);
+  if (body.size === 1) { const [[url, i]] = body; return found(url, 'body', i); }
+  if (body.size > 1) {
+    const list = [...body].slice(0, 4).map(([u, i]) => `${i + 1}行目 ${u}`).join(' / ');
+    return none(`${NO_HEAD}、文の中に動画の URL が ${body.size}種類ある（${list}${body.size > 4 ? ` ほか${body.size - 4}種類` : ''}）。どれかを決められない`);
+  }
+  return none('文字起こしに youtu.be の URL が無い（冒頭の URL だけの行も、文の中の https://youtu.be/ も）');
 }
 
 function resolveLinks(text, { outputDir, env = process.env } = {}) {
@@ -102,7 +148,8 @@ function readLinks(file) {
 function materialsText(links, prev = []) {
   if (!links.enabled) return '';
   const used = prev.flatMap((q) => [['冒頭', q.lead], ['一番最後', q.end], ['投稿9', q.post9]].filter(([, g]) => g).map(([k, g]) => `  - ${(q.file.match(/\d{4}-\d{2}-\d{2}/) || [q.file])[0]} ${k}: ${g.join(' / ')}`));
-  const row = (label, x) => (x.url ? `- ${label}: ${x.url}（1字も変えずに、これだけの行にする）` : `- ${label}: 省く（${x.reason}）。推測した URL を書かない`);
+  const from = (x) => (x.from === 'body' ? `。文字起こしの冒頭に URL だけの行が無いので、${x.line}行目の文の中から拾った` : '');
+  const row = (label, x) => (x.url ? `- ${label}: ${x.url}（1字も変えずに、これだけの行にする${from(x)}）` : `- ${label}: 省く（${x.reason}）。推測した URL を書かない`);
   return [
     '【動画とホームページへの案内】置き場所と書き方は crosslinks-guide.md §2〜§4',
     ...(links.video.off ? [] : [row('この回の動画の URL（長文のリード文の最後・投稿9の最後）', links.video)]),
@@ -153,7 +200,7 @@ function checkPlace(id, name, at, link, { lead = false, video = false } = {}) {
   const ls = at.lines;
   const lastLine = ls.at(-1) || '';
   if (!link.url) {
-    if (video && VIDEO_LINE.test(lastLine)) return row('fail', `文字起こしに無い動画の URL がある: ${lastLine}`);
+    if (video && VIDEO_LINE.test(lastLine)) return row('fail', `動画の URL を省く回（${link.reason}）なのに、動画の URL がある: ${lastLine}`);
     return row('skip', `省いた（${link.reason}）`);
   }
   if (lastLine !== link.url) {
@@ -279,7 +326,10 @@ function selftest() {
   const ok = (name, cond, got) => (cond ? passed : failed).push(cond ? name : { name, got });
   const st = (r, id) => ((r.j && r.j.checks) || []).find((c) => c.id === id)?.status;
 
-  const yt = (url, more = '') => `# 動画の題名\n\n投稿日（予定）：2026-01-05\n\n${url ? `${url}\n` : ''}${more}## 文字起こしの集計\n\n本文 https://youtu.be/other_video の話\n`;
+  const OTHER = 'https://youtu.be/other_video';
+  // 冒頭に url を置いた文字起こし。url が '' なら5行目が `## `、body は7行目から
+  const yt = (url, more = '', body = `本文 ${OTHER} の話`) => `# 動画の題名\n\n投稿日（予定）：2026-01-05\n\n${url ? `${url}\n` : ''}${more}## 文字起こしの集計\n\n${body}\n`;
+  const ytNone = yt('', '', '本文の話です。');
   const post = ({ lead = `この話は動画でも話しています。\n${V}`, end = `ご質問はホームページからどうぞ。\n${Q}`, nine = `続きは動画で話しています。\n${V}`, first = '書き出しの行です。\n\n', rule = '', bLead = lead, bEnd = end } = {}) => {
     const body = (h1, h2, l, e) => `${h1}題名の行\n\n${first}${l}\n\n${h2}\n\n本文です。\n\nありがとうございました。\n\n${e}${rule}`;
     const shorts = Array.from({ length: 9 }, (_, i) => `## 投稿${i + 1}｜型\n\n**テーマ**: 話\n\n\`\`\`\n短文の${i + 1}本目です。\n\n${i === 8 ? nine : '終わりです。'}\n\`\`\`\n`).join('\n---\n\n');
@@ -296,11 +346,43 @@ function selftest() {
 
   try {
     // URL の取り方
-    ok('URL: 最初の ## より前の URL だけの行を1字も変えず取る', videoUrlOf(yt(V)).url === V, videoUrlOf(yt(V)));
-    ok('URL: 冒頭に無ければ、本文の途中の URL は拾わず理由を返す', videoUrlOf(yt('')).url === null && !!videoUrlOf(yt('')).reason);
-    ok('URL: 2種類あれば決めない。同じものが2回なら使う', videoUrlOf(yt(V, 'https://youtu.be/zzz\n')).url === null && videoUrlOf(yt(V, `${V}\n`)).url === V);
-    ok('URL: ## が無いファイルは先頭だけ見る', videoUrlOf(`話\n${V}\n話`).url === V && videoUrlOf(`${'話\n'.repeat(30)}${V}\n`).url === null);
-    ok('URL: 文の途中の URL は拾わない', videoUrlOf(`動画は ${V} です\n\n## 話\n`).url === null);
+    const h = videoUrlOf(yt(V));
+    ok('URL: 最初の ## より前の URL だけの行を1字も変えず取り、出どころは冒頭・5行目', h.url === V && h.reason === null && h.from === 'head' && h.line === 5 && h.line_text === V, h);
+    ok('URL: 冒頭と本文で違う URL があれば冒頭を使う（本文の URL はほかの動画の話のことがある）', h.url === V && yt(V).includes(OTHER), h);
+    const h2 = videoUrlOf(yt(V, 'https://youtu.be/zzz\n'));
+    ok('URL: 冒頭に2種類あれば決めない（本文は見ない）。同じものが2回なら使う', h2.url === null && h2.from === null && /冒頭に動画の URL が 2種類/.test(h2.reason) && videoUrlOf(yt(V, `${V}\n`)).url === V, h2);
+    const late = videoUrlOf(`${'話\n'.repeat(30)}${V}\n`);
+    ok('URL: ## が無いファイルは先頭20行が冒頭。その後ろの URL だけの行は文の中として拾う', videoUrlOf(`話\n${V}\n話`).from === 'head' && late.url === V && late.from === 'body' && late.line === 31, late);
+
+    // 冒頭に無い回: 文の中から拾う（12-29 の回の形: URL が「X告知」の文の中にだけある）
+    const inText = 'https://youtu.be/XyZ-98_ab?openExternalBrowser=1';
+    const said = `X告知: 動画はこちら${inText}です。よろしくお願いします。`;
+    const b1 = videoUrlOf(yt('', '', said));
+    ok('URL: 冒頭に無く文の途中に1種類だけなら、? の後ろまで1字も変えずに拾い、行番号と行の中身を返す', b1.url === inText && b1.reason === null && b1.from === 'body' && b1.line === 7 && b1.line_text === said, b1);
+    const b0 = videoUrlOf(`動画は ${V} です\n\n## 話\n`);
+    ok('URL: 冒頭の範囲でも、URL だけの行でなく文の中にあれば「文の中から拾った」とする', b0.url === V && b0.from === 'body' && b0.line === 1, b0);
+    const ends = [`（${inText}）`, `[動画](${inText})`, `「${inText}」を見て`, `${inText}.`, `<${inText}>`, `URL:${inText}`, `**${inText}**`, `${inText}、`, `"${inText}",`];
+    const endGot = ends.map((s) => videoUrlOf(yt('', '', `動画は ${s} です`)).url);
+    ok('URL: 文の中の URL は、日本語・空白・閉じかっこ・引用符・句読点の手前で終わる', endGot.every((u) => u === inText), endGot);
+    const crlf1 = videoUrlOf(yt('', '', said).replace(/\n/g, '\r\n'));
+    ok('URL: 改行が CRLF でも同じ行番号と行の中身（\\r を含めない）', crlf1.url === inText && crlf1.line === 7 && crlf1.line_text === said, crlf1);
+    const b2 = videoUrlOf(yt('', '', `最初に ${inText} の話\n\n途中でもう一度 ${inText} です`));
+    ok('URL: 文の中に同じ URL が何度あっても1種類と数えて使い、行は最初の行', b2.url === inText && b2.line === 7 && b2.line_text === `最初に ${inText} の話`, b2);
+    const b3 = videoUrlOf(yt('', '', `動画は ${inText} です\n\n前の動画 ${OTHER} も`));
+    ok('URL: 文の中に違う URL が2種類なら省き、理由に両方の行と URL を並べる', b3.url === null && b3.from === null && b3.line === null && b3.line_text === null && b3.reason.includes(`文の中に動画の URL が 2種類ある（7行目 ${inText} / 9行目 ${OTHER}）。どれかを決められない`), b3);
+    const b4 = videoUrlOf(yt('', '', `動画は ${inText} です\n\n同じ動画 ${inText.split('?')[0]} も`));
+    ok('URL: ? から後ろだけが違う URL も別の種類に数えて省く', b4.url === null && /2種類ある/.test(b4.reason), b4);
+    const odd1 = videoUrlOf(yt('', '', '動画 https://youtu.be/abc/def の話'));
+    const odd2 = videoUrlOf(yt('', '', '動画 https://youtu.be/abc?si=x.y の話'));
+    const odd3 = videoUrlOf(yt('', '', `動画 ${inText} と https://youtu.be/abc/def の話`));
+    ok('URL: URL の後ろに / や「. と英字」が続き、どこで終わるか決められなければ省く（途中で切った URL を使わない）', odd1.url === null && odd1.reason.includes('どこで終わるかを決められない（7行目 https://youtu.be/abc/def）') && odd2.url === null && odd2.reason.includes('https://youtu.be/abc?si=x.y') && odd3.url === null, { odd1, odd2, odd3 });
+    const n1 = videoUrlOf(ytNone);
+    ok('URL: どこにも無ければ省き、理由を返す。空のファイルは「空」', n1.url === null && n1.from === null && n1.line === null && /youtu\.be の URL が無い/.test(n1.reason) && videoUrlOf('').reason === '文字起こしが空' && videoUrlOf('\n  \n').reason === '文字起こしが空' && videoUrlOf('').from === null, n1);
+    const n2 = videoUrlOf(yt('', '', '動画 https://www.youtube.com/watch?v=abc と http://youtu.be/abc の話'));
+    ok('URL: youtube.com と http:// の URL は数えない', n2.url === null && /youtu\.be の URL が無い/.test(n2.reason), n2);
+    const longLine = `${'あ'.repeat(300)}${inText}${'い'.repeat(300)}`;
+    const lt = videoUrlOf(yt('', '', longLine));
+    ok('URL: 長い行の line_text は URL の前後だけを残し、切った側に … を付ける（200字＋…）', lt.url === inText && lt.line_text.includes(inText) && lt.line_text.startsWith('…あ') && lt.line_text.endsWith('い…') && Array.from(lt.line_text).length === 202, lt);
 
     // 設定が無い・初期値
     const none = run(post({ lead: '続きの行です。', end: 'またね。', nine: '終わり。' }), yt(V));
@@ -331,10 +413,14 @@ function selftest() {
       ok(`FAIL: ${label} → ${ids.join('・')} だけ`, r.rc === 1 && got.join() === ids.join(), { rc: r.rc, got });
     }
 
-    const skip = run(post({ lead: '続きの行です。', nine: '終わりです。' }), yt(''));
+    const skip = run(post({ lead: '続きの行です。', nine: '終わりです。' }), ytNone);
     ok('文字起こしに URL が無い回: 動画は省いた・理由が残る・rc 0', skip.rc === 0 && ['C1', 'C2', 'C5'].every((id) => st(skip, id) === 'skip') && st(skip, 'C3') === 'pass' && /省いた（.*youtu\.be/.test(skip.j.checks[0].detail), skip);
-    const guessed = run(post(), yt(''));
-    ok('文字起こしに URL が無い回: 決めた場所に動画の URL があれば FAIL', guessed.rc === 1 && st(guessed, 'C1') === 'fail' && st(guessed, 'C5') === 'fail', guessed);
+    const guessed = run(post(), ytNone);
+    ok('文字起こしに URL が無い回: 決めた場所に動画の URL があれば FAIL（省いた理由を添える）', guessed.rc === 1 && st(guessed, 'C1') === 'fail' && st(guessed, 'C5') === 'fail' && /^動画の URL を省く回（文字起こしに youtu\.be の URL が無い.*）なのに、動画の URL がある: /.test(guessed.j.checks[0].detail), guessed);
+    const twoBody = run(post(), yt('', '', `動画は ${V} です\n\n前の動画 ${OTHER} も`));
+    ok('本文に2種類ある回: 決めずに省き、決めた場所に URL があれば FAIL', twoBody.rc === 1 && st(twoBody, 'C1') === 'fail' && /2種類ある/.test(twoBody.j.checks[0].detail) && twoBody.j.links.video.url === null, twoBody);
+    const fromBody = run(post(), yt('', '', `X告知: 詳しくは動画で ${V} をご覧ください。`));
+    ok('冒頭に無く本文の文の中に1種類だけの回（--transcript）: その URL で C1・C2・C5 が pass', fromBody.rc === 0 && ['C1', 'C2', 'C3', 'C4', 'C5'].every((id) => st(fromBody, id) === 'pass') && fromBody.j.links.video.from === 'body' && fromBody.j.links.video.line === 7, fromBody);
     const long = run(post({ nine: '終わりです。' }), yt(V), '--long-only');
     ok('--long-only: 投稿9は見ない', long.rc === 0 && st(long, 'C5') === 'skip', long);
     const otherUrl = run(post({ first: '書き出しの行です。\nhttps://youtu.be/zzz\n\n' }), yt(V));
@@ -382,7 +468,22 @@ function selftest() {
     const viaLinks = cli('--file', name('2026-01-05'), '--links', lj);
     ok('links: 決めた URL を書き、--links で同じ判定になる', l.rc === 0 && l.j.video.url === V && l.j.contact.url === Q && viaLinks.rc === 0 && viaLinks.j.fail === 0, { l, viaLinks });
     const m = materialsText(l.j);
-    ok('材料: 2つの URL が入る。URL が無い回は省く理由が入る', m.includes(V) && m.includes(Q) && /省く（/.test(materialsText(resolveLinks(yt(''), { outputDir: xdir }))), m);
+    ok('材料: 2つの URL が入る。URL が無い回は省く理由が入る', m.includes(V) && m.includes(Q) && /省く（/.test(materialsText(resolveLinks(ytNone, { outputDir: xdir }))), m);
+    ok('links: 冒頭から取った回は video.from が head・line が5', l.j.video.from === 'head' && l.j.video.line === 5 && l.j.video.line_text === V, l.j.video);
+
+    // 本文から拾った回の通し: links が出どころを残し、その links を --links で渡しても同じ判定。材料には拾った行の番号が入る
+    const tb = path.join(tmp, 'y3.txt');
+    const bodyLine = `X告知: 詳しくは動画で ${V} をご覧ください。`;
+    fs.writeFileSync(tb, yt('', '', bodyLine));
+    const ljb = path.join(tmp, 'links-body.json');
+    const lb = cli('links', '--transcript', tb, '--out', ljb);
+    const viaBody = cli('--file', name('2026-01-05'), '--links', ljb);
+    ok('本文から拾った回: links の video に from・line・line_text が入り、--links でも C1〜C5 が pass', lb.rc === 0 && lb.j.video.url === V && lb.j.video.reason === null && lb.j.video.from === 'body' && lb.j.video.line === 7 && lb.j.video.line_text === bodyLine && JSON.parse(fs.readFileSync(ljb, 'utf8')).video.line === 7 && viaBody.rc === 0 && ['C1', 'C2', 'C3', 'C4', 'C5'].every((id) => st(viaBody, id) === 'pass'), { lb, viaBody });
+    const mb = materialsText(lb.j);
+    ok('材料: 本文から拾った回は、URL と拾った行の番号が入る。冒頭から取った回は今までの文のまま', mb.includes(`${V}（1字も変えずに、これだけの行にする。文字起こしの冒頭に URL だけの行が無いので、7行目の文の中から拾った）`) && m.includes(`${V}（1字も変えずに、これだけの行にする）`), { mb, m });
+    const oldForm = path.join(tmp, 'links-old.json');
+    fs.writeFileSync(oldForm, JSON.stringify({ ...l.j, video: { url: V, reason: null } }));
+    ok('--links: from などの欄が無い前の形の links も読めて、同じ判定・材料は今までの文', cli('--file', name('2026-01-05'), '--links', oldForm).rc === 0 && materialsText(readLinks(oldForm)).includes(`${V}（1字も変えずに、これだけの行にする）`));
 
     const g = guidesBefore('2026-01-06', xdir);
     const withPrev = materialsText(l.j, g);

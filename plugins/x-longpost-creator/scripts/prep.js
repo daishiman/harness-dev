@@ -68,7 +68,8 @@
  *     「【届け方の学び】この回は無し（reach-learnings brief rc=1。学びの正本が無い）」（prep が自分で足す行はこの1行だけ）
  *   5. 出力先の設定（assets/crosslinks.json か <出力先>/_style/crosslinks.json）で案内が有効な回だけ、空行1つと、その回の動画・
  *      問い合わせ先の URL（無い回は省く理由）と、直前の投稿（3本まで）の案内文。同じ中身を <作業フォルダ>/crosslinks.json にも書く（assemble・apply-review が
- *      xl-check の --crosslinks に渡す）。設定が無効な回は、5 も crosslinks.json も書かない
+ *      xl-check の --crosslinks に渡す）。設定が無効な回は、5 も crosslinks.json も書かない。動画の URL を文字起こしの冒頭でなく
+ *      文の中から拾った回（check-crosslinks.js の video.from が 'body'）は、拾った行を prep.json の warn に1行残す（rc は変えない）
  *   書いた後に読み直し、1 が style-report.txt の先頭と、3 と 4 がそれぞれ reach-brief.txt の部分文字列と1字も違わないことを
  *   確かめる（違えば 2）。「前回の測定（…）から変わったこと」の節と「当てない・外した」より後は入れない（読み直しでも、
  *   その2つの見出しの行が入っていないことを確かめる）
@@ -545,6 +546,8 @@ async function runPrep(argv) {
     if (links.enabled) {
       writeAtomic(F.crosslinks, JSON.stringify(links, null, 2) + '\n');
       for (const [name, v] of [['動画の案内', links.video], ['問い合わせの案内', links.contact]]) if (!v.url && !v.off) S.warn.push(`${name}は省く: ${oneLine(v.reason, 200)}`);
+      // 冒頭に URL だけの行が無く、文の中から拾った回は、拾った行を主が最後の報告に書く（crosslinks-guide.md §6）
+      if (links.video.url && links.video.from === 'body') S.warn.push(`動画の URL は文字起こしの冒頭に無く、${links.video.line}行目の文の中から拾った（最後の報告にこの行を書く）: ${oneLine(links.video.line_text, 200)}`);
     }
     S.crosslinks = { enabled: links.enabled, path: links.enabled ? F.crosslinks : null, config: links.config, video: links.video, contact: links.contact };
     const materials = `${style.text}\n${part2}${linkText}`;
@@ -1059,6 +1062,20 @@ function selftest(keepDir = false) {
       const j2 = readJ(path.join(w1, 'prep.json'));
       const l2 = readJ(path.join(w1, 'crosslinks.json'));
       ok('案内: URL の無い回は止めずに理由を warn に残し、前の回の URL を残さない', r2.rc === 0 && l2 && l2.video.url === null && j2.warn.some((x) => x.startsWith('動画の案内は省く')) && !(readT(path.join(w1, 'materials.txt')) || V).includes(V), { rc: r2.rc, l2, warn: j2 && j2.warn, out: r2.stdout });
+      // 冒頭に URL だけの行が無く、本文の文の中にだけある回（12-29 の回の形）
+      const ytBody = path.join(root, 'src-yt-body.txt');
+      const said = `X告知: 動画はこちら ${V} です。`;
+      fs.writeFileSync(ytBody, `# 題名\n\n## 文字起こし\n本文です。\n${said}\n`);
+      const w5 = W('links-body');
+      const r5 = run('links-body', ['--work', w5, '--transcript', ytBody], {}, { env });
+      const j5 = readJ(path.join(w5, 'prep.json'));
+      const l5 = readJ(path.join(w5, 'crosslinks.json'));
+      const m5 = readT(path.join(w5, 'materials.txt')) || '';
+      ok('案内: 冒頭に無く本文の文の中にだけ URL がある回は、それを使い、拾った行を crosslinks.json と warn に残す（省いた知らせは出さない）',
+        r5.rc === 0 && l5 && l5.video.url === V && l5.video.from === 'body' && l5.video.line === 5 && l5.video.line_text === said
+        && j5 && j5.crosslinks.video.from === 'body' && j5.warn.some((x) => x.startsWith('動画の URL は文字起こしの冒頭に無く、5行目') && x.endsWith(said)) && !j5.warn.some((x) => /省く/.test(x))
+        && m5.includes(`${V}（1字も変えずに、これだけの行にする。文字起こしの冒頭に URL だけの行が無いので、5行目の文の中から拾った）`),
+        { rc: r5.rc, l5, warn: j5 && j5.warn, out: r5.stdout });
       const w3 = W('links-off');
       const r3 = run('links-off', ['--work', w3, '--transcript', yt]);
       ok('案内: 設定が無い出力先では crosslinks.json を書かず、materials.txt も今までと同じ', r3.rc === 0 && !fs.existsSync(path.join(w3, 'crosslinks.json')) && readT(path.join(w3, 'materials.txt')) === plain, { rc: r3.rc, out: r3.stdout });

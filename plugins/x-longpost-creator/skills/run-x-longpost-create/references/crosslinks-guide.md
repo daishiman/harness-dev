@@ -57,8 +57,11 @@
 ## 6. URL と設定
 
 - **設定**: `<出力先>/_style/crosslinks.json` があればそれだけを使い、無ければ同梱の [assets/crosslinks.json](../../../assets/crosslinks.json) を使う（項目ごとには混ぜない）。同梱品は「使わない」の初期値なので、設定を置いていない出力先では何も変わらない。本人の値と指示は `<出力先>/_style/` 側に書き、同梱品には書かない
-- **動画の URL**: 文字起こしファイルの、最初の `## ` 見出しより前（`## ` が無いファイルは先頭20行）にある、youtu.be の URL だけの行を使う。文の途中にある URL は拾わない。違う URL が2種類以上あるときは、どちらかを選ばずに省く
-- **URL が無い回**（対象メモに原文を貼った回など）: 動画の案内を省く。止めない。理由は prep.json の `warn` と、検査の「省いた」に出る。主は、省いた理由を最後の報告に書く
+- **動画の URL**: 次の順に取る。どちらも URL は1字も変えない（`?` の後ろも残す）
+  1. 文字起こしファイルの、最初の `## ` 見出しより前（`## ` が無いファイルは先頭20行）にある、youtu.be の URL だけの行。冒頭にこの行があれば、本文に別の URL があっても冒頭を使う（本文の URL は、ほかの動画の話のことがある）。冒頭に違う URL が2種類以上あるときは、どちらかを選ばずに省く
+  2. 冒頭に無いときは、文字起こしファイル全体の文の中から `https://youtu.be/` の URL を探す。違う URL が1種類だけなら、それを使う（同じ URL が何度出てもよい）。2種類以上あるとき（`?` から後ろだけ違うものも別に数える）と、URL がどこで終わるかを決められないときは、選ばずに省く。youtube.com の URL は数えない
+- **本文から拾った回**: 拾った行が、prep.json の `warn`（「動画の URL は文字起こしの冒頭に無く、〔行番号〕行目の文の中から拾った」）と、`links` の `video.from`（`body`）・`video.line`（1から数えた行番号）・`video.line_text`（その行。長い行は URL の前後を残して縮める）に出る。止めない。主は、拾った行番号と行の中身を最後の報告に書く（本人が、その回の動画の URL かを確かめられるようにする）。冒頭から取った回の `video.from` は `head`
+- **URL が無い回**（対象メモに原文を貼った回など）・**決められない回**: 動画の案内を省く。止めない。理由は prep.json の `warn` と、検査の「省いた」に出る。主は、省いた理由を最後の報告に書く
 - **問い合わせ先の URL**: 設定の `contact.url`。空なら一番最後の案内は入れない
 
 ## 7. どの段で何をするか
@@ -70,8 +73,8 @@
 | 4 | 投稿9の書き手が、最後の案内文を書く | §3・§4 |
 | 5+6・7 | 案内が決めた場所にあるかを検査する。作業フォルダに crosslinks.json があれば、assemble と apply が自分で渡す | xl-check.js `--crosslinks`（中で check-crosslinks.js を呼ぶ） |
 
-- prep.js を使わず手で進める回（[steps.md](steps.md) の Step で回す回・置いた後の投稿を直す回）は、書く前に `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-crosslinks.js links --transcript 〔文字起こし〕 --date 〔投稿日〕` を回す。`previous` に直前3本の案内文が並ぶので、同じ文を避ける。`video.url`・`contact.url` に値がある案内を §2〜§4 のとおりに入れ、null の案内は入れない（理由は `reason`）。動画の URL が無くても、`contact.url` があれば一番最後の案内は入れる。検査は `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file 〔投稿〕 --crosslinks 〔文字起こし〕` で回す
-- 文字起こしのファイルが無い回（本文を貼り付けて渡された回）は、貼られた文章を1字も変えずに .txt へ写して渡す。冒頭に URL の行が無ければ、動画の案内は省かれる
+- prep.js を使わず手で進める回（[steps.md](steps.md) の Step で回す回・置いた後の投稿を直す回）は、書く前に `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-crosslinks.js links --transcript 〔文字起こし〕 --date 〔投稿日〕` を回す。`previous` に直前3本の案内文が並ぶので、同じ文を避ける。`video.url`・`contact.url` に値がある案内を §2〜§4 のとおりに入れ、null の案内は入れない（理由は `reason`）。`video.from` が `body` の回は、`video.line`・`video.line_text` を最後の報告に書く（§6）。動画の URL が無くても、`contact.url` があれば一番最後の案内は入れる。検査は `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file 〔投稿〕 --crosslinks 〔文字起こし〕` で回す
+- 文字起こしのファイルが無い回（本文を貼り付けて渡された回）は、貼られた文章を1字も変えずに .txt へ写して渡す。冒頭に URL だけの行が無く、文の中の youtu.be の URL も1種類に決まらなければ、動画の案内は省かれる（§6）
 - 設定と直前の投稿は出力先から読む。xl-check を回すときは、環境変数 `XLP_OUTPUT_DIR` か `XLP_VAULT_ROOT` で出力先を決めておく（決まらないと同梱の初期値が読まれ、案内を見ない）
 - `--crosslinks` を渡さない xl-check は、案内を見ない。案内を入れる前の投稿を検査し直しても、結果は変わらない
 - 検査の項目（C1〜C8）と終了コードは [check-crosslinks.js](../../../scripts/check-crosslinks.js) の冒頭にある。案内文の行数（§2・§3）は C8 が WARN で知らせる（止めない。同じ場所の C1〜C5 が FAIL のときは出さないので、FAIL を先に直す）
