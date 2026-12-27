@@ -2,24 +2,24 @@
   "target": {
     "plugin": "x-longpost-creator",
     "skill": "run-x-longpost-create",
-    "skill_md_sha256": "68633cac0f6083171d946ea92a00bb0ae05054665f6a32c1c8564eabe6c6bc7a",
-    "reviewed_skill_md_sha256": "68633cac0f6083171d946ea92a00bb0ae05054665f6a32c1c8564eabe6c6bc7a",
-    "skill_dir_digest": "2784976d22f888aaa243c4cb1e23c8bf478b800f9ec7dbde2eed97ad08920a9b"
+    "skill_md_sha256": "5aaa7d2cdfeaacac8ad3594ff63e70d9d469cd598fb91f67524024ceb02ad92e",
+    "reviewed_skill_md_sha256": "5aaa7d2cdfeaacac8ad3594ff63e70d9d469cd598fb91f67524024ceb02ad92e",
+    "skill_dir_digest": "6b09b735491fb7463821c80dd16c93bb9a4ff3ca50c754c447454858ba1dd291"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2026-12-25T08:23:22Z",
-  "iterations": 3,
+  "reviewed_at": "2026-12-27T10:02:54Z",
+  "iterations": 2,
   "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 1,
+    "omission": 0,
+    "inconsistency": 0,
     "dependency_break": 0,
     "smell": 0
   },
-  "notes": "1.8.1（1.8.0 の評価が残した low 3件の直し）の内容レビューの iteration 3（上限の回）。iteration 1（commit 1c8bc2e3e）は PASS で low 5件（fast-path.md の5行の例外・段3 の山括弧の置き換えと返事を待つかどうか、post-material-entry.md §1 の mkdir・§3 の err.txt を読む順番と項目名、steps.md の stderr、read-post-material.js の冒頭のコメント）。2f39f9367 で5件を直した iteration 2 は PASS で、5件とも解消、新しく low 2件（fast-path.md 32行の書き手を立てた後に別の1行が届いたときの扱い、5行の一覧と43行の8投稿だけの回の食い違い）。36729ebf0 で2件を直したこの回は PASS で、2件とも解消と判定された。high・medium の指摘は0件、新しい low が2件（fast-path.md 32行の段4 の担当を止める順番、3行と5行の範囲の言い方）で、どちらも SKILL.md の外。評価した内容と食い違わないよう直さずに残した。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。target は lint-content-review.py --print-target の出力を写したもので、評価の前（2026-12-25T08:15:47Z）と後（2026-12-25T08:23:22Z）に測って同じ値だった（測ったのは評価者ではなく変更の担当）。selftest・pytest・build-plugin-release --check の実行は評価者の範囲外で、変更の担当が 36729ebf0 の作業ツリー（clean）で回した。x-longpost の試験7本 rc=0（374 passed）、version_surface_parity rc=0（4 passed）、governance と release の試験 rc=0（167 passed）、build-plugin-release --check は x-longpost だけ rc=0（OK 1 plugins）と全体 rc=0（OK 23 plugins）、check-crosslinks selftest rc=0（43/43）、git diff --check rc=0。評価者は IN1・IN2 も未検査と返した（6本の検証スクリプトと generate-filename.js を回していない。今回の差分はどちらにも触れていない）。rubric の FM-005（description の書き出しが動詞でない）は、4本のスキルに共通の形で、語の検査を通すためだけの書き換えになり、services/plugin-mcp の bundles にも同じ文が写っているため、この版では直さない。",
+  "notes": "1.9.0（x-hook を標準の4枚目にした）と 1.9.1（動画の URL を文の中から拾う・図解の AI の例外・low の直し・description の FM-003 と FM-005 の直し）の内容レビュー。前の target（skill_md_sha256 d30f8307…、skill_dir_digest は今と同じ 6b09b735…）では2回回した。iteration 1（2026-12-27T06:28:48Z）は PASS で low 2件（check-crosslinks.js の VIDEO_IN_TEXT が半角の「?」を URL に含める件と、prep.js の line_text が1字ずれる件）、iteration 2（07:13:05Z、incremental、対象 2fcbd1874..892960b92）は PASS で2件とも解消した。その後 9c7411698 で description の「作りたいとき」を「生成したいとき」に替え（rubric の FM-005 low の直し。本文の contract.intent と Purpose がすでに使っている語にそろえた）、SKILL.md の sha256 が 5aaa7d2c… に変わったので、この target で数え直した。この target の iteration 1（09:32:27Z、全体の再レビュー。対象 a89c6f4ac..9c7411698 と、前の周回で達成とした項目）は PASS で、high・medium は0件、low 1件（omission。CHANGELOG.md:24 が、1.8.1 の「直さなかったもの」で変えないとした FM-005 を覆したことと、残した2本を書いていない。SKILL.md の外）。12b83688d でこれを直した（:24 の末尾に経緯と、bundles が `pnpm bundles` の生成物で git 管理の外であること（services/plugin-mcp/.gitignore:5-6）を足し、:41 の「変えていないもの」に run-x-multipost-create・run-x-shortpost-optimize の SKILL.md を足した）。iteration 2（10:02:54Z、incremental、対象 9c7411698..12b83688d の全行）は PASS で、指摘は解消し、新しい指摘は0件。12b83688d はスキルのフォルダの外（lint-thumbnail-prompt.js・build-visual-prompts.js・visual_hook の試験・CHANGELOG・指紋）だけを変えたので、target は iteration 1 と同じ値である（lint-content-review.py --print-target を、変更の担当が commit 直後の 09:55:03Z に、親が 09:56:48Z に測った。どちらも rc=0）。その後 4f9f45216 が入ったが、変えたのは run-x-visual-generate 側の5ファイル（x-hook-style-canon.md の1行・lint-thumbnail-prompt.js のコメント・prompts/x-longpost-analyze-visual-structure.md の1行・CHANGELOG・指紋）だけで、本スキルの SKILL.md とスキルのフォルダには触れておらず、target は同じ値のままである（担当が 10:40:30Z に、親が 10:40:49Z に測った。どちらも rc=0）。4f9f45216 の直しを入れた作業ツリーで回した 53 項目（10:12〜10:25Z）の rc は、12b83688d の時（09:40〜09:54Z）とすべて同じだった。続く ca570b977・bdca21247 と、CHANGELOG の1語の直しも、変えたのは run-x-visual-generate の SKILL.md・試験・CHANGELOG・指紋だけで、本スキルの SKILL.md とスキルのフォルダには触れておらず、target は同じ値のままである（親が 11:25:41Z と 11:55:03Z に測った。どちらも rc=0）。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。試験は評価者の範囲外で、変更の担当が 12b83688d の直前の作業ツリーで回した（09:40〜09:54Z）。x-longpost の試験 rc=0（386 passed）、visual_hook と design_note rc=0（80 passed）、version_surface_parity rc=0（4 passed）、governance と release の試験 rc=0（167 passed）、build-plugin-release --check は x-longpost だけと全体（23 plugins）のどちらも rc=0、git diff --check rc=0。commit 後（09:55Z）も build-plugin-release --check と validate-governance-log --base main は rc=0。評価者は IN1・IN2 を未検査と返した（検証スクリプトと generate-filename.js を回していない。今回の差分はどちらにも触れていない）。FM-005 は2本だけ直したので、run-x-multipost-create・run-x-shortpost-optimize の description の FM-005 low は残る。指摘にしなかった観察: (a) rubric.json:69 は FM-005 を「description begins with a verb-like token」と書くが、実装（render-findings-score.py:305-315）は最初の文に印があるかを見る。harness-creator 側の食い違いで、この対象の外。(b) .build/antigravity の下の古い写しは旧文のままだが、git 管理外のビルドの出力（.gitignore:70）で、ずれの元にはならない。(c) services/plugin-mcp/web/dev-fixture.ts:293 の文は、前から SKILL.md と別の見本の短文で、写しではない。(d) 1.8.1 の節の元の記述（CHANGELOG.md:83）は書き換えずに残した。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -29,18 +29,16 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "fast-path.md 段3 で、段7 に入った後に届いた1行の扱いに新しい境界を作らず、35行の「この段に入った後は assemble を回し直さない」を理由ごと使い回した。書く所が1か所で済み、食い違わない",
-      "立て直しで消すファイルを、assemble.js と place.js --learn-dir が読む実名（long-a.txt・learn-long-a.txt）で書き、古い学びが record に混ざる経路を置き先の正本（role-reading.json）と同じ名前で閉じた",
-      "fast-path.md 5行の閉じた一覧と43行のずれを、一覧に例外を足す形ではなく一覧の範囲を長文を作る回に絞り、範囲の外は run-x-multipost-create の SKILL.md へリンクする形で直した。手順を写さずに済んでいる",
-      "「止める → 止められなければ返答を待つ → 消す → 立て直す」の順番が、走っている書き手と主が同じファイルへ書き込む競合を先に避けている"
+      "FM-005 を通すために新しい語を持ち込まず、本文の Purpose と contract.intent がすでに使っている「生成」に合わせた。機械の検査を通すための直しが、意味のずれや用語の増加を生まなかった",
+      "「変えていないもの」の行を「SKILL.md」から「SKILL.md の本文」に絞り、変えた語を括弧の中に逐語で書いた。読む人は差分の1行と照らすだけで、本文が変わっていないことを確かめられる",
+      "CHANGELOG.md:24 で、FM-003 の数え方（「とき」の数と区切りの数の大きいほう）をふつうの言葉で書いた。run-x-visual-generate が 4 と数えられた理由を、render-findings-score.py と照らして確かめられる",
+      "1.8.1 で変えないとした判断を覆したことを、元の記述を書き換えずに 1.9.1 の節へ経緯として足した。履歴を上書きせず、2本だけ直して2本を残したことが両方の節から読める"
     ],
     "negative_feedback": [
-      "[low / omission] references/fast-path.md 32行の「先の書き手を止め、止められなければ返答を待ち」は長文Aの書き手だけにかかり、段4 の投稿9（fast-path-roles.md §5.9）とアイデアコンパス・ハッシュタグの担当（§5.10）は「それぞれが書いたものも消し」としか書いていない。走っている担当が消された後に古い長文Aから post9.txt・learn-post9.txt・ic.txt・tags.txt を書き戻すと、立て直した担当が古いファイルを Edit で直すおそれと、古い学びの行が残って place --learn-dir が rc 2 で止まるおそれがある。直すなら「それぞれも先の書き手と同じく止め（止められなければ返答を待ち）、書いたもの（post9.txt・learn-post9.txt／ic.txt・tags.txt。role-reading.json の置き先）を消し」と、止める順番とファイル名を書く。",
-      "[low / inconsistency] references/fast-path.md 3行の書き出しが「長文投稿 + 8投稿の回を、…」のままで、5行の「長文を作る回（長文 + 8投稿・長文だけ）」と同じ前置きの中で範囲の言い方が2通りになった。42行が長文だけの回を足しているので矛盾ではなく、今回の hunk でもない前からの書き方。直すなら3行を「長文を作る回（長文投稿 + 8投稿・長文だけ）を、…」にして5行とそろえる。",
       "[medium / 未実施] OUT1（verify_by=live-trial）: 実際に起動して長文 A/B が実ファイルとして出ることは、本レビューでは確かめていない。",
       "[medium / 未実施] OUT2（verify_by=human）: 出力の文体を書き手が読んで判断することは、本レビューでは確かめていない。"
     ],
-    "iteration": 3,
+    "iteration": 2,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
