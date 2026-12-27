@@ -387,8 +387,8 @@ RIGHT_LABEL_LINE = 'Label at the bottom of the right card: "迷わず進む"'
     "quoted", ["OK", "16:9", "OpenAI"], ids=["latin-only-quote", "symbol-only-quote", "ai-with-other-latin-quote"],
 )
 def test_quote_that_is_not_hook_text_is_not_counted_by_hl09(tmp_path, quoted):
-    """CONTENT に見出し・札でない引用（英字だけ・数字と記号だけ・"OpenAI" のように AI のほかに英字も含むもの）を
-    足しても、HL-09 の照らす側に入らない。"""
+    """CONTENT に、日本語を含まず AI 以外の英字を含む引用（"OK"・"OpenAI"）か、見出し・札に無い数字と記号だけの
+    引用（"16:9"）を足しても、HL-09 の照らす側に入らない。"""
     text = _composed(tmp_path)
     (tmp_path / "x-hook.prompt.txt").write_text(
         _swap(RIGHT_LABEL_LINE, f'{RIGHT_LABEL_LINE}\nDo not draw "{quoted}" on the canvas.')(text), encoding="utf-8",
@@ -400,8 +400,8 @@ def test_quote_that_is_not_hook_text_is_not_counted_by_hl09(tmp_path, quoted):
 
 @pytest.mark.parametrize("quoted", ["AI", "AI2026"], ids=["ai-only-quote", "ai-with-digits-quote"])
 def test_quote_with_allowed_latin_that_is_not_hook_text_stops_hl09(tmp_path, quoted):
-    """札でない引用でも、許す英字 AI を含むもの（日本語は含まない）は画像に描ける文字なので照らす側に入り、
-    札が AI を含まない回は HL-09 で止まる。"""
+    """札でない引用でも、AI のほかに英字を含まず AI を含むもの（日本語は含まない）は画像に描ける文字なので
+    照らす側に入り、札が AI を含まない回は HL-09 で止まる。"""
     hook = VALID_STRUCTURE["hook"]
     assert all("AI" not in text for text in [hook["headline"], *(card["label"] for card in hook["cards"])])
     text = _composed(tmp_path)
@@ -416,8 +416,8 @@ def test_quote_with_allowed_latin_that_is_not_hook_text_stops_hl09(tmp_path, quo
 
 
 def test_latin_only_label_is_not_counted_even_when_it_is_in_the_structure(tmp_path):
-    """英字だけの札は build の HB-08 で止まる。構造データの札と引用がそろっていても、lint も英字だけの引用を
-    照らす側に入れず、HL-09（札が1枚足りない）で止める。"""
+    """AI 以外の英字を含む札（"OK"）は build の HB-08 で止まる。構造データの札と引用がそろっていても、lint も
+    その引用を照らす側に入れず、HL-09（札が1枚足りない）で止める。"""
     hook = copy.deepcopy(VALID_STRUCTURE["hook"])
     hook["cards"][2]["label"] = "OK"
     proc, payload = _build(tmp_path / "build", _structure(hook=hook))

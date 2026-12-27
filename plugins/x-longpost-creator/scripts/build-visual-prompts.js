@@ -69,8 +69,9 @@
  *          組み立てる回は必須で、書いたときは ASCII と allowedNonAscii だけ・二重引用符なし・上限以内
  *   HB-06  headline と全 label の合計の字数
  *   HB-07  emphasis（任意）は headline にちょうど1回現れる部分
- *   HB-08  描く文字（headline・label）は日本語だけ（許す英字は diagram.text.latinAllowlist）。
- *          二重引用符を含めない
+ *   HB-08  描く文字（headline・label）に、許す英字（diagram.text.latinAllowlist。半角の「AI」）以外の
+ *          英字を含めない。文字の種類で止めるのはこの英字だけで、数字と記号は通す（日本語を含むことまでは
+ *          求めない）。二重引用符は引用の区切りが崩れるので別に止める。emphasis は「」と二重引用符を含めない
  *   HB-09  blankObjects（任意。字を書かせない物の英語の名前）の数・字数・文字
  *   HB-10  x-hook を作る回に hook が無い
  *   HB-11  x-hook.prompt.txt に headline と全 label が引用符つきでそのままある（組み立てた本文も、
