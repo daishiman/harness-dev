@@ -18,6 +18,7 @@
 - `scripts/prep.js`: 本文から拾った回は、prep.json の `warn` に「動画の URL は文字起こしの冒頭に無く、N行目の文の中から拾った（最後の報告にこの行を書く）: 〔その行〕」を1行残す。rc は変えない
 - crosslinks-guide.md §6 に取る順と、本文から拾った回・決められない回の扱いを書いた。主は、拾った行番号と行の中身を最後の報告に書く（本人がその回の動画の URL かを確かめられるようにする）。§7 の手で進める回（`check-crosslinks.js links` を直接回す回）にも同じことを書いた。fast-path.md の案内の行と、`assets/crosslinks.json` の `note` も合わせた
 - selftest: check-crosslinks.js は 43件から 59件に、prep.js は 95件から 96件にした
+- `scripts/generate-images-codex.js` の図解の起動指示文（VS-06 の1文）に、半角の「AI」の例外を足した（本人の承認、2026-12-27）。1.9.0 までは「never render Latin letters or romaji」とだけ書き、プロンプト本文（build-visual-prompts の「except the two letters AI」）と食い違っていた。2026-12-28 の図解で「AI」が4か所とも「エーアイ」と描かれ、原因の候補がこの食い違いだった。許す英字は `diagram.text.latinAllowlist` と同じ「AI」だけで、ほかの英字・ローマ字は今までどおり描かせない。試験は `--dry-run` の起動指示文を見る1件を足した。実際に生成して「AI」と描かれるかは確かめていない
 
 ### 使う側で変わること
 

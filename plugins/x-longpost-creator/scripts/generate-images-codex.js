@@ -177,8 +177,10 @@ function describeAppearance(kind, meta = {}) {
       `strictly black-and-white: ${palette.text} on a solid opaque background of exactly ${palette.background}.`,
       `No other color at all, including red: show negation or failure with a black ✕ mark or a strike-through.`,
       `Every person is a solid black filled silhouette with no face drawn, even where an attached reference image shows faces.`,
-      // VS-06: 図解の文字は日本語だけ。プロンプト内の英語（アイコンの描画指示など）を字として描かせない。
-      `All text in the image is Japanese: never render Latin letters or romaji; English words in the prompt file are drawing instructions only and must not appear as text.`,
+      // VS-06: 図解の文字は日本語だけ。例外は半角の「AI」の2文字だけで（visual-spec.json の
+      // diagram.text.latinAllowlist・build-visual-prompts の本文と同じ）、カナ（エーアイ）に開かせない。
+      // プロンプト内の英語（アイコンの描画指示など）は字として描かせない。
+      `All text in the image is Japanese, with one exception: wherever a quoted string contains the two capital Latin letters AI, draw them exactly as the letters A and I and never spell them out phonetically in kana; render no other Latin letters or romaji; English words in the prompt file are drawing instructions only and must not appear as text.`,
       `Build it from simple pictograms connected by bold arrows, laid out to follow the logical structure of the post`,
       layout ? `(layout: ${meta.layout || VISUAL_SPEC.diagram.defaultLayout}).` : `.`,
     ].join(" ");

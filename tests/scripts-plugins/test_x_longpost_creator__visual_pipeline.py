@@ -2768,6 +2768,34 @@ def test_diagram_instruction_points_at_the_icon_list_granularity(tmp_path):
     assert "do NOT simplify the diagram by omitting" in proc.stdout
 
 
+def test_diagram_instruction_keeps_ai_as_latin_letters(tmp_path):
+    """VS-06: 図解の起動指示文は、英字を禁じつつ半角の「AI」だけを例外として名指しする。
+
+    1.9.1 より前の起動指示文は「never render Latin letters or romaji」とだけ書き、AI の例外が
+    無かった。プロンプト本文（build-visual-prompts）は「except the two letters AI」と書いており、
+    2か所が食い違っていた。2026-12-28 の図解では「AI」が4か所とも「エーアイ」と描かれた。
+    許す英字は visual-spec.json の diagram.text.latinAllowlist と同じ「AI」だけ。
+    """
+    assert SPEC_DATA["diagram"]["text"]["latinAllowlist"] == ["AI"]
+    _prepare_generation_inputs(tmp_path)
+
+    proc = _run(
+        "generate-images-codex.js",
+        "--image-dir", str(tmp_path), "--only", "diagram", "--dry-run",
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    instruction = json.loads(proc.stdout.splitlines()[1])["argv"][1]
+    assert "All text in the image is Japanese, with one exception:" in instruction
+    assert "the two capital Latin letters AI" in instruction
+    assert "draw them exactly as the letters A and I" in instruction
+    assert "never spell them out phonetically in kana" in instruction
+    assert "render no other Latin letters or romaji" in instruction
+    assert "English words in the prompt file are drawing instructions only" in instruction
+    # 例外の無い一律の禁止が残っていると、例外の文と食い違う。
+    assert "never render Latin letters" not in instruction
+
+
 def test_shipped_icon_list_is_first_diagram_reference_and_a_real_png():
     """利用者が渡したアイコンリストが同梱され、図解の見本の先頭に宣言されている。"""
     ref_root = ROOT / "plugins" / "x-longpost-creator" / "assets" / "reference-images"
