@@ -247,6 +247,8 @@ node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js --text "
 
 **【重要】本文の最後、区切り線（===）の直前に必ずお礼を入れる。**
 
+材料に【動画とホームページへの案内】がある回は、お礼の後ろに問い合わせ先の案内が続く（[crosslinks-guide.md](../skills/run-x-longpost-create/references/crosslinks-guide.md) §2。冒頭のリード文の最後に入れる動画への案内も同じ節）。
+
 ```
 今日も最後まで読んでいただき、
 ありがとうございました。

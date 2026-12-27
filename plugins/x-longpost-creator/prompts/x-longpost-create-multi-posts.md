@@ -124,6 +124,7 @@ fast-path の回（[references/fast-path.md](../skills/run-x-longpost-create/ref
 | スタイル | スタイルゲノム8レベル・AI臭チェックを適用する。語尾と改行は長文Aと同じ（style-genome.md 冒頭の丁寧体が背骨・writing-guidelines.md §7 の文脈改行）。short-post-voice.md（投稿1〜8の語り口）は当てない |
 | フォーマット名 | `要約型` 固定 |
 | テーマ欄 | 「長文投稿の要点を[実際の文字数]文字で要約（[要約対象の核]）」の形式で記載する |
+| 動画への案内 | 材料に【動画とホームページへの案内】がある回だけ、本文の最後に入れる（[crosslinks-guide.md](../skills/run-x-longpost-create/references/crosslinks-guide.md) §3・§4。文字数は案内を含めた数） |
 
 ### 5.4 AI臭チェック（各投稿）
 

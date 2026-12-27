@@ -45,7 +45,7 @@
  *   - 位置は全部、当てる前の本文で決める。同じ節の中は前から組み立て直す
  *   - 長文Aを1件でも直したら format-blocks.js --file で長文Bを作り直し、post9_recheck_b: true を付ける（投稿9を (b) で照らし直す印）。
  *     format-blocks が変えた節（長文Bのほか、1行に句点が2つある短文の分割など）は format_blocks.changed_sections に返す
- *   - 1件でも当てたら、最後に xl-check.js --file --out を回す
+ *   - 1件でも当てたら、最後に xl-check.js --file --out を回す（結果を書くフォルダに crosslinks.json がある回だけ --crosslinks を付ける）
  *   - --transcript があれば、採った指摘の根拠の「」『』の中が文字起こしに一字一句あるかを確かめ、無いものを unverified_quotes に返す。
  *     当てる・当てないは変えない。空白・改行・行頭の時刻（0:033 秒 など）・[鼻息] などの注記は除いて比べる。「…」で切れた引用は
  *     切れ目ごとに探す。観点が (a)(f)(h) の指摘は文字起こしだけで探す。ほかの観点は文字起こしか投稿の本文（長文A・投稿・キャッチコピー）に
@@ -129,6 +129,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const { fenceBlocks } = require('./style-profile-lib');
+const { crosslinksArgs } = require('./check-crosslinks.js');
 
 const HERE = __dirname;
 const FORMAT_BLOCKS = path.join(HERE, 'format-blocks.js');
@@ -821,7 +822,7 @@ function runApply(f, deps = {}) {
 
   const sumPath = f.out ? path.resolve(f.out).replace(/\.json$/i, '') + '.xl-check.json' : path.join(outdir, 'apply-review.xl-check.json');
   try { fs.unlinkSync(sumPath); } catch (_) { /* 前の回の分が無ければよい */ }
-  const xr = runScript(XL_CHECK, ['--file', file, '--out', sumPath, ...(f['long-only'] ? ['--long-only'] : [])], XL_TIMEOUT_MS);
+  const xr = runScript(XL_CHECK, ['--file', file, '--out', sumPath, ...(f['long-only'] ? ['--long-only'] : []), ...crosslinksArgs(outdir)], XL_TIMEOUT_MS);
   let summary = null;
   try { summary = JSON.parse(fs.readFileSync(sumPath, 'utf8')); } catch (_) { /* 書かれていない */ }
   result.xl_check = {

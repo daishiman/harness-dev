@@ -43,7 +43,8 @@ const { classifyBackground } = require("./lib/png-background.js");
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 const EXPECTED = VISUAL_SPEC.kinds;
-// 1投稿の標準成果物は図解1枚とサムネイル2枚の3枚（2026-12-16）。
+// 1投稿の標準成果物は図解1枚・サムネイル2枚と、X投稿に貼る図解サムネイル1枚の4枚
+// （3枚は 2026-12-16、4枚目は 1.9.0 の 2026-12-27）。
 const STANDARD_KINDS = VISUAL_SPEC.standardKinds;
 
 function parseArgs(argv) {

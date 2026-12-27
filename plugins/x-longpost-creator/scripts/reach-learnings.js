@@ -245,14 +245,32 @@ const last = (p) => linesOf(p.text).at(-1) || '';
 // お知らせの言い方が無い告知（「12月6日に、明石で開く交流会のためです。」）は、日付と会の名前がある行が「開きます・開催します・〜です」で終わるときに拾う。
 // 「12月6日に交流会を開きたくて、準備を進めています。」のように本文で会に触れるだけの行は、終わり方が違うので拾わない（2026-10-31 に長文195本で比べ、外れは0件）
 const NOTICE_OPEN = /告知です|告知させて|お知らせです|お知らせさせて|^(?=.*\d+月\d+日)(?=.*(交流会|勉強会|イベント)).*(開きます|開催します|させていただきます|のためです|(交流会|勉強会|イベント)です)[。！!]?$/m;
-// 長文: 告知の始まりの段から後ろを外し、末尾から挨拶・告知の段を外した後の最後の行。全部外れたら元の最後の行
+// 長文の一番最後に置く問い合わせ先の案内（案内文の後ろに URL だけの行が続く段。skills/run-x-longpost-create/references/crosslinks-guide.md）。
+// 語だけでは外さない（本文の締めが「ご相談」に触れることがあるため）。URL だけの行で終わることも条件にする
+const CONTACT = /お問い合わせ|ご相談|ご質問|ホームページ/;
+const contactParas = (t) => new Set(String(t || '').split(/\n\s*\n/)
+  .filter((x) => CONTACT.test(x) && /^https?:\/\/\S+$/.test(x.trim().split('\n').at(-1).trim()))
+  .map((x) => linesOf(x).join('\n')));
+// 長文: 告知の始まりの段から後ろを外し、末尾から挨拶・告知・問い合わせ先の案内の段を外した後の最後の行。全部外れたら元の最後の行
 const bodyLast = (p) => {
   const paras = parasOf(p.text);
   const open = paras.findLastIndex((x, i) => i > 0 && NOTICE_OPEN.test(x));
   if (open > 0) paras.length = open;
-  while (paras.length > 1 && (GREETING.test(paras.at(-1)) || NOTICE.test(paras.at(-1)))) paras.pop();
+  const contact = contactParas(p.text);
+  while (paras.length > 1 && (GREETING.test(paras.at(-1)) || NOTICE.test(paras.at(-1)) || contact.has(paras.at(-1)))) paras.pop();
   return linesOf(paras.at(-1)).at(-1) || last(p);
 };
+// 投稿9の一番最後に置く動画への案内（案内文の後ろに youtu.be / youtube.com の URL だけの行が続く段。正本は上と同じ）も、締めとして読まない。
+// 読むと「動画でも話しています」の形が、次のファイルの投稿1の締めと毎回比べられる。案内の段しか無ければ元の最後の行
+const VIDEO_URL_LINE = /^https?:\/\/(?:www\.|m\.)?(?:youtu\.be|youtube\.com)\/\S+$/;
+// 短文の段の並び（S-F-01・S-F-02）と最後の段の行数（S-E-04）も、この案内を外した段で数える
+const postParas = (p) => {
+  const paras = String(p.text || '').trim().split(/\n\s*\n/);
+  if (paras.length > 1 && VIDEO_URL_LINE.test(paras.at(-1).trim().split('\n').at(-1).trim())) paras.pop();
+  const rest = parasOf(paras.join('\n\n'));
+  return rest.length ? rest : parasOf(p.text);
+};
+const postLast = (p) => linesOf(postParas(p).at(-1)).at(-1) || last(p);
 const isScene = (s, head) => SCENE.test(s) && !JARGON.test(s) && !SPEAKER.test(head) && !REPORT.test(head);
 const NUMBER = /\d|[一二三四五六七八九十]+(つ|個|回|年|日|人|時間|分|割|倍|件|本|週)/;
 
@@ -311,7 +329,7 @@ const END_FORMS = [...new Set(END_RULES.map(([f]) => f)), '言い切り'];
 // 次に入れ替える締めの候補にしない形（案内は告知の段の決まり、問いかけ・独り言は本人の声と材料で決まる: S-E-01・S-E-03）
 const END_NOT_ROTATE = ['案内', '問いかけ', '独り言'];
 const endForm = (s) => (END_RULES.find(([, re]) => re.test(s)) || ['言い切り'])[0];
-const endLine = (p) => (p.cls === '長文' ? bodyLast(p) : last(p));
+const endLine = (p) => (p.cls === '長文' ? bodyLast(p) : postLast(p));
 // 一歩の誘いは言い回し（てみてください・からでいい など）まで見る。一歩で終える決まり（S-E-02・L-E-01）があるので、形だけでは回せない
 const endKey = (p) => {
   const s = endLine(p);
@@ -364,9 +382,9 @@ const CATALOG = [
   { id: 'S-O-10', scope: '短文', where: '書き出し', label: '1〜2行目が読む人の日常の場面（場面の言葉があり、専門語と話し手の報告が無い）',
     test: (p) => isScene(firstTwo(p), first(p)), fixed: 'yes',
     rule: { yes: '1〜2行目を、AI に詳しくない人も「私のこと？」と思う日常の場面にする。場面は文字起こしにある話から選び、言葉は足さない' } },
-  { id: 'S-F-01', scope: '短文', where: '段の並び', label: '段（空行で区切った塊）が4つ以下', test: (p) => parasOf(p.text).length <= 4,
+  { id: 'S-F-01', scope: '短文', where: '段の並び', label: '段（空行で区切った塊）が4つ以下', test: (p) => postParas(p).length <= 4,
     rule: { yes: '段を4つ以下にまとめる（言葉は変えず、空行の位置だけ変える）', no: '段を5つ以上に分ける（言葉は変えず、空行の位置だけ変える）' } },
-  { id: 'S-F-02', scope: '短文', where: '段の並び', label: '段が6つ以上', test: (p) => parasOf(p.text).length >= 6,
+  { id: 'S-F-02', scope: '短文', where: '段の並び', label: '段が6つ以上', test: (p) => postParas(p).length >= 6,
     rule: { yes: '段を6つ以上に分ける（言葉は変えず、空行の位置だけ変える）', no: '段を5つ以下にまとめる（言葉は変えず、空行の位置だけ変える）' } },
   { id: 'S-F-03', scope: '短文', where: '段の並び', label: '箇条（①・）がある', test: (p) => /^[①-⑩・]/m.test(p.text),
     rule: { yes: '並ぶ話は ①② や ・ で並べる', no: '箇条にせず、文でつなぐ' } },
@@ -375,14 +393,14 @@ const CATALOG = [
   { id: 'S-F-05', scope: '短文', where: '段の並び', label: '専門語が1段目に無く、2段目より後にある（専門語を含む投稿の中で比べる）',
     among: (p) => JARGON.test(p.text), test: (p) => !JARGON.test(parasOf(p.text)[0] || ''), fixed: 'yes',
     rule: { yes: '専門の言葉が要る投稿は、1段目に出さず2段目より後に出す（1段目は読む人の場面にする）' } },
-  { id: 'S-E-01', scope: '短文', where: '終わり方', label: '最後の行が問いかけ', test: (p) => QUESTION.test(last(p)),
+  { id: 'S-E-01', scope: '短文', where: '終わり方', label: '最後の行が問いかけ', test: (p) => QUESTION.test(postLast(p)),
     rule: { yes: '最後を読む人への問いかけで終える' + SOURCE_NOTE, no: '最後を問いかけで終えない' } },
-  { id: 'S-E-02', scope: '短文', where: '終わり方', label: '最後の行が読む人の一歩（〜してみてください・〜からでいい など）', test: (p) => STEP.test(last(p)), fixed: 'yes',
+  { id: 'S-E-02', scope: '短文', where: '終わり方', label: '最後の行が読む人の一歩（〜してみてください・〜からでいい など）', test: (p) => STEP.test(postLast(p)), fixed: 'yes',
     rule: { yes: '最後の段で、時間が取れず困っている事業者が今日できる小さな一歩を1つ渡す。一歩は文字起こしで話したことから取り、型の決まりとぶつかる投稿には当てない' } },
-  { id: 'S-E-03', scope: '短文', where: '終わり方', label: '最後の行が独り言（〜かな・〜ないとな など）', test: (p) => MUTTER.test(last(p)),
+  { id: 'S-E-03', scope: '短文', where: '終わり方', label: '最後の行が独り言（〜かな・〜ないとな など）', test: (p) => MUTTER.test(postLast(p)),
     rule: { yes: '最後を独り言で終える', no: '最後を独り言で終えない' },
     policy: { against: 'any', reason: '独り言で終えるかは本人の声（references/short-post-voice.md）で決まる。学びで動かさない' } },
-  { id: 'S-E-04', scope: '短文', where: '終わり方', label: '最後の段が1行だけ', test: (p) => linesOf(parasOf(p.text).at(-1)).length === 1,
+  { id: 'S-E-04', scope: '短文', where: '終わり方', label: '最後の段が1行だけ', test: (p) => linesOf(postParas(p).at(-1)).length === 1,
     rule: { yes: '最後の段を1行だけにする', no: '最後の段を2行以上にする' } },
   // 同じ形を続けない（本人の指示 2026-10-31）。直前の投稿が無いものは比べない
   { id: 'S-V-01', scope: '短文', where: '書き出し', label: '書き出しの形（問いかけ・かぎかっこ・数字・報告・話し手の出来事・言い切り）が直前の短文と同じ',
@@ -1314,6 +1332,17 @@ function selftest() {
     const dated = { cls: '長文', text: '書き出し。\n\n今、12月6日に交流会を開きたくて、準備を進めています。\n\nここから、もっと集中していきたいです。\n\nここまでの話は、何のためか。\n12月6日に、明石で開く交流会のためです。\n\n会を企画しています。\n来ていただけるとありがたいです。\n\n今日も最後まで読んでいただき、ありがとうございました。' };
     const mention = { cls: '長文', text: '書き出し。\n\n今、12月6日に交流会を開きたくて、準備を進めています。\n\nここから、もっと集中していきたいです。\n\n今日も最後まで読んでいただき、ありがとうございました。' };
     ok('長文の締め: お知らせの言い方が無い告知は日付と会の名前の行で拾い、本文で会に触れるだけの行では切らない', bodyLast(dated) === 'ここから、もっと集中していきたいです。' && bodyLast(mention) === 'ここから、もっと集中していきたいです。');
+    const tail = '\n\n今日も最後まで読んでいただき、\nありがとうございました。';
+    const contacted = { cls: '長文', text: `書き出し。\n\n本文の締めの行です。${tail}\n\nこの話のご質問は、\nホームページからお送りください。\nhttps://example.com/contact/` };
+    const talked = { cls: '長文', text: `書き出し。\n\nこういうご相談を、今も受けています。${tail}` };
+    ok('長文の締め: 末尾の問い合わせ先の案内（最後が URL だけの行の段）は見ない。URL の無い、ご相談に触れる本文の締めは残す',
+      bodyLast(contacted) === '本文の締めの行です。' && bodyLast(talked) === 'こういうご相談を、今も受けています。');
+    const v9 = (url) => ({ cls: '短文', text: `書き出し。\n\n要約の締めです。\n\nこの話は、動画でも話しています。\n${url}` });
+    ok('短文の締め: 末尾の動画への案内の段は見ない。動画でない URL の段（申し込み先など）はこれまでどおり読む',
+      endLine(v9('https://youtu.be/abc?openExternalBrowser=1')) === '要約の締めです。' && endLine(v9('https://example.com/event')) === 'この話は、動画でも話しています。');
+    const guided = (body) => ['', '\n\nこの話は、動画でも話しています。\nhttps://youtu.be/abc?openExternalBrowser=1'].map((g) => ['S-F-01', 'S-F-02', 'S-E-04'].map((id) => CATALOG.find((c) => c.id === id).test({ cls: '短文', text: body + g })).join());
+    const same4 = [guided('一。\n\n二。\n\n三。\n\n締めの1行目。\n締めの2行目。'), guided('一。\n\n二。\n\n三。\n\n四。\n\n締め。')];
+    ok('短文の段の数と最後の段の行数: 末尾の動画への案内があっても無くても同じ', same4.every(([a, b]) => a === b) && same4[0][0] === 'true,false,false' && same4[1][0] === 'false,false,true');
     const mk = (firsts, lasts) => firsts.map((h, i) => ({ part: 'short', cls: '短文', n: i + 1, text: `${h}\n\n二段目。\n\n${lasts[i]}`, title: '', prev: null, recentHeads: [] }));
     const resolve = ['これを続けていきます。', '少しずつ進めます。', '明日もやります。', 'このまま行きます。'];
     const w1 = warnsOf(varietyWarnings(mk(['1つ目。', '2つ目。', '3つ目。', '4つ目。'], resolve)));

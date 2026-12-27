@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "version": 2,
   "ratioTolerance": 0.01,
-  "standardKinds": ["diagram", "x-thumb", "note-thumb"],
+  "standardKinds": ["diagram", "x-thumb", "note-thumb", "x-hook"],
   "textRules": {
     "forbiddenWords": ["\u50d5", "\u79c1", "\u30b3\u30e1\u30f3\u30c8", "\u30ad\u30e3\u30c3\u30c1\u30b3\u30d4\u30fc"],
     "allowedSymbols": ["\u2192", "\u2715"]
@@ -337,6 +337,119 @@
     "iconsMin": 1,
     "iconsMax": 3
   },
+  "hookText": {
+    "headlineMin": 8,
+    "headlineMax": 20,
+    "labelMin": 2,
+    "labelMax": 8,
+    "totalMax": 36,
+    "cards": {"gap": 3, "question": 2}
+  },
+  "hook": {
+    "defaultLayout": "gap",
+    "questionSuffix": "？",
+    "layouts": {
+      "gap": {
+        "label": "前 → ？ → 後 の3枚。読む人の今の状況から変化の後までを見せ、やり方は真ん中の「？」の札で伏せる",
+        "questionIndex": 1,
+        "positions": ["left", "center", "right"],
+        "cards": [
+          "Middle and lower area: three large rounded-rectangle cards in one row (left, center, right), equal in size, each drawn with a thick {text} outline and left unfilled so the background color shows inside.",
+          "One thick {text} arrow pointing right sits between the left card and the center card, and one between the center card and the right card. There are exactly two arrows."
+        ],
+        "arrowLimit": "two arrows",
+        "extraCard": "a fourth card"
+      },
+      "question": {
+        "label": "状況 → ？ の2枚。読む人の今の状況と、本文が答える問いだけを見せる",
+        "questionIndex": 1,
+        "positions": ["left", "right"],
+        "cards": [
+          "Middle and lower area: two large rounded-rectangle cards in one row (left, right), equal in size, each drawn with a thick {text} outline and left unfilled so the background color shows inside.",
+          "One thick {text} arrow pointing right sits between the left card and the right card. There is exactly one arrow."
+        ],
+        "arrowLimit": "one arrow",
+        "extraCard": "a third card"
+      }
+    },
+    "instruction": {
+      "iconPromptMax": 320,
+      "blankObjectsMax": 6,
+      "blankObjectItemMax": 60
+    },
+    "prompt": {
+      "style": [
+        "STYLE: A simple, high-contrast Japanese diagram thumbnail for an X (Twitter) post, made so that people scrolling the timeline stop and want to open the post.",
+        "The entire canvas is filled with one opaque solid background color {background}, painted edge to edge as a flat rectangle.",
+        "All lettering, card outlines, arrows and pictograms are {text} and completely flat.",
+        "{accentLine}",
+        "Pictograms are simple flat vector pictograms with one uniform thick stroke weight: no texture, no depth, no gloss, no shadow.",
+        "Large empty background areas remain; elements occupy at most 65 percent of the canvas."
+      ],
+      "accentLine": {
+        "emphasis": "The one emphasized keyword in the headline and the one large question mark are {accent}; no other accent color appears anywhere.",
+        "plain": "The one large question mark is {accent}; no other accent color appears anywhere."
+      },
+      "layoutHead": [
+        "LAYOUT: {ratio} wide canvas.",
+        "Top band (about one third of the height): the headline as one line of very large extra-bold Japanese text, centered."
+      ],
+      "layoutTail": [
+        "Each card holds one pictogram in its upper part and one short bold label at its bottom, inside the card.",
+        "Keep at least 6% empty margin on all four sides; the left and right margins must be as wide as the top and bottom margins. Do not draw a border frame around the canvas."
+      ],
+      "content": {
+        "head": "CONTENT:",
+        "headline": "Headline (top band, largest text): {headline}",
+        "emphasis": "Emphasized keyword: color only the characters 「{emphasis}」 in {accent}; every other character stays {text}.",
+        "card": "{Position} card pictogram: {pictogram}. Label at the bottom of the {position} card: {label}",
+        "questionPictogram": "one huge bold question mark in {accent}, filling most of the card"
+      },
+      "typography": {
+        "head": "TYPOGRAPHY: All text is Japanese, rendered in an extra-bold sans-serif gothic typeface.",
+        "latin": "Some quoted strings may contain the two letters AI: render them exactly as written, because they are part of the intended Japanese text.",
+        "body": [
+          "The headline is the largest element on the canvas, about twice the size of the card labels.",
+          "The card labels are still large and bold, readable when the whole image is shrunk to a phone screen width."
+        ],
+        "color": {
+          "emphasis": "Only the emphasized keyword changes color; every other character stays {text}.",
+          "plain": "Every character of the headline and the card labels stays {text}."
+        },
+        "tail": [
+          "Render every quoted Japanese string exactly as written, crisp and undistorted, each on one line.",
+          "Do not add any text that is not quoted above. Do not decorate the letterforms."
+        ]
+      },
+      "negative": {
+        "head": [
+          "NEGATIVE: no emoji, no human figures, no human silhouettes, no faces, no hands, no people pictograms.",
+          "The background must be one opaque, fully painted solid color covering the entire canvas;",
+          "do NOT output a transparent background and do NOT include an alpha channel; do NOT replace",
+          "the background color with white and do NOT put a gradient on the background.",
+          "No outlined text, no gradient text, no text shadow, no 3d text, no italic emphasis.",
+          "No neon, no fluorescent colors, no glowing elements, no rainbow colors, no radial gradients,",
+          "no second accent color.",
+          "No starburst, no explosion marks, no speed lines, no lightning bolt, no crown, no medal.",
+          "No huge numbers promising results, no circled numbers, no price figures.",
+          "No cluttered composition, no decorative rule, no collage, no more than {arrowLimit}.",
+          "No stock photo, no photograph of people, no cut-out photo collage."
+        ],
+        "blank": "Do NOT write any text on {objects}: they stay blank.",
+        "blankDefault": "Do NOT write any text on any object drawn inside the cards: boards, notebooks, papers, screens and signs stay blank.",
+        "listSeparator": ", ",
+        "listLast": " or ",
+        "cards": "Do NOT fill the cards with paragraphs of text. Do NOT add {extraCard}.",
+        "latin": {
+          "plain": "Do NOT render any Latin letters, romaji or English words as text: the English in this prompt is drawing instructions only.",
+          "allowed": "Do NOT render any Latin letters, romaji or English words as text, except the two letters AI where a quoted string contains them: the English in this prompt is drawing instructions only."
+        },
+        "tail": [
+          "Do NOT render garbled, distorted, or invented Japanese characters."
+        ]
+      }
+    }
+  },
   "reviewChecks": {
     "diagram": {
       "--white-background": "whiteBackground",
@@ -352,6 +465,14 @@
       "--text-readable-correct": "textReadableCorrect",
       "--high-contrast": "highContrast",
       "--impact": "impact"
+    },
+    "hook": {
+      "--no-people": "noPeople",
+      "--no-info-product": "noInfoProduct",
+      "--text-readable-correct": "textReadableCorrect",
+      "--high-contrast": "highContrast",
+      "--question-gap": "questionGap",
+      "--phone-readable": "phoneReadable"
     }
   },
   "kinds": {
@@ -360,6 +481,7 @@
       "delivery": {"width": 2560, "height": 1440},
       "ratio": {"numerator": 16, "denominator": 9, "label": "16:9"},
       "palette": "diagram",
+      "family": "diagram",
       "styleCanon": "diagram-style-canon.md",
       "background": {"rule": "white", "minChannel": 245}
     },
@@ -368,6 +490,7 @@
       "delivery": {"width": 1500, "height": 600},
       "ratio": {"numerator": 5, "denominator": 2, "label": "5:2"},
       "palette": "thumbnail",
+      "family": "thumbnail",
       "styleCanon": "thumbnail-style-canon.md",
       "background": {"rule": "not-white", "maxChannel": 250}
     },
@@ -376,7 +499,17 @@
       "delivery": {"width": 1280, "height": 670},
       "ratio": {"numerator": 1280, "denominator": 670, "label": "1.91:1"},
       "palette": "thumbnail",
+      "family": "thumbnail",
       "styleCanon": "thumbnail-style-canon.md",
+      "background": {"rule": "not-white", "maxChannel": 250}
+    },
+    "x-hook": {
+      "generation": {"width": 2560, "height": 1440},
+      "delivery": {"width": 1600, "height": 900},
+      "ratio": {"numerator": 16, "denominator": 9, "label": "16:9"},
+      "palette": "thumbnail",
+      "family": "hook",
+      "styleCanon": "x-hook-style-canon.md",
       "background": {"rule": "not-white", "maxChannel": 250}
     }
   }

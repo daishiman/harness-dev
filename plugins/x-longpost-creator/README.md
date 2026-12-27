@@ -13,7 +13,7 @@
 | キャッチコピー + 文字起こし → 長文投稿（A/B 2パターン・1800〜2500文字） | `run-x-longpost-create` |
 | 文字起こし → 各200文字・別テーマの短文投稿を8本 | `run-x-multipost-create` |
 | 任意の文章1本 → 短文投稿1本へ最適化 | `run-x-shortpost-optimize` |
-| 確定した長文投稿 → 図解 16:9・X 5:2・note 1280x670 の標準3枚 | `run-x-visual-generate` |
+| 確定した長文投稿 → 図解 16:9・X 5:2・note 1280x670・X投稿に貼る図解サムネイル 16:9 の標準4枚 | `run-x-visual-generate` |
 
 長文投稿と8投稿を同時に作る場合は、`run-x-longpost-create` に「8投稿も作成して」と指示する。このとき **投稿9｜要約型（400〜499文字）が必ず付く**（長文パターンAの要約。8投稿だけで完了扱いにしない）。
 
@@ -31,7 +31,7 @@ skill 名をスラッシュコマンドとして呼ぶ。
 /run-x-longpost-create      # 長文投稿 A/B（1800〜2500文字）
 /run-x-multipost-create     # 文字起こしから短文投稿 8 本
 /run-x-shortpost-optimize   # 任意の文章 1 本を短文投稿へ最適化
-/run-x-visual-generate      # 標準3枚: 図解 16:9 + X サムネ 5:2 + note サムネ実 PNG 1280x670
+/run-x-visual-generate      # 標準4枚: 図解 16:9 + X サムネ 5:2 + note サムネ実 PNG 1280x670 + X投稿に貼る図解サムネイル 16:9
 ```
 
 同名の skill が他 plugin にある場合は `/x-longpost-creator:run-x-longpost-create` のように plugin 名で修飾する。
@@ -112,6 +112,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/lib/xlp-paths.js" --print
 | 語尾・言い回し | `check-recent-style.js --file ...`（書きかけの文は `--text`） | 本人の指示・本人の声・本人の手直しに照らす。FAIL が1件でもあれば終了コード 1。短文の投稿1〜8 は `--file` のとき出る V3 の WARN も 0 にする |
 | ファイル1本の仕上げ | `verify-longpost.js --file ...` | タイトルとファイル名の一致・長文A/B（1800〜2500）・短文の本数と字数・ハッシュタグ・Idea Compass・改行と塊・禁止語をまとめて判定。0 = 全項目 PASS / 1 = FAIL あり / 2 = 回せなかった |
 | 仕上げの一括 | `xl-check.js --file ...` | verify-longpost・check-recent-style・`validate-headings.js --strict-h2-count`・check-no-emoji・reach-learnings variety・`format-blocks.js --check` を同時に回し、1つの JSON にまとめる。0 = 全部合格 / 1 = どれか不合格 / 2 = 回せなかった検査がある |
+| 動画とホームページへの案内 | `check-crosslinks.js --file ... --transcript ...` | 長文A/B の冒頭と一番最後・投稿9の最後に、決めた URL と案内文があるか。`_style/crosslinks.json` を置いた出力先でだけ働き、URL が無い回は「省いた」とする。0 = 合格・省いた / 1 = FAIL あり / 2 = 回せなかった。`xl-check.js` へ `--crosslinks` を渡すと一緒に回る |
 | ファイル名 | `generate-filename.js` | タイトル 50 文字超は終了コード 1（切り詰め禁止） |
 | 出力先 | `generate-filename.js` | `XLP_OUTPUT_DIR` も `XLP_VAULT_ROOT` も未設定なら終了コード 1（既定値へフォールバックしない） |
 
@@ -123,6 +124,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/lib/xlp-paths.js" --print
 |----|-----------|---------|
 | 書く前 | `extract-recent-style.js --report ...` | 本人の指示・本人の手直し・本人の声（直近3日分）から、書き手へ渡す材料を作る |
 | 書く前 | `reach-learnings.js brief` | 届け方の学び（書き出し・段の並び・終わり方）から、次に変える所を渡す。長文と 8 投稿の回だけで使い、短文1本の最適化には当てない |
+| 書く前 | `read-post-material.js --file ... --date ...` | 本人が毎朝の分析の `post-material.json` を渡した回だけ、読む側の決まり（版・自動投稿の印・日付の古さ・X の欄の状態）で確かめ、次に書く1本の材料を返す。材料は示すだけで、題名・本文・語尾・字数は既存の手順と検査が決める（手順は `skills/run-x-longpost-create/references/post-material-entry.md`） |
 | 書いた後 | `reach-learnings.js variety --file ...` | 書いた下書きで直前の投稿と重なる所を WARN で返す（合否には使わない） |
 | 組み立て | `prep.js` | fast-path の段1・段2のつなぎ（日付・作業フォルダ・書く前の材料）を1コマンドで回し、`prep.json` にまとめる |
 | 組み立て | `role-pack.js` | 役ごとに読む節を正本から逐語で切り出し、依頼文を1本にまとめる（どの節を読むかは `assets/role-reading.json`） |
@@ -182,9 +184,9 @@ x-longpost-creator/
 
 **Node.js v18 以上**。`scripts/` の全スクリプトが node で動く。`node` が PATH に無い場合は実行を中止する。
 
-画像生成 (`run-x-visual-generate`) だけは外部コマンド **`codex`** を追加で必要とする。`scripts/generate-images-codex.js` は `XLP_CODEX_BIN`（既定 `codex`）を実行ファイルとして preflight し、shell を介さず `exec` と指示文を argv で渡す。実行不能なら課金 retry へ入らず終了コード2で停止する。長文投稿の生成 (Phase 0〜3.5) は `codex` 無しで完結する。**画像生成は課金される**（標準は図解1枚とサムネイル2枚の計3枚。`--only` で一部だけ作り直せる）。
+画像生成 (`run-x-visual-generate`) だけは外部コマンド **`codex`** を追加で必要とする。`scripts/generate-images-codex.js` は `XLP_CODEX_BIN`（既定 `codex`）を実行ファイルとして preflight し、shell を介さず `exec` と指示文を argv で渡す。実行不能なら課金 retry へ入らず終了コード2で停止する。長文投稿の生成 (Phase 0〜3.5) は `codex` 無しで完結する。**画像生成は課金される**（標準は図解1枚・サムネイル2枚・X投稿に貼る図解サムネイル1枚の計4枚。`--only` で一部だけ作り直せる）。
 
-画像は `codex exec` の imagegen を呼び出し、session の生成物を投稿固有の `XLP_IMAGE_DIR` へ回収する。戻り値の同じ絶対パスを、使っている製品の画像を開く道具で開く（製品と道具の対応は `scripts/lib/presentation-tools.js`）。kind ごとの目視項目（図解6・サムネイル5）の PASS と画像 SHA256 を review receipt へ記録し、その hash が現物と一致するときだけ投稿に差し込む。
+画像は `codex exec` の imagegen を呼び出し、session の生成物を投稿固有の `XLP_IMAGE_DIR` へ回収する。戻り値の同じ絶対パスを、使っている製品の画像を開く道具で開く（製品と道具の対応は `scripts/lib/presentation-tools.js`）。kind ごとの目視項目（図解6・サムネイル5・X投稿に貼る図解サムネイル6）の PASS と画像 SHA256 を review receipt へ記録し、その hash が現物と一致するときだけ投稿に差し込む。
 
 ### パス解決
 

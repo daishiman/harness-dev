@@ -4,6 +4,7 @@
 
 - 骨格の正本はこのファイル。ボルト側の `02_Configs/Templates/X長文投稿.md` は本人の Obsidian 用（読み取り専用。plugin には同梱していない）で、A/B の節が無いため Step 7 の展開と format-blocks が通らない
 - frontmatter の `excalidraw-open-md: true` と末尾の `# Excalidraw Data` の塊（空の図面）は、2026-09-19〜10-19 の投稿31本のうち30本にある形（2026-10-19 測定）。末尾の構成指示文（23/31本）は本人が AI に渡していた指示なので入れない。図解・サムネイル欄の `![[…]]` は投稿ごとに違うので入れない
+- 画像の欄は図解・Xサムネイル・noteサムネイル・X投稿に貼る図解サムネイルの4つ（4つ目は 1.9.0 の 2026-12-27 に足した。それより前の投稿には無く、scripts/deliver-visual-assets.js と scripts/embed-visual-paths.js が noteサムネイルの欄の後ろへ欄ごと足す）。ラベル行の文字は skills/run-x-visual-generate/references/visual-spec.json の比率・寸法から組んだものと一字一句同じにする
 - TEMPLATE-START から TEMPLATE-END の2つのコメントマーカーの間だけが expand-template.js の展開対象（マーカー文字列はこの説明文には書かない。本体側の1組だけに置く）
 - 変数一覧・配置ルールは prompts/x-longpost-output-file.md §4.5 を参照
 - 展開時に中身の無い変数（{{IdeaCompass}}・{{文字起こし}} 等）には空文字を渡し、プレースホルダーを生成ファイルに残さない。{{ハッシュタグ}} は空にせず10個を渡す（作り方は prompts/x-longpost-output-file.md §4.4）
@@ -26,6 +27,9 @@ Xサムネイル（5:2）
 
 
 noteサムネイル（1280×670px）
+
+
+X投稿に貼る図解サムネイル（16:9）
 
 
 # Idea Compass

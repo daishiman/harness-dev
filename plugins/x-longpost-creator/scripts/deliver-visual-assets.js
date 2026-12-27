@@ -11,7 +11,7 @@
  * 使い方:
  *   node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/deliver-visual-assets.js" \
  *     --image-dir <dir> --post <投稿ファイルの絶対パス> --out <まとめ.json> \
- *     [--only diagram,x-thumb,note-thumb] [--replace] [--dry-run] \
+ *     [--only diagram,x-thumb,note-thumb,x-hook] [--replace] [--dry-run] \
  *     [--visual-dir <dir>] [--extra-dir <dir>] [--quality 80] [--cwebp <path>] [--stamp <13桁>]
  *   例（作り直した図解だけを差し替える）:
  *     ... --image-dir "${XLP_IMAGE_DIR}" --post <投稿> --only diagram --replace --out "${XLP_IMAGE_DIR}/deliver-replace.json"
@@ -29,10 +29,14 @@
  *   3. 本物の投稿でラベル行（行全体の完全一致）をちょうど1回見つける。
  *      --replace なし: 次の行が既に埋め込みなら止める（上書きしない）
  *      --replace あり: 次の行が埋め込みのときだけ差し替える。埋め込みの無い欄は止める
+ *      X投稿に貼る図解サムネイル（x-hook）の欄は 1.9.0（2026-12-27）で足したので、それより前の投稿には無い。
+ *      その投稿では --replace なしの回に限り、noteサムネイルの埋め込み行（無ければラベル行の次の空行）の後ろへ
+ *      空行＋欄名＋埋め込みを足す（action "add-slot"）。--replace ありの回は差し替える物が無いので止める。
+ *      noteサムネイルのラベル行もちょうど1回でなければ止める
  *   3b. --replace のとき、前の埋め込みの名前を置く先と添付先で探す。置く先にあれば <置く先>/旧/ へ移す予定にする
  *       （旧/ に同じ名前があれば止める）。添付先にあれば動かさない。どちらにも無ければ埋め込みの行だけ差し替える
  *   4. 名前は <投稿ファイル名から .md を除いたもの（NFC）>-<13桁><拡張子>。13桁は --stamp か Date.now() に、
- *      選んだ kind の並び順（diagram・x-thumb・note-thumb の順）で 0,1,2 を足す。置く先・添付先に同じ名前があれば止める
+ *      選んだ kind の並び順（diagram・x-thumb・note-thumb・x-hook の順）で 0,1,2,3 を足す。置く先・添付先に同じ名前があれば止める
  *   5. 一時英字パスで cwebp -q <quality> を回し、RIFF....WEBP の署名を確かめる。cwebp が無ければ png のまま置く
  *   6. 置く先へ COPYFILE_EXCL で置く（途中で失敗したら今回置いた分を消す）
  *   7. 書く直前に投稿の sha256 を読み直し、3 と違えば置いた画像を消して止める。同じフォルダの .tmp に書いて rename
@@ -61,14 +65,17 @@ const VISUAL_SPEC = require("../skills/run-x-visual-generate/references/visual-s
 
 // ラベル行は embed-visual-paths.js の SLOTS と同じ式で visual-spec.json から組む（寸法をここに書かない）。
 // ずれても前検査（embed-visual-paths.js の slot-missing）か 3 のラベル行の数で止まる。
+// insertAfter は「欄が無い投稿ではこの欄の後ろへ足す」の印（embed-visual-paths.js と同じ。x-hook だけが持つ）。
 const NOTE_DELIVERY = VISUAL_SPEC.kinds["note-thumb"].delivery;
 const SLOTS = [
   { kind: "diagram", label: "図解" },
   { kind: "x-thumb", label: `Xサムネイル（${VISUAL_SPEC.kinds["x-thumb"].ratio.label}）` },
   { kind: "note-thumb", label: `noteサムネイル（${NOTE_DELIVERY.width}×${NOTE_DELIVERY.height}px）` },
+  { kind: "x-hook", label: `X投稿に貼る図解サムネイル（${VISUAL_SPEC.kinds["x-hook"].ratio.label}）`, insertAfter: "note-thumb" },
 ];
 const KINDS = SLOTS.map((slot) => slot.kind);
 const LABELS = Object.fromEntries(SLOTS.map((slot) => [slot.kind, slot.label]));
+const INSERT_AFTER = Object.fromEntries(SLOTS.filter((slot) => slot.insertAfter).map((slot) => [slot.kind, slot.insertAfter]));
 
 const EMBED_SCRIPT = path.join(__dirname, "embed-visual-paths.js");
 const EMBED_RE = /^(!\[\[.*\]\]|!\[.*\]\(.*\))$/;
@@ -224,6 +231,14 @@ function labelIndexes(lines, label) {
 function planSlot(lines, kind, replace) {
   const label = LABELS[kind];
   const idx = labelIndexes(lines, label);
+  if (idx.length === 0 && INSERT_AFTER[kind]) {
+    // 1.9.0 より前の投稿で欄が無い。手前の欄（insertAfter）のラベル行がちょうど1回なら、その後ろへ欄ごと足す
+    const anchorLabel = LABELS[INSERT_AFTER[kind]];
+    const anchorIdx = labelIndexes(lines, anchorLabel);
+    if (anchorIdx.length !== 1) return { kind, label, problem: `ラベル行「${label}」が無く、足す位置の「${anchorLabel}」も ${anchorIdx.length} 回ある（ちょうど1回のときだけ欄を足す）` };
+    if (replace) return { kind, label, problem: `--replace: ラベル行「${label}」が投稿に無い（差し替える物が無い。欄を足して置くなら --replace を外す）` };
+    return { kind, label, line: anchorIdx[0] + 1, action: "add-slot", anchorLabel };
+  }
   if (idx.length !== 1) return { kind, label, problem: `ラベル行「${label}」が ${idx.length} 回ある（ちょうど1回のときだけ差し込む）` };
   const li = idx[0];
   const next = lines[li + 1];
@@ -235,6 +250,21 @@ function planSlot(lines, kind, replace) {
   const after = lines[li + 2];
   const action = next !== undefined && next.trim() === "" && (after === undefined || after.trim() === "") ? "replace-blank" : "insert";
   return { kind, label, line: li + 1, action };
+}
+
+/**
+ * 欄が無い投稿へ「空行＋欄名＋埋め込み」を足す（lines を直接変える）。手前の欄のラベル行の次が
+ * 埋め込みか空行ならその1行は手前の欄のものとして飛ばし、足した埋め込みの次が空行でなければ空行を1つ足す。
+ * embed-visual-paths.js の addSlotAfterAnchor と同じ置き方（足した後の形は雛形の欄と同じになる）。
+ */
+function addSlotLines(lines, anchorLabel, label, embed) {
+  const anchorIdx = labelIndexes(lines, anchorLabel)[0];
+  let pos = anchorIdx + 1;
+  if (pos < lines.length && (EMBED_RE.test(lines[pos].trim()) || lines[pos].trim() === "")) pos += 1;
+  const block = ["", label, embed];
+  if (pos >= lines.length || lines[pos].trim() !== "") block.push("");
+  lines.splice(pos, 0, ...block);
+  return pos + 1;
 }
 
 /** 埋め込みの行から、指している画像のファイル名を取る（![[名前|幅]]・![[名前#…]]・![代替](パス)） */
@@ -441,6 +471,7 @@ function deliver(summary, o, env = process.env) {
       const plan = planSlot(lines, it.kind, o.replace);
       if (plan.problem) problems.push(plan.problem);
       else Object.assign(it, { line: plan.line, action: plan.action });
+      if (plan.anchorLabel) it.anchorLabel = plan.anchorLabel;
       if (plan.oldEmbed) it.oldEmbed = plan.oldEmbed;
     }
     if (problems.length) {
@@ -536,6 +567,10 @@ function deliver(summary, o, env = process.env) {
     }
     const out = lines.slice();
     for (const it of items) {
+      if (it.action === "add-slot") {
+        addSlotLines(out, it.anchorLabel, it.label, it.embed);
+        continue;
+      }
       const li = labelIndexes(out, it.label)[0];
       if (it.action === "replace-blank" || it.action === "swap") out[li + 1] = it.embed;
       else out.splice(li + 1, 0, it.embed);
@@ -689,7 +724,7 @@ function main() {
 }
 
 module.exports = {
-  SLOTS, KINDS, LABELS, signatureOf, findEntry, locateFile, splitLines, planSlot, embedTarget, planOld, receiptCheck, moveNoOverwrite, findCwebp,
+  SLOTS, KINDS, LABELS, signatureOf, findEntry, locateFile, splitLines, planSlot, addSlotLines, embedTarget, planOld, receiptCheck, moveNoOverwrite, findCwebp,
 };
 
 if (require.main === module) main();
