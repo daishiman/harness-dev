@@ -40,8 +40,10 @@
  *   HL-07  LAYOUT が四辺 5% 以上の余白と枠線禁止を書いている（HK-08。build の定型文は 6%）
  *   HL-08  LAYOUT の canvas 比率が kind と一致する（HK-01）
  *   HL-09  引用した日本語が hook の headline と全札の label と、順番どおり一字一句一致する（HK-11）。
- *          日本語を含まなくても、許す英字（diagram.text.latinAllowlist。半角の「AI」）を含み、ほかの英字を含まない
- *          引用（"AI"・"AI？"）は照らす側に入れる（build の HB-08 が通す札を HL-09 で落とさない）
+ *          日本語を含まない引用も、build の HB-08 と同じく許す英字（diagram.text.latinAllowlist。半角の「AI」）を
+ *          除くと英字が残らず、かつ許す英字を含むか見出し・札の文字そのものなら照らす側に入れる（"AI"・"AI？"・
+ *          数字と記号だけの "100%"。build が通す札を HL-09 で落とさない）。英字だけの引用（"OK"）と、見出し・札に
+ *          無い数字・記号だけの引用は入れない
  *   HL-10  絵文字・禁止語を含まない（HK-10）
  *   HL-11  LAYOUT が矢印の本数を layout どおりに決めている（HK-05。gap は2本・question は1本）
  *   HL-12  support 色の hex を書かない（HK-04。support は X 投稿に貼る図解サムネイルでは使わない）
@@ -159,9 +161,13 @@ function extractQuotedJapanese(contentBlock) {
     .filter((s) => JAPANESE_RE.test(s));
 }
 
-// HL-09 の引用。build の HB-08 は見出しと札に diagram.text.latinAllowlist の英字（半角の「AI」）を許すので、
-// 日本語を含まなくても、許す英字を含み、それを除くと英字が残らない引用（"AI"・"AI？"）は描く文字として数える。
-// 日本語だけで拾うと、札が「AI」だけの回は build が通るのに HL-09 が「札が1枚足りない」で落ちる。
+// HL-09 の引用。build が画像に描く文字（hookDrawnTexts の見出しと札）は、HB-08 で diagram.text.latinAllowlist の
+// 英字（半角の「AI」）だけを許し、日本語を含むことまでは求めない。HB-03 も字数しか見ないので、"AI"・"AI？" や
+// 数字と記号だけの "100%" の札も build は通す。日本語を含む引用だけを拾うと、そうした札の回は build が通るのに
+// HL-09 が「札が1枚足りない」で落ちる。そこで日本語を含まない引用も、HB-08 と同じ判定（許す英字を除くと英字が
+// 残らない）を通り、かつ許す英字を含むか、見出し・札の文字そのもの（expected に在る）なら描く文字として数える。
+// 英字だけの引用（"OK"）は HB-08 で落ちるので数えない。見出し・札に無い数字・記号だけの引用も、CONTENT に
+// 札以外の引用を書いた指示文が今まで通り通るよう数えない。
 const LATIN_LETTER_RE = /[A-Za-zＡ-Ｚａ-ｚ]/;
 const LATIN_ALLOWLIST = VISUAL_SPEC.diagram.text.latinAllowlist;
 
@@ -169,12 +175,14 @@ function withoutAllowedLatin(value) {
   return LATIN_ALLOWLIST.reduce((text, word) => text.split(word).join(""), value);
 }
 
-function extractQuotedHookText(contentBlock) {
+function extractQuotedHookText(contentBlock, expected) {
+  const drawn = new Set((Array.isArray(expected) ? expected : []).filter((text) => typeof text === "string"));
   const hits = String(contentBlock).match(/"([^"]*)"/g) || [];
   return hits
     .map((h) => h.slice(1, -1))
     .filter((s) => JAPANESE_RE.test(s)
-      || (LATIN_ALLOWLIST.some((word) => s.includes(word)) && !LATIN_LETTER_RE.test(withoutAllowedLatin(s))));
+      || (!LATIN_LETTER_RE.test(withoutAllowedLatin(s))
+        && (LATIN_ALLOWLIST.some((word) => s.includes(word)) || drawn.has(s))));
 }
 
 function lintOne(kind, promptPath, structure) {
@@ -450,7 +458,7 @@ function lintHook(kind, promptPath, structure) {
     push("HL-09", "visual-structure.json に hook が無い。引用した文字を照らす正本が無い");
   } else {
     const expected = [hook.headline, ...(Array.isArray(hook.cards) ? hook.cards.map((card) => card && card.label) : [])];
-    const quoted = extractQuotedHookText(blocks.CONTENT || "");
+    const quoted = extractQuotedHookText(blocks.CONTENT || "", expected);
     if (JSON.stringify(quoted) !== JSON.stringify(expected)) {
       push("HL-09", `引用文が visual-structure.json の hook と一致しない（期待 ${JSON.stringify(expected)} / 実際 ${JSON.stringify(quoted)}）。見出し・札の順に、構造データの文字をそのまま "…" で書く`);
     }

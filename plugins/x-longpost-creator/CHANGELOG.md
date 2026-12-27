@@ -19,7 +19,7 @@
 - crosslinks-guide.md §6 に取る順と、本文から拾った回・決められない回の扱いを書いた。主は、拾った行番号と行の中身を最後の報告に書く（本人がその回の動画の URL かを確かめられるようにする）。§7 の手で進める回（`check-crosslinks.js links` を直接回す回）にも同じことを書いた。fast-path.md の案内の行と、`assets/crosslinks.json` の `note` も合わせた
 - selftest: check-crosslinks.js は 43件から 60件に、prep.js は 95件から 97件にした
 - `scripts/generate-images-codex.js` の図解の起動指示文（VS-06 の1文）に、半角の「AI」の例外を足した（本人の承認、2026-12-27）。1.9.0 までは「never render Latin letters or romaji」とだけ書き、プロンプト本文（build-visual-prompts の「except the two letters AI」）と食い違っていた。2026-12-28 の図解で「AI」が4か所とも「エーアイ」と描かれ、原因はこの食い違いだった。許す英字は `diagram.text.latinAllowlist` と同じ「AI」だけで、ほかの英字・ローマ字は今までどおり描かせない。試験は `--dry-run` の起動指示文を見る1件を足した。2026-12-27 に、この1行だけを差し替えた写しで図解を1回作り直し（codex exec 1回）、4か所とも英字の「AI」で描かれたことを画像で確かめた。1回だけの確認で、毎回そう描かれる保証ではない。同じ回で、題の二重かぎ括弧『』が一重「」で描かれた
-- 内容レビュー（2026-12-27）の low 6件を直した。文の中の URL の直後の `?` だけは URL に含めない（`check-crosslinks.js`）、prep.json の warn の行を切り直さず links の `video.line_text` と同じにする（`prep.js`）、札が「AI」だけでも HL-09 を通す（`lint-thumbnail-prompt.js`。試験は2件足した）
+- 内容レビュー（2026-12-27）の low 6件を直した。文の中の URL の直後の `?` だけは URL に含めない（`check-crosslinks.js`）、prep.json の warn の行を切り直さず links の `video.line_text` と同じにする（`prep.js`）、札が「AI」だけでも HL-09 を通す（`lint-thumbnail-prompt.js`。試験は2件足した）。続く内容レビュー（2026-12-27）の low 1件で、数字と記号だけの札（"100%" など）も HL-09 を通すようにした。日本語を含まない引用は、build の HB-08 と同じ判定（許す英字「AI」を除くと英字が残らない）を通り、かつ「AI」を含むか見出し・札の文字そのものなら照らす側に入れる。英字だけの引用（"OK"）と、見出し・札に無い数字・記号だけの引用は今までどおり入れない。試験は5件足した（数字と記号だけの札2件・札でない引用2件・英字だけの札1件）
 - x-hook の見本で写さないもの（構図・文言・象徴物・質感・比率。配色は指示文の `thumbnails.palette` から取る）を `x-hook-style-canon.md` §3・`manifest.json`・見本の README・x-hook の起動指示文でそろえ、根拠を HK-12 から `x-hook-style-canon.md` §3 に替えた。run-x-visual-generate の SKILL.md に x-hook の見本の1文を、見本の README の正本の一覧に `x-hook-style-canon.md` を足した
 
 ### 使う側で変わること

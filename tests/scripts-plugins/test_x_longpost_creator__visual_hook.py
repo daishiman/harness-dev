@@ -364,6 +364,56 @@ def test_label_with_only_allowed_latin_passes_build_and_lint(tmp_path, index, la
     assert "HL-09" not in _rules(payload)
 
 
+@pytest.mark.parametrize(
+    "index,label",
+    [(0, "100%"), (1, "100%？")],
+    ids=["card-label-digits", "question-label-digits"],
+)
+def test_label_with_only_digits_and_symbols_passes_build_and_lint(tmp_path, index, label):
+    """札の文字が数字と記号だけ（日本語も英字も含まない）でも、build が通す札は lint の HL-09 も通す。"""
+    hook = copy.deepcopy(VALID_STRUCTURE["hook"])
+    hook["cards"][index]["label"] = label
+    text = _composed(tmp_path, _structure(hook=hook))
+    assert f'"{label}"' in text
+    proc, payload = _lint(tmp_path)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "HL-09" not in _rules(payload)
+
+
+RIGHT_LABEL_LINE = 'Label at the bottom of the right card: "迷わず進む"'
+
+
+@pytest.mark.parametrize("quoted", ["OK", "16:9"], ids=["latin-only-quote", "symbol-only-quote"])
+def test_quote_that_is_not_hook_text_is_not_counted_by_hl09(tmp_path, quoted):
+    """CONTENT に見出し・札でない引用（英字だけ・数字と記号だけ）を足しても、HL-09 の照らす側に入らない。"""
+    text = _composed(tmp_path)
+    (tmp_path / "x-hook.prompt.txt").write_text(
+        _swap(RIGHT_LABEL_LINE, f'{RIGHT_LABEL_LINE}\nDo not draw "{quoted}" on the canvas.')(text), encoding="utf-8",
+    )
+    proc, payload = _lint(tmp_path)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "HL-09" not in _rules(payload)
+
+
+def test_latin_only_label_is_not_counted_even_when_it_is_in_the_structure(tmp_path):
+    """英字だけの札は build の HB-08 で止まる。構造データの札と引用がそろっていても、lint も英字だけの引用を
+    照らす側に入れず、HL-09（札が1枚足りない）で止める。"""
+    hook = copy.deepcopy(VALID_STRUCTURE["hook"])
+    hook["cards"][2]["label"] = "OK"
+    proc, payload = _build(tmp_path / "build", _structure(hook=hook))
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert _rules(payload) == {"HB-08"}, json.dumps(payload["violations"], ensure_ascii=False)
+
+    text = _composed(tmp_path)
+    (tmp_path / "x-hook.prompt.txt").write_text(_swap('"迷わず進む"', '"OK"')(text), encoding="utf-8")
+    _write_structure(tmp_path, _structure(hook=hook))
+    proc, payload = _lint(tmp_path)
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert _rules(payload) == {"HL-09"}, json.dumps(payload["violations"], ensure_ascii=False)
+    detail = next(v["detail"] for v in payload["violations"] if v["rule"] == "HL-09")
+    assert '実際 ["作る前に決めないと作り直しが続く","思いつきで作る","何を決める？"]' in detail, detail
+
+
 def test_blank_objects_are_listed_in_negative(tmp_path):
     hook = copy.deepcopy(VALID_STRUCTURE["hook"])
     hook["blankObjects"] = ["the sheets of paper", "the checklist sheet", "the arrow"]
