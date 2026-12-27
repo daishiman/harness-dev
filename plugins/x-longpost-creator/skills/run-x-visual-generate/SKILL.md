@@ -295,7 +295,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/embed-visual-paths.js" \
   --attachment-dir "${XLP_ATTACHMENT_DIR}"
 ```
 
-`embed-visual-paths.js` は既定で4つの slot / image / strict 検証 / PASS receipt を事前検証し、receipt の SHA256 が現在の PNG と一致するときだけ差し込む。添付先は「実行環境」の表と同じ順（`--attachment-dir` の値 → `XLP_ATTACHMENT_DIR` → `${XLP_VAULT_ROOT}/02_Configs/Extra`）で決まり、`--attachment-dir` の値が空ならこの順で解き直す。どれでも決まらなければ終了コード2で止まり、投稿を変えない（固定名の埋め込みへ黙って落とさない）。1枚だけ作り直したときは、その kind を `--only` で `run-visual-set.js` に回し直し（build・絵文字・lint・generate・validate を同じ順に回す。lint はサムネイルの3種（x-thumb・note-thumb・x-hook）の回だけで、diagram だけの回は飛ばす。x-thumb か note-thumb の1本だけのときは Gotcha 5 のとおり TL-12 を別に確かめる）、その kind の receipt を record し直し、最後の embed は4枚まとめて回す（既に差し込んだ欄は置き換わる）。
+`embed-visual-paths.js` は既定で4つの slot / image / strict 検証 / PASS receipt を事前検証し、receipt の SHA256 が現在の PNG と一致するときだけ差し込む。添付先は「実行環境」の表と同じ順（`--attachment-dir` の値 → `XLP_ATTACHMENT_DIR` → `${XLP_VAULT_ROOT}/02_Configs/Extra`）で決まり、`--attachment-dir` の値が空ならこの順で解き直す。どれでも決まらなければ終了コード2で止まり、投稿を変えない（固定名の埋め込みへ黙って落とさない）。1枚だけ作り直したときは、その kind を `--only` で `run-visual-set.js` に回し直し（build・絵文字・lint・generate・validate を同じ順に回す。lint はサムネイルの3種（x-thumb・note-thumb・x-hook）の回だけで、diagram だけの回は飛ばす。x-thumb か note-thumb の1本だけの回は lint が TL-12 を照らさず、2本が食い違っていても generate まで進むので、`run-visual-set.js` を回す前に Gotcha 5 のとおり `lint-thumbnail-prompt.js` を `--only x-thumb,note-thumb` で回して TL-12 を確かめる）、その kind の receipt を record し直し、最後の embed は4枚まとめて回す（既に差し込んだ欄は置き換わる）。
 
 1.9.0 より前に作った投稿には「X投稿に貼る図解サムネイル（16:9）」の欄が無い。`embed-visual-paths.js` と `deliver-visual-assets.js` は、その投稿では noteサムネイルの埋め込み行の後ろへ空行＋欄名＋埋め込みを足す（記録の `action` は embed が `slot-added`、deliver が `add-slot`）。欄名の文字は `visual-spec.json` の比率・寸法から組んだもので、`assets/output-template.md` の欄と一字一句同じになる。
 
