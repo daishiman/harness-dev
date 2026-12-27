@@ -585,7 +585,11 @@ LINT_CASES = [
     ("no-opaque-ban", "HL-06", _swap(
         "do NOT output a transparent background and do NOT include an alpha channel; ", "",
     )),
-    ("no-margin", "HL-07", _swap("Keep at least 5% empty margin on all four sides. ", "")),
+    ("no-margin", "HL-07", _swap(
+        "Keep at least 6% empty margin on all four sides; "
+        "the left and right margins must be as wide as the top and bottom margins. ",
+        "",
+    )),
     ("wrong-ratio", "HL-08", _swap("LAYOUT: 16:9 wide canvas.", "LAYOUT: 5:2 wide canvas.")),
     ("label-differs-from-structure", "HL-09", _swap('"迷わず進む"', '"迷わず走る"')),
     # 試験のファイルに絵文字を書かないよう、符号位置で入れる
@@ -605,6 +609,59 @@ def test_lint_stops_a_broken_hook_prompt_with_only_that_rule(tmp_path, rule, mut
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert {v["rule"] for v in payload["violations"]} == {rule}, json.dumps(payload["violations"], ensure_ascii=False)
     assert {v["kind"] for v in payload["violations"]} == {"x-hook"}
+
+
+MARGIN_SENTENCE = "Keep at least 6% empty margin on all four sides;"
+
+
+def test_composed_hook_prompt_asks_wider_margin_than_the_pass_line(tmp_path):
+    """build の定型文は合格線（HK-08 の 5%）より広く 6% と書き、左右を上下と同じ幅にと添える。
+    5% と書いた 2026-12-29 分は左右が 5% を割り、6% と左右の一文を書いた 2026-12-28 分は割らなかった。"""
+    text = _composed(tmp_path)
+    layout = next(b for b in _blocks(text) if b.startswith("LAYOUT:"))
+
+    assert layout.count(MARGIN_SENTENCE) == 1
+    assert "the left and right margins must be as wide as the top and bottom margins." in layout
+    assert "5% empty margin" not in layout
+
+
+@pytest.mark.parametrize("written,passes", [
+    ("6%", True),
+    ("5%", True),       # 5% で生成済みの回の本文・手で書いた本文は通す
+    ("7.5%", True),
+    ("4.5%", False),
+    ("4%", False),
+    ("0.5%", False),
+])
+def test_lint_reads_the_margin_percentage_against_the_pass_line(tmp_path, written, passes):
+    text = _composed(tmp_path)
+    changed = _swap(MARGIN_SENTENCE, MARGIN_SENTENCE.replace("6%", written))(text)
+    (tmp_path / "x-hook.prompt.txt").write_text(changed, encoding="utf-8")
+
+    proc, payload = _lint(tmp_path)
+
+    if passes:
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+    else:
+        assert proc.returncode == 1, proc.stdout + proc.stderr
+        assert {v["rule"] for v in payload["violations"]} == {"HL-07"}
+        assert any(f"書いてある値: {written}" in v["detail"] for v in payload["violations"]), json.dumps(payload["violations"], ensure_ascii=False)
+
+
+def test_lint_does_not_count_a_percentage_that_is_not_a_margin(tmp_path):
+    """margin の語と隣り合わない割合（"65% of the width" など）は余白の指示として数えない。"""
+    text = _composed(tmp_path)
+    changed = _swap(
+        "Keep at least 6% empty margin on all four sides; "
+        "the left and right margins must be as wide as the top and bottom margins. ",
+        "The cards take 65% of the width. ",
+    )(text)
+    (tmp_path / "x-hook.prompt.txt").write_text(changed, encoding="utf-8")
+
+    proc, payload = _lint(tmp_path)
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert {v["rule"] for v in payload["violations"]} == {"HL-07"}
 
 
 def test_lint_rejects_support_color_in_hook_prompt(tmp_path):

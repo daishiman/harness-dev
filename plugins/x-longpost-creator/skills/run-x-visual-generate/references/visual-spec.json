@@ -396,7 +396,7 @@
       ],
       "layoutTail": [
         "Each card holds one pictogram in its upper part and one short bold label at its bottom, inside the card.",
-        "Keep at least 5% empty margin on all four sides. Do not draw a border frame around the canvas."
+        "Keep at least 6% empty margin on all four sides; the left and right margins must be as wide as the top and bottom margins. Do not draw a border frame around the canvas."
       ],
       "content": {
         "head": "CONTENT:",

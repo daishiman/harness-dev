@@ -37,7 +37,7 @@
  *   HL-04  NEGATIVE が人物の描画を禁じている（HK-03）
  *   HL-05  NEGATIVE が情報商材的意匠を6分類ごとに禁じている（HK-09。TL-05 と同じ語）
  *   HL-06  NEGATIVE が透過背景とアルファチャンネルを禁じている（HK-02）
- *   HL-07  LAYOUT が四辺 5% 余白と枠線禁止を書いている（HK-08）
+ *   HL-07  LAYOUT が四辺 5% 以上の余白と枠線禁止を書いている（HK-08。build の定型文は 6%）
  *   HL-08  LAYOUT の canvas 比率が kind と一致する（HK-01）
  *   HL-09  引用した日本語が hook の headline と全札の label と、順番どおり一字一句一致する（HK-11）
  *   HL-10  絵文字・禁止語を含まない（HK-10）
@@ -328,6 +328,23 @@ function hasJapaneseOutsideQuotes(text) {
   return JAPANESE_RE.test(prose);
 }
 
+// x-hook の余白の合格線（HK-08）。build の定型文はこれより広く 6% と書く（visual-spec.json の
+// hook.prompt.layoutTail）。5% と書いた 2026-12-29 分は左右が 3.44%・2.93% で 5% を割り、6% と
+// 左右を上下と同じ幅にと書いた 2026-12-28 分は左右 8.36%・8.32% だった（2026-12-27 実測、各1枚）。
+// 手で書いた本文（--keep-hook-prompt）と 5% で生成済みの回の本文は 5% のままでも通す。
+const HOOK_MARGIN_MIN_PCT = 5;
+
+/**
+ * LAYOUT に書いた余白の割合を読む。「N% (empty) margin」と「margin(s) of (at least) N%」の2つの形だけを読み、
+ * margin の語と隣り合わない割合（"65% width" など）は数えない。直前が数字・小数点の数字も読まない。
+ */
+function hookMarginPercents(layoutText) {
+  const found = [];
+  for (const m of layoutText.matchAll(/(?<![0-9.])(\d+(?:\.\d+)?)\s*%\s+(?:empty\s+|blank\s+)?margins?\b/g)) found.push(Number(m[1]));
+  for (const m of layoutText.matchAll(/\bmargins?\s+(?:of\s+)?(?:at\s+least\s+)?(?<![0-9.])(\d+(?:\.\d+)?)\s*%/g)) found.push(Number(m[1]));
+  return found;
+}
+
 /** X投稿に貼る図解サムネイルの prompt.txt の検査（HL-01〜HL-13）。 */
 function lintHook(kind, promptPath, structure) {
   const violations = [];
@@ -396,8 +413,10 @@ function lintHook(kind, promptPath, structure) {
   }
 
   const layoutText = (blocks.LAYOUT || "").toLowerCase();
-  if (!/(?<![0-9])5%/.test(layoutText) || !layoutText.includes("margin")) {
-    push("HL-07", "LAYOUT に四辺 5% 余白の指示がない（HK-08）");
+  const margins = hookMarginPercents(layoutText);
+  if (!margins.some((n) => n >= HOOK_MARGIN_MIN_PCT)) {
+    const written = margins.length > 0 ? `。書いてある値: ${margins.map((n) => `${n}%`).join(" / ")}` : "";
+    push("HL-07", `LAYOUT に四辺 ${HOOK_MARGIN_MIN_PCT}% 以上の余白の指示がない（HK-08。build の定型文は 6%）${written}`);
   }
   if (!layoutText.includes("border") && !layoutText.includes("frame")) {
     push("HL-07", "LAYOUT に枠線で囲まない指示がない（HK-08）");

@@ -14,6 +14,7 @@
 - 構造データに `hook` の欄を足した（`layout`・`headline`・`emphasis`・`cards[]`・任意の `blankObjects`。札は `label`・`icon`・`iconPrompt`、問いの札は `label`・`question`）。`iconPrompt` は日本語の `icon` を英語の描画指示に言い換えた欄で、build が指示文を組み立てるときに使う。書き方は `x-longpost-analyze-visual-structure.md` の §6 Step 7
 - `build-visual-prompts.js`: x-hook を含む回は `x-hook.prompt.txt` を既定で `hook` から組み立て、HB-01〜HB-11 で照らす。手で書いた本文を残す回は `--keep-hook-prompt`（x-hook を含まない回に付けると止める）
 - `lint-thumbnail-prompt.js`: `x-hook.prompt.txt` を HL-01〜HL-13 で照らす。x-hook だけの回は TL-14 を回さない
+- x-hook の余白の指示文は、合格線（HK-08 の 5%）より広く「四辺 6% 以上・左右を上下と同じ幅に」と書く。5% と書いた 2026-12-29 分は左右が 3.44%・2.93% で割り、6% と左右の一文を書いた 2026-12-28 分は左右 8.36%・8.32% だった（各1枚の実測）。HL-07 は「N% margin」の N を読み、5 以上で通す（5% で生成済みの回の本文も通る）
 - `generate-images-codex.js`・`validate-visual-assets.js`・`record-thumbnail-review.js`・`run-visual-set.js`・`deliver-visual-assets.js`・`embed-visual-paths.js` を4枚に合わせた。手で作った PNG を `--from-png` で取り込む道も x-hook に通した。x-hook 専用の見本画像は置かず、`thumbnail-sample-x.png` を流用する
 - 成果物テンプレート `assets/output-template.md` に4つ目の欄「X投稿に貼る図解サムネイル（16:9）」を足した。欄が無い 1.9.0 より前の投稿には、embed（`slot-added`）と deliver（`add-slot`）が noteサムネイルの欄の後ろへ欄ごと足す。deliver の `--replace` は欄が無い投稿では止める
 - `x-longpost-design-thumbnail-prompt.md` に §11（x-hook の指示文を手で書く回の決まり）を足した。Xサムネイルと noteサムネイルに求める「同じコピー」（TS-12）は x-hook に当てない（HK-12）
