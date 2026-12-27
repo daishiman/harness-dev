@@ -295,7 +295,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/embed-visual-paths.js" \
   --attachment-dir "${XLP_ATTACHMENT_DIR}"
 ```
 
-`embed-visual-paths.js` は既定で4つの slot / image / strict 検証 / PASS receipt を事前検証し、receipt の SHA256 が現在の PNG と一致するときだけ差し込む。添付先は「実行環境」の表と同じ順（`--attachment-dir` の値 → `XLP_ATTACHMENT_DIR` → `${XLP_VAULT_ROOT}/02_Configs/Extra`）で決まり、`--attachment-dir` の値が空ならこの順で解き直す。どれでも決まらなければ終了コード2で止まり、投稿を変えない（固定名の埋め込みへ黙って落とさない）。1枚だけ作り直したときは、その kind を `--only` で build / generate / validate / record し直し、最後の embed は4枚まとめて回す（既に差し込んだ欄は置き換わる）。
+`embed-visual-paths.js` は既定で4つの slot / image / strict 検証 / PASS receipt を事前検証し、receipt の SHA256 が現在の PNG と一致するときだけ差し込む。添付先は「実行環境」の表と同じ順（`--attachment-dir` の値 → `XLP_ATTACHMENT_DIR` → `${XLP_VAULT_ROOT}/02_Configs/Extra`）で決まり、`--attachment-dir` の値が空ならこの順で解き直す。どれでも決まらなければ終了コード2で止まり、投稿を変えない（固定名の埋め込みへ黙って落とさない）。1枚だけ作り直したときは、その kind を `--only` で `run-visual-set.js` に回し直し（build・絵文字・lint・generate・validate を同じ順に回す。lint はサムネイルの3種（x-thumb・note-thumb・x-hook）の回だけで、diagram だけの回は飛ばす。x-thumb か note-thumb の1本だけのときは Gotcha 5 のとおり TL-12 を別に確かめる）、その kind の receipt を record し直し、最後の embed は4枚まとめて回す（既に差し込んだ欄は置き換わる）。
 
 1.9.0 より前に作った投稿には「X投稿に貼る図解サムネイル（16:9）」の欄が無い。`embed-visual-paths.js` と `deliver-visual-assets.js` は、その投稿では noteサムネイルの埋め込み行の後ろへ空行＋欄名＋埋め込みを足す（記録の `action` は embed が `slot-added`、deliver が `add-slot`）。欄名の文字は `visual-spec.json` の比率・寸法から組んだもので、`assets/output-template.md` の欄と一字一句同じになる。
 
@@ -376,7 +376,7 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/log_usage.js" --result succe
 - 図解のアイコンの粒度は文章で説明せず、利用者提供のアイコンリスト画像を `codex exec -i` で毎回添付して渡す（2026-12-16）。文章の説明だけでは線の太さと簡略度が投稿ごとにぶれていた。一覧は色つきの記号やカラーの人物を含むが、利用者が渡したものをそのまま正本にするため差し替えず、写す範囲を4点（線の太さ・塗りの密度・簡略度・1つのアイコンに込める要素の数）に限った
 - 画像生成の事故対策（PNG署名検証・session dir からの回収・imagegen の明示強制・stdin クローズ）は `slide-report-generator` の同名スクリプトで実証済みのものを移植した
 - `codex exec` の引数の順（指示文を `-i` より前）・cwd を空の git フォルダにすること・寸法をスクリプトで直すことは、codex-cli 0.177.4 での実運転が generate の段で全滅したのを受けて足した。`-i` が指示文まで画像パスとして取り込み、sandbox の中では寸法を直した画像を保存できなかった
-- 図解の文字を日本語だけにした（固有名詞の英字の例外をやめた）のは、2026-12-16 の指示が「文章は日本語」と明記しているためで、構造データの段で VA-C11 が止める
+- 図解の文字を日本語だけにし、英字の例外を半角の「AI」だけにした（ほかの固有名詞の英字の例外はやめた）のは、2026-12-16 の指示が「文章は日本語」と明記しているためで、構造データの段で VA-C11 が止める。「AI」だけは本人の図解が使っているので、許可リスト（`visual-spec.json` の `diagram.text.latinAllowlist`）に置いた。1.9.1 で `generate-images-codex.js` の図解の起動指示文（VS-06 の1文）にも同じ例外を書いた。1.9.0 までは英字を一切描かせない1文だけで、プロンプト本文と食い違っており、2026-12-28 の図解で「AI」が4か所とも「エーアイ」と描かれていた
 - 「僕」を画像に入れない規定は、サンプル画像の実態ではなく利用者提供プロンプトの原文を正とする判断による（2026-08-31 に利用者が確定）。旧プロンプトの「僕のアイコン画像を使う」は黒塗りシルエットの規定と矛盾するため、シルエットを正とした（2026-12-16）
 - サムネイルの画風を図解から分離したのは、利用者提供のサムネイル用プロンプト（人物禁止・情報商材的でないインパクト）が図解規範の VS-02 / VS-03 と正面から矛盾したためである。どちらかを曲げるのではなく、目的の違う2つの正本に分けた（2026-08-31）
 - サムネイルの配色は当初オフホワイト #F8F3E6 / 墨黒 #1A1A1A / セージ #C1C2A0 / テラコッタ #D87C45 に固定していた（2026-08-31）。利用者が良いと判断した実物（オフホワイト地にコバルトブルーの強調、濃紺地にクリームと黄の強調）が固定色の外にあったため、2026-12-16 に投稿ごとに選ぶ形へ緩めた。縛るのは色そのものではなく**役割**（背景・文字・アクセント・補助面）とコントラストの下限（文字 4.5、アクセント 3.0）で、正本は `visual-spec.json` の `palettes.thumbnail`、検査は `build-visual-prompts.js` の TP-C08 / TP-C09 と `lint-thumbnail-prompt.js` の TL-02 が担う

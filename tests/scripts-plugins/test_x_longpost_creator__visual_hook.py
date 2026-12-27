@@ -415,6 +415,23 @@ def test_quote_with_allowed_latin_that_is_not_hook_text_stops_hl09(tmp_path, quo
     assert f'"迷わず進む","{quoted}"]' in detail, detail
 
 
+def test_quote_with_japanese_that_is_not_hook_text_stops_hl09(tmp_path):
+    """札でない引用でも、日本語を含むもの（"OKです"）は画像に描ける文字なので照らす側に入り、HL-09 で止まる。
+    AI 以外の英字（"OK"）を含んでいても、日本語を含む引用は英字の有無を見ずに数える（"OK" だけの引用は数えない。
+    test_quote_that_is_not_hook_text_is_not_counted_by_hl09）。"""
+    hook = VALID_STRUCTURE["hook"]
+    assert "OKです" not in [hook["headline"], *(card["label"] for card in hook["cards"])]
+    text = _composed(tmp_path)
+    (tmp_path / "x-hook.prompt.txt").write_text(
+        _swap(RIGHT_LABEL_LINE, f'{RIGHT_LABEL_LINE}\nDo not draw "OKです" on the canvas.')(text), encoding="utf-8",
+    )
+    proc, payload = _lint(tmp_path)
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert _rules(payload) == {"HL-09"}, json.dumps(payload["violations"], ensure_ascii=False)
+    detail = next(v["detail"] for v in payload["violations"] if v["rule"] == "HL-09")
+    assert '"迷わず進む","OKです"]' in detail, detail
+
+
 def test_latin_only_label_is_not_counted_even_when_it_is_in_the_structure(tmp_path):
     """AI 以外の英字を含む札（"OK"）は build の HB-08 で止まる。構造データの札と引用がそろっていても、lint も
     その引用を照らす側に入れず、HL-09（札が1枚足りない）で止める。"""
