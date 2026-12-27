@@ -39,7 +39,9 @@
  *   HL-06  NEGATIVE が透過背景とアルファチャンネルを禁じている（HK-02）
  *   HL-07  LAYOUT が四辺 5% 以上の余白と枠線禁止を書いている（HK-08。build の定型文は 6%）
  *   HL-08  LAYOUT の canvas 比率が kind と一致する（HK-01）
- *   HL-09  引用した日本語が hook の headline と全札の label と、順番どおり一字一句一致する（HK-11）
+ *   HL-09  引用した日本語が hook の headline と全札の label と、順番どおり一字一句一致する（HK-11）。
+ *          日本語を含まなくても、許す英字（diagram.text.latinAllowlist。半角の「AI」）を含み、ほかの英字を含まない
+ *          引用（"AI"・"AI？"）は照らす側に入れる（build の HB-08 が通す札を HL-09 で落とさない）
  *   HL-10  絵文字・禁止語を含まない（HK-10）
  *   HL-11  LAYOUT が矢印の本数を layout どおりに決めている（HK-05。gap は2本・question は1本）
  *   HL-12  support 色の hex を書かない（HK-04。support は X 投稿に貼る図解サムネイルでは使わない）
@@ -155,6 +157,24 @@ function extractQuotedJapanese(contentBlock) {
   return hits
     .map((h) => h.slice(1, -1))
     .filter((s) => JAPANESE_RE.test(s));
+}
+
+// HL-09 の引用。build の HB-08 は見出しと札に diagram.text.latinAllowlist の英字（半角の「AI」）を許すので、
+// 日本語を含まなくても、許す英字を含み、それを除くと英字が残らない引用（"AI"・"AI？"）は描く文字として数える。
+// 日本語だけで拾うと、札が「AI」だけの回は build が通るのに HL-09 が「札が1枚足りない」で落ちる。
+const LATIN_LETTER_RE = /[A-Za-zＡ-Ｚａ-ｚ]/;
+const LATIN_ALLOWLIST = VISUAL_SPEC.diagram.text.latinAllowlist;
+
+function withoutAllowedLatin(value) {
+  return LATIN_ALLOWLIST.reduce((text, word) => text.split(word).join(""), value);
+}
+
+function extractQuotedHookText(contentBlock) {
+  const hits = String(contentBlock).match(/"([^"]*)"/g) || [];
+  return hits
+    .map((h) => h.slice(1, -1))
+    .filter((s) => JAPANESE_RE.test(s)
+      || (LATIN_ALLOWLIST.some((word) => s.includes(word)) && !LATIN_LETTER_RE.test(withoutAllowedLatin(s))));
 }
 
 function lintOne(kind, promptPath, structure) {
@@ -430,7 +450,7 @@ function lintHook(kind, promptPath, structure) {
     push("HL-09", "visual-structure.json に hook が無い。引用した文字を照らす正本が無い");
   } else {
     const expected = [hook.headline, ...(Array.isArray(hook.cards) ? hook.cards.map((card) => card && card.label) : [])];
-    const quoted = extractQuotedJapanese(blocks.CONTENT || "");
+    const quoted = extractQuotedHookText(blocks.CONTENT || "");
     if (JSON.stringify(quoted) !== JSON.stringify(expected)) {
       push("HL-09", `引用文が visual-structure.json の hook と一致しない（期待 ${JSON.stringify(expected)} / 実際 ${JSON.stringify(quoted)}）。見出し・札の順に、構造データの文字をそのまま "…" で書く`);
     }

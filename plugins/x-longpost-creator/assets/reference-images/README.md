@@ -1,6 +1,6 @@
 # 画風の見本画像
 
-> **責務**: 画風を「言葉」ではなく「絵」で示す見本の置き場。宣言は [manifest.json](manifest.json)、規範の正本は `../../skills/run-x-visual-generate/references/diagram-style-canon.md` と同ディレクトリの `thumbnail-style-canon.md` にある。
+> **責務**: 画風を「言葉」ではなく「絵」で示す見本の置き場。宣言は [manifest.json](manifest.json)、規範の正本は `../../skills/run-x-visual-generate/references/diagram-style-canon.md` と同ディレクトリの `thumbnail-style-canon.md`・`x-hook-style-canon.md` にある。
 
 ## 1. なぜ画像が要るのか
 
@@ -23,7 +23,7 @@
 
 図解には毎回3枚が付く。`icon-list.png`（アイコンの粒度の正本）と、版面の違う見本2枚（三分割＋循環、対比＋フロー）である。版面の違う見本を2枚にしているのは、1枚だけだとその版面が規範として写されるためである。
 
-X投稿に貼る図解サムネイル（`x-hook`、16:9）には専用の見本を置いていない。`thumbnail-sample-x.png` を1枚だけ添付し、そろえるのは文字の太さとコントラストだけにする。見本の構図（左のコピーと右の象徴物）・象徴物・比率・配色は写さないと指示文に書く（`x-hook-style-canon.md` HK-12）。x-hook は札と矢印だけの平らな図で、版面がまったく違うためである。
+X投稿に貼る図解サムネイル（`x-hook`、16:9）には専用の見本を置いていない。`thumbnail-sample-x.png` を1枚だけ添付し、そろえるのは文字の太さとコントラストだけにする。見本の構図（左のコピーと右の象徴物）・文言・象徴物・質感・比率は写さず、配色は見本から取らずに指示文の `thumbnails.palette` から取る、と指示文に書く（`x-hook-style-canon.md` §3）。x-hook は札と矢印だけの平らな図で、版面がまったく違うためである。
 
 量の見本 `diagram-density-sample-1217.png` / `-1218.png` は `kinds` を空（`[]`）にしてあり、どの kind にも添付されない。`generate-images-codex.js` は `kinds` にその kind を含む項目だけを添付するので、空の項目は置いても添付の組み合わせが変わらない。この2枚は目視で生成物と並べて量を比べる側にだけ使う（`diagram-style-canon.md` §6）。添付しないのは、本人の投稿の題材と文言がそのまま描かれた図解なので、添付すると題材と構図を写させるためである。
 

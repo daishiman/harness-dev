@@ -348,6 +348,22 @@ def test_headline_with_ai_letters_uses_the_latin_allowance(tmp_path):
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+@pytest.mark.parametrize(
+    "index,label",
+    [(0, "AI"), (1, "AI？")],
+    ids=["card-label-ai", "question-label-ai"],
+)
+def test_label_with_only_allowed_latin_passes_build_and_lint(tmp_path, index, label):
+    """札の文字が許す英字 AI だけ（日本語を含まない）でも、build が通す札は lint の HL-09 も通す。"""
+    hook = copy.deepcopy(VALID_STRUCTURE["hook"])
+    hook["cards"][index]["label"] = label
+    text = _composed(tmp_path, _structure(hook=hook))
+    assert f'"{label}"' in text
+    proc, payload = _lint(tmp_path)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "HL-09" not in _rules(payload)
+
+
 def test_blank_objects_are_listed_in_negative(tmp_path):
     hook = copy.deepcopy(VALID_STRUCTURE["hook"])
     hook["blankObjects"] = ["the sheets of paper", "the checklist sheet", "the arrow"]
@@ -738,10 +754,16 @@ def test_dry_run_instruction_for_hook_uses_its_own_appearance(tmp_path):
     # X サムネの文（主役の象徴物・その質感）を流用していない
     assert "symbolic object" not in instruction
     assert "material texture" not in instruction
-    # 見本は X サムネのもの。写してよいのは文字の太さとコントラストだけ
+    # 見本は X サムネのもの。写してよいのは文字の太さとコントラストだけで、構図・文言・象徴物・質感・比率は写さず、
+    # 色は見本から取らない（x-hook-style-canon.md §3）。X サムネの「見本の文」も流用していない
     assert any(arg.endswith("thumbnail-sample-x.png") for arg in argv)
     assert "Use them ONLY as a guide to lettering weight and contrast." in instruction
-    assert "Do NOT copy their composition, their text, their specific objects or their colors" in instruction
+    assert (
+        "Do NOT copy their composition, their text, their large pictured object, its texture or their aspect ratio"
+        in instruction
+    )
+    assert "Do NOT take any color from them: use only the hex colors written in this instruction and in the prompt file." in instruction
+    assert "their specific objects or their colors" not in instruction
     assert instruction.endswith("Output only the PNG file.")
 
 

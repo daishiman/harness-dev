@@ -76,7 +76,7 @@ layout は2つで、どちらも上の帯に見出し1行、その下に札を�
 - 問いでない札は `icon`（日本語の絵の説明）が必須。生成プロンプトは英語で書くので、同じ絵の英語の描画の指示を `iconPrompt` に書く（build-visual-prompts.js が `x-hook.prompt.txt` を組み立てる回は必須）。人物を含む概念の言い換えは `prompts/x-longpost-design-thumbnail-prompt.md` §6 の表を使ってよい
 - 札の中の物（ホワイトボード・ノート・紙・画面・看板）に字を書かせない指示は既定の文で入る。物の名前を英語で名指ししたいときは任意の `blankObjects` に書く
 
-見本は `assets/reference-images/thumbnail-sample-x.png` を流用する（文字の太さとコントラストだけの参照で、構図・文言・質感を写す対象ではない）。x-hook 専用の見本は置いていない。
+見本は `assets/reference-images/thumbnail-sample-x.png` を流用する。そろえるのは文字の太さとコントラストだけで、見本の構図（左のコピーと右の象徴物）・文言・象徴物・質感・比率は写さない。配色は見本から取らず、指示文の `thumbnails.palette` から取る（HK-04・HK-12）。x-hook 専用の見本は置いていない。
 
 ## 4. 退化パターン（生成結果がこうなったら失敗。作り直す）
 

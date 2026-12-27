@@ -53,8 +53,9 @@ const HEAD_LINES = 20;
 const BACK = 3;
 const VIDEO_LINE = /^https:\/\/youtu\.be\/[\w-]+(?:\?\S*)?$/;
 const VIDEO_ANY = /https?:\/\/(?:www\.)?(?:youtu\.be\/|youtube\.com\/(?:watch|live|shorts))[^\s）)」]*/g;
-// 文の中の動画の URL（冒頭に URL だけの行が無い回だけ使う）。英数字・_・- の後ろに ? から始まる部分があれば含める
-const VIDEO_IN_TEXT = /https:\/\/youtu\.be\/[\w-]+(?:\?[\w\-%&=+]*)?/g;
+// 文の中の動画の URL（冒頭に URL だけの行が無い回だけ使う）。英数字・_・- の後ろに、? と1字以上が続く部分があれば含める。
+// ? だけ（「…/abc? です」）は文の句読点として URL に含めない（URL_END が ? の後ろを見て、そこで終わったと決める）
+const VIDEO_IN_TEXT = /https:\/\/youtu\.be\/[\w-]+(?:\?[\w\-%&=+]+)?/g;
 // VIDEO_IN_TEXT の直後がこの形なら、URL はそこで終わっている（行末・空白・日本語の文字・閉じかっこや引用符・句読点の後に同じもの）。
 // ほかの文字（/ . の後の英字 など）が続くときは、URL がどこで終わるかを決めない（途中で切った URL を使わない）
 const URL_END = /^(?:$|[^!-~]|[)\]}>"'*`]|[.,;:!?](?:$|[^!-~]|[)\]}>"'*`]))/;
@@ -364,6 +365,9 @@ function selftest() {
     const ends = [`（${inText}）`, `[動画](${inText})`, `「${inText}」を見て`, `${inText}.`, `<${inText}>`, `URL:${inText}`, `**${inText}**`, `${inText}、`, `"${inText}",`];
     const endGot = ends.map((s) => videoUrlOf(yt('', '', `動画は ${s} です`)).url);
     ok('URL: 文の中の URL は、日本語・空白・閉じかっこ・引用符・句読点の手前で終わる', endGot.every((u) => u === inText), endGot);
+    const plain = inText.split('?')[0];
+    const qEnd = [`動画は ${plain}?`, `動画は ${plain}? です`].map((s) => videoUrlOf(yt('', '', s)).url);
+    ok('URL: 後ろが ? だけ（行末・空白の前）なら、その ? は文の句読点として URL に含めない', qEnd.every((u) => u === plain), qEnd);
     const crlf1 = videoUrlOf(yt('', '', said).replace(/\n/g, '\r\n'));
     ok('URL: 改行が CRLF でも同じ行番号と行の中身（\\r を含めない）', crlf1.url === inText && crlf1.line === 7 && crlf1.line_text === said, crlf1);
     const b2 = videoUrlOf(yt('', '', `最初に ${inText} の話\n\n途中でもう一度 ${inText} です`));

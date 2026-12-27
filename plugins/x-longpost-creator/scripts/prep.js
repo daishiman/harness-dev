@@ -546,8 +546,10 @@ async function runPrep(argv) {
     if (links.enabled) {
       writeAtomic(F.crosslinks, JSON.stringify(links, null, 2) + '\n');
       for (const [name, v] of [['動画の案内', links.video], ['問い合わせの案内', links.contact]]) if (!v.url && !v.off) S.warn.push(`${name}は省く: ${oneLine(v.reason, 200)}`);
-      // 冒頭に URL だけの行が無く、文の中から拾った回は、拾った行を主が最後の報告に書く（crosslinks-guide.md §6）
-      if (links.video.url && links.video.from === 'body') S.warn.push(`動画の URL は文字起こしの冒頭に無く、${links.video.line}行目の文の中から拾った（最後の報告にこの行を書く）: ${oneLine(links.video.line_text, 200)}`);
+      // 冒頭に URL だけの行が無く、文の中から拾った回は、拾った行を主が最後の報告に書く（crosslinks-guide.md §6）。
+      // line_text は check-crosslinks.js の clipLine で縮めてあり（202字以内）、改行も含まないので、ここで切り直さない。
+      // 切り直すと長い行で warn と links の video.line_text が1字ずれる
+      if (links.video.url && links.video.from === 'body') S.warn.push(`動画の URL は文字起こしの冒頭に無く、${links.video.line}行目の文の中から拾った（最後の報告にこの行を書く）: ${links.video.line_text}`);
     }
     S.crosslinks = { enabled: links.enabled, path: links.enabled ? F.crosslinks : null, config: links.config, video: links.video, contact: links.contact };
     const materials = `${style.text}\n${part2}${linkText}`;
@@ -1076,6 +1078,19 @@ function selftest(keepDir = false) {
         && j5 && j5.crosslinks.video.from === 'body' && j5.warn.some((x) => x.startsWith('動画の URL は文字起こしの冒頭に無く、5行目') && x.endsWith(said)) && !j5.warn.some((x) => /省く/.test(x))
         && m5.includes(`${V}（1字も変えずに、これだけの行にする。文字起こしの冒頭に URL だけの行が無いので、5行目の文の中から拾った）`),
         { rc: r5.rc, l5, warn: j5 && j5.warn, out: r5.stdout });
+      // 200字を超える行: line_text は URL の前後を残して両側に … を付けた202字になる。warn の末尾はそれと1字も違わない
+      // （201字だと、200字で切って … を足した形と偶然同じになるので、202字になる長さにしてある）
+      const ytLong = path.join(root, 'src-yt-long.txt');
+      fs.writeFileSync(ytLong, `# 題名\n\n## 文字起こし\n本文です。\n${'あ'.repeat(300)}${V}${'い'.repeat(300)}\n`);
+      const w6 = W('links-long');
+      const r6 = run('links-long', ['--work', w6, '--transcript', ytLong], {}, { env });
+      const j6 = readJ(path.join(w6, 'prep.json'));
+      const l6 = readJ(path.join(w6, 'crosslinks.json'));
+      const lt6 = l6 && l6.video && l6.video.line_text;
+      ok('案内: 200字を超える行から拾った回も、warn の行の末尾は crosslinks.json の video.line_text と同じ',
+        r6.rc === 0 && l6 && l6.video.url === V && l6.video.from === 'body' && Array.from(lt6 || '').length === 202
+        && j6 && j6.warn.some((x) => x.startsWith('動画の URL は文字起こしの冒頭に無く、5行目') && x.endsWith(`）: ${lt6}`)),
+        { rc: r6.rc, line_text: lt6, warn: j6 && j6.warn, out: r6.stdout });
       const w3 = W('links-off');
       const r3 = run('links-off', ['--work', w3, '--transcript', yt]);
       ok('案内: 設定が無い出力先では crosslinks.json を書かず、materials.txt も今までと同じ', r3.rc === 0 && !fs.existsSync(path.join(w3, 'crosslinks.json')) && readT(path.join(w3, 'materials.txt')) === plain, { rc: r3.rc, out: r3.stdout });

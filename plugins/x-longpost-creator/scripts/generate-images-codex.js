@@ -262,7 +262,9 @@ function buildCodexInstruction(promptPath, size, kind, referenceCount = 0, meta 
     // 図解の見本（diagram-sample-cycle.png）は情報量の正本でもある（VS-09。2026-12-16 の
     // 差し戻し「図解がシンプルすぎます」）。量だけを合わせ、引用した文字と並べたアイコンを省かせない。
     // X投稿に貼る図解サムネイルに添える見本は X サムネイルの見本で、構図（左のコピーと右の象徴物）が
-    // まったく違う。写してよいのは文字の太さとコントラストだけと書く（HK-12）。
+    // まったく違う。写してよいのは文字の太さとコントラストだけで、構図・文言・象徴物・質感・比率は写さず、
+    // 配色は見本から取らずに thumbnails.palette の色（この指示文と prompt.txt に書いた hex）だけを使うと書く
+    // （x-hook-style-canon.md §3）。X サムネイルの文（symbolic object・material texture）は使わない。
     lines.push(
       `${referenceCount} reference image(s) are attached.`,
       isHook
@@ -270,7 +272,9 @@ function buildCodexInstruction(promptPath, size, kind, referenceCount = 0, meta 
         : isThumb
         ? `Use them ONLY as a guide to lettering weight, contrast and how one large main symbolic object is staged.`
         : `Use them ONLY as a guide to four things: line weight, fill density, level of simplification and the number of elements per icon; draw every pictogram at the same granularity as the attached icon list. Also match the attached diagram samples in the amount of information: draw every quoted string and every listed pictogram, and do NOT simplify the diagram by omitting any of them.`,
-      isThumb || isHook
+      isHook
+        ? `Do NOT copy their composition, their text, their large pictured object, its texture or their aspect ratio: the content must come from the prompt file alone. Do NOT take any color from them: use only the hex colors written in this instruction and in the prompt file.`
+        : isThumb
         ? `Do NOT copy their composition, their text, their specific objects or their colors: the content and palette must come from the prompt file alone.`
         : `Do NOT copy their composition, their text, or their specific icons: the content must come from the prompt file alone. Do NOT copy their colors, gradients, realistic or colored human figures, or drawn faces: the output is black and white only.`
     );
