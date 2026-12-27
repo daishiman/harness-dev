@@ -16,7 +16,7 @@ x-longpost-creator/                        # plugin ルート
 │   └── lib/                               # 置き場の決め方（xlp-paths.js）・絵文字の判定（text-rules.js）など
 ├── assets/                                # テンプレート・本人の指示の初期値・役ごとに読むもの
 ├── skills/run-x-visual-generate/          # 図解・サムネイル（Phase 4）
-│   ├── references/                        # visual-spec + 図解とサムネイルの画風・アイコン語彙・サムネ説明（5本）
+│   ├── references/                        # visual-spec + 図解とサムネイルの画風・アイコン語彙・サムネ説明・X投稿に貼る図解サムネイルの決まり（6本）
 │   └── examples/                          # 構造データの見本2本（写すのは粒度・枠の数・組の数・吹き出しの使い方だけ）
 └── skills/run-x-longpost-create/
     ├── SKILL.md                           # スキル定義（入口。手順の詳細は references/steps.md）
@@ -27,7 +27,7 @@ x-longpost-creator/                        # plugin ルート
 
 使用記録の出力先は `XLP_LOG_FILE` → `${XLP_OUTPUT_DIR}/x-longpost-usage-log.md` の順で解決する。plugin ディレクトリの中には書かない。
 
-visual references は5本で、kind・生成/納品寸法・比率・版面 layout・配色の規則・横断 text rule の機械可読正本は [visual-spec.json](../../run-x-visual-generate/references/visual-spec.json) である。残る4本は図解とサムネイルの画風・アイコン粒度・サムネイル版面の意味を説明する。アイコンの粒度の正本は [assets/reference-images/icon-list.png](../../../assets/reference-images/icon-list.png) の画像である。
+visual references は6本で、kind・生成/納品寸法・比率・版面 layout・配色の規則・横断 text rule の機械可読正本は [visual-spec.json](../../run-x-visual-generate/references/visual-spec.json) である。残る5本は図解とサムネイルの画風・アイコン粒度・サムネイル版面の意味と、X投稿に貼る図解サムネイル（x-hook。投稿を開いてもらう入口の絵）の版面と問いの札の決まり（[x-hook-style-canon.md](../../run-x-visual-generate/references/x-hook-style-canon.md)。1.9.0 で足した）を説明する。アイコンの粒度の正本は [assets/reference-images/icon-list.png](../../../assets/reference-images/icon-list.png) の画像である。
 
 ---
 
@@ -48,7 +48,7 @@ visual references は5本で、kind・生成/納品寸法・比率・版面 layo
 | [short-post-optimizer.md](../../../prompts/x-longpost-short-post-optimizer.md) | 短文投稿最適化（入力文章→1投稿。独立実行／長文フロー内の2モード） | 1-4 / 3 | 短文投稿最適化 / 長文投稿（オプション） |
 | [analyze-visual-structure.md](../../../prompts/x-longpost-analyze-visual-structure.md) | パターンA本文 → `visual-structure.json`（版面 layout・構造型 T1〜T4・サムネ文言・サムネ配色） | **4.1** | 図解・サムネイル |
 | [design-diagram-prompt.md](../../../prompts/x-longpost-design-diagram-prompt.md) | 構造データ → 図解の生成プロンプト（STYLE/LAYOUT/CONTENT/TYPOGRAPHY/NEGATIVE の5ブロック） | **4.2** | 図解・サムネイル |
-| [design-thumbnail-prompt.md](../../../prompts/x-longpost-design-thumbnail-prompt.md) | 構造データ → 標準3枚のうち X 5:2・note 1280x670 のプロンプト（両サムネイルで STYLE/TYPOGRAPHY/NEGATIVE を共有） | **4.2** | サムネイル |
+| [design-thumbnail-prompt.md](../../../prompts/x-longpost-design-thumbnail-prompt.md) | 構造データ → 標準4枚のうち X 5:2・note 1280x670 のプロンプト（両サムネイルで STYLE/TYPOGRAPHY/NEGATIVE を共有）。X投稿に貼る図解サムネイルの指示文は build が組み立て、手で書く回だけ §11 を読む | **4.2** | サムネイル |
 
 ---
 
@@ -143,14 +143,14 @@ visual references は5本で、kind・生成/納品寸法・比率・版面 layo
 | [lib/xlp-paths.js](../../../scripts/lib/xlp-paths.js) | 置き場の決め方の1か所（出力先・`_style/`・`_reach/`・00ネタ・本人の指示の読み先・ボルトの中かどうか）。決まらないときは推測せず XlpPathError で止める。値の正本は [output-config.json](output-config.json) | 引数と env（`XLP_OUTPUT_DIR`・`XLP_VAULT_ROOT`・`XLP_NETA_FILE`） | パス（`--print` で JSON。0=出力先が決まった / 1=決まらない / 2=引数の誤り） |
 | [log_usage.js](../../../scripts/log_usage.js) | 使用記録（`XLP_LOG_FILE` → `${XLP_OUTPUT_DIR}/x-longpost-usage-log.md` に追記。どちらも無ければ書かずに SKIP。fast-path の回は place.js の `--log-usage` が最後に1回呼ぶ。付けない回は別に回す。まとめ JSON の `log_usage.argv` をそのまま回してよい。段ごとの時間は place.js `--run-log` の `<出力先>/_reach/runs/`） | 結果、Phase | ログ追記 |
 | [log_usage.mjs](../../../scripts/log_usage.mjs) | 使用記録（ESM 版・`log_usage.js` と等価） | 結果、Phase | ログ追記 |
-| [build-visual-prompts.js](../../../scripts/build-visual-prompts.js) | 構造データの制約検証と meta 生成。`--write-diagram-prompt` のときは図解の `diagram.prompt.txt` も構造データから組み立てて照らす（検査の ID の正本は [x-longpost-analyze-visual-structure.md](../../../prompts/x-longpost-analyze-visual-structure.md) と [x-longpost-design-diagram-prompt.md](../../../prompts/x-longpost-design-diagram-prompt.md) の §4、値の正本は visual-spec.json） | `visual-structure.json` | JSON + `{kind}.meta.json`（`--write-diagram-prompt` のときは `diagram.prompt.txt` も） |
+| [build-visual-prompts.js](../../../scripts/build-visual-prompts.js) | 構造データの制約検証と meta 生成。`--write-diagram-prompt` のときは図解の `diagram.prompt.txt` も構造データから組み立てて照らす。X投稿に貼る図解サムネイルの `x-hook.prompt.txt` は既定で構造データの `hook` から組み立てて照らす（HB-01〜HB-11。手で書いた本文を残す回は `--keep-hook-prompt`。検査の ID の正本は [x-longpost-analyze-visual-structure.md](../../../prompts/x-longpost-analyze-visual-structure.md) と [x-longpost-design-diagram-prompt.md](../../../prompts/x-longpost-design-diagram-prompt.md) の §4、値の正本は visual-spec.json） | `visual-structure.json` | JSON + `{kind}.meta.json`（`--write-diagram-prompt` のときは `diagram.prompt.txt` も。x-hook を含む回は `x-hook.prompt.txt` も） |
 | [generate-images-codex.js](../../../scripts/generate-images-codex.js) | `XLP_CODEX_BIN` の実行可能性を事前検査し、executable + argv で行う画像生成と PNG 回収（**課金あり**。`--dry-run` は課金せず同じ preflight） | プロンプトと meta | JSON + PNG |
-| [lint-thumbnail-prompt.js](../../../scripts/lint-thumbnail-prompt.js) | サムネイル2種の `.prompt.txt` を**課金前**に検証（TL-01〜TL-14。引用符の外の地の文が英語だけかの検査、`--structure` による本文由来文言と配色 hex の一致、2種間の STYLE/TYPOGRAPHY/NEGATIVE 完全一致、構造データの x 版と note 版のコピー・象徴物の一致を含む） | 画像ディレクトリ + `visual-structure.json` | JSON |
-| [run-visual-set.js](../../../scripts/run-visual-set.js) | 標準3枚の束ね役。build（既定で図解の指示文の組み立てを含む）→ no-emoji → lint → generate → validate を順に呼び、0 以外が出た段で止めて summary.json に段ごとの rc と画像の事実を書く。判定は持たない（引数と段の正本は run-x-visual-generate SKILL.md） | 画像ディレクトリ（`--only`・`--dry-run`・`--parallel`・`--keep-diagram-prompt`） | summary.json + PNG |
+| [lint-thumbnail-prompt.js](../../../scripts/lint-thumbnail-prompt.js) | サムネイル2種の `.prompt.txt` を**課金前**に検証（TL-01〜TL-14。引用符の外の地の文が英語だけかの検査、`--structure` による本文由来文言と配色 hex の一致、2種間の STYLE/TYPOGRAPHY/NEGATIVE 完全一致、構造データの x 版と note 版のコピー・象徴物の一致を含む）。X投稿に貼る図解サムネイルの `x-hook.prompt.txt` は HL-01〜HL-13 で照らす（引用文と `hook` の一致・矢印の本数・人物の禁止など。x-hook だけの回は TL-14 を回さない） | 画像ディレクトリ + `visual-structure.json` | JSON |
+| [run-visual-set.js](../../../scripts/run-visual-set.js) | 標準4枚の束ね役。build（既定で図解と X投稿に貼る図解サムネイルの指示文の組み立てを含む）→ no-emoji → lint → generate → validate を順に呼び、0 以外が出た段で止めて summary.json に段ごとの rc と画像の事実を書く。判定は持たない（引数と段の正本は run-x-visual-generate SKILL.md） | 画像ディレクトリ（`--only`・`--dry-run`・`--parallel`・`--keep-diagram-prompt`・`--keep-hook-prompt`） | summary.json + PNG |
 | [assets/reference-images/](../../../assets/reference-images/README.md) | 画風の見本画像と manifest。`generate-images-codex.js` が kind ごとに `codex exec -i` で添付する（`kinds` が空の量の見本は添付しない）。標準経路（run-visual-set.js）は `--require-reference-images` を常に付けるので、宣言した見本の実体が無いと FAIL で止まる。WARN の記録だけで進むのは generate-images-codex.js をこのフラグなしで単独で回したときだけ（振る舞いの正本は run-x-visual-generate SKILL.md） | 見本 PNG と manifest.json | codex への添付 |
-| [validate-visual-assets.js](../../../scripts/validate-visual-assets.js) | 生成 PNG の署名・比率・寸法・背景の不透明性・種別ごとの背景色を検証。既定は標準3枚を strict 検証し、note は実 PNG 1280x670 以外を FAIL にする。図解は純白、サムネイルは純白でない不透明な背景を求める | 画像ディレクトリ | JSON |
-| [record-thumbnail-review.js](../../../scripts/record-thumbnail-review.js) | Claude Code `Read` / Codex `view_image` で開いた同じ絶対パスに対する kind ごとの目視項目（図解6・サムネイル5）の PASS、ホスト、表示ツール、画像 SHA256 を review receipt へ記録 | 標準3枚の PNG、`--host` | `{kind}.review.json` |
-| [embed-visual-paths.js](../../../scripts/embed-visual-paths.js) | 検証済み画像を投稿固有名で Obsidian 添付先へ配置し、対応欄へ冪等に差し込む。3枚とも目視項目 PASS の receipt と現在の画像 SHA256 の一致を必須にする | 投稿ファイル、作業画像、review receipt、添付先 | JSON + PNG + md 更新 |
+| [validate-visual-assets.js](../../../scripts/validate-visual-assets.js) | 生成 PNG の署名・比率・寸法・背景の不透明性・種別ごとの背景色を検証。既定は標準4枚を strict 検証し、note は実 PNG 1280x670 以外を FAIL にする。図解は純白、サムネイルと X投稿に貼る図解サムネイルは純白でない不透明な背景を求める | 画像ディレクトリ | JSON |
+| [record-thumbnail-review.js](../../../scripts/record-thumbnail-review.js) | Claude Code `Read` / Codex `view_image` で開いた同じ絶対パスに対する kind ごとの目視項目（図解6・サムネイル5・X投稿に貼る図解サムネイル6）の PASS、ホスト、表示ツール、画像 SHA256 を review receipt へ記録 | 標準4枚の PNG、`--host` | `{kind}.review.json` |
+| [embed-visual-paths.js](../../../scripts/embed-visual-paths.js) | 検証済み画像を投稿固有名で Obsidian 添付先へ配置し、対応欄へ冪等に差し込む。4枚とも目視項目 PASS の receipt と現在の画像 SHA256 の一致を必須にする（X投稿に貼る図解サムネイルの欄が無い 1.9.0 より前の投稿には、noteサムネイルの欄の後ろへ欄ごと足す） | 投稿ファイル、作業画像、review receipt、添付先 | JSON + PNG + md 更新 |
 
 ### 語尾と言い回しのスクリプト
 

@@ -23,6 +23,8 @@
 
 図解には毎回3枚が付く。`icon-list.png`（アイコンの粒度の正本）と、版面の違う見本2枚（三分割＋循環、対比＋フロー）である。版面の違う見本を2枚にしているのは、1枚だけだとその版面が規範として写されるためである。
 
+X投稿に貼る図解サムネイル（`x-hook`、16:9）には専用の見本を置いていない。`thumbnail-sample-x.png` を1枚だけ添付し、そろえるのは文字の太さとコントラストだけにする。見本の構図（左のコピーと右の象徴物）・象徴物・比率・配色は写さないと指示文に書く（`x-hook-style-canon.md` HK-12）。x-hook は札と矢印だけの平らな図で、版面がまったく違うためである。
+
 量の見本 `diagram-density-sample-1217.png` / `-1218.png` は `kinds` を空（`[]`）にしてあり、どの kind にも添付されない。`generate-images-codex.js` は `kinds` にその kind を含む項目だけを添付するので、空の項目は置いても添付の組み合わせが変わらない。この2枚は目視で生成物と並べて量を比べる側にだけ使う（`diagram-style-canon.md` §6）。添付しないのは、本人の投稿の題材と文言がそのまま描かれた図解なので、添付すると題材と構図を写させるためである。
 
 ## 3. 置き方
@@ -33,7 +35,7 @@
 
 宣言したが実体が無いファイルは `missing` として毎回の出力と `meta.json` に記録される。`--require-reference-images` を付けると missing がある時点で FAIL になる。標準経路の `run-visual-set.js` はこのフラグを常に付ける。
 
-`kinds` に書けるのは `visual-spec.json` の kind 名（`diagram` / `x-thumb` / `note-thumb`）だけである。未知の kind を書くと FAIL する。目視で比べるためだけに置き、生成へ添付しない画像は `kinds` を空の配列 `[]` にする（§2）。この場合 3 の `--dry-run` では `referenceImages.attached` に載らないのが正しい。
+`kinds` に書けるのは `visual-spec.json` の kind 名（`diagram` / `x-thumb` / `note-thumb` / `x-hook`）だけである。未知の kind を書くと FAIL する。目視で比べるためだけに置き、生成へ添付しない画像は `kinds` を空の配列 `[]` にする（§2）。この場合 3 の `--dry-run` では `referenceImages.attached` に載らないのが正しい。
 
 ## 4. 見本に選んではいけない画像
 
@@ -62,7 +64,7 @@
 | `icon-list.png` | diagram | アイコンの粒度の正本（2026-12-16 に利用者が渡した一覧）。4点だけをそろえ、色・グラデーション・写実の人物は写さない（§4 の例外） |
 | `diagram-sample-cycle.png` | diagram | 三分割の中に循環4ステップ。白黒、純白背景 |
 | `diagram-sample-contrast.png` | diagram | 対比＋フロー。三分割でない版面。見本の顔は写さない（§4 の例外） |
-| `thumbnail-sample-x.png` | x-thumb | 5:2。2行の極太コピー＋主役の象徴物1つ |
+| `thumbnail-sample-x.png` | x-thumb, x-hook | 5:2。2行の極太コピー＋主役の象徴物1つ。x-hook には文字の太さとコントラストの参照としてだけ添付する（§2） |
 | `thumbnail-sample-note.png` | note-thumb | 1280x670。x と同じコピー・物体・配色で配置だけを変えた例（TS-12） |
 | `thumbnail-sample-dark.png` | note-thumb | note 版（1280x670）だけの見本。配色が投稿ごとに変わる例（濃紺背景）。比率が 5:2 でないため x-thumb には宣言しない |
 | `diagram-density-sample-1217.png` | （空） | 図解の量の見本。cycle・grid-2x2-z・before-after。目視で比べる側にだけ使い、codex へは添付しない（§2） |

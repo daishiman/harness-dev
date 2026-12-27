@@ -18,7 +18,9 @@
  *       指示文は kind ごとに分岐する。図解は visual-spec.json の palettes.diagram（白黒のみ）、
  *       サムネイルは meta.json の palette（build-visual-prompts.js が構造データの
  *       thumbnails.palette から写した投稿ごとの配色）を使う。共通の固定文にすると、
- *       図解の「純白・白黒」がサムネイルの配色を上書きしてしまう。
+ *       図解の「純白・白黒」がサムネイルの配色を上書きしてしまう。X投稿に貼る図解サムネイル
+ *       （x-hook）はサムネイルと同じ配色を使うが、象徴物を持たない平らな札の図なので、
+ *       見た目の文と仕上げの文を別に持つ（visual-spec.json の kinds.x-hook.family が "hook"）。
  *   (b) 絵 - assets/reference-images/ の見本を codex exec -i で添付する。図解にはアイコン
  *       リスト（icon-list.png）を毎回添付する。画像からそろえるのは線の太さ・塗りの密度・
  *       簡略度・要素の数の4点だけで、色と人物の描き方は diagram-style-canon.md が決める
@@ -83,7 +85,8 @@ const { resolveForKind } = require("./lib/reference-images.js");
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 const MAX_RETRIES = 3;
 const KINDS = Object.keys(VISUAL_SPEC.kinds);
-// 1投稿の標準成果物は図解1枚とサムネイル2枚の3枚（2026-12-16）。
+// 1投稿の標準成果物は図解1枚・サムネイル2枚と、X投稿に貼る図解サムネイル1枚の4枚
+// （3枚は 2026-12-16、4枚目は 1.9.0 の 2026-12-27）。
 const STANDARD_KINDS = VISUAL_SPEC.standardKinds;
 
 function parseArgs(argv) {
@@ -181,6 +184,22 @@ function describeAppearance(kind, meta = {}) {
     ].join(" ");
   }
   const palette = meta.palette || {};
+  if (spec.family === "hook") {
+    // X投稿に貼る図解サムネイル（x-hook）は札と矢印だけの平らな図で、主役の象徴物を持たない。
+    // サムネイルの文（象徴物の色・support の面）を流用すると、無い物を描かせることになる。
+    // アクセント色は強調の語と大きな「？」の2か所だけ（HK-04）。強調の語が無い回は「？」だけにする。
+    const emphasis = !(meta.hook && meta.hook.emphasis === false);
+    return [
+      `The result must be a simple, high-contrast Japanese diagram thumbnail that makes people want to open the post,`,
+      `on a solid opaque background of exactly ${palette.background} (never pure white).`,
+      `The lettering, card outlines, arrows and pictograms are ${palette.text};`,
+      emphasis
+        ? `only the emphasized keyword and the one large question mark are ${palette.accent}.`
+        : `only the one large question mark is ${palette.accent}.`,
+      `No other color dominates.`,
+      `Do not draw any human figure, silhouette or photograph of a person.`,
+    ].join(" ");
+  }
   const lines = [
     `The result must be a bold, high-contrast Japanese thumbnail that makes people want to read the post,`,
     `on a solid opaque background of exactly ${palette.background} (never pure white).`,
@@ -210,10 +229,13 @@ function describeAppearance(kind, meta = {}) {
  * 配色は kind ごとに違うので describeAppearance に委ねる。
  */
 function buildCodexInstruction(promptPath, size, kind, referenceCount = 0, meta = {}) {
-  const isThumb = VISUAL_SPEC.kinds[kind].palette === "thumbnail";
+  const isHook = VISUAL_SPEC.kinds[kind].family === "hook";
+  const isThumb = VISUAL_SPEC.kinds[kind].palette === "thumbnail" && !isHook;
   // サムネイルは主役の象徴物1つ（と添える小物2つまで）に質感・奥行きを許す（2026-12-16 の実物の画風）。
-  // 文字は平らに保つ。
-  const finishRule = isThumb
+  // 文字は平らに保つ。X投稿に貼る図解サムネイルは文字も絵記号も平らにする（HK-06。x-thumb と違う点）。
+  const finishRule = isHook
+    ? `Keep all lettering and every pictogram completely flat: no outline effect, gradient, glow, texture, depth or shadow.`
+    : isThumb
     ? `Keep all lettering completely flat with no outline, gradient or glow. The one main symbolic object and its at most two small props may have material texture, depth and a soft shadow; no stock photos and no photographs of people.`
     : `Do NOT add gradients, shadows, 3D depth, photographic texture or decorative color.`;
   const lines = [
@@ -237,12 +259,16 @@ function buildCodexInstruction(promptPath, size, kind, referenceCount = 0, meta 
     // 写実のカラー人物を含む。写す範囲を4点に限り、色と人物と顔は写さないと書く（VS-03・VS-11）。
     // 図解の見本（diagram-sample-cycle.png）は情報量の正本でもある（VS-09。2026-12-16 の
     // 差し戻し「図解がシンプルすぎます」）。量だけを合わせ、引用した文字と並べたアイコンを省かせない。
+    // X投稿に貼る図解サムネイルに添える見本は X サムネイルの見本で、構図（左のコピーと右の象徴物）が
+    // まったく違う。写してよいのは文字の太さとコントラストだけと書く（HK-12）。
     lines.push(
       `${referenceCount} reference image(s) are attached.`,
-      isThumb
+      isHook
+        ? `Use them ONLY as a guide to lettering weight and contrast.`
+        : isThumb
         ? `Use them ONLY as a guide to lettering weight, contrast and how one large main symbolic object is staged.`
         : `Use them ONLY as a guide to four things: line weight, fill density, level of simplification and the number of elements per icon; draw every pictogram at the same granularity as the attached icon list. Also match the attached diagram samples in the amount of information: draw every quoted string and every listed pictogram, and do NOT simplify the diagram by omitting any of them.`,
-      isThumb
+      isThumb || isHook
         ? `Do NOT copy their composition, their text, their specific objects or their colors: the content and palette must come from the prompt file alone.`
         : `Do NOT copy their composition, their text, or their specific icons: the content must come from the prompt file alone. Do NOT copy their colors, gradients, realistic or colored human figures, or drawn faces: the output is black and white only.`
     );

@@ -81,13 +81,21 @@
       "verdict": "updated",
       "findings": [],
       "note": "v1.5.0 で標準を図解 16:9・x-thumb 5:2・note-thumb 実 PNG 1280x670 の3枚に戻した (図解の optional を廃止)。--only は1枚だけ作り直す道として残す。図解の版面は three-panel 固定から steps / cycle / contrast を含む layout 4種へ広げ、白黒のみ (赤の例外を廃止)。図解の生成ではアイコンリスト画像を先頭の -i に毎回添付する。サムネイルの配色は構造データの palette で投稿ごとに選び、役割とコントラストを build が検査する。run-visual-set.js が build→no-emoji→lint→generate→validate を順に回し summary.json に段ごとの終了コードと画像の事実を書く。図解にも review receipt を要求する（目視は図解6項目・サムネイル5項目。図解の6項目目は情報量が見本 diagram-sample-cycle.png と同程度か）。"
+    },
+    {
+      "date": "2026-12-27",
+      "skill": "run-x-visual-generate",
+      "kind": "run",
+      "verdict": "updated",
+      "findings": [],
+      "note": "v1.9.0 で標準を4枚にした。4枚目は X投稿に貼る図解サムネイル x-hook (生成 2560x1440・納品 1600x900・16:9)。投稿の中身を理解させる図解とは別の、投稿を開いてもらう入口の絵で、見出し1つと札2〜3枚 (うち1枚は問いの札) の版面 gap / question を持つ。構造データに hook (layout・headline・emphasis・cards[] の label・icon・iconPrompt・question と、任意の blankObjects) を足し、x-hook.prompt.txt は build が既定で組み立てて HB-01〜HB-11 で照らす (手で書いた本文を残す回は --keep-hook-prompt)。lint は HL-01〜HL-13 で引用文と hook の一致・矢印の本数・人物と情報商材的意匠の禁止を見る。目視は6項目 (正本は visual-spec.json の reviewChecks.hook)。欄が無い 1.9.0 より前の投稿には、embed と deliver が noteサムネイルの欄の後ろへ欄ごと足す。投稿ファイルの検査 (verify-longpost・assemble・expand-template・xl-check) は画像の欄を見ないので、欄が無い投稿も空の投稿も今まで通り通る。"
     }
   ],
   "known_limitations": [
     "「機械検証する」と宣言した項目の一部が、実際には呼び出し方次第で検証されない。validate-headings.js の H5 (見出し2が3〜8個) は --strict-h2-count を付けた場合のみ FAIL になり、付け忘れると severity: warning へ落ちて exit 0 のまま通る。フラグの付与自体は SKILL.md の手順に依存し、機械では強制されない",
     "同じく validate-headings.js のファイル横断検証 (F1-F3 タイトル整合 / F4 A/B本文同値 / F5 B本文に1行2文を詰めない / F6 Bの `【見出し文言】` がAの見出し2と順序込みで一致) は --file を渡した場合にのみ実行される。--text は生成途中のパターンA見出し検証用であり F1-F6 を生成しない。確定候補は SKILL.md の手順どおり必ず --file で検証する必要がある。H8 (見出し1 == --title) も --allow-no-title で無効化できる",
     "H9 (見出し2の長さ 12〜28字) は推奨値のため severity: warning で ok: true のままとなる",
-    "画像の PNG 署名・比率・寸法・透過・背景色は機械検証する。画風の退化、人物の混入、情報商材化、文字の読みやすさ、視覚的インパクトは目視し、kind ごとの目視項目（図解6・サムネイル5）の PASS と画像 SHA256 を review receipt に記録する",
+    "画像の PNG 署名・比率・寸法・透過・背景色は機械検証する。画風の退化、人物の混入、情報商材化、文字の読みやすさ、視覚的インパクトは目視し、kind ごとの目視項目（図解6・サムネイル5・X投稿に貼る図解サムネイル6）の PASS と画像 SHA256 を review receipt に記録する",
     "文体品質 (スタイルゲノム適用度・AI臭の除去度) は機械検証を持たず LLM の自己判断に依存する"
   ]
 }

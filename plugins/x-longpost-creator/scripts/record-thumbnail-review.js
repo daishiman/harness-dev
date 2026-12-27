@@ -3,20 +3,28 @@
  * record-thumbnail-review.js - 図解・サムネイルの目視確認を画像hashへ結びつける。
  *
  * 製品ごとの道具（lib/presentation-tools.js の表）で指定フォルダの同じ絶対パスを
- * 開いた後に実行する。kind ごとの全項目（図解6・サムネイル5）がすべて PASS の場合だけ {kind}.review.json を書く。
+ * 開いた後に実行する。kind ごとの全項目（図解6・サムネイル5・X投稿に貼る図解サムネイル6）がすべて PASS の場合だけ
+ * {kind}.review.json を書く。
  * embed-visual-paths.js は現在のPNG hashとreceiptが一致しない限り公開しない。
  *
  * 名前は thumbnail のままだが、2026-12-16 から図解（diagram）も対象にした（図解も標準の
- * 3枚に入ったため）。確認項目の正本は visual-spec.json の reviewChecks で、kind の
- * palette（diagram / thumbnail）ごとに違う:
+ * 3枚に入ったため）。1.9.0（2026-12-27）から X投稿に貼る図解サムネイル（x-hook）も対象にした
+ * （標準の4枚目）。確認項目の正本は visual-spec.json の reviewChecks で、kind の
+ * family（diagram / thumbnail / hook）ごとに違う。x-hook は配色（palette）がサムネイルと同じでも
+ * 確認項目が違うので、palette ではなく family で引く:
  *   diagram    --white-background --monochrome --silhouette-people --no-forbidden-text --logical-structure
  *              --information-density（2026-12-16 の差し戻し「図解がシンプルすぎます」で足した6項目目）
  *   thumbnail  --no-people --no-info-product --text-readable-correct --high-contrast --impact
+ *   hook       --no-people --no-info-product --text-readable-correct --high-contrast --question-gap
+ *              --phone-readable（答えを画像に書かず問いの札がある・400px前後で見出しと札が読める）
  *
  * 使用例:
  *   node scripts/record-thumbnail-review.js --image-dir <dir> --kind diagram --host claude-code \
  *     --white-background PASS --monochrome PASS --silhouette-people PASS \
  *     --no-forbidden-text PASS --logical-structure PASS --information-density PASS
+ *   node scripts/record-thumbnail-review.js --image-dir <dir> --kind x-hook --host claude-code \
+ *     --no-people PASS --no-info-product PASS --text-readable-correct PASS \
+ *     --high-contrast PASS --question-gap PASS --phone-readable PASS
  *
  * 終了コード: 0=receipt記録 / 1=確認NG / 2=引数・入出力エラー
  */
@@ -35,7 +43,7 @@ const REVIEW_KINDS = VISUAL_SPEC.standardKinds;
 const ALL_CHECK_ARGS = Object.assign({}, ...Object.values(VISUAL_SPEC.reviewChecks));
 
 function checkArgsFor(kind) {
-  return VISUAL_SPEC.reviewChecks[VISUAL_SPEC.kinds[kind].palette];
+  return VISUAL_SPEC.reviewChecks[VISUAL_SPEC.kinds[kind].family];
 }
 
 function parseArgs(argv) {

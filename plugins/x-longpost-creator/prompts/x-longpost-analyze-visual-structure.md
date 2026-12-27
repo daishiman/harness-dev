@@ -18,9 +18,9 @@
 
 情報量は見本 `assets/reference-images/diagram-sample-cycle.png` にそろえる（VS-09）。「超シンプル」は**アイコン1つ1つとラベルが簡潔**という意味で、**図全体の量を減らす意味ではない**。2026-12-16 に本人から「図解がシンプルすぎます」と差し戻しがあり、以前の「文字は極限まで減らす」「アイコン1〜5個」は、アイコンが数個だけの疎い図を生んでいた。版面を変えても情報量はそろえる。
 
-1投稿の標準成果物は図解（16:9）・Xサムネイル（5:2）・noteサムネイル（1280x670）の3枚で、3枚すべてをこの1つの構造データから派生させる。3枚がばらばらの解釈にならないのは、解釈をここ1箇所に閉じ込めるためである。
+1投稿の標準成果物は図解（16:9）・Xサムネイル（5:2）・noteサムネイル（1280x670）・X投稿に貼る図解サムネイル（16:9。kind `x-hook`。1.9.0 で追加）の標準4枚で、4枚すべてをこの1つの構造データから派生させる。4枚がばらばらの解釈にならないのは、解釈をここ1箇所に閉じ込めるためである。X投稿に貼る図解サムネイルは `hook` の欄から作る（§6 Step 7）。
 
-図解の指示文（`diagram.prompt.txt`）は、既定で `build-visual-prompts.js --write-diagram-prompt` がこの構造データから組み立てる（`run-visual-set.js` の既定）。図に何をどう並べるかは、ここで書いた欄だけで決まる。ゾーンの内側の並べ方（`arrangement`）・吹き出し・補足の囲み・小さな絵記号の列・その回だけ描かない物まで、この段で書き切る。
+図解の指示文（`diagram.prompt.txt`）は、既定で `build-visual-prompts.js --write-diagram-prompt` がこの構造データから組み立てる（`run-visual-set.js` の既定）。図に何をどう並べるかは、ここで書いた欄だけで決まる。ゾーンの内側の並べ方（`arrangement`）・吹き出し・補足の囲み・小さな絵記号の列・その回だけ描かない物まで、この段で書き切る。X投稿に貼る図解サムネイルの指示文（`x-hook.prompt.txt`）も、build が `hook` から毎回組み立てる（フラグは要らない）。
 
 ## 3. 責務
 
@@ -36,13 +36,14 @@
 | タイトルの圧縮               | `headline`（1行で20〜32字。核の語は『』で囲んでよい） |
 | 図の下の結論の文（必須）     | `summary`（1〜2行・合計40〜70字） |
 | サムネイル主文の抽出         | `thumbnails.x` / `thumbnails.note`（main・sub・emphasis・icons） |
-| サムネイルの配色             | `thumbnails.palette`（background・text・accent・任意の support） |
+| サムネイルの配色             | `thumbnails.palette`（background・text・accent・任意の support）。X投稿に貼る図解サムネイルも同じ配色を使う |
+| X投稿に貼る図解サムネイルの中身 | `hook`（`layout`・`headline`・任意の `emphasis`・`cards[]`・任意の `blankObjects`） |
 
 ---
 
 ## 4. 制約（最重要）
 
-字数・ゾーン数・件数の数値の正本は [`visual-spec.json`](../skills/run-x-visual-generate/references/visual-spec.json) の `diagram`（`diagram.layouts`・`diagram.text`・`diagram.arrangements`・`diagram.instruction`）と `thumbnailText` で、`build-visual-prompts.js` が同じ値で機械検査する。下の表はその写しで、数字の後ろの括弧に spec の鍵名を添える。値を変えるときは spec を変え、ここを写し直す。
+字数・ゾーン数・件数の数値の正本は [`visual-spec.json`](../skills/run-x-visual-generate/references/visual-spec.json) の `diagram`（`diagram.layouts`・`diagram.text`・`diagram.arrangements`・`diagram.instruction`）と `thumbnailText` で、`build-visual-prompts.js` が同じ値で機械検査する。下の表はその写しで、数字の後ろの括弧に spec の鍵名を添える。値を変えるときは spec を変え、ここを写し直す。`hook` の制約は §6 Step 7 の表（HB-01〜HB-11。数値の正本は `hookText`・`hook.layouts`・`hook.instruction`）にまとめ、この表には入れない。VA-C05・VA-C06・VA-C08 は `hook` の欄にも掛かる。
 
 | ID | 制約 |
 |----|------|
@@ -76,6 +77,7 @@
 | 構造データの見本（粒度と欄の使い方） | [visual-structure-2026-12-17.json](../skills/run-x-visual-generate/examples/visual-structure-2026-12-17.json)・[visual-structure-2026-12-18.json](../skills/run-x-visual-generate/examples/visual-structure-2026-12-18.json) | 必須 |
 | サムネイルの画風・配色の選び方 | [thumbnail-style-canon.md](../skills/run-x-visual-generate/references/thumbnail-style-canon.md) | サムネイル主文と配色を決めるとき |
 | サムネイルの版面と役割差 | [thumbnail-specs.md](../skills/run-x-visual-generate/references/thumbnail-specs.md) | サムネイル主文を決めるとき |
+| X投稿に貼る図解サムネイルの内容の決まり（HK-C1〜HK-C8）・版面・退化パターン | [x-hook-style-canon.md](../skills/run-x-visual-generate/references/x-hook-style-canon.md) | `hook` を書くとき |
 
 ### 構造データの見本
 
@@ -176,6 +178,57 @@
 
 表の hex は例で、そのまま使う必要はない。本文の空気に合う色を選び、TP-C08・TP-C09 を満たすことだけを守る。
 
+### Step 7: X投稿に貼る図解サムネイル（hook の節）
+
+`hook` は、X の投稿文に1枚だけ貼る入口の絵（kind `x-hook`、16:9）の中身である。図解のように本文の構造を全部見せる絵ではない。読む人の今の状況から入り、変化を見せ、やり方を「？」の札で伏せて、投稿を開く理由を作る。内容の決まりの正本は [x-hook-style-canon.md](../skills/run-x-visual-generate/references/x-hook-style-canon.md) §1（HK-C1〜HK-C8）で、ここには欄の書き方と自己点検の順を書く。字数と枚数の実値は `visual-spec.json` の `hookText`、layout ごとの札の並びと問いの札の位置は `hook.layouts` にある。配色は `thumbnails.palette` をそのまま使うので、`hook` に色の欄は無い（HK-12）。
+
+1. `layout` を選ぶ（省略すると `gap`）
+
+| `layout` | 札 | 問いの札 | 選ぶ場面 |
+|----------|----|----------|----------|
+| `gap`（既定） | 3枚（前 → ？ → 後） | 真ん中の札 | 本文に「以前の状況」と「変化の後」の両方がある |
+| `question` | 2枚（状況 → ？） | 右の札 | 変化の後を絵にすると答えが出てしまう回、または本文が1つの問いに答える形の回 |
+
+2. `headline` を書く: 読む人の今の状況・悩みを1行で（8〜20字）。言葉は本文・確定タイトル・文字起こしから取る（HK-C1）。書き手の実績や結論を見出しにしない。確定タイトルの文を丸ごと写さない（タイトルが一歩具体にする役を持つ。HK-C3）
+3. `emphasis`（任意）を選ぶ: `headline` の中にちょうど1回出る部分で、アクセント色で塗る核の語。1つだけ
+4. `cards` を左から順に置く: 枚数は layout の札の数ちょうど。各札の `label` は2〜8字
+   - 問いの札: `question: true` を付けた1枚だけ。`label` は全角の「？」で終える。絵は大きな「？」1つに決まっているので、`icon`・`iconPrompt` を書かない。**その問いの答えが本文にあるか**を確かめる（HK-C2。答えの無い問いで釣らない）
+   - 問いでない札: `icon`（日本語の絵の説明）と `iconPrompt`（同じ絵の英語の描画の指示）の両方を書く。プロンプトに入るのは `iconPrompt` で、ASCII と `→` `✕` だけ・二重引用符なし・320字以内（`hook.instruction.iconPromptMax`）。`icon` は日本語のまま残し、`iconPrompt` と同じ絵を指す。人物を描かず、人数は椅子・カップ・ノートなどの物で表す（HK-C7）。人物を含む概念の言い換えは [`x-longpost-design-thumbnail-prompt.md`](x-longpost-design-thumbnail-prompt.md) §6 の表を使ってよい
+   - 数字は本文・確定タイトルにある事実だけを、札の文字の大きさのまま書く（HK-C6）
+5. `blankObjects`（任意）を書く: 札の中に描く物のうち、字が湧きやすい物の英語の名前（0〜6要素・各60字以内。`hook.instruction` の `blankObjectsMax`・`blankObjectItemMax`）。書くと NEGATIVE の「物の上に字を書かない」1文がこの名前の列で書かれる。書かなければ既定の1文（板・ノート・紙・画面・看板）が入る
+6. 合計を数える: `headline` と全 `label` の合計は36字以内（`hookText.totalMax`。HK-C5）。超えたら札の言葉から削る
+
+描く文字（`headline`・`label`）は日本語だけで書く。例外は図解と同じ半角の「AI」だけで、二重引用符を使わない（引用には「」か『』を使う）。予備知識なしで読める言葉だけを使い、専門用語・業界語・「〇〇力」を入れない（HK-C4）。
+
+書き終えたら、次の順で自己点検する。機械が照らすのは HK-C5 の字数（build）と、HK-C7 の人物禁止がプロンプトの NEGATIVE にあるか（lint の HL-04）だけで、残りは機械で判定できないので、ここで照らす。
+
+| 順 | 点検 | 決まり |
+|----|------|--------|
+| 1 | `headline` を読んだ人が「あ、私のこと？」と思える、読む人の今の状況・悩みか。書き手の実績・結論になっていないか | HK-C1 |
+| 2 | 問いの札の答えが本文にあるか。答え（やり方）を問いでない札の `label`・`icon` に書いていないか | HK-C2 |
+| 3 | `headline` が確定タイトルの文の写しになっていないか | HK-C3 |
+| 4 | 予備知識なしで読めるか。専門用語・業界語・「〇〇力」が無いか | HK-C4 |
+| 5 | 見出し1本と札2〜3枚だけで、字数が `hookText` の範囲か | HK-C5 |
+| 6 | 数字は本文・タイトルにある事実だけか。誇張を足していないか | HK-C6 |
+| 7 | `icon`・`iconPrompt` に人物・人型・顔・手が無いか。人数を物で表したか | HK-C7 |
+| 8 | 投稿に貼るのはこの1枚だけか（図解・サムネイルを一緒に貼る段取りにしていないか） | HK-C8 |
+
+機械の検査（`build-visual-prompts.js`。x-hook を作る回だけ回し、出力の `hookChecks` に `checked` / `skipped-not-in-only` と書く）:
+
+| ID | 止まる条件 |
+|----|------------|
+| HB-01 | `hook` がオブジェクトでない。`layout` が `hook.layouts` に無い |
+| HB-02 | `headline` の字数が8〜20字の外 |
+| HB-03 | `cards` の枚数が layout の札の数でない。`label` の字数が2〜8字の外 |
+| HB-04 | 問いの札が layout の位置の1枚でない。問いの札の `label` が「？」で終わらない。問いの札に `icon`・`iconPrompt` がある |
+| HB-05 | 問いでない札に `icon` が無い。組み立てる回に `iconPrompt` が無い。`iconPrompt` の文字・字数が上限の外（`--keep-hook-prompt` の回は書いてあれば照らす） |
+| HB-06 | `headline` と全 `label` の合計が36字を超える |
+| HB-07 | `emphasis` が `headline` にちょうど1回現れない |
+| HB-08 | 描く文字に英字（半角の「AI」以外）・二重引用符がある |
+| HB-09 | `blankObjects` の数・字数・文字が上限の外 |
+| HB-10 | x-hook を作る回に `hook` が無い（作らない回は `--only` で外す） |
+| HB-11 | `x-hook.prompt.txt` に `headline` と全 `label` が引用符つきでそのまま無い |
+
 ---
 
 ## 7. 出力テンプレート
@@ -223,11 +276,24 @@
     "palette": { "background": "#RRGGBB", "text": "#RRGGBB", "accent": "#RRGGBB" },
     "x":    { "main": "[6〜16字]", "sub": "[14字以内 or null]", "emphasis": "[main か sub の一部]", "icons": ["[概念記述]"] },
     "note": { "main": "[x と同じ]", "sub": "[x と同じ]", "emphasis": "[x と同じ]", "icons": ["[x と同じ]"] }
+  },
+  "hook": {
+    "layout": "gap",
+    "headline": "[読む人の今の状況・悩み 8〜20字]",
+    "emphasis": "[headline の中にちょうど1回出る部分]",
+    "cards": [
+      { "label": "[前 2〜8字]", "icon": "[日本語の絵の説明。人物なし]", "iconPrompt": "[English drawing instruction of the same picture]" },
+      { "label": "[問い 2〜8字。全角の？で終える]", "question": true },
+      { "label": "[後 2〜8字]", "icon": "[日本語の絵の説明。人物なし]", "iconPrompt": "[English drawing instruction of the same picture]" }
+    ],
+    "blankObjects": ["[English name of an object that must stay blank]"]
   }
 }
 ```
 
 `zones` の数は `layout` の範囲（three-panel 3 / steps 3〜4 / cycle 3〜4 / contrast 2〜3）、`chain` は各ゾーン3〜5要素で図全体10〜16要素、かつ各ゾーンの `arrangement` が置ける組の数。`summary` は必須。`arrangement`・`arrow`・`cycleCenter`・`iconRow`・`number`・`bubble`・`bubbleShape`・`callout`・`conclusion`・`doNotDraw`・`emphasis`・`palette.support` は省略してよい（`arrangement` は `row`、`arrow` は `plain`、`bubbleShape` は `speech` として扱う）。`layout` を省略すると `three-panel` として扱う。`build-visual-prompts.js` は図解の数（ゾーンごとの組・組の合計・小さな絵記号の数・絵記号とラベルの組の合計・summary の行数と字数・headline の字数・文字の塊の数とその下限・目安の上限）を出力の `density` に書く。文字の塊の数が下限を下回ると VA-C16 で止まる。
+
+`hook` は x-hook を作る回に必須で（無いと HB-10）、`emphasis`・`blankObjects` は省略してよい。`layout` を省略すると `gap` として扱う。`question` の layout では `cards` が2枚で、2枚目が問いの札になる。1.9.0 より前の構造データには `hook` が無いので、x-hook を作らない回は `--only diagram,x-thumb,note-thumb` で外す。
 
 ---
 
@@ -260,12 +326,15 @@
 | `emphasis` が `main` か `sub` の一部か（TP-C10） | □ |
 | 同じ概念に同じアイコン記述を使っているか（複数ゾーンにまたがる場合） | □ |
 | `primaryType` が §6 Step 1 の判定順に従って選ばれているか | □ |
+| `hook` があり、§6 Step 7 の自己点検（HK-C1〜HK-C8）を1行ずつ通したか。`headline` が読む人の今の状況で、問いの札の答えが本文にあるか | □ |
+| `hook` の `cards` が layout の枚数ちょうどで、問いの札が1枚だけ・「？」で終わり・`icon` と `iconPrompt` を持たないか。問いでない札に `icon` と英語の `iconPrompt` の両方があるか（HB-03〜HB-05） | □ |
+| `hook` の `headline` 8〜20字・`label` 2〜8字・合計36字以内か（HB-02 / HB-03 / HB-06） | □ |
 
 ---
 
 ## 9. 次への接続
 
-`visual-structure.json` を `${XLP_IMAGE_DIR}` へ保存し、`build-visual-prompts.js` に渡す（束ね役 `run-visual-set.js` を使う場合はこれが最初の段になる）。図解の指示文は既定で build が組み立てる（`--write-diagram-prompt`。`run-visual-set.js` が付ける）。サムネイル2枚の文言化は `x-longpost-design-thumbnail-prompt.md` が担い、図解の指示文を手で書く回（`--keep-diagram-prompt`）だけ `x-longpost-design-diagram-prompt.md` に従って書く。
+`visual-structure.json` を `${XLP_IMAGE_DIR}` へ保存し、`build-visual-prompts.js` に渡す（束ね役 `run-visual-set.js` を使う場合はこれが最初の段になる）。図解の指示文は既定で build が組み立てる（`--write-diagram-prompt`。`run-visual-set.js` が付ける）。サムネイル2枚の文言化は `x-longpost-design-thumbnail-prompt.md` が担い、図解の指示文を手で書く回（`--keep-diagram-prompt`）だけ `x-longpost-design-diagram-prompt.md` に従って書く。X投稿に貼る図解サムネイルの指示文は build が `hook` から組み立て、手で書く回（`--keep-hook-prompt`）だけ `x-longpost-design-thumbnail-prompt.md` の x-hook の節に従って書く。
 
 ## 10. ワークフロー内の位置づけ
 

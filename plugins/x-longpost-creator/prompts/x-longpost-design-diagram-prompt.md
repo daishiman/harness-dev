@@ -188,7 +188,7 @@ NEGATIVE に禁止語（「僕」「私」「コメント」「キャッチコ�
 
 ## 9. 次への接続
 
-図解は1投稿の標準3枚（図解・Xサムネイル・noteサムネイル）の1枚である。サムネイル2枚の `x-thumb.prompt.txt` / `note-thumb.prompt.txt` は `x-longpost-design-thumbnail-prompt.md` が同じ構造データから書く。`run-visual-set.js` が build（図解の `diagram.prompt.txt` はここで組み立てる）→ lint → generate → validate を順に回す。生成時は `generate-images-codex.js --require-reference-images` がアイコンリスト画像を先頭の `-i` に添付する。
+図解は1投稿の標準4枚（図解・Xサムネイル・noteサムネイル・X投稿に貼る図解サムネイル）の1枚である。サムネイル2枚の `x-thumb.prompt.txt` / `note-thumb.prompt.txt` は `x-longpost-design-thumbnail-prompt.md` が同じ構造データから書く。X投稿に貼る図解サムネイルの `x-hook.prompt.txt` は、図解と同じく build が構造データの `hook` から組み立てる。この図解（投稿の中身を理解させる絵）とは別の、投稿を開いてもらう入口の絵であり、図解を縮めて流用しない。`run-visual-set.js` が build（図解の `diagram.prompt.txt` はここで組み立てる）→ lint → generate → validate を順に回す。生成時は `generate-images-codex.js --require-reference-images` がアイコンリスト画像を先頭の `-i` に添付する。
 
 図解だけを作り直すときは `--only diagram` を付ける（`run-visual-set.js` でも個別の `build-visual-prompts.js` / `generate-images-codex.js` / `validate-visual-assets.js` でも同じ。個別に回すときは build に `--write-diagram-prompt` を付ける）。作り直した図解は `record-thumbnail-review.js --kind diagram` で目視の receipt を取り直す。目視では量の見本 `diagram-density-sample-1217.png` / `diagram-density-sample-1218.png` と並べて、組の数・文字の塊の数が見劣りしないかを比べる。
 

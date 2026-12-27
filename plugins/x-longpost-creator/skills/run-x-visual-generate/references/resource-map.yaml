@@ -6,7 +6,7 @@
 # 正本索引として担う。
 resources:
   - file: visual-spec.json
-    topic: 標準3枚の kind・生成/納品寸法・比率・図解の白黒 palette・サムネイル palette の役割とコントラスト下限・図解の layout とゾーン数・字数・背景規則・目視項目・禁止語・許可記号の機械可読正本
+    topic: 標準4枚の kind・生成/納品寸法・比率・図解の白黒 palette・サムネイル palette の役割とコントラスト下限・図解の layout とゾーン数・X投稿に貼る図解サムネイルの layout と札の数・プロンプトの定型文・字数・背景規則・目視項目・禁止語・許可記号の機械可読正本
     read_when: 寸法・配色の役割・layout・字数・背景規則・目視項目・横断 text rule を検証・変更するとき (必須)。サムネイルの色そのものは投稿ごとに visual-structure.json の thumbnails.palette で選ぶ
   - file: diagram-style-canon.md
     topic: 図解の絶対ルール (VS-01〜VS-12)・版面 layout 4種 (三分割は既定)・ゾーンの並べ方 arrangement 5種と付属の欄・構造型 T1〜T4・退化パターン
@@ -20,6 +20,9 @@ resources:
   - file: thumbnail-specs.md
     topic: X (5:2) と note (1280x670) の寸法・版面・図解との役割差
     read_when: サムネイル2種の版面と寸法を確認するとき。禁止事項の実体は thumbnail-style-canon.md にある
+  - file: x-hook-style-canon.md
+    topic: X投稿に貼る図解サムネイル (x-hook 16:9) の内容の決まり (HK-C1〜HK-C8)・絶対ルール (HK-01〜HK-12)・版面 layout 2種 (gap / question)・退化パターン・検証の分界
+    read_when: 構造データの hook を書くとき、x-hook.prompt.txt を手で書くとき (必須)。配色と人物禁止はサムネイルと同じで、それ以外の画風は thumbnail-style-canon.md から継承しない
   - file: ../../../assets/reference-images/README.md
     topic: 画風の見本画像の置き場・manifest の書き方・見本に選んではいけない画像
     read_when: 生成が画風から外れるとき、見本を追加・差し替えるとき。線の太さや簡略度など文章で決めにくい量はここの絵が担う。図解のアイコンリストもここにある

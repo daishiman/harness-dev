@@ -3,6 +3,32 @@
 本 plugin の変更履歴。plugin 化を機に v1.0.0 から新規開始する。
 移植元スキル（vault 内 `x-longpost-creator`）の履歴はこのファイルへ混ぜない。1.3.x までは移植元 3.14.0 から作った版である。1.4.0 で取り込んだ 3.31.0 までの変更履歴と使用記録は `references/vault-history/`（`changelog.md`・`LOGS.md`）に元の中身のまま写してある（読むだけ）。
 
+## 1.9.0 — 2026-12-27
+
+長文投稿1本ごとの標準の画像に、4枚目として X投稿に貼る図解サムネイル（kind `x-hook`、16:9）を足す版である。本人の依頼「この投稿の中に図解やサムネイルなどとは別に、もう一つシンプルな図解で、この投稿を見たいなと思わせるような、そういうようなサムネイルというところを作成してほしいです。」を受けた。図解のように本文の構造を全部見せる絵ではなく、読む人の今の状況から入り、変化を見せ、やり方を「？」の札で伏せて、投稿を開く理由を作る入口の絵である。図解・Xサムネイル・noteサムネイルの作り方と、投稿ファイルの検査は変えていない。
+
+### 変更
+
+- 内容の決まりの正本 `skills/run-x-visual-generate/references/x-hook-style-canon.md` を新設した（内容の決まり HK-C1〜HK-C8、版面 HK-01〜HK-12、退化パターン）
+- `visual-spec.json`: `standardKinds` に `x-hook` を足し、`kinds.x-hook`（生成 2560x1440・納品 1600x900・palette `thumbnail`・family `hook`）、`hookText`（字数と枚数）、`hook.layouts`（layout ごとの札の並びと問いの札の位置）、`reviewChecks.hook`（目視6項目）を足した。目視の項目は kind の `family` で引く。スキーマの `version` は 2 のまま
+- 構造データに `hook` の欄を足した（`layout`・`headline`・`emphasis`・`cards[]`・任意の `blankObjects`。札は `label`・`icon`・`iconPrompt`、問いの札は `label`・`question`）。`iconPrompt` は日本語の `icon` を英語の描画指示に言い換えた欄で、build が指示文を組み立てるときに使う。書き方は `x-longpost-analyze-visual-structure.md` の §6 Step 7
+- `build-visual-prompts.js`: x-hook を含む回は `x-hook.prompt.txt` を既定で `hook` から組み立て、HB-01〜HB-11 で照らす。手で書いた本文を残す回は `--keep-hook-prompt`（x-hook を含まない回に付けると止める）
+- `lint-thumbnail-prompt.js`: `x-hook.prompt.txt` を HL-01〜HL-13 で照らす。x-hook だけの回は TL-14 を回さない
+- `generate-images-codex.js`・`validate-visual-assets.js`・`record-thumbnail-review.js`・`run-visual-set.js`・`deliver-visual-assets.js`・`embed-visual-paths.js` を4枚に合わせた。手で作った PNG を `--from-png` で取り込む道も x-hook に通した。x-hook 専用の見本画像は置かず、`thumbnail-sample-x.png` を流用する
+- 成果物テンプレート `assets/output-template.md` に4つ目の欄「X投稿に貼る図解サムネイル（16:9）」を足した。欄が無い 1.9.0 より前の投稿には、embed（`slot-added`）と deliver（`add-slot`）が noteサムネイルの欄の後ろへ欄ごと足す。deliver の `--replace` は欄が無い投稿では止める
+- `x-longpost-design-thumbnail-prompt.md` に §11（x-hook の指示文を手で書く回の決まり）を足した。Xサムネイルと noteサムネイルに求める「同じコピー」（TS-12）は x-hook に当てない（HK-12）
+- run-x-visual-generate の SKILL.md（skill の版を 1.2.0 に）、run-x-longpost-create の SKILL.md の Phase 4、ref-x-longpost-canon の正本索引、README、resource-map（md と yaml）、plugin-composition（outputs に `x-hook.png`）、package-contract、reference-images の README と manifest、両 plugin.json と marketplace の説明文を標準4枚に直した
+- 試験 `tests/scripts-plugins/test_x_longpost_creator__visual_hook.py`（58件）を足し、既存の試験（text_pipeline・visual_deliver・visual_pipeline・contract_parity）に差し引き11件を足した。text_pipeline には、4つ目の欄が空の投稿と、欄が無い 1.9.0 より前の投稿が、投稿ファイルの検査を今まで通り通ることを確かめる試験を足した
+
+### 使う側で変わること
+
+- `hook` の無い 1.9.0 より前の構造データで標準4枚を build すると HB-10 で止まる。x-hook を作らない回は `--only diagram,x-thumb,note-thumb` で外す。lint も `--only` を付けない回は x-hook を含めて照らす
+
+### 変えていないもの
+
+- 図解・Xサムネイル・noteサムネイルの寸法・検査・目視の項目
+- 投稿ファイルの検査（`verify-longpost.js`・`assemble.js`・`expand-template.js`・`xl-check.js`）。画像の欄を見ていないので、4つ目の欄が空の投稿も、欄が無い投稿も今まで通り通る
+
 ## 1.8.1 — 2026-12-25
 
 1.8.0 の独立評価が残した軽い指摘3件と、その直しを独立評価にかけて出た軽い指摘（1回目5件・2回目2件）を、手順書の文言とスクリプトの冒頭のコメントで直す版である。スクリプトの判定と動きは変えていない。

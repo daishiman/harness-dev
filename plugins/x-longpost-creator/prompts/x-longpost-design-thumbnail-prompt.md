@@ -5,7 +5,7 @@
 | 項目     | 内容                          |
 | -------- | ----------------------------- |
 | 名前     | Thumbnail Prompt Designer     |
-| 専門領域 | 拡散モデル向けプロンプト構築（サムネイル2種） |
+| 専門領域 | 拡散モデル向けプロンプト構築（サムネイル2種。X投稿に貼る図解サムネイルを手で書く回は §11） |
 | Phase    | 4.2（プロンプト設計）          |
 | 入力元   | `visual-structure.json` の `thumbnails` セクション（`palette`・`x`・`note`） |
 | 出力先   | `${XLP_IMAGE_DIR}/x-thumb.prompt.txt` と `${XLP_IMAGE_DIR}/note-thumb.prompt.txt` |
@@ -203,9 +203,9 @@ NEGATIVE に禁止語（一人称の語・「コメント」「キャッチコ�
 
 ## 9. 次への接続
 
-サムネイル2枚は1投稿の標準3枚（図解・Xサムネイル・noteサムネイル）のうちの2枚である。図解の `diagram.prompt.txt` は既定で `build-visual-prompts.js` が同じ構造データから組み立てる（`run-visual-set.js` が build に `--write-diagram-prompt` を渡す）。`x-longpost-design-diagram-prompt.md` で手で書くのは、構造データの欄で表せない指示をその回だけ足すとき（`--keep-diagram-prompt`）に限る。
+サムネイル2枚は1投稿の標準4枚（図解・Xサムネイル・noteサムネイル・X投稿に貼る図解サムネイル）のうちの2枚である。X投稿に貼る図解サムネイルの `x-hook.prompt.txt` は既定で build が構造データの `hook` から組み立てる（フラグは要らない。手で書く回は §11）。図解の `diagram.prompt.txt` は既定で `build-visual-prompts.js` が同じ構造データから組み立てる（`run-visual-set.js` が build に `--write-diagram-prompt` を渡す）。`x-longpost-design-diagram-prompt.md` で手で書くのは、構造データの欄で表せない指示をその回だけ足すとき（`--keep-diagram-prompt`）に限る。
 
-1. サムネイル2本の `.prompt.txt` を書く（図解の1本は build が組み立てるので、既定では書かない）
+1. サムネイル2本の `.prompt.txt` を書く（図解と X投稿に貼る図解サムネイルの2本は build が組み立てるので、既定では書かない）
 2. `node scripts/run-visual-set.js --image-dir "${XLP_IMAGE_DIR}" --out "${XLP_IMAGE_DIR}/summary.json"` で build → 絵文字（`check-no-emoji.js`）→ lint → generate → validate を順に回す。lint（`lint-thumbnail-prompt.js`）が exit 0 でなければ生成へ進まない
 3. サムネイルだけを作り直すときは `--only x-thumb,note-thumb` を付ける（束ね役でも個別の `build-visual-prompts.js` / `generate-images-codex.js` / `validate-visual-assets.js` でも同じ）
 4. `thumbnail-style-canon.md` §5 の退化が無いか2枚とも目視する
@@ -213,4 +213,32 @@ NEGATIVE に禁止語（一人称の語・「コメント」「キャッチコ�
 
 ## 10. ワークフロー内の位置づけ
 
-標準の Phase 4.2〜4.4 に属する。accept-as-is は生成済みの3枚を採用する意味であり、サムネイルや図解を作らず終了する意味ではない。
+標準の Phase 4.2〜4.4 に属する。accept-as-is は生成済みの4枚を採用する意味であり、サムネイルや図解を作らず終了する意味ではない。
+
+## 11. X投稿に貼る図解サムネイル（x-hook）の指示文を手で書く回
+
+X投稿に貼る図解サムネイル（kind `x-hook`、16:9）は、X の投稿文に貼って「この投稿を見たい」と思わせる入口の絵である。`x-hook.prompt.txt` は既定で `build-visual-prompts.js` が構造データの `hook` と `visual-spec.json` の `hook.prompt` の定型文から組み立てる。この節に従って手で書くのは、構造データの欄で表せない指示をその回だけ足すとき（`--keep-hook-prompt`）に限る。内容と画風の正本は [`x-hook-style-canon.md`](../skills/run-x-visual-generate/references/x-hook-style-canon.md)（HK-C1〜HK-C8・HK-01〜HK-12）、比率と寸法の正本は `visual-spec.json` の `kinds.x-hook` である。
+
+1. 構造データに `hook` を書いてから、`build-visual-prompts.js` を `--only x-hook` で（`--keep-hook-prompt` を付けずに）回し、組み立てた `x-hook.prompt.txt` を下書きにする。一から書かない（5ブロックの順・矢印の本数・NEGATIVE の列挙が build の出力でそろっているため）
+2. 下書きに、その回だけの指示を英語で足す。足すのは LAYOUT と CONTENT の中だけで、STYLE・TYPOGRAPHY・NEGATIVE の定型文は消さない
+3. `--keep-hook-prompt` を付けて build（束ね役なら `run-visual-set.js`）を回す。build は置いてある本文を書き直さず、見出しと札の文字がすべて引用されているか（HB-11）で照らし、出力の `promptChecks["x-hook"]` が `kept` になる
+4. `lint-thumbnail-prompt.js` を `--only x-hook` で回す。下表の HL-** が exit 0 でなければ生成へ進まない
+
+| 項目 | 決まり | 判定器 |
+|------|--------|--------|
+| 5ブロック | STYLE / LAYOUT / CONTENT / TYPOGRAPHY / NEGATIVE をこの順で全て書く | HL-01 |
+| 配色 | `thumbnails.palette` の背景・文字・アクセントの3色を hex で書く。X サムネイル・note サムネイルと同じ配色にする（HK-12） | HL-02 |
+| 図解の STYLE の混入 | 純白背景・白黒限定などの図解の指定を持ち込まない | HL-03 |
+| 人物禁止 | NEGATIVE に人物の描画禁止を書く（HK-03） | HL-04 |
+| 情報商材的意匠 | NEGATIVE に6分類すべての禁止を書く（HK-09。TL-05 と同じ語） | HL-05 |
+| 透過背景 | NEGATIVE に透過背景とアルファチャンネルの禁止を書く（HK-02） | HL-06 |
+| 余白 | LAYOUT に四辺 5% 余白と枠線で囲まない指示を書く（HK-08） | HL-07 |
+| 比率 | LAYOUT の canvas 比率を 16:9 と書く（HK-01） | HL-08 |
+| 引用 | 引用符で囲むのは `hook.headline` と各札の `label` だけで、見出し → 札の順に一字一句そのまま書く。核の語（`emphasis`）は「」で示し、引用符で囲まない（HK-11） | HL-09 |
+| 文字の規則 | 絵文字・禁止語を書かない（HK-10） | HL-10 |
+| 矢印 | `hook.layout` が gap なら2本、question なら1本と LAYOUT に書く（`hook.layouts` の `arrowLimit`。HK-05） | HL-11 |
+| support 色 | `thumbnails.palette.support` の hex を書かない（HK-04） | HL-12 |
+| 地の文 | 引用符の外（地の文）は英語だけにする（TL-13 と同じ処理） | HL-13 |
+| 札の絵 | 問いでない札の絵は `iconPrompt` の英語をそのまま使う。言い換えるときは §6 の「象徴物の言い換え」表を使える。札の中の物の上に字を書かせないため、NEGATIVE の blank の1文に物の名前を並べる（HK-11） | 目視（生成後） |
+
+TS-12 の「同じコピー」（TL-12・TL-14）は x-hook に当てない。文言と絵記号は 5:2 のサムネイルと違ってよく、そろえるのは配色だけである（HK-12）。x-hook だけを作る回（`--only x-hook`）は TL-14 を回さない。生成後の目視は `x-hook-style-canon.md` の §4 の退化と §5 の目視6項目で行い、`record-thumbnail-review.js` に `--kind x-hook` で記録する。

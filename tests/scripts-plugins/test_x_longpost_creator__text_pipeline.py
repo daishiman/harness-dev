@@ -559,3 +559,76 @@ def test_format_blocks_resets_bracket_depth_at_bracket_only_line(tmp_path):
     checks = _checks_of(proc)
     assert checks["F4"]["ok"] is True
     assert checks["F5"]["ok"] is True
+
+
+# --- 画像の欄（1.9.0 で4つ目の「X投稿に貼る図解サムネイル（16:9）」を足した） ----------------
+# 投稿ファイルの検査（validate-headings.js・verify-longpost.js・xl-check.js）は画像の欄を見ない。
+# 4つ目の欄が空の新しい投稿と、4つ目の欄が無い 1.9.0 より前の投稿で、判定が1つも変わらないことを固定する。
+
+_VISUAL_SPEC = json.loads(
+    (PLUGIN / "skills" / "run-x-visual-generate" / "references" / "visual-spec.json").read_text(encoding="utf-8")
+)
+HOOK_LABEL = f'X投稿に貼る図解サムネイル（{_VISUAL_SPEC["kinds"]["x-hook"]["ratio"]["label"]}）'
+
+
+def _drop_hook_slot(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    block = f"{HOOK_LABEL}\n\n\n"
+    assert text.count(block) == 1, f"展開した投稿に「{HOOK_LABEL}」の欄がちょうど1回ない"
+    path.write_text(text.replace(block, ""), encoding="utf-8")
+
+
+def _post_check_env(tmp_path: Path) -> dict:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("XLP_")}
+    out_dir = tmp_path / "output"
+    out_dir.mkdir()
+    env["XLP_OUTPUT_DIR"] = str(out_dir)
+    return env
+
+
+def test_post_checks_give_same_result_with_or_without_hook_slot(tmp_path):
+    a_body, b_body = _short_bodies()
+    new_dir, old_dir = tmp_path / "new", tmp_path / "old"
+    new_dir.mkdir()
+    old_dir.mkdir()
+    new = _expanded_file(new_dir, a_body, b_body)
+    old = _expanded_file(old_dir, a_body, b_body)
+    _drop_hook_slot(old)
+    assert HOOK_LABEL in new.read_text(encoding="utf-8").split("\n")
+    assert HOOK_LABEL not in old.read_text(encoding="utf-8")
+    env = _post_check_env(tmp_path)
+
+    def same_text(text: str, where: Path) -> str:
+        return text.replace(str(where), "<dir>")
+
+    # validate-headings.js（--title・--strict-h2-count は仕上げの検査と同じ）
+    h_new, h_old = _check(new), _check(old)
+    assert h_new.returncode == 0, h_new.stdout + h_new.stderr
+    assert h_old.returncode == h_new.returncode
+    assert same_text(h_old.stdout, old_dir) == same_text(h_new.stdout, new_dir)
+
+    # verify-longpost.js（この試験の本文は短いので FAIL の項目があり rc=1。同じ項目が同じ理由で落ちることを見る）
+    reports = {}
+    for name, post, where in (("new", new, new_dir), ("old", old, old_dir)):
+        out = tmp_path / f"verify-{name}.txt"
+        proc = _run("verify-longpost.js", "--file", str(post), "--title", TITLE, "--out", str(out), env=env)
+        assert proc.returncode in (0, 1), proc.stdout + proc.stderr
+        reports[name] = (proc.returncode, same_text(out.read_text(encoding="utf-8"), where))
+    assert reports["old"] == reports["new"]
+
+    # xl-check.js（7本をまとめて回す。まとめの判定・値の行・各検査の状態が同じ）
+    results = {}
+    for name, post in (("new", new), ("old", old)):
+        out = tmp_path / f"xl-{name}.json"
+        proc = _run("xl-check.js", "--file", str(post), "--out", str(out), env=env)
+        summary = json.loads(out.read_text(encoding="utf-8"))
+        assert summary["rc"] == proc.returncode
+        results[name] = {
+            "rc": summary["rc"],
+            "failed": summary["failed"],
+            "errors": summary["errors"],
+            "values_line": summary["values_line"],
+            "highlights": summary["highlights"],
+            "checks": [(c["name"], c["status"]) for c in summary["checks"]],
+        }
+    assert results["old"] == results["new"]

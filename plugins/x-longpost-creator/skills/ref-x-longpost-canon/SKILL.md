@@ -79,6 +79,7 @@ runtime_root_policy: host-skill-path
 | **入出力パスの env-only 解決順** | `skills/run-x-longpost-create/references/output-config.json`（解く処理は `scripts/lib/xlp-paths.js`） | `scripts/generate-filename.js`、各 SKILL.md「出力設定」 |
 | **visual kind・生成/納品寸法・比率・palette・背景規則・横断 text rule** | `skills/run-x-visual-generate/references/visual-spec.json` | `build-visual-prompts.js`、`validate-visual-assets.js`、`lint-thumbnail-prompt.js`、`thumbnail-specs.md` |
 | **サムネイルの画風・配色・情報商材的意匠の禁止** | `skills/run-x-visual-generate/references/thumbnail-style-canon.md` | `x-longpost-design-thumbnail-prompt.md`、`thumbnail-specs.md`、`lint-thumbnail-prompt.js` |
+| **X投稿に貼る図解サムネイル（x-hook）の版面・問いの札・人物と情報商材的意匠の禁止（HK-C1〜C8・HK-01〜12）** | `skills/run-x-visual-generate/references/x-hook-style-canon.md` | `x-longpost-analyze-visual-structure.md` の hook の節、`x-longpost-design-thumbnail-prompt.md` §11、`build-visual-prompts.js`（HB）、`lint-thumbnail-prompt.js`（HL） |
 | **画風の見本画像（線の太さ・塗りの密度・簡略度）** | `assets/reference-images/manifest.json` | 文章の canon が決めるのは色・個数・余白まで。絵でしか渡せない量はここが正本で、`codex exec -i` として生成へ渡る |
 | **投稿9｜要約型（400〜499文字）の必須条件** | `prompts/x-longpost-create-multi-posts.md` §5.3.5 / MP-C07 | `skills/run-x-longpost-create/SKILL.md`「絶対遵守ルール」、`skills/run-x-multipost-create/SKILL.md` |
 | **短文投稿最適化の4フェーズ・2つの呼び出しモード** | `prompts/x-longpost-short-post-optimizer.md` | `skills/run-x-shortpost-optimize/SKILL.md`、`skills/run-x-longpost-create/SKILL.md` Phase 3 |
