@@ -1,6 +1,6 @@
 ---
 name: run-x-longpost-create
-description: 文字起こし（あればキャッチコピーも）から X 長文投稿を作りたいとき、スタイルゲノム文体を適用した 1800〜2500 文字の 2 パターン投稿・タイトル・スレッド分割・ファイル出力まで通したいときに使う。
+description: 文字起こし（あればキャッチコピーも）から X 長文投稿を生成したいとき、スタイルゲノム文体を適用した 1800〜2500 文字の 2 パターン投稿・タイトル・スレッド分割・ファイル出力まで通したいときに使う。
 disable-model-invocation: false
 user-invocable: true
 argument-hint: "[--catchcopy <text>] [--transcript <path>] [--memo <path>] [--with-multi-posts] [--output-dir <path>] [--post-material <path>]"

@@ -383,9 +383,12 @@ def test_label_with_only_digits_and_symbols_passes_build_and_lint(tmp_path, inde
 RIGHT_LABEL_LINE = 'Label at the bottom of the right card: "迷わず進む"'
 
 
-@pytest.mark.parametrize("quoted", ["OK", "16:9"], ids=["latin-only-quote", "symbol-only-quote"])
+@pytest.mark.parametrize(
+    "quoted", ["OK", "16:9", "OpenAI"], ids=["latin-only-quote", "symbol-only-quote", "ai-with-other-latin-quote"],
+)
 def test_quote_that_is_not_hook_text_is_not_counted_by_hl09(tmp_path, quoted):
-    """CONTENT に見出し・札でない引用（英字だけ・数字と記号だけ）を足しても、HL-09 の照らす側に入らない。"""
+    """CONTENT に見出し・札でない引用（英字だけ・数字と記号だけ・"OpenAI" のように AI のほかに英字も含むもの）を
+    足しても、HL-09 の照らす側に入らない。"""
     text = _composed(tmp_path)
     (tmp_path / "x-hook.prompt.txt").write_text(
         _swap(RIGHT_LABEL_LINE, f'{RIGHT_LABEL_LINE}\nDo not draw "{quoted}" on the canvas.')(text), encoding="utf-8",

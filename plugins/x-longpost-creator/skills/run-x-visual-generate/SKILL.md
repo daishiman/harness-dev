@@ -1,6 +1,6 @@
 ---
 name: run-x-visual-generate
-description: 確定した長文投稿パターンAから図解16:9・X 5:2・note 1280x670・X投稿に貼る図解サムネイル16:9 の標準4枚を作りたいとき、そのうち1枚だけ作り直したいときに使う。
+description: 確定した長文投稿パターンAから標準4枚の画像を生成したいとき、図解16:9・X 5:2・note 1280x670・X投稿に貼る図解サムネイル16:9 のうち1枚だけ作り直したいときに使う。
 disable-model-invocation: false
 user-invocable: true
 argument-hint: "[--file <投稿ファイル>] [--only diagram|x-thumb|note-thumb|x-hook をカンマ区切りで1つ以上]"
