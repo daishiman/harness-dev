@@ -395,6 +395,23 @@ def test_quote_that_is_not_hook_text_is_not_counted_by_hl09(tmp_path, quoted):
     assert "HL-09" not in _rules(payload)
 
 
+@pytest.mark.parametrize("quoted", ["AI", "AI2026"], ids=["ai-only-quote", "ai-with-digits-quote"])
+def test_quote_with_allowed_latin_that_is_not_hook_text_stops_hl09(tmp_path, quoted):
+    """札でない引用でも、許す英字 AI を含むもの（日本語は含まない）は画像に描ける文字なので照らす側に入り、
+    札が AI を含まない回は HL-09 で止まる。"""
+    hook = VALID_STRUCTURE["hook"]
+    assert all("AI" not in text for text in [hook["headline"], *(card["label"] for card in hook["cards"])])
+    text = _composed(tmp_path)
+    (tmp_path / "x-hook.prompt.txt").write_text(
+        _swap(RIGHT_LABEL_LINE, f'{RIGHT_LABEL_LINE}\nDo not draw "{quoted}" on the canvas.')(text), encoding="utf-8",
+    )
+    proc, payload = _lint(tmp_path)
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert _rules(payload) == {"HL-09"}, json.dumps(payload["violations"], ensure_ascii=False)
+    detail = next(v["detail"] for v in payload["violations"] if v["rule"] == "HL-09")
+    assert f'"迷わず進む","{quoted}"]' in detail, detail
+
+
 def test_latin_only_label_is_not_counted_even_when_it_is_in_the_structure(tmp_path):
     """英字だけの札は build の HB-08 で止まる。構造データの札と引用がそろっていても、lint も英字だけの引用を
     照らす側に入れず、HL-09（札が1枚足りない）で止める。"""
