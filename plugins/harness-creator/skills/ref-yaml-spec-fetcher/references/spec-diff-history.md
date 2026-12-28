@@ -1,6 +1,94 @@
 # Spec Diff History
 
 このファイルは `.github/workflows/update-yaml-spec.yml` が週次自動更新する。最新が上。
+## 2026-12-28T04:44:33Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -782,9 +782,9 @@
+ in your terminal and look at the skill’s row labeled
+ claude.ai sync
+ .
+-Typing the shared name,
++If you type the shared name,
+ /<name>
+-, runs the other command when that command is, for example:
++, in your terminal, commands such as these run instead of the synced skill:
+ A built-in command or a
+ bundled skill
+ A skill at any
+@@ -3607,9 +3607,9 @@
+ Your organization’s allow rules still apply alongside yours.
+ That’s expected: Claude Code merges
+ permissions.allow
+-across scopes, unless your organization sets
++across scopes. If your organization sets
+ allowManagedPermissionRulesOnly
+-.
++, the key limits which of your own rules apply.
+ ##### Exceptions to managed settings precedence
+ For a few keys whose values restrict a session, Claude Code honors a restrictive value from a scope that otherwise couldn’t override managed settings.
+ The following table lists those keys, the value Claude Code honors, and from where:
+@@ -3716,7 +3716,9 @@
+ .claude/settings.json
+ is ignored. See
+ the key’s entry
+-for a file you leave out at launch
++for when a user or local
++false
++doesn’t apply
+ syncClaudeAiSkills
+ false
+ from any managed source,
+@@ -3789,7 +3791,9 @@
+ Shared project settings
+ (
+ .claude/settings.json
+-): read in a session with one repository outside a project’s threads, because the file is part of the clone and the session starts inside it. Commit a setting there to apply it in those sessions.
++): read if the session started with one repository and none was added since. Commit a setting there to apply it in those sessions. Some sessions, such as a project’s threads,
++load less of the file
++.
+ Shared project settings with several repositories
+ : in an Anthropic-hosted environment, a session with several repositories starts above the clones and reads only the
+ enabledPlugins
+@@ -3825,11 +3829,11 @@
+ /config
+ : in your browser at claude.ai/code, opens
+ Settings > Code
+-instead of changing a value. To change a setting for a cloud session, set an
++. To change a setting for a cloud session, set an
+ environment variable
+-on the environment. In a session with one repository outside a project’s threads, you can instead commit the key to that repository’s
++on the environment. In a session that reads your repository’s
+ .claude/settings.json
+-.
++, you can instead commit the key to that file.
+ What carries over from your setup
+ lists the rest:
+ CLAUDE.md
+@@ -3990,7 +3994,15 @@
+ /statusline
+ to configure your status line
+ claude-code-guide
+-Haiku
++Haiku. The agent can switch if the
++default Haiku
++isn’t available in your cloud provider account or
++LLM gateway
++and you haven’t
++pinned one
++. It can then use the
++CLAUDE_CODE_SUBAGENT_MODEL
++variable’s value, or else your conversation’s model
+ When you ask questions about Claude Code features
+ web-fetch
+ Haiku, or the model of the conversation that starts it
+... (2691 more lines)
+```
+
 ## 2026-12-21T03:55:16Z
 
 実仕様ページに変更を検知。
