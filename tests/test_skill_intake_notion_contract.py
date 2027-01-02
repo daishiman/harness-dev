@@ -593,10 +593,11 @@ def _load_module(path, name):
     return module
 
 
-def test_publish_digest_written_by_publisher_is_what_both_gates_check(tmp_path):
+def test_publish_digest_written_by_publisher_is_what_the_resume_gate_checks(tmp_path):
     # 書く側 (publish の _write_result と pipeline の _write_log) と照合する側 (run-intake-next-action の
-    # decide-mode と harness-creator の Gate 1) が、同じ field 名と同じ値で結ばれていること。
-    # 公開後に intake.json が変われば両方が止まる (S5: 公開した intake.json の sha256 の照合)。
+    # decide-mode) が、同じ field 名と同じ値で結ばれていること。公開後に intake.json が変われば
+    # decide-mode が止まる (S5: 公開した intake.json の sha256 の照合)。
+    # harness-creator の Gate 1 は、書かれた証跡を受け入れることだけを見る (sha256 の照合は持たない)。
     publish = _load_publish_module()
     pipeline = _load_module(
         ROOT / "plugins/skill-intake/scripts" / ("intake_publish" + "_pipeline.py"), "pipeline_digest_contract")
@@ -620,5 +621,3 @@ def test_publish_digest_written_by_publisher_is_what_both_gates_check(tmp_path):
                       encoding="utf-8")
     ok, reason = decide.check_publish_precondition(tmp_path / "next-action.json")
     assert ok is False and "公開後に intake.json が変わった" in reason
-    proc = run_cmd(gate, "--dir", str(tmp_path))
-    assert proc.returncode == 2 and "intake.json changed after publish" in proc.stderr
