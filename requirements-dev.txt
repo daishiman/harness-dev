@@ -11,3 +11,6 @@ jsonschema>=4.17
 # 不在時は fail-closed (exit 3) にする。CI と手元の解析差を防ぐため固定する。
 beautifulsoup4==4.15.0
 tinycss2==1.5.1
+# ubm-goal-setting の目標 HTML は markdown-it-py で原文を読む。版の範囲は
+# plugins/ubm-goal-setting/requirements-html.txt と同じにそろえる。
+markdown-it-py>=3.0,<5.0

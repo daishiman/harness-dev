@@ -3,7 +3,7 @@
 # references/* はコーチング型相談の各責務 (R1-R4) が参照する正本文書。
 resources:
   - file: consult-frames.md
-    topic: 思考フレームのカタログ (GF-xxx・ゴール指向分解/前提検証/トレードオフ二軸/因果深掘り/逆算/やらないこと設計/関係構築ファースト/フェーズ適合 と、対応する原則 PR-xxx・MS-xxx)
+    topic: 思考フレームのカタログ (GF-xxx・ゴール指向分解/前提検証/トレードオフ二軸/因果深掘り/逆算/やらないこと設計/関係構築ファースト/フェーズ適合/誰のための発信・活動か/次の場への接続/数字で割って止まっている所を見る など と、対応する出典 PR-xxx・MS-xxx・CP-xxx・CS-xxx・PA-xxx・AG-xxx)
     read_when: R3-frame-consult で提示するフレームを選び出典を引くとき (最初に読む)
   - file: session-record-format.md
     topic: 相談セッション記録の契約（`outcome` の分岐ごとの必須項目・ユーザー主体性・保存同意・セッション分離）と引き継ぎファイル（handoff）のスキーマ・vault の外の置き場の契約

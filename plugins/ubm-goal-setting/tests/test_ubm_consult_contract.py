@@ -209,6 +209,10 @@ def test_manifest_r3_consult_graceful_fallback():
         ("R4-cocreate-converge", "2.3", "collaboration_mode"),
         ("R4-cocreate-converge", "2.3", "consult_evidence"),
         ("R4-cocreate-converge", "2.3", "transcript"),
+        ("R3-frame-consult", "2.3", "knowledge_candidates"),
+        ("R3-frame-consult", "2.4", "knowledge_used_ids"),
+        ("R4-cocreate-converge", "2.3", "knowledge_used_ids"),
+        ("R4-cocreate-converge", "2.4", "user_feedback"),
     ],
 )
 def test_prompt_io_tables_carry_manifest_fields(slug, section, field):
@@ -218,6 +222,34 @@ def test_prompt_io_tables_carry_manifest_fields(slug, section, field):
     assert re.search(rf"^\|\s*{field}\s*\|", m.group(1), re.M), (
         f"{slug} の {section} 表に {field} が無い (workflow-manifest input との parity 違反)"
     )
+
+
+def test_manifest_wires_knowledge_retrieval():
+    import json
+
+    phases = {p["id"]: p for p in json.loads(MANIFEST.read_text(encoding="utf-8"))["phases"]}
+    r3, r4 = phases["r3-frame-consult"], phases["r4-cocreate-converge"]
+    assert "knowledge_candidates" in r3["input"] and "knowledge_used_ids" in r3["output"]
+    assert "knowledge_used_ids" in r4["input"]
+    assert "../../scripts/extract-knowledge-matches.py" in r3["resourceIds"]
+    assert "../../scripts/build-knowledge-usage-log.py" in r4["resourceIds"]
+    for phase in phases.values():
+        for ref in phase["resourceIds"]:
+            assert (SKILL_DIR / ref).resolve().is_file(), f"{phase['id']}: resource 不在 {ref}"
+
+
+def test_record_format_example_satisfies_validator():
+    """正本の記録例が validator を通る (例と検査のずれを防ぐ)。"""
+    import json
+
+    text = (SKILL_DIR / "references/session-record-format.md").read_text(encoding="utf-8")
+    record = json.loads(re.search(r"```json\n(.*?)```", text, re.S).group(1))
+    transcript = [
+        {"id": "a-01", "role": "assistant", "content": "こういう見方があります。あなたの場合はどうですか？"},
+        {"id": "u-04", "role": "user", "content": "既存のお客さんを先に回ります。"},
+        {"id": "a-02", "role": "assistant", "content": "現状・ゴール・ギャップ・次の一歩で整理しました。"},
+    ]
+    assert _MOD.validate(record, transcript) == []
 
 
 # --------------------------------------------------------------------------- #

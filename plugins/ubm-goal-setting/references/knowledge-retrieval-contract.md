@@ -24,7 +24,7 @@ python3 "$PLUGIN_ROOT/scripts/extract-knowledge-matches.py" --knowledge-dir "$KN
 
 | 入口 | 検索入力と消費点 |
 |---|---|
-| goal-setting | Phase0入力と info-collector Step1/2 の実課題を語へ変換。Step3で検索し Phase3へ検索結果を渡す。Phase3で実際に届けた原則、最終目標の根拠に採用したIDだけを親が記録する |
+| goal-setting | Phase0入力と info-collector Step1/2 の実課題を語へ変換。Step3で検索し Phase3へ検索結果を渡す。Phase3で実際に届けた原則、最終目標の根拠に採用したIDだけを親が記録する。見直しモードでは Phase1-2 が無いので、対象の目標ファイルに書かれた課題から検索語を選ぶ |
 | journal | その日の発話・振り返りの課題から、知識による補助が必要な時に親が検索。実際の問い・振り返りへ採用した知識だけを記録し、本人の発話を引用に置換しない |
 | challenge | C1-C5の answers と対象欄の語から親が検索して advisorへ渡す。レンズIDは追加検索のヒントであり固定採用しない。親が実際に届けた lens.id だけを使用とする |
 | consult | R2の issue_statement/relevant_context から親が検索してR3で意味選択。実際に提示した source_ids を使用とする。R1安全分岐には検索を要求しない |

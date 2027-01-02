@@ -17,7 +17,7 @@ warning のままで exit=0。
 import json
 import unittest
 
-from _harness import C12TestCase, asset, image_part, section, text_part, valid_config
+from _harness import C12TestCase, asset, fold_tail, image_part, section, text_part, valid_config
 
 VISUAL_POLICY_RELPATH = "config/handout-visual-policy.json"
 
@@ -91,12 +91,12 @@ class VisualDensityTestBase(C12TestCase):
                 section("intro", parts=[diagram_part("intro-d1"),
                                         image_part("intro-i1", "intro-shot"),
                                         table_part("intro-b1"),
-                                        text_part("intro-t1")]),
+                                        text_part("intro-t1", fold="補足を見る")]),
                 section("practice", id="practice",
                         parts=[diagram_part("practice-d1", "detail"),
                                image_part("practice-i1", "practice-shot"),
                                table_part("practice-b1"),
-                               text_part("practice-t1")]),
+                               text_part("practice-t1", fold="補足を見る")]),
             ],
         )
         cfg.update(over)
@@ -323,14 +323,14 @@ class TestTextHeavy(VisualDensityTestBase):
 
     def test_majority_text_warns(self):
         cfg = self.visual_ok_config()
-        cfg["sections"][0]["parts"] = [
+        cfg["sections"][0]["parts"] = fold_tail([
             diagram_part("intro-d1"),
             image_part("intro-i1", "intro-shot"),
             text_part("intro-t1"),
             table_part("intro-b1"),
             text_part("intro-t2"),
             text_part("intro-t3"),
-        ]
+        ])
         res, _ = self.validate(cfg)
         self.assert_exit(res, 0)
         self.assert_diag(res, "W-TEXT-HEAVY", "/sections/0/parts")
@@ -358,13 +358,13 @@ class TestTextRun(VisualDensityTestBase):
 
     def test_consecutive_text_warns(self):
         cfg = self.visual_ok_config()
-        cfg["sections"][0]["parts"] = [
+        cfg["sections"][0]["parts"] = fold_tail([
             diagram_part("intro-d1"),
             image_part("intro-i1", "intro-shot"),
             text_part("intro-t1"),
             text_part("intro-t2"),
             table_part("intro-b1"),
-        ]
+        ])
         res, _ = self.validate(cfg)
         self.assert_exit(res, 0)
         self.assert_diag(res, "W-TEXT-RUN", "/sections/0/parts/3")

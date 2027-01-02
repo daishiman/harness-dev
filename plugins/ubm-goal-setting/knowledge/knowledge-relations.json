@@ -51,6 +51,90 @@
     {
       "confidence": 0.85,
       "evidence": [
+        "実践する人は、見つけてもらう場・繰り返し参加の場・商品の説明案内の場・対象を育てる場・共に生きる説明会・共に生きる区画の6つに、自分の活動を1つずつ当てはめる。",
+        "場の設計は、見つけてもらう場から共に生きる区画までの6つの段階ごとに場を用意し、どの場でも次の場所と接続先を案内する。"
+      ],
+      "relation_type": "derived_from",
+      "review_status": "pending_review",
+      "source_id": "AG-247",
+      "source_ref": "AG-247:knowledge/action-guides-place-structure-stages.json / PR-454:knowledge/principles-activity-link-places-and-depth.json",
+      "target_id": "PR-454"
+    },
+    {
+      "confidence": 0.85,
+      "evidence": [
+        "実践する人は、どの場の終わりでも、次に会う日と接続先の2つを必ず案内する。",
+        "実践する人は、敷居の低い集まりから勉強会まで、すべての場面で、その場で相手のカレンダーに入れるところまで次回予約を取る。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "AG-253",
+      "source_ref": "AG-253:knowledge/action-guides-place-structure-stages.json / AG-237:knowledge/action-guides-event-operations.json",
+      "target_id": "AG-237"
+    },
+    {
+      "confidence": 0.85,
+      "evidence": [
+        "実践する人は、欲しいお客様の人数を、有料相談から継続の商品へ進む割合で割り、必要な相談の回数を1日あたりまで出す。",
+        "売上目標は、単価と人数と1日あたりの金額に割ることで、行動を決められる数字になる。"
+      ],
+      "relation_type": "depends_on",
+      "review_status": "pending_review",
+      "source_id": "AG-259",
+      "source_ref": "AG-259:knowledge/action-guides-founding-numbers-and-calendar.json / PR-459:knowledge/principles-founding-numbers-and-volume.json",
+      "target_id": "PR-459"
+    },
+    {
+      "confidence": 0.7,
+      "evidence": [
+        "実践する人は、週に1回30分、相談の回数・有料相談へ進んだ人数・売上・発信と接触の量の4つを見て、どこを直すかだけを決める。",
+        "実践する人は、欲しいお客様の人数を、有料相談から継続の商品へ進む割合で割り、必要な相談の回数を1日あたりまで出す。"
+      ],
+      "relation_type": "depends_on",
+      "review_status": "pending_review",
+      "source_id": "AG-260",
+      "source_ref": "AG-260:knowledge/action-guides-founding-numbers-and-calendar.json / AG-259:knowledge/action-guides-founding-numbers-and-calendar.json",
+      "target_id": "AG-259"
+    },
+    {
+      "confidence": 0.94,
+      "evidence": [
+        "時間を改善するには行動までの遅れや作業間の無駄を減らす準備を行い、新しい習慣を足す前に生活と時間・お金の使い方を整理する。",
+        "まず持っているものを整理して、やらなくていいものを削る引き算から始める"
+      ],
+      "relation_type": "derived_from",
+      "review_status": "pending_review",
+      "source_id": "AG-267",
+      "source_ref": "AG-267:knowledge/action-guides-self-management.json / MS-088:knowledge/mindset-growth-habit-action-cycle.json",
+      "target_id": "MS-088"
+    },
+    {
+      "confidence": 0.86,
+      "evidence": [
+        "新しい年は抱負を足す前に一年の問題と反復する失敗を振り返り、見方・考え方・行動・環境・仕組みを根本から改善する。",
+        "前期と同じことをしていれば前期と同じ結果しか出ない。違う結果を出すには「何を変えるか」を意識的に選択する必要がある。目標と課題を確認し、「今期どこを変えるか」を明確にする。"
+      ],
+      "relation_type": "derived_from",
+      "review_status": "pending_review",
+      "source_id": "MS-158",
+      "source_ref": "MS-158:knowledge/mindset-growth-reflection.json / MS-011:knowledge/mindset-growth-reflection.json",
+      "target_id": "MS-011"
+    },
+    {
+      "confidence": 0.75,
+      "evidence": [
+        "起業初期の3ヶ月は、相手を決めて悩みを聞く月、有料相談で数字を確かめる月、深く助ける形を提案する月の順に進め、毎日の発信と声かけは3ヶ月を通して続ける。",
+        "実践する人は、「私は、〇〇で困っている人を助ける」と紙に1行書き、その悩みを持っていそうな3人に、売り込まずに今困っていることを聞く。"
+      ],
+      "relation_type": "depends_on",
+      "review_status": "pending_review",
+      "source_id": "PA-016",
+      "source_ref": "PA-016:knowledge/phase-advice-0to1.json / AG-254:knowledge/action-guides-founding-listening.json",
+      "target_id": "AG-254"
+    },
+    {
+      "confidence": 0.85,
+      "evidence": [
         "上記の動きをしながら、YESが取れるようになる",
         "YESや商品の販売は、この動きをしながら取れるようになるものである（PR-434）。"
       ],
@@ -95,6 +179,42 @@
       "source_id": "PR-437",
       "source_ref": "PR-437:knowledge/principles-relationship-mentorship-bond.json / MS-150:knowledge/mindset-growth-habit-action-cycle.json",
       "target_id": "MS-150"
+    },
+    {
+      "confidence": 0.75,
+      "evidence": [
+        "事業の基本構造は、川下の人を束ねて周りに与えられることを増やしながら、同時に川上を目指す形にする。",
+        "川下を使いこなして集団を束ねることは、上司に発言を丁寧に扱わせて川上を降ろす、上司を操る方法となる。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "PR-445",
+      "source_ref": "PR-445:knowledge/principles-activity-link-people-order.json / PR-391:knowledge/principles-influence-and-management.json",
+      "target_id": "PR-391"
+    },
+    {
+      "confidence": 0.8,
+      "evidence": [
+        "川上への移動は、これまでの川下を行い続け、育てたメンバーに少しずつ任せながら、段階を踏んで進める。",
+        "川上を目指す生き方は、人と情報が自分より集まる人に可愛がってもらい役割を得て、信じると決めた育てた人へ川下を任せ、共に生きる。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "PR-450",
+      "source_ref": "PR-450:knowledge/principles-activity-link-people-order.json / PR-239:knowledge/principles-academy-mentorship-doctrine.json",
+      "target_id": "PR-239"
+    },
+    {
+      "confidence": 0.8,
+      "evidence": [
+        "発信と活動は、これから出会う人ではなく、今、目の前で信頼してくれる人とその周りの人のために行うと、紹介が止まらなくなる。",
+        "既存顧客とその後ろの人を大切にする選択は、新規顧客を追うことに代わり、紹介による拡大を生む。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "PR-453",
+      "source_ref": "PR-453:knowledge/principles-activity-link-people-order.json / PR-169:knowledge/principles-relationship-referral-design.json",
+      "target_id": "PR-169"
     }
   ],
   "schema_version": "1.0.0"

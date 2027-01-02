@@ -1,7 +1,7 @@
 {
   "_comment": "info-collectorが最初に読むファイル。routing_rulesでエントリの振り分け先を決定する。ファイル名はここで管理し、エージェントはハードコードしない。",
   "last_sync": "2027-01-02",
-  "total_entries": 1013,
+  "total_entries": 1071,
   "categories": {
     "principles": {
       "description": "北原さんの原則・名言（引用可能な言葉）",
@@ -59,22 +59,25 @@
         "principles-business-growth-structure-shift.json",
         "principles-business-strategy-social-contribution.json",
         "principles-relationship-interest-in-people.json",
-        "principles-relationship-money-for-others.json"
+        "principles-relationship-money-for-others.json",
+        "principles-activity-link-people-order.json",
+        "principles-activity-link-places-and-depth.json",
+        "principles-founding-numbers-and-volume.json"
       ],
-      "entry_count": 445,
+      "entry_count": 466,
       "subcategory_counts": {
         "principles-relationship-trust-leadership.json": 11,
         "principles-relationship-trust-learning.json": 15,
         "principles-relationship-value-circulation.json": 12,
         "principles-mindset-selfhood.json": 12,
         "principles-mindset-leadership.json": 12,
-        "principles-business-growth-foundation.json": 12,
+        "principles-business-growth-foundation.json": 14,
         "principles-business-growth-organization.json": 14,
         "principles-business-strategy.json": 11,
         "principles-business-strategy-collaboration.json": 9,
         "principles-business-strategy-differentiation.json": 4,
         "principles-business-execution.json": 11,
-        "principles-business-product.json": 12,
+        "principles-business-product.json": 13,
         "principles-relationship-promise.json": 7,
         "principles-relationship-economic-rationality.json": 10,
         "principles-business-strategy-upstream.json": 3,
@@ -115,7 +118,10 @@
         "principles-business-growth-structure-shift.json": 2,
         "principles-business-strategy-social-contribution.json": 3,
         "principles-relationship-interest-in-people.json": 2,
-        "principles-relationship-money-for-others.json": 2
+        "principles-relationship-money-for-others.json": 2,
+        "principles-activity-link-people-order.json": 9,
+        "principles-activity-link-places-and-depth.json": 4,
+        "principles-founding-numbers-and-volume.json": 5
       }
     },
     "consultation": {
@@ -135,9 +141,10 @@
         "consultation-waiting-and-focus.json",
         "consultation-cashflow-survival.json",
         "consultation-academy-2026-09.json",
-        "consultation-sales-customer-retention.json"
+        "consultation-sales-customer-retention.json",
+        "consultation-activity-link-and-founding.json"
       ],
-      "entry_count": 104,
+      "entry_count": 108,
       "subcategory_counts": {
         "consultation-organization-structure-hierarchy.json": 12,
         "consultation-organization-structure-development.json": 12,
@@ -152,7 +159,8 @@
         "consultation-waiting-and-focus.json": 2,
         "consultation-cashflow-survival.json": 3,
         "consultation-academy-2026-09.json": 10,
-        "consultation-sales-customer-retention.json": 1
+        "consultation-sales-customer-retention.json": 1,
+        "consultation-activity-link-and-founding.json": 4
       }
     },
     "phase-advice": {
@@ -163,9 +171,9 @@
         "phase-advice-1to10.json",
         "phase-advice-10to100.json"
       ],
-      "entry_count": 15,
+      "entry_count": 16,
       "subcategory_counts": {
-        "phase-advice-0to1.json": 4,
+        "phase-advice-0to1.json": 5,
         "phase-advice-1to10.json": 6,
         "phase-advice-10to100.json": 5
       }
@@ -206,16 +214,20 @@
         "action-guides-organization-change.json",
         "action-guides-relationship-local-community.json",
         "action-guides-relationship-rescue.json",
-        "action-guides-thinking-day.json"
+        "action-guides-thinking-day.json",
+        "action-guides-activity-link-daily.json",
+        "action-guides-place-structure-stages.json",
+        "action-guides-founding-listening.json",
+        "action-guides-founding-numbers-and-calendar.json"
       ],
-      "entry_count": 243,
+      "entry_count": 270,
       "subcategory_counts": {
         "action-guides-relationship-networking.json": 11,
         "action-guides-relationship-circulation.json": 10,
-        "action-guides-relationship-execution.json": 10,
+        "action-guides-relationship-execution.json": 11,
         "action-guides-content.json": 10,
         "action-guides-study-group.json": 12,
-        "action-guides-self-management.json": 10,
+        "action-guides-self-management.json": 11,
         "action-guides-mentor-reporting.json": 5,
         "action-guides-academy-daily-conduct.json": 12,
         "action-guides-academy-first-action.json": 9,
@@ -236,13 +248,17 @@
         "action-guides-partners-and-delegation.json": 13,
         "action-guides-personal-state.json": 7,
         "action-guides-pricing-and-upsell.json": 8,
-        "action-guides-strategy-frameworks.json": 15,
+        "action-guides-strategy-frameworks.json": 16,
         "action-guides-study-and-reporting.json": 11,
         "action-guides-universal-rules.json": 17,
         "action-guides-organization-change.json": 3,
         "action-guides-relationship-local-community.json": 2,
         "action-guides-relationship-rescue.json": 1,
-        "action-guides-thinking-day.json": 1
+        "action-guides-thinking-day.json": 1,
+        "action-guides-activity-link-daily.json": 6,
+        "action-guides-place-structure-stages.json": 7,
+        "action-guides-founding-listening.json": 4,
+        "action-guides-founding-numbers-and-calendar.json": 7
       }
     },
     "mindset": {
@@ -267,9 +283,10 @@
         "mindset-purpose-and-relationships.json",
         "mindset-founding-and-adversity.json",
         "mindset-cause-and-depth.json",
-        "mindset-strength-from-people-and-context.json"
+        "mindset-strength-from-people-and-context.json",
+        "mindset-activity-link-and-founding.json"
       ],
-      "entry_count": 154,
+      "entry_count": 159,
       "subcategory_counts": {
         "mindset-self.json": 10,
         "mindset-organization-management.json": 13,
@@ -278,7 +295,7 @@
         "mindset-growth-habit-relationship-mindset.json": 8,
         "mindset-growth-habit-action-cycle.json": 11,
         "mindset-growth-habit-mentoring.json": 2,
-        "mindset-growth-reflection.json": 8,
+        "mindset-growth-reflection.json": 9,
         "mindset-hiring.json": 2,
         "mindset-money-habit.json": 8,
         "mindset-guidance-calibration.json": 12,
@@ -289,7 +306,8 @@
         "mindset-purpose-and-relationships.json": 6,
         "mindset-founding-and-adversity.json": 5,
         "mindset-cause-and-depth.json": 10,
-        "mindset-strength-from-people-and-context.json": 4
+        "mindset-strength-from-people-and-context.json": 4,
+        "mindset-activity-link-and-founding.json": 4
       }
     },
     "case-studies": {
@@ -1095,6 +1113,55 @@
           "個人の変化",
           "直下メンバー"
         ]
+      },
+      "principles-activity-link-people-order.json": {
+        "topic": "発信と活動の連動（向ける相手と順番）",
+        "tags": [
+          "発信",
+          "活動",
+          "紹介",
+          "今のお客様",
+          "後輩",
+          "恩師",
+          "川下",
+          "川上",
+          "成長のループ",
+          "順番",
+          "信頼してくれる人",
+          "失わない"
+        ],
+        "default": false
+      },
+      "principles-activity-link-places-and-depth.json": {
+        "topic": "場の設計と人の深度",
+        "tags": [
+          "場の設計",
+          "6つの場",
+          "導線",
+          "接続先",
+          "深度",
+          "カテゴリー",
+          "人の動き",
+          "有料",
+          "継続",
+          "学び続けたい"
+        ],
+        "default": false
+      },
+      "principles-founding-numbers-and-volume.json": {
+        "topic": "起業初期の数字と行動量",
+        "tags": [
+          "起業初期",
+          "商品の核",
+          "売上の逆算",
+          "単価",
+          "人数",
+          "行動量",
+          "90日",
+          "借りて盛る",
+          "相談と発信"
+        ],
+        "default": false
       }
     },
     "consultation": {
@@ -1299,6 +1366,19 @@
           "共感",
           "入口",
           "動機"
+        ],
+        "default": false
+      },
+      "consultation-activity-link-and-founding.json": {
+        "topic": "発信・場づくり・起業初期の相談",
+        "tags": [
+          "紹介が生まれない",
+          "交流会",
+          "つながらない",
+          "実績がない",
+          "何から始める",
+          "有料に進まない",
+          "数字の見直し"
         ],
         "default": false
       }
@@ -1791,6 +1871,69 @@
           "脳の活性化",
           "自走"
         ]
+      },
+      "action-guides-activity-link-daily.json": {
+        "topic": "発信・報告・お金と家族の日々の行動",
+        "tags": [
+          "発信の中身",
+          "今のお客様",
+          "後輩",
+          "恩師",
+          "定期報告",
+          "資金管理",
+          "固定費",
+          "家族",
+          "LINE登録",
+          "オープンチャット"
+        ],
+        "default": false
+      },
+      "action-guides-place-structure-stages.json": {
+        "topic": "6つの場の作り方と次回案内",
+        "tags": [
+          "見つけてもらう場",
+          "イベント",
+          "セミナー",
+          "説明会",
+          "交流会",
+          "個別相談",
+          "月例会",
+          "共に生きる区画",
+          "次回案内",
+          "接続先"
+        ],
+        "default": false
+      },
+      "action-guides-founding-listening.json": {
+        "topic": "起業初期の声かけ・相談の聞き方・記録",
+        "tags": [
+          "助ける相手",
+          "声かけ",
+          "相談の聞き方",
+          "悩みの記録",
+          "無料相談",
+          "有料相談",
+          "起業初期",
+          "3つの質問"
+        ],
+        "default": false
+      },
+      "action-guides-founding-numbers-and-calendar.json": {
+        "topic": "売上の逆算・毎日の量・週1回の数字の見直し",
+        "tags": [
+          "売上の逆算",
+          "相談回数",
+          "週次の見直し",
+          "4つの数字",
+          "1日1回発信",
+          "1日5人",
+          "カレンダー",
+          "90日",
+          "お礼",
+          "固定費",
+          "借金"
+        ],
+        "default": false
       }
     },
     "mindset": {
@@ -2070,6 +2213,19 @@
           "恐れる対象",
           "影響力より繋がり"
         ]
+      },
+      "mindset-activity-link-and-founding.json": {
+        "topic": "発信の相手・起業初期の構え",
+        "tags": [
+          "新規を追いかけない",
+          "日頃の言葉",
+          "才能",
+          "今日の分",
+          "実績がない",
+          "正直",
+          "見栄"
+        ],
+        "default": false
       }
     },
     "case-studies": {
@@ -2203,7 +2359,14 @@
           "mindset-cause-and-depth.json",
           "case-studies-academy-2026-09.json",
           "consultation-academy-2026-09.json",
-          "action-guides-organization-change.json"
+          "action-guides-organization-change.json",
+          "principles-founding-numbers-and-volume.json",
+          "mindset-activity-link-and-founding.json",
+          "consultation-activity-link-and-founding.json",
+          "action-guides-founding-listening.json",
+          "action-guides-founding-numbers-and-calendar.json",
+          "principles-activity-link-people-order.json",
+          "action-guides-activity-link-daily.json"
         ],
         "description": "商品作り、初顧客獲得、外交の開始"
       },
@@ -2249,7 +2412,15 @@
           "principles-business-growth-delegation.json",
           "action-guides-relationship-rescue.json",
           "consultation-sales-customer-retention.json",
-          "action-guides-organization-change.json"
+          "action-guides-organization-change.json",
+          "principles-activity-link-people-order.json",
+          "principles-activity-link-places-and-depth.json",
+          "action-guides-activity-link-daily.json",
+          "action-guides-place-structure-stages.json",
+          "mindset-activity-link-and-founding.json",
+          "consultation-activity-link-and-founding.json",
+          "action-guides-founding-numbers-and-calendar.json",
+          "action-guides-founding-listening.json"
         ],
         "description": "外交量の安定化、再現性確認、売上最大化"
       },
@@ -2281,7 +2452,11 @@
           "principles-business-growth-delegation.json",
           "action-guides-relationship-rescue.json",
           "consultation-sales-customer-retention.json",
-          "action-guides-organization-change.json"
+          "action-guides-organization-change.json",
+          "principles-activity-link-people-order.json",
+          "principles-activity-link-places-and-depth.json",
+          "action-guides-activity-link-daily.json",
+          "action-guides-place-structure-stages.json"
         ],
         "description": "組織化、チーム構築、スケール"
       }
@@ -2322,7 +2497,9 @@
           "mindset-founding-and-adversity.json",
           "action-guides-organization-change.json",
           "mindset-strength-from-people-and-context.json",
-          "principles-business-strategy-social-contribution.json"
+          "principles-business-strategy-social-contribution.json",
+          "principles-founding-numbers-and-volume.json",
+          "action-guides-founding-numbers-and-calendar.json"
         ],
         "tags": [
           "売上",
@@ -2408,7 +2585,9 @@
           "principles-influence-and-management.json",
           "action-guides-relationship-local-community.json",
           "action-guides-relationship-rescue.json",
-          "principles-business-growth-foundation.json"
+          "principles-business-growth-foundation.json",
+          "principles-activity-link-people-order.json",
+          "principles-activity-link-places-and-depth.json"
         ],
         "tags": [
           "信頼",
@@ -2430,7 +2609,9 @@
           "consultation-business-model-pricing.json",
           "principles-business-product.json",
           "consultation-business-model-expansion.json",
-          "consultation-sales-customer-retention.json"
+          "consultation-sales-customer-retention.json",
+          "principles-founding-numbers-and-volume.json",
+          "action-guides-founding-listening.json"
         ],
         "tags": [
           "商品",
@@ -2474,7 +2655,11 @@
           "action-guides-event-operations.json",
           "consultation-business-model-dependency.json",
           "consultation-sales-customer-retention.json",
-          "mindset-strength-from-people-and-context.json"
+          "mindset-strength-from-people-and-context.json",
+          "principles-activity-link-people-order.json",
+          "action-guides-activity-link-daily.json",
+          "action-guides-place-structure-stages.json",
+          "consultation-activity-link-and-founding.json"
         ],
         "tags": [
           "Googleマップ",
@@ -2591,7 +2776,9 @@
       "継続率・定着が上がらない": {
         "files": [
           "principles-relationship-economic-rationality.json",
-          "principles-relationship-partnership-selection.json"
+          "principles-relationship-partnership-selection.json",
+          "principles-activity-link-places-and-depth.json",
+          "action-guides-place-structure-stages.json"
         ],
         "tags": [
           "継続率",
@@ -2611,7 +2798,9 @@
           "principles-home-base-strength.json",
           "principles-relationship-three-axes.json",
           "principles-confidence-and-loss.json",
-          "action-guides-goal-locking.json"
+          "action-guides-goal-locking.json",
+          "principles-activity-link-people-order.json",
+          "action-guides-activity-link-daily.json"
         ],
         "tags": [
           "失う",
@@ -2718,7 +2907,8 @@
           "principles-non-depleting-exchange.json",
           "mindset-purpose-and-relationships.json",
           "action-guides-daily-obligation.json",
-          "case-studies-purpose-and-confidence.json"
+          "case-studies-purpose-and-confidence.json",
+          "mindset-activity-link-and-founding.json"
         ],
         "tags": [
           "自信",
@@ -2781,7 +2971,9 @@
         "files": [
           "action-guides-fixed-cost-design.json",
           "principles-margin-from-low-fixed-cost.json",
-          "action-guides-shrinking-to-survive.json"
+          "action-guides-shrinking-to-survive.json",
+          "action-guides-activity-link-daily.json",
+          "action-guides-founding-numbers-and-calendar.json"
         ],
         "tags": [
           "固定費",
@@ -2812,7 +3004,9 @@
           "mindset-founding-and-adversity.json",
           "action-guides-event-operations.json",
           "action-guides-study-and-reporting.json",
-          "consultation-academy-2026-09.json"
+          "consultation-academy-2026-09.json",
+          "principles-activity-link-places-and-depth.json",
+          "action-guides-place-structure-stages.json"
         ],
         "tags": [
           "勉強会",
@@ -2893,6 +3087,70 @@
           "深耕",
           "川上川下"
         ]
+      },
+      "発信しているのに紹介や新規が増えない": {
+        "files": [
+          "consultation-activity-link-and-founding.json",
+          "principles-activity-link-people-order.json",
+          "action-guides-activity-link-daily.json",
+          "mindset-activity-link-and-founding.json"
+        ],
+        "tags": [
+          "発信",
+          "紹介",
+          "今のお客様",
+          "新規",
+          "活動",
+          "SNS"
+        ]
+      },
+      "イベントや交流会が次の仕事につながらない": {
+        "files": [
+          "consultation-activity-link-and-founding.json",
+          "action-guides-place-structure-stages.json",
+          "principles-activity-link-places-and-depth.json"
+        ],
+        "tags": [
+          "イベント",
+          "交流会",
+          "セミナー",
+          "説明会",
+          "個別相談",
+          "次回案内",
+          "接続先"
+        ]
+      },
+      "起業初期で実績がなく何から始めればいいかわからない": {
+        "files": [
+          "phase-advice-0to1.json",
+          "consultation-activity-link-and-founding.json",
+          "action-guides-founding-listening.json",
+          "principles-founding-numbers-and-volume.json",
+          "mindset-activity-link-and-founding.json"
+        ],
+        "tags": [
+          "起業初期",
+          "実績がない",
+          "声かけ",
+          "相談",
+          "悩み",
+          "助ける相手"
+        ]
+      },
+      "売上目標を人数や行動の回数に割れない": {
+        "files": [
+          "action-guides-founding-numbers-and-calendar.json",
+          "principles-founding-numbers-and-volume.json",
+          "consultation-activity-link-and-founding.json"
+        ],
+        "tags": [
+          "売上の逆算",
+          "単価",
+          "人数",
+          "相談回数",
+          "行動量",
+          "数字の見直し"
+        ]
       }
     }
   },
@@ -2902,7 +3160,9 @@
       "行動量・先行指標の問題": {
         "description": "やるべき行動の量・質・頻度に課題がある。結果を追って行動量が不足している状態",
         "issues": [
-          "外交不足"
+          "外交不足",
+          "起業初期で実績がなく何から始めればいいかわからない",
+          "売上目標を人数や行動の回数に割れない"
         ],
         "files": [
           "action-guides-relationship-networking.json",
@@ -2911,7 +3171,10 @@
           "phase-advice-1to10.json",
           "action-guides-academy-first-action.json",
           "action-guides-strategy-frameworks.json",
-          "action-guides-personal-state.json"
+          "action-guides-personal-state.json",
+          "principles-founding-numbers-and-volume.json",
+          "action-guides-founding-numbers-and-calendar.json",
+          "action-guides-founding-listening.json"
         ]
       },
       "売上・成果の誤認": {
@@ -2919,7 +3182,8 @@
         "issues": [
           "売上追求型",
           "外交不足",
-          "売上が月ごとに乱高下する"
+          "売上が月ごとに乱高下する",
+          "売上目標を人数や行動の回数に割れない"
         ],
         "files": [
           "principles-relationship-trust-leadership.json",
@@ -2931,7 +3195,9 @@
           "principles-who-you-live-with.json",
           "mindset-waiting-and-lifestyle.json",
           "principles-purpose-and-frameworks.json",
-          "principles-cause-over-justice.json"
+          "principles-cause-over-justice.json",
+          "action-guides-founding-numbers-and-calendar.json",
+          "principles-founding-numbers-and-volume.json"
         ]
       },
       "フォーカス・優先順位の問題": {
@@ -3024,7 +3290,8 @@
           "拠点が弱い・手元が薄い",
           "苦しい時に人が離れる",
           "勉強会や定例の場が続かない",
-          "協力者・応援してくれる人が集まらない"
+          "協力者・応援してくれる人が集まらない",
+          "イベントや交流会が次の仕事につながらない"
         ],
         "files": [
           "action-guides-relationship-networking.json",
@@ -3048,19 +3315,29 @@
           "action-guides-presenting-and-involving.json",
           "action-guides-building-home-base.json",
           "principles-business-area-strategy.json",
-          "principles-influence-and-management.json"
+          "principles-influence-and-management.json",
+          "principles-activity-link-people-order.json",
+          "principles-activity-link-places-and-depth.json",
+          "action-guides-place-structure-stages.json"
         ]
       },
       "集客・デジタル・発信の問題": {
         "description": "コンテンツ・SNS・デジタルマーケティング・情報発信に課題がある状態",
         "issues": [
-          "集客・デジタル化"
+          "集客・デジタル化",
+          "発信しているのに紹介や新規が増えない",
+          "イベントや交流会が次の仕事につながらない"
         ],
         "files": [
           "action-guides-content.json",
           "consultation-sales.json",
           "action-guides-broadcasting-channel.json",
-          "action-guides-event-operations.json"
+          "action-guides-event-operations.json",
+          "principles-activity-link-people-order.json",
+          "action-guides-activity-link-daily.json",
+          "action-guides-place-structure-stages.json",
+          "consultation-activity-link-and-founding.json",
+          "mindset-activity-link-and-founding.json"
         ]
       },
       "ビジネスモデル・構造の問題": {
@@ -3102,7 +3379,9 @@
           "principles-relationship-mentorship-bond.json",
           "mindset-academy-self-growth.json",
           "action-guides-study-and-reporting.json",
-          "action-guides-strategy-frameworks.json"
+          "action-guides-strategy-frameworks.json",
+          "principles-activity-link-people-order.json",
+          "action-guides-activity-link-daily.json"
         ]
       },
       "富の循環・お金の使い方の問題": {
@@ -3126,7 +3405,8 @@
           "action-guides-shrinking-to-survive.json",
           "action-guides-meeting-without-alcohol.json",
           "principles-purpose-and-frameworks.json",
-          "action-guides-pricing-and-upsell.json"
+          "action-guides-pricing-and-upsell.json",
+          "action-guides-activity-link-daily.json"
         ]
       }
     },
@@ -3177,7 +3457,8 @@
         "関係構築"
       ],
       "紹介": [
-        "関係構築"
+        "関係構築",
+        "発信しているのに紹介や新規が増えない"
       ],
       "信頼": [
         "関係構築"
@@ -3227,7 +3508,8 @@
       ],
       "単価": [
         "商品設計",
-        "売上追求型"
+        "売上追求型",
+        "売上目標を人数や行動の回数に割れない"
       ],
       "_section_product": "商品・価格・コンセプト系",
       "商品": [
@@ -3308,10 +3590,12 @@
         "集客・デジタル化"
       ],
       "発信": [
-        "集客・デジタル化"
+        "集客・デジタル化",
+        "発信しているのに紹介や新規が増えない"
       ],
       "SNS": [
-        "集客・デジタル化"
+        "集客・デジタル化",
+        "発信しているのに紹介や新規が増えない"
       ],
       "コンテンツ": [
         "集客・デジタル化"
@@ -3409,6 +3693,33 @@
       "差別化": [
         "ビジネスモデル転換",
         "商品設計"
+      ],
+      "イベント": [
+        "イベントや交流会が次の仕事につながらない"
+      ],
+      "交流会": [
+        "イベントや交流会が次の仕事につながらない"
+      ],
+      "説明会": [
+        "イベントや交流会が次の仕事につながらない"
+      ],
+      "セミナー": [
+        "イベントや交流会が次の仕事につながらない"
+      ],
+      "LINE": [
+        "イベントや交流会が次の仕事につながらない"
+      ],
+      "起業": [
+        "起業初期で実績がなく何から始めればいいかわからない"
+      ],
+      "実績": [
+        "起業初期で実績がなく何から始めればいいかわからない"
+      ],
+      "逆算": [
+        "売上目標を人数や行動の回数に割れない"
+      ],
+      "目標人数": [
+        "売上目標を人数や行動の回数に割れない"
       ]
     }
   },

@@ -12,6 +12,7 @@ import os
 from datetime import datetime
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -258,3 +259,131 @@ def test_directory_named_md_is_not_a_source(tmp_path: Path):
     assert "Traceback" not in result.stderr
     assert "folder.md" not in result.stdout
     assert "スキャン: 2 件" in result.stdout
+
+
+def test_generated_workspaces_do_not_become_teaching_sources(tmp_path: Path):
+    ubm = make_vault(tmp_path)
+    for name in ("HTML表示改善", "ナレッジ同期"):
+        target = ubm / name / "plugin-copy" / "skills"
+        target.mkdir(parents=True)
+        (target / "generated.md").write_text("生成した検証資料", encoding="utf-8")
+    (ubm / "教材").mkdir()
+    (ubm / "教材" / "北原さんの助言.md").write_text("共有された原文", encoding="utf-8")
+    reg = write_registry(tmp_path, [])
+    for extra in ((), ("--all",)):
+        result = run("--registry", str(reg), "--sources", str(ubm), *extra)
+        assert result.returncode == 0
+        rows = [line for line in result.stdout.splitlines() if line.startswith("NEW|")]
+        assert len(rows) == 3
+        assert all("/HTML表示改善/" not in line and "/ナレッジ同期/" not in line for line in rows)
+        assert any("/教材/北原さんの助言.md" in line for line in rows)
+        assert any(line.startswith("NEW|teaching-material|") and "/UBM/教材/" in line for line in rows)
+        assert "除外: 2 件" in result.stdout
+
+
+def test_personal_records_and_digests_are_excluded_but_lessons_are_kept(tmp_path: Path):
+    """利用者の記録・二次まとめ・検証記録は除き、助言の原本の置き場は除かない。"""
+    ubm = make_vault(tmp_path)
+    excluded = ("提出用月報", "引き継ぎ", "北原さんへの報告", "フォーマット", "北原さんマインド", "実行記録", "検証")
+    kept = ("アカデミー", "LINE", "兵庫支部会", "教材", "動画教材", "月報フィードバック")
+    for name in excluded + kept:
+        (ubm / name / "sub").mkdir(parents=True)
+        (ubm / name / "sub" / "note.md").write_text(name, encoding="utf-8")
+    reg = write_registry(tmp_path, [])
+    for extra in ((), ("--all",)):
+        result = run("--registry", str(reg), "--sources", str(ubm), *extra)
+        assert result.returncode == 0
+        rows = [line for line in result.stdout.splitlines() if line.startswith("NEW|")]
+        for name in excluded:
+            assert not any(f"/UBM/{name}/" in line for line in rows), name
+        for name in kept:
+            assert any(f"/UBM/{name}/" in line for line in rows), name
+        assert f"除外: {len(excluded)} 件" in result.stdout
+
+
+def test_monthly_feedback_under_video_lessons_keeps_its_own_type(tmp_path: Path):
+    """実物の置き場は 動画教材/月報フィードバック/。教材の種別に吸われない。"""
+    ubm = make_vault(tmp_path)
+    feedback = ubm / "動画教材" / "月報フィードバック"
+    feedback.mkdir(parents=True)
+    (feedback / "2026-01-09 - note.md").write_text("指摘", encoding="utf-8")
+    (ubm / "動画教材" / "lesson.md").write_text("教材", encoding="utf-8")
+    result = run("--registry", str(write_registry(tmp_path, [])), "--sources", str(ubm))
+    assert result.returncode == 0
+    types = {line.rsplit("/", 1)[1]: line.split("|")[1] for line in result.stdout.splitlines() if line.startswith("NEW|")}
+    assert types["2026-01-09 - note.md"] == "monthly-feedback"
+    assert types["lesson.md"] == "teaching-material"
+
+
+def missing_lines(stdout: str) -> list[str]:
+    return [line for line in stdout.splitlines() if line.startswith("MISSING|")]
+
+
+GONE = "05_Project/UBM/YouTube/gone.md"
+
+
+def test_missing_registered_source_is_reported_but_not_a_target(tmp_path: Path):
+    ubm = make_vault(tmp_path)
+    reg = write_registry(tmp_path, [
+        {"file_path": "05_Project/UBM/YouTube/2025-05-25 - test.md", "file_hash": md5("content A")},
+        {"file_path": "05_Project/UBM/合宿/2026-02-07 - camp.md", "file_hash": md5("content B")},
+        {"file_path": GONE, "file_hash": "deadbeef"},
+    ])
+    before = reg.read_bytes()
+    r = run("--registry", str(reg), "--sources", str(ubm))
+    assert r.returncode == 0
+    assert missing_lines(r.stdout) == [f"MISSING|{GONE}"]
+    assert "処理対象合計: 0 件" in r.stdout
+    assert "更新はありません" in r.stdout
+    assert "NEW|" not in r.stdout and "MODIFIED|" not in r.stdout
+    assert reg.read_bytes() == before
+
+
+def test_missing_ignores_sources_that_never_lived_in_the_vault(tmp_path: Path):
+    """同梱ソース・直接貼り付け (hash null)・除外先に実在するファイルは、消えたとは言わない。"""
+    ubm = make_vault(tmp_path)
+    (ubm / "目標設定").mkdir()
+    (ubm / "目標設定" / "kept.md").write_text("mine", encoding="utf-8")
+    reg = write_registry(tmp_path, [
+        {"file_path": "knowledge/sources/bundled.md", "file_hash": "deadbeef"},
+        {"file_path": "05_Project/UBM/pasted.md", "file_hash": None},
+        {"file_path": "05_Project/UBM/目標設定/kept.md", "file_hash": md5("mine")},
+    ])
+    r = run("--registry", str(reg), "--sources", str(ubm))
+    assert r.returncode == 0
+    assert missing_lines(r.stdout) == []
+
+
+def test_missing_compares_unicode_normalized_paths(tmp_path: Path):
+    ubm = make_vault(tmp_path)
+    (ubm / "YouTube" / unicodedata.normalize("NFD", "ガイド.md")).write_text("g", encoding="utf-8")
+    reg = write_registry(tmp_path, [
+        {"file_path": unicodedata.normalize("NFC", "05_Project/UBM/YouTube/ガイド.md"), "file_hash": md5("g")},
+    ])
+    r = run("--registry", str(reg), "--sources", str(ubm))
+    assert r.returncode == 0
+    assert missing_lines(r.stdout) == []
+
+
+def test_all_reports_missing_and_still_runs_without_usable_registry(tmp_path: Path):
+    ubm = make_vault(tmp_path)
+    reg = write_registry(tmp_path, [{"file_path": GONE, "file_hash": "deadbeef"}])
+    r = run("--registry", str(reg), "--sources", str(ubm), "--all")
+    assert r.returncode == 0
+    assert missing_lines(r.stdout) == [f"MISSING|{GONE}"]
+    assert "処理対象合計: 2 件" in r.stdout
+
+    reg.write_text("{broken", encoding="utf-8")
+    for path in (reg, tmp_path / "none.json"):
+        r = run("--registry", str(path), "--sources", str(ubm), "--all")
+        assert r.returncode == 0
+        assert "処理対象合計: 2 件" in r.stdout
+        assert missing_lines(r.stdout) == []
+        assert "MISSING は調べていません" in r.stderr
+
+
+def test_disconnected_vault_does_not_report_everything_missing(tmp_path: Path):
+    reg = write_registry(tmp_path, [{"file_path": GONE, "file_hash": "deadbeef"}])
+    r = run("--registry", str(reg), "--sources", str(tmp_path / "vault/05_Project/UBM"))
+    assert r.returncode == 0
+    assert missing_lines(r.stdout) == []

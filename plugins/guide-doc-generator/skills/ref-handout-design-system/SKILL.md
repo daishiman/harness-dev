@@ -176,8 +176,8 @@ viewBox を混ぜない。
 
 1. 冒頭は一文の主題。到達ゴールはチップで並べ、読み終えた後の状態を示す。
 2. 全体像を先に出し、読み手が残量を把握できるようにする。
-3. 各セクションは「番号 + 見出し」から始め、次に絵、その後に 1 行の抽象
-   (lead-line) と具体部品を置く。
+3. 各セクションは「番号 + 見出し」・目的 1 行・伝えたいこと 1 行 (lead-line) から始め、
+   絵と具体部品を横に並べる。続きは閉じたボタンの中へ置く。
 4. 抽象を出したら具体例を続け、最後に判断軸を一文で締める。判断軸が無い節は
    読み手が自分の状況へ当てはめられない。
 5. 専門用語には括弧書きの言い換えを添える。初出で言い換えなかった語は以降も
@@ -208,7 +208,10 @@ viewBox を混ぜない。
   `config/handout-visual-policy.json#nav.sidebar_width_px` /
   `config/handout-visual-policy.json#nav.collapse_below_px` を読む。
   どちらの置き場所でも sticky は維持する (スクロールしても目次は消えない)。
-  柱では札を縦に積み、行頭を左で揃える。
+  柱では札を段ごとに縦へ積み、行頭を左で揃える。帯では 1 行にして現在地まで送る。
+- 節の中の並びと、常に見せる量・閉じて置く部品の規則は
+  `config/handout-visual-policy.json#opening.section_opening` /
+  `#thresholds.always_visible_per_main_section` / `#fold.part_fold` を読む。
 - CSS クラス名と DOM 構造は「参照の正本表」の描画実装 (C11) を読む。
 - 冒頭の分量が上限を超えているかの判定 (W-HERO-LONG / W-HERO-HEAVY) は C12
   `validate-handout-config.py` の責務である。この skill は値を読まないし

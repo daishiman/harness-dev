@@ -1,7 +1,7 @@
 {
   "_comment": "処理済みファイルのハッシュと状態を管理。ubm-knowledge-sync コマンドで自動更新。",
   "last_sync": "2027-01-02",
-  "total_processed": 133,
+  "total_processed": 136,
   "files": [
     {
       "file_path": "05_Project/UBM/YouTube/2025-05-25 - 【経営哲学】強い企業を作る秘訣｜組織構築に悩む税理士事務所経営者に向き合う北原孝彦のコンサルティング.md",
@@ -365,7 +365,7 @@
       ]
     },
     {
-      "file_path": "05_Project/UBM/月報フィードバック/2025-12-10 - 月報フィードバック.md",
+      "file_path": "05_Project/UBM/動画教材/月報フィードバック/2025-12-10 - 月報フィードバック.md",
       "file_hash": "848bd1a6853823ebdcdeb895d2128c0b",
       "status": "processed",
       "processed_date": "2026-03-31T00:00:00",
@@ -376,7 +376,7 @@
       "_note": "月報フィードバック内容。他ファイルで既にカバーされている原則が中心。固有エントリなし。"
     },
     {
-      "file_path": "05_Project/UBM/月報フィードバック/2026-01-09 - 月報フィードバック.md",
+      "file_path": "05_Project/UBM/動画教材/月報フィードバック/2026-01-09 - 月報フィードバック.md",
       "file_hash": "f4210be8deaf20c646a8f139aa2862cd",
       "status": "processed",
       "processed_date": "2026-03-31T00:00:00",
@@ -2868,6 +2868,117 @@
         "consultation"
       ],
       "_note": "2026-11-03抽出（mode:new）。YouTube『【無茶振り！？】ネイルサロンを経営する女性に本気で要求したことがヤバすぎた...』（主題は基準値）。相談者の氏名・店名・経歴・売上目標・育成人数目標・イベント日程は記録せず、北原さんの教えだけを抽出した。基準値・目標設定タグ付き7点（MS-151 難しいことを簡単に考える、MS-152 道を変えるのは大切な人に頼まれた時だけ、PR-438 年商1億は休憩、PR-439 全国展開は信頼してくれる人数×期間、AG-234 3〜5年後の目標を3条件と期限で決める、AG-235 宿題を文章にして目標に再分解、CP-105 最初の目標達成後に次が描けない相談）と、育成・関係・お金の11点（PR-440〜PR-444、AG-236〜AG-240、MS-153）。出しても減らないもの（PR-284）、健康と信頼（AG-190）、人が集まる人が講師（PR-046）は同趣旨のため新規にしていない。"
+    },
+    {
+      "file_path": "knowledge/sources/教材/2026-12-27 - 発信と活動連動 2027.md",
+      "file_hash": "5dbd3e628dd7bc4814eee24c924cb6ce",
+      "source_type": "teaching-material",
+      "status": "processed",
+      "processed_date": "2026-12-27T12:00:00",
+      "entries_extracted": 30,
+      "extracted_entry_ids": [
+        "PR-445",
+        "PR-446",
+        "PR-447",
+        "PR-448",
+        "PR-449",
+        "PR-450",
+        "PR-451",
+        "PR-452",
+        "PR-453",
+        "PR-454",
+        "PR-455",
+        "PR-456",
+        "PR-457",
+        "AG-241",
+        "AG-242",
+        "AG-243",
+        "AG-244",
+        "AG-245",
+        "AG-246",
+        "AG-247",
+        "AG-248",
+        "AG-249",
+        "AG-250",
+        "AG-251",
+        "AG-252",
+        "AG-253",
+        "MS-154",
+        "MS-155",
+        "CP-106",
+        "CP-107"
+      ],
+      "deleted_entry_ids": [],
+      "target_categories": [
+        "principles",
+        "action-guides",
+        "mindset",
+        "consultation"
+      ],
+      "_note": "2026-12-27抽出（mode:new）。北原さん作成のPDF『発信と活動連動 2027』全21頁を頁・項目番号つきで書き起こし、全項目をエントリの source_ref に対応させた（tests/test_teaching_material_coverage.py で照合）。background・root_cause・expected_outcome はスライドの文と図からの読み取りで、北原さんの発言そのものではない。発言は quote と expression.phrasing だけ。"
+    },
+    {
+      "file_path": "knowledge/sources/教材/2026-12-26 - 起業初期の行動版（最短3ヶ月で月収100万円）.md",
+      "file_hash": "54034f0c496be93f8ed8c907442d54b2",
+      "source_type": "teaching-material",
+      "status": "processed",
+      "processed_date": "2026-12-27T12:00:00",
+      "entries_extracted": 21,
+      "extracted_entry_ids": [
+        "PR-458",
+        "PR-459",
+        "PR-460",
+        "PR-461",
+        "PR-462",
+        "MS-156",
+        "MS-157",
+        "CP-108",
+        "CP-109",
+        "AG-254",
+        "AG-255",
+        "AG-256",
+        "AG-257",
+        "AG-258",
+        "AG-259",
+        "AG-260",
+        "AG-261",
+        "AG-262",
+        "AG-263",
+        "AG-264",
+        "PA-016"
+      ],
+      "deleted_entry_ids": [],
+      "target_categories": [
+        "principles",
+        "mindset",
+        "consultation",
+        "action-guides",
+        "phase-advice"
+      ],
+      "_note": "2026-12-27抽出（mode:new）。北原さん作成のPDF『起業初期の行動版』全12頁を頁・項目番号つきで書き起こし、全項目をエントリの source_ref に対応させた（tests/test_teaching_material_coverage.py で照合）。起業初期（0→1）向け。題名の金額は達成の保証ではなく、計算例として扱う。background・root_cause・expected_outcome はスライドの文と図からの読み取りで、北原さんの発言そのものではない。発言は quote と expression.phrasing だけ。"
+    },
+    {
+      "file_path": "05_Project/UBM/教材/北原さんの助言 - 2026-12-30 - 日々の改善が、人と組織を成長させます.md",
+      "source_type": "teaching-material",
+      "file_hash": "3746302b9d420a7f1ab0080af2d05125",
+      "status": "processed",
+      "processed_date": "2026-12-30T22:39:11+09:00",
+      "entries_extracted": 7,
+      "extracted_entry_ids": [
+        "PR-463",
+        "PR-464",
+        "AG-265",
+        "AG-266",
+        "AG-267",
+        "PR-465",
+        "MS-158"
+      ],
+      "deleted_entry_ids": [],
+      "target_categories": [
+        "principles",
+        "action-guides",
+        "mindset"
+      ]
     },
     {
       "file_path": "05_Project/UBM/LINE/2027-01-02 - ズレを見ない人は、1年後も同じ場所にいます｜北原孝彦メッセージ.md",

@@ -192,7 +192,7 @@ class FoldIsForbidden(TextBudgetTestCase):
         limit = self.default_limit()
         cfg = text_config(long_body(limit // 2))
         accordion = {
-            "part": "B10", "id": "intro-a1",
+            "part": "B10", "id": "intro-a1", "fold": "補足を見る",
             "data": {"items": [{"summary": "補足", "body": "後で読めばよい話", "open": False}]},
         }
         cfg["sections"][0]["parts"].append(accordion)
@@ -211,7 +211,10 @@ class ThemeDrivenLimit(TextBudgetTestCase):
         theme = self.theme_name()
         body = long_body(self.default_limit(theme) * 2)
         self.set_limit(theme, len(body) * 2)
-        res, _, out = self.normalize(self.themed(body, theme))
+        cfg = self.themed(body, theme)
+        cfg["sections"][0]["parts"][0]["fold"] = "本文を見る"
+        H.fold_tail(cfg["sections"][0]["parts"])
+        res, _, out = self.normalize(cfg)
         self.assert_exit(res, 0)
         parts = [p for p in self.read_out(out)["sections"][0]["parts"]
                  if p["part"] == "TEXT"]

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # /// script
 # name: validate-consult-session
-# version: 0.5.0
-# purpose: run-ubm-consult の分岐別 record と role=user provenance (transcript turn id の重複拒否を含む)、保存同意、closure、非処方スタンス、日時の形を決定論検証し (--ephemeral は非永続前提で consent 要求のみ免除)、--gc で retention 超過/orphan session を回収する。
+# version: 0.6.0
+# purpose: run-ubm-consult の分岐別 record と role=user provenance (transcript turn id の重複拒否を含む)、保存同意、closure、対話の4要素 (OUT1)、GF だけの出典の条件、非処方スタンス、日時の形を決定論検証し (--ephemeral は非永続前提で consent 要求のみ免除)、--gc で retention 超過/orphan session を回収する。
 # inputs: ["--record JSON", "--transcript JSON (consult_completed のみ)", "--ephemeral", "--gc SESSIONS_ROOT [--apply]"]
 # outputs: ["stdout JSON verdict / gc report", "exit 0=valid (gc は完了) / 1=invalid / 2=usage・読込不能・gc の root 不在や削除失敗"]
 # contexts: [C, E]
@@ -29,11 +29,27 @@ REDIRECT_TARGETS = {
 OUTCOMES = {*REDIRECT_TARGETS, "safety_redirect", "consult_completed"}
 # session-record-format.md「retention_until は既定30日以内」。retention_until の無い record の期限に使う。
 DEFAULT_RETENTION = timedelta(days=30)
+# 引き継ぎファイルの無い session を孤立とみなすまでの猶予。進行中の相談 (記録は最後に書く) を消さないため。
+ORPHAN_GRACE = timedelta(hours=24)
+# OUT1 の 4 要素のうち、利用者が止めた・要約だけを求めたときに限り欠けてよいもの。
+# frame_presented と user_verbalized は、欠けたら consult_completed にしないので免除できない。
+EXEMPTIBLE_ELEMENTS = {"elicit_question", "next_step"}
+EXEMPTION_REASONS = {"user_stop", "summary_only"}
 SECRET = re.compile(r"(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})")
 # IN1/OUT1 の決定論マーカー正本 (tests/test_ubm_consult_contract.py はここから import する)
-PRESCRIPTION = re.compile(r"すべきです|しなさい|が正解|以上が正解|実行してください|従ってください")
+# 処方は「言い切り」だけを拾う。問い (〜ですか・〜ですよね？)・打ち消し (正解とは限らない)・引用 (〜とは) は拾わない。
+PRESCRIPTION = re.compile(
+    r"すべきです(?!か|とは|よ?ね[？?])"
+    r"|しなさい(?!とは)"
+    r"|が正解(?:です(?!か|とは|よ?ね[？?])|でしょう(?!か)"
+    r"|だ(?!とは|とも|けど|が|という|と(?:思|感じ|考え)[^。！!？?\n]{0,6}か)|(?=[。！!\n]|$))"
+    r"|実行してください(?!とは)"
+    r"|従ってください(?!とは)"
+    r"|(?:方|ほう)が(?:いい|良い|よい)(?:です(?!か|とは|よ?ね[？?])|でしょう(?!か)|と思います(?!か|よ?ね[？?])|(?=[。！!\n]|$))"
+)
+# 検索の候補を使わなかった理由。無関係な警告と区別するため接頭辞を決める。
+UNUSED_REASON = re.compile(r"候補不採用[：:]\s*\S")
 FRAME = re.compile(r"考え方|思考フレーム|見方|フレーム")
-VERBALIZED = re.compile(r"解決|やる|する|決め|言葉")
 ACTION_CLOSE = re.compile(r"次の一歩")
 ACTION_FRAME = re.compile(r"現状|ゴール|ギャップ")
 REFLECTION_CLOSE = re.compile(r"再開条件")
@@ -86,11 +102,22 @@ def detect_prescription_stance(response: str) -> dict[str, bool]:
     }
 
 
-def detect_transcript_elements(transcript: list[dict]) -> dict[str, bool]:
+def _spoken_user_ids(turns: list[dict]) -> set[str]:
+    """本文が空でない role=user の turn の id を集める。"""
+    return {
+        t["id"] for t in turns
+        if t.get("role") == "user" and _nonempty_text(t.get("id")) and _nonempty_text(t.get("content"))
+    }
+
+
+def detect_transcript_elements(transcript: list[dict], solution_turn_ids: list[str] | None = None) -> dict[str, bool]:
     """OUT1: role 付き transcript から 4 要素を検出する。
 
     user_verbalized は role=user の turn 本文のみを根拠とする
-    (assistant 発話内の「ユーザー:」文字列は provenance にならない)。
+    (assistant 発話内の「ユーザー:」文字列は provenance にならない)。特定の語の有無では判定しない。
+    solution_turn_ids (record の user_solution.source_turn_ids) があれば、その全てが本文のある
+    role=user の turn を指すことで、無ければ本文のある role=user の turn があることで満たす。
+    発話が解決策として十分かという意味の判断は、本人の確認 (ownership_confirmed) に委ねる。
     next_step は 4 要素目「どちらかの締め方で締めていること」を表す。action の締め方は
     次の一歩と現状/ゴール/ギャップ、reflection の締め方は再開条件と見えてきたこと/まだ決めないことで満たす。
     record の closure.type と transcript の締め方が一致するかは、本関数も validate() も検査しない。
@@ -98,19 +125,78 @@ def detect_transcript_elements(transcript: list[dict]) -> dict[str, bool]:
     """
     turns = _turns(transcript)
     assistant_text = "\n".join(str(t.get("content", "")) for t in turns if t.get("role") == "assistant")
-    user_text = "\n".join(str(t.get("content", "")) for t in turns if t.get("role") == "user")
+    if solution_turn_ids is None:
+        verbalized = any(t.get("role") == "user" and _nonempty_text(t.get("content")) for t in turns)
+    else:
+        verbalized = bool(solution_turn_ids) and set(solution_turn_ids) <= _spoken_user_ids(turns)
     action_closed = bool(ACTION_CLOSE.search(assistant_text) and ACTION_FRAME.search(assistant_text))
     reflection_closed = bool(REFLECTION_CLOSE.search(assistant_text) and REFLECTION_FRAME.search(assistant_text))
     return {
         "frame_presented": bool(FRAME.search(assistant_text)),
         "elicit_question": ("？" in assistant_text) or ("?" in assistant_text),
-        "user_verbalized": bool(VERBALIZED.search(user_text)),
+        "user_verbalized": verbalized,
         "next_step": action_closed or reflection_closed,
     }
 
 
 def _nonempty_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def _has_unused_reason(warnings: object) -> bool:
+    return isinstance(warnings, list) and any(isinstance(w, str) and UNUSED_REASON.match(w) for w in warnings)
+
+
+def _frame_errors(frames: object, evidence: object) -> list[str]:
+    """提示フレームの出典を検査する。
+
+    カタログ ID (GF-xxx) だけの出典は、ナレッジ検索で使える候補が無かったことを
+    consult_evidence が示しているときだけ認める (検索を省いた提示と区別するため)。
+    """
+    if not isinstance(frames, list) or not frames:
+        return ["frames_presented が空"]
+    errors: list[str] = []
+    evidence = evidence if isinstance(evidence, dict) else {}
+    catalog_only_ok = evidence.get("mode") == "catalog" and (
+        evidence.get("zero_hit") is True or _has_unused_reason(evidence.get("warnings")))
+    for frame in frames:
+        ids = frame.get("source_ids") if isinstance(frame, dict) else None
+        if not isinstance(ids, list) or not ids or not all(_nonempty_text(i) for i in ids):
+            errors.append("frames_presented[*].source_ids が空 (出典 ID 必須)")
+        elif all(i.startswith("GF-") for i in ids):
+            if not catalog_only_ok:
+                errors.append("frames_presented[*].source_ids がカタログ ID だけ "
+                              "(consult_evidence の mode=catalog と、zero_hit=true か warnings の「候補不採用：{理由}」が要る)")
+            elif ids != [frame.get("frame_id")]:
+                errors.append("frames_presented[*].source_ids のカタログ ID が frame_id と違う")
+    return list(dict.fromkeys(errors))
+
+
+def _element_errors(record: dict, turns: list[dict], solution_turn_ids: list[str]) -> list[str]:
+    """OUT1 の 4 要素が transcript にそろうかを、record の transcript_exceptions を踏まえて検査する。"""
+    errors: list[str] = []
+    exempt: set[str] = set()
+    exceptions = record.get("transcript_exceptions", [])
+    if not isinstance(exceptions, list):
+        return ["transcript_exceptions が配列でない"]
+    user_ids = _spoken_user_ids(turns)
+    for item in exceptions:
+        element, reason, source = (
+            (item.get("element"), item.get("reason"), item.get("source_turn_id"))
+            if isinstance(item, dict) else (None, None, None))
+        if not all(isinstance(v, str) for v in (element, reason, source)):
+            errors.append("transcript_exceptions の要素は element / reason / source_turn_id を文字列で持つ")
+        elif element not in EXEMPTIBLE_ELEMENTS or reason not in EXEMPTION_REASONS:
+            errors.append(f"transcript_exceptions で免除できない指定: {element} / {reason}")
+        elif source not in user_ids:
+            errors.append("transcript_exceptions の source_turn_id が role=user の発話を指していない")
+        else:
+            exempt.add(element)
+    found = detect_transcript_elements(turns, solution_turn_ids)
+    missing = [name for name, ok in found.items() if not ok and name not in exempt]
+    if missing:
+        errors.append(f"transcript に OUT1 の要素が無い: {', '.join(missing)}")
+    return errors
 
 
 def validate(record: dict, transcript: list | None, *, ephemeral: bool = False) -> list[str]:
@@ -153,11 +239,7 @@ def validate(record: dict, transcript: list | None, *, ephemeral: bool = False) 
     mode = record.get("collaboration_mode")
     if not isinstance(mode, str) or mode not in MODES:
         errors.append("collaboration_mode 不正")
-    frames = record.get("frames_presented")
-    if not isinstance(frames, list) or not frames:
-        errors.append("frames_presented が空")
-    elif any(not isinstance(f, dict) or not f.get("source_ids") for f in frames):
-        errors.append("frames_presented[*].source_ids が空 (出典 ID 必須)")
+    errors.extend(_frame_errors(record.get("frames_presented"), record.get("consult_evidence")))
     solution = record.get("user_solution")
     if not isinstance(solution, dict) or not _nonempty_text(solution.get("text")):
         errors.append("user_solution.text 欠落")
@@ -196,6 +278,7 @@ def validate(record: dict, transcript: list | None, *, ephemeral: bool = False) 
         errors.append("stance_self_check が object でない")
     if transcript is not None:
         turns = _turns(transcript)
+        errors.extend(_element_errors(record, turns, turn_ids))
         prescriptive = any(
             t.get("role") == "assistant" and PRESCRIPTION.search(str(t.get("content", "")))
             for t in turns
@@ -204,7 +287,7 @@ def validate(record: dict, transcript: list | None, *, ephemeral: bool = False) 
             errors.append("assistant 発話に処方マーカー (非処方スタンス違反)")
         machine = {
             "no_prescription": not prescriptive,
-            "user_verbalized": detect_transcript_elements(turns)["user_verbalized"],
+            "user_verbalized": detect_transcript_elements(turns, turn_ids)["user_verbalized"],
         }
         if isinstance(stance, dict):
             for key, expected in machine.items():
@@ -218,6 +301,12 @@ def validate(record: dict, transcript: list | None, *, ephemeral: bool = False) 
     return errors
 
 
+def _last_modified(entry: Path) -> datetime:
+    """session のフォルダと中身のうち、最も新しい更新日時を返す (リンク先は見ない)。"""
+    return datetime.fromtimestamp(
+        max(p.lstat().st_mtime for p in (entry, *entry.rglob("*"))), tz=timezone.utc)
+
+
 def _classify_session(entry: Path, now: datetime) -> dict:
     """1 つの session を検査し、削除か保持かと理由を決める (ここでは何も消さない)。
 
@@ -228,6 +317,13 @@ def _classify_session(entry: Path, now: datetime) -> dict:
         return {**item, "action": "review", "reason": "session がシンボリックリンク"}
     handoff = entry / "handoff.json"
     if not handoff.exists() and not handoff.is_symlink():
+        # handoff は相談の最後に書くので、無いだけでは中断か進行中かを区別できない。最終更新で見分ける。
+        try:
+            idle = now - _last_modified(entry)
+        except OSError as exc:
+            return {**item, "action": "review", "reason": f"更新日時を読めない ({type(exc).__name__})"}
+        if idle < ORPHAN_GRACE:
+            return {**item, "action": "keep", "reason": "進行中の可能性 (最終更新から 24 時間未満)"}
         return {**item, "action": "delete", "reason": "orphan"}
     if handoff.is_symlink() or not handoff.is_file():
         return {**item, "action": "review", "reason": "handoff.json が通常のファイルでない"}
@@ -257,7 +353,7 @@ def _classify_session(entry: Path, now: datetime) -> dict:
 
 
 def gc_sessions(sessions_root: Path, *, apply: bool = False, now: datetime | None = None) -> dict:
-    """retention_until 超過 record と handoff 無し orphan session を回収する。
+    """retention_until 超過 record と handoff 無しで最終更新から ORPHAN_GRACE を過ぎた orphan session を回収する。
 
     dry-run 既定。--apply でのみ実削除し index.jsonl へ status=deleted を append する。
     先に全 session を検査して削除計画を作り、検査の途中では何も消さない。

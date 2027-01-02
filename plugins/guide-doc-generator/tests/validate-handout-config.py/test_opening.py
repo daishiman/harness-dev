@@ -133,7 +133,7 @@ class TestHeroTotal(OpeningTestBase):
 
 
 class TestSectionOpening(OpeningTestBase):
-    """節は形から始める。言いたいことは lead_line が 1 行で担う。"""
+    """節は形から始める。目的は goal、伝えたいことは lead_line が 1 行ずつ担う。"""
 
     def test_section_opening_with_visual_is_silent(self):
         res, _ = self.validate(self.visual_ok_config())
@@ -157,6 +157,56 @@ class TestSectionOpening(OpeningTestBase):
             parts=[text_part("notes-t1"), table_part("notes-b1")]))
         res, _ = self.validate(cfg)
         self.assert_no_diag(res, "W-OPENS-PROSE")
+
+
+class TestVisibleAmount(OpeningTestBase):
+    """節を開いた瞬間に見える量は正本の上限まで。残りは fold で閉じる。"""
+
+    def test_part_over_the_limit_fails_until_folded(self):
+        cfg = self.visual_ok_config()
+        cfg["sections"][0]["parts"][-1].pop("fold")
+        res, _ = self.validate(cfg)
+        self.assert_fails_with(res, "E-VISIBLE-HEAVY", "/sections/0/parts")
+        cfg["sections"][0]["parts"][-1]["fold"] = "補足を見る"
+        res, _ = self.validate(cfg)
+        self.assert_exit(res, 0)
+
+    def test_char_limit_comes_from_canon(self):
+        """字数の上限は正本の値で効く。閉じた部品の字数は数えない。"""
+        cfg = self.visual_ok_config()
+        cfg["sections"][0]["parts"][-1]["data"]["body"] = "閉じた補足。" * 5
+        res, _ = self.validate(cfg)
+        self.assert_no_diag(res, "E-VISIBLE-HEAVY")
+        path = self.root / VISUAL_POLICY_RELPATH
+        policy = self.visual_policy()
+        policy["thresholds"]["always_visible_per_main_section"]["max_chars"] = 10
+        path.write_text(json.dumps(policy, ensure_ascii=False, indent=2), encoding="utf-8")
+        res, _ = self.validate(cfg)
+        self.assert_fails_with(res, "E-VISIBLE-HEAVY", "/sections/0/parts")
+
+    def test_purpose_line_is_counted_as_visible(self):
+        """目的 (goal) は節の先頭に見えるので、常に見える字数へ数える。"""
+        cfg = self.visual_ok_config()
+        limit = self.visual_policy()["thresholds"]["always_visible_per_main_section"]["max_chars"]
+        cfg["sections"][0]["goal"] = "字" * (limit + 1)
+        res, _ = self.validate(cfg)
+        self.assert_fails_with(res, "E-VISIBLE-HEAVY", "/sections/0/parts")
+
+    def test_missing_canon_does_not_loosen(self):
+        path = self.root / VISUAL_POLICY_RELPATH
+        policy = self.visual_policy()
+        del policy["thresholds"]["always_visible_per_main_section"]
+        path.write_text(json.dumps(policy, ensure_ascii=False, indent=2), encoding="utf-8")
+        cfg = self.visual_ok_config()
+        cfg["sections"][0]["parts"][-1].pop("fold")
+        res, _ = self.validate(cfg)
+        self.assert_fails_with(res, "E-VISIBLE-HEAVY", "/sections/0/parts")
+
+    def test_visible_part_after_a_folded_one_fails(self):
+        cfg = self.visual_ok_config()
+        cfg["sections"][0]["parts"][1]["fold"] = "画像を見る"
+        res, _ = self.validate(cfg)
+        self.assert_fails_with(res, "E-FOLD-ORDER", "/sections/0/parts")
 
 
 if __name__ == "__main__":

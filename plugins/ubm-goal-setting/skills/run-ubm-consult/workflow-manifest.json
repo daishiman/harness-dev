@@ -4,7 +4,7 @@
   "schemaVersion": 1,
   "workflowId": "run-ubm-consult",
   "skill": "run-ubm-consult",
-  "description": "コーチング型の相談: 受け付けと相談種別の判定 → 引き出し質問で文脈を外在化 → 考え方/思考フレームを選択肢＋適用視点で提示（グラフは読み取り専用で参照し、無ければ代わりの経路へ切り替える＝fallback）→ ユーザー主導での解決策の言語化と、ユーザーが選んだ締め方（action: 行動計画 / reflection: 整理と再開条件）への収束。記録は同意したときだけ残す。",
+  "description": "コーチング型の相談: 受け付けと相談種別の判定 → 引き出し質問で文脈を外在化 → 考え方/思考フレームを選択肢＋適用視点で提示（グラフは読み取り専用で参照し、無ければ代わりの経路へ切り替える＝fallback）→ ユーザー主導での解決策の言語化と、ユーザーが選んだ締め方（action: 行動計画 / reflection: 整理と再開条件）への収束。記録は同意したときだけ残す。R1〜R4 の1周目は最初の成果物づくりなので `semantic_evaluator_started` を待たず、phase_activation が待たせるのは2周目以降の評価と改善だけ。",
   "max_iterations": 5,
   "phases": [
     {
@@ -15,7 +15,7 @@
       "actor": "run-ubm-consult",
       "input": "引数 [相談内容] または最初の発話",
       "output": "outcome (redirected_goal_setting|redirected_challenge|safety_redirect|consult_continue) + consult_type + issue_statement + collaboration_mode + persistence_consent + handoff_to + 分岐別の必須フィールド（R1 2.4の表）",
-      "gate": "目標設定・挑戦宣言は専用スキルへ誘導し、分岐別契約で検証して完了する。安全分岐は通常コーチングを止める。続行時だけ支援モードを選ぶ。保存同意は全分岐で既定false、記録を希望した場合だけ確認する。具体解を出さない。正本はR1とsession-record-format.md。",
+      "gate": "目標設定・挑戦宣言は専用スキルへ誘導し、分岐別契約で検証して完了する。安全分岐（自傷・他害・緊急危機だけ）は通常コーチングを止める。医療・法律・金融など利害の大きい相談は、一般的な考え方の整理に限り有資格者を案内して続ける。続行時だけ支援モードを選ぶ。保存同意は全分岐で既定false、記録を希望した場合だけ確認する。具体解を出さない。正本はR1とsession-record-format.md。",
       "resourceIds": [
         "prompts/R1-intake-issue.md",
         "references/session-record-format.md"
@@ -45,8 +45,8 @@
       ],
       "parallel": false,
       "actor": "run-ubm-consult",
-      "input": "issue_statement + collaboration_mode + relevant_context と、references/consult-frames.md、knowledge/router.json",
-      "output": "frames[]（通常は2件以上、reflect-only なら1件以上。選択肢＋適用視点＋出典）+ 構造化した consult_evidence",
+      "input": "issue_statement + collaboration_mode + relevant_context + knowledge_candidates（親が先に実行した重み付き検索の結果）と、references/consult-frames.md、knowledge/router.json",
+      "output": "frames[]（通常は2件以上、reflect-only なら1件以上。選択肢＋適用視点＋出典）+ 構造化した consult_evidence + knowledge_used_ids（実際に提示した出典）",
       "gate": "支援モードに合うフレームを提示する。hypothesis-example の例は仮説として示し、採否をユーザーに委ねる。単一解を押し付けない（IN1）",
       "consults": {
         "script": "../../scripts/consult-harness-artifact-graph.py",
@@ -60,7 +60,10 @@
       "resourceIds": [
         "prompts/R3-frame-consult.md",
         "references/consult-frames.md",
+        "../run-ubm-goal-setting/references/activity-link-goal-frame.md",
         "../../knowledge/router.json",
+        "../../references/knowledge-retrieval-contract.md",
+        "../../scripts/extract-knowledge-matches.py",
         "../../scripts/consult-harness-artifact-graph.py"
       ]
     },
@@ -72,12 +75,14 @@
       ],
       "parallel": false,
       "actor": "run-ubm-consult",
-      "input": "frames[] + relevant_context + issue_statement + persistence_consent + collaboration_mode (R1) + consult_evidence (R3) + transcript (親のrole付き発話記録)",
-      "output": "user_solution {text, source_turn_ids} + closure + session_record（検証用は常に組立、同意なしでは検証後null）",
+      "input": "frames[] + relevant_context + issue_statement + persistence_consent + collaboration_mode (R1) + consult_evidence (R3) + knowledge_used_ids (R3) + transcript (親のrole付き発話記録)",
+      "output": "user_solution {text, source_turn_ids} + closure + user_feedback（本人の確認）+ session_record（検証用は常に組立、同意なしでは検証後null）",
       "gate": "user_solutionはrole=userを参照し、session-record-format.mdの「収束の契約」「検証と保存の順序」を満たす。検証は同意falseなら--ephemeral、trueなら検証後にだけ保存する。",
       "resourceIds": [
         "prompts/R4-cocreate-converge.md",
         "references/session-record-format.md",
+        "../../references/knowledge-retrieval-contract.md",
+        "../../scripts/build-knowledge-usage-log.py",
         "../../scripts/validate-consult-session.py"
       ]
     }

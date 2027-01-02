@@ -124,6 +124,8 @@ def schema_parts():
             for inner in tab.get("panel_parts") or []:
                 inner["part"] = text_part_id
         parts.append({"part": entry["id"], "id": "p-%d" % (index + 1), "data": data})
+        if index >= 3:  # 常に見せるのは 3 件まで (E-VISIBLE-HEAVY)
+            parts[-1]["fold"] = "部品の見本を見る"
     return parts
 
 

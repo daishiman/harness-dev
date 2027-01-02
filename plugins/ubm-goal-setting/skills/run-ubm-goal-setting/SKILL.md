@@ -53,6 +53,11 @@ knowledge_loop:
   index: ../../knowledge/router.json
   consult_at: [runtime]
 script_refs:
+  - ../../scripts/render-goal-html.py
+  - ../../scripts/extract-goal-visuals.py
+  - ../../scripts/goal_visual_plan_store.py
+  - ../../scripts/goal_html.py
+  - ../../scripts/goal_content_visuals.py
   - ../../scripts/validate-design-rubric.py
   - ../../scripts/extract-knowledge-matches.py
   - ../../scripts/build-knowledge-usage-log.py
@@ -65,6 +70,8 @@ domain: ubm-goal-setting
 rubric_refs:
   - ../run-ubm-knowledge-sync/references/rubric.json
 reference_refs:
+  - references/html-output-contract.md
+  - references/visual-plan-contract.md
   - ../../references/content-review-rubric.md
   - ../../references/knowledge-retrieval-contract.md
   - ../../references/guarded-publication-contract.md
@@ -74,6 +81,7 @@ reference_refs:
   - references/resource-map.yaml
   - references/validation-gates.md
   - references/selection-focus-goal-frame.md
+  - references/activity-link-goal-frame.md
   - references/thinking-guide.md
   - ../../CHANGELOG.md
 source: ObsidianMemo vault (.claude/skills/ubm-goal-setting) の移植
@@ -102,7 +110,7 @@ feedback_contract:
       verify_by: test
     - id: OUT2
       loop_scope: outer
-      text: 対象製品で対話を実走し、AskUserQuestion のゲートを越えて Phase3 対話→Phase5 検証→Phase6 Daily.md の埋め込み更新まで自走完遂し目標設定ファイルが実生成されることを実行証拠で確認する。
+      text: 対象製品で対話を実走し、AskUserQuestion のゲートを越えて Phase3 対話→Phase5 検証（期間別HTMLの生成と --check を含む）→Phase6 Daily.md の埋め込み更新まで自走完遂し目標設定ファイルが実生成されることを実行証拠で確認する。
       verify_by: live-trial
 artifact_delivery: artifact-delivery-v1
 ---
@@ -117,9 +125,9 @@ UBM（北原さん式ゴールセッティング）の目標設定（1年=1年 /
 
 **禁則**: 正式保存前後の検証を省略しない。目標と Daily の更新は承認受領書に束縛した保存だけで行う。
 
-- **ゴール**: 1年目標/週報/月報/期報の目標設定・振り返り対話が北原さん式の統一ハイブリッド構造（公式21ブロック）で出力され、`validate-goal-output.py`（形式）と `validate-goal-linkage.py`（一本筋の両方向照合）の両方に合格（PASS）し、期報と月報が揃っている場合は `validate-cross-level.py`（層をまたぐ値の照合・IN3）にも合格した状態。
-- **出力契約**: 統一ハイブリッド構造の公式21ブロックを満たす Markdown 目標設定ファイル**1本**（月報だけはその1ファイルの中が提出用セクション＋管理用セクションの2セクションに分かれる） + `validate-goal-output` と `validate-goal-linkage` の検証結果（それぞれの rc の値と引数）。期報と月報が揃っている場合は `validate-cross-level.py` の rc と引数も記録し、揃っていない場合は rc ではなく不適用（`not_applicable`）と記録する。`--no-yearly` を渡した場合は `[未照合]` のアンカー件数も併記する（黙って分母から消さない）。該当案件名は `tenant` 表記で統一する。
-- **境界**: 入力=過去目標 / 合宿情報 / ナレッジ JSON / 日次ジャーナル / 挑戦宣言（読み取り専用）/ 対話回答。出力=目標設定ファイル1本 + `02_Configs/Templates/Daily.md` にある Obsidian の埋め込み参照の更新（種別該当分）。`（提出）` 付きの既存ファイルがある場合だけ、削除せず `05_Project/UBM/目標設定/archive/` へ移す（vault 上のファイル移動なので、外部変更のプレビューで渡す `--target-scope` と `--side-effect-summary` に移動元と移動先を含める）。ナレッジそのものの更新は `run-ubm-knowledge-sync` へ委譲する。
+- **ゴール**: 1年目標/週報/月報/期報の目標設定・振り返り対話が北原さん式の統一ハイブリッド構造（公式21ブロック）で出力され、`validate-goal-output.py`（形式）と `validate-goal-linkage.py`（一本筋の両方向照合）の両方に合格（PASS）し、期報と月報が揃っている場合は `validate-cross-level.py`（層をまたぐ値の照合・IN3）にも合格し、検証済みの Markdown から作った期間別HTMLが保存前後の `--check` に合格した状態（「HTMLの標準出力」）。利用者がHTMLを作らないと明示した場合だけ、HTMLの検査を合格の条件から外し、`not_applicable` と理由を記録する。
+- **出力契約**: 期間別HTMLと軽量インデックスも標準で併せて生成する（詳細は「HTMLの標準出力」）。統一ハイブリッド構造の公式21ブロックを満たす Markdown 目標設定ファイル**1本**（月報だけはその1ファイルの中が提出用セクション＋管理用セクションの2セクションに分かれる） + `validate-goal-output` と `validate-goal-linkage` の検証結果（それぞれの rc の値と引数）、HTML の `render-goal-html.py --check` の rc と引数（保存前・保存後）。期報と月報が揃っている場合は `validate-cross-level.py` の rc と引数も記録し、揃っていない場合は rc ではなく不適用（`not_applicable`）と記録する。`--no-yearly` を渡した場合は `[未照合]` のアンカー件数も併記する（黙って分母から消さない）。該当案件名は `tenant` 表記で統一する。
+- **境界**: 入力=過去目標 / 合宿情報 / ナレッジ JSON / 日次ジャーナル / 挑戦宣言（読み取り専用）/ 対話回答。出力=目標設定ファイル1本 + `目標設定/HTML/` の期間別HTML・`index.html`・共通資産・`visual-plan.json`・`html-generation.json` + `02_Configs/Templates/Daily.md` にある Obsidian の埋め込み参照の更新（種別該当分）。`（提出）` 付きの既存ファイルがある場合だけ、削除せず `05_Project/UBM/目標設定/archive/` へ移す（vault 上のファイル移動なので、外部変更のプレビューで渡す `--target-scope` と `--side-effect-summary` に移動元と移動先を含める）。ナレッジそのものの更新は `run-ubm-knowledge-sync` へ委譲する。
 - **統一ハイブリッド構造・粒度・採否・参照整合の定義正本**: `references/output-formats.md` + `references/data-contract.md`（公式21ブロックの順序）。**「公式21ブロック」は出力テンプレートの固定の見出し集合（21 は不変）。`output-formatter` の品質チェックリストの件数とは別物で、そちらは件数で呼ばない。**提出用セクションと管理用セクションの違い・売上目標/成果目標/行動目標の三層分離・行動目標の採否基準・一本筋の照合・継続売上と単発の分離も `output-formats.md` 内に置く（別ファイルへ散らさない）。`validate-goal-output.py` はこの正本に基づき公式21ブロックを検査する。
 
 <!-- runtime-root-contract:v1 -->
@@ -186,18 +194,28 @@ python3 "<GUARD_PLUGIN_ROOT>/scripts/build-external-mutation-guard.py" execute -
 
 | 段階 | 責務 | 実行体 |
 |---|---|---|
-| Phase0-init | 対象種別（1年/期報/月報/週報）と実行日を確定。引数があれば飛ばす。オプション4は1年目標（`yearly`）、オプション5は既存目標見直しモード（`goal-reviewer`） | AskUserQuestion / 本スキル |
-| Phase1-2-collect | 過去目標・合宿情報・ナレッジ（デュアルパス検索）・ジャーナル・挑戦宣言を読み取り専用で並列収集し構造化サマリー生成。**種別を問わず現行の1年目標と最新の挑戦宣言を収集し、1年層の到達点（月間売上到達点・継続コンサル人数）を対話へ持ち上げる** | `info-collector`（Task） |
-| Phase2b-review | 振り返り対話時に既存目標設定を13項目（基本2＋合宿整合性3＋関係構築3＋三層分離5）で見直し・再評価 | `goal-reviewer`（Task） |
+| Phase0-init | 対象種別（1年/期報/月報/週報）・目標期間（開始日〜終了日）・実行日を確定。種別が引数で渡されたら種別の質問だけを飛ばし、目標期間は必ず確かめる（見直しモードでは聞かない）。オプション4は1年目標（`yearly`）、オプション5は既存目標見直しモード（`goal-reviewer`） | AskUserQuestion / 本スキル |
+| Phase1-2-collect | 過去目標・合宿情報・ナレッジ（検索語を返し、親の検索結果から意味選択）・ジャーナル・挑戦宣言を読み取り専用で並列収集し構造化サマリー生成。**種別を問わず現行の1年目標と最新の挑戦宣言を収集し、1年層の到達点（月間売上到達点・継続コンサル人数）を対話へ持ち上げる** | `info-collector`（Task） |
+| Phase2b-review | 「見直し（Phase2b-review）の起動条件」に当たるときだけ、既存目標設定を13項目（基本2＋合宿整合性3＋関係構築3＋三層分離5）で見直し・再評価 | `goal-reviewer`（Task） |
 | Phase3-dialogue | 親が Step1-5 を参照し、現状振り返り〜最終確認の対話を進行。必要な場合だけ `phase3-coordinator` から読み取り専用の次問案を受ける | 本 skill（親対話）+ `phase3-coordinator`（任意の助言用 Task） |
 | Phase4-format | 目標設定テンプレートへ整形し、`agents/output-formatter.md` Layer 4 の品質チェックリスト（件数は正本側で増減するためここに書かない）を全項目確認する。行動目標は採否基準で1行ずつ判定する | `output-formatter`（Task） |
 | Phase4b-submission | **月報のときだけ**、同じファイルの先頭に提出用セクション（公式21ブロックを全件・見出しに「（提出）」を付ける。中身は管理用の射影で、行動行は `output-formats.md` の「共通部品A 行動行」の提出用の書式）を置き、その後に管理用セクションを続ける | `output-formatter`（Task） |
-| Phase5-validate | `references/validation-gates.md` を正本として、適用する IN1 → IN2 → IN3 を保存前の下書きと保存後の実ファイルに各1回実行する。両段階が合格したときだけ Phase6 へ進む。月報の提出用と管理用も同一ファイルを検査する。保存時に `（提出）` 付きの既存ファイルがある場合だけ、削除せず `archive/` へ移す。`--type` は4層の値（`yearly`/`quarterly`/`monthly`/`weekly`）から対象種別のものを渡す | `output-formatter`（下書き）+ 本スキル（中央guard保存）+ IN1〜IN3 の検査スクリプト |
+| Phase5-validate | `references/validation-gates.md` を正本として、適用する IN1 → IN2 → IN3 を保存前の下書きと保存後の実ファイルに各1回実行する。保存前の下書きが合格したら、親が期間別HTMLを一時生成し、`render-goal-html.py --check` を保存前と保存後に通す（手順は「HTMLの標準出力」）。IN1〜IN3 と HTML の検査が両段階とも合格したとき（HTML を作らないと明示された場合は HTML の検査が `not_applicable` のとき）だけ Phase6 へ進む。月報の提出用と管理用も同一ファイルを検査する。保存時に `（提出）` 付きの既存ファイルがある場合だけ、削除せず `archive/` へ移す。`--type` は4層の値（`yearly`/`quarterly`/`monthly`/`weekly`）から対象種別のものを渡す | `output-formatter`（下書き）+ 本スキル（HTML の生成と中央guard保存）+ IN1〜IN3 と HTML の検査スクリプト |
 | Phase6-daily-update | 保存後、Daily.mdの一時コピーの該当埋め込み行だけを更新し、別manifestと中央guard executeで正式反映 | 本スキル |
 
-`Task` のルート入力と停止条件は `../../references/agent-root-contract.md` が正本。全 Task に解決済みの `plugin_root` を渡し、vault の収集/保存には `vault_root`、相談証跡の参照には `project_root` も渡す。vault 未接続時は vault の Task と保存を行わず、同梱ナレッジを参照した対話と下書きの提示までに縮退する。空の環境変数を許可パスとして扱わない。
+`Task` のルート入力と停止条件は `../../references/agent-root-contract.md` が正本。全 Task に解決済みの `plugin_root` を渡し、vault の収集/保存には `vault_root`、`output-formatter` と相談証跡の参照には `project_root` も渡す。vault 未接続時は vault の Task と保存を行わず、同梱ナレッジを参照した対話と下書きの提示までに縮退する。空の環境変数を許可パスとして扱わない。
 
 **所要時間目安**: 値は `output-formats.md` の「共通部品F 層別差分表」（1年は挑戦宣言が確定していることを前提とした推定値。1年層の対話を実測したら F の値と `agents/phase3-coordinator.md` のターン数を同時に直す）。
+
+### 見直し（Phase2b-review）の起動条件
+
+ここを正本とし、ほかのファイルは条件を写さず参照する。次のどれかに当たるときだけ `goal-reviewer` を起動する。既存の目標があるだけでは起動しない。
+
+| きっかけ | 進み方 |
+|---|---|
+| Phase0 でオプション5を選んだ、または最初から既存目標の見直しだけを頼まれた（見直しモード） | Phase0 → Phase2b で終わる。目標の種別は聞かず、Phase1-2 と Phase3 以降（新しい目標の作成・保存・Daily.md の更新）は実行しない |
+| 目標を作る途中で、利用者が既存目標の見直しを頼んだ | 見直しのサマリーを Phase3 の材料にして、対話を続ける |
+| 目標を保存した後に、利用者が追加の見直しを希望した | 保存した目標を見直し、レポートを返して終わる |
 
 ### Phase5 の検証コマンド（種別別）
 
@@ -218,7 +236,17 @@ python3 "$PLUGIN_ROOT/skills/run-ubm-goal-setting/scripts/validate-cross-level.p
   {--yearly "<1年目標>" | --no-yearly "<理由>"} --quarterly "<期報>" --monthly "<月報>" [--weekly "<週報>"] [--month N]
 ```
 
-1年層の扱いは `output-formats.md` の「共通部品C 設計順序と4層」、IN3 の1年層の引数は `references/validation-gates.md` の「IN3 の1年層の引数」に従う。
+HTML の生成と検査のコマンドは [HTML出力契約](references/html-output-contract.md) の「生成と保存」。1年層の扱いは `output-formats.md` の「共通部品C 設計順序と4層」、IN3 の1年層の引数は `references/validation-gates.md` の「IN3 の1年層の引数」に従う。
+
+## HTMLの標準出力
+
+初見で期間の主目標・重要な数字・期限が分かるよう、原文の1〜3指標を冒頭の摘要へ大きく表示する。その後に図解と詳細を置く。親AIは図解プランの`snapshots`を作り、本文の手順・日程・構成には`content_diagrams`を追加する。原文・現在の数値・タブは保全し、未確認や撤回前の指標を現目標・実績へ置き換えない。
+
+長い前提は話題別の索引・開閉カードで示す。各ページに年間→3か月→月間→週間の期間・現在地・原文の指標を表示し、内容の依存は原文の両端を引用して確認する。[図解プラン契約](references/visual-plan-contract.md)に従い、親が`extract-goal-visuals.py`の入力から表示プランを作り、`--visual-map`付きで生成・再検査する。HTMLを作る場合、AIの選定は省略できず、対象の全表示用途に摘要と、図解または省く理由がなければ生成は終了コード2で停止する。期間の対応だけで内容が整合していると扱わず、実績・進捗率を推定しない。
+
+Markdown正本1本に加え、各期間に独立したHTMLと、軽量な履歴インデックス・共通CSS/JavaScript・生成に使ったvisual-plan.json・生成記録のhtml-generation.jsonを標準出力する。年間・3か月・月間・週間を一枚のHTMLへ連結しない。既存のMarkdownの内容・構造・検査を維持する。
+
+親はIN1・IN2・適用時のIN3を終えた下書きから、`../../scripts/render-goal-html.py`で一時HTMLを生成・検査する。正式保存前後の検査、目次・期間リンク、提出/管理の切替、内容保持、承認付き保存への追加の正本は[HTML出力契約](references/html-output-contract.md)。HTMLを手で要約・書き直さず、今回の正式保存範囲をpublication manifestに追加する。最終通知ではHTMLインデックスへのリンクを先に案内し、HTMLで管理用／提出用を選んで印刷できることも短く伝える。
 
 ## 対象種別（4層）
 
@@ -243,7 +271,7 @@ python3 "$PLUGIN_ROOT/skills/run-ubm-goal-setting/scripts/validate-cross-level.p
 
 - `goal_seek.progress`（進捗ファイル）: `eval-log/ubm-goal-setting/run-ubm-goal-setting/goal-seek-progress.json` にチェックリストの状態、周回数、`open_issues`、`status` を記録する。
 - `goal_seek.intermediate`（中間ファイル）: 各周回末のアンカー手順（Anchor Step）で `run-ubm-goal-setting-intermediate.jsonl` に `original_goal` / `current_goal_snapshot` / `delta_from_original` / `merged_directive_for_next` / `drift_signal` を追記のみで残す。
-- `goal_seek.handoff`（引き継ぎファイル）: 完了時に、検証済みの目標設定ファイルのパス、Daily.md の更新有無、検証結果を `handoff-run-ubm-goal-setting.json` へ書く。
+- `goal_seek.handoff`（引き継ぎファイル）: 完了時に、検証済みの目標設定ファイルと HTML インデックスのパス、Daily.md の更新有無、検証結果を `handoff-run-ubm-goal-setting.json` へ書く。
 - ループ本体とユーザー対話は親コンテキストが持つ。`Task` は表の専門責務へ限定し、各結果を親へ戻して同じゴールとチェックリストに統合する。
 - `max_loops` 到達時は合格扱いせず、残チェック項目を `open_issues` に残して人のレビューへ差し戻す。
 
@@ -260,7 +288,7 @@ python3 "$PLUGIN_ROOT/scripts/validate-inline-goal-seek-anchor.py" \
 - **内側ループ（IN2）**: 続けて `validate-goal-linkage.py` を実行する。IN1 の C4（所属不明）・C5（参照先の実在）は不合格だが、**C6（支える行動の無い成果目標）は警告で rc を上げず、括弧で始まる見出し名はすべて免除する**。IN2 は同じ照合規則（成果目標名の切り出し・空白を落とした完全一致・グループ見出しの解釈）を `validate-goal-output.py` から読み込んで使い、支える行動の無い成果目標・`・` で複数の成果目標を指す見出し・`（土台）`／`（関係維持）` 以外の括弧名・月報のグループ見出しのラベルずれを不合格にする。rc=0 になるまで改善する（rc=3 を合格として扱わない理由も表にある）。IN1〜IN3 の rc は**値そのものと引数**を記録する（記録の形は「目的と出力契約」、rc の取り方は`references/validation-gates.md` のとおり）。
 - **内側ループ（IN3）**: 正本の回す条件に当たるとき（作成中の下書きと同じ期の peer を合わせて期報と月報が揃うとき）、`validate-cross-level.py` を実行する。**IN1 / IN2 はどちらも1本のファイルしか見ないため、期報の数字を直して月報・週報へ追随させ忘れても rc=0 で通る**（層をまたぐ値を突き合わせる口が存在しない＝分母0件）。この穴を IN3 が埋める。期アンカーを渡した層（1年・期報・月報・週報）で並記して照合し、抽出できなかったアンカーは不一致と別枠で列挙する。照合する期アンカーの一覧の正本は `references/data-contract.md` §3.1.3 の「四層横断照合（validate-cross-level.py）の対象一覧」。1年層の引数は `references/validation-gates.md` の「IN3 の1年層の引数」に従う。
 - **外側ループ（OUT1）**: 1年目標/週報/月報/期報を実際に生成し `validate-goal-output.py` が合格することを受入テストで確認する。未達の指摘は再実行で反映し、OUT1 の周回上限（5周）までに収束させる。
-- **振る舞いの受け入れ確認（OUT2）**: 静的な内容レビュー（`content-review`）とは分離し、対象製品で AskUserQuestion のゲート → Phase3 対話 → Phase5 検証 → Phase6 Daily.md の埋め込み更新と目標設定ファイル実生成までを実走証拠として確認する。
+- **振る舞いの受け入れ確認（OUT2）**: 静的な内容レビュー（`content-review`）とは分離し、対象製品で AskUserQuestion のゲート → Phase3 対話 → Phase5 検証（期間別HTMLの生成と `--check` を含む） → Phase6 Daily.md の埋め込み更新と目標設定ファイル実生成までを実走証拠として確認する。
 
 ## 守ること
 
@@ -284,6 +312,7 @@ python3 "$PLUGIN_ROOT/scripts/validate-inline-goal-seek-anchor.py" \
 - **合宿（アカデミー）整合**: 直近の合宿アドバイスと目標の方向性のズレを検出したら即軌道修正。
 - **詳細タスクの要否**: `projects` の要否は `output-formats.md` の「共通部品F 層別差分表」に従い、簡潔な月報では自動追加しない。
 - **選択と集中の1点収束**: 目標が「人・お金・時間・場所・やること」の5要素で1点に収束しているかを検査し、中途半端が混ざっていたら差し戻す。判断基準は `references/selection-focus-goal-frame.md`（見出し構造は変更しない・対話側の検査基準のみ）。
+- **発信と活動の連動**: 月報は「今月どの場を作るか・売上を何人と何回の相談に割るか」、週報は「先週の4つの数字から直す所を1つ」を、お客様がまだいない起業初期か、今のお客様がいるかで分けて考える。判断基準は `references/activity-link-goal-frame.md`（見出し構造は変更しない・週報に新しい質問を足さない）。
 - **ポジティブ事故を起こさない**: 支出を伴う行動目標は「そもそもかけない → 回収してから実行 → かけてから回収」の順で検討させ、最後の手段を採る場合は回収条件と期限を明記させる。
 - **思考法駆動**: 質問の形で自然に思考法を適用し、名前は出さない。北原さんの原則引用は、ターンテンプレートに固定した引用のほかに、1対話あたり1〜2回まで。
 
@@ -304,8 +333,8 @@ python3 "$PLUGIN_ROOT/scripts/validate-inline-goal-seek-anchor.py" \
 ## 関連資料
 
 - **エージェント**: `info-collector` / `goal-reviewer` / `phase3-coordinator` / `output-formatter`（プラグイン直下の `agents/`。`phase3-coordinator` は必要なときに `prompts/R1-R5` を `Read` で読んで次の質問案だけを返し、ユーザーとの対話と状態の更新は親が行う）。
-- **プロンプト**: `prompts/R{1..5}-<slug>.md` — Phase3 の対話 Step1-5 を責務ごとに分けた 7 層プロンプトの正本（`prompt-placement-convention` に従う。`verify-completeness.py` で 7 層と `l5-contract` を検証する）。
-- **スクリプト**: `scripts/validate-goal-output.py`（出力の検証・決定論的なゲート）/ `scripts/validate-goal-linkage.py`（一本筋の両方向の照合。照合規則は `validate-goal-output.py` と共用。rc=0/1/2/3。受け入れテストはプラグイン直下の `../../tests/test_validate_goal_linkage.py`）/ `scripts/validate-cross-level.py`（1年目標・期報・月報・週報の4層をまたぐアンカーの横断照合。`LEVELS = ("yearly", "quarterly", "monthly", "weekly")`。1年層のアンカーは `requires_level="yearly"` で `--yearly` を渡したときだけ照合する。rc=0/1/2/3。受け入れテストはプラグイン直下の `../../tests/test_validate_cross_level.py`）/ `../../scripts/validate-inline-goal-seek-anchor.py`（プラグイン直下。インラインのゴールシークの進捗ファイル・中間ファイルのアンカーを検証し、不備なら止める）。
-- **参照資料**: `references/selection-focus-goal-frame.md`（北原さん 2026-08-12 コメント由来の選択と集中フレーム・期間別検査・運用カレンダー）/ `references/thinking-guide.md`（思考法）/ `references/output-formats.md`（テンプレートの公式21ブロック・提出用/管理用セクションの粒度・三層分離・行動目標の採否基準・一本筋・継続売上と単発の分離の単一正本）/ `references/data-contract.md`（各 Phase の間の入出力）/ `../../CHANGELOG.md`（版履歴。`references/version-history.md` は凍結した旧スキル版の履歴）/ `references/resource-map.yaml`（資源一覧の機械可読正本）。
+- **プロンプト**: `prompts/R{1..5}-<slug>.md` — Phase3 の対話 Step1-5 を責務ごとに分けた 7 層プロンプトの正本（`prompt-placement-convention` に従う。`prompt-creator` プラグインの `plugins/prompt-creator/skills/run-prompt-creator-7layer/scripts/verify-completeness.py` で 7 層と `l5-contract` を検証する。本プラグインには同梱しない）。
+- **スクリプト**: `scripts/validate-goal-output.py`（出力の検証・決定論的なゲート）/ `scripts/validate-goal-linkage.py`（一本筋の両方向の照合。照合規則は `validate-goal-output.py` と共用。rc=0/1/2/3。受け入れテストはプラグイン直下の `../../tests/test_validate_goal_linkage.py`）/ `scripts/validate-cross-level.py`（1年目標・期報・月報・週報の4層をまたぐアンカーの横断照合。`LEVELS = ("yearly", "quarterly", "monthly", "weekly")`。1年層のアンカーは `requires_level="yearly"` で `--yearly` を渡したときだけ照合する。rc=0/1/2/3。受け入れテストはプラグイン直下の `../../tests/test_validate_cross_level.py`）/ `../../scripts/extract-goal-visuals.py`（図解プランの入力の準備）/ `../../scripts/render-goal-html.py`（期間別HTMLの生成と `--check`）/ `../../scripts/goal_visual_plan_store.py`（保存済みの図解プランの引き継ぎ。上の2本が使う）/ `../../scripts/validate-inline-goal-seek-anchor.py`（プラグイン直下。インラインのゴールシークの進捗ファイル・中間ファイルのアンカーを検証し、不備なら止める）。
+- **参照資料**: `references/selection-focus-goal-frame.md`（北原さん 2026-08-12 コメント由来の選択と集中フレーム・期間別検査・運用カレンダー）/ `references/activity-link-goal-frame.md`（北原さん作成のPDF教材2本由来の発信と活動の連動フレーム・月報と週報への落とし込み・助言の問い）/ `references/thinking-guide.md`（思考法）/ `references/output-formats.md`（テンプレートの公式21ブロック・提出用/管理用セクションの粒度・三層分離・行動目標の採否基準・一本筋・継続売上と単発の分離の単一正本）/ `references/html-output-contract.md`（期間別HTMLの生成・保存・検査の正本）/ `references/visual-plan-contract.md`（原文に基づく図解プランの契約）/ `references/data-contract.md`（各 Phase の間の入出力）/ `../../CHANGELOG.md`（版履歴。`references/version-history.md` は凍結した旧スキル版の履歴）/ `references/resource-map.yaml`（資源一覧の機械可読正本）。
 - **付属資料**: `assets/execution-prompts.md`（フロー参照）/ `assets/interview-quick-templates.md` / `assets/action-goals-best-practices.md` / `assets/golden-sample-weekly.md`（手本として示す例）。
-- **ナレッジ**: プラグイン直下の `knowledge/`（`router.json` → `*.json` の順に `info-collector` がデュアルパス検索する。L1 の精選済みナレッジをプラグインに同梱しているので、新規インストールの直後から使える）。
+- **ナレッジ**: プラグイン直下の `knowledge/`（`info-collector` が `router.json` を見て検索語を返し、親が検索した結果から意味選択する。L1 の精選済みナレッジをプラグインに同梱しているので、新規インストールの直後から使える）。

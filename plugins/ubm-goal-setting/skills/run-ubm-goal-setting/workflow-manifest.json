@@ -1,5 +1,8 @@
 {
-  "artifact_delivery_contract": {"contract": "artifact-delivery-v1", "phase_activation": "all-legacy-phases-after-semantic_evaluator_started"},
+  "artifact_delivery_contract": {
+    "contract": "artifact-delivery-v1",
+    "phase_activation": "all-legacy-phases-after-semantic_evaluator_started"
+  },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 1,
   "workflowId": "run-ubm-goal-setting",
@@ -14,107 +17,170 @@
       "parallel": false,
       "actor": "run-ubm-goal-setting",
       "input": "引数で渡された種別か、AskUserQuestion への回答",
-      "output": "goal_type（yearly|weekly|monthly|quarterly）と実行日。bimonthly は quarterly の後方互換の別名として受理する",
-      "gate": "goal_type が [yearly, weekly, monthly, quarterly] のいずれか。bimonthly は受理して quarterly へ正規化する",
-      "resourceIds": ["SKILL.md"]
+      "output": "goal_type（yearly|weekly|monthly|quarterly）、target_period（目標期間の開始日〜終了日）、実行日。bimonthly は quarterly の後方互換の別名として受理する。見直しモードのときは goal_type の代わりに見直しモードであること",
+      "gate": "goal_type が [yearly, weekly, monthly, quarterly] のいずれかで、target_period を利用者に確かめてある（種別が引数で渡されたときも確かめる）。bimonthly は受理して quarterly へ正規化する。または見直しモード（SKILL.md の「見直し（Phase2b-review）の起動条件」）が選ばれている",
+      "resourceIds": [
+        "SKILL.md"
+      ]
     },
     {
       "id": "phase1-2-collect",
       "title": "文脈とナレッジの収集",
-      "dependsOn": ["phase0-init"],
+      "dependsOn": [
+        "phase0-init"
+      ],
       "parallel": true,
       "actor": "info-collector",
-      "input": "goal_type, UBM_VAULT_ROOT, knowledge/router.json",
+      "condition": "見直しモードではないとき",
+      "input": "goal_type, target_period, UBM_VAULT_ROOT, knowledge/router.json",
       "output": "対話に渡す、文脈の構造化サマリー",
-      "gate": "必要な文脈の節がすべて出力されている。外部の vault が無い場合は、ヒット0件の正常終了（graceful zero-hit）として報告する",
+      "gate": "必要な文脈の節がすべて出力されている。外部の vault が無い場合は、ヒット0件の正常終了（graceful zero-hit）として報告する。または条件に当たらない",
       "consults": {
         "script": "../../scripts/consult-harness-artifact-graph.py",
-        "query_types": ["local", "global", "relationship"],
-        "note": "info-collector の Step 3 のデュアルパス検索に足す経路。C06 knowledge-graph.json と C05 harness-artifact-graph.json を読み取り専用で探索する。グラフが未生成なら飛ばし、既存のパスへ切り替える（フォールバック。ヒット0件でも正常＝graceful zero-hit）。"
+        "query_types": [
+          "local",
+          "global",
+          "relationship"
+        ],
+        "note": "info-collector の Step 3（検索語を返し、親の検索結果から意味選択する）に足す経路。C06 knowledge-graph.json と C05 harness-artifact-graph.json を読み取り専用で探索する。グラフが未生成なら飛ばし、既存のパスへ切り替える（フォールバック。ヒット0件でも正常＝graceful zero-hit）。"
       },
-      "resourceIds": ["../../agents/info-collector.md", "../../knowledge/router.json", "references/data-contract.md", "../../scripts/consult-harness-artifact-graph.py"]
+      "resourceIds": [
+        "../../agents/info-collector.md",
+        "../../knowledge/router.json",
+        "references/data-contract.md",
+        "../../scripts/consult-harness-artifact-graph.py"
+      ]
     },
     {
       "id": "phase2b-review",
       "title": "既存の目標の見直し",
-      "dependsOn": ["phase1-2-collect"],
+      "dependsOn": [
+        "phase1-2-collect"
+      ],
       "parallel": false,
       "actor": "goal-reviewer",
-      "condition": "見直しモードのとき、または既存の目標があるとき",
-      "input": "既存の目標設定ファイルと、収集した文脈",
+      "condition": "SKILL.md の「見直し（Phase2b-review）の起動条件」に当たるとき。既存の目標があるだけでは起動しない",
+      "input": "既存の目標設定ファイルと、収集した文脈（見直しモードでは Phase1-2 を実行しないので、収集した文脈は無い）",
       "output": "13項目の見直しのサマリー（基本2＋合宿整合性3＋関係構築3＋三層分離5）",
-      "gate": "見直しのサマリーがある。または条件に当たらない",
-      "resourceIds": ["../../agents/goal-reviewer.md"]
+      "gate": "見直しのサマリーがある。または条件に当たらない。見直しモードと、保存後に希望された見直しは、サマリーを利用者へ返してここで終わり、phase3-dialogue 以降へ進まない",
+      "resourceIds": [
+        "../../agents/goal-reviewer.md",
+        "references/selection-focus-goal-frame.md",
+        "references/activity-link-goal-frame.md"
+      ]
     },
     {
       "id": "phase3-dialogue",
       "title": "Step 1-5 の対話",
-      "dependsOn": ["phase1-2-collect", "phase2b-review"],
+      "dependsOn": [
+        "phase1-2-collect",
+        "phase2b-review"
+      ],
       "parallel": false,
+      "condition": "見直しモードではないとき",
       "actor": "run-ubm-goal-setting（親対話の持ち主＝parent dialogue owner）。phase3-coordinator は任意の読み取り専用の助言役（optional read-only advisor）",
       "input": "文脈のサマリー、任意の見直しのサマリー、R1-R5 のプロンプト、任意で coordinator から受ける次の質問案",
       "output": "親が持つ、目標設定の下書き",
-      "gate": "対話の5つの Step すべてについて、親が具体的な回答を記録している",
+      "gate": "対話の5つの Step すべてについて、親が具体的な回答を記録している。または条件に当たらない",
       "resourceIds": [
         "../../agents/phase3-coordinator.md",
         "prompts/R1-step1-current-review.md",
         "prompts/R2-step2-gap-analysis.md",
         "prompts/R3-step3-goal-setting.md",
         "prompts/R4-step4-action-plan.md",
-        "prompts/R5-step5-final-check.md"
+        "prompts/R5-step5-final-check.md",
+        "references/selection-focus-goal-frame.md",
+        "references/activity-link-goal-frame.md"
       ]
     },
     {
       "id": "phase4-format",
       "title": "テンプレートへの整形",
-      "dependsOn": ["phase3-dialogue"],
+      "dependsOn": [
+        "phase3-dialogue"
+      ],
       "parallel": false,
       "actor": "output-formatter",
       "input": "目標設定の下書き",
       "output": "公式21ブロックを持つ統一ハイブリッド構造の Markdown ファイル候補",
       "gate": "決定論的な検証の前に、output-formatter の Layer 4 の品質チェックリストを全項目満たす。項目数はそのチェックリストだけが持ち、ここには書かない",
-      "resourceIds": ["../../agents/output-formatter.md", "references/output-formats.md"]
+      "resourceIds": [
+        "../../agents/output-formatter.md",
+        "references/output-formats.md"
+      ]
     },
     {
       "id": "phase4b-submission",
       "title": "提出用セクション（月報のときだけ）",
-      "dependsOn": ["phase4-format"],
+      "dependsOn": [
+        "phase4-format"
+      ],
       "parallel": false,
       "actor": "output-formatter",
       "condition": "goal_type == monthly",
       "input": "整形済みの月報の管理用セクション",
       "output": "同じ月報ファイル1本の先頭に、公式21ブロックを全件持ち見出しに「（提出）」を付けた提出用セクションを置き、その後に管理用セクションを続けたもの。提出用の別ファイルは作らない",
       "gate": "提出用セクションの見出しに「（提出）」が付いている。提出用の行動目標はグループ見出しを置かず1行1行動。期日は管理用セクションで逆算した値と同じ。または条件に当たらない",
-      "resourceIds": ["../../agents/output-formatter.md", "references/output-formats.md", "references/data-contract.md"]
+      "resourceIds": [
+        "../../agents/output-formatter.md",
+        "references/output-formats.md",
+        "references/data-contract.md"
+      ]
     },
     {
       "id": "phase5-validate",
       "title": "決定論的な検証",
-      "dependsOn": ["phase4-format", "phase4b-submission"],
+      "dependsOn": [
+        "phase4-format",
+        "phase4b-submission"
+      ],
       "parallel": false,
-      "actor": "output-formatter + 検査スクリプト",
+      "actor": "output-formatter + 親AIの表示選定 + 検査スクリプト",
       "input": "Markdown ファイル候補と goal_type。1年目標・期報・月報・週報のファイルがあればそれも",
-      "output": "各スクリプトの rc の値そのものと、使った引数。期報か月報のファイルが無いときは、validate-cross-level.py について rc ではなく not_applicable を記録する。保存した目標設定ファイルと、「（提出）」付きの既存ファイルが見つかったときだけ、それを削除せず 05_Project/UBM/目標設定/archive/ へ移した結果",
-      "gate": "validate-goal-output.py と validate-goal-linkage.py がどちらも終了コード 0（rc=3 は何も検査していないので失敗）。期報と月報のファイルがどちらもあるときは、validate-cross-level.py も終了コード 0（rc=3 は失敗。1年層の引数は references/validation-gates.md の「IN3 の1年層の引数」。--weekly は週報のファイルがあるときだけ渡す）。いずれも output-formatter の改善3回以内で満たす",
+      "output": "各スクリプトの rc の値そのものと、使った引数。期報か月報のファイルが無いときは、validate-cross-level.py について rc ではなく not_applicable を記録する。保存した目標設定ファイルと、「（提出）」付きの既存ファイルが見つかったときだけ、それを削除せず 05_Project/UBM/目標設定/archive/ へ移した結果。検証済みMarkdownから親AIが選んだ図解プランJSON。そのプランで期間別HTML・リンクインデックス・共通資産を一時生成し、HTMLの内容保持・ID一意・リンク先の実在を検査した結果。HTMLも同じ承認付きmanifestで正式保存し、保存後に再検査する。生成に使った統合表示プランvisual-plan.jsonもoutputsへ列挙し、HTMLと同じ承認付き保存に含める。",
+      "gate": "validate-goal-output.py と validate-goal-linkage.py がどちらも終了コード 0（rc=3 は何も検査していないので失敗）。期報と月報のファイルがどちらもあるときは、validate-cross-level.py も終了コード 0（rc=3 は失敗。1年層の引数は references/validation-gates.md の「IN3 の1年層の引数」。--weekly は週報のファイルがあるときだけ渡す）。いずれも output-formatter の改善3回以内で満たす。AI選定の図解プランを渡した派生HTMLの生成と--checkが終了コード0（対象の全表示用途に摘要と図解判断がある）。HTMLの生成先・保存先を承認対象へ明示する。利用者がHTMLを作らないと明示した場合だけ、HTMLの検査をnot_applicableとし理由を記録する。今回の下書きにはvisual_selection.mode=ai_planを要求し、history_onlyを採用しない。保存後は同じMarkdownと保存済みvisual-plan.jsonで再検査する。保存前の検査はpublication_includes_all_generated_outputs=trueを要求する。",
       "commands": [
         "python3 scripts/validate-goal-output.py --file <candidate> --type <goal_type>",
         "python3 scripts/validate-goal-linkage.py --file <candidate>",
-        "python3 scripts/validate-cross-level.py --yearly <yearly> --quarterly <quarterly> --monthly <monthly>"
+        "python3 scripts/validate-cross-level.py --yearly <yearly> --quarterly <quarterly> --monthly <monthly>",
+        "python3 ../../scripts/extract-goal-visuals.py --goal-dir <goals> --file <candidate> --output <stage-visual-input>",
+        "python3 ../../scripts/render-goal-html.py --goal-dir <goals> --file <candidate> --visual-map <stage-visual-plan> --output-dir <stage-html>",
+        "python3 ../../scripts/render-goal-html.py --goal-dir <goals> --file <candidate> --visual-map <stage-visual-plan> --output-dir <stage-html> --check --publication-manifest <stage-publication-manifest>"
       ],
-      "commands_note": "すべてのコマンドを実行し、rc を1本ずつ別に記録する（&& でつながない。最初の失敗でほかの結果が隠れないようにするため）。rc は Bash ツールが返す終了コードをそのまま記録し、リダイレクト・echo・パイプを付けない（許可は Bash(python3 *) だけ。取り方の正本は references/validation-gates.md の「決定論ゲート」）。--weekly <weekly> は、週報のファイルがあるときだけ validate-cross-level.py のコマンドに足す。--yearly <yearly> と --no-yearly <reason> の使い分けは references/validation-gates.md の「IN3 の1年層の引数」 に従う。期報か月報のファイルが無いときは validate-cross-level.py を飛ばし、rc ではなく not_applicable を記録する。",
-      "fatal_exit_codes": [1, 2, 3],
-      "resourceIds": ["scripts/validate-goal-output.py", "scripts/validate-goal-linkage.py", "scripts/validate-cross-level.py", "references/data-contract.md"]
+      "commands_note": "すべてのコマンドを実行し、rc を1本ずつ別に記録する（&& でつながない。最初の失敗でほかの結果が隠れないようにするため）。rc は Bash ツールが返す終了コードをそのまま記録し、リダイレクト・echo・パイプを付けない（許可は Bash(python3 *) だけ。取り方の正本は references/validation-gates.md の「決定論ゲート」）。--weekly <weekly> は、週報のファイルがあるときだけ validate-cross-level.py のコマンドに足す。--yearly <yearly> と --no-yearly <reason> の使い分けは references/validation-gates.md の「IN3 の1年層の引数」 に従う。期報か月報のファイルが無いときは validate-cross-level.py を飛ばし、rc ではなく not_applicable を記録する。 extract-goal-visuals.pyの後、HTML生成の前に、親AIがvisual-plan-contract.mdに従って原文から主目標・重要数字・図解判断を選び、<stage-visual-plan>を書く。このAI選定は省略できない（--visual-mapなし、または対象の表示用途に不足があればrc=2）。HTML生成・再検査の両方へ同じ--visual-mapを渡す。下書きを直したらextract-goal-visuals.pyからやり直す。 原文SHA不変の履歴は保存済みプランから自動で引き継ぐ。履歴の原文変更・保存プラン間の競合は対象を--fileへ追加して再選定するまで停止する。 HTML生成後、親はrendererのoutputs全件（visual-plan.jsonとhtml-generation.jsonを含む）を保存計画へ列挙してから--check --publication-manifestを実行する。保存計画未作成・生成物欠落・SHA不一致はrc=2で停止し、previewへ進まない。",
+      "fatal_exit_codes": [
+        1,
+        2,
+        3
+      ],
+      "resourceIds": [
+        "scripts/validate-goal-output.py",
+        "scripts/validate-goal-linkage.py",
+        "scripts/validate-cross-level.py",
+        "references/data-contract.md",
+        "../../scripts/render-goal-html.py",
+        "references/html-output-contract.md",
+        "../../scripts/extract-goal-visuals.py",
+        "references/visual-plan-contract.md",
+        "../../scripts/goal_visual_plan_store.py",
+        "../../scripts/goal_html.py",
+        "../../scripts/goal_content_visuals.py"
+      ]
     },
     {
       "id": "phase6-daily-update",
       "title": "Daily.md の埋め込み参照の更新",
-      "dependsOn": ["phase5-validate"],
+      "dependsOn": [
+        "phase5-validate"
+      ],
       "parallel": false,
       "actor": "run-ubm-goal-setting",
       "input": "検証済みの目標設定ファイルのパスと UBM_VAULT_ROOT",
       "output": "選んだ種別に当たる Daily.md の埋め込み行を更新した結果",
       "gate": "選んだ種別の埋め込み行だけを変える。vault でない場所か vault が無い場合は、関係のない書き込みをせずにそのことを報告する",
-      "resourceIds": ["../../hooks/ubm-write-path-guard.py"]
+      "resourceIds": [
+        "../../hooks/ubm-write-path-guard.py"
+      ]
     }
   ]
 }

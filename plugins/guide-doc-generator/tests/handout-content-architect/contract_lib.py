@@ -393,7 +393,7 @@ def check_agent(agent_md) -> list:
 
     # --- AC-C05-11: lead_line と goal は別フィールドで両方必須 (C40) ---
     _requires(v, "AC-C05-11", body, r"lead_line", "lead_line への言及が無い")
-    _requires(v, "AC-C05-11", body, r"decision_line", "decision_line (判断軸) への言及が無い")
+    _requires(v, "AC-C05-11", body, r"judgment_axis", "judgment_axis (判断軸) への言及が無い")
     _requires(v, "AC-C05-11", body,
               r"(lead_line[^\n]*goal|goal[^\n]*lead_line)[^\n]*(別|代替|兼ね)|"
               r"(別のフィールド|別フィールド)[^\n]*(lead_line|goal)",

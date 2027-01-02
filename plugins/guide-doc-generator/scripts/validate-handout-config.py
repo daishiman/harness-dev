@@ -101,6 +101,7 @@ ERROR_LEVEL = "error"
 FALLBACK_ERROR_CODES = (
     "W-DIAGRAM-FEW", "E-IMAGE-ABSENT",
     "W-SENTENCE-LONG", "E-TEXT-PARAGRAPH", "E-TEXT-FOLDED",
+    "E-FOLD-ORDER", "E-VISIBLE-HEAVY",
     # 冒頭は読み手が最初に見る場所であり、そこが段落だと本文へ着く前に離脱する。
     # 正本が読めない経路でも緩まないよう、error 側の既定に含める。
     "W-HERO-LONG", "W-HERO-HEAVY", "E-HERO-PARAGRAPH",
@@ -109,6 +110,9 @@ FALLBACK_VISUAL_PART_IDS = ("DIAGRAM", "IMG")
 FALLBACK_MIN_VISUAL_PER_SECTION = 1
 FALLBACK_MIN_DIAGRAM_PER_SECTION = 1
 FALLBACK_MIN_IMAGE_PER_SECTION = 1
+# 正本が読めないときの予備値。緩む側へ倒れないよう、正本より厳しい値に置く。
+FALLBACK_MAX_VISIBLE_CHARS = 220
+FALLBACK_MAX_VISIBLE_PARTS = 3
 FALLBACK_MAX_TEXT_RATIO = 0.5
 FALLBACK_MAX_TEXT_RUN = 1
 TEXT_PART_ID = "TEXT"
@@ -138,8 +142,7 @@ FALLBACK_HERO_SENTENCE_LIMITS = {
     "purpose": 1, "background": 2, "goal": 1, "lead": 1}
 FALLBACK_HERO_SENTENCE_CODE = "E-HERO-PARAGRAPH"
 FALLBACK_HERO_ESCAPE = (
-    "溢れた説明は冒頭の外へ出す。箇条書きへ落とすか、先頭セクションの本文・"
-    "カード・図解へ移す")
+    "溢れた説明は先頭セクションのカード・図解へ移す")
 # hero の総量。1 フィールドずつ短くても、短い行が積み上がれば冒頭は長くなる
 FALLBACK_HERO_TOTAL_CHARS = 400
 FALLBACK_HERO_TOTAL_FIELDS = (
@@ -819,8 +822,8 @@ class Checker(object):
             self.add("W-HERO-HEAVY", "/",
                      "冒頭に描画される文が %d 文字 %d 行ある (上限 %d 文字)。"
                      "1 フィールドずつ短くても、短い行が積み上がれば冒頭は長くなる。"
-                     "『読み終えたときの持ち帰り』は冒頭の判断材料ではないので、"
-                     "本編末尾か付録の節へ移す"
+                     "見えている欄 (目的・背景・ゴール・lead・達成目標) を宣言 1 文"
+                     "ずつへ戻し、説明は先頭セクションのカードへ移す"
                      % (total, lines, self.ctx.hero_total_chars))
 
         sections = cfg.get("sections")
@@ -834,9 +837,9 @@ class Checker(object):
             ids = self.part_ids_of(section)
             if ids and ids[0] == TEXT_PART_ID:
                 self.add("W-OPENS-PROSE", "/sections/%d/parts/0" % index,
-                         "節が散文で始まっている。言いたいことは lead_line が 1 行で"
-                         "担っている。その直後は形 (図解・カード・表) を置き、"
-                         "TEXT はその後の補足として置く")
+                         "節が散文で始まっている。目的は goal、伝えたいことは lead_line が"
+                         "担っている。先頭は絵、次に形 (カード・表・図解) を置き、"
+                         "理由の TEXT は fold を付けて閉じる")
             # 絵は節の 1 番目に置く。描画側は並べ替えないので (DOM の並び =
             # 構成データの並び)、『見出しの次に絵』は構成データの並びで決まる。
             # 絵の有無そのものは E-IMAGE-ABSENT が別に見ている。ここは
@@ -845,9 +848,40 @@ class Checker(object):
                     and (IMAGE_PART_ID in ids or DIAGRAM_PART_ID in ids)):
                 self.add("W-SECTION-VISUAL-NOT-FIRST",
                          "/sections/%d/parts/0" % index,
-                         "絵を持っているのに節の先頭に無い。見出しの次に絵を置き、"
-                         "目的・言いたいことはその後に置く (読み手が文の意味を取る前に"
-                         "『何の話か』を目で掴めるようにする)")
+                         "絵を持っているのに部品の先頭に無い。目的と伝えたいことの下に、"
+                         "左へ絵・右へ要点を並べて 1 画面で見渡せるようにする")
+            self.check_visible_amount(section, index)
+
+    def check_visible_amount(self, section, index):
+        """節を開いた瞬間に見える量と、閉じて置く部品の並びを見る。"""
+        parts = [p for p in section.get("parts") or [] if isinstance(p, dict)]
+        pointer = "/sections/%d/parts" % index
+        folded = [not is_blank(p.get("fold")) for p in parts]
+        if True in folded and False in folded[folded.index(True):]:
+            self.add("E-FOLD-ORDER", pointer,
+                     "閉じる部品 (fold) の後ろに、常に見せる部品がある。"
+                     "常に見せる部品を先に並べる")
+
+        visible = [p for p, closed in zip(parts, folded) if not closed]
+        lengths = [len(section[key].strip())
+                   for key in ("heading", "goal", "lead_line", "judgment_axis")
+                   if isinstance(section.get(key), str)]
+
+        def count(field, value, _pointer):
+            if field in self.ctx.micro_copy_limits:
+                lengths.append(len(value.strip()))
+
+        for part in visible:
+            if part.get("part") != IMAGE_PART_ID:
+                self.walk_strings(part.get("data"), "", count)
+        if (sum(lengths) > self.ctx.max_visible_chars
+                or len(visible) > self.ctx.max_visible_parts):
+            self.add("E-VISIBLE-HEAVY", pointer,
+                     "常に見えている量が %d 字・部品 %d 件ある (上限 %d 字・%d 件)。"
+                     "実例・一覧・手順・理由は fold を付けて閉じたボタンの中へ移す。"
+                     "それでも残るなら節を分ける"
+                     % (sum(lengths), len(visible),
+                        self.ctx.max_visible_chars, self.ctx.max_visible_parts))
 
     # ---- 要点層と詳細層の切り分け ------------------------------------------
 
@@ -916,7 +950,7 @@ class Checker(object):
 
     # ---- 図解・カード内の 1 要素あたり文字数 --------------------------------
 
-    def walk_micro_copy(self, node, pointer, emit):
+    def walk_strings(self, node, pointer, emit, exempt=()):
         """data の中の文字列を、フィールド名を保ったまま辿る。
 
         配列は要素ごとに添字を足すが、フィールド名 (役割) は親から引き継ぐ。
@@ -929,13 +963,13 @@ class Checker(object):
             # 「原文をそのまま貼る部品」が長すぎる要素として数えられてしまう。
             nested = node.get("part")
             if isinstance(nested, str) and "data" in node:
-                if nested in self.ctx.micro_copy_exempt_parts:
+                if nested in exempt:
                     return
             for key, value in node.items():
-                self.walk_micro_copy(value, "%s/%s" % (pointer, key), emit)
+                self.walk_strings(value, "%s/%s" % (pointer, key), emit, exempt)
         elif isinstance(node, list):
             for index, value in enumerate(node):
-                self.walk_micro_copy(value, "%s/%d" % (pointer, index), emit)
+                self.walk_strings(value, "%s/%d" % (pointer, index), emit, exempt)
         elif isinstance(node, str):
             field = pointer.rsplit("/", 1)[-1]
             if field.isdigit():
@@ -983,7 +1017,8 @@ class Checker(object):
                     if part.get("part") in self.ctx.micro_copy_exempt_parts:
                         continue
                     pointer = "/sections/%d/parts/%d/data" % (s_index, p_index)
-                    self.walk_micro_copy(part.get("data"), pointer, emit_for("部品"))
+                    self.walk_strings(part.get("data"), pointer, emit_for("部品"),
+                                      self.ctx.micro_copy_exempt_parts)
 
         diagrams = cfg.get("diagrams")
         if isinstance(diagrams, list):
@@ -991,7 +1026,8 @@ class Checker(object):
                 if not isinstance(diagram, dict):
                     continue
                 pointer = "/diagrams/%d/data" % d_index
-                self.walk_micro_copy(diagram.get("data"), pointer, emit_for("図解"))
+                self.walk_strings(diagram.get("data"), pointer, emit_for("図解"),
+                                  self.ctx.micro_copy_exempt_parts)
 
     # ---- 図解密度と散文量 --------------------------------------------------
 
@@ -1737,6 +1773,10 @@ class Context(object):
             code = entry.get("code")
             if isinstance(code, str) and code:
                 self.error_codes.add(code)
+        self.max_visible_chars = number(
+            "always_visible_per_main_section", "max_chars", FALLBACK_MAX_VISIBLE_CHARS)
+        self.max_visible_parts = number(
+            "always_visible_per_main_section", "max_parts", FALLBACK_MAX_VISIBLE_PARTS)
         self.max_text_ratio = number(
             "max_text_parts_ratio_per_section", "value", FALLBACK_MAX_TEXT_RATIO)
         self.max_text_run = number(

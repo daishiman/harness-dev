@@ -127,6 +127,7 @@ CHROME_CLASS_PREFIXES = ("memo",)
 ATTR_GENERATED = "data-hb-generated"
 ATTR_PART = "data-hb-part"
 ATTR_PART_ID = "data-hb-part-id"
+PART_MARKERS = (("slot", "data-hb-slot"), ("fold", "data-hb-fold"))
 ATTR_FIELD = "data-hb-field"
 PART_REF = "#/$defs/part"
 ATTR_PART_DATA = "data-hb-part-data"
@@ -1190,6 +1191,10 @@ class Extractor(object):
         else:
             part["id"] = "%s-%d" % (section_id or "section", index + 1)
             self.gap(pointer + "/id", "部品 id を運ぶ %s が無い" % ATTR_PART_ID, False)
+        for name, marker in PART_MARKERS:
+            value = node.attr(marker)
+            if value:
+                part[name] = nfc(value)
         part["data"] = self.build_part_data(node, part_id, pointer, heuristic)
         self.collect_media(node, pointer)
         return part

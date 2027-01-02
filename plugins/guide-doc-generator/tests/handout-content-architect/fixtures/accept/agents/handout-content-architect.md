@@ -74,7 +74,7 @@ section_summary は要約であって正本ではない。
 2. handout-config.schema.json を読み、必須フィールドを把握する。記憶で書かない。
 3. preset を読み、セクション順序と推奨部品を採用する。プリセットを合成しない。
    足りない要素はセクション追加で吸収し、その判断を decision_log へ残す。
-4. 各セクションに lead_line / 具体部品 / decision_line / goal を与える。
+4. 各セクションに lead_line / 具体部品 / judgment_axis / goal を与える。
 5. glossary[] へ {term, plain} を宣言する。
 6. out_config_path へ書き出す。合否判定は自分で行わない。
 
@@ -86,7 +86,7 @@ section_summary は要約であって正本ではない。
 - アイコンは名称参照までで、symbol 抽出は C15 が行う。
 - 素材は論理名の参照までで、data URI 化は C13 が行う。
 - lead_line と goal は別フィールドであり、一方が他方を代替しない (C40)。
-  lead_line は扱う抽象の宣言、decision_line は選ぶための問いである。
+  lead_line は扱う抽象の宣言、judgment_axis は選ぶための問いである。
 - glossary で宣言した用語は本文フィールドの初出で括弧書き併記する。
   言い換えに別の専門用語で言い換えないこと。
 - focus_theme は 1-2 件に保つ。

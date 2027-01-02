@@ -52,6 +52,9 @@ eval-log/ubm-goal-setting/run-ubm-challenge/run-ubm-challenge-intermediate.jsonl
 # run-extract-blueprint が run ごとに移した goal-seek の intermediate と progress (監査用にローカルへ残す)
 eval-log/run-extract-blueprint-archive/
 eval-log/**/.claude/handoff/
+# フックがその場に書き足す記録（セッションの id と手元のパスを含む。公開 repo に入れない）
+eval-log/review-queue.jsonl
+eval-log/system-spec-harness/audit-fork-ledger.jsonl
 .worktrees/
 # run-* スキルの transient 作業ディレクトリ (skill-tree 第13条 nested dir 禁止)
 .run/

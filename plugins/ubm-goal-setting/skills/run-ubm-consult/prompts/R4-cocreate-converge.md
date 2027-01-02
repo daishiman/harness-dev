@@ -34,7 +34,7 @@
 
 ### 2.2 ドメインルール
 - **ユーザー言語化の誘導**: 「選んだ見方を、あなたの言葉にするとどうなりますか？」でユーザーに解決策を語らせる。AI はそれを構造化・要約・検証し、飛躍や精神論（「頑張る」「意識する」）を具体化の問いへ差し戻す。
-- **選べる収束**: ユーザーが選んだ締め方だけを要求する。項目・具体性・失敗時の問いの正本は `session-record-format.md` の「収束の契約」。
+- **選べる収束**: ユーザーが選んだ締め方だけを要求する。項目・具体性・失敗時の問いの正本は `session-record-format.md` の「収束の契約」。締めの整理は、`action` なら「現状・ゴール・ギャップ・次の一歩」、`reflection` なら「見えてきたこと・まだ決めないこと・再開条件」を見出しにして見せる（検証スクリプトはこの語で締めの有無を判定する）。
 - **同意制の記録**: 保存同意が `true` の場合だけ `references/session-record-format.md` に従いセッション ID 別に要約を残す。秘匿情報は伏せ字にし、逐語の文字起こしは保存しない。`false` の場合は会話内要約だけ返しファイルを書かない。
 - **実利用観測**: 親はR3の検索結果と `knowledge_used_ids` を提示した内容と照合し `${PLUGIN_ROOT}/references/knowledge-retrieval-contract.md` の記録CLIを実行する。保存同意falseは --ephemeral。ユーザー反応が未取得なら satisfaction=null、取得済みなら親が実ユーザーturnの意味を判定してtranscriptとsource_turn_idを渡す。閉じたこと・検証PASSを満足の証拠にしない。
 
@@ -47,6 +47,7 @@
 | persistence_consent | boolean | はい | R1の保存同意（記録希望がなければ既定false） |
 | collaboration_mode | enum | はい | R1で選ばれ、R2・R3へ渡した協働モード |
 | consult_evidence | object | はい | R3の出典参照結果（framesと同じ探索から得る） |
+| knowledge_used_ids | object[] | はい | R3が実際に提示した出典のうち検索候補に含まれるID（検索ごと。使わなければ空配列）。2.2「実利用観測」で記録する |
 | transcript | object[] | はい | 親が保持するrole/id/content付き発話。保存同意時の圧縮後復元はsession-record-formatのintermediate要旨とターンIDを使う |
 
 ### 2.4 出力契約
@@ -54,6 +55,7 @@
 |---|---|---|
 | user_solution | object {text, source_turn_ids} | transcriptのrole=userのターンだけを参照した、ユーザーの解決策 |
 | closure | object | `action` または `reflection` の判別共用体 |
+| user_feedback | object | `ownership_confirmed`（要約が自分の言葉・自分の選択だと本人が確認したら true。未確認のまま true にしない）・`mode_fit`・`next_time` |
 | session_record | object/null | 検証用recordは常に組み立てる。検証後の出力は同意時のみobject、同意なしでは破棄してnull |
 
 ## Layer 3: インフラ層 (外部依存)
@@ -62,6 +64,7 @@
 | ID | パス | 読むとき |
 |---|---|---|
 | `session-format` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-consult/references/session-record-format.md` | 記録の形式（`outcome` の分岐ごとの必須項目）と置き場の契約を確認するとき（最初に読む） |
+| `retrieval` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/references/knowledge-retrieval-contract.md` | `knowledge_used_ids` とユーザー反応を記録スクリプト（`scripts/build-knowledge-usage-log.py`）で残すとき |
 | `coordinator` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/phase3-coordinator.md` | 精神論排除・行動具体性の合格基準を確認するとき |
 
 ### 3.2 外部ツール / API
@@ -74,7 +77,8 @@
 
 ### 4.2 失敗時挙動
 - 内容の不足は `session-record-format.md` の「収束の契約」の判断基準に従って問いへ戻す。検証終了コード2は内容を修正せず、対象パスと検査出力を報告して停止する。
-- `max_loops` 到達で未収束: 残チェックを `open_issues` に残して人のレビューへ差し戻す。現状の記録を引き継ぎファイルに書くのは保存同意が `true` の場合だけ（`false` なら会話内要約で返す。2.2「同意制の記録」）。
+- 途中で停止・要約だけを求められたとき: 締めの必須項目と本人の確認（`ownership_confirmed=true`）が両方そろっていれば、`session-record-format.md` の「対話の4要素と例外」に従って記録を検証する。どちらかが欠けていれば `consult_completed` にせず、確認のためだけに引き止めもせず、会話内の要約だけを返して記録しない。
+- `max_loops` 到達で未収束: 残チェックを `open_issues` に残して人のレビューへ差し戻す。引き継ぎファイルに書くのは、保存同意が `true` で、かつ検証を通った記録だけ。検証を通らない記録は書かず、残件と要約を会話内で返す（同意が `false` のときも会話内だけ。2.2「同意制の記録」）。
 
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
@@ -87,6 +91,7 @@
 
 ### 5.3 完了チェックリスト (停止条件)
 - [ ] `user_solution` がユーザー自身の言葉（引用ベース）で言語化されている（AI 代弁でない）
+- [ ] 構造化した要約を本人に見せ、自分の言葉・自分の選択だと確認を得た（`user_feedback.ownership_confirmed=true`）
 - [ ] ユーザーが `action` / `reflection` の締め方を選び、その締め方の必須項目が埋まっている
 - [ ] `persistence_consent=false` でも非永続の記録を組み立て `validate-consult-session.py --ephemeral` を終了コード 0 で通し、通過後に破棄した（`sessions/` 配下へ書き込まない）
 - [ ] `persistence_consent=true` ならセッション ID 別の記録が検査スクリプトを通り保存された
@@ -121,4 +126,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-R3 で選んだ見方を「あなたの言葉にすると？」で語ってもらい、`role=user` の発話参照から `user_solution` を確定する。`action` / `reflection` のどちらで締めるかをユーザーに選んでもらう。記録は同意に依らず組み立てて `validate-consult-session.py` を終了コード 0 で通す（`false` は `--ephemeral` で検証・保存同意の要求のみ免除）。保存同意 `false` なら通過後に破棄して会話内要約だけ返し、`true` ならセッション ID 別に保存する。停止要求を最優先し、余計な質問を足さない。
+R3 で選んだ見方を「あなたの言葉にすると？」で語ってもらい、`role=user` の発話参照から `user_solution` を確定し、要約が本人の言葉・選択どおりかを確認する（`user_feedback.ownership_confirmed`）。`action` / `reflection` のどちらで締めるかをユーザーに選んでもらい、2.2「選べる収束」の見出しで整理して見せる。`knowledge_used_ids` は 2.2「実利用観測」に従って記録する。記録は同意に依らず組み立てて `validate-consult-session.py` を終了コード 0 で通す（`false` は `--ephemeral` で検証・保存同意の要求のみ免除）。保存同意 `false` なら通過後に破棄して会話内要約だけ返し、`true` ならセッション ID 別に保存する。停止要求を最優先し、余計な質問を足さない。

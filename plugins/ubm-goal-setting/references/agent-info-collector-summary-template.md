@@ -35,6 +35,8 @@
 - 直近の月商（直近の月報の前回ブロックにある前月の売上実績。R2 の現在地）: {{recent_monthly_sales}} [自動取得] / [要ヒアリング] — 出所: {{recent_monthly_path}}
 - 直近の期報の成果目標の本文（前年の1年目標が無いときだけ。R3 ターン3C-2 の候補）: {{recent_quarterly_outcomes}} [自動取得] / [要ヒアリング] — 出所: {{recent_quarterly_path}}
 - 直近の月報の成果目標の本文（同上）: {{recent_monthly_outcomes}} [自動取得] / [要ヒアリング] — 出所: {{recent_monthly_path}}
+### 目的（誰のため・なんのため。R3 ターン3C-0 で見せる1行）
+- 目的: {{goal_purpose}} [自動取得] / [記載なし] — 出所: {{goal_purpose_path}}（直属上位の目標 → 挑戦宣言 → 前回の目標の順で、最初に見つかったもの）
 ### 前回の目標と実績
 - 売上目標: {{target}} / 実績: [要ヒアリング] / 差分: [要計算]
 - 成果目標: {{other_target}} / 実績: [要ヒアリング]
@@ -59,6 +61,9 @@
 ### 整合性チェックポイント
 - 目標設定がこの方針とズレていないか確認する
 - 合宿で決めたアクションが行動目標に含まれているか確認する
+## 直近のセミナー・月報フィードバック
+- セミナー・イベント: {{seminar_notes}}（パス付き） / [情報なし]
+- 月報フィードバックの指摘: {{monthly_feedback}}（元の文・パス・日付） [自動取得] / [情報なし]
 ## 挑戦宣言からの文脈
 - source_path / declared_on: {{challenge_source}} / [挑戦宣言なし]
 - 確定した目的・目標・行動・報告周期: {{challenge_context}}
@@ -95,5 +100,6 @@
 - 参照した相談記録: {{consult_handoff_ref}} [自動取得] / [相談履歴なし]
 - 相談で言語化された課題: {{consult_issue_statement}}
 - ユーザー自身の言葉での解決策: {{consult_user_solution}}
-- 相談の次の一歩（今回の目標種別に合致すれば行動目標候補）: {{consult_next_step}}
+- 相談の次の一歩（未解決の論点が無く、今回の目標種別に合致すれば行動目標候補）: {{consult_next_step}}
+- 未解決の論点（記録の `open_issues` が空でないときだけ）: {{consult_open_issues}}
 ```

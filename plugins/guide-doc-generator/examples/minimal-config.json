@@ -35,29 +35,15 @@
     {
       "id": "intro",
       "heading": "まず1回やってみる",
-      "goal": "この節を読み終えると、指示文を出して結果を受け取る流れが分かる",
+      "goal": "指示文を出してから結果を受け取るまでを、迷わず進められるようにする",
       "lead_line": "指示は目的から書くと崩れない",
       "judgment_axis": "迷ったら、受け取る人が何を判断できるかで決める",
       "parts": [
         {
-          "part": "B17",
-          "id": "p1",
+          "part": "IMG",
+          "id": "p0",
           "data": {
-            "live_demo": true,
-            "steps": [
-              {
-                "operation": "生成AIの入力欄へ、集計してほしい内容をそのまま書いて送る",
-                "expected": "待たずに、集計結果の表が返ってくる",
-                "stuck_hint": "何も返らないときは、元データを貼り忘れていないか見る"
-              }
-            ]
-          }
-        },
-        {
-          "part": "TEXT",
-          "id": "p2",
-          "data": {
-            "body": "いま出したのがプロンプト (生成AIへ出す指示文のこと) です。ここからは、これを毎月使える形に整えます。"
+            "asset_id": "scene"
           }
         },
         {
@@ -75,6 +61,29 @@
               }
             ]
           }
+        },
+        {
+          "part": "B17",
+          "id": "p1",
+          "data": {
+            "live_demo": true,
+            "steps": [
+              {
+                "operation": "集計してほしい内容を、入力欄へそのまま書いて送る",
+                "expected": "待たずに、集計結果の表が返ってくる",
+                "stuck_hint": "何も返らないときは、元データを貼り忘れていないか見る"
+              }
+            ]
+          },
+          "fold": "1回やってみる手順を見る"
+        },
+        {
+          "part": "TEXT",
+          "id": "p2",
+          "data": {
+            "body": "いま出したのがプロンプト (生成AIへ出す指示文のこと) です。ここからは、これを毎月使える形に整えます。"
+          },
+          "fold": "用語の意味を見る"
         }
       ],
       "ties_to": [
@@ -82,6 +91,15 @@
         "target_task:monthly-close"
       ],
       "attainment_step": "operable"
+    }
+  ],
+  "assets": [
+    {
+      "id": "scene",
+      "kind": "image",
+      "src": "minimal-scene.svg",
+      "alt": "入力欄へ指示文を送ると、集計表が返ってくる画面",
+      "role": "screenshot"
     }
   ]
 }
