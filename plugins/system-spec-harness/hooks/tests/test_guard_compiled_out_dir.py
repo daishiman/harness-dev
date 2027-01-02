@@ -615,14 +615,16 @@ def _in_deep_tree(start: Path, depth: int, *, create: bool) -> None:
 
 
 def test_recursive_removal_stops_at_a_real_tree_too_deep_to_list(tmp_path):
-    """実 FS の深さ 1201 の木: 全パスが長すぎて scandir できない dir は「列挙できない dir」として止める。
+    """実 FS の深い木: 全パスが OS の上限を越えて scandir できない dir は「列挙できない dir」として止める。
 
     fake の scandir の試験 (上) は Python の再帰の上限を越えて歩けることを、この試験は OS が列挙を断った
     (ENAMETOOLONG など) dir の中を確かめずに通さないことを確かめる。木は相対の mkdir+chdir で作って
     相対の rmdir で片付ける (shutil.rmtree は 3.11 では再帰で、この深さを消せない)。
+    深さは OS の全パス長の上限 (macOS 1024・Linux 4096) から決める。1段は "/d" の2文字なので、
+    上限の半分を越えれば必ず列挙を断られる。
     """
-    depth = 1201
     root = tmp_path.resolve()
+    depth = max(1201, os.pathconf(root, "PC_PATH_MAX") // 2 + 1)
     start = root / "deep"
     start.mkdir()
     _in_deep_tree(start, depth, create=True)
