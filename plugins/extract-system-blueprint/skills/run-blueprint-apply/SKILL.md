@@ -48,7 +48,7 @@ feedback_contract: # per-skill 評価基準。content-review verdict の criteri
       derived_from: [CL-2, CL-3, CL-4]
     - id: OUT2
       loop_scope: outer
-      text: Claude Code で利用者が起動した後、C02 verdict=PASS かつ draft_hash 一致を R1 で受理してから、推奨の導出が Agent で起動した独立 context の worker に委譲され、親の会話に最終成果物の絶対パスと要約だけが返り、blueprint 本体が変わっていないことを確認する。
+      text: Claude Code で利用者が起動し diagnose を選んだ後、C02 verdict=PASS かつ draft_hash 一致を R1 で受理してから、推奨の導出が Agent で起動した独立 context の worker に委譲され、worker から親の会話へ recommendations JSON の絶対パスと要約だけが返り、blueprint 本体が変わっていないことを確認する。
       verify_by: live-trial
       derived_from: [CL-1, CL-3, CL-6]
 source: installers/doc/ClaudeCodeスキルの設計書/
@@ -90,6 +90,8 @@ runtime_root_policy: host-skill-path
 
 Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
 
+本 skill では、選択の前に R1 の受理検証 (`--verify-draft --with-blueprint` と C02 verdict receipt の照合。通らなければここで停止)、own_context の 4 面構造化、main context による最小の recommendations の導出、`--out-dir` への書き出しと `--check-apply` の exit0 までを 1 回だけ行い、その `.json` と `.md` の絶対パスと digest を提示する。独立 context の worker への委譲と周回は含めず、diagnose の後に行う。diagnose の後は、R1 の受理検証からやり直す。
+
 ## Post-choice selected improvement execution
 
 以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
@@ -100,7 +102,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - **blueprint anchor**: evidence_refs は blueprint.json の `anchor|id|screen_id|element_id|record_id|ref` 値・top-level `anchors[]`・top-level 章キー (`screens`/`design_tokens`/`tech_stack`/`essence`/`nonfunctional_baseline` 等) のいずれかへ解決する。解決できない ref は無根拠主張として `--check-apply` が exit1 で遮断する。
 - **責務 (詳細は `prompts/R1-R3`)**:
   - **R1-ground** (`prompts/R1-ground.md`): `blueprint_dir` の `blueprint.json` と `sink-status.json` を読み、C02 verdict receipt (`--verdict-dir` 既定 `${ESB_VERDICT_DIR:-.esb-verdict}`) が `verdict=PASS` で、`doc-emit.py --verify-draft <blueprint_dir>` が照合した現行 draft_hash と receipt の hash が一致することを検証する (不在/FAIL/hash 不一致は拒否)。自社コンテキストを技術スタック/リソース制約/既存資産/対象ユーザーの 4 面へ構造化して取り込む。対象 origin へアクセスしない。
-  - **R2-recommend** (`prompts/R2-recommend.md`): blueprint の fact/inference (essence 章・design tokens・tech_stack・nonfunctional_baseline 含む) と自社コンテキストを突合し、採用/回避/差別化機会の 3 分類 recommendations を導出する。各項目は blueprint 実在 anchor への evidence_refs + confidence 必須の inference で、blueprint に無い事実を新規主張しない。重い突合・導出は **独立 context の worker** に任せ、親へは recommendations JSON と要約のみ返す。
+  - **R2-recommend** (`prompts/R2-recommend.md`): blueprint の fact/inference (essence 章・design tokens・tech_stack・nonfunctional_baseline 含む) と自社コンテキストを突合し、採用/回避/差別化機会の 3 分類 recommendations を導出する。各項目は blueprint 実在 anchor への evidence_refs + confidence 必須の inference で、blueprint に無い事実を新規主張しない。重い突合・導出は **独立 context の worker** に任せ、親へは recommendations JSON の絶対パスと要約のみ返す。
   - **R3-emit** (`prompts/R3-emit.md`): `apply-recommendations.json` + `.md` を shape 準拠でローカル `--out-dir` へ書き、`doc-emit.py --check-apply <recommendations.json> --blueprint <blueprint.json> --expected-draft-hash <R1-draft_hash>` で現行 draft の同一性と schema 適合・evidence anchor 実在・fact 新規主張 0・3 分類のみを自己検証する (exit0)。blueprint 本体へは書き込まない。
 
 ### 入力受理と自己検証の順序 (fail-closed)
@@ -144,13 +146,13 @@ blueprint は対象の忠実記述で完結し「自社ならどれを採用/回
 - **現状評価**の単位は上記チェックリスト。未達項目を `## 局面カタログ (順序は都度判断)` から選んで埋める (順序固定禁止)。
 - **検証**は決定論チェック (`doc-emit.py --check-apply` の exit0) と verdict 事前検証を優先し、LLM 判断より機械層を先に通す。
 - **差し戻し**: `--check-apply` fail は該当 recommendation 項目 (無効 anchor/kind=fact 混入/分類逸脱) を R2 へ戻す。verdict 不在/FAIL/hash 不一致は R1 で受理拒否して停止する (最大 3 周)。超過・drift 停滞は `open_issues` へ残し上位 orchestrator へ差し戻す。
-- **重い周回は分離 context**: recommendations 導出は独立 context の worker に任せ、親へは最終 JSON パスと要約のみ返す。
+- **重い周回は分離 context**: recommendations 導出は独立 context の worker に任せ、親へは recommendations JSON の絶対パスと要約のみ返す。
 
 ### ゴールシーク配線
 
 - **goal-spec**: 持たない。プロジェクトで共有される `eval-log/goal-spec.json` は読まない (同じ path には抽出や別の依頼のゴールが書かれるので、読むとゴールの基準が 2 つになる)。`original_goal` は上記ゴール文の原文とし、progress の `spec_ref` は `inferred` にする。
-- 周回状態と中間成果物は **project root (`${CLAUDE_PROJECT_DIR:-$PWD}`) 直下**の `eval-log/run-blueprint-apply-intermediate.jsonl` へ追記する (下の検証の `ESB_RUNTIME_ROOT` から組んだ絶対 path で書く)。最初の周回の前に、`original_goal` (上記ゴール文の原文) の UTF-8 の `hashlib.sha256` を progress の `original_goal_hash` へ固定し、以後書き換えない。各周回末に 1 行を追記し、行は plugin 直下の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/schemas/goal-seek-loop.schema.json` の `intermediate_artifacts[]` のキー (`iteration` を 0 から 1 ずつ増やす、不変アンカー `original_goal`、`current_goal_snapshot`、`delta_from_original`、次周回の必須入力 `merged_directive_for_next`、`drift_signal`) を持つ。直前の `merged_directive_for_next` を次周回 Step2 の必須入力とする (集約化ドリフト圧縮)。周回サマリは同じ schema 準拠の `eval-log/run-blueprint-apply-progress.json` に残し、その `iteration` は最後に追記した行の `iteration` とそろえる。
-- worker への委譲は責務単位で固定する: 重い突合・3 分類導出は独立 context の worker に任せ、fact/inference と自社コンテキストの突合結果を recommendations JSON として成果物ディレクトリへ直接書き出す (応答長起因の無言欠落を排除)。親へは最終成果物パスと要約のみ返す。
+- 周回状態と中間成果物は **project root (`${CLAUDE_PROJECT_DIR:-$PWD}`) 直下**の `eval-log/run-blueprint-apply-intermediate.jsonl` へ追記する (下の検証の `ESB_RUNTIME_ROOT` から組んだ絶対 path で書く)。最初の周回の前に、`original_goal` (上記ゴール文の原文) の UTF-8 の `hashlib.sha256` を progress の `original_goal_hash` へ固定し、以後書き換えない。各周回末に 1 行を追記し、行は plugin 直下の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/schemas/goal-seek-loop.schema.json` の `intermediate_artifacts[]` のキー (`iteration` を 0 から 1 ずつ増やす、不変アンカー `original_goal`、`current_goal_snapshot`、`delta_from_original`、次周回の必須入力 `merged_directive_for_next`、`drift_signal`) を持つ。直前の `merged_directive_for_next` を次周回 Step2 の必須入力とする (集約化ドリフト圧縮)。周回サマリは同じ schema 準拠の `eval-log/run-blueprint-apply-progress.json` に残し (checklist の id は schema に合わせて `CL-1`〜`CL-6` を `C1`〜`C6` と書く)、その `iteration` は最後に追記した行の `iteration` とそろえる。
+- worker への委譲は責務単位で固定する: 重い突合・3 分類導出は独立 context の worker に任せ、fact/inference と自社コンテキストの突合結果を recommendations JSON として成果物ディレクトリへ直接書き出す (応答長起因の無言欠落を排除)。親へは recommendations JSON の絶対パスと要約のみ返す。最終の `.json` と `.md` は R3 が確定する。
 
 ### ゴールシーク検証
 

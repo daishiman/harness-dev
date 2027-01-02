@@ -105,7 +105,7 @@
 ## Layer 7: UI / 提示層
 
 ### 7.1 ユーザー提示形式
-- 画面に生成パス・3 分類件数・`--check-apply` 結果サマリ (Markdown)。
+- 画面に生成した `.json` と `.md` の絶対パス・3 分類件数・`--check-apply` 結果サマリ (Markdown)。
 
 ### 7.2 言語
 - 本文: 日本語 (JSON キー / enum / anchor は原文)。
@@ -116,4 +116,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-R2 が導出した recommendations を `<out_dir>/apply-recommendations.json` (`{"recommendations":[...]}`) と `<out_dir>/apply-recommendations.md` (3 分類ごとに claim/根拠 anchor/確度/自社接地先を提示する読み物・冒頭へ参考/学習目的限定注記) へ emit する。`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out_dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json --expected-draft-hash <R1-draft_hash>` を exit0 (`status:pass`) まで通す。exit1 の violations は該当項目 (無効 anchor/kind=fact 混入/分類逸脱/confidence・own_context_ref 欠落) を R2 へ差し戻して再導出する。exit 2 なら版と入力を R1 で確かめ直す。blueprint 本体へ書き込まず対象 origin へアクセスしない。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成パス・3 分類件数・check-apply サマリのみ、前置き禁止。
+R2 が導出した recommendations を `<out_dir>/apply-recommendations.json` (`{"recommendations":[...]}`) と `<out_dir>/apply-recommendations.md` (3 分類ごとに claim/根拠 anchor/確度/自社接地先を提示する読み物・冒頭へ参考/学習目的限定注記) へ emit する。`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out_dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json --expected-draft-hash <R1-draft_hash>` を exit0 (`status:pass`) まで通す。exit1 の violations は該当項目 (無効 anchor/kind=fact 混入/分類逸脱/confidence・own_context_ref 欠落) を R2 へ差し戻して再導出する。exit 2 なら版と入力を R1 で確かめ直す。blueprint 本体へ書き込まず対象 origin へアクセスしない。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は生成した `.json` と `.md` の絶対パス・3 分類件数・check-apply サマリのみ、前置き禁止。
