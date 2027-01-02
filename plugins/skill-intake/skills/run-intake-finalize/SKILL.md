@@ -97,6 +97,8 @@ Phase 1-8 の全成果物 (context.json の経路はそれをまとめた正本�
 ### Why
 各 phase の JSON は context と形が違い、寄せ集めただけでは render できない。そこで組み立てを 1 回の工程に閉じる (context.json の経路) か、各成果物を生成元のスキーマで検査してから決まった写し方で描く (phase 成果物の経路)。render から先へ LLM 推論を混入させないことで、同じ入力からは同じ成果物が出る。そうでないと後段 (`run-notion-intake-publish` 公開・diff 監査) が破綻する。検証の順序が変わると、procedure が intake.json に入る前に quality_gate が走るなどして偽陽性・偽陰性が混入する。
 
+§3 の `techniques_used` は `purpose.json` の配列を同じ順序で写す。P5 を SKIP した経路では印 `["skip:needs_excavation=false"]` だけを残し、`rounds` は写し元の配列の件数、`true_purpose` は `true_purpose.verb_object` をそのまま使う。詳しくは [引き渡し契約](../../references/handoff-contract.md)の「P5 を SKIP した経路の §3」を参照。
+
 ### 完了チェックリスト (停止条件)
 - [ ] 入力がそろっている。context.json の経路は正本の `output/<hint>/context.json` がある (組み立て直したときは退避を取り、組み立て表の各 entry の `output_file` がそろってから置き換えた)。phase 成果物の経路は各 JSON、承認済み summary.md、各節の図解 PNG がそろっている。どちらも欠けは推測で補わず、retry_phase を付けて FAIL として返している
 - [ ] render から先は LLM 推論を呼ばず、決定論の script だけで生成した

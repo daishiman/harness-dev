@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # /// script
 # name: validate-source-lineage
-# purpose: origin_kind=system-spec-harness の node について source_path の実在 (repo 内) と source_digest (生 bytes の sha256 hex) の一致を副作用なしで fail-closed 検査する。
-# inputs: ["argv: --repo-root PATH [--graph PATH] [--node-id ID ...]"]
-# outputs: ["stdout: JSON {status, checked, checked_node_ids, violations[]}"]
+# purpose: system-spec-harness 由来のノードの取込元、digest、指定された現行版を読み取り専用で検査する。
+# inputs: ["argv: --repo-root PATH [--graph PATH] [--node-id ID ...] [--source-version VERSION]"]
+# outputs: ["stdout: JSON {status, checked, checked_node_ids, violations[], reimport_node_ids[]}"]
 # requires-python = ">=3.10"
 # dependencies: [_common.py]
 # contexts: [A, B, C, E]
@@ -30,6 +30,7 @@ from _common import ContractError, contained, dump, load_json
 ORIGIN = "system-spec-harness"
 DIGEST = re.compile(r"^[a-f0-9]{64}$")
 DEFAULT_GRAPH = ".dev-graph/state/graph.json"
+REIMPORTABLE = {"lineage_digest_mismatch", "lineage_version_mismatch"}
 
 
 def imported(node: dict[str, Any]) -> bool:
@@ -37,7 +38,7 @@ def imported(node: dict[str, Any]) -> bool:
     return isinstance(lineage, dict) and lineage.get("origin_kind") == ORIGIN
 
 
-def lineage_findings(nodes: list[dict[str, Any]], root: Path) -> list[dict[str, str]]:
+def lineage_findings(nodes: list[dict[str, Any]], root: Path, *, source_version: str | None = None) -> list[dict[str, str]]:
     """system-spec-harness 由来の node だけを検査する。finding は validate-graph-schema と同じ {node, code, detail}。"""
     authority = root.resolve(strict=True)
     findings: list[dict[str, str]] = []
@@ -76,6 +77,11 @@ def lineage_findings(nodes: list[dict[str, Any]], root: Path) -> list[dict[str, 
         if actual != digest:
             findings.append({"node": node_id, "code": "lineage_digest_mismatch",
                              "detail": f"{raw}: source_digest {digest} と現物の sha256 {actual} が一致しない"})
+        stored_version = lineage.get("source_version")
+        if (source_version is not None and node.get("status") not in {"closed", "tombstoned"}
+                and stored_version != source_version):
+            findings.append({"node": node_id, "code": "lineage_version_mismatch",
+                             "detail": f"{raw}: 取込時の版 {stored_version!r} と現行版 {source_version!r} が一致しない"})
     return findings
 
 
@@ -89,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-root", required=True)
     parser.add_argument("--graph", help=f"repo 相対または絶対 path (既定: {DEFAULT_GRAPH})")
     parser.add_argument("--node-id", action="append", default=[], help="検査対象を絞る graph_node_id (複数可)")
+    parser.add_argument("--source-version", help="R1 で検証した章の生成契約の現行版")
     args = parser.parse_args(argv)
     try:
         root = Path(args.repo_root).expanduser().resolve(strict=True)
@@ -107,12 +114,16 @@ def main(argv: list[str] | None = None) -> int:
                 raise ContractError(f"--node-id {unknown} is not in the graph")
             nodes = [node for node in nodes if node.get("graph_node_id") in set(args.node_id)]
     except (ContractError, OSError, RuntimeError, json.JSONDecodeError) as exc:
-        dump({"status": "error", "error": str(exc), "checked": 0, "checked_node_ids": [], "violations": []})
+        dump({"status": "error", "error": str(exc), "checked": 0, "checked_node_ids": [], "violations": [],
+              "reimport_node_ids": []})
         return 2
     checked = [str(node.get("graph_node_id")) for node in nodes if imported(node)]
-    violations = lineage_findings(nodes, root)
+    violations = lineage_findings(nodes, root, source_version=args.source_version)
+    live = {str(node.get("graph_node_id")) for node in nodes if node.get("status") not in {"closed", "tombstoned"}}
+    reimport = (sorted({item["node"] for item in violations})
+                if all(item["code"] in REIMPORTABLE and item["node"] in live for item in violations) else [])
     dump({"status": "fail" if violations else "pass", "checked": len(checked), "checked_node_ids": checked,
-          "graph": graph.relative_to(root).as_posix(), "violations": violations})
+          "graph": graph.relative_to(root).as_posix(), "violations": violations, "reimport_node_ids": reimport})
     return 1 if violations else 0
 
 

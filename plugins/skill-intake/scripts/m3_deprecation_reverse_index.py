@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: m3_deprecation_reverse_index
+# purpose: 廃止候補を参照する成果物の逆引き索引を作る
+# inputs: 走査対象のリポジトリ
+# outputs: 廃止候補の参照箇所と終了コード
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """m3_deprecation_reverse_index.py
 
 T3 (MD-08 対応): runtime-config.migration.deprecated_section_keys と

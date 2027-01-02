@@ -269,14 +269,14 @@ def test_usage_errors_exit_2(tmp_path: Path) -> None:
 
 def _revise_purpose(context: dict) -> None:
     context["purpose"]["true_purpose"] = "改訂で言い直した目的を、公開の前に確かめるための一文"
-    context["purpose"]["techniques_used_str"] = "5whys"
     # derived の項目は source-map の規則で作り直す (revise の P4)
     context["executive_summary"]["true_purpose"] = context["purpose"]["true_purpose"]
 
 
-def test_revision_takes_the_approved_context_over_the_phase5_record(finalize_output) -> None:
-    """改訂で §3 を変えても、--revision なら Phase 5 の purpose.json と照らさずに写す。"""
-    out = finalize_output(build_intake=False, mutate=_revise_purpose, purpose=purpose_for(finalize_context()))
+def test_revision_takes_the_approved_purpose_over_the_phase5_record(finalize_output) -> None:
+    """改訂で目的文を言い直しても、--revision なら Phase 5 の purpose.json と照らさずに写す。技法は元のまま。"""
+    original = purpose_for(finalize_context())
+    out = finalize_output(build_intake=False, mutate=_revise_purpose, purpose=original)
     refused = build(out)
     assert refused.returncode == 1
     assert "[P9]" in refused.stderr and "true_purpose" in refused.stderr
@@ -286,7 +286,32 @@ def test_revision_takes_the_approved_context_over_the_phase5_record(finalize_out
     assert revised.returncode == 0, revised.stderr
     section = read(out)["sections"]["3_purpose_excavator"]
     assert section["true_purpose"] == "改訂で言い直した目的を、公開の前に確かめるための一文"
-    assert section["techniques_used"] == ["5whys"]
+    assert section["techniques_used"] == original["techniques_used"]
+
+
+@pytest.mark.parametrize(
+    "techniques",
+    [
+        "5whys",  # 脱落
+        "reverse_brief → 5whys → tacit_extraction → magic_wand → jtbd",  # 追加
+        "5whys → reverse_brief → tacit_extraction → magic_wand",  # 入れ替え
+    ],
+)
+def test_revision_that_rewrites_the_technique_record_returns_to_p5(finalize_output, techniques: str) -> None:
+    """techniques_used は P5 で使った技法の履歴。改訂で書き換える候補は --revision でも P5 へ戻して何も書かない。"""
+    original = purpose_for(finalize_context())
+    assert " → ".join(original["techniques_used"]) != techniques
+
+    def mutate(context: dict) -> None:
+        _revise_purpose(context)
+        context["purpose"]["techniques_used_str"] = techniques
+
+    out = finalize_output(build_intake=False, mutate=mutate, purpose=original)
+    revised = run_script(SCRIPTS / "build-intake-json.py", out, "--revision")
+    assert revised.returncode == 1
+    assert any(line.startswith("  - [P5]") and "techniques_used" in line and "P5 をやり直して" in line
+               for line in revised.stderr.splitlines()), revised.stderr
+    assert not (out / "intake.json").exists()
 
 
 def test_revision_does_not_recount_against_the_bank_already_applied(

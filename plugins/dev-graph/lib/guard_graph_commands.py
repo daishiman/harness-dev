@@ -1,3 +1,14 @@
+# /// script
+# name: guard-graph-commands
+# purpose: シェルコマンドの引数とリダイレクトを解析し、保護対象のグラフやスキーマに対する変更操作を検出する。
+# inputs: ["Python: シェルコマンド文字列、任意のリポジトリルート", "ファイルシステム: リポジトリルートを渡すと、コマンド中の相対パスはそのルートを基準に、絶対パスはそのまま解決してシンボリックリンクをたどる（ファイルの中身は読まない）"]
+# outputs: ["Python: 保護対象への書き込みや破壊操作の検出結果を表す真偽値"]
+# requires-python: ">=3.11"
+# dependencies: []
+# contexts: [E]
+# network: false
+# write-scope: none
+# ///
 """Shell-command write-target analysis for the Dev Graph C10 guard."""
 from __future__ import annotations
 

@@ -68,11 +68,11 @@ runtime_root_policy: host-skill-path
 - 出力: pipeline が `output/<hint>/` に次を書く。
   - `notion-blocks.json`: render の結果
   - `fidelity-report.json`・`fidelity-report.md`: fidelity_guard の判定 (`verdict`) と理由
-  - `notion-publish-result.json`: page_id・url・database_id・mode・published_at。初回の create では POST の直後に書く
+  - `notion-publish-result.json`: page_id・url・database_id・mode・published_at と、送った intake の SHA-256 (`published_input_sha256`)。初回の create では POST の直後に書く
   - `notion-url.txt`: 公開が成功したときだけ書く
-  - `notion-log.json`: 成功でも失敗でも書く。失敗した段は `stage` に入る
+  - `notion-log.json`: 成功でも失敗でも書く。失敗した段は `stage` に入る。公開できたときは、送った intake の SHA-256 (`published_input_sha256`) と、この公開が表す `intake.json` の SHA-256 (`intake_sha256`) も入る。公開に至らなかった記録では両方とも空
   - `notion-rollback.json`: 再公開のときだけ書く、更新を戻すための復元記録 (「復元記録の扱い」節)
-  - project root の `eval-log/notion-conflicts.json`・`eval-log/db-id-resolution.json`: DB スキーマの差分と DB の解決の記録
+  - project root の `eval-log/` の記録: 接続検査 (`verify_notion_schema.py`) が書く `eval-log/notion-conflicts.json` (DB スキーマの差分) と、接続検査と publish が書く `eval-log/db-id-resolution.json` (DB の解決)
 - 完了: pipeline が exit 0 で、`notion-url.txt` に有効な URL がある。exit 0・1・2・3・44・51・52 の意味と呼び出し元の扱いは `references/republish-contract.md`。
 
 ## Key Rules
@@ -189,11 +189,19 @@ sys.exit(1 if held else 0)' "$OUT" || exit 1
 if [ -z "$PAGE_ID" ] && [ -z "$PAGE_URL" ]; then
   PAGE_URL="$(cat "$OUT/notion-url.txt" 2>/dev/null || true)"
 fi
-if [ -z "$PAGE_ID" ] && [ -z "$PAGE_URL" ] && [ ! -f "$OUT/notion-publish-result.json" ]; then
+HAS_RESULT="$(python3 -c 'import json,os,sys
+path = sys.argv[1]
+if os.path.exists(path):
+    try:
+        d = json.load(open(path, encoding="utf-8"))
+        print("yes" if isinstance(d, dict) and (d.get("page_id") or d.get("id")) else "")
+    except (OSError, ValueError):
+        print("unreadable")' "$OUT/notion-publish-result.json")" || exit 2
+if [ -z "$PAGE_ID" ] && [ -z "$PAGE_URL" ] && [ -z "$HAS_RESULT" ]; then
   PAGE_ID="$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1],encoding="utf-8")).get("notion_target"); print(t.get("page_id") or "" if isinstance(t,dict) and t.get("mode")=="update" else "")' "$OUT/intake.json")" || exit 2
 fi
 MODE=create
-if [ -n "$PAGE_ID" ] || [ -n "$PAGE_URL" ] || [ -f "$OUT/notion-publish-result.json" ]; then
+if [ -n "$PAGE_ID" ] || [ -n "$PAGE_URL" ] || [ -n "$HAS_RESULT" ]; then
   MODE=revise
 fi
 printf 'PROJECT_ROOT=%s\nPLUGIN_ROOT=%s\nHINT=%s\nMODE=%s\nPAGE_ID=%s\nPAGE_URL=%s\nDATABASE_ID=%s\n' \
@@ -204,7 +212,7 @@ printf 'PROJECT_ROOT=%s\nPLUGIN_ROOT=%s\nHINT=%s\nMODE=%s\nPAGE_ID=%s\nPAGE_URL=
 
 - secret-scrub は project root の `output/` 配下の `.json`・`.md`・`.txt` からトークンに見える文字列を探し、見つけたら一致した場所 (file:line) だけを stderr に出して exit 2 を返す。一致した値は出さない (会話と transcript に秘密を写さないため)。Claude Code では同じ script が PreToolUse hook として guard の `preview`・`execute` にも走る。hook の無い製品ではこの行だけが走査になる。
 - 復元記録の検査は `output/<hint>/notion-rollback*.json` を全部読む。本 skill の `notion-rollback.json` も `/intake-revise` の `notion-rollback-<rev>.json` も同じページの更新の記録で、publish が自分で確かめるのは渡された 1 つだけだから。名前が `.resolved.json`・`.superseded.json` で終わる記録は片付け済みとして飛ばし、`in_progress`・`needs_recovery`・読めない記録が 1 つでもあれば、ファイル名を出して exit 1 で止める (「復元記録の扱い」節)。
-- `MODE=revise` は公開の痕跡 (`--page-id`・`--page-url`・`notion-url.txt`・`notion-publish-result.json`) があるときと、痕跡が無く intake.json の `notion_target` が `mode=update` のとき (その `page_id` を `PAGE_ID` にする。Phase 9 が利用者の指定した page を update 専用で書いたもので、create へ倒さない)。`MODE=create` はどれも無いとき。
+- `MODE=revise` は公開の痕跡 (`--page-id`・`--page-url`・中身のある `notion-url.txt`・`page_id` か `id` を持つ `notion-publish-result.json`) があるときと、痕跡が無く intake.json の `notion_target` が `mode=update` のとき (その `page_id` を `PAGE_ID` にする。Phase 9 が利用者の指定した page を update 専用で書いたもので、create へ倒さない)。`MODE=create` はどれも無いとき。痕跡は pipeline の初回の判定 (`_has_publish_artifact`) と同じく中身で見る。page_id の無い result は前回の失敗の残りとして痕跡にせず (再実行で初回の create に戻れる)、読めない result は痕跡として扱う (create へ倒さない)。
 
 ### 2. 接続検査 (Post-choice、guard の preview の前)
 
@@ -222,6 +230,7 @@ python3 "$PLUGIN_ROOT/scripts/verify_notion_schema.py" --on-conflict skip-warn "
 0 以外で終わったら、そこで止める。exit の一覧は `references/republish-contract.md`。
 
 - `validate-notion-ready.py --check-api` が通ったら、トークンは確認済みとして扱い、利用者に再入力を求めない。exit 44 のときだけ Keychain の登録を案内する (`../../references/keychain-setup.md`)。exit 3 は `mmdc` (Mermaid CLI) が無いとき。
+- exit 2 では停止し、stderr が示す Notion の設定ファイル・DB ID・利用テナントの資格情報参照設定を確認する。
 - `verify_notion_schema.py --on-conflict skip-warn` は DB の property の差分があっても exit 0 で、差分は `eval-log/notion-conflicts.json` に残る。差分で止めたいときは `--on-conflict fail-stop` にする (blocking な差分で exit 1)。
 
 ### 3. pipeline 起動 (唯一の publish 発火点)
@@ -247,13 +256,13 @@ MUTATION_ARGV_JSON='["python3", "<PLUGIN_ROOT>/scripts/intake_publish_pipeline.p
 
 pipeline は verify_assets → render → fidelity_guard → quality_gate → publish の順に走り、どこかが 0 以外なら止まって `notion-log.json` の `stage` に失敗した段を書く。fidelity_guard は `assign-notion-fidelity-evaluator` の `validate-notion-fidelity.py` で、render の後に pipeline の中で走り、verdict が pass 以外 (warn も) なら exit 2 で Notion API へ進まない。トークンは `notion_http.py` が Keychain から都度取る。
 
-再公開では、`--page-id`・`--page-url` (無ければ 1 が読んだ `notion-url.txt`) の page と既存 `notion-publish-result.json` の page_id が食い違うと、pipeline は verify_assets の前に stage=`target_mismatch` の exit 51 で止まる (別ページへの化け = orphan を防ぐ)。quality_gate の page_id_consistency は、同じ照合を publish の直前にもう一度行う。page を解決できなければ stage=`target_resolution` の exit 51 で、新規ページは作らない。初回は pipeline が intake.json の `notion_target` を読み、`mode=create-explicit` かつ `allow_create=true` のときだけ create を許す (それ以外は stage=`target_resolution` の exit 51)。
+公開先の page が既存の `notion-publish-result.json` と食い違うときと、page を解決できないときは、pipeline が verify_assets の前に exit 51 で止まり、新規ページは作らない。段 (`target_mismatch`・`target_resolution`) と初回の create の条件は `references/republish-contract.md` の exit 51 の補足。
 
 別 sink へ流用するときの差し替え点 (`sink_pipeline_script`・`secret_keychain_label`・`manifest_filename`・`on_schema_conflict` など) は `references/abstraction-contract.md`。
 
 ### 復元記録の扱い
 
-`output/<hint>/notion-rollback.json` は、再公開の publish が既存ページの更新を試みたときに書く。`/intake-revise` は同じページの更新を `notion-rollback-<rev>.json` に書くので、1 の Bash は両方を見て、未解決の記録が 1 つでもあれば止める。
+`output/<hint>/notion-rollback.json` は、再公開の publish が既存ページの更新を試みたときに書く。`/intake-revise` は同じページの更新を `notion-rollback-<rev>.json` に書く。1 の Bash が両方を見る理由は 1 の補足。
 
 publish は始めに前回の記録を消さない。今回の実行が update の前に止まったとき (page の GET の失敗・exit 52・画像の添付の失敗など) は、前回の記録がそのまま残る。記録の更新時刻が今回の起動より古ければ前回のものとして読み、`notion-log.json` の `stage` と合わせて判断する。`status` ごとに次のように扱う。
 
@@ -298,6 +307,7 @@ intake 成果物は canonical source として `output/<hint>/` 配下で管理�
 | 4 | page_id 不変 | 再公開では `notion-publish-result.json.page_id` が起動前の値と一致 (初回は除く) |
 | 5 | 公開前検査 | secret-scrub・`validate-notion-ready.py --check-api`・`verify_notion_schema.py` の 3 検査がすべて exit 0 |
 | 6 | fidelity | `output/<hint>/fidelity-report.json` の `verdict == "pass"` |
+| 7 | 公開した intake | `notion-log.json` の `intake_sha256` が今の `intake.json` の SHA-256 と一致し、`published_input_sha256` が `notion-publish-result.json` と同じ値 (`run-intake-revise` からの改訂の公開では、昇格が済んだ後) |
 
 いずれか不合格なら停止し、pipeline の exit code をそのまま呼び出し元へ返す (1 は検査 FAIL で停止、2 は入力・設定の不備か公開前ガードの停止。一覧は `references/republish-contract.md`)。
 
@@ -334,4 +344,4 @@ intake 成果物は canonical source として `output/<hint>/` 配下で管理�
 - `run-skill-intake` — 上流工程。`output/<hint>/` 一式を作る
 - `assign-notion-fidelity-evaluator` — 公開直前の構造粒度ガード。pipeline が render の後に走らせ、pass 以外で止める (本 skill から別に呼ばない)
 - `run-intake-revise` (`/intake-revise`) — 公開済みのページが fidelity で止まったときに section を埋めて公開し直す
-- `run-intake-finalize` — Phase 9。render の入力 context.json と intake.md / intake.json を作る。初回が fidelity で止まったときの戻り先
+- `run-intake-finalize` — Phase 9。intake.md / intake.json を作る (phase 成果物の経路では `publication` を持つ公開写しと notion-manifest.json、context.json の経路では render の入力 context.json も)。初回が fidelity で止まったときの戻り先

@@ -8,7 +8,7 @@
 | skill | run-system-spec-compile |
 | responsibility | R1-assemble (spec-state から決定論的な章構成を導出) |
 | layers_covered | [L1, L2, L3, L4, L5, L6, L7] |
-| output_schema | references/chapter-template.md |
+| output_schema | `scripts/compile-spec-doc.py` の `compile_docset` が定める章構成 |
 | reproducible | true (同一 spec-state と同一コンパイラから同一章構成を導出) |
 
 ## Layer 1: 基本定義層

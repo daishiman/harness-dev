@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
 # name: build-questions
 # purpose: depth と既記入軸から「出すべき質問列」を Q-ID で決定論的に確定する。LLM の都度立案を排除。
 # inputs:
@@ -13,7 +17,8 @@
 # contexts: [interview phase 4]
 # network: false
 # write-scope: none
-# requires-python: ">=3.10"
+# dependencies: 冒頭の dependencies を参照
+# '''
 # ///
 """ヒアリング質問を決定論的に選択する (同 depth/pattern/既記入軸 → 同じ質問列)。"""
 from __future__ import annotations

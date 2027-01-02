@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: check_completeness
+# purpose: ヒアリングの 5 軸に残る未記入項目を検出
+# inputs: intake.json
+# outputs: 未記入項目の検査結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """intake 完全性の機械検証。
 
 3 レイヤを提供する (後方互換を厳守):

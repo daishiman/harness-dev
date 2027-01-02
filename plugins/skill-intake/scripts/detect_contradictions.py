@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: detect_contradictions
+# purpose: 回答内の否定・肯定の衝突を共通語から検出
+# inputs: ヒアリングの JSON
+# outputs: 衝突候補の検査結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """NEG/POS 対立 + shared_terms 共有による矛盾検出。"""
 
 import json

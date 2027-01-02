@@ -153,7 +153,7 @@ blueprint は対象の忠実記述で完結し「自社ならどれを採用/回
 
 ```bash
 ESB_RUNTIME_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
+python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
   "$ESB_RUNTIME_ROOT/eval-log/run-blueprint-apply-progress.json" \
   "$ESB_RUNTIME_ROOT/eval-log/run-blueprint-apply-intermediate.jsonl"
 ```
@@ -174,7 +174,7 @@ blueprint の fact/inference (essence 章・design tokens・tech_stack・nonfunc
 
 ### 局面: emit と自己検証 (R3-emit)
 
-`apply-recommendations.json` (`{"recommendations":[...]}`) と `.md` を `--out-dir` へ書き、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out-dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json --expected-draft-hash <R1-draft_hash>` で自己検証する (exit0)。exit 1 の項目違反は R2 へ差し戻す。exit 2 の版不一致・入力不備では確定を止め R1 に戻る。blueprint 本体へは書き込まない。
+`apply-recommendations.json` (`{"recommendations":[...]}`) と `.md` を `--out-dir` へ書き、`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-apply <out-dir>/apply-recommendations.json --blueprint <blueprint_dir>/blueprint.json --expected-draft-hash <R1-draft_hash>` で自己検証する (exit0)。exit 1 の項目違反は R2 へ差し戻す。exit 2 の版不一致・入力不備では確定を止め R1 に戻る。blueprint 本体へは書き込まない。
 
 ## Key Rules
 

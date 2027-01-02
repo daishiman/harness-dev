@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import fcntl
 import hashlib
 import importlib.util
 import json
@@ -31,7 +30,7 @@ from typing import Any, Iterator
 sys.dont_write_bytecode = True
 
 from _common import (ContractError, ParentNotDirectoryError, atomic_bytes, atomic_json, contained, dump,
-                     frontmatter_block, load_json, utc_now)
+                     frontmatter_block, load_json, lock_stream_or_busy, utc_now)
 
 HERE = Path(__file__).resolve().parent
 PLUGIN_ROOT = HERE.parent
@@ -527,9 +526,8 @@ def _artifact_report(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 @contextmanager
 def _single_writer(output: Path) -> Iterator[None]:
     lock_path = output.with_name(f".{output.name}.register.lock")
-    with lock_path.open("a+", encoding="utf-8") as stream:
-        try: fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc: raise ContractError(f"registration writer is already active: {output}") from exc
+    busy = ContractError(f"registration writer is already active: {output}")
+    with lock_path.open("a+b") as stream, lock_stream_or_busy(stream, busy):
         yield
 
 

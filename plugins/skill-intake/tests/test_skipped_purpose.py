@@ -15,7 +15,7 @@ from jsonschema import Draft7Validator
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 BUILD_SKIPPED = PLUGIN_ROOT / "skills" / "run-skill-intake" / "scripts" / "build-skipped-purpose.py"
-PURPOSE_SCHEMA = PLUGIN_ROOT / "skills" / "run-skill-intake" / "schemas" / "phase5-purpose.schema.json"
+VALIDATE_PURPOSE = BUILD_SKIPPED.with_name("validate-purpose.py")
 INTERVIEW_SCHEMA = PLUGIN_ROOT / "skills" / "run-intake-interview" / "schemas" / "output.schema.json"
 VALIDATE_INTERVIEW = PLUGIN_ROOT / "skills" / "run-intake-interview" / "scripts" / "validate-interview-json.py"
 DECIDE_MODE = PLUGIN_ROOT / "skills" / "run-intake-next-action" / "scripts" / "decide-mode.py"
@@ -106,7 +106,12 @@ def test_skipped_purpose_is_schema_valid_and_deterministic(tmp_path: Path) -> No
     assert result.returncode == 0, result.stderr
     first = purpose_path.read_bytes()
     purpose = json.loads(first)
-    Draft7Validator(json.loads(PURPOSE_SCHEMA.read_text(encoding="utf-8"))).validate(purpose)
+    cli = [sys.executable, "-I", "-B", str(VALIDATE_PURPOSE), str(purpose_path)]
+    validated = subprocess.run([*cli, "--skipped"], capture_output=True, text=True, check=False)
+    assert validated.returncode == 0, validated.stderr
+    excavated = subprocess.run([*cli, "--excavated"], capture_output=True, text=True, check=False)
+    assert excavated.returncode == 1
+    assert "使った技法を記録" in excavated.stderr
     assert purpose["techniques_used"] == ["skip:needs_excavation=false"]
     assert purpose["agreement_loop_detected"] is False
     assert purpose["true_purpose"] == {
@@ -140,7 +145,13 @@ def test_rejects_interview_that_cannot_skip_p5(tmp_path: Path, violation: str) -
     else:
         interview["intent_contract"]["output_spec"]["sink"] = " "
     result, purpose_path = build(tmp_path, interview)
-    assert result.returncode == 1
+    manifest = json.loads(BUILD_SKIPPED.parents[1].joinpath("workflow-manifest.json").read_text(encoding="utf-8"))
+    phase = next(phase for phase in manifest["phases"] if phase["id"] == "P5-excavation")
+    resources = {resource["id"]: resource for resource in manifest["resources"]}
+    fallback = phase["skipFallback"]
+    assert resources[fallback["resourceId"]]["path"] == "./scripts/build-skipped-purpose.py"
+    assert result.returncode == fallback["exitCode"] == 1
+    assert result.returncode not in phase["fatal_exit_codes"] and 2 in phase["fatal_exit_codes"]
     assert "violation" in result.stderr
     assert not purpose_path.exists()
 

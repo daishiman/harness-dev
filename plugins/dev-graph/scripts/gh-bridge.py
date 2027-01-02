@@ -2,7 +2,7 @@
 # /// script
 # name: gh-bridge
 # purpose: Provide a deterministic, dry-run-safe bridge to approved gh Issue, Projects v2 and lifecycle fact operations.
-# inputs: ["argv: --op OP --repo OWNER/REPO and operation fields"]
+# inputs: ["argv: --op OP --repo OWNER/REPO and operation fields (issue-close accepts --reason completed|not planned)"]
 # outputs: ["stdout: normalized JSON result or mutation preview"]
 # requires-python = ">=3.10"
 # dependencies: []
@@ -239,6 +239,7 @@ def lifecycle_facts(repo: str, number: int) -> dict[str, Any]:
 def main() -> int:
     p = argparse.ArgumentParser(); p.add_argument("--op", required=True, choices=("issue-fetch", "issue-create", "issue-update", "issue-close", "lifecycle-facts", "project-resolve", "project-item-find", "project-item-values", "project-item-add", "project-item-edit"))
     p.add_argument("--repo"); p.add_argument("--number", type=int); p.add_argument("--title"); p.add_argument("--body")
+    p.add_argument("--reason", choices=("completed", "not planned"))
     p.add_argument("--owner"); p.add_argument("--project-number", type=int); p.add_argument("--content-id"); p.add_argument("--project-id"); p.add_argument("--item-id"); p.add_argument("--field-id"); p.add_argument("--option-id"); p.add_argument("--dry-run", action="store_true")
     p.add_argument("--text"); p.add_argument("--number-value", type=float); p.add_argument("--date"); p.add_argument("--iteration-id"); p.add_argument("--clear", action="store_true", default=None)
     a = p.parse_args(); op = a.op
@@ -249,6 +250,8 @@ def main() -> int:
         raise ContractError("--title required")
     if op == "issue-update" and not (a.title or a.body is not None):
         raise ContractError("--title or --body required")
+    if a.reason and op != "issue-close":
+        raise ContractError("--reason requires issue-close")
     if op in {"project-item-add", "project-item-find"} and not (a.project_id and a.content_id):
         raise ContractError("--project-id and --content-id required")
     edit = item_edit_request(a) if op == "project-item-edit" else None
@@ -270,6 +273,8 @@ def main() -> int:
         if op == "issue-update":
             if a.title: argv += ["--title", a.title]
             if a.body is not None: argv += ["--body", a.body]
+        elif a.reason:
+            argv += ["--reason", a.reason]
         run([os.environ.get("DEV_GRAPH_GH", "gh"), *argv]); result = {"number": a.number, "state": "closed" if op == "issue-close" else "updated"}
     elif op == "project-resolve":
         if not a.owner or not a.project_number: raise ContractError("--owner and --project-number required")

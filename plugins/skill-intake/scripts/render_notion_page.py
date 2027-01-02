@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: render_notion_page
+# purpose: context または公開写しを Notion 用のプロパティとブロックへ変換
+# inputs: context.json または公開写しと出力先
+# outputs: Notion のブロック JSON
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した出力先
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """intake-final-context.json から Notion ページペイロード（properties + children）を生成する v2 レンダラ。
 
 責務:
@@ -32,11 +47,6 @@ SCHEMA_PATH = (
     / 'references'
     / 'intake-final-schema.json'
 )
-
-
-def _load_schema():
-    with open(SCHEMA_PATH, 'r', encoding='utf-8') as f:
-        return json.load(f)
 
 
 # ===== Notion block primitives =====
@@ -430,7 +440,7 @@ def procedure_diagram(procedure):
 def render_phase_publication(ctx):
     """Phase 9 の検証済み成果を、その時点に存在する内容から Notion ブロックへ変換する。"""
     schema_path = SCRIPT_DIR.parent / "skills/run-intake-finalize/schemas/output.schema.json"
-    jsonschema.validate(ctx, json.loads(schema_path.read_text(encoding="utf-8")))
+    jsonschema.validate_file(ctx, schema_path)
     validation = ctx["validation"]
     if any(validation[key] != "PASS" for key in ("render", "quality_gate", "cross_check")) or validation.get("failures"):
         raise ValueError("Phase 9 の成果物が検証済みではありません")
@@ -466,7 +476,7 @@ def render(ctx):
         ctx = ctx["legacy_publication"]["legacy_context"]
     # render-intake-final.py と同じく intake-final-schema.json で context を厳密検証する。
     # 検証失敗は jsonschema.ValidationError として上位に伝播。
-    jsonschema.validate(ctx, _load_schema())
+    jsonschema.validate_file(ctx, SCHEMA_PATH)
     blocks = []
     _render_meta(ctx, blocks)
     _render_executive(ctx, blocks)
@@ -484,6 +494,7 @@ def render(ctx):
     return {'properties': project_db_properties(ctx), 'children': blocks}
 
 
+@jsonschema.schema_error_exit("render_notion_page")
 def main(argv):
     """render エントリ。
 
@@ -494,6 +505,8 @@ def main(argv):
     pipeline は `--ctx <intake> --out <blocks> [--manifest <manifest>]` を渡す。
     `--manifest` は描画の参考入力 (アセット情報) であり、レンダ結果 (blocks) の出力先は
     必ず `--out`。manifest を blocks で上書き破壊しないことが本シグネチャの不変条件。
+
+    終了コードは 0 が成功、1 が描画内容の不備、2 が引数・入力の読み込み・同梱スキーマの不備。
     """
     import argparse
     parser = argparse.ArgumentParser(add_help=True)

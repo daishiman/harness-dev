@@ -98,7 +98,7 @@ def run_hook(hook: list[str], data: dict, project: Path) -> subprocess.Completed
     if not script.is_relative_to(ROOT) or not script.is_file():
         raise ValueError(f"hook が配布物の中にありません: {hook[0]}")
     arguments = [part.replace("{project}", str(project)) for part in hook[1:]]
-    launcher = [sys.executable, "-B"] if script.suffix == ".py" else ["bash"]
+    launcher = [sys.executable, "-I", "-B"] if script.suffix == ".py" else ["bash"]
     environment = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT), "PLUGIN_ROOT": str(ROOT),
                    "CLAUDE_PROJECT_DIR": str(project), "PYTHONDONTWRITEBYTECODE": "1"}
     return subprocess.run([*launcher, str(script), *arguments], input=json.dumps(data, ensure_ascii=False),

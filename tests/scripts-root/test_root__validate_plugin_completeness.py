@@ -63,6 +63,22 @@ def _mk(*names) -> dict[str, str]:
     return {n: f"./plugins/{n}" for n in names}
 
 
+def test_retired_script_referenced_by_hook_config_is_not_in_hook_inventory(tmp_path):
+    plugin = _make_plugin(tmp_path, "example", scripts=["old.py"])
+    spec = {"hooks": {"PreToolUse": [{"hooks": [
+        {"type": "command", "command": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/old.py"}
+    ]}]}}
+    (plugin / "hooks").mkdir()
+    (plugin / "hooks" / "hooks.json").write_text(json.dumps(spec), encoding="utf-8")
+    assert MOD.collect(plugin)["hooks"] == ["old.py"]
+
+    (plugin / "scripts" / "old.py").write_text(
+        "# retired-hook: since=2025-01-02 replaced_by=none\nimport sys\n\nsys.stdin.buffer.read()\n",
+        encoding="utf-8",
+    )
+    assert MOD.collect(plugin)["hooks"] == []
+
+
 # --- load_bundle_members -----------------------------------------------------
 
 def test_load_bundle_members_missing_file_returns_empty(tmp_path, monkeypatch):
@@ -135,6 +151,38 @@ def test_collect_hooks_filter_only_sh_and_py(tmp_path):
     (d / "hooks" / "readme.txt").write_text("x", encoding="utf-8")
     out = MOD.collect(d)
     assert out["hooks"] == ["a.sh", "b.py"]
+
+
+def test_validate_distinguishes_retired_and_unregistered_hooks(tmp_path, monkeypatch):
+    monkeypatch.setattr(MOD, "ROOT", tmp_path)
+    manifest = {
+        "name": "p", "version": "1", "description": "d",
+        "dependencies": [{"name": "skill-governance-adapters", "version": "^0.1.0"}],
+    }
+    plugin = _make_plugin(tmp_path / "plugins", "p", manifest, skills=["run-a"], hooks=["retired.sh"])
+    (plugin / "hooks" / "retired.sh").write_text(
+        "#!/bin/sh\n# retired-hook: since=2025-01-02 replaced_by=none\ncat >/dev/null\nexit 0\n", encoding="utf-8",
+    )
+    (plugin / "plugin-composition.yaml").write_text("name: p\n", encoding="utf-8")
+    sidecar = plugin / "references" / "package-contract.json"
+    sidecar.parent.mkdir()
+    contract = {
+        "plugin_name": "p",
+        "entry_points": {"skills": ["run-a"], "agents": [], "commands": [], "hooks": []},
+    }
+    sidecar.write_text(json.dumps(contract), encoding="utf-8")
+    assert MOD.validate("p", MOD.collect(plugin), {"p"}, _mk("p")) == []
+
+    (plugin / "hooks" / "unregistered.py").write_text("# active hook\n", encoding="utf-8")
+    manifest["hooks"] = {"Stop": [{"hooks": [{"command": "$CLAUDE_PLUGIN_ROOT/hooks/retired.sh"}]}]}
+    (plugin / ".claude-plugin" / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+    contract["entry_points"]["hooks"] = ["retired.sh"]
+    sidecar.write_text(json.dumps(contract), encoding="utf-8")
+    assert MOD.validate("p", MOD.collect(plugin), {"p"}, _mk("p")) == [
+        "p: package-contract declares retired hooks: ['retired.sh']",
+        "p: package-contract omits hooks on disk: ['unregistered.py']",
+        "p: manifest declares retired hooks: ['retired.sh']",
+    ]
 
 
 def test_collect_manifest_none_when_absent(tmp_path):
@@ -734,13 +782,10 @@ def test_dev_graph_native_manifest_and_sidecar_are_separated():
         "skills": sorted(path.parent.name for path in plugin_dir.glob("skills/*/SKILL.md")),
         "agents": sorted(path.stem for path in plugin_dir.glob("agents/*.md")),
         "commands": sorted(path.stem for path in plugin_dir.glob("commands/*.md")),
-        "hooks": sorted(
-            path.stem for path in plugin_dir.glob("hooks/*")
-            if path.suffix in {".py", ".sh"}
-        ),
+        "hooks": MOD.collect(plugin_dir)["hooks"],
     }
     declared = {
-        kind: sorted(Path(name).stem if kind != "skills" else name for name in names)
+        kind: sorted(Path(name).stem if kind in {"agents", "commands"} else name for name in names)
         for kind, names in contract["entry_points"].items()
     }
     assert declared == actual

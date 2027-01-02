@@ -52,6 +52,8 @@ ref は behavioral criteria を持たないため criteria/content-review から
 **性能評価基準 (重要)**: llm_eval 軸は「評価器が内容の質を採点し、その合格率/スコアが 80% 以上」を要求する。
 単なる存在チェック (機械的) と区別し、内容の妥当性を LLM が判定した結果で 80% を担保する。
 
+すべての LLM 評価軸で、点数と同じ JSON オブジェクトの `score_scale` を読む。省略時は100点満点とし、整数の `100`、文字列の `"percent"` と `"0-100"` も同じ尺度を表す。整数の `1` と文字列の `"ratio"` は0〜1の比率を表す。宣言した範囲内の数値を100点に換算して合格基準と比較する。たとえば尺度を省略した `"score": 1` は1点、`"score_scale": 1` を指定した `"score": 1` は100点になる。点数を持たない正規の content-review verdict は、現行スキルとのハッシュ照合と、対をなす両 verdict の PASS で集計する。
+
 ## 3. 判定 (Compliance)
 
 `validate-harness-coverage.py` が 種別×二軸 = 12 セルを集計し、**全セルが instrumented かつ met** のときのみ
@@ -67,6 +69,8 @@ ref は behavioral criteria を持たないため criteria/content-review から
    `LLM_COV_SINCE` 以降に since された新規 loop-kind skill を <80% で exit1。新規生成物から必達。
 3. **既存 ratchet**: 既存 artifact は backfill で段階的に 80% へ底上げ。`spec_met=true` で完了。
 4. **回帰ガード (blocking)**: `make harness-ratchet` (= `validate-harness-coverage.py --ratchet`) が各軸の現値を `eval-log/harness-coverage-floor.json` の floor と比べ、下回る軸があれば exit 1 (CI で blocking)。floor は改善時に `--update-floor` で引き上げ、下げない。
+
+   `skills/llm_eval` は現物と一致するレビューを数える。レビューの更新前にスキルの本文や同梱文書を改訂すると、再評価が済むまで合格数が1件減る。したがって、同じ総数で再評価待ちにできる件数は、現在の合格数から floor を満たす最小合格数を引いた値になる。たとえば102件中87件が合格し floor が82.3%なら、84件で82.4%になるため、追加で3件まで再評価を待てる。この現値へ `--update-floor` で下限を引き上げた直後は、次の1件の改訂と同じ差分にレビューの更新が必要になる。合格数と総数が変わったら計測結果から余裕を計算し直す。
 
 ## 5. 自動化 (量産先への伝播)
 

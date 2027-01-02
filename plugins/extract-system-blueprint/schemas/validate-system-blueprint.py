@@ -7,11 +7,11 @@
 # outputs:
 #   - stdout: validation summary JSON
 #   - stderr: schema violations
-#   - exit: 0=valid, 1=invalid, 2=usage/IO error
+#   - exit: 0=valid, 1=invalid, 2=usage/IO/dependency error
 # contexts: [C, E]
 # network: false
 # write-scope: none
-# dependencies: [jsonschema optional; top-level fail-closed fallback]
+# dependencies: [jsonschema]
 # requires-python: ">=3.10"
 # ///
 """Validate emitted blueprints against the canonical JSON Schema."""
@@ -46,31 +46,28 @@ def _load_unique(path: Path) -> dict:
 
 
 def validate(blueprint: dict, schema: dict) -> list[str]:
-    try:
-        import jsonschema  # type: ignore
-    except ImportError:
-        required = set(schema.get("required") or [])
-        allowed = set((schema.get("properties") or {}).keys())
-        errors = [f"required property missing: {key}" for key in sorted(required - blueprint.keys())]
-        if schema.get("additionalProperties") is False:
-            errors += [f"additional property not allowed: {key}" for key in sorted(blueprint.keys() - allowed)]
-        return errors
+    import jsonschema
+
     validator = jsonschema.validators.validator_for(schema)
     validator.check_schema(schema)
     confidence = _load_unique(CONFIDENCE_SCHEMA)
     base_id = str(schema.get("$id") or "")
     confidence_id = str(confidence.get("$id") or "")
     resolved_relative = base_id.rsplit("/", 1)[0] + "/fact-inference-confidence.schema.json"
-    resolver = jsonschema.RefResolver.from_schema(
-        schema,
-        store={confidence_id: confidence, resolved_relative: confidence},
-    )
+    store = {confidence_id: confidence, resolved_relative: confidence}
+    try:
+        from referencing import Registry, Resource
+    except ImportError:
+        # jsonschema 4.18 より前は referencing を同梱しない。参照の解決先は同じ store なので、検査の深さは変わらない。
+        checker = validator(schema, resolver=jsonschema.RefResolver.from_schema(schema, store=store))
+    else:
+        registry = Registry().with_resources(
+            (uri, Resource.from_contents(contents)) for uri, contents in store.items()
+        )
+        checker = validator(schema, registry=registry)
     return [
         f"{'.'.join(str(x) for x in error.absolute_path) or '<root>'}: {error.message}"
-        for error in sorted(
-            validator(schema, resolver=resolver).iter_errors(blueprint),
-            key=lambda e: list(e.absolute_path),
-        )
+        for error in sorted(checker.iter_errors(blueprint), key=lambda e: list(e.absolute_path))
     ]
 
 
@@ -101,15 +98,19 @@ def main() -> int:
     parser.add_argument("--schema", default=str(SCHEMA))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
-    if args.self_test:
-        return self_test()
-    if not args.blueprint:
+    if not args.self_test and not args.blueprint:
         parser.error("--blueprint is required unless --self-test is used")
     try:
+        if args.self_test:
+            return self_test()
         schema = _load_unique(Path(args.schema))
         blueprint = _load_unique(Path(args.blueprint))
         errors = validate(blueprint, schema)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except ImportError as exc:
+        print(f"隔離モードの Python で jsonschema を読み込めません ({exc})。"
+              "jsonschema を導入した仮想環境の Python で再実行してください。", file=sys.stderr)
+        return 2
+    except (OSError, ValueError) as exc:
         print(f"validation input error: {exc}", file=sys.stderr)
         return 2
     if errors:

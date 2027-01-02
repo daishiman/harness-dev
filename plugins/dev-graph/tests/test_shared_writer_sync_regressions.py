@@ -336,7 +336,8 @@ class ProjectImportJoinTest(unittest.TestCase):
 class SyncProgressTest(unittest.TestCase):
     def test_github_state_reason_preserves_pr_completion_and_allows_explicit_task_reopen(self) -> None:
         node = github_task()
-        node["issue_linkage"] = {"repo": "acme/web", "issue_number": 12, "field_snapshot": {"state": "open"}}
+        node["issue_linkage"] = {"repo": "acme/web", "issue_number": 12, "field_snapshot": {
+            "state": "open", "title": node["title"]}}
         node["completion_evidence"] = {"policy": "linked_pr_merged_all"}
         graph = {"graph_revision": 1, "nodes": [node]}
         remote = fixtures.issue_remote(node["title"], node["updated_at"], state="closed")
@@ -357,14 +358,91 @@ class SyncProgressTest(unittest.TestCase):
         self.assertEqual(report["imports"][0]["node_patch"], {"status": "closed"})
 
         node["status"] = "closed"
+        node["closed_at"] = "2026-12-01T00:00:00Z"
+        issue["state_reason"] = "COMPLETED"
+        report = ISSUES.plan(graph, github, remote, {})
+        self.assertEqual([row["kind"] for row in report["conflicts"]], ["remote-close-awaiting-pr"])
+        self.assertIsNone(report["update_input"])
+
+        # The GitHub timestamp could have advanced because of a comment on an old reopen.
+        issue.update(state="open", state_reason="REOPENED", updated_at="2026-12-01T00:00:01Z")
+        for base in ("open", "closed", None):
+            with self.subTest(base=base):
+                snapshot = node["issue_linkage"]["field_snapshot"]
+                snapshot.pop("state", None)
+                if base:
+                    snapshot["state"] = base
+                report = ISSUES.plan(graph, {}, remote, {})
+                if base == "open":
+                    self.assertEqual(report["exports"][0]["bridge_args"][-2:], ["--reason", "not planned"])
+                    self.assertIsNone(report["update_input"])
+                    self.assertEqual(report["confirmations"], [])
+                    continue
+                if base == "closed":
+                    self.assertEqual(report["imports"][0]["node_patch"], {"status": "active"})
+                    self.assertEqual(report["confirmations"], [])
+                    continue
+                self.assertIsNone(report["update_input"])
+                self.assertEqual(report["exports"], [])
+                self.assertEqual([row["kind"] for row in report["confirmations"]], ["reopen-time-unverified"])
+                self.assertEqual(report["confirmations"][0]["adopted"], "local")
+                decision = {**report["confirmations"][0], "choose": "remote"}
+                approved = ISSUES.plan(graph, {}, remote, {(node["graph_node_id"], "state"): decision})
+                self.assertEqual(approved["imports"][0]["node_patch"], {"status": "active"})
+                stale = {**decision, "remote_updated_at": "2026-12-01T00:00:00Z"}
+                self.assertEqual(len(ISSUES.plan(graph, {}, remote, {
+                    (node["graph_node_id"], "state"): stale})["stale_decisions"]), 1)
+        node["status"] = "active"
+        node["issue_linkage"]["field_snapshot"]["state"] = "open"
+        converged = ISSUES.plan(graph, {}, remote, {})
+        self.assertTrue(converged["converged"])
+        self.assertEqual(converged, ISSUES.plan(graph, {}, remote, {}))
+
+        node["status"] = "closed"
         node["issue_linkage"]["field_snapshot"]["state"] = "closed"
-        issue.update(state="open", state_reason="REOPENED")
-        report = ISSUES.plan(graph, {}, remote, {})
-        self.assertEqual(report["imports"][0]["node_patch"], {"status": "active"})
         node["status"] = "done"
         report = ISSUES.plan(graph, {}, remote, {})
         self.assertEqual([row["kind"] for row in report["conflicts"]], ["remote-reopen"])
         self.assertIsNone(report["update_input"])
+
+    def test_legacy_closed_state_without_reason_waits_for_pr_when_github_says_completed(self) -> None:
+        node = github_task()
+        node["status"] = "closed"
+        node["completion_evidence"] = {"policy": "linked_pr_merged_all"}
+        node["issue_linkage"] = {"repo": "acme/web", "issue_number": 12,
+                                 "field_snapshot": {"state": "closed", "title": node["title"]}}
+        graph = {"graph_revision": 1, "nodes": [node]}
+        remote = fixtures.issue_remote(node["title"], node["updated_at"], state="closed")
+        remote["issues"]["acme/web#12"]["state_reason"] = "COMPLETED"
+        report = ISSUES.plan(graph, {}, remote, {})
+        self.assertIsNone(report["link_input"])
+        self.assertEqual((report["imports"], report["exports"]), ([], []))
+        self.assertEqual([row["kind"] for row in report["conflicts"]], ["remote-close-awaiting-pr"])
+        self.assertFalse(report["converged"])
+        node["issue_linkage"]["field_snapshot"]["state_reason"] = "COMPLETED"
+        self.assertTrue(ISSUES.plan(graph, {}, remote, {})["converged"])
+
+    def test_a_completed_close_after_a_previous_not_planned_close_awaits_pr(self) -> None:
+        node = github_task()
+        node["status"] = "closed"
+        node["completion_evidence"] = {"policy": "linked_pr_merged_all"}
+        node["issue_linkage"] = {"repo": "acme/web", "issue_number": 12,
+                                 "field_snapshot": {"state": "closed", "title": node["title"]}}
+        graph = {"graph_revision": 1, "nodes": [node]}
+        remote = fixtures.issue_remote(node["title"], node["updated_at"], state="closed")
+        issue = remote["issues"]["acme/web#12"]
+        for reason in ("NOT_PLANNED", "DUPLICATE"):
+            with self.subTest(reason=reason):
+                issue["state_reason"] = reason
+                saved = ISSUES.plan(graph, {}, remote, {})["link_input"]["links"][0]["issue_linkage"]["field_snapshot"]
+                self.assertEqual(saved, {"state": "closed", "state_reason": reason})
+                node["issue_linkage"]["field_snapshot"].update(saved)
+
+                issue["state_reason"] = "COMPLETED"
+                report = ISSUES.plan(graph, {}, remote, {})
+                self.assertEqual([row["kind"] for row in report["conflicts"]], ["remote-close-awaiting-pr"])
+                self.assertIsNone(report["link_input"])
+                self.assertIsNone(report["update_input"])
 
     def test_missing_conflicted_or_flagged_issues_are_not_converged(self) -> None:
         node = github_task()

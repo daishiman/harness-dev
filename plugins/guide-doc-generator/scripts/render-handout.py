@@ -940,7 +940,8 @@ def _project_asset(asset):
     out = OrderedDict(asset)
     src = out.get("src")
     if isinstance(src, str) and src.startswith(DATA_URI_PREFIX):
-        out["data_uri"] = src
+        if out.get("embed_status") != "skipped-oversize":
+            out["data_uri"] = src
         out["src"] = ""
     return out
 
@@ -950,8 +951,10 @@ def _project_attachment(attachment):
     if "filename" in out:
         out["name"] = out.get("filename")
     src = out.get("src")
-    if isinstance(src, str):
-        out["data_uri"] = src
+    if isinstance(src, str) and src.startswith(DATA_URI_PREFIX):
+        if out.get("embed_status") != "skipped-oversize":
+            out["data_uri"] = src
+        out["src"] = ""
     return out
 
 
@@ -1419,6 +1422,7 @@ class Renderer:
                 ("download", att.get("name", "")),
                 ("data-hb-key", entry_key(att, index)),
                 ("data-hb-attachment-id", att.get("id", "")),
+                ("data-hb-src", att.get("src", "")),
                 # attachments[] の実体を持つのはこのリンク。B12 の部品要素も
                 # attachment_id を名乗るため、実体の側を名指ししておく。
                 ("data-hb-media-record", att.get("id", "")),

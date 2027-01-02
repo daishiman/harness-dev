@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: validate-notion-fidelity
+# purpose: Notion 向けの公開候補を比較用スナップショットに照らして採点する
+# inputs: context または公開候補の JSON、任意のスナップショット・閾値・改訂 Markdown・描画済みブロック
+# outputs: 品質レポートの JSON と Markdown、判定の終了コード
+# contexts: [C, E]
+# network: false
+# write-scope: --out-dir または入力ファイルと同じディレクトリの fidelity-report.json と fidelity-report.md
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Check Notion fidelity between intake-final-context.json and canonical snapshot.
 
 Usage:
@@ -7,7 +22,7 @@ Usage:
         [--pass-threshold 0.85] [--warn-threshold 0.70] \
         [--out-dir <dir>]
 
-Exit codes: 0=pass / 1=warn / 2=fail / 64=usage error.
+終了コード: 0=pass / 1=warn / 2=fail または同梱スキーマの不備 / 64=usage error.
 """
 from __future__ import annotations
 
@@ -20,6 +35,9 @@ from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_SNAPSHOT = SKILL_DIR / "references/canonical-page-snapshot.json"
+SCRIPTS = SKILL_DIR.parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+from _jsonschema_compat import ValidationError, schema_error_exit  # noqa: E402
 
 # context.json top-level key → canonical section_key
 SECTION_KEY_MAP = {
@@ -247,8 +265,6 @@ def _render_markdown(report: dict, verdict: str, thresholds: dict) -> str:
 
 def verify_phase9_projection(context: dict, blocks_file: Path | None, output_dir: Path, markdown_path: Path) -> dict:
     """P9 の正本と P10 が送る候補を比較し、早期成果で未確定の引渡しを求めない。"""
-    sys.path.insert(0, str(SKILL_DIR.parents[1] / "scripts"))
-    from _jsonschema_compat import ValidationError
     from convert_md_to_json import phase_publication_sections
     from render_notion_page import render_phase_publication
 
@@ -295,6 +311,7 @@ def verify_phase9_projection(context: dict, blocks_file: Path | None, output_dir
     }
 
 
+@schema_error_exit("validate-notion-fidelity")
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("context", type=Path, help="intake-final-context.json")
@@ -326,11 +343,9 @@ def main(argv: list[str] | None = None) -> int:
         legacy = context.get("legacy_publication")
         report = evaluate(legacy["legacy_context"] if legacy else context, snapshot)
         if legacy:
-            scripts = SKILL_DIR.parents[1] / "scripts"
-            sys.path.insert(0, str(scripts))
             try:
                 from render_notion_page import render
-                render_legacy = runpy.run_path(str(scripts / "render-intake-final.py"))["render_legacy_context"]
+                render_legacy = runpy.run_path(str(SCRIPTS / "render-intake-final.py"))["render_legacy_context"]
                 text = markdown.read_text(encoding="utf-8")
                 if (hashlib.sha256(text.encode("utf-8")).hexdigest() != legacy["markdown_sha256"]
                         or text != render_legacy(legacy["legacy_context"])

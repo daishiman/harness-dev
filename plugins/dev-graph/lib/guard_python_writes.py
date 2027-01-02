@@ -1,3 +1,14 @@
+# /// script
+# name: guard-python-writes
+# purpose: シェルコマンド中のインライン Python を静的に解析し、グラフの正本への書き込みを検出する。
+# inputs: ["Python: シェルコマンド文字列"]
+# outputs: ["Python: 抽出した Python 本文の一覧と、グラフの正本を書き換えうるかを表す真偽値"]
+# requires-python: ">=3.11"
+# dependencies: ["guard_graph_commands.py", "guard_python_path_eval.py"]
+# contexts: [E]
+# network: false
+# write-scope: none
+# ///
 """Inline Python の graph authority 書込みを検出する C10 guard module。
 
 HarnessHub-f84o では、変数代入や ``Path`` 結合によって保護 path の字面を分断した

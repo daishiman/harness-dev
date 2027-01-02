@@ -206,11 +206,14 @@ def test_missing_snapshot_is_snapshot_unavailable_exit3(browser_render, authz, t
     assert entry["reason"] == "snapshot-unavailable" and entry["snapshot_sha256"] is None
 
 
-def test_result_out_is_written_for_every_exit(browser_render, authz, tmp_path, write_json, capsys):
-    """--result-out は exit 0/1/3 のどれでも書かれ、C03 はこれだけを読めば分岐できる。"""
+def test_result_out_and_ledger_follow_exit_code(browser_render, authz, tmp_path, write_json, capsys):
+    """結果ファイルは exit 0/1/2/3 で書く。台帳に追記するのは描画の試み (0/3)。"""
     url, ev, bud = _authz(authz, tmp_path, write_json)
     index = _snapshot(tmp_path, write_json, url)
-    base = ["--url", url, "--authz-evidence", ev, "--request-budget", bud, "--snapshot-index", str(index)]
+    ledger = tmp_path / "ledger.json"
+    ledger_args = ["--request-ledger", str(ledger)]
+    base = ["--url", url, "--authz-evidence", ev, "--request-budget", bud, "--snapshot-index", str(index),
+            *ledger_args]
 
     ok = tmp_path / "render" / "home" / "render-result.json"
     assert browser_render.main([*base, "--out-dir", str(ok.parent), "--browser-bin", _fake_chrome(tmp_path),
@@ -225,13 +228,25 @@ def test_result_out_is_written_for_every_exit(browser_render, authz, tmp_path, w
     doc = json.loads(gone.read_text())
     assert doc["exit_code"] == 3 and doc["result"]["cause"] == "binary-not-found"
 
+    before = ledger.read_bytes()
+    assert [row["status"] for row in json.loads(before)["browser_render"]] == ["ok", "browser-unavailable"]
+
     (tmp_path / "deny").mkdir()
     _, deny_ev, deny_bud = _authz(authz, tmp_path / "deny", write_json, allow=False)
     denied = tmp_path / "render" / "login" / "render-result.json"
     assert browser_render.main(["--url", url, "--authz-evidence", deny_ev, "--request-budget", deny_bud,
                                 "--snapshot-index", str(index), "--out-dir", str(denied.parent),
-                                "--browser-bin", _fake_chrome(tmp_path), "--result-out", str(denied)]) == 1
+                                "--browser-bin", _fake_chrome(tmp_path), "--result-out", str(denied),
+                                *ledger_args]) == 1
     doc = json.loads(denied.read_text())
     assert doc["exit_code"] == 1 and doc["result"] is None and doc["error"].startswith("BLOCK fetch-authz:")
     assert not (denied.parent / "rendered").exists()
+    assert ledger.read_bytes() == before
+
+    invalid = tmp_path / "render" / "invalid" / "render-result.json"
+    assert browser_render.main([*base, "--out-dir", str(invalid.parent), "--screenshot", "--viewport", "bad",
+                                "--result-out", str(invalid)]) == 2
+    doc = json.loads(invalid.read_text())
+    assert doc["exit_code"] == 2 and doc["result"] is None and doc["error"]
+    assert ledger.read_bytes() == before
     capsys.readouterr()

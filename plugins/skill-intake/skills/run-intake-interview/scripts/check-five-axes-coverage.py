@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: check-five-axes-coverage
+# purpose: ヒアリング用シートの5軸に記入があるかを調べる
+# inputs: sheet.md
+# outputs: 不足した軸と終了コード
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """sheet.md に 5 軸見出しが揃い、各見出しの下に空行以外の内容があるか検証。"""
 import re
 import sys

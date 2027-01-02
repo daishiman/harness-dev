@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: optimize_layout
+# purpose: Mermaid のノード依存から並び順を提案
+# inputs: Mermaid のフロー図
+# outputs: ノード順と分析結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Suggest a topological order of nodes in a Mermaid flow diagram."""
 from __future__ import annotations
 

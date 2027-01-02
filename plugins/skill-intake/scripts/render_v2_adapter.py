@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: render_v2_adapter
+# purpose: v2 描画を既存の公開処理から呼び出すための変換
+# inputs: intake JSON と変換・描画のオプション
+# outputs: 公開用ブロック JSON
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した出力先と描画用の一時ファイル
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """render_v2_adapter.py
 
 M2 部分実装: render_notion_page.py から v2 経路を呼び出す軽量 adapter。

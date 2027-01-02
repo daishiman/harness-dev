@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: pre-publish-schema-validate
+# purpose: 公開ツールの呼び出し前に intake.json と改訂候補の形式を検査する
+# inputs: 標準入力のフック payload、公開候補、同じ出力先の関連成果物
+# outputs: 終了コードと検査の診断
+# contexts: [C]
+# network: false
+# write-scope: none
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """pre-publish-schema-validate.py
 
 PreToolUse Bash hook: intake_publish_pipeline.py / publish_notion_page.py / render_notion_page.py

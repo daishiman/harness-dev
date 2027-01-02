@@ -777,12 +777,31 @@ class BuildGraphNodeTest(unittest.TestCase):
         self.assertEqual((self.pub_node()["status"], self.pub_node()["closed_at"] is not None), ("closed", True))
         report = self.plan_issues(issue_remote("Renamed on GitHub", EARLIER))
         self.assertEqual([(row["kind"], row["bridge_args"][:2]) for row in report["exports"]], [("local-newer", ["--op", "issue-close"])])
+        done = {**self.pub_node(), "status": "done"}
+        report = self.plan_issues(issue_remote("Renamed on GitHub", EARLIER),
+                                  graph={**self.graph_state(), "nodes": [done]})
+        self.assertEqual(report["exports"][0]["bridge_args"],
+                         ["--op", "issue-close", "--repo", "acme/web", "--number", "12", "--reason", "completed"])
         report = self.plan_issues(issue_remote("Renamed on GitHub", LATER))
         self.assertEqual(([row["kind"] for row in report["conflicts"]], report["changes"]), (["remote-reopen"], 0))
         # An exact-13 package member keeps its local value even against a newer Issue.
         graph = {**self.graph_state(), "nodes": self.package_member_nodes()}
         report = self.plan_issues(issue_remote("Renamed again", LATER, state="closed"), graph=graph)
         self.assertEqual(([row["kind"] for row in report["exports"]], report["update_input"]), (["local-authority"], None))
+        self.result_is_valid()
+
+    def test_issue_close_reason_survives_real_c02_snapshot_write(self) -> None:
+        self.linked_issue()
+        remote = issue_remote(self.pub_node()["title"], LATER, state="closed")
+        remote["issues"]["acme/web#12"]["state_reason"] = "NOT_PLANNED"
+        self.apply_plan(self.plan_issues(remote))
+        self.apply_plan(self.plan_issues(remote))
+        self.assertTrue(self.plan_issues(remote)["converged"])
+        self.assertEqual(self.pub_node()["issue_linkage"]["field_snapshot"]["state_reason"], "NOT_PLANNED")
+        remote["issues"]["acme/web#12"]["state_reason"] = "DUPLICATE"
+        self.apply_plan(self.plan_issues(remote))
+        self.assertTrue(self.plan_issues(remote)["converged"])
+        self.assertEqual(self.pub_node()["issue_linkage"]["field_snapshot"]["state_reason"], "DUPLICATE")
         self.result_is_valid()
 
     def test_issue_snapshot_distinguishes_field_edits_and_records_only_agreement(self) -> None:
@@ -1060,12 +1079,15 @@ class BuildGraphNodeTest(unittest.TestCase):
         target = self.root / ref
         target.parent.mkdir(parents=True, exist_ok=True)
         spec = self.root / "system-spec"
+        files = list(spec.rglob("*.md"))
+        if (spec / "compile-provenance.json").is_file():
+            files.append(spec / "compile-provenance.json")
         target.write_text(json.dumps({
             "verdict": "PASS", "spec_dir": spec_dir,
             "evaluator": {"name": "assign-system-spec-completeness-evaluator", "context": "fork", "version": "0.1.44"},
             "artifact_snapshot": {"schema_version": "system-spec-artifact-snapshot/v1", "artifacts": {
                 file.relative_to(self.root).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()
-                for file in spec.rglob("*.md")
+                for file in files
             }},
         }), encoding="utf-8")
 
@@ -1162,10 +1184,13 @@ class BuildGraphNodeTest(unittest.TestCase):
         self.spec_report("eval-log/revised.json")
         for item in updates:
             item["confirmation_evidence"]["evidence_ref"] = "eval-log/revised.json"
-        updates[0]["source_version"] = "0.1.45"
         invalid = {**updates[0], "source_version": " "}
         code, report = self.run_cli("reimport-spec", {"reimports": [invalid, updates[1]]})
         self.assertEqual((code, report["code"]), (1, "invalid_input"), report)
+        new_release_version = {**updates[0], "source_version": "0.1.45"}
+        code, report = self.run_cli("reimport-spec", {"reimports": [new_release_version, updates[1]]})
+        self.assertEqual((code, report.get("code"), report["write_count"]),
+                         (1, "confirmation_source_version_mismatch", 0), report)
         code, report = self.run_cli("reimport-spec", {"reimports": updates[:1]})
         self.assertEqual((code, report["code"]), (1, "source_lineage_unverified"), report)
         self.assertEqual(self.graph.read_bytes(), original)
@@ -1185,12 +1210,82 @@ class BuildGraphNodeTest(unittest.TestCase):
         nodes = {row["graph_node_id"]: row for row in self.graph_state()["nodes"]}
         self.assertEqual(nodes["spec-store"]["depends_on"], ["spec-auth"])
         self.assertEqual(nodes["spec-auth"]["source_lineage"]["source_digest"], updates[0]["confirmation_evidence"]["evaluated_digest"])
-        self.assertEqual(nodes["spec-auth"]["source_lineage"]["source_version"], "0.1.45")
+        self.assertEqual(nodes["spec-auth"]["source_lineage"]["source_version"], "0.1.44")
         self.assertEqual(nodes["spec-store"]["source_lineage"]["source_version"], "0.1.44")
         self.assertEqual(nodes["spec-auth"]["evaluation_status"], "pass")
         check = subprocess.run([sys.executable, str(PLUGIN / "scripts/validate-source-lineage.py"),
                                 "--repo-root", str(self.root)], capture_output=True, text=True)
         self.assertEqual(check.returncode, 0, check.stdout)
+        new_version = "compile-v1:" + "a" * 64
+        validation = [sys.executable, str(SCRIPT), "validate-spec-import", "--repo-root", str(self.root),
+                      "--graph", str(self.graph), "--spec-dir", str(self.root / "system-spec"),
+                      "--source-version", new_version, "--node-id", "spec-auth"]
+        stale_version = subprocess.run(validation, capture_output=True, text=True)
+        self.assertEqual((stale_version.returncode, json.loads(stale_version.stdout).get("code")),
+                         (1, "source_version_mismatch"), stale_version.stdout)
+
+        lineage_check = [sys.executable, "-B", str(PLUGIN / "scripts/validate-source-lineage.py"),
+                         "--repo-root", str(self.root), "--source-version", new_version]
+        stale = subprocess.run(lineage_check, capture_output=True, text=True)
+        self.assertEqual((stale.returncode, json.loads(stale.stdout)["reimport_node_ids"]),
+                         (1, ["spec-auth", "spec-store"]), stale.stdout)
+        ref = "eval-log/unchanged-source-new-version.json"
+        provenance = {
+            "source_version": new_version,
+            "artifacts": {path.relative_to(self.root / "system-spec").as_posix():
+                          hashlib.sha256(path.read_bytes()).hexdigest() for path in sources},
+        }
+        compile_receipt = self.root / "system-spec/compile-provenance.json"
+        compile_receipt.write_text(json.dumps(provenance))
+        batch = [{**item, "expected_source_digest": nodes[item["graph_node_id"]]["source_lineage"]["source_digest"],
+                  "source_version": new_version} for item in updates]
+        # The evaluated chapters match byte-for-byte. The earlier evaluation never saw the compile receipt.
+        code, report = self.run_cli("reimport-spec", {"reimports": batch})
+        self.assertEqual((code, report["code"]), (1, "confirmation_source_version_mismatch"), report)
+        self.spec_report(ref)
+        for item in batch:
+            item["confirmation_evidence"] = {**item["confirmation_evidence"], "evidence_ref": ref}
+        code, report = self.run_cli("reimport-spec", {"reimports": batch})
+        self.assertEqual((code, report["applied_count"]), (0, 2), report)
+        refreshed = next(node for node in self.graph_state()["nodes"] if node["graph_node_id"] == "spec-store")
+        self.assertEqual(refreshed["depends_on"], ["spec-auth"])
+        self.assertEqual(refreshed["source_lineage"]["source_digest"], nodes["spec-store"]["source_lineage"]["source_digest"])
+        self.assertEqual(refreshed["source_lineage"]["source_version"], new_version)
+        refreshed_check = subprocess.run(lineage_check, capture_output=True, text=True)
+        self.assertEqual(refreshed_check.returncode, 0, refreshed_check.stdout)
+        accepted_both = subprocess.run([*validation, "--node-id", "spec-store"], capture_output=True, text=True)
+        self.assertEqual(accepted_both.returncode, 0, accepted_both.stdout)
+
+    def test_import_requires_evaluated_provenance_for_exact_compile_version_and_chapter(self) -> None:
+        source = self.root / "system-spec/index.md"
+        receipt = source.with_name("compile-provenance.json")
+        old_version, new_version = ("compile-v1:" + digit * 64 for digit in ("a", "b"))
+        malformed = "compile-v1:invalid"
+        for name, compiled_version, lineage_version, edit in (
+            ("older-compile", old_version, new_version, False),
+            ("malformed-compile-version", malformed, malformed, False),
+            ("edited-chapter", new_version, new_version, True),
+        ):
+            with self.subTest(case=name):
+                source.write_text("# コンパイルした章", encoding="utf-8")
+                receipt.write_text(json.dumps({"source_version": compiled_version, "artifacts": {
+                    "index.md": hashlib.sha256(source.read_bytes()).hexdigest(),
+                }}), encoding="utf-8")
+                if edit:
+                    source.write_text("# 生成後に手で更新した章", encoding="utf-8")
+                digest = hashlib.sha256(source.read_bytes()).hexdigest()
+                ref = f"eval-log/{name}.json"
+                self.spec_report(ref)
+                node = {**BASE, "title": "S", "slug": name, "artifact_kind": "specification",
+                        "classification": candidates("specification"), "sections": filled("specification"),
+                        "source_lineage": {"origin_kind": "system-spec-harness", "source_plugin": "system-spec-harness",
+                            "source_path": "system-spec/index.md", "source_version": lineage_version,
+                            "source_digest": digest, "imported_at": STAMP},
+                        "confirmation_evidence": {"evaluator": BGN.SPEC_EVALUATOR, "evidence_ref": ref,
+                                                  "evaluated_digest": digest}}
+                code, report = self.run_cli("add", {"artifacts": [node]})
+                self.assertEqual((code, report.get("code"), report["write_count"]),
+                                 (1, "confirmation_source_version_mismatch", 0), report)
 
     def test_import_refuses_current_source_when_another_snapshot_input_changed(self) -> None:
         source = self.root / "system-spec" / "index.md"
@@ -1501,10 +1596,10 @@ class BuildGraphNodeTest(unittest.TestCase):
         self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
 
     def test_concurrent_writer_is_refused(self) -> None:
-        import fcntl
         entry = {**BASE, "title": "I", "artifact_kind": "issue", "slug": "busy", "classification": candidates("issue")}
-        with (self.graph.with_name(f".{self.graph.name}.register.lock")).open("a+") as stream:
-            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        from _common import lock_stream
+
+        with (self.graph.with_name(f".{self.graph.name}.register.lock")).open("a+b") as stream, lock_stream(stream):
             code, report = self.run_cli("add", {"artifacts": [entry]})
         self.assertEqual((code, report["code"], report["write_count"]), (1, "writer_busy", 0))
         self.assertFalse((self.root / "issues" / "busy.md").exists())

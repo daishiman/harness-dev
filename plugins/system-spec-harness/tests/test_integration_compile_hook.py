@@ -97,7 +97,7 @@ def _materialize(tmp_path: Path, spec: dict, docset: dict[str, str]) -> Path:
 def test_compiled_confirmed_chapter_write_blocked(tmp_path):
     """全確定カテゴリを compile した実章への Write は確定章として exit2。"""
     spec = _build_spec()
-    docset = c.compile_docset(spec, {"references": []})
+    docset = c.compile_docset(spec, {"references": []}, sources=c._ChapterSources())
     root = _materialize(tmp_path, spec, docset)
     # producer が出した frontmatter が実際に C03 形状 (category + spec_cells list) であること
     fm = g.parse_frontmatter(docset["database.md"])
@@ -110,7 +110,7 @@ def test_compiled_confirmed_chapter_write_blocked(tmp_path):
 def test_compiled_mixed_confirmed_chapter_write_blocked(tmp_path):
     """確定+対象外 混在でも aggregate=確定 で status:confirmed → 全セル終端で保護 (exit2)。"""
     spec = _build_spec()
-    docset = c.compile_docset(spec, {"references": []})
+    docset = c.compile_docset(spec, {"references": []}, sources=c._ChapterSources())
     root = _materialize(tmp_path, spec, docset)
     fm = g.parse_frontmatter(docset["security.md"])
     assert fm["status"] == "confirmed"
@@ -122,7 +122,7 @@ def test_compiled_reopened_chapter_write_passes(tmp_path):
     """spec-state 側で database.web を再オープンすると (章 frontmatter は confirmed のままでも) 保護解除→exit0。"""
     spec = _build_spec(reopen_cell=("database", "web"))
     # 章は再オープン前の確定コンパイル済み frontmatter (status:confirmed) を残す (stale 章の露見)
-    docset = c.compile_docset(_build_spec(), {"references": []})
+    docset = c.compile_docset(_build_spec(), {"references": []}, sources=c._ChapterSources())
     root = _materialize(tmp_path, spec, docset)
     code, _ = g.decide(_wr(str(root / "system-spec" / "database.md")), root)
     assert code == 0
@@ -131,7 +131,7 @@ def test_compiled_reopened_chapter_write_passes(tmp_path):
 def test_compiled_edit_spec_state_blocked(tmp_path):
     """確定セルを含む正本 spec-state.json への直接 Edit は exit2。"""
     spec = _build_spec()
-    docset = c.compile_docset(spec, {"references": []})
+    docset = c.compile_docset(spec, {"references": []}, sources=c._ChapterSources())
     root = _materialize(tmp_path, spec, docset)
     code, _ = g.decide(_ed(str(root / "system-spec" / "spec-state.json")), root)
     assert code == 2
@@ -141,7 +141,7 @@ def test_compiled_draft_chapter_write_passes(tmp_path):
     """未収集を含む draft 章 (status:draft) は保護しない (exit0)。"""
     spec = _build_spec(reopen_cell=("database", "web"))
     # database.web=未収集 → aggregate=収集中 → status:draft で再コンパイル
-    docset = c.compile_docset(spec, {"references": []})
+    docset = c.compile_docset(spec, {"references": []}, sources=c._ChapterSources())
     assert g.parse_frontmatter(docset["database.md"])["status"] == "draft"
     root = _materialize(tmp_path, spec, docset)
     code, _ = g.decide(_wr(str(root / "system-spec" / "database.md")), root)

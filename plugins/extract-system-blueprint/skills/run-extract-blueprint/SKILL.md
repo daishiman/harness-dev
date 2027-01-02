@@ -150,7 +150,7 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 - **責務 (詳細は `prompts/R1-R3`)**:
   - **R1-fetch** (`prompts/R1-fetch.md`): C12 で AuthzEvidence/request budget/crawl_profile を確定し、C09 の URL discovery → C12 の scope 分類 (in_scope/excluded+reason) で system 関連 URL 台帳を作り、C08 の fail-closed 境界内で C09 静的 HTTP snapshot を全 in-scope 画面へ取得し、加えて C15 (`browser-render.py`・MCP 非依存 headless Chrome via Bash) で C09 の snapshot をオフライン再描画して rendered DOM/screenshot の取得を試み、結果を `<run-dir>/render/<screen_id>/render-result.json` に残す (exit 1 は認可外で取得をやめて run を終え、描けない exit 3 は止めずに続ける。再描画不可や外部資源依存の観測は C03 が理由付き gap にする)。request budget は C09 が書く `<run-dir>/crawl-resume-state.json` で引き継ぎ、同一 run の discovery 後は同じ予算と `--continue-run --scope-manifest-in` を使う。`--resume` は前 run の `crawl-resume-state.json` を C12 (`--start-run`) と C09 の `--coverage-manifest-in` へ再投入する (C11 の `site-coverage-manifest.json` は request ledger を持たないので C12 へ渡さない)。手順は `prompts/R1-fetch.md` の 2.5。
   - **R2-analyze (post-choice only)** (`prompts/R2-analyze.md`): diagnose選択後だけC03→C04/C05/C13→C06を独立 context の worker へ委譲する。提示前とaccept-as-isでは起動しない。各analyzerは提示済みdraft digestを入力にfact/inferenceを分離して拡充する。
-  - **R3-document** (`prompts/R3-document.md`): C11 (`doc-emit.py`) で章別ローカル draft (md/json) と 5 種 Mermaid・画面別 layout.json/overlay を確定し、`doc-emit.py --check-screens` で layout completeness を、`mermaid-validate.py` (C10) で図種網羅を自己検証する。`--extraction` の JSON は main context が組む (producer と最小形は `prompts/R3-document.md`)。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --extraction <json> --out-dir <dir> --request-ledger <f>` で生成し、出力済みの draft を `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>` で検査する。screenshot は C15 が撮った file を C03 が screens[] の `screenshot_ref` で指し、C11 がそれを draft 内 `screens/` へ写して、下敷きにした番号付き annotated SVG (`annotated_screenshot_ref`) と overlay を書く。再描画できない観測は C03 が `observation_gap` として記録し、ブラウザ由来で取れなかった画面 (browser-unavailable・screenshot-failed) は `site_inventory.render_gaps` にも載せる。
+  - **R3-document** (`prompts/R3-document.md`): C11 (`doc-emit.py`) で章別ローカル draft (md/json) と 5 種 Mermaid・画面別 layout.json/overlay を確定し、`doc-emit.py --check-screens` で layout completeness を、`mermaid-validate.py` (C10) で図種網羅を自己検証する。`--extraction` の JSON は main context が組む (producer と最小形は `prompts/R3-document.md`)。`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --extraction <json> --out-dir <dir> --request-ledger <f>` で生成し、出力済みの draft を `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>` で検査する。screenshot は C15 が撮った file を C03 が screens[] の `screenshot_ref` で指し、C11 がそれを draft 内 `screens/` へ写して、下敷きにした番号付き annotated SVG (`annotated_screenshot_ref`) と overlay を書く。再描画できない観測は C03 が `observation_gap` として記録し、ブラウザ由来で取れなかった画面 (browser-unavailable・screenshot-failed) は `site_inventory.render_gaps` にも載せる。
 
 ## ゴールシーク実行
 
@@ -166,7 +166,7 @@ URL をブラウザ目視 + F12 確認する手作業 3 ステップ (週 2.5 �
 
 ### 完了チェックリスト (Checklist)
 
-- [ ] C12 が AuthzEvidence/request budget/crawl_profile を発行し (`allow`)、C08 の fail-closed 境界内で C09 静的 HTTP snapshot を全 in-scope 画面へ取得し、C15 browser-render で C09 snapshot のオフライン再描画による rendered DOM/screenshot の取得を試み、各鍵画面の結果を `<run-dir>/render/<screen_id>/render-result.json` に残した (MCP 非依存・対象 origin 並列 1・budget 超過 0・exit 1 は認可外だけで停止・exit 3 (browser-unavailable と cause、または snapshot-unavailable) は残して続行・失敗した試みも `browser_render[]` に記録・再描画不可や外部資源依存の観測は理由付き gap) <!-- CL-1 -->
+- [ ] C12 が AuthzEvidence/request budget/crawl_profile を発行し (`allow`)、C08 の fail-closed 境界内で C09 静的 HTTP snapshot を全 in-scope 画面へ取得し、C15 browser-render で C09 snapshot のオフライン再描画による rendered DOM/screenshot の取得を試み、各鍵画面の結果を `<run-dir>/render/<screen_id>/render-result.json` に残した (MCP 非依存・対象 origin 並列 1・budget 超過 0・exit 1 は認可外だけで停止・exit 3 (browser-unavailable と cause、または snapshot-unavailable) は残して続行・exit 0/3 の試みを `browser_render[]` に記録 (exit 1/2 は台帳に追記しない)・再描画不可や外部資源依存の観測は理由付き gap) <!-- CL-1 -->
 - [ ] フロント表層の fact (UI 要素/観測通信/verbatim content/tech_signals/機能/CWV/security/compliance/site_inventory・および browser-render 取得時は JS 後 DOM/screenshot/computed style) が provenance 付きで採取され、オフライン再描画で得られない観測は `observation_gap` と理由を記録し (照合できる snapshot が無い snapshot-unavailable・外部資源を再生しない external-assets-not-replayed を含む)、ブラウザ由来で取れなかった画面だけ `site_inventory.render_gaps` に載り (exit 3 は reason=browser-unavailable と cause=binary-not-found・launch-failed・timeout、exit 0 で screenshot が無いものは reason=screenshot-failed。C03 が `render-result.json` を読んで決める)、未取得 field が無言欠落でなく `not_observed`+reason である <!-- CL-2 -->
 - [ ] バックエンド機構・設計意図・named 同定・UIUX 根拠・content-intent が evidence_refs+confidence 付き inference として fact と明示区別され、essence 章 (本質的問題(JTBD)/読者/価値提案/キーメッセージ/トーン/positioning) が統合された <!-- CL-3 -->
 - [ ] 各 analyzer の実プロンプトに著名エンジニア名付き原則レンズ見出し・cross-lens conflicts・neutral synthesis があり、レンズ由来主張も evidence_refs+confidence 必須で fact へ混入していない <!-- CL-4 -->
@@ -190,7 +190,7 @@ URL をブラウザ目視 + F12 確認する手作業 3 ステップ (週 2.5 �
 
 ```bash
 ESB_RUNTIME_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
-python3 - "$ESB_RUNTIME_ROOT/eval-log" <<'PY'
+python3 -I - "$ESB_RUNTIME_ROOT/eval-log" <<'PY'
 import os, sys, time
 
 log_dir = sys.argv[1]
@@ -213,10 +213,10 @@ PY
 
 - `workflow-manifest.json` の R1-fetch → R2-analyze → R3-document を progress checklist へ射影し、`dependsOn` を `depends_on` として保つ。pre-choice 実行済みの R1 は取得し直さず、post-choice の graph は C1 (照合と、未取得画面・鍵画面の C15 の補完) から再開する。
 - progress checklist の決定論的ID写像は `C1=R1-fetch evidence再検証 (depends_on=[])`、`C2=R2-analyze (depends_on=[C1])`、`C3=R3-document (depends_on=[C2])` とする。C1はpost-choice最初のtask-graph周回で選択され、提示済みdraftのdigestと、pre-choiceで残した `${CLAUDE_PROJECT_DIR:-$PWD}/.esb-authz` の `authz.json`・`budget.json`、scope manifest、`<run-dir>/crawl-resume-state.json` の `request_ledger` (C12 の preflight と C09 の消費の累計) を照合してdoneにするため、選択証跡なきdoneを作らない。pre-choiceで取得済みの画面は再取得しない。scope manifest の今 run 分 (`resume.this_run`) に snapshot の無い画面か、extraction の `site_inventory.key_screens` に選んだ鍵画面のうち C15 を試していないものがあるときだけ、C1 はその画面を `prompts/R1-fetch.md` 2.5 の取得の連鎖 (C09 は同じ budget と `--continue-run`、C15 は 5) で取得してから done にする。C15 は `--result-out <run-dir>/render/<screen_id>/render-result.json` を付けて呼び、C2 の C03 はこの file を読むだけで C15 を起動しない (AuthzEvidence が TTL 切れなら C08 が取得を遮断するので、取得せず `.esb-authz` を退避して報告し止まる。C15 が exit 1 (認可外) を返したときも C1 を done にせず同じく止まり、C2 へ進まない。次の run は `--resume` で続ける)。C1/C2/C3はそれぞれ `CL-1/CL-9`、`CL-2/CL-3/CL-4`、`CL-5/CL-6` をgateし、`max_loops=5` は3 item+最大2件のself-reflect余裕を持つ。
-- 各周回冒頭で `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-extract-blueprint/scripts/extract-ready-set-from-checklist.py" "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-progress.json"` を実行し、ready 集合の最小 id だけを選ぶ。R2 では `frontend-surface-analyzer` による fact (C03) を先行させ、完了後に backend / UIUX / content (C04/C05/C13) の 3 分析を独立 context の worker として並列に起動する。各自は C03 fact を読み、個別 artifact のみを write scope とする。`architecture-essence-synthesizer` (C06) の fan-in 完了後に R2 を done にする。
-- 未網羅タスクを発見した場合だけ `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-extract-blueprint/scripts/build-self-reflection-entry.py" "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-progress.json" --id <新id> --text <達成条件> --depends-on <id,...>` で新しい sink item を checklist へ追記する。未知 `depends_on` と cycle は exit 1 で拒否し、追記 item が done になるまで self-reflect 完了 gate を閉じる。
+- 各周回冒頭で `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-extract-blueprint/scripts/extract-ready-set-from-checklist.py" "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-progress.json"` を実行し、ready 集合の最小 id だけを選ぶ。R2 では `frontend-surface-analyzer` による fact (C03) を先行させ、完了後に backend / UIUX / content (C04/C05/C13) の 3 分析を独立 context の worker として並列に起動する。各自は C03 fact を読み、個別 artifact のみを write scope とする。`architecture-essence-synthesizer` (C06) の fan-in 完了後に R2 を done にする。
+- 未網羅タスクを発見した場合だけ `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-extract-blueprint/scripts/build-self-reflection-entry.py" "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-progress.json" --id <新id> --text <達成条件> --depends-on <id,...>` で新しい sink item を checklist へ追記する。未知 `depends_on` と cycle は exit 1 で拒否し、追記 item が done になるまで self-reflect 完了 gate を閉じる。
 - 各周回に intermediate.jsonl へ追記する 1 行 (上の配線の箇条) に、`ready_set` と `selected_item` も持たせる。`selected_item` は `ready_set` 最小 id と一致し、全依存が過去に done であることを検証する。トレース不在を依存順消費の成功に畳まない。
-- 着手前に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-extract-blueprint/scripts/extract-capability-dependency-graph.py" "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}" > "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-dependency-graph.json"` で Skill / SubAgent / script の参照を確認し (graph JSON は exit 1 のときも標準出力に出る)、dangling があれば停止する。再利用価値のある依存判断だけを `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-extract-blueprint/scripts/build-capability-graph-knowledge-entry.py" "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-dependency-graph.json" --target-knowledge-dir "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-knowledge"` で dependency graph knowledge へ記録する (plugin root の下には書かない)。
+- 着手前に `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-extract-blueprint/scripts/extract-capability-dependency-graph.py" "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}" > "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-dependency-graph.json"` で Skill / SubAgent / script の参照を確認し (graph JSON は exit 1 のときも標準出力に出る)、dangling があれば停止する。再利用価値のある依存判断だけを `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-extract-blueprint/scripts/build-capability-graph-knowledge-entry.py" "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-dependency-graph.json" --target-knowledge-dir "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-extract-blueprint-knowledge"` で dependency graph knowledge へ記録する (plugin root の下には書かない)。
 
 ### ゴールシーク検証（task-graph consumption）
 
@@ -224,7 +224,7 @@ PY
 
 ```bash
 ESB_RUNTIME_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
-python3 - "$ESB_RUNTIME_ROOT/eval-log/run-extract-blueprint-progress.json" "$ESB_RUNTIME_ROOT/eval-log/run-extract-blueprint-intermediate.jsonl" <<'PY'
+python3 -I - "$ESB_RUNTIME_ROOT/eval-log/run-extract-blueprint-progress.json" "$ESB_RUNTIME_ROOT/eval-log/run-extract-blueprint-intermediate.jsonl" <<'PY'
 import json, os, re, sys
 
 progress_path, intermediate_path = sys.argv[1:]
@@ -303,7 +303,7 @@ PY
 
 ```bash
 ESB_RUNTIME_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
-python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
+python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
   "$ESB_RUNTIME_ROOT/eval-log/run-extract-blueprint-progress.json" \
   "$ESB_RUNTIME_ROOT/eval-log/run-extract-blueprint-intermediate.jsonl"
 ```
@@ -318,9 +318,9 @@ validator `../../scripts/validate-inline-goal-seek-anchor.py` は harness-creato
 
 bootstrap の前に、URL を含まない別の Bash 呼び出しで、前 run が残した `.esb-authz` を `.esb-authz.<UTC の YYYYMMDDTHHMMSSZ>` へ退避する (`prompts/R1-fetch.md` 2.5 の退避の python3。`--resume` の run も同じ)。`.esb-authz` が残っていると hook は run の初めからアクティブになり、C12 bootstrap の呼び出し自身が、別 origin の evidence 不在・TTL (24 時間) 切れ・前 run の deny のどれかで exit 2 になる。退避先の名前は hook が探す `.esb-authz` に当たらないので hook は非アクティブに戻る。budget の既消費分は C09 が書く `<run-dir>/crawl-resume-state.json` の request ledger から C12 が導くので、退避しても戻らない。移した dir は監査のために残す。exit 0 でないとき (退避先が既にあるときを含む) は bootstrap に進まずに報告して止まる。
 
-退避のあとの bootstrap は `Bash(python3 *)` で許可された**単一 Python 呼び**が正本: `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/authz-classify.py" --url <url> --evidence-out <authz-dir>/authz.json --budget-out <authz-dir>/budget.json [--crawl-mode full_site]` (`--resume` では `--start-run --coverage-manifest-in ... --discovered-urls ...` を足す)。`<authz-dir>` は hook が探す `${CLAUDE_PROJECT_DIR:-$PWD}/.esb-authz` に固定する (ほかの dir に書くと hook は evidence を見つけず、`.esb-authz` も無ければ非アクティブのまま enforce しない)。`authz-classify.py` 自身が出力親dirを作成して C12 authz とbudgetを同一処理で発行し、allow/deny/unknown と budget/crawl_profile を確定する (unknown は deny)。C08 hook は `.esb-authz` が無い (かつ下の env が無い) 間は非アクティブで全 tool call を素通しするので bootstrap も通り、完了時にはdir+evidenceが揃うため、以後の全tool callがenforceされる (evidence不在窓なし)。`ESB_RUN=1` は hook が別プロセスでspawnされるため Bashセッション内exportでは継承されない。セッション起動時 env に `ESB_RUN=1` か `ESB_AUTHZ_DIR` を置くと、hook は dir の有無によらず初めからアクティブになり、bootstrap はその origin の有効な evidence が既にあるときしか通らないので、新しい run ではどちらも置かない。全 fetch は C08 hook の fail-closed 境界内で走る。
+退避のあとの bootstrap は `Bash(python3 *)` で許可された**単一 Python 呼び**が正本: `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/authz-classify.py" --url <url> --evidence-out <authz-dir>/authz.json --budget-out <authz-dir>/budget.json [--crawl-mode full_site]` (`--resume` では `--start-run --coverage-manifest-in ... --discovered-urls ...` を足す)。`<authz-dir>` は hook が探す `${CLAUDE_PROJECT_DIR:-$PWD}/.esb-authz` に固定する (ほかの dir に書くと hook は evidence を見つけず、`.esb-authz` も無ければ非アクティブのまま enforce しない)。`authz-classify.py` 自身が出力親dirを作成して C12 authz とbudgetを同一処理で発行し、allow/deny/unknown と budget/crawl_profile を確定する (unknown は deny)。C08 hook は `.esb-authz` が無い (かつ下の env が無い) 間は非アクティブで全 tool call を素通しするので bootstrap も通り、完了時にはdir+evidenceが揃うため、以後の全tool callがenforceされる (evidence不在窓なし)。`ESB_RUN=1` は hook が別プロセスでspawnされるため Bashセッション内exportでは継承されない。セッション起動時 env に `ESB_RUN=1` か `ESB_AUTHZ_DIR` を置くと、hook は dir の有無によらず初めからアクティブになり、bootstrap はその origin の有効な evidence が既にあるときしか通らないので、新しい run ではどちらも置かない。全 fetch は C08 hook の fail-closed 境界内で走る。
 
-allow のとき `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/fetch-snapshot.py" --url <url> --out-dir <dir> --authz-evidence <authz-dir>/authz.json --request-budget <authz-dir>/budget.json [--discover-urls --discovered-urls-out ...] --coverage-manifest-out <run-dir>/crawl-resume-state.json` で snapshot + discovery。分類済み対象を同じ run で取得する引数 (同じ budget と `--continue-run --scope-manifest-in`)・鍵画面の C15・停止・run の ledger と `--resume` は `prompts/R1-fetch.md` の 2.5 を正本とする。
+allow のとき `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/fetch-snapshot.py" --url <url> --out-dir <dir> --authz-evidence <authz-dir>/authz.json --request-budget <authz-dir>/budget.json [--discover-urls --discovered-urls-out ...] --coverage-manifest-out <run-dir>/crawl-resume-state.json` で snapshot + discovery。分類済み対象を同じ run で取得する引数 (同じ budget と `--continue-run --scope-manifest-in`)・鍵画面の C15・停止・run の ledger と `--resume` は `prompts/R1-fetch.md` の 2.5 を正本とする。
 
 ### 局面: 分析への fan-out (R2-analyze)
 
@@ -328,7 +328,7 @@ allow のとき `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/fetch-sn
 
 ### 局面: 文書化と自己検証 (R3-document)
 
-`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --extraction <json> --out-dir <dir> --request-ledger <f>` で章別 draft + Mermaid + layout を生成し、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>` と `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/mermaid-validate.py" --docs-dir <dir>` で自己検証。draft_hash を固定する。
+`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --extraction <json> --out-dir <dir> --request-ledger <f>` で章別 draft + Mermaid + layout を生成し、`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --check-screens --extraction <dir>/blueprint.json --out-dir <dir>` と `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/mermaid-validate.py" --docs-dir <dir>` で自己検証。draft_hash を固定する。
 
 `--extraction` の JSON はどの analyzer も丸ごとは出さないので main context が組む。選択の前 (最小の draft) と選択の後の組み方は `prompts/R3-document.md` の「extraction の producer と最小形」を正本とする。
 

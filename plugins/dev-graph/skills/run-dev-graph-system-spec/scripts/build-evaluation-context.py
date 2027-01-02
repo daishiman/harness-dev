@@ -65,6 +65,8 @@ def prepare(receipt_path: Path, report_ref: str | None) -> dict:
         return context
     if not spec.is_dir():
         raise ValueError("the system-spec directory is missing; run compile before evaluation")
+    if not (spec / "compile-provenance.json").is_file():
+        raise ValueError("compile-provenance.json がありません。評価の前に compile を実行してください")
     relative = Path(report_ref)
     if (relative.is_absolute() or ".." in relative.parts or len(relative.parts) < 2
             or relative.parts[0] != "eval-log" or relative.suffix != ".json"):

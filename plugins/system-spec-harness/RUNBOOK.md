@@ -4,19 +4,19 @@
 システム構築 (Web/モバイル/タブレット/デスクトップ横断) の仕様情報を往復ヒアリングで漏れなく収集し、章立て複数 Markdown + index の仕様書ドキュメントセットへまとめるハーネスの運用手順。
 
 ## Entry Points
-- `/spec-hearing-start [--resume] [--status]` — 往復ヒアリングを起動 (C09→C01)。`--status` は収集マトリクス充足状況のみ表示。
+- `/spec-hearing-start [--resume] | --status` — 往復ヒアリングを起動 (C09→C01)。`--status` は収集マトリクス充足状況のみ表示。
 - `/spec-compile [--out-dir DIR]` — 収集済み仕様を章立て仕様書へコンパイルし (C10→C03)、完了後に完成度評価 (C05) を自動連鎖。
 - Skill: `run-system-spec-elicit` / `run-system-spec-doc-fetch` / `run-system-spec-compile` / `ref-system-design-knowledge` / `assign-system-spec-completeness-evaluator`。
 
 ## Environment
 - Python 標準ライブラリのみ (.sh/.js 新規禁止・scripts 内 yaml import 禁止)。
 - スクリプト起動は repo-root cwd 前提、skill 資産は self-relative 参照。
-- 中間成果物: `spec-state.json` (収集マトリクス+質疑ログ) / `fetched-references.json` (出典記録) / `system-spec/*.md` + `index.md` (仕様書ドキュメントセット)。
+- 中間成果物: `spec-state.json` (収集マトリクス+質疑ログ) / `fetched-references.json` (出典記録) / compile の出力先 (既定は `system-spec/`。`/spec-compile --out-dir` で変えられる) の `*.md` + `index.md` + `compile-provenance.json` (仕様書ドキュメントセットと生成証跡)。
 - 最新公式ドキュメント取得は WebSearch/WebFetch のみ (MCP 連携は将来拡張・GAP-MCP-DOCFETCH)。
 
 ## Write Protection
 - `spec-state.json` の確定状態は C01/C03 所有の単一 transition writer のみが変更する。
-- 確定済み章 (`system-spec/` 章 frontmatter `status: confirmed`) への Write/Edit/Bash は `hooks/guard-confirmed-chapter-overwrite.py` (PreToolUse・fail-closed exit2) が補助防御で遮断する。
+- 確定済み章 (compile の出力先の章で frontmatter が `status: confirmed`。既定の `system-spec/` も、`--out-dir` に書いた docset も同じ) への Write/Edit/Bash は `hooks/guard-confirmed-chapter-overwrite.py` (PreToolUse・fail-closed exit2) が補助防御で遮断する。`--out-dir` の docset は生成証跡 `compile-provenance.json` が記録した書き先で見分ける。証跡の `paths.spec_state` で確定・再オープンを判定する。証跡やそこに記録した正本を確かめられない場合は止めるので、パスやファイルを直して compile を再実行する (`hooks/references/hook-guard-protection-scope.md` § 1.1)。
 - 確定セルの再オープンは C01 R4-reopen 経由のみ。再オープン状態のセル対応章は hook が通す。
 
 ## Verification

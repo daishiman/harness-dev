@@ -1,3 +1,14 @@
+# /// script
+# name: schedule-graph-nodes
+# purpose: ノードの実行可否と未完了依存を判定し、並行作業の対象範囲の重なりを求める。
+# inputs: ["Python: グラフノード、ノード ID の索引、完了済み ID の集合、対象範囲のパス"]
+# outputs: ["Python: 正規化した範囲と重なり、実行候補の資格、未完了依存の一覧。無効なパスや依存宣言は ContractError"]
+# requires-python: ">=3.10"
+# dependencies: ["../scripts/_common.py"]
+# contexts: [A, B, C, E]
+# network: false
+# write-scope: none
+# ///
 """C16 が graph node 単位で下す判定の部品 (import 専用 module)。
 
 resource_scope の正規化と重なり、schedulable の判定、未完了依存の列挙を持つ。

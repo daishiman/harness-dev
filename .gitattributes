@@ -1,0 +1,4 @@
+# 退役フックの shebang と本文は LF のバイト列で検査する。
+plugins/**/*.py text eol=lf
+plugins/**/*.sh text eol=lf
+/scripts/validate-hook-retirement.py text eol=lf

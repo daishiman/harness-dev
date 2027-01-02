@@ -32,7 +32,7 @@
 
 ### 2.2 ドメインルール
 - draft_hash の出所は、C01 (`doc-emit.py`) が emit 時に `blueprint_dir` へ書く `sink-status.json` の `draft_hash` である。draft_hash は blueprint を含む draft 全体から計算されるので、`blueprint.json` の中には無い (C02 も同じ値に verdict を束縛する)。
-- verdict receipt は `--verdict-dir` (既定 `${ESB_VERDICT_DIR:-.esb-verdict}`) 配下の `<draft_hash>.verdict.json` を解決する。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --verify-draft <blueprint_dir> --with-blueprint` の exit 0 と標準出力 JSON（`draft_hash` と `blueprint`）を取得し、その hash と receipt の `draft_hash` が一致し、`verdict=PASS` のときだけ受理する。`sink-status.json` が無い・JSON として読めない・`draft_hash` を持たないときも受理しない。
+- verdict receipt は `--verdict-dir` (既定 `${ESB_VERDICT_DIR:-.esb-verdict}`) 配下の `<draft_hash>.verdict.json` を解決する。`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/doc-emit.py" --verify-draft <blueprint_dir> --with-blueprint` の exit 0 と標準出力 JSON（`draft_hash` と `blueprint`）を取得し、その hash と receipt の `draft_hash` が一致し、`verdict=PASS` のときだけ受理する。`sink-status.json` が無い・JSON として読めない・`draft_hash` を持たないときも受理しない。
 - 自社コンテキストは **技術スタック / リソース制約 / 既存資産 / 対象ユーザー** の 4 面へ構造化し、各面へ後段推奨が参照する own_context_ref キーを付与する。文書パスは Read、自然文はそのまま構造化する。
 
 ### 2.3 入力契約

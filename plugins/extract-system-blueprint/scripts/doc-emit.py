@@ -17,10 +17,10 @@
 # contexts: [C, E]
 # network: false
 # write-scope: --out-dir 配下の PLAN 成果物ファイルのみ (対象 origin・外部サービスへは書き込まない)
-# dependencies: []
+# dependencies: [jsonschema]
 # requires-python: ">=3.10"
 # ///
-"""system-blueprint の決定論ライター兼共有検査 entrypoint (stdlib 完結・network なし)。
+"""system-blueprint の決定論ライター兼共有検査 entrypoint (network なし)。
 
 責務は 2 module に分かれる。
 
@@ -44,7 +44,7 @@ emit 系 (既定モード):
   観測色の palette 孤児 0・site coverage の pending 無言欠落 (部分クロールの完全被覆偽装) を
   fail-closed 検査し、同時に非 visual 章の欠落・fact/inference lane 混同・根拠0 inference・
   observed_scope/receipt 不備を拒否する。emit 後は canonical schema validator を別 process で
-  必ず実行し、shape drift を fail-closed にする。--check-apply は apply-recommendations を schema 適合 (全項目
+  必ず実行し、shape drift や jsonschema の読み込み失敗で生成を止める。--check-apply は apply-recommendations を schema 適合 (全項目
   kind=inference・kind=fact 新規 0・evidence_refs の blueprint 実在 anchor 解決率 100%・
   分類 adopt|avoid|differentiate のみ) で fail-closed 検査する (network なし・blueprint 非書込)。
 """
@@ -898,7 +898,7 @@ def _validate_emitted_blueprint(blueprint_path: Path) -> tuple[bool, str]:
         return False, f"schema validator が存在しない: {validator}"
     try:
         completed = subprocess.run(
-            [sys.executable, str(validator), "--blueprint", str(blueprint_path)],
+            [sys.executable, "-I", str(validator), "--blueprint", str(blueprint_path)],
             capture_output=True,
             check=False,
             text=True,

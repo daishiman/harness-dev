@@ -10,10 +10,10 @@
   - 各 schema キーワード (type/const/enum/pattern/min|maxLength/format/min|maximum/
     min|maxItems/items/properties/required/additionalProperties/allOf/if-then/$ref) の
     正常系 (エラー無し) と違反系 (期待 message + absolute_path) を実インスタンスで assert。
-  - network / keychain / Notion 依存は無い純ローカル検証器なので stub 不要。tmp_path も不要
-    (ファイル I/O が無い) で repo を汚染しない。
+  - 外部参照の境界は一時ディレクトリに置いたスキーマで検証する。
 """
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -108,26 +108,26 @@ def test_resolve_ref_escapes_tilde_and_slash(MOD):
 
 
 def test_resolve_ref_unsupported_external(MOD):
-    with pytest.raises(MOD.ValidationError) as ei:
+    with pytest.raises(MOD.SchemaError) as ei:
         MOD._resolve_ref({}, "http://x/schema.json")
     assert "unsupported $ref" in str(ei.value)
 
 
 def test_resolve_ref_unresolved_missing_key(MOD):
-    with pytest.raises(MOD.ValidationError) as ei:
+    with pytest.raises(MOD.SchemaError) as ei:
         MOD._resolve_ref({"$defs": {}}, "#/$defs/missing")
     assert "unresolved $ref" in str(ei.value)
 
 
 def test_resolve_ref_unresolved_non_dict_mid(MOD):
     # 途中が dict でない
-    with pytest.raises(MOD.ValidationError) as ei:
+    with pytest.raises(MOD.SchemaError) as ei:
         MOD._resolve_ref({"a": [1, 2]}, "#/a/0")
     assert "unresolved $ref" in str(ei.value)
 
 
 def test_resolve_ref_points_to_non_schema(MOD):
-    with pytest.raises(MOD.ValidationError) as ei:
+    with pytest.raises(MOD.SchemaError) as ei:
         MOD._resolve_ref({"a": "scalar"}, "#/a")
     assert "does not point to schema object" in str(ei.value)
 
@@ -388,7 +388,7 @@ def test_validator_check_schema_ok(MOD):
 
 
 def test_validator_check_schema_rejects_non_dict(MOD):
-    with pytest.raises(MOD.ValidationError) as ei:
+    with pytest.raises(MOD.SchemaError) as ei:
         MOD._Validator.check_schema(["not", "a", "dict"])
     assert "schema must be an object" in str(ei.value)
 
@@ -424,3 +424,162 @@ def test_validate_raises_for_type_mismatch(MOD):
     with pytest.raises(MOD.ValidationError) as ei:
         MOD.validate(5, {"type": "string"})
     assert "is not of type 'string'" in str(ei.value)
+
+
+@pytest.fixture
+def schema_files(MOD, tmp_path, monkeypatch):
+    plugin = tmp_path / "plugin"
+    plugin.mkdir()
+    monkeypatch.setattr(MOD, "__file__", str(plugin / "scripts" / SCRIPT.name))
+    return plugin
+
+
+@pytest.mark.parametrize(("kind", "diagnostic"), [
+    ("parent", "プラグイン内の JSON に参照先がない"),
+    ("symlink", "プラグイン内の JSON に参照先がない"),
+    ("absolute", "相対参照が必要"),
+    ("file-uri", "相対参照が必要"),
+    ("https", "相対参照が必要"),
+    ("query", "相対参照が必要"),
+    ("missing", "JSON を読めない"),
+    ("wrong-suffix", "プラグイン内の JSON に参照先がない"),
+    ("invalid-pointer", "invalid JSON pointer"),
+    ("missing-pointer", "unresolved"),
+])
+def test_external_schema_reference_rejections(MOD, schema_files, kind, diagnostic):
+    plugin = schema_files
+    target = plugin / "shared.json"
+    outside = plugin.parent / "outside.json"
+    doc = json.dumps({"rule": {"type": "string"}, "rule~9": {}})
+    target.write_text(doc, encoding="utf-8")
+    outside.write_text(doc, encoding="utf-8")
+    (plugin / "shared.txt").write_text(doc, encoding="utf-8")
+    (plugin / "outside-link.json").symlink_to(outside)
+    refs = {
+        "parent": "../outside.json#/rule",
+        "symlink": "outside-link.json#/rule",
+        "absolute": f"{target}#/rule",
+        "file-uri": f"{target.as_uri()}#/rule",
+        "https": "https://example.test/shared.json#/rule",
+        "query": "shared.json?query#/rule",
+        "missing": "absent.json#/rule",
+        "wrong-suffix": "shared.txt#/rule",
+        "invalid-pointer": "shared.json#/rule~9",
+        "missing-pointer": "shared.json#/absent",
+    }
+    source = plugin / "source.json"
+    source.write_text(json.dumps({"$ref": refs[kind]}), encoding="utf-8")
+    with pytest.raises(MOD.SchemaError, match=diagnostic):
+        MOD.validate_file("test", source)
+
+
+@pytest.mark.parametrize("cross_file", [False, True])
+def test_ref_cycle_is_a_schema_error(MOD, schema_files, cross_file):
+    source = schema_files / "source.json"
+    ref = "other.json#/rule" if cross_file else "#/rule"
+    source.write_text(json.dumps({"$ref": "#/rule", "rule": {"if": {"$ref": ref}}}), encoding="utf-8")
+    if cross_file:
+        other = schema_files / "other.json"
+        other.write_text(json.dumps({"rule": {"$ref": "source.json#/rule"}}), encoding="utf-8")
+    with pytest.raises(MOD.SchemaError, match="循環する"):
+        MOD.validate_file("test", source)
+
+
+def test_same_ref_can_be_used_in_multiple_branches(MOD):
+    ref = {"$ref": "#/rule"}
+    schema = {"rule": {"type": "string"}, "if": ref, "then": ref, "allOf": [ref, ref]}
+    assert MOD.validate("test", schema) is None
+
+
+def test_same_pointer_in_different_schema_files_is_not_a_cycle(MOD, schema_files):
+    source = schema_files / "source.json"
+    source.write_text(json.dumps({
+        "$ref": "#/definitions/x",
+        "definitions": {"x": {"$ref": "shared.json#/definitions/x"}},
+    }), encoding="utf-8")
+    (schema_files / "shared.json").write_text(json.dumps({
+        "definitions": {"x": {"type": "string"}},
+    }), encoding="utf-8")
+
+    assert MOD.validate_file("value", source) is None
+    with pytest.raises(MOD.ValidationError, match="is not of type 'string'"):
+        MOD.validate_file(1, source)
+
+
+def test_any_of_reports_why_no_branch_matches_an_array_item(MOD):
+    schema = {"properties": {"q": {"items": {"anyOf": [{"required": ["a"]}, {"required": ["b"]}]}}}}
+    validator = MOD.validators.validator_for(schema)(schema)
+    assert list(validator.iter_errors({"q": [{"a": 1}, {"b": 1}, {"a": 1, "b": 1}]})) == []
+
+    error, = validator.iter_errors({"q": [{"c": 1}]})
+    assert error.absolute_path == ("q", 0)
+    assert "anyOf に適合する分岐の数が不正: 0" in error.message
+    assert "分岐 1 (a): 'a' is a required property" in error.message
+    assert "分岐 2 (b): 'b' is a required property" in error.message
+
+
+def test_one_of_requires_exactly_one_match(MOD):
+    schema = {"oneOf": [{"type": "integer"}, {"type": "number"}]}
+    validator = MOD.validators.validator_for(schema)(schema)
+    assert list(validator.iter_errors(1.5)) == []
+
+    overlapping, = validator.iter_errors(1)
+    assert overlapping.absolute_path == ()
+    assert "oneOf に適合する分岐の数が不正: 2" in overlapping.message
+
+    unmatched, = validator.iter_errors("1")
+    assert "oneOf に適合する分岐の数が不正: 0" in unmatched.message
+    assert "分岐 1 (<root>): '1' is not of type 'integer'" in unmatched.message
+    assert "分岐 2 (<root>): '1' is not of type 'number'" in unmatched.message
+
+
+@pytest.mark.parametrize("keyword", ["properties", "patternProperties", "additionalProperties", "items"])
+def test_recursive_schema_can_follow_nested_instances(MOD, keyword):
+    ref = {"$ref": "#/definitions/node"}
+    if keyword == "items":
+        node = {"type": "array", "items": ref}
+        instance, invalid = [], "invalid"
+        for _ in range(80):
+            instance, invalid = [instance], [invalid]
+        expected_path = (0,) * 80
+    else:
+        rules = {"properties": {"child": ref}, "patternProperties": {"^child$": ref},
+                 "additionalProperties": ref}
+        node = {"type": "object", keyword: rules[keyword]}
+        instance, invalid = {}, "invalid"
+        for _ in range(80):
+            instance, invalid = {"child": instance}, {"child": invalid}
+        expected_path = ("child",) * 80
+    schema = {**ref, "definitions": {"node": node}}
+    assert MOD.validate(instance, schema) is None
+    with pytest.raises(MOD.ValidationError) as exc:
+        MOD.validate(invalid, schema)
+    assert exc.value.absolute_path == expected_path
+
+
+@pytest.mark.parametrize("branch", ["$ref", "allOf", "anyOf", "oneOf", "if", "then", "else"])
+def test_ref_cycle_at_same_instance_is_rejected(MOD, branch):
+    ref = {"$ref": "#/definitions/node"}
+    branches = {
+        "$ref": ref,
+        "allOf": {"allOf": [ref]},
+        "anyOf": {"anyOf": [{}, ref]},
+        "oneOf": {"oneOf": [{}, ref]},
+        "if": {"if": ref},
+        "then": {"if": {}, "then": ref},
+        "else": {"if": {"type": "number"}, "else": ref},
+    }
+    schema = {**ref, "definitions": {"node": branches[branch]}}
+    with pytest.raises(MOD.SchemaError, match="循環する"):
+        MOD.validate("value", schema)
+
+
+def test_instance_exceeding_the_python_recursion_limit_returns_a_validation_error(MOD):
+    schema = {"type": "object", "properties": {"child": {"$ref": "#"}}}
+    instance = {}
+    for _ in range(sys.getrecursionlimit() + 1):
+        instance = {"child": instance}
+    with pytest.raises(MOD.ValidationError, match="入れ子の深さ"):
+        MOD.validate(instance, schema)
+    errors = list(MOD.validators.validator_for(schema)(schema).iter_errors(instance))
+    assert len(errors) == 1 and "入れ子の深さ" in str(errors[0])

@@ -108,7 +108,7 @@ def find_finalized_pdf(token, folder_id, approval_sha256):
             f"'{folder_id}' in parents and trashed=false and mimeType='{PDF_MIME}' "
             f"and appProperties has {{key='contractFinalization' and value='{approval_sha256}'}}"
         ),
-        "fields": "files(id,webViewLink),nextPageToken,incompleteSearch",
+        "fields": "files(id),nextPageToken,incompleteSearch",
         "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",
     })
     files = result.get("files", [])
@@ -116,11 +116,47 @@ def find_finalized_pdf(token, folder_id, approval_sha256):
         raise ValueError("確定済み PDF を一意に特定できません")
     if not files:
         return None
-    file = files[0]
-    return file.get("webViewLink") or f"https://drive.google.com/file/d/{file['id']}/view"
+    return files[0]["id"]
 
 
-def store_pdf(token, clean_docx_path, name, folder_id, persist_dir=None, *, approval_sha256=None):
+def generate_pdf_id(token):
+    return config_auth.gapi_get(f"{DRIVE}/generateIds", token, params={"count": 1, "space": "drive"})["ids"][0]
+
+
+def finalized_pdf_properties(token, file_id, folder_id):
+    try:
+        file = config_auth.gapi_get(f"{DRIVE}/{file_id}", token, params={
+            "fields": "id,mimeType,parents,trashed,appProperties", "supportsAllDrives": "true",
+        })
+    except config_auth.GoogleAPIError as exc:
+        if exc.code == 404:
+            return None
+        raise
+    if (file.get("id") != file_id or file.get("mimeType") != PDF_MIME or file.get("trashed")
+            or folder_id not in (file.get("parents") or [])):
+        raise ValueError("保存済み PDF が承認された版と保存先に一致しません")
+    properties = file.get("appProperties") or {}
+    if not isinstance(properties, dict):
+        raise ValueError("保存済み PDF の承認情報を読み取れません")
+    return properties
+
+
+def load_finalized_pdf(token, file_id, folder_id, approval_sha256):
+    properties = finalized_pdf_properties(token, file_id, folder_id)
+    if properties is None:
+        return None
+    if not approval_sha256 or properties.get("contractFinalization") != approval_sha256:
+        raise ValueError("保存済み PDF が承認された版と保存先に一致しません")
+    return properties.get("contractShare", "legacy")
+
+
+def set_pdf_share_state(token, file_id, state, approval_sha256):
+    config_auth.gapi_send(f"{DRIVE}/{file_id}?supportsAllDrives=true", token, method="PATCH",
+                          json_body={"appProperties": {"contractFinalization": approval_sha256,
+                                                       "contractShare": state}})
+
+
+def store_pdf(token, clean_docx_path, name, folder_id, persist_dir=None, *, approval_sha256=None, file_id=None):
     """黄色除去 .docx → 一時 Google Docs → PDF export → フォルダ保存。returns (pdf_id, link)。
 
     O27: PDF 中間ファイルは TemporaryDirectory 内に閉じ込め関数終了時に確実削除。
@@ -141,7 +177,9 @@ def store_pdf(token, clean_docx_path, name, folder_id, persist_dir=None, *, appr
                     fh.write(pdf)
                 metadata = {"name": f"{name}.pdf", "parents": [folder_id], "mimeType": PDF_MIME}
                 if approval_sha256:
-                    metadata["appProperties"] = {"contractFinalization": approval_sha256}
+                    metadata["appProperties"] = {"contractFinalization": approval_sha256, "contractShare": "pending"}
+                if file_id:
+                    metadata["id"] = file_id
                 pf = _upload(token, metadata, pdf, PDF_MIME)
                 dest = persist_dir or os.environ.get("HARNESS_OUTPUT_DIR")
                 if dest:

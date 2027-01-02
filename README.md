@@ -398,6 +398,19 @@ plugins/skill-intake/hooks/pre-publish-secret-scrub.sh
 
 例: 「Notion に公開する直前に、API キーが文章に混じっていないか自動チェック」など。
 
+#### Hook を退役・移動するとき
+
+起動済みの Claude Code セッションは、開始時に読んだ `hooks.json` のコマンドでその時点のファイルを起動します。そこで使っているスクリプトを削除すると、起動エラーの終了コードによってツールの実行やターンの終了が止まることがあります。
+
+退役検査は Claude Code・Codex のフック設定と `.antigravity-plugin/hooks.json` を確認します。フックのスクリプトはプラグイン内の `.py` または `.sh` のパスとして command に記載します。Antigravity の橋渡しは配布時の正本と、引数で渡すフックのパスの両方を確認します。
+
+1. 現行の `hooks.json` から旧パスを外します。移動の場合は新しいパスを登録します。
+2. 旧パスには `# retired-hook: since=YYYY-MM-DD replaced_by=<プラグイン内の相対パス|none>` を先頭に書いた退役ファイルを置きます。退役ファイルは BOM なしの UTF-8 と LF で保存します。shebang は Python が `#!/usr/bin/env python3`、シェルが `#!/bin/sh` です。シェルと直接起動する Python では必須です。shebang を付ける場合はその直後に退役印を置き、旧パスの実行権限を引き継ぎます。
+3. 廃止する場合は `replaced_by=none` とし、標準入力を読み切って終了コード 0 を返します。移動する場合はプラグインのルートからの新パスを `replaced_by` に書き、標準入力と引数をそのまま渡し、終了コードを引き継ぎます。Python の移動先は `-I` で起動します。Windows では `subprocess.run` で終了を待ち、その他の環境では `os.execv` を使います。シェルは `exec` を使います。保護を担うフックの移動には必ず転送を使います。処理の雛形は `scripts/validate-hook-retirement.py` にあります。
+4. `python3 -I scripts/validate-hook-retirement.py --base origin/main --worktree` で基準の配布版と照合します。削除できるのは、基準 ref の第一親履歴に退役ファイルが入ってから 30 日が経過した後です。削除の検査には基準 ref の完全な履歴が必要です。`since` には退役作業の日付（UTC）を記録します。
+
+退役判定の実装を変えたら、同じスクリプトの `--sync-projections` で単独配布先に反映し、`--check-projections` で一致を確認します。
+
 ### Slash Command とは?
 
 `/intake` のように打つだけで Skill を起動するClaude Codeのショートカット。**plugin の

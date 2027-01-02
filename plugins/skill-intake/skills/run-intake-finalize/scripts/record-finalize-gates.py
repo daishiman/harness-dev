@@ -23,11 +23,16 @@
         convert_md_to_json.py が publication として埋め込んだもの (phase 成果物の経路)。
         interview.json の procedure と purpose.json の true_purpose をこの script が写す。
         隣に context.json があるとき (context.json の経路) と、旧形式の legacy_publication だけを持つときは
-        受け付けない。publication.markdown_sha256 が今の intake.md と違えば render を FAIL にする (P9)。
+        受け付けない。publication.markdown_sha256 が今の intake.md と違うとき、または publication が今の
+        phase 成果物から組み直した公開候補と違うときは render を FAIL にする (P9)。
 
 順序 (入れ替えない):
-  0. 公開写しのときだけ、publication.markdown_sha256 を今の intake.md と照らす。違えば render の failure として
-     5 の schema 検証の結果と一緒に積む (品質ゲートの前提 1・2 には数えない)。
+  0. 公開写しのときだけ、publication.markdown_sha256 を今の intake.md と照らす。合えば、今の phase 成果物から
+     render と同じ関数 (assemble_phase_report。読むだけで書かない) で公開候補を組み直し、publication と照らす。
+     1 で写す true_purpose は今の成果物から取るので、render の後に成果物が変わっていると、
+     Notion の本文 (publication) と引き渡しの §3 が食い違ったまま PASS になるため。
+     procedure は本文に載らないので、procedure だけの変更はこの照合では違いにならない。
+     どちらも違えば render の failure として 5 の schema 検証の結果と一緒に積む (品質ゲートの前提 1・2 には数えない)。
   1. 公開写しのときだけ、interview.json の procedure を sections.6_five_axes_summary.procedure へ、
      purpose.json の true_purpose を sections.3_purpose_excavator へ写す。無いものは補わず failure に積む。
   2. validate-procedure-completeness.py --interview の結果 (exit 0 でも 1 でも) を
@@ -46,8 +51,10 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -58,6 +65,7 @@ SCRIPT_PATH = Path(__file__).resolve()
 PLUGIN_ROOT = SCRIPT_PATH.parents[3]
 PLUGIN_SCRIPTS = PLUGIN_ROOT / "scripts"
 INTAKE_SCHEMA = PLUGIN_ROOT / "references" / "intake.schema.json"
+RENDER_SCRIPT = PLUGIN_SCRIPTS / "render-intake-final.py"
 OUTPUT_SCHEMA = SCRIPT_PATH.parents[1] / "schemas" / "output.schema.json"
 SCHEMA_VERSION = "2.0.0"
 
@@ -98,7 +106,7 @@ def schema_failures(where: str, schema_path: Path, intake: dict[str, Any], targe
         validator = jsonschema.validators.validator_for(schema)
         validator.check_schema(schema)
         errors = sorted(validator(schema).iter_errors(intake), key=lambda e: list(map(str, e.absolute_path)))
-    except (OSError, ValueError, jsonschema.ValidationError) as exc:
+    except (OSError, ValueError, jsonschema.SchemaError) as exc:
         return [failure(where, f"{schema_path.name} で検証できない: {exc}", RENDER_PHASE)]
     out = [
         failure(
@@ -229,6 +237,25 @@ def publication_failures(intake: dict[str, Any], intake_md: Path) -> list[dict[s
                     "render-intake-final.py から convert_md_to_json.py までをやり直す", RENDER_PHASE)]
 
 
+def reassembly_failures(intake: dict[str, Any], out_dir: Path) -> list[dict[str, str]]:
+    """今の phase 成果物から公開候補を組み直し、intake.json の publication と同じかを確かめる。"""
+    spec = importlib.util.spec_from_file_location("render_intake_final_for_gates", RENDER_SCRIPT)
+    renderer = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(renderer)
+        _, projection = renderer.assemble_phase_report(out_dir)
+    except (OSError, ValueError, jsonschema.ValidationError) as exc:
+        # 成果物の欠け・不適合は render と同じく、その作り手の phase へ戻す。
+        found = re.search(r"retry_phase=(P[1-9])", str(exc))
+        return [failure("render", f"今の phase 成果物から公開候補を組み直せない: {exc}",
+                        found.group(1) if found else RENDER_PHASE)]
+    if json.loads(json.dumps(projection, ensure_ascii=False)) == intake.get("publication"):
+        return []
+    return [failure("render", "render の後に phase 成果物が変わり、intake.json の publication (Notion の本文) が"
+                    "今の成果物から組み直した公開候補と違う。render-intake-final.py から convert_md_to_json.py "
+                    "までをやり直す", RENDER_PHASE)]
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 1:
         sys.stderr.write("usage: record-finalize-gates.py <output_dir>\n")
@@ -249,6 +276,12 @@ def main(argv: list[str]) -> int:
     failures: list[dict[str, str]] = []
     # render の失敗は品質ゲートの前提 (1・2) とは別に数え、最後の schema 検証と一緒に積む。
     render_found = [] if is_v2 else publication_failures(intake, intake_md)
+    if not is_v2 and not render_found:
+        try:
+            render_found = reassembly_failures(intake, out_dir)
+        except jsonschema.SchemaError as exc:
+            sys.stderr.write(f"record-finalize-gates: 同梱スキーマの不備: {exc}\n")
+            return 2
     if is_v2:
         procedure_source: Path | None = intake_json
     else:

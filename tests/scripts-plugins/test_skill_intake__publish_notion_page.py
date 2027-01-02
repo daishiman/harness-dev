@@ -239,18 +239,19 @@ def test_resolve_corrupt_result_file_returns_result_invalid(tmp_path):
 
 def test_write_result_persists_payload(tmp_path):
     out = tmp_path / "sub" / "notion-publish-result.json"
-    MOD._write_result(str(out), "page-123", "https://notion.so/x", "create", "db-9")
+    MOD._write_result(str(out), "page-123", "https://notion.so/x", "create", "db-9", "ab" * 32)
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["page_id"] == "page-123"
     assert data["url"] == "https://notion.so/x"
     assert data["mode"] == "create"
     assert data["database_id"] == "db-9"
+    assert data["published_input_sha256"] == "ab" * 32
     assert "published_at" in data
 
 
 def test_write_result_noop_for_empty_path(tmp_path):
     # result_path 偽値なら何もしない (例外を投げない)
-    assert MOD._write_result("", "p", "u", "create", "db") is None
+    assert MOD._write_result("", "p", "u", "create", "db", "") is None
 
 
 # --------------------------------------------------------------------------
