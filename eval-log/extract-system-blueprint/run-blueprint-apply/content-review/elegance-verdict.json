@@ -2,24 +2,24 @@
   "target": {
     "plugin": "extract-system-blueprint",
     "skill": "run-blueprint-apply",
-    "skill_md_sha256": "a6469dc55dda0e2bb33ab28151cd3161203ea4308e1ffc91ebefc3c10bfe3a23",
-    "reviewed_skill_md_sha256": "a6469dc55dda0e2bb33ab28151cd3161203ea4308e1ffc91ebefc3c10bfe3a23",
+    "skill_md_sha256": "3588a6c33403ce9d967e396accb81c12c3d591d801702e16f16abc2bcb71404f",
+    "reviewed_skill_md_sha256": "3588a6c33403ce9d967e396accb81c12c3d591d801702e16f16abc2bcb71404f",
     "skill_dir_digest": "c97ee665ffae898c9b9d42549c02e38ec6f56ace178a538d79c9678fa9185ffa"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2027-01-02T12:21:41Z",
-  "iterations": 2,
+  "reviewed_at": "2027-01-02T12:26:57Z",
+  "iterations": 3,
   "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
     "omission": 3,
-    "inconsistency": 1,
+    "inconsistency": 2,
     "dependency_break": 0,
     "smell": 1
   },
-  "notes": "実走の完了条件 (OUT2) を足した版の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、IN1・OUT1 の判定は「手順と検査が本文・実装に対応している」という意味である。OUT2 は文面が本文と対応することだけを見ており、実走は未実施で、充足とは数えていない。テストは親が別に実行した。周回の数は OUT2 を足した版から数え直した。この版の初回は medium 2件 (OUT2 に diagnose の選択の前提が無い、worker が返すパスの形と成果物が本文で決まっていない) で FAIL。直して同じ評価者が読み直し、解消を確認して PASS。OUT2 を足す前の版は、別に medium 1件を直して PASS している。",
+  "notes": "選択前に worker への委譲と周回をしないことを独立の段落に分けた版の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、IN1・OUT1 の判定はコードと文面の対応を見たものである。OUT2 は文面が手順と対応することだけを見ており、実走は未実施で、充足とは数えていない。周回の数は OUT2 を足した版からの通算で、初回は medium 2件で FAIL、2回目と今回は PASS。low 6件は未対応。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -28,19 +28,20 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "選択の前に行う作業の範囲と、diagnose の後にやり直す地点を1段落で決めている (SKILL.md:93)",
-      "worker が返す内容が SKILL・R2・OUT2 で一致し、実走で合否を観測できる文になった",
-      "R1 で固定した hash を R3 が再照合し、途中の版の差し替わりを exit 2 で止める"
+      "選択前にすること (SKILL.md:93) としないこと (SKILL.md:95) が別の段落になり、diagnose 後の再開地点も1か所で分かる",
+      "R1 で固定した draft_hash を R3 が --expected-draft-hash で再照合し、途中で版が替わると exit 2 で止まる (SKILL.md:186)",
+      "progress と中間成果物の検証条件 (SKILL.md:161) が validator の連番・不変性・hash の検査と一致する"
     ],
     "negative_feedback": [
       "[medium / 未実施] OUT2 (verify_by=live-trial): 実走の証跡は確かめていない。",
-      "[low / omission] SKILL.md:93、R3-emit.md:66: 選択前の --check-apply が exit 1 か 2 のときの扱いが書かれていない。exit0 にならなければ提示せず理由を示して停止する、と書く。",
-      "[low / omission] R2-recommend.md:48・118、R3-emit.md:37・119: 空の分類の理由が worker の要約にしか残らず、.md に載せる指示が無い。3分類とも空のときの扱いも無い。",
-      "[low / omission] SKILL.md:93・155、R3-emit.md:20・48: worker が書く recommendations JSON のファイル名と、選択前の版を上書きするかが決まっていない。",
+      "[low / omission] SKILL.md:93・95、R3-emit.md:66: 選択前の --check-apply が exit 1 か 2 のときの扱いが書かれていない。exit0 にならなければ提示せず理由を示して停止する、と書く。",
+      "[low / omission] R2-recommend.md:48・118、R3-emit.md:37・119: 空の分類の理由が要約にしか残らず、.md に載せる指示が無い。3分類とも空のときの扱いも無い。",
+      "[low / omission] SKILL.md:87・93・157、R2-recommend.md:40-44・59: worker が書く JSON のファイル名と、選択前の版を上書きするかが決まっていない。出力先の絶対パスも worker への入力に無い。",
       "[low / inconsistency] SKILL.md:68・93: :68 は適用判断を独立 context で担うと言い切るが、選択前の導出は main context が行う。:68 に「diagnose の後は」と限定を足す。",
-      "[low / smell] workflow-manifest.json:40 の R3 の fatal_exit_codes が [1, 2] で、exit 1 を R2 へ差し戻す SKILL.md:184 と違う意味に読める。意味を1文添えるか [2] にする。"
+      "[low / inconsistency] SKILL.md:87、R2-recommend.md:76・118: worker に渡る R2 の prompt が「独立 context の worker で導出する」と書き、再委譲の指示とも読める。受け取った worker は自分で導出し再委譲しない、と足す。",
+      "[low / smell] workflow-manifest.json:40 の R3 の fatal_exit_codes が [1, 2] で、exit 1 を R2 へ差し戻す SKILL.md:186 と違う意味に読める。意味を1文添えるか [2] にする。"
     ],
-    "iteration": 2,
+    "iteration": 3,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
@@ -67,6 +68,11 @@
       ]
     },
     "elegance:6": {
+      "sections": [
+        "Runtime root contract"
+      ]
+    },
+    "elegance:7": {
       "sections": [
         "局面: emit と自己検証 (R3-emit)"
       ]

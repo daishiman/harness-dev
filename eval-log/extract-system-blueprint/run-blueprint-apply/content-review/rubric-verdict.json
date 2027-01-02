@@ -2,8 +2,8 @@
   "target": {
     "plugin": "extract-system-blueprint",
     "skill": "run-blueprint-apply",
-    "skill_md_sha256": "a6469dc55dda0e2bb33ab28151cd3161203ea4308e1ffc91ebefc3c10bfe3a23",
-    "reviewed_skill_md_sha256": "a6469dc55dda0e2bb33ab28151cd3161203ea4308e1ffc91ebefc3c10bfe3a23",
+    "skill_md_sha256": "3588a6c33403ce9d967e396accb81c12c3d591d801702e16f16abc2bcb71404f",
+    "reviewed_skill_md_sha256": "3588a6c33403ce9d967e396accb81c12c3d591d801702e16f16abc2bcb71404f",
     "skill_dir_digest": "c97ee665ffae898c9b9d42549c02e38ec6f56ace178a538d79c9678fa9185ffa"
   },
   "review_kind": "rubric",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2027-01-02T12:21:41Z",
+  "reviewed_at": "2027-01-02T12:26:58Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -27,9 +27,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "選択の前に行う作業の範囲と、diagnose の後にやり直す地点を1段落で決めている (SKILL.md:93)",
-      "worker が返す内容が SKILL・R2・OUT2 で一致し、実走で合否を観測できる文になった",
-      "R1 で固定した hash を R3 が再照合し、途中の版の差し替わりを exit 2 で止める"
+      "選択前にすること (SKILL.md:93) としないこと (SKILL.md:95) が別の段落になり、diagnose 後の再開地点も1か所で分かる",
+      "R1 で固定した draft_hash を R3 が --expected-draft-hash で再照合し、途中で版が替わると exit 2 で止まる (SKILL.md:186)",
+      "progress と中間成果物の検証条件 (SKILL.md:161) が validator の連番・不変性・hash の検査と一致する"
     ],
     "negative_feedback": [],
     "iteration": 1,
