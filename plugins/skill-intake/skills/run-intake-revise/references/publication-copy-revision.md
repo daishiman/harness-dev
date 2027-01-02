@@ -68,7 +68,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-intake-revise/scripts/
 
 ## 昇格
 
-SKILL.md「公開成功後の昇格」の `promote-revision.py` は、正本に `context.json` が無く `intake.json` が公開写しなら、この経路として次のように行う。コマンドと終了コードは context の経路と同じ。
+SKILL.md「公開成功後の昇格」の `record-promotion.py` は、正本に `context.json` が無く `intake.json` が公開写しなら、この経路として次のように行う。コマンドと終了コードは context の経路と同じ。
 
 - 1: そのまま行う。
 - 2・3: 再生成しない。候補 Markdown (`intake-revision-<rev>.md`) の SHA-256 が `approved_markdown_sha256` と同じことを確かめ、`intake.json` を公開した写しに、`intake-final.md` と `intake.md` を候補 Markdown にする。

@@ -93,7 +93,7 @@ def _write_log(
 
     published_input_sha256 は publish が Notion へ送った --intake の bytes の SHA-256 で、後から
     変えない。intake_sha256 は、この公開が表している output_dir/intake.json の SHA-256 で、公開の
-    時点では同じ値にする。run-intake-revise の昇格 (promote-revision.py) が intake.json を作り直した
+    時点では同じ値にする。run-intake-revise の昇格 (record-promotion.py) が intake.json を作り直した
     ときだけ、新しい intake.json の値に結び直す。公開に至らなかった log では両方とも空にする。
     照合する側は intake_sha256 が今の intake.json と一致しない証跡を公開済みとみなさない。"""
     try:

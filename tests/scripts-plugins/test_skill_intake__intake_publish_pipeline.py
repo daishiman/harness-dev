@@ -620,7 +620,7 @@ def test_main_approved_bytes_render_from_staged_copy(monkeypatch, capsys, tmp_pa
 
 def test_main_approved_bytes_bind_log_to_approved_sha(monkeypatch, capsys, tmp_path):
     # 改訂の公開は一時コピーを publish に渡す。期待値はその写しの SHA-256 (= 承認した SHA) で、
-    # log はまず承認した候補に結ぶ。正本 intake.json へ結び直すのは昇格 (promote-revision.py) だけ。
+    # log はまず承認した候補に結ぶ。正本 intake.json へ結び直すのは昇格 (record-promotion.py) だけ。
     payload = '{"candidate": 4}'
     candidate = _intake(tmp_path, payload=payload, name="context-revision-4.json")
     (tmp_path / "intake.json").write_text('{"old": true}', encoding="utf-8")

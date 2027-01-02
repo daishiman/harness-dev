@@ -1,4 +1,4 @@
-"""run-intake-revise の P6 (公開成功後の昇格) を行う promote-revision.py の振る舞い。
+"""run-intake-revise の P6 (公開成功後の昇格) を行う record-promotion.py の振る舞い。
 
 昇格は Notion を更新した後に走る。以前の手順は python3 -c を段ごとに並べたもので、作り直しの途中で
 落ちると正本の一部だけが新しくなり、やり直しの退避 (backup-<rev>/) がその作りかけの正本で上書きされた。
@@ -20,7 +20,7 @@ from test_build_intake_json import _claim_applied, _revise_purpose
 from test_build_publication_revision import _build, _canonical, _edit, _revise_true_problem_and_open_issues
 from test_validate_promotion import _candidate, _link_canonical_outside
 
-PROMOTE = PLUGIN_ROOT / "skills" / "run-intake-revise" / "scripts" / "promote-revision.py"
+PROMOTE = PLUGIN_ROOT / "skills" / "run-intake-revise" / "scripts" / "record-promotion.py"
 DECIDE = PLUGIN_ROOT / "skills" / "run-intake-next-action" / "scripts" / "decide-mode.py"
 CONTEXT_FILES = ("context.json", "intake-final.md", "intake.md", "intake.json")
 PUBLICATION_FILES = ("intake-final.md", "intake.md", "intake.json")
@@ -231,7 +231,7 @@ def _failing_replace(monkeypatch, fail_from: int, fail_until: int | None = None)
 def test_failure_while_replacing_restores_what_was_replaced(finalize_output, monkeypatch, capsys) -> None:
     out, _, _ = _published_context(finalize_output)
     before = _snapshot(out, (*CONTEXT_FILES, "notion-log.json"))
-    promote = _load(PROMOTE, "promote_revision_restore")
+    promote = _load(PROMOTE, "record_promotion_restore")
     _failing_replace(monkeypatch, fail_from=3, fail_until=3)
 
     assert promote.main([str(out), "--rev", "1"]) == 1
@@ -261,7 +261,7 @@ def test_cleanup_that_cannot_remove_staged_files_still_restores_and_reports(
     後片付けの失敗が復元より先に外へ出ると、半分置き換わった正本のまま未処理の例外で終わってしまう。"""
     out, _, _ = _published_context(finalize_output)
     before = _snapshot(out, (*CONTEXT_FILES, "notion-log.json"))
-    promote = _load(PROMOTE, f"promote_revision_cleanup_{code}")
+    promote = _load(PROMOTE, f"record_promotion_cleanup_{code}")
     _failing_replace(monkeypatch, fail_from=3, fail_until=fail_until)
     _failing_cleanup(monkeypatch)
 
@@ -277,7 +277,7 @@ def test_rerun_after_an_unrestorable_failure_converges_and_keeps_the_first_backu
         finalize_output, monkeypatch, capsys) -> None:
     out, _, markdown = _published_context(finalize_output)
     before = _snapshot(out)
-    promote = _load(PROMOTE, "promote_revision_rerun")
+    promote = _load(PROMOTE, "record_promotion_rerun")
     _failing_replace(monkeypatch, fail_from=3)
 
     assert promote.main([str(out), "--rev", "1"]) == 3

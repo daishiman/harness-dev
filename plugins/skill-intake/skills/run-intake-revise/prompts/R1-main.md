@@ -65,13 +65,13 @@
 ### 3.2 外部ツール / API
 - `validate-notion-ready.py --check-api` (更新前の Notion 疎通検証。exit 0 なら API キー / トークン再質問禁止、exit 44 のみ `../../references/keychain-setup.md` を案内し停止。dry-run では実行しない)
 - `analyze_user_intent.py` (internal-analysis 再生成。聞き取りは読まない)
-- `render-intake-final.py output/<hint> --context <候補 JSON> --out <候補 Markdown>` (P4 の候補 Markdown。公開写しの正本で `legacy_publication` があるときは `legacy_context` からの描き直し) と、昇格での正本の再生成 (`promote-revision.py` が一時ディレクトリで呼ぶ)
+- `render-intake-final.py output/<hint> --context <候補 JSON> --out <候補 Markdown>` (P4 の候補 Markdown。公開写しの正本で `legacy_publication` があるときは `legacy_context` からの描き直し) と、昇格での正本の再生成 (`record-promotion.py` が一時ディレクトリで呼ぶ)
 - `verify_notion_assets.py output/<hint>/notion-manifest.json` (P4 の PNG / mermaid 検査)
 - 公開処理 `intake_publish_pipeline.py`: argv は SKILL.md の「正規の外部変更 argv」節のテンプレートだけを使い (公開写しの正本では `references/publication-copy-revision.md`の通り `--intake` を `intake-revision-<rev>.json` にし、`--intake-markdown <候補 Markdown>` を足す)、Canonical external mutation receipt flow (`preview` → 利用者の確認 → `authorize` → `execute`) に渡す。確認が得られない・中断・execute が 0 以外のときは SKILL.md Gotchas 6 の guard cancel を行う。
-- `build-intake-json.py output/<hint> --revision` と `../run-intake-finalize/scripts/record-finalize-gates.py` (昇格での正本の再生成と検査。`validate-promotion.py` と `promote-revision.py` が一時ディレクトリで呼ぶ。SKILL.md「公開成功後の昇格」節)
+- `build-intake-json.py output/<hint> --revision` と `../run-intake-finalize/scripts/record-finalize-gates.py` (昇格での正本の再生成と検査。`validate-promotion.py` と `record-promotion.py` が一時ディレクトリで呼ぶ。SKILL.md「公開成功後の昇格」節)
 - `scripts/build-publication-revision.py output/<hint> --markdown <候補 Markdown> --out <候補 JSON> [--legacy-context <直した legacy_context>]` (公開写しの経路の P4。候補 JSON を上位の 5_axes ごと作り直し、公開前の契約と fidelity guard の照合を予行する。`--legacy-context` は `legacy_publication` の正本のときだけ必ず渡す。0 以外なら exit 62)
 - `scripts/validate-promotion.py output/<hint> --context <候補 JSON> --markdown <候補 Markdown>` (context の経路の P4 の昇格の予行。一時ディレクトリで昇格と同じ再生成を通し、render した `intake-final.md` の SHA-256 を候補 Markdown と照らす。`output/<hint>/` は書き換えない)
-- `scripts/promote-revision.py output/<hint> --rev <rev>` (P6 の公開成功後の昇格。公開の証跡を照らし、一時ディレクトリで正本を作り直して、すべて通ったときだけ正本と `notion-log.json` の `intake_sha256` をまとめて置き換える。どちらの経路も同じコマンドで、やり直しも同じ)
+- `scripts/record-promotion.py output/<hint> --rev <rev>` (P6 の公開成功後の昇格。公開の証跡を照らし、一時ディレクトリで正本を作り直して、すべて通ったときだけ正本と `notion-log.json` の `intake_sha256` をまとめて置き換える。どちらの経路も同じコマンドで、やり直しも同じ)
 - `update_question_bank.py --diff <question-bank-update.json> --hint <hint>` (question-bank 追記候補の dry-run。結果提示と別承認後だけ `--apply`)
 - AskUserQuestion (差分ヒアリング / Gate R)
 
@@ -121,7 +121,7 @@
 - [ ] P4: 差分 (context の経路は context の差分と `intake-final.md` との Markdown の差分、公開写しの経路は `references/publication-copy-revision.md` の Gate R の項)・要約理解・候補 JSON と Markdown の SHA-256 を Gate R 直前に提示した
 - [ ] P5: Gate R 判定 (apply/re-revise/cancel) を取得し、apply なら `approved_sha256` / `approved_markdown_sha256` を `revision-request-<rev>.json` に書いた
 - [ ] P6: SKILL.md「正規の外部変更 argv」を receipt flow だけで実行した。確認なし・中断・execute 非 0 では guard cancel を行った
-- [ ] P6: 公開成功後に `promote-revision.py` (SKILL.md「公開成功後の昇格」) が 0 で終わった (0 以外は exit 63。正本の状態は同節の表)
+- [ ] P6: 公開成功後に `record-promotion.py` (SKILL.md「公開成功後の昇格」) が 0 で終わった (0 以外は exit 63。正本の状態は同節の表)
 - [ ] P7: revision-log.jsonl に schemas/output.schema.json 準拠の 1 行を追記した
 - [ ] P8: 「足りなかった質問」を `question-bank-update.json.questions[]` に記録し、`update_question_bank.py` dry-run 結果を提示した
 - [ ] P8: question-bank 別承認が approve なら `update_question_bank.py --apply` exit 0 と追記数を確認。decline なら `question-bank-update.json` に `status: skipped` / `skip_reason: question_bank_update_declined` を記録し、P8 success で停止した
@@ -159,7 +159,7 @@ revision-log.jsonl 追記後に以下を自己確認する。未達があれば�
 |---|---|---|
 | 同一ページ限定 | 対象ページと既知の子ブロックへの更新のみ（新規ページ作成ゼロ） | PASS/FAIL |
 | argv | 外部変更の argv が SKILL.md「正規の外部変更 argv」と同じで、`--intake-sha256` が Gate R で示した値 | PASS/FAIL |
-| 昇格 | `promote-revision.py` が公開証跡と候補 Markdown の SHA-256 を照合し、作り直しがすべて通った後だけ正本をまとめて置き換えた (context の経路では `record-finalize-gates.py` が 0。公開写しの経路は gates を通さず SHA-256 の照合だけ) | PASS/FAIL |
+| 昇格 | `record-promotion.py` が公開証跡と候補 Markdown の SHA-256 を照合し、作り直しがすべて通った後だけ正本をまとめて置き換えた (context の経路では `record-finalize-gates.py` が 0。公開写しの経路は gates を通さず SHA-256 の照合だけ) | PASS/FAIL |
 | Gate R 取得 | Gate R (apply/re-revise/cancel) を必ず AskUserQuestion で取得している | PASS/FAIL |
 | 非開示保持 | internal-analysis.json をユーザーに直接表示していない | PASS/FAIL |
 | All-or-Nothing | PNG/mermaid 欠落時は Notion の更新を開始せず停止する | PASS/FAIL |
@@ -175,6 +175,6 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 
 引数 `{{hint}}` を受け取り、SKILL.md「Purpose & Output Contract」の入力を `output/{{hint}}/` から読み込む。page_id を照合し、revision_no が5を超える場合は exit 60、残った復元記録は SKILL.md「復元記録の扱い」に従う。対象章、変更内容、変更理由を聞き取って `revision-request-<rev>.json` に保存し、`analyze_user_intent.py` の内部解析は利用者には直接示さない。正本 `context.json` の写しに合意した変更と作り直した派生項目を入れた `context-revision-<rev>.json` を作り、`render-intake-final.py output/{{hint}} --context ... --out output/{{hint}}/intake-revision-<rev>.md` で候補 Markdown を作り、`validate-promotion.py output/{{hint}} --context ... --markdown ...` で昇格の予行を通し、`verify_notion_assets.py` で素材を検査する。正本に `context.json` が無く `intake.json` が公開写しのときは `references/publication-copy-revision.md`に従い、合意候補を元の公開入力と同じ形式の `intake-revision-<rev>.json` と Markdown に反映する。正本の `intake.json` が `publication` か `legacy_publication` のどちらを持つかで分け、reference の候補 (P4) の手順で候補 JSON と Markdown を `build-publication-revision.py` で作る (0 以外なら Notion を更新せず exit 62)。この経路では `validate-promotion.py` を通さない。差分 (公開写しの経路は reference の Gate R の項)、要約、候補の JSON と Markdown の SHA-256 を提示して Gate R の apply / re-revise / cancel を取得する。
 
-apply の場合、両方の SHA-256 を `revision-request-<rev>.json` に書き、候補が同じ値のままかを再確認する。不一致なら差分提示まで戻る。SKILL.md「正規の外部変更 argv」の値を埋めて正規の receipt flow に渡し、外部変更の承認は Gate R とは別に取得する。確認が得られない・中断・execute が 0 以外なら guard cancel を行う。公開成功時は SKILL.md「公開成功後の昇格」の `promote-revision.py` を実行し (どちらの経路も同じコマンド)、0 以外なら exit 63 とする (公開の証跡の照合で止まったときは、同じ節のとおり同じ候補を公開し直してから昇格する)。スキーマに沿う revision-log を1行追記する。失敗時は SKILL.md「下流の終了コードの扱い」で終了コードを決め、復元記録の有無と状態を返す。
+apply の場合、両方の SHA-256 を `revision-request-<rev>.json` に書き、候補が同じ値のままかを再確認する。不一致なら差分提示まで戻る。SKILL.md「正規の外部変更 argv」の値を埋めて正規の receipt flow に渡し、外部変更の承認は Gate R とは別に取得する。確認が得られない・中断・execute が 0 以外なら guard cancel を行う。公開成功時は SKILL.md「公開成功後の昇格」の `record-promotion.py` を実行し (どちらの経路も同じコマンド)、0 以外なら exit 63 とする (公開の証跡の照合で止まったときは、同じ節のとおり同じ候補を公開し直してから昇格する)。スキーマに沿う revision-log を1行追記する。失敗時は SKILL.md「下流の終了コードの扱い」で終了コードを決め、復元記録の有無と状態を返す。
 
 次に質問候補 `{session_id:"revision-<revision_no>",hint:"{{hint}}",questions:[...]}` を `question-bank-update.json` に保存し、`update_question_bank.py --diff ... --hint {{hint}}` の dry-run を示す。別承認が approve の場合だけ `--apply`、decline の場合は `status:"skipped"` と `skip_reason:"question_bank_update_declined"` を記録して改訂本体を成功で終了する。最後に Notion の URL と revision_no を返す。

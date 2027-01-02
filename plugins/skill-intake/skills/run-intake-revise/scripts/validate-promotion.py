@@ -18,10 +18,10 @@
 # ///
 """改訂候補で昇格を先に通してみる (リハーサル)。
 
-run-intake-revise の昇格 (SKILL.md「公開成功後の昇格」、promote-revision.py) は Notion を更新した後に
+run-intake-revise の昇格 (SKILL.md「公開成功後の昇格」、record-promotion.py) は Notion を更新した後に
 走るため、そこで落ちると Notion だけが新しく、正本は昇格前のままになる (exit 63)。候補の中身が原因の
 落ち方は、公開の前に同じ手順を写しの上で通せば分かる。再生成の手順 (copy_output_dir と regenerate) は
-promote-revision.py も読み込んで使うので、予行と昇格は同じコードを通る。
+record-promotion.py も読み込んで使うので、予行と昇格は同じコードを通る。
 
 手順 (昇格と同じ順。入れ替えない):
   1. <output_dir> を一時ディレクトリへ写し (backup-* は写さない)、候補 JSON を context.json にする

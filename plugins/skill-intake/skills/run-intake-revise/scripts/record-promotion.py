@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# name: promote-revision
+# name: record-promotion
 # purpose: 改訂の公開に成功した後、承認した候補を正本へ昇格する。作り直しは一時ディレクトリで行い、すべて通ったときだけ正本をまとめて置き換える (置き換えの途中で落ちたら、置き換えた分を元に戻す)。
 # inputs:
 #   - argv: <output_dir> (output/<hint>/。正本と公開の証跡を置く場所)
@@ -187,7 +187,7 @@ def build_targets(output_dir: Path, route: str, rev: int, published: bytes, appr
     """置き換える正本の bytes を、正本に触れずに作る。並びは置き換える順 (intake.json を最後に)。"""
     if route == "context":
         rehearsal = load_rehearsal()
-        with tempfile.TemporaryDirectory(prefix="promote-revision-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="record-promotion-") as tmp:
             work = Path(tmp) / output_dir.name
             rehearsal.copy_output_dir(output_dir, work)
             (work / "context.json").write_bytes(published)
