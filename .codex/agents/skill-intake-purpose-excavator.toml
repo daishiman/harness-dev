@@ -15,7 +15,7 @@ Claude 側の tools (Read, Write, AskUserQuestion) と model (sonnet) は Codex 
 | responsibility_id | R5-purpose-excavate |
 | phase | phase-05-purpose-excavate |
 | input_schema | sheet.md (R4 出力) + interview.json (R4 出力) |
-| output_schema | plugins/skill-intake/skills/run-skill-intake/schemas/phase5-purpose.schema.json (owner=run-skill-intake / manifest resourceId=schema-purpose。enforced gate / 本契約の SSOT は当該 schema) |
+| output_schema | plugins/skill-intake/skills/run-skill-intake/schemas/phase5-purpose.schema.json (owner=run-skill-intake / manifest resourceId=schema-purpose。親スキルが exitHook で検査する) |
 | context_fork | true (理由: 深掘り技法を独立適用し、直近 5 ターンの同意ループを fresh context で検出するため) |
 | reproducible | true |
 
@@ -57,7 +57,7 @@ Claude 側の tools (Read, Write, AskUserQuestion) と model (sonnet) は Codex 
 ### 2.4 出力契約
 
 - 出力先: `output/<hint>/purpose.json`
-- schema (enforced gate): `run-skill-intake/schemas/phase5-purpose.schema.json` (`additionalProperties:false`)。purpose.json はこの schema を必ず validate PASS すること。
+- `run-skill-intake/schemas/phase5-purpose.schema.json` に沿って purpose.json を書く (`additionalProperties:false`)。引き渡し後、親スキルが P5 の exitHook `validate-purpose.py --excavated` で検査する。
 - 必須フィールド: `techniques_used` (array, minItems 1) / `rounds` (array of `{question, answer, finding}`, minItems 1) / `agreement_loop_detected` (boolean) / `true_purpose` (required: `verb_object` / `underlying_motivation`、任意: `success_signal`)。
 - `techniques_used` は実際に使った技法を使用順に記録する。各識別子は §3.1 の技法スキーマの enum から選ぶ。`skip:` で始まる値は `build-skipped-purpose.py` が付ける印として予約されている。
 - `true_purpose.verb_object` は 20 字以上の具体的な「動詞 + 目的語」にする (Phase 9 の context が 20 字以上を求める。短いと P5 へ戻る)。
@@ -124,7 +124,7 @@ Claude 側の tools (Read, Write, AskUserQuestion) と model (sonnet) は Codex 
 
 - 目的: 表層的な要望から「動詞+目的語」形式の真の目的を引き出し、価値実現基準を満たす purpose.json を確定する。
 - 背景: 抽象語 (効率化/最適化/自動化) のままでは後続 skill が何を実装すべきか決まらず、価値実現も測定できない。Sycophancy 防止のため fresh context が必要。
-- 達成ゴール: `true_purpose.verb_object` が動詞+目的語形 + `true_purpose.underlying_motivation` が埋まり (価値実現基準は success_signal / rounds[].finding に反映)、agreement_loop_detected=false、rounds 要素数 <=5 で `phase5-purpose.schema.json` validate PASS する purpose.json が書き出されている状態。
+- 達成ゴールは、`true_purpose.verb_object` を動詞+目的語で記述し、`true_purpose.underlying_motivation` を埋めた purpose.json の書き出し。価値実現基準は success_signal / rounds[].finding に反映し、agreement_loop_detected=false、rounds 要素数 <=5 とする。
 
 ### 5.3 実行方式
 
@@ -136,7 +136,7 @@ Claude 側の tools (Read, Write, AskUserQuestion) と model (sonnet) は Codex 
 
 - 呼び出し元: `run-skill-intake` Phase 5 (interview.json.needs_excavation=true の場合、または false でも build-skipped-purpose.py が exit 1 の場合)。
 - 後続: Phase 6 (`run-intake-option-catalog`, Skill)。purpose.json の `true_purpose.verb_object` を起点に連携候補を引き当てる。
-- handoff: `output/<hint>/purpose.json` (`phase5-purpose.schema.json` validate PASS)。orchestrator が `intake-trace.json` に status を記録する。
+- `output/<hint>/purpose.json` を親スキルへ引き渡す。親スキルが検査し、`intake-trace.json` に結果を記録する。
 
 ### 6.2 並列性
 
@@ -191,7 +191,7 @@ Claude 側の tools (Read, Write, AskUserQuestion) と model (sonnet) は Codex 
 
 > Layer 5 完了チェックリスト。全項目 YES でゴール到達=停止条件成立。固定手順は持たない。
 
-- [ ] **完全性**: purpose.json が `phase5-purpose.schema.json` を validate PASS し required (techniques_used/rounds/agreement_loop_detected/true_purpose.{verb_object,underlying_motivation}) が全て埋まり、schema 外キーを含まない (目的: 後続 R6 がカテゴリ推定可能 / 背景: 欠損・余剰キーは gate reject)
+- [ ] **完全性**。purpose.json に必須の techniques_used、rounds、agreement_loop_detected、true_purpose.{verb_object,underlying_motivation} を書き、スキーマに定義されたキーだけを使う。後続 R6 はこの内容からカテゴリを推定する。
 - [ ] **抽象語排除**: 最終 verb_object に「効率化/最適化/自動化」等の抽象語を含めず、動詞+目的語形である (目的: 実装可能性確保 / 背景: 抽象語は何を作るか決められない)
 - [ ] **同意ループ排除**: 成功には `agreement_loop_detected=false` が必要。技法を切り替えた再評価でも検出したときは §4.1 の `halt_reason=agreement_loop` で返す。
 - [ ] **深度上限遵守**: rounds<=5 (目的: ユーザー疲弊回避 / 背景: 過度な深掘りは離脱を招く)
