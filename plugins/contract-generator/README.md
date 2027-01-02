@@ -38,7 +38,7 @@
 - ✅ Google Cloud でプロジェクトを作成し、Drive API / Sheets API を有効化済み
 - ✅ Service Account(SA)を作成し、SA鍵JSONファイル(例: `xl-contract-sa.json`)を手元に保存済み
 - ✅ Drive のひな形フォルダ・出力フォルダ・管理台帳を SA のメールアドレスに共有済み
-- ✅ Slack App を作成し、必要なスコープを追加してワークスペースにインストール済み
+- ✅ Slack App を作成し、必要なスコープを追加してワークスペースにインストール済み。`channels:history` は、PDF を確定するときに元のスレッドの返信を照合するためにも使う
 - ✅ Bot User OAuth Token(`xoxb-` で始まるトークン)をコピー済み
 - ✅ 通知用 Slack チャンネルを作成し、Bot を招待済み。チャンネルID(`C` で始まる文字列)をコピー済み
 

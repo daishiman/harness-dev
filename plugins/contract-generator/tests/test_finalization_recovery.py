@@ -762,3 +762,51 @@ def test_stale_preview_keeps_goal_seek_open(contract_lib, tmp_path):
     assert note in entry["merged_directive_for_next"]
     assert "stale-preview=1" in entry["current_goal_snapshot"]
     assert entry["drift_signal"] != "aligned"
+
+
+def _record_statuses(progress_dir, *statuses):
+    goal_seek_log = importlib.import_module("goal_seek_log")
+    goal_seek_log.record_iteration(
+        "run-contract-finalize",
+        [{"row": n, "type": "individual", "status": status} for n, status in enumerate(statuses, 2)],
+        progress_dir, False,
+    )
+    progress = json.loads((progress_dir / "run-contract-finalize-progress.json").read_text(encoding="utf-8"))
+    lines = (progress_dir / "run-contract-finalize-intermediate.jsonl").read_text(encoding="utf-8").splitlines()
+    return progress, json.loads(lines[-1])
+
+
+@pytest.mark.parametrize(("status", "directive"), [
+    ("waiting", "承認待ち"),
+    ("no-ts", "下書き通知が先"),
+    ("approved", "承認済み。利用者の明示指示で確定"),
+    ("future-status", "未完了の状態 future-status を確認"),
+])
+def test_unfinished_poll_status_is_not_recorded_as_done(contract_lib, tmp_path, status, directive):
+    """PDF を確定していない行は、未知の状態も含めて残りに数える。"""
+    progress, entry = _record_statuses(tmp_path, "completed", status)
+    assert progress["remaining"] == 1
+    assert f"individual row3 {directive}" in entry["merged_directive_for_next"]
+    assert "全対象完了" not in entry["merged_directive_for_next"]
+    assert entry["drift_signal"] == "compressing"
+
+
+def test_waiting_for_approval_is_not_stagnation(contract_lib, tmp_path):
+    """承認を待つだけの周回が続いても、停滞として原因調査を促さない。"""
+    _record_statuses(tmp_path, "waiting")
+    _, waiting = _record_statuses(tmp_path, "waiting")
+    assert waiting["drift_signal"] == "compressing"
+    _, first_invalid = _record_statuses(tmp_path, "invalid")
+    assert first_invalid["drift_signal"] == "compressing"
+    _, second_invalid = _record_statuses(tmp_path, "invalid", "waiting")
+    assert second_invalid["drift_signal"] == "stagnant"
+    assert "承認待ち" in second_invalid["merged_directive_for_next"]
+
+
+def test_only_finished_rows_are_recorded_as_done(contract_lib, tmp_path):
+    progress, done = _record_statuses(tmp_path, "completed", "draft")
+    assert (progress["remaining"], done["drift_signal"]) == (0, "aligned")
+    assert "全対象完了" in done["merged_directive_for_next"]
+    _, empty = _record_statuses(tmp_path)
+    assert "対象行なし" in empty["merged_directive_for_next"]
+    assert "全対象完了" not in empty["merged_directive_for_next"]
