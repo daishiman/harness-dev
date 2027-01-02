@@ -22,7 +22,7 @@
  *      Q0 節の形（見出しより前の本文・閉じていないフェンス・言語付き・フェンスの外の本文）・Q1 5本・Q2 型の順・Q3 2〜3行で空行なし・
  *      Q4 各行30字以下・Q5 20〜90字・Q6 終わり方・Q7 ハッシュタグ・URL・@なし・Q8 使わない語尾なし・Q9「意味あるの」の形なし → FAIL
  *      Q10 書き出し・締めの重なり・Q11 長文A・投稿1〜9 と同じ文 → WARN（「WARN id:」の行。合否に使わない）
- *      節が無いファイル（1.6.0 より前）は「INFO Q0-賛否の節:」の行だけを出し、Q1〜Q11 は見ない（前のファイルの合否は変わらない）。
+ *      節が無いファイル（1.10.0 より前）は「INFO Q0-賛否の節:」の行だけを出し、Q1〜Q11 は見ない（前のファイルの合否は変わらない）。
  *      節があるときは「FAIL件数:」の次の行に「WARN件数: <M>」を足す。--long-only でも見る
  *
  * validate-headings.js との関係: 見出しの判定（L1〜L6）は style-profile-lib.js の aHeadingOf・aH2Texts・bHeadingTexts を
@@ -239,11 +239,11 @@ push('NG2-絵文字ゼロ', emoji === 0, `${emoji}件`);
 
 // --- 賛否・問いかけ短文（`# 投稿文（賛否・問いかけ）`。正本は references/debate-post-formats.md §4・§6）---
 // 判定は lib/debate-rules.js の shapeErrors（Q0）と bodyChecks（Q1〜Q11）。--long-only でも見る（短文を作らない回も5本は作る）。
-// 節が無いファイル（1.6.0 より前に作ったもの）は INFO の行だけを出し、Q1〜Q11 は見ない（前のファイルの合否を変えないため）。
+// 節が無いファイル（1.10.0 より前に作ったもの）は INFO の行だけを出し、Q1〜Q11 は見ない（前のファイルの合否を変えないため）。
 // Q10・Q11 は WARN の行（合否に使わない。FAIL件数にも PASS にも数えない）。節があるときだけ末尾に「WARN件数:」の行を足す
 const debSec = secs.get((n) => n === DEBATE.DEBATE_NAME, 1, null);
 if (debSec === null) {
-  out.push(`INFO Q0-賛否の節: 節なし（「${DEBATE.DEBATE_SEC}」が無い。1.6.0 より前のファイルとして Q1〜Q11 は見ない）`);
+  out.push(`INFO Q0-賛否の節: 節なし（「${DEBATE.DEBATE_SEC}」が無い。1.10.0 より前のファイルとして Q1〜Q11 は見ない）`);
 } else {
   const parsed = DEBATE.parseDebate(debSec);
   const shape = DEBATE.shapeErrors(parsed);

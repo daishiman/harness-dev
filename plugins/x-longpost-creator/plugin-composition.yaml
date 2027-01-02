@@ -6,7 +6,7 @@
 name: x-longpost-creator
 description: キャッチコピーとメモ (または音声の文字起こし) から X の長文投稿・短文投稿を作成する plugin。文体適用・テーマ抽出・言語化という創造の判断を LLM に残し、文字数・タイトル長・見出し構造・絵文字ゼロという数えられる判断を Node.js スクリプトへ寄せる。
 kind: plugin-composition
-version: 1.6.0
+version: 1.10.0
 owner: team-content
 since: 2026-08-31
 last-audited: 2026-08-31
@@ -17,8 +17,8 @@ distribution: internal-only
 contract:
   intent: 投稿の中身を書く仕事は書き手と LLM に残し、投稿の形を保つ仕事を機械へ寄せる。文字数・タイトル長・見出し構造・絵文字の有無は数えられるため、LLM の自己申告ではなくスクリプトの終了コードで判定する。
   interface:
-    inputs: [catchcopy, transcript, memo, text, references/output-config.json]
-    outputs: ["X長文投稿-prompt作成 - YYYY-MM-DD_[タイトル].md", "投稿1〜8 (各180〜220文字)", "投稿9｜要約型 (400〜499文字)", "短文投稿1本", "Idea Compass", "00ネタファイル更新", "diagram.png", "x-thumb.png", "note-thumb.png", "Obsidian添付先の投稿固有名画像", "投稿ファイルの図解・サムネイル欄更新"]
+    inputs: [catchcopy, transcript, memo, text, post_material, references/output-config.json]
+    outputs: ["X長文投稿-prompt作成 - YYYY-MM-DD_[タイトル].md", "投稿1〜8 (各180〜220文字)", "投稿9｜要約型 (400〜499文字)", "短文投稿1本", "Idea Compass", "00ネタファイル更新", "diagram.png", "x-thumb.png", "note-thumb.png", "x-hook.png", "Obsidian添付先の投稿固有名画像", "投稿ファイルの図解・サムネイル欄更新"]
   invariant:
     # enforcement 注記: 機械執行 (script) がある項目はその名前を、無い項目は manual を併記する。
     - "成果物にも plugin 内の文書自体にも絵文字を含めないこと。会話中のユーザー指示より本仕様が優先される (enforcement: scripts/check-no-emoji.js exit 0)"
@@ -82,7 +82,8 @@ capabilities:
   - { kind: script, ref: scripts/validate-visual-assets.js, tier: core }
   - { kind: script, ref: scripts/record-thumbnail-review.js, tier: core }
   - { kind: script, ref: scripts/embed-visual-paths.js, tier: core }
-  # 1.5.0 で足した標準3枚の束ね役。判定は持たず、上の build / lint / generate / validate を順に呼ぶ。
+  # 1.5.0 で足した標準成果物の束ね役（1.9.0 から X投稿に貼る図解サムネイルを含む標準4枚）。
+  # 判定は持たず、上の build / lint / generate / validate を順に呼ぶ。
   - { kind: script, ref: scripts/run-visual-set.js, tier: core }
   # vault 側のスキルの visual-set.js の deliver を移した納品役。前検査は embed-visual-paths.js を
   # 投稿の写しに回して借り、置き方（上書きしない・毎回新しい名前・--replace で旧/ へ移す）だけを持つ。
@@ -100,12 +101,13 @@ capabilities:
   - { kind: script, ref: scripts/check-recent-style.js, tier: core }
   - { kind: script, ref: scripts/style-ledger.js, tier: core }
   - { kind: script, ref: scripts/reach-learnings.js, tier: core }
+  - { kind: script, ref: scripts/read-post-material.js, tier: core }
   - { kind: script, ref: scripts/prep.js, tier: core }
   - { kind: script, ref: scripts/role-pack.js, tier: core }
   - { kind: script, ref: scripts/assemble.js, tier: core }
   - { kind: script, ref: scripts/apply-review.js, tier: core }
   - { kind: script, ref: scripts/place.js, tier: core }
-  # 1.6.0 で足した賛否・問いかけ短文（問い1〜5）の賛否の確かめ。判定は scripts/lib/debate-rules.js
+  # 1.10.0 で足した賛否・問いかけ短文（問い1〜5）の賛否の確かめ。判定は scripts/lib/debate-rules.js
   # （verify-longpost の Q と同じ lib）で、assemble.js も段5+6 の最初に呼ぶ。
   - { kind: script, ref: scripts/check-debate.js, tier: core }
 
@@ -143,12 +145,14 @@ dependencies:
   - { from: skills/run-x-longpost-create, to: scripts/extract-recent-style.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/style-ledger.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/reach-learnings.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/read-post-material.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/prep.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/role-pack.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/assemble.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/apply-review.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/place.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/check-debate.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/check-crosslinks.js, type: calls }
   # run-x-multipost-create
   - { from: skills/run-x-multipost-create, to: skills/ref-x-longpost-canon, type: reads }
   - { from: skills/run-x-multipost-create, to: prompts/x-longpost-create-multi-posts.md, type: reads }

@@ -2,16 +2,24 @@
   "target": {
     "plugin": "x-longpost-creator",
     "skill": "run-x-visual-generate",
-    "skill_md_sha256": "bb286bf94135a0ecafd8b094a3d95dc519fb7481d35a3e2800fb5bea4d597f44",
-    "reviewed_skill_md_sha256": "ae1a8386bb64a6df6d90289c0835b0f404711b25384bc8a030b6d452c12280d1",
-    "skill_dir_digest": "1cfc104c397d248c0d07171beb4d09aa53ea1befcbe506575935161a27c7298a"
+    "skill_md_sha256": "7edb64c2e17bb727d6fd93282e4ff74af0c8bece3ae2399739bc51df887aa2d3",
+    "reviewed_skill_md_sha256": "7edb64c2e17bb727d6fd93282e4ff74af0c8bece3ae2399739bc51df887aa2d3",
+    "skill_dir_digest": "4f15336d088a5e8c4f1e3e9eba7b473060b281e972767b6d4c8dbc8456157af7"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2026-12-18T15:48:14Z",
-  "iterations": 2,
+  "reviewed_at": "2026-12-27T11:56:39Z",
+  "iterations": 3,
   "human_review_required": false,
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "notes": "1.9.0（x-hook を標準の4枚目にした）と 1.9.1（図解の起動指示文の AI の例外・HL-09 の札の数え方・low の直し・description の FM-003 と FM-005 の直し）の内容レビュー。前の target では r1・r2・r3 と差分の確認（rv-v191-fix、2026-12-27T08:59:09Z PASS）を回し、9c7411698 で description を直して target が 8770045a… / 0a726a2c… に変わった後、r5v（09:32:55Z PASS、low 1件）と差分の確認（10:06:00Z PASS）を回した。4f9f45216 で x-hook-style-canon.md の1行を直して skill_dir_digest が 4f15336d… に変わったので、この digest で全体の再レビューを3回回した。iteration 1（10:50:18Z、全体。target 8770045a… / 4f15336d…）は PASS で、high・medium は0件、low 3件（Anchors の図解の文字の項目に AI の例外が無い、Step 4 の「1枚だけ作り直したとき」の文が lint と絵文字の検査を挙げていない、札でない日本語を含む引用 \"OKです\" が HL-09 だけで止まることを見る試験が無い）。ca570b977 で3件とも直した（SKILL.md の sha256 は 0225d4b8… になった）。iteration 2（11:29:40Z、incremental、対象 ca570b977 の全行）は PASS で、3件とも解消し、新しい指摘は0件、観察1件（Step 4 の括弧が TL-12 を確かめる時点を書いておらず、生成の後とも読める）。bdca21247 でこの観察を直し、x-thumb か note-thumb の1本だけの回は lint が TL-12 を照らさず generate まで進むので、run-visual-set.js を回す前に Gotcha 5 のとおり lint-thumbnail-prompt.js を --only x-thumb,note-thumb で回して確かめると書いた（SKILL.md の sha256 は 7edb64c2… になった）。iteration 3（11:56:39Z、incremental、対象 bdca21247 の全行。上限の回）は PASS で、観察は解消し、新しい指摘は0件。:298 の文は lint-thumbnail-prompt.js:553（TL-12 は2本が --only にあるときだけ）と run-visual-set.js:189-201（lint の rc=0 で generate へ進む）に合い、Gotcha 5（:335）と同じ順になった。lint-content-review.py --print-target は、変更の担当が commit 直後の 11:54Z に、親が 11:55:03Z に測った（どちらも rc=0）。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）で、対象の hash は Read・Grep では計算できないので照合していない。試験と fixture は評価者の範囲外で、変更の担当が bdca21247 の直前の作業ツリーで回した（11:38:48Z〜11:53:41Z、53 項目。ca570b977 の時と rc がすべて同じ）。x-longpost の試験 rc=0（386 passed）、visual_hook と design_note rc=0（81 passed）、version_surface_parity rc=0（4 passed）、governance と release の試験 rc=0（167 passed）。commit 後（11:54:07Z〜11:54:12Z）も build-plugin-release --check（x-longpost だけと全体の 23 plugins）、validate-governance-log --base main、git diff --check は rc=0。担当が fixture で測った事実: run-visual-set.js --only x-thumb --dry-run は x-thumb.prompt.txt を書かない（x-hook は build が書き直す）。NEGATIVE を食い違わせた2本では、lint --only x-thumb が rc=0、lint --only x-thumb,note-thumb が TL-12 で rc=1、run-visual-set.js --only x-thumb --dry-run は rc=0 で generate まで進み、--only x-thumb,note-thumb --dry-run は lint の段で rc=1。サムネイル2種の指示文は設計役が書き、生成の前に作るスクリプトの道は無い（SKILL.md:221、build-visual-prompts.js:20-21、run-visual-set.js:11-12）。ca570b977 では --only x-hook --dry-run の summary の stages に lint が rc=0 で入り、--only diagram --dry-run では no-thumbnail-kind で飛ばされることを確かめた。lint の「日本語を含む引用を数える」枝を消した写しでは、\"OKです\" の試験だけが落ちる。指摘にしなかった観察: (a) :298 と Gotcha 5 は lint の --image-dir と --structure を書いていない。外すと lint は rc=2 で止まり（lint-thumbnail-prompt.js:509-510）、黙って通ることはない。SKILL.md を変えると上限を超えるので、ここに残した。(b) CHANGELOG の 1.9.1 の節の最後の文の「サムネイルの指示文」は、同じ段落の「サムネイルの3種」と並ぶと x-hook まで含むようにも読めるので、スキルのフォルダの外の直しとして「サムネイル2種（x-thumb・note-thumb）の指示文」に直した（target は変わらない）。(c) build-visual-prompts.js:731 の文と、試験の id latin-only-quote の名前は前の周回で残すとしたまま。(d) 図解の AI の例外を実際の生成で確かめたのは1回だけで、『』が「」になった（CHANGELOG に書いた）。rubric 側の機械の指摘は rubric verdict が持つので、ここには重ねて書かない。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -22,51 +30,20 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "前回の指摘1（invariant と VS-09 の矛盾）は直っている。contract.invariant の 3 項目めは「アイコンとラベルは1つずつ簡潔にしたうえで、図全体の情報量は見本にそろえること（VS-09。組や文字を間引いて疎い図にしない）」になった。これは diagram-style-canon.md の前書き（「超シンプル」はアイコン1つ1つと各ラベルが簡潔という意味で、図全体の情報量を減らす意味ではない）と VS-09 の行、Step 2 の目視項目「情報量が見本 diagram-sample-cycle.png と同程度」と同じ向きである。plugin 全体を「短いキーワード」「アイコン10個」「キーワードに絞」で grep すると、CHANGELOG の説明の 1 行しか出てこない（vault-history は除く）",
-      "前回の指摘2（空の --attachment-dir）は、前回と同じ手順を scratchpad/review2/work/val で回して直ったことを確かめた。XLP_ATTACHMENT_DIR と XLP_VAULT_ROOT を両方外すと rc=2 で「添付先を決められません…（固定名の埋め込みでは代用しない）」と出て、投稿の sha256 は変わらなかった（前回は rc=0 で ![[diagram.png]] が入っていた）。XLP_VAULT_ROOT だけを与えて 02_Configs/Extra が無いと、rc=2 で「添付ディレクトリが見つかりません」と出た。Extra を作ると rc=0 で、post-2026-12-19-diagram.png が Extra に置かれ、![[post-2026-12-19-diagram.png]] が差し込まれた。XLP_ATTACHMENT_DIR を与えると、XLP_VAULT_ROOT より先に使われた。空白だけの値も rc=2 で止まった。解決には deliver-visual-assets.js（361 行）と同じ lib/xlp-paths.js の tryAttachmentDir を使うので、置き場を解く処理は 1 か所のままである",
-      "embed の変更は deliver-visual-assets.js の前検査を壊していない。deliver は runChild で --file・--image-dir・--only だけを渡し（411 行）、--attachment-dir を付けない。embed は付いたかどうかを attachmentDirGiven で分けるので、付けない回は前と同じ動きになる。作業場所で --attachment-dir なしの回を回すと、前と同じく rc=0 で ![[diagram.png]] が入った（投稿の写しは捨てるので害はない）。tests/scripts-plugins/test_x_longpost_creator__visual_pipeline.py を -p no:cacheprovider と --basetemp=scratchpad で回すと 254 件が通った（新しい 2 本を含む）。回す前と後で git status は同じだった",
-      "前回の指摘3・4も直っている。thumbnail-specs.md §2 の図解の欄の数字は visual-spec.json と同じである。diagram.text の chainMin 3・chainMax 5・totalChainMin 10・totalChainMax 16・summaryTotalMin 40・summaryTotalMax 70、layouts のゾーン数 2〜4 と、VS-09 の「1行のタイトル」「ラベル：中身」の見出しに合う。x-longpost-design-thumbnail-prompt.md §9 の「図解は既定で build が組み立てる」「手で書くのは --keep-diagram-prompt の回だけ」「build → 絵文字 → lint → generate → validate」も、run-visual-set.js（163 行で kinds に diagram があり --keep-diagram-prompt が無い回だけ --write-diagram-prompt を渡す。段 2 が no-emoji）と SKILL.md Step 2 に合う",
-      "前回 PASS した部分は退化していない。examples の 2 本で build-visual-prompts.js --only diagram,x-thumb,note-thumb --write-diagram-prompt を回し直すと、どちらも rc=0・ok・promptChecks.diagram=composed だった。density も前回と同じ値だった（1217 は組 14・文字の塊 25・結論の文 53 字、1218 は組 13・文字の塊 25・結論の文 60 字）。組み立てた diagram.prompt.txt は前回の出力とバイト単位で一致し、check-no-emoji.js は rc=0 だった。SKILL.md のリンクと frontmatter の responsibility_refs・schema_refs・script_refs の参照先、diagram-sample-cycle.png・icon-list.png・manifest.json は、すべて実在する"
+      "Step 4 の「1枚だけ作り直したとき」の文は、段の並びを run-visual-set.js に任せ、その外に残るもの（TL-12・record・4枚まとめての embed）だけを書いた。手順の正本が1か所のまま保たれ、Gotcha 5 を書き換えずに参照している",
+      "「回す前に」の理由として「generate まで進む」を文の中に書いた。順番を守らないと何が起きるか（食い違ったまま課金される）が読み手に分かる",
+      "Anchors の図解の文字の項目は、英字の例外を半角の「AI」だけにした理由を VS-06 の理由の欄から写した。理由の正本が1か所のまま、二か所で食い違わない",
+      "x-hook の余白は、指示文を合格線（5%）より広い 6% にし、検査の 5% は変えなかった。生成の揺れを指示の側で吸い、合否の線を動かしていない",
+      "HL-09 の札の判定を build の HB-08 と同じ判定（許す英字「AI」を除くと英字が残らない）にそろえた。描ける文字の決まりが lint と build で食い違わない",
+      "試験は前提の assert を置き、判定の枝を消した写しで落ちることまで測った。説明だけを直した回も、判定が変わっていないことを試験で示している"
     ],
     "negative_feedback": [
-      "[low][C3 整合] 「固定名」が SKILL.md の中で 2 つの物を指すようになった。「実行環境」の XLP_IMAGE_DIR の行と、今回 Step 4 に足した文（「固定名の埋め込みへ黙って落とさない」）では、固定名は作業用の diagram.png（![[diagram.png]]）を指す。一方、Gotcha 15 の「同じ投稿に後から embed-visual-paths.js を回すと、欄が固定名の png に置き換わる」は、deliver-visual-assets.js の 6 行めの言い方（「置く名前が <投稿名>-<kind>.png 固定」）のとおり、Step 4 の形で置く [投稿basename]-{kind}.png（投稿ごとに同じ名前で上書きされる png）を指している。並べて読むと、Gotcha 15 は「embed は ![[diagram.png]] に置き換える」と読め、Step 4 の新しい文と食い違って見える。動きは正しい。作業場所で XLP_VAULT_ROOT を与えて回すと、欄は ![[post-2026-12-19-diagram.png]] になった。「2つを混ぜない」という指示もそのまま正しいので、重さは low とした。直し方: Gotcha 15 の末尾を「欄が [投稿basename]-{kind}.png（毎回同じ名前で上書きされる png）への参照に置き換わるので、2つを混ぜない」のように、置き換わった後の名前で書く",
-      "[low][C2 漏れ] Step 4 のコマンドより前に、Step 4 の embed と下の deliver-visual-assets.js のどちらを使うかが書かれていない。決め方（「ボルトの投稿（${XLP_VAULT_ROOT}/05_Project/X/ の下）へ納品するときは deliver-visual-assets.js を使う」）は、Step 4 の embed のコマンドと説明の後の H4 で初めて出てくる。run-x-longpost-create の投稿は、既定では ${XLP_VAULT_ROOT}/05_Project/X に出る（XLP_OUTPUT_DIR が未設定のとき）。Step 3 の「Step 4 へ進む」から上から順に読むと、ボルトの投稿でも先に embed を回しやすい。そのあと deliver を回すと、欄が埋まっているので stoppedAt=slot・rc=1 で止まる（何も変えないので安全で、--replace で替えられる。ただ、Extra に embed の画像が残る）。Gotcha 15 が名指しするのは、deliver の 2 回目と、deliver の後の embed である。embed の後に deliver を回す順は、「埋め込み済みの欄は上書きしない」という理由から読み取れるだけである。frontmatter の interface.outputs も、embed の側の「Obsidian添付先の投稿固有名画像」だけを挙げ、deliver の側の _visual/ の画像を挙げていない。これは今回の変更より前からある点で、退化ではない。直し方: Step 4 の最初のコマンドの前に「ボルトの投稿は下の『上書きせずに納品する・作り直した画像に差し替える』の deliver-visual-assets.js を使う。embed はそれ以外の投稿に使い、同じ投稿で2つを混ぜない（Gotcha 15）」の 1 文を置く。interface.outputs に _visual/ の画像を足すかは任意（frontmatter を変えると、また全体の再レビューになる）"
+      "[medium / 未実施] OUT1（verify_by=live-trial）: 実際に起動して標準4枚が生成・検証・差し込みまで通ることは、本レビューでは確かめていない（課金が要る。実データの回は親が別に回して目視した）。",
+      "[medium / 未実施] OUT2（verify_by=human）: 生成した画像を書き手が見て判断することは、本レビューでは確かめていない。"
     ],
-    "iteration": 2,
+    "iteration": 3,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
-  },
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 1,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "Gotchas"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "Step 4: 最終 embed"
-      ]
-    }
-  },
-  "notes": "iteration 2 は全体の再レビューである（frontmatter の contract.invariant が変わったため、節に絞らなかった）。指摘は low の 2 件だけで、medium 以上は無い。そこで PASS とし、2 件を negative_feedback と finding_locations にも残した。どちらも 1 つの節の中で直せるので、直したあと --finding-ids elegance:1 / elegance:2 で結び直せる。ただし interface.outputs まで直すなら frontmatter が変わるので、全体の再レビューになる。条件ごとの判定。C1 矛盾なし=充足。前回の指摘1が解消し、新しい invariant は VS-09・diagram-style-canon.md の前書き・Step 2 の目視項目・ベストプラクティス・Anchors の 2026-12-16 の差し戻しと同じ向きである。Step 4 の新しい文は「実行環境」の表（env → ${XLP_VAULT_ROOT}/02_Configs/Extra の2段。未解決なら最終差し込み前に停止）、package-contract.json の 58 行、output-config.json の notes（どちらも未解決なら最終差し込みは行わない）と合う。C2 漏れなし=充足（low の指摘2 を残す）。C3 整合性=充足（low の指摘1 を残す）。thumbnail-specs.md §2 と thumbnail prompt §9 は、正本（visual-spec.json・run-visual-set.js・SKILL.md Step 2）と一致した。C4 依存関係整合=充足。前回の指摘2は作業場所で直ったことを確かめた。deliver-visual-assets.js の前検査は --attachment-dir を付けないので影響を受けない。Gotcha 15 が書く動き（deliver を 2 回目に回すと stoppedAt=slot・rc=1、embed を後から回すと欄が置き換わる）も変わっていない。ズレは言葉の 1 点だけである（指摘1）。embed のヘッダーのコメントは、空の値の扱い・使用例・終了コード（0/1/2。決まらない回は 2）とも、変更後のコードに合う。criteria ごとの判定。IN1=充足（examples 2 本で build が rc=0 になるのを観測した）。IN2=定義は充足。今回の変更は validate-visual-assets.js に触れていないので、前回の観測（量の見本で rc=0、PNG が無いと rc=1）がそのまま当てはまる。生成した 3 枚での exit 0 は、課金が要るので未検査。IN3=定義は充足。lint-thumbnail-prompt.js は変わっていない。実際のサムネイル 2 本の prompt での exit 0 は、この review で prompt を書いていないので未検査。OUT1=未検査（verify_by が live-trial で、実起動と課金が要る）。定義は、run-visual-set.json の rc、3 kind の review.json、embed の SHA の照合、そして今回の変更で添付先が決まらないと rc=2 で止まることで観測できる。OUT2=未検査（verify_by が human で、書き手の判断が要る）。前回の指摘1が解消したので、判定の拠り所（VS-09 と invariant）はそろった。指摘にしない小さな点。(1) 前回と同じく、図解の起動指示の \"the attached diagram sample\" は単数だが、見本は 2 枚添付される。generate-images-codex.js は今回変わっていない。(2) --markdown と空の --attachment-dir を一緒に渡すと、前は絶対パスの Markdown 記法になったが、今は添付先を解こうとし、決まらなければ rc=2 で止まる。SKILL.md は --markdown を使わず、ヘッダーの --markdown の使用例も --attachment-dir を付けないので、手順への影響は無い。(3) build の出力の density.pairs は iconRow を含めて数える（1217 は chainTotal 11 + iconRow 3 = 14）。VS-09 の「図全体で10〜16組」と thumbnail-specs §2 の数字は chain の組を数える（iconRow は数えない。diagram-style-canon.md §2 の付属の欄）。名前が紛らわしいが、判定の VA-C12 は chainTotal を見るので、skill の文書の食い違いではない。(4) CHANGELOG に 1.5.0 の見出しが 2 つある。本文で理由を書いており、skill の外なので指摘にしない。rubric 側の機械の指摘（FM-005 など）は rubric verdict が持つので、ここには重ねて書かない。作業は scratchpad/review2/work/ の中だけで行い、repo のファイルは変えていない（pytest の前と後で git status が同じことも確かめた）。",
-  "sha_rebinds": [
-    {
-      "from_sha": "ae1a8386bb64a6df6d90289c0835b0f404711b25384bc8a030b6d452c12280d1",
-      "to_sha": "bb286bf94135a0ecafd8b094a3d95dc519fb7481d35a3e2800fb5bea4d597f44",
-      "finding_ids": [
-        "elegance:1",
-        "elegance:2"
-      ],
-      "rebound_at": "2026-12-18T16:08:00Z",
-      "tool": "sync-content-review-sha"
-    }
-  ]
+  }
 }

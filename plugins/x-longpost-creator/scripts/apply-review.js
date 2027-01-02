@@ -46,7 +46,7 @@
  *   - 位置は全部、当てる前の本文で決める。同じ節の中は前から組み立て直す
  *   - 長文Aを1件でも直したら format-blocks.js --file で長文Bを作り直し、post9_recheck_b: true を付ける（投稿9を (b) で照らし直す印）。
  *     format-blocks が変えた節（長文Bのほか、1行に句点が2つある短文の分割など）は format_blocks.changed_sections に返す
- *   - 1件でも当てたら、最後に xl-check.js --file --out を回す
+ *   - 1件でも当てたら、最後に xl-check.js --file --out を回す（結果を書くフォルダに crosslinks.json がある回だけ --crosslinks を付ける）
  *   - --transcript があれば、採った指摘の根拠の「」『』の中が文字起こしに一字一句あるかを確かめ、無いものを unverified_quotes に返す。
  *     当てる・当てないは変えない。空白・改行・行頭の時刻（0:033 秒 など）・[鼻息] などの注記は除いて比べる。「…」で切れた引用は
  *     切れ目ごとに探す。観点が (a)(f)(h) の指摘は文字起こしだけで探す。ほかの観点は文字起こしか投稿の本文（長文A・投稿・キャッチコピー）に
@@ -88,7 +88,7 @@
  * target（見直し役に渡す本文を作業ファイルから切り出す）:
  *   - 長文A・投稿1〜9（--long-only は長文Aだけ）のフェンスの中を、作業ファイルから1字も変えずにこの順で書く。
  *     ファイルに「# 投稿文（賛否・問いかけ）」の節があれば、その後に問い1〜5 を続ける（--long-only の回も。節の形は
- *     references/debate-post-formats.md §5）。節が無いファイル（1.6.0 より前）は問いを書かず、前と同じものを書く
+ *     references/debate-post-formats.md §5）。節が無いファイル（1.10.0 より前）は問いを書かず、前と同じものを書く
  *     節の見出しは `== 名前 N〜M行 ==`（名前は「長文A」か ## 投稿N・## 問いN の見出しの文字。N〜M は作業ファイルの行番号）
  *   - 1行目は「見直す本文: 長文A・投稿1〜9。…」（問いがある回は「長文A・投稿1〜9・問い1〜5」、--long-only は「長文A・問い1〜5」）。--zero-round は「1回目の指摘は0件で、直した節は無い。下の全文を8つの観点で
  *     見る（…）。…」にして、--transcript を --transcript-out へ1字も変えずに写す
@@ -134,6 +134,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const { fenceBlocks } = require('./style-profile-lib');
 const { DEBATE_NAME } = require('./lib/debate-rules');
+const { crosslinksArgs } = require('./check-crosslinks.js');
 
 const HERE = __dirname;
 const FORMAT_BLOCKS = path.join(HERE, 'format-blocks.js');
@@ -846,7 +847,7 @@ function runApply(f, deps = {}) {
 
   const sumPath = f.out ? path.resolve(f.out).replace(/\.json$/i, '') + '.xl-check.json' : path.join(outdir, 'apply-review.xl-check.json');
   try { fs.unlinkSync(sumPath); } catch (_) { /* 前の回の分が無ければよい */ }
-  const xr = runScript(XL_CHECK, ['--file', file, '--out', sumPath, ...(f['long-only'] ? ['--long-only'] : [])], XL_TIMEOUT_MS);
+  const xr = runScript(XL_CHECK, ['--file', file, '--out', sumPath, ...(f['long-only'] ? ['--long-only'] : []), ...crosslinksArgs(outdir)], XL_TIMEOUT_MS);
   let summary = null;
   try { summary = JSON.parse(fs.readFileSync(sumPath, 'utf8')); } catch (_) { /* 書かれていない */ }
   result.xl_check = {
@@ -1431,7 +1432,7 @@ function selftest(f) {
     t('target: 賛否の節があって問い4が欠けていれば前のファイルを残して 2', noQ4 !== FULLD && runTarget({ file: work('tgd1', noQ4), out: tdA }, quiet) === 2 && fs.readFileSync(tdA, 'utf8') === 'まえの中身');
     const emptyQ2 = FULLD.replace('問い2の一行目です。\n問い2の二行目ですか？\n', '');
     t('target: 賛否の節があって問い2の中身が空なら 2', emptyQ2 !== FULLD && runTarget({ file: work('tgd2', emptyQ2), out: tdA }, quiet) === 2 && fs.readFileSync(tdA, 'utf8') === 'まえの中身');
-    t('target: 賛否の節が無いファイル（1.6.0 より前）は前と同じ10節', buildTarget(FULL, false, false).sections.length === 10 && !buildTarget(FULL, false, false).text.includes('問い'));
+    t('target: 賛否の節が無いファイル（1.10.0 より前）は前と同じ10節', buildTarget(FULL, false, false).sections.length === 10 && !buildTarget(FULL, false, false).text.includes('問い'));
     // 問いN への指摘は、その問いのフェンスの中だけに当たる
     const dq = parseFixText([HEADER_ROW,
       '問い2｜二択型 2行目 | 問い2の二行目ですか？ | 問い2の二行目はどっち派？ | g | 問い2「問い2の二行目ですか」',

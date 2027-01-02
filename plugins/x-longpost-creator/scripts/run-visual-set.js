@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * run-visual-set.js - 1投稿の画像3枚（図解・Xサムネ・noteサムネ）を作る手順を順に束ねる。
+ * run-visual-set.js - 1投稿の画像4枚（図解・Xサムネ・noteサムネ・X投稿に貼る図解サムネイル）を作る
+ * 手順を順に束ねる。
  *
  * 判定は持たない。各段の合否は呼び出す CLI の終了コードそのもので、ここでは
  * 「どの段がいくつで終わったか」と「できた画像の事実（絶対パス・sha256・寸法・署名）」を
@@ -13,12 +14,17 @@
  * （既定）。設計役が手で書いた diagram.prompt.txt を使う回だけ --keep-diagram-prompt を付ける。
  * その場合も build が DP-C09・DP-C10・DP-C12 で照らし、通らなければ build の段で止まる
  * （DP-C01〜DP-C12 をすべて守るのは手で書く設計役）。
+ * X投稿に貼る図解サムネイルの x-hook.prompt.txt は、build が構造データの hook から既定で組み立てる
+ * （--write-diagram-prompt のようなフラグは要らない）。設計役が手で書いた x-hook.prompt.txt を使う回だけ
+ * --keep-hook-prompt を付ける。その場合も build が HB-11（見出しと札の文字がすべて引用されているか）で照らす。
  *
  * 段の順序（前の段が 0 以外で終わったら、その先は走らせない）:
  *   1. build     build-visual-prompts.js --structure <dir>/visual-structure.json --out-dir <dir> --only <kinds>
  *                [--write-diagram-prompt]（kinds に diagram があり、--keep-diagram-prompt が無いとき）
+ *                [--keep-hook-prompt]（kinds に x-hook があり、--keep-hook-prompt を付けたとき）
  *   2. no-emoji  check-no-emoji.js --file <dir>/<kind>.prompt.txt（kind ごと）
  *   3. lint      lint-thumbnail-prompt.js --image-dir <dir> --structure ... --only <サムネのkind>（サムネが無ければ skipped）
+ *                サムネの kind は配色がサムネイル（palette "thumbnail"）のもので、x-hook も入る（lint の HL-01〜HL-13）
  *   4. generate  generate-images-codex.js --image-dir <dir> --only <kinds> --require-reference-images [--dry-run]
  *                --parallel のときは kind ごとに別プロセスで同時に回す。生成されたままの画像は
  *                {kind}.raw.png に残り、規定の寸法に直したものが {kind}.png になる
@@ -29,6 +35,7 @@
  *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js --image-dir /path/to/images --only diagram --dry-run --out /path/to/summary.json
  *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js --image-dir /path/to/images --parallel --out /path/to/summary.json
  *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js --image-dir /path/to/images --keep-diagram-prompt --out /path/to/summary.json
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-visual-set.js --image-dir /path/to/images --only x-hook --dry-run --out /path/to/summary.json
  *
  * 終了コード: 0 = 全段 0 / 1 = どこかの段で止まった / 2 = 引数・入力の誤り（summary は書かない）
  */
@@ -43,20 +50,22 @@ const VISUAL_SPEC = require("../skills/run-x-visual-generate/references/visual-s
 
 const SCRIPTS_DIR = __dirname;
 const KNOWN_KINDS = Object.keys(VISUAL_SPEC.kinds);
+// lint へ回す kind。配色がサムネイルのもの（x-thumb・note-thumb と、同じ配色の x-hook）。
 const THUMB_KINDS = KNOWN_KINDS.filter((kind) => VISUAL_SPEC.kinds[kind].palette === "thumbnail");
+const HOOK_KINDS = KNOWN_KINDS.filter((kind) => VISUAL_SPEC.kinds[kind].family === "hook");
 const TAIL_CHARS = 4000;
 
 function usageError(message) {
   console.error(JSON.stringify({
     ok: false,
     error: message,
-    usage: "node run-visual-set.js --image-dir <dir> [--only diagram,x-thumb,note-thumb] [--dry-run] [--parallel] [--keep-diagram-prompt] --out <summary.json>",
+    usage: "node run-visual-set.js --image-dir <dir> [--only diagram,x-thumb,note-thumb,x-hook] [--dry-run] [--parallel] [--keep-diagram-prompt] [--keep-hook-prompt] --out <summary.json>",
   }, null, 2));
   process.exit(2);
 }
 
 function parseArgs(argv) {
-  const args = { dryRun: false, parallel: false, keepDiagramPrompt: false };
+  const args = { dryRun: false, parallel: false, keepDiagramPrompt: false, keepHookPrompt: false };
   for (let i = 2; i < argv.length; i++) {
     const token = argv[i];
     if (token === "--image-dir" || token === "--only" || token === "--out") {
@@ -68,6 +77,7 @@ function parseArgs(argv) {
     } else if (token === "--dry-run") args.dryRun = true;
     else if (token === "--parallel") args.parallel = true;
     else if (token === "--keep-diagram-prompt") args.keepDiagramPrompt = true;
+    else if (token === "--keep-hook-prompt") args.keepHookPrompt = true;
     else usageError(`未知の引数: ${token}`);
   }
   return args;
@@ -161,6 +171,7 @@ async function runStages(args, imageDir, kinds, structurePath) {
   // 1. build（図解の指示文は既定で構造データから組み立てる）
   const buildArgv = ["--structure", structurePath, "--out-dir", imageDir, "--only", kinds.join(",")];
   if (kinds.includes("diagram") && !args.keepDiagramPrompt) buildArgv.push("--write-diagram-prompt");
+  if (args.keepHookPrompt && kinds.some((kind) => HOOK_KINDS.includes(kind))) buildArgv.push("--keep-hook-prompt");
   const build = runSync("build-visual-prompts.js", buildArgv);
   stages.push({ name: "build", ...build });
   if (build.rc !== 0) return stop("build");
@@ -241,6 +252,11 @@ async function main() {
   const unknown = kinds.filter((kind) => !KNOWN_KINDS.includes(kind));
   if (unknown.length > 0) usageError(`未知の種別: ${unknown.join(", ")}（有効: ${KNOWN_KINDS.join(", ")}）`);
   if (new Set(kinds).size !== kinds.length) usageError(`--only に重複があります: ${kinds.join(",")}`);
+  // build は x-hook を含まない回の --keep-hook-prompt を exit 2 で止める。束ねる側でも同じ所で止め、
+  // 黙って捨てない（付けた本人は手で書いたプロンプトが使われると思っている）。
+  if (args.keepHookPrompt && !kinds.some((kind) => HOOK_KINDS.includes(kind))) {
+    usageError(`--keep-hook-prompt は ${HOOK_KINDS.join(",")} を含む回だけに付けます（--only: ${kinds.join(",")}）`);
+  }
 
   const outPath = path.resolve(args.out);
   const startedAt = new Date().toISOString();
@@ -254,6 +270,7 @@ async function main() {
     dryRun: args.dryRun,
     parallel: args.parallel,
     keepDiagramPrompt: args.keepDiagramPrompt,
+    keepHookPrompt: args.keepHookPrompt,
     imageDir,
     structurePath,
     kinds,

@@ -3,7 +3,7 @@
 本 plugin の変更履歴。plugin 化を機に v1.0.0 から新規開始する。
 移植元スキル（vault 内 `x-longpost-creator`）の履歴はこのファイルへ混ぜない。1.3.x までは移植元 3.14.0 から作った版である。1.4.0 で取り込んだ 3.31.0 までの変更履歴と使用記録は `references/vault-history/`（`changelog.md`・`LOGS.md`）に元の中身のまま写してある（読むだけ）。
 
-## 1.6.0 — 2026-12-20
+## 1.10.0 — 2027-01-02
 
 長文投稿を作る回に、賛否・問いかけ短文（問い1〜5）を5本いつも添える版である。本人の依頼（2026-12-20）は「通常の今までの通りのXの投稿文の作成と合わせて、これを追加で5つほどの短文の文章を作成する」「賛否が起きるような投稿文を作成するというところが大事です。これをできるような仕組みの方にも反映させてください」「仕組みを改善して再現性高くできるような仕組みを作っておいてください」。長文だけの回も作る。長文A/B・投稿1〜9 の決まりと検査の判定は変えていない。
 
@@ -13,7 +13,7 @@
 - `scripts/lib/debate-rules.js` を足した。debate.txt と出力ファイルの節の読み方（parseDebate）・形の誤り（shapeErrors）・Q1〜Q11（bodyChecks）・賛否の確かめ（whyChecks）を1か所に置き、`assemble.js`・`check-debate.js`・`verify-longpost.js`・`style-profile-lib.js`・`apply-review.js` がここから読む。字数と行の値は `RANGE`（1本20〜90字・1行30字以下・2〜3行）
 - `scripts/check-debate.js` を足した。`--why <debate-why.txt> [--debate <debate.txt> [--body]] [--out]`。W1〜W5（5行で問い1〜5 の順・「賛成/反対」か「答えA/答えB」の形・空でない・2つが同じでない・「特にない」「人による」だけでない）を FAIL、W6（8字未満の返信）を WARN にする。`--debate` で W0（debate.txt の形）、`--body` で Q1〜Q10 も見る（書き手が組み立ての前に回す。Q11 は比べる本文がまだ無いので見ない）。終了コードは 0・1・2
 - `assets/output-template.md` に `# 投稿文（賛否・問いかけ）` の節（変数 `{{投稿文_賛否}}`）を足した。位置は `# 投稿文（長文）` の後、`# タイトル` の前
-- `assets/role-reading.json` に役 debate（段3・雛形 5.11）を足した。読むのは `debate-post-formats.md` の全文と `short-post-voice.md` の「2. 語尾の使い分け」「5. 言葉づかい」「6. 真似しないもの」で、長文A・投稿1〜9 は渡さない。measured_at を 2026-12-20T15:35:32+09:00 にした（全12役で pack の字数と measured が同じ）
+- `assets/role-reading.json` に役 debate（段3・雛形 5.11）を足した。読むのは `debate-post-formats.md` の全文と `short-post-voice.md` の「2. 語尾の使い分け」「5. 言葉づかい」「6. 真似しないもの」で、長文A・投稿1〜9 は渡さない。1.7.0 の動画とホームページへの案内（crosslinks-guide.md「5.」）と合わさって字数が変わった見直しの3役（rv-match・rv2・rv3）は、measured と limit を2027-01-02 に測り直した（全12役で pack の字数と measured が同じ）
 - `scripts/prep.js` が段3 の `brief-debate.txt` も作る。長文だけの回（`--long-only`）も作る
 - `scripts/assemble.js` の最初の段に check-debate を足し、投稿9・アイデアコンパスと一緒に問い1〜5 を出力ファイルへ入れる。debate.txt・debate-why.txt が無い・形が違う・check-debate が rc 0 でないときは終了コード2で止め、組み立てない。終了コード1 は今までどおり「xl-check が不合格」だけに使う
 - `scripts/verify-longpost.js` に Q0〜Q11 を足した。Q0（節の形）〜Q9 は FAIL、Q10（5本で書き出し・締めが重なる）と Q11（長文A・投稿1〜9 と同じ文）は WARN。`--long-only` でも見る。節の無いファイルは「INFO Q0-賛否の節:」の1行だけを出し、Q1〜Q11 は見ない
@@ -41,6 +41,147 @@
 ### まだ回していないこと
 
 - 実際の回で問い1〜5 を作ったことはまだない。5本の型と1行30字・全体20〜90字の値が本人の言い回しに合うかは、最初の回で確かめる
+
+## 1.9.1 — 2026-12-27
+
+文字起こしの冒頭に youtu.be の URL だけの行が無い回でも、動画への案内を付けられるようにする版である。冒頭に無いときは文字起こし全体の文の中から `https://youtu.be/` の URL を探し、違う URL が1種類だけならそれを使い、どの行から拾ったかを残す。本人の決定「28日と29日の分、両方作成してください。おすすめのA案でお願いします。」による（A案は、直前の提案の「文字起こし全体で動画のURLが1本だけなら、それを使い、どこから拾ったかを報告に書きます。」）。発端は 2026-12-25 の本人の指摘「YouTubeのリンクが、各含めてほしいところに反映されていないですよ。」で、URL が「X告知」の文の中にだけある回は、1.9.0 までの取り方では動画の URL が見つからず、長文の冒頭と投稿9の動画の案内が抜けていた。冒頭に URL だけの行がある回は、1.9.0 と同じ URL を使う。
+
+### 変更
+
+- `scripts/check-crosslinks.js` の動画の URL の取り方（`videoUrlOf`）を2段にした。どちらも URL は1字も変えない（`?` から後ろも残す）
+  1. 文字起こしの最初の `## ` より前（`## ` が無いファイルは先頭20行）にある、youtu.be の URL だけの行（1.9.0 と同じ）。冒頭にあれば本文の URL は見ない。冒頭に違う URL が2種類以上あれば省く
+  2. 冒頭に無いときは、ファイル全体の文の中から `https://youtu.be/` の URL を探す。違う URL が1種類だけならそれを使う（同じ URL が何度出てもよい）。2種類以上あるとき（`?` から後ろだけ違うものも別に数える）と、URL の後ろに `/` や「. と英字」が続いてどこで終わるかを決められないときは省く。youtube.com と http:// の URL は数えない
+- links の `video` に `from`（`head` か `body`）・`line`（1から数えた行番号。同じ URL が何度もあれば最初の行）・`line_text`（その行。200字を超える行は URL の前後を残して縮め、切った側に … を付ける）を足した。取れない回は3つとも null。`from` などの欄が無い前の形の links も `--links` で読め、同じ判定になる
+- 書き手に渡す材料（`materialsText`）: 本文から拾った回は、URL の行に「文字起こしの冒頭に URL だけの行が無いので、N行目の文の中から拾った」を添える。冒頭から取った回は今までの文のまま
+- 動画の URL を省く回に、C1・C2・C5 の場所に youtu.be の URL があるときの FAIL の文を「文字起こしに無い動画の URL がある」から「動画の URL を省く回（〔省いた理由〕）なのに、動画の URL がある」に変えた（文の中に URL があっても決められずに省く回があるため）。FAIL になる条件は変えていない
+- `scripts/prep.js`: 本文から拾った回は、prep.json の `warn` に「動画の URL は文字起こしの冒頭に無く、N行目の文の中から拾った（最後の報告にこの行を書く）: 〔その行〕」を1行残す。rc は変えない
+- crosslinks-guide.md §6 に取る順と、本文から拾った回・決められない回の扱いを書いた。主は、拾った行番号と行の中身を最後の報告に書く（本人がその回の動画の URL かを確かめられるようにする）。§7 の手で進める回（`check-crosslinks.js links` を直接回す回）にも同じことを書いた。fast-path.md の案内の行と、`assets/crosslinks.json` の `note` も合わせた
+- selftest: check-crosslinks.js は 43件から 60件に、prep.js は 95件から 97件にした
+- `scripts/generate-images-codex.js` の図解の起動指示文（VS-06 の1文）に、半角の「AI」の例外を足した（本人の承認、2026-12-27）。1.9.0 までは「never render Latin letters or romaji」とだけ書き、プロンプト本文（build-visual-prompts の「except the two letters AI」）と食い違っていた。2026-12-28 の図解で「AI」が4か所とも「エーアイ」と描かれ、原因はこの食い違いだった。許す英字は `diagram.text.latinAllowlist` と同じ「AI」だけで、ほかの英字・ローマ字は今までどおり描かせない。試験は `--dry-run` の起動指示文を見る1件を足した。2026-12-27 に、この1行だけを差し替えた写しで図解を1回作り直し（codex exec 1回）、4か所とも英字の「AI」で描かれたことを画像で確かめた。1回だけの確認で、毎回そう描かれる保証ではない。同じ回で、題の二重かぎ括弧『』が一重「」で描かれた
+- 内容レビュー（2026-12-27）の low 6件を直した。文の中の URL の直後の `?` だけは URL に含めない（`check-crosslinks.js`）、prep.json の warn の行を切り直さず links の `video.line_text` と同じにする（`prep.js`）、札が「AI」だけでも HL-09 を通す（`lint-thumbnail-prompt.js`。試験は2件足した）。続く内容レビュー（2026-12-27）の low 1件で、数字と記号だけの札（"100%" など）も HL-09 を通すようにした。日本語を含まない引用は、build の HB-08 と同じ判定（許す英字「AI」を除くと英字が残らない）を通り、かつ「AI」を含むか見出し・札の文字そのものなら照らす側に入れる。日本語を含まず AI 以外の英字を含む引用（"OK"）と、見出し・札に無い数字・記号だけの引用は今までどおり入れない。試験は5件足した（数字と記号だけの札2件・札でない引用2件・AI 以外の英字を含む札（"OK"）1件）。3回目の内容レビュー（2026-12-27）の low 2件で、HL-09 が止める引用と止めない引用を `lint-thumbnail-prompt.js` の説明とコメントに書き直した。prompts の §11 は引用を見出しと札だけに決めているが、HL-09 が数えるのは画像に描ける文字の引用（日本語を含むもの・AI のほかに英字を含まず「AI」を含むもの・見出しや札と同じ文字列）だけで、札でない引用でも、日本語を含む引用と、AI のほかに英字を含まず AI を含む引用（"AI"・"AI2026"）は止める。札でない引用のうち、日本語を含まず AI 以外の英字を含むもの（"OK"・"OpenAI"）と、見出し・札に無い数字と記号だけのもの（"16:9"）は HL-09 では止めず、生成後の目視（HK-11）で見る。判定は変えていない。札でない "AI"・"AI2026" の引用で HL-09 が止まることを見る試験を2件足した。続く差分の確認（2026-12-27）の low 2件と観察2件で、同じ説明を直した。数字と記号だけの引用を止めない理由は「§11 には反するが、1.9.0 から通してきた指示文を lint で新たに落とさないため。描かれたら HK-11 の目視で落とす」とし、英字を描かせない根拠は x-hook の NEGATIVE の1文（`hook.prompt.negative.latin`）と HB-08 に、HB-08 が文字の種類で止めるのは AI 以外の英字だけ（数字と記号は通す）と書き直した。止めない側の試験に "OpenAI" を1件足した。1.9.1 の内容レビュー（2026-12-27）の low 1件と観察1件で、止めない側の言い方を「日本語を含まず AI 以外の英字を含む引用」と「見出し・札に無い数字と記号だけの引用」にそろえた（"AI" も英字だけの引用だが止まる側にあり、"OKです" は日本語を含むので止まる）。lint の説明とコメント、試験の docstring を直し、`build-visual-prompts.js` の冒頭の HB-08 の説明も、「日本語だけ」から、許す英字 AI 以外の英字を含めない（数字と記号は通す。二重引用符は別に止める）という書き方に直した。どれもコメントと説明だけで、判定は変えていない。続く差分の確認（2026-12-27）で残すとした2件と観察1件で、さらに説明をそろえた。止めない側の文を札でない引用に限る書き方（「札でない引用のうち、日本語を含まず AI 以外の英字を含むもの（"OK"・"OpenAI"）と、見出し・札に無い数字と記号だけのもの（"16:9"）は止めない」）に直し、日本語を含まず AI 以外の英字を含む札（"OK"）は数えないので「札が1枚足りない」で止まる（build も HB-08 で止める）ことを、lint の説明とコメントに書き足した。`x-hook-style-canon.md` §5 の build の行にあった「描く文字が日本語だけか」を「描く文字に許す英字（半角の「AI」）以外の英字と二重引用符が無いか（数字と記号は通す）」に直し、HB-08 の説明を build・lint と同じ言い方にそろえた。prompts の `x-longpost-analyze-visual-structure.md` の描く文字の決まり（日本語だけで書く。例外は AI）には、数字は HK-C6 のとおり書いてよいことを1句添え、「例外は」を「英字の例外は」にした。どれも説明と文書だけで、判定は変えていない。1.9.1 の全体の再レビュー（2026-12-27）の low 3件で、run-x-visual-generate の SKILL.md の2か所と試験を直した。Anchors の図解の文字の項目に、英字の例外を半角の「AI」だけにしたことと、その理由（本人の図解が使っている。VS-06 の理由の欄から写した）、1.9.1 で起動指示文にも同じ例外を書いたこと（上の `generate-images-codex.js` の項目）を足した。Step 4 の「1枚だけ作り直したとき」の文は、build / generate / validate / record だけを挙げ、lint と絵文字の検査が抜けていたので、その kind を `--only` で `run-visual-set.js` に回し直す（build・絵文字・lint・generate・validate を同じ順に回す。lint はサムネイルの3種の回だけで、diagram だけの回は飛ばす）書き方に直した。`--only x-hook --dry-run` を fixture で回し、summary の stages に lint が skipped でなく rc=0 で入ること、`--only diagram --dry-run` では lint が `no-thumbnail-kind` で飛ばされることを確かめた（dry-run で codex は `--version` だけが呼ばれ、生成は走らない）。札でない、日本語を含む引用（"OKです"）が HL-09 だけで止まることを見る試験を1件足した。lint の「日本語を含む引用を数える」枝を消した写しでは、この試験だけが落ちる。どれも文書と試験だけで、判定は変えていない。同じ再レビューの2回目（2026-12-27）の観察1件で、Step 4 の同じ文の括弧に、x-thumb か note-thumb の1本だけの回は TL-12 を `run-visual-set.js` を回す前に確かめると書いた（1本だけの回は2本の NEGATIVE が食い違っていても generate まで進み、サムネイル2種（x-thumb・note-thumb）の指示文は `--dry-run` の build でも書かれないことを fixture で確かめた。文書だけで、判定は変えていない）
+- x-hook の見本で写さないもの（構図・文言・象徴物・質感・比率。配色は指示文の `thumbnails.palette` から取る）を `x-hook-style-canon.md` §3・`manifest.json`・見本の README・x-hook の起動指示文でそろえ、根拠を HK-12 から `x-hook-style-canon.md` §3 に替えた。run-x-visual-generate の SKILL.md に x-hook の見本の1文を、見本の README の正本の一覧に `x-hook-style-canon.md` を足した
+- SKILL.md の description を2つ書き直した（意味は変えていない）。内容レビュー（2026-12-27）の FM-003（medium）・FM-005（low）に当たっていたため。FM-003 は、「とき」の数と、最初の「とき」より前を「・」「、」などで区切った数の大きいほうをきっかけの数とし、2〜3 を求める。4枚の名前を「・」で並べた run-x-visual-generate は 4 と数えられていた。FM-005 は、最初の文に動詞の印（「する」「生成」など）が要る。run-x-visual-generate は「確定した長文投稿パターンAから標準4枚の画像を生成したいとき、図解16:9・X 5:2・note 1280x670・X投稿に貼る図解サムネイル16:9 のうち1枚だけ作り直したいときに使う。」に、run-x-longpost-create は「X 長文投稿を作りたいとき」を「X 長文投稿を生成したいとき」にした。1.8.1 の「直さなかったもの」で変えないとした FM-005 を、この版では2本だけ直した。run-x-visual-generate は FM-003 のために書き直すのに合わせ、run-x-longpost-create は本文（contract.intent と Purpose）がすでに使っている「生成」に1語そろえた。1.8.1 が挙げた理由のうち bundles の写しは、`pnpm bundles` が plugins/ から作り直す生成物で、git では管理していない（`services/plugin-mcp/.gitignore:5-6`）ので、直す妨げにならない。run-x-multipost-create・run-x-shortpost-optimize の description は変えておらず、FM-005 の low が残る
+
+### 使う側で変わること
+
+- 冒頭に URL だけの行が無く、文の中に youtu.be の URL が1種類だけある回は、1.9.0 では動画の案内を省いていたが、1.9.1 では案内が入る。文の中の URL がその回の動画でない（ほかの動画の話をした）回でも使われるので、主が報告に書いた行で本人が確かめる
+- X投稿に貼る図解サムネイル（x-hook）で、札が「AI」だけの回（"AI"・"AI？"）と、数字と記号だけの札の回（"100%" など）は、1.9.0 では build が通るのに `lint-thumbnail-prompt.js` の HL-09 が「札が1枚足りない」で止めていたが、1.9.1 では通る。また、指示文の CONTENT に、札でない引用のうち AI のほかに英字を含まず「AI」を含む引用（"AI"・"AI2026"。日本語は含まない）を書いた回は、1.9.0 では通っていたが、1.9.1 では HL-09 で止まる。札でない引用のうち、日本語を含まず AI 以外の英字を含むもの（"OK"・"OpenAI"）は、1.9.0 と同じく HL-09 では止まらない
+- run-x-visual-generate・run-x-longpost-create の description の言い回しが変わった。スキルの名前・引数・呼び出し方は変わらない
+
+### 直さなかったもの
+
+- 主が拾った行を最後の報告に書いたかは、機械では確かめていない（報告は投稿ファイルの外にあるため）。prep.json の `warn` と links の `video.line`・`video.line_text` に残すところまでにした
+
+### 変えていないもの
+
+- 冒頭に URL だけの行がある回の URL の取り方と結果
+- 案内の検査 C1〜C8 の判定と終了コード（C1・C2・C5 の FAIL の文だけ変えた）、問い合わせ先の URL の扱い
+- run-x-longpost-create の SKILL.md の本文（変えたのは description の「作りたいとき」を「生成したいとき」にしたところだけ。run-x-visual-generate の SKILL.md は、内容レビューで x-hook の見本の1文を足し、description を書き直し、全体の再レビューで Step 4 の1文と Anchors の1項目を直した）
+- run-x-multipost-create・run-x-shortpost-optimize の SKILL.md（description も変えていない。FM-005 の low が残る）
+
+## 1.9.0 — 2026-12-27
+
+長文投稿1本ごとの標準の画像に、4枚目として X投稿に貼る図解サムネイル（kind `x-hook`、16:9）を足す版である。本人の依頼「この投稿の中に図解やサムネイルなどとは別に、もう一つシンプルな図解で、この投稿を見たいなと思わせるような、そういうようなサムネイルというところを作成してほしいです。」を受けた。図解のように本文の構造を全部見せる絵ではなく、読む人の今の状況から入り、変化を見せ、やり方を「？」の札で伏せて、投稿を開く理由を作る入口の絵である。図解・Xサムネイル・noteサムネイルの作り方と、投稿ファイルの検査は変えていない。
+
+### 変更
+
+- 内容の決まりの正本 `skills/run-x-visual-generate/references/x-hook-style-canon.md` を新設した（内容の決まり HK-C1〜HK-C8、版面 HK-01〜HK-12、退化パターン）
+- `visual-spec.json`: `standardKinds` に `x-hook` を足し、`kinds.x-hook`（生成 2560x1440・納品 1600x900・palette `thumbnail`・family `hook`）、`hookText`（字数と枚数）、`hook.layouts`（layout ごとの札の並びと問いの札の位置）、`reviewChecks.hook`（目視6項目）を足した。目視の項目は kind の `family` で引く。スキーマの `version` は 2 のまま
+- 構造データに `hook` の欄を足した（`layout`・`headline`・`emphasis`・`cards[]`・任意の `blankObjects`。札は `label`・`icon`・`iconPrompt`、問いの札は `label`・`question`）。`iconPrompt` は日本語の `icon` を英語の描画指示に言い換えた欄で、build が指示文を組み立てるときに使う。書き方は `x-longpost-analyze-visual-structure.md` の §6 Step 7
+- `build-visual-prompts.js`: x-hook を含む回は `x-hook.prompt.txt` を既定で `hook` から組み立て、HB-01〜HB-11 で照らす。手で書いた本文を残す回は `--keep-hook-prompt`（x-hook を含まない回に付けると止める）
+- `lint-thumbnail-prompt.js`: `x-hook.prompt.txt` を HL-01〜HL-13 で照らす。x-hook だけの回は TL-14 を回さない
+- x-hook の余白の指示文は、合格線（HK-08 の 5%）より広く「四辺 6% 以上・左右を上下と同じ幅に」と書く。5% と書いた 2026-12-29 分は左右が 3.44%・2.93% で割り、6% と左右の一文を書いた 2026-12-28 分は左右 8.36%・8.32% だった（各1枚の実測）。HL-07 は「N% margin」の N を読み、5 以上で通す（5% で生成済みの回の本文も通る）
+- `generate-images-codex.js`・`validate-visual-assets.js`・`record-thumbnail-review.js`・`run-visual-set.js`・`deliver-visual-assets.js`・`embed-visual-paths.js` を4枚に合わせた。手で作った PNG を `--from-png` で取り込む道も x-hook に通した。x-hook 専用の見本画像は置かず、`thumbnail-sample-x.png` を流用する
+- 成果物テンプレート `assets/output-template.md` に4つ目の欄「X投稿に貼る図解サムネイル（16:9）」を足した。欄が無い 1.9.0 より前の投稿には、embed（`slot-added`）と deliver（`add-slot`）が noteサムネイルの欄の後ろへ欄ごと足す。deliver の `--replace` は欄が無い投稿では止める
+- `x-longpost-design-thumbnail-prompt.md` に §11（x-hook の指示文を手で書く回の決まり）を足した。Xサムネイルと noteサムネイルに求める「同じコピー」（TS-12）は x-hook に当てない（HK-12）
+- run-x-visual-generate の SKILL.md（skill の版を 1.2.0 に）、run-x-longpost-create の SKILL.md の Phase 4、ref-x-longpost-canon の正本索引、README、resource-map（md と yaml）、plugin-composition（outputs に `x-hook.png`）、package-contract、reference-images の README と manifest、両 plugin.json と marketplace の説明文を標準4枚に直した
+- 試験 `tests/scripts-plugins/test_x_longpost_creator__visual_hook.py`（58件）を足し、既存の試験（text_pipeline・visual_deliver・visual_pipeline・contract_parity）に差し引き11件を足した。text_pipeline には、4つ目の欄が空の投稿と、欄が無い 1.9.0 より前の投稿が、投稿ファイルの検査を今まで通り通ることを確かめる試験を足した
+
+### 使う側で変わること
+
+- `hook` の無い 1.9.0 より前の構造データで標準4枚を build すると HB-10 で止まる。x-hook を作らない回は `--only diagram,x-thumb,note-thumb` で外す。lint も `--only` を付けない回は x-hook を含めて照らす
+
+### 変えていないもの
+
+- 図解・Xサムネイル・noteサムネイルの寸法・検査・目視の項目
+- 投稿ファイルの検査（`verify-longpost.js`・`assemble.js`・`expand-template.js`・`xl-check.js`）。画像の欄を見ていないので、4つ目の欄が空の投稿も、欄が無い投稿も今まで通り通る
+
+## 1.8.1 — 2026-12-25
+
+1.8.0 の独立評価が残した軽い指摘3件と、その直しを独立評価にかけて出た軽い指摘（1回目5件・2回目2件）を、手順書の文言とスクリプトの冒頭のコメントで直す版である。スクリプトの判定と動きは変えていない。
+
+### 変更
+
+- fast-path.md の冒頭の「この1枚から呼んでよいスクリプト」に、例外を2本足した。`scripts/read-post-material.js` は読む側の決まり（schema の違い・auto_post など）に当たると止めるので、判断を持たずに束ねる型ではないが、材料の良し悪しは決めない（回し方の正本は post-material-entry.md のまま）。`scripts/log_usage.js` は段8 まで進まずに止めた回だけ §4 のとおり回すもので、記録を書くだけで判定を持たない。この一覧は長文を作る回のもので、8投稿だけの回が回す extract と brief は一覧の外（正本は run-x-multipost-create の SKILL.md）であることも書いた
+- fast-path.md 段3 の `catchcopy` の値が role-pack で rc 2 になったときの直し方を書いた。主が直すのは字の形だけ（改行は外して1行につなぎ、半角の `<` `>` は `〈` `〉` にする。xl-check.js の oneLine と同じ置き換え）で、直した1行を本人に示して回し直す（返事は待たず、本人が別の1行を返したらその1行で回し直す）。長文Aの書き手を立てた後に別の1行が届いたら、先の書き手を止めて書いたものを消してから立て直し、投稿9とアイデアコンパスの担当も立てていれば新しい長文Aが届いてから立て直す。段7 に入った後に届いたら回し直さずに本人に聞く。空のときと、言葉を変える直しが要るときは本人に聞く。role-pack の穴の形は半角の山括弧だけを見るので、`〈` `〉` に替えれば止まらない。全角の `＜` `＞` も穴には当たらないが、記号として数えられ、タイトルへ入ると run-x-visual-generate の図解の文字の検査 VA-C08 で止まるので使わない（`〈` `〉` は VA-C08・validate-title の T6・絵文字の検査のどれにも当たらないことを測った）
+- post-material-entry.md: `bad-args` と rc 3（`unexpected`）は stderr にだけ出て `--out` が書かれないことを §1 と §2 に書き、§1 のコマンドに stderr を `post-material-read.err.txt` へ落とす形と、その前の `mkdir -p 〔作業フォルダ〕` を足した（`2>` の向け先のフォルダが無いとシェルが rc 1 で止まり、スクリプトの rc 1「材料なし」と見分けられない。steps.md の流れでは作業フォルダを Step 7 で取るので、Step 1 の時点では無いことがある）。§3 の頭に、rc 2 と rc 3 のときは先に stderr の控えを読み、`bad-args` か `unexpected` があればそちらの項目、無ければ `--out` を読む順番を書いた（`--out` には前の回の結果が残っていることがあるため）。`bad-args` と `unexpected` のときは `--out` を読まずに控えの `reason` と `detail` を本人に示して材料を使わずに進める項目を足した（`unexpected` の `detail` はスタックトレースなので先頭の1行だけ）
+- steps.md のスクリプト一覧の `read-post-material.js` の行と、`read-post-material.js` の冒頭のコメントに、`bad-args` と rc 3 は stderr にだけ出て `--out` は書かれないことを足した（コメントだけで、コードは変えていない）
+
+### 直さなかったもの
+
+- rubric の軽い指摘（SKILL.md の description の書き出しに動詞が無い）。「〜したいときに使う」は4本のスキルに共通の決まった形で、4本とも同じ指摘が出ている。機械の語の検査を通すためだけの書き換えになり、`services/plugin-mcp` の bundles にも同じ文が写っているので、この版では変えない
+
+### 変えていないもの
+
+- すべてのスクリプトの判定・終了コード・出力（`read-post-material.js`・`role-pack.js` を含む。`read-post-material.js` は冒頭のコメントだけ直した）
+- SKILL.md
+
+## 1.8.0 — 2026-12-25
+
+毎朝の SNS 分析が置く材料（post-material.json）を、長文1本を書く前に読む入口を足す版である。あわせて、1.7.0 の動画とホームページへの案内に残っていた軽い指摘5件を直し、長文を note・Facebook へ写すときの案内の決まりを書いた。`--post-material` を渡さない回と、案内の設定を置いていない出力先の動きは変わらない。
+
+### 変更
+
+- 分析の材料を読む入口（別の作業ブランチ `feat/xlp-post-material-entry-20261225` で作った9ファイルを、文字を変えずに取り込んだ）
+  - `scripts/read-post-material.js` を新設した。本人が `--post-material <path>` を渡した回だけ回し、schema `post-material/1` と `auto_post: false` を確かめてから、x の欄の材料だけを返す（youtube の欄は読まない）。0=材料あり / 1=使う材料が無い / 2=読まずに止めた / 3=想定外
+  - 手順の正本 `skills/run-x-longpost-create/references/post-material-entry.md` を新設した。材料は示すだけで、本文の根拠はこれまでどおり文字起こしとメモだけ
+  - SKILL.md の argument-hint・arguments・入力と script_refs、README・fast-path・resource-map（md と yaml）、plugin-composition（inputs・capabilities・calls の辺）に足した
+  - 試験 `tests/scripts-plugins/test_x_longpost_creator__read_post_material.py` を足した
+- 案内の検査 `scripts/check-crosslinks.js` に C8（WARN）を足した。長文A の冒頭と投稿9 の案内文が2行以上、一番最後の案内文が3行以上のときに知らせる（決まりは crosslinks-guide.md §2・§3）。長文B は format-blocks が読点で行を割るので見ない。rc は変えない。selftest に5件足した
+- `check-crosslinks.js` の USAGE に、冒頭の説明と parse がすでに受け付けていた `--output-dir <dir>` を足した
+- steps.md の「assets/（テンプレート）」の表に `crosslinks.json` の行を足した
+- step-gates.md と steps.md の Step 8 の完了の条件、resource-map の xl-check の行に、「`--crosslinks` を渡した回は check-crosslinks の FAIL 0」を足した（xl-check はすでにそう判定している。書いていなかっただけ）
+- SKILL.md の Phase 4 にあった図解・サムネイルの寸法の書き写しを外し、正本（`skills/run-x-visual-generate/references/visual-spec.json`）を指す形にした。書き写していた値は正本と一致していた。プラグインの根からの path で書くのは、skill からの相対（`references/…`）だと MCP の束を作る段（`services/plugin-mcp` の bundles）が解けない参照に数えるため
+- crosslinks-guide.md に §8 を足した。長文を note・Facebook へ写すときも本文は同じにし、ほかの SNS へのリンクの一覧は足さない。案内はその回の動画とホームページの問い合わせだけにする。本人の判断（2026-12-25・「一旦」の扱い）「YouTubeの発信をしているっていうのと、全ての情報はこのホームページの方に反映させるというところにしているので、一旦は他のSNSのリンクとかは不要かなと思っています。」による。YouTube の概要欄のリンクはこのプラグインの範囲の外と書いた
+- 検査の項目の数え（C1〜C7）を書いていた crosslinks-guide.md・resource-map.md と、xl-check.js の説明を C8 まで直した
+- 評価と差分レビューの指摘を直した
+  - fast-path の回でも、本人が選んだキャッチコピーを長文A の書き手へ渡せるようにした。`assets/role-reading.json` の vars に `catchcopy`（既定は「なし」）を、`templates.5.1` の holes に穴を足し、fast-path-roles.md §5.1 と fast-path.md 段3 に、brief-vars-cc.json で long-a の brief を回し直す手順を書いた。`prep.js` は変えていない。long-a の pack の字数（78156 / 85972）は変わらない
+  - `read-post-material.js`: X が完了でない日は idea の中の形を確かめずに rc 1 で返す（前は idea の形が崩れていると rc 2 で止まっていた）。`--file` がファイルでなければ `not-a-file`（rc 2）。先頭の BOM を外して読む。分析日が作る回の日付より後なら `future: true` と notice を付ける（止めない）。`--out` は `.json` に限り（ほかは bad-args）、置き先のフォルダが無ければ作る
+  - `check-crosslinks.js` の C8: 同じ場所の検査（冒頭は C1・C2、一番最後は C3・C4、投稿9 は C5）が FAIL のときは出さない。detail に、本文との間に空行が無いと本文の行も案内文に数えることを添えた。selftest に5件足した（CRLF・空行なし・投稿9 で URL が2行）
+  - 試験 `test_x_longpost_creator__read_post_material.py` に7件足した
+  - 文書を実態に合わせた: post-material-entry.md（title と aim のどちらを使うかは本人が指す・決まり4で返すもの・future）、SKILL.md の入力要件、steps.md の Step 1 と scripts の表、resource-map.md の木と read-post-material.js の行、crosslinks-guide.md の C8 の説明
+  - `read-post-material.js`: `--out` が `--file` と同じパスなら bad-args（rc 2）で止める（前は入力の post-material.json を結果で上書きしていた）。相対パスでも、フォルダへのリンクを挟んだ書き方（macOS の /tmp と /private/tmp など）でも、同じファイルを指すなら止める。冒頭の説明、post-material-entry.md、resource-map.md の rc の欄にも足した
+  - 試験 `test_x_longpost_creator__read_post_material.py` に、上の止め方を確かめる1件を足した（同じパス・相対パス・リンクを挟んだパスの3通りで、rc 2・stderr の reason が bad-args・入力のバイト列が変わらない）
+  - resource-map.md の read-post-material.js の行の出力の欄を、スクリプトが返すキーに合わせた。書いていなかった `file`・`schema`・`date`・`max_age_days`・`detail` を足し、rc 0・1 と止めた回とで分けた（`detail` はどの reason のとき、stdout と stderr のどちらに出るかも）
+  - steps.md の scripts の表の read-post-material.js の行を「材料の良し悪しは決めない」に言い換えた（resource-map.md の同じ行と同じ言い方）
+  - fast-path.md 段3 に、`catchcopy` の値の決まり（1行の文字列。空・改行・`<…>` の形は role-pack が rc 2 で止める）を足した
+
+### 変えていないもの
+
+- `verify-longpost.js`・`check-recent-style.js`・`validate-headings.js`・`count-chars.js`・`xl-check.js` の判定と上限
+- check-crosslinks.js の C1〜C7 の判定
+
+## 1.7.0 — 2026-12-25
+
+長文投稿と投稿9に、その回の YouTube 動画への案内と、自社ホームページの問い合わせページへの案内を入れる版である。本人の言葉「せっかくYouTubeの文字起こしからXの投稿文、長文投稿を書いているにも関わらず、このYouTubeの方への流入だったり誘導がなかったりしているので、それをもったいないなというふうに思う」を受けた。設定を置いていない出力先では、これまでと同じ動きのまま変わらない。1.6.0 は別の作業ブランチが使っている番号なので飛ばした。
+
+### 変更
+
+- 案内の決まりの正本 `skills/run-x-longpost-create/references/crosslinks-guide.md` を新設した。置き場所は3か所である
+  - 長文A/B のリード文の最後: 案内文1行と、その回の動画の URL だけの1行。1行目の書き出しは案内に使わない（タイムラインで最初に読まれる行であり、`reach-learnings.js variety` が前の投稿と比べる行でもあるため）
+  - 長文A/B の一番最後（お礼の後ろ）: 案内文1〜2行と、問い合わせページの URL だけの1行
+  - 投稿9の最後: 短い案内1行と、動画の URL だけの1行。400〜499字は URL を含めて数える
+- 動画の URL は文字起こしファイルの冒頭から文字を変えずに取る。無い回は案内を省き、理由を残す。推測も検索もしない
+- `scripts/check-crosslinks.js` を新設した（C1〜C5 は FAIL、C6・C7 は WARN）。URL が無い回は「省いた」とし、不合格にしない
+- `xl-check.js` に `--crosslinks <crosslinks.json か文字起こし>` を足した。渡さない回は起動する検査も出力も変わらない
+- `prep.js` は、設定が有効な回だけ作業フォルダへ `crosslinks.json` を書き、materials.txt の末尾に【動画とホームページへの案内】を付ける。その節には、同じ文を続けて使わないように、直前の投稿（3本まで）の案内文も並べる。`assemble.js` と `apply-review.js` は、そのファイルがある回だけ xl-check へ `--crosslinks` を渡す
+- 本人に固有の値（問い合わせの URL など）は `<出力先>/_style/crosslinks.json` に置く。同梱の `assets/crosslinks.json` は使わない設定の初期値で、出力先の側にあればそれだけを読む
+- `reach-learnings.js` は、締めの形と締めの言い方を測るとき、長文の末尾の問い合わせ案内と、投稿9の末尾の動画案内を締めとして数えない。案内を締めと読むと、次の回の投稿1が「前の投稿と同じ締め」と判定されたため。短文の段の数（S-F-01・S-F-02）と最後の段の行数（S-E-04）も、投稿9の動画案内を外して数える
+- `assets/role-reading.json` の長文A・投稿9・見直しの役に、上の正本の節を足し、字数と上限を測り直した
+
+### 変えていないもの
+
+- `verify-longpost.js`・`check-recent-style.js`・`validate-headings.js`・`count-chars.js` の判定と上限
 
 ## 1.5.0 — 2026-12-16（配る前の追補）
 

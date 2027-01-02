@@ -67,6 +67,10 @@
  *      なる。どの見出しも行頭で1回だけ・この順でないときは推測せず 2（見出しの形は reach-learnings.js の briefText のとおり）
  *   brief が rc 1（学びの正本が無い。skills/run-x-longpost-create/SKILL.md Step 1.6「学び無しで作り、そう報告する」）の回は、3 と 4 の代わりに次の1行を置く
  *     「【届け方の学び】この回は無し（reach-learnings brief rc=1。学びの正本が無い）」（prep が自分で足す行はこの1行だけ）
+ *   5. 出力先の設定（assets/crosslinks.json か <出力先>/_style/crosslinks.json）で案内が有効な回だけ、空行1つと、その回の動画・
+ *      問い合わせ先の URL（無い回は省く理由）と、直前の投稿（3本まで）の案内文。同じ中身を <作業フォルダ>/crosslinks.json にも書く（assemble・apply-review が
+ *      xl-check の --crosslinks に渡す）。設定が無効な回は、5 も crosslinks.json も書かない。動画の URL を文字起こしの冒頭でなく
+ *      文の中から拾った回（check-crosslinks.js の video.from が 'body'）は、拾った行を prep.json の warn に1行残す（rc は変えない）
  *   書いた後に読み直し、1 が style-report.txt の先頭と、3 と 4 がそれぞれ reach-brief.txt の部分文字列と1字も違わないことを
  *   確かめる（違えば 2）。「前回の測定（…）から変わったこと」の節と「当てない・外した」より後は入れない（読み直しでも、
  *   その2つの見出しの行が入っていないことを確かめる）
@@ -74,7 +78,7 @@
  * brief-vars.json: {"work": "<作業フォルダ>", "materials": "<作業フォルダ>/materials.txt"}（fast-path §1 段2 の形のまま。キーはこの2つだけ）
  *
  * 書くもの（作業フォルダの中だけ。.md は書かない。prep が書くものは書いた後に読み直して比べ、違えば 2）:
- *   prep が書く: transcript.txt・times.txt・materials.txt・brief-vars.json・prep.json・logs/prep-NN-<名前>.stdout.txt と .stderr.txt
+ *   prep が書く: transcript.txt・times.txt・materials.txt・brief-vars.json・crosslinks.json（案内が有効な回だけ）・prep.json・logs/prep-NN-<名前>.stdout.txt と .stderr.txt
  *   子が書く:    style-report.txt（extract）・reach-brief.txt（brief。rc 1 の回は書かれない）・
  *                brief-<役>.txt と brief-<役>.txt.result.json と pack-<役>.txt（role-pack。pack は書き手の役だけ）
  *   作業フォルダの外に書くのは子だけ。extract-recent-style.js は既定で os.tmpdir()/xlp-style/profile-<作成日>.json を書き、
@@ -110,6 +114,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 const xlp = require('./lib/xlp-paths');
+const { resolveLinks, materialsText, guidesBefore, LINKS_NAME } = require('./check-crosslinks.js');
 
 const TIMEOUT_MS = 180000;
 // 子のスクリプトを探すフォルダの既定はプラグインの根（lib/xlp-paths.js の PLUGIN_ROOT。このファイルの1つ上）。
@@ -142,7 +147,7 @@ const ROLES = [
 const CHILD_SCRIPTS = ['calculate-next-date.js', 'extract-recent-style.js', 'reach-learnings.js', 'role-pack.js'];
 const VALUED = ['work', 'transcript', 'date', 'out', 'neta-file', 'x-dir', 'skill-dir'];
 const FLAGS = ['long-only', 'no-transcript', 'overwrite', 'no-collect', 'help'];
-const PREP_NAMES = ['transcript.txt', 'times.txt', 'style-report.txt', 'reach-brief.txt', 'materials.txt', 'brief-vars.json', 'prep.json'];
+const PREP_NAMES = ['transcript.txt', 'times.txt', 'style-report.txt', 'reach-brief.txt', 'materials.txt', 'brief-vars.json', 'crosslinks.json', 'prep.json'];
 const USAGE = [
   'usage: node prep.js (--transcript <文字起こし> | --no-transcript) [--work <作業フォルダ>] [--date <YYYY-MM-DD>] [--long-only]',
   '                    [--out <prep.json>] [--overwrite] [--neta-file <00ネタ>] [--x-dir <X>] [--no-collect] [--skill-dir <dir>]',
@@ -478,6 +483,7 @@ async function runPrep(argv) {
       reach_brief: path.join(work, 'reach-brief.txt'),
       materials: path.join(work, 'materials.txt'),
       brief_vars: path.join(work, 'brief-vars.json'),
+      crosslinks: path.join(work, LINKS_NAME),
       prep_json: outPath,
       logs: path.join(work, 'logs'),
     };
@@ -501,7 +507,7 @@ async function runPrep(argv) {
     stage = 'style+brief';
     S.times.push(`段2 ${hhmm(new Date())}`);
     writeAtomic(F.times, S.times.join('\n') + '\n');
-    const stale = [F.style_report, F.reach_brief, F.materials, F.brief_vars];
+    const stale = [F.style_report, F.reach_brief, F.materials, F.brief_vars, F.crosslinks];
     for (const r of ROLES) stale.push(path.join(work, `brief-${r.id}.txt`), path.join(work, `brief-${r.id}.txt.result.json`));
     for (const f of stale) if (fs.existsSync(f)) fs.unlinkSync(f);
     const dirArg = o['x-dir'] ? ['--dir', xDir] : [];
@@ -532,10 +538,28 @@ async function runPrep(argv) {
     const prePart = learn ? briefText.slice(cut.pre.start, cut.pre.end) : '';
     const secPart = learn ? briefText.slice(cut.start, cut.end) : '';
     const part2 = learn ? prePart + secPart : NO_LEARN_LINE + '\n';
-    const materials = `${style.text}\n${part2}`;
+    // その回の動画と問い合わせ先（設定が有効な回だけ。URL は文字起こしにあるものをそのまま使い、無い回は理由を書く）
+    let links = null;
+    let prevGuides = [];
+    try { links = resolveLinks(buf.toString('utf8'), { outputDir: xDir }); } catch (e) { stop('materials', `動画と問い合わせ先の設定を読めない: ${oneLine((e && e.message) || e, 300)}`); }
+    // 直前の投稿の案内文は、同じ文を書かせないための添え物。読めなくても止めない
+    if (links.enabled) try { prevGuides = guidesBefore(S.date, xDir); } catch (e) { S.warn.push(`直前の投稿の案内文を読めない: ${oneLine((e && e.message) || e, 200)}`); }
+    const linkText = links.enabled ? `\n${materialsText(links, prevGuides)}` : '';
+    if (links.enabled) {
+      writeAtomic(F.crosslinks, JSON.stringify(links, null, 2) + '\n');
+      for (const [name, v] of [['動画の案内', links.video], ['問い合わせの案内', links.contact]]) if (!v.url && !v.off) S.warn.push(`${name}は省く: ${oneLine(v.reason, 200)}`);
+      // 冒頭に URL だけの行が無く、文の中から拾った回は、拾った行を主が最後の報告に書く（crosslinks-guide.md §6）。
+      // line_text は check-crosslinks.js の clipLine で縮めてあり（202字以内）、改行も含まないので、ここで切り直さない。
+      // 切り直すと長い行で warn と links の video.line_text が1字ずれる
+      if (links.video.url && links.video.from === 'body') S.warn.push(`動画の URL は文字起こしの冒頭に無く、${links.video.line}行目の文の中から拾った（最後の報告にこの行を書く）: ${links.video.line_text}`);
+    }
+    S.crosslinks = { enabled: links.enabled, path: links.enabled ? F.crosslinks : null, config: links.config, video: links.video, contact: links.contact };
+    const materials = `${style.text}\n${part2}${linkText}`;
     writeAtomic(F.materials, materials);
     // 逐語の照らし（書いた物を読み直し、元のファイルも読み直して比べる）
-    const back = fs.readFileSync(F.materials, 'utf8');
+    const whole = fs.readFileSync(F.materials, 'utf8');
+    if (!whole.endsWith(linkText)) stop('materials', 'materials.txt の最後が動画と問い合わせ先の節と違う');
+    const back = whole.slice(0, whole.length - linkText.length);
     if (!(back.startsWith(style.text) && fs.readFileSync(F.style_report, 'utf8').startsWith(style.text))) {
       stop('materials', 'materials.txt の【書き手へ渡す材料】が style-report.txt の先頭と違う');
     }
@@ -564,6 +588,7 @@ async function runPrep(argv) {
             { kind: 'brief の3節', from: F.reach_brief, start: cut.start, end: cut.end, chars: cp(secPart), headings: cut.sections.map((s) => s.heading) },
           ]
           : [{ kind: 'prep が足した1行（brief rc=1）', from: null, text: NO_LEARN_LINE }]),
+        ...(linkText ? [{ kind: '動画とホームページへの案内', from: F.crosslinks, chars: cp(linkText), text: linkText }] : []),
       ],
       verbatim_checked: true,
       offsets_note: 'start・end は JavaScript の文字列の位置（UTF-16）。元のファイルを utf8 で読んで slice(start, end) すると、その部分と同じになる',
@@ -1030,6 +1055,64 @@ function selftest(keepDir = false) {
         && JSON.stringify(bf.argv) === JSON.stringify(['brief', '--out', path.join(w, 'reach-brief.txt'), '--dir', xd]), { ex: ex && ex.argv, bf: bf && bf.argv });
     });
     // 10. --work を省くと os.tmpdir() の下に作る
+    step('動画と問い合わせ先の案内', () => {
+      const V = 'https://youtu.be/abcDEF12345?openExternalBrowser=1';
+      const Q = 'https://example.com/contact/';
+      const xl = path.join(root, 'X-links');
+      fs.mkdirSync(path.join(xl, '_style'), { recursive: true });
+      fs.writeFileSync(path.join(xl, '_style', 'crosslinks.json'), JSON.stringify({ schema: 'x-longpost-crosslinks/1', video: { enabled: true }, contact: { url: Q } }));
+      const yt = path.join(root, 'src-yt.txt');
+      fs.writeFileSync(yt, `# 題名\n\n${V}\n\n## 文字起こし\n本文です。\n`);
+      const plain = `${T.expectStyle}\n${T.expectPre}${T.expectBrief}`;
+      const env = { XLP_OUTPUT_DIR: xl };
+      const w1 = W('links');
+      const r1 = run('links', ['--work', w1, '--transcript', yt], {}, { env });
+      const j1 = readJ(path.join(w1, 'prep.json'));
+      const m1 = readT(path.join(w1, 'materials.txt')) || '';
+      const l1 = readJ(path.join(w1, 'crosslinks.json'));
+      ok('案内: 設定が有効なら crosslinks.json に2つの URL を書く', r1.rc === 0 && l1 && l1.video.url === V && l1.contact.url === Q, { rc: r1.rc, l1, out: r1.stdout });
+      ok('案内: materials.txt は今までの中身の後ろに URL の節が続く', m1.startsWith(plain + '\n【動画とホームページへの案内】') && m1.includes(V) && m1.includes(Q), m1);
+      ok('案内: brief-vars.json のキーは work と materials のまま', JSON.stringify(Object.keys(readJ(path.join(w1, 'brief-vars.json')) || {})) === '["work","materials"]');
+      ok('案内: URL がある回は省いた知らせを出さない', j1 && !j1.warn.some((x) => /省く/.test(x)), j1 && j1.warn);
+      // 同じ作業フォルダで URL の無い文字起こしに替えて回し直すと、前の URL は残らない
+      const r2 = run('links-none', ['--work', w1, '--transcript', transcript, '--overwrite'], {}, { env });
+      const j2 = readJ(path.join(w1, 'prep.json'));
+      const l2 = readJ(path.join(w1, 'crosslinks.json'));
+      ok('案内: URL の無い回は止めずに理由を warn に残し、前の回の URL を残さない', r2.rc === 0 && l2 && l2.video.url === null && j2.warn.some((x) => x.startsWith('動画の案内は省く')) && !(readT(path.join(w1, 'materials.txt')) || V).includes(V), { rc: r2.rc, l2, warn: j2 && j2.warn, out: r2.stdout });
+      // 冒頭に URL だけの行が無く、本文の文の中にだけある回（12-29 の回の形）
+      const ytBody = path.join(root, 'src-yt-body.txt');
+      const said = `X告知: 動画はこちら ${V} です。`;
+      fs.writeFileSync(ytBody, `# 題名\n\n## 文字起こし\n本文です。\n${said}\n`);
+      const w5 = W('links-body');
+      const r5 = run('links-body', ['--work', w5, '--transcript', ytBody], {}, { env });
+      const j5 = readJ(path.join(w5, 'prep.json'));
+      const l5 = readJ(path.join(w5, 'crosslinks.json'));
+      const m5 = readT(path.join(w5, 'materials.txt')) || '';
+      ok('案内: 冒頭に無く本文の文の中にだけ URL がある回は、それを使い、拾った行を crosslinks.json と warn に残す（省いた知らせは出さない）',
+        r5.rc === 0 && l5 && l5.video.url === V && l5.video.from === 'body' && l5.video.line === 5 && l5.video.line_text === said
+        && j5 && j5.crosslinks.video.from === 'body' && j5.warn.some((x) => x.startsWith('動画の URL は文字起こしの冒頭に無く、5行目') && x.endsWith(said)) && !j5.warn.some((x) => /省く/.test(x))
+        && m5.includes(`${V}（1字も変えずに、これだけの行にする。文字起こしの冒頭に URL だけの行が無いので、5行目の文の中から拾った）`),
+        { rc: r5.rc, l5, warn: j5 && j5.warn, out: r5.stdout });
+      // 200字を超える行: line_text は URL の前後を残して両側に … を付けた202字になる。warn の末尾はそれと1字も違わない
+      // （201字だと、200字で切って … を足した形と偶然同じになるので、202字になる長さにしてある）
+      const ytLong = path.join(root, 'src-yt-long.txt');
+      fs.writeFileSync(ytLong, `# 題名\n\n## 文字起こし\n本文です。\n${'あ'.repeat(300)}${V}${'い'.repeat(300)}\n`);
+      const w6 = W('links-long');
+      const r6 = run('links-long', ['--work', w6, '--transcript', ytLong], {}, { env });
+      const j6 = readJ(path.join(w6, 'prep.json'));
+      const l6 = readJ(path.join(w6, 'crosslinks.json'));
+      const lt6 = l6 && l6.video && l6.video.line_text;
+      ok('案内: 200字を超える行から拾った回も、warn の行の末尾は crosslinks.json の video.line_text と同じ',
+        r6.rc === 0 && l6 && l6.video.url === V && l6.video.from === 'body' && Array.from(lt6 || '').length === 202
+        && j6 && j6.warn.some((x) => x.startsWith('動画の URL は文字起こしの冒頭に無く、5行目') && x.endsWith(`）: ${lt6}`)),
+        { rc: r6.rc, line_text: lt6, warn: j6 && j6.warn, out: r6.stdout });
+      const w3 = W('links-off');
+      const r3 = run('links-off', ['--work', w3, '--transcript', yt]);
+      ok('案内: 設定が無い出力先では crosslinks.json を書かず、materials.txt も今までと同じ', r3.rc === 0 && !fs.existsSync(path.join(w3, 'crosslinks.json')) && readT(path.join(w3, 'materials.txt')) === plain, { rc: r3.rc, out: r3.stdout });
+      fs.writeFileSync(path.join(xl, '_style', 'crosslinks.json'), '{');
+      const r4 = run('links-bad', ['--work', W('links-bad'), '--transcript', yt], {}, { env });
+      ok('案内: 設定が JSON でなければ初期値に落とさず rc 2', r4.rc === 2 && /動画と問い合わせ先の設定を読めない/.test(r4.stdout), r4.stdout);
+    });
     step('--work なし', () => {
       const r = run('auto-work', ['--transcript', transcript]);
       const m = /作業フォルダ (\S+) \|/.exec(r.stdout);

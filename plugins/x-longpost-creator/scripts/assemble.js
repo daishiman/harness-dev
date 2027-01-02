@@ -21,6 +21,7 @@
  *   6. format-blocks.js --file <f> --out <レポート>    長文Bを長文Aから作り、短文の詰まった行を割る（Step 7.8）。rc 0 以外は止める
  *   7. validate-headings.js --file <f> --strict-h2-count   rc 0・1 は先へ進む（合否は 8 が持つ。xl-check の headings と同じ引数）。それ以外は止める
  *   8. xl-check.js --file <f> --out <作業フォルダ>/xl-check.json [--long-only]
+ *      作業フォルダに crosslinks.json（prep.js が書く、その回の動画と問い合わせ先の URL）がある回だけ --crosslinks を付ける
  *   9. xl-check の rc が 0 か 1 で、作業フォルダの直下に brief-vars.json があれば brief-vars-rv.json を書く（下の「出力」）。
  *      書けなくても、brief-vars.json が無くても終了コードは変えない（理由はまとめの brief_vars_rv.reason）
  *
@@ -85,6 +86,7 @@ const { spawnSync } = require('child_process');
 const { fenceBlocks, extractParts } = require('./style-profile-lib');
 const xlp = require('./lib/xlp-paths');
 const DEBATE = require('./lib/debate-rules');
+const { crosslinksArgs } = require('./check-crosslinks.js');
 
 const HERE = __dirname;
 const TEMPLATE = path.join(HERE, '..', 'assets', 'output-template.md');
@@ -465,7 +467,7 @@ function assemble(o) {
 
     // 8. 仕上げ検査
     S.files.xl_check = path.join(work, 'xl-check.json');
-    const xl = runStage(ctx, 'xl-check', 'xl-check.js', ['--file', file, '--out', S.files.xl_check, ...(o.longOnly ? ['--long-only'] : [])], XL_TIMEOUT_MS);
+    const xl = runStage(ctx, 'xl-check', 'xl-check.js', ['--file', file, '--out', S.files.xl_check, ...(o.longOnly ? ['--long-only'] : []), ...crosslinksArgs(work)], XL_TIMEOUT_MS);
     const xj = readJson(S.files.xl_check);
     if (xj) {
       S.xl_check = { rc: xj.rc, verdict: xj.verdict, failed: xj.failed || [], errors: xj.errors || [], highlights: xj.highlights || null, work_dir: xj.work_dir || null };
@@ -695,6 +697,30 @@ function selftest(keepDir = false) {
         br2 && br2.written === false && br2.left_from_before === true && rvBefore !== null && fs.readFileSync(bvr, 'utf8') === rvBefore, br2 && JSON.stringify(br2));
     } else {
       ok('手で直した作業ファイルがあると rc 2 で止まり、上書きしない', false, '作業ファイルが無いので試せない');
+    }
+
+    // 作業フォルダに crosslinks.json がある回だけ、xl-check が動画と問い合わせの案内も見る
+    ok('crosslinks.json が無い回の xl-check は7本のまま（values_line にも案内の値が無い）', xjb && xjb.checks.length === 7 && !('crosslinks' in xjb.highlights) && !xjb.values_line.includes('check-crosslinks'), xjb && xjb.values_line);
+    if (wf && fs.existsSync(wf)) {
+      const V = 'https://youtu.be/abcDEF12345?openExternalBrowser=1';
+      const Q = 'https://example.com/contact/';
+      const L = (video) => ({ schema: 'x-longpost-crosslinks-links/1', enabled: true, video, contact: { url: Q, reason: null } });
+      const d = path.join(root, 'links');
+      fixture(d);
+      const lf = path.join(d, 'crosslinks.json');
+      fs.writeFileSync(lf, JSON.stringify(L({ url: V, reason: null })));
+      const rd = call(d);
+      const xd = readJson(path.join(d, 'xl-check.json'));
+      ok('crosslinks.json がある回は、案内の無い投稿を不合格にして場所を書く', rd.rc !== 0 && xd && xd.failed.includes('crosslinks') && xd.checks.at(-1).items.length === 5 && /check-crosslinks FAIL 5件/.test(xd.values_line), `rc=${rd.rc} ${xd && xd.values_line}`);
+      const none = path.join(root, 'links-none.json');
+      fs.writeFileSync(none, JSON.stringify({ ...L({ url: null, reason: '文字起こしに無い' }), contact: { url: null, reason: '設定に無い', off: true } }));
+      const outN = path.join(root, 'xl-none.json');
+      const rn = spawnSync(process.execPath, [path.join(HERE, 'xl-check.js'), '--file', wf, '--crosslinks', none, '--out', outN], { encoding: 'utf8', timeout: XL_TIMEOUT_MS, env: ENV });
+      const xn = readJson(outN);
+      const cn = xn && xn.checks.at(-1);
+      ok('URL の無い回は案内の検査を「省いた」にし、7本の判定を変えない', xn && xn.rc === xjb.rc && rn.status === xn.rc && cn.name === 'crosslinks' && cn.status === 'skip' && cn.notes.some((x) => x.includes('文字起こしに無い')) && xn.values_line.endsWith('check-crosslinks 省いた'), cn && JSON.stringify(cn));
+      const rm = spawnSync(process.execPath, [path.join(HERE, 'xl-check.js'), '--file', wf, '--crosslinks', path.join(root, 'nai.json')], { encoding: 'utf8', timeout: 60000, env: ENV });
+      ok('--crosslinks のファイルが無ければ rc 2（黙って飛ばさない）', rm.status === 2 && /--crosslinks のファイルが無い/.test(rm.stdout), rm.stdout);
     }
 
     // --long-only の回の brief-vars-rv.json

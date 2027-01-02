@@ -3,8 +3,15 @@
  * build-visual-prompts.js - 図解構造データの検証・図解プロンプトの組み立て・meta 生成（決定論的処理）
  *
  * x-longpost-analyze-visual-structure.md が出力した visual-structure.json を
- * スキーマと字数制約で検証し、標準の3種（diagram / x-thumb / note-thumb）の meta.json を
+ * スキーマと字数制約で検証し、標準の4種（diagram / x-thumb / note-thumb / x-hook）の meta.json を
  * 出力ディレクトリへ書き出す（--only で絞れる）。
+ *
+ * x-hook（X投稿に貼る図解サムネイル・16:9。2026-12-27 の本人の依頼で標準の4枚目にした）の
+ * x-hook.prompt.txt は、--only に x-hook を含む回は既定で構造データの hook から組み立てて書く。
+ * 定型文は visual-spec.json の hook.prompt と hook.layouts だけが持ち、ここには書かない。
+ * 手で書いた x-hook.prompt.txt を残すときは --keep-hook-prompt を付ける（組み立てず、置いてある
+ * 本文を HB-11 で照らすだけにする）。hook の欄の検査（下の HB-01〜HB-10）は --only に x-hook を
+ * 含む回だけ回し、出力の hookChecks に "checked" / "skipped-not-in-only" と書く。
  *
  * --write-diagram-prompt を付けると、図解の diagram.prompt.txt も構造データから組み立てて書く
  * （2026-12-16 の差し戻し「図解がシンプルすぎます」を受け、手で組んだ量の指示文を毎回同じ形で
@@ -50,6 +57,26 @@
  *   TP-C09  text / accent は背景に対して最小コントラスト比を持つ
  *   TP-C10  thumbnails.{x,note}.emphasis（任意）は main か sub の一部である
  *
+ * X投稿に貼る図解サムネイルの欄 hook の検査（prompts/x-longpost-analyze-visual-structure.md の
+ * hook の節。字数・枚数の数値は visual-spec.json の hookText だけが持つ）:
+ *   HB-01  hook はオブジェクト。layout は hook.layouts のいずれか（省略時は defaultLayout）
+ *   HB-02  headline（読む人の今の状況・悩みの1行）の字数
+ *   HB-03  cards の枚数は layout ごとに決まった数（gap 3 / question 2）。各 label の字数
+ *   HB-04  問いの札（question: true）は layout の questionIndex の1枚だけで、label は
+ *          hook.questionSuffix（全角の「？」）で終わる。絵は大きな「？」に決まっているので
+ *          icon・iconPrompt を書かない
+ *   HB-05  問いでない札は icon（日本語の絵の説明）が必須。iconPrompt（同じ絵の英語の描画の指示）は
+ *          組み立てる回は必須で、書いたときは ASCII と allowedNonAscii だけ・二重引用符なし・上限以内
+ *   HB-06  headline と全 label の合計の字数
+ *   HB-07  emphasis（任意）は headline にちょうど1回現れる部分
+ *   HB-08  描く文字（headline・label）に、許す英字（diagram.text.latinAllowlist。半角の「AI」）以外の
+ *          英字を含めない。文字の種類で止めるのはこの英字だけで、数字と記号は通す（日本語を含むことまでは
+ *          求めない）。二重引用符は引用の区切りが崩れるので別に止める。emphasis は「」と二重引用符を含めない
+ *   HB-09  blankObjects（任意。字を書かせない物の英語の名前）の数・字数・文字
+ *   HB-10  x-hook を作る回に hook が無い
+ *   HB-11  x-hook.prompt.txt に headline と全 label が引用符つきでそのままある（組み立てた本文も、
+ *          --keep-hook-prompt で残した本文も同じ物差しで照らす）
+ *
  * 図解の欄（headline・primaryType・nestedType・layout・zones・summary・doNotDraw）の検査
  * （VA-C02〜C04 の図解分・VA-C11〜C16）は --only に diagram を含むときだけ回し、出力の
  * diagramChecks に "checked" / "skipped-not-in-only" と書く。サムネイルだけを作り直す回で、
@@ -75,6 +102,8 @@
  * 使用例:
  *   node scripts/build-visual-prompts.js --structure /path/to/visual-structure.json --out-dir /path/to/images
  *   node scripts/build-visual-prompts.js --structure ... --out-dir ... --only diagram --write-diagram-prompt
+ *   node scripts/build-visual-prompts.js --structure ... --out-dir ... --only x-hook
+ *   node scripts/build-visual-prompts.js --structure ... --out-dir ... --only x-hook --keep-hook-prompt
  *
  * 終了コード: 0 = 検証PASS・meta出力済み / 1 = 制約違反 / 2 = 引数・入出力エラー
  */
@@ -87,8 +116,14 @@ const { validateThumbnailPalette } = require("./lib/visual-palette.js");
 
 // 生成・納品寸法と比率の唯一の機械可読正本。
 const KINDS = VISUAL_SPEC.kinds;
-// 1投稿の標準成果物は図解1枚とサムネイル2枚の3枚（2026-12-16）。
+// 1投稿の標準成果物は図解1枚・サムネイル2枚（2026-12-16）と、X投稿に貼る図解サムネイル1枚
+// （2026-12-27）の4枚。
 const STANDARD_KINDS = VISUAL_SPEC.standardKinds;
+// X投稿に貼る図解サムネイル。種別の名前でなく kinds[].family で引く。
+const HOOK_KINDS = Object.keys(KINDS).filter((kind) => KINDS[kind].family === "hook");
+const HOOK = VISUAL_SPEC.hook;
+const HOOK_TEXT = VISUAL_SPEC.hookText;
+const HOOK_PROMPT = HOOK.prompt;
 const DIAGRAM = VISUAL_SPEC.diagram;
 const DIAGRAM_TEXT = DIAGRAM.text;
 const ARRANGEMENTS = DIAGRAM.arrangements;
@@ -110,6 +145,7 @@ function parseArgs(argv) {
     else if (argv[i] === "--out-dir") args.outDir = argv[++i];
     else if (argv[i] === "--only") args.only = argv[++i];
     else if (argv[i] === "--write-diagram-prompt") args.writeDiagramPrompt = true;
+    else if (argv[i] === "--keep-hook-prompt") args.keepHookPrompt = true;
   }
   return args;
 }
@@ -473,20 +509,20 @@ function isInstructionText(value) {
   });
 }
 
-function validateInstructionText(violations, value, at, max, what) {
+function validateInstructionText(violations, value, at, max, what, rule = "VA-C15") {
   if (typeof value !== "string" || value.trim() === "") {
-    pushViolation(violations, at, "VA-C15", `${what}は空でない文字列である必要がある`);
+    pushViolation(violations, at, rule, `${what}は空でない文字列である必要がある`);
     return;
   }
   if (!isInstructionText(value)) {
     const bad = [...new Set([...value].filter((ch) => !isInstructionText(ch)))];
-    pushViolation(violations, at, "VA-C15", `${what}は英語の描画の指示として引用符の外に入るので、ASCII と ${INSTRUCTION.allowedNonAscii.join(" ")} だけで書く（日本語は字として描かれる）。使えない文字: ${bad.join(" ")}`);
+    pushViolation(violations, at, rule, `${what}は英語の描画の指示として引用符の外に入るので、ASCII と ${INSTRUCTION.allowedNonAscii.join(" ")} だけで書く（日本語は字として描かれる）。使えない文字: ${bad.join(" ")}`);
   }
   if (value.includes("\"")) {
-    pushViolation(violations, at, "VA-C15", `${what}に二重引用符を含めない（描く文字の引用の区切りが崩れる）`);
+    pushViolation(violations, at, rule, `${what}に二重引用符を含めない（描く文字の引用の区切りが崩れる）`);
   }
   if (charLen(value) > max) {
-    pushViolation(violations, at, "VA-C15", `${what}は${max}字以内（実際 ${charLen(value)} 字）`);
+    pushViolation(violations, at, rule, `${what}は${max}字以内（実際 ${charLen(value)} 字）`);
   }
 }
 
@@ -556,6 +592,163 @@ function validateThumbnailText(violations, t, at) {
   }
 }
 
+// --- X投稿に貼る図解サムネイル（x-hook）の欄 -----------------------------------------
+
+/** layout を省略した hook は既定の版面（前 → ？ → 後 の3枚）として扱う。 */
+function resolveHookLayout(hook) {
+  return isAbsent(hook.layout) ? HOOK.defaultLayout : hook.layout;
+}
+
+function hookLayoutOf(hook) {
+  const name = resolveHookLayout(hook);
+  return typeof name === "string" && Object.prototype.hasOwnProperty.call(HOOK.layouts, name)
+    ? { name, layout: HOOK.layouts[name] }
+    : { name, layout: null };
+}
+
+/** 画像に字として描く hook の文字（headline と各札の label）。HB-08・HB-11・組み立てが同じ一覧を使う。 */
+function hookDrawnTexts(hook) {
+  const items = [];
+  if (typeof hook.headline === "string") items.push({ at: "hook.headline", text: hook.headline });
+  if (Array.isArray(hook.cards)) {
+    hook.cards.forEach((card, i) => {
+      if (card && typeof card.label === "string") items.push({ at: `hook.cards[${i}].label`, text: card.label });
+    });
+  }
+  return items;
+}
+
+function validateHookCard(violations, card, at, { isQuestionSlot, layoutKnown, compose }) {
+  if (!card || typeof card !== "object" || Array.isArray(card)) {
+    pushViolation(violations, at, "schema", "オブジェクトが必要");
+    return null;
+  }
+  let labelLen = null;
+  if (typeof card.label !== "string") {
+    pushViolation(violations, `${at}.label`, "schema", "label は文字列である必要がある");
+  } else {
+    labelLen = charLen(card.label);
+    if (labelLen < HOOK_TEXT.labelMin || labelLen > HOOK_TEXT.labelMax) {
+      pushViolation(violations, `${at}.label`, "HB-03", `${HOOK_TEXT.labelMin}〜${HOOK_TEXT.labelMax}字である必要がある（実際 ${labelLen} 字）。札の文字はスマホの幅でも読める短さにする`);
+    }
+  }
+  if (!isAbsent(card.question) && typeof card.question !== "boolean") {
+    pushViolation(violations, `${at}.question`, "schema", "question は true か false（省略は false）");
+  }
+  const isQuestion = card.question === true;
+  if (isQuestion) {
+    if (layoutKnown && !isQuestionSlot) {
+      pushViolation(violations, `${at}.question`, "HB-04", "問いの札（question: true）は layout で決まった位置の1枚だけに置く");
+    }
+    if (typeof card.label === "string" && !card.label.endsWith(HOOK.questionSuffix)) {
+      pushViolation(violations, `${at}.label`, "HB-04", `問いの札の label は全角の「${HOOK.questionSuffix}」で終える（実際 ${JSON.stringify(card.label)}）。やり方は伏せて、答えは本文に書く`);
+    }
+    for (const key of ["icon", "iconPrompt"]) {
+      if (!isAbsent(card[key])) {
+        pushViolation(violations, `${at}.${key}`, "HB-04", `問いの札の絵は大きな「${HOOK.questionSuffix}」に決まっているので ${key} を書かない`);
+      }
+    }
+    return labelLen;
+  }
+  if (layoutKnown && isQuestionSlot) {
+    pushViolation(violations, `${at}.question`, "HB-04", "この位置の札は問いの札にする（question: true と、全角の「？」で終わる label）");
+  }
+  if (typeof card.icon !== "string" || card.icon.trim() === "") {
+    pushViolation(violations, `${at}.icon`, "HB-05", "問いでない札は icon（札に描く絵の日本語の説明。人物は使わず、人数は椅子・カップ・ノートなどの物で表す）が必要");
+  }
+  if (compose || !isAbsent(card.iconPrompt)) {
+    validateInstructionText(violations, card.iconPrompt, `${at}.iconPrompt`, HOOK.instruction.iconPromptMax, "iconPrompt（icon と同じ絵の英語の描画の指示）", "HB-05");
+  }
+  return labelLen;
+}
+
+/**
+ * hook の欄の検査（HB-01〜HB-10）。--only に x-hook を含むときだけ呼ぶ。
+ * compose は build が x-hook.prompt.txt を組み立てる回（既定）で、iconPrompt を必須にする。
+ */
+function validateHook(violations, structure, { compose }) {
+  const hook = structure.hook;
+  if (isAbsent(hook)) {
+    pushViolation(violations, "hook", "HB-10", `x-hook（X投稿に貼る図解サムネイル）を作る回は hook が必要。layout（${Object.keys(HOOK.layouts).join(" / ")}）・headline・cards を書く（prompts/x-longpost-analyze-visual-structure.md の hook の節）。x-hook を作らない回は --only で外す`);
+    return;
+  }
+  if (typeof hook !== "object" || Array.isArray(hook)) {
+    pushViolation(violations, "hook", "HB-01", `hook はオブジェクトである必要がある（実際 ${Array.isArray(hook) ? "array" : typeof hook}）`);
+    return;
+  }
+  const { name: layoutName, layout } = hookLayoutOf(hook);
+  if (!layout) {
+    pushViolation(violations, "hook.layout", "HB-01", `layout は ${Object.keys(HOOK.layouts).join(" / ")} のいずれか（省略時は ${HOOK.defaultLayout}。実際 ${JSON.stringify(hook.layout)}）`);
+  }
+
+  let total = 0;
+  let totalKnown = true;
+  if (typeof hook.headline !== "string") {
+    pushViolation(violations, "hook.headline", "schema", "headline は文字列である必要がある");
+    totalKnown = false;
+  } else {
+    const n = charLen(hook.headline);
+    total += n;
+    if (n < HOOK_TEXT.headlineMin || n > HOOK_TEXT.headlineMax) {
+      pushViolation(violations, "hook.headline", "HB-02", `${HOOK_TEXT.headlineMin}〜${HOOK_TEXT.headlineMax}字である必要がある（実際 ${n} 字）。読む人の今の状況・悩みを1行で書く`);
+    }
+  }
+
+  if (!Array.isArray(hook.cards)) {
+    pushViolation(violations, "hook.cards", "schema", `配列である必要がある（実際 ${typeof hook.cards}）`);
+    totalKnown = false;
+  } else {
+    const expected = layout ? HOOK_TEXT.cards[layoutName] : null;
+    if (expected !== null && hook.cards.length !== expected) {
+      pushViolation(violations, "hook.cards", "HB-03", `layout ${layoutName} の cards はちょうど${expected}枚（実際 ${hook.cards.length}）`);
+    }
+    hook.cards.forEach((card, i) => {
+      const labelLen = validateHookCard(violations, card, `hook.cards[${i}]`, {
+        isQuestionSlot: Boolean(layout) && i === layout.questionIndex,
+        layoutKnown: Boolean(layout),
+        compose,
+      });
+      if (labelLen === null) totalKnown = false;
+      else total += labelLen;
+    });
+    // 問いの札が1枚も無い形は、決まった位置の札への HB-04（「この位置の札は問いの札にする」）が
+    // 1件だけ報告する（同じ1点を2つの文で数えない）。
+  }
+  if (totalKnown && total > HOOK_TEXT.totalMax) {
+    pushViolation(violations, "hook", "HB-06", `headline と全 label の合計は${HOOK_TEXT.totalMax}字以内（実際 ${total} 字）。文字が多いと直感的に見たいと思われない`);
+  }
+
+  if (!isAbsent(hook.emphasis)) {
+    const count = typeof hook.emphasis === "string" && hook.emphasis !== "" && typeof hook.headline === "string"
+      ? hook.headline.split(hook.emphasis).length - 1
+      : 0;
+    if (count !== 1) {
+      pushViolation(violations, "hook.emphasis", "HB-07", `emphasis は headline にちょうど1回現れる部分（アクセント色で塗る核の語）である必要がある（実際 ${count} 回）`);
+    }
+  }
+
+  for (const item of hookDrawnTexts(hook)) {
+    if (LATIN_LETTER_RE.test(withoutAllowedLatin(item.text))) {
+      pushViolation(violations, item.at, "HB-08", `画像に描く文字は日本語だけ。許す英字は ${LATIN_ALLOWLIST.map((word) => `「${word}」`).join("")} だけ。英字を含む: ${JSON.stringify(item.text)}`);
+    }
+    if (item.text.includes("\"")) {
+      pushViolation(violations, item.at, "HB-08", "画像に描く文字に二重引用符を含めない（プロンプトの引用の区切りが崩れる）。「」か『』を使う");
+    }
+  }
+  if (typeof hook.emphasis === "string" && /[「」"]/.test(hook.emphasis)) {
+    pushViolation(violations, "hook.emphasis", "HB-08", "emphasis に「」や二重引用符を含めない（プロンプトでは「」で囲んで指す）");
+  }
+
+  const blank = hook.blankObjects;
+  if (!isAbsent(blank)) {
+    if (!Array.isArray(blank) || blank.length > HOOK.instruction.blankObjectsMax) {
+      pushViolation(violations, "hook.blankObjects", "HB-09", `blankObjects は0〜${HOOK.instruction.blankObjectsMax}要素の配列である必要がある（実際 ${Array.isArray(blank) ? blank.length : typeof blank}）`);
+    } else {
+      blank.forEach((item, i) => validateInstructionText(violations, item, `hook.blankObjects[${i}]`, HOOK.instruction.blankObjectItemMax, "blankObjects の項目（字を書かせない物の英語の名前）", "HB-09"));
+    }
+  }
+}
+
 /**
  * 図解の欄の検査。--only に diagram を含むときだけ呼ぶ（サムネイルだけの回は描かない欄で止めない）。
  */
@@ -606,7 +799,7 @@ function validateDiagram(violations, structure, { compose }) {
   validateInstructionFields(violations, structure, { compose });
 }
 
-function validate(structure, { diagram = true, compose = false } = {}) {
+function validate(structure, { diagram = true, compose = false, hook = true, composeHook = true } = {}) {
   const violations = [];
 
   if (typeof structure.title !== "string" || structure.title.length === 0) {
@@ -614,6 +807,7 @@ function validate(structure, { diagram = true, compose = false } = {}) {
   }
 
   if (diagram) validateDiagram(violations, structure, { compose });
+  if (hook) validateHook(violations, structure, { compose: composeHook });
 
   const thumbs = structure.thumbnails;
   if (!thumbs || typeof thumbs !== "object") {
@@ -805,15 +999,114 @@ function composeDiagramPrompt(structure) {
   return `${[style, layout, content, typography, negative].map((block) => block.join("\n")).join("\n\n")}\n`;
 }
 
+// --- X投稿に貼る図解サムネイルのプロンプトの組み立て（x-hook。既定で組み立てる） -------------
+
+/** 英語の物の名前を「a, b, c or d」の形でつなぐ。区切りの語は visual-spec.json が持つ。 */
+function joinObjects(items) {
+  const negative = HOOK_PROMPT.negative;
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(negative.listSeparator)}${negative.listLast}${items[items.length - 1]}`;
+}
+
+function capitalize(word) {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/**
+ * 構造データの hook から x-hook.prompt.txt の本文を組み立てる。validate を通った構造データだけを渡す。
+ * ブロックは STYLE / LAYOUT / CONTENT / TYPOGRAPHY / NEGATIVE の5つで、ブロックの間に空行を1つ置く。
+ * 色は thumbnails.palette（X サムネ・note サムネと同じ配色）の background / text / accent だけを使い、
+ * support は使わない（HK-04）。
+ */
+function composeHookPrompt(structure, kind) {
+  const hook = structure.hook;
+  const { layout } = hookLayoutOf(hook);
+  const palette = structure.thumbnails.palette;
+  const colors = { background: palette.background, text: palette.text, accent: palette.accent };
+  const hasEmphasis = !isAbsent(hook.emphasis);
+  const hasLatin = hookDrawnTexts(hook).some((item) => LATIN_ALLOWLIST.some((word) => item.text.includes(word)));
+
+  const accentLine = fill(HOOK_PROMPT.accentLine[hasEmphasis ? "emphasis" : "plain"], colors);
+  const style = HOOK_PROMPT.style.map((line) => fill(line, { ...colors, accentLine }));
+
+  const layoutLines = [
+    ...HOOK_PROMPT.layoutHead.map((line) => fill(line, { ratio: KINDS[kind].ratio.label })),
+    ...layout.cards.map((line) => fill(line, colors)),
+    ...HOOK_PROMPT.layoutTail.map((line) => fill(line, colors)),
+  ];
+
+  const content = [
+    HOOK_PROMPT.content.head,
+    fill(HOOK_PROMPT.content.headline, { headline: quote(hook.headline) }),
+  ];
+  if (hasEmphasis) content.push(fill(HOOK_PROMPT.content.emphasis, { ...colors, emphasis: hook.emphasis }));
+  hook.cards.forEach((card, i) => {
+    const position = layout.positions[i];
+    const pictogram = card.question === true
+      ? fill(HOOK_PROMPT.content.questionPictogram, colors)
+      : iconPhrase(card.iconPrompt);
+    content.push(fill(HOOK_PROMPT.content.card, {
+      Position: capitalize(position),
+      position,
+      pictogram,
+      label: quote(card.label),
+    }));
+  });
+
+  const typography = [
+    HOOK_PROMPT.typography.head,
+    ...(hasLatin ? [HOOK_PROMPT.typography.latin] : []),
+    ...HOOK_PROMPT.typography.body,
+    fill(HOOK_PROMPT.typography.color[hasEmphasis ? "emphasis" : "plain"], colors),
+    ...HOOK_PROMPT.typography.tail,
+  ];
+
+  const negativeSpec = HOOK_PROMPT.negative;
+  const blankObjects = Array.isArray(hook.blankObjects) ? hook.blankObjects.map(iconPhrase) : [];
+  const negative = [
+    ...negativeSpec.head.map((line) => fill(line, { arrowLimit: layout.arrowLimit })),
+    blankObjects.length > 0 ? fill(negativeSpec.blank, { objects: joinObjects(blankObjects) }) : negativeSpec.blankDefault,
+    fill(negativeSpec.cards, { extraCard: layout.extraCard }),
+    negativeSpec.latin[hasLatin ? "allowed" : "plain"],
+    ...negativeSpec.tail,
+  ];
+
+  return `${[style, layoutLines, content, typography, negative].map((block) => block.join("\n")).join("\n\n")}\n`;
+}
+
+/**
+ * HB-11: x-hook.prompt.txt に headline と全 label が引用符つきでそのままあるか。組み立てた本文も、
+ * --keep-hook-prompt で残した本文も同じ物差しで見る（並び・配色・NEGATIVE は lint-thumbnail-prompt.js の HL が見る）。
+ */
+function validateHookPrompt(structure, promptText, at) {
+  const violations = [];
+  const hook = structure.hook;
+  if (!hook || typeof hook !== "object") return violations;
+  for (const item of hookDrawnTexts(hook)) {
+    if (item.text.trim() === "") continue;
+    if (!promptText.includes(quote(item.text))) {
+      pushViolation(violations, at, "HB-11", `構造データの ${item.at} の文字列 ${JSON.stringify(item.text)} が引用符つきでプロンプトに無い。画像に描く文字はどれも "…" でそのまま書く`);
+    }
+  }
+  return violations;
+}
+
 function buildMeta(kind, structure) {
   const spec = KINDS[kind];
   const generationSize = `${spec.generation.width}x${spec.generation.height}`;
   const deliverySize = `${spec.delivery.width}x${spec.delivery.height}`;
   // 生成の起動指示文（generate-images-codex.js）が読む見た目の情報。図解は版面の種類、
   // サムネイルは投稿ごとに選んだ配色。どちらも構造データが正本で、ここは写しを置くだけ。
+  // X投稿に貼る図解サムネイルは配色に加え、版面と強調の語の有無（アクセント色を塗る所の数）を写す。
   const appearance = spec.palette === "diagram"
     ? { layout: resolveLayout(structure), layoutDefaulted: isAbsent(structure.layout) }
     : { palette: { ...structure.thumbnails.palette } };
+  if (spec.family === "hook") {
+    appearance.hook = {
+      layout: resolveHookLayout(structure.hook),
+      emphasis: !isAbsent(structure.hook.emphasis),
+    };
+  }
   return {
     kind,
     slug: kind,
@@ -865,15 +1158,34 @@ function main() {
     console.error(JSON.stringify({ error: "--write-diagram-prompt は --only に diagram を含む回だけに付ける" }));
     process.exit(2);
   }
-  const violations = validate(structure, { diagram: diagramIncluded, compose });
+  const hookKinds = kinds.filter((kind) => HOOK_KINDS.includes(kind));
+  const hookIncluded = hookKinds.length > 0;
+  const keepHookPrompt = Boolean(args.keepHookPrompt);
+  if (keepHookPrompt && !hookIncluded) {
+    console.error(JSON.stringify({ error: `--keep-hook-prompt は --only に ${HOOK_KINDS.join(" / ")} を含む回だけに付ける` }));
+    process.exit(2);
+  }
+  // X投稿に貼る図解サムネイルのプロンプトは既定で組み立てる。--keep-hook-prompt は手で書いた本文を残す口。
+  const composeHook = hookIncluded && !keepHookPrompt;
+  if (keepHookPrompt) {
+    const missing = hookKinds.filter((kind) => !fs.existsSync(path.join(args.outDir, `${kind}.prompt.txt`)));
+    if (missing.length > 0) {
+      console.error(JSON.stringify({ error: `--keep-hook-prompt で残すプロンプトが無い: ${missing.map((kind) => path.join(args.outDir, `${kind}.prompt.txt`)).join(", ")}。組み立てるなら --keep-hook-prompt を外す` }));
+      process.exit(2);
+    }
+  }
+  const violations = validate(structure, { diagram: diagramIncluded, compose, hook: hookIncluded, composeHook });
+  // プロンプトの照合で足した違反と区別するため、構造データの検査が通ったかをここで控える。
+  const structureValid = violations.length === 0;
   const diagramChecks = diagramIncluded ? "checked" : "skipped-not-in-only";
+  const hookChecks = hookIncluded ? "checked" : "skipped-not-in-only";
   // 図解を検査した回は、合否の根拠になった量を出力に写す（ok のときも fail のときも）。
   const density = diagramIncluded ? { density: measureDensity(structure) } : {};
   const promptChecks = {};
   const promptPath = path.join(args.outDir, "diagram.prompt.txt");
   let composedText = null;
   if (compose) {
-    if (violations.length > 0) {
+    if (!structureValid) {
       promptChecks.diagram = "skipped-structure-invalid";
     } else {
       try {
@@ -893,8 +1205,29 @@ function main() {
       promptChecks.diagram = "skipped-no-prompt";
     }
   }
+  const composedHook = {};
+  for (const kind of hookKinds) {
+    const hookPromptPath = path.join(args.outDir, `${kind}.prompt.txt`);
+    if (!composeHook) {
+      violations.push(...validateHookPrompt(structure, fs.readFileSync(hookPromptPath, "utf8"), `${kind}.prompt.txt`));
+      promptChecks[kind] = "kept";
+    } else if (!structureValid) {
+      promptChecks[kind] = "skipped-structure-invalid";
+    } else {
+      let text;
+      try {
+        text = composeHookPrompt(structure, kind);
+      } catch (err) {
+        console.error(JSON.stringify({ error: `X投稿に貼る図解サムネイルのプロンプトを組み立てられません: ${err.message}` }));
+        process.exit(2);
+      }
+      violations.push(...validateHookPrompt(structure, text, `${kind}.prompt.txt (composed)`));
+      composedHook[kind] = { path: hookPromptPath, text };
+      promptChecks[kind] = "composed";
+    }
+  }
   if (violations.length > 0) {
-    console.log(JSON.stringify({ ok: false, violationCount: violations.length, violations, promptChecks, diagramChecks, ...density }, null, 2));
+    console.log(JSON.stringify({ ok: false, violationCount: violations.length, violations, promptChecks, diagramChecks, hookChecks, ...density }, null, 2));
     process.exit(1);
   }
 
@@ -910,6 +1243,10 @@ function main() {
     fs.writeFileSync(promptPath, composedText, "utf8");
     composed.composedPrompt = promptPath;
   }
+  for (const [kind, { path: hookPromptPath, text }] of Object.entries(composedHook)) {
+    fs.writeFileSync(hookPromptPath, text, "utf8");
+    composed.composedHookPrompts = { ...(composed.composedHookPrompts || {}), [kind]: hookPromptPath };
+  }
 
   const written = [];
   for (const kind of kinds) {
@@ -918,7 +1255,7 @@ function main() {
     written.push(metaPath);
   }
 
-  console.log(JSON.stringify({ ok: true, violationCount: 0, written, ...composed, promptChecks, diagramChecks, ...density }, null, 2));
+  console.log(JSON.stringify({ ok: true, violationCount: 0, written, ...composed, promptChecks, diagramChecks, hookChecks, ...density }, null, 2));
   process.exit(0);
 }
 

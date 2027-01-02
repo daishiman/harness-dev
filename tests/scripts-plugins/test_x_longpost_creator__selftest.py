@@ -9,9 +9,9 @@
 
 対象:
   plugins/x-longpost-creator/scripts/ の prep / place / assemble / apply-review /
-  role-pack / reach-learnings / check-debate。要約の形はスクリプトごとに違うので、読み方を
+  role-pack / reach-learnings / check-debate / check-crosslinks。要約の形はスクリプトごとに違うので、読み方を
   LINE_PATTERNS (1行の要約) と JSON_SUMMARY (JSON 1行の要約) に置く。
-  8本目の selftest が増えたときに読み方の登録漏れで空振りしないよう、scripts/ の中で
+  次の selftest が増えたときに読み方の登録漏れで空振りしないよう、scripts/ の中で
   「<自分の名前>.js selftest」と書いているファイルの集合が登録と同じであることも確かめる。
 
 回し方:
@@ -51,7 +51,7 @@ LINE_PATTERNS: dict[str, re.Pattern[str]] = {
     "check-debate": re.compile(r"^check-debate selftest (?P<verdict>PASS|FAIL) (?P<passed>\d+)/(?P<total>\d+) \|", re.M),
 }
 # JSON 1行 ({"passed": …, "total": …, "failed": […]}) を要約として出すもの
-JSON_SUMMARY = ("reach-learnings",)
+JSON_SUMMARY = ("reach-learnings", "check-crosslinks")
 SELFTEST_SCRIPTS = tuple(sorted([*LINE_PATTERNS, *JSON_SUMMARY]))
 
 

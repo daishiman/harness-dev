@@ -22,7 +22,7 @@
  *
  * <役> は role-reading.json の roles の id・label・aliases のどれか:
  *   style memo long-a themes debate posts post9 compass rv-match rv-reader rv2 rv3
- *   （ボルト版 3.31.0 でハッシュタグの役 hashtags を compass にまとめた。debate は 1.6.0 で足した賛否・問いかけ短文の役）
+ *   （ボルト版 3.31.0 でハッシュタグの役 hashtags を compass にまとめた。debate は 1.10.0 で足した賛否・問いかけ短文の役）
  *
  * pack:
  *   - 節は見出し行から、同じ深さかより浅い次の見出しの直前まで。コードフェンス（``` と ~~~）の

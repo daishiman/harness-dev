@@ -18,7 +18,9 @@
  *       指示文は kind ごとに分岐する。図解は visual-spec.json の palettes.diagram（白黒のみ）、
  *       サムネイルは meta.json の palette（build-visual-prompts.js が構造データの
  *       thumbnails.palette から写した投稿ごとの配色）を使う。共通の固定文にすると、
- *       図解の「純白・白黒」がサムネイルの配色を上書きしてしまう。
+ *       図解の「純白・白黒」がサムネイルの配色を上書きしてしまう。X投稿に貼る図解サムネイル
+ *       （x-hook）はサムネイルと同じ配色を使うが、象徴物を持たない平らな札の図なので、
+ *       見た目の文と仕上げの文を別に持つ（visual-spec.json の kinds.x-hook.family が "hook"）。
  *   (b) 絵 - assets/reference-images/ の見本を codex exec -i で添付する。図解にはアイコン
  *       リスト（icon-list.png）を毎回添付する。画像からそろえるのは線の太さ・塗りの密度・
  *       簡略度・要素の数の4点だけで、色と人物の描き方は diagram-style-canon.md が決める
@@ -83,7 +85,8 @@ const { resolveForKind } = require("./lib/reference-images.js");
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 const MAX_RETRIES = 3;
 const KINDS = Object.keys(VISUAL_SPEC.kinds);
-// 1投稿の標準成果物は図解1枚とサムネイル2枚の3枚（2026-12-16）。
+// 1投稿の標準成果物は図解1枚・サムネイル2枚と、X投稿に貼る図解サムネイル1枚の4枚
+// （3枚は 2026-12-16、4枚目は 1.9.0 の 2026-12-27）。
 const STANDARD_KINDS = VISUAL_SPEC.standardKinds;
 
 function parseArgs(argv) {
@@ -174,13 +177,31 @@ function describeAppearance(kind, meta = {}) {
       `strictly black-and-white: ${palette.text} on a solid opaque background of exactly ${palette.background}.`,
       `No other color at all, including red: show negation or failure with a black ✕ mark or a strike-through.`,
       `Every person is a solid black filled silhouette with no face drawn, even where an attached reference image shows faces.`,
-      // VS-06: 図解の文字は日本語だけ。プロンプト内の英語（アイコンの描画指示など）を字として描かせない。
-      `All text in the image is Japanese: never render Latin letters or romaji; English words in the prompt file are drawing instructions only and must not appear as text.`,
+      // VS-06: 図解の文字は日本語だけ。例外は半角の「AI」の2文字だけで（visual-spec.json の
+      // diagram.text.latinAllowlist・build-visual-prompts の本文と同じ）、カナ（エーアイ）に開かせない。
+      // プロンプト内の英語（アイコンの描画指示など）は字として描かせない。
+      `All text in the image is Japanese, with one exception: wherever a quoted string contains the two capital Latin letters AI, draw them exactly as the letters A and I and never spell them out phonetically in kana; render no other Latin letters or romaji; English words in the prompt file are drawing instructions only and must not appear as text.`,
       `Build it from simple pictograms connected by bold arrows, laid out to follow the logical structure of the post`,
       layout ? `(layout: ${meta.layout || VISUAL_SPEC.diagram.defaultLayout}).` : `.`,
     ].join(" ");
   }
   const palette = meta.palette || {};
+  if (spec.family === "hook") {
+    // X投稿に貼る図解サムネイル（x-hook）は札と矢印だけの平らな図で、主役の象徴物を持たない。
+    // サムネイルの文（象徴物の色・support の面）を流用すると、無い物を描かせることになる。
+    // アクセント色は強調の語と大きな「？」の2か所だけ（HK-04）。強調の語が無い回は「？」だけにする。
+    const emphasis = !(meta.hook && meta.hook.emphasis === false);
+    return [
+      `The result must be a simple, high-contrast Japanese diagram thumbnail that makes people want to open the post,`,
+      `on a solid opaque background of exactly ${palette.background} (never pure white).`,
+      `The lettering, card outlines, arrows and pictograms are ${palette.text};`,
+      emphasis
+        ? `only the emphasized keyword and the one large question mark are ${palette.accent}.`
+        : `only the one large question mark is ${palette.accent}.`,
+      `No other color dominates.`,
+      `Do not draw any human figure, silhouette or photograph of a person.`,
+    ].join(" ");
+  }
   const lines = [
     `The result must be a bold, high-contrast Japanese thumbnail that makes people want to read the post,`,
     `on a solid opaque background of exactly ${palette.background} (never pure white).`,
@@ -210,10 +231,13 @@ function describeAppearance(kind, meta = {}) {
  * 配色は kind ごとに違うので describeAppearance に委ねる。
  */
 function buildCodexInstruction(promptPath, size, kind, referenceCount = 0, meta = {}) {
-  const isThumb = VISUAL_SPEC.kinds[kind].palette === "thumbnail";
+  const isHook = VISUAL_SPEC.kinds[kind].family === "hook";
+  const isThumb = VISUAL_SPEC.kinds[kind].palette === "thumbnail" && !isHook;
   // サムネイルは主役の象徴物1つ（と添える小物2つまで）に質感・奥行きを許す（2026-12-16 の実物の画風）。
-  // 文字は平らに保つ。
-  const finishRule = isThumb
+  // 文字は平らに保つ。X投稿に貼る図解サムネイルは文字も絵記号も平らにする（HK-06。x-thumb と違う点）。
+  const finishRule = isHook
+    ? `Keep all lettering and every pictogram completely flat: no outline effect, gradient, glow, texture, depth or shadow.`
+    : isThumb
     ? `Keep all lettering completely flat with no outline, gradient or glow. The one main symbolic object and its at most two small props may have material texture, depth and a soft shadow; no stock photos and no photographs of people.`
     : `Do NOT add gradients, shadows, 3D depth, photographic texture or decorative color.`;
   const lines = [
@@ -237,12 +261,20 @@ function buildCodexInstruction(promptPath, size, kind, referenceCount = 0, meta 
     // 写実のカラー人物を含む。写す範囲を4点に限り、色と人物と顔は写さないと書く（VS-03・VS-11）。
     // 図解の見本（diagram-sample-cycle.png）は情報量の正本でもある（VS-09。2026-12-16 の
     // 差し戻し「図解がシンプルすぎます」）。量だけを合わせ、引用した文字と並べたアイコンを省かせない。
+    // X投稿に貼る図解サムネイルに添える見本は X サムネイルの見本で、構図（左のコピーと右の象徴物）が
+    // まったく違う。写してよいのは文字の太さとコントラストだけで、構図・文言・象徴物・質感・比率は写さず、
+    // 配色は見本から取らずに thumbnails.palette の色（この指示文と prompt.txt に書いた hex）だけを使うと書く
+    // （x-hook-style-canon.md §3）。X サムネイルの文（symbolic object・material texture）は使わない。
     lines.push(
       `${referenceCount} reference image(s) are attached.`,
-      isThumb
+      isHook
+        ? `Use them ONLY as a guide to lettering weight and contrast.`
+        : isThumb
         ? `Use them ONLY as a guide to lettering weight, contrast and how one large main symbolic object is staged.`
         : `Use them ONLY as a guide to four things: line weight, fill density, level of simplification and the number of elements per icon; draw every pictogram at the same granularity as the attached icon list. Also match the attached diagram samples in the amount of information: draw every quoted string and every listed pictogram, and do NOT simplify the diagram by omitting any of them.`,
-      isThumb
+      isHook
+        ? `Do NOT copy their composition, their text, their large pictured object, its texture or their aspect ratio: the content must come from the prompt file alone. Do NOT take any color from them: use only the hex colors written in this instruction and in the prompt file.`
+        : isThumb
         ? `Do NOT copy their composition, their text, their specific objects or their colors: the content and palette must come from the prompt file alone.`
         : `Do NOT copy their composition, their text, or their specific icons: the content must come from the prompt file alone. Do NOT copy their colors, gradients, realistic or colored human figures, or drawn faces: the output is black and white only.`
     );

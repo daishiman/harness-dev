@@ -14,7 +14,7 @@
   validate-visual-assets.js 生成 PNG の署名・比率・寸法・背景の不透明性の検証
   embed-visual-paths.js     投稿ファイルへの差し込み (冪等・誤爆回避)
   generate-images-codex.js  codex 呼び出しの組み立て (--dry-run と偽 codex のみ。課金しない)
-  run-visual-set.js         1投稿3枚の手順 (build→no-emoji→lint→generate→validate) の束ね
+  run-visual-set.js         1投稿4枚の手順 (build→no-emoji→lint→generate→validate) の束ね
 """
 import copy
 import hashlib
@@ -24,6 +24,7 @@ import re
 import shutil
 import struct
 import subprocess
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -45,12 +46,16 @@ pytestmark = pytest.mark.skipif(
     shutil.which("node") is None, reason="node が PATH に無い"
 )
 
-KINDS = ("diagram", "x-thumb", "note-thumb")
+# 標準の4枚 (1.9.0 で X投稿に貼る図解サムネイル x-hook を足した)。正本は visual-spec.json の standardKinds。
+KINDS = ("diagram", "x-thumb", "note-thumb", "x-hook")
 
 
 def _review_checks(kind: str) -> dict:
-    """kind の目視5項目 (フラグ名 -> receipt のキー)。正本は visual-spec.json の reviewChecks。"""
-    return SPEC_DATA["reviewChecks"][SPEC_DATA["kinds"][kind]["palette"]]
+    """kind の目視項目 (フラグ名 -> receipt のキー)。正本は visual-spec.json の reviewChecks。
+
+    x-hook は配色こそサムネイルと同じだが目視の項目が違うので、palette でなく family で引く。
+    """
+    return SPEC_DATA["reviewChecks"][SPEC_DATA["kinds"][kind]["family"]]
 
 
 def _review_keys(kind: str) -> list:
@@ -133,6 +138,26 @@ VALID_STRUCTURE = {
             "text": "#111111",
             "accent": "#1F4FD8",
         },
+    },
+    # X投稿に貼る図解サムネイル (1.9.0)。札は 前 → ？ → 後 の3枚で、真ん中が問いの札。
+    # 問いでない札は日本語の icon と、同じ絵の英語の描画の指示 iconPrompt を持つ。
+    "hook": {
+        "layout": "gap",
+        "headline": "作る前に決めないと作り直しが続く",
+        "emphasis": "作り直し",
+        "cards": [
+            {
+                "label": "思いつきで作る",
+                "icon": "散らばった紙と、その上で回る矢印",
+                "iconPrompt": "a few scattered sheets of paper with one circular arrow above them",
+            },
+            {"label": "何を決める？", "question": True},
+            {
+                "label": "迷わず進む",
+                "icon": "全部の欄に印の付いた一枚の表",
+                "iconPrompt": "a single checklist sheet with every box ticked",
+            },
+        ],
     },
 }
 
@@ -1070,6 +1095,84 @@ def test_embed_reports_missing_slot_without_changing_file_bytes(tmp_path):
     assert post.read_bytes() == before
 
 
+# 1.9.0 で雛形に足した4つ目の欄。ラベル行は embed-visual-paths.js と同じく visual-spec.json から組む
+_HOOK_LABEL = f'X投稿に貼る図解サムネイル（{SPEC_DATA["kinds"]["x-hook"]["ratio"]["label"]}）'
+_NOTE_DELIVERY = SPEC_DATA["kinds"]["note-thumb"]["delivery"]
+_NOTE_LABEL = f'noteサムネイル（{_NOTE_DELIVERY["width"]}×{_NOTE_DELIVERY["height"]}px）'
+
+
+def _as_pre_190_post(post: Path) -> None:
+    """投稿から x-hook の欄（ラベル行と空行2つ）を消し、1.9.0 より前の雛形の形にする。"""
+    text = post.read_text(encoding="utf-8")
+    block = f"{_HOOK_LABEL}\n\n\n"
+    assert text.count(block) == 1, f"雛形に「{_HOOK_LABEL}」の欄がちょうど1回ない"
+    post.write_text(text.replace(block, ""), encoding="utf-8")
+
+
+def test_embed_adds_hook_slot_to_pre_190_post_like_new_template(tmp_path):
+    """4つ目の欄が無い古い投稿へも埋め込め、結果は新しい雛形へ埋め込んだものと同じになる。2回目は何も変えない。"""
+    (tmp_path / "new").mkdir()
+    (tmp_path / "old").mkdir()
+    new_post = _prepare_post(tmp_path / "new")
+    old_post = _prepare_post(tmp_path / "old")
+    _as_pre_190_post(old_post)
+
+    proc_new = _run("embed-visual-paths.js", "--file", str(new_post), "--image-dir", str(tmp_path / "new"))
+    proc_old = _run("embed-visual-paths.js", "--file", str(old_post), "--image-dir", str(tmp_path / "old"))
+
+    assert proc_new.returncode == 0, proc_new.stdout + proc_new.stderr
+    assert proc_old.returncode == 0, proc_old.stdout + proc_old.stderr
+    actions_new = {e["kind"]: e["action"] for e in json.loads(proc_new.stdout)["embedded"]}
+    actions_old = {e["kind"]: e["action"] for e in json.loads(proc_old.stdout)["embedded"]}
+    assert actions_new == {kind: "inserted" for kind in KINDS}
+    assert actions_old == {**{kind: "inserted" for kind in KINDS}, "x-hook": "slot-added"}
+    assert old_post.read_text(encoding="utf-8") == new_post.read_text(encoding="utf-8")
+    lines = old_post.read_text(encoding="utf-8").split("\n")
+    start = lines.index(_NOTE_LABEL)
+    assert lines[start:start + 7] == [
+        _NOTE_LABEL, "![[note-thumb.png]]", "",
+        _HOOK_LABEL, "![[x-hook.png]]", "",
+        "# Idea Compass",
+    ]
+
+    after_first = old_post.read_bytes()
+    proc_again = _run("embed-visual-paths.js", "--file", str(old_post), "--image-dir", str(tmp_path / "old"))
+    assert proc_again.returncode == 0, proc_again.stdout + proc_again.stderr
+    assert {e["action"] for e in json.loads(proc_again.stdout)["embedded"]} == {"unchanged"}
+    assert old_post.read_bytes() == after_first
+
+
+def test_embed_pre_190_post_without_hook_keeps_three_slots_as_before(tmp_path):
+    """古い投稿へ今までの3枚だけを埋め込む回は、4つ目の欄を勝手に足さない。"""
+    post = _prepare_post(tmp_path)
+    _as_pre_190_post(post)
+
+    proc = _run(
+        "embed-visual-paths.js", "--file", str(post), "--image-dir", str(tmp_path),
+        "--only", "diagram,x-thumb,note-thumb",
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert [e["kind"] for e in json.loads(proc.stdout)["embedded"]] == ["diagram", "x-thumb", "note-thumb"]
+    assert _HOOK_LABEL not in post.read_text(encoding="utf-8")
+
+
+def test_embed_hook_without_anchor_slot_reports_slot_missing(tmp_path):
+    """足す位置（note の欄）も無い投稿には欄を推測で足さない。slot-missing で止め、バイトを変えない。"""
+    post = _prepare_post(tmp_path)
+    _as_pre_190_post(post)
+    post.write_text(post.read_text(encoding="utf-8").replace(f"{_NOTE_LABEL}\n", "", 1), encoding="utf-8")
+    before = post.read_bytes()
+
+    proc = _run("embed-visual-paths.js", "--file", str(post), "--image-dir", str(tmp_path), "--only", "x-hook")
+
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    payload = json.loads(proc.stdout)
+    assert [(p["kind"], p["reason"]) for p in payload["problems"]] == [("x-hook", "slot-missing")]
+    assert payload["embedded"] == []
+    assert post.read_bytes() == before
+
+
 def test_markdown_mode_uses_absolute_path(tmp_path):
     post = _prepare_post(tmp_path)
     proc = _run(
@@ -1813,6 +1916,7 @@ _DOC_LABEL_TO_KIND = {
     "図解": "diagram",
     "X サムネイル": "x-thumb",
     "note サムネイル": "note-thumb",
+    "X投稿に貼る図解サムネイル": "x-hook",
 }
 
 
@@ -1830,7 +1934,7 @@ def _parse_doc_table():
             continue
         # 「約 1.91:1」のような接頭辞を落として比率だけにする
         rows[kind] = (cells[1].replace("約", "").strip(), cells[2], cells[3])
-    assert set(rows) == set(KINDS), f"{SPECS_DOC.name} の表から 3 種を読めない"
+    assert set(rows) == set(KINDS), f"{SPECS_DOC.name} の表から {len(KINDS)} 種を読めない"
     return rows
 
 
@@ -2101,8 +2205,38 @@ VALID_TYPOGRAPHY = _THUMB_TEMPLATES["typography"]
 VALID_NEGATIVE = _THUMB_TEMPLATES["negative"]
 
 
+def _write_hook_prompt(tmp_path: Path) -> None:
+    """X投稿に貼る図解サムネイルのプロンプトを build で組み立てて置く (1.9.0)。
+
+    lint は --only なしだと配色がサムネイルの3枚 (x-thumb・note-thumb・x-hook) を照らす。
+    サムネイル2本の試験が x-hook の欠落で落ちないよう、構造データの hook から組み立てた本文を並べる。
+    構造データは置いてあるものを使う (配色を変えた試験では、その配色で組み立てる)。配色を消した
+    試験では組み立てが TP-C08 で止まるので、配色だけ VALID_STRUCTURE のものを借りる。
+    組み立ては別のフォルダで行い、prompt.txt だけを写す (meta を置くと「設計役の入力だけ」の前提が崩れる)。
+    """
+    placed = tmp_path / "visual-structure.json"
+    data = (
+        json.loads(placed.read_text(encoding="utf-8")) if placed.exists()
+        else copy.deepcopy(VALID_STRUCTURE)
+    )
+    data.setdefault("hook", copy.deepcopy(VALID_STRUCTURE["hook"]))
+    data.setdefault("thumbnails", {}).setdefault(
+        "palette", copy.deepcopy(VALID_STRUCTURE["thumbnails"]["palette"]))
+    with tempfile.TemporaryDirectory() as build_dir:
+        structure = _write_structure(Path(build_dir), data)
+        proc = _run(
+            "build-visual-prompts.js",
+            "--structure", str(structure),
+            "--out-dir", build_dir,
+            "--only", "x-hook",
+        )
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        shutil.copyfile(Path(build_dir) / "x-hook.prompt.txt", tmp_path / "x-hook.prompt.txt")
+
+
 def _write_thumb_prompts(tmp_path: Path, **override) -> Path:
-    """規範どおりの2本を書き、override で片方のブロックだけ差し替える。"""
+    """規範どおりの2本を書き、override で片方のブロックだけ差し替える。x-hook の本文も並べる。"""
+    _write_hook_prompt(tmp_path)
     for kind in ("x-thumb", "note-thumb"):
         blocks = [
             override.get("style", VALID_STYLE),
@@ -2634,6 +2768,34 @@ def test_diagram_instruction_points_at_the_icon_list_granularity(tmp_path):
     assert "do NOT simplify the diagram by omitting" in proc.stdout
 
 
+def test_diagram_instruction_keeps_ai_as_latin_letters(tmp_path):
+    """VS-06: 図解の起動指示文は、英字を禁じつつ半角の「AI」だけを例外として名指しする。
+
+    1.9.1 より前の起動指示文は「never render Latin letters or romaji」とだけ書き、AI の例外が
+    無かった。プロンプト本文（build-visual-prompts）は「except the two letters AI」と書いており、
+    2か所が食い違っていた。2026-12-28 の図解では「AI」が4か所とも「エーアイ」と描かれた。
+    許す英字は visual-spec.json の diagram.text.latinAllowlist と同じ「AI」だけ。
+    """
+    assert SPEC_DATA["diagram"]["text"]["latinAllowlist"] == ["AI"]
+    _prepare_generation_inputs(tmp_path)
+
+    proc = _run(
+        "generate-images-codex.js",
+        "--image-dir", str(tmp_path), "--only", "diagram", "--dry-run",
+    )
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    instruction = json.loads(proc.stdout.splitlines()[1])["argv"][1]
+    assert "All text in the image is Japanese, with one exception:" in instruction
+    assert "the two capital Latin letters AI" in instruction
+    assert "draw them exactly as the letters A and I" in instruction
+    assert "never spell them out phonetically in kana" in instruction
+    assert "render no other Latin letters or romaji" in instruction
+    assert "English words in the prompt file are drawing instructions only" in instruction
+    # 例外の無い一律の禁止が残っていると、例外の文と食い違う。
+    assert "never render Latin letters" not in instruction
+
+
 def test_shipped_icon_list_is_first_diagram_reference_and_a_real_png():
     """利用者が渡したアイコンリストが同梱され、図解の見本の先頭に宣言されている。"""
     ref_root = ROOT / "plugins" / "x-longpost-creator" / "assets" / "reference-images"
@@ -2737,7 +2899,7 @@ def test_shipped_reference_manifest_declares_only_known_kinds():
 
 
 # --------------------------------------------------------------------------
-# run-visual-set.js (1投稿3枚の手順を束ねる。合否は各 CLI の終了コードそのもの)
+# run-visual-set.js (1投稿4枚の手順を束ねる。合否は各 CLI の終了コードそのもの)
 # --------------------------------------------------------------------------
 
 def _drawn_text_line(structure: dict) -> str:
@@ -2766,7 +2928,7 @@ _STAGE_ORDER = ["build", "no-emoji", "lint", "generate", "validate"]
 
 
 def _prepare_visual_set(image_dir: Path) -> Path:
-    """設計役が置く入力 (構造データとプロンプト3本) だけを用意する。meta はまだ無い。"""
+    """設計役が置く入力 (構造データとプロンプト4本) だけを用意する。meta はまだ無い。"""
     image_dir.mkdir(parents=True, exist_ok=True)
     _write_structure(image_dir, VALID_STRUCTURE)
     _write_thumb_prompts(image_dir)
@@ -2792,7 +2954,10 @@ def _stages_by_name(summary: dict) -> dict:
 
 
 def _fake_codex_by_size(tmp_path: Path) -> tuple:
-    """生成寸法で kind を見分け、kind ごとに別の session へ偽の PNG を置く偽 codex。
+    """読ませるプロンプトの名前と生成寸法で kind を見分け、kind ごとに別の session へ偽の PNG を置く偽 codex。
+
+    図解と X投稿に貼る図解サムネイル (1.9.0) はどちらも 2560x1440 なので、寸法だけでは見分けられない。
+    指示文の先頭の「Read the file <dir>/<kind>.prompt.txt in full.」も合わせて照らす。
 
     呼ばれた kind と、最初の -i (添付した見本の先頭) を calls.log に残す。
     図解のたびにアイコンリストが添付されているかを、codex に渡った argv で確かめるため。
@@ -2805,7 +2970,7 @@ def _fake_codex_by_size(tmp_path: Path) -> tuple:
         _make_png(fake_dir / f"{kind}.png", generation["width"], generation["height"])
         size = f'{generation["width"]}x{generation["height"]}'
         branches.append(
-            f'  *"exactly {size} "*) kind={kind}; '
+            f'  *"/{kind}.prompt.txt in full."*"exactly {size} "*) kind={kind}; '
             f"session=deadbeef-0000-0000-0000-00000000000{index} ;;\n"
         )
     fake_codex = tmp_path / "fake-codex"
@@ -2828,8 +2993,8 @@ def _fake_codex_by_size(tmp_path: Path) -> tuple:
     return fake_codex, fake_dir
 
 
-def test_run_visual_set_dry_run_covers_three_kinds_without_billing(tmp_path):
-    """--only なしの既定は3枚。dry-run は全段を通し、画像は1枚も作らない。"""
+def test_run_visual_set_dry_run_covers_four_kinds_without_billing(tmp_path):
+    """--only なしの既定は4枚 (1.9.0)。dry-run は全段を通し、画像は1枚も作らない。"""
     image_dir = _prepare_visual_set(tmp_path / "images")
 
     proc, summary = _run_visual_set(image_dir, "--dry-run")
@@ -2849,7 +3014,8 @@ def test_run_visual_set_dry_run_covers_three_kinds_without_billing(tmp_path):
     stages = _stages_by_name(summary)
     assert [item["kind"] for item in stages["no-emoji"]["files"]] == list(KINDS)
     assert not stages["lint"].get("skipped")
-    assert stages["lint"]["argv"][-2:] == ["--only", "x-thumb,note-thumb"]
+    # 配色がサムネイルの3枚を lint へ回す (x-hook も入る。HL-01〜HL-13 で照らす)
+    assert stages["lint"]["argv"][-2:] == ["--only", "x-thumb,note-thumb,x-hook"]
     generate_argv = stages["generate"]["argv"]
     assert stages["generate"]["parallel"] is False
     assert "--require-reference-images" in generate_argv
@@ -2867,8 +3033,8 @@ def test_run_visual_set_dry_run_covers_three_kinds_without_billing(tmp_path):
 
 
 @pytest.mark.parametrize("parallel", [False, True], ids=["sequential", "parallel"])
-def test_run_visual_set_recovers_three_images_with_fake_codex(tmp_path, parallel):
-    """偽 codex で build から validate --strict までを通し、3枚の事実を summary に残す。"""
+def test_run_visual_set_recovers_four_images_with_fake_codex(tmp_path, parallel):
+    """偽 codex で build から validate --strict までを通し、4枚の事実を summary に残す。"""
     image_dir = _prepare_visual_set(tmp_path / "images")
     codex_home = tmp_path / "codex-home"
     codex_home.mkdir()
@@ -2922,7 +3088,7 @@ def test_run_visual_set_recovers_three_images_with_fake_codex(tmp_path, parallel
         assert Path(raw["absolutePath"]).resolve() == (image_dir / f"{kind}.raw.png").resolve()
         assert (raw["width"], raw["height"]) == (generation["width"], generation["height"])
 
-    # 3 kind とも1回ずつ codex へ渡り、図解の添付の先頭はアイコンリストだった。
+    # 4 kind とも1回ずつ codex へ渡り、図解の添付の先頭はアイコンリストだった。
     calls = dict(
         line.split("\t") for line in (fake_dir / "calls.log").read_text(encoding="utf-8").splitlines()
     )
@@ -3082,10 +3248,12 @@ def test_run_visual_set_rejects_bad_input_with_rc2_and_no_summary(tmp_path, case
 # --------------------------------------------------------------------------
 
 # 12-17 に codex が実際に返した寸法。どれも縦横比のずれは 0.01 以内。
+# x-hook (1.9.0) は 12-17 にはまだ無かったので、同じ 16:9 の図解が返した寸法を当てる。
 _RAW_SIZES_20261217 = {
     "diagram": (1671, 941),
     "x-thumb": (1983, 793),
     "note-thumb": (1733, 908),
+    "x-hook": (1671, 941),
 }
 
 
@@ -3262,7 +3430,7 @@ def test_raw_image_out_of_ratio_fails_and_writes_no_png(tmp_path):
 
 
 def test_raw_images_are_not_picked_up_twice_by_validate_review_or_embed(tmp_path):
-    """{kind}.raw.png が並んでいても、validate --strict・review・embed は {kind}.png の3枚だけを扱う。"""
+    """{kind}.raw.png が並んでいても、validate --strict・review・embed は {kind}.png の4枚だけを扱う。"""
     work_dir = tmp_path / "images"
     image_dir = _prepare_visual_set(work_dir)
     fake_codex, fake_dir = _fake_codex_by_size(tmp_path)
@@ -3477,7 +3645,8 @@ def test_diagram_prompt_with_quoted_summary_and_bottom_band_passes(tmp_path):
     proc = _build_with_diagram_prompt(tmp_path, VALID_STRUCTURE, _PROMPT_WITH_SUMMARY)
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "checked"}
+    # --only なしは標準の4枚。X投稿に貼る図解サムネイルのプロンプトは build が組み立てる (1.9.0)
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "checked", "x-hook": "composed"}
 
 
 @pytest.mark.parametrize(
@@ -3506,7 +3675,7 @@ def test_diagram_prompt_check_is_reported_as_skipped_without_prompt(tmp_path):
     proc = _build_with_diagram_prompt(tmp_path, VALID_STRUCTURE, None)
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "skipped-no-prompt"}
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "skipped-no-prompt", "x-hook": "composed"}
 
 
 def test_circled_numbers_outside_quotes_are_rejected(tmp_path):
@@ -3528,7 +3697,7 @@ def test_numbers_described_in_words_pass_the_circled_number_check(tmp_path):
     proc = _build_with_diagram_prompt(tmp_path, VALID_STRUCTURE, prompt)
 
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "checked"}
+    assert json.loads(proc.stdout)["promptChecks"] == {"diagram": "checked", "x-hook": "composed"}
 
 
 # --------------------------------------------------------------------------

@@ -121,8 +121,10 @@ Phase 4: 最適化・出力
 | `format-blocks.js` | 改行と塊の整形（短文の1行2文を分割 / 長文BをAから生成） | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/format-blocks.js --file <path>` / 測定のみは `--check` |
 | `verify-longpost.js` | 完成ファイル1本の最終検証（終了コードの読み方は Step 8 のコマンドの注記） | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-longpost.js --file <path> --out <レポート>` |
 | `check-debate.js` | 賛否・問いかけ短文（問い1〜5）の賛否の確かめ（debate-why.txt）を見る。`--body` を付けると、組み立ての前の debate.txt の形も verify-longpost.js の Q1〜Q10 と同じ判定で見る（Step 7.6）。0=合格 / 1=不合格 / 2=回せなかった | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-debate.js --why <debate-why.txt> --debate <debate.txt> [--body] --out <結果.txt>` |
-| `xl-check.js` | Step 8 の verify・check と、見出し・絵文字・variety・塊の測定・投稿9の字数を同時に回してまとめる（中では各スクリプトを呼ぶだけで判定は変えない。終了コードは Step 8 の注記。見直し役の依頼文に貼る1行の値はまとめの `values_line`、書式は xl-check.js の冒頭） | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file <path> --out <まとめ.json> [--long-only]` |
+| `xl-check.js` | Step 8 の verify・check と、見出し・絵文字・variety・塊の測定・投稿9の字数を同時に回してまとめる（中では各スクリプトを呼ぶだけで判定は変えない。終了コードは Step 8 の注記。見直し役の依頼文に貼る1行の値はまとめの `values_line`、書式は xl-check.js の冒頭） | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file <path> --out <まとめ.json> [--long-only] [--crosslinks <文字起こし か crosslinks.json>]` |
+| `check-crosslinks.js` | 動画と問い合わせ先への案内の URL を決める（links）・決めた場所にあるかを見る（xl-check の `--crosslinks` から呼ばれる）。決まりは [crosslinks-guide.md](crosslinks-guide.md) | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-crosslinks.js links --transcript <文字起こし> --date <作成日>` |
 | `prep.js` | fast-path の回の段1・段2（作成日 → transcript.txt・times.txt → extract-recent-style と reach-learnings brief を同時に → materials.txt・brief-vars.json → role-pack brief の memo・style・long-a・themes・debate を同時に）。既存のスクリプトを呼ぶか出力を見出しで逐語に切り出すだけで、判定は持たない。値は prep.json で読む（段8に付けるものは `learnings.place_flag`）。0=できた（brief の rc 1 も 0）/ 2=止めた（`stopped_at` と `reason`）。引数は prep.js の冒頭と resource-map.md | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/prep.js --transcript <文字起こし> --work <作業フォルダ> [--long-only]`（文字起こしが無い回は `--no-transcript`。回し直しは `--overwrite`） |
+| `read-post-material.js` | 本人が渡した post-material.json（毎朝の分析の材料）を読む側の決まりで確かめ、X の材料を返す（Step 1 の後・書き手を立てる前に1回。渡されない回は回さない）。材料は本人に示すだけで、材料の良し悪しは決めない。値は `--out` の .json で読む（`bad-args` と rc 3 は stderr にだけ出て `--out` は書かれないので、`2>` で控えに落とす。控えの置き先のフォルダは先に作る）。回し方・終了コード・結果の使い方は [post-material-entry.md](post-material-entry.md) | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/read-post-material.js --file <post-material.json> --date <作成日> --out <結果.json> 2> <控え.txt>` |
 | `assemble.js`・`apply-review.js`・`place.js`・`role-pack.js` | fast-path の回の段2（構造化メモの控えを文字起こしに照らす）・段5+6（組み立て → xl-check）・段7（見直す本文の切り出し → 指摘の一覧 → 指摘を当てる → xl-check）・段8（置く → 旧/ へ移す → 時間の記録）・依頼文と読む節の切り出し。既存のスクリプトを呼ぶか正本を逐語で写すだけで、判定は持たない。引数と終了コードは各スクリプトの冒頭と resource-map.md | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/assemble.js --work <作業フォルダ> --date <作成日>` / `apply-review.js quotes --work <作業フォルダ> --out <quotes.json>` / `apply-review.js target --file <path> --out <rv-target.txt>` / `apply-review.js list --fixes <merged.txt> --file <path> --transcript <transcript.txt> --out <list.json>` / `place.js --work-file <path> --learn-dir <作業フォルダ>`（fast-path 以外の回は `--applied <ID,…> --skipped "<ID>:<理由>"`） |
 | `extract-recent-style.js` | 直近3日分の文字起こし・投稿と手直しの台帳から【書き手へ渡す材料】を作る（先に台帳の collect が自動で走る。プロファイルは os.tmpdir() 側に書き、assets には書かない） | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/extract-recent-style.js --exclude-date <作成日> --report <レポート.txt>` |
 | `check-recent-style.js` | 下書きの語尾と言い回しを本人の指示・声・台帳に照らす | `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-recent-style.js --file <path> --out <レポート>` / `--text <txt>` / `--before <写し.md>` |
@@ -163,6 +165,7 @@ Phase 4: 最適化・出力
 | [natural-voice-principles.md](../../../references/natural-voice-principles.md) | 短文投稿（投稿1〜8）生成時・必須（自然な文体の共通の原則。言葉はその回の文字起こしから取る） |
 | [expression-variations.md](../../../references/expression-variations.md) | 短文投稿生成時（候補を当てるのは長文A/Bと投稿9。投稿1〜8では言葉を足さない） |
 | [heading-title-guide.md](heading-title-guide.md) | セクション見出し作成時 |
+| [crosslinks-guide.md](crosslinks-guide.md) | 動画と問い合わせ先への案内の設定（`<出力先>/_style/crosslinks.json`）がある回の、長文A・投稿9の生成時と検査のとき |
 | [anti-ai-writing-guide.md](../../../references/anti-ai-writing-guide.md) | AI臭チェック時（もとやま6分類+崩し3技法） |
 | [reach-learnings-guide.md](../../../references/reach-learnings-guide.md) | Step 1.6 と Step 8 の record のとき（仕組みの全体・brief の読み方・3か所への当て方・当てない場合・状態の移り方・限界）。Step 8 の variety の WARN の読み方と直し方は [reach-variety-guide.md](../../../references/reach-variety-guide.md) |
 
@@ -173,6 +176,7 @@ Phase 4: 最適化・出力
 | [output-template.md](../../../assets/output-template.md) | ファイル出力時（実運用標準形の雛形） |
 | `style-rules-confirmed.json` | 本人の指示（語尾・言い回し）。check の C（FAIL）の判定元。`<出力先>/_style/style-rules-confirmed.json` があればそれを使い、無ければ同梱の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/assets/style-rules-confirmed.json` を使う。本人が認めた指示は `<出力先>/_style/` 側に足す（同梱品は初期値で、ここには足さない） |
 | `role-reading.json` | 役ごとに読むファイルと節の正本（fast-path §6 はここを指すだけ。一覧は `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/role-pack.js list`）。role-pack.js が読む。ここに挙がった見出しを変えるときは一緒に直す（見出しが無いと role-pack が rc=2） |
+| `crosslinks.json` | 動画と問い合わせ先への案内の設定。`<出力先>/_style/crosslinks.json` があればそれだけを使い、無ければ同梱の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/assets/crosslinks.json`（「使わない」の初期値）を使う。prep.js と check-crosslinks.js が読む。本人の値は `<出力先>/_style/` 側に書き、同梱品には書かない（[crosslinks-guide.md](crosslinks-guide.md) §6） |
 
 ---
 
@@ -218,6 +222,7 @@ Phase 4: 最適化・出力
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/calculate-next-date.js \
   --neta-file "${XLP_NETA_FILE}"
 ```
+- 本人が毎朝の分析の post-material.json のパスを渡した回だけ、日付を決めたここで `read-post-material.js` を1回回す（手順と rc の読み方は [post-material-entry.md](post-material-entry.md)。渡されない回は飛ばす）
 
 ### Step 1.5: 直近3日分の書き方を読む（スクリプト・毎回必須）
 ```bash
@@ -248,6 +253,7 @@ node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/reach-learnings.js brief --ou
 ### Step 5: 文章生成（Phase 2・LLM）
 - prompts/x-longpost-apply-style-genome.md → スタイル適用（見出しは出力しない）
 - prompts/x-longpost-optimize-length.md → 2パターン生成・見出し2作成（タイトルは作らない。Step 4 の確定タイトルをそのまま見出し1に置く）
+- 長文Aの冒頭と一番最後に置く、動画とホームページへの案内 → [crosslinks-guide.md](crosslinks-guide.md)（入れる回かどうか・手で進める回の URL の決め方は §7）
 
 ### Step 6: 文字数・見出し構造検証（スクリプト）
 ```bash
@@ -273,6 +279,7 @@ node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/assemble.js --work "[作業�
 - スレッド分割は、本人が分割を求めた回だけ [x-longpost-split-thread.md](../../../prompts/x-longpost-split-thread.md) で長文Aから作り、作業ファイルの `# 投稿文（長文）` の後に `# 投稿文（分割）` として足す（雛形には無い節。置き場は [x-longpost-output-file.md](../../../prompts/x-longpost-output-file.md) §4.4）。分割しない回は足さない。verify は分割の節を禁止語（NG1）と絵文字（NG2）でだけ見て、1ツイート140文字以内と【n/N】の連番は見ない。format-blocks は分割の節を書き換えないので、字数と番号は人が確かめる
 
 ### Step 7.4: 投稿9｜要約型（Phase 3.4・LLM + スクリプト）
+- 投稿9の最後に置く動画への案内は [crosslinks-guide.md](crosslinks-guide.md) §3・§4（入れる回かどうかも同じファイル）
 - 長文パターンA確定後に prompts/x-longpost-create-multi-posts.md §5.3.5 → 長文Aの要点を400〜499文字（空白・改行を除く）で要約（新規主張なし）。作業フォルダの `post9.txt`（`## 投稿9｜要約型` → `**テーマ**: …` → コードブロック）に書き、assemble.js が作業ファイルの `# 投稿文（短文）` の投稿8の後へ `---` で区切って差し込む（長文だけの回は投稿9を作らず、`--long-only` の assemble.js も post9.txt を読まない）
 - `node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/count-chars.js --text "[投稿9本文]" --min 400 --max 499` が終了コード0になるまで出力を確定しない（範囲外は終了コード1で、出力JSONの `validation.isValid` も false）。長文投稿を作らない8投稿単独ワークフローでは実行しない
 
@@ -300,7 +307,7 @@ node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/format-blocks.js --file "[作
 ### Step 8: 最終検証（スクリプト・ここを通るまで完了と呼ばない）
 ```bash
 # --long-only は短文を作らない回に付ける。短文を見る項目（S1・S2・S3-1〜S3-9・S4・S5・BR1・BR3・BR6=投稿1〜8の1行平均13〜20字・BR7=1行30字以下でURLだけの行を除く）を対象外にし、そのときの 0 は対象外を除いた項目がすべて PASS の意味
-node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file "[作業ファイル]" --out "[まとめ.json]" [--long-only]   # 下の verify・check と validate-headings・check-no-emoji・variety・format-blocks --check・投稿9の字数を同時に回す（直すたびの回し直しもこれ1回でよい。assemble.js・apply-review.js の中でも回る）。0=全部合格（verify と check が 0・投稿1〜8 の V3 の WARN 0・見出し・絵文字・投稿9 400〜499字）/ 1=不合格あり / 2=回せなかった（回せなかった検査が1つでもあれば、不合格の検査があっても2。測っている間にファイルが変わったときも2）。check のほかの WARN・variety の WARN・塊の目安外れは合否に入れないので、まとめの highlights を読んで決める
+node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js --file "[作業ファイル]" --out "[まとめ.json]" [--long-only] [--crosslinks "[文字起こしファイル]"]   # --crosslinks は動画とホームページへの案内を見る（crosslinks-guide.md §7）。 下の verify・check と validate-headings・check-no-emoji・variety・format-blocks --check・投稿9の字数を同時に回す（直すたびの回し直しもこれ1回でよい。assemble.js・apply-review.js の中でも回る）。0=全部合格（verify と check が 0・投稿1〜8 の V3 の WARN 0・見出し・絵文字・投稿9 400〜499字・`--crosslinks` を渡した回は check-crosslinks の FAIL 0）/ 1=不合格あり / 2=回せなかった（回せなかった検査が1つでもあれば、不合格の検査があっても2。測っている間にファイルが変わったときも2）。check のほかの WARN・variety の WARN・塊の目安外れは合否に入れないので、まとめの highlights を読んで決める
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js --file "[作業ファイル]" --title "[Step 4 の確定タイトル]" --strict-h2-count   # xl-check の中の validate-headings は --title を付けない（--strict-h2-count は付く）ので、H8 のタイトル一致はこの1回で見る。xl-check が 0 でも、これが 0 になるまで完了と呼ばない。0=PASS / 1=違反あり / 2=引数の誤り / 3=ファイルが読めない・パターンA直後のコードブロックが無い
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-longpost.js --file "[作業ファイル]" --out "[レポート]" [--long-only]   # 単独で回すとき（ここから3本は xl-check の中でも同じ判定で走る）。0=全項目PASS / 1=FAILあり / 2=回せなかった（引数の誤り・ファイルが無い・読めない・想定外のエラー）。`# 投稿文（賛否・問いかけ）` の節は Q0〜Q11 で見る（--long-only でも見る。節が無い前のファイルは INFO の1行だけで合否は変わらない。debate-post-formats.md §6）
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-recent-style.js --file "[作業ファイル]" --out "[レポート]"   # 語尾と言い回し。0=FAIL なし / 1=FAIL あり / 2=回せなかった（引数の誤り・出力先が決まらない・ファイルが無い・読めない・比べる過去の投稿が無い・想定外のエラー。判定していないので、--out のファイルは「回せなかった（終了コード2）: <理由>」で始まる内容で上書きされる）。0 になるまで直す。投稿1〜8の V3 の WARN も0にする（その回の言葉に戻すか、その文を削る。言葉を足して消さない）。V1・V2 は表示だけ

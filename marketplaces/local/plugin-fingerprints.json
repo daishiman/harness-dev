@@ -23,8 +23,8 @@
       "fingerprint": "a032d4606b0e55e7fdbe095ab1f7a6a3e1cf6bcc6cc8ed815d7b913bdc4896f8"
     },
     "harness-creator": {
-      "version": "1.4.108",
-      "fingerprint": "e970bcd61c80ad5db85e052c6bcd5eaba9a24dab7a0e9574fd7c339f3b237806"
+      "version": "1.4.110",
+      "fingerprint": "7756042eb66b9ddd1f23849a507f72ae93d7dcdda483ef55ce7048fd20aebfcb"
     },
     "plugin-dev-planner": {
       "version": "0.1.48",
@@ -91,8 +91,8 @@
       "fingerprint": "5fc3136488ece31db63f93e3995e8718e5147794c9cf143fbc6e6e495f5d3ba4"
     },
     "x-longpost-creator": {
-      "version": "1.6.0",
-      "fingerprint": "7d31882aa616c9f97949ea43a08a40ca1e0851ea879253f23e0306944ab458f2"
+      "version": "1.10.0",
+      "fingerprint": "f2b679deb51b2e604ef042f769abcd06c203d32577c21c03a4361ff5194d9b94"
     }
   }
 }

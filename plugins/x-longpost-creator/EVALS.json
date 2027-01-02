@@ -88,14 +88,22 @@
       "kind": "run",
       "verdict": "updated",
       "findings": [],
-      "note": "v1.6.0 で、長文投稿を作る回（長文だけの回も）に賛否・問いかけ短文（問い1〜5）を5本足した。型・形・賛否の確かめ・出力の形の正本は references/debate-post-formats.md、字数と行数の値は scripts/lib/debate-rules.js（全体20〜90字・1行30字以下・2〜3行）。段3 で賛否・問いかけ短文の担当（役 debate）を長文A・テーマ割りと同時に立て、長文A・投稿1〜9 は渡さない。担当は debate-why.txt に1本ごとの賛成・反対（問い2・3・5 は違う2つの答え）を書き、check-debate.js が形・空欄・同じ返信・「特にない」「人による」だけの返信を止める。assemble.js は debate.txt・debate-why.txt の欠け・形の誤り・check-debate の rc 1/2 を終了コード2で止める。verify-longpost.js は節のあるファイルで Q0〜Q9 を FAIL、Q10・Q11 を WARN で見る。節の無い 1.6.0 より前のファイルは INFO の1行だけを出し、長文A/B・投稿1〜9 の値と合否は変わらない（2026-12-20 のファイルで足す前と後を比べた）。賛否が本当に分かれているかは機械では見ず、段7 の見直し役が観点 (d) で見る。実際の回ではまだ回していない。"
+      "note": "v1.10.0 で、長文投稿を作る回（長文だけの回も）に賛否・問いかけ短文（問い1〜5）を5本足した。型・形・賛否の確かめ・出力の形の正本は references/debate-post-formats.md、字数と行数の値は scripts/lib/debate-rules.js（全体20〜90字・1行30字以下・2〜3行）。段3 で賛否・問いかけ短文の担当（役 debate）を長文A・テーマ割りと同時に立て、長文A・投稿1〜9 は渡さない。担当は debate-why.txt に1本ごとの賛成・反対（問い2・3・5 は違う2つの答え）を書き、check-debate.js が形・空欄・同じ返信・「特にない」「人による」だけの返信を止める。assemble.js は debate.txt・debate-why.txt の欠け・形の誤り・check-debate の rc 1/2 を終了コード2で止める。verify-longpost.js は節のあるファイルで Q0〜Q9 を FAIL、Q10・Q11 を WARN で見る。節の無い 1.10.0 より前のファイルは INFO の1行だけを出し、長文A/B・投稿1〜9 の値と合否は変わらない（2026-12-20 のファイルで足す前と後を比べた）。賛否が本当に分かれているかは機械では見ず、段7 の見直し役が観点 (d) で見る。実際の回ではまだ回していない。"
+    },
+    {
+      "date": "2026-12-27",
+      "skill": "run-x-visual-generate",
+      "kind": "run",
+      "verdict": "updated",
+      "findings": [],
+      "note": "v1.9.0 で標準を4枚にした。4枚目は X投稿に貼る図解サムネイル x-hook (生成 2560x1440・納品 1600x900・16:9)。投稿の中身を理解させる図解とは別の、投稿を開いてもらう入口の絵で、見出し1つと札2〜3枚 (うち1枚は問いの札) の版面 gap / question を持つ。構造データに hook (layout・headline・emphasis・cards[] の label・icon・iconPrompt・question と、任意の blankObjects) を足し、x-hook.prompt.txt は build が既定で組み立てて HB-01〜HB-11 で照らす (手で書いた本文を残す回は --keep-hook-prompt)。lint は HL-01〜HL-13 で引用文と hook の一致・矢印の本数・人物と情報商材的意匠の禁止を見る。目視は6項目 (正本は visual-spec.json の reviewChecks.hook)。欄が無い 1.9.0 より前の投稿には、embed と deliver が noteサムネイルの欄の後ろへ欄ごと足す。投稿ファイルの検査 (verify-longpost・assemble・expand-template・xl-check) は画像の欄を見ないので、欄が無い投稿も空の投稿も今まで通り通る。"
     }
   ],
   "known_limitations": [
     "「機械検証する」と宣言した項目の一部が、実際には呼び出し方次第で検証されない。validate-headings.js の H5 (見出し2が3〜8個) は --strict-h2-count を付けた場合のみ FAIL になり、付け忘れると severity: warning へ落ちて exit 0 のまま通る。フラグの付与自体は SKILL.md の手順に依存し、機械では強制されない",
     "同じく validate-headings.js のファイル横断検証 (F1-F3 タイトル整合 / F4 A/B本文同値 / F5 B本文に1行2文を詰めない / F6 Bの `【見出し文言】` がAの見出し2と順序込みで一致) は --file を渡した場合にのみ実行される。--text は生成途中のパターンA見出し検証用であり F1-F6 を生成しない。確定候補は SKILL.md の手順どおり必ず --file で検証する必要がある。H8 (見出し1 == --title) も --allow-no-title で無効化できる",
     "H9 (見出し2の長さ 12〜28字) は推奨値のため severity: warning で ok: true のままとなる",
-    "画像の PNG 署名・比率・寸法・透過・背景色は機械検証する。画風の退化、人物の混入、情報商材化、文字の読みやすさ、視覚的インパクトは目視し、kind ごとの目視項目（図解6・サムネイル5）の PASS と画像 SHA256 を review receipt に記録する",
+    "画像の PNG 署名・比率・寸法・透過・背景色は機械検証する。画風の退化、人物の混入、情報商材化、文字の読みやすさ、視覚的インパクトは目視し、kind ごとの目視項目（図解6・サムネイル5・X投稿に貼る図解サムネイル6）の PASS と画像 SHA256 を review receipt に記録する",
     "文体品質 (スタイルゲノム適用度・AI臭の除去度) は機械検証を持たず LLM の自己判断に依存する"
   ]
 }
