@@ -394,6 +394,9 @@ schema には本ファイルへの参照 (`x_roundtrip_contract`) だけを置�
 
 ## 5. 未達の受入要素
 
+2027-01-02 追補: 以下は起草時の記録である。描画側と抽出側の対応により、マーカーがそろった HTML の
+復元結果は検証を通る。`tests/render-handout.py/test_cross_component.py` が確かめる。
+
 本タスクの受入基準のうち
 「復元した構成データが `validate-handout-config.py --config` を exit 0 で通過する」は
 **達成していない**。理由は、達成に必要な変更が本タスクの write_scope

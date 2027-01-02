@@ -209,6 +209,16 @@ class MediaExtraction(H.C20TestCase):
         self.assertIn(H.XLSX_DATA_URI, [v for v in att.values() if isinstance(v, str)],
                       "data URI 本体が attachments へ保持されていない: %r" % att)
 
+    def test_attachment_with_empty_href_keeps_only_source(self):
+        """上限超過で埋め込みを省いた添付 (href="") は原本パスだけを戻す。"""
+        part = H.part_b12().replace(
+            'href="%s"' % H.XLSX_DATA_URI, 'href="" data-hb-src="assets/template.xlsx"')
+        res, _ = self.extract(H.full_html(sections=[H.section_html("intro", parts=part)]))
+        self.assert_exit(res, 0)
+        att = self.read_out()["attachments"][0]
+        self.assertEqual("assets/template.xlsx", att["src"])
+        self.assertNotIn("data_uri", att)
+
     def test_large_data_uri_is_kept_verbatim(self):
         """巨大 data URI は上限を設けず文字列としてそのまま保持する。"""
         big = "data:image/png;base64," + "A" * 400000

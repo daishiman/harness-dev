@@ -1522,7 +1522,8 @@ class Extractor(object):
             attachment["src"] = embedded
         else:
             attachment["src"] = nfc(origin)
-            if embedded is not None:
+            # 上限超過で埋め込みを省いた添付は href="" で描かれる。空文字は実体ではない。
+            if embedded:
                 attachment["data_uri"] = embedded
         return attachment
 
