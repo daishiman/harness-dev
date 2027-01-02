@@ -1,0 +1,43 @@
+{
+  "target": {
+    "plugin": "harness-creator",
+    "skill": "run-meeting-notes-summarize",
+    "skill_md_sha256": "85b68a87af4ac2226d1686d89fd4669d4424279e55a28302bc3d3352845fa3de",
+    "reviewed_skill_md_sha256": "85b68a87af4ac2226d1686d89fd4669d4424279e55a28302bc3d3352845fa3de",
+    "skill_dir_digest": "1e9156dcb8b876c93dbf07d247af4001fb5cf5376b9dbbd502517c4171eb9e64"
+  },
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T04:38:53Z",
+  "iterations": 3,
+  "human_review_required": false,
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "notes": "1.4.111 で足した会議メモ要約スキルの初めての内容レビュー。全体のレビューで出た指摘を直し、3点再レビュー（前回の指摘・変わった箇所・criteria の被覆）は PASS、軽い指摘1件（見本の日付表記の不揃い）。b262c9bd3 で直し、差分の確認も PASS で残る指摘は0件。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。評価者はスクリプトを実行していないので、IN1 の検査は文書・コード・テストの読み取りによる判定で、pytest は親が別に実行した（28 passed）。",
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "render-minutes-table.py は根拠の検査を1つの関数に置き、決定事項と宿題に同じ規則を当てる。エラー文に位置と正しい形が出る",
+      "examples/ の見本と出力をテストが全文で比べるので、見本と実装がずれない",
+      "終了コード 2 の2つの原因（入力の誤り・既存の出力先）を stderr の文言で見分けられる"
+    ],
+    "negative_feedback": [
+      "[medium / 未実施] IN2・OUT1（verify_by=evaluator）: 文書と見本の読み取りで判定した。同梱の見本以外の会議メモで動かして確かめてはいない。"
+    ],
+    "iteration": 3,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  }
+}
