@@ -1,5 +1,5 @@
 {
-  "association_count": 2110,
+  "association_count": 2282,
   "associations": [
     {
       "a": "AG-001",
@@ -123,6 +123,16 @@
     },
     {
       "a": "AG-005",
+      "b": "AG-261",
+      "kind": "related"
+    },
+    {
+      "a": "AG-005",
+      "b": "AG-262",
+      "kind": "related"
+    },
+    {
+      "a": "AG-005",
       "b": "CP-004",
       "kind": "related"
     },
@@ -173,6 +183,11 @@
     },
     {
       "a": "AG-005",
+      "b": "MS-156",
+      "kind": "related"
+    },
+    {
+      "a": "AG-005",
       "b": "PA-003",
       "kind": "related"
     },
@@ -204,6 +219,11 @@
     {
       "a": "AG-005",
       "b": "PR-024",
+      "kind": "related"
+    },
+    {
+      "a": "AG-005",
+      "b": "PR-460",
       "kind": "related"
     },
     {
@@ -764,6 +784,11 @@
     {
       "a": "AG-025",
       "b": "PR-087",
+      "kind": "related"
+    },
+    {
+      "a": "AG-025",
+      "b": "PR-468",
       "kind": "related"
     },
     {
@@ -1328,6 +1353,11 @@
     },
     {
       "a": "AG-053",
+      "b": "AG-267",
+      "kind": "related"
+    },
+    {
+      "a": "AG-053",
       "b": "CP-083",
       "kind": "related"
     },
@@ -1374,6 +1404,11 @@
     {
       "a": "AG-054",
       "b": "PR-178",
+      "kind": "related"
+    },
+    {
+      "a": "AG-055",
+      "b": "AG-267",
       "kind": "related"
     },
     {
@@ -1449,6 +1484,16 @@
     {
       "a": "AG-059",
       "b": "PR-180",
+      "kind": "related"
+    },
+    {
+      "a": "AG-060",
+      "b": "AG-266",
+      "kind": "related"
+    },
+    {
+      "a": "AG-060",
+      "b": "AG-269",
       "kind": "related"
     },
     {
@@ -1773,6 +1818,11 @@
     },
     {
       "a": "AG-080",
+      "b": "AG-269",
+      "kind": "related"
+    },
+    {
+      "a": "AG-080",
       "b": "PR-199",
       "kind": "related"
     },
@@ -2059,6 +2109,11 @@
     {
       "a": "AG-098",
       "b": "PR-230",
+      "kind": "related"
+    },
+    {
+      "a": "AG-098",
+      "b": "PR-466",
       "kind": "related"
     },
     {
@@ -2423,12 +2478,27 @@
     },
     {
       "a": "AG-120",
+      "b": "AG-245",
+      "kind": "related"
+    },
+    {
+      "a": "AG-120",
+      "b": "AG-264",
+      "kind": "related"
+    },
+    {
+      "a": "AG-120",
       "b": "CS-041",
       "kind": "related"
     },
     {
       "a": "AG-120",
       "b": "PR-316",
+      "kind": "related"
+    },
+    {
+      "a": "AG-120",
+      "b": "PR-461",
       "kind": "related"
     },
     {
@@ -2618,6 +2688,11 @@
     },
     {
       "a": "AG-134",
+      "b": "AG-254",
+      "kind": "related"
+    },
+    {
+      "a": "AG-134",
       "b": "CP-088",
       "kind": "related"
     },
@@ -2717,8 +2792,63 @@
       "kind": "related"
     },
     {
+      "a": "AG-141",
+      "b": "PR-456",
+      "kind": "related"
+    },
+    {
       "a": "AG-142",
       "b": "MS-130",
+      "kind": "related"
+    },
+    {
+      "a": "AG-170",
+      "b": "AG-268",
+      "kind": "related"
+    },
+    {
+      "a": "AG-170",
+      "b": "AG-270",
+      "kind": "related"
+    },
+    {
+      "a": "AG-171",
+      "b": "AG-268",
+      "kind": "related"
+    },
+    {
+      "a": "AG-171",
+      "b": "AG-270",
+      "kind": "related"
+    },
+    {
+      "a": "AG-181",
+      "b": "PR-445",
+      "kind": "related"
+    },
+    {
+      "a": "AG-181",
+      "b": "PR-450",
+      "kind": "related"
+    },
+    {
+      "a": "AG-182",
+      "b": "AG-265",
+      "kind": "related"
+    },
+    {
+      "a": "AG-190",
+      "b": "AG-245",
+      "kind": "related"
+    },
+    {
+      "a": "AG-190",
+      "b": "PR-447",
+      "kind": "related"
+    },
+    {
+      "a": "AG-209",
+      "b": "AG-265",
       "kind": "related"
     },
     {
@@ -2857,6 +2987,11 @@
       "kind": "related"
     },
     {
+      "a": "AG-231",
+      "b": "PR-465",
+      "kind": "related"
+    },
+    {
       "a": "AG-232",
       "b": "CP-033",
       "kind": "related"
@@ -2923,6 +3058,11 @@
     },
     {
       "a": "AG-234",
+      "b": "AG-268",
+      "kind": "related"
+    },
+    {
+      "a": "AG-234",
       "b": "CP-105",
       "kind": "related"
     },
@@ -2963,6 +3103,16 @@
     },
     {
       "a": "AG-237",
+      "b": "AG-253",
+      "kind": "related"
+    },
+    {
+      "a": "AG-237",
+      "b": "CP-107",
+      "kind": "related"
+    },
+    {
+      "a": "AG-237",
       "b": "MS-041",
       "kind": "related"
     },
@@ -2974,6 +3124,11 @@
     {
       "a": "AG-237",
       "b": "PR-441",
+      "kind": "related"
+    },
+    {
+      "a": "AG-237",
+      "b": "PR-454",
       "kind": "related"
     },
     {
@@ -3024,6 +3179,396 @@
     {
       "a": "AG-240",
       "b": "CP-105",
+      "kind": "related"
+    },
+    {
+      "a": "AG-241",
+      "b": "AG-242",
+      "kind": "related"
+    },
+    {
+      "a": "AG-241",
+      "b": "AG-244",
+      "kind": "related"
+    },
+    {
+      "a": "AG-241",
+      "b": "CP-106",
+      "kind": "related"
+    },
+    {
+      "a": "AG-241",
+      "b": "MS-154",
+      "kind": "related"
+    },
+    {
+      "a": "AG-241",
+      "b": "MS-155",
+      "kind": "related"
+    },
+    {
+      "a": "AG-241",
+      "b": "PR-451",
+      "kind": "related"
+    },
+    {
+      "a": "AG-241",
+      "b": "PR-453",
+      "kind": "related"
+    },
+    {
+      "a": "AG-242",
+      "b": "PR-451",
+      "kind": "related"
+    },
+    {
+      "a": "AG-242",
+      "b": "PR-452",
+      "kind": "related"
+    },
+    {
+      "a": "AG-243",
+      "b": "AG-244",
+      "kind": "related"
+    },
+    {
+      "a": "AG-243",
+      "b": "PR-446",
+      "kind": "related"
+    },
+    {
+      "a": "AG-243",
+      "b": "PR-448",
+      "kind": "related"
+    },
+    {
+      "a": "AG-244",
+      "b": "PR-448",
+      "kind": "related"
+    },
+    {
+      "a": "AG-245",
+      "b": "AG-264",
+      "kind": "related"
+    },
+    {
+      "a": "AG-245",
+      "b": "PR-447",
+      "kind": "related"
+    },
+    {
+      "a": "AG-246",
+      "b": "AG-248",
+      "kind": "related"
+    },
+    {
+      "a": "AG-246",
+      "b": "AG-253",
+      "kind": "related"
+    },
+    {
+      "a": "AG-246",
+      "b": "PR-455",
+      "kind": "related"
+    },
+    {
+      "a": "AG-247",
+      "b": "AG-248",
+      "kind": "related"
+    },
+    {
+      "a": "AG-247",
+      "b": "AG-249",
+      "kind": "related"
+    },
+    {
+      "a": "AG-247",
+      "b": "AG-250",
+      "kind": "related"
+    },
+    {
+      "a": "AG-247",
+      "b": "AG-251",
+      "kind": "related"
+    },
+    {
+      "a": "AG-247",
+      "b": "AG-252",
+      "kind": "related"
+    },
+    {
+      "a": "AG-247",
+      "b": "PR-454",
+      "kind": "related"
+    },
+    {
+      "a": "AG-248",
+      "b": "AG-253",
+      "kind": "related"
+    },
+    {
+      "a": "AG-248",
+      "b": "PR-284",
+      "kind": "related"
+    },
+    {
+      "a": "AG-248",
+      "b": "PR-453",
+      "kind": "related"
+    },
+    {
+      "a": "AG-249",
+      "b": "AG-250",
+      "kind": "related"
+    },
+    {
+      "a": "AG-249",
+      "b": "AG-253",
+      "kind": "related"
+    },
+    {
+      "a": "AG-249",
+      "b": "CP-107",
+      "kind": "related"
+    },
+    {
+      "a": "AG-250",
+      "b": "AG-253",
+      "kind": "related"
+    },
+    {
+      "a": "AG-251",
+      "b": "AG-252",
+      "kind": "related"
+    },
+    {
+      "a": "AG-251",
+      "b": "PR-168",
+      "kind": "related"
+    },
+    {
+      "a": "AG-251",
+      "b": "PR-457",
+      "kind": "related"
+    },
+    {
+      "a": "AG-252",
+      "b": "PR-109",
+      "kind": "related"
+    },
+    {
+      "a": "AG-252",
+      "b": "PR-138",
+      "kind": "related"
+    },
+    {
+      "a": "AG-252",
+      "b": "PR-456",
+      "kind": "related"
+    },
+    {
+      "a": "AG-253",
+      "b": "AG-263",
+      "kind": "related"
+    },
+    {
+      "a": "AG-253",
+      "b": "CP-107",
+      "kind": "related"
+    },
+    {
+      "a": "AG-253",
+      "b": "PR-454",
+      "kind": "related"
+    },
+    {
+      "a": "AG-253",
+      "b": "PR-456",
+      "kind": "related"
+    },
+    {
+      "a": "AG-254",
+      "b": "AG-256",
+      "kind": "related"
+    },
+    {
+      "a": "AG-254",
+      "b": "CP-108",
+      "kind": "related"
+    },
+    {
+      "a": "AG-254",
+      "b": "PA-016",
+      "kind": "related"
+    },
+    {
+      "a": "AG-254",
+      "b": "PR-458",
+      "kind": "related"
+    },
+    {
+      "a": "AG-255",
+      "b": "AG-256",
+      "kind": "related"
+    },
+    {
+      "a": "AG-255",
+      "b": "CP-108",
+      "kind": "related"
+    },
+    {
+      "a": "AG-255",
+      "b": "PA-016",
+      "kind": "related"
+    },
+    {
+      "a": "AG-255",
+      "b": "PR-462",
+      "kind": "related"
+    },
+    {
+      "a": "AG-256",
+      "b": "AG-257",
+      "kind": "related"
+    },
+    {
+      "a": "AG-256",
+      "b": "AG-260",
+      "kind": "related"
+    },
+    {
+      "a": "AG-256",
+      "b": "CP-109",
+      "kind": "related"
+    },
+    {
+      "a": "AG-257",
+      "b": "AG-261",
+      "kind": "related"
+    },
+    {
+      "a": "AG-257",
+      "b": "PR-458",
+      "kind": "related"
+    },
+    {
+      "a": "AG-258",
+      "b": "AG-259",
+      "kind": "related"
+    },
+    {
+      "a": "AG-258",
+      "b": "PA-016",
+      "kind": "related"
+    },
+    {
+      "a": "AG-258",
+      "b": "PR-459",
+      "kind": "related"
+    },
+    {
+      "a": "AG-258",
+      "b": "PR-460",
+      "kind": "related"
+    },
+    {
+      "a": "AG-259",
+      "b": "AG-260",
+      "kind": "related"
+    },
+    {
+      "a": "AG-259",
+      "b": "PR-459",
+      "kind": "related"
+    },
+    {
+      "a": "AG-260",
+      "b": "CP-109",
+      "kind": "related"
+    },
+    {
+      "a": "AG-260",
+      "b": "PA-016",
+      "kind": "related"
+    },
+    {
+      "a": "AG-261",
+      "b": "AG-262",
+      "kind": "related"
+    },
+    {
+      "a": "AG-261",
+      "b": "AG-263",
+      "kind": "related"
+    },
+    {
+      "a": "AG-261",
+      "b": "MS-156",
+      "kind": "related"
+    },
+    {
+      "a": "AG-261",
+      "b": "PA-016",
+      "kind": "related"
+    },
+    {
+      "a": "AG-261",
+      "b": "PR-460",
+      "kind": "related"
+    },
+    {
+      "a": "AG-262",
+      "b": "PR-462",
+      "kind": "related"
+    },
+    {
+      "a": "AG-263",
+      "b": "PR-460",
+      "kind": "related"
+    },
+    {
+      "a": "AG-264",
+      "b": "MS-157",
+      "kind": "related"
+    },
+    {
+      "a": "AG-264",
+      "b": "PR-461",
+      "kind": "related"
+    },
+    {
+      "a": "AG-266",
+      "b": "CP-038",
+      "kind": "related"
+    },
+    {
+      "a": "AG-266",
+      "b": "PR-024",
+      "kind": "related"
+    },
+    {
+      "a": "AG-267",
+      "b": "MS-088",
+      "kind": "related"
+    },
+    {
+      "a": "AG-268",
+      "b": "PR-002",
+      "kind": "related"
+    },
+    {
+      "a": "AG-269",
+      "b": "PR-467",
+      "kind": "related"
+    },
+    {
+      "a": "AG-270",
+      "b": "PR-467",
+      "kind": "related"
+    },
+    {
+      "a": "AG-270",
+      "b": "PR-468",
       "kind": "related"
     },
     {
@@ -3474,6 +4019,11 @@
     {
       "a": "CP-017",
       "b": "PR-444",
+      "kind": "related"
+    },
+    {
+      "a": "CP-017",
+      "b": "PR-468",
       "kind": "related"
     },
     {
@@ -4232,6 +4782,11 @@
       "kind": "related"
     },
     {
+      "a": "CP-064",
+      "b": "PR-468",
+      "kind": "related"
+    },
+    {
       "a": "CP-065",
       "b": "PR-085",
       "kind": "related"
@@ -4689,6 +5244,41 @@
     {
       "a": "CP-105",
       "b": "PR-439",
+      "kind": "related"
+    },
+    {
+      "a": "CP-106",
+      "b": "MS-154",
+      "kind": "related"
+    },
+    {
+      "a": "CP-106",
+      "b": "PR-169",
+      "kind": "related"
+    },
+    {
+      "a": "CP-106",
+      "b": "PR-453",
+      "kind": "related"
+    },
+    {
+      "a": "CP-107",
+      "b": "PR-454",
+      "kind": "related"
+    },
+    {
+      "a": "CP-108",
+      "b": "MS-157",
+      "kind": "related"
+    },
+    {
+      "a": "CP-108",
+      "b": "PA-016",
+      "kind": "related"
+    },
+    {
+      "a": "CP-109",
+      "b": "PR-459",
       "kind": "related"
     },
     {
@@ -5373,12 +5963,32 @@
     },
     {
       "a": "MS-011",
+      "b": "MS-158",
+      "kind": "related"
+    },
+    {
+      "a": "MS-011",
+      "b": "MS-159",
+      "kind": "related"
+    },
+    {
+      "a": "MS-011",
       "b": "PR-024",
       "kind": "related"
     },
     {
       "a": "MS-012",
+      "b": "MS-159",
+      "kind": "related"
+    },
+    {
+      "a": "MS-012",
       "b": "PR-001",
+      "kind": "related"
+    },
+    {
+      "a": "MS-012",
+      "b": "PR-467",
       "kind": "related"
     },
     {
@@ -5632,6 +6242,11 @@
       "kind": "related"
     },
     {
+      "a": "MS-027",
+      "b": "PR-463",
+      "kind": "related"
+    },
+    {
       "a": "MS-028",
       "b": "MS-029",
       "kind": "related"
@@ -5819,6 +6434,11 @@
     {
       "a": "MS-042",
       "b": "PR-436",
+      "kind": "related"
+    },
+    {
+      "a": "MS-042",
+      "b": "PR-450",
       "kind": "related"
     },
     {
@@ -6527,6 +7147,11 @@
       "kind": "related"
     },
     {
+      "a": "MS-092",
+      "b": "PR-468",
+      "kind": "related"
+    },
+    {
       "a": "MS-093",
       "b": "PR-047",
       "kind": "related"
@@ -6569,6 +7194,11 @@
     {
       "a": "MS-096",
       "b": "MS-101",
+      "kind": "related"
+    },
+    {
+      "a": "MS-096",
+      "b": "MS-158",
       "kind": "related"
     },
     {
@@ -6977,6 +7607,11 @@
       "kind": "related"
     },
     {
+      "a": "MS-136",
+      "b": "PR-466",
+      "kind": "related"
+    },
+    {
       "a": "MS-141",
       "b": "MS-144",
       "kind": "related"
@@ -7093,6 +7728,11 @@
     },
     {
       "a": "MS-149",
+      "b": "MS-155",
+      "kind": "related"
+    },
+    {
+      "a": "MS-149",
       "b": "PR-098",
       "kind": "related"
     },
@@ -7122,6 +7762,11 @@
       "kind": "related"
     },
     {
+      "a": "MS-150",
+      "b": "PR-446",
+      "kind": "related"
+    },
+    {
       "a": "MS-151",
       "b": "MS-152",
       "kind": "related"
@@ -7147,6 +7792,41 @@
       "kind": "related"
     },
     {
+      "a": "MS-154",
+      "b": "PR-169",
+      "kind": "related"
+    },
+    {
+      "a": "MS-154",
+      "b": "PR-453",
+      "kind": "related"
+    },
+    {
+      "a": "MS-155",
+      "b": "PR-451",
+      "kind": "related"
+    },
+    {
+      "a": "MS-156",
+      "b": "MS-157",
+      "kind": "related"
+    },
+    {
+      "a": "MS-156",
+      "b": "PR-460",
+      "kind": "related"
+    },
+    {
+      "a": "MS-157",
+      "b": "PR-461",
+      "kind": "related"
+    },
+    {
+      "a": "MS-159",
+      "b": "PR-467",
+      "kind": "related"
+    },
+    {
       "a": "PA-001",
       "b": "PA-005",
       "kind": "related"
@@ -7154,6 +7834,11 @@
     {
       "a": "PA-001",
       "b": "PR-002",
+      "kind": "related"
+    },
+    {
+      "a": "PA-001",
+      "b": "PR-458",
       "kind": "related"
     },
     {
@@ -7174,6 +7859,11 @@
     {
       "a": "PA-003",
       "b": "PA-009",
+      "kind": "related"
+    },
+    {
+      "a": "PA-003",
+      "b": "PA-016",
       "kind": "related"
     },
     {
@@ -7279,6 +7969,11 @@
     {
       "a": "PR-002",
       "b": "PR-033",
+      "kind": "related"
+    },
+    {
+      "a": "PR-003",
+      "b": "PR-465",
       "kind": "related"
     },
     {
@@ -7744,6 +8439,11 @@
     {
       "a": "PR-041",
       "b": "PR-436",
+      "kind": "related"
+    },
+    {
+      "a": "PR-041",
+      "b": "PR-445",
       "kind": "related"
     },
     {
@@ -8957,6 +9657,11 @@
       "kind": "related"
     },
     {
+      "a": "PR-148",
+      "b": "PR-463",
+      "kind": "related"
+    },
+    {
       "a": "PR-149",
       "b": "PR-160",
       "kind": "related"
@@ -9182,8 +9887,23 @@
       "kind": "related"
     },
     {
+      "a": "PR-168",
+      "b": "PR-457",
+      "kind": "related"
+    },
+    {
       "a": "PR-169",
       "b": "PR-172",
+      "kind": "related"
+    },
+    {
+      "a": "PR-169",
+      "b": "PR-449",
+      "kind": "related"
+    },
+    {
+      "a": "PR-169",
+      "b": "PR-453",
       "kind": "related"
     },
     {
@@ -9274,6 +9994,11 @@
     {
       "a": "PR-184",
       "b": "PR-437",
+      "kind": "related"
+    },
+    {
+      "a": "PR-184",
+      "b": "PR-457",
       "kind": "related"
     },
     {
@@ -9692,6 +10417,11 @@
       "kind": "related"
     },
     {
+      "a": "PR-235",
+      "b": "PR-448",
+      "kind": "related"
+    },
+    {
       "a": "PR-236",
       "b": "PR-237",
       "kind": "related"
@@ -9739,6 +10469,16 @@
     {
       "a": "PR-239",
       "b": "PR-436",
+      "kind": "related"
+    },
+    {
+      "a": "PR-239",
+      "b": "PR-445",
+      "kind": "related"
+    },
+    {
+      "a": "PR-239",
+      "b": "PR-450",
       "kind": "related"
     },
     {
@@ -10197,6 +10937,11 @@
       "kind": "related"
     },
     {
+      "a": "PR-300",
+      "b": "PR-455",
+      "kind": "related"
+    },
+    {
       "a": "PR-302",
       "b": "PR-303",
       "kind": "related"
@@ -10209,6 +10954,11 @@
     {
       "a": "PR-303",
       "b": "PR-435",
+      "kind": "related"
+    },
+    {
+      "a": "PR-303",
+      "b": "PR-456",
       "kind": "related"
     },
     {
@@ -10407,8 +11157,48 @@
       "kind": "related"
     },
     {
+      "a": "PR-334",
+      "b": "PR-466",
+      "kind": "related"
+    },
+    {
       "a": "PR-336",
       "b": "PR-337",
+      "kind": "related"
+    },
+    {
+      "a": "PR-391",
+      "b": "PR-445",
+      "kind": "related"
+    },
+    {
+      "a": "PR-391",
+      "b": "PR-452",
+      "kind": "related"
+    },
+    {
+      "a": "PR-395",
+      "b": "PR-464",
+      "kind": "related"
+    },
+    {
+      "a": "PR-397",
+      "b": "PR-464",
+      "kind": "related"
+    },
+    {
+      "a": "PR-397",
+      "b": "PR-467",
+      "kind": "related"
+    },
+    {
+      "a": "PR-398",
+      "b": "PR-466",
+      "kind": "related"
+    },
+    {
+      "a": "PR-398",
+      "b": "PR-467",
       "kind": "related"
     },
     {
@@ -10550,9 +11340,79 @@
       "a": "PR-438",
       "b": "PR-443",
       "kind": "related"
+    },
+    {
+      "a": "PR-445",
+      "b": "PR-446",
+      "kind": "related"
+    },
+    {
+      "a": "PR-445",
+      "b": "PR-449",
+      "kind": "related"
+    },
+    {
+      "a": "PR-445",
+      "b": "PR-450",
+      "kind": "related"
+    },
+    {
+      "a": "PR-445",
+      "b": "PR-452",
+      "kind": "related"
+    },
+    {
+      "a": "PR-446",
+      "b": "PR-447",
+      "kind": "related"
+    },
+    {
+      "a": "PR-446",
+      "b": "PR-449",
+      "kind": "related"
+    },
+    {
+      "a": "PR-447",
+      "b": "PR-461",
+      "kind": "related"
+    },
+    {
+      "a": "PR-448",
+      "b": "PR-453",
+      "kind": "related"
+    },
+    {
+      "a": "PR-449",
+      "b": "PR-453",
+      "kind": "related"
+    },
+    {
+      "a": "PR-451",
+      "b": "PR-453",
+      "kind": "related"
+    },
+    {
+      "a": "PR-454",
+      "b": "PR-456",
+      "kind": "related"
+    },
+    {
+      "a": "PR-455",
+      "b": "PR-456",
+      "kind": "related"
+    },
+    {
+      "a": "PR-459",
+      "b": "PR-460",
+      "kind": "related"
+    },
+    {
+      "a": "PR-460",
+      "b": "PR-462",
+      "kind": "related"
     }
   ],
-  "edge_count": 5,
+  "edge_count": 18,
   "edges": [
     {
       "confidence": 0.7,
@@ -10579,6 +11439,54 @@
       "target_id": "MS-150"
     },
     {
+      "confidence": 0.7,
+      "evidence": [
+        "実践する人は、週に1回30分、相談の回数・有料相談へ進んだ人数・売上・発信と接触の量の4つを見て、どこを直すかだけを決める。",
+        "実践する人は、欲しいお客様の人数を、有料相談から継続の商品へ進む割合で割り、必要な相談の回数を1日あたりまで出す。"
+      ],
+      "relation_type": "depends_on",
+      "review_status": "pending_review",
+      "source_id": "AG-260",
+      "source_ref": "AG-260:knowledge/action-guides-founding-numbers-and-calendar.json / AG-259:knowledge/action-guides-founding-numbers-and-calendar.json",
+      "target_id": "AG-259"
+    },
+    {
+      "confidence": 0.75,
+      "evidence": [
+        "事業の基本構造は、川下の人を束ねて周りに与えられることを増やしながら、同時に川上を目指す形にする。",
+        "川下を使いこなして集団を束ねることは、上司に発言を丁寧に扱わせて川上を降ろす、上司を操る方法となる。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "PR-445",
+      "source_ref": "PR-445:knowledge/principles-activity-link-people-order.json / PR-391:knowledge/principles-influence-and-management.json",
+      "target_id": "PR-391"
+    },
+    {
+      "confidence": 0.75,
+      "evidence": [
+        "発表して、その場で直して、直したものを、もう一度確認する。",
+        "見て、直して、また決める。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "AG-270",
+      "source_ref": "AG-270:knowledge/action-guides-study-and-reporting.json / PR-467:knowledge/principles-purpose-and-frameworks.json",
+      "target_id": "PR-467"
+    },
+    {
+      "confidence": 0.75,
+      "evidence": [
+        "起業初期の3ヶ月は、相手を決めて悩みを聞く月、有料相談で数字を確かめる月、深く助ける形を提案する月の順に進め、毎日の発信と声かけは3ヶ月を通して続ける。",
+        "実践する人は、「私は、〇〇で困っている人を助ける」と紙に1行書き、その悩みを持っていそうな3人に、売り込まずに今困っていることを聞く。"
+      ],
+      "relation_type": "depends_on",
+      "review_status": "pending_review",
+      "source_id": "PA-016",
+      "source_ref": "PA-016:knowledge/phase-advice-0to1.json / AG-254:knowledge/action-guides-founding-listening.json",
+      "target_id": "AG-254"
+    },
+    {
       "confidence": 0.8,
       "evidence": [
         "北原さんはこのメッセージで、原理原則の中身として、やるべきこと（AG-233）",
@@ -10589,6 +11497,54 @@
       "source_id": "AG-233",
       "source_ref": "AG-233:knowledge/action-guides-relationship-networking.json / MS-150:knowledge/mindset-growth-habit-action-cycle.json",
       "target_id": "MS-150"
+    },
+    {
+      "confidence": 0.8,
+      "evidence": [
+        "川上への移動は、これまでの川下を行い続け、育てたメンバーに少しずつ任せながら、段階を踏んで進める。",
+        "川上を目指す生き方は、人と情報が自分より集まる人に可愛がってもらい役割を得て、信じると決めた育てた人へ川下を任せ、共に生きる。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "PR-450",
+      "source_ref": "PR-450:knowledge/principles-activity-link-people-order.json / PR-239:knowledge/principles-academy-mentorship-doctrine.json",
+      "target_id": "PR-239"
+    },
+    {
+      "confidence": 0.8,
+      "evidence": [
+        "数字は、決めた瞬間からズレ始めます。",
+        "ズレること自体は、悪くありません。"
+      ],
+      "relation_type": "derived_from",
+      "review_status": "pending_review",
+      "source_id": "MS-159",
+      "source_ref": "MS-159:knowledge/mindset-growth-reflection.json / PR-467:knowledge/principles-purpose-and-frameworks.json",
+      "target_id": "PR-467"
+    },
+    {
+      "confidence": 0.8,
+      "evidence": [
+        "発信と活動は、これから出会う人ではなく、今、目の前で信頼してくれる人とその周りの人のために行うと、紹介が止まらなくなる。",
+        "既存顧客とその後ろの人を大切にする選択は、新規顧客を追うことに代わり、紹介による拡大を生む。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "PR-453",
+      "source_ref": "PR-453:knowledge/principles-activity-link-people-order.json / PR-169:knowledge/principles-relationship-referral-design.json",
+      "target_id": "PR-169"
+    },
+    {
+      "confidence": 0.8,
+      "evidence": [
+        "目的が決まれば、数字は決まります。",
+        "今年最初の3か月を、数字で決めてください。"
+      ],
+      "relation_type": "depends_on",
+      "review_status": "pending_review",
+      "source_id": "AG-268",
+      "source_ref": "AG-268:knowledge/action-guides-goal-locking.json / PR-466:knowledge/principles-purpose-drives-goal.json",
+      "target_id": "PR-466"
     },
     {
       "confidence": 0.85,
@@ -10603,6 +11559,54 @@
       "target_id": "AG-233"
     },
     {
+      "confidence": 0.85,
+      "evidence": [
+        "実践する人は、どの場の終わりでも、次に会う日と接続先の2つを必ず案内する。",
+        "実践する人は、敷居の低い集まりから勉強会まで、すべての場面で、その場で相手のカレンダーに入れるところまで次回予約を取る。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "AG-253",
+      "source_ref": "AG-253:knowledge/action-guides-place-structure-stages.json / AG-237:knowledge/action-guides-event-operations.json",
+      "target_id": "AG-237"
+    },
+    {
+      "confidence": 0.85,
+      "evidence": [
+        "実践する人は、欲しいお客様の人数を、有料相談から継続の商品へ進む割合で割り、必要な相談の回数を1日あたりまで出す。",
+        "売上目標は、単価と人数と1日あたりの金額に割ることで、行動を決められる数字になる。"
+      ],
+      "relation_type": "depends_on",
+      "review_status": "pending_review",
+      "source_id": "AG-259",
+      "source_ref": "AG-259:knowledge/action-guides-founding-numbers-and-calendar.json / PR-459:knowledge/principles-founding-numbers-and-volume.json",
+      "target_id": "PR-459"
+    },
+    {
+      "confidence": 0.85,
+      "evidence": [
+        "実践する人は、見つけてもらう場・繰り返し参加の場・商品の説明案内の場・対象を育てる場・共に生きる説明会・共に生きる区画の6つに、自分の活動を1つずつ当てはめる。",
+        "場の設計は、見つけてもらう場から共に生きる区画までの6つの段階ごとに場を用意し、どの場でも次の場所と接続先を案内する。"
+      ],
+      "relation_type": "derived_from",
+      "review_status": "pending_review",
+      "source_id": "AG-247",
+      "source_ref": "AG-247:knowledge/action-guides-place-structure-stages.json / PR-454:knowledge/principles-activity-link-places-and-depth.json",
+      "target_id": "PR-454"
+    },
+    {
+      "confidence": 0.86,
+      "evidence": [
+        "新しい年は抱負を足す前に一年の問題と反復する失敗を振り返り、見方・考え方・行動・環境・仕組みを根本から改善する。",
+        "前期と同じことをしていれば前期と同じ結果しか出ない。違う結果を出すには「何を変えるか」を意識的に選択する必要がある。目標と課題を確認し、「今期どこを変えるか」を明確にする。"
+      ],
+      "relation_type": "derived_from",
+      "review_status": "pending_review",
+      "source_id": "MS-158",
+      "source_ref": "MS-158:knowledge/mindset-growth-reflection.json / MS-011:knowledge/mindset-growth-reflection.json",
+      "target_id": "MS-011"
+    },
+    {
       "confidence": 0.88,
       "evidence": [
         "順序は、同じ人と連続して関係を重ね周りの繋がりを活性化する（PR-435）→個が集になる→川上をイメージできる",
@@ -10613,10 +11617,22 @@
       "source_id": "PR-436",
       "source_ref": "PR-436:knowledge/principles-relationship-trust-leadership.json / PR-435:knowledge/principles-relationship-trust-learning.json",
       "target_id": "PR-435"
+    },
+    {
+      "confidence": 0.94,
+      "evidence": [
+        "時間を改善するには行動までの遅れや作業間の無駄を減らす準備を行い、新しい習慣を足す前に生活と時間・お金の使い方を整理する。",
+        "まず持っているものを整理して、やらなくていいものを削る引き算から始める"
+      ],
+      "relation_type": "derived_from",
+      "review_status": "pending_review",
+      "source_id": "AG-267",
+      "source_ref": "AG-267:knowledge/action-guides-self-management.json / MS-088:knowledge/mindset-growth-habit-action-cycle.json",
+      "target_id": "MS-088"
     }
   ],
   "generator": "validate-knowledge-graph.py",
-  "node_count": 1006,
+  "node_count": 1071,
   "nodes": [
     {
       "category": "action-guides",
@@ -12059,6 +13075,186 @@
       "title": ""
     },
     {
+      "category": "action-guides",
+      "id": "AG-241",
+      "subcategory": "発信・報告・お金と家族の日々の行動",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-242",
+      "subcategory": "発信・報告・お金と家族の日々の行動",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-243",
+      "subcategory": "発信・報告・お金と家族の日々の行動",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-244",
+      "subcategory": "発信・報告・お金と家族の日々の行動",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-245",
+      "subcategory": "発信・報告・お金と家族の日々の行動",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-246",
+      "subcategory": "発信・報告・お金と家族の日々の行動",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-247",
+      "subcategory": "6つの場の作り方と次回案内",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-248",
+      "subcategory": "6つの場の作り方と次回案内",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-249",
+      "subcategory": "6つの場の作り方と次回案内",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-250",
+      "subcategory": "6つの場の作り方と次回案内",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-251",
+      "subcategory": "6つの場の作り方と次回案内",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-252",
+      "subcategory": "6つの場の作り方と次回案内",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-253",
+      "subcategory": "6つの場の作り方と次回案内",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-254",
+      "subcategory": "起業初期の声かけ・相談の聞き方・記録",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-255",
+      "subcategory": "起業初期の声かけ・相談の聞き方・記録",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-256",
+      "subcategory": "起業初期の声かけ・相談の聞き方・記録",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-257",
+      "subcategory": "起業初期の声かけ・相談の聞き方・記録",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-258",
+      "subcategory": "売上の逆算・毎日の量・週1回の数字の見直し",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-259",
+      "subcategory": "売上の逆算・毎日の量・週1回の数字の見直し",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-260",
+      "subcategory": "売上の逆算・毎日の量・週1回の数字の見直し",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-261",
+      "subcategory": "売上の逆算・毎日の量・週1回の数字の見直し",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-262",
+      "subcategory": "売上の逆算・毎日の量・週1回の数字の見直し",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-263",
+      "subcategory": "売上の逆算・毎日の量・週1回の数字の見直し",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-264",
+      "subcategory": "売上の逆算・毎日の量・週1回の数字の見直し",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-265",
+      "subcategory": "",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-266",
+      "subcategory": "顧客理解・施策管理・行動継続・組織内報連相",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-267",
+      "subcategory": "自己管理・毎日の小さな前進のチェックリスト・学びと教えの往復・通う頻度と資源活用",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-268",
+      "subcategory": "目標を決めて動かさない手順（全国支部会）",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-269",
+      "subcategory": "師匠への報告・会議運用・学ぶ相手の選定",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-270",
+      "subcategory": "",
+      "title": ""
+    },
+    {
       "category": "consultation",
       "id": "CP-001",
       "subcategory": "組織図・階層設計・管理体制強化",
@@ -12681,6 +13877,30 @@
       "id": "CP-105",
       "subcategory": "目的整理・ビジョン設計・論点整理",
       "title": "相談者は、最初の売上目標を達成してスタッフの育成に移った段階で、次に掲げる目標が描けず、掲げた育成人数の目標も小さく感じている。"
+    },
+    {
+      "category": "consultation",
+      "id": "CP-106",
+      "subcategory": "発信・場づくり・起業初期の相談",
+      "title": "発信を続けても紹介が生まれない経営者は、発信と活動の相手を、今、信頼してくれている人に戻す。"
+    },
+    {
+      "category": "consultation",
+      "id": "CP-107",
+      "subcategory": "発信・場づくり・起業初期の相談",
+      "title": "交流会やイベントが仕事につながらない主催者は、課題を整理する場と、終わりの案内先を足す。"
+    },
+    {
+      "category": "consultation",
+      "id": "CP-108",
+      "subcategory": "発信・場づくり・起業初期の相談",
+      "title": "実績が無く何から始めるか分からない人は、助ける相手を1行で決め、悩みを聞くところから始める。"
+    },
+    {
+      "category": "consultation",
+      "id": "CP-109",
+      "subcategory": "発信・場づくり・起業初期の相談",
+      "title": "行動しているのに売上が届かない人は、接触・進み方・売上のどこで止まっているかを見て、直す場所を1つに絞る。"
     },
     {
       "category": "case-studies",
@@ -13913,6 +15133,42 @@
       "title": "本人は、「開業や挑戦に必要なものは先にお金を出して揃える」から「回収してから出す、まずお金がかからない方法を考える」への転換を行う。"
     },
     {
+      "category": "mindset",
+      "id": "MS-154",
+      "subcategory": "発信の相手・起業初期の構え",
+      "title": "本人は、「これから出会う人のために発信する」から「今、信頼してくれる人のために発信する」への転換を行う。"
+    },
+    {
+      "category": "mindset",
+      "id": "MS-155",
+      "subcategory": "発信の相手・起業初期の構え",
+      "title": "本人は、「発信はSNSに投稿することだ」から「日頃の言葉も活動もすべて発信だ」への転換を行う。"
+    },
+    {
+      "category": "mindset",
+      "id": "MS-156",
+      "subcategory": "発信の相手・起業初期の構え",
+      "title": "本人は、「才能や自信がついたら動く」から「才能のいらない今日の分だけを、今日やる」への転換を行う。"
+    },
+    {
+      "category": "mindset",
+      "id": "MS-157",
+      "subcategory": "発信の相手・起業初期の構え",
+      "title": "本人は、「実績が無いことを隠して大きく見せる」から「実績が無いことを正直に言い、最後まで向き合うと伝える」への転換を行う。"
+    },
+    {
+      "category": "mindset",
+      "id": "MS-158",
+      "subcategory": "振り返り・月報・改善による成長",
+      "title": "本人は、「抱負を足す」から「元に戻らない根本改善を行う」への転換を行う。"
+    },
+    {
+      "category": "mindset",
+      "id": "MS-159",
+      "subcategory": "振り返り・月報・改善による成長",
+      "title": ""
+    },
+    {
       "category": "phase-advice",
       "id": "PA-001",
       "subcategory": "1→10フェーズ：再現性確認・個人売上最大化",
@@ -14001,6 +15257,12 @@
       "id": "PA-015",
       "subcategory": "10→100フェーズ：組織化・権限移譲・スケール",
       "title": "10→100の経営者は、現場から抜け、育てた人に富を共有する。"
+    },
+    {
+      "category": "phase-advice",
+      "id": "PA-016",
+      "subcategory": "0→1フェーズ：初顧客獲得・接触設計",
+      "title": "0→1の実践者は、最初の3ヶ月を、相手を決めて聞く月・有料相談で確かめる月・深く助ける形を提案する月に分ける。"
     },
     {
       "category": "principles",
@@ -16651,6 +17913,150 @@
     {
       "category": "principles",
       "id": "PR-444",
+      "subcategory": "信頼される作法・学び方・見極め",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-445",
+      "subcategory": "発信と活動の連動（向ける相手と順番）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-446",
+      "subcategory": "発信と活動の連動（向ける相手と順番）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-447",
+      "subcategory": "発信と活動の連動（向ける相手と順番）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-448",
+      "subcategory": "発信と活動の連動（向ける相手と順番）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-449",
+      "subcategory": "発信と活動の連動（向ける相手と順番）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-450",
+      "subcategory": "発信と活動の連動（向ける相手と順番）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-451",
+      "subcategory": "発信と活動の連動（向ける相手と順番）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-452",
+      "subcategory": "発信と活動の連動（向ける相手と順番）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-453",
+      "subcategory": "発信と活動の連動（向ける相手と順番）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-454",
+      "subcategory": "場の設計と人の深度",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-455",
+      "subcategory": "場の設計と人の深度",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-456",
+      "subcategory": "場の設計と人の深度",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-457",
+      "subcategory": "場の設計と人の深度",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-458",
+      "subcategory": "起業初期の数字と行動量",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-459",
+      "subcategory": "起業初期の数字と行動量",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-460",
+      "subcategory": "起業初期の数字と行動量",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-461",
+      "subcategory": "起業初期の数字と行動量",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-462",
+      "subcategory": "起業初期の数字と行動量",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-463",
+      "subcategory": "事業成長の土台・信用の順番・存在意義・生き様",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-464",
+      "subcategory": "事業成長の土台・信用の順番・存在意義・生き様",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-465",
+      "subcategory": "商品設計・顧客理解・優先順位・目標数値化",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-466",
+      "subcategory": "目的が目標を決める（全国支部会）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-467",
+      "subcategory": "",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-468",
       "subcategory": "信頼される作法・学び方・見極め",
       "title": ""
     }

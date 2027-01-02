@@ -71,6 +71,7 @@ Claude 側の tools (Read) と model (sonnet) は Codex では強制されませ
 | `plugin_root` | `path` | はい | 親が解決したプラグインの絶対パス。共通 agent-root 契約を適用する |
 | `knowledge_dir` | `path` | はい | `knowledge/*.json` を含むディレクトリ。`router.json` の categories.files が列挙する各カテゴリファイルの `entries[]` が対象 (`id`/`content`/`background`/`intent`/`root_cause`/`advice`/`key_insight`/`quote`/`tags`/`phase`/`source`/`related` 等) |
 | `knowledge_candidates` | `array` | はい | 起点エントリごとに、親が `scripts/extract-knowledge-matches.py` を実行した標準出力 (`search_id`/`zero_hit`/`matched_ids`/`matches[]` を持つ JSON) と、その起点の ID を組にした配列。辺のペアはこの `matched_ids` から選ぶ |
+| `id_replacements` | `array` | いいえ | 更新でエントリが置き換わったときの対応。`{\"old_id\", \"new_id\", \"counterpart_ids\"}` の配列で、`counterpart_ids` は `old_id` の辺の相手。各 `new_id` と相手の間の辺を、**現在の本文の逐語の根拠**で引き直す。相手が `matched_ids` に無い、または根拠が見つからない組は、辺を作らず、走査サマリの `unresolved_replacements` に入れて返す。`new_id` が無い（消えただけの）対応は渡されない |
 
 - ルーターが列挙する全カテゴリファイルを読み、ID→エントリと ID→格納ファイル (`knowledge/<file>.json`) の索引を構築してから辺抽出に入る。`related` は探索ヒントとして参照するが辺の根拠にはしない。
 
@@ -114,12 +115,14 @@ Claude 側の tools (Read) と model (sonnet) は Codex では強制されませ
   \"uncovered_ids\": [\"<zero_hit の起点の ID>\"],
   \"unreadable_files\": [\"<読めなかったカテゴリファイル>\"],
   \"knowledge_used_ids\": [{\"search_id\": \"<その起点の検索結果の search_id>\", \"used_ids\": [\"<辺の根拠に使った候補 ID>\"]}],
-  \"search_requests\": [{\"terms\": [\"<追加の検索語>\"], \"reason\": \"<なぜ要るか>\"}]
+  \"search_requests\": [{\"terms\": [\"<追加の検索語>\"], \"reason\": \"<なぜ要るか>\"}],
+  \"unresolved_replacements\": [{\"old_id\": \"<消えた ID>\", \"new_id\": \"<新しい ID>\", \"counterpart_id\": \"<辺の相手の ID>\", \"reason\": \"<候補に無い、または根拠が無い>\"}]
 }
 ```
 
 - `knowledge_used_ids`: 検索結果 (`search_id`) ごとに、出力辺の逐語根拠に実際に使った候補 ID だけを `used_ids` に入れる (その検索結果の `matched_ids` の部分集合)。読んだだけの候補・辺にしなかった候補・起点自身の ID は入れない。親が辺と照合して usage を記録する。
 - `search_requests`: 追加の ID が要るときの検索の依頼 (検索語と理由)。無ければ空配列。親の検索結果を受けてから比較する。
+- `unresolved_replacements`: `id_replacements` のうち、辺を引き直せなかった組。無ければ空配列。親が最終報告に載せる。
 
 ## Layer 3: インフラ層 (外部依存)
 

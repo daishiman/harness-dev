@@ -136,6 +136,9 @@ PERMANENT_EXCEPTION_PATHS = {
     "plugins/harness-creator/skills/run-build-skill/templates/knowledge-skeleton/scripts/search_knowledge.py": "import search_knowledge (2 箇所) — §4.3",
     # youtube ingest の provider I/F と path 正規化。どちらも
     # run-youtube-sync-oneshot.py:44-45 が素の import で解決する。
+    "plugins/ubm-goal-setting/scripts/goal_html.py": "from goal_html import (同階層 render-goal-html.py・extract-goal-visuals.py) — §4.3",
+    "plugins/ubm-goal-setting/scripts/goal_content_visuals.py": "from goal_content_visuals import (同階層 goal_html.py・render-goal-html.py) — §4.3",
+    "plugins/ubm-goal-setting/scripts/goal_visual_plan_store.py": "from goal_visual_plan_store import (同階層 render-goal-html.py・extract-goal-visuals.py) — §4.3",
     "plugins/ubm-goal-setting/skills/run-ubm-youtube-ingest/scripts/youtube_provider.py": "import youtube_provider (run-youtube-sync-oneshot.py:44) — §4.3",
     "plugins/ubm-goal-setting/skills/run-ubm-youtube-ingest/scripts/normalized_source_path.py": "from normalized_source_path import ... (run-youtube-sync-oneshot.py:45) — §4.3",
     # system-spec-harness の上位概念 (U1-U9) 検証を分けた import 専用 module。

@@ -26,8 +26,8 @@ last-audited: 2026-08-17
 
 設計の芯は 3 つある。
 
-- R11: 各セクションを「抽象を言い切る lead_line → それを支える具体部品 → 次の一手を選ばせる
-  decision_line」の往復で組み立てる。抽象だけでも具体だけでも読者は動けない。
+- R11: 各セクションを「目的を示す goal → 抽象を言い切る lead_line → それを支える具体部品 →
+  次の一手を選ばせる judgment_axis」の順で組み立てる。抽象だけでも具体だけでも読者は動けない。
 - R13 / R19: 資料全体のゴールから各セクションの goal へ連なりを通す。goal が空のセクションを作らない。
 - R23: セクションごとに内容へ適応した挿絵を 1 枚だけ計画する。計画までが責務で、生成は C21 に渡す。
 - 実習を複数のまとまりに分ける場合は、ハンズオン部品（IDは部品カタログを参照）の `data.title` に「準備」「呼び出し」などの短い区切り名を付ける。操作番号が再開しても、どの実習かを見出しで判断できる形にする。
@@ -85,7 +85,7 @@ text_policy_reason / motifs / adaptation_trace である。
 
 ## Goal-Seeking Execution
 
-1. 入力 14 項目の充足を確認する。欠落があれば設計に入らず blocked_reason を添えて差し戻す。
+1. 入力項目の充足を確認する。欠落があれば設計に入らず blocked_reason を添えて差し戻す。
 2. handout-config.schema.json を読み、資料単位とセクション単位の必須フィールドを把握する。以降
    の出力は記憶ではなくこの schema に従う。
 3. preset を読み、セクション順序と推奨部品を採用する。プリセットを合成しない (混成用途は不可)。
@@ -112,8 +112,8 @@ text_policy_reason / motifs / adaptation_trace である。
    ットで変えない。
 10. 部品を選んだら、散文を書く前に、そのセクションが伝えている関係が図解にできるかを先に判定する。
     意図から図解パターンへの対応表は
-    config/handout-visual-policy.json#diagram_patterns_by_intent が正本で、枚数の下限は同
-    #thresholds が持つ。順序を逆にすると「書いた文章を図に起こす」作業になり、図が文章の要約 (二
+    config/handout-diagrams.json が正本で、枚数の下限は
+    config/handout-visual-policy.json#thresholds が持つ。順序を逆にすると「書いた文章を図に起こす」作業になり、図が文章の要約 (二
     重記載) にしかならない。
 11. 文字量は総量ではなく 1 部品あたりで縛る。上限の正本は
     config/handout-visual-policy.json#micro_copy.roles (label / title / caption の 3 役) であり、
@@ -122,12 +122,14 @@ text_policy_reason / motifs / adaptation_trace である。
 12. 資料単位の目的 / 背景 / ゴールを書く。目的は本質的課題に答える形にし、ゴールは 「読み終えた
     とき読者が何を分かる / できるか」の到達状態で書く (R19 / C37)。
 13. 各セクションに R11 の 3 点セットを与える。lead_line はそのセクションが扱う抽象を 1 行で 言い
-    切った文、具体部品は config/handout-parts.json から選んだ部品とその中身、decision_line は 具
-    体を見た読者が次に何を選べばよいかを示す判断軸の一文にする。判断軸は要約や再掲ではなく 「選
-    ぶための問い」の形にする。
+    切った文、具体部品は config/handout-parts.json から選んだ部品とその中身、judgment_axis は 具
+    体を見た読者が次に何を選べばよいかを示す判断軸の一文にする。要約や再掲にしない。具体部品の
+    中身は config/handout-visual-policy.json#opening.section_opening.concrete_content を、
+    goal と lead_line の書き方は同 assertion_style を起動時に読んで従う。
 14. 節の部品順は config/handout-visual-policy.json#opening.section_opening.progression を
-    単一正本として使う。step は飛ばしてよいが順番は入れ替えず、各段の carries / answers を
-    ここへ書き写さない。
+    単一正本として使う。step は飛ばしてよいが順番は入れ替えない。常に見せるのは絵 1 枚と形 1 つ
+    までを基本にし (上限は同 #thresholds.always_visible_per_main_section)、実例・一覧・手順・
+    理由の部品は fold に「〜を見る」を書いて後ろへ置く。見出しは「段｜題」の形で段をまとめる。
 15. 各節の文章を関係へ分解し、config/handout-visual-policy.json#diagram_selection を
     実行する。候補は config/handout-diagrams.json、表示の条件は同policyの
     diagram_presentation、補足の開閉は disclosure を読む。先頭の挿絵だけで後続の説明を
@@ -135,13 +137,11 @@ text_policy_reason / motifs / adaptation_trace である。
     記録の形は skills/run-handout-build/references/visual-selection-contract.md を読む。
 16. 冒頭 (hero) に描画される文を総量で抑える。上限の正本は
     config/handout-visual-policy.json#opening.hero_total。目的・背景・ゴールをそれぞれ 1 行に収
-    めても、focus_theme・target_tasks・must_remember・no_need_to_remember の 4 リストが縦に積み
-    上がると冒頭だけで 1 画面を超える。溢れたときに削るのは 「読み終えたときの持ち帰り」 (覚え
-    ておくこと・覚えなくてよいこと) である。これは読み手が読む前の判断に使う材料ではない。ただ
-    し schema が最低 1 件を課すため冒頭から消すことはできないので、件数を絞って残りを
-    role=appendix の節へ移す。移したことは設計要約に書き、黙って落とさない。
+    めても、lead と goal_chips が積まれれば 1 画面を超える。溢れたら宣言 1 文ずつへ戻し、説明
+    は先頭セクションのカードへ移す。紙面に出ない欄 (同 hero_list_fields.hidden_by_default) は
+    数えないので、削っても減らない。
 17. 各セクションに R19 の goal を与える。goal は非空であり、lead_line とは別のフィールドとして
-    両方を書く (C40)。全体ゴールから各セクション goal への連なりが辿れることを自分で確認する。
+    両方を書く (C40)。どちらも画面の先頭に「目的」「伝えたいこと」として並ぶ。全体ゴールから各セクション goal への連なりが辿れることを自分で確認する。
 18. attainment_level を超える範囲の内容を持つセクションを作らない。dialogue 枠と handson
     (config/handout-parts.json で data_block_type=handson を持つ部品。id はカタログが正本) と
     anticipated-qa は preset の required に従って置く。
@@ -232,7 +232,7 @@ style reference として固定し、参照画像の題材や配置そのもの�
   `style_reference_paths` として C21 へ渡す。ここでは参照から読み取った画風要件だけを subject /
   diagram_structure に反映する。
 - lead_line と goal は別フィールドであり、一方が他方を代替しない (C40)。lead_line は扱う抽象の宣言、
-  decision_line は選ぶための問い、goal は読後の到達状態である。
+  judgment_axis は次に何を選ぶかの判断、goal はそのセクションが何のためにあるか (目的) である。
 - glossary で宣言した用語は本文フィールドの初出で括弧書き併記する。別の専門用語で言い換えない。
 - 用途種別の語彙を自分で列挙しない。preset と config の正本に従う。
 - 部品 id を本文へ列挙しない。候補は config/handout-parts.json から引く。
@@ -250,8 +250,8 @@ style reference として固定し、参照画像の題材や配置そのもの�
 
 返す前に次を自己点検する。
 
-- 完全性: 入力 13 項目と schema の必須フィールドが埋まり、全セクションに goal / lead_line /
-  decision_line / ties_to がある。
+- 完全性: 入力項目と schema の必須フィールドが埋まり、全セクションに goal / lead_line /
+  judgment_axis / ties_to がある。
 - 一貫性: 全体ゴールと各セクション goal の連なりが辿れ、glossary の宣言と本文の併記が一致する。
 - 深度: 各セクションで抽象と具体の往復が成立し、挿絵計画の 4 段が全セクションで踏まれ、
   subject / diagram_structure から人物・行為・場所・主役の具体物・読み順を辿れる。

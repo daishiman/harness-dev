@@ -57,7 +57,7 @@ class HeroTest(StructureTestBase):
 
 class SectionOrderTest(StructureTestBase):
     def test_section_children_follow_the_fixed_order(self):
-        """algorithm 17: (a) 見出し → (b) ゴールチップ → (c) lead-line → (d) 部品 → (e) 判断軸 → (f) メモ。
+        """algorithm 17: (a) 見出し → (b) 目的 (goal) → (c) 伝えたいこと (lead-line) → (d) 部品 → (e) 判断軸 → (f) メモ。
 
         この順序は参照解析 §5 の『抽象 → 具体 → 判断軸』の構造化であり、
         構成データの並びでは変えられない。
@@ -74,6 +74,17 @@ class SectionOrderTest(StructureTestBase):
         ordered = ["label", "goal", "lead", "part", "axis", "memo"]
         actual = sorted(ordered, key=lambda k: positions[k])
         self.assertEqual(ordered, actual, "セクション内の固定順序が崩れている: %r" % positions)
+
+    def test_purpose_and_message_are_labelled_and_visible(self):
+        """節の先頭に『目的』と『伝えたいこと』が札つきで見える。札は素値へ混ぜない。"""
+        section_html = self._first_section_html()
+        purpose = section_html.index(">目的<")
+        message = section_html.index(">伝えたいこと<")
+        self.assertLess(purpose, section_html.index('data-hb-field="section_goal"'))
+        self.assertLess(section_html.index('data-hb-field="section_goal"'), message)
+        self.assertLess(message, section_html.index('data-hb-field="lead_line"'))
+        goal_tag = re.search(r'<p[^>]*data-hb-field="section_goal"[^>]*>', section_html).group(0)
+        self.assertNotIn("vh", re.search(r'class="([^"]*)"', goal_tag).group(1).split())
 
     def test_section_order_is_not_overridable_by_block_order(self):
         """判断軸を先頭に置いた構成データでも、描画順は固定順序のまま。"""

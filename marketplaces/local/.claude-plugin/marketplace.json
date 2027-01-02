@@ -74,7 +74,7 @@
       "name": "guide-doc-generator",
       "source": "./plugins/guide-doc-generator",
       "description": "初心者・非エンジニア向けのレクチャー/導入ガイド資料を、外部依存ゼロの単一 HTML として構成データ駆動で決定論生成するプラグイン。ヒアリング→構成データ設計→レンダリング→4 ゲート検証→出力先ルーティングを分界し、レンダリング経路に LLM を挟まないことで同一構成データからのバイト一致再現を保証する。素材は data URI で内包し、絵文字を使わずインライン SVG アイコンで表す。既存 HTML からの逆抽出 (round-trip) と A4 印刷・a11y にも対応する。",
-      "version": "0.1.42",
+      "version": "0.1.43",
       "category": "Productivity",
       "tags": [
         "handout",
@@ -287,7 +287,7 @@
       "name": "ubm-goal-setting",
       "source": "./plugins/ubm-goal-setting",
       "description": "北原さん式の目標設定、会話で作る日次ジャーナルと挑戦宣言、YouTube（2つの取り込み元）の全量取り込みと自動同期、根拠付きのナレッジと harness の成果物グラフを使う相談を提供する、個人利用向けのプラグイン。",
-      "version": "0.9.17",
+      "version": "0.10.1",
       "category": "productivity",
       "tags": [
         "goal-setting",

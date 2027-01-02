@@ -19,8 +19,8 @@
       "fingerprint": "8303deae629736da61fad80c2f6d5698db074db22baa980b79adbe0fe8f855f1"
     },
     "guide-doc-generator": {
-      "version": "0.1.42",
-      "fingerprint": "a032d4606b0e55e7fdbe095ab1f7a6a3e1cf6bcc6cc8ed815d7b913bdc4896f8"
+      "version": "0.1.43",
+      "fingerprint": "555e88b6fafe2e9ca3f6d8cdb41f1075c195851b6c0c826af57e893bdb0c7795"
     },
     "harness-creator": {
       "version": "1.4.111",
@@ -87,8 +87,8 @@
       "fingerprint": "3abf4db088f242967b6da660870290cd1595e98777be682bab2849588147cb27"
     },
     "ubm-goal-setting": {
-      "version": "0.9.17",
-      "fingerprint": "5fc3136488ece31db63f93e3995e8718e5147794c9cf143fbc6e6e495f5d3ba4"
+      "version": "0.10.1",
+      "fingerprint": "7de57ad686c6c43858507283b87fb30c16587d5f8bb844de544213fac22860ce"
     },
     "x-longpost-creator": {
       "version": "1.10.0",

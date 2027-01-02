@@ -231,7 +231,8 @@ class AccordionOpenStateTest(unittest.TestCase):
         self.assertEqual(0, res.returncode, res.stderr)
         roots = H.part_elements(html_text, "B10")
         self.assertTrue(roots, "B10 が描画されていない")
-        details = [el for el in H.parse(html_text) if el.tag == "details"]
+        details = [el for el in H.parse(html_text)
+                   if el.tag == "details" and "data-hb-generated" not in el.attrs]
         self.assertTrue(details, "<details> が描画されていない")
         return details
 

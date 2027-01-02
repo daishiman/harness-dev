@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: check-knowledge-split
-# version: 0.2.0
+# version: 0.2.1
 # purpose: knowledge/ の category JSON が 500 行閾値を超過していないか検査する決定論ゲート
 #          (schema.json/router.json/registry.json/knowledge-graph.json は管理・生成ファイルにつき除外)。
 #          旧 check-knowledge-split.sh 67 行の契約移植 (逐語移植ではない)。
@@ -17,7 +17,7 @@
 # dependencies: []
 # requires-python: ">=3.9"
 # ///
-"""ナレッジ JSON の 500 行閾値超過を検査する (knowledge-extractor の Step3 分割入力)。
+"""ナレッジ JSON の 500 行閾値超過を検査する (knowledge-extractor の mode: split の入力)。
 
 旧 check-knowledge-split.sh の契約移植。挙動の逐語ではなく「500行超のcategory JSONを
 検知して分割を促す」検証ロジックを保存する。管理ファイル (schema/router/registry) は除外。
@@ -31,15 +31,19 @@ from pathlib import Path
 THRESHOLD = 500
 # 管理・生成ファイル: 行数閾値の対象外 (北原知見の category データではない)。
 # knowledge-graph.json / harness-artifact-graph.json は C06/C05 が運用時に書出す索引 snapshot、
-# knowledge-relations.json は辺の永続ストア、-quarantine.json は dangling 退避先で、いずれも分割対象外
+# knowledge-relations.json は辺の永続ストア、-quarantine.json は dangling 退避先で、いずれも分割対象外。
+# knowledge-capability-graph.json / knowledge-index.json は build-capability-graph-knowledge-entry.py の出力
 EXCLUDED = {
     "schema.json",
     "router.json",
     "registry.json",
+    "youtube-registry.json",
     "knowledge-graph.json",
     "harness-artifact-graph.json",
     "knowledge-relations.json",
     "knowledge-relations-quarantine.json",
+    "knowledge-capability-graph.json",
+    "knowledge-index.json",
 }
 
 

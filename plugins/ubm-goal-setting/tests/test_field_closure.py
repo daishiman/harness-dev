@@ -141,8 +141,8 @@ def section_lines(text: str, title: str) -> list[tuple[str, bool]]:
 
 
 def dc_tables(text: str) -> list[tuple[list[str], list[dict[str, str]]]]:
-    """§3.1 の表（全37フィールドの表と1年層の到達点の表）を (見出し行, 行) で返す。"""
-    start = text.index("### 3.1 全37フィールド一覧")
+    """§3.1 の表（全38フィールドの表と1年層の到達点の表）を (見出し行, 行) で返す。"""
+    start = text.index("### 3.1 全38フィールド一覧")
     end = text.index("### 3.1.1 ", start)
     tables: list[tuple[list[str], list[dict[str, str]]]] = []
     header: list[str] | None = None
@@ -328,12 +328,12 @@ def not_output_errors(formats_text: str, contract_text: str, rows: list[dict[str
 # --- (a) 2列が埋まっている ------------------------------------------------------
 def test_dc_tables_have_question_and_layer_columns():
     tables = dc_tables(read(DATA_CONTRACT))
-    assert len(tables) == 2, f"§3.1 の表の数が想定（全37フィールドの表＋1年層の到達点の表）と違う: {len(tables)}"
+    assert len(tables) == 2, f"§3.1 の表の数が想定（全38フィールドの表＋1年層の到達点の表）と違う: {len(tables)}"
     for header, rows in tables:
         assert header[-2:] == [QUESTION_COL, LAYER_COL], f"表の末尾2列が「集める問い」「出力する層」でない: {header}"
         assert rows
     numbered = [r for r in tables[0][1] if r[FIELD_COL] != "（欠番）"]
-    assert len(numbered) == 37, f"番号つきフィールドの数が37でない: {len(numbered)}"
+    assert len(numbered) == 38, f"番号つきフィールドの数が38でない: {len(numbered)}"
 
 
 def test_every_field_has_question_and_layer():

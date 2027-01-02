@@ -2,9 +2,9 @@
   "target": {
     "plugin": "ubm-goal-setting",
     "skill": "run-ubm-goal-setting",
-    "skill_md_sha256": "3b792226c65d13f8607a011aed0ff311effed2a5d0e96f832f8ea280b2359076",
-    "reviewed_skill_md_sha256": "3b792226c65d13f8607a011aed0ff311effed2a5d0e96f832f8ea280b2359076",
-    "skill_dir_digest": "0f4f4aeeb57adbd25dae0c3973ff6ead681ea4e13999cfb182b325508c9bf5d6"
+    "skill_md_sha256": "93f144bec0f072348340a57c6fc3ecaae7cea912c2da1692a641ed817304a3d8",
+    "reviewed_skill_md_sha256": "93f144bec0f072348340a57c6fc3ecaae7cea912c2da1692a641ed817304a3d8",
+    "skill_dir_digest": "4f94fd02776dc89e89b7a1e12817126cb499661687055aa057d323ecc74cb1cd"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -15,8 +15,8 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "codex-subagent:ubm_delta_review",
-  "reviewed_at": "2026-12-15T04:22:25Z",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T07:33:30Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -29,8 +29,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "description（3行）の文脈利用と目標の作成・見直しは Phase0・4層分岐（189、223〜230行）、目標レビュー・対話（191〜192行）、21ブロックの整形・検証（193〜195行）に対応。",
-      "登録済み L1 の KL-002 と L0 の残り5群に適合。129ファイルのうち歴史評価時の982件が当時の記録と全カードJSON一致。追加24件は最終修正後を独立再評価し全件PASS。追加分はYouTube正規化資料18件とLINEのカード内引用6件を根拠とした。"
+      "目的が書かれていないときは空のままにして推測しない決まりが、収集・対話・整形の3か所でそろっている",
+      "目的に変わりがないかを聞くのは1年と3ヶ月の目標だけで、月と週の質問を増やしていない",
+      "項目ごとの「集める問い」と「出力する層」の対応を、テストで検査している"
     ],
     "negative_feedback": [],
     "iteration": 1,
@@ -38,5 +39,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/25) と LLM 判定 2 件 (BD-004, KL-002) から生成した。 独立評価 /root/ubm_delta_review。L1 が background だけを置換する。カード1006件の全体 SHA-256 564566630e3380455131b40cbce6afb0ac23878e208a9e41099d1cebbda2f2ab。129ファイルのパスと個別SHAの集合 405adf93a45c21bb0cadbed4c9507b89f8493f1f9bd9ab5b12a4dedf49db40b0。各集合は UTF-8、キー順ソート、余白なし。既存982件は eval-log/ubm-goal-setting/_plugin/elegant-review/20261010-context-resolution/independent-all-knowledge-semantic-final-review.json を照合。関係根拠10件の逐語一致、5辺の両ファイル一致、既存 related 2110件およびノード1006件の投影一致を確認。外部vaultの原本、動画音声と利用者対話の実走は評価範囲外。"
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/21) と LLM 判定 2 件 (BD-004, KL-002) から生成した。 評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。評価者はスクリプトを実行していないので、テストは親が別に実行した（ubm-goal-setting の全件 1468 passed）。"
 }

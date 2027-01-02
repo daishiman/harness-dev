@@ -156,9 +156,19 @@ def visual_section(section_id, **over):
     parts = [diagram_part(section_id + "-d1", section_id + "-flow"),
              image_part(section_id + "-i1", section_id + "-shot"),
              table_part(section_id + "-b1"),
-             text_part(section_id + "-t1")]
+             text_part(section_id + "-t1", fold="補足を見る")]
     over.setdefault("parts", parts)
     return section(section_id, **over)
+
+
+def fold_tail(parts):
+    """常に見せる部品を 3 件までにし、残りを閉じる (E-VISIBLE-HEAVY / E-FOLD-ORDER)。"""
+    closed = False
+    for order, part in enumerate(parts):
+        closed = closed or order >= 3 or bool(part.get("fold"))
+        if closed:
+            part.setdefault("fold", "補足を見る")
+    return parts
 
 
 def with_visual_floor(cfg, **part_over):
@@ -203,6 +213,7 @@ def with_visual_floor(cfg, **part_over):
                 assets.append(asset(aid, role="screenshot"))
                 known_assets.add(aid)
             parts.append(image_part("%s-floor-i" % sec["id"], aid, **part_over))
+        fold_tail(parts)
 
     # 節を丸ごと差し替えた fixture では、valid_config が持っていた図解や画像が
     # どこからも参照されない実体として残る。W-REF-UNUSED は warning なので

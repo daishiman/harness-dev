@@ -50,9 +50,9 @@ Claude 側の tools (Read, Write, AskUserQuestion) と model (sonnet) は Codex 
 | field | type | required | source | 説明 |
 |---|---|---|---|---|
 | sheet.md | file | yes | R4 出力 | 5 軸充足済みヒアリングシート |
-| interview.json | file | yes | R4 出力 | needs_excavation=true、または false でも build-skipped-purpose.py が exit 1 のときに起動 |
+| interview.json | file | yes | R4 出力 | needs_excavation=true、false でも build-skipped-purpose.py が exit 1 のとき、または P5 のスキップ経路が FAIL した後の再開で起動 |
 
-入力: R4 (`run-intake-interview`) の出力 `sheet.md` + `interview.json`。`interview.json.needs_excavation=true` のときに起動する。false でも `run-skill-intake/scripts/build-skipped-purpose.py` が exit 1 (「真の課題」が空・abstract_answers が残る等で SKIP 用の purpose.json を作れない) なら SKIP せず起動する (`run-skill-intake` SKILL.md の「P5 skip 時の purpose.json」と同じ条件)。
+入力: R4 (`run-intake-interview`) の出力 `sheet.md` + `interview.json`。`interview.json.needs_excavation=true` のときに起動する。false でも `run-skill-intake/scripts/build-skipped-purpose.py` が exit 1 (「真の課題」が空・abstract_answers が残る等で SKIP 用の purpose.json を作れない) なら SKIP せず起動する (`run-skill-intake` SKILL.md の「P5 skip 時の purpose.json」と同じ条件)。スキップ経路の P5 が FAIL した後も、次の attempt を SKIP にできないため、深掘りで再開するときは起動する (同「失敗からの再開」)。
 
 ### 2.4 出力契約
 

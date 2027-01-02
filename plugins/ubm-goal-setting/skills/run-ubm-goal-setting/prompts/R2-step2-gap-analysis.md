@@ -65,7 +65,7 @@
 | behavior_change | string | 前回からの行動変化 |
 | prev_other_diff | string[] | 売上以外の成果目標と実績の前期間差分。前回の成果目標と同じ項目順で1項目1要素、各要素は `項目名：+/-数値` または確認中 (初回は null) |
 | prev_action_diff | string[] | 前期間の行動目標と実績の差分。`prev_action_target` と同じ順序・同じ件数で、各要素は `項目名：+/-数値` または確認中 (初回は null) |
-| prev_action_change | string[] | 前期間の未達を挽回するための行動。1未達1要素で、書式は `output-formats.md` の「共通部品D 前回ブロック」の対応行。`{今回の項目名}` は Step 4 で `actions[].item_name` が決まってから埋める (初回は null) |
+| prev_action_change | string[] | 前期間の未達を挽回するための行動。1未達1要素で、書式は `output-formats.md` の「共通部品D 前回ブロック」の対応行。`{今回の項目名}` は未記入のまま渡し、Step 4 (R4) が `actions[].item_name` の確定後に埋める。挽回しないと利用者が決めた未達だけ、同じ節の「今回は挽回しない」の行にする (初回は null) |
 
 ## Layer 3: インフラ層 (外部依存)
 
@@ -74,6 +74,7 @@
 |---|---|---|
 | ナレッジサマリー | past_summary 内 (`info-collector` 生成・親コンテキストが受領) | 原因パターン照合・深掘りの引用に使うとき |
 | `data-contract` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-goal-setting/references/data-contract.md` | interview_data のフィールド仕様を確認するとき |
+| `activity-link-goal-frame` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-goal-setting/references/activity-link-goal-frame.md` | 週報・月報で未達のとき。§3-2 の表で、接触の量・次へ進む人数・売上のうち止まっている所を 1 つに絞る (数字は前回実績とジャーナルから拾い、質問を足さない) |
 
 ナレッジ活用 (`info-collector` から渡された翻訳済みデータを使う):
 - `${PLUGIN_ROOT}/references/knowledge-retrieval-contract.md` をReadし、past_summaryの実検索結果 `knowledge_candidates` に含まれるIDから意味を判断する。親は実際に届けた引用・原則IDだけを記録し、追加IDは先に検索で出所へ解決する。
@@ -162,6 +163,7 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 
 **ターン2B**:
 > 売上目標{{prev_sales_target}}に対して{{actual}}、差分は{{diff}}ですね。
+> 北原さん:「ズレること自体は、悪くありません。」「理由が分かれば、直せます。」
 > この差分の一番大きな原因は何だと思いますか？（1つだけ）
 
 **ターン2C**:

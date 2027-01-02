@@ -6,7 +6,7 @@
 
 - `redirected_goal_setting`: `issue_statement` / `handoff_to=run-ubm-goal-setting` / `referral_confirmed` で完了。R2-R4 は要求しない。
 - `redirected_challenge`: `issue_statement` / `handoff_to=run-ubm-challenge` / `referral_confirmed` で完了。R2-R4 は要求しない。
-- `safety_redirect`: `risk_class` / `handoff_to` / `referral_message` で完了。通常コーチングを続行しない。
+- `safety_redirect`: `risk_class` / `handoff_to` / `referral_message` で完了。自傷・他害・緊急危機だけに使い、通常コーチングを続行しない。医療・法律・金融など利害の大きい相談は、一般的な考え方の整理に限り有資格者を案内したうえで一般相談（`consult_completed`）として扱う。
 - `consult_completed`: `collaboration_mode`、ユーザー発話参照、提示フレーム、選択された `closure` を要求する。
 - R1 の `outcome=consult_continue` は途中状態であり記録の `outcome` にはならない。R4 完了時に `consult_completed` へ写像する。
 - 誘導系の `outcome`（`redirected_goal_setting` / `redirected_challenge` / `safety_redirect`）は既定非永続（会話内で完了）。収束の契約は要求しない。記録を希望された場合だけ保存同意を確認し、既に明示同意があれば聞き直さない。永続する場合は `outcome` に依らず `persistence_consent=true` と検査の通過が必須。安全分岐の支援を同意確認で遅らせない。
@@ -20,7 +20,7 @@
 - `latest.json` は `{session_id, path}` のポインタだけを持ち、過去の記録を上書きしない。追記専用の `index.jsonl` へ `session_id/path/created_at/status` を追記する。
 - `session_id` は衝突しない識別子、`created_at` は ISO 8601、`retention_until` は既定30日以内。期限後は削除対象。
 - 保存期限切れの掃除: `validate-consult-session.py --gc <sessions root>` が `retention_until` 超過の記録と孤立セッションを走査する。`retention_until` を持たない記録（誘導分岐）は `created_at` から既定の30日で期限を決める。先に全セッションを検査して削除計画を作り、検査の途中では何も消さない。試し実行が既定・`--apply` でのみ実削除し `index.jsonl` へ `status=deleted` 行を追記する（`index.jsonl` を開けなければ1件も消さない）。symlink のセッション・通常ファイルでない／読めない／object でない `handoff.json`・不正な `retention_until`・`retention_until` が無く `created_at` も読めない記録は、誤削除を避けて保持し `needs_review` に理由付きで出すので、手動で確認する。終了コードは 0=走査完了、2=sessions root が無い・削除や追記の失敗（`errors` に残す）・`--gc` と `--record`/`--transcript`/`--ephemeral` の同時指定・`--gc` 無しの `--apply`。
-- 引き継ぎファイルの無い `sessions/<id>/` は中断で孤立したセッションとして `--gc` の回収対象。R1 は開始時に孤立セッションを検出したら再開/破棄をユーザーへ1問確認してよい。
+- 引き継ぎファイルの無い `sessions/<id>/` は、フォルダと中身の最終更新から24時間以上たったものだけを、中断で孤立したセッションとして `--gc` の回収対象にする（記録は相談の最後に書くので、24時間未満は進行中の可能性があるとみなして保持する）。R1 は開始時に孤立セッションを検出したら再開/破棄をユーザーへ1問確認してよい。
 - `persistence_consent=true` のセッションではユーザー発話のターン ID＋要旨を `intermediate.jsonl` へ周回毎に追記する（コンテキストの圧縮の後で R4 の文字起こしを再構成するため）。
 - vault へは書かない。個人名、連絡先、口座・健康・法的事件などの秘匿情報は `[REDACTED]` または抽象化要約にする。
 
@@ -42,7 +42,20 @@
 | action | current / goal / gap / next_step | 現状→ゴール→ギャップ→次の一歩。次の一歩は誰に・何を・いつまで・何件の具体的行動にする |
 | reflection | insight / not_deciding_yet / resume_when | 見えてきたこと→まだ決めないこと→再開条件。再開条件はいつ・何が起きたらの形。次の一歩を追加で要求しない |
 
-値はユーザーの発話から構造化し、要約は本人に確認する。精神論や抽象的な次の一歩は具体化の問いへ戻す。停止・要約のみの要求を優先する。
+値はユーザーの発話から構造化し、要約は本人に確認する。精神論や抽象的な次の一歩は具体化の問いへ戻す。停止・要約のみの要求を優先する。停止したとき、締めの必須項目と本人の確認（`ownership_confirmed=true`）のどちらかが欠けていれば `consult_completed` にせず、会話内の要約だけを返して記録しない。
+
+## 対話の4要素と例外
+
+`consult_completed` の検証では、`--transcript` の発話から次の4要素（OUT1）を判定し、欠けていれば違反にする。
+
+| 要素 | 満たす条件 | 例外 |
+|---|---|---|
+| `frame_presented` | AI の発話で考え方・見方・フレームを提示した | 認めない |
+| `elicit_question` | AI の発話に問いがある | 認める |
+| `user_verbalized` | `user_solution.source_turn_ids` が、本文のあるユーザー発話だけを指す（特定の語の有無では判定しない） | 認めない |
+| `next_step` | AI の発話に、選んだ締め方の整理（「現状・ゴール・ギャップ・次の一歩」または「見えてきたこと・まだ決めないこと・再開条件」）がある | 認める |
+
+例外は、利用者が止めた（`user_stop`）か要約だけを求めた（`summary_only`）ときに限る。記録の `transcript_exceptions` に `{"element": "next_step", "reason": "user_stop", "source_turn_id": "u-05"}` の形で残し、`source_turn_id` はそれを求めたユーザー発話を指す。例外がなければこの項目は書かない。
 
 ## `consult_completed` のスキーマ
 
@@ -85,6 +98,8 @@
 ```
 
 `closure` の必須項目は上の「収束の契約」を参照する。`collaboration_mode` は `question-led|framework-led|hypothesis-example|reflect-only`。具体例は `hypothesis-example` でユーザーが望んだ場合だけ、検討材料として提示する。
+
+`frames_presented[*].source_ids` は、裏付けとして確認したナレッジの ID を1件以上持つ。カタログ ID（`GF-xxx`）だけを認めるのは、`consult_evidence.mode` が `catalog` で、`zero_hit` が true か、`warnings` に `候補不採用：{候補を使わなかった理由}` の形の1件があるときだけで（ほかの警告は理由に数えない）、そのときは `source_ids` をその `frame_id` 1件にする。
 
 ## 発話者の役割（`role`）と出典の契約
 

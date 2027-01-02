@@ -327,6 +327,14 @@ C20 route report (`eval-log/guide-doc-generator/build/route-P05-C20-01.json`) �
       "residual_work": "無し"
     },
     {
+      "pointer": "/sections/*/parts/*/fold",
+      "decision": "marker",
+      "marker": "data-hb-fold (値はボタンの文字)",
+      "marker_status": "emitted-and-read",
+      "evidence": "extract-handout-config.py#PART_MARKERS",
+      "rationale": "どの部品を閉じるかは著者の判断であり、失うと常に見える量が元と変わる。B03 / B05 の view・window・行の icon は部品 data の一部として既存の data 復元路で戻る。"
+    },
+    {
       "pointer": "/thumbnail_asset_id",
       "decision": "marker",
       "marker": "figure[data-hb-thumbnail] の値",

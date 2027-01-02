@@ -125,6 +125,13 @@ class BlockVocabularyTest(ViolationTestBase):
         block = {"id": "blk-x", "type": "no-such-block-type"}
         self.render_expect(H.config_with_block(block), 1, ["no-such-block-type"])
 
+    def test_non_object_block_is_exit1_without_traceback(self):
+        """旧方言の blocks に壊れた要素があれば、黙って捨てずに 1 行で差し戻す。"""
+        cfg = H.base_config()
+        cfg["sections"][0]["blocks"].append("壊れた要素")
+        res = self.render_expect(cfg, 1, ["sections[].blocks[]", "壊れた要素"])
+        self.assertNotIn("Traceback", res.stderr)
+
     def test_nested_tabs_second_level_is_exit1(self):
         """failure_modes: tabs の入れ子は 1 段まで。2 段目は exit 1 + キーパス。"""
         inner = copy.deepcopy(H.BLOCK_FIXTURES["tabs"])

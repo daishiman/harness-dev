@@ -560,7 +560,7 @@
           "minLength": 10,
           "maxLength": 200,
           "x_non_blank": true,
-          "description": "R19。読み終えたら何が分かる / できるか。1 件でも空なら exit 1。"
+          "description": "R19。この節が何のためにあるか (目的)。画面では札『目的』で見出しの直後に出る。書き方の正本は config/handout-visual-policy.json#opening.section_opening.assertion_style。1 件でも空なら exit 1。"
         },
         "lead_line": {
           "type": "string",
@@ -664,6 +664,14 @@
           ],
           "description": "R21 C51 の『成果 → 分解 → 用いる機能』の順序を部品の並びとして機械検査するための任意ラベル。required_slot を持つ section_kind では全 part に必須 (E-CAPABILITY-SLOT-MISSING)。並びは outcome+ → breakdown+ → feature+ の 3 区画で、各区画が 1 件以上あり区画をまたぐ出戻りが無いこと (E-CAPABILITY-SLOT-ORDER)。"
         },
+        "fold": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 30,
+          "description": "閉じた状態で置く部品の、開くボタンの文字 (例:『書き方の例を見る』)。null / 省略 = 常に見せる。常に見せる部品を先に、閉じる部品を後に並べる (E-FOLD-ORDER)。同じ文字が続く部品は 1 つのボタンにまとまる。"
+        },
         "data": {
           "type": "object",
           "x_dispatch_on": "part",
@@ -692,6 +700,30 @@
           "rows"
         ],
         "properties": {
+          "view": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pipe",
+              "cards",
+              "files",
+              "doc",
+              "index",
+              "sheet",
+              null
+            ],
+            "description": "見せ方。pipe=左から右 / 上から下へ進む段、cards=アイコン付きの役割、files=フォルダの一覧 (text=役割, sub=ファイル名)、doc=書類の項目、index=検索カード 1 件、sheet=書き込む紙。省略時は行にアイコンがあれば cards、8 行までなら pipe、それより多ければ doc。"
+          },
+          "window": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40,
+            "description": "files / doc / index の上に出す窓の題名。"
+          },
           "rows": {
             "type": "array",
             "minItems": 1,
@@ -718,13 +750,21 @@
                 "text": {
                   "type": "string",
                   "minLength": 1,
-                  "x_non_blank": true
+                  "x_non_blank": true,
+                  "description": "行の題。見出しと同じ『段｜題』で書くと段の色の札になり、題は sub の前に出る。"
                 },
                 "sub": {
                   "type": [
                     "string",
                     "null"
                   ]
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "行のアイコン名 (build-icon-sprite.py の名簿にあるもの)。"
                 }
               }
             }
@@ -792,6 +832,18 @@
           "rows"
         ],
         "properties": {
+          "view": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "compare",
+              "map",
+              null
+            ],
+            "description": "見せ方。compare=2 列で、左が避けたい形・右が勧める形 (columns は 2 件)。map=行見出しを柱にした対応表。省略時は通常の表。"
+          },
           "columns": {
             "type": "array",
             "minItems": 2,
@@ -828,6 +880,13 @@
                   "items": {
                     "type": "integer"
                   }
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "行見出しのアイコン名。"
                 }
               }
             }

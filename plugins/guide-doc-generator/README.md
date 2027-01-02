@@ -2,7 +2,7 @@
 
 初心者・非エンジニア向けのレクチャー資料や導入ガイドを、**外部依存ゼロの単一 HTML ファイル**として生成するプラグインです。
 
-出来上がるのは `.html` が 1 つだけ。画像も CSS も JavaScript もその中に入っているので、メールに添付しても、USB で渡しても、ネットに繋がっていない会議室で開いても、見た目が崩れません。ブラウザの印刷から A4 の紙にもそのまま出せます。
+出来上がるのは `.html` が 1 つだけ。画像も CSS も JavaScript もその中に入っているので、メールに添付しても、USB で渡しても、ネットに繋がっていない会議室で開いても、見た目が崩れません。ブラウザの印刷から A4 の紙にも出せます (閉じた「〜を見る」の中身は、開いてから印刷したものだけが載ります)。
 
 ## この plugin が引き受ける仕事
 
@@ -136,6 +136,7 @@ export HB_OUT_DIR="$HOME/dev/dev/ObsidianMemo/05_Project/資料作成"
 
 `handout.html` が持っている機能は次のとおりです。
 
+- 画面幅いっぱいの 2 段組み。節ごとに目的 1 行・伝えたいこと 1 行・絵・形が並び、細かい話は「〜を見る」ボタンの中
 - 常に横に出ている目次 (スクロールしても消えません)
 - 画像をクリックすると拡大表示
 - 読みながら書けるメモ欄 (ブラウザに保存され、Markdown で書き出せます)
@@ -144,19 +145,20 @@ export HB_OUT_DIR="$HOME/dev/dev/ObsidianMemo/05_Project/資料作成"
 
 ## 構成データを自分で書く
 
-最小の例が `examples/minimal-config.json` にあります。そのまま生成できることを確認済みです。
+最小の例が `examples/minimal-config.json` にあります。次の 3 行で HTML になります。
 
 ```bash
 HB="${HB_ROOT:-${CLAUDE_PLUGIN_ROOT:-plugins/guide-doc-generator}}"
 python3 "$HB/scripts/validate-handout-config.py" --config "$HB/examples/minimal-config.json" --normalize --out ./normalized.json
-python3 "$HB/scripts/render-handout.py" --config ./normalized.json --out ./handout.html
+python3 "$HB/scripts/embed-assets.py" --config ./normalized.json --assets-dir "$HB/examples" --out ./embedded.json
+python3 "$HB/scripts/render-handout.py" --config ./embedded.json --out ./handout.html
 ```
 
 `--normalize` は、書き忘れた既定値 (日付・詳しさ・根拠の深さなど) を埋めて、正式な形へ整えます。**生成に渡すのは正規化した後のファイル**です。
 
 ### セクションと部品
 
-資料は「セクション」の並びで、各セクションは「部品」の並びです。使える部品は 20 種類あります。
+資料は「セクション」の並びで、各セクションは「部品」の並びです。先頭に絵、次に形を 1 つ置き、残りの部品には `fold: "〜を見る"` を付けて閉じます。使える部品は 20 種類あります。
 
 | id | 名前 | 使いどころ |
 |---|---|---|
@@ -187,7 +189,7 @@ python3 "$HB/scripts/render-handout.py" --config ./normalized.json --out ./hando
 検査に落ちやすいのは次の 3 つです。理由も併せて書いておきます。
 
 1. **難しい言葉は、本文の初出のすぐ後に括弧で言い換える。** `glossary` に登録しただけでは通りません。読み手は用語集を先に読まないからです。
-2. **前提知識が `none` の資料は、最初に実画面を出す。** この場合 `presentation_order` は自動で `demo_first` になり、セクション先頭に置けるのはスクリーンショット (IMG) か `live_demo: true` の B17 だけになります。説明から入ると、読み手は何の話か分からないまま文字を追うことになります。
+2. **前提知識が `none` / `basic` の資料は、最初に実画面を出す。** この場合 `presentation_order` は自動で `demo_first` になり、セクション先頭に置けるのはスクリーンショット (`role: screenshot` の IMG) か `live_demo: true` の B17 だけになります。説明から入ると、読み手は何の話か分からないまま文字を追うことになります。
 3. **本編の各セクションは、全体ゴールと具体業務の両方に紐づける。** `ties_to` に `"goal"` (または `"focus_theme:0"`) と `"target_task:<id>"` を両方入れます。どちらか欠けると「何のためにこの節があるのか」が読み手に伝わりません。
 
 ## 4 つのゲート
@@ -224,7 +226,7 @@ python3 "$HB/scripts/verify-handout-narrative.py"     --html ./handout.html --co
 | `E-SECTION-UNTIED-GOAL` / `E-SECTION-UNTIED-TASK` | セクションの `ties_to` に `"goal"` と `"target_task:<id>"` を両方入れる |
 | `E-ATTAINMENT-UNREACHED` | どのセクションの `attainment_step` も宣言した到達段に届いていない |
 | `LANG-01 FAIL` | その語の初出の直後に括弧書きの言い換えを入れる |
-| `NAR-07 FAIL` | `demo_first` の資料で説明から始めている。先頭を IMG か `live_demo: true` の B17 にする |
+| `NAR-07 FAIL` | `demo_first` の資料で説明から始めている。先頭を `role: screenshot` の IMG か `live_demo: true` の B17 にする |
 | 画像が生成されない | `slide-report-generator` が未導入。資料は完成しているので、画像だけ後から差せる |
 | スクリプトが見つからない | `HB_ROOT` を plugin のディレクトリへ設定する。Claude Code の中からは自動で解決される |
 

@@ -69,4 +69,12 @@ cross-level のアンカー種類/分母は週報の有無で変わらず、週�
 
 ## 受領書
 
-実行した各行の rc の値そのもの、絶対パスを含む実行引数、保存前/保存後の区別を返す。不適用は rc ではなく `not_applicable` と欠けた層・理由を返す。「PASS」の語だけを返さない。cross-level は `--yearly` / `--no-yearly`（理由）のどちらを渡したか、出力の `照合対象 N 件中 不一致 M 件（抽出不可 K 件）` の行、未照合件数、`--no-yearly` のときの WARN の件数も返す（rc=0 だけでは到達点アンカーを照合したか判別できない）。正式保存パスは1件。共通ゴールシークアンカーの検証は `references/goal-seek-anchor-contract.md` を参照し、このゲートが代行したとは扱わない。
+実行した各行の rc の値そのもの、絶対パスを含む実行引数、保存前/保存後の区別を返す。不適用は rc ではなく `not_applicable` と欠けた層・理由を返す。HTML は `render-goal-html.py --check` の rc と引数を、保存前と保存後に分けて返す。「PASS」の語だけを返さない。cross-level は `--yearly` / `--no-yearly`（理由）のどちらを渡したか、出力の `照合対象 N 件中 不一致 M 件（抽出不可 K 件）` の行、未照合件数、`--no-yearly` のときの WARN の件数も返す（rc=0 だけでは到達点アンカーを照合したか判別できない）。正式保存パスは1件。共通ゴールシークアンカーの検証は `references/goal-seek-anchor-contract.md` を参照し、このゲートが代行したとは扱わない。
+
+## HTML派生成果物の検査
+
+MarkdownのIN1/IN2/適用時IN3を通した後、親が`html-output-contract.md`に従って`../../scripts/render-goal-html.py`を一時出力へ実行する。AIが原文から選んだ図解プランを`--visual-map`で必ず渡し、生成時と保存前後の`--check`が終了コード0であることを確認する。これは既存のMarkdown検査の代替ではない。HTMLの原文保持・ID一意・目次/期間リンクの実在を検査し、未生成や失敗を完了扱いしない。利用者がHTMLを作らないと明示した場合だけ省き、rcの代わりに`not_applicable`と理由を返す。
+
+### HTMLの保存計画の確認
+
+親AIの選定で生成したoutputsにはvisual-plan.jsonとhtml-generation.jsonも含まれる。親は全件をpublication manifestへ列挙し、保存前の`render-goal-html.py --check --publication-manifest <manifest>`を終了コード0で通す。保存後の--checkは保存済みplanと生成記録のSHAで照合し、これらのJSONが欠けた保存を成功にしない。正式保存の承認手順は従来どおり維持する。

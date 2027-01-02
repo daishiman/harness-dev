@@ -34,16 +34,7 @@ knowledge/
 - ◎ サブトピック名は内容を表す英単語（半角・ハイフン区切り）
 - NG: 連番（`-1`, `-2`）・アルファベット連番（`-a`, `-b`）は絶対禁止
 
-| カテゴリ | 現在のサブトピックファイル |
-|---------|--------------------------|
-| `principles` | `principles-relationship.json` / `principles-mindset.json` / `principles-business.json` |
-| `consultation` | `consultation-organization.json` / `consultation-sales.json` / `consultation-business-model.json` |
-| `phase-advice` | `phase-advice-0to1.json` / `phase-advice-1to10.json` / `phase-advice-10to100.json` |
-| `action-guides` | `action-guides-relationship.json` / `action-guides-content.json` |
-| `mindset` | `mindset-self.json` / `mindset-organization.json` / `mindset-goal-strategy.json` / `mindset-growth-habit.json` |
-| `case-studies` | `case-studies-success.json` / `case-studies-failure.json` / `case-studies-organization.json` |
-
-※ 最新のファイル一覧は `knowledge/router.json` の `categories[*].files` が正。
+現在のファイル一覧は `knowledge/router.json` の `categories[*].files` が正（ここには書き写さない）。
 
 JSONはカード・出典のオブジェクトを複数行で読みやすく保ち、短い `tags`・`phase`・`related` などの配列は一行で記述する。整形後も500行の上限を超えるカテゴリは、テーマ別に分割してルーターを更新する。
 
@@ -51,12 +42,12 @@ JSONはカード・出典のオブジェクトを複数行で読みやすく保�
 
 ```
 /ubm-knowledge-sync              # 05_Project/UBM/ を自動スキャン（未処理のみ）
-/ubm-knowledge-sync --all        # 全ファイル再構築
-/ubm-knowledge-sync --since YYYY-MM-DD  # 指定日以降のみ
+/ubm-knowledge-sync --all        # 検知した全ファイルの作り直し
+/ubm-knowledge-sync --since YYYY-MM-DD  # 指定日より後に更新された処理済みファイルも足す
 ```
 
-- スキャン対象: `05_Project/UBM/` 配下の全 `.md` ファイル（サブディレクトリ含む）
-- 新ディレクトリが追加されても自動検知（ハードコード不要）
+- スキャン対象: `05_Project/UBM/` 配下の `.md` ファイル（サブディレクトリ含む。`detect-knowledge-updates.py` の `EXCLUDED_SUBDIRS` は除く）
+- 新しいソースのディレクトリは自動検知。利用者の記録や生成物の置き場を増やすときだけ `EXCLUDED_SUBDIRS` に足す
 - 処理済みファイルは `knowledge/registry.json` のMD5ハッシュで管理
 
 ### ナレッジファイル詳細は `knowledge/schema.json` を参照

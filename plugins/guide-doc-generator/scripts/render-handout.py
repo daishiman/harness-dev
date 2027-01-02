@@ -39,6 +39,7 @@ import argparse
 import base64
 import html
 import importlib.util
+import itertools
 import json
 import math
 import os
@@ -113,10 +114,6 @@ MARKER_LIGHTBOX = "lightbox"
 MARKER_MEMO = "memo"
 MARKER_MEMO_GLOBAL = "memo-global"
 MARKER_TOOLBAR = "toolbar"
-
-# 節の先頭で見出しの直後に置いてよい部品 (絵)。ここに並ぶ type が節の 1 番目に
-# 来ているときだけ、目的・言いたいことより前へ描く (利用者指定 2026-08-19)。
-SECTION_LEAD_VISUAL_TYPES = ("image", "diagram")
 
 
 # ---------------------------------------------------------------------------
@@ -426,22 +423,6 @@ def hero_hidden_payload(config) -> str:
     return json.dumps(payload, ensure_ascii=False, sort_keys=True)
 
 
-def nav_max_rows() -> int:
-    """目次を帯として出すときに占めてよい行数。正本は nav.max_rows。
-
-    節数が増えると 1 行に収まらなくなる。何行まで見せるかは読み手の視野の
-    問題であり、描画側の定数ではない (既定値へ落とさず、無ければ落とす)。
-    layout=sidebar では柱に縦積みするため、この上限は帯へ戻す幅
-    (nav.collapse_below_px 未満) と印刷でだけ効く。
-    """
-    value = (load_visual_policy().get("nav") or {}).get("max_rows")
-    if not isinstance(value, int) or value < 1:
-        raise LaunchError(
-            "視覚方針正本に nav.max_rows (正の整数) が無い "
-            "(目次の帯の行数上限の単一正本)")
-    return value
-
-
 def nav_positive_int(key: str, why: str) -> int:
     """nav 配下の寸法を 1 個引く。既定値へ落とさず、無ければ落とす。"""
     value = (load_visual_policy().get("nav") or {}).get(key)
@@ -659,7 +640,7 @@ def _entry(*pairs):
 def _project_steps(data, ctx):
     return {"items": [
         _entry(("key", row.get("key")), ("label", row.get("text")),
-               ("detail", row.get("sub")))
+               ("detail", row.get("sub")), ("icon", row.get("icon")))
         for row in data.get("rows") or []
     ]}
 
@@ -894,6 +875,8 @@ def project_part(part, ctx):
     block["type"] = block_type
     if _nonempty(part.get("slot")):
         block["slot"] = part["slot"]
+    if _nonempty(part.get("fold")):
+        block["fold"] = part["fold"]
     block.update(projector(data, ctx))
     # 反復要素の **schema 方言のままの原本** を描画器へ渡す。data-hb-<field> の
     # 属性名は schema のフィールド名でなければならない — 読み戻す C20 の正本は
@@ -1157,6 +1140,59 @@ def data_uri_bytes(value) -> int:
 # ---------------------------------------------------------------------------
 
 
+HANDSON_KIND = "handson"
+PHASE_SEPARATOR = "｜"
+PHASE_COLOR_COUNT = 5
+# 節の外側に立つ段。段の無い節 (最初の段より前 / 最後の段より後) に使う。
+PHASE_NONE = 0
+WINDOW_ICONS = {"files": "folder", "doc": "document", "index": "bookmark"}
+_FILE_NAME_RE = re.compile(r"[A-Za-z0-9_.\-/*]+")
+
+
+def split_phase(heading):
+    """見出し『段｜題』を (段, 題) へ分ける。段が無ければ ("", 見出し)。"""
+    text = str(heading or "")
+    phase, sep, title = text.partition(PHASE_SEPARATOR)
+    if sep and phase.strip() and title.strip():
+        return phase.strip(), title.strip()
+    return "", text
+
+
+def phase_numbers(sections) -> OrderedDict:
+    """段 → 色番号 (1 始まり)。初めて出た順に振り、色数を超えたら先頭へ戻る。"""
+    numbers = OrderedDict()
+    for section in sections:
+        phase, _ = split_phase(section.get("heading"))
+        if phase and phase not in numbers:
+            numbers[phase] = len(numbers) % PHASE_COLOR_COUNT + 1
+    return numbers
+
+
+def default_steps_view(items) -> str:
+    if any(_nonempty(item.get("icon")) for item in items):
+        return "cards"
+    return "pipe" if len(items) <= 8 else "doc"
+
+
+def steps_modifiers(view, items) -> list:
+    """並びの細かな姿を中身から決める。構成データへ姿の指定を増やさない。"""
+    out = []
+    if view == "cards" and len(items) >= 5 and len(items) % 2:
+        out.append("is-lead-first")
+    if view == "pipe":
+        # 行の文字が数字で始まる (年・期間) と、番号の丸と 2 つの数字が並ぶ。
+        if items and str(items[0].get("label") or "")[:1].isdigit():
+            out.append("is-unnumbered")
+        if len(items) > 6:
+            out.append("is-wrapped")
+        elif len(items) > 4:
+            out.append("is-tight")
+        details = [item.get("detail") for item in items]
+        if details and all(d and _FILE_NAME_RE.fullmatch(d) for d in details):
+            out.append("is-file")
+    return out
+
+
 class Renderer:
     def __init__(self, ctx):
         self.ctx = ctx
@@ -1229,22 +1265,53 @@ class Renderer:
         value = source_data_of(block).get(name)
         return value if isinstance(value, list) else list(fallback)
 
+    def chrome_icon(self, name):
+        """描画側が見せ方から決めるアイコン。sprite の組み込みへ名前を渡す。"""
+        self.ctx.setdefault("chrome_icons", OrderedDict())[name] = True
+        return icon_svg(name)
+
     def steps(self, block, pairs):
+        """B03。見せ方 (view) は 1 つの並びの配置だけを変え、行の印は変えない。"""
+        items = block.get("items") or []
+        view = source_data_of(block).get("view") or default_steps_view(items)
+        phases = self.ctx.get("phases") or {}
         rows = []
-        for index, item in enumerate(block.get("items") or []):
+        for index, item in enumerate(items):
+            label, detail, icon = (item.get(k) for k in ("label", "detail", "icon"))
+            phase, title = split_phase(label)
+            phase = phase or label
+            if phase in phases:
+                label = phase
+                if title != phase:
+                    detail = " — ".join(filter(None, (title, detail)))
+            if view == "files" and not icon:
+                icon = "folder" if str(detail or label).endswith("/") else "document"
+            glyph = (self.chrome_icon(icon) if view == "files"
+                     else icon_svg(icon) if view in ("cards", "sheet") else "")
             inner = [
+                '<span class="step-icon">{}</span>'.format(glyph) if glyph else "",
                 '<span class="step-num num">{}</span>'.format(index + 1),
-                '<span class="step-label">{}</span>'.format(esc(item.get("label"))),
-                '<span class="step-detail">{}</span>'.format(esc(item.get("detail"))),
+                '<span class="step-label">{}</span>'.format(esc(label)),
+                '<span class="step-detail">{}</span>'.format(esc(detail)),
             ]
-            inner.append(icon_svg(item.get("icon")))
             rows.append(tag("li", [
                 ("class", "step-row"),
+                ("data-phase", str(phases[phase]) if phase in phases else None),
                 ("data-hb-key", entry_key(item, index)),
             ] + self.entry_data_pairs(self.source_entry(block, index, item)),
                 "".join(inner)))
-        return tag("ol", pairs + [("class", "steps")] + self.entries_pairs(block),
-                   "".join(rows))
+        listing = [("class", " ".join(["steps", "steps--" + view]
+                                      + steps_modifiers(view, items))),
+                   ("style", "--n: {}".format(len(items)))]
+        pairs = pairs + self.entries_pairs(block)
+        if view not in WINDOW_ICONS:
+            return tag("ol", pairs + listing, "".join(rows))
+        title = source_data_of(block).get("window")
+        bar = (tag("p", [("class", "window-bar")],
+                   self.chrome_icon(WINDOW_ICONS[view]) + esc(title))
+               if _nonempty(title) else "")
+        return tag("div", pairs + [("class", "window window--" + view)],
+                   bar + tag("ol", listing, "".join(rows)))
 
     def trio(self, block, pairs):
         cards = []
@@ -1276,23 +1343,29 @@ class Renderer:
         # schema の columns に対応するのは 2 番目以降である。刻む位置を
         # 原本の件数から決め、対応の無い先頭セルには印を付けない。
         marked = len(self.source_list(block, "columns"))
+        view = source_data_of(block).get("view")
+        # 比べる表は左が避けたい形・右が勧める形。色だけに頼らず印でも示す。
+        marks_of_view = {1: "cross", 2: "check"} if view == "compare" else {}
         head = "".join(
             tag("th", [("scope", "col")]
                 + ([("data-hb-field", "columns")]
-                   if 1 <= index <= marked else []), esc(c))
+                   if 1 <= index <= marked else []),
+                (self.chrome_icon(marks_of_view[index])
+                 if index in marks_of_view else "") + esc(c))
             for index, c in enumerate(columns))
         body = []
         for r_index, row in enumerate(rows):
             cells = []
+            source_row = self.source_entry(block, r_index, {})
             for c_index, cell in enumerate(row):
                 klass = "hl-cell" if (r_index, c_index) in highlight else None
                 marker = ("data-hb-field", "header" if c_index == 0 else "cells")
                 if c_index == 0:
                     cells.append(tag("th", [("scope", "row"), ("class", klass), marker],
-                                     esc(cell)))
+                                     (self.chrome_icon(source_row["icon"])
+                                      if source_row.get("icon") else "") + esc(cell)))
                 else:
                     cells.append(tag("td", [("class", klass), marker], esc(cell)))
-            source_row = self.source_entry(block, r_index, {})
             row_pairs = [("data-hb-key", "r{}".format(r_index))]
             row_pairs += self.entry_data_pairs(source_row)
             # highlight は整数配列。整数は空白を含まないので属性 1 本で無損失。
@@ -1306,7 +1379,8 @@ class Renderer:
         hint = ('<p class="table-scroll-hint" data-hb-part-role="aux">'
                 '表の中を横にスクロールできます。</p>')
         table_html += hint
-        return tag("div", pairs + [("class", "table-wrap"), ("tabindex", "0"),
+        return tag("div", pairs + [("class", "table-wrap" + (" table--" + view if view else "")),
+                   ("tabindex", "0"),
                    ("role", "region"),
                    ("aria-label", self.ctx.get("section_heading", "") + "の比較表（横スクロール対応）"),
                    ("style", "--table-min-width: {}px".format(max(1, len(columns)) * 160))]
@@ -1579,6 +1653,32 @@ class Renderer:
                    if _nonempty(block.get("title")) else "")
         return tag("div", pairs + [("class", "handson-group")], heading + listing)
 
+    def reads_wide(self, block):
+        """文字を読ませる図か (概念図解と role=figure の画像)。常に全幅で出す。"""
+        if block.get("type") != "image":
+            return block.get("type") == "diagram"
+        asset = self.ctx["assets"].get(block.get("asset_id")) or {}
+        return asset.get("role") == "figure"
+
+    def row_kind(self, block):
+        """横に並べてよい部品の種類。ファイル一覧と、写真扱いの画像 (QR など)。"""
+        if source_data_of(block).get("view") == "files":
+            return "windows"
+        if block.get("type") == "image":
+            asset = self.ctx["assets"].get(block.get("asset_id")) or {}
+            if asset.get("role") == "photo":
+                return "windows is-photos"
+        return ""
+
+    def blocks_in_row(self, blocks):
+        """部品を並び順のまま描く。続いたファイル一覧と、続いた写真は横に並べる。"""
+        return "".join(
+            tag("div", [("class", kind)], "".join(map(self.block, run)))
+            if kind and len(run) > 1 else "".join(map(self.block, run))
+            for kind, run in (
+                (key, list(group))
+                for key, group in itertools.groupby(blocks, self.row_kind)))
+
     def image(self, block, pairs):
         asset = self.ctx["assets"].get(block.get("asset_id")) or {}
         # 埋め込み実体の正本は assets レジストリ。block 側は asset_id が
@@ -1766,9 +1866,10 @@ class Renderer:
             ("data-hb-part-id", block.get("id") or "{}-{}".format(
                 block_type, self.ctx["blocks_by_type"][block_type])),
         ]
-        slot = block.get("slot")
-        if isinstance(slot, str) and slot.strip():
-            pairs.append(("data-hb-slot", slot))
+        for name, marker in (("slot", "data-hb-slot"), ("fold", "data-hb-fold")):
+            value = block.get(name)
+            if isinstance(value, str) and value.strip():
+                pairs.append((marker, value))
         # 部品直下のスカラ (B11 の label/copyable、B15 の key/single、B17 の
         # asset_id/live_demo など) を schema のフィールド名のまま部品要素へ刻む。
         # 個別の描画器へ書くと部品ごとの第 2 の名簿になるため、唯一の入口である
@@ -1808,6 +1909,15 @@ def css_variables_of(tokens):
     return merged
 
 
+def phase_colors(tokens):
+    """段の色の組 (0 は段の無い節、1 からは段の出てくる順)。"""
+    colors = (tokens.get("accent") or {}).get("phase_colors") or []
+    if len(colors) != PHASE_COLOR_COUNT + 1:
+        raise LaunchError("テーマトークンの accent.phase_colors が {} 組でない".format(
+            PHASE_COLOR_COUNT + 1))
+    return colors
+
+
 def build_css(tokens) -> str:
     variables = css_variables_of(tokens)
     lines = [":root {"]
@@ -1819,7 +1929,16 @@ def build_css(tokens) -> str:
         nav_positive_int("sidebar_width_px", "目次の柱の幅の単一正本")))
     for name, value in variables.items():
         lines.append("  {}: {};".format(name, value))
+    phases = phase_colors(tokens)
+    for number, tone in enumerate(phases):
+        lines.append("  --phase-{0}: {1}; --phase-{0}-soft: {2};".format(
+            number, tone["base"], tone["soft"]))
     lines.append("}")
+    # 節の主役の色 (--ac / --acs)。段の無い資料は主題色 1 色のまま。
+    lines.append("body.handout { --ac: var(--pop-primary-deep); --acs: var(--pop-primary-soft); }")
+    for number in range(len(phases)):
+        lines.append('[data-phase="{0}"] {{ --ac: var(--phase-{0}); '
+                     '--acs: var(--phase-{0}-soft); }}'.format(number))
     typography = tokens.get("typography") or {}
     numeric = typography.get("numeric") or {}
     body_feature = (typography.get("body") or {}).get("font_feature_settings") or '"palt"'
@@ -1854,11 +1973,6 @@ body {
      影は高さを持たないので sticky のオフセット計算 (--nav-h) に影響しない。 */
   box-shadow: 0 1px 6px rgba(15, 23, 42, 0.06);
 }
-/* 節が増えても目次を隠さない。1 行に収まらなくなったら横スクロールではなく
-   折り返して 2 行目へ回す (横スクロールは「まだ右に項目がある」ことが見えない)。
-   行数の上限は config/handout-visual-policy.json#nav.max_rows が正本で、
-   そこを超えた分だけこの帯の中で縦スクロールする。帯そのものは sticky なので
-   どこまでスクロールしても目次は消えない。 */
 /* 目次を左の柱へ置く (nav.layout=sidebar)。柱は本文と横に並ぶので、
    縦は 100vh を丸ごと使えて全項目が一望でき、本文の上には一切被らない
    (--nav-h が 0 になるのはこのため)。柱の中で溢れた分だけが柱の中で
@@ -1868,7 +1982,7 @@ body {
    通り抜けないと本文へ入れないので、最初の Tab で本文へ跳べる出口を置く。
    display:none にすると focus できないため、幅 1px へ畳んで隠し、
    focus されたときだけ柱の上へ現れる (マウスで読む人の紙面は変わらない)。 */
-.skip-to-main {
+.vh, .skip-to-main {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1891,7 +2005,7 @@ body {
   border-radius: 999px;
   background: var(--pop-primary-deep);
   color: #fff;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
   text-decoration: none;
 }
@@ -1907,17 +2021,25 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 帯の姿。1 行のまま横へ流し、いま読んでいる札へ JS が送る。 */
 .navbar {
   display: flex;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-content: flex-start;
-  max-height: calc({NAV_ROWS} * 2.5rem + 20px);
-  overflow-y: auto;
+  overflow-x: auto;
   overscroll-behavior: contain;
-  padding: 10px 16px;
+  padding: 6px 12px;
   scrollbar-width: thin;
+}
+/* 段の名前。帯でも縮めない — 縮むと 1 字ずつ折れ、帯の丈と札が膨らむ。 */
+.nav-group {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--ac);
 }
 @media (min-width: {NAV_COLLAPSE}px) {
   .page-shell {
@@ -1940,35 +2062,37 @@ body {
     /* 左揃え。柱では行頭が視線の起点になるため、題も札も同じ縦線へ揃える。 */
     text-align: left;
     white-space: normal;
-    padding: 14px 14px 10px;
+    padding: 10px 14px 8px;
+    font-size: 0.88rem;
+    line-height: 1.5;
     border-bottom: 1px solid var(--line);
   }
   .pop-header--sidebar .navbar {
     flex-direction: column;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
     align-items: stretch;
-    gap: 4px;
     flex: 1 1 auto;
     min-height: 0;
-    max-height: none;
-    padding: 10px;
+    gap: 0;
+    overflow: hidden auto;
+    padding: 2px 10px 64px;
   }
+  .nav-group { margin: 5px 0 0 4px; }
   .pop-header--sidebar .nav-chip {
-    max-width: none;
-    width: 100%;
     justify-content: flex-start;
+    width: 100%;
     text-align: left;
+    min-height: 25px;
+    padding: 2px 8px 2px 4px;
+    font-size: 0.875rem;
     border-radius: 10px;
     border-color: transparent;
     background: transparent;
   }
+  .pop-header--sidebar .nav-chip-label { white-space: normal; }
+  .pop-header--sidebar .nav-chip-num { width: 1.35rem; height: 1.35rem; font-size: 0.7rem; }
   .pop-header--sidebar .nav-chip:hover,
   .pop-header--sidebar .nav-chip:focus-visible { background: #fff; }
-  .pop-header--sidebar .nav-chip[aria-current="true"] {
-    background: var(--chip-accent);
-    border-color: var(--chip-accent);
-  }
+  .pop-header--sidebar .nav-chip[aria-current="true"] { background: var(--chip-accent); }
   /* 下の帯は本文に対する操作なので、柱の上には掛けない。画面幅いっぱいに
      敷くと 100vh の柱の足元 (最後の札) が帯の下に隠れて押せなくなる。 */
   .toolbar { left: var(--side-nav-w); }
@@ -1979,23 +2103,21 @@ body {
      --nav-h を戻さないとアンカー移動でセクション先頭が帯の下へ潜る。 */
   :root { --nav-h: {NAV}px; }
 }
-.navbar a { color: var(--pop-primary-deep); text-decoration: none; }
 .nav-chip {
-  /* 単色。未読・既読で色を変えず、現在地だけを塗りで示す。 */
-  --chip-accent: var(--pop-primary-deep);
+  --chip-accent: var(--ac);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
-  max-width: 16em;
   padding: 3px 12px 3px 3px;
-  /* 未選択の枠は罫線色。全チップを主題色で囲うと現在地の塗りが埋もれる。 */
+  /* 未選択の枠は罫線色。全チップを囲うと現在地の塗りが埋もれる。 */
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #fff;
-  color: var(--chip-accent);
+  color: var(--ink);
   font-size: 0.9rem;
-  line-height: 1.6;
+  line-height: 1.35;
+  text-decoration: none;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 .nav-chip-num {
@@ -2011,7 +2133,7 @@ body {
   font-size: 0.75rem;
   font-weight: 700;
 }
-.nav-chip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-chip-label { white-space: nowrap; }
 .nav-chip:hover, .nav-chip:focus-visible { background: var(--subtle); }
 .nav-chip[aria-current="true"] {
   background: var(--chip-accent);
@@ -2019,29 +2141,36 @@ body {
   color: #fff;
 }
 .nav-chip[aria-current="true"] .nav-chip-num { background: #fff; color: var(--chip-accent); }
-.wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
-.doc-head { padding: 10px 16px 0; }
-.doc-date { margin: 0; }
+/* 本文は画面の幅を使い切る。基準は 16 インチのノート (横 1728px 前後)。
+   行が長くなる分は、舞台 (.stage--split) が左に絵・右に要点へ割って受ける。 */
+.wrap { width: 100%; max-width: 2000px; margin: 0 auto; padding: 16px; }
+/* 表紙は左に絵、右に題と一言、下に目的の札。残りの一覧は札の下へ全幅で続く。 */
 .hero {
   position: relative;
-  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 8px 28px;
+  padding: 28px;
   margin-bottom: 24px;
 }
+/* 表紙の絵が無い資料は 1 列。左半分を空けない。 */
+.hero:not(:has(> .hero-thumb)) { grid-template-columns: minmax(0, 1fr); }
+.hero:not(:has(> .hero-thumb)) > :is(h1, .hero-lead) { grid-column: 1; }
 .hero-frame {
   position: absolute;
   inset: 0;
-  background: var(--subtle);
+  background: #fff;
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   pointer-events: none;
 }
 .hero > *:not(.hero-frame) { position: relative; }
 .hero-thumb {
-  margin: 0 0 16px;
+  grid-row: 1 / span 2;
+  align-self: center;
+  margin: 0;
   border-radius: var(--card-radius);
   overflow: hidden;
-  border: 1px solid var(--line);
-  background: #fff;
 }
 .hero-thumb-img {
   display: block;
@@ -2052,13 +2181,21 @@ body {
   aspect-ratio: 16 / 9;
   object-fit: cover;
 }
-.hero h1 { margin: 0 0 8px; }
-.date-pill {
-  display: inline-block;
-  padding: 2px 12px;
-  border-radius: 999px;
-  background: var(--pop-primary-soft);
-  color: var(--pop-primary-deep);
+.hero h1 {
+  grid-column: 2;
+  align-self: end;
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: balance;
+}
+.hero-lead {
+  grid-column: 2;
+  align-self: start;
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+  word-break: auto-phrase;
 }
 .goal-chip {
   display: inline-block;
@@ -2068,15 +2205,14 @@ body {
   background: var(--pop-primary-soft);
   color: var(--pop-primary-deep);
 }
-/* 冒頭は「読む段落」でなく「1 行ずつ拾える箇条書き」。ラベルを行頭の札に固定し、
-   本文は 1 列で流す (利用者要求 R9/R3 + 2026-08-25『箇条書きでわかりやすく
-   シンプルに』)。3 枚を横へ並べると 1 列が 220px まで細り、1 行 10 字前後で
-   折り返して語の途中が切れる — 読みにくさの出所は文の長さでなく列の細さだった。 */
+/* 札は 1 枚 300px を割らない範囲で横に並べる。割る幅では縦に積む
+   (列が細いと 1 行 10 字前後で折り返し、語の途中が切れる)。 */
 .hero-card-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 16px 0;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -2089,7 +2225,7 @@ body {
   position: relative;
   margin: 0;
   border: 1px solid var(--line);
-  border-left: 4px solid var(--pop-primary);
+  border-top: 4px solid var(--pop-primary);
   border-radius: var(--card-radius);
   padding: 12px 16px;
   background: #fff;
@@ -2101,7 +2237,7 @@ body {
   border-radius: 999px;
   background: var(--pop-primary-soft);
   color: var(--pop-primary-deep);
-  font-size: 0.8em;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-align: center;
@@ -2112,7 +2248,8 @@ body {
    可視テキストは変えない = NAR-02 の一致は保たれる)。 */
 .hero-card-body {
   margin: 0;
-  line-height: 1.9;
+  font-weight: 600;
+  line-height: 1.7;
   line-break: strict;
   overflow-wrap: break-word;
   word-break: auto-phrase;
@@ -2134,7 +2271,8 @@ body {
    なる。リストごとに見出しを付け、塊として区切る。左の帯はカードと同値にして、
    冒頭の塊がどれも同じ読み口に見えるようにする。 */
 .hero-list {
-  margin: 12px 0;
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
   padding: 12px 16px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--pop-primary);
@@ -2172,7 +2310,7 @@ body {
   border-radius: 999px;
   background: var(--pop-primary-soft);
   color: var(--pop-primary-deep);
-  font-size: 0.8em;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 .meta-list { margin: 8px 0; padding-left: 1.2em; }
@@ -2197,46 +2335,248 @@ body {
 }
 .prerequisite-connectors .connector-label { font-weight: 600; }
 .prerequisite-connectors .connector-note { color: var(--ink-muted); font-size: 0.9em; }
+/* 節の枠。上から 番号・段・題 → 目的 → 伝えたいこと → 舞台 → 閉じたボタン。 */
 .section-card {
-  background: var(--subtle);
+  background: #fff;
   border: 1px solid var(--line);
+  border-top: 6px solid var(--ac);
   border-radius: var(--card-radius);
-  padding: 24px;
+  padding: 26px 32px 22px;
   margin-bottom: 24px;
   scroll-margin-top: var(--nav-h, {NAV}px);
   animation: rise-in 420ms ease-out both;
   animation-delay: var(--stagger, 0ms);
 }
-.section-label { margin: 0 0 8px; }
-.lead-line { font-weight: 600; }
-.judgment-axis {
-  border-left: 4px solid var(--pop-primary);
-  padding-left: 12px;
+.section-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.4;
 }
+.section-num, .steps--pipe .step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ac);
+  color: #fff;
+  font-weight: 700;
+}
+.section-num { min-width: 1.9em; height: 1.9em; font-size: 0.95rem; }
+.section-phase {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 1px 12px;
+  border-radius: 999px;
+  background: var(--acs);
+  color: var(--ac);
+  font-size: 0.9rem;
+  vertical-align: 0.18em;
+  white-space: nowrap;
+}
+.brief {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  align-items: baseline;
+  margin: 10px 0 4px;
+}
+.brief-tag {
+  padding: 2px 10px;
+  border: 1px solid var(--ac);
+  border-radius: 6px;
+  color: var(--ac);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+.brief-tag.is-main { background: var(--ac); color: #fff; }
+.section-goal { margin: 0; line-height: 1.6; word-break: auto-phrase; text-wrap: pretty; }
+.lead-line {
+  margin: 0;
+  font-size: 1.22rem;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--ac);
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+.judgment-axis > .ic, .window-bar > .ic, .fold-button > .ic { width: 1.4em; height: 1.4em; }
+.judgment-axis {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: var(--acs);
+  font-weight: 700;
+  line-height: 1.6;
+  word-break: auto-phrase;
+}
+.stage > .asset { margin: 10px 0 14px; text-align: center; }
+.stage > .asset > .asset-img { max-height: min(47vh, 420px); border-radius: 16px; }
+.stage-side { min-width: 0; }
+.stage-side > :first-child { margin-top: 0; }
+/* 要点の横に添える画像 (連絡先の QR など)。文字を読ませる図はここへ来ない。 */
+.stage--split .stage-side > .asset { max-width: 450px; margin: 14px auto 0; text-align: center; }
+.stage--split .stage-side > .asset > .asset-img { width: 100%; }
+/* 詳しい情報とメモは閉じたボタンで置く。開いたものだけが全幅へ広がる。 */
+.folds { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; }
+.folds > details { margin-top: 12px; }
+.folds > details[open] { flex: 1 0 100%; }
+.fold-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ac);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.fold-button::-webkit-details-marker { display: none; }
+.fold-button:hover { background: var(--acs); }
+.more > .fold-button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: rotate(45deg) translate(-2px, -2px);
+}
+.more[open] > .fold-button::before { transform: rotate(-135deg) translate(-2px, -2px); }
+.more-body {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--subtle);
+  font-size: 0.96rem;
+}
+.more-body > :first-child { margin-top: 0; }
+.more-body > * + * { margin-top: 14px; }
+.more-body > p, .more-body .asset-caption { max-width: 52em; }
+.stage-side > .steps + *, .stage-side > * + .steps, .stage-side > * + .window,
+.stage-side > * + .windows, .stage-side > * + .features, .stage-side > * + .table-wrap { margin-top: 14px; }
 .steps, .checklist, .downloads, .nav-links, .action-items, .handson {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.step-row, .check-row, .dl-row, .nav-link-row, .ai-row, .hs-row {
+.check-row, .dl-row, .nav-link-row, .ai-row, .hs-row {
   display: flex;
   gap: 8px;
   align-items: baseline;
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
-.step-num {
-  display: inline-block;
-  min-width: 2em;
-  color: var(--pop-primary-deep);
-  font-weight: 700;
+.checklist { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.check-row { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--subtle); }
+/* 並び。どの見せ方も行の中身は同じで、置き方だけが違う。 */
+.steps { display: grid; gap: 12px; }
+.step-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--subtle);
 }
-.step-row { display: grid; grid-template-columns: 2em minmax(140px, 1fr) minmax(0, 2fr); gap: 12px; }
-.step-label, .step-detail { min-width: 0; overflow-wrap: anywhere; }
+.step-label { font-weight: 700; line-height: 1.45; }
+.step-detail { font-size: 0.94rem; line-height: 1.55; }
+.step-label, .step-detail { min-width: 0; word-break: auto-phrase; overflow-wrap: anywhere; }
+.step-num, .step-detail:empty { display: none; }
+.step-icon { color: var(--ac); line-height: 0; }
+.step-icon .ic { width: 1.5em; height: 1.5em; }
+/* cards: アイコン付きの役割。奇数枚なら 1 枚目を 2 枚分にして段をそろえる。 */
+.steps--cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.steps--cards[style*="--n: 3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.steps--cards .step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 5px;
+  border-radius: 12px;
+  background: var(--acs);
+}
+.steps--cards.is-lead-first > .step-row:first-child { grid-column: span 2; background: var(--acs); border-color: var(--ac); }
+.steps--cards.is-lead-first > .step-row:first-child .step-icon { background: #fff; }
+/* pipe: 順に進む段。 */
+.steps--pipe { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 20px; }
+.steps--pipe > .step-row { padding: 12px 11px; border-color: transparent; background: var(--acs); }
+.steps--pipe > .step-row[data-phase] { border-top: 5px solid var(--ac); }
+.steps--pipe .step-num { width: 1.75em; height: 1.75em; margin-bottom: 3px; font-size: 0.875rem; line-height: 1; }
+.steps--pipe.is-unnumbered .step-num { display: none; }
+.steps--pipe > .step-row:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -15px;
+  width: 9px;
+  height: 9px;
+  border-top: 3px solid var(--ac);
+  border-right: 3px solid var(--ac);
+  transform: translateY(-50%) rotate(45deg);
+}
+.steps--pipe.is-tight .step-label { font-size: 0.95rem; }
+.steps--pipe.is-tight .step-detail { font-size: 0.875rem; }
+.steps--pipe.is-file .step-detail {
+  margin-top: auto;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 0.875rem;
+}
+.steps--pipe.is-file .step-detail, .steps--files .step-detail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: normal;
+}
+.steps--pipe.is-wrapped { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.steps--pipe.is-wrapped > .step-row:nth-child(4n)::after { display: none; }
+/* files / doc / index: 題名の付いた窓。 */
+.windows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.windows.is-photos > .asset { margin: 0; text-align: center; }
+.windows.is-photos > .asset > .asset-img { width: 100%; }
+.window { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.window-bar { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; background: var(--acs); color: var(--ac); font-size: 0.95rem; font-weight: 700; }
+.window .steps { gap: 0; padding: 4px 0; }
+.window .step-row { flex-direction: row; align-items: center; gap: 10px; padding: 6px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.window .step-row:last-child, .steps--index > .step-row:nth-last-child(2):nth-child(even) { border-bottom: 0; }
+.steps--files .step-icon .ic { width: 1.25em; height: 1.25em; }
+.steps--files .step-detail { order: 1; font-size: 0.88rem; font-weight: 600; }
+.steps--files .step-label { order: 2; margin-left: auto; padding: 0 9px; border-radius: 999px; background: var(--subtle); font-size: 0.875rem; white-space: nowrap; }
+.steps--doc > .step-row, .steps--index > .step-row { display: grid; grid-template-columns: 10.5em minmax(0, 1fr); gap: 12px; }
+.steps--doc .step-label, .steps--index .step-label { color: var(--ac); font-size: 0.93rem; }
+.steps--index { grid-template-columns: 1fr 1fr; }
+.steps--index > .step-row { grid-template-columns: 5.2em minmax(0, 1fr); }
+.steps--index > .step-row:first-child { grid-column: 1 / -1; background: var(--acs); }
+.steps--index > .step-row:first-child .step-detail { font-weight: 700; }
+/* sheet: 書き込む紙。下の 2 本が書く場所。 */
+.steps--sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.steps--sheet > .step-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: 4px 8px; padding: 12px 14px 42px; border: 2px dashed var(--ac); background: #fff; }
+.steps--sheet .step-label:first-of-type, .steps--sheet .step-detail { grid-column: 1 / -1; }
+.steps--sheet > .step-row::before, .steps--sheet > .step-row::after { content: ""; position: absolute; left: 14px; right: 14px; border-bottom: 1px solid var(--line); }
+.steps--sheet > .step-row::before { bottom: 14px; }
+.steps--sheet > .step-row::after { bottom: 32px; }
 .handson-title { margin: 24px 0 12px; font-size: 1.1rem; }
 .hs-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 16px;
   padding: 16px;
   margin-bottom: 12px;
@@ -2252,19 +2592,22 @@ body {
   font-weight: 700;
   color: var(--pop-primary-deep);
 }
-@media (max-width: 640px) {
-  .hs-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .step-row { grid-template-columns: 2em minmax(0, 1fr); gap: 4px 8px; }
-  .step-detail { grid-column: 2; }
-}
-.trio, .features { display: flex; gap: 12px; flex-wrap: wrap; }
+.trio, .features { display: flex; gap: 14px; flex-wrap: wrap; }
+.feature-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-content: start; }
+.feature-card > * { grid-column: 1 / -1; }
+.feature-card > .ic { grid-column: 1; grid-row: 1 / span 3; width: 40px; height: 40px; padding: 8px; border-radius: 12px; background: var(--acs); }
+.feature-card > .ic ~ * { grid-column: 2; }
+.card-title { margin: 0; font-size: 1.05rem; line-height: 1.45; }
+.card-body { margin: 3px 0 0; font-size: 0.96rem; line-height: 1.6; word-break: auto-phrase; }
+.card-note { margin: 3px 0 0; font-size: 0.88rem; color: var(--ink-muted); }
 .trio-card, .feature-card, .versus-side {
   flex: 1 1 220px;
   border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  padding: 12px;
-  background: var(--pop-bg);
+  border-radius: 14px;
+  padding: 13px 15px;
+  background: var(--subtle);
 }
+.more-body :is(.trio-card, .feature-card, .versus-side) { background: #fff; }
 /* 節の中のカードも冒頭と同じ返し方にする。指している 1 枚だけ左に主題色の帯が
    立ち、面が浮く (冒頭だけホバーが効くと、同じ見た目の箱で反応が食い違う)。
    帯は透明な border を最初から確保した上で色を差すので、幅は動かない。節の外枠
@@ -2288,7 +2631,7 @@ body {
 }
 .versus { display: flex; gap: 12px; flex-wrap: wrap; }
 .table-wrap { overflow-x: auto; }
-.table-wrap table { border-collapse: collapse; width: 100%; min-width: var(--table-min-width, 480px); }
+.table-wrap table { width: 100%; min-width: var(--table-min-width, 480px); border: 1px solid var(--line); border-collapse: separate; border-spacing: 0; border-radius: 14px; overflow: hidden; background: #fff; }
 .table-wrap th[scope="row"] { min-width: 7em; }
 .table-scroll-hint { display: none; }
 @media (max-width: 640px) {
@@ -2300,10 +2643,23 @@ body {
   .table-scroll-hint { display: none; }
 }
 .table-wrap th, .table-wrap td {
-  border: 1px solid var(--line);
-  padding: 6px 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.6;
   text-align: left;
+  word-break: auto-phrase;
 }
+.table-wrap tbody tr:last-child > * { border-bottom: 0; }
+.table-wrap thead th { background: var(--acs); color: var(--ac); }
+.table-wrap th .ic { width: 1.3em; height: 1.3em; margin-right: 7px; vertical-align: -0.28em; }
+/* compare: 左の避けたい形は灰、右の勧める形は節の色。map: 行見出しが柱。 */
+.table--compare table, .table--map table { min-width: 0; table-layout: fixed; }
+.table--compare .table-scroll-hint, .table--map .table-scroll-hint { display: none; }
+.table--compare thead th:first-child { width: 9.5em; background: #fff; }
+.table--compare thead th:nth-child(2) { background: var(--subtle); }
+.table--compare :is(td, thead th):nth-child(2), .table--compare th:nth-child(2) .ic { color: var(--ink-muted); }
+.table--compare td:nth-child(3) { background: var(--acs); font-weight: 700; }
+.table--map th[scope="row"] { background: var(--acs); }
 .hl-cell { background: var(--pop-primary-soft); }
 .choice-map { display: flex; gap: 8px; flex-wrap: wrap; }
 .map-item, .chip, .tab-btn {
@@ -2351,6 +2707,7 @@ body {
 .asset { margin: 12px 0; }
 .asset-img { max-width: 100%; height: auto; cursor: zoom-in; }
 .asset-caption { color: var(--ink-muted); font-size: 88%; }
+.asset-caption:empty { display: none; }
 .diagram { margin: 18px 0; min-width: 0; }
 .diagram-viewport { overflow-x: auto; overscroll-behavior-inline: contain; border: 1px solid var(--line); border-radius: 14px; background: var(--surface, #fff); }
 .diagram-viewport svg { display: block; width: max(100%, var(--diagram-width)); max-width: none; height: auto; }
@@ -2370,8 +2727,14 @@ body {
 .diagram-dialog { width: 96vw; max-width: 1400px; max-height: 94dvh; padding: 18px; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); background: var(--surface, #fff); }
 .diagram-dialog::backdrop { background: rgba(15, 23, 42, .6); }
 .diagram-dialog .diagram-viewport { margin-top: 12px; max-height: 78dvh; overflow: auto; }
-.ic { width: 1.1em; height: 1.1em; vertical-align: -0.15em; color: var(--pop-primary-deep); }
-.memo, .memo-global {
+.ic { width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.15em; color: var(--ac); }
+.glossary { display: grid; gap: 8px; margin: 20px 0; font-size: 0.92rem; line-height: 1.6; }
+.glossary-row { display: grid; grid-template-columns: minmax(7em, 14em) minmax(0, 1fr); gap: 18px; }
+.glossary-term { font-weight: 700; }
+.glossary-plain { margin: 0; }
+.memo > .fold-button { color: var(--ink-muted); font-weight: 600; }
+.memo > .memo-body { margin-top: 10px; }
+.memo-global {
   border: 1px dashed var(--line);
   border-radius: var(--card-radius);
   padding: 12px;
@@ -2379,7 +2742,7 @@ body {
   background: var(--pop-bg);
 }
 .memo-body { width: 100%; min-height: 4.5em; border: 1px solid var(--line); border-radius: 12px; }
-.memo-note { margin: 8px 0; font-size: 0.85rem; color: var(--muted); line-height: 1.7; }
+.memo-note { margin: 8px 0; font-size: 0.875rem; color: var(--muted); line-height: 1.7; }
 /* 画面下に常駐する帯。メモを残す手段 (埋め込み保存) は、全体メモの箱まで
    スクロールしないと押せない位置に置かない — 押されなければメモは消える。
    利用者指定 2026-08-19『フッターも常に表示。メモを埋め込んだ HTML のボタンは
@@ -2420,6 +2783,76 @@ body.handout { padding-bottom: 64px; }
 }
 .lightbox[hidden] { display: none; }
 .lightbox-stage img { max-width: 92vw; max-height: 82vh; }
+/* 幅いっぱいの組み方。絵は左、要点は右。文字も画面に合わせて大きくする。 */
+@media screen and (min-width: 1360px) {
+  html { font-size: clamp(16px, calc(8px + 0.56vw), 20px); }
+  .wrap { padding: 20px 28px; }
+  .hero { gap: 10px 40px; padding: 32px 40px; }
+  .hero h1 { font-size: 2.15rem; }
+  .hero-lead { font-size: 1.15rem; }
+  .section-card { padding: 26px 36px 20px; }
+  .section-label { font-size: 1.7rem; }
+  .brief { margin: 10px 0 16px; }
+  .section-goal { font-size: 1.08rem; }
+  .lead-line { font-size: 1.36rem; }
+  .stage--split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 36px; align-items: center; }
+  .stage--split > .asset { margin: 0; }
+  .stage--split > .asset > .asset-img { width: 100%; max-height: none; }
+  .stage--split .steps--cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage--split .steps--cards[style*="--n: 3"] { grid-template-columns: minmax(0, 1fr); }
+  .stage--split .steps--cards > .step-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 0 14px; padding: 12px 16px; }
+  .stage--split .steps--cards .step-icon { grid-row: 1 / span 2; align-self: center; width: 46px; height: 46px; margin: 0; }
+  .stage--split .steps--cards .step-label { align-self: end; }
+  .stage--split .steps--cards .step-label:has(+ .step-detail:empty) { grid-row: 1 / span 2; align-self: center; }
+  .stage--split .steps--pipe { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .stage--split .steps--pipe > .step-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 4px 14px; padding: 8px 16px; }
+  .stage--split .steps--pipe.is-unnumbered > .step-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
+  .stage--split .steps--pipe > .step-row[data-phase] { border-top: 0; border-left: 6px solid var(--ac); }
+  .stage--split .steps--pipe .step-num, .stage--split .steps--pipe .step-detail { margin: 0; }
+  .stage--split .steps--pipe.is-file .step-detail { justify-self: start; }
+  .stage--split :is(.steps--pipe, .steps--cards) .step-label { font-size: 1.08rem; }
+  .stage--split .steps--pipe .step-detail { font-size: 1rem; }
+  .stage--split .steps--pipe > .step-row:not(:last-child)::after { display: block; top: auto; right: auto; bottom: -9px; left: 50%; width: 7px; height: 7px; transform: translateX(-50%) rotate(135deg); }
+}
+/* 要点の列が細い幅では、横並びのカードを縦に積む。 */
+@media screen and (min-width: 1360px) and (max-width: 1599px) {
+  .stage--split .features:has(> :nth-child(3)) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media screen and (min-width: 1600px) {
+  .stage--split .features { flex-wrap: nowrap; }
+  .stage--split .features > .feature-card { flex: 1 1 0; }
+  .stage--split .features:has(> :nth-child(3)) > .feature-card { padding: 12px; column-gap: 9px; }
+  .stage--split .features:has(> :nth-child(3)) > .feature-card > .ic { width: 32px; height: 32px; padding: 6px; }
+  .stage--split .table-wrap :is(th, td) { padding: 12px 16px; font-size: 1.06rem; }
+}
+@media screen and (max-width: 860px) {
+  .steps--cards, .steps--pipe.is-wrapped { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .steps--pipe.is-wrapped > .step-row::after { display: none; }
+}
+@media (max-width: 640px) {
+  .hero { display: block; padding: 16px; }
+  .hero h1 { margin-top: 14px; font-size: 1.4rem; }
+  .steps--sheet, .steps--index { grid-template-columns: minmax(0, 1fr); }
+  .steps--cards[style*="--n: 3"] { grid-template-columns: minmax(0, 1fr); }
+  .section-card { padding: 18px 16px; }
+  .section-label { font-size: 1.25rem; }
+  .section-phase { display: table; margin: 0 0 4px; }
+  .brief { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .brief-tag { justify-self: start; }
+  .section-goal { margin-bottom: 6px; }
+  .lead-line { font-size: 1.08rem; }
+  .steps--pipe, .steps--pipe.is-wrapped { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .steps--pipe > .step-row { display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(58%); align-items: center; gap: 4px 10px; padding: 9px 12px; }
+  .steps--pipe.is-unnumbered > .step-row { grid-template-columns: minmax(0, 1fr) fit-content(58%); }
+  .steps--pipe .step-num, .steps--pipe.is-file .step-detail { margin: 0; }
+  .steps--pipe > .step-row:not(:last-child)::after, .steps--pipe.is-wrapped > .step-row:nth-child(4n):not(:last-child)::after { display: block; top: auto; right: auto; bottom: -10px; left: 50%; width: 7px; height: 7px; transform: translateX(-50%) rotate(135deg); }
+  .steps--doc > .step-row { grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; }
+  .features { flex-direction: column; }
+  .features > .feature-card { flex: none; }
+  .table--compare thead th:first-child { width: 5.5em; }
+  :is(.table--compare, .table--map) :is(th, td) { padding: 9px 8px; font-size: 0.92rem; }
+  .glossary-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
 a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible,
 textarea:focus-visible {
   outline: 3px solid var(--pop-primary-deep);
@@ -2441,14 +2874,32 @@ textarea:focus-visible {
      柱も紙では成立しない (100vh の柱が 1 ページ目を占領する) ので、
      段組みを解いて目次を先頭の帯へ戻す。 */
   .page-shell { display: block; }
+  .stage--split .stage-side > .asset { max-width: 370px; }
+  .windows.is-photos { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; break-inside: avoid; }
   .pop-header--sidebar { height: auto; border-right: none; box-shadow: none; }
   /* 紙に「本文へ移動」は届かない。焦点を持てない媒体では消す。 */
   .skip-to-main, .skip-to-main:focus { display: none; }
   /* 逆に案内リンクの URL は紙でだけ要る。押せないので文字列が唯一の手掛かり。 */
   .nav-link-url { display: inline; color: var(--ink-muted); font-size: 88%; }
-  .navbar { flex-wrap: wrap; overflow-x: visible; }
-  .pop-header--sidebar .navbar { flex-direction: row; flex-wrap: wrap; max-height: none; overflow: visible; }
-  .pop-header--sidebar .nav-chip { width: auto; max-width: 16em; }
+  .pop-header--sidebar .navbar { flex-direction: row; flex-wrap: wrap; overflow: visible; }
+  .pop-header--sidebar .nav-chip { width: auto; }
+  .nav-group { display: none; }
+  /* 紙に現在地は無い。塗りを戻す。 */
+  .pop-header .nav-chip[aria-current="true"] { background: #fff; border-color: var(--line); color: var(--ink); }
+  .nav-chip[aria-current="true"] .nav-chip-num { background: var(--ac); color: #fff; }
+  /* 閉じたままの詳しい情報は紙に出さない (ボタンも)。紙でも要る分は開いてから刷る。 */
+  .more:not([open]), .more > .fold-button { display: none; }
+  .folds { display: contents; }
+  .section-card { padding: 18px 20px; box-shadow: none; animation: none; }
+  .stage > .asset > .asset-img { max-height: 330px; }
+  .steps--cards, .steps--pipe.is-wrapped { gap: 9px; }
+  .step-row { padding: 9px; }
+  .steps--pipe.is-tight { gap: 13px; }
+  .steps--pipe.is-tight > .step-row:not(:last-child)::after { right: -11px; width: 7px; height: 7px; }
+  .steps--pipe.is-tight .step-label { font-size: 0.875rem; }
+  .features { flex-wrap: nowrap; }
+  .features > .feature-card { flex: 1 1 0; min-width: 0; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .toolbar { position: static; }
   .lightbox { display: none; }
   .diagram-tools, .diagram-dialog { display: none; }
@@ -2466,7 +2917,6 @@ textarea:focus-visible {
 }
 """
     rest = (rest
-            .replace("{NAV_ROWS}", str(nav_max_rows()))
             .replace("{NAV_COLLAPSE_MAX}", str(nav_collapse_below_px() - 1))
             .replace("{NAV_COLLAPSE}", str(nav_collapse_below_px()))
             .replace("{NAV}", str(NAV_OFFSET_PX))
@@ -2537,10 +2987,14 @@ SCRIPT_BODY = """'use strict';
         var chip = byId[entry.target.id];
         if (!chip) { return; }
         chip.setAttribute('aria-current', 'true');
-        // 節が多いと現在地の札が柱の外へ出る。柱の中だけを送り、
-        // ページ本体は動かさない (読んでいる位置が飛ぶのを避ける)。
+        // 節が多いと現在地の札が目次の外へ出る。目次の中だけを送り (帯は横、
+        // 柱は縦)、ページ本体は動かさない (読んでいる位置が飛ぶのを避ける)。
         var box = chip.parentNode;
-        if (!box || box.scrollHeight <= box.clientHeight) { return; }
+        if (!box) { return; }
+        if (box.scrollWidth > box.clientWidth) {
+          box.scrollLeft = chip.offsetLeft - box.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2;
+        }
+        if (box.scrollHeight <= box.clientHeight) { return; }
         var top = chip.offsetTop - box.offsetTop;
         if (top < box.scrollTop) { box.scrollTop = top; }
         else if (top + chip.offsetHeight > box.scrollTop + box.clientHeight) {
@@ -2618,10 +3072,52 @@ SCRIPT_BODY = """'use strict';
         // 画面から消える — 保存したはずの物が最初の描画で失われる。
         var stored = window.localStorage.getItem(key);
         if (stored !== null) { field.value = stored; }
+        // 書いたメモが閉じたボタンの中に隠れたままにならないようにする。
+        var fold = field.closest('details.memo');
+        if (fold && field.value) { fold.open = true; }
       } catch (err) { /* noop */ }
       field.addEventListener('input', function () {
         try { window.localStorage.setItem(key, field.value); } catch (err) { /* noop */ }
       });
+    });
+  }
+
+  function flashLabel(button, message) {
+    var label = button.getAttribute('data-label') || button.textContent;
+    button.setAttribute('data-label', label);
+    button.textContent = message;
+    window.setTimeout(function () { button.textContent = label; }, 1600);
+  }
+
+  // 配った HTML を直接開くと clipboard API は使えない。選択コピーへ切り替える。
+  function copyText(text, button) {
+    function bySelection() {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      var done = false;
+      try { done = document.execCommand('copy'); } catch (err) { done = false; }
+      document.body.removeChild(area);
+      flashLabel(button, done ? 'コピーしました' : 'コピーできませんでした');
+    }
+    if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        flashLabel(button, 'コピーしました');
+      }, bySelection);
+    } else { bySelection(); }
+  }
+
+  function wirePromptCopy() {
+    Array.prototype.forEach.call(document.querySelectorAll('.prompt-copy'), function (button) {
+      var part = button.closest('[data-hb-part]');
+      var body = part && part.querySelector('pre');
+      if (body) {
+        button.addEventListener('click', function () { copyText(body.textContent, button); });
+      }
     });
   }
 
@@ -2686,10 +3182,7 @@ SCRIPT_BODY = """'use strict';
     }
     if (copyBtn) {
       copyBtn.addEventListener('click', function () {
-        var text = collectMemo();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text);
-        }
+        copyText(collectMemo(), copyBtn);
       });
     }
     if (saveBtn) {
@@ -2804,6 +3297,7 @@ SCRIPT_BODY = """'use strict';
     wireCheckboxes();
     wireMemo();
     wireMemoActions();
+    wirePromptCopy();
     wireLightbox();
     wireDiagramViews();
     wireFoldPrint();
@@ -3171,33 +3665,43 @@ def build_nav(config, nav_part) -> str:
     goals = {}
     for section in config.get("sections") or []:
         goals[section.get("id")] = section.get("goal")
+    phases = phase_numbers(config.get("sections") or [])
+    group = None
     links = []
     for index, entry in enumerate(config.get("nav") or []):
         href = entry.get("href")
         sid = href[1:]
-        # 色は主題色 1 色に統一する。節ごとに色を変えると 8 色の意味を読み手が
-        # 探すことになるが、そこに意味は無い。色は「今どこを見ているか」だけを
-        # 表す — 現在地のチップだけが塗りつぶされる (下の aria-current)。
+        # 色は段 (見出し『段｜題』の段) ごとに 1 つ。段の名前を見出しとして
+        # 並べるので、色の意味を探さなくてよい。段の無い資料は主題色 1 色。
+        # 塗りつぶしは現在地のチップだけ (下の aria-current)。
+        phase, title = split_phase(entry.get("label"))
+        name = phase or ("はじめに" if group in (None, "はじめに") else "まとめ")
+        tone = str(phases.get(phase, PHASE_NONE)) if phases else None
+        if phases and name != group:
+            group = name
+            links.append(tag("span", [("class", "nav-group"), ("data-phase", tone)],
+                             esc(name)))
         num = tag("span", [("class", "nav-chip-num"), ("aria-hidden", "true")],
                   esc(str(index + 1)))
         # ラベルは切らない。省略は CSS (text-overflow) だけで行い、
         # DOM のテキストは素値のまま残す (読み上げとページ内検索が全文を得る)。
-        label = tag("span", [("class", "nav-chip-label")], esc(entry.get("label")))
+        label = tag("span", [("class", "nav-chip-label")], esc(title))
         links.append(tag("a", [
             ("href", href),
             ("class", "nav-chip"),
+            ("data-phase", tone),
             ("data-hb-nav-index", str(index + 1)),
             ("data-hb-nav-goal", goals.get(sid, "")),
             ("title", goals.get(sid, "")),
             ("aria-describedby", "goal-{}".format(sid)),
         ], num + label))
-    nav = tag("nav", [("class", "navbar"), ("aria-label", "目次（全{}節）".format(len(links)))], "".join(links))
+    nav = tag("nav", [("class", "navbar"), ("aria-label", "目次（全{}節）".format(len(goals)))], "".join(links))
     # 資料の題を帯の一番上へ置く (利用者指定 2026-08-19)。どこまでスクロールしても
     # 「何の資料を読んでいるか」が見えている状態にする。header 全体が
     # data-hb-generated="true" の chrome なので、抽出器はこの写しを読み戻さない
     # — 題の素値は冒頭の h1 (data-hb-field="title") 1 箇所だけが持つ。
     title_bar = tag("p", [("class", "doc-title-bar"), ("aria-hidden", "true")],
-               esc(config.get("title")) + '<small class="nav-count"> · 全{}節</small>'.format(len(links)))
+               esc(config.get("title")) + '<small class="nav-count"> · 全{}節</small>'.format(len(goals)))
     # 置き場所 (柱 / 帯) は class 1 個の差だけで表し、DOM の形は変えない。
     # `pop-header` は残す — C20 の chrome 判定・C17 の PRINT-02・C16 の nav 認識が
     # この名前に接地しているため、見た目の変更で読み戻しと検査を道連れにしない。
@@ -3241,15 +3745,17 @@ def build_glossary(entries, scope) -> str:
     return tag("dl", [("class", "glossary")], "".join(rows))
 
 
-def build_memo(scope_id) -> str:
+def build_memo(renderer, scope_id, is_open) -> str:
     field_id = "memo-{}".format(scope_id)
     inner = (
-        '<label class="memo-label" for="{0}">このセクションのメモ</label>'
+        '<summary class="fold-button">{2}メモを書く</summary>'
+        '<label class="memo-label vh" for="{0}">このセクションのメモ</label>'
         '<textarea class="memo-body" id="{0}" data-hb-key="{1}"></textarea>'.format(
-            esc(field_id), esc(scope_id))
+            esc(field_id), esc(scope_id), renderer.chrome_icon("pencil"))
     )
-    return tag("div", [
+    return tag("details", [
         ("class", "memo"),
+        ("open", True if is_open else None),
         ("data-hb-part", MARKER_MEMO),
         ("data-hb-generated", "true"),
     ], inner)
@@ -3335,46 +3841,80 @@ def serialize_token_list(value) -> str:
 
 
 def build_section(renderer, section, index) -> str:
+    """節 1 つを「一目で分かる 1 枚」に組む。
+
+    上から 番号・段・題 → 目的 → 伝えたいこと → 舞台 (左に絵、右に要点と判断軸)
+    → 閉じたボタン (詳しい情報とメモ)。部品の並びは構成データの並びの写しで、
+    ここでは入れ替えない (E-FOLD-ORDER が閉じる部品を後ろへ揃えさせる)。
+    """
     sid = section.get("id")
     renderer.ctx["section_heading"] = section.get("heading")
+    phases = renderer.ctx["phases"]
+    phase, title = split_phase(section.get("heading"))
+    heading = (tag("span", [("class", "section-phase")], esc(phase))
+               + tag("span", [("class", "vh")], PHASE_SEPARATOR)
+               if phase else "") + esc(title)
     parts = []
     # 連番は index から再生成できる派生物なので、見出しの素値を運ぶ要素の
-    # 外へ出す (見出しのテキストへ連番が混ざると素値へ戻せない)。
-    # 区切り記号は正本から引く。数字の直後に見出しが続くと「1毎日の…」と読めて
-    # しまい、番号と題が 1 つの語に見える。
+    # 外へ出す。区切り記号は読み上げで番号と題がつながるのを防ぐ。
     parts.append(
-        '<h2 class="section-label"><span class="section-num num">{}{}</span>{}</h2>'.format(
-            index + 1,
-            esc(section_number_separator()),
-            field_span("heading", section.get("heading"), klass="section-heading")))
+        '<h2 class="section-label"><span class="section-num num">{}'
+        '<span class="vh">{}</span></span>{}</h2>'.format(
+            index + 1, esc(section_number_separator()),
+            tag("span", [("class", "section-heading"), ("data-hb-field", "heading")],
+                heading)))
+    # 何のための節か (目的) を最初に、次に伝えたいこと 1 文。見出し語は
+    # 装飾の写しなので、素値を運ぶ data-hb-field の外に置く。
+    parts.append('<div class="brief">{}{}{}{}</div>'.format(
+        tag("span", [("class", "brief-tag")], "目的"),
+        tag("p", [
+            ("class", "section-goal"),
+            ("id", "goal-{}".format(sid)),
+            ("data-hb-field", "section_goal"),
+        ], esc(section.get("goal"))),
+        tag("span", [("class", "brief-tag is-main")], "伝えたいこと"),
+        tag("p", [("class", "lead-line"), ("data-hb-field", "lead_line")],
+            esc(section.get("lead_line")))))
 
-    # 節の並びは 見出し → 絵 → 目的・言いたいこと → 残りの部品 (利用者指定
-    # 2026-08-19)。並べ替えはここで行わない — DOM の並びは構成データの並びの
-    # 写しであり、描画側で入れ替えると round-trip (C20) が別の並びを読み戻す。
-    # 「絵が先頭」は構成データ側の契約として C12 の W-SECTION-VISUAL-NOT-FIRST が
-    # 見る (正本: handout-visual-policy.json#opening.section_opening.order)。
-    blocks = list(section.get("blocks") or [])
-    for block in blocks[:1]:
-        if isinstance(block, dict) and block.get("type") in SECTION_LEAD_VISUAL_TYPES:
-            parts.append(renderer.block(blocks.pop(0)))
-
-    parts.append(tag("p", [
-        ("class", "goal-chip section-goal"),
-        ("id", "goal-{}".format(sid)),
-        ("data-hb-field", "section_goal"),
-    ], esc(section.get("goal"))))
-    parts.append(tag("p", [("class", "lead-line"), ("data-hb-field", "lead_line")],
-                     esc(section.get("lead_line"))))
+    blocks = section.get("blocks") or []
     for block in blocks:
-        parts.append(renderer.block(block))
-    parts.append(tag("p", [("class", "judgment-axis"), ("data-hb-field", "judgment_axis")],
-                     esc(section.get("judgment_axis"))))
+        if not isinstance(block, dict):
+            raise DataError("sections[].blocks[]: オブジェクトでない: {!r}".format(block))
+    shown = [b for b in blocks if not b.get("fold")]
+    folded = [b for b in blocks if b.get("fold")]
+    lead = ""
+    if shown and shown[0].get("type") == "image" and not renderer.reads_wide(shown[0]):
+        lead = renderer.block(shown.pop(0))
+    # 文字を読ませる図は半分の幅に収まらない。そこから後ろは舞台の下へ全幅で続け、
+    # 判断軸は必ず最後の部品の後ろに置く (具体を見てから選ぶ順を崩さない)。
+    cut = next((i for i, b in enumerate(shown) if lead and renderer.reads_wide(b)),
+               len(shown))
+    side = renderer.blocks_in_row(shown[:cut])
+    below = renderer.blocks_in_row(shown[cut:])
+    axis = tag("p", [("class", "judgment-axis"), ("data-hb-field", "judgment_axis")],
+               renderer.chrome_icon("lightbulb") + esc(section.get("judgment_axis")))
+    if below:
+        below += axis
+    else:
+        side += axis
+    parts.append(tag("div", [("class", "stage" + (" stage--split" if lead and side else ""))],
+                     lead + (tag("div", [("class", "stage-side")], side) if side else "")))
+    parts.append(below)
+
+    folds = [
+        '<details class="more"><summary class="fold-button">{}</summary>'
+        '<div class="more-body">{}</div></details>'.format(
+            esc(label), "".join(map(renderer.block, run)))
+        for label, run in itertools.groupby(folded, lambda b: b["fold"])]
+    folds.append(build_memo(renderer, sid,
+                            is_open=section.get("section_kind") == HANDSON_KIND))
+    parts.append(tag("div", [("class", "folds")], "".join(folds)))
     parts.append(build_glossary(section.get("glossary"), sid))
-    parts.append(build_memo(sid))
 
     return tag("section", [
         ("id", sid),
         ("class", "section-card"),
+        ("data-phase", str(phases.get(phase, PHASE_NONE)) if phases else None),
         ("data-hb-part", MARKER_SECTION),
         ("data-hb-section-kind", section.get("section_kind", "")),
         ("data-hb-section-role", section.get("role", "")),
@@ -3409,6 +3949,8 @@ def render_document(config, theme, tokens, modules):
         "diagram_module": modules["diagram"],
         "doc_title": config.get("title"),
         "section_heading": "",
+        "phases": phase_numbers(config.get("sections") or []),
+        "chrome_icons": OrderedDict(),
     }
     renderer = Renderer(ctx)
 
@@ -3421,7 +3963,8 @@ def render_document(config, theme, tokens, modules):
             ctx["embedded_bytes"] += data_uri_bytes(attachment.get("data_uri"))
 
     sprite = modules["sprite"].build_sprite(
-        OrderedDict([("sections", config.get("sections") or [])]),
+        OrderedDict([("sections", (config.get("sections") or []) + [
+            {"blocks": [{"icon": name} for name in ctx["chrome_icons"]]}])]),
         decorative_icon_set(modules["icon_set"]),
         scan_emoji=modules["scan_emoji"],
     )
