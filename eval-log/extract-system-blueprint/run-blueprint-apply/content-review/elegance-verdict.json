@@ -2,43 +2,74 @@
   "target": {
     "plugin": "extract-system-blueprint",
     "skill": "run-blueprint-apply",
-    "skill_md_sha256": "d9ffb5b609b5f37ef68845ed973308b7459c4440ee6c67c39e22a39f07543a5e",
-    "reviewed_skill_md_sha256": "d9ffb5b609b5f37ef68845ed973308b7459c4440ee6c67c39e22a39f07543a5e",
-    "skill_dir_digest": "9ff0535b1de7a93d51ad725e29df309560800b39a73ea3d2410b4a11be6cbdd2"
+    "skill_md_sha256": "a6469dc55dda0e2bb33ab28151cd3161203ea4308e1ffc91ebefc3c10bfe3a23",
+    "reviewed_skill_md_sha256": "a6469dc55dda0e2bb33ab28151cd3161203ea4308e1ffc91ebefc3c10bfe3a23",
+    "skill_dir_digest": "c97ee665ffae898c9b9d42549c02e38ec6f56ace178a538d79c9678fa9185ffa"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:21:41Z",
+  "iterations": 2,
+  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 2,
+    "omission": 3,
+    "inconsistency": 1,
     "dependency_break": 0,
-    "smell": 0
+    "smell": 1
   },
-  "reviewer": "codex-subagent:ubm_delta_review",
-  "reviewed_at": "2026-12-15T04:49:50+00:00",
-  "iterations": 1,
-  "human_review_required": false,
+  "notes": "実走の完了条件 (OUT2) を足した版の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、IN1・OUT1 の判定は「手順と検査が本文・実装に対応している」という意味である。OUT2 は文面が本文と対応することだけを見ており、実走は未実施で、充足とは数えていない。テストは親が別に実行した。周回の数は OUT2 を足した版から数え直した。この版の初回は medium 2件 (OUT2 に diagnose の選択の前提が無い、worker が返すパスの形と成果物が本文で決まっていない) で FAIL。直して同じ評価者が読み直し、解消を確認して PASS。OUT2 を足す前の版は、別に medium 1件を直して PASS している。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
       "IN1",
-      "OUT1"
+      "OUT1",
+      "OUT2"
     ],
     "positive_feedback": [
-      "C1: R1 の拒否分岐と R3 の版不一致時の再検証が明記されている。",
-      "C2: PASS receipt と現行添付を入口で照合し、同じ JSON を R2 の判断へ渡す。",
-      "C3: SKILL と R1/R2/R3 の入力契約・コマンドで R1 hash が一致する。",
-      "C4: C11 の read_verified_draft が R1 と R3 で同一内容を検証する。R3 の版不一致は exit 2 で止まる。"
+      "選択の前に行う作業の範囲と、diagnose の後にやり直す地点を1段落で決めている (SKILL.md:93)",
+      "worker が返す内容が SKILL・R2・OUT2 で一致し、実走で合否を観測できる文になった",
+      "R1 で固定した hash を R3 が再照合し、途中の版の差し替わりを exit 2 で止める"
     ],
     "negative_feedback": [
-      "[low / inconsistency] allowed-tools と manifest の Task 表記は Runtime で案内する Agent と語が異なる。",
-      "[low / inconsistency] R2-recommend:46 の3分類を全て埋める条件は、根拠のない補完を禁止する条件と競合し得る。"
+      "[medium / 未実施] OUT2 (verify_by=live-trial): 実走の証跡は確かめていない。",
+      "[low / omission] SKILL.md:93、R3-emit.md:66: 選択前の --check-apply が exit 1 か 2 のときの扱いが書かれていない。exit0 にならなければ提示せず理由を示して停止する、と書く。",
+      "[low / omission] R2-recommend.md:48・118、R3-emit.md:37・119: 空の分類の理由が worker の要約にしか残らず、.md に載せる指示が無い。3分類とも空のときの扱いも無い。",
+      "[low / omission] SKILL.md:93・155、R3-emit.md:20・48: worker が書く recommendations JSON のファイル名と、選択前の版を上書きするかが決まっていない。",
+      "[low / inconsistency] SKILL.md:68・93: :68 は適用判断を独立 context で担うと言い切るが、選択前の導出は main context が行う。:68 に「diagnose の後は」と限定を足す。",
+      "[low / smell] workflow-manifest.json:40 の R3 の fatal_exit_codes が [1, 2] で、exit 1 を R2 へ差し戻す SKILL.md:184 と違う意味に読める。意味を1文添えるか [2] にする。"
     ],
-    "iteration": 1,
+    "iteration": 2,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "C14 の現行境界を独立静的再検査。C11 の検証済み Blueprint JSON を R2 へ固定し、R3 が同じ hash を再検証する。版不一致の exit 2 は R1 に戻す。実 blueprint と独立 worker の実走は未検査。"
+  "finding_locations": {
+    "elegance:2": {
+      "sections": [
+        "Pre-choice usable artifact execution"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "局面: 3 分類導出 (R2-recommend)"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "ゴールシーク配線"
+      ]
+    },
+    "elegance:5": {
+      "sections": [
+        "Purpose & Output Contract"
+      ]
+    },
+    "elegance:6": {
+      "sections": [
+        "局面: emit と自己検証 (R3-emit)"
+      ]
+    }
+  }
 }
