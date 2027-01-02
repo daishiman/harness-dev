@@ -8,44 +8,69 @@
   "required": ["sections", "overall_score", "overall_score_ratio", "forced_fail", "verdict", "thresholds"],
   "properties": {
     "sections": {
-      "type": "array",
-      "minItems": 12,
-      "maxItems": 12,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "section_key",
-          "context_key",
-          "present",
-          "granularity_score",
-          "char_score",
-          "field_score",
-          "viz_score",
-          "missing_slots",
-          "excess_slots",
-          "missing_fields",
-          "warnings"
-        ],
-        "properties": {
-          "section_key": {"type": "string"},
-          "context_key": {"type": ["string", "null"]},
-          "present": {"type": "boolean"},
-          "text_length": {"type": "integer", "description": "present=true のときのみ付与。"},
-          "granularity_score": {"type": "number", "minimum": 0, "maximum": 100, "description": "0-100 スケール (素点 char/field/viz 加重和 ×100)。"},
-          "char_score": {"type": "number", "minimum": 0, "maximum": 1},
-          "field_score": {"type": "number", "minimum": 0, "maximum": 1},
-          "viz_score": {"type": "number", "minimum": 0, "maximum": 1},
-          "missing_slots": {"type": "array", "items": {"type": "string"}},
-          "excess_slots": {"type": "array", "items": {"type": "string"}},
-          "missing_fields": {"type": "array", "items": {"type": "string"}},
-          "warnings": {"type": "array", "items": {"type": "string"}}
+      "description": "採点したときは 12 section、publication を持つ公開写しの照合では phase9_publication の 1 件。",
+      "oneOf": [
+        {
+          "title": "12 section の採点",
+          "type": "array",
+          "minItems": 12,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "section_key",
+              "context_key",
+              "present",
+              "granularity_score",
+              "char_score",
+              "field_score",
+              "viz_score",
+              "missing_slots",
+              "excess_slots",
+              "missing_fields",
+              "warnings"
+            ],
+            "properties": {
+              "section_key": {"type": "string"},
+              "context_key": {"type": ["string", "null"]},
+              "present": {"type": "boolean"},
+              "text_length": {"type": "integer", "description": "present=true のときのみ付与。"},
+              "granularity_score": {"type": "number", "minimum": 0, "maximum": 100, "description": "0-100 スケール (素点 char/field/viz 加重和 ×100)。"},
+              "char_score": {"type": "number", "minimum": 0, "maximum": 1},
+              "field_score": {"type": "number", "minimum": 0, "maximum": 1},
+              "viz_score": {"type": "number", "minimum": 0, "maximum": 1},
+              "missing_slots": {"type": "array", "items": {"type": "string"}},
+              "excess_slots": {"type": "array", "items": {"type": "string"}},
+              "missing_fields": {"type": "array", "items": {"type": "string"}},
+              "warnings": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        {
+          "title": "公開写しの照合",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["section_key", "present", "granularity_score", "missing_fields", "missing_slots", "warnings"],
+            "properties": {
+              "section_key": {"const": "phase9_publication"},
+              "present": {"type": "boolean"},
+              "granularity_score": {"enum": [0, 100], "description": "一致 100 / 不一致 0。"},
+              "missing_fields": {"type": "array", "maxItems": 0},
+              "missing_slots": {"type": "array", "maxItems": 0},
+              "warnings": {"type": "array", "maxItems": 1, "items": {"type": "string"}, "description": "不一致の理由。"}
+            }
+          }
         }
-      }
+      ]
     },
-    "overall_score": {"type": "number", "minimum": 0, "maximum": 100, "description": "12 section 素点の加重平均 ×100 (0-100 スケール)。"},
+    "overall_score": {"type": "number", "minimum": 0, "maximum": 100, "description": "12 section 素点の加重平均 ×100 (0-100 スケール)。公開写しの照合では 0 か 100。"},
     "overall_score_ratio": {"type": "number", "minimum": 0, "maximum": 1, "description": "verdict 判定に用いる 0.0-1.0 の生比率。"},
-    "forced_fail": {"type": "boolean", "description": "absence_behavior=block の section 欠落で true。true のとき verdict は必ず fail。"},
+    "forced_fail": {"type": "boolean", "description": "absence_behavior=block の section 欠落か、公開写しの不一致で true。true のとき verdict は必ず fail。"},
     "verdict": {"type": "string", "enum": ["pass", "warn", "fail"]},
     "thresholds": {
       "type": "object",

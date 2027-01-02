@@ -25,6 +25,7 @@ gcloud のグローバル設定を汚さないよう CLOUDSDK_CONFIG で一時�
 """
 
 import argparse
+import http.client
 import json
 import os
 import shutil
@@ -57,6 +58,16 @@ REQUIRED_KEYS = [
 
 class ConfigError(Exception):
     pass
+
+
+class GoogleAPIError(ConfigError):
+    """Google API の HTTP 状態と元の応答本文を呼出し元へ渡す。"""
+
+    def __init__(self, method, code, body):
+        self.code = code
+        self.body = body
+        detail = body.decode("utf-8", "replace")
+        super().__init__(f"Google API {method} failed HTTP {code}: {detail}")
 
 
 def xdg_config_dir():
@@ -190,13 +201,25 @@ def get_access_token(cfg):
 
 # ---------- Google REST(urllib) 共通ヘルパ ----------
 
+def _google_response(request, timeout):
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read()
+    except urllib.error.HTTPError as exc:
+        with exc:
+            try:
+                body = exc.read()
+            except (OSError, http.client.HTTPException):
+                body = b""
+        raise GoogleAPIError(request.get_method(), exc.code, body) from exc
+
+
 def gapi_get(url, token, params=None, raw=False):
     """GET。raw=True ならバイト列を返す(ファイルDL/export用)。それ以外は JSON。"""
     if params:
         url += "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        body = r.read()
+    body = _google_response(req, timeout=60)
     return body if raw else json.loads(body.decode("utf-8"))
 
 
@@ -213,12 +236,7 @@ def gapi_send(url, token, method="POST", json_body=None, raw_body=None, content_
     else:
         data = None
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            body = r.read()
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", "replace")
-        raise ConfigError(f"Google API {method} failed HTTP {e.code}: {detail}") from e
+    body = _google_response(req, timeout=120)
     return json.loads(body.decode("utf-8")) if body else {}
 
 

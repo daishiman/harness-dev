@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: validate-interview-json
+# purpose: ヒアリング結果を出力スキーマと項目間の規則に照らす
+# inputs: interview.json、任意で標準入力から既存の名前一覧
+# outputs: 検査結果と終了コード
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Validate run-intake-interview interview.json against its schema and stop gate."""
 from __future__ import annotations
 

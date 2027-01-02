@@ -146,6 +146,9 @@ PERMANENT_EXCEPTION_PATHS = {
     # foundation_provenance を素の import で解決する (apply-spec-transition.py も後者を読む)。
     "plugins/system-spec-harness/scripts/coverage_foundation.py": "from coverage_foundation import ... (validate-coverage-matrix.py:68) — §4.3",
     "plugins/system-spec-harness/scripts/foundation_provenance.py": "from foundation_provenance import ... (coverage_foundation.py:14) — §4.3",
+    # 知識カードとカタログの読み方 (BOM・見出しの規則) の共有 module。validate-knowledge-graph.py と
+    # validate-knowledge-cards.py が素の import で、compile-spec-doc.py が bytes から解決する。
+    "plugins/system-spec-harness/scripts/_knowledge_input.py": "from _knowledge_input import ... (validate-knowledge-graph.py / validate-knowledge-cards.py) — §4.3",
     # run-skill-feedback の自己完結 runtime。素の import 名を正本と揃える（vendor byte一致は別gate）。
     "plugins/contract-generator/skills/run-skill-feedback/scripts/notion_config.py": "import notion_config (同階層 notion-submit-improvement.py) — §4.3",
     "plugins/contract-generator/skills/run-skill-feedback/scripts/tenant_runtime.py": "from tenant_runtime import (同階層 notion_config.py) — §4.3",

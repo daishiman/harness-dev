@@ -2,23 +2,24 @@
   "target": {
     "plugin": "skill-intake",
     "skill": "run-intake-next-action",
-    "skill_md_sha256": "c7951cb217dd7fb5e5639402f5b1d7df5bb91f1d554ce0a41584b26f424cdc48",
-    "reviewed_skill_md_sha256": "c7951cb217dd7fb5e5639402f5b1d7df5bb91f1d554ce0a41584b26f424cdc48",
-    "skill_dir_digest": "0cd221f41ed6b4d783a9f422170b056d857fb32cf4ffa3fd47a86487a7521119"
+    "skill_md_sha256": "eea42282a3d181527f39ca3734ccb9b3035baf1cce1d22d93f48aa194f95b570",
+    "reviewed_skill_md_sha256": "eea42282a3d181527f39ca3734ccb9b3035baf1cce1d22d93f48aa194f95b570",
+    "skill_dir_digest": "04850743e0dc97942e18e98ad7047f9a2af75900f149c005dc13ecd9e9dd08ad"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:56Z",
+  "iterations": 1,
+  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
+    "omission": 2,
     "inconsistency": 0,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "codex-subagent:intake_review",
-  "reviewed_at": "2026-12-15T06:01:43+00:00",
-  "iterations": 1,
-  "human_review_required": false,
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(skill-intake の全件 543 passed) ",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -27,16 +28,24 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "C1 PASS。分割案の補完と E への切替を追認前に行うため無人でも最終形が検査を通る。",
-      "C2 PASS。mode E は P1 から再ヒアリングへ戻る案内がある。",
-      "C3 PASS。初回提示前に公開確認・候補の後処理・追認・最終検査を配置し、提出済み成果物の診断と区別する。",
-      "C4 PASS。共有 Notion ID 正規化を使い、不正 ID と不正な各 JSON 形状を終了コード2で拒否する。"
+      "公開した内容と今の intake.json を SHA-256 で結び、公開後の書き換えを見逃さない",
+      "SHA-256 の無い以前の記録を止め、戻り方 (/intake-publish <hint>) を示す",
+      "欠落・変更・別公開の混在・改訂後の結び直しに、それぞれ対応するテストがある"
     ],
-    "negative_feedback": [],
+    "negative_feedback": [
+      "[low / omission] SKILL.md:119 の validator の exit 2 の説明に「同梱スキーマの不備」が無い。",
+      "[low / omission] prompts/R1-main.md:38-45 の入力の表が4ファイルのまま。intake.json・notion-publish-result.json・notion-log.json を足す。"
+    ],
     "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "合成入力の D の再現性と E の最終形、不正 ID、3種の不正 JSON、無許可バイパス、未知パターン、view URL を独立コンテキストで検証。各ホストでの追認操作と Notion 公開は未実走。"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "スクリプトの呼び出し"
+      ]
+    }
+  }
 }

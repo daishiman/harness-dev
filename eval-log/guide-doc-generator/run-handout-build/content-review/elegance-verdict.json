@@ -2,53 +2,51 @@
   "target": {
     "plugin": "guide-doc-generator",
     "skill": "run-handout-build",
-    "skill_md_sha256": "cf08c73f5a04988f766577a902b9dc6358629214d0f36dd5a1aba6dc4ee50913",
-    "reviewed_skill_md_sha256": "cf08c73f5a04988f766577a902b9dc6358629214d0f36dd5a1aba6dc4ee50913",
+    "skill_md_sha256": "17a0ae3922c9bc942fe0e8f507bbe8aaa2854e92908062b881e6c90031990fc8",
+    "reviewed_skill_md_sha256": "17a0ae3922c9bc942fe0e8f507bbe8aaa2854e92908062b881e6c90031990fc8",
     "skill_dir_digest": "09eaf962ac585dc28194dae1155d5e22a65de4a13a722c0ca4759dabacac19b7"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:56Z",
+  "iterations": 1,
+  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 1,
+    "omission": 2,
+    "inconsistency": 0,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "independent-content-reviewer",
-  "reviewed_at": "2026-12-22T10:08:27Z",
-  "iterations": 2,
-  "human_review_required": false,
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(guide-doc-generator の全件 3415 passed) OUT3 (verify_by=live-trial) は文面の対応だけを確かめた。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
-      "C1",
-      "C2",
-      "C3",
-      "C4",
       "IN1",
       "OUT1",
       "OUT2",
       "OUT3"
     ],
     "positive_feedback": [
-      "部品に書く中身の決まりを policy の concrete_content 1 か所へ移し、prompts/R2-design.md と agent の手順 13 は参照だけにした。設計する独立 context の C05 が、パスを頼りに同じ決まりへ届く。",
-      "concrete_content の確認役に挙げた C06 は、concreteness の軸で『分類名だけが並ぶ部品は high』と読む。決まりと確かめる側が対になっている。"
+      "--assets-dir と --assets-src に同じ基準ディレクトリを使うと明記し、埋め込み元と同梱物のずれを防ぐ",
+      "原本がある場合とない場合を、短い段落で実装どおりに書き分けている"
     ],
     "negative_feedback": [
-      "[low / inconsistency] agents/handout-content-architect.md の Inputs『読む正本は次のファイル』と prompts/R2a-design-config.md の 3.1 参照リソースに config/handout-visual-policy.json が無い。手順 9-16 はこのファイルをパスつきで名指しし、手順 13 は起動時に読めと書いているので、決まりは届く。直し方: 両方の一覧へ 1 行ずつ足す。"
+      "[medium / 未実施] OUT3 (verify_by=live-trial): 実走の証跡は確かめていない。",
+      "[low / omission] SKILL.md:232 に、原本がなく実体が上限を超えると exit 1 になることと、原本がなくても --assets-dir に実在するディレクトリが要ることが無い。",
+      "[low / omission] prompts/R2a-design-config.md:70-77 の参照リソースの表に、C05 の手順が参照する config/handout-visual-policy.json が無い。"
     ],
-    "iteration": 2,
+    "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
   "finding_locations": {
-    "elegance:1": {
+    "elegance:2": {
       "sections": [
-        "構成データの設計と検証"
+        "単一 HTML の決定論生成"
       ]
     }
-  },
-  "notes": "goal を画面の『目的』に変えた変更に対する 2 回目の評価 (1 回目は不合格で、verdict は書いていない)。範囲は 1 回目の指摘 6 件とその影響だけ。6 件とも現物で解消を確認した。実行したのは tests/ の全フォルダの pytest (すべて rc=0)、examples/minimal-config.json の構成検証 (rc=0・W-THUMBNAIL-ABSENT 1 件)、render-findings-score。実際の画面の表示、policy に書かれた 135〜273 字の実測値、OUT3 の実走は確かめていない。rubric で採点する規約はここに重ねていない。"
+  }
 }

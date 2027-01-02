@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: prepare_notion_assets
+# purpose: 添付する画像を集めて検査用の manifest を作る
+# inputs: 可視化アセットと準備先
+# outputs: 添付ファイルと manifest
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した準備先
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Copy visual assets into a Notion-upload staging dir and emit a manifest."""
 from __future__ import annotations
 

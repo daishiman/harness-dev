@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import fcntl
 import hashlib
 import importlib.util
 import json
@@ -32,7 +31,8 @@ from typing import Any, Callable, Iterator
 sys.dont_write_bytecode = True
 
 from _common import (PACKAGE_KEYS, ContractError, ParentNotDirectoryError, atomic_bytes, atomic_json, contained,
-                     dump, frontmatter_block, is_package_member, json_bytes, load_json, markdown_fence_after, utc_now)
+                     dump, frontmatter_block, is_package_member, json_bytes, load_json, lock_stream_or_busy, markdown_fence_after,
+                     utc_now)
 
 HERE = Path(__file__).resolve().parent
 PLUGIN_ROOT = HERE.parent
@@ -148,11 +148,8 @@ def _content_root(ctx: dict[str, Any], root: Path, kind: str) -> Path:
 def _single_writer(graph: Path) -> Iterator[None]:
     # Same lock file as register-package.py so both C02 entry points serialize on one graph.
     lock_path = graph.with_name(f".{graph.name}.register.lock")
-    with lock_path.open("a+", encoding="utf-8") as stream:
-        try:
-            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise WriterError("writer_busy", f"another C02 writer holds {lock_path.name}") from exc
+    busy = WriterError("writer_busy", f"another C02 writer holds {lock_path.name}")
+    with lock_path.open("a+b") as stream, lock_stream_or_busy(stream, busy):
         yield
 
 
@@ -742,6 +739,20 @@ def _spec_confirmation(raw: Any, kind: str, lineage: dict[str, Any], root: Path,
     files = {path.relative_to(snapshot_root).as_posix() for path in spec_root.rglob("*.md") if path.is_file()}
     if files - artifacts.keys():
         raise WriterError("confirmation_snapshot_mismatch", f"{label}: specification files were added after evaluation")
+    version = lineage.get("source_version")
+    compile_ref = (spec_root / "compile-provenance.json").relative_to(snapshot_root).as_posix()
+    if compile_ref in artifacts or (isinstance(version, str) and version.startswith("compile-v1:")):
+        try:
+            metadata = contained(snapshot_root / compile_ref, snapshot_root, must_exist=True).read_bytes()
+            provenance = json.loads(metadata)
+            if (not isinstance(version, str) or not re.fullmatch(r"compile-v1:[a-f0-9]{64}", version)
+                    or artifacts.get(compile_ref) != _sha256(metadata)
+                    or provenance["source_version"] != version
+                    or provenance["artifacts"][source_path.relative_to(spec_root).as_posix()] != raw["evaluated_digest"]):
+                raise ValueError("compile version or chapter digest differs")
+        except (ContractError, OSError, ValueError, KeyError, TypeError) as exc:
+            raise WriterError("confirmation_source_version_mismatch",
+                              f"{label}: {ref} must bind the compiled chapter and source_version via compile-provenance.json") from exc
     for relative, recorded in artifacts.items():
         try:
             path = Path(relative)
@@ -1122,6 +1133,9 @@ def _plan_reimport(payload: dict[str, Any], nodes: list[dict[str, Any]], root: P
             version = entry["source_version"]
             if not isinstance(version, str) or not version.strip() or version != version.strip():
                 raise WriterError("invalid_input", f"{label}.source_version must be a non-empty version string")
+            if version != old_lineage.get("source_version") and not re.fullmatch(r"compile-v1:[a-f0-9]{64}", version):
+                raise WriterError("confirmation_source_version_mismatch",
+                                  f"{label}: a source_version change requires the compile contract and its evaluated provenance")
             lineage["source_version"] = version
         findings = LINEAGE.lineage_findings([{**before, "source_lineage": lineage}], root)
         if findings:
@@ -1262,8 +1276,11 @@ def _plan_link_github(payload: dict[str, Any], nodes: list[dict[str, Any]], root
                 observed = {"title": node["title"],
                             "state": "closed" if node["status"] in {"done", "closed", "tombstoned"} else "open"}
                 if not isinstance(snapshot, dict) or not snapshot or any(
-                    field not in observed or observed[field] != value for field, value in snapshot.items()
-                ):
+                    observed.get(field) != value or field not in observed
+                    for field, value in snapshot.items() if field != "state_reason"
+                ) or ("state_reason" in snapshot and (snapshot.get("state"), snapshot["state_reason"]) not in (
+                    ("open", None), ("closed", "COMPLETED"), ("closed", "NOT_PLANNED"), ("closed", "DUPLICATE"),
+                )):
                     raise WriterError("invalid_issue_snapshot", f"{label}: Issue snapshot must match the local title/state")
                 saved["field_snapshot"] = {**((current or {}).get("field_snapshot") or {}), **snapshot}
             node["issue_linkage"] = saved  # retain the first linked_at on repeat observations
@@ -1842,8 +1859,10 @@ def _validate_spec_import(args: argparse.Namespace) -> dict[str, Any]:
     nodes = VGS.nodes_of(load_json(graph_path))
     if nodes is None:
         raise WriterError("graph_invalid", "graph must contain nodes[]")
-    lineage = LINEAGE.lineage_findings(nodes, root)
+    lineage = LINEAGE.lineage_findings(nodes, root, source_version=args.source_version)
     if lineage:
+        if all(item["code"] == "lineage_version_mismatch" for item in lineage):
+            raise WriterError("source_version_mismatch", "reimport live nodes with the current system-spec version", lineage)
         raise WriterError("source_lineage_unverified", "current system-spec inputs changed", lineage)
     by_id = {node.get("graph_node_id"): node for node in nodes}
     for node_id in args.node_id:
@@ -1863,6 +1882,7 @@ def _parser() -> argparse.ArgumentParser:
     for key in ("--repo-root", "--graph", "--spec-dir"):
         validate.add_argument(key, required=True)
     validate.add_argument("--node-id", action="append", required=True)
+    validate.add_argument("--source-version", help="verify the source version recorded by the caller")
     for name in PLANNERS:
         command = sub.add_parser(name)
         command.add_argument("--repo-root", required=True)

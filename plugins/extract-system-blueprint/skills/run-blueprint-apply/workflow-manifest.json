@@ -14,13 +14,13 @@
       "dependsOn": [],
       "entryHook": null,
       "exitHook": null,
-      "resourceIds": ["prompt-r1", "schema-blueprint"],
+      "resourceIds": ["prompt-r1", "script-doc", "schema-blueprint"],
       "fatal_exit_codes": [2]
     },
     {
       "id": "R2-recommend",
       "step": 2,
-      "title": "blueprint fact/inference×自社コンテキストの突合による採用/回避/差別化の3分類導出 (Task fork)",
+      "title": "blueprint fact/inference×自社コンテキストの突合による採用/回避/差別化の3分類導出 (独立 context の worker)",
       "gate": "OUT1",
       "dependsOn": ["R1-ground"],
       "entryHook": null,
@@ -44,7 +44,7 @@
     {"id": "prompt-r1", "kind": "prompt", "path": "./prompts/R1-ground.md", "phaseIds": ["R1-ground"]},
     {"id": "prompt-r2", "kind": "prompt", "path": "./prompts/R2-recommend.md", "phaseIds": ["R2-recommend"]},
     {"id": "prompt-r3", "kind": "prompt", "path": "./prompts/R3-emit.md", "phaseIds": ["R3-emit"]},
-    {"id": "script-doc", "kind": "script", "path": "../../scripts/doc-emit.py", "phaseIds": ["R3-emit"]},
+    {"id": "script-doc", "kind": "script", "path": "../../scripts/doc-emit.py", "phaseIds": ["R1-ground", "R3-emit"]},
     {"id": "schema-blueprint", "kind": "schema", "path": "../../schemas/system-blueprint.schema.json", "phaseIds": ["R1-ground", "R3-emit"]}
   ]
 }

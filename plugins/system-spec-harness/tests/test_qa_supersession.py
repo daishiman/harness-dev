@@ -356,7 +356,7 @@ def _chapter_spec(refs=("qa-main", "qa-leaky", "qa-after")) -> dict:
 def test_heading_lines_in_an_answer_stay_inside_a_fence():
     """answer の行頭 `###` を章の見出しにしない。逐語はエスケープせずそのまま残す。"""
     spec = _chapter_spec()
-    chapter = c.render_chapter(spec, "backend", {})
+    chapter = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     assert _leaked(chapter, spec) == [], "answer の見出し行が章の見出しとして漏れている"
     assert "### U1 本質的な目的" in chapter and OLD_I7 in chapter, "逐語を消す・書き換えることで漏れを防いではならない"
 
@@ -370,7 +370,7 @@ def test_a_fence_inside_the_verbatim_does_not_close_the_outer_fence():
     answer = "### 前の見出し風\n```\nフェンス内のコード行\n```\n### 後ろの見出し風"
     spec = _chapter_spec()
     spec["qa_log"][1]["answer"] = answer
-    outside = {line.strip() for line in _outside_fence(c.render_chapter(spec, "backend", {}))}
+    outside = {line.strip() for line in _outside_fence(c.render_chapter(spec, "backend", {}, sources=c._ChapterSources()))}
     for line in answer.splitlines():
         assert line not in outside, f"逐語の行がフェンスの外に出ている: {line!r}"
 
@@ -381,7 +381,7 @@ def test_multiline_correction_note_stays_inside_the_quote():
     spec["qa_log"][1]["corrections"] = [
         {"corrected_at": "2020-01-03T00:00:00Z", "note": "1 行目の訂正\n### 見出し風の訂正の 2 行目"}
     ]
-    chapter = c.render_chapter(spec, "backend", {})
+    chapter = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     outside = {line.strip() for line in _outside_fence(chapter)}
     assert "### 見出し風の訂正の 2 行目" not in outside, "訂正 note の 2 行目が引用の外で見出しになっている"
     assert "見出し風の訂正の 2 行目" in chapter
@@ -390,7 +390,7 @@ def test_multiline_correction_note_stays_inside_the_quote():
 def test_structured_provenance_is_fenced_not_inlined_into_the_meta_line():
     spec = _chapter_spec()
     spec["qa_log"][1]["provenance"] = "AskUserQuestion\n### 提示した選択肢\n- A: 利点と不利な点\n- B: 利点と不利な点"
-    chapter = c.render_chapter(spec, "backend", {})
+    chapter = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     outside = {line.strip() for line in _outside_fence(chapter)}
     assert "### 提示した選択肢" not in outside, "出所の見出し行が章の見出しとして漏れている"
     assert "### 提示した選択肢" in chapter
@@ -407,7 +407,7 @@ def test_superseded_entry_is_rendered_as_an_old_version_with_its_replacement():
         {"id": "qa-new", "question": NEW_Q, "answer": "A", "basis": "user-decision",
          "answered_at": "2020-01-06T00:00:00Z"},
     ]
-    chapter = c.render_chapter(spec, "backend", {})
+    chapter = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     assert "#### 裏付け質疑: `qa-old` — 旧版（置き換え先: `qa-new`）" in chapter
     assert "A に推奨の印があった (N1)" in chapter, "置き換えの理由が章に無い"
     assert OLD_Q in chapter, "旧版の問を章から消してはならない (凍結された記録)"
@@ -436,7 +436,7 @@ def test_a_qa_that_only_names_the_approval_is_not_called_an_old_version():
     「参照されていない」という事実を描く。
     """
     spec = _approval_chapter_spec()
-    chapter = c.render_chapter(spec, "backend", {})
+    chapter = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     assert "R4-reopen で差し替えられた旧版" not in chapter
     assert "対象をどこまでにしますか" in chapter, "承認の実体である問答の本文が章に無い"
     assert "参照状況" in chapter
@@ -452,14 +452,14 @@ def test_superseded_qa_naming_the_approval_carries_the_old_version_mark():
          "answer": "web のみ", "basis": "user-decision", "answered_at": "2020-01-08T00:00:00Z",
          "provenance": "AskUserQuestion (appr-1 の問い直し)"}
     )
-    chapter = c.render_chapter(spec, "backend", {})
+    chapter = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     assert "#### この承認を名指ししている質疑: `qa-scope` — 旧版（置き換え先: `qa-scope-new`）" in chapter
     assert "#### この承認を名指ししている質疑: `qa-scope-new`" in chapter
 
 
 def test_structured_approval_note_is_fenced():
     spec = _approval_chapter_spec(note="範囲の承認\n### 承認した範囲\n- web のみ")
-    chapter = c.render_chapter(spec, "backend", {})
+    chapter = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     assert _leaked(chapter, spec) == []
     assert "### 承認した範囲" in chapter
 
@@ -533,7 +533,7 @@ def _write_inputs(tmp_path: Path, spec: dict, chapter: str) -> tuple[list[str], 
 
 def _leaky_old_chapter(spec: dict) -> str:
     """旧 compile が出していた形の章: 確定内容節の末尾に漏れた残骸と人の節が溜まっている。"""
-    fresh = c.render_chapter(spec, "backend", {})
+    fresh = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     head, sep, tail = fresh.partition("\n## To-Be / Delta")
     assert sep, "確定内容節の次の節が見つからない (fixture の前提)"
     return head.rstrip("\n") + "\n\n" + MIGRATION_LEFTOVER + sep + tail.rstrip("\n") + "\n\n" + HUMAN_SECTION
@@ -565,7 +565,7 @@ def test_cli_keeps_a_still_referenced_leaky_answer_once_inside_its_fenced_block(
     with monkeypatch.context() as m:
         # 旧 compile の描き方 (逐語を生で流し込む) で既存章を作る。旧実装には _verbatim が無い。
         m.setattr(c, "_verbatim", lambda value, force_fence=False: [value], raising=False)
-        old = c.render_chapter(spec, "backend", {})
+        old = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     assert _leaked(old, spec), "fixture が漏れた章になっていない"
     argv, chapter_path = _write_inputs(tmp_path, spec, old)
 
@@ -582,7 +582,7 @@ def _old_compile_chapter(spec: dict, monkeypatch) -> str:
     """旧 compile の描き方 (逐語も出所も、構造を見ずに生で流し込む) で章を作る。"""
     with monkeypatch.context() as m:
         m.setattr(c, "_has_structure", lambda value: False)
-        return c.render_chapter(spec, "backend", {})
+        return c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
 
 
 def test_cli_cleans_a_leak_whose_qa_has_a_multiline_provenance(tmp_path, monkeypatch):
@@ -667,7 +667,7 @@ def test_human_block_sharing_a_heading_with_the_verbatim_still_fails_closed(tmp_
     """
     spec = _chapter_spec(refs=("qa-main", "qa-after"))
     spec["qa_log"][0]["answer"] = "主の答の本文\n### 補足\n逐語の補足"
-    fresh = c.render_chapter(spec, "backend", {})
+    fresh = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     head, sep, tail = fresh.partition("\n## To-Be / Delta")
     assert sep, "確定内容節の次の節が見つからない (fixture の前提)"
     old = head.rstrip("\n") + "\n\n### 補足\n\n人が書いた補足の本文。\n" + sep + tail
@@ -682,7 +682,7 @@ def test_removing_a_human_heading_still_fails_closed(tmp_path):
     再生成される ### ブロックの中に人が書いた #### は引き継がれないので、消失として止まる。
     """
     spec = _chapter_spec(refs=("qa-main", "qa-after"))
-    fresh = c.render_chapter(spec, "backend", {})
+    fresh = c.render_chapter(spec, "backend", {}, sources=c._ChapterSources())
     old = fresh.replace("#### 裏付け質疑: `qa-after`", "#### 人の注記\n\n人の本文\n\n#### 裏付け質疑: `qa-after`", 1)
     argv, chapter_path = _write_inputs(tmp_path, spec, old)
     assert c.main(argv) == 1

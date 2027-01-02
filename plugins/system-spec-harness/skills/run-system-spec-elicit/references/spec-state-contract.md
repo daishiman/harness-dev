@@ -4,11 +4,11 @@
 
 ## 正本位置 (canonical location・SSOT)
 
-`spec-state.json` の正本は **`${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json`** の 1 経路のみ。commands (C05/C06)・writer (`apply-spec-transition.py`)・consumer (C03/C11/C13) はこの単一の正本パスを読み書きする。取得資料の記録ファイル `fetched-references.json` も同ディレクトリ配下 **`${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json`** に置く。生成物 (章 Markdown・index) も同じ `system-spec/` に集約するため、`plugin.json` の `permissions.filesystem: ${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/**` が正本・生成物・記録の全てを被覆する (F4: 追加 permission 不要)。
+`spec-state.json` の正本は **`${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json`** の 1 経路のみ。C01 の writer (`apply-spec-transition.py`) と標準の収集工程で使う。docset を評価・保護するときは、compile の生成証跡からその docset の入力を解く。取得資料の記録ファイル `fetched-references.json` も同ディレクトリ配下 **`${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/fetched-references.json`** に置く。生成物 (章 Markdown・`index.md`・`compile-provenance.json`) は compile の出力先 (既定は `system-spec/`。`/spec-compile --out-dir` で変えられる) に書く。
 
 - **暗黙前提の禁止**: 「cwd 直下」「repo root 直下」「配下を rglob で探索」などの位置前提を各 component が独自に持ってはならない。位置は本節の正本パスに一意固定する。
-- **判定ソースの一意性**: C11 保護 hook (`guard-confirmed-chapter-overwrite.py`) は判定ソースとしてこの正本パスのみを読む。配下 rglob フォールバックは持たない。これにより同梱 fixture (`skills/run-system-spec-compile/fixtures/spec-state.json` など、別の確定セルを含むテストデータ) を判定ソースへ誤って拾う交差汚染が構造的に発生しない。
-- **正本の書換防御**: 正本 `spec-state.json` への直接書換 (Write/Edit/Bash) は hook が遮断し、変更は単一 writer 経由 (根拠付き R4-reopen) のみ許す。別位置に存在する同名 `spec-state.json` (fixture 等) は正本でないため保護対象外 (遮断しない)。
+- **判定ソースの一意性**: C11 保護 hook は、一致する生成証跡の `paths.spec_state` を章の判定に使う。証跡の無い既定の場所の章は上記の正本で判定する。別の場所を探して補わない。
+- **正本の書換防御**: C01 が管理する上記の正本への直接書換 (Write/Edit/Bash) は hook が遮断し、根拠付き R4-reopen を単一 writer で実行する。compile の `--spec` に渡す別の入力ファイルの管理は呼び出し側が担う。ただし compile 済みで束ね記録 (`<spec-state>.compiled-docsets.json`) がある spec-state は、確定セルを含む間、別の場所にあっても hook が直接書換を止めるので、更新は `apply-spec-transition.py` で行う。
 
 ## 形状
 

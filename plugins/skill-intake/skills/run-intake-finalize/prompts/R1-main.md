@@ -46,7 +46,7 @@
 
 ### 2.4 出力契約
 - schema: `schemas/output.schema.json`
-- 書き出すのは `intake.md` / `intake.json`。context.json の経路では `output/<hint>/context.json` (`intake-final-schema.json` の形。Phase 10 の Notion ブロックの入力) も、phase 成果物の経路では render が書く公開候補 `intake-publication.json` (context.json の経路の render は書かない) (intake.json の `publication` になり、Phase 10 の Notion ブロックの入力) と `notion-manifest.json` も残る。
+- 書き出すのは `intake.md` / `intake.json`。context.json の経路では `output/<hint>/context.json` も残る (`intake-final-schema.json` の形。Phase 10 の Notion ブロックの入力)。phase 成果物の経路では、render が書く公開候補 `intake-publication.json` (intake.json の `publication` になり、Phase 10 の Notion ブロックの入力) と `notion-manifest.json` も残る。
 - 呼び出し元への返却は `intake.md` と `intake.json` のパス、`validation` の概要、終了コード。
 
 ## Layer 3: インフラ層 (外部依存)
@@ -64,16 +64,16 @@ path はこの skill の dir から見た相対 path。
 | intake-schema | ../../references/intake.schema.json | intake.json の中身 (v2 契約) を確かめるとき |
 
 ### 3.2 外部ツール / API
-- `render-intake-final.py` (`output/<hint>/context.json` があればそれだけを読む Jinja2 render で、schema に合わないときは何も書かずに exit 1。このときは intake-final.md だけを書く。無ければフェーズ成果物を描画して intake-final.md・公開候補 intake-publication.json・notion-manifest.json を書き、欠けは stderr の `retry_phase=Pn`)
+- `render-intake-final.py` (`output/<hint>/context.json` があればそれだけを読む Jinja2 render。schema に合わない、または `notion_target` が前回の intake.json と違うときは何も書かずに exit 1。通れば intake-final.md だけを書く (公開候補は書かない)。無ければフェーズ成果物を描画して intake-final.md・公開候補 intake-publication.json・notion-manifest.json を書き、欠けは stderr の `retry_phase=Pn`)
 - `build-intake-json.py` (context.json の経路。context.json・interview.json・purpose.json・summary.json と、あれば intake-request.json・前回の intake.json から v2 の intake.json を写す。validation は PENDING。写せないときは何も書かずに exit 1 で、stderr の `[Pn]` が retry_phase)
 - `convert_md_to_json.py` (phase 成果物の経路。intake.md → intake.json 変換で、公開候補を `publication` として埋め込み、intake-request.json から組み立て表の規則で `notion_target` を導いて原子的に書く。validation は PENDING。隣に context.json がある・公開候補が intake.md と合わない・旧形式の公開候補・notion_target を導けないときは何も書かずに exit 2 で、stderr の `retry_phase=Pn`)
-- `record-finalize-gates.py` (決定論の検査と validation の書き戻し。v2 でも `publication` を持つ公開写しでもない intake.json (`legacy_publication` だけの旧形式を含む) と、隣に context.json がある公開写しは exit 2 で拒む。公開写しの `publication.markdown_sha256` が intake.md と合わなければ render を FAIL にする)
+- `record-finalize-gates.py` (決定論の検査と validation の書き戻し。v2 でも `publication` を持つ公開写しでもない intake.json (`legacy_publication` だけの旧形式を含む) と、隣に context.json がある公開写しは exit 2 で拒む。公開写しの `publication.markdown_sha256` が intake.md と合わないとき、または `publication` が今の phase 成果物から組み直した公開候補と違うときは render を FAIL にする)
 
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 失敗時挙動
 - 組み立て直すときに組み立て表の `output_file` が無い → 推測で埋めない。既存の context.json を書き換えず、その entry の `phase` を retry_phase にして failures[] (where=collect) で返す。
-- render 失敗 (render-intake-final.py が非 0) → intake.json は作らない。呼び出し元へ返す failures[] に where=render と retry_phase (phase 成果物の経路は stderr の `retry_phase=Pn`、context.json の経路は references/validation-flow.md の表の値) を入れる。
+- render の入力検査が失敗したら intake.json の生成へ進まず、where=render と retry_phase を返す。phase 成果物の経路は stderr の `retry_phase=Pn`、context.json の経路は references/validation-flow.md の表に従う。描画または公開候補の再組み立てが「同梱スキーマの不備」で exit 2 になった場合は、その診断を返して停止し、配布物の確認を案内する。
 - build 失敗 (build-intake-json.py が exit 1) → intake.json は書かれていない。gates を走らせず、failures[] に where=build と stderr の `[Pn]` を retry_phase として入れて返す。
 - convert 失敗 (convert_md_to_json.py が exit 2) → intake.json は書き換えられていない。gates を走らせず、failures[] に where=convert と stderr の `retry_phase=Pn` を入れて返す。
 - record-finalize-gates.py が exit 1 → intake.json の validation.failures[].retry_phase が埋まっている。そのまま親へ返す。
@@ -130,5 +130,7 @@ path はこの skill の dir から見た相対 path。
 ## 出力指示 (LLM 実行時に読む箇所)
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
+
+render または公開候補の再組み立てで「同梱スキーマの不備」の exit 2 が出たら、診断と配布物の確認を案内して停止せよ。以下の `retry_phase` は入力不備に適用する。
 
 Phase 1-8 の全成果物を確認せよ。経路は次の条件で選べ: `output/<hint>/` に正本の context.json が既にあれば context.json の経路、無ければ phase 成果物の経路 (新しく実行するときの既定)。context.json を新しく組み立てて経路を切り替えてはならない。context.json の経路では既存の context.json をそのまま使え。組み立て直すのは利用者が明示したときだけで、そのときは先に context.json を `backup-reassemble-<UTC 時刻>/` へ写し、[組み立て表](../../../references/intake-final-source-map.yaml) の上から順にすべての entry がそろってから置き換えよ。`output_file` が無い entry があれば推測で埋めず、既存の context.json を書き換えずに、その entry の `phase` を retry_phase にして返せ。続けて `render-intake-final.py output/<hint>` で intake-final.md だけを生成し intake.md へ写した後、`build-intake-json.py output/<hint>/` で intake.json を書け。build が exit 1 なら gates を走らせず、stderr の `[Pn]` を retry_phase にして返せ。phase 成果物の経路 (context.json を置かない) では、`render-intake-final.py output/<hint>` で intake-final.md と intake-publication.json を生成し (失敗したら stderr の `retry_phase=Pn` を返せ)、intake-final.md を intake.md にコピー後 `convert_md_to_json.py output/<hint>/intake.md output/<hint>/intake.json` で intake.json に変換せよ。convert が exit 2 なら gates を走らせず、stderr の `retry_phase=Pn` を返せ。build か convert が 0 で終わったときだけ、続けて `record-finalize-gates.py output/<hint>/` を実行せよ。validation の書き戻しと failures[].retry_phase はこの script が行う。親へは intake.md/json パス・validation サマリ・exit code を返す。

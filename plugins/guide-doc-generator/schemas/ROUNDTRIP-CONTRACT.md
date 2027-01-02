@@ -282,11 +282,11 @@ C20 route report (`eval-log/guide-doc-generator/build/route-P05-C20-01.json`) �
       "decision": "dialect",
       "marker": "data-hb-src (原本相対パス) と <img src> の data URI",
       "marker_status": "emitted",
-      "evidence": "render-handout.py:1154 が data-hb-src へ asset.src を出す / embed-assets.py:251 が data_uri を書く / $defs.asset の properties は id,kind,src,alt,caption,role の 6 個で additionalProperties:false",
-      "rationale": "**本エントリは P05-x-28 で裁定を反転した。旧裁定 (『抽出器が schema に無い data_uri キーを発明した E-KEY-UNKNOWN であり、data URI は捨てて src へ原本パスを戻す』) は前提が誤っていた。** data_uri を書いているのは C20 ではなく C13 embed-assets.py であり、C13 は同時に embed_status / embed_source_path / embed_skip_reason / encoded_chars / source_bytes の 5 キーと top-level asset_embedding も書く。これらは 1 つも schema に無く、$defs.asset / $defs.attachment は additionalProperties:false である。つまり data_uri だけを E-KEY-UNKNOWN と呼ぶ根拠が無い (呼ぶなら残り 6 つも同罪になる)。争点は『キーの発明』ではなく、schema が記述している文書型が C13 前の著者構成データだけで、C13 後の埋め込み済み構成データに正本が与えられていないことである。C20 は後者を HTML から復元する側なので src (原本パス) と data_uri (ペイロード) の両方を持つのが正しい。加えて旧裁定は実害を生む: R14 の逆抽出では原本 assets/ が手元に無いのが普通で、HTML 中の data URI が唯一の実体コピーである。これを捨てると『再埋め込みは C13 の責務』が実行不能になり、無損失性を守るつもりで逆に値を消失させる (/notes_enabled のエントリが免除を退けたのと同じ基準に自ら抵触する)。同じ裁定が /attachments/*/data_uri にも当てはまる。詳細は schemas/RESOLUTION-P05-x-28.md。",
-      "payload_field": "data-hb-src が非空なら /assets/*/data_uri、空なら /assets/*/src (著者が src へ data URI を直書きした経路。_project_asset が src を空にするため data-hb-src も空になる)",
-      "original_path_field": "data-hb-src が非空ならその値を src に戻す。data URI は捨てず data_uri へ入れる",
-      "residual_work": "無し (C20 / C13 / C11 の実装は既に本裁定どおり。裁定文書の側が誤っていた)"
+      "evidence": "render-handout.py の画像・添付への data-hb-src 出力、handout-config.schema.json の embedded_source、画像と添付を一緒に使う round-trip テスト",
+      "rationale": "抽出先に原本が無い場合も、HTML に残る実体と素材ディレクトリ相対の原本パスを C12 の入力として扱う。C13 は原本があればバイトを照合し、原本の規則で MIME を決める。埋め込みが唯一の実体で上限を超える場合は、素材を保持するため診断を返して終了する。添付にも同じ規則を適用する。従来の裁定は RESOLUTION-P05-x-28.md を参照。",
+      "payload_field": "data-hb-src が非空なら data_uri、空なら src に data URI を戻す",
+      "original_path_field": "data-hb-src が非空なら素材ディレクトリ相対パスとして src に戻す",
+      "residual_work": "無し"
     },
     {
       "pointer": "/sections/*/heading",
@@ -393,6 +393,9 @@ schema には本ファイルへの参照 (`x_roundtrip_contract`) だけを置�
 の 1 箇所だけで、schema 側の `hero_hidden_fields` は資料ごとの追加宣言である。
 
 ## 5. 未達の受入要素
+
+2027-01-02 追補: 以下は起草時の記録である。描画側と抽出側の対応により、マーカーがそろった HTML の
+復元結果は検証を通る。`tests/render-handout.py/test_cross_component.py` が確かめる。
 
 本タスクの受入基準のうち
 「復元した構成データが `validate-handout-config.py --config` を exit 0 で通過する」は

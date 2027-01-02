@@ -29,6 +29,17 @@ ORIGINAL_GOAL = (
     "黄色除去PDF版として該当フォルダに生成し、台帳へURL・ステータス・日時を書き戻した状態"
 )
 
+# その phase の仕事を終えた状態。ここに無い状態は、未知のものも含めてすべて残りに数える。
+FINISHED_STATUSES = frozenset({"completed", "draft"})
+# 直す・確かめ直す作業が要る状態。同じ件数が続いたら停滞とみなす。
+BLOCKED_STATUSES = frozenset({"needs-input", "stale-preview", "share-ready", "drift", "invalid"})
+# 人の返事や次の手順を待つ状態 (poll の結果)。待つだけなので停滞には数えない。
+AWAITING_DIRECTIVES = {
+    "waiting": "承認待ち。承認後に再確認",
+    "no-ts": "下書き通知が先",
+    "approved": "承認済み。利用者の明示指示で確定",
+}
+
 
 def record_iteration(skill, results, progress_dir, dry_run):
     """ゴールシーク周回アンカーを記録する。
@@ -48,12 +59,23 @@ def record_iteration(skill, results, progress_dir, dry_run):
     iteration = prev.get("iteration", -1) + 1
     done = sum(1 for r in results if r["status"] == "completed")
     needs = [r for r in results if r["status"] == "needs-input"]
+    share_ready = [r for r in results if r["status"] == "share-ready"]
+    stale = [r for r in results if r["status"] == "stale-preview"]
     drift = [r for r in results if r["status"] == "drift"]
     invalid = [r for r in results if r["status"] == "invalid"]
-    snapshot = f"完了{done}/{len(results)} 残り(needs-input={len(needs)}, drift={len(drift)}, invalid={len(invalid)})"
+    awaiting = [r for r in results if r["status"] not in FINISHED_STATUSES | BLOCKED_STATUSES]
+    snapshot = f"完了{done}/{len(results)} 残り(needs-input={len(needs)}, stale-preview={len(stale)}, drift={len(drift)}, invalid={len(invalid)}, 確定前={len(awaiting)})"
 
-    if not (needs or drift or invalid):
+    if share_ready or stale or (needs and skill == "run-contract-finalize"):
+        directive = " / ".join(f"{r['type']} row{r['row']} {r['note']}"
+                               for r in [*needs, *stale, *share_ready] if r.get("note"))
+        signal = "compressing"
+    elif not results:
+        directive, signal = "対象行なし。種別・行番号・ステータスを確認", "aligned"
+    elif not (needs or drift or invalid or awaiting):
         directive, signal = "全対象完了。追加周回不要", "aligned"
+    elif not (needs or drift or invalid):
+        directive, signal = "", "compressing"
     elif needs:
         directive, signal = "欠損必須列をAskUserQuestionで補完し台帳へ書戻して再実行", "compressing"
     elif drift:
@@ -61,9 +83,17 @@ def record_iteration(skill, results, progress_dir, dry_run):
     else:
         directive, signal = "validateエラー(口座/日付/金額等)を台帳修正して再実行", "compressing"
 
+    if awaiting:
+        waits = " / ".join(
+            f"{r['type']} row{r['row']} " + AWAITING_DIRECTIVES.get(r["status"], f"未完了の状態 {r['status']} を確認")
+            for r in awaiting)
+        directive = f"{directive} / {waits}" if directive else waits
+
     prev_remaining = prev.get("remaining")
-    remaining = len(needs) + len(drift) + len(invalid)
-    if prev_remaining is not None and prev_remaining == remaining and remaining > 0:
+    prev_blocked = prev.get("blocked", prev_remaining)
+    blocked = len(needs) + len(stale) + len(share_ready) + len(drift) + len(invalid)
+    remaining = blocked + len(awaiting)
+    if prev_blocked is not None and prev_blocked == blocked and blocked > 0:
         signal = "stagnant"
         # stagnant 時は directive を昇格: SubAgent fork で根本原因分析を促す
         directive = "[STAGNANT] 同一残数連続。SubAgent fork で根本原因分析(" + directive + ")"
@@ -90,12 +120,19 @@ def record_iteration(skill, results, progress_dir, dry_run):
         "merged_directive_for_next": merged_directive,
         "drift_signal": signal,
     }
+    confirmations = [
+        {"row": result["row"], "type": result["type"], **result["slack_share_confirmation"]}
+        for result in results if "slack_share_confirmation" in result
+    ]
+    if confirmations:
+        entry["slack_share_confirmations"] = confirmations
     with inter_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     prog_path.write_text(json.dumps({
         "iteration": iteration,
         "original_goal_hash": hashlib.sha256(ORIGINAL_GOAL.encode()).hexdigest(),
         "remaining": remaining,
+        "blocked": blocked,
         "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[goal-seek] iteration={iteration} {snapshot} → {merged_directive} (signal={signal})")

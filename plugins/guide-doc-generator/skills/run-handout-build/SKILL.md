@@ -229,6 +229,8 @@ C05 が書いた構成データは validate-handout-config.py で検証し、`--
 
 素材の data URI 化 (embed-assets.py)、概念図解の描画、使用アイコンだけの symbol 生成 (build-icon-sprite.py)、挿絵の生成委譲 (srg-image-bridge.py)、単一 HTML のレンダリング (render-handout.py) を決定論script列として実行する。表・カード・ステップ等は既存HTML/CSS部品、接続や座標が必要な図は内蔵SVG、専用作図は事前描画した `asset.role: "figure"` のIMGへ接続する。本 skill は配布HTMLの断片を自由記述しない。
 
+相対パスの基準には、embed-assets.py の `--assets-dir` と配置時の `--assets-src` に共通の素材ディレクトリを使う。逆抽出済みの `data_uri` がある素材は、その実体で再生成できる。素材ディレクトリに原本がある場合は、埋め込みの内容と照合する。
+
 カタログ外の作図を新規に準備する担当は親C01のR3である。選定記録と保持する事実を受け、
 ソース・描画済み素材・テーマをR3の専用作図分岐で確定してから通常の埋め込みへ進む。
 生成手段が無い場合は代替または未達を明示し、記法だけを渡して完成としない。

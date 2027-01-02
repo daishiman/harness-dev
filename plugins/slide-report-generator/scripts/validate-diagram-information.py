@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# name: validate-diagram-information
+# purpose: HTML と図解仕様 JSON から、凡例・軸・参照など図解に必要な情報を検査する
+# inputs:
+#   - argv: .html・.json のパス、任意の --strict、または --self-test
+# outputs:
+#   - stdout: 指摘、検査・除外・読めない入力・参照の件数と合否、または --self-test の成功メッセージ
+#   - stderr: --self-test の失敗内訳、引数エラー、非対応の拡張子、または読めない .html・.json（存在しない・ディレクトリ・UTF-8 でないなど）のパスと例外名
+#   - exit: 0=合格 / 1=検査または --self-test の失敗、または --strict で指摘あり / 2=引数不正、非対応の拡張子、または読めない .html・.json がある（読めた入力の指摘と集計も出す）
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: []
+# requires-python: ">=3.10"
+# ///
 """図解の情報契約 (references/diagram-information-contract.md) を検査する。
 
 既存の validate-svg-diagram.py (D0-D28) が見ているのは幾何と素材と**上限**である。
@@ -935,13 +950,22 @@ def main(argv: list[str]) -> int:
     inspected = 0
     referential = 0
     skipped: list[str] = []
+    unreadable: list[str] = []
+    handlers = {".html": check_html, ".json": check_json}
     for path in args.paths:
-        if path.endswith(".html"):
-            got, ok, ref = check_html(path)
-        elif path.endswith(".json"):
-            got, ok, ref = check_json(path)
-        else:
-            got, ok, ref = [], False, 0
+        handler = handlers.get(os.path.splitext(path)[1])
+        if handler is None:
+            unreadable.append(path)
+            print(f"{path}: 対応していない拡張子です (.html または .json を指定してください)", file=sys.stderr)
+            continue
+        try:
+            got, ok, ref = handler(path)
+        except (OSError, UnicodeDecodeError) as exc:
+            # 読めない入力は「見るものが無かった」(skipped) とも「合格」とも別に数える。
+            # traceback で止めると、後ろの入力の指摘と集計が出ない。
+            unreadable.append(path)
+            print(f"{path}: 読めない入力です ({type(exc).__name__}: {exc})", file=sys.stderr)
+            continue
         findings += got
         referential += ref
         if ok:
@@ -962,14 +986,16 @@ def main(argv: list[str]) -> int:
     # referential は inspected の内数ではなく別軸。図の体裁 (数値・凡例・軸) を
     # 見たことと、参照の取りこぼしを見たことは別で、後者は宣言を運んできた図に
     # しか掛からない。合算すると「全部見た」ように読めるので必ず分けて出す。
+    # 読めない入力が 1 件でもあれば、残りが合格でも検査は終わっていない。
+    verdict = "ERROR" if unreadable else "FAIL" if failed else "PASS"
     print(
         f"diagram information contract: targets={len(args.paths)} "
-        f"inspected={inspected} skipped={len(skipped)} "
+        f"inspected={inspected} skipped={len(skipped)} unreadable={len(unreadable)} "
         f"referential={referential} "
         f"errors={len(errors)} warnings={len(warnings)} "
-        f"-> {'FAIL' if failed else 'PASS'}"
+        f"-> {verdict}"
     )
-    return 1 if failed else 0
+    return 2 if unreadable else 1 if failed else 0
 
 
 if __name__ == "__main__":

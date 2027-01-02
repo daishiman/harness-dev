@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: smoke_notion_publish
+# purpose: 指定したテスト環境で公開処理のスモークテストを準備
+# inputs: 成果物とテスト用 Notion 公開先、任意の --execute
+# outputs: 予定コマンドまたは公開処理の結果
+# contexts: [C, E]
+# network: true
+# write-scope: 実行を指定した場合のテストページと公開記録
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Prepare or execute a guarded real Notion publish smoke test.
 
 Default mode is non-mutating: it validates arguments and prints the exact

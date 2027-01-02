@@ -33,7 +33,7 @@ argument-hint: "<hint> [--dry-run]"
 - exit 60 (revision 5 回超過): 新規 hint へ移行
 - exit 61 (revision-log 追記・question-bank の dry-run/apply の失敗): 直した後に P7/P8 から再実行
 - exit 62 (前提の欠け・下流の失敗): 復元記録を確かめる
-- exit 63 (公開後の昇格の失敗): 正本は `backup-<rev>/` から戻してある。公開はせず昇格だけをやり直す
+- exit 63 は公開後の昇格の失敗。[公開成功後の昇格](../skills/run-intake-revise/SKILL.md#公開成功後の昇格)の再開手順に従う
 
 ## related
 

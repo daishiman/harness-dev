@@ -32,7 +32,7 @@ intake.json の正規スキーマは **`references/intake.schema.json` (schema_v
 
 ## バリデーション
 
-- `scripts/validate_intake_schema.py` が `references/intake.schema.json` 準拠を検証 (pre-publish hook 兼用。cross-field rule `handoff_mode_consistency` = §0 `handoff_mode` と §9 `recommended_next.mode` の一致検証と、`excavation_skip_matches_interview` = §3 の skip の印と同じディレクトリの `interview.json` の `needs_excavation=false` の一致検証を含む)
+- `scripts/validate_intake_schema.py` が `references/intake.schema.json` 準拠を検証 (pre-publish hook 兼用。cross-field rule `handoff_mode_consistency` = §0 `handoff_mode` と §9 `recommended_next.mode` の一致検証と、`excavation_skip_matches_interview` = §3 の skip の印と同じディレクトリの `interview.json` の `needs_excavation=false` の一致検証と、`excavation_techniques_match_purpose` = §3 の `techniques_used` と同じディレクトリの `purpose.json` の `techniques_used` の全要素 (順序も含む) の照合を含む)
 - `scripts/validate_intake.py` が 5 軸 + user_profile の必須キー存在を検証 (v1 flat / v2 双方を正規化して受理する後方互換レイヤー)
 - 必須欠落 → ヒアリング差し戻し
 - `sections.8_open_questions.blocking_count` は 0 必須 (blocking 残存のまま handoff へ進めない)
@@ -52,7 +52,7 @@ intake.json の正規スキーマは **`references/intake.schema.json` (schema_v
 | `true_purpose` / `underlying_motivation` | `true_purpose.verb_object` / `true_purpose.underlying_motivation` |
 | `differentiation` / `output_priority` / `tacit_locus` | 深掘りした経路と同じく P9 の finalize (`prompts.purpose`) が埋める |
 
-`validate_intake_schema.py` は印を見ると同じディレクトリの `interview.json` を読み、`needs_excavation` が `false` でなければ違反にする (interview.json が無い・読めないときも違反)。P10 の公開前 hook も同じ validator を通るので、印だけを写して深掘りを省いた intake.json は公開できない。
+`validate_intake_schema.py` は印を見ると同じディレクトリの `interview.json` を読み、`needs_excavation` が `false` でなければ違反にする (interview.json が無い・読めないときも違反)。P10 の公開前 hook も同じ validator を通るので、印だけを写して深掘りを省いた intake.json は公開できない。印に限らず、§3 の `techniques_used` は同じディレクトリの `purpose.json` と全要素 (順序も含む) で照合する (`excavation_techniques_match_purpose`)。技法の追加・脱落・入れ替えも違反になる。
 
 ## harness-creator 論理マッピング (現行 runtime では未自動射影)
 

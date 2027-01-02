@@ -16,6 +16,7 @@ canonical-page-snapshot.json を突合しスコア化する)。したがって:
 """
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -223,6 +224,44 @@ def test_evaluate_present_perfect():
     assert rep["overall_score_ratio"] == 1.0
 
 
+@pytest.mark.parametrize("component", ["char", "field", "viz"])
+def test_section_weights_match_reference_and_r2(monkeypatch, component):
+    skill_dir = SCRIPT.parent.parent
+    rubric = (skill_dir / "references/granularity-rubric.md").read_text(encoding="utf-8")
+    resource_map = (skill_dir / "references/resource-map.yaml").read_text(encoding="utf-8")
+    prompt = (skill_dir / "prompts/R2.md").read_text(encoding="utf-8")
+    variable = f"{component}_score"
+
+    monkeypatch.setattr(VNF, "_char_score", lambda *_: float(component == "char"))
+    monkeypatch.setattr(VNF, "_field_score", lambda *_: (float(component == "field"), []))
+    monkeypatch.setattr(VNF, "_viz_score", lambda *_: (float(component == "viz"), [], []))
+    rep = VNF.evaluate({"executive_summary": "x"}, _snapshot([_section("0_executive_summary")]))
+    weight = rep["overall_score_ratio"]
+
+    for document in (rubric, prompt):
+        values = re.findall(rf"([\d.]+)\s*\*\s*{variable}\b", document)
+        assert [float(value) for value in values] == [weight]
+    assert float(re.search(rf"### {variable} \(([\d.]+)%\)", rubric)[1]) == weight * 100
+    assert [float(value) for value in re.findall(rf"([\d.]+)\*{component}\b", prompt)] == [weight]
+    map_label = "fields" if component == "field" else component
+    assert float(re.search(rf"\b{map_label} ([\d.]+)%", resource_map)[1]) == weight * 100
+
+
+def test_warn_fallback_weight_matches_reference_and_r2():
+    skill_dir = SCRIPT.parent.parent
+    rubric = (skill_dir / "references/granularity-rubric.md").read_text(encoding="utf-8")
+    prompt = (skill_dir / "prompts/R2.md").read_text(encoding="utf-8")
+    reference = float(re.search(r"`absence_behavior=warn-fallback` セクション.*weight ([\d.]+)", rubric)[1])
+    weights = re.search(r"`absence_behavior=warn-fallback` の section が ([\d.]+)、それ以外 ([\d.]+)", prompt)
+    fallback, normal = map(float, weights.groups())
+    assert fallback == reference
+    rep = VNF.evaluate({"executive_summary": "x"}, _snapshot([
+        _section("0_executive_summary", char_bounds={"min": 1, "max": 1}),
+        _section("9_handoff_contract", absence_behavior="warn-fallback"),
+    ]))
+    assert rep["overall_score_ratio"] == round(normal / (normal + fallback), 4)
+
+
 def test_evaluate_absent_block_forces_fail():
     snap = _snapshot([_section("0_executive_summary", absence_behavior="block")])
     rep = VNF.evaluate({}, snap)
@@ -378,6 +417,46 @@ def test_main_pass(tmp_path, capsys):
     report = json.loads((out_dir / "fidelity-report.json").read_text(encoding="utf-8"))
     assert report["verdict"] == "pass"
     assert (out_dir / "fidelity-report.md").exists()
+
+
+def test_scored_report_matches_output_schema_only_with_all_sections(tmp_path):
+    """採点の報告は 12 section そろって出力契約に適合する。途中で止まった採点結果は適合しない。"""
+    from jsonschema import Draft7Validator
+
+    schema = json.loads((SCRIPT.parent.parent / "schemas/output.schema.json").read_text(encoding="utf-8"))
+    context = {"executive_summary": "x" * 50}
+    (tmp_path / "context.json").write_text(json.dumps(context), encoding="utf-8")
+    out_dir = tmp_path / "out"
+    assert VNF.main([str(tmp_path / "context.json"), "--out-dir", str(out_dir)]) == 2
+    report = json.loads((out_dir / "fidelity-report.json").read_text(encoding="utf-8"))
+    validator = Draft7Validator(schema)
+    validator.validate(report)
+    assert any(section["present"] for section in report["sections"])
+    for count in (0, 1, 11):
+        assert not validator.is_valid({**report, "sections": report["sections"][:count]}), count
+
+
+def test_default_thresholds_match_references_and_r2(tmp_path):
+    ctx, snap = _write_inputs(tmp_path, {}, [_section("0_executive_summary")])
+    out_dir = tmp_path / "out"
+    assert VNF.main([str(ctx), "--snapshot", str(snap), "--out-dir", str(out_dir)]) == 2
+    thresholds = json.loads((out_dir / "fidelity-report.json").read_text(encoding="utf-8"))["thresholds"]
+    skill_dir = SCRIPT.parent.parent
+    rules = (skill_dir / "references/fidelity-check-rules.md").read_text(encoding="utf-8")
+    contract = (skill_dir / "references/abstraction-contract.md").read_text(encoding="utf-8")
+    resource_map = (skill_dir / "references/resource-map.yaml").read_text(encoding="utf-8")
+    prompt = (skill_dir / "prompts/R2.md").read_text(encoding="utf-8")
+
+    for label, threshold in thresholds.items():
+        assert float(re.search(rf"\| `{label}` \|.*\(既定 ([\d.]+)\)", rules)[1]) == threshold
+        assert float(re.search(rf"`fidelity_threshold_{label}` \|.* \| `([\d.]+)`", contract)[1]) == threshold
+        assert float(re.search(rf"\| --{label}-threshold \|.*既定 ([\d.]+)", prompt)[1]) == threshold
+        assert float(re.search(rf"{label}\(≥([\d.]+)\)", prompt)[1]) == threshold
+    assert float(re.search(r"fail\(<([\d.]+)\)", prompt)[1]) == thresholds["warn"]
+    resource_thresholds = re.search(r"閾値 \(([\d.]+) / ([\d.]+)\)", resource_map)
+    assert list(map(float, resource_thresholds.groups())) == [thresholds["pass"], thresholds["warn"]]
+    example = re.search(r'"thresholds": (\{[^\n]+\})', prompt)[1]
+    assert json.loads(example) == thresholds
 
 
 def test_main_fail_block_section_absent(tmp_path, capsys):

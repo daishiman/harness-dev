@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: validate_intake
+# purpose: intake の 5 軸とユーザープロファイルの必須項目を検査
+# inputs: v1 または v2 の intake JSON
+# outputs: 必須項目の検査結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """5 軸 + user_profile の必須キー存在を検証。v1 (5_axes / five_axes.rows[]) と v2 (sections.6_five_axes_summary.axes[]) の両方を読む。"""
 
 import json

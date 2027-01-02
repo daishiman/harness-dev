@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: extract-granularity-score
+# purpose: 比較用スナップショットを使い、成果物の粒度スコアを算出する
+# inputs: context JSON と任意の --snapshot
+# outputs: 標準出力の粒度スコア
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Print overall granularity score (0-100) for intake-final-context.json.
 
 CLI 用の軽量メトリクス取得スクリプト。verdict 判定や Markdown 生成は行わず、

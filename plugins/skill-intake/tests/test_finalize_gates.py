@@ -18,9 +18,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
+from jsonschema import Draft7Validator, Draft202012Validator
 
-from conftest import INTERVIEW, SCRIPTS, publication_copy, write_phase_artifacts, write_request
+from conftest import INTERVIEW, SCRIPTS, publication_copy, run_script, write_phase_artifacts, write_request
 
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +42,25 @@ def apply_gates(out: Path) -> tuple[int, dict]:
     proc = subprocess.run([sys.executable, str(GATES), str(out)],
                           capture_output=True, text=True, check=False)
     return proc.returncode, read_intake(out)
+
+
+@pytest.mark.parametrize("change", ["replace", "remove"])
+def test_publication_copy_checks_the_structured_techniques_against_purpose(tmp_path: Path, change: str) -> None:
+    converted = publication_copy(write_phase_artifacts(tmp_path))
+    assert converted.returncode == 0, converted.stderr
+    assert apply_gates(tmp_path)[0] == 0
+    def edit_techniques(intake: dict) -> None:
+        section = intake["sections"]["3_purpose_excavator"]
+        if change == "remove":
+            del section["techniques_used"]
+        else:
+            section["techniques_used"] = ["pain_story"]
+
+    edit_intake(tmp_path, edit_techniques)
+    result = subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "validate_intake_schema.py"),
+                             str(tmp_path / "intake.json")], capture_output=True, text=True, check=False)
+    assert result.returncode == 1, result.stderr
+    assert "excavation_techniques_match_purpose" in result.stderr
 
 
 def test_built_intake_passes_every_gate_and_only_validation_changes(finalize_output) -> None:
@@ -84,6 +103,10 @@ def test_phase_artifacts_render_and_handoff_to_notion_without_later_phases(tmp_p
     fidelity = PLUGIN_ROOT / "skills/assign-notion-fidelity-evaluator/scripts/validate-notion-fidelity.py"
     subprocess.run([sys.executable, str(fidelity), str(tmp_path / "intake.json"),
                     "--blocks", str(rendered)], check=True)
+    report_schema = json.loads((fidelity.parents[1] / "schemas/output.schema.json").read_text(encoding="utf-8"))
+    report = json.loads((tmp_path / "fidelity-report.json").read_text(encoding="utf-8"))
+    Draft7Validator(report_schema).validate(report)
+    assert (report["verdict"], len(report["sections"])) == ("pass", 1)
     intake_path = tmp_path / "intake.json"
     intact = intake_path.read_bytes()
     db = "12345678-1234-1234-1234-123456789abc"
@@ -97,7 +120,10 @@ def test_phase_artifacts_render_and_handoff_to_notion_without_later_phases(tmp_p
     subprocess.run([sys.executable, str(SCRIPTS / "render_notion_page.py"),
                     "--ctx", str(intake_path), "--out", str(rendered)], check=True)
     rejected = subprocess.run([sys.executable, str(fidelity), str(intake_path), "--blocks", str(rendered)], check=False)
-    assert rejected.returncode != 0
+    assert rejected.returncode == 2
+    report = json.loads((tmp_path / "fidelity-report.json").read_text(encoding="utf-8"))
+    Draft7Validator(report_schema).validate(report)
+    assert (report["verdict"], report["forced_fail"], len(report["sections"][0]["warnings"])) == ("fail", True, 1)
     intake_path.write_bytes(intact)
 
     # 既に検査済みの出力があっても、入力が欠けた試行は FAIL に戻る。
@@ -109,6 +135,43 @@ def test_phase_artifacts_render_and_handoff_to_notion_without_later_phases(tmp_p
     missing = subprocess.run([sys.executable, str(SCRIPTS / "render-intake-final.py"), str(tmp_path)],
                              capture_output=True, text=True)
     assert missing.returncode == 1 and "retry_phase=P1" in missing.stderr
+
+
+# P9 より後の phase が書く成果物。P10 (公開) の notion-*、P11 の next-action.json、P12 の self-update.json。
+LATER_PHASE_ARTIFACTS = ("notion-log.json", "notion-publish-result.json", "next-action.json", "self-update.json")
+
+
+def _phase9_outputs(out: Path) -> dict[str, bytes]:
+    return {name: (out / name).read_bytes() for name in ("intake-final.md", "intake.md", "intake.json")}
+
+
+@pytest.mark.parametrize("route", ["phase-artifacts", "context"])
+def test_phase9_does_not_read_later_phase_artifacts(tmp_path: Path, finalize_output, route: str) -> None:
+    """P9 の成果物は P1〜P8 の成果物 (と context.json) だけで決まり、後の phase の成果物を読まない。
+
+    依存は前から後ろへの一方向で、P9 が渡すのは公開前の検査を通る intake.json だけ。後の phase の
+    成果物が読めない JSON で残っていても、P9 をやり直した結果は 1 byte も変わらない。
+    """
+    if route == "phase-artifacts":
+        out = write_phase_artifacts(tmp_path)
+
+        def phase9() -> None:
+            assert publication_copy(out).returncode == 0
+            assert apply_gates(out)[0] == 0
+    else:
+        out = finalize_output()
+
+        def phase9() -> None:
+            assert run_script(SCRIPTS / "render-intake-final.py", out).returncode == 0
+            shutil.copyfile(out / "intake-final.md", out / "intake.md")
+            assert run_script(SCRIPTS / "build-intake-json.py", out).returncode == 0
+            assert apply_gates(out)[0] == 0
+    phase9()
+    before = _phase9_outputs(out)
+    for name in LATER_PHASE_ARTIFACTS:
+        (out / name).write_text("{", encoding="utf-8")
+    phase9()
+    assert _phase9_outputs(out) == before
 
 
 PAGE = "12345678-1234-1234-1234-123456789abc"
@@ -190,6 +253,52 @@ def test_gates_fail_render_when_intake_md_changed_after_convert(tmp_path: Path) 
     assert rc == 1
     assert intake["validation"]["render"] == "FAIL"
     assert any(f["where"] == "render" and f["retry_phase"] == "P9" for f in intake["validation"]["failures"])
+
+
+@pytest.mark.parametrize("artifact", ["purpose.json", "interview.json"])
+def test_gates_fail_render_when_a_phase_artifact_changed_after_render(tmp_path: Path, artifact: str) -> None:
+    """render の後に本文に載る成果物 (purpose.json の目的、interview.json の未解決事項) を直してから gates を
+    走らせても PASS にしない。Notion の本文 (publication) は render のときの成果物から作られているので、
+    そのまま写すと本文は古い目的のまま引き渡しの §3 だけが新しくなる。"""
+    out = write_phase_artifacts(tmp_path)
+    assert publication_copy(out).returncode == 0
+    payload = json.loads((out / artifact).read_text(encoding="utf-8"))
+    if artifact == "purpose.json":
+        payload["true_purpose"]["verb_object"] = "render の後に言い直した目的"
+    else:
+        payload["unresolved"] = ["render の後に見つかった未解決事項"]
+    (out / artifact).write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    rc, intake = apply_gates(out)
+    assert rc == 1
+    assert intake["validation"]["render"] == "FAIL"
+    assert any(f["where"] == "render" and f["retry_phase"] == "P9" and "組み直した公開候補と違う" in f["reason"]
+               for f in intake["validation"]["failures"])
+
+    # render からやり直せば、同じ成果物で本文と引き渡しがそろい、PASS に戻る。
+    assert publication_copy(out).returncode == 0
+    rc, intake = apply_gates(out)
+    assert rc == 0, intake["validation"]
+    if artifact == "purpose.json":
+        assert intake["sections"]["3_purpose_excavator"]["true_purpose"] == "render の後に言い直した目的"
+        assert "render の後に言い直した目的" in intake["publication"]["sections"]["3. 本質的な目的"]
+    else:
+        assert "render の後に見つかった未解決事項" in intake["publication"]["sections"]["8. 未解決事項"]
+
+
+def test_gates_copy_a_procedure_changed_after_render_because_the_body_does_not_show_it(tmp_path: Path) -> None:
+    """procedure は Notion の本文に載らない (引き渡しの sections.6 にだけ写す) ので、render の後に procedure だけを
+    直しても本文と食い違う箇所はない。組み直しの照合はこれを止めず、今の procedure を写す。"""
+    out = write_phase_artifacts(tmp_path)
+    assert publication_copy(out).returncode == 0
+    payload = json.loads((out / "interview.json").read_text(encoding="utf-8"))
+    action = payload["procedure"]["steps"][0]["action"] + " (render の後に直した)"
+    payload["procedure"]["steps"][0]["action"] = action
+    (out / "interview.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    rc, intake = apply_gates(out)
+    assert rc == 0, intake["validation"]
+    assert intake["sections"]["6_five_axes_summary"]["procedure"]["steps"][0]["action"] == action
 
 
 def test_legacy_publication_forms_are_refused(tmp_path: Path) -> None:
@@ -332,6 +441,26 @@ def test_render_is_bit_identical_for_the_same_context(tmp_path):
         outputs.append((directory / "intake-final.md").read_bytes())
     assert outputs[0] == outputs[1]
     assert b"- **update**: weekly" in outputs[0]
+
+
+def test_phase_artifact_route_is_bit_identical_for_the_same_inputs(tmp_path):
+    """IN2 (phase 成果物の経路): 同じ phase 成果物からは、render → cp → convert → gates を何度通しても、
+    別のディレクトリで通しても、intake.md・公開候補・素材台帳・intake.json が同じ bytes になる。"""
+    names = ("intake.md", "intake-publication.json", "notion-manifest.json", "intake.json")
+
+    def run(out: Path) -> dict[str, bytes]:
+        converted = publication_copy(out)
+        assert converted.returncode == 0, converted.stderr
+        rc, intake = apply_gates(out)
+        assert rc == 0, intake["validation"]
+        return {name: (out / name).read_bytes() for name in names}
+
+    first_dir = write_phase_artifacts(tmp_path / "first")
+    first = run(first_dir)
+    rerun = run(first_dir)
+    other = run(write_phase_artifacts(tmp_path / "second"))
+    assert rerun == first
+    assert other == first
 
 
 def test_render_refuses_per_phase_files_without_context(tmp_path):

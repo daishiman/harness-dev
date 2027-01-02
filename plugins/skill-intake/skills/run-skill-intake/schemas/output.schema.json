@@ -11,12 +11,18 @@
       "$comment": "in_progress / completed は 11 phase を通った trace と成果物を持つ。failed (SKILL.md の「失敗からの再開」) は FAIL 行で止まった途中の trace なので、件数と artifacts を要求しない。",
       "if": {"properties": {"workflow_status": {"enum": ["in_progress", "completed"]}}},
       "then": {"required": ["artifacts"], "properties": {"phases": {"minItems": 11}}}
+    },
+    {
+      "if": {"properties": {"phases": {"contains": {"properties": {
+        "id": {"const": "P5-excavation"}, "status": {"enum": ["PASS", "SKIP"]}
+      }}}}},
+      "then": {"required": ["topic_hint"]}
     }
   ],
   "properties": {
     "session_id": {"type": "string"},
     "workflow_status": {"type": "string", "enum": ["in_progress", "completed", "failed"]},
-    "topic_hint": {"type": "string"},
+    "topic_hint": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "output/<hint>/ のディレクトリ名。P5 の元ファイルを特定し、後続 phase で同じ値を使う。"},
     "phases": {
       "type": "array",
       "minItems": 1,
@@ -36,7 +42,7 @@
           "finished_at": {"type": "string", "format": "date-time"},
           "handoff_path": {"type": ["string", "null"]},
           "handoff_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
-          "exit_code": {"type": "integer"},
+          "exit_code": {"type": "integer", "description": "非 FAIL は 0。FAIL は実行時の非 0 の終了コードを記録し、handoff 検証失敗などで該当するコードがない場合は 1。"},
           "skip_reason": {"type": "string"},
           "retry_reason": {"type": "string"},
           "exit_hook": {
@@ -54,7 +60,9 @@
                   "required": ["path", "sha256"],
                   "properties": {
                     "path": {"type": "string"},
-                    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+                    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                    "source_path": {"type": "string", "minLength": 1},
+                    "source_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
                   }
                 }
               }
@@ -64,13 +72,26 @@
                 "$comment": "RUNNING / PASS の hook は入力・出力の evidence を1件以上持つ。FAIL の hook (exitHook の失敗で止まった attempt) は evidence を任意にする (verifier も成功 evidence を要求しない)。",
                 "if": {"properties": {"status": {"enum": ["RUNNING", "PASS"]}}},
                 "then": {"required": ["evidence"], "properties": {"evidence": {"minItems": 1}}}
+              },
+              {
+                "if": {"properties": {"name": {"const": "validate-purpose"}, "status": {"const": "PASS"}}},
+                "then": {"properties": {"evidence": {"maxItems": 1, "items": {"required": ["source_path", "source_sha256"]}}}}
               }
             ]
           },
           "output_schema": {"type": "string"},
           "artifact_path": {"type": "string"},
           "error": {"type": "string"}
-        }
+        },
+        "if": {"properties": {"exit_code": {"const": 0}}},
+        "then": {"properties": {"status": {"enum": ["PASS", "SKIP", "RETRY"]}}},
+        "else": {"properties": {"status": {"const": "FAIL"}}},
+        "allOf": [{
+          "if": {"properties": {"id": {"const": "P5-excavation"}, "status": {"enum": ["PASS", "SKIP"]}}},
+          "then": {"required": ["exit_hook"], "properties": {"exit_hook": {
+            "properties": {"name": {"const": "validate-purpose"}, "status": {"const": "PASS"}}
+          }}}
+        }]
       }
     },
     "artifacts": {

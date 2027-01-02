@@ -8,7 +8,7 @@
 | skill | run-system-spec-compile |
 | responsibility | R2-render (章構成と正本データから Markdown を描画) |
 | layers_covered | [L1, L2, L3, L4, L5, L6, L7] |
-| output_schema | references/chapter-template.md |
+| output_schema | `scripts/compile-spec-doc.py` の `render_chapter` が出力する章 Markdown |
 | reproducible | true (同一章構成・出典・知識入力から同一 Markdown を描画) |
 
 ## Layer 1: 基本定義層
@@ -19,13 +19,13 @@
 ## Layer 2: ドメイン層
 - **用語**: `確定マーカー`=章 frontmatter の status/category/aggregate/spec_cells (C11 判定ソース) / `serves_goals`=章が資する上位概念ゴール id の集約 (要件 C9 anchor) / `収集状態表`=platform × 状態 × 根拠 / `出典表`=target × version × 公式発行元 × source_url × 取得/最新確認日時。
 - **不変則**: 確定マーカーの status は集約の終端性で決まる (確定/対象外=confirmed、未着手/収集中=draft)。出典は source_url・公式発行元・version|last_updated・latest_checked_at を必ず伴う (C13 検証)。対象外セルは理由 (または承認参照) を明示する (C12 検証)。各技術章 frontmatter の `serves_goals` はセル serves_goals の和集合で、要件定義書 (00-requirements-definition.md) の goals へトレースする (要件 C9)。
-- **知識の位相順消費 (goal-spec C14)**: 設計知識を章へ反映する順序は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-knowledge-graph.py --profile knowledge --input ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/ref-system-design-knowledge/references/knowledge-catalog.json --order` が返す topo_order (上位概念→下位概念・同順位 knowledge_id 昇順) に従う。C01 R5 と**同一 JSON 順**を消費し、elicit と compile で知識反映順を一致させる (例: clean-architecture を api-design-patterns より先に踏まえる)。
+- **知識の位相順消費 (goal-spec C14)**: `_ChapterSources` は取得済みの知識グラフ検証コードとカタログから、C01 R5 と同じ `validate_knowledge` の位相順を得る (上位概念→下位概念・同順位 knowledge_id 昇順)。カタログで順位を得られないカードは、順位のあるカードの後ろに索引の記載順で置く。
 - **doctrine anchor の上流反映 (goal-spec C15)**: 各カテゴリ章は `../ref-system-design-knowledge/references/doctrine-anchor-registry.json` の `category_concern_map` から対象カテゴリの concern を引き、`concerns[].authority` (Apple HIG / Clean Architecture / OWASP ASVS+Secrets Management / Google SRE) を**上流指針**として章へ反映する (具体技術は直書きせず上流工程を導く)。`category_concern_map` に無いカテゴリは registry の `pending_exceptions` を引き、`approval_state: approved` で `concerns` を解決済みの例外は authority を上流指針として描き、それ以外の pending 例外は暫定扱いを明示して描く。どちらにも無いカテゴリは `compile-spec-doc.py` が CompileError で止める。写像全射は `validate-knowledge-graph.py --profile doctrine` が事前検証済み。
 
 ## Layer 3: インフラ層
 - **入力**: R1 章立て構成 / `spec-state.json` / `fetched-references.json` / `../ref-system-design-knowledge/references/*.md` (設計知識・C04) / `../ref-system-design-knowledge/references/knowledge-catalog.json` (知識依存グラフ) / `../ref-system-design-knowledge/references/doctrine-anchor-registry.json` (doctrine anchor 写像)。
-- **決定論ヘルパ**: `scripts/compile-spec-doc.py` の `render_frontmatter` / `render_state_table` / `render_design_refs` / `render_citations` / `render_chapter`。知識反映順は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-knowledge-graph.py --profile knowledge --order`、doctrine 上流は `--profile doctrine` の `category_concern_mapping` を参照。
-- **設計知識対応**: カテゴリ→設計知識参照は `CATEGORY_DESIGN_REFS` (resource-map の read_when 対応を写像) を知識グラフ topo_order で並べ替えて反映。例: security→secure-by-design / backend→ddd+clean-architecture+api-design-patterns (clean-architecture は ddd に、api-design-patterns は clean-architecture に depends_on するので、ddd → clean-architecture → api-design-patterns の順に踏まえる)。カテゴリ→concern→authority は doctrine-anchor-registry を正本とする。
+- **決定論ヘルパ**: `scripts/compile-spec-doc.py` の `render_frontmatter` / `render_state_table` / `render_design_refs` / `render_citations` / `render_chapter`。知識反映順は `_ChapterSources.knowledge_file_order` が決める。版に数えた `../../scripts/validate-knowledge-graph.py` の正規化済みソースを compile と同じプロセスの中で実行し、`validate_knowledge` に `knowledge-catalog.json` を渡して `topo_order` を得る。検証の所見があるか検証コードを読めないときは位相順を使わず、索引の記載順で並べる。doctrine 上流は `_ChapterSources.doctrine_registry` が `doctrine-anchor-registry.json` を直接読み、`category_concern_map` と `pending_exceptions` を引く。どちらも CLI を別に起動する必要はない。順を手で確かめるときは `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-knowledge-graph.py" --profile knowledge --input "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/ref-system-design-knowledge/references/knowledge-catalog.json" --order` が同じ関数の結果を出す。
+- **設計知識対応**: `category_design_refs` は `_ChapterSources` が読み込んだ `resource-map.yaml` の `read_when` とカテゴリ ID を照合し、該当カードを知識グラフの位相順で反映する。backend のカードでは ddd → clean-architecture → api-design-patterns の順になる。カテゴリ→concern→authority は doctrine-anchor-registry を正本とする。
 
 ## Layer 4: 共通ポリシー層
 - 各章 frontmatter に確定マーカー (status/category/aggregate/spec_cells) と `serves_goals` (上位概念トレース) を付与する。

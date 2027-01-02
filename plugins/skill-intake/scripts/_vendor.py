@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: _vendor
+# purpose: プラグイン同梱の Python パッケージを import できるようにする
+# inputs: インストール済みの vendor ディレクトリ
+# outputs: 呼び出し元の import 検索パス
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Load Python packages bundled with the skill-intake plugin.
 
 The plugin must work after install without asking users to run pip manually.

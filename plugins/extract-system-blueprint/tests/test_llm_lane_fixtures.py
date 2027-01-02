@@ -135,7 +135,7 @@ def test_emitted_chapters_keep_fact_and_inference_in_separate_sections(doc_emit)
 def test_layout_template_hash_dedup_reduces_representative_count():
     implementation = PLUGIN_ROOT / "scripts" / "layout-template-dedup.py"
     proc = subprocess.run(
-        [sys.executable, str(implementation), "--input", str(TEST_ROOT / "fixtures" / "llm-lanes.json")],
+        [sys.executable, "-I", str(implementation), "--input", str(TEST_ROOT / "fixtures" / "llm-lanes.json")],
         check=True,
         capture_output=True,
         text=True,

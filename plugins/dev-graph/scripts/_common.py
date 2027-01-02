@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: dev-graph-common
-# purpose: Share stdlib-only fail-closed process, JSON, containment, atomic-write, identity, package-membership (is_package_member) and artifact-frontmatter (frontmatter_block) primitives.
+# purpose: Share stdlib-only fail-closed process, JSON, containment, atomic-write, file-lock, identity, package-membership (is_package_member) and artifact-frontmatter (frontmatter_block) primitives.
 # inputs: ["Python imports only"]
 # outputs: ["Reusable helper functions"]
 # requires-python: ">=3.10"
@@ -13,17 +13,21 @@
 """Shared stdlib-only safety primitives for dev-graph scripts."""
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
 import re
 import subprocess
 import tempfile
+import time
+from contextlib import ExitStack, contextmanager, suppress
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, BinaryIO, Callable, Iterator, Sequence
 
 
 MARKDOWN_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
+LEASE_EVENTS_LOCK = "leases.lock"
 
 
 def markdown_fence_after(line: str, open_fence: str | None) -> str | None:
@@ -49,6 +53,92 @@ class ParentNotDirectoryError(ContractError):
     Kept distinct from FileExistsError so that create-only callers can tell "the target
     already exists" apart from "the target's parent path is occupied by a file".
     """
+
+
+class LockBusyError(BlockingIOError):
+    """A nonblocking acquisition lost to another holder of the lock."""
+
+
+def _on_first_byte(fd: int, operation: Callable[[], None]) -> None:
+    """Run a CRT byte-range call on byte zero, then put the file position back.
+
+    msvcrt.locking counts from the OS file position. A buffered stream's seek(0)
+    can be served from data it has already read, leaving that position elsewhere,
+    so the descriptor is moved directly. Restoring it keeps the stream's own view
+    of the file valid for a caller that reads or writes under the lock.
+    """
+    position = os.lseek(fd, 0, os.SEEK_CUR)
+    os.lseek(fd, 0, os.SEEK_SET)
+    try:
+        operation()
+    finally:
+        os.lseek(fd, position, os.SEEK_SET)
+
+
+@contextmanager
+def lock_stream(stream: BinaryIO, *, shared: bool = False, blocking: bool = True) -> Iterator[None]:
+    """Hold an open coordination file lock for the duration of the context.
+
+    Windows CRT read locks are exclusive too, including when shared=True.
+    """
+    fd = stream.fileno()
+    if os.name == "nt":
+        import msvcrt
+
+        # _locking can lock beyond EOF. Byte zero also covers existing empty
+        # lock files without writing from a read-only caller.
+        mode = msvcrt.LK_NBRLCK if shared else msvcrt.LK_NBLCK
+        while True:
+            try:
+                _on_first_byte(fd, lambda: msvcrt.locking(fd, mode, 1))
+            except OSError as exc:
+                if exc.errno != errno.EACCES:
+                    raise
+                if not blocking:
+                    raise LockBusyError(exc.errno, exc.strerror) from exc
+                time.sleep(0.05)
+            else:
+                break
+
+        def release() -> None:
+            _on_first_byte(fd, lambda: msvcrt.locking(fd, msvcrt.LK_UNLCK, 1))
+    elif os.name == "posix":
+        import fcntl
+
+        mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
+        try:
+            fcntl.flock(fd, mode if blocking else mode | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise LockBusyError(exc.errno, exc.strerror) from exc
+
+        def release() -> None:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    else:
+        raise ContractError("この OS ではファイルロックを利用できません")
+    try:
+        yield
+    except BaseException:
+        # Closing the stream releases the lock as well. A failed release must
+        # not replace the exception that is already leaving the body.
+        with suppress(OSError):
+            release()
+        raise
+    release()
+
+
+@contextmanager
+def lock_stream_or_busy(stream: BinaryIO, busy: Exception, *, shared: bool = False) -> Iterator[None]:
+    """Take the lock without waiting and raise busy only when that acquisition loses.
+
+    A LockBusyError raised later by the body, such as one from another lock,
+    leaves unchanged instead of being reported as this lock's contention.
+    """
+    with ExitStack() as held:
+        try:
+            held.enter_context(lock_stream(stream, shared=shared, blocking=False))
+        except LockBusyError as exc:
+            raise busy from exc
+        yield
 
 
 def run(argv: Sequence[str], *, cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:

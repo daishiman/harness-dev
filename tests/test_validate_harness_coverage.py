@@ -1,5 +1,6 @@
 """validate-harness-coverage.py の unit テスト (このスクリプト自体を >=80% 行カバレッジで dogfood)。"""
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 
@@ -40,9 +41,91 @@ def _setup(tmp_path, *, code_pct=None, llm_avg=None, skill_pass=True):
     cr = m.EVAL_LOG / "p" / "run-x" / "content-review"
     cr.mkdir(parents=True, exist_ok=True)
     v = "PASS" if skill_pass else "FAIL"
-    for n in ("elegance-verdict.json", "rubric-verdict.json"):
-        (cr / n).write_text(json.dumps({"verdict": v, "score": 0.95}), encoding="utf-8")
+    for kind in ("elegance", "rubric"):
+        md_sha = hashlib.sha256((sd / "SKILL.md").read_bytes()).hexdigest()
+        lint = _content_lint(m)
+        (cr / f"{kind}-verdict.json").write_text(json.dumps({
+            "target": {"plugin": "p", "skill": "run-x", "skill_md_sha256": md_sha,
+                       "skill_dir_digest": lint._skill_dir_digest("p", "run-x")},
+            "review_kind": kind, "verdict": v, "reviewer": "fixture-reviewer",
+            "reviewed_at": "2026-12-01T00:00:00Z", "iterations": 1,
+            "feedback_loop": {"criteria_evaluated": ["C1"], "iteration_limit": 3,
+                              "iteration": 1, "loop_scope": "both", "positive_feedback": [],
+                              "negative_feedback": [], "next_action": "none", "hook_trigger": "fixture"},
+        }), encoding="utf-8")
     return m
+
+
+def _content_lint(m):
+    spec = importlib.util.spec_from_file_location("content_review_fixture", ROOT / "scripts/lint-content-review.py")
+    lint = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lint)
+    lint.PLUGINS_DIR = m.PLUGINS_DIR
+    return lint
+
+
+def test_stale_or_unbound_content_review_does_not_cover_current_skill(tmp_path):
+    m = _setup(tmp_path)
+    base = m.EVAL_LOG / "p/run-x/content-review"
+    rubric = base / "rubric-verdict.json"
+    md = m.PLUGINS_DIR / "p/skills/run-x/SKILL.md"
+    old = rubric.read_text()
+    rubric.write_text(json.dumps({"verdict": "PASS"}))
+    assert m.measure_skills(80.0)["llm_eval"]["coverage_pct"] == 0
+    rubric.write_text(old)
+    assert m.measure_skills(80.0)["llm_eval"]["coverage_pct"] == 100
+    (md.parent / "prompts").mkdir()
+    (md.parent / "prompts" / "R1.md").write_text("新しい実行手順")
+    assert m.measure_skills(80.0)["llm_eval"]["coverage_pct"] == 0
+
+
+def test_ref_review_requires_its_own_target_and_passing_score(tmp_path):
+    m = _setup(tmp_path)
+    m.COV_DIR = m.EVAL_LOG / "coverage"
+    md = m.PLUGINS_DIR / "p/skills/run-x/SKILL.md"
+    md.write_text("---\nkind: ref\n---\n")
+    ref = m.COV_DIR / "skills/p__run-x.json"
+    ref.parent.mkdir(parents=True)
+    record = {"artifact": "plugins/p/skills/other/SKILL.md", "type": "skills", "kind": "ref",
+              "reviewed_by": "fixture", "checked": ["source-traceability"],
+              "llm_eval": {"verdict": "PASS", "score": 95}}
+    ref.write_text(json.dumps(record))
+    assert m.measure_skills(80.0)["llm_eval"]["coverage_pct"] == 0
+    record["artifact"] = "plugins/p/skills/run-x/SKILL.md"
+    for score, scale, covered in ((1, None, 0), (1, 1, 100), (1, 100, 0), (95, None, 100),
+                                  (95, "0-100", 100), (0.90, "ratio", 100)):
+        record["llm_eval"] = {"verdict": "PASS", "score": score}
+        if scale is not None:
+            record["llm_eval"]["score_scale"] = scale
+        ref.write_text(json.dumps(record))
+        assert m.measure_skills(80.0)["llm_eval"]["coverage_pct"] == covered
+
+
+def test_skill_review_score_uses_the_declared_scale_or_defaults_to_points(tmp_path):
+    m = _setup(tmp_path)
+    path = m.EVAL_LOG / "p/run-x/content-review/rubric-verdict.json"
+    verdict = json.loads(path.read_text())
+    for score, scale, covered in ((0.95, 1, 100), (0.50, 1, 0), (85, None, 100),
+                                  (1, None, 0), (1, 100, 0), (1, 1, 100), (95, True, 0),
+                                  (95, 1, 0), (0.95, None, 0), (95, "percent", 100),
+                                  (0.95, "ratio", 100), (0.50, "ratio", 0)):
+        record = {**verdict, "score": score}
+        if scale is not None:
+            record["score_scale"] = scale
+        path.write_text(json.dumps(record))
+        assert m.measure_skills(80.0)["llm_eval"]["coverage_pct"] == covered
+
+
+def test_artifact_review_scores_use_the_same_scale_as_skill_reviews():
+    rule = _load()._llm_eval_ok
+    for score, scale, accepted in (
+        (95, "0-100", True), (95, "percent", True), (0.95, "ratio", True),
+        (0.50, "ratio", False), (0.95, 100, False), (105, "percent", False),
+        (95, None, False), (95, 100.0, False), (True, 1, False),
+    ):
+        assert rule({"llm_eval": {"verdict": "PASS", "score": score, "score_scale": scale}}, 80) is accepted
+    assert not rule({"llm_eval": {"verdict": "PASS"}}, 80)
+    assert not rule({"llm_eval": {"verdict": "PASS", "score": 0.95}}, 80)
 
 
 def test_script_files_skips_test_fixtures(tmp_path):

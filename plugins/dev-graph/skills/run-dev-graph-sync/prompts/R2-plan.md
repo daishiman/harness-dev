@@ -29,7 +29,7 @@
 
 ## Layer 3: インフラ層
 
-- 使用資産: Readとgh-bridge dry-run。Issue は `diff-github-issues.py` が `issue_linkage.field_snapshot` に対する片側変更を exports/imports に、双方変更を confirmations に分類する。基準がなければ updated_at で比較する。同時刻は書込みを待つ。削除された Issue は status=tombstoned の import に、一時的な失敗は `missing_issues` の retry に残す。Projects field は `diff-github-project-fields.py` (read-only) が `field_snapshot` を base に exports/imports/conflicts/link_input を返し、`--issue-plan` (同じ graph_revision の Issue の計画) に行が残る node への import は `held` に回す。どちらも option/iteration に無い値は `unsupported-export`、Issue の state では `REOPENED` の closed task を比較結果に従い active に戻す。done・tombstoned の reopen と、マージ証跡が必要なノードの `COMPLETED` close は conflict に残す。
+- 使用資産: Readとgh-bridge dry-run。Issue は `diff-github-issues.py` が `issue_linkage.field_snapshot` に対する片側変更を exports/imports に、双方変更を confirmations に分類する。前回の状態がなければ updated_at で比較し、`REOPENED` が付いた closed task は例外として確認に回す。確認ではローカルの中止を表示し、明示的に remote を選んだときに active に戻す。同時刻は書込みを待つ。削除された Issue は status=tombstoned の import に、一時的な失敗は `missing_issues` の retry に残す。Projects field は `diff-github-project-fields.py` (read-only) が `field_snapshot` を base に exports/imports/conflicts/link_input を返し、`--issue-plan` と同じ graph_revision で Issue の計画に行が残る node への import は `held` に回す。option/iteration に無い値、done・tombstoned の reopen、マージ証跡が必要なノードの新たな `COMPLETED` close は conflict に残す。双方 closed の場合も、前回の理由が `COMPLETED` 以外か未記録なら、`COMPLETED` はマージ証跡を待つ。`DUPLICATE` は重複による閉鎖として記録し、タスクの完了根拠には使わない。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層

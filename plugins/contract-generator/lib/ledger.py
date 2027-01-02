@@ -25,7 +25,6 @@ import hashlib
 import json
 import sys
 import time
-import urllib.error
 import urllib.parse
 import uuid
 from contextlib import contextmanager
@@ -73,14 +72,14 @@ STATUS_VALUES = ["", "未作成", "draft", "approved", "completed"]
 
 # phase → select_target_rows の status_filter(状態遷移知識の正本)。engine等はこれを参照する。
 # None(legacy)=従来の completed以外。各 phase は次に処理すべき入力状態の集合。
-# 既定運用は pull 型: 発火条件は「Claude Code での finalize 実行」のみ。Slack承認は必須ゲートではない。
-# そのため finalize は draft 行を直接受理する(= Claude Code 実行が人間の承認ゲート)。
+# 既定運用は pull 型: 発火条件は、利用者が会話で finalize を明示的に指示した実行のみ。Slack承認は必須ゲートではない。
+# そのため finalize は draft 行を直接受理する(= 明示指示が人間の承認ゲート)。
 # "approved" も残し、任意で poll(Slack承認)を挟む二者承認フローにも後方互換。
 _PHASE_STATUS_FILTER = {
     None: None,
     "draft": {"", "未作成"},
     "poll": {"draft"},          # 任意: Slack ✅/OK を承認記録として approved 化(必須ではない)
-    "finalize": {"draft", "approved"},  # draft を直接確定可(Claude Code 実行が発火条件)
+    "finalize": {"draft", "approved"},  # draft を直接確定可(明示指示が発火条件)
 }
 
 
@@ -290,8 +289,11 @@ def writeback(token, spreadsheet_id, title, row_number, updates, dry_run=False):
 
 
 @contextmanager
-def bind_finalization(token, spreadsheet_id, title, row_number, draft_id, approval_sha256):
-    """台帳の行に結び付くメタデータを、同じ下書きの確定中だけ一意に確保する。"""
+def bind_finalization(token, spreadsheet_id, title, row_number, draft_id, approval_sha256, release=None):
+    """台帳行のロックを確保し、確定処理が指定した解除経路を終了時に使う。"""
+    if release is None:
+        def release(row_filter):
+            release_finalization(token, spreadsheet_id, row_filter)
     sheet_id = _sheet_properties(token, spreadsheet_id)[title]["sheetId"]
     metadata_id = finalization_metadata_id(draft_id)
     url = f"{SHEETS_API}/{spreadsheet_id}:batchUpdate"
@@ -319,24 +321,149 @@ def bind_finalization(token, spreadsheet_id, title, row_number, draft_id, approv
     try:
         yield row_filter
     finally:
-        _release_finalization(token, spreadsheet_id, row_filter)
+        release(row_filter)
 
 
 def finalization_metadata_id(draft_id):
     return int(hashlib.sha256(draft_id.encode()).hexdigest()[:7], 16) + 1
 
 
-def _release_finalization(token, spreadsheet_id, row_filter):
+PDF_RESERVATION_KEY = "contract-finalization-pdf"
+
+
+def _pdf_metadata_at(token, spreadsheet_id, metadata_id):
+    try:
+        return config_auth.gapi_get(f"{SHEETS_API}/{spreadsheet_id}/developerMetadata/{metadata_id}", token)
+    except config_auth.GoogleAPIError as exc:
+        if exc.code != 404:
+            raise
+        return None
+
+
+def _pdf_reservation_data(record, approval_sha256):
+    if not record or record.get("metadataKey") not in {PDF_RESERVATION_KEY, f"{PDF_RESERVATION_KEY}:{approval_sha256}"}:
+        return None
+    data = json.loads(record["metadataValue"])
+    if data.get("approval") != approval_sha256:
+        return None
+    if not isinstance(data.get("file_id"), str) or not data["file_id"]:
+        raise ValueError("PDF ID の予約にファイル ID がありません")
+    return data
+
+
+def _find_pdf_reservation(token, spreadsheet_id, approval_sha256):
+    legacy_id = int(approval_sha256[:7], 16) + (1 << 28) + 1
+    record = _pdf_metadata_at(token, spreadsheet_id, legacy_id)
+    if _pdf_reservation_data(record, approval_sha256):
+        return record
+    key = f"{PDF_RESERVATION_KEY}:{approval_sha256}"
+    response = config_auth.gapi_send(f"{SHEETS_API}/{spreadsheet_id}/developerMetadata:search", token, json_body={
+        "dataFilters": [{"developerMetadataLookup": {"metadataKey": key}}],
+    })
+    matches = response.get("matchedDeveloperMetadata", [])
+    if not matches:
+        return None
+    if len(matches) != 1 or not _pdf_reservation_data(matches[0]["developerMetadata"], approval_sha256):
+        raise ValueError("承認対象に対応する PDF ID の予約を一意に確認できません")
+    return matches[0]["developerMetadata"]
+
+
+def reserve_finalization_pdf(token, spreadsheet_id, approval_sha256, allocate_file_id):
+    """Drive 発行前に承認の全ハッシュで予約を特定し、再実行にも同じ ID を返す。"""
+    record = _find_pdf_reservation(token, spreadsheet_id, approval_sha256)
+    if record:
+        return _pdf_reservation_data(record, approval_sha256)["file_id"]
+    # 古いロック・予約とは重ならない正の 32 bit 整数領域。衝突時は別の ID を試す。
+    width = 1 << 30
+    start = int(approval_sha256[:16], 16) % width
+    stride = (int(approval_sha256[16:32], 16) % width) | 1
+    key = f"{PDF_RESERVATION_KEY}:{approval_sha256}"
+    file_id = None
+    for probe in range(16):
+        metadata_id = width + (start + probe * stride) % width
+        saved = _pdf_metadata_at(token, spreadsheet_id, metadata_id)
+        if saved:
+            data = _pdf_reservation_data(saved, approval_sha256)
+            if data:
+                return data["file_id"]
+            continue
+        if file_id is None:
+            file_id = allocate_file_id()
+        record = {
+            "metadataId": metadata_id, "metadataKey": key, "visibility": "DOCUMENT",
+            "location": {"spreadsheet": True},
+            "metadataValue": json.dumps({"approval": approval_sha256, "file_id": file_id}),
+        }
+        try:
+            config_auth.gapi_send(f"{SHEETS_API}/{spreadsheet_id}:batchUpdate", token, json_body={
+                "requests": [{"createDeveloperMetadata": {"developerMetadata": record}}],
+            })
+        except config_auth.GoogleAPIError as exc:
+            if exc.code not in {400, 409}:
+                raise
+            saved = _pdf_metadata_at(token, spreadsheet_id, metadata_id)
+            if not saved:
+                raise
+            data = _pdf_reservation_data(saved, approval_sha256)
+            if data:
+                return data["file_id"]
+        else:
+            return file_id
+    raise ValueError("PDF ID の予約先を確保できません")
+
+
+def clear_finalization_pdf(token, spreadsheet_id, approval_sha256, file_id):
+    """確定済み台帳から復旧できる状態になったあとに、一致する予約だけを削除する。"""
+    try:
+        record = _find_pdf_reservation(token, spreadsheet_id, approval_sha256)
+        if record and _pdf_reservation_data(record, approval_sha256)["file_id"] == file_id:
+            lookup = {key: record[key] for key in ("metadataId", "metadataKey", "metadataValue")}
+            release_finalization(token, spreadsheet_id, {"developerMetadataLookup": lookup})
+        elif record:
+            print("確定済み PDF と予約のファイル ID が一致しません", file=sys.stderr)
+            return False
+    except (OSError, ValueError, KeyError, config_auth.ConfigError) as exc:
+        print(f"確定済み PDF の予約を削除できませんでした: {exc}", file=sys.stderr)
+        return False
+    return True
+
+
+def release_finalization(token, spreadsheet_id, row_filter):
     config_auth.gapi_send(f"{SHEETS_API}/{spreadsheet_id}:batchUpdate", token, json_body={
         "requests": [{"deleteDeveloperMetadata": {"dataFilter": row_filter}}],
     })
+
+
+def release_completed_finalization(token, spreadsheet_id, title, row_number, draft_id, approval_sha256):
+    """確定済みの行に残ったロックを、同じ承認と行に結び付く場合に解除する。"""
+    metadata_id = finalization_metadata_id(draft_id)
+    try:
+        saved = config_auth.gapi_get(f"{SHEETS_API}/{spreadsheet_id}/developerMetadata/{metadata_id}", token)
+    except config_auth.GoogleAPIError as exc:
+        if exc.code == 404:
+            return
+        raise
+    value = saved["metadataValue"]
+    approval = json.loads(value)
+    location = saved.get("location", {}).get("dimensionRange") or {}
+    sheet_id = _sheet_properties(token, spreadsheet_id)[title]["sheetId"]
+    if (
+        saved.get("metadataKey") != "contract-finalizing"
+        or not isinstance(approval, dict) or approval.get("approval") != approval_sha256
+        or location.get("sheetId") != sheet_id or location.get("dimension") != "ROWS"
+        or location.get("startIndex") != row_number - 1 or location.get("endIndex") != row_number
+    ):
+        raise ValueError("ロックと確定済みの台帳行・承認が一致しません")
+    release_finalization(token, spreadsheet_id, {"developerMetadataLookup": {
+        "metadataId": metadata_id, "metadataKey": "contract-finalizing", "metadataValue": value,
+    }})
 
 
 def recover_finalization(token, spreadsheet_id, title, row_number, draft_id, approval_sha256, dry_run):
     metadata_id = finalization_metadata_id(draft_id)
     try:
         saved = config_auth.gapi_get(f"{SHEETS_API}/{spreadsheet_id}/developerMetadata/{metadata_id}", token)
-    except urllib.error.HTTPError as exc:
+    except config_auth.GoogleAPIError as exc:
         if exc.code == 404:
             return {"status": "no-lock", "row": row_number}
         raise
@@ -355,7 +482,7 @@ def recover_finalization(token, spreadsheet_id, title, row_number, draft_id, app
         return {"status": "recoverable" if expired else "active", "row": row_number, "approval_sha256": digest}
     if not expired or digest != approval_sha256:
         raise ValueError("一時間以上経過し、確認と一致したロックだけを解除できます")
-    _release_finalization(token, spreadsheet_id, {"developerMetadataLookup": {
+    release_finalization(token, spreadsheet_id, {"developerMetadataLookup": {
         "metadataId": metadata_id, "metadataKey": "contract-finalizing", "metadataValue": value,
     }})
     return {"status": "released", "row": row_number}

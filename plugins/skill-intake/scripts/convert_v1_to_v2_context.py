@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: convert_v1_to_v2_context
+# purpose: 旧形式の intake から描画に必要な context の形へ変換
+# inputs: 旧形式の intake.json
+# outputs: v2 context JSON
+# contexts: [C, E]
+# network: false
+# write-scope: 指定した出力先
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """v1 intake.json (sections-based) を v2 render_notion_page.py context (intake-final-schema.json v2) に変換する。
 
 Usage:

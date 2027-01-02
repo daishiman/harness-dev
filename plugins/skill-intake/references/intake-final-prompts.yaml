@@ -124,23 +124,21 @@ prompts:
     layer1_basic:
       purpose: "verb + object 形式で真の目的を 1 文に固定し、underlying motivation と output_priority を分離する"
       success_criteria:
-        - "true_purpose が動詞起点・1 文・40 字以上"
+        - "true_purpose は purpose.json の true_purpose.verb_object を 1 文のまま写す。P5 を SKIP したときも同じ"
         - "output_priority[].is_top=true がちょうど 1 件"
-        - "techniques_used_str に 3 種以上の手法名（例: reverse_brief, 5whys, tacit_extraction, magic_wand）"
+        - "techniques_used_str は purpose.json の techniques_used を元の順序で ' → ' でつなぐ。P5 を SKIP したときは印 skip:needs_excavation=false だけを写す"
     layer2_domain:
       terms:
-        reverse_brief: "完成後の理想日を逆算して書かせる手法"
-        magic_wand: "魔法の杖で浮く時間の使い道を聞く手法"
-        tacit_extraction: "暗黙知の所在を特定する手法"
+        techniques_used: "技法の識別子は intake.schema.json の $defs.purpose_excavator.properties.techniques_used.items.enum、問いの使い分けは elicitation-techniques.md を参照する"
     layer5_agent_spec:
       input_keys: ["context.assumption", "context.profile"]
       output_keys: ["purpose.true_purpose", "purpose.underlying_motivation", "purpose.output_priority", "purpose.tacit_where", "purpose.tacit_strategy", "purpose.handoff_questions"]
       output_shape_ref: "intake-final-schema.json#/properties/purpose"
     layer7_interaction:
-      first_question: "完成して 1 週間使った朝、最初に開いたときに一番見たいアウトプットは何ですか（Reverse Brief）"
+      first_question: "先ほどの回答では、〈場面〉で〈成果物〉を使って〈目的〉を達成したい、と理解しました。どこを直すと実際に近づきますか（Reverse Brief / reverse_brief）"
       followups:
-        - "そのアウトプットがあると、その日の何が変わりますか（5 Whys）"
-        - "今は言語化できていないが似た判断を過去にしている例はありますか（Tacit Extraction）"
+        - "確認した〈場面〉では、なぜ〈成果物〉が必要ですか。今のやり方で〈目的〉を達成しにくい理由を教えてください（5 Whys / 5whys）"
+        - "以前に同じような〈場面〉で、〈成果物〉に何を含めるか決めた例を教えてください。そのとき何を見て判断しましたか（Tacit Extraction / tacit_extraction）"
 
   # ----- options -----
   options:

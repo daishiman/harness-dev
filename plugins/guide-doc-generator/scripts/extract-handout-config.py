@@ -1486,8 +1486,8 @@ class Extractor(object):
             asset["caption"] = nfc(caption)
         origin = node.attr(ATTR_SRC)
         if origin is None or origin == "":
-            self.gap(pointer + "/src", "原本相対パスを運ぶ %s が無い (埋め込み後は data URI しか"
-                                       " 残らない)" % ATTR_SRC, False)
+            if not (embedded and embedded.startswith("data:")):
+                self.gap(pointer + "/src", "素材の data URI と原本相対パスが無い", False)
             # ROUNDTRIP-CONTRACT.md /assets/*/data_uri の payload_field 規則:
             # data-hb-src が空なら著者が src へ data URI を直書きした経路であり、
             # 実体の置き場は src ただ 1 本。ここで data_uri を足すと
@@ -1516,12 +1516,14 @@ class Extractor(object):
             node, ATTR_FALLBACK_HINT, pointer + "/fallback_hint", "fallback_hint")
         origin = node.attr(ATTR_SRC)
         if origin is None or origin == "":
-            self.gap(pointer + "/src", "原本相対パスを運ぶ %s が無い" % ATTR_SRC, False)
+            if not (embedded and embedded.startswith("data:")):
+                self.gap(pointer + "/src", "添付の data URI と原本相対パスが無い", False)
             # /assets/*/data_uri と同じ裁定 (payload_field)。
             attachment["src"] = embedded
         else:
             attachment["src"] = nfc(origin)
-            if embedded is not None:
+            # 上限超過で埋め込みを省いた添付は href="" で描かれる。空文字は実体ではない。
+            if embedded:
                 attachment["data_uri"] = embedded
         return attachment
 

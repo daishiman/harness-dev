@@ -299,7 +299,9 @@ if argv[:2] == ["issue", "view"]:
         sys.stderr.write(f"GraphQL: Could not resolve to an issue or pull request with the number of {argv[2]}. (repository.issue)\n"); sys.exit(1)
     print(json.dumps({"id": f"I_{argv[2]}", "number": int(argv[2]), "url": f"https://github.com/acme/web/issues/{argv[2]}", **issue})); sys.exit(0)
 if argv[:2] == ["issue", "close"] and issue is not None:
-    issue.update(state="CLOSED", updatedAt=state["clock"]); save(); sys.exit(0)
+    reason = argv[argv.index("--reason") + 1] if "--reason" in argv else "completed"
+    issue.update(state="CLOSED", stateReason=reason.upper().replace(" ", "_"), updatedAt=state["clock"])
+    save(); sys.exit(0)
 save(); sys.stderr.write(f"unexpected gh call: {argv}\n"); sys.exit(9)
 '''
 
@@ -365,7 +367,8 @@ class SyncIssueTombstoneTest(C02Fixture, unittest.TestCase):
         self.assertEqual(code, 0, report)
         plan = self.sync_plan()
         self.assertEqual([(row["field"], row["kind"], row["local"], row["bridge_args"]) for row in plan["exports"]],
-                         [("state", "local-newer", "closed", ["--op", "issue-close", "--repo", "acme/web", "--number", "12"])])
+                         [("state", "local-newer", "closed",
+                           ["--op", "issue-close", "--repo", "acme/web", "--number", "12", "--reason", "not planned"])])
         self.assertEqual((plan["imports"], plan["update_input"]), ([], None))
         for row in plan["exports"]:  # 計画の bridge_args をそのまま gh-bridge に渡す (dry-run ではない)
             cp = subprocess.run([sys.executable, str(BRIDGE), *row["bridge_args"]], text=True, capture_output=True,
@@ -373,7 +376,8 @@ class SyncIssueTombstoneTest(C02Fixture, unittest.TestCase):
             self.assertEqual(cp.returncode, 0, cp.stderr)
         remote = self.remote_state()
         self.assertEqual(remote["issues"]["12"]["state"], "CLOSED")
-        self.assertIn(["issue", "close", "12", "--repo", "acme/web"], remote["calls"])
+        self.assertEqual(remote["issues"]["12"]["stateReason"], "NOT_PLANNED")
+        self.assertIn(["issue", "close", "12", "--repo", "acme/web", "--reason", "not planned"], remote["calls"])
         self.assert_kept("tombstoned")
         self.apply_plan(self.sync_plan())
         again = self.sync_plan()

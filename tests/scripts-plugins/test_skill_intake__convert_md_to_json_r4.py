@@ -11,7 +11,7 @@
     * convert         : meta + sections から 5_axes / pattern / user_profile 等を組成。
   main(argv):
     * 引数 0 個        → usage を stderr、exit 2
-    * 入力読み込み失敗 → 'input error' を stderr、exit 2
+    * 入力読み込み失敗 → 'input error' と retry_phase=Pn を stderr、exit 2
     * 出力先省略       → stdout へ JSON
     * 出力先指定       → そのファイルへ JSON+改行を書く、exit 0
 
@@ -25,11 +25,15 @@
 
 network: false / keychain: なし / 実 repo 書換: なし (tmp_path のみ)。
 """
+import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "plugins" / "skill-intake" / "scripts" / "convert_md_to_json.py"
@@ -359,3 +363,98 @@ def test_cli_keeps_corrupt_existing_intake_for_destination_recovery(tmp_path):
     assert result.returncode == 2
     assert "notion_target" in result.stderr
     assert output.read_text(encoding="utf-8") == existing
+
+
+@pytest.mark.parametrize(
+    "existing, expected",
+    [
+        ("{not json", "intake.json を JSON として読めない"),
+        ("[]", "既存の intake.json は JSON object が必要"),
+        ('{"notion_target": "unexpected"}', "既存の notion_target は JSON object が必要"),
+    ],
+)
+def test_cli_unusable_existing_intake_returns_p9_without_rewriting(tmp_path, existing, expected):
+    """既存の intake.json が読めない・object でない・notion_target が object でないときは、
+    どれも exit 2 で stderr に retry_phase=P9 を付け、既存の intake.json を書き換えない (validation-flow.md)。"""
+    src = tmp_path / "intake.md"
+    src.write_text("# 入力の再生成\n", encoding="utf-8")
+    output = src.with_suffix(".json")
+    output.write_text(existing, encoding="utf-8")
+    result = _run_cli(str(src), str(output))
+    assert result.returncode == 2
+    assert expected in result.stderr
+    assert "retry_phase=P9" in result.stderr
+    assert output.read_text(encoding="utf-8") == existing
+
+
+@pytest.mark.parametrize(
+    "name, expected_phase",
+    [("intake-request.json", "retry_phase=P1"), ("intake-publication.json", "retry_phase=P9")],
+)
+def test_cli_unreadable_neighbor_json_carries_its_retry_phase(tmp_path, name, expected_phase):
+    """隣の intake-request.json は P1、公開候補は P9 (render から) へ戻す。JSON として読めないときも同じ。"""
+    src = tmp_path / "intake.md"
+    src.write_text(SAMPLE_MD, encoding="utf-8")
+    md_sha = hashlib.sha256(SAMPLE_MD.encode("utf-8")).hexdigest()
+    sections = MOD.phase_publication_sections(SAMPLE_MD)
+    publication = {"markdown_sha256": md_sha, "sections": dict(sections)}
+    (tmp_path / "intake-publication.json").write_text(json.dumps(publication, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / name).write_text("{not json", encoding="utf-8")
+    output = tmp_path / "intake.json"
+    result = _run_cli(str(src), str(output))
+    assert result.returncode == 2
+    assert f"{name} を JSON として読めない" in result.stderr
+    assert expected_phase in result.stderr
+    assert not output.exists()
+
+
+def _write_publication_beside(src):
+    md_sha = hashlib.sha256(SAMPLE_MD.encode("utf-8")).hexdigest()
+    publication = {"markdown_sha256": md_sha, "sections": dict(MOD.phase_publication_sections(SAMPLE_MD))}
+    src.with_name("intake-publication.json").write_text(json.dumps(publication, ensure_ascii=False), encoding="utf-8")
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root は権限 000 のファイルも読める")
+@pytest.mark.parametrize(
+    "name, expected_phase",
+    [("intake-request.json", "retry_phase=P1"), ("intake-publication.json", "retry_phase=P9: render")],
+)
+def test_cli_neighbor_json_without_read_permission_keeps_its_retry_phase(tmp_path, name, expected_phase):
+    """隣の JSON を権限で開けないときも、JSON として読めないときと同じ差し戻し先を付ける。
+    既定の P9 に落とすと、intake-request.json の失敗を利用者に確かめ直す P1 へ戻せない。"""
+    src = tmp_path / "intake.md"
+    src.write_text(SAMPLE_MD, encoding="utf-8")
+    _write_publication_beside(src)
+    if name == "intake-request.json":
+        (tmp_path / name).write_text('{"notion_target": null}', encoding="utf-8")
+    target = tmp_path / name
+    target.chmod(0)
+    try:
+        result = _run_cli(str(src), str(tmp_path / "intake.json"))
+    finally:
+        target.chmod(0o600)
+    assert result.returncode == 2
+    assert f"{name} を開けない" in result.stderr
+    assert expected_phase in result.stderr
+    assert not (tmp_path / "intake.json").exists()
+
+
+def test_cli_request_path_that_is_a_directory_returns_p1_instead_of_creating(tmp_path):
+    """intake-request.json という名前のディレクトリは「公開先の指定が無い」ではない。
+    新しいページを作る公開先 (create-explicit) を導かずに、P1 へ戻す。"""
+    src = tmp_path / "intake.md"
+    src.write_text(SAMPLE_MD, encoding="utf-8")
+    _write_publication_beside(src)
+    (tmp_path / "intake-request.json").mkdir()
+    result = _run_cli(str(src), str(tmp_path / "intake.json"))
+    assert result.returncode == 2
+    assert "intake-request.json を開けない" in result.stderr
+    assert "retry_phase=P1" in result.stderr
+    assert not (tmp_path / "intake.json").exists()
+
+
+def test_cli_input_error_without_specific_phase_defaults_to_p9(tmp_path):
+    """個別の差し戻し先を持たない失敗 (intake.md が読めない) も、exit 2 なら retry_phase を必ず持つ。"""
+    result = _run_cli(str(tmp_path / "nope.md"))
+    assert result.returncode == 2
+    assert "retry_phase=P9" in result.stderr

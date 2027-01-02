@@ -4,6 +4,7 @@ from __future__ import annotations
 # name: test-run-blueprint-apply-criteria-coverage
 # purpose: run-blueprint-apply の feedback_contract criteria (IN1/OUT1) を実ゲート起動で被覆検証する。
 #   skill-local に criteria id を紐付けて LLM-coverage の被覆源を genuine に成立させる。
+#   OUT2 は live-trial (実走) で確かめる条件なので、このテストの対象外。
 # inputs:
 #   - scripts/doc-emit.py --check-apply (IN1 決定論ゲート / OUT1 接地・追跡性の受入検証)
 #   - SKILL.md + prompts/R1-ground.md (IN1 C02 receipt受理 / network 0 境界)
@@ -27,7 +28,7 @@ SKILL_ROOT = PLUGIN_ROOT / "skills" / "run-blueprint-apply"
 
 def _check_apply(apply_path, blueprint_path):
     return subprocess.run(
-        [sys.executable, str(DOC_EMIT), "--check-apply", str(apply_path), "--blueprint", str(blueprint_path)],
+        [sys.executable, "-I", str(DOC_EMIT), "--check-apply", str(apply_path), "--blueprint", str(blueprint_path)],
         capture_output=True, text=True,
     )
 

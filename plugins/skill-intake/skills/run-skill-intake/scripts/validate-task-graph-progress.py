@@ -4,6 +4,8 @@
 # purpose: task-graph progressの依存順消費・消費完全性・中間成果物anchorをabsence-as-violationで検査する。
 # inputs:
 #   - argv: <progress_json_path> <intermediate_jsonl_path> <intake_trace_json_path>
+#   - argv: --check-attempt-exit-code <intake_trace_json_path> (stdin に追記前の attempt を渡す)
+#   - argv: --check-p5-before-phase <intake_trace_json_path> <phase_id>
 # outputs:
 #   - stdout: PASS summary
 #   - stderr: contract violation
@@ -20,10 +22,17 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+
+ZERO_EXIT_BY_STATUS = {"PASS": True, "SKIP": True, "RETRY": True, "FAIL": False}
+PURPOSE_PHASE = "P5-excavation"
+PURPOSE_HOOK = "validate-purpose"
+P5_RECOVERY = "trace・progress・intermediate と既存の P5 の写しを別名に退避して P1 から始めてください"
 
 REQUIRED_ANCHOR_KEYS = {
     "iteration",
@@ -40,6 +49,10 @@ class ContractViolation(ValueError):
     """A fail-closed runtime-contract violation."""
 
 
+class PurposeSchemaViolation(ContractViolation):
+    """P5 の入力を書き直しても解消しない同梱スキーマの不備。"""
+
+
 def fail_unless(condition: bool, message: str) -> None:
     if not condition:
         raise ContractViolation(message)
@@ -48,6 +61,17 @@ def fail_unless(condition: bool, message: str) -> None:
 def is_int(value: Any) -> bool:
     """JSON の整数だけを真にする (bool は int の subclass なので True==1 を弾く)。"""
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def verify_attempt_exit_code(record: dict[str, Any]) -> None:
+    phase_id = record.get("id")
+    status = record.get("status")
+    fail_unless(isinstance(status, str) and status in ZERO_EXIT_BY_STATUS,
+                f"{phase_id}: attempt に不正な status={status!r}")
+    exit_code = record.get("exit_code")
+    zero_required = ZERO_EXIT_BY_STATUS[status]
+    fail_unless(is_int(exit_code) and (exit_code == 0) == zero_required,
+                f"{phase_id}: {status} の exit_code は {'0' if zero_required else '0 以外の整数'}が必要")
 
 
 def id_sort_key(item_id: str) -> tuple[int, int, str]:
@@ -109,6 +133,8 @@ def manifest_contract(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]
         phase_by_id[phase_id] = phase
 
     known_phases = set(phase_ids)
+    fail_unless(phase_by_id.get(PURPOSE_PHASE, {}).get("exitHook") == PURPOSE_HOOK,
+                f"{PURPOSE_PHASE}: manifest に {PURPOSE_HOOK} がない")
     for phase_id, phase in phase_by_id.items():
         deps = phase.get("dependsOn", [])
         fail_unless(set(deps) <= known_phases, f"{phase_id}: 未知 dependsOn {sorted(set(deps) - known_phases)}")
@@ -246,20 +272,122 @@ def verify_manifest_projection(
         fail_unless("created_iteration" in item and "available_from_iteration" in item, f"{item['id']}: dynamic append provenance 不足")
 
 
+def is_failed_attempt_of(phase_id: str, record: Any) -> bool:
+    return isinstance(record, dict) and record.get("id") == phase_id and record.get("status") == "FAIL"
+
+
+def verify_not_skipped_after_fail(phase_id: str, previous: Any) -> None:
+    fail_unless(
+        not is_failed_attempt_of(phase_id, previous),
+        f"{phase_id}: FAIL の直後に同じ phase を SKIP にしている (再開は attempt+1 の再実行だけ)",
+    )
+
+
 def resolve_trace_path(trace_path: Path, raw: str) -> Path:
     candidate = Path(raw)
     return candidate.resolve() if candidate.is_absolute() else (trace_path.parent / candidate).resolve()
 
 
-def verify_digest_ref(trace_path: Path, evidence: dict[str, Any], label: str) -> Path:
+def verify_digest_ref(
+    trace_path: Path, evidence: dict[str, Any], label: str, *, expected: Path | None = None,
+) -> Path:
     raw = evidence.get("path")
     digest = evidence.get("sha256")
     fail_unless(isinstance(raw, str) and raw, f"{label}: path 不正")
     fail_unless(isinstance(digest, str) and re.fullmatch(r"[a-f0-9]{64}", digest) is not None, f"{label}: sha256 不正")
     resolved = resolve_trace_path(trace_path, raw)
+    fail_unless(expected is None or resolved == expected, f"{label}: evidence の保存場所が不正: {raw}")
     fail_unless(resolved.is_file(), f"{label}: evidence 不在: {raw}")
     fail_unless(sha256_file(resolved) == digest, f"{label}: evidence sha256 mismatch: {raw}")
     return resolved
+
+
+def verify_successful_hook(
+    record: dict[str, Any], trace_path: Path, hook_name: str, *,
+    final: bool = False, expected: Path | None = None,
+) -> list[Path]:
+    phase_id = record["id"]
+    hook = record.get("exit_hook")
+    fail_unless(isinstance(hook, dict), f"{phase_id}: exit_hook 証跡不足")
+    fail_unless(hook.get("name") == hook_name, f"{phase_id}: exit_hook name drift")
+    allowed_status = ("PASS", "RUNNING") if final else ("PASS",)
+    fail_unless(hook.get("status") in allowed_status, f"{phase_id}: exit_hook 未成功")
+    evidence = hook.get("evidence")
+    fail_unless(isinstance(evidence, list) and evidence, f"{phase_id}: exit_hook evidence 不足")
+    if expected is not None:
+        fail_unless(len(evidence) == 1, f"{phase_id}: purpose の exit_hook evidence は1件が必要")
+    return [verify_digest_ref(trace_path, item, f"{phase_id} exit_hook", expected=expected) for item in evidence]
+
+
+def verify_purpose_evidence(
+    record: dict[str, Any], trace_path: Path, trace: dict[str, Any],
+) -> dict[str, str]:
+    attempt = record.get("attempt")
+    fail_unless(is_int(attempt) and attempt >= 1, f"{PURPOSE_PHASE}: attempt 不正")
+    trace_dir = trace_path.parent.resolve()
+    snapshot = trace_dir / f"p5-attempt-{attempt}" / "purpose.json"
+    purpose, = verify_successful_hook(record, trace_path, PURPOSE_HOOK, expected=snapshot)
+    evidence = record["exit_hook"]["evidence"][0]
+    if record["status"] == "PASS":
+        handoff_path = record.get("handoff_path")
+        fail_unless(
+            isinstance(handoff_path, str) and resolve_trace_path(trace_path, handoff_path) == purpose
+            and record.get("handoff_sha256") == evidence["sha256"],
+            f"{PURPOSE_PHASE}: purpose の exit_hook evidence が handoff と不一致",
+        )
+    hint = trace.get("topic_hint")
+    fail_unless(isinstance(hint, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", hint) is not None,
+                f"{PURPOSE_PHASE}: 元ファイルの特定に trace.topic_hint が必要")
+    source = trace_dir.parent / "output" / hint / "purpose.json"
+    source_path = evidence.get("source_path")
+    fail_unless(isinstance(source_path, str) and resolve_trace_path(trace_path, source_path) == source,
+                f"{PURPOSE_PHASE}: 元ファイルのパスは output/{hint}/purpose.json が必要")
+    fail_unless(evidence.get("source_sha256") == evidence["sha256"],
+                f"{PURPOSE_PHASE}: 元ファイルと写しの SHA-256 が不一致")
+    mode = "--skipped" if record["status"] == "SKIP" else "--excavated"
+    validator = Path(__file__).resolve().with_name("validate-purpose.py")
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", str(validator), str(purpose), mode],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode == 2:
+        raise PurposeSchemaViolation(result.stderr.strip())
+    fail_unless(result.returncode == 0, f"{PURPOSE_PHASE}: purpose の exit_hook evidence が無効: {result.stderr.strip()}")
+    return {"path": source_path, "sha256": evidence["source_sha256"]}
+
+
+def verify_p5_history(
+    trace: dict[str, Any], trace_path: Path, phases: list[dict[str, Any]], *, require_current: bool,
+) -> None:
+    records = trace.get("phases")
+    fail_unless(isinstance(records, list), "intake-trace phases が配列でない")
+    phase_steps = {phase["id"]: phase["step"] for phase in phases}
+    purpose_step = phase_steps[PURPOSE_PHASE]
+    resets_purpose = {
+        phase["id"] for phase in phases
+        if "retryTo" in phase and phase_steps[phase["retryTo"]] <= purpose_step
+    }
+    current = None
+    try:
+        for record in records:
+            fail_unless(isinstance(record, dict), "trace.phases に object でない行がある")
+            if record.get("id") == PURPOSE_PHASE:
+                current = (verify_purpose_evidence(record, trace_path, trace)
+                           if record.get("status") in ("PASS", "SKIP") else None)
+            elif record.get("status") == "RETRY" and record.get("id") in resets_purpose:
+                current = None
+        if require_current:
+            fail_unless(current is not None, f"{PURPOSE_PHASE}: 現在の試行に成功した P5 の証跡がない")
+            verify_digest_ref(trace_path, current, f"{PURPOSE_PHASE} 元ファイル")
+    except PurposeSchemaViolation:
+        raise
+    except (ContractViolation, OSError) as exc:
+        raise ContractViolation(f"{exc}。{P5_RECOVERY}") from exc
+
+
+def verify_handoff(record: dict[str, Any], trace_path: Path) -> Path:
+    handoff = {"path": record.get("handoff_path"), "sha256": record.get("handoff_sha256")}
+    return verify_digest_ref(trace_path, handoff, f"{record['id']} handoff")
 
 
 def verify_trace(
@@ -271,6 +399,7 @@ def verify_trace(
 ) -> str:
     records = trace.get("phases")
     fail_unless(isinstance(records, list) and len(records) >= len(phases), "intake-trace phases 不足")
+    verify_p5_history(trace, trace_path, phases, require_current=True)
     phase_by_id = {phase["id"]: phase for phase in phases}
     phase_index = {phase["id"]: index for index, phase in enumerate(phases)}
     attempts = {phase["id"]: 0 for phase in phases}
@@ -297,24 +426,20 @@ def verify_trace(
                 raise ContractViolation(f"{phase_id}: {key} date-time 不正") from exc
         fail_unless(parsed_times["started_at"] <= parsed_times["finished_at"], f"{phase_id}: timestamp 逆転")
 
-        status = record.get("status")
-        fail_unless(isinstance(status, str) and status in {"PASS", "SKIP", "RETRY", "FAIL"}, f"{phase_id}: completed trace に status={status!r}")
+        verify_attempt_exit_code(record)
+        status = record["status"]
         previous = records[record_index - 1] if record_index > 0 else None
-        resumed_after_fail = isinstance(previous, dict) and previous.get("id") == phase_id and previous.get("status") == "FAIL"
-        exit_code = record.get("exit_code")
+        resumed_after_fail = is_failed_attempt_of(phase_id, previous)
         if status == "PASS":
-            fail_unless(is_int(exit_code) and exit_code == 0, f"{phase_id}: PASS だが exit_code != 0")
-            handoff = {"path": record.get("handoff_path"), "sha256": record.get("handoff_sha256")}
-            verify_digest_ref(trace_path, handoff, f"{phase_id} handoff")
+            verify_handoff(record, trace_path)
             expected_index += 1
         elif status == "SKIP":
             # FAIL の後の再開は同じ phase の再実行 (PASS / RETRY / FAIL) だけ。SKIP へ切り替えると
             # 失敗した attempt の原因を解消しないまま後段へ進めるので拒否する。
-            fail_unless(not resumed_after_fail, f"{phase_id}: FAIL の直後に同じ phase を SKIP にしている (再開は attempt+1 の再実行だけ)")
+            verify_not_skipped_after_fail(phase_id, previous)
             fail_unless(isinstance(expected_phase.get("skipWhen"), str), f"{phase_id}: manifest に skipWhen がない")
             fail_unless(record.get("skip_reason") == expected_phase.get("skipReason"), f"{phase_id}: skip_reason が manifest と不一致")
             fail_unless(record.get("handoff_path") is None and record.get("handoff_sha256") is None, f"{phase_id}: SKIP に handoff を記録している")
-            fail_unless(is_int(exit_code) and exit_code == 0, f"{phase_id}: SKIP exit_code 不正")
             expected_index += 1
         elif status == "RETRY":
             retry_to = expected_phase.get("retryTo")
@@ -323,26 +448,21 @@ def verify_trace(
             retry_counts[phase_id] += 1
             fail_unless(retry_counts[phase_id] <= expected_phase.get("maxRetries", 0), f"{phase_id}: retry 上限超過")
             fail_unless(record.get("handoff_path") is None and record.get("handoff_sha256") is None, f"{phase_id}: RETRY に handoff を記録している")
-            fail_unless(is_int(exit_code) and exit_code == 0, f"{phase_id}: RETRY exit_code 不正")
             expected_index = phase_index[retry_to]
         else:
             # FAIL: 停止した attempt を append-only で残す。再開は同じ phase を attempt+1 で
             # やり直すことだけを認めるため expected_index を進めない (FAIL で終わる trace は終端未到達になる)。
             error = record.get("error")
             fail_unless(isinstance(error, str) and bool(error.strip()), f"{phase_id}: FAIL に error がない")
-            fail_unless(is_int(exit_code), f"{phase_id}: FAIL exit_code 不正")
             fail_unless(record.get("handoff_path") is None and record.get("handoff_sha256") is None, f"{phase_id}: FAIL に handoff を記録している")
 
         hook_name = expected_phase.get("exitHook")
         hook = record.get("exit_hook")
+        if phase_id == PURPOSE_PHASE and status in ("PASS", "SKIP"):
+            # 過去の写しと現行の元ファイルは、履歴検査で確認済み。
+            continue
         if hook_name and status == "PASS":
-            fail_unless(isinstance(hook, dict), f"{phase_id}: exit_hook 証跡不足")
-            fail_unless(hook.get("name") == hook_name, f"{phase_id}: exit_hook name drift")
-            allowed_status = {"PASS", "RUNNING"} if phase_id == phases[-1]["id"] else {"PASS"}
-            fail_unless(isinstance(hook.get("status"), str) and hook.get("status") in allowed_status, f"{phase_id}: exit_hook 未成功")
-            evidence = hook.get("evidence")
-            fail_unless(isinstance(evidence, list) and evidence, f"{phase_id}: exit_hook evidence 不足")
-            resolved = [verify_digest_ref(trace_path, item, f"{phase_id} exit_hook") for item in evidence]
+            resolved = verify_successful_hook(record, trace_path, hook_name, final=phase_id == phases[-1]["id"])
             if hook_name == "measure-and-preview-self-update-inline":
                 fail_unless({path.name for path in resolved} >= {"self-update.json", "qb-candidates.json"}, f"{phase_id}: self-update hook 出力不足")
             if hook_name == "validate-task-graph-progress":
@@ -459,14 +579,41 @@ def verify(
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        sys.stderr.write("usage: validate-task-graph-progress.py <progress.json> <intermediate.jsonl> <intake-trace.json>\n")
+    check_attempt = argv[:1] == ["--check-attempt-exit-code"]
+    check_before_phase = argv[:1] == ["--check-p5-before-phase"]
+    manifest_path = Path(__file__).resolve().parent.parent / "workflow-manifest.json"
+    if (check_attempt and len(argv) > 2) or (not check_attempt and len(argv) != 3):
+        sys.stderr.write("usage: validate-task-graph-progress.py <progress.json> <intermediate.jsonl> <intake-trace.json>\n"
+                         "   or: validate-task-graph-progress.py --check-attempt-exit-code <intake-trace.json> < attempt.json\n"
+                         "   or: validate-task-graph-progress.py --check-p5-before-phase <intake-trace.json> <phase-id>\n")
         return 2
     try:
+        if check_attempt or check_before_phase:
+            record = None
+            if check_attempt:
+                record = json.load(sys.stdin)
+                fail_unless(isinstance(record, dict), "attempt が object でない")
+                verify_attempt_exit_code(record)
+            fail_unless(len(argv) >= 2, "intake-trace.json のパスが必要")
+            trace_path = Path(argv[1])
+            trace = load_object(trace_path, "intake-trace.json")
+            _, phases = manifest_contract(manifest_path)
+            phase_by_id = {phase["id"]: phase for phase in phases}
+            phase_id = record.get("id") if check_attempt else argv[2]
+            fail_unless(phase_id in phase_by_id, f"manifest にない phase: {phase_id}")
+            require_current = phase_by_id[phase_id]["step"] > phase_by_id[PURPOSE_PHASE]["step"]
+            verify_p5_history(trace, trace_path, phases, require_current=require_current)
+            if check_attempt and record["status"] == "SKIP":
+                # 最終検査と同じ規則を追記前にも当て、公開の後で初めて落ちるのを防ぐ。
+                last = (trace.get("phases") or [None])[-1]
+                verify_not_skipped_after_fail(phase_id, last)
+            if check_attempt and phase_id == PURPOSE_PHASE and record["status"] in ("PASS", "SKIP"):
+                source = verify_purpose_evidence(record, trace_path, trace)
+                verify_digest_ref(trace_path, source, f"{PURPOSE_PHASE} 元ファイル")
+            return 0
         progress_path = Path(argv[0])
         intermediate_path = Path(argv[1])
         trace_path = Path(argv[2])
-        manifest_path = Path(__file__).resolve().parent.parent / "workflow-manifest.json"
         progress = load_progress(progress_path)
         rows = load_intermediate(intermediate_path)
         trace = load_object(trace_path, "intake-trace.json")

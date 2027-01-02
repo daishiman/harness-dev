@@ -2,23 +2,24 @@
   "target": {
     "plugin": "dev-graph",
     "skill": "run-dev-graph-system-spec",
-    "skill_md_sha256": "61bc613bb7c503edaacedaaa4dbb4c197b8e6ad14fb5cebe1069f01e01f8780d",
-    "reviewed_skill_md_sha256": "61bc613bb7c503edaacedaaa4dbb4c197b8e6ad14fb5cebe1069f01e01f8780d",
-    "skill_dir_digest": "1705de246131181dba1aa00701125e1df378c2c57f9731f419a9cc013ca2a6ce"
+    "skill_md_sha256": "e13c9c03f124e6dc71cfa9d1e415914b9ad5ea04391012d02c9767d5a4439379",
+    "reviewed_skill_md_sha256": "e13c9c03f124e6dc71cfa9d1e415914b9ad5ea04391012d02c9767d5a4439379",
+    "skill_dir_digest": "038c0ecc98f091241a66f86bf28f7bd3e086738ca2028c4a7bc33c96e477da78"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:55Z",
+  "iterations": 1,
+  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 0,
+    "inconsistency": 1,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "codex-subagent:spec_import_evidence",
-  "reviewed_at": "2026-12-15T04:27:37+00:00",
-  "iterations": 1,
-  "human_review_required": false,
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(dev-graph の全件を実行し、失敗はこの記録が古いことによる3件と、計画書の完了条件の文面のずれ1件だけ。ずれは component-inventory.json を本文にそろえて解消した) ",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -26,16 +27,24 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "C1: 実行別の3記録を --run-dir で分離し、元のゴール・周回結果を同じ実行に束縛。",
-      "C2: 完了時に3ゲートと C02 を再実行し、現在のノード・全取込元・評価 snapshot を照合。",
-      "C3: add・reimport・完了判定の確認ロジックを C02 で共有。Claude/Codex の空グラフのシナリオが新規取込分岐に対応。",
-      "C4: 独立 evaluator の snapshot と引用検査を絶対 spec_dir の親に固定。"
+      "評価時の snapshot、compile の記録、章の SHA-256 を照合し、別の版への PASS の流用を防ぐ",
+      "記録の検査を record_consistency_only と明示し、実走の検証と区別している",
+      "symlink など取り込めない配置を最初に検出し、直し方まで書いている"
     ],
-    "negative_feedback": [],
+    "negative_feedback": [
+      "[medium / 未実施] OUT1 (verify_by=live-trial): 実走の証跡は確かめていない。",
+      "[low / inconsistency] lineage のキー名が version と source_version で揺れている (SKILL.md:39・90、prompts/R3-import.md:3・9・55)。実際のフィールドは source_version。"
+    ],
     "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "IN1 の3ゲートと OUT1 の新規取込シナリオの設計を照合。現行版 OUT1 の native live trial は今回の独立内容評価の範囲外。"
+  "finding_locations": {
+    "elegance:2": {
+      "sections": [
+        "Purpose & Output Contract"
+      ]
+    }
+  }
 }

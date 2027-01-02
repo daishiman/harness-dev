@@ -420,6 +420,7 @@ Claude Code セッション内で:
 |---|---|---|
 | `/intake` が表示されない | plugin 未認識 | ステップ4をやり直す |
 | `exit 44` Keychain | トークン未登録 | ステップ3を再実施 |
+| `exit 2` で利用テナントの設定を確認するよう表示される | 資格情報の参照に必要な設定が欠けているか無効 | 標準エラーに出た項目と利用テナントの設定を確認する（[終了コード規約](references/execution-contract.md#終了コード規約)） |
 | 403 Forbidden (Notion API) | DB に Integration 未 Connect / 既定の固定 DB（保守者チーム専用）のまま実行 | ステップ2-2 Connections 追加。既定の固定 DB のまま実行した場合は、自分で作成した DB の ID を `.notion-config.json` に設定（ステップ7-1） |
 | `database_id is required` | `.notion-config.json` / `INTAKE_NOTION_DATABASE_ID` / `--database-id` が未設定 | 通常は `.notion-config.json` に `databases.hearing-sheet.db_id` を設定。CI/staging では env を明示 export |
 | Slack 通知が来ない | Webhook 未登録 or URL 誤り | ステップ3-2 で再登録。silent skip 仕様のため公開は止まらない |

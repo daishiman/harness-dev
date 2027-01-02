@@ -66,7 +66,7 @@
 ## Layer 4: 共通ポリシー層
 
 ### 4.1 失敗時挙動
-- Notion 公開 precondition 未充足 (notion-publish-result.json 不在 / notion-log.json.status≠"published" / page_id 無し) → exit 2 (stderr に BLOCK 理由)。CI/dry-run のみ `--allow-skip` + `INTAKE_ALLOW_SKIP_PUBLISH_GATE=1` で緩和。
+- Notion 公開 precondition 未充足 (notion-publish-result.json 不在 / notion-log.json.status≠"published" / page_id 無し / intake.json 不在 / 公開の記録に intake.json の SHA-256 が無い / 公開後に intake.json が変わった) → exit 2 (stderr に BLOCK 理由)。digest の無い記録と公開後の変更は `/intake-publish <hint>` で同じページへ公開し直す。CI/dry-run のみ `--allow-skip` + `INTAKE_ALLOW_SKIP_PUBLISH_GATE=1` で緩和。
 - 入力 JSON 不在・不正、または `kickoff.pattern` が A-E・P 以外 → exit 3。
 - mode 判定は該当行なしでも停止しない: `kickoff.pattern` を既定採用し、verb_object 空→E / 連結語→D / plugin 徴候→P で上書きする。
 - 最終形の検査で違反が出た場合は SKILL.md「ゴールシークループ」に従う。
@@ -91,7 +91,7 @@
 - 達成ゴール: next-action.json (output.schema.json 準拠) が決定論的に確定し、判定根拠 (reason) とユーザー確認状態 (confirmed_with_user) が機械検証可能な状態。
 
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
-- [ ] `notion-log.json.status=="published"` かつ `notion-publish-result.json` に page_id があることを確認した。未公開なら exit 2 で停止し、harness-creator へ進めていない
+- [ ] `notion-log.json.status=="published"` かつ `notion-publish-result.json` に page_id があり、`notion-log.json.intake_sha256` が今の `intake.json` の SHA-256 と一致することを確認した。未公開なら exit 2 で停止し、harness-creator へ進めていない
 - [ ] mode が decide-mode.py の判定 (条件の正本は mode-catalog.md) から来ており、LLM が変えたのは Key Rule 2・3 の場合だけ
 - [ ] reason に判定表の引いた行 id / 条件が文字列として含まれている
 - [ ] SKILL.md の Key Rule 2 に従って追認の要否と結果を記録した
@@ -127,7 +127,7 @@ next-action.json 生成後に以下を自己確認する。未達があれば直
 
 | 観点 | 確認内容 | 判定 |
 |---|---|---|
-| 公開前提確認 | notion-log.json.status=="published" かつ page_id が存在することを確認した | PASS/FAIL |
+| 公開前提確認 | notion-log.json.status=="published" かつ page_id が存在し、notion-log.json.intake_sha256 が今の intake.json と一致することを確認した | PASS/FAIL |
 | 判定根拠 | mode が decide-mode.py の判定から来ており、reason に判定条件が含まれている | PASS/FAIL |
 | 起動禁止遵守 | `run-build-skill` 等のスキル生成 skill を起動していない | PASS/FAIL |
 | 変数化 | 個人名・社名が split_candidates に転記されていない | PASS/FAIL |

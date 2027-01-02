@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: validate-kickoff-json
+# purpose: 開始時の分類と入力項目を検査する
+# inputs: kickoff.json と同梱の出力スキーマ
+# outputs: 検査結果と終了コード
+# contexts: [C, E]
+# network: false
+# write-scope: none
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """kickoff.json を schemas/output.schema.json の制約で検証する。stdlib のみ使用。
 
 制約の正本は schema で、この script は schema が使う draft-07 の keyword

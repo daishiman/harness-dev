@@ -76,13 +76,16 @@ def test_write_log_full(tmp_path):
     log = tmp_path / "sub" / "notion-log.json"
     url = tmp_path / "notion-url.txt"
     IPP._write_log(str(log), str(url), "published", 0, "publish",
-                   page_id="pid", url="https://u", mode="update")
+                   page_id="pid", url="https://u", mode="update", published_input_sha256="ab" * 32)
     assert url.read_text(encoding="utf-8") == "https://u\n"
     d = json.loads(log.read_text(encoding="utf-8"))
     assert d["status"] == "published"
     assert d["exit_code"] == 0
     assert d["stage"] == "publish"
     assert d["mode"] == "update"
+    # 公開の時点では、送った bytes と結び付いている intake.json の SHA-256 は同じ値。
+    assert d["published_input_sha256"] == "ab" * 32
+    assert d["intake_sha256"] == "ab" * 32
 
 
 def test_write_log_empty_url_does_not_write_url_file(tmp_path):
@@ -220,6 +223,9 @@ def _intake(tmp_path, payload="{}", name="intake.json", manifest=True):
 
 def _set_argv(monkeypatch, *args):
     monkeypatch.setattr(sys, "argv", ["intake_publish_pipeline.py", *args])
+
+
+PID = "12345678-1234-1234-1234-123456789abc"
 
 
 def test_main_intake_required(monkeypatch, capsys):
@@ -413,7 +419,41 @@ def test_main_publish_failure_returns_code(monkeypatch, capsys, tmp_path):
     assert "publish failed" in err
     log = json.loads((tmp_path / "notion-log.json").read_text(encoding="utf-8"))
     assert log["status"] == "failed"
+    # 公開に至らなかった log は、どの intake.json にも結び付けない。
+    assert log["published_input_sha256"] == "" and log["intake_sha256"] == ""
     assert not any(row[0] == "notification" for row in rec)
+
+
+def test_main_publish_binds_log_to_published_input_sha256(monkeypatch, capsys, tmp_path):
+    # pipeline は読んだ入力の SHA-256 を publish へ期待値として渡し、publish が送ったと報告した値を
+    # notion-log.json の published_input_sha256 と intake_sha256 に書く (照合する側はこれと今の intake.json を比べる)。
+    payload = '{"notion_target": {"mode": "update"}}'
+    intake = _intake(tmp_path, payload=payload)
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    pub_out = json.dumps({"id": PID, "url": "https://notion/p9", "mode": "update",
+                          "published_input_sha256": digest}).encode()
+    rec = _stub_stages(monkeypatch, publish_rc=0, publish_stdout=pub_out)
+    _set_argv(monkeypatch, "--intake", str(intake), "--page-id", PID, "--revise")
+    assert IPP.main() == 0
+    pub_cmd = [r for r in rec if r[0] == "publish_proc"][0][1]
+    assert pub_cmd[pub_cmd.index("--expect-intake-sha256") + 1] == digest
+    log = json.loads((tmp_path / "notion-log.json").read_text(encoding="utf-8"))
+    assert log["status"] == "published"
+    assert log["published_input_sha256"] == digest
+    assert log["intake_sha256"] == digest
+
+
+def test_main_publish_without_reported_digest_leaves_log_unbound(monkeypatch, capsys, tmp_path):
+    # publish が送った bytes の SHA-256 を報告しなければ、log を intake.json に結ばない
+    # (照合する側は空の intake_sha256 を公開済みとみなさず、再公開を求める)。
+    intake = _intake(tmp_path, payload='{"a": 1}')
+    pub_out = json.dumps({"id": PID, "url": "https://notion/p9", "mode": "update"}).encode()
+    _stub_stages(monkeypatch, publish_rc=0, publish_stdout=pub_out)
+    _set_argv(monkeypatch, "--intake", str(intake), "--page-id", PID, "--revise")
+    assert IPP.main() == 0
+    log = json.loads((tmp_path / "notion-log.json").read_text(encoding="utf-8"))
+    assert log["status"] == "published"
+    assert log["published_input_sha256"] == "" and log["intake_sha256"] == ""
 
 
 def test_main_publish_success_does_not_notify_without_persisted_receipt(monkeypatch, tmp_path):
@@ -576,6 +616,94 @@ def test_main_approved_bytes_render_from_staged_copy(monkeypatch, capsys, tmp_pa
     assert rendered_from != tmp_path / "context.json"
     published = tmp_path / f"intake-published-{sha}.json"
     assert published.read_text(encoding="utf-8") == payload
+
+
+def test_main_approved_bytes_bind_log_to_approved_sha(monkeypatch, capsys, tmp_path):
+    # 改訂の公開は一時コピーを publish に渡す。期待値はその写しの SHA-256 (= 承認した SHA) で、
+    # log はまず承認した候補に結ぶ。正本 intake.json へ結び直すのは昇格 (record-promotion.py) だけ。
+    payload = '{"candidate": 4}'
+    candidate = _intake(tmp_path, payload=payload, name="context-revision-4.json")
+    (tmp_path / "intake.json").write_text('{"old": true}', encoding="utf-8")
+    sha = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    pub_out = json.dumps({"id": PID, "url": "https://u", "mode": "update",
+                          "published_input_sha256": sha}).encode()
+    rec = _stub_stages(monkeypatch, publish_rc=0, publish_stdout=pub_out)
+    _set_argv(monkeypatch, "--intake", str(candidate), "--intake-sha256", sha, "--revise",
+              "--page-id", PID, "--rollback-out", str(tmp_path / "notion-rollback-4.json"))
+    assert IPP.main() == 0
+    pub_cmd = [r for r in rec if r[0] == "publish_proc"][0][1]
+    assert pub_cmd[pub_cmd.index("--expect-intake-sha256") + 1] == sha
+    log = json.loads((tmp_path / "notion-log.json").read_text(encoding="utf-8"))
+    assert log["published_input_sha256"] == sha and log["intake_sha256"] == sha
+    assert (tmp_path / "intake.json").read_text(encoding="utf-8") == '{"old": true}'
+
+
+def _publication_candidate(tmp_path, markdown=b"# approved\n", rev=3):
+    """公開写しの候補 (intake-revision-<rev>.json と .md) を作り、JSON の SHA を返す。"""
+    md = tmp_path / f"intake-revision-{rev}.md"
+    md.write_bytes(markdown)
+    payload = json.dumps({"publication": {"markdown_sha256": hashlib.sha256(markdown).hexdigest()}})
+    candidate = _intake(tmp_path, payload=payload, name=f"intake-revision-{rev}.json")
+    return candidate, md, hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _revise_markdown_argv(tmp_path, candidate, sha, md, rev=3):
+    return ["--intake", str(candidate), "--intake-sha256", sha, "--revise", "--page-id", PID,
+            "--rollback-out", str(tmp_path / f"notion-rollback-{rev}.json"), "--intake-markdown", str(md)]
+
+
+def test_main_markdown_sha_mismatch_exits_2_without_log(monkeypatch, capsys, tmp_path):
+    # 承認後に候補 Markdown が変わったら、どの段も動かさず、notion-log.json も公開済みの写しも書かない。
+    candidate, md, sha = _publication_candidate(tmp_path)
+    md.write_bytes(b"# changed after approval\n")
+    rec = _stub_stages(monkeypatch)
+    _set_argv(monkeypatch, *_revise_markdown_argv(tmp_path, candidate, sha, md))
+    assert IPP.main() == 2
+    assert "Markdown の SHA-256 と一致しません" in capsys.readouterr().err
+    assert rec == []
+    assert not (tmp_path / "notion-log.json").exists()
+    assert not (tmp_path / f"intake-published-{sha}.json").exists()
+
+
+@pytest.mark.parametrize("drop", ["--revise", "--intake-sha256"])
+def test_main_markdown_requires_revise_and_sha(monkeypatch, capsys, tmp_path, drop):
+    candidate, md, sha = _publication_candidate(tmp_path)
+    argv = _revise_markdown_argv(tmp_path, candidate, sha, md)
+    index = argv.index(drop)
+    del argv[index:index + (2 if drop == "--intake-sha256" else 1)]
+    rec = _stub_stages(monkeypatch)
+    _set_argv(monkeypatch, *argv)
+    assert IPP.main() == 2
+    assert "--intake-markdown には --revise と承認済み JSON の SHA-256 が必要です" in capsys.readouterr().err
+    assert rec == []
+    assert not (tmp_path / "notion-log.json").exists()
+
+
+def test_main_markdown_without_publication_exits_2(monkeypatch, capsys, tmp_path):
+    # context の候補 (publication を持たない) に Markdown を付けても、照らさずに使わない。
+    md = tmp_path / "intake-revision-3.md"
+    md.write_bytes(b"# any\n")
+    payload = '{"candidate": 3}'
+    candidate = _intake(tmp_path, payload=payload, name="context-revision-3.json")
+    sha = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    rec = _stub_stages(monkeypatch)
+    _set_argv(monkeypatch, *_revise_markdown_argv(tmp_path, candidate, sha, md))
+    assert IPP.main() == 2
+    assert "publication が無い" in capsys.readouterr().err
+    assert rec == []
+    assert not (tmp_path / "notion-log.json").exists()
+
+
+def test_main_matching_markdown_reaches_fidelity_as_staged_copy(monkeypatch, capsys, tmp_path):
+    candidate, md, sha = _publication_candidate(tmp_path)
+    pub_out = json.dumps({"id": PID, "url": "https://u", "mode": "update"}).encode()
+    rec = _stub_stages(monkeypatch, publish_rc=0, publish_stdout=pub_out)
+    _set_argv(monkeypatch, *_revise_markdown_argv(tmp_path, candidate, sha, md))
+    assert IPP.main() == 0
+    fidelity = _stage_args(rec, "fidelity_guard")
+    staged = Path(fidelity[fidelity.index("--markdown") + 1])
+    assert staged.parent != tmp_path and staged.name == "intake.md"
+    assert (tmp_path / f"intake-published-{sha}.json").read_bytes() == candidate.read_bytes()
 
 
 def test_main_default_manifest_missing_exits_2(monkeypatch, capsys, tmp_path):

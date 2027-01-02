@@ -123,7 +123,7 @@ def test_IN1_compile_rejects_dangling_knowledge_ref_after_other_gates_pass(tmp_p
 # 確定/対象外理由と最新ドキュメント出典を含む                                    #
 # --------------------------------------------------------------------------- #
 def test_OUT1_docset_has_confirmed_excluded_and_citation():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     # 確定セルの状態が確定章に現れる
     assert "確定" in docset["database.md"]
     # 対象外セルの理由が対象外章に現れる
@@ -138,7 +138,7 @@ def test_OUT1_docset_has_confirmed_excluded_and_citation():
 
 
 def test_OUT1_mixed_chapter_shows_both_states_and_reason():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     sec = docset["security.md"]
     assert "確定" in sec  # web/mobile/tablet
     assert "対象外" in sec  # desktop-*
@@ -146,7 +146,7 @@ def test_OUT1_mixed_chapter_shows_both_states_and_reason():
 
 
 def test_OUT1_every_chapter_has_all_platforms():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     for cat in ("database", "auth", "security", "maintenance-ops"):
         chap = docset[f"{cat}.md"]
         for pf in mod.CANONICAL_PLATFORMS:
@@ -154,7 +154,7 @@ def test_OUT1_every_chapter_has_all_platforms():
 
 
 def test_OUT1_matches_golden_fixtures():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     golden = {
         "00-requirements-definition.md": "expected-00-requirements-definition.md",
         "database.md": "expected-database.md",
@@ -172,7 +172,7 @@ def test_OUT1_matches_golden_fixtures():
 def test_confirmed_qa_answers_rendered_into_chapter():
     # 確定セルが参照する qa_log の質問・回答本文が章へ実体描画される (意味層の正本導出)。
     # ポインタ (qa_ref) だけでは C05 意味層評価が成立しないため、本文描画を受入条件にする。
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     qa = {q["id"]: q for q in _spec()["qa_log"]}
     chapter = docset["database.md"]
     assert "## 確定内容 (質疑録)" in chapter
@@ -184,7 +184,7 @@ def test_confirmed_qa_answers_rendered_into_chapter():
 
 def test_doctrine_anchor_section_rendered_per_category():
     # 各カテゴリ章に doctrine anchor (concern authority) が上流指針として反映される (C15)。
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     expectations = {
         "ui-ux.md": "Apple Human Interface Guidelines",
         "database.md": "Google SRE",
@@ -202,7 +202,7 @@ def test_doctrine_anchor_section_rendered_per_category():
 # 要件定義書 (上位概念 U1-U9) を最初の章に + serves_goals トレース (要件 C9)     #
 # --------------------------------------------------------------------------- #
 def test_requirements_definition_is_first_chapter():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     keys = list(docset.keys())
     assert keys[0] == "00-requirements-definition.md"  # 最初の章
     chap = docset["00-requirements-definition.md"]
@@ -274,7 +274,7 @@ def test_render_decisions_shows_cost_object_and_knowledge_refs():
 def test_requirements_definition_objectives_show_serves():
     spec = _spec()
     spec["requirements_foundation"]["objectives"][0]["serves"] = ["G1", "G2"]
-    chap = mod.compile_docset(spec, _refs())["00-requirements-definition.md"]
+    chap = mod.compile_docset(spec, _refs(), sources=mod._ChapterSources())["00-requirements-definition.md"]
     assert "| ID | 目標 | 測定基準 | 資するゴール |" in chap
     assert "| G1, G2 |" in chap
 
@@ -282,7 +282,7 @@ def test_requirements_definition_objectives_show_serves():
 def test_requirements_definition_draft_when_no_foundation():
     spec = _spec()
     del spec["requirements_foundation"]  # 上位概念が無い spec-state でも空落ちさせない
-    docset = mod.compile_docset(spec, _refs())
+    docset = mod.compile_docset(spec, _refs(), sources=mod._ChapterSources())
     chap = docset["00-requirements-definition.md"]
     fm = _parse_frontmatter(chap)
     assert fm["status"] == "draft"  # 未確定
@@ -309,7 +309,7 @@ def test_requirements_definition_grounds_every_u_level_approval():
         f"U{n}": {"qa_ref": f"qa-foundation-u{n}", "approval_ref": ref} for n, ref in by_u.items()
     }
     assert mod.foundation_approval_refs(rf) == ["appr-003", "appr-002", "appr-001"]
-    section = _grounding_section(mod.compile_docset(spec, _refs())["00-requirements-definition.md"])
+    section = _grounding_section(mod.compile_docset(spec, _refs(), sources=mod._ChapterSources())["00-requirements-definition.md"])
     heads = [line for line in section.splitlines() if line.startswith("### 承認: ")]
     assert heads == ["### 承認: `appr-003`", "### 承認: `appr-002`", "### 承認: `appr-001`"]
     assert "初回の U1-U9 を承認した" in section
@@ -348,7 +348,7 @@ def test_requirements_definition_groups_u_evidence_under_its_own_approval():
         "appr-002": [("qa-u1-new", ["U1"])],
         "appr-001": [("qa-u2-old", ["U2", "U3"])],
     }
-    section = _grounding_section(mod.compile_docset(spec, _refs())["00-requirements-definition.md"])
+    section = _grounding_section(mod.compile_docset(spec, _refs(), sources=mod._ChapterSources())["00-requirements-definition.md"])
     assert _blocks_under(section, "appr-002") == ["#### この承認で確定した U1 の根拠質疑: `qa-u1-new`"]
     # qa-u1-new は本文で appr-001 を名指ししているので、appr-001 の下には名指しとして残る
     assert _blocks_under(section, "appr-001") == [
@@ -363,7 +363,7 @@ def test_requirements_definition_marks_missing_bound_qa():
     rf = spec["requirements_foundation"]
     rf["approval_ref"] = "appr-001"
     rf["effective_source_refs"] = {"U1": {"qa_ref": "qa-gone", "approval_ref": "appr-001"}}
-    section = _grounding_section(mod.compile_docset(spec, _refs())["00-requirements-definition.md"])
+    section = _grounding_section(mod.compile_docset(spec, _refs(), sources=mod._ChapterSources())["00-requirements-definition.md"])
     assert "`qa-gone` — **参照先が qa_log に存在しない**" in section
 
 
@@ -378,7 +378,7 @@ def test_foundation_approval_refs_ignores_malformed_bindings():
 
 
 def test_chapter_frontmatter_has_serves_goals():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     # 確定セルの serves_goals がカテゴリ章 frontmatter へ集約される
     assert _parse_frontmatter(docset["database.md"])["serves_goals"] == "[G1]"
     assert _parse_frontmatter(docset["ui-ux.md"])["serves_goals"] == "[G2]"
@@ -396,7 +396,7 @@ def test_chapter_serves_goals_aggregates_union_dedup():
 
 
 def test_index_references_requirements_definition_first():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     index = docset["index.md"]
     assert "[要件定義書](./00-requirements-definition.md)" in index
     # 章一覧テーブルより前 (先頭) に要件定義書節が来る
@@ -427,7 +427,7 @@ def _parse_frontmatter(text: str) -> dict:
 
 
 def test_confirmed_chapter_has_status_and_spec_cells():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     fm = _parse_frontmatter(docset["database.md"])
     assert fm["status"] == "confirmed"
     assert fm["category"] == "database"
@@ -438,7 +438,7 @@ def test_confirmed_chapter_has_status_and_spec_cells():
 
 
 def test_excluded_chapter_is_confirmed_terminal():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     fm = _parse_frontmatter(docset["maintenance-ops.md"])
     # 全セル対象外 = 終端カテゴリ → confirmed (章凍結)
     assert fm["status"] == "confirmed"
@@ -471,7 +471,7 @@ def _draft_spec() -> dict:
 def test_draft_chapter_status_is_draft():
     spec = _draft_spec()
     assert mod.category_aggregate(spec, "database") == "収集中"
-    chap = mod.render_chapter(spec, "database", {})
+    chap = mod.render_chapter(spec, "database", {}, sources=mod._ChapterSources())
     fm = _parse_frontmatter(chap)
     assert fm["status"] == "draft"
     assert fm["aggregate"] == "収集中"
@@ -550,7 +550,7 @@ def test_references_also_categories_appear_in_each_declared_chapter():
     assert [r["target_id"] for r in by_cat["infrastructure"]] == ["postgres"]
     assert "auth" not in by_cat
     assert unassigned == []
-    docset = mod.compile_docset(spec, refs)
+    docset = mod.compile_docset(spec, refs, sources=mod._ChapterSources())
     for chapter in ("database.md", "backend.md", "infrastructure.md"):
         citations = docset[chapter].split("## 最新ドキュメント出典", 1)[1]
         assert pg_url in citations, chapter
@@ -568,7 +568,7 @@ def test_ref_host_fallback_from_url():
 # index 相互参照 (R3-crosslink)                                                 #
 # --------------------------------------------------------------------------- #
 def test_index_crosslinks_all_chapters_and_aggregates():
-    docset = mod.compile_docset(_spec(), _refs())
+    docset = mod.compile_docset(_spec(), _refs(), sources=mod._ChapterSources())
     index = docset["index.md"]
     for cat in mod._category_ids(_spec()):
         assert f"[{cat}.md](./{cat}.md)" in index  # 各章へのリンク
@@ -585,14 +585,14 @@ def test_index_crosslinks_all_chapters_and_aggregates():
 def test_compile_error_on_missing_categories():
     bad = {"platforms": [], "matrix": {}}
     with pytest.raises(mod.CompileError):
-        mod.compile_docset(bad, {"references": []})
+        mod.compile_docset(bad, {"references": []}, sources=mod._ChapterSources())
 
 
 def test_compile_error_on_missing_row():
     spec = _spec()
     del spec["matrix"]["database"]
     with pytest.raises(mod.CompileError):
-        mod.compile_docset(spec, _refs())
+        mod.compile_docset(spec, _refs(), sources=mod._ChapterSources())
 
 
 def test_references_not_a_list():
@@ -606,14 +606,14 @@ def test_category_label_fallback():
 
 def test_render_design_refs_non_canonical_not_empty():
     # 非正準カテゴリでも空落ちせず、SSOT (resource-map) への汎用ポインタを必ず添える (A-1)。
-    out = mod.render_design_refs("no-such-category")
+    out = mod.render_design_refs("no-such-category", sources=mod._ChapterSources())
     assert "割り当てた設計知識参照なし" not in out
     assert "resource-map.yaml" in out
     assert "resource-map 未定義" in out
 
 
 def test_render_design_knowledge_contains_deep_meaning_not_only_pointer():
-    rendered = mod.render_design_refs("database", _spec())
+    rendered = mod.render_design_refs("database", _spec(), sources=mod._ChapterSources())
     for heading in (
         "#### 目的",
         "#### 解決する問題",
@@ -648,7 +648,7 @@ def test_render_deepened_project_candidate_into_goal_related_chapter():
             },
         }
     ]
-    rendered = mod.render_design_refs("database", spec)
+    rendered = mod.render_design_refs("database", spec, sources=mod._ChapterSources())
     assert "project candidate: `offline-first-conflict-resolution` (`deepened`)" in rendered
     assert "単一writerで常時接続する" in rendered
     assert "G1の継続利用に寄与する" in rendered
@@ -658,39 +658,33 @@ def test_category_design_refs_derived_from_resource_map():
     # SSOT = resource-map.yaml の read_when。ハードコード写像のドリフトが無いことを検証 (A-1)。
     # database の read_when は ddd と cloud-architecture-patterns (データ配置=blob offloading と
     # 跨ぎ書込みの整合性境界)。clean-architecture は backend/frontend 対応 → 混入しない。
-    assert mod.category_design_refs("database") == ["ddd.md", "cloud-architecture-patterns.md"]
-    assert "clean-architecture.md" not in mod.category_design_refs("database")
+    assert mod.category_design_refs("database", sources=mod._ChapterSources()) == ["ddd.md", "cloud-architecture-patterns.md"]
+    assert "clean-architecture.md" not in mod.category_design_refs("database", sources=mod._ChapterSources())
     # backend は read_when に "backend" を含む 3 ファイルを、知識グラフの topo_order
     # (C14: ddd → clean-architecture → api-design-patterns) で並べて導出する。
     # resource-map の出現順 (clean-architecture, api-design-patterns, ddd) ではない。
-    assert mod.category_design_refs("backend") == [
+    assert mod.category_design_refs("backend", sources=mod._ChapterSources()) == [
         "ddd.md",
         "clean-architecture.md",
         "api-design-patterns.md",
     ]
-    assert mod.category_design_refs("security") == ["secure-by-design.md"]
-    assert mod.category_design_refs("maintenance-ops") == ["clean-code.md"]
+    assert mod.category_design_refs("security", sources=mod._ChapterSources()) == ["secure-by-design.md"]
+    assert mod.category_design_refs("maintenance-ops", sources=mod._ChapterSources()) == ["clean-code.md"]
     # ui-ux / frontend は information-design.md を引く。C01 SKILL.md feedback-contract
     # 「情報優先度の責務境界」が『C03 は原理カードの注入まで自動で効く』と主張する根拠が
     # ここなので、read_when 側が緩んで写像が落ちたら doc の主張が黙って嘘になる。
     # ui-ux は適合水準/回復導線 (usability-accessibility) を前提に置き、information-design が
     # それに depends_on するので topo_order で後ろに来る。
-    assert mod.category_design_refs("ui-ux") == [
+    assert mod.category_design_refs("ui-ux", sources=mod._ChapterSources()) == [
         "usability-accessibility.md",
         "information-design.md",
     ]
-    assert mod.category_design_refs("frontend") == [
+    assert mod.category_design_refs("frontend", sources=mod._ChapterSources()) == [
         "clean-architecture.md",
         "information-design.md",
     ]
     # 非正準カテゴリは無マッチ (空) → render 側が汎用ポインタへ倒す。
-    assert mod.category_design_refs("no-such-category") == []
-
-
-def test_category_design_refs_map_matches_matcher():
-    # materialized view (CATEGORY_DESIGN_REFS) が matcher と一致し drift しない。
-    for cat_id, refs in mod.CATEGORY_DESIGN_REFS.items():
-        assert refs == mod.category_design_refs(cat_id)
+    assert mod.category_design_refs("no-such-category", sources=mod._ChapterSources()) == []
 
 
 # --------------------------------------------------------------------------- #
@@ -704,6 +698,10 @@ def test_cli_compile_writes_docset(tmp_path):
     assert rc == 0
     assert (out_dir / "index.md").is_file()
     assert (out_dir / "database.md").is_file()
+    receipt = json.loads((out_dir / "compile-provenance.json").read_text(encoding="utf-8"))
+    import hashlib
+    assert receipt["source_version"] == mod.source_version(sources=mod._ChapterSources())
+    assert receipt["artifacts"]["database.md"] == hashlib.sha256((out_dir / "database.md").read_bytes()).hexdigest()
     # 生成章 frontmatter に確定マーカー
     fm = _parse_frontmatter((out_dir / "database.md").read_text(encoding="utf-8"))
     assert fm["status"] == "confirmed"
@@ -910,7 +908,7 @@ def test_doctrine_application_cell_shows_basis():
             }
         }
     }
-    rendered = mod.render_doctrine_anchors("security", spec)
+    rendered = mod.render_doctrine_anchors("security", spec, sources=mod._ChapterSources())
     row = next(line for line in rendered.splitlines() if line.startswith("| security |"))
     assert "鍵は wrangler secret に置く (根拠の性質: アシスタントの推定" in row
     assert mod.DOCTRINE_BLANK_LEGEND not in rendered

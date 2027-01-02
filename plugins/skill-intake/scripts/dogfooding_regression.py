@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: dogfooding_regression
+# purpose: ヒアリング成果物を既知の基準データと比較して回帰を検査
+# inputs: intake.json または回帰検査のモード
+# outputs: 比較結果またはスキーマ検査の結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Dogfooding regression: info-collector-agent baseline を再投入し semantic_equivalence で検証.
 
 判定:

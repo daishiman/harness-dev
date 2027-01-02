@@ -4,6 +4,8 @@ import importlib.util
 import io
 import json
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -161,6 +163,78 @@ def test_scheduler_claim_suppresses_reentry_and_retries_after_failure(tmp_path):
     module.update_schedule_state(state_path, owner="claude_session_start", result={"ok": False}, now=now)
     due, _ = module.claim_schedule_due(state_path, 5, now=now)
     assert due is True, "a failed run must not advance last_reconciled_at"
+
+
+def run_while_held(module, lock_path: Path, *calls, before_release=lambda: None):
+    """Start each call in its own thread while the test holds lock_path.
+
+    Every call must still be waiting when the test looks, so a call that does
+    not take the lock fails here. The results are returned after release.
+    """
+    started = [threading.Event() for _ in calls]
+
+    def start(call, event):
+        event.set()
+        return call()
+
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        with lock_path.open("a+b") as stream, module.lock_stream(stream):
+            results = [pool.submit(start, call, event) for call, event in zip(calls, started)]
+            assert all(event.wait(2) for event in started)
+            for result in results:
+                with pytest.raises(TimeoutError):
+                    result.result(timeout=0.2)
+            before_release()
+        return [result.result(timeout=2) for result in results]
+
+
+def test_scheduler_claim_waits_for_the_lock_and_reserves_once(tmp_path):
+    module = load("c25_schedule_claim_lock")
+    state_path = tmp_path / "coord" / module.SCHEDULE_STATE
+    now = datetime(2026, 7, 13, 2, 0, tzinfo=timezone.utc)
+
+    def claim():
+        return module.claim_schedule_due(state_path, 5, now=now)
+
+    results = run_while_held(module, state_path.with_suffix(".lock"), claim, claim)
+    assert sorted(due for due, _ in results) == [False, True]
+    assert json.loads(state_path.read_text())["inflight_since"] == "2026-07-13T02:00:00Z"
+
+
+def test_scheduler_update_waits_for_the_lock_before_reading_the_state(tmp_path):
+    module = load("c25_schedule_update_lock")
+    state_path = tmp_path / "coord" / module.SCHEDULE_STATE
+    now = datetime(2026, 7, 13, 2, 0, tzinfo=timezone.utc)
+    claimed = {"schema_version": "1.0", "owner": "claude_session_start", "inflight_since": "2026-07-13T02:00:00Z",
+               "claimed_by": "the holder of the lock"}
+
+    def update():
+        module.update_schedule_state(state_path, owner="claude_session_start", result={"ok": True}, now=now)
+
+    run_while_held(module, state_path.with_suffix(".lock"), update,
+                   before_release=lambda: state_path.write_text(json.dumps(claimed)))
+    state = json.loads(state_path.read_text())
+    assert state["claimed_by"] == "the holder of the lock" and "inflight_since" not in state
+    assert state["last_reconciled_at"] == "2026-07-13T02:00:00Z" and state["last_result_ok"] is True
+
+
+def test_dispatch_waits_for_the_lock_and_spawns_once(tmp_path):
+    module = load("c25_dispatch_lock")
+    ledger_path = tmp_path / "coord" / module.HOOK_EVENTS
+    spawns = []
+
+    def spawn(script, *argv):
+        spawns.append((script, argv))
+        return {"ok": True, "spawned": True, "pid": 42}
+
+    def dispatch():
+        return module.dispatch_once(ledger_path, "event-1", tmp_path / "worker.py", ["--mode", "reconcile"], spawn_fn=spawn)
+
+    results = run_while_held(module, ledger_path.with_suffix(".lock"), dispatch, dispatch)
+    assert sorted(result["deduplicated"] for result in results) == [False, True]
+    assert len(spawns) == 1
+    assert [row["status"] for row in json.loads(ledger_path.read_text())["events"]] == ["spawned"]
 
 
 @pytest.mark.parametrize(

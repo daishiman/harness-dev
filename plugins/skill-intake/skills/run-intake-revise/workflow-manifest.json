@@ -69,7 +69,7 @@
       "dependsOn": ["P5-gateR"],
       "entryHook": null,
       "exitHook": "intake-publish-pipeline-revise",
-      "resourceIds": ["script-intake-publish-pipeline", "script-render-intake-final", "script-build-intake-json", "script-record-finalize-gates", "ref-publication-copy-revision"],
+      "resourceIds": ["script-intake-publish-pipeline", "script-record-promotion", "script-render-intake-final", "script-build-intake-json", "script-record-finalize-gates", "ref-publication-copy-revision"],
       "fatal_exit_codes": [2, 44, 51, 52, 62, 63]
     },
     {
@@ -110,6 +110,7 @@
     {"id": "script-intake-publish-pipeline", "kind": "script", "path": "../../scripts/intake_publish_pipeline.py", "phaseIds": ["P6-patch"]},
     {"id": "script-build-intake-json", "kind": "script", "path": "../../scripts/build-intake-json.py", "phaseIds": ["P6-patch"]},
     {"id": "script-validate-promotion", "kind": "script", "path": "./scripts/validate-promotion.py", "phaseIds": ["P4-preview"]},
+    {"id": "script-record-promotion", "kind": "script", "path": "./scripts/record-promotion.py", "phaseIds": ["P6-patch"]},
     {"id": "script-build-publication-revision", "kind": "script", "path": "./scripts/build-publication-revision.py", "phaseIds": ["P4-preview"]},
     {"id": "ref-publication-copy-revision", "kind": "reference", "path": "./references/publication-copy-revision.md", "phaseIds": ["P1-load", "P4-preview", "P6-patch"]},
     {"id": "ref-intake-final-source-map", "kind": "reference", "path": "../../references/intake-final-source-map.yaml", "phaseIds": ["P4-preview"]},

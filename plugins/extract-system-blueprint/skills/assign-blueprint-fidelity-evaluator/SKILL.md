@@ -69,11 +69,11 @@ C01 draft (中身は下の「入力」) を入力に、生成者と同一 contex
 
 **入力**: C01 draft ディレクトリ (`--draft-dir`)。`blueprint.json` (正本抽出。低負荷 policy の証跡 `request_ledger` を含む) / 章別 md / 5 種 Mermaid / (取得された場合) 画面別 screenshot PNG・layout/overlay/annotated SVG / `design-tokens.json` / `site-coverage-manifest.json` / `sink-status.json` (draft_hash 保持) を含む。
 **出力**:
-- `$ESB_VERDICT_DIR/<draft_hash>.verdict.json` (`ESB_VERDICT_DIR` は Runtime root contract で設定した absolute path) … `verdict ∈ {PASS, FAIL}` + `draft_hash` + `findings[]` (該当箇所 loc + 理由 + severity) + `observation_completeness` + `load_policy_result` + `gate_results` + `recount` + `reconstruction`。
+- `$ESB_VERDICT_DIR/<draft_hash>.verdict.json` (`ESB_VERDICT_DIR` は Runtime root contract で設定した absolute path) … `verdict ∈ {PASS, FAIL}` + `draft_hash` + `findings[]` (該当箇所 loc + 理由 + severity) + `fail_reasons[]` (FAIL のとき 1 件以上、PASS のとき空) + `observation_completeness` + `load_policy_result` + `gate_results` + `recount` + `reconstruction`。
 - 標準出力に verdict サマリ (日本語本文・JSON キー/enum は原文)。
 - 書込範囲 (`effect: local-artifact`): 上の receipt 1 本だけ。draft-dir・plugin・対象 origin へは書かない。同じ draft_hash の receipt が既にあれば上書きせず、`emit-verdict.py` が exit 2 で止める。
 
-**完了条件 (verdict=PASS の必要十分)**: 正本は `scripts/emit-verdict.py` の `decide()` で、次の条件をすべて満たすときだけ PASS になる。共有決定論ゲート (C10 mermaid-validate / C11 doc-emit `--check-screens`) が全 pass **かつ** 非共有 recount-palette-orphans.py が観測色 palette 孤児 0 を C11 と一致で再計数 **かつ** high severity finding 0 **かつ** observation_completeness の無言欠落 0・鍵画面 gap 0 (鍵画面の出所 `site_inventory.key_screens` が無い draft は `key_screen_gaps=null` とし、0 とは記録しない。null は gap を数えられないことの明示でこの条件では止めず、出所不在は medium の CL-2 finding として receipt に残る。C01 はこの field に選んだ鍵画面を書くので、null は C01 が field を書かなかった draft だけに当たる。Gotcha 7) **かつ** load-policy (対象 origin 並列 1 と、最小間隔・Retry-After・停止条件・request/byte/pages budget) 充足 **かつ** 最小スカフォールド逆テストで top-level 必須欠落 0・未回答質問 0・骨子を追加ヒアリングなしで導出可 (`scaffold_derivable=true`)。1 つでも欠ければ FAIL。
+**完了条件 (verdict=PASS の必要十分)**: 正本は `scripts/emit-verdict.py` の `decide()` で、次の条件をすべて満たすときだけ PASS になる。共有決定論ゲート (C10 mermaid-validate / C11 doc-emit `--check-screens`) が全 pass **かつ** 非共有 recount-palette-orphans.py が観測色 palette 孤児 0 を C11 と一致で再計数 **かつ** high severity finding 0 **かつ** observation_completeness の無言欠落 0・鍵画面 gap 0 (出所が無い draft の扱いは Gotcha 7) **かつ** load-policy (対象 origin 並列 1 と、最小間隔・Retry-After・停止条件・request/byte/pages budget) 充足 **かつ** 最小スカフォールド逆テストで top-level 必須欠落 0・未回答質問 0・骨子を追加ヒアリングなしで導出可 (`scaffold_derivable=true`)。1 つでも欠ければ FAIL。
 
 **禁則**: 生成物 (blueprint/draft/対象 origin) を改変しない。`agent: general-purpose` の子は書き込める道具を持ちうるため、改変していないことは道具の有無ではなく、開始時と発行直前の `doc-emit.py --verify-draft` の一致で確かめる。verdict を draft_hash から切り離して発行しない。実名 prompt が名前を含むだけで PASS にしない (evidence_refs+confidence・fact 非混入・high 主張の複数直接根拠を要求)。共有ゲートの結果だけで PASS にしない。共有ゲートと同じ誤り (common-mode) を拾うため、非共有の再計数経路 (`recount-palette-orphans.py`) を 1 本通す。
 
@@ -150,17 +150,25 @@ python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-blueprint-fideli
 JSON
 ```
 
-`emit-verdict.py` が assessment の構造不備か URL 混入で exit 2 を返したときは receipt が書かれていない。assessment を直し、`--verify-draft` を再実行して hash が開始時と同じことを確かめてから、1 回だけ送り直す。送り直しも exit 2 か、receipt 既存の exit 2 なら、receipt を書かずに exit code と stderr を 1 行で返して終了する。`--out-dir` が空か相対 path、`--draft-hash` が 64 桁 hex でない、argv の usage 不備、発行器の内部で draft を検証できない、または検証 hash が `--draft-hash` と合わないことによる exit 2 も致命で、assessment を直しても通らないので送り直さない。
+`emit-verdict.py` の exit 2 の扱いは [R1-evaluate.md の Layer 4.1](prompts/R1-evaluate.md#41-失敗時挙動) の発行器の行に従う。
 
 ## Gotchas
 
 1. **draft_hash の出所**: C11 の `--verify-draft` が現行の Markdown、blueprint、design tokens、被覆台帳と観測画面の layout・overlay・スクリーンショット・annotated スクリーンショットの実体を `sink-status.json` の hash と照合する。不一致のときの扱いは Gotcha 3 に従う。
 2. **共有ゲートだけで PASS にしない**: C10/C11 が exit0 でも、非共有 recount が孤児を検出したら FAIL。common-mode 誤り (両者同一バグ) を破るのが再計数の唯一の目的。
-3. **改変禁止と検出**: blueprint/draft を書き換えない。改変は開始時と発行直前の `--verify-draft` の不一致で検出する。`--verify-draft` が exit 0 以外か、2 回の hash が食い違うときは receipt を書かず、exit code と stderr (または食い違った 2 つの hash) を 1 行で返して終了する。receipt が無いときの扱いは「ハンドオフ」が示す `/extract-blueprint` の Step3 に従う。指摘は findings に載せる。
+3. **改変禁止と検出**: blueprint/draft の変更禁止は [R1-evaluate.md の Layer 1.1](prompts/R1-evaluate.md#11-不変ルール) に、検証失敗や hash 不一致時の停止は [Layer 4.1](prompts/R1-evaluate.md#41-失敗時挙動) の `--verify-draft` (P0・P4) の行に従う。
 4. **FAIL の扱い**: verdict と findings を発行した時点で評価を終える。差し戻しの扱いは「ハンドオフ」を参照する。
 5. **中間ファイルを作らない**: 書き込むのは `ESB_VERDICT_DIR` の verdict receipt だけで、assessment は `emit-verdict.py` へ標準入力で渡す。draft-dir にも一時ディレクトリにも書かない。
 6. **schema の役割分担**: `../../schemas/system-blueprint.schema.json` と `../../schemas/fact-inference-confidence.schema.json` は plugin 直下に同梱された入力側の契約で、CL-1 の top-level 必須項目はこの schema の `required` を正本とする。verdict receipt の出力正本は本 skill の `schemas/verdict.schema.json`。
-7. **鍵画面の出所と recount のゼロ件**: 鍵画面は `blueprint.json` の `site_inventory.key_screens` (screen_id の一覧) だけを出所とし、ほかの記述から推し量らない。C01 では、選んだ鍵画面の記録先を `run-extract-blueprint/prompts/R1-fetch.md` の 2.2 (利用者が accept-as-is/diagnose を選ぶ前の最小の draft は main context が書く) と `agents/frontend-surface-analyzer.md` の出力契約 (diagnose を選んだ後) がこの field と定めている。この field が無い draft は出所が無い場合に当たり、次の文の null の扱いが働く。出所が無い draft は `key_screen_gaps=null` とし、出所不在を示す CL-2 の finding (medium・loc `blueprint.json#/site_inventory`) を載せる。0 とは数えない (null なのに、criterion が CL-2 で loc が `blueprint.json#/site_inventory` の finding が無い assessment は `emit-verdict.py` が exit 2 で拒む)。出所があれば、screens が空かどうかで分けず、鍵画面ごとに次の順で数える。(a) screens に observed で現れる鍵画面は数えない。(b) `site_inventory.render_gaps` に載り、同じ url の最後の `request_ledger.browser_render[]` 記録が裏付ける鍵画面は、C15 を使えなかったので静的 snapshot だけが取得手段になる。裏付けとは、reason=browser-unavailable なら記録が status=browser-unavailable で cause も同じこと、reason=screenshot-failed なら記録が status=ok・rendered=true・screenshot=false・screenshot_requested=true であること。この鍵画面は、その screen_id を指す静的 fact (`content.per_screen_verbatim_copy` か `feature_map.per_screen_affordances` の該当画面) が無いときだけ数える。(c) それ以外の鍵画面 (C15 の exit 1・2、照合できる C09 snapshot が無い snapshot-unavailable、C15 を試していない、記録が無い、記録と合わない) は、ブラウザ側の欠けとして裏付けられていないので、静的 fact があっても取得手段の範囲で観測されていないとして数える。数えた鍵画面は `key_screen_gaps` に入れ high finding (CL-2) にする。C11 `--check-screens` は render_gaps の裏付けを常に、(a) と (b) による捕捉を screens が空でないときに機械で確かめる。(b) の静的 fact の有無は C02 だけが判定する。`observed_count=0` は palette 孤児 0 を自明に満たすだけで画面被覆を証明しない。色の孤児はどちらの場合も静的色との突き合わせで確かめる (CL-3)。
+7. **鍵画面の出所と recount のゼロ件**:
+   - 出所は `blueprint.json` の `site_inventory.key_screens` (screen_id の一覧)。C01 では利用者の選択前に main context が、diagnose の後は C03 が同じ field へ書く。選び方は `run-extract-blueprint/prompts/R1-fetch.md` の 2.2 に従う。
+   - 出所が無い draft は `key_screen_gaps=null` とし、CL-2 の finding (medium、loc `blueprint.json#/site_inventory`) を添える。null は件数を判定できないことを表し、この条件で PASS を止めない。対応する finding の無い assessment は発行器が exit 2 で拒む。
+   - 出所があれば、`screens` が空でも鍵画面ごとに数える。
+     - (a) `screens` に observed で現れる鍵画面は数えない。
+     - (b) `site_inventory.render_gaps` に載り、同じ URL の最後の `request_ledger.browser_render[]` の行が裏付ける画面は、その screen_id を指す静的 fact (`content.per_screen_verbatim_copy` または `feature_map.per_screen_affordances`) が無いときだけ数える。`browser-unavailable` の裏付けは同じ status と cause、`screenshot-failed` の裏付けは `status=ok`・`rendered=true`・`screenshot=false`・`screenshot_requested=true` の行。
+     - (c) それ以外の画面 (exit 1/2、`snapshot-unavailable`、未試行、裏付けなし) は、静的 fact があっても数える。数えた鍵画面を `key_screen_gaps` に入れ、high の CL-2 finding を残す。
+   - C11 `--check-screens` は render_gaps の裏付けを常に検査し、screens が空でないときは (a) と (b) による捕捉も確かめる。(b) の静的 fact の有無は C02 が判定する。
+   - `observed_count=0` は観測色の palette 孤児が 0 件であることを示す。画面被覆は上の手順で評価し、色の孤児は `observed_count` の値にかかわらず静的色と palette を突き合わせて確かめる (CL-3)。
 8. **assessment に URL を書かない**: assessment のどこにも `http://`・`https://` を書かない。C08 hook は Bash の文字列に含まれる外部 URL を取得とみなして認可と残予算を検査するので、heredoc で渡す assessment に URL があると発行の呼び出しが遮断されうる。finding の `loc` は `blueprint.json` の JSON pointer (例: `blueprint.json#/site_inventory`)、対象 origin は host 名で書く。`emit-verdict.py` は URL を含む assessment を exit 2 で拒み、receipt を書かない。
 9. **receipt は 1 draft_hash に 1 本**: 同じ draft_hash の receipt が `ESB_VERDICT_DIR` に既にあれば、`emit-verdict.py` は上書きせず exit 2 で止める。既存の receipt を消して出し直さない。再評価が要るかは「ハンドオフ」が示す `/extract-blueprint` の Step3 が決める。
 
@@ -181,7 +189,7 @@ harness-creator plugin の references にある較正正本 `harness-calibration
 ## Additional Resources
 
 - `prompts/R1-evaluate.md` — 単一責務 (忠実性評価) の 7 層 prompt (l5-contract v2.0.0)。
-- `schemas/verdict.schema.json` — verdict receipt の出力正本 (verdict/draft_hash/findings/observation_completeness/load_policy_result/gate_results/recount/reconstruction)。
+- `schemas/verdict.schema.json` — verdict receipt の出力正本 (verdict/draft_hash/findings/fail_reasons/observation_completeness/load_policy_result/gate_results/recount/reconstruction)。
 - `scripts/recount-palette-orphans.py` — C11 と独立の走査経路で観測色 palette 孤児を再計数する common-mode 破り検査。
 - `scripts/emit-verdict.py` — gate 結果 + findings へ決定論規則を適用し draft_hash 束縛 verdict を ESB_VERDICT_DIR へ発行。
 - `references/evaluation-rubric.md` — 三値排他・evidence 接地・anti-overfit・被覆・ペルソナの採点観点。

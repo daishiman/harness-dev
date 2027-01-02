@@ -12,7 +12,7 @@
 # contexts: [E, C]
 # network: false
 # write-scope: none
-# dependencies: []
+# dependencies: [scripts/_knowledge_input.py]
 # requires-python: ">=3.9"
 # ///
 """C04 deep-card depth, catalog parity, open-world contract validator.
@@ -28,6 +28,9 @@ import json
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from _knowledge_input import markdown_sections, read_knowledge_text
 
 REQUIRED_SECTIONS = (
     "目的",
@@ -46,16 +49,12 @@ PLACEHOLDER = re.compile(r"^(?:なし|特になし|適宜|要検討|tbd|todo|n/?
 
 
 def sections(text: str) -> dict[str, str]:
-    matches = list(re.finditer(r"^##\s+(.+?)\s*$", text, re.M))
-    result: dict[str, str] = {}
-    for index, match in enumerate(matches):
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-        result[match.group(1).strip()] = text[match.end() : end].strip()
-    return result
+    # 節の切り方は compile と同じ共通規則に従う (compile が描く節と、ここで深さを測る節をそろえる)。
+    return markdown_sections(text, "##")
 
 
 def validate_card(path: Path) -> list[str]:
-    text = path.read_text(encoding="utf-8")
+    text = read_knowledge_text(path)
     found = sections(text)
     errors: list[str] = []
     if "status: `seed-example`" not in text and "status: `curated`" not in text:
@@ -80,7 +79,7 @@ def validate_card(path: Path) -> list[str]:
 
 def validate_root(root: Path) -> list[str]:
     refs = root / "references"
-    catalog = json.loads((refs / "knowledge-catalog.json").read_text(encoding="utf-8"))
+    catalog = json.loads(read_knowledge_text(refs / "knowledge-catalog.json"))
     errors: list[str] = []
     if catalog.get("open_world") is not True:
         errors.append("knowledge-catalog.json: open_world must be true")
@@ -101,7 +100,7 @@ def validate_root(root: Path) -> list[str]:
             errors.append(f"knowledge-catalog.json: missing card {filename!r}")
         else:
             errors.extend(validate_card(path))
-    lifecycle = (refs / "open-world-knowledge-lifecycle.md").read_text(encoding="utf-8")
+    lifecycle = read_knowledge_text(refs / "open-world-knowledge-lifecycle.md")
     for stage in ("Discover", "Qualify", "Deepen", "Goal map", "Project candidate", "Curated promotion", "Freshness audit"):
         if stage not in lifecycle:
             errors.append(f"open-world lifecycle: missing stage {stage}")

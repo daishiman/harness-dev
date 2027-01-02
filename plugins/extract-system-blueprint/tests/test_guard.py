@@ -155,7 +155,7 @@ def test_guard_bootstrap_liveness_combined_call(guard, tmp_path, monkeypatch, ca
     assert guard._esb_run_active() is False
 
     c12_call = (
-        "python3 scripts/authz-classify.py --url https://example.com"
+        "python3 -I scripts/authz-classify.py --url https://example.com"
         " --evidence-out .esb-authz/authz.json --budget-out .esb-authz/budget.json"
     )
     # (a) 単一 Bash 呼び (mkdir && authz-classify): 呼び時点で dir 不在=非アクティブ → exit 0

@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["Jinja2", "MarkupSafe", "typing-extensions"]
+# [tool.harness]
+# metadata = '''
+# name: validate-plugin-vendor
+# purpose: 配布先で同梱の Python パッケージが動くことを検査
+# inputs: プラグインの vendor ディレクトリ
+# outputs: 同梱パッケージの検査結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Smoke test for plugin-local Python vendor dependencies.
 
 This verifies the marketplace/package install invariant: after `skill-intake`

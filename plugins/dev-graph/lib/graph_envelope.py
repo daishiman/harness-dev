@@ -1,3 +1,14 @@
+# /// script
+# name: graph-envelope
+# purpose: グラフ文書の外枠にあるキーと値を共通の規約で検査する。
+# inputs: ["Python: グラフ文書、任意の照合用 repository_id"]
+# outputs: ["Python: 外枠の違反を説明する文字列の一覧。違反がなければ空の一覧"]
+# requires-python: ">=3.10"
+# dependencies: []
+# contexts: [A, B, C, E]
+# network: false
+# write-scope: none
+# ///
 """graph store の外枠 (envelope) 契約。
 
 nodes[] の中身は C11 (`validate-graph-schema.py`) が検査するが、それを包む外枠はどこも

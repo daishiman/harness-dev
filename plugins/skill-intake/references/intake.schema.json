@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://harness.local/plugins/skill-intake/intake.schema.json",
+  "$id": "https://harness.local/plugins/skill-intake/references/intake.schema.json",
   "title": "skill-intake intake.json contract",
   "description": "ユーザー正本(info-collector-agent §0〜§11) と section_canonical_map.json (schema_version 2.0.0) から派生する、12 section 出力契約の機械検証スキーマ。SubAgent / Skill / script 出力、aggregator 統合、render_notion_page.py 入力の単一契約。",
   "type": "object",
@@ -219,8 +219,10 @@
         "techniques_used": {
           "type": "array",
           "minItems": 1,
-          "description": "P5 で使った技法。P5 を SKIP した経路 (interview.json.needs_excavation=false、build-skipped-purpose.py が作る) に限り、印 skip:needs_excavation=false の1要素だけを許す。印と技法の混在は allOf で拒否し、印と interview.json の一致は x-cross-field-rules の excavation_skip_matches_interview で検査する。",
-          "items": {"enum": ["5whys", "jtbd", "reverse_brief", "magic_wand", "day_in_the_life", "pain_story", "tacit_extraction", "premortem", "outcome_question", "constraint_relaxation", "stakeholder_map", "current_workaround", "skip:needs_excavation=false"]}
+          "description": "P5 で使った技法の識別子の正本。purpose.json の techniques_used を順序も含めて写す。P5 を SKIP した経路では、build-skipped-purpose.py が出す印 skip:needs_excavation=false の 1 要素だけを書く。skip: は印のために予約し、技法名には使わない。",
+          "items": {"enum": ["5whys", "jtbd", "reverse_brief", "magic_wand", "day_in_the_life", "pain_story", "tacit_extraction", "premortem", "outcome_question", "constraint_relaxation", "stakeholder_map", "current_workaround", "skip:needs_excavation=false"]},
+          "if": {"minItems": 2},
+          "then": {"items": {"pattern": "^(?!skip:)"}}
         },
         "rounds": {"type": "integer", "minimum": 1},
         "agreement_loop_detected": {"type": "boolean", "default": false},
@@ -248,14 +250,7 @@
           },
           "default": null
         }
-      },
-      "allOf": [
-        {
-          "$comment": "2要素以上なら深掘りした経路なので、skip の印を含めず8技法だけにする (印は単独のときだけ許す)。",
-          "if": {"required": ["techniques_used"], "properties": {"techniques_used": {"type": "array", "minItems": 2}}},
-          "then": {"properties": {"techniques_used": {"items": {"enum": ["5whys", "jtbd", "reverse_brief", "magic_wand", "day_in_the_life", "pain_story", "tacit_extraction", "premortem", "outcome_question", "constraint_relaxation", "stakeholder_map", "current_workaround"]}}}}
-        }
-      ]
+      }
     },
     "option_presenter": {
       "type": "object",
@@ -573,6 +568,14 @@
       "left": "sections.0_executive_summary.handoff_mode",
       "operator": "equals",
       "right": "sections.9_handoff_contract.recommended_next.mode"
+    },
+    {
+      "id": "excavation_techniques_match_purpose",
+      "comment": "§3 の技法は purpose.json の記録を順序も含めてそのまま写す。未実施の技法の追加、実施した技法や skip の印の脱落、出所の欠落を拒否する。P5 の起動は needs_excavation=true または skip 用の生成が exit 1 のときなので、フラグだけで実施した技法を決めない。",
+      "left": "sections.3_purpose_excavator.techniques_used",
+      "operator": "sibling_matches",
+      "sibling_file": "purpose.json",
+      "sibling_path": "techniques_used"
     },
     {
       "id": "excavation_skip_matches_interview",

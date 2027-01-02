@@ -2091,7 +2091,7 @@ def fix_qa_knowledge_ref(
     anchor_only_broken = (
         old_target is not None
         and bool(old_anchor)
-        and old_anchor not in _KNOWLEDGE_REFS.headings(old_target.read_text(encoding="utf-8"))
+        and old_anchor not in _KNOWLEDGE_REFS.read_headings(old_target)
     )
     if old_target is not None and not anchor_only_broken:
         raise TransitionError(
@@ -2102,7 +2102,7 @@ def fix_qa_knowledge_ref(
     if target is None:
         raise TransitionError(f"fix-qa-knowledge-ref: new_ref の参照先が実在しない: {new_path}")
     if new_anchor:
-        if new_anchor not in _KNOWLEDGE_REFS.headings(target.read_text(encoding="utf-8")):
+        if new_anchor not in _KNOWLEDGE_REFS.read_headings(target):
             raise TransitionError(
                 f"fix-qa-knowledge-ref: new_ref の見出しが実在しない: {new_path}#{new_anchor}"
             )

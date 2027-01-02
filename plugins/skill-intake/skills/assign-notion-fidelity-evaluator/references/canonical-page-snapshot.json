@@ -1,10 +1,10 @@
 {
   "schema_version": "2.0.0",
-  "generated_at": "2026-08-24T09:41:43+09:00",
+  "generated_at": "2026-12-16T15:55:14+09:00",
   "canonical_page_id": "35195d6503b781788e31f59b4e05e705",
   "derived_from": {
-    "path": "plugins/skill-intake/references/section_canonical_map.json",
-    "sha256": "6fb8597db2ab65b185f9fcbc3ae2554432e5a80524d3e4121ea1d2b90da4afb8"
+    "path": "references/section_canonical_map.json",
+    "sha256": "e779676557e317489b617043207cc521d9b81d4e175a443b95b12543bbb1355c"
   },
   "sections": [
     {

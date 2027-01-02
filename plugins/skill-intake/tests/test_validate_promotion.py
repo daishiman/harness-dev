@@ -47,6 +47,31 @@ def test_candidate_that_promotes_cleanly_passes_and_leaves_the_canonical_files(f
     assert _digests(out) == before
 
 
+def _link_canonical_outside(out: Path) -> dict[Path, bytes]:
+    """正本 4 ファイルを出力先の外の実体への絶対パスのリンクに置き換え、実体の bytes を返す。"""
+    outside = out.parents[1] / "linked-canonical"
+    outside.mkdir()
+    targets = {}
+    for name in CANONICAL:
+        target = outside / name
+        target.write_bytes((out / name).read_bytes())
+        (out / name).unlink()
+        (out / name).symlink_to(target)
+        targets[target] = target.read_bytes()
+    return targets
+
+
+def test_rehearsal_does_not_write_through_links_in_the_output_dir(finalize_output) -> None:
+    """正本がリンクでも、予行の書き込みは一時の写しに留まり、リンク先を書き換えない。"""
+    out = finalize_output()
+    candidate, markdown = _candidate(out)
+    targets = _link_canonical_outside(out)
+    result = _rehearse(out, candidate, markdown)
+    assert result.returncode == 0, result.stderr
+    assert {path: path.read_bytes() for path in targets} == targets
+    assert all((out / name).is_symlink() for name in CANONICAL)
+
+
 def test_candidate_the_builder_refuses_stops_before_publishing(finalize_output) -> None:
     out = finalize_output()
     candidate, markdown = _candidate(out, mutate=lambda c: (_revise_purpose(c), _claim_applied(c)))

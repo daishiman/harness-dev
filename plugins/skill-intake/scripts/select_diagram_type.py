@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: select_diagram_type
+# purpose: 節の内容から可視化の形式を選ぶ
+# inputs: 節の日本語または英語のテキスト
+# outputs: 図の形式の候補
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """Pick a Mermaid diagram type per section based on Japanese/English keywords."""
 from __future__ import annotations
 

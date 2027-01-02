@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# [tool.harness]
+# metadata = '''
+# name: cross_check
+# purpose: Markdown と JSON に記載した 5 軸の回答を照合
+# inputs: intake.md と intake.json
+# outputs: 一致度と判定結果
+# contexts: [C, E]
+# network: false
+# write-scope: なし
+# dependencies: 冒頭の dependencies を参照
+# '''
+# ///
 """intake.md と intake.json の 5 軸 answer 一致を Jaccard 類似度で検査。"""
 
 import json

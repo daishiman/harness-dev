@@ -13,10 +13,10 @@
 
 ### 入力契約
 
-- confirmed chapters、evaluator PASS、origin lineage、readiness。
+- confirmed chapters、evaluator PASS、origin lineage、readiness。初回登録の `source_lineage.source_version` と再取込の `source_version` には R1 の証跡が記録した版を渡す。
 - evaluator の report の絶対パス `spec_dir` が、C24 で固定した system-spec のディレクトリと一致すること。章はその配下に置く。過去に発行された report を C02 へ直接渡す場合は、C02 が repo 相対の `spec_dir` も同じ取込元へ解決して照合する。C02 が `invalid_confirmation_evidence` で拒んだ場合も report を手で書き換えず、R2 の helper を同じ開始時 receipt で通したうえで evaluator を1回だけ回し直す。それでも一致しなければ FAIL とし、report と実引数を添えて契約の課題を報告する。helper の `evaluation_context_invalid` は再評価で回避せず、evaluator を起動しない。
 
-- 既存ノードの source digest が変わった場合は [lineage gate](../references/lineage-gate.md) の再取込形式を使う。評価レポートが評価した入力は C02 が artifact_snapshot で照合する。
+- 既存ノードの source digest または生成契約の版が変わった場合は [lineage gate](../references/lineage-gate.md) の再取込形式を使う。C02 は評価レポートの `artifact_snapshot` に固定されたコンパイル記録から、章の SHA-256 と生成契約の版を照合する。
 
 ### 出力契約
 
@@ -31,7 +31,7 @@
 ### 受入条件
 
 - 全node正規kind、lineage全field/evidence/readiness欠落0になる。
-- import 後の [lineage gate](../references/lineage-gate.md) が exit 0 になる。
+- import 後の [lineage gate](../references/lineage-gate.md) が R1 の検証済み版を `--source-version` に指定して exit 0 になる。
 
 ## Layer 3: インフラ層
 

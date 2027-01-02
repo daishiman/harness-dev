@@ -4,6 +4,32 @@
 
 ## [Unreleased]
 
+## [0.1.44] - 2027-01-02
+
+- 同梱スキーマの `anyOf` や `oneOf` に違反する入力を拒むようになった。どの分岐にも当てはまらない場合は、分岐ごとに最初に見つかった誤りを表示する。
+- 同梱スキーマを読み込めない場合や参照が壊れている場合は、Notion 用の描画・品質検査、選択肢と引き渡しの検査、取り込みデータの組み立てで、配布物の不備を終了コード 2 で知らせる。Notion の DB 作成・同期では、設定ファイルの不備を終了コード 2、UTF-8 で読めない応答を終了コード 1 で知らせる。
+- 途中から再開するときも、公開前に目的ファイルと検査時の写しを照合する。旧形式の進行記録に証跡がない場合は、記録を退避して最初から始める手順を表示する。
+- 目的ファイルの検査や資料の描画で同梱スキーマに不備が見つかった場合は、配布物の問題として知らせる。Notion の DB 照合では、設定ファイルと接続のエラーを終了コード 2 と 1 で区別する。
+- 目的の記録は、深掘りした場合も省いた場合も、その場で検査する。検査したファイルの証跡が欠けていると先へ進めない。
+- 深掘りに使った技法の識別子が無効なら、その工程で止まり、目的の記録を直せるようにした。
+- Notion の資格情報を参照するテナント設定に不備があるときは、終了コード 2 と確認する項目を表示する。Keychain からトークンを取得できない場合と HTTP 401 は終了コード 44 で案内する。
+- ヒアリングで、暗黙の判断基準、失敗の兆候、成功の条件、緩められる制約を聞くための問いかけ例を追加した。
+- Notion の DB 作成・同期では、Keychain からトークンを取得できないときも HTTP 401 と同じ終了コード 44 を返す。
+- 改訂の公開後に昇格が失敗したとき、正本の状態と再開する手順を `/intake-revise` の案内で確認できる。
+- 公開前に、§3 に記録した技法と実際の深掘りの記録を照合する。検査で見つかった形式の誤りと項目間の不一致は、同時に報告する。
+- 進行記録の成功・失敗と終了コードが食い違う場合は、完了として扱わない。
+- 成果物の検証に失敗した場合も、原因を解消した後に同じ工程から再開できるようにした。終了コードは進行記録への追記前に確認する。
+- 公開前の検査では、標準入力に複数のパス候補があっても、空欄を飛ばして検査先を決める。スキーマを読み込めない場合は環境のエラーとして報告する。
+- run-intake-finalize: 公開候補や `intake-request.json` を開けないとき (権限・同じ名前のディレクトリ) や JSON として読めないとき、`convert_md_to_json.py` は戻る phase (`retry_phase`) を添えて exit 2 で止まる。開けない `intake-request.json` を公開先の指定なしと見なして、新しいページを作る公開先にすることはない。`render-intake-final.py` が `context.json` を読めないときのメッセージも、どの経路の入力かが分かる文に直した。
+- run-intake-finalize: phase 成果物の経路で `record-finalize-gates.py` は、今の phase 成果物から公開候補を組み直して intake.json の `publication` と照らし、違えば render を FAIL にして render からやり直させる。render の後に `purpose.json` などを直すと、Notion の本文は古い目的のまま引き渡しの §3 だけが新しくなっていた。
+- run-notion-intake-publish: Keychain から Notion のトークンを取り出せないとき、公開処理と接続検査も exit 44 で止まる。これまでは traceback の exit 1 になり、エラー表の 44 と食い違っていた。
+- run-notion-intake-publish: `publication` を持たない候補に `--intake-markdown` を付けると、どの段も動かさずに exit 2 で止まる。照らしていない Markdown を fidelity の比較に使わないためである。段階 1 の判定は `notion-publish-result.json` に page_id があるかで見るので、失敗の残りのファイルがあっても初回の作成へ戻れる。
+- run-notion-intake-publish: 公開処理は送った `intake.json` の SHA-256 を `notion-publish-result.json` と `notion-log.json` の `published_input_sha256` に書く。run-intake-next-action の公開済みの判定は、この値と `intake_sha256` を今の `intake.json` と照らし、欠けているか食い違っていれば公開済みと見なさない。
+- run-intake-revise: 公開後の昇格を `record-promotion.py` の 1 回の起動にした。作り直しと照合がすべて通ったときだけ正本と `notion-log.json` をまとめて置き換え、途中で失敗すれば正本は昇格前のまま残るので、同じコマンドでやり直せる。
+- run-intake-revise: `record-promotion.py` が公開の証跡の照合で止まったときは、理由 (`published_input_sha256` を記録する前の版の証跡か、別の公開で上書きされたか) を示し、同じ候補を公開し直してから昇格するよう案内する。正本がリンクでも予行と昇格の作り直しはリンク先を書き換えず、一時ファイルを消せなくても置き換えた正本の復元へ進む。
+- run-intake-revise: §3 の技法 (`techniques_used`) を書き換える改訂は、`build-intake-json.py` が戻り先 P5 で止める。技法は P5 で使った履歴なので、変えたいときは P5 をやり直す。目的文だけの改訂はこれまでどおり通る。
+- assign-notion-fidelity-evaluator: `section_canonical_map.json` の技法の説明を、技法名の正本である `intake.schema.json` の enum への参照に替え、`canonical-page-snapshot.json` を作り直した。snapshot が正本から作り直した結果と同じかを test で確かめる。
+
 ## [0.1.43] - 2026-12-16
 
 - run-intake-revise: 旧形式 (`legacy_publication`) の正本の改訂でも `build-publication-revision.py` を使い、直した `legacy_context` を `--legacy-context` で渡す。公開処理はどちらの形でも上位の `5_axes` から本文の先頭の「メタ情報」ブロックを作る。ところが旧形式の手順は `legacy_context` と `markdown_sha256` だけを直していたので、共有相手などを変えてもメタ情報が古い値のまま載っていた。script は、候補 Markdown が `legacy_context` の描画と同じ bytes であることを確かめてから上位の項目を作り直す。旧形式では派生項目を手で作り直すので、`build-intake-json.py` と同じ派生の規則を正本と候補の `legacy_context` に当て、正本では合っていた規則を候補が破っていれば落とす (`purpose.true_purpose` だけを直して §0 の `executive_summary.true_purpose` を直し忘れた候補が、§0 と §3 の食い違ったまま載るのを防ぐ)。正本の時点で合っていない規則は止めない。派生項目の変化は `derived:` 行に出る。`build-intake-json.py` の派生の規則は `_check_derived` 1 か所に集めた (`executive_summary.handoff_mode` と `value_realized_score` の照合も移した)。これで旧形式の経路も context の経路と同じ規則で照らされる。書き方が自由な `executive_summary.design_choices` は照らさず、採用した選択肢を変えたら作り直して P4 の差分で前後を示すと SKILL.md に書いた。予行では、公開前の契約・描画・既定の snapshot に対する粒度の採点を、公開処理の fidelity guard と同じ閾値で通す。

@@ -31,6 +31,7 @@
 
 - 使用資産: reconcile-github-lifecycleとmanage-worktree-lease。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
+- 同じ対象の未完了記録が複数あるときは、診断に出る各ファイルの `status`、`created_at`、`steps` を C02 の writer receipt、グラフ、完了イベントと照合する。適用済みの記録を残し、未適用と確認できた重複分だけを、実行を止めた状態で管理者が退避する。適用済み記録が複数ある場合や、どちらの処理が適用されたか確かめられない場合は両方を保全し、C02・C27・C28 の証跡を確認する。退避後は `--mode check` で引き継ぐキーを確かめる。
 
 ## Layer 4: 共通ポリシー層
 

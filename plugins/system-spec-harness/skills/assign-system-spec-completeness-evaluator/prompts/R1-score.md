@@ -19,7 +19,8 @@
 - rubric全観点PASSかつhigh finding 0のときだけ総合PASS。1観点でもFAIL/INDETERMINATEならFAIL。
 - 空 findings 禁止 (PASS 時も info で確認観点を 1 件以上残す)。総合 FAIL のとき不足事項一覧を非空にする。
 - **仕様書自体を書き換えない** (read-only 評価)。修正は elicit/doc-fetch/compile への差し戻し (Goodhart 防止)。
-- **評価入力を先に固定する**: 最初に production writer を `--print-artifact-snapshot` で実行し、固定ゲート入力と `system-spec/` 配下の全 Markdown (`Path.rglob("*.md")`) の path/digest を得る。stdout JSON を `artifact_snapshot` へ改変せず格納し、以後の追加・変更・削除があれば旧評価を継続せず最初から再実行する。
+- **評価入力を先に固定する**: 最初に production writer を `--print-artifact-snapshot` で実行し、固定ゲート入力と docset (`SPEC_DOCSET_DIR`) 配下の全 Markdown (`Path.rglob("*.md")`) の path/digest を得る。stdout JSON を `artifact_snapshot` へ改変せず格納し、以後の追加・変更・削除があれば旧評価を継続せず最初から再実行する。
+- `compile-provenance.json` がある場合、同じスナップショットへコンパイル記録が入る。生成契約が現行と異なるという診断が出たら、compile を再実行した入力で評価を始める。C19 の取込はこの記録と評価対象の章を照合する。
 - **走査は対象集合を先に決めない (全走査を既定にする)**: 検査のために書く一時 script で、見るキー名・対象 id・症状パターンを手で列挙しない。**対象集合を先に決めてから探す検査は、決めた集合の外を「無い」と報告する**。実例として、`design_applications` の走査で `rationale` / `trade_off` / `trade_offs` を列挙し実キー名 `tradeoffs` を外したため 15 件のドリフトが「残っていない」と報告され、対象 qa を症状で絞った巡では `qa-320` が漏れた。既定は (1) dict は全キーを走査する、(2) キーを限定する必要があるときは schema (`schemas/spec-state.schema.json` 等) から導出する、(3) 対象 id は症状で絞らず全件を回してから結果を絞る。列挙を残す場合は「なぜその集合で十分か」を script の docstring に書く (書けないなら全走査にする)。
 
 ### 1.2 倫理ガード
@@ -34,21 +35,21 @@
 ### 2.2 ドメインルール
 - **観点↔評価主体**: マトリクス網羅性→C07 (`system-spec-matrix-auditor`) + sub-input C06 (`system-spec-hearing-auditor`) / 設計知識反映→C05 R1-score が自前評価 (**独立 auditor なし**) / 最新ドキュメント出典→C08 (`system-spec-doc-freshness-auditor`)。matrix/doc の一次根拠は対応監査結果 (R2-delegate が集約) + 決定論ゲート、設計知識は R1 の自前照合。
 - **マトリクス網羅性**: `validate-coverage-matrix.py --require-complete` の exit0 を一次根拠にし、matrix-auditor の意味層 (対象外理由の具体性 / qa_ref が確定を裏付けるか) を重ねる。C06 のヒアリング監査 (R6-audit-hearing の監査 5 軸 = 聞き漏れ / 誘導質問 / 早期停止 / トレーサビリティ / foundation 利用者根拠 (R6 の上位概念の遡及性)。軸の定義と数は `../../run-system-spec-elicit/prompts/R6-audit-hearing.md` が正本) を網羅性・トレースの sub-input として併せる。C06 の検出が本観点をどう動かすかは `aspect-criteria.md` の「ヒアリング監査 (C06) の重大度と判定の対応」だけが決め、C06 自身の verdict はそのまま使わない。
-- **設計知識反映 (C05 自前評価)**: `system-spec/` 配下の全 Markdown が `ref-system-design-knowledge`/`resource-map.yaml` 由来の設計知識ポインタを持つか (機械層=存在) に加え、その原則が当該カテゴリの確定セル要件へ具体適用されているか (意味層) を自前照合する。ポインタは compile が機械注入するため**存在確認だけで PASS にしない** (機械注入→存在確認の自己循環を禁じる = Goodhart 防止)。C03 が章に `設計解釈の記録経路` を出力している場合はそれも読み、`unrecorded` は未記録 finding として章の具体適用を PASS にせず、`legacy_backfill` は対話時解釈と区別して qa 回答との適合を再照合する。具体適用が無く汎用ポインタだけの章は medium 以上で拾う。C06 は設計知識を読まないため本観点へ束縛しない。
+- **設計知識反映 (C05 自前評価)**: docset 配下の全 Markdown が `ref-system-design-knowledge`/`resource-map.yaml` 由来の設計知識ポインタを持つか (機械層=存在) に加え、その原則が当該カテゴリの確定セル要件へ具体適用されているか (意味層) を自前照合する。ポインタは compile が機械注入するため**存在確認だけで PASS にしない** (機械注入→存在確認の自己循環を禁じる = Goodhart 防止)。C03 が章に `設計解釈の記録経路` を出力している場合はそれも読み、`unrecorded` は未記録 finding として章の具体適用を PASS にせず、`legacy_backfill` は対話時解釈と区別して qa 回答との適合を再照合する。具体適用が無く汎用ポインタだけの章は medium 以上で拾う。C06 は設計知識を読まないため本観点へ束縛しない。
 - **最新ドキュメント出典**: doc-freshness-auditor の二層 (形式=`validate-source-citation.py` / 内容鮮度=公式サイト再照合) を一次根拠にする。C13 形式 PASS でも非公式 host・世代落ちは FAIL。
 - 総合判定は `scripts/aggregate-completeness.py` の `aggregate_verdict` で再導出でき、レポートの `verdict` と一致すること (整合検査)。high severity finding が 1 件でもあれば FAIL。
 
 ### 2.3 入力契約
 | field | required | 説明 |
 |---|---|---|
-| spec_docs | yes | `system-spec/` 配下の全 Markdown (`Path.rglob("*.md")`、C03 出力と手動管理正本) |
+| spec_docs | yes | `SPEC_DOCSET_DIR` 配下の全 Markdown (`Path.rglob("*.md")`、C03 出力と手動管理正本) |
 | spec_state | yes | 収集マトリクス (`spec-state.json`、C01 出力) |
 | fetched_refs | yes | 取得済み公式ドキュメント出典 (`fetched-references.json`、C02 出力) |
 | aspect_audits | yes | R2-delegateの独立監査 + R1自前評価対象の機械根拠 |
-| spec_dir | no | 評価する仕様書ディレクトリ (引数。レポートの `spec_dir` にそのまま書く) |
+| spec_dir | no | 評価する仕様書ディレクトリ (C03 が書いた docset。引数。レポートの `spec_dir` にそのまま書く) |
 | output | no | レポート出力先 (省略時 `eval-log/` 配下) |
 
-- `spec_dir` の省略時は `system-spec` とする。その絶対パスを `SPEC_INPUT_DIR`、親を `SPEC_REPO_ROOT` とし、`$SPEC_REPO_ROOT/system-spec` と評価入力が同じことを照合する。決定論ゲートには `SPEC_INPUT_DIR` 配下の `spec-state.json` と `fetched-references.json` の絶対パスを渡す。
+- `spec_dir` の省略時は `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-compile/scripts/compile-spec-doc.py" paths --repo-root "$PWD" --field out_dir` の値 (compile の既定の出力先) とする。`python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-compile/scripts/compile-spec-doc.py" paths --docset "<spec_dir>"` (`repo_root` を渡されたときは `--repo-root "<repo_root>"` を足す) の JSON から `SPEC_REPO_ROOT` (`project_root`)・`SPEC_DOCSET_DIR` (`out_dir`)・`SPEC_STATE` (`spec_state`)・`SPEC_REFERENCES` (`references`) を固定する (SKILL.md Step 0)。このコマンドが compile の記録した書き先と docset の位置の一致と、compile が読んだ入力の中身と今の中身の一致を照合し、非0なら評価しない。決定論ゲートには `SPEC_STATE` と `SPEC_REFERENCES` を渡す。
 
 - 相対の `spec_dir` と `output` は、この skill を起動した cwd から解決する。評価の入力の読み込み、4.3 の書き出し、2.4 の `--report <output> --spec-dir <spec_dir>` の検証は、どれも同じ cwd を基準にする。
 
@@ -140,4 +141,4 @@
 
 ## 出力指示
 
-最初に `spec_dir` の絶対パスから親ディレクトリを求め、各 Bash 呼出しで `SPEC_REPO_ROOT` に同じ値を代入する。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "$SPEC_REPO_ROOT" --print-artifact-snapshot` を実行し (`--repo-root` は `spec_dir` の親 dir)、その JSON が表す入力だけを評価する。`references/scoring-rubric.json` と `aspect-criteria.md` に従い、R2-delegateの独立監査に加えてfoundation/decision/deep-knowledge/prompt-qualityを自前評価し、JSONを `artifact_snapshot` に改変なく含むschema準拠レポートを出力する。総合判定は`aggregate_verdict`の再導出値と一致させる。機械gateのexit codeを一次根拠とし、仕様書は書き換えない。レポートを書き出す直前に同じ root で snapshot を再取得し、最初の JSON と一致する場合だけ発行する。入力が変わった場合は Step 0 から再実行する。
+最初に `python3 -I "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-compile/scripts/compile-spec-doc.py" paths --docset "<spec_dir>"` (`repo_root` があれば `--repo-root "<repo_root>"` 付き) で `SPEC_REPO_ROOT`・`SPEC_DOCSET_DIR`・`SPEC_STATE`・`SPEC_REFERENCES` を求め、各 Bash 呼出しで同じ値を代入する (非0なら評価せず差し戻す)。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-system-spec-completeness-evaluator/scripts/build-resume-receipt.py" --repo-root "$SPEC_REPO_ROOT" --spec-dir "$SPEC_DOCSET_DIR" --print-artifact-snapshot` を実行し、その JSON が表す入力だけを評価する。`references/scoring-rubric.json` と `aspect-criteria.md` に従い、R2-delegateの独立監査に加えてfoundation/decision/deep-knowledge/prompt-qualityを自前評価し、JSONを `artifact_snapshot` に改変なく含むschema準拠レポートを出力する。総合判定は`aggregate_verdict`の再導出値と一致させる。機械gateのexit codeを一次根拠とし、仕様書は書き換えない。レポートを書き出す直前に同じ root と docset で snapshot を再取得し、最初の JSON と一致する場合だけ発行する。入力が変わった場合は Step 0 から再実行する。

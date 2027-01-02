@@ -1,3 +1,4 @@
+import hashlib
 import json
 import importlib.util
 import os
@@ -333,16 +334,17 @@ def test_smoke_notion_publish_default_is_non_mutating(tmp_path):
 def test_run_skill_create_publish_ready_accepts_matching_target(tmp_path):
     page_id = "12345678-1234-1234-1234-123456789abc"
     compact = page_id.replace("-", "")
-    (tmp_path / "intake.json").write_text(
-        json.dumps({"schema_version": "2.0.0", "notion_target": {"mode": "update", "page_id": page_id}}),
-        encoding="utf-8",
-    )
+    intake_text = json.dumps({"schema_version": "2.0.0", "notion_target": {"mode": "update", "page_id": page_id}})
+    (tmp_path / "intake.json").write_text(intake_text, encoding="utf-8")
+    sha = hashlib.sha256(intake_text.encode("utf-8")).hexdigest()
     (tmp_path / "notion-publish-result.json").write_text(
-        json.dumps({"page_id": page_id, "url": f"https://www.notion.so/Test-{compact}"}),
+        json.dumps({"page_id": page_id, "url": f"https://www.notion.so/Test-{compact}",
+                    "published_input_sha256": sha}),
         encoding="utf-8",
     )
     (tmp_path / "notion-log.json").write_text(
-        json.dumps({"status": "published", "page_id": page_id}),
+        json.dumps({"status": "published", "page_id": page_id, "published_input_sha256": sha,
+                    "intake_sha256": sha}),
         encoding="utf-8",
     )
     (tmp_path / "notion-url.txt").write_text(f"https://www.notion.so/Test-{compact}\n", encoding="utf-8")
@@ -491,3 +493,131 @@ def test_local_check_skips_resolved_and_superseded_records(published):
     result = _run_local_check(published, "demo")
     assert result.returncode == 0, result.stderr
     assert "MODE=revise" in result.stdout
+
+
+@pytest.mark.parametrize("result, expected_mode", [
+    ({"page_id": "0123456789abcdef0123456789abcdef", "url": "https://www.notion.so/Demo-0123"}, "MODE=revise"),
+    ({"id": "0123456789abcdef0123456789abcdef"}, "MODE=revise"),
+    ({"status": "failed"}, "MODE=create"),
+    ("{", "MODE=revise"),
+], ids=["page-id", "id", "failure-leftover", "unreadable"])
+def test_local_check_reads_publish_result_by_content_like_the_pipeline(tmp_path, result, expected_mode):
+    # 1 の判定は pipeline の _has_publish_artifact と同じ基準: page_id か id があれば再公開、
+    # page_id の無い result は失敗の残りとして初回のまま、読めない result は痕跡として扱う (create へ倒さない)。
+    out = tmp_path / "output" / "demo"
+    out.mkdir(parents=True)
+    target = {"mode": "create-explicit", "source": "explicit_create", "require_update": False, "allow_create": True}
+    (out / "intake.json").write_text(json.dumps({"publication": {}, "notion_target": target}), encoding="utf-8")
+    (out / "notion-manifest.json").write_text("{}", encoding="utf-8")
+    text = result if isinstance(result, str) else json.dumps(result)
+    (out / "notion-publish-result.json").write_text(text, encoding="utf-8")
+    checked = _run_local_check(tmp_path, "demo")
+    assert checked.returncode == 0, checked.stderr
+    assert expected_mode in checked.stdout
+
+
+@pytest.mark.parametrize("with_context", [False, True], ids=["without-context", "with-context"])
+def test_local_check_requires_context_beside_a_v2_intake(tmp_path, with_context):
+    # schema_version を持ち publication を持たない intake.json (context.json の経路の v2) は、
+    # render と fidelity の入力 context.json が隣に無ければ 1 で止める。
+    out = tmp_path / "output" / "demo"
+    out.mkdir(parents=True)
+    (out / "intake.json").write_text(json.dumps({"schema_version": "2.0.0"}), encoding="utf-8")
+    (out / "notion-manifest.json").write_text("{}", encoding="utf-8")
+    if with_context:
+        (out / "context.json").write_text("{}", encoding="utf-8")
+    checked = _run_local_check(tmp_path, "demo")
+    if with_context:
+        assert checked.returncode == 0, checked.stderr
+        assert "MODE=" in checked.stdout
+    else:
+        assert checked.returncode == 2
+        assert "context.json not found" in checked.stderr
+        assert "MODE=" not in checked.stdout
+
+
+def _load_publish_module():
+    source = ROOT / "plugins/skill-intake/scripts" / ("publish_notion" + "_page.py")
+    spec = importlib.util.spec_from_file_location("publish_notion_page_images", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_attach_local_images_uploads_in_order_and_replaces_blocks(tmp_path):
+    publish = _load_publish_module()
+    png = b"\x89PNG\r\n\x1a\n" + b"first"
+    other = b"\x89PNG\r\n\x1a\n" + b"second"
+    first_sha, second_sha = hashlib.sha256(png).hexdigest(), hashlib.sha256(other).hexdigest()
+    images = {"visuals/0.png": (first_sha, png), "visuals/1.png": (second_sha, other)}
+    children = [
+        {"type": "image", "image": {"type": "local_png", "local_png": {"path": "visuals/0.png", "sha256": first_sha}}},
+        {"type": "paragraph", "paragraph": {}},
+        {"type": "image", "image": {"type": "local_png", "local_png": {"path": "visuals/1.png", "sha256": second_sha}}},
+        {"type": "image", "image": {"type": "local_png", "local_png": {"path": "visuals/0.png", "sha256": first_sha}}},
+    ]
+    upload_ids = iter(["11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"])
+    calls = []
+
+    def fetch(path, method, body=None, content_type=None):
+        calls.append((method, path, body.get("filename") if isinstance(body, dict) else None))
+        if path == "/file_uploads":
+            return {"id": next(upload_ids)}
+        upload_id = path.split("/")[2]
+        assert path == f"/file_uploads/{upload_id}/send"
+        assert content_type.startswith("multipart/form-data; boundary=")
+        return {"id": upload_id, "status": "uploaded"}
+
+    publish.attach_local_images(children, images, fetch)
+
+    first_id, second_id = "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"
+    assert calls == [
+        ("POST", "/file_uploads", f"{first_sha}.png"),
+        ("POST", f"/file_uploads/{first_id}/send", None),
+        ("POST", "/file_uploads", f"{second_sha}.png"),
+        ("POST", f"/file_uploads/{second_id}/send", None),
+    ]
+    refs = [block["image"] for block in children if block["type"] == "image"]
+    assert refs == [
+        {"type": "file_upload", "file_upload": {"id": first_id}},
+        {"type": "file_upload", "file_upload": {"id": second_id}},
+        {"type": "file_upload", "file_upload": {"id": first_id}},
+    ]
+    assert children[1] == {"type": "paragraph", "paragraph": {}}
+
+
+def _load_module(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_publish_digest_written_by_publisher_is_what_the_resume_gate_checks(tmp_path):
+    # 書く側 (publish の _write_result と pipeline の _write_log) と照合する側 (run-intake-next-action の
+    # decide-mode) が、同じ field 名と同じ値で結ばれていること。公開後に intake.json が変われば
+    # decide-mode が止まる (S5: 公開した intake.json の sha256 の照合)。
+    # harness-creator の Gate 1 は、書かれた証跡を受け入れることだけを見る (sha256 の照合は持たない)。
+    publish = _load_publish_module()
+    pipeline = _load_module(
+        ROOT / "plugins/skill-intake/scripts" / ("intake_publish" + "_pipeline.py"), "pipeline_digest_contract")
+    decide = _load_module(
+        ROOT / "plugins/skill-intake/skills/run-intake-next-action/scripts/decide-mode.py", "decide_digest_contract")
+    page_id = "12345678-1234-1234-1234-123456789abc"
+    url = "https://www.notion.so/Test-" + page_id.replace("-", "")
+    intake = tmp_path / "intake.json"
+    intake.write_text(json.dumps({"notion_target": {"mode": "update", "page_id": page_id}}), encoding="utf-8")
+    sha = hashlib.sha256(intake.read_bytes()).hexdigest()
+    publish._write_result(str(tmp_path / "notion-publish-result.json"), page_id, url, "update", "db", sha)
+    assert pipeline._write_log(str(tmp_path / "notion-log.json"), str(tmp_path / "notion-url.txt"),
+                               "published", 0, "publish", page_id=page_id, url=url, mode="update",
+                               published_input_sha256=sha)
+    gate = "plugins/harness-creator/skills/run-build-skill/scripts/validate-intake-publish-ready.py"
+
+    assert decide.check_publish_precondition(tmp_path / "next-action.json")[0] is True
+    assert run_cmd(gate, "--dir", str(tmp_path)).returncode == 0
+
+    intake.write_text(json.dumps({"notion_target": {"mode": "update", "page_id": page_id}, "edited": 1}),
+                      encoding="utf-8")
+    ok, reason = decide.check_publish_precondition(tmp_path / "next-action.json")
+    assert ok is False and "公開後に intake.json が変わった" in reason

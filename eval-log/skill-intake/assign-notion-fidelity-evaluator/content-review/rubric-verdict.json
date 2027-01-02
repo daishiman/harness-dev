@@ -2,9 +2,9 @@
   "target": {
     "plugin": "skill-intake",
     "skill": "assign-notion-fidelity-evaluator",
-    "skill_md_sha256": "0f437703a9390b4acfa2436bcc7dec92504b97f01ff47c2b50e49b37f5b0194c",
-    "reviewed_skill_md_sha256": "0f437703a9390b4acfa2436bcc7dec92504b97f01ff47c2b50e49b37f5b0194c",
-    "skill_dir_digest": "8f1750c451799d0e49faf9ce52102ea57f618ea3f6bd94a54ba2e4c92603557d"
+    "skill_md_sha256": "72ffd9103936bdaa0eab43fdd56f1f5a36a55037d610223373145c1b17ed5c45",
+    "reviewed_skill_md_sha256": "72ffd9103936bdaa0eab43fdd56f1f5a36a55037d610223373145c1b17ed5c45",
+    "skill_dir_digest": "fef596095ca06d8fabd8f2ac0e5167346191c6d23cb53cd5b3a865d12e4664b4"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -15,8 +15,8 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-12T02:44:01Z",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:57Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -27,8 +27,9 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "呼び出し元と実行の時点が実装と一致した。pipeline は render の後・quality_gate の前に本 skill の script を走らせ、pass 以外 (warn も) は exit 2 で止める。SKILL.md・Key Rule 1・references/fidelity-check-rules.md の 13 行が同じことを書いている。",
-      "保守作業が cwd に依存しなくなった。`--source` と `--out` を省けば script が自分の位置から正本と snapshot を解決し、`derived_from.path` を plugin root 相対で記録する。"
+      "入力ごとの判定内容が表になり、採点と照合だけの違いがすぐ分かる",
+      "schema は2形とも追加の項目を許さず件数を固定し、途中で止まった採点が公開写しの形として通らない",
+      "exit 2 でも report が書かれない場合を示し、前回の report の取り違えを防ぐ"
     ],
     "negative_feedback": [],
     "iteration": 1,

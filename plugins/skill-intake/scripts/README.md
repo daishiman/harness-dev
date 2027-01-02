@@ -2,6 +2,9 @@
 
 本ディレクトリの責務: `run-skill-intake` および sibling skill `run-notion-intake-publish` から呼ばれる**決定論処理を担う Python 3 スクリプト集**。LLM 判断に依存せず、入力に対して常に同じ出力を返すロジックのみを置く (Script First 原則)。macOS 標準 `/usr/bin/python3` で動作する。最終 Markdown レンダリング用の `jinja2` は plugin 配下 `vendor/python` に同梱し、JSON Schema 検証は `scripts/_jsonschema_compat.py` の標準ライブラリ fallback を使う。
 
+実行時の P5 検査は、`phase5-purpose.schema.json` の相対参照をスキーマファイルの場所から解決し、同梱の `references/intake.schema.json` を読む。標準の Draft7Validator を使う場合は、両スキーマをそれぞれの `$id` でローカルのレジストリに登録する。2 ファイルで規則の正本を共有するため、外部参照の解決にはこの登録が必要になる。`tests/test_purpose_schema.py` は登録した Draft7Validator と実行時の判定を照合する。
+レジストリを渡さずに標準の Draft7Validator を使うと URI から参照先を取得するために通信することがあるので、実行時は `_jsonschema_compat.py` で同梱ファイルだけを使う。
+
 **配置**: 本ディレクトリ (plugin 直下 `plugins/skill-intake/scripts/`) と個別 skill 配下 (`skills/<name>/scripts/`) の 2 箇所に分かれる。データファイル `notion_limits.json` はスクリプトではない。
 
 ## カテゴリ別一覧
@@ -18,13 +21,15 @@
 |---|---|
 | `notion_http.py` | Notion REST API v1 への薄い wrapper。Notion-Version / Authorization を 1 箇所に閉じ込める。 |
 | `validate-notion-ready.py` | 固定DB / config / Keychain token / 任意の read-only API 接続を一括確認し、PASS 済みなら API キー再質問を不要にする。 |
-| `create_notion_database.py` | `--mode=create|sync` で DB を作成または既存 DB を期待スキーマへ寄せる。create は `--parent-page` / `.notion-config.json#parent_page` を必須解決し、`--dry-run` で非 mutation 検証可能。 |
-| `verify_notion_schema.py` | 期待スキーマと現状 DB を突き合わせ、過不足を `eval-log/notion-conflicts.json` に出力。 |
+| `create_notion_database.py` | `--mode=create\|sync` で DB を作成または既存 DB を期待スキーマへ寄せる。create は `--parent-page` / `.notion-config.json#parent_page` を必須解決し、`--dry-run` で書き込まずに検証できる。設定ファイルの不備は両モードで exit 2、Keychain からトークンを取得できない場合と HTTP 401 は exit 44、通信失敗やその他の API エラーは exit 1。 |
+| `verify_notion_schema.py` | 期待スキーマと現状 DB を照合し、過不足を `eval-log/notion-conflicts.json` に出力。設定ファイルや DB ID の不備は exit 2、Keychain の取得失敗と HTTP 401 は exit 44、接続失敗やその他の HTTP エラーは exit 1。 |
 | `prepare_notion_assets.py` | `visuals/` を走査し SHA-256 付き `notion-manifest.json` を生成。 |
 | `verify_notion_assets.py` | PNG 欠損・空ファイル・hash 不一致を MUST ゲート検証 (All-or-Nothing)。 |
 | `render_notion_page.py` | `intake.json` から Notion ブロック JSON (`notion-blocks.json`) を組み立てる。 |
 | `publish_notion_page.py` | Notion REST `POST /v1/pages` を実発火し、URL を返す。 |
 | `smoke_notion_publish.py` | 検証用 Notion ページへの実接続 publish smoke を安全に準備/実行する。既定は非 mutation、`--execute` 時のみ更新。 |
+
+Notion への接続・公開で使う終了コードと、テナントや Keychain の設定を確認する手順は [実行契約](../references/execution-contract.md#終了コード規約)を参照。
 
 ### 品質ゲート系 (11 本)
 

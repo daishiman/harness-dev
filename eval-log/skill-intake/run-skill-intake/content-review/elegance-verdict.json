@@ -2,63 +2,62 @@
   "target": {
     "plugin": "skill-intake",
     "skill": "run-skill-intake",
-    "skill_md_sha256": "c638577d40bf11bab36e50bb8411ed2a255b7fcf48919b37521f253213a544a1",
-    "reviewed_skill_md_sha256": "c638577d40bf11bab36e50bb8411ed2a255b7fcf48919b37521f253213a544a1",
-    "skill_dir_digest": "88fbb002a2e1b8e0087949b6d4ac759a83f3e2f06d8594bfdf6fe3b4bd87d327"
+    "skill_md_sha256": "643c0b44e574acb541b665d9929fa723d75669e0abbbc68e3349f1008a61ef07",
+    "reviewed_skill_md_sha256": "643c0b44e574acb541b665d9929fa723d75669e0abbbc68e3349f1008a61ef07",
+    "skill_dir_digest": "a0a6f6d3635bc3b5046af3bfb5414b852541aa8289208418b1a0cb5e7860de90"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:57Z",
+  "iterations": 2,
+  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 1,
-    "dependency_break": 2,
-    "smell": 2
+    "omission": 2,
+    "inconsistency": 2,
+    "dependency_break": 0,
+    "smell": 0
   },
-  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
-  "reviewed_at": "2026-12-12T18:25:22Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "notes": "content-review protocol の経路 4 (全体の再レビュー) として、文書全体を読み直して作り直した。前回の verdict は参考として読んだだけで、結論は写していない。前回の指摘と同じ箇所を挙げたものは、今回あらためて現物で確かめた。target は `python3 scripts/lint-content-review.py --print-target skill-intake/run-skill-intake` の出力をそのまま写した。\n\n[差分] `git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/skill-intake/skills/run-skill-intake plugins/skill-intake/skills/run-skill-intake` で変わったのは、SKILL.md の 183 行 (run-skill-create → run-build-skill)、247 行 (run-skill-elicit・run-skill-create・Key Rule 9 の文を「利用者が仕様を確認後、`run-build-skill` の作成を別に起動する。Notion の指定があるときは公開証跡を検査する。`assign-notion-fidelity-evaluator` は Phase 10 で起動する。」に置き換え)、prompts/R1-main.md の 22・139・152 行と Layer 6.1 (hard stop の列挙を「`run-build-skill` の作成 等」に縮めた)。\n\n[読んだもの] SKILL.md 全文 (249 行)、prompts/R1-main.md の 1-152 行、workflow-manifest.json の phases、plugins/skill-intake/references/handoff-contract.md の 57-104 行、run-intake-next-action の decide-mode.py と references/mode-catalog.md、plugins/harness-creator/skills/run-build-skill/SKILL.md (intake・Notion・publish-ready の語を grep)。\n\n[確かめたこと]\n- 子 Skill 7 つ (run-intake-kickoff / interview / option-catalog / visualize / next-action / finalize / run-notion-intake-publish)、SubAgent 4 つ (plugins/skill-intake/agents/)、Additional Resources の scripts (measure_value_realized.py・update_question_bank.py・validate-notion-ready.py・keychain_get_secret.py・extract-plugin-root.py・validate-task-graph-progress.py・build-skipped-purpose.py) はすべて実在する。\n- manifest の phase は P1〜P11 の 11 本で、P9 と P11 に exitHook がある。P8-summary は retryOn summary.json.gate_a=denied・retryTo P4-interview・maxRetries 2、P5-excavation は skipWhen interview.json.needs_excavation=false で、本文の Key Rules 3・7 と Gotchas 4・5 の値と一致する。phases[] の列挙は本文に複製されていない (IN1)。\n- 183 行の「run-build-skill の作成」: run-intake-next-action は mode A-E を run-build-skill へ推奨し、decide-mode.py の check_publish_precondition は公開記録と notion_target の page_id が食い違うと exit 2 で止める。183 行は現物に支えられる。\n- Key Rule 9・Gotcha 8・完了チェックリスト・247 行は Phase 11 の推奨提示で終える方針でそろい、next-action.json の mode を実行に移す手順は本文に無い (IN2)。\n- 247 行の「公開証跡を検査する」: validate-intake-publish-ready.py は plugins/harness-creator/skills/run-build-skill/scripts/ に実在するが、run-build-skill の SKILL.md には intake・Notion・publish-ready の語が 1 つも無い (grep で 0 件)。main-2 では run-skill-create の Step 1 がこの検査を必須にしていた。\n- `/harness-creator:capability-build` は plugins/harness-creator/commands/capability-build.md に実在する。main-2 の R1-main.md:22 は run-skill-create / run-build-skill / capability-build を列挙していたが、WT の R1 では capability-build の名指しが消えた。\n- Gotcha 1 の「(SRP 違反 → lint 警告)」: scripts と plugins の .py を「質問雛形」「業務ロジック混入」「SRP 違反」で grep して 0 件。SKILL.md への業務ロジックの混入を見る lint は無い。\n- 消された名前を skill dir で grep し、当たったのは frontmatter の `verify_by: elegant-review` (55・59・63 行) だけ。scripts/feedback_contract_ssot.py:35 の CRITERIA_VERIFY_BY に elegant-review は今もある有効な値なので違反にしない。\n- render-findings-score の PD-002 (本文の先頭 30 行に禁則が無い) は rubric verdict の担当とし、elegance には重ねない。\n\n[判定] medium 以上の矛盾・漏れ・依存の破れは無く、low だけなので PASS。\n\n[未検査] 子 Skill それぞれの SKILL.md の中身、SubAgent の本文、intake_publish_pipeline.py と verify_notion_assets.py の動き、Notion への実際の公開は確かめていない。R1-main.md の 153 行以降は読んでいない。",
-  "finding_locations": {
-    "elegance:1": {
-      "sections": ["Additional Resources"]
-    },
-    "elegance:2": {
-      "sections": ["Key Rules", "ゴールシークループ"]
-    },
-    "elegance:3": {
-      "sections": ["Gotchas"]
-    },
-    "elegance:4": {
-      "sections": ["完了チェックリスト (Checklist)", "ゴールシークループ"]
-    },
-    "elegance:5": {
-      "sections": ["Gotchas"]
-    },
-    "elegance:6": {
-      "sections": ["Purpose & Output Contract", "Key Rules", "Gotchas"]
-    }
-  },
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(skill-intake の全件 543 passed) 初回は medium 1件 (P5 のスキップ経路が FAIL した後に SKIP で再開すると、公開後の最終検査で初めて拒まれる) で FAIL。手順と追記前の検査を直し、再確認で解消を確認して PASS。",
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "IN2", "OUT1"],
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1"
+    ],
     "positive_feedback": [
-      "phase の順序・依存・skip/retry を workflow-manifest.json に置き、本文は phases[] を列挙しない。manifest の P1〜P11 と exitHook の位置は本文の記述と一致した (IN1)。",
-      "Key Rule 9・Gotcha 8・完了チェックリスト・Additional Resources の 247 行が、Phase 11 の推奨を示して終える方針で一致している。183 行の run-build-skill への置き換えは、run-intake-next-action の mode A-E の推奨と decide-mode.py の公開記録の検査で裏付けられる (IN2)。",
-      "子 Skill 7 つ・SubAgent 4 つ・scripts がすべて実在し、本スキルは起動順と handoff JSON の受け渡しに絞られている。質問雛形・採点基準・blocks 生成は本文に無い (OUT1)。"
+      "FAIL 直後の SKIP を、Notion 公開より前の追記時点で止める",
+      "追記前と最終の検査が同じ関数を使い、規則がずれにくい",
+      "P5 の証跡を試行ごとの写しと元ファイルの SHA-256 で結び、起動前・追記前・最終の3か所で確かめる"
     ],
     "negative_feedback": [
-      "[low / dependency_break] SKILL.md:247 の「Notion の指定があるときは公開証跡を検査する」は、主語が無く、検査する側の手順が今は無い。main-2 では run-skill-create の Step 1 が validate-intake-publish-ready.py を必須にしていた。WT ではこの script は plugins/harness-creator/skills/run-build-skill/scripts/ に移ったが、run-build-skill の SKILL.md は intake・Notion・publish-ready に触れない (grep で 0 件)。利用者が run-build-skill の作成を直接始めると、この検査は保証されない。intake 自身は decide-mode.py が公開記録と page_id の食い違いで exit 2 にするので、影響は限られる。直し方の案: 主語と道具を書く (例:「Notion の指定があるときは、作成を始める前に `validate-intake-publish-ready.py` で公開証跡を確かめる (run-build-skill の SKILL.md はこれを自動では呼ばない)」)。",
-      "[low / omission] prompts/R1-main.md:22・139・152 の hard stop の列挙が「`run-build-skill` の作成 等」に縮み、main-2 にあった `capability-build` の名指しが消えた。`/harness-creator:capability-build` は plugins/harness-creator/commands/capability-build.md に今も実在する利用者向けの入口で、「等」で覆ってはいるが、起動してはならない対象のうち最も取り違えやすい名前が見えなくなった。SKILL.md の Key Rule 9 は「スキル生成」と一般の語で書くので、本文との矛盾ではない。直し方の案: 「`run-build-skill`・`/harness-creator:capability-build` などのスキル生成」と名指しを戻す。",
-      "[low / dependency_break] Gotchas の 1 は「(SRP 違反 → lint 警告)」と書くが、SKILL.md への質問雛形・採点基準・Notion blocks 生成の混入を見つける lint は repo に無い (scripts と plugins の .py を grep して 0 件)。読み手は混入が lint で止まると取り違えうる。禁止そのものは明確なので low。直し方の案: 括弧を外し、理由の文にする (例:「書くと子 Skill・references と二重に持ち、片方だけを直したときにずれる。混入は OUT1 の elegant-review で見る」)。",
-      "[low / inconsistency] SKILL.md:178 の完了チェックリストの Step 0 は「Runtime root contract に従って解決した PLUGIN_ROOT の絶対パスを添える」と書くが、ゴールシークループ (205 行付近) が実行プロンプトとして指す prompts/R1-main.md:97 の Step 0 にはこの 1 文が無い。R1 に沿って動く実行では、exit 44 の案内に絶対パスが付かない。直し方の案: R1:97 に同じ 1 文を足すか、「SKILL.md の完了チェックリストの Step 0 に従う」と指すだけにする。",
-      "[low / smell] Gotchas の 7 (「phase の順序と依存関係は workflow-manifest.json の phases[] を参照する」) は、Gotcha 2・Key Rule 1・Purpose & Output Contract と同じことを言うだけになっている。また 7・8 だけ太字の見出し語が無く、1〜6 の「**見出し**: 本文」の形とそろわない。直し方の案: 7 は 2 へまとめて消し、8 に「**next-action を実行指示と取り違えない**:」のような見出し語を付ける。",
-      "[low / smell] Purpose & Output Contract と Gotcha 2 は「依存・skip/retry は manifest を正本とし本文に写さない」と言うが、Key Rule 7 (最大 2 周)、Gotchas 4 (needs_excavation=false のときのみ)・5 (最大 2 周、3 周目は停止) は manifest の maxRetries・skipWhen の値を本文に写している。今は manifest と一致しているが、manifest だけを直すとずれる。直し方の案: 値を書かず「manifest の P8 の maxRetries に従う」「P5 の skipWhen に従う」と場所だけを指す。"
+      "[low / inconsistency] agents/skill-intake-purpose-excavator.md:156・135 と references/workflow-sequence.md:13 に、FAIL 後の再開で深掘りを起動する条件が無い。同じファイルの 51行と同じ条件を足す。",
+      "[low / omission] SKILL.md:179 は exit 3 のとき references/execution-contract.md の案内に従うとするが、そこに導入手順が無い。「メッセージの手順に従う」とする。",
+      "[low / omission] prompts/R1-main.md:98-99 は exit 44 と exit 2 だけで、exit 3 の案内が無い。SKILL.md:179 にそろえる。",
+      "[low / inconsistency] SKILL.md:252 の資源一覧の説明が、起動前と追記前の検査に触れていない。"
     ],
-    "iteration": 1,
+    "iteration": 2,
     "iteration_limit": 3,
-    "hook_trigger": "manual-full-content-review",
+    "hook_trigger": "manual",
     "next_action": "none"
+  },
+  "finding_locations": {
+    "elegance:2": {
+      "sections": [
+        "完了チェックリスト (Checklist)"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "完了チェックリスト (Checklist)"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "Additional Resources"
+      ]
+    }
   }
 }

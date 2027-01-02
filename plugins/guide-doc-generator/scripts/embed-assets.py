@@ -26,8 +26,10 @@ import argparse
 import base64
 import json
 import os
+import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote_to_bytes
 
 EXIT_OK = 0
 EXIT_INPUT = 1
@@ -141,21 +143,74 @@ def resolve_asset_path(root: Path, src: str) -> tuple[Path, str]:
     """(実パス, assets-dir 相対の正規化パス) を返す。脱出は ContractError。"""
     if not isinstance(src, str) or src == "":
         raise InputError("素材参照が文字列でない: {!r}".format(src))
-    if Path(src).is_absolute() or os.path.isabs(src):
+    if Path(src).is_absolute() or "\\" in src or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", src):
         raise ContractError("素材参照が絶対パス: {}".format(src))
     normalized = os.path.normpath(os.path.join(str(root), src))
     candidate = Path(normalized)
     try:
-        relative = candidate.relative_to(root)
+        candidate.relative_to(root)
     except ValueError:
         raise ContractError("素材参照が --assets-dir の外を指している: {}".format(src)) from None
     # symlink 先が外に出る場合も脱出として扱う。
     real = candidate.resolve()
     try:
-        real.relative_to(root)
+        real_relative = real.relative_to(root)
     except ValueError:
         raise ContractError("素材参照の実体が --assets-dir の外にある: {}".format(src)) from None
-    return candidate, relative.as_posix()
+    return real, real_relative.as_posix()
+
+
+def read_source(entry, root, file_cache, max_bytes):
+    src = entry.get("src")
+    direct = isinstance(src, str) and src.startswith("data:")
+    embedded = entry.get("data_uri")
+    if direct:
+        if embedded is not None and embedded != src:
+            raise InputError("src と data_uri の埋め込み実体が一致しない")
+        embedded = src
+        path, relative = None, None
+    else:
+        path, relative = resolve_asset_path(root, src)
+        entry["src"] = relative
+
+    if embedded is not None:
+        if not isinstance(embedded, str) or not embedded.startswith("data:"):
+            raise InputError("data_uri が data URI ではない")
+        header, comma, payload = embedded.partition(",")
+        if not comma or not payload:
+            raise InputError("data_uri に実体が無い")
+        try:
+            data = unquote_to_bytes(payload)
+            if header.lower().endswith(";base64"):
+                data = base64.b64decode(data, validate=True)
+        except ValueError as exc:
+            raise InputError("data_uri の base64 が不正") from exc
+        if path is not None and path.exists():
+            try:
+                if not path.is_file() or path.stat().st_size != len(data) or path.read_bytes() != data:
+                    raise InputError("原本と data_uri の内容が一致しない: {}".format(relative))
+            except OSError as exc:
+                raise InputError("素材を読めない: {} ({})".format(relative, exc.strerror)) from None
+            # 原本がある場合は、原本から生成するときと同じ MIME と符号化を使う。
+            embedded = None
+        return relative, data, len(data), embedded
+
+    if not path.exists():
+        raise InputError("宣言された素材が --assets-dir に無い: {}".format(relative))
+    if not path.is_file():
+        raise InputError("素材参照が通常ファイルを指していない: {}".format(relative))
+    if path not in file_cache:
+        try:
+            size = path.stat().st_size
+            if size > max_bytes:
+                file_cache[path] = (None, size)
+            else:
+                data = path.read_bytes()
+                file_cache[path] = (data, len(data)) if len(data) <= max_bytes else (None, len(data))
+        except OSError as exc:
+            raise InputError("素材を読めない: {} ({})".format(relative, exc.strerror)) from None
+    data, size = file_cache[path]
+    return relative, data, size, None
 
 
 # --- 走査対象の収集 (algorithm 3) ----------------------------------------------
@@ -190,7 +245,8 @@ def process(config: dict, root: Path, max_bytes: int) -> tuple[dict, list[dict]]
     entries = collect_entries(config)
 
     warnings: list[dict] = []
-    cache: dict[str, str] = {}
+    cache: dict[bytes, str] = {}
+    file_cache: dict[Path, tuple[bytes | None, int]] = {}
     embedded_count = 0
     skipped_count = 0
     total_source_bytes = 0
@@ -199,25 +255,18 @@ def process(config: dict, root: Path, max_bytes: int) -> tuple[dict, list[dict]]
     for entry, is_image in entries:
         asset_id = entry.get("id")
         asset_id = asset_id if isinstance(asset_id, str) else ""
-        path, relative = resolve_asset_path(root, entry.get("src"))
-
-        # algorithm 4: 宣言された素材が無い/読めないのは構成データの誤り (exit1)。
-        if not path.exists():
-            raise InputError("宣言された素材が --assets-dir に無い: {}".format(relative))
-        if path.is_dir():
-            raise InputError("素材参照がディレクトリを指している: {}".format(relative))
-        try:
-            data = path.read_bytes()
-        except OSError as exc:
-            raise InputError("素材を読めない: {} ({})".format(relative, exc.strerror)) from None
-
-        source_bytes = len(data)
+        relative, data, source_bytes, embedded = read_source(entry, root, file_cache, max_bytes)
         total_source_bytes += source_bytes
         entry["source_bytes"] = source_bytes
-        entry["embed_source_path"] = relative
+        if relative is not None:
+            entry["embed_source_path"] = relative
 
-        # algorithm 7: 上限超過は埋め込まず warning を残して継続する (C30)。
+        # algorithm 7: 素材ディレクトリに原本があるときは上限超過を警告にして継続する (C30)。
         if source_bytes > max_bytes:
+            if embedded is not None:
+                raise InputError("埋め込み済みの実体が {} バイトで上限 {} バイトを超過: {}。"
+                                 "原本を用意するか --max-bytes を見直してください".format(
+                                     source_bytes, max_bytes, relative or asset_id))
             reason = "原本 {} バイトが上限 {} バイトを超過".format(source_bytes, max_bytes)
             hint = entry.get("fallback_hint")
             if not isinstance(hint, str) or not hint.strip():
@@ -230,6 +279,14 @@ def process(config: dict, root: Path, max_bytes: int) -> tuple[dict, list[dict]]
             skipped_count += 1
             continue
 
+        if embedded is not None:
+            entry["data_uri"] = embedded
+            entry["embed_status"] = STATUS_EMBEDDED
+            entry["encoded_chars"] = len(embedded.partition(",")[2])
+            entry.pop("embed_skip_reason", None)
+            embedded_count += 1
+            total_encoded_chars += entry["encoded_chars"]
+            continue
         # algorithm 5 / 6: MIME を決める。画像だけ実バイトのシグネチャを優先する。
         ext_mime = mime_from_ext(relative)
         mime = ext_mime
@@ -259,11 +316,10 @@ def process(config: dict, root: Path, max_bytes: int) -> tuple[dict, list[dict]]
             mime = OCTET
 
         # algorithm 8: 無加工の base64 1 行。同一素材は 1 回だけ符号化して使い回す。
-        cache_key = "{}\x00{}".format(relative, mime)
-        payload = cache.get(cache_key)
+        payload = cache.get(data)
         if payload is None:
             payload = base64.b64encode(data).decode("ascii")
-            cache[cache_key] = payload
+            cache[data] = payload
         entry["data_uri"] = "data:{};base64,{}".format(mime, payload)
         entry["embed_status"] = STATUS_EMBEDDED
         entry["encoded_chars"] = len(payload)
