@@ -35,6 +35,7 @@ ROSTER: list[tuple[str, str, tuple[str, ...]]] = [
     ("harness-creator", "run-build-skill", ("IN1", "OUT1")),
     ("harness-creator", "run-codex-plugin-install", ("IN1", "OUT1", "OUT2")),
     ("harness-creator", "run-codex-plugin-package", ("IN1", "OUT1", "OUT2")),
+    ("harness-creator", "run-meeting-notes-summarize", ("IN1", "IN2", "OUT1")),
     ("harness-creator", "run-migrate-audit", ("IN1", "IN2", "OUT1", "OUT2")),
     ("harness-creator", "run-plugin-package-check", ("IN1", "IN2", "OUT1")),
     ("harness-creator", "run-skill-feedback", ("IN1", "IN2", "IN3", "OUT1", "OUT2")),

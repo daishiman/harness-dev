@@ -20,6 +20,7 @@
       "run-build-skill",
       "run-codex-plugin-install",
       "run-codex-plugin-package",
+      "run-meeting-notes-summarize",
       "run-migrate-audit",
       "run-plugin-package-check",
       "run-skill-feedback",
