@@ -25,9 +25,15 @@ source: user-request
 source-tier: internal
 last-audited: 2027-01-02
 audit-trigger: on-change
-combinators: [with-feedback-contract]
+combinators: [with-goal-seek, with-feedback-contract]
+goal_seek:
+  activation_state: semantic_evaluator_started
+  engine: inline
+  fork: inline
+  max_loops: 3
 completeness_exempt:
-  - "manifest: 1 ファイルの要約を main context で作り、診断を選んだ後も未達の項目だけをやり直すため、固定 phase の workflow-manifest.json は適用外。停止条件と配線は本文 ## ゴールシーク実行を正本とする。"
+  - "prompts: 抽出から整形まで main context の 1 責務で、手順と抽出の基準は本文 ## Pre-choice usable artifact execution を正本とするため、R-id 単位の 7 層プロンプトは適用外。"
+  - "manifest: goal_seek.engine=inline は未達 checklist から実行局面を都度選ぶため、固定 phase の workflow-manifest.json は適用外。停止条件と配線は本文 ## ゴールシーク実行 を正本とする。"
 feedback_contract:
   activation_state: semantic_evaluator_started
   max_iterations: 3
@@ -122,8 +128,8 @@ main context で次の順に 2 表を作り、提示してから accept-as-is / 
 
 - **記録先**: 依頼 1 件ごとに `<project_root>/eval-log/run-meeting-notes-summarize/<run-id>/` を作る。`project_root` は host の作業ディレクトリの絶対パス、`run-id` は開始時刻 (`YYYYMMDDTHHMMSS`)。前回の記録と混ぜない。
 - **goal-spec.json**: `goal` に初回の依頼文を、`checklist` に上のチェックリストを書く。
-- **progress.json**: `original_goal` に goal-spec の `goal` と同じ文を固定し、`original_goal_hash` に UTF-8 の SHA-256 (hex) を書く。各周回で checklist の状態と `open_issues` を更新する。hash を取り直して検査を通さない。
-- **intermediate.jsonl**: 開始時に iteration=0、以後は各周回末に 1 行ずつ追記する。必須キーは同梱 validator の `REQUIRED_KEYS` が正本。次の周回には初回の `original_goal` と直前の `merged_directive_for_next` を入力にする。
+- **progress.json**: `original_goal` に goal-spec の `goal` と同じ文を固定し、`original_goal_hash` に `hashlib.sha256(original_goal)` (UTF-8 の hex) を書く。各周回で checklist の状態と `open_issues` を更新する。hash を取り直して検査を通さない。
+- **intermediate.jsonl**: 開始時に iteration=0、以後は各周回末に 1 行ずつ追記する。全行に `required_keys` (正本は同梱 validator の `REQUIRED_KEYS`) を入れる。次の周回には初回の `original_goal` と直前の `merged_directive_for_next` を入力にする。
 - **コンテキスト分離**: 1 ファイルの要約なので fork せず main context で実行する。
 
 ### ゴールシーク検証
