@@ -49,13 +49,14 @@ def record_iteration(skill, results, progress_dir, dry_run):
     done = sum(1 for r in results if r["status"] == "completed")
     needs = [r for r in results if r["status"] == "needs-input"]
     share_ready = [r for r in results if r["status"] == "share-ready"]
+    stale = [r for r in results if r["status"] == "stale-preview"]
     drift = [r for r in results if r["status"] == "drift"]
     invalid = [r for r in results if r["status"] == "invalid"]
-    snapshot = f"完了{done}/{len(results)} 残り(needs-input={len(needs)}, drift={len(drift)}, invalid={len(invalid)})"
+    snapshot = f"完了{done}/{len(results)} 残り(needs-input={len(needs)}, stale-preview={len(stale)}, drift={len(drift)}, invalid={len(invalid)})"
 
-    if share_ready or (needs and skill == "run-contract-finalize"):
+    if share_ready or stale or (needs and skill == "run-contract-finalize"):
         directive = " / ".join(f"{r['type']} row{r['row']} {r['note']}"
-                               for r in [*needs, *share_ready] if r.get("note"))
+                               for r in [*needs, *stale, *share_ready] if r.get("note"))
         signal = "compressing"
     elif not (needs or drift or invalid):
         directive, signal = "全対象完了。追加周回不要", "aligned"
@@ -67,7 +68,7 @@ def record_iteration(skill, results, progress_dir, dry_run):
         directive, signal = "validateエラー(口座/日付/金額等)を台帳修正して再実行", "compressing"
 
     prev_remaining = prev.get("remaining")
-    remaining = len(needs) + len(share_ready) + len(drift) + len(invalid)
+    remaining = len(needs) + len(stale) + len(share_ready) + len(drift) + len(invalid)
     if prev_remaining is not None and prev_remaining == remaining and remaining > 0:
         signal = "stagnant"
         # stagnant 時は directive を昇格: SubAgent fork で根本原因分析を促す

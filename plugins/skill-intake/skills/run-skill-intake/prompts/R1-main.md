@@ -70,7 +70,7 @@
 
 ### 4.1 失敗時挙動
 - 任意 phase が FAIL → その attempt を `status=FAIL`・`error`・`exit_code` 付き、handoff なしで `eval-log/intake-trace.json` に追記し、`workflow_status=failed` にして停止する。失敗した delegate や exitHook の終了コードが非 0 ならその値を使う。delegate が終了コード 0 を返した後の handoff 検証失敗や、終了コードを持たない agent の失敗は `exit_code=1` とする。
-- 再開は SKILL.md の「失敗からの再開」に従う。原因の解消後、同じ trace で同じ phase を attempt+1 で再実行する (SKIP への切り替えは不可)。旧形式の P5 の証跡不足や前段の作り直しが必要な場合は、trace・progress・intermediate と P5 の写しを退避して P1 から始める。
+- 再開は SKILL.md の「失敗からの再開」に従う。原因の解消後、同じ trace で同じ phase を attempt+1 で再実行する (FAIL の次の attempt を SKIP にはできない。スキップ経路で FAIL した P5 は深掘りで再開する)。旧形式の P5 の証跡不足や前段の作り直しが必要な場合は、trace・progress・intermediate と P5 の写しを退避して P1 から始める。
 
 ### 4.2 観測 / ロギング
 - `eval-log/intake-trace.json` に各 phase の入出力パス、exit code、所要時間を残す。P5 の証跡と終了コードは SKILL.md の「追記前の attempt 検査」に従う。

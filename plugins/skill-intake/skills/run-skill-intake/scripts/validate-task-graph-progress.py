@@ -4,7 +4,8 @@
 # purpose: task-graph progressの依存順消費・消費完全性・中間成果物anchorをabsence-as-violationで検査する。
 # inputs:
 #   - argv: <progress_json_path> <intermediate_jsonl_path> <intake_trace_json_path>
-#   - argv: --check-attempt-exit-code [intake_trace_json_path] (stdin に追記前の attempt を渡す。P5 PASS/SKIP はパス必須)
+#   - argv: --check-attempt-exit-code <intake_trace_json_path> (stdin に追記前の attempt を渡す)
+#   - argv: --check-p5-before-phase <intake_trace_json_path> <phase_id>
 # outputs:
 #   - stdout: PASS summary
 #   - stderr: contract violation
@@ -271,6 +272,17 @@ def verify_manifest_projection(
         fail_unless("created_iteration" in item and "available_from_iteration" in item, f"{item['id']}: dynamic append provenance 不足")
 
 
+def is_failed_attempt_of(phase_id: str, record: Any) -> bool:
+    return isinstance(record, dict) and record.get("id") == phase_id and record.get("status") == "FAIL"
+
+
+def verify_not_skipped_after_fail(phase_id: str, previous: Any) -> None:
+    fail_unless(
+        not is_failed_attempt_of(phase_id, previous),
+        f"{phase_id}: FAIL の直後に同じ phase を SKIP にしている (再開は attempt+1 の再実行だけ)",
+    )
+
+
 def resolve_trace_path(trace_path: Path, raw: str) -> Path:
     candidate = Path(raw)
     return candidate.resolve() if candidate.is_absolute() else (trace_path.parent / candidate).resolve()
@@ -417,14 +429,14 @@ def verify_trace(
         verify_attempt_exit_code(record)
         status = record["status"]
         previous = records[record_index - 1] if record_index > 0 else None
-        resumed_after_fail = isinstance(previous, dict) and previous.get("id") == phase_id and previous.get("status") == "FAIL"
+        resumed_after_fail = is_failed_attempt_of(phase_id, previous)
         if status == "PASS":
             verify_handoff(record, trace_path)
             expected_index += 1
         elif status == "SKIP":
             # FAIL の後の再開は同じ phase の再実行 (PASS / RETRY / FAIL) だけ。SKIP へ切り替えると
             # 失敗した attempt の原因を解消しないまま後段へ進めるので拒否する。
-            fail_unless(not resumed_after_fail, f"{phase_id}: FAIL の直後に同じ phase を SKIP にしている (再開は attempt+1 の再実行だけ)")
+            verify_not_skipped_after_fail(phase_id, previous)
             fail_unless(isinstance(expected_phase.get("skipWhen"), str), f"{phase_id}: manifest に skipWhen がない")
             fail_unless(record.get("skip_reason") == expected_phase.get("skipReason"), f"{phase_id}: skip_reason が manifest と不一致")
             fail_unless(record.get("handoff_path") is None and record.get("handoff_sha256") is None, f"{phase_id}: SKIP に handoff を記録している")
@@ -591,6 +603,10 @@ def main(argv: list[str]) -> int:
             fail_unless(phase_id in phase_by_id, f"manifest にない phase: {phase_id}")
             require_current = phase_by_id[phase_id]["step"] > phase_by_id[PURPOSE_PHASE]["step"]
             verify_p5_history(trace, trace_path, phases, require_current=require_current)
+            if check_attempt and record["status"] == "SKIP":
+                # 最終検査と同じ規則を追記前にも当て、公開の後で初めて落ちるのを防ぐ。
+                last = (trace.get("phases") or [None])[-1]
+                verify_not_skipped_after_fail(phase_id, last)
             if check_attempt and phase_id == PURPOSE_PHASE and record["status"] in ("PASS", "SKIP"):
                 source = verify_purpose_evidence(record, trace_path, trace)
                 verify_digest_ref(trace_path, source, f"{PURPOSE_PHASE} 元ファイル")

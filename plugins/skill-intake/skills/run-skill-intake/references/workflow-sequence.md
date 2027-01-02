@@ -2,7 +2,7 @@
 
 ## 起動順序と前提 JSON
 
-実行順の正本は `workflow-manifest.json` の `phases[]` で、この表は人が読むための写し。phase が失敗したら、その attempt を `status=FAIL` と `error` 付きで `intake-trace.json` に追記して停止する。再開は同じ trace で失敗した phase を attempt+1 としてやり直す（SKILL.md「失敗からの再開」）。「失敗時の戻り先」は、原因が前段の成果物にあったときに見直す phase の目安で、自動では巻き戻さない。前段を作り直すときは同じ trace では続けず、新しい trace で P1 から実行する（manifest が自動で戻すのは Gate A 否認時の P8→P4 だけ）。
+実行順の正本は `workflow-manifest.json` の `phases[]` で、この表は人が読むための写し。phase が失敗したら、その attempt を `status=FAIL` と `error` 付きで `intake-trace.json` に追記して停止する。再開は同じ trace で失敗した phase を attempt+1 としてやり直す（SKILL.md「失敗からの再開」）。「失敗時の戻り先」は、原因が前段の成果物にあったときに見直す phase の目安で、自動では巻き戻さない。前段を作り直すときは同じ trace では続けず、SKILL.md「失敗からの再開」のとおり trace・progress・intermediate・`p5-attempt-*` を退避して P1 から実行する（manifest が自動で戻すのは Gate A 否認時の P8→P4 だけ）。
 
 | Phase | 種別 | 名前 | 入力 | 出力 | 失敗時の戻り先 |
 |--|--|--|--|--|--|
@@ -16,7 +16,7 @@
 | 8 | SubAgent | skill-intake-summarizer | 全 JSON | summary.{md,json} + Gate A 承認 | Phase 4 (再ヒアリング) |
 | 9 | Skill | run-intake-finalize | 全 JSON | intake.{md,json} | (各 JSON 不整合時は当該 phase へ) |
 | 10 | Skill | run-notion-intake-publish | intake.json | notion-url.txt | (Notion 側のみ、再公開可能) |
-| 11 | Skill | run-intake-next-action | summary.json, purpose.json, options.json, kickoff.json + Notion 公開の記録 (notion-publish-result.json, notion-log.json) | next-action.json | Phase 10 |
+| 11 | Skill | run-intake-next-action | intake.json, summary.json, purpose.json, options.json, kickoff.json + Notion 公開の記録 (notion-publish-result.json, notion-log.json) | next-action.json | Phase 10 |
 
 ## SubAgent 化判断基準
 
