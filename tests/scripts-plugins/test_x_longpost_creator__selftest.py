@@ -1,7 +1,7 @@
-"""x-longpost-creator の scripts/ にある selftest 7本を回し、通った数が全体の数と同じかを確かめる。
+"""x-longpost-creator の scripts/ にある selftest 8本を回し、通った数が全体の数と同じかを確かめる。
 
 背景:
-  7本の selftest はどれも終了コードと「通った数/全体の数」を出すが、pytest から回す口が
+  8本の selftest はどれも終了コードと「通った数/全体の数」を出すが、pytest から回す口が
   無かった。終了コードだけを見ると、検査が1件も登録されないまま 0/0 で終わる形や、
   落ちた検査を数えたまま終了コード 0 を返す形を通してしまう。そこで終了コードに加えて
   要約の数を読み、「通った数 == 全体の数 > 0」まで確かめる。件数そのものは
@@ -9,7 +9,7 @@
 
 対象:
   plugins/x-longpost-creator/scripts/ の prep / place / assemble / apply-review /
-  role-pack / reach-learnings / check-crosslinks。要約の形はスクリプトごとに違うので、読み方を
+  role-pack / reach-learnings / check-debate / check-crosslinks。要約の形はスクリプトごとに違うので、読み方を
   LINE_PATTERNS (1行の要約) と JSON_SUMMARY (JSON 1行の要約) に置く。
   次の selftest が増えたときに読み方の登録漏れで空振りしないよう、scripts/ の中で
   「<自分の名前>.js selftest」と書いているファイルの集合が登録と同じであることも確かめる。
@@ -41,13 +41,14 @@ TIMEOUT_SEC = 120
 
 pytestmark = pytest.mark.skipif(NODE is None, reason="node が PATH に無い")
 
-# 1行の要約の読み方。prep・assemble は PASS/FAIL の語も出すので verdict として読む
+# 1行の要約の読み方。prep・assemble・check-debate は PASS/FAIL の語も出すので verdict として読む
 LINE_PATTERNS: dict[str, re.Pattern[str]] = {
     "prep": re.compile(r"^prep selftest (?P<verdict>PASS|FAIL) (?P<passed>\d+)/(?P<total>\d+) \|", re.M),
     "place": re.compile(r"^place selftest: (?P<passed>\d+)/(?P<total>\d+) 通過", re.M),
     "assemble": re.compile(r"^assemble selftest (?P<verdict>PASS|FAIL) (?P<passed>\d+)/(?P<total>\d+) \|", re.M),
     "apply-review": re.compile(r"^selftest: (?P<passed>\d+)/(?P<total>\d+) 通過", re.M),
     "role-pack": re.compile(r"^role-pack selftest: (?P<passed>\d+)/(?P<total>\d+) 通った", re.M),
+    "check-debate": re.compile(r"^check-debate selftest (?P<verdict>PASS|FAIL) (?P<passed>\d+)/(?P<total>\d+) \|", re.M),
 }
 # JSON 1行 ({"passed": …, "total": …, "failed": […]}) を要約として出すもの
 JSON_SUMMARY = ("reach-learnings", "check-crosslinks")

@@ -3,7 +3,8 @@
  * check-recent-style.js — 下書きの語尾・言い回しを、本人の指示・本人の声・本人の手直しに照らす
  *
  * 本人の指示（<出力先>/_style/style-rules-confirmed.json。無ければ同梱の assets/style-rules-confirmed.json）を直接読み、文体プロファイルは --profile が無ければ
- * その場で style-profile-lib.js の buildProfile（除外日 = 下書きの日付）で作る。長文A・長文B・短文の各文を調べる。
+ * その場で style-profile-lib.js の buildProfile（除外日 = 下書きの日付）で作る。長文A・長文B・短文・賛否短文（問い1〜5）の各文を調べる。
+ * 賛否短文は短文と同じ規則に当てる（V1〜V3 は投稿1〜8 だけ。正本は references/debate-post-formats.md §4）。
  *
  *   C0  本人の指示が0件・pattern が正規表現として読めない（ファイルが無い・読めないときは終了コード2） → FAIL
  *   C   本人の指示に反する言い方。pair 付きの規則は言い方の組の側だけで1回報告する → FAIL
@@ -213,7 +214,7 @@ function analyze(s, where = '') {
 }
 
 /**
- * 投稿ファイルなら長文A・長文B・短文、--text なら全体を「本文」として返す。
+ * 投稿ファイルなら長文A・長文B・短文・賛否短文（`# 投稿文（賛否・問いかけ）` の問い1〜5。節が無ければ足さない）、--text なら全体を「本文」として返す。
  * unclosed は fenceBlocks の最初の閉じていない塊（extractParts はその塊を本文にせず、黙って抜ける）。
  * 最初の1つだけ持つ: 1つ閉じ忘れると後ろの開きと閉じが1つずつずれ、2つ目からの位置は当てにならない
  */
@@ -222,7 +223,7 @@ const parse = (p) => {
   if (TEXT) return { parts: null, blocks: [['本文', raw]] };
   const parts = L.extractParts(raw);
   const unclosed = L.fenceBlocks(raw).find((b) => b.unclosed);
-  return { parts, unclosed, blocks: [['長文A', parts.longA], ['長文B', parts.longB], ...parts.shorts.map((b, i) => [`短文${i + 1}`, b])] };
+  return { parts, unclosed, blocks: [['長文A', parts.longA], ['長文B', parts.longB], ...parts.shorts.map((b, i) => [`短文${i + 1}`, b]), ...(parts.debate || []).map((b, i) => [`問い${i + 1}`, b])] };
 };
 const norm = (s) => s.replace(/\s/g, '');
 const cur = parse(INPUT);

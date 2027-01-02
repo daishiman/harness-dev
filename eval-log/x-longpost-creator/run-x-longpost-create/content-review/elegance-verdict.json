@@ -2,14 +2,14 @@
   "target": {
     "plugin": "x-longpost-creator",
     "skill": "run-x-longpost-create",
-    "skill_md_sha256": "5aaa7d2cdfeaacac8ad3594ff63e70d9d469cd598fb91f67524024ceb02ad92e",
-    "reviewed_skill_md_sha256": "5aaa7d2cdfeaacac8ad3594ff63e70d9d469cd598fb91f67524024ceb02ad92e",
-    "skill_dir_digest": "6b09b735491fb7463821c80dd16c93bb9a4ff3ca50c754c447454858ba1dd291"
+    "skill_md_sha256": "daf505724e9d8bee4e7172e9a8574bf6284db96f6ab218a0f7baadaa405687e3",
+    "reviewed_skill_md_sha256": "daf505724e9d8bee4e7172e9a8574bf6284db96f6ab218a0f7baadaa405687e3",
+    "skill_dir_digest": "8c6be69d62e957752c30c9b21c63e192c5a4209be0f8dd352421daed1409267f"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2026-12-27T10:02:54Z",
+  "reviewed_at": "2027-01-02T03:38:13Z",
   "iterations": 2,
   "human_review_required": false,
   "findings_summary": {
@@ -19,7 +19,7 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "notes": "1.9.0（x-hook を標準の4枚目にした）と 1.9.1（動画の URL を文の中から拾う・図解の AI の例外・low の直し・description の FM-003 と FM-005 の直し）の内容レビュー。前の target（skill_md_sha256 d30f8307…、skill_dir_digest は今と同じ 6b09b735…）では2回回した。iteration 1（2026-12-27T06:28:48Z）は PASS で low 2件（check-crosslinks.js の VIDEO_IN_TEXT が半角の「?」を URL に含める件と、prep.js の line_text が1字ずれる件）、iteration 2（07:13:05Z、incremental、対象 2fcbd1874..892960b92）は PASS で2件とも解消した。その後 9c7411698 で description の「作りたいとき」を「生成したいとき」に替え（rubric の FM-005 low の直し。本文の contract.intent と Purpose がすでに使っている語にそろえた）、SKILL.md の sha256 が 5aaa7d2c… に変わったので、この target で数え直した。この target の iteration 1（09:32:27Z、全体の再レビュー。対象 a89c6f4ac..9c7411698 と、前の周回で達成とした項目）は PASS で、high・medium は0件、low 1件（omission。CHANGELOG.md:24 が、1.8.1 の「直さなかったもの」で変えないとした FM-005 を覆したことと、残した2本を書いていない。SKILL.md の外）。12b83688d でこれを直した（:24 の末尾に経緯と、bundles が `pnpm bundles` の生成物で git 管理の外であること（services/plugin-mcp/.gitignore:5-6）を足し、:41 の「変えていないもの」に run-x-multipost-create・run-x-shortpost-optimize の SKILL.md を足した）。iteration 2（10:02:54Z、incremental、対象 9c7411698..12b83688d の全行）は PASS で、指摘は解消し、新しい指摘は0件。12b83688d はスキルのフォルダの外（lint-thumbnail-prompt.js・build-visual-prompts.js・visual_hook の試験・CHANGELOG・指紋）だけを変えたので、target は iteration 1 と同じ値である（lint-content-review.py --print-target を、変更の担当が commit 直後の 09:55:03Z に、親が 09:56:48Z に測った。どちらも rc=0）。その後 4f9f45216 が入ったが、変えたのは run-x-visual-generate 側の5ファイル（x-hook-style-canon.md の1行・lint-thumbnail-prompt.js のコメント・prompts/x-longpost-analyze-visual-structure.md の1行・CHANGELOG・指紋）だけで、本スキルの SKILL.md とスキルのフォルダには触れておらず、target は同じ値のままである（担当が 10:40:30Z に、親が 10:40:49Z に測った。どちらも rc=0）。4f9f45216 の直しを入れた作業ツリーで回した 53 項目（10:12〜10:25Z）の rc は、12b83688d の時（09:40〜09:54Z）とすべて同じだった。続く ca570b977・bdca21247 と、CHANGELOG の1語の直しも、変えたのは run-x-visual-generate の SKILL.md・試験・CHANGELOG・指紋だけで、本スキルの SKILL.md とスキルのフォルダには触れておらず、target は同じ値のままである（親が 11:25:41Z と 11:55:03Z に測った。どちらも rc=0）。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。試験は評価者の範囲外で、変更の担当が 12b83688d の直前の作業ツリーで回した（09:40〜09:54Z）。x-longpost の試験 rc=0（386 passed）、visual_hook と design_note rc=0（80 passed）、version_surface_parity rc=0（4 passed）、governance と release の試験 rc=0（167 passed）、build-plugin-release --check は x-longpost だけと全体（23 plugins）のどちらも rc=0、git diff --check rc=0。commit 後（09:55Z）も build-plugin-release --check と validate-governance-log --base main は rc=0。評価者は IN1・IN2 を未検査と返した（検証スクリプトと generate-filename.js を回していない。今回の差分はどちらにも触れていない）。FM-005 は2本だけ直したので、run-x-multipost-create・run-x-shortpost-optimize の description の FM-005 low は残る。指摘にしなかった観察: (a) rubric.json:69 は FM-005 を「description begins with a verb-like token」と書くが、実装（render-findings-score.py:305-315）は最初の文に印があるかを見る。harness-creator 側の食い違いで、この対象の外。(b) .build/antigravity の下の古い写しは旧文のままだが、git 管理外のビルドの出力（.gitignore:70）で、ずれの元にはならない。(c) services/plugin-mcp/web/dev-fixture.ts:293 の文は、前から SKILL.md と別の見本の短文で、写しではない。(d) 1.8.1 の節の元の記述（CHANGELOG.md:83）は書き換えずに残した。",
+  "notes": "1.10.0（賛否・問いかけ短文 問い1〜5 を毎回5本添える機能を、1.9.1 の main と合わせた版）の内容レビュー。iteration 1（対象 d0f1da617。target は skill_md_sha256 d56355aa…、skill_dir_digest c9d8c172…）は全体の再レビューで PASS、high・medium は0件、low 9件（selftest の本数、段の名前 check-debate、values_line の並び順、verify の群の一覧の Q、Phase 2 の流れの問い1〜5、長文だけの回の説明、正典の一覧の相対パス、invariant の相対パス、debate-rules.js を使う側の一覧）。f01f03722 で9件すべてを直した。iteration 2（incremental、対象 f01f03722 の全行）は PASS で、9件とも解消し、新しい指摘は0件。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。評価者はスクリプトを実行していないので、IN1・IN2 は文書とコードの読み取りによる判定である。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -29,10 +29,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "FM-005 を通すために新しい語を持ち込まず、本文の Purpose と contract.intent がすでに使っている「生成」に合わせた。機械の検査を通すための直しが、意味のずれや用語の増加を生まなかった",
-      "「変えていないもの」の行を「SKILL.md」から「SKILL.md の本文」に絞り、変えた語を括弧の中に逐語で書いた。読む人は差分の1行と照らすだけで、本文が変わっていないことを確かめられる",
-      "CHANGELOG.md:24 で、FM-003 の数え方（「とき」の数と区切りの数の大きいほう）をふつうの言葉で書いた。run-x-visual-generate が 4 と数えられた理由を、render-findings-score.py と照らして確かめられる",
-      "1.8.1 で変えないとした判断を覆したことを、元の記述を書き換えずに 1.9.1 の節へ経緯として足した。履歴を上書きせず、2本だけ直して2本を残したことが両方の節から読める"
+      "scripts/lib/debate-rules.js に問い1〜5 の読み方と判定を1か所だけ置き、5つのスクリプトがそれを読む。書き手の自己検査と最終検証の基準がずれない",
+      "節の無い前のファイルは INFO の1行だけで合否を変えず、締めた判定と緩めた判定を CHANGELOG で分けて書いた",
+      "新しい節を「絶対遵守ルール」の外に置いた理由（関係の無い役の読む量が増える）を SKILL.md に書き残した"
     ],
     "negative_feedback": [
       "[medium / 未実施] OUT1（verify_by=live-trial）: 実際に起動して長文 A/B が実ファイルとして出ることは、本レビューでは確かめていない。",

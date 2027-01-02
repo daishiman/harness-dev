@@ -102,6 +102,7 @@ ${XLP_OUTPUT_DIR}/
 | `# 投稿文（長文）` の `## Aパターン（文脈改行型）` | 長文A | コードブロック内に配置。先頭行は `# タイトル`・見出し絵文字なし |
 | `# 投稿文（長文）` の `## Bパターン（短文改行型）` | 長文B | 展開時は空のまま。format-blocks が長文Aから作る（§4.5.1 手順3・SKILL.md Step 7）。見出しの形は R3（[references/heading-structure-rules.md §1](../skills/run-x-longpost-create/references/heading-structure-rules.md)） |
 | `# 投稿文（分割）` | スレッド分割投稿（`x-longpost-split-thread` で生成した場合のみ `# 投稿文（長文）` の後に追記） | スレッド形式そのまま。雛形には含まれない |
+| `# 投稿文（賛否・問いかけ）` | 賛否・問いかけ短文 問い1〜5（作業フォルダの debate.txt を assemble.js がそのまま入れる。長文だけの回も入れる） | `## 問いN｜型` → コードブロック。型・形・出力の形の正本は [references/debate-post-formats.md](../references/debate-post-formats.md)。置き場所が長文の後・タイトルの前である理由は [assets/output-template.md](../assets/output-template.md) の説明 |
 | `# メモ（...）` の `## 構造化` | **構造化メモ（文字起こしがある場合はx-longpost-structure-transcriptの出力）** | 元の文字起こしではなく構造化後のテキストを `"""` 囲みで配置 |
 | `## 文字起こし` | 元の文字起こしテキスト（文字起こしがある場合のみ・`"""` 囲み） | 変換前の原文を保存。ない場合は `{{文字起こし}}` に空文字を渡す（プレースホルダーを残さない） |
 
@@ -122,6 +123,7 @@ ${XLP_OUTPUT_DIR}/
 | `# ハッシュタグ` | 10個（1行1個）。作り方は §4.4 の表の下 |
 | `# 投稿文（短文）` | `## 投稿N｜フォーマット名` + テーマ + 個別コードブロック。8投稿 |
 | `# 投稿文（長文）` | `## Aパターン（文脈改行型）` と `## Bパターン（短文改行型）`（各コードブロック内） |
+| `# 投稿文（賛否・問いかけ）` | `## 問いN｜型` + 個別コードブロック。5本（[references/debate-post-formats.md](../references/debate-post-formats.md) §5） |
 | `# タイトル` | 生成タイトル（`- ` 付き） |
 | `# キャッチコピー` | x-longpost-parse-input の3案（1行1案・各行 `- ` 付き） |
 | `# メモ（...）` | `## 構造化` の下に構造化メモ（`"""` 囲み） |
@@ -137,6 +139,7 @@ ${XLP_OUTPUT_DIR}/
 | `{{投稿文_短文}}` | x-longpost-create-multi-posts の出力全体（8投稿・個別コードブロック付き） | 8投稿なしの場合は空文字 |
 | `{{投稿文_長文A}}` | 長文A本文（タイトル行を除く。`##` 見出し含む・文脈改行） | 不可 |
 | `{{投稿文_長文B}}` | 空文字を渡す。長文Bは format-blocks が長文Aから作る（§4.5.1 手順3） | 常に空文字 |
+| `{{投稿文_賛否}}` | debate.txt の5本（`## 問いN｜型` とコードブロック）をそのまま | 不可（長文だけの回も渡す） |
 | `{{メモ}}` | 構造化メモ（x-longpost-structure-transcript の出力または手動メモ） | 不可 |
 | `{{文字起こし}}` | 文字起こし原文 | ない場合は空文字 |
 | `{{IdeaCompass}}` | Phase 3.5 で挿入するため生成時は常に空文字 | 常に空文字 |
@@ -161,8 +164,10 @@ ${XLP_OUTPUT_DIR}/
 | `tags.txt` | ハッシュタグ10個（作り方は §4.4 の表の下。1行1個） |
 | `memo.txt` | 構造化メモ（`## 構造化` の `"""` の中身） |
 | `transcript.txt` | 文字起こし原文（`## 文字起こし` の `"""` の中身）。文字起こしが無い回は空のファイルを置く（ファイルが無いと終了コード2） |
+| `debate.txt` | 賛否・問いかけ短文 問い1〜5（[references/debate-post-formats.md](../references/debate-post-formats.md) §5 の形）。無い・`## 問いN｜型` が問い1〜5 の順で型も合っていない・各問いのコードブロックが1つでない、は終了コード2 |
+| `debate-why.txt` | 問い1〜5 の賛否の確かめ（同じ §5 の形。1本1行）。ファイルには入れない。無いと終了コード2、中身の検査（scripts/check-debate.js）が FAIL なら終了コード2（段 check-debate） |
 
-どの入力も、BOM・CR と先頭・末尾の空行を落として読まれる（中の行は変わらない）。長文だけの回（`--long-only`）は `posts-*.txt` と `post9.txt` を読まない。
+どの入力も、BOM・CR と先頭・末尾の空行を落として読まれる（中の行は変わらない）。長文だけの回（`--long-only`）は `posts-*.txt` と `post9.txt` を読まない（`debate.txt` と `debate-why.txt` は読む）。
 
 1〜4. **組み立てて検査する**（1コマンド。出力先には書かない）
 
@@ -170,7 +175,7 @@ ${XLP_OUTPUT_DIR}/
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/assemble.js --work "[作業フォルダ]" --date "YYYY-MM-DD" [--long-only]
 ```
 
-assemble.js が中で回す順（`[作業フォルダ]/assemble.json` の `stopped_at` に出る段名。止まった段より後は回さない）: inputs（.txt を読み vars.json を書く）→ generate-filename（§4.2）→ guard → 手順1 expand-template-json（`--json`。`missingVars` が空か）→ 手順2 expand-template（`--output` で作業ファイルを書く）→ insert（投稿9・アイデアコンパス。Step 7.4・7.5）→ 手順3 format-blocks（長文Bを長文Aから作り、短文の詰まった行を割る。Step 7.8）→ 手順4 validate-headings（終了コード0・1は先へ進む）→ xl-check（Step 8 の検査7本。結果は `[作業フォルダ]/xl-check.json`）。
+assemble.js が中で回す順（`[作業フォルダ]/assemble.json` の `stopped_at` に出る段名。止まった段より後は回さない）: inputs（.txt を読み vars.json を書く）→ check-debate（scripts/check-debate.js で debate-why.txt を見る）→ generate-filename（§4.2）→ guard → 手順1 expand-template-json（`--json`。`missingVars` が空か）→ 手順2 expand-template（`--output` で作業ファイルを書く）→ insert（投稿9・アイデアコンパス。Step 7.4・7.5）→ 手順3 format-blocks（長文Bを長文Aから作り、短文の詰まった行を割る。Step 7.8）→ 手順4 validate-headings（終了コード0・1は先へ進む）→ xl-check（Step 8 の検査7本。結果は `[作業フォルダ]/xl-check.json`）。
 
 `validate-headings.js --file` は F4 で A の Markdown 見出しを除いた本文と B の先頭タイトルを除いた本文を空白・改行正規化して同値比較し（B の `【…】` 見出し行は比較対象外。外すのは F6 と同じ数え方で見出しに数えた行だけで、A の本文にもある `【…】` だけの行は B に残して比べる）、F5 で B の非空本文行に2文以上が詰まっていないかを検証し、F6 で B の見出しが `【】` で囲まれ A の見出し2と順序込みで一致するかを検証する。いずれかが FAIL なら候補は scratch に留め、正規配置先へ昇格させない（手順5「置く」へ進まない）。
 
