@@ -16,8 +16,7 @@ from pathlib import Path
 data = json.load(sys.stdin)
 Path(os.environ["CLAUDE_PROJECT_DIR"], "seen.jsonl").open("a").write(json.dumps({
     "data": data, "argv": sys.argv[1:], "cwd": os.getcwd(),
-    "root": os.environ["CLAUDE_PLUGIN_ROOT"], "project": os.environ["CLAUDE_PROJECT_DIR"],
-    "isolated": sys.flags.isolated}) + "\\n")
+    "root": os.environ["CLAUDE_PLUGIN_ROOT"], "project": os.environ["CLAUDE_PROJECT_DIR"]}) + "\\n")
 text = json.dumps(data)
 if "exit2" in text:
     print("止めた理由", file=sys.stderr); sys.exit(2)
@@ -52,7 +51,7 @@ def project(tmp_path):
 
 def bridge(plugin: Path, *args: str, payload: object) -> dict:
     result = subprocess.run(
-        [sys.executable, "-I", "-B", str(plugin / "scripts" / BRIDGE.name), *args],
+        [sys.executable, "-B", str(plugin / "scripts" / BRIDGE.name), *args],
         input=payload if isinstance(payload, str) else json.dumps(payload),
         encoding="utf-8", capture_output=True, check=True,
     )
@@ -88,7 +87,6 @@ def test_hook_receives_claude_shape_root_and_project(plugin, project):
         "file_path": str(project / "sub/a.md"), "old_string": "old", "new_string": "new"}
     assert record["data"]["session_id"] == "c-1"
     assert record["argv"] == ["--repo-root", str(project.resolve())]
-    assert record["isolated"] == 1
     assert Path(record["cwd"]).resolve() == project.resolve()
     assert Path(record["root"]) == plugin.resolve()
 

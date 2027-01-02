@@ -18,7 +18,7 @@
 | フック | Claude Code の `hooks/hooks.json` を持つプラグインは、`.antigravity-plugin/hooks.json` が無いと止まる (イベントと道具の対応は製品ごとに違い、生成では決められないため)。名前付きのグループを書き、その中にイベントを並べる。`PreToolUse`・`PostToolUse` は `matcher` と `hooks` の組で handler を包み、`SessionStart`・`PreInvocation`・`PostInvocation`・`Stop` は handler を直接並べる。handler の `type` は `command` だけ。command は `hooks.json` からの相対パス（`./scripts/...`）で書く。`$CLAUDE_PLUGIN_ROOT` は設定されず、`${PLUGIN_ROOT}` も command の文字列へは置換されない。`$PLUGIN_DATA` は環境変数として読める。Claude Code 用の hook をそのまま使うときは、下の「hook の橋渡し」を command にする。 |
 | MCP | `.antigravity-plugin/mcp_config.json` の各サーバーに、`command`（stdio）か `serverUrl`（HTTP）のどちらか 1 つを書く。SSE、`httpUrl`、`sseUrl` は使えない。同梱のサーバーは `${PLUGIN_ROOT}` で指し、`env` に `PLUGIN_ROOT`・`PLUGIN_DATA` を書かない。`variables` は各サーバーの中に置き、`oauth.clientSecret` は値を書かず `${変数名}` で参照する。 |
 | ルール | `rules/` の `AGENTS.md`・`GEMINI.md` 以外は、frontmatter の `trigger`（`always_on`・`model_decision`・`glob`・`manual`）が無いと黙って読み捨てられる。`model_decision` には `description`、`glob` にはカンマ区切りの文字列で `globs` を書く。共通の `rules/` も同じ扱いになるため、rule でない資料は `references/` に置く。 |
-| 補助資料・手順 | 共通の `prompts/`、`references/`、`scripts/`、`lib/` 等を同梱する。ルートの `workflows/` と元のコマンド定義は `references/workflows/`、`references/source-commands/` に配置する。Antigravity から呼び出す入口はスキルやエージェントに設け、配布後のパスを参照する。 |
+| 補助資料・手順 | 共通の `prompts/`、`references/`、`scripts/` 等を同梱する。ルートの `workflows/` と元のコマンド定義は `references/workflows/`、`references/source-commands/` に配置する。Antigravity から呼び出す入口はスキルやエージェントに設け、配布後のパスを参照する。 |
 
 配布物に入れるのは、ソースの git が管理しているか、管理外でも ignore されていないファイルだけで、`.gitignore` にある `node_modules/` や作業中の handoff は入らない (1 段目の配布物の範囲と同じ)。git の外のソースは、全ファイルを入れる。生成はこの表に反する定義を見つけると、配布物を書かずに止まる。マニフェストには `$schema` と、Claude Code のマニフェストにある `author`（`name`・`email`・https の `url` だけ）、https の `homepage`・`repository`、SPDX 式の `license`、文字列配列の `keywords` を写す。
 
@@ -27,8 +27,6 @@ Antigravity の構成形式や各項目は公式仕様を参照する。[Google 
 ## hook の橋渡し
 
 `hooks.json` の command に `python3 -B ./scripts/antigravity-hook-bridge.py <イベント> <hook のパス> [引数…]` と書くと、生成がこの script を配布物の `scripts/` に入れる。script は Antigravity の payload を Claude Code の形に直して、プラグインの中の hook を実行し、結果を Antigravity の出力に戻す。hook のパスはプラグインのルートからの相対で、ルートの外は拒否する。引数の `{project}` はワークスペース (cwd を含むいちばん深い `workspacePaths`) に置き換わる。hook には `CLAUDE_PLUGIN_ROOT`・`PLUGIN_ROOT`・`CLAUDE_PROJECT_DIR` を渡し、ワークスペースで実行する。
-
-橋渡しは Python フックを `-I -B` で起動する。同梱モジュールを利用するときは、フック自身のファイルを起点に参照先を解決する。
 
 | `<イベント>` | 書く場所 | 道具と結果の扱い |
 | --- | --- | --- |

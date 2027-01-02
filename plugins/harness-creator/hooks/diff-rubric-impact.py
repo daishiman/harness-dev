@@ -7,10 +7,6 @@
 #   - argv: hook runner が渡す引数
 # outputs:
 #   - 委譲先 script の stdout/stderr/exit code をそのまま返す
-# contexts: [A, C]
-# network: false
-# write-scope: none
-# dependencies: [../skills/run-skill-rubric-governance/scripts/diff-rubric-impact.py]
 # ///
 """Public hook entry point that delegates to its owning skill script.
 

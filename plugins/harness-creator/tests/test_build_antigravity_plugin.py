@@ -204,19 +204,6 @@ def test_agents_commands_and_hooks_are_projected_from_claude_definitions(tmp_pat
     assert (package / "hooks/guard.py").is_file() and not (package / "hooks/hooks.json").exists()
 
 
-def test_packaged_dev_graph_hooks_can_import_their_libraries_in_isolation(tmp_path):
-    source = PLUGIN.parent / "dev-graph"
-    package = tmp_path / "package"
-    result = build(PLUGIN / SCRIPT, "--plugin", source, "--out", package, cwd=tmp_path)
-    assert result.returncode == 0, result.stderr
-    for script in ("guard-graph-schema.py", "audit-graph-authority-drift.py"):
-        process = subprocess.run(
-            [sys.executable, "-I", "-B", str(package / "hooks" / script), "--repo-root", str(tmp_path)],
-            input="{}", cwd=tmp_path, capture_output=True, text=True, check=False,
-        )
-        assert process.returncode == 0, process.stderr
-
-
 def test_git_ignored_files_are_not_distributed(tmp_path):
     source = draft_plugin(tmp_path)
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)

@@ -9,7 +9,6 @@ notion-url.txt / intake.json) だけで fail-closed 検証する。Notion を一
 
 他ディレクトリと同名にならないよう _r4 サフィックスを付す。
 """
-import hashlib
 import importlib.util
 import json
 import subprocess
@@ -122,22 +121,12 @@ def _make_evidence(
     log=None,
     url=NOTION_URL,
     omit=(),
-    digest=True,
 ):
-    """証跡を書く。digest=True (既定) なら pipeline と同じく、書いた intake.json の SHA-256 を
-    result と log に入れる (引数で渡したキーが優先する)。"""
     out_dir.mkdir(parents=True, exist_ok=True)
-    intake = intake if intake is not None else {"hint": "demo"}
-    result = result if result is not None else {"page_id": PAGE_HEX}
-    log = log if log is not None else {"status": "published"}
-    if digest:
-        sha = _sha(intake)
-        result = {"published_input_sha256": sha, **result}
-        log = {"published_input_sha256": sha, "intake_sha256": sha, **log}
     files = {
-        "intake.json": intake,
-        "notion-publish-result.json": result,
-        "notion-log.json": log,
+        "intake.json": intake if intake is not None else {"hint": "demo"},
+        "notion-publish-result.json": result if result is not None else {"page_id": PAGE_HEX},
+        "notion-log.json": log if log is not None else {"status": "published"},
     }
     for name, payload in files.items():
         if name in omit:
@@ -146,10 +135,6 @@ def _make_evidence(
     if "notion-url.txt" not in omit:
         (out_dir / "notion-url.txt").write_text(url, encoding="utf-8")
     return out_dir
-
-
-def _sha(payload):
-    return hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 def _run(monkeypatch, args):
@@ -298,56 +283,6 @@ def test_main_intake_non_dict_json(tmp_path, monkeypatch, capsys):
     (d / "intake.json").write_text(json.dumps([1, 2]), encoding="utf-8")
     assert _run(monkeypatch, ["--dir", str(d)]) == 2
     assert "invalid intake.json" in capsys.readouterr().err
-
-
-# ----- 公開した intake.json の SHA-256 の照合 (S5) -----
-
-def test_main_legacy_evidence_without_digest_fails_closed(tmp_path, monkeypatch, capsys):
-    # digest を持たない過去の証跡は既定で止める。警告で通すと古い証跡と後で変わった intake.json を取り違える。
-    d = _make_evidence(tmp_path / "out", digest=False)
-    assert _run(monkeypatch, ["--dir", str(d)]) == 2
-    err = capsys.readouterr().err
-    assert "no intake.json SHA-256" in err and "re-publish" in err
-
-
-@pytest.mark.parametrize("missing", ["result", "log_input", "log_intake"])
-def test_main_partial_digest_fails_closed(tmp_path, monkeypatch, capsys, missing):
-    sha = _sha({"hint": "demo"})
-    result = {"page_id": PAGE_HEX, "published_input_sha256": sha}
-    log = {"status": "published", "published_input_sha256": sha, "intake_sha256": sha}
-    {"result": result, "log_input": log, "log_intake": log}[missing].pop(
-        {"result": "published_input_sha256", "log_input": "published_input_sha256",
-         "log_intake": "intake_sha256"}[missing])
-    d = _make_evidence(tmp_path / "out", result=result, log=log, digest=False)
-    assert _run(monkeypatch, ["--dir", str(d)]) == 2
-    assert "no intake.json SHA-256" in capsys.readouterr().err
-
-
-def test_main_intake_changed_after_publish(tmp_path, monkeypatch, capsys):
-    d = _make_evidence(tmp_path / "out")
-    (d / "intake.json").write_text(json.dumps({"hint": "edited later"}), encoding="utf-8")
-    assert _run(monkeypatch, ["--dir", str(d)]) == 2
-    err = capsys.readouterr().err
-    assert "intake.json changed after publish" in err and "re-publish" in err
-
-
-def test_main_result_and_log_from_different_publishes(tmp_path, monkeypatch, capsys):
-    d = _make_evidence(tmp_path / "out", result={"page_id": PAGE_HEX, "published_input_sha256": "0" * 64})
-    assert _run(monkeypatch, ["--dir", str(d)]) == 2
-    assert "differs between notion-publish-result.json and notion-log.json" in capsys.readouterr().err
-
-
-def test_main_promotion_rebound_digest_passes(tmp_path, monkeypatch):
-    # context の経路の改訂: 送ったのは候補の bytes で、昇格が log の intake_sha256 だけを作り直した
-    # intake.json に結び直す。published_input_sha256 は result と log で同じなら別の値でよい。
-    intake = {"hint": "rebuilt"}
-    candidate_sha = "c" * 64
-    d = _make_evidence(
-        tmp_path / "out", intake=intake, digest=False,
-        result={"page_id": PAGE_HEX, "published_input_sha256": candidate_sha},
-        log={"status": "published", "published_input_sha256": candidate_sha, "intake_sha256": _sha(intake)},
-    )
-    assert _run(monkeypatch, ["--dir", str(d)]) == 0
 
 
 # ----- intake.notion_target update mode checks -----

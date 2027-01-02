@@ -7,10 +7,6 @@
 #   - argv: hook runner が渡す引数
 # outputs:
 #   - 委譲先 script の stdout/stderr/exit code をそのまま返す
-# contexts: [C]
-# network: false
-# write-scope: none
-# dependencies: [../skills/run-build-skill/scripts/lint-capability-manifest.py]
 # ///
 """Public hook entry point that delegates to its owning skill script.
 

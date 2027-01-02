@@ -7,10 +7,6 @@
 #   - argv: hook runner が渡す引数
 # outputs:
 #   - 委譲先 script の stdout/stderr/exit code をそのまま返す
-# contexts: [C, E]
-# network: false
-# write-scope: none
-# dependencies: [../skills/wrap-git-commit-safe/scripts/preflight-git-commit.py]
 # ///
 """Public hook entry point that delegates to its owning skill script.
 

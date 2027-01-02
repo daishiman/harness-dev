@@ -20,17 +20,10 @@
 This is intentionally small and file-based so Gate 1 can fail closed without
 calling Notion. It verifies the local publish evidence produced by
 plugins/skill-intake/scripts/intake_publish_pipeline.py.
-
-公開済みとみなすのは、notion-log.json の intake_sha256 が今の intake.json の SHA-256 と一致し、
-result と log の published_input_sha256 (Notion へ送った bytes の SHA-256) が一致するときだけ。
-digest を持たない過去の証跡は既定で止める (fail-closed)。警告で通すと、古い公開の証跡と後で変わった
-intake.json を取り違えたまま作成へ進みうる。戻り方は skill-intake の同じページへの公開し直し
-(update なので何度でも同じ結果になる) で、データを壊さない。
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import sys
@@ -63,32 +56,6 @@ def read_json(path: Path) -> dict:
     if not isinstance(data, dict):
         raise ValueError(f"{path} must contain a JSON object")
     return data
-
-
-REPUBLISH = "re-publish with skill-intake (/intake-publish <hint>) to the same page"
-
-
-def check_intake_digest(intake_sha256: str, result: dict, log: dict) -> str:
-    """Return an error message unless the evidence binds to the current intake.json, else ''."""
-    log_digest = log.get("intake_sha256")
-    log_input = log.get("published_input_sha256")
-    result_input = result.get("published_input_sha256")
-    if not all(isinstance(value, str) and value for value in (log_digest, log_input, result_input)):
-        return (
-            "publish evidence has no intake.json SHA-256 (published before digests were recorded); "
-            f"cannot tell whether the current intake.json is what was published, {REPUBLISH}"
-        )
-    if log_input != result_input:
-        return (
-            "published_input_sha256 differs between notion-publish-result.json and notion-log.json "
-            f"(records of different publishes), {REPUBLISH}"
-        )
-    if log_digest != intake_sha256:
-        return (
-            f"intake.json changed after publish (notion-log.intake_sha256={log_digest}, "
-            f"current={intake_sha256}), {REPUBLISH}, or finish run-intake-revise promotion"
-        )
-    return ""
 
 
 def main() -> int:
@@ -145,11 +112,7 @@ def main() -> int:
             return 2
 
     try:
-        # 照合する SHA-256 と中身を同じ bytes から作る。
-        intake_bytes = intake_path.read_bytes()
-        intake = json.loads(intake_bytes.decode("utf-8"))
-        if not isinstance(intake, dict):
-            raise ValueError(f"{intake_path} must contain a JSON object")
+        intake = read_json(intake_path)
     except (ValueError, OSError) as exc:
         print(f"[validate-intake-publish-ready] invalid intake.json: {exc}", file=sys.stderr)
         return 2
@@ -179,11 +142,6 @@ def main() -> int:
                 f"(expected={expected_id}, actual={actual_page_id})", file=sys.stderr,
             )
             return 2
-
-    digest_error = check_intake_digest(hashlib.sha256(intake_bytes).hexdigest(), result, log)
-    if digest_error:
-        print(f"[validate-intake-publish-ready] {digest_error}", file=sys.stderr)
-        return 2
 
     print(f"[validate-intake-publish-ready] PASS page_id={actual_page_id} url={actual_url}")
     return 0

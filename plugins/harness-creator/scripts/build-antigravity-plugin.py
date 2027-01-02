@@ -36,7 +36,7 @@ NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
 SKILL_BYTES = 24_000
 IGNORED = {"__pycache__", ".pytest_cache", ".DS_Store", ".gitkeep"}
 SHARED_RESOURCES = (
-    "README.md", "LICENSE", "NOTICE", "EVALS.json", "assets", "knowledge", "lib", "prompts",
+    "README.md", "LICENSE", "NOTICE", "EVALS.json", "assets", "knowledge", "prompts",
     "references", "rules", "schemas", "scripts", "vendor",
 )
 NATIVE_COMPONENTS = ("skills", "agents", "rules", "hooks.json", "mcp_config.json")
