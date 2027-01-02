@@ -1,5 +1,5 @@
 {
-  "association_count": 2110,
+  "association_count": 2135,
   "associations": [
     {
       "a": "AG-001",
@@ -767,6 +767,11 @@
       "kind": "related"
     },
     {
+      "a": "AG-025",
+      "b": "PR-468",
+      "kind": "related"
+    },
+    {
       "a": "AG-026",
       "b": "AG-028",
       "kind": "related"
@@ -1453,6 +1458,11 @@
     },
     {
       "a": "AG-060",
+      "b": "AG-269",
+      "kind": "related"
+    },
+    {
+      "a": "AG-060",
       "b": "PR-001",
       "kind": "related"
     },
@@ -1773,6 +1783,11 @@
     },
     {
       "a": "AG-080",
+      "b": "AG-269",
+      "kind": "related"
+    },
+    {
+      "a": "AG-080",
       "b": "PR-199",
       "kind": "related"
     },
@@ -2059,6 +2074,11 @@
     {
       "a": "AG-098",
       "b": "PR-230",
+      "kind": "related"
+    },
+    {
+      "a": "AG-098",
+      "b": "PR-466",
       "kind": "related"
     },
     {
@@ -2722,6 +2742,26 @@
       "kind": "related"
     },
     {
+      "a": "AG-170",
+      "b": "AG-268",
+      "kind": "related"
+    },
+    {
+      "a": "AG-170",
+      "b": "AG-270",
+      "kind": "related"
+    },
+    {
+      "a": "AG-171",
+      "b": "AG-268",
+      "kind": "related"
+    },
+    {
+      "a": "AG-171",
+      "b": "AG-270",
+      "kind": "related"
+    },
+    {
       "a": "AG-225",
       "b": "AG-226",
       "kind": "related"
@@ -2923,6 +2963,11 @@
     },
     {
       "a": "AG-234",
+      "b": "AG-268",
+      "kind": "related"
+    },
+    {
+      "a": "AG-234",
       "b": "CP-105",
       "kind": "related"
     },
@@ -3024,6 +3069,26 @@
     {
       "a": "AG-240",
       "b": "CP-105",
+      "kind": "related"
+    },
+    {
+      "a": "AG-268",
+      "b": "PR-002",
+      "kind": "related"
+    },
+    {
+      "a": "AG-269",
+      "b": "PR-467",
+      "kind": "related"
+    },
+    {
+      "a": "AG-270",
+      "b": "PR-467",
+      "kind": "related"
+    },
+    {
+      "a": "AG-270",
+      "b": "PR-468",
       "kind": "related"
     },
     {
@@ -3474,6 +3539,11 @@
     {
       "a": "CP-017",
       "b": "PR-444",
+      "kind": "related"
+    },
+    {
+      "a": "CP-017",
+      "b": "PR-468",
       "kind": "related"
     },
     {
@@ -4229,6 +4299,11 @@
     {
       "a": "CP-064",
       "b": "PR-091",
+      "kind": "related"
+    },
+    {
+      "a": "CP-064",
+      "b": "PR-468",
       "kind": "related"
     },
     {
@@ -5373,12 +5448,27 @@
     },
     {
       "a": "MS-011",
+      "b": "MS-159",
+      "kind": "related"
+    },
+    {
+      "a": "MS-011",
       "b": "PR-024",
       "kind": "related"
     },
     {
       "a": "MS-012",
+      "b": "MS-159",
+      "kind": "related"
+    },
+    {
+      "a": "MS-012",
       "b": "PR-001",
+      "kind": "related"
+    },
+    {
+      "a": "MS-012",
+      "b": "PR-467",
       "kind": "related"
     },
     {
@@ -6527,6 +6617,11 @@
       "kind": "related"
     },
     {
+      "a": "MS-092",
+      "b": "PR-468",
+      "kind": "related"
+    },
+    {
       "a": "MS-093",
       "b": "PR-047",
       "kind": "related"
@@ -6977,6 +7072,11 @@
       "kind": "related"
     },
     {
+      "a": "MS-136",
+      "b": "PR-466",
+      "kind": "related"
+    },
+    {
       "a": "MS-141",
       "b": "MS-144",
       "kind": "related"
@@ -7144,6 +7244,11 @@
     {
       "a": "MS-153",
       "b": "PR-443",
+      "kind": "related"
+    },
+    {
+      "a": "MS-159",
+      "b": "PR-467",
       "kind": "related"
     },
     {
@@ -10407,8 +10512,28 @@
       "kind": "related"
     },
     {
+      "a": "PR-334",
+      "b": "PR-466",
+      "kind": "related"
+    },
+    {
       "a": "PR-336",
       "b": "PR-337",
+      "kind": "related"
+    },
+    {
+      "a": "PR-397",
+      "b": "PR-467",
+      "kind": "related"
+    },
+    {
+      "a": "PR-398",
+      "b": "PR-466",
+      "kind": "related"
+    },
+    {
+      "a": "PR-398",
+      "b": "PR-467",
       "kind": "related"
     },
     {
@@ -10552,7 +10677,7 @@
       "kind": "related"
     }
   ],
-  "edge_count": 5,
+  "edge_count": 8,
   "edges": [
     {
       "confidence": 0.7,
@@ -10579,6 +10704,18 @@
       "target_id": "MS-150"
     },
     {
+      "confidence": 0.75,
+      "evidence": [
+        "発表して、その場で直して、直したものを、もう一度確認する。",
+        "見て、直して、また決める。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "AG-270",
+      "source_ref": "AG-270:knowledge/action-guides-study-and-reporting.json / PR-467:knowledge/principles-purpose-and-frameworks.json",
+      "target_id": "PR-467"
+    },
+    {
       "confidence": 0.8,
       "evidence": [
         "北原さんはこのメッセージで、原理原則の中身として、やるべきこと（AG-233）",
@@ -10589,6 +10726,30 @@
       "source_id": "AG-233",
       "source_ref": "AG-233:knowledge/action-guides-relationship-networking.json / MS-150:knowledge/mindset-growth-habit-action-cycle.json",
       "target_id": "MS-150"
+    },
+    {
+      "confidence": 0.8,
+      "evidence": [
+        "数字は、決めた瞬間からズレ始めます。",
+        "ズレること自体は、悪くありません。"
+      ],
+      "relation_type": "derived_from",
+      "review_status": "pending_review",
+      "source_id": "MS-159",
+      "source_ref": "MS-159:knowledge/mindset-growth-reflection.json / PR-467:knowledge/principles-purpose-and-frameworks.json",
+      "target_id": "PR-467"
+    },
+    {
+      "confidence": 0.8,
+      "evidence": [
+        "目的が決まれば、数字は決まります。",
+        "今年最初の3か月を、数字で決めてください。"
+      ],
+      "relation_type": "depends_on",
+      "review_status": "pending_review",
+      "source_id": "AG-268",
+      "source_ref": "AG-268:knowledge/action-guides-goal-locking.json / PR-466:knowledge/principles-purpose-drives-goal.json",
+      "target_id": "PR-466"
     },
     {
       "confidence": 0.85,
@@ -10616,7 +10777,7 @@
     }
   ],
   "generator": "validate-knowledge-graph.py",
-  "node_count": 1006,
+  "node_count": 1013,
   "nodes": [
     {
       "category": "action-guides",
@@ -12056,6 +12217,24 @@
       "category": "action-guides",
       "id": "AG-240",
       "subcategory": "自己管理・毎日の小さな前進のチェックリスト・学びと教えの往復・通う頻度と資源活用",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-268",
+      "subcategory": "目標を決めて動かさない手順（全国支部会）",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-269",
+      "subcategory": "師匠への報告・会議運用・学ぶ相手の選定",
+      "title": ""
+    },
+    {
+      "category": "action-guides",
+      "id": "AG-270",
+      "subcategory": "",
       "title": ""
     },
     {
@@ -13911,6 +14090,12 @@
       "id": "MS-153",
       "subcategory": "お金の使い方・浪費・稼ぐストレスの習慣化",
       "title": "本人は、「開業や挑戦に必要なものは先にお金を出して揃える」から「回収してから出す、まずお金がかからない方法を考える」への転換を行う。"
+    },
+    {
+      "category": "mindset",
+      "id": "MS-159",
+      "subcategory": "振り返り・月報・改善による成長",
+      "title": ""
     },
     {
       "category": "phase-advice",
@@ -16651,6 +16836,24 @@
     {
       "category": "principles",
       "id": "PR-444",
+      "subcategory": "信頼される作法・学び方・見極め",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-466",
+      "subcategory": "目的が目標を決める（全国支部会）",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-467",
+      "subcategory": "",
+      "title": ""
+    },
+    {
+      "category": "principles",
+      "id": "PR-468",
       "subcategory": "信頼される作法・学び方・見極め",
       "title": ""
     }

@@ -13,6 +13,42 @@
       "target_id": "MS-150"
     },
     {
+      "confidence": 0.8,
+      "evidence": [
+        "目的が決まれば、数字は決まります。",
+        "今年最初の3か月を、数字で決めてください。"
+      ],
+      "relation_type": "depends_on",
+      "review_status": "pending_review",
+      "source_id": "AG-268",
+      "source_ref": "AG-268:knowledge/action-guides-goal-locking.json / PR-466:knowledge/principles-purpose-drives-goal.json",
+      "target_id": "PR-466"
+    },
+    {
+      "confidence": 0.75,
+      "evidence": [
+        "発表して、その場で直して、直したものを、もう一度確認する。",
+        "見て、直して、また決める。"
+      ],
+      "relation_type": "supports",
+      "review_status": "pending_review",
+      "source_id": "AG-270",
+      "source_ref": "AG-270:knowledge/action-guides-study-and-reporting.json / PR-467:knowledge/principles-purpose-and-frameworks.json",
+      "target_id": "PR-467"
+    },
+    {
+      "confidence": 0.8,
+      "evidence": [
+        "数字は、決めた瞬間からズレ始めます。",
+        "ズレること自体は、悪くありません。"
+      ],
+      "relation_type": "derived_from",
+      "review_status": "pending_review",
+      "source_id": "MS-159",
+      "source_ref": "MS-159:knowledge/mindset-growth-reflection.json / PR-467:knowledge/principles-purpose-and-frameworks.json",
+      "target_id": "PR-467"
+    },
+    {
       "confidence": 0.85,
       "evidence": [
         "上記の動きをしながら、YESが取れるようになる",

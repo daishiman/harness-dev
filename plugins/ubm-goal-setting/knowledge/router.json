@@ -1,7 +1,7 @@
 {
   "_comment": "info-collectorが最初に読むファイル。routing_rulesでエントリの振り分け先を決定する。ファイル名はここで管理し、エージェントはハードコードしない。",
-  "last_sync": "2026-11-03",
-  "total_entries": 1006,
+  "last_sync": "2027-01-02",
+  "total_entries": 1013,
   "categories": {
     "principles": {
       "description": "北原さんの原則・名言（引用可能な言葉）",
@@ -61,10 +61,10 @@
         "principles-relationship-interest-in-people.json",
         "principles-relationship-money-for-others.json"
       ],
-      "entry_count": 442,
+      "entry_count": 445,
       "subcategory_counts": {
         "principles-relationship-trust-leadership.json": 11,
-        "principles-relationship-trust-learning.json": 14,
+        "principles-relationship-trust-learning.json": 15,
         "principles-relationship-value-circulation.json": 12,
         "principles-mindset-selfhood.json": 12,
         "principles-mindset-leadership.json": 12,
@@ -97,7 +97,7 @@
         "principles-confidence-and-loss.json": 8,
         "principles-home-base-strength.json": 7,
         "principles-non-depleting-exchange.json": 5,
-        "principles-purpose-drives-goal.json": 9,
+        "principles-purpose-drives-goal.json": 10,
         "principles-relationship-three-axes.json": 9,
         "principles-margin-from-low-fixed-cost.json": 4,
         "principles-organic-founding.json": 5,
@@ -108,7 +108,7 @@
         "principles-business-surface-and-depth.json": 13,
         "principles-cause-over-justice.json": 9,
         "principles-influence-and-management.json": 11,
-        "principles-purpose-and-frameworks.json": 15,
+        "principles-purpose-and-frameworks.json": 16,
         "principles-universal-rules.json": 15,
         "principles-business-execution-alignment.json": 2,
         "principles-business-growth-delegation.json": 2,
@@ -208,7 +208,7 @@
         "action-guides-relationship-rescue.json",
         "action-guides-thinking-day.json"
       ],
-      "entry_count": 240,
+      "entry_count": 243,
       "subcategory_counts": {
         "action-guides-relationship-networking.json": 11,
         "action-guides-relationship-circulation.json": 10,
@@ -216,7 +216,7 @@
         "action-guides-content.json": 10,
         "action-guides-study-group.json": 12,
         "action-guides-self-management.json": 10,
-        "action-guides-mentor-reporting.json": 4,
+        "action-guides-mentor-reporting.json": 5,
         "action-guides-academy-daily-conduct.json": 12,
         "action-guides-academy-first-action.json": 9,
         "action-guides-academy-learning-posture.json": 8,
@@ -224,7 +224,7 @@
         "action-guides-waiting-affordability.json": 6,
         "action-guides-daily-obligation.json": 4,
         "action-guides-finding-life-purpose.json": 6,
-        "action-guides-goal-locking.json": 9,
+        "action-guides-goal-locking.json": 10,
         "action-guides-fixed-cost-design.json": 4,
         "action-guides-meeting-without-alcohol.json": 3,
         "action-guides-named-audience.json": 2,
@@ -237,7 +237,7 @@
         "action-guides-personal-state.json": 7,
         "action-guides-pricing-and-upsell.json": 8,
         "action-guides-strategy-frameworks.json": 15,
-        "action-guides-study-and-reporting.json": 10,
+        "action-guides-study-and-reporting.json": 11,
         "action-guides-universal-rules.json": 17,
         "action-guides-organization-change.json": 3,
         "action-guides-relationship-local-community.json": 2,
@@ -269,7 +269,7 @@
         "mindset-cause-and-depth.json",
         "mindset-strength-from-people-and-context.json"
       ],
-      "entry_count": 153,
+      "entry_count": 154,
       "subcategory_counts": {
         "mindset-self.json": 10,
         "mindset-organization-management.json": 13,
@@ -278,7 +278,7 @@
         "mindset-growth-habit-relationship-mindset.json": 8,
         "mindset-growth-habit-action-cycle.json": 11,
         "mindset-growth-habit-mentoring.json": 2,
-        "mindset-growth-reflection.json": 7,
+        "mindset-growth-reflection.json": 8,
         "mindset-hiring.json": 2,
         "mindset-money-habit.json": 8,
         "mindset-guidance-calibration.json": 12,
