@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://harness/plugins/prompt-creator/run-prompt-create/schemas/findings.schema.json",
-  "title": "Prompt Evaluator / Elegant Review Findings",
-  "description": "assign-prompt-design-evaluator および run-elegant-review が返す findings.json の共通形式。C1-C4 verdict と severity-bucket-observations を持つ。run-skill-create と互換。",
+  "title": "プロンプト設計評価の指摘",
+  "description": "プロンプト設計の評価結果 findings.json。C1-C4 の判定と重大度別の観測を持つ。",
   "type": "object",
   "additionalProperties": false,
   "required": ["prompt_name", "evaluator", "verdicts", "findings"],
@@ -11,7 +11,7 @@
     "responsibility_id": {"type": "string", "pattern": "^R[0-9]+$"},
     "evaluator": {
       "type": "string",
-      "enum": ["assign-prompt-design-evaluator", "run-elegant-review", "rubric-aggregate"]
+      "enum": ["assign-prompt-design-evaluator", "rubric-aggregate"]
     },
     "timestamp": {"type": "string", "format": "date-time"},
     "verdicts": {

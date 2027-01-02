@@ -91,6 +91,23 @@ class TestTier1ReferencedPaths:
         p = write_prompt(sk, "run `$CLAUDE_PLUGIN_ROOT/scripts/tool.py`\n")
         assert t1(p) == []
 
+    def test_resolves_local_and_dependency_runtime_roots(self, tmp_path):
+        skill = make_skill(tmp_path, plugin="dev-graph", ref_files=[
+            "plugin:scripts/tool.py", "plugin:references/not-in-dependency.json",
+        ])
+        make_skill(tmp_path, plugin="system-spec-harness", ref_files=[
+            "plugin:references/package-contract.json",
+        ])
+        prompt = write_prompt(skill, """
+        `$PLUGIN_ROOT/scripts/tool.py`
+        `${PLUGIN_ROOT}/scripts/tool.py`
+        `$SYSTEM_SPEC_ROOT/references/package-contract.json`
+        `${SYSTEM_SPEC_ROOT}/references/not-in-dependency.json`
+        """)
+        assert [f["ref"] for f in t1(prompt)] == [
+            "SYSTEM_SPEC_ROOT/references/not-in-dependency.json"
+        ]
+
     def test_plugins_dir_base_resolves_shared_reference(self, tmp_path):  # ⑤
         # resource://<plugin>/references/X → plugins/<plugin>/references/X
         sk = make_skill(tmp_path, ref_files=["plugin:references/shared.md"])

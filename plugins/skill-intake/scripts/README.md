@@ -36,7 +36,7 @@
 | `cross_check.py` | intake.md と intake.json の整合検証。 |
 | `detect_contradictions.py` | SubAgent 出力間の矛盾検出。 |
 | `extract_open_questions.py` | 未解決質問の抽出。 |
-| `quality_gate.py` | 5 次元ルブリック自己採点 PASS/FAIL 判定。 |
+| `quality_gate.py` | validate / completeness / contradictions と blocks の被覆をまとめて PASS/FAIL 判定。 |
 | `measure_value_realized.py` | v2 `sections.6_five_axes_summary` と可視化数・未解決質問から正規化スコア (0-1) を post-finalize 計測。 |
 | `lint_subagent_seven_layer.py` | SubAgent prompt の 7 層構造遵守を静的検査。 |
 | `analyze_user_intent.py` | ユーザ入力から意図カテゴリを推定し question-bank 適用順を決める。 |
@@ -55,14 +55,15 @@
 | `render_to_svg.py` | Mermaid → SVG 変換。 |
 | `render_to_image.py` | Mermaid (.mmd) → PNG (mmdc 必須) + 静的 SVG (.svg) → 同梱 PNG (`assets/cvis-*.png`) コピー配置 (不在時 cairosvg fallback、両不可は exit 3)。Notion は SVG ネイティブ表示不可。 |
 
-### 取得・レンダリング系 (5 本)
+### 取得・レンダリング系 (6 本)
 
 | スクリプト | サマリ |
 |---|---|
-| `convert_md_to_json.py` | intake.md から intake.json への derive 検証。 |
+| `convert_md_to_json.py` | Phase 9 の phase 成果物の経路 (新しく実行するときの既定) で、intake.md を公開写しの intake.json へ変換する。render が書いた `intake-publication.json` を `publication` として埋め込み、`intake-request.json` から組み立て表の規則で `notion_target` を導いて原子的に書く。隣に context.json がある (context.json の経路は `build-intake-json.py`)・公開候補が intake.md と合わない・旧形式の公開候補・notion_target を導けないときは何も書かずに exit 2 で、stderr に `retry_phase=Pn` を付ける。 |
 | `convert_v1_to_v2_context.py` | v1 intake.json を v2 intake-final-context.json へ変換 (後方互換 migration)。repo 保守者専用・配布除外 (`package.exclude`)。 |
 | `render_v2_adapter.py` | v2 context を既存 renderer 互換形式へ正規化する adapter。repo 保守者専用・配布除外 (`package.exclude`)。 |
-| `render-intake-final.py` | intake-final-context.json から §0〜§11 完全版 Markdown を生成 (Jinja2 + JSON Schema 検証)。 |
+| `render-intake-final.py` | Phase 9 の render。`output/<hint>/context.json` (intake-final-schema.json の形) があれば Jinja2 + JSON Schema 検証で §0〜§11 完全版の intake-final.md だけを書き、schema に合わない・template が context に無い項目を読んだときは何も書かずに exit 1。context.json が無ければ (phase 成果物の経路) 各フェーズの成果物を生成元のスキーマで検査して intake-final.md・公開候補 `intake-publication.json`・`notion-manifest.json` を書き、欠けは stderr の `retry_phase=Pn`。改訂候補は `--context` と `--out` で別ファイルへ書く。 |
+| `build-intake-json.py` | Phase 9 の context.json の経路で render の後に、`output/<hint>/context.json` と `interview.json`・`purpose.json`・`summary.json` から v2 の `intake.json` (`references/intake.schema.json`) を写す。validation は 3 つとも PENDING で書き、検査は `record-finalize-gates.py` が行う。写せないときは何も書かずに exit 1 で、stderr の各行に戻し先の `[Pn]` を付ける。run-intake-revise は昇格で `--revision` を付け (承認した context を正本とし、`purpose.json` と今の `question-bank.md` との照合を外す)、P4 では `--context <候補> --check` で書かずに検査だけ行う。引数の誤りは exit 2。 |
 | `dry_render_notion.py` | Notion API を叩かず blocks JSON のみ生成する dry-run。 |
 
 ### self-update 系 (2 本)

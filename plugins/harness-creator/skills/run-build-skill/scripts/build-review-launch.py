@@ -2,11 +2,11 @@
 # /// script
 # name: build-review-launch
 # purpose: durable gate planの配送leaseをatomic取得し、stale後は同一idempotency requestを再認可する。
-# inputs: --gate-plan <json> --runtime <claude-code|codex>
+# inputs: --gate-plan <json> --runtime <claude-code|codex|antigravity|grok> [--budget-policy <convergence-policy.json>]
 # outputs: stdout / --out <json>
 # contexts: [A, C]
 # network: false
-# write-scope: <gate state_ref>.launch.json + --out指定先
+# write-scope: <gate state_ref>.launch.json + 同じdirのrun-model-actions台帳 + --out指定先
 # dependencies: []
 # requires-python: ">=3.10"
 # ///
@@ -19,6 +19,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import fcntl
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -31,13 +32,23 @@ from typing import Any, Iterator
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 CLAIM_RE = re.compile(r"^IRC-[0-9a-f]{32}$")
 EVENT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:._-]{2,127}$")
-SUPPORTED_RUNTIMES = {"claude-code", "codex"}
 PROMPT_REF = "prompts/R5-initial-draft-evaluate.md"
 SCHEMA_REF = "schemas/initial-draft-review.schema.json"
 EVALUATOR_ID = "elegant-initial-draft-evaluator"
+# 製品ごとの起動の仕方。受け付ける runtime はこの表のキーだけで、利用者が入れている 1 製品だけでも初稿の診断を起動できる。
+RUNTIME_ADAPTERS = {
+    "claude-code": {"invocation_kind": "task", "entrypoint": EVALUATOR_ID},
+    "codex": {"invocation_kind": "subagent", "entrypoint": PROMPT_REF},
+    "antigravity": {"invocation_kind": "subagent", "entrypoint": EVALUATOR_ID},
+    "grok": {"invocation_kind": "subagent", "entrypoint": f"harness-creator:{EVALUATOR_ID}"},
+}
+SUPPORTED_RUNTIMES = frozenset(RUNTIME_ADAPTERS)
 LAUNCH_LEASE_SECONDS = 300
-PRE_DIAGNOSTIC_LEVELS = {"light", "standard", "detailed"}
+PRE_DIAGNOSTIC_LEVELS = {"diagnose"}
 INTENT_ANCHOR_MAX_CHARS = 8000
+SKILL_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_BUDGET_POLICY_PATH = SKILL_ROOT.parent.parent / "skills" / "run-build-skill" / "references" / "convergence-policy.json"
+BUDGET_SCRIPT_PATH = SKILL_ROOT / "scripts" / "validate-run-model-budget.py"
 PRESENTATION_RECEIPT_KEYS = {
     "schema_version", "event_id", "event_type", "source", "run_id", "subject",
     "artifact_path", "artifact_sha256", "target_manifest_sha256",
@@ -91,8 +102,7 @@ def _validate_binding(value: Any) -> dict:
     binding = _require_dict(value, "contract_binding")
     required = {
         "target_manifest_sha256",
-        "method_catalog_sha256",
-        "method_catalog_version",
+        "completion_contract_sha256",
         "prompt_sha256",
         "review_schema_sha256",
         "review_schema_version",
@@ -101,15 +111,13 @@ def _validate_binding(value: Any) -> dict:
         raise LaunchError("contract_binding has an invalid key set")
     for field in (
         "target_manifest_sha256",
-        "method_catalog_sha256",
+        "completion_contract_sha256",
         "prompt_sha256",
         "review_schema_sha256",
     ):
         _require_sha(binding[field], f"contract_binding.{field}")
-    if not str(binding["method_catalog_version"]).strip():
-        raise LaunchError("method catalog version is required")
-    if binding["review_schema_version"] != 1:
-        raise LaunchError("review schema version must be 1")
+    if binding["review_schema_version"] != 2:
+        raise LaunchError("review schema version must be 2")
     return binding
 
 
@@ -252,7 +260,10 @@ def _validate_gate_plan(gate_plan: Any) -> tuple[dict, dict]:
     )
     if gate.get("artifact_fingerprint_sha256") != baseline:
         raise LaunchError("artifact fingerprint must equal the reviewed baseline")
-    if not isinstance(gate.get("target_root"), str) or not isinstance(gate.get("target_roots"), list) or not isinstance(gate.get("target_exclusions"), list):
+    target_root = gate.get("target_root")
+    if not isinstance(target_root, str) or not Path(target_root).is_absolute():
+        raise LaunchError("gate plan target_root must be absolute")
+    if not isinstance(gate.get("target_roots"), list) or not isinstance(gate.get("target_exclusions"), list):
         raise LaunchError("gate plan target scope is required")
     if gate.get("auto_promote_release") is not False or gate.get(
         "auto_promote_exhaustive"
@@ -270,21 +281,10 @@ def _validate_gate_plan(gate_plan: Any) -> tuple[dict, dict]:
         "target_edits_allowed"
     ) is not False:
         raise LaunchError("initial review must remain read-only diagnostic work")
-    if initial.get("thought_reset_required") is not True:
-        raise LaunchError("initial review must require a fresh-context thought reset")
     claim_id = str(initial.get("claim_id", ""))
     if not CLAIM_RE.fullmatch(claim_id) or initial.get("claimed_run_id") != gate["run_id"]:
         raise LaunchError("initial review durable claim is invalid")
 
-    methods = initial.get("required_method_ids")
-    if (
-        initial.get("required_method_count") != 30
-        or not isinstance(methods, list)
-        or len(methods) != 30
-        or len(set(methods)) != 30
-        or any(not isinstance(item, str) or not item for item in methods)
-    ):
-        raise LaunchError("initial review requires 30 unique method IDs")
     if initial.get("prompt_ref") != PROMPT_REF or initial.get("schema_ref") != SCHEMA_REF:
         raise LaunchError("initial review prompt/schema refs are not canonical")
     manifest = _validate_manifest(initial.get("target_manifest"))
@@ -325,8 +325,8 @@ def _prepare_launch_request(gate_plan: dict, *, runtime: str) -> tuple[dict, dic
         "prompt_ref": PROMPT_REF,
         "output_schema_ref": SCHEMA_REF,
         "contract_binding": initial["contract_binding"],
+        "target_root": gate["target_root"],
         "target_manifest": initial["target_manifest"],
-        "required_method_ids": initial["required_method_ids"],
         "pre_diagnostic_authorization": pre_diagnostic,
         "context_policy": {
             "context_count": 1,
@@ -338,28 +338,11 @@ def _prepare_launch_request(gate_plan: dict, *, runtime: str) -> tuple[dict, dic
             "allowed_tools": ["Read", "Glob", "Grep"],
             "forbidden_capabilities": ["write", "edit", "shell", "agent-spawn"],
         },
-        "thought_reset": {
-            "required": True,
-            "physical_deletion_allowed": False,
-            "fresh_target_read_required": True,
-        },
     }
     if "intent_anchor" in initial:
         # request_id の計算前に入れ、錨の差し替えを別 request として扱わせる。
         common["intent_anchor"] = _validate_intent_anchor(initial["intent_anchor"])
-    adapter = (
-        {
-            "runtime": "claude-code",
-            "invocation_kind": "task",
-            "entrypoint": EVALUATOR_ID,
-        }
-        if runtime == "claude-code"
-        else {
-            "runtime": "codex",
-            "invocation_kind": "subagent",
-            "entrypoint": PROMPT_REF,
-        }
-    )
+    adapter = {"runtime": runtime, **RUNTIME_ADAPTERS[runtime]}
     request_id = "IRL-" + _canonical_sha(common)
     common["launch_request_id"] = request_id
     common["idempotency_key"] = request_id
@@ -495,7 +478,54 @@ def _validate_launch_consumption(value: Any, *, gate: dict, initial: dict, runti
     return receipt
 
 
-def build_launch_request(gate_plan: dict, *, runtime: str) -> dict:
+_BUDGET_MODULE = None
+
+
+def _budget_module():
+    """Load validate-run-model-budget.py once; gate and launcher share its ledger."""
+    global _BUDGET_MODULE
+    if _BUDGET_MODULE is None:
+        spec = importlib.util.spec_from_file_location("validate_run_model_budget", BUDGET_SCRIPT_PATH)
+        if spec is None or spec.loader is None:
+            raise LaunchError(f"cannot load run model-action budget script: {BUDGET_SCRIPT_PATH}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _BUDGET_MODULE = module
+    return _BUDGET_MODULE
+
+
+def _verification_model_actions(gate: dict) -> int:
+    """The verification actions the gate counted outside the ledger when it claimed.
+
+    今の gate は検証を台帳の component (verification) として予約するので 0 を返す。古い gate が
+    claim 時点の cost_summary を台帳の外の消費として数えた claim だけが正の値を持つ。予算の前の
+    plan (run_budget が無い) も 0。
+    """
+    run_budget = gate.get("run_budget")
+    if run_budget is None:
+        return 0
+    value = run_budget.get("verification_model_actions", 0) if isinstance(run_budget, dict) else None
+    if type(value) is not int or value < 0:
+        raise LaunchError("gate plan run_budget.verification_model_actions must be a non-negative integer")
+    return value
+
+
+def _ensure_claim_reserved(state_dir: Path, *, run_id: str, claim_id: str, policy_path: Path, external_consumed: int = 0) -> None:
+    """The evaluator context must be in the run ledger before delivery.
+
+    gate が claim 時に予約済みなら同じ action_id で何も足さない。予約の無い古い claim はここで
+    1 context を予約し、予算が無ければ配送しない。再配送は同じ action_id なので二重に引かない。
+    上限判定には gate が claim 時に数えた検証用 model action (external_consumed) も足す。
+    """
+    budget_mod = _budget_module()
+    try:
+        budget = budget_mod.load_budget(Path(policy_path))
+        budget_mod.reserve(state_dir, run_id, action_id=claim_id, component="initial_diagnosis", count=1, total=budget["total"], external_consumed=external_consumed)
+    except (budget_mod.BudgetError, OSError) as exc:
+        raise LaunchError(f"run model-action budget refuses the evaluator launch: {exc}") from exc
+
+
+def build_launch_request(gate_plan: dict, *, runtime: str, budget_policy_path: Path = DEFAULT_BUDGET_POLICY_PATH) -> dict:
     """Authorize one active lease, or redeliver its same identity after expiry."""
     gate, initial, request = _prepare_launch_request(gate_plan, runtime=runtime)
     raw_state_ref = gate.get("state_ref")
@@ -515,6 +545,7 @@ def build_launch_request(gate_plan: dict, *, runtime: str) -> dict:
         )
         if now <= choice_at:
             raise LaunchError("semantic evaluator must start strictly after the pre-diagnostic choice")
+        _ensure_claim_reserved(state_path.parent, run_id=gate["run_id"], claim_id=initial["claim_id"], policy_path=budget_policy_path, external_consumed=_verification_model_actions(gate))
         if consumed_path.exists():
             try:
                 existing_value = json.loads(consumed_path.read_text(encoding="utf-8"))
@@ -568,10 +599,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gate-plan", required=True)
     parser.add_argument("--runtime", required=True)
     parser.add_argument("--out")
+    parser.add_argument("--budget-policy", default=str(DEFAULT_BUDGET_POLICY_PATH), help="run_model_action_budget を持つ convergence-policy.json")
     args = parser.parse_args(argv)
     try:
         result = build_launch_request(
-            _read_json(Path(args.gate_plan)), runtime=args.runtime
+            _read_json(Path(args.gate_plan)), runtime=args.runtime, budget_policy_path=Path(args.budget_policy)
         )
         if args.out:
             _write_json(Path(args.out), result)

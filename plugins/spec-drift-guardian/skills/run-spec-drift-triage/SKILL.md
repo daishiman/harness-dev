@@ -49,8 +49,6 @@ goal_seek:
   activation_state: semantic_evaluator_started
   engine: inline
   fork: inline
-  spec: eval-log/run-spec-drift-triage-goal-spec.json
-  progress: eval-log/run-spec-drift-triage-progress.json
   max_loops: 5
 feedback_contract:
   activation_state: semantic_evaluator_started
@@ -64,32 +62,17 @@ feedback_contract:
       loop_scope: outer
       verify_by: test
       text: Issue #17完全commit pairとsource-category fixture matrixに対し4軸+semanticsの誤検出/見逃しがthreshold内で、truncated preview入力はfail-closedになる。
-artifact_delivery:
-  contract: artifact-delivery-v1
-  state_machine:
-    initial: artifact_created
-    states: [artifact_created, minimal_guard_passed, artifact_presented, user_choice_recorded, semantic_evaluator_started, handoff_complete]
-    transitions:
-      - {from: artifact_created, event: minimum_guard_pass, to: minimal_guard_passed}
-      - {from: minimal_guard_passed, event: present_actual_artifact, to: artifact_presented}
-      - {from: artifact_presented, event: record_user_choice, to: user_choice_recorded}
-      - {from: user_choice_recorded, event: accept-as-is, to: handoff_complete}
-      - {from: user_choice_recorded, event: "light|standard|detailed", to: semantic_evaluator_started}
-      - {from: semantic_evaluator_started, event: improvement_complete, to: handoff_complete}
-    pre_choice_forbidden: [semantic-evaluator, task-fork, subagent, multi-worker, revise-loop]
-    accept_contexts: {evaluator: 0, improver: 0}
-  release: explicit-only
-  exhaustive: explicit-only
+artifact_delivery: artifact-delivery-v1
 runtime_root_policy: host-skill-path
 ---
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/light/standard/detailedを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
+Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはlight/standard/detailedが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
 
 
 # run-spec-drift-triage
@@ -98,9 +81,10 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
+- この skill は worker を起動しない (独立判定の C03 `spec-impact-verifier` は `commands/rubric-sync.md` が起動する)。
 
 > 検知済み spec-drift issue の**影響トリアージ**を行う run skill。C11 (`aggregate-issue-diffs.py`) がローカル git から再構成した issue 単位の**全未triage完全 diff** を、C08 (`parse-spec-diff.py`) で hunk 化し C09 (`map-field-impact.py`) で影響候補へ写像したうえで、name/type/required/enum/semantics 各軸の影響を before/after/evidence 付きで判定し、`triage-report` schema 準拠の JSON を emit する。**提案・適用 (C02)・独立判定 (C03) はやらない**。
 
@@ -116,7 +100,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 - **入力の正体は「C11 がローカル git から再構成した全未triage完全 diff」**。検知・issue 起票は既存 workflow (`update-yaml-spec.yml` / `ref-yaml-spec-fetcher`) の責務であり、本 skill は行わない。
 
 **出力**:
-- `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json` — `../../schemas/triage-report.schema.json` 準拠。`issue` / `base_commit` / `source_commit` / `diff_sha256` / `complete` / `impacts[]` (`artifact_kind` / `artifact_path` / `axis` / `before` / `after` / `impacted` / `evidence`) を持つ。
+- `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json` — `../../schemas/triage-report.schema.json` 準拠。`issue` / `base_commit` / `source_commit` / `diff_sha256` / `complete` / `impacts[]` (`artifact_kind` / `artifact_path` / `axis` / `before` / `after` / `impacted` / `evidence`) を持つ。
 - 完了レポート (日本語、JSON キー・CLI 引数・軸名は英語)。
 
 **完了条件**: C11 出力が `complete=true` かつ commit pair / digest を伴い、C08/C09 の必須キー欠落 0 件 (IN1) で、triage-report が schema 準拠かつ 4 軸 + semantics の判定が fixture matrix に対し threshold 内 (OUT1) を満たす。
@@ -150,7 +134,7 @@ LLM が担うのは、C09 の影響候補が実 hunk 証拠と整合するかの
             → map-field-impact.py --stdin → 影響候補 (artifact kind/path, 4軸+semantics, before/after/evidence)
             ─[必須キー欠落 0 件が IN1]─▶
 [R3 triage] LLM: 各軸判定を hunk 証拠と照合し妥当性確認 → triage-report 組み立て
-            → $CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json
+            → ${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json
 ```
 
 1. **R1-elicit** (`prompts/R1-elicit.md`): 対象 issue を確定し、events FILE を組み立て、`aggregate-issue-diffs.py` で未triage 全 diff 集合を集約する。`complete=true` と commit pair / digest を確認できないときは判定に進まず停止する。
@@ -194,7 +178,7 @@ post-choice のみ main context で未達項目を1つ選び、決定論検査�
 
 ### ゴールシーク配線
 
-`goal-spec.json` の `original_goal` を初回に SHA-256 化し progress の `original_goal_hash` へ固定する。各周回は intermediate JSONL へ `original_goal/current_goal_snapshot/delta_from_original/merged_directive_for_next/drift_signal` を append し、次周回は直前の `merged_directive_for_next` を必須入力とする。
+初回に `${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-goal-spec.json` を読み、その `goal` を `original_goal` として転記する (無ければ上の `### ゴール (Goal)` の文を推定ゴールとして採用し、goal-spec の `constraints` に inferred と記録する)。`original_goal` は初回に SHA-256 化し、progress (`${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-progress.json`) の `original_goal_hash` へ固定する。各周回は intermediate JSONL (`${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-intermediate.jsonl`) へ `original_goal/current_goal_snapshot/delta_from_original/merged_directive_for_next/drift_signal` を append し、次周回は直前の `merged_directive_for_next` を必須入力とする。
 
 ### ゴールシーク検証
 
@@ -202,8 +186,8 @@ post-choice 周回の各回末に、次の共通 validator で intermediate.json
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
-  "${CLAUDE_PROJECT_DIR:?caller project root is required}/eval-log/run-spec-drift-triage-progress.json" \
-  "${CLAUDE_PROJECT_DIR}/eval-log/run-spec-drift-triage-intermediate.jsonl"
+  "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-progress.json" \
+  "${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/run-spec-drift-triage-intermediate.jsonl"
 ```
 
 ## Gotchas

@@ -65,18 +65,15 @@
 Claude Code のチャットに以下を **一行ずつ** 入力・実行します:
 
 ```
-/plugin marketplace add https://github.com/OWNER/harness
-```
-
-Claude Code を再起動して、下記のコマンドを実行します:
-
-```
-/plugin install contract-generator@harness
+/plugin marketplace add daishiman/harness-dev
+/plugin install contract-generator@skills
 ```
 
 **✅ 完了確認:** Claude Code で `/plugin` と入力したとき、一覧に `contract-generator` が `enabled` で表示されれば成功です。
 
-> ⚠️ **よくあるミス:** URL の後ろに余分な文字や日本語が入っているとエラーになります。上の URL だけをそのままコピーして貼り付けてください。
+> ⚠️ **よくあるミス:** コマンドの後ろに余分な文字や日本語が入っているとエラーになります。上の行だけをそのままコピーして貼り付けてください。
+
+Codex・Antigravity・Grok への入れ方と、更新・削除は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にあります。
 
 ---
 
@@ -413,17 +410,13 @@ Slack の通知スレッドで以下のいずれかで承認の意思表示を�
 | リアクション | ✅ / ✔️ / 👍 / `:ok:` のいずれかを付ける |
 | 返信 | `ok` / `おk` / `承認` / `approve` / `了解` のいずれかを含む返信を送る |
 
-承認後、**Claude Code で「契約書のPDFを確定して」と指示するか**、ターミナルで以下を実行します:
-
-```bash
-python3 lib/engine.py --phase finalize --type all
-```
+承認後、Claude Code など、利用中のエージェント製品の会話で「契約書の PDF を確定して」と指示します。確定の流れは [run-contract-finalize](skills/run-contract-finalize/SKILL.md) を参照してください。
 
 **✅ 完了確認:** PDF が同フォルダに保存され、台帳のステータスが `completed` になれば成功です。
 
 > 承認しただけでは PDF は自動生成されません。明示的に指示したときだけ生成されます(誤確定防止)。
 
-> **自動化したい場合:** `python3 lib/engine.py --phase finalize --type all` を cron で定期実行する方法もあります(LLM を使わないためトークン費用ゼロ)。詳細はシステム担当者にご確認ください。
+> **自動実行はしない:** finalize は `draft` の行も確定するので、cron などで定期実行すると、まだ確かめていない下書きまで PDF になり Slack へ再共有されます。確定は内容を確かめたうえで、その都度指示してください。
 
 ---
 
@@ -453,7 +446,7 @@ python3 lib/engine.py --phase finalize --type all
 | `missing_scope` | Slack App の OAuth スコープが不足。`channels:read` / `channels:history` / `reactions:read` を追加し「Reinstall to Workspace」後に Step 4 を再実行 |
 | `channel_not_found` | `google-config.json` の `slack_channel` のIDを確認。または Slack App を「Reinstall to Workspace」して新しいトークンを Step 4 で再登録 |
 | Slack に通知が来ない | Bot がチャンネルに招待されているか確認する |
-| 承認しても PDF が出ない | 承認だけでは生成されません。Claude Code で「契約書のPDFを確定して」と指示するか `python3 lib/engine.py --phase finalize --type all` を実行する |
+| 承認しても PDF が出ない | 承認だけでは生成されません。利用中のエージェント製品の会話で「契約書の PDF を確定して」と指示してください。 |
 | 生成Docに `●`/`XXXX` が残る | 台帳の対応列が空欄。入力して再実行する |
 | ひな形が変わって差込位置がズレた | 「ひな形が変わりました」と Claude Code に伝えて追従を実行する |
 

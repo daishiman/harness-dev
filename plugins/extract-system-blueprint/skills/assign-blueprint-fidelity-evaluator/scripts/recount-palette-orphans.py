@@ -3,7 +3,7 @@
 # name: recount-palette-orphans
 # purpose: C02 (assign-blueprint-fidelity-evaluator) の common-mode 破り検査。C11 (doc-emit.py
 #          --check-screens) が構造化キーアクセスで判定する「観測色の palette 孤児 0」不変量を、
-#          C11 実装を import せず blueprint.json の screens 部分木を generic な color-key/正規表現
+#          C11 実装を import せず blueprint.json の描画属性を独立した color-key
 #          走査で数え直す独立経路で再計数する。両者が同一バグを持つ common-mode 誤りを排除するため、
 #          走査アルゴリズムを意図的に C11 と別実装にする (同一ロジックの共有を禁止)。
 # inputs:
@@ -21,8 +21,8 @@
 """観測色 palette 孤児の非共有再計数 (common-mode 破り・stdlib 完結・network なし)。
 
 C11 (doc-emit._observed_colors) は paint/typography の固定キー集合を構造的に読む。本 script は
-同じ不変量 (screens 上で観測された色 ⊆ design_tokens.palette) を、screens 部分木を再帰走査して
-「キー名に color を含む値」と「hex/rgb にマッチする文字列値」を generic に集める別アルゴリズムで
+同じ不変量 (screens 上で観測された色 ⊆ design_tokens.palette) を、レイアウト階層を独立に走査し、
+paint/typography の色プロパティから集める別アルゴリズムで
 再計数する。同一の色正規化仕様 (hex3/4/6/8・rgb/rgba → hex8) を独立実装し、両経路の結果を C02 が
 照合する。C11 が exit0 でも本 script が孤児を検出したら C11 の走査漏れ=common-mode 誤りとして FAIL。
 """
@@ -38,11 +38,7 @@ from pathlib import Path
 _SKIP_COLOR_VALUES = {
     "", "transparent", "none", "currentcolor", "inherit", "initial", "unset", "auto",
 }
-# hex / rgb を素朴に拾う正規表現 (C11 の re.fullmatch とは別に部分一致で走査)。
-_HEX_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b")
-_RGB_RE = re.compile(r"rgba?\([^)]*\)", re.IGNORECASE)
-# キー名が観測色を指すか (palette 定義側の役割名 role/name は除外)。
-_COLOR_KEY_RE = re.compile(r"color", re.IGNORECASE)
+_COLOR_KEY_RE = re.compile(r"(?:^|_)color$")
 _SKIP_STATUS = {"not_observed", "blocked"}
 
 
@@ -82,7 +78,7 @@ def _norm_rgb(token: str) -> str | None:
         else:
             av = 1.0
         alpha = max(0, min(255, int(round(av * 255))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return "#{:02x}{:02x}{:02x}{:02x}".format(r & 255, g & 255, b & 255, alpha)
 
@@ -105,50 +101,39 @@ def _canon(value) -> str | None:
     return _norm_hex(s) or _norm_rgb(s) or (s if s else None)
 
 
-def _scan_tokens(text: str) -> set[str]:
-    """任意文字列から hex/rgb を部分一致で拾い canonical 化する。"""
-    out: set[str] = set()
-    for m in _HEX_RE.findall(text):
-        tok = _norm_hex(m)
-        if tok:
-            out.add(tok)
-    for m in _RGB_RE.findall(text):
-        tok = _norm_rgb(m)
-        if tok:
-            out.add(tok)
-    return out
-
-
 def collect_observed(screens) -> set[str]:
-    """screens 部分木を generic 走査して観測色 canonical token を集める (C11 と独立経路)。"""
+    """描画属性の色値だけを C11 と独立に集める。"""
     observed: set[str] = set()
 
-    def walk(node, under_color_key: bool):
-        if isinstance(node, dict):
-            if node.get("observation_status") in _SKIP_STATUS:
-                return
-            for key, val in node.items():
-                key_is_color = bool(_COLOR_KEY_RE.search(str(key)))
-                if key_is_color:
-                    tok = _canon(val)
-                    if tok:
-                        observed.add(tok)
-                walk(val, under_color_key or key_is_color)
-        elif isinstance(node, list):
-            for item in node:
-                walk(item, under_color_key)
-        elif isinstance(node, str):
-            # color コンテキスト配下の文字列、または hex/rgb を含む文字列を拾う。
-            if under_color_key:
-                tok = _canon(node)
-                if tok:
-                    observed.add(tok)
-            observed.update(_scan_tokens(node))
-
-    for sc in screens or []:
-        if isinstance(sc, dict) and sc.get("observation_status") in _SKIP_STATUS:
+    for screen in screens or []:
+        if not isinstance(screen, dict) or screen.get("observation_status") in _SKIP_STATUS:
             continue
-        walk(sc, under_color_key=False)
+        tree = screen.get("visual_formation_tree")
+        nodes = [screen.get("layout") if tree is None else tree]
+        while nodes:
+            node = nodes.pop()
+            if isinstance(node, list):
+                nodes.extend(node)
+            if not isinstance(node, dict) or node.get("observation_status") in _SKIP_STATUS:
+                continue
+            nodes.extend(node.get("children") or [])
+            properties = [node.get("paint"), node.get("typography")]
+            pseudo = node.get("pseudo_elements")
+            if isinstance(pseudo, dict):
+                properties.extend(pseudo.values())
+            while properties:
+                group = properties.pop()
+                if isinstance(group, list):
+                    properties.extend(group)
+                if not isinstance(group, dict) or group.get("observation_status") in _SKIP_STATUS:
+                    continue
+                for key, value in group.items():
+                    if key in {"paint", "typography", "border_width_style_color", "box_shadow", "text_shadow"}:
+                        properties.append(value)
+                    elif _COLOR_KEY_RE.search(key):
+                        color = _canon(value)
+                        if color is not None:
+                            observed.add(color)
     return observed
 
 
@@ -160,7 +145,7 @@ def collect_palette(design_tokens) -> set[str]:
     def add_entries(entries):
         for entry in entries or []:
             if isinstance(entry, dict):
-                tok = _canon(entry.get("canonical_hex8")) or _canon(entry.get("value")) or _canon(entry)
+                tok = _canon(entry.get("canonical_hex8")) or _canon(entry.get("value"))
             else:
                 tok = _canon(entry)
             if tok:
@@ -169,14 +154,7 @@ def collect_palette(design_tokens) -> set[str]:
     add_entries(dt.get("palette"))
     for tv in dt.get("theme_variants") or []:
         if isinstance(tv, dict):
-            add_entries(tv.get("palette"))
-            add_entries(tv.get("colors"))
-    # document brand 色も palette 一部として許容する。
-    brand = dt.get("document_brand") or dt.get("brand")
-    if isinstance(brand, dict):
-        add_entries(brand.get("colors"))
-    elif isinstance(brand, list):
-        add_entries(brand)
+            add_entries(tv.get("palette") or tv.get("colors"))
     return tokens
 
 

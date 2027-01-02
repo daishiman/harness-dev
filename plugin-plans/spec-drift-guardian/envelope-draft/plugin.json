@@ -27,7 +27,7 @@
           {
             "type": "command",
             "command": "python3 $CLAUDE_PLUGIN_ROOT/hooks/guard-spec-drift-close.py",
-            "timeout": 10000
+            "timeout": 10
           }
         ]
       }

@@ -1,5 +1,5 @@
 """Genuine functional tests (scripts4) for
-plugins/harness-creator/skills/run-skill-create/scripts/validate-intake-publish-ready.py.
+plugins/harness-creator/skills/run-build-skill/scripts/validate-intake-publish-ready.py.
 
 このスクリプトは run-skill-create の Gate 1。skill-intake が Notion publish 済みである
 ことを **ローカルの証拠ファイル** (notion-publish-result.json / notion-log.json /
@@ -19,7 +19,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = (
-    REPO / "plugins" / "harness-creator" / "skills" / "run-skill-create"
+    REPO / "plugins" / "harness-creator" / "skills" / "run-build-skill"
     / "scripts" / "validate-intake-publish-ready.py"
 )
 
@@ -219,6 +219,21 @@ def test_main_url_whitespace_stripped(tmp_path, monkeypatch):
     assert _run(monkeypatch, ["--dir", str(d)]) == 0
 
 
+@pytest.mark.parametrize(
+    "fields, extra, error",
+    [
+        ({"url": "https://www.notion.so/" + "b" * 32}, [], "page_id mismatch in notion-url.txt"),
+        ({"log": {"status": "published", "page_id": "b" * 32}}, [], "page_id mismatch in log.page_id"),
+        ({"log": {"status": "published", "exit_code": 1}}, [], "non-success exit_code"),
+        ({}, ["--page-url", "https://www.notion.so/not-a-page-id"], "expected page id or URL is invalid"),
+    ],
+)
+def test_main_rejects_inconsistent_publish_evidence(tmp_path, monkeypatch, capsys, fields, extra, error):
+    d = _make_evidence(tmp_path / "out", **fields)
+    assert _run(monkeypatch, ["--dir", str(d), *extra]) == 2
+    assert error in capsys.readouterr().err
+
+
 def test_main_expected_page_id_match(tmp_path, monkeypatch):
     d = _make_evidence(tmp_path / "out")
     assert _run(monkeypatch, ["--dir", str(d), "--page-id", DASHED]) == 0
@@ -238,26 +253,22 @@ def test_main_expected_page_url_match(tmp_path, monkeypatch):
     assert _run(monkeypatch, ["--dir", str(d), "--page-url", NOTION_URL]) == 0
 
 
-def test_main_expected_page_id_takes_precedence_over_url(tmp_path, monkeypatch):
-    # script の expected = canonical(page_id) or canonical(page_url)。
-    # --page-id が解決できれば or が短絡し --page-url は評価されない。
-    # よって page-id が actual と一致する限り、別の page-url を渡しても 0。
+def test_main_expected_page_id_and_url_must_both_match(tmp_path, monkeypatch):
     d = _make_evidence(tmp_path / "out")
     assert _run(monkeypatch, [
         "--dir", str(d), "--page-id", DASHED, "--page-url", "https://www.notion.so/" + "c" * 32,
-    ]) == 0
+    ]) == 2
+    assert _run(monkeypatch, ["--dir", str(d), "--page-id", DASHED, "--page-url", NOTION_URL]) == 0
 
 
-def test_main_page_url_used_when_page_id_unresolvable(tmp_path, monkeypatch, capsys):
-    # --page-id が無効 (解決不能) → page-url 側を expected に採用。
-    # その page-url が actual と不一致なら mismatch (2)。
+def test_main_invalid_page_id_rejected_with_valid_url(tmp_path, monkeypatch, capsys):
     d = _make_evidence(tmp_path / "out")
     assert _run(monkeypatch, [
         "--dir", str(d),
         "--page-id", "garbage",
-        "--page-url", "https://www.notion.so/" + "c" * 32,
+        "--page-url", NOTION_URL,
     ]) == 2
-    assert "page_id mismatch" in capsys.readouterr().err
+    assert "expected page id or URL is invalid in --page-id" in capsys.readouterr().err
 
 
 def test_main_invalid_intake_json(tmp_path, monkeypatch, capsys):
@@ -307,16 +318,22 @@ def test_main_intake_update_target_mismatch(tmp_path, monkeypatch, capsys):
         intake={"notion_target": {"mode": "update", "page_id": "d" * 32}},
     )
     assert _run(monkeypatch, ["--dir", str(d)]) == 2
-    assert "does not match publish result" in capsys.readouterr().err
+    assert "page_id mismatch in intake.notion_target" in capsys.readouterr().err
 
 
-def test_main_intake_target_create_mode_ignored(tmp_path, monkeypatch):
-    # mode != update → target チェックをスキップ (page_id 不要)
+def test_main_intake_target_create_mode_accepts_missing_page_id(tmp_path, monkeypatch):
     d = _make_evidence(
         tmp_path / "out",
         intake={"notion_target": {"mode": "create"}},
     )
     assert _run(monkeypatch, ["--dir", str(d)]) == 0
+
+
+def test_main_intake_target_page_id_checked_without_mode(tmp_path, monkeypatch):
+    d = _make_evidence(
+        tmp_path / "out", intake={"notion_target": {"page_id": "d" * 32}},
+    )
+    assert _run(monkeypatch, ["--dir", str(d)]) == 2
 
 
 def test_main_intake_target_not_dict_ignored(tmp_path, monkeypatch):

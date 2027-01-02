@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # /// script
 # name: apply-spec-transition
-# version: 0.2.3
+# version: 0.2.5
 # purpose: run-system-spec-elicit が所有する spec-state.json の単一 transition writer。カテゴリ×platform セルの 未収集/対象外/確定 遷移を規則付きで適用し、確定セルの直接巻き戻し (rollback) を Bash/script 経由でも拒否し、R4-reopen 経由のみ確定変更を許す。goal-seek chunk (per-invocation max_loops) の状態保存/resume も担う。
 # inputs:
-#   - argv: bootstrap|init|add-category|apply|chunk|aggregate|set-targets|set-foundation|set-decision|set-knowledge-candidate|set-qa-source|set-qa-design-applications|fix-qa-knowledge-ref サブコマンドと --state/--taxonomy/--op/--turns/--out/--max-loops/--require-all/--schema-version (confirm を含む apply/chunk は --required-info CATALOG が必須で、候補stateを検証)
+#   - argv: bootstrap|init|add-category|apply|chunk|aggregate|set-targets|set-foundation|set-decision|set-knowledge-candidate|set-qa-source|set-qa-design-applications|fix-qa-knowledge-ref|sort-qa-design-applications|migrate-schema サブコマンドと --state/--taxonomy/--op/--turns/--out/--max-loops/--require-all/--schema-version/--repo-root/--sorted-at (confirm を含む apply/chunk は --required-info CATALOG が必須で、候補stateを検証)
 # outputs:
 #   - spec-state.json (stdout or --out。親ディレクトリが無ければ作り、同じディレクトリの一時ファイルから置き換える)
 #   - exit: 0=OK / 1=TransitionError (state・turns・taxonomy の形の崩れを含む) or IO / 2=usage error (confirm を含む apply/chunk に --required-info が無い)・required-info catalog の形が不正
@@ -284,8 +284,8 @@ def init_state(
     (object でない・platforms/categories が id/label を持つ object の配列でない) ときも
     traceback ではなく TransitionError にする。
 
-    existing_state は matrix 未着手の bootstrap state に限る。確定セルを含む state を
-    init し直すと matrix が未収集へ戻り、R4-reopen を経ずに確定を巻き戻せてしまう。
+    existing_state は matrix 未初期化の bootstrap state に限る。
+    全セルが初期状態のままの明示的な 1.1 への版移行にも対応する。
     schema_version は既存 state の版を引き継ぎ、``schema_version="1.1"`` を明示したときだけ
     1.0 から 1.1 へ移す (1.1 から 1.0 へは戻さない)。
     """
@@ -319,17 +319,19 @@ def init_state(
         if not isinstance(existing_state, dict):
             raise TransitionError("既存 state は object 必須")
         prior = existing_state
-        if any(
-            isinstance(cell, dict) and cell.get("state") == "確定"
-            for row in (prior.get("matrix") or {}).values()
-            if isinstance(row, dict)
-            for cell in row.values()
-        ):
-            raise TransitionError(
-                "init --state は matrix 未着手の bootstrap state 専用。"
-                "確定セルを含む state の再初期化は R4-reopen を迂回するため拒否"
-            )
         prior_version = _existing_schema_version(prior)
+        prior_matrix = prior.get("matrix")
+        pristine_upgrade = (
+            prior_version == LEGACY_STATE_SCHEMA_VERSION
+            and schema_version == CURRENT_STATE_SCHEMA_VERSION
+            and prior_matrix == matrix
+            and (prior.get("hearing_progress") or {}).get("loop_count", 0) == 0
+        )
+        if prior_matrix != {} and not pristine_upgrade:
+            raise TransitionError(
+                "init --state は matrix 未初期化の bootstrap state 専用。"
+                "作成済みの matrix は既存 state から再開する"
+            )
     target_version = prior_version if schema_version is None else _require_schema_version(schema_version)
     if prior_version == CURRENT_STATE_SCHEMA_VERSION and target_version != CURRENT_STATE_SCHEMA_VERSION:
         raise TransitionError(
@@ -1016,8 +1018,13 @@ def _validate_cost_model(value, label: str) -> str:
     return category
 
 
-def set_decision(state: dict, decision: dict) -> None:
-    """意思決定支援 record を id 単位で upsert する単一 writer 経路。"""
+def set_decision(state: dict, decision: dict, repo_root: object = ".") -> None:
+    """意思決定支援 record を id 単位で upsert する単一 writer 経路。
+
+    任意 field ``knowledge_refs`` (判断に使った C04 deep card / doctrine 文書への参照) は、
+    ``validate-design-knowledge-refs.py`` と同じ ``decision_knowledge_ref_findings`` で
+    実在・重複なし・C14 位相順を確かめてから受け付ける (writer と gate の判定をずらさない)。
+    """
     if not isinstance(decision, dict):
         raise TransitionError("decision は object でない")
     did = decision.get("id")
@@ -1097,6 +1104,13 @@ def set_decision(state: dict, decision: dict) -> None:
             raise TransitionError("decision: user_decision.option_id が options に不在")
     elif user_decision:
         raise TransitionError("decision: AI推奨だけで confirmed にせずユーザー確認を待つこと")
+
+    if "knowledge_refs" in decision:
+        findings = _KNOWLEDGE_REFS.decision_knowledge_ref_findings(
+            decision["knowledge_refs"], "decision.knowledge_refs", Path(repo_root)
+        )
+        if findings:
+            raise TransitionError("; ".join(findings))
 
     normalized = dict(decision)
     normalized["serves_goals"] = serves
@@ -1919,6 +1933,85 @@ def set_qa_design_applications(state: dict, qa_id: str, raw: object) -> None:
     entry.pop("legacy_exempt_reason", None)
 
 
+def migrate_schema(state: dict, to_version: str, reason: str) -> list[str]:
+    """確定セルを持つ schema 1.0 の state を、問答を書き換えずに 1.1 へ移す。
+
+    init の 1.0→1.1 移行は確定セルがあると拒否する (matrix を初期化し直すため)。
+    本経路は matrix・問答の本文・承認を一切変えず、次の3つだけを行う:
+
+    1. envelope を 1.1 にし、design application 契約 marker を付ける。
+    2. 確定 foundation が 1.1 の根拠束縛 (effective_source_refs) を満たすかを、
+       set-foundation と同じ検証関数で確かめる (1.0 の canonical fallback に頼らない)。
+    3. 確定セルの主根拠 qa_ref のうち design_applications を持たない qa にだけ
+       legacy_exempt=true と理由を付け、set-qa-design-applications で後付けできる状態にする。
+
+    検査をすべて通るまで state には書かない (途中で拒否したとき marker だけ付く事故を防ぐ)。
+    1.1 から 1.0 へは戻さず、1.1 の state を再び移すことも拒否する。
+    戻り値は legacy_exempt を付けた qa id の一覧 (canonical category/platform 順で初出順)。
+    """
+    if to_version != CURRENT_STATE_SCHEMA_VERSION:
+        raise TransitionError(
+            f"migrate-schema: 移行先は {CURRENT_STATE_SCHEMA_VERSION} だけ (got {to_version!r})"
+        )
+    if not isinstance(reason, str) or not reason.strip():
+        raise TransitionError("migrate-schema: --legacy-reason は非空必須 (後付けの理由を残す)")
+    if _existing_schema_version(state) != LEGACY_STATE_SCHEMA_VERSION:
+        raise TransitionError("migrate-schema: 移行できるのは schema 1.0 の state だけ")
+
+    envelope = _schema_envelope(CURRENT_STATE_SCHEMA_VERSION)
+    candidate = {**envelope, **{k: v for k, v in state.items() if k not in envelope}}
+
+    foundation = candidate.get("requirements_foundation")
+    if isinstance(foundation, dict) and foundation.get("confirmed"):
+        if not isinstance(foundation.get("effective_source_refs"), dict):
+            raise TransitionError(
+                "migrate-schema: schema 1.1 の確定 foundation は effective_source_refs 必須。"
+                "先に set-foundation で全 U の qa_ref / approval_ref を束縛すること"
+            )
+        source_findings = validate_foundation_source_indexes(candidate)
+        if source_findings:
+            raise TransitionError("migrate-schema: " + "; ".join(source_findings))
+
+    qa_by_id = {
+        entry["id"]: entry
+        for entry in state.get("qa_log") or []
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    }
+    targets: list[str] = []
+    for cat_id, row in (state.get("matrix") or {}).items():
+        if not isinstance(row, dict):
+            continue
+        for pf in CANONICAL_PLATFORMS:
+            cell = row.get(pf)
+            if not isinstance(cell, dict) or cell.get("state") != "確定":
+                continue
+            qa_ref = cell.get("qa_ref")
+            entry = qa_by_id.get(qa_ref)
+            if entry is None:
+                raise TransitionError(
+                    f"migrate-schema: matrix[{cat_id}][{pf}] の主根拠 {qa_ref!r} が qa_log に無い。"
+                    "schema 1.1 は確定セルが qa_log entry を参照することを課す"
+                )
+            if entry.get("superseded_by"):
+                raise TransitionError(
+                    f"migrate-schema: matrix[{cat_id}][{pf}] の主根拠 {qa_ref!r} は置き換え済み"
+                )
+            if "design_applications" in entry:
+                # 既に解釈を持つ qa は、1.1 の形を満たすかだけを確かめて触らない。
+                normalize_design_applications(entry["design_applications"])
+                continue
+            if qa_ref not in targets:
+                targets.append(qa_ref)
+
+    for qa_ref in targets:
+        entry = qa_by_id[qa_ref]
+        entry["legacy_exempt"] = True
+        entry["legacy_exempt_reason"] = reason
+    state.clear()
+    state.update(candidate)
+    return targets
+
+
 # knowledge_ref の実在は validator と同じ解決規則 (repo root → 自 plugin root) で判定する。writer だけが
 # repo root で判定すると、plugin を別の場所へ install した repo で、validator が有効と認める参照の付け替えを
 # 許し、推奨形 (plugins/<plugin>/...) への訂正を拒む。
@@ -2037,6 +2130,77 @@ def fix_qa_knowledge_ref(
             ),
         }
     )
+
+
+def sort_qa_design_applications(
+    state: dict, qa_id: str, sorted_at: object, repo_root: object
+) -> bool:
+    """qa の design_applications を、各要素を一切変えずに C14 位相順 (上位概念→下位概念) へ並べ替える。
+
+    C04 は knowledge-catalog.json の depends_on で「どの知識を先に適用するか」を定め、compile も
+    deep card をその順に描く。対話で記録した解釈の並びがこの順に反すると、下位概念 (例: クラウドの
+    構成パターン) を上位概念 (例: ドメインモデル) より先に適用したように読めてしまう。
+
+    ``set_qa_design_applications`` は配列を丸ごと保護するため並びを直せない。並べ替えは要素の
+    集合と各要素の内容 (principle / applicability / rationale / tradeoffs / knowledge_ref) を
+    変えない操作なので、解釈の書き換えにはあたらない。次の規則で許す。
+
+    - 順位は ``validate-design-knowledge-refs.knowledge_rank`` で決める (C04 card 以外は全 card の後ろ)。
+    - 同順位の要素は元の並びを保つ (安定ソート)。既に整列していれば no-op で False を返す。
+    - 並べ替える前に、全 knowledge_ref が実在すること (``check_knowledge_ref``) を確かめる。
+      壊れた参照は ``fix-qa-knowledge-ref`` で先に直す (壊れた引用の順位を推測で決めない)。
+    - ``design_application_reorders`` へ before/after の knowledge_ref 列を append-only で記録し、
+      対話時の並びと後からの整列を監査が区別できるようにする。
+    """
+    entry = _find_qa(state, qa_id, "sort-qa-design-applications")
+    _require_past_rfc3339(sorted_at, "sort-qa-design-applications: sorted_at")
+    applications = entry.get("design_applications")
+    if not isinstance(applications, list) or not applications:
+        raise TransitionError(
+            f"sort-qa-design-applications: design_applications を持たない qa: {qa_id}"
+        )
+    if any(not isinstance(item, dict) for item in applications):
+        raise TransitionError("sort-qa-design-applications: design_applications の要素は object 必須")
+
+    refs = [item.get("knowledge_ref") for item in applications]
+    cache: dict = {}
+    broken = [
+        finding
+        for i, ref in enumerate(refs)
+        if (
+            finding := _KNOWLEDGE_REFS.check_knowledge_ref(
+                ref, f"qa_log[{qa_id}].design_applications[{i}].knowledge_ref",
+                Path(repo_root), cache,
+            )
+        )
+    ]
+    if broken:
+        raise TransitionError(
+            "sort-qa-design-applications: 壊れた knowledge_ref があるため並べ替えない "
+            f"(先に fix-qa-knowledge-ref で直す): {'; '.join(broken)}"
+        )
+    try:
+        ranks = [_KNOWLEDGE_REFS.knowledge_rank(ref) for ref in refs]
+    except _KNOWLEDGE_REFS.KnowledgeOrderUnavailable as exc:
+        raise TransitionError(f"sort-qa-design-applications: C14 の位相順を得られない: {exc}") from exc
+
+    order = sorted(range(len(applications)), key=lambda i: ranks[i])
+    if order == list(range(len(applications))):
+        return False
+    entry["design_applications"] = [applications[i] for i in order]
+    entry.setdefault("design_application_reorders", []).append(
+        {
+            "sorted_at": sorted_at,
+            "before": refs,
+            "after": [refs[i] for i in order],
+            "writer": "sort-qa-design-applications",
+            "reason": (
+                "各解釈の内容を変えず、knowledge-catalog の depends_on が定める C14 位相順 "
+                "(上位概念→下位概念) へ並びだけを揃える"
+            ),
+        }
+    )
+    return True
 
 
 def _normalize_for_reuse(text: str) -> str:
@@ -2453,7 +2617,7 @@ def dump_state(state: dict) -> str:
     return json.dumps(state, ensure_ascii=False, indent=2) + "\n"
 
 
-def _emit(state: dict, out: str | None) -> None:
+def _emit(state: dict, out: str | None, *, replace: bool = True) -> None:
     """state を stdout か out へ書く。out は同じディレクトリの一時ファイルから置き換える。
 
     spec-state.json はこの writer だけが書く正本なので、書込の途中で落ちても (容量不足・
@@ -2480,13 +2644,20 @@ def _emit(state: dict, out: str | None) -> None:
             fh.flush()
             os.fsync(fh.fileno())
         os.chmod(tmp, mode)
-        os.replace(tmp, target)
-    except BaseException:
+        if replace:
+            os.replace(tmp, target)
+        else:
+            try:
+                os.link(tmp, target)
+            except FileExistsError as exc:
+                raise TransitionError(
+                    f"出力先が既に存在する: {out}。初期化する bootstrap は --state で指定する"
+                ) from exc
+    finally:
         try:
             os.unlink(tmp)
         except FileNotFoundError:
             pass
-        raise
 
 
 def _validate_candidate_required_info(state: dict, catalog_path: str | None) -> None:
@@ -2593,6 +2764,9 @@ def main(argv: list[str]) -> int:
     p_decision = sub.add_parser("set-decision", help="意思決定支援 record を upsert")
     p_decision.add_argument("--state", required=True)
     p_decision.add_argument("--decision", required=True, help="decision JSON文字列またはファイル")
+    p_decision.add_argument(
+        "--repo-root", default=".", help="knowledge_refs の実在を確認する repo root (既定は cwd)"
+    )
     p_decision.add_argument("--out")
 
     # KNOWLEDGE_CANDIDATES_EXTENSION_C: decision CLI と独立した単一 writer 入口。
@@ -2627,6 +2801,18 @@ def main(argv: list[str]) -> int:
     )
     p_qa_design.add_argument("--out")
 
+    p_migrate = sub.add_parser(
+        "migrate-schema",
+        help="確定セルを持つ schema 1.0 の state を、問答を変えずに 1.1 へ移す"
+        " (設計適用の無い主根拠 qa に legacy_exempt を付ける)",
+    )
+    p_migrate.add_argument("--state", required=True)
+    p_migrate.add_argument("--to", required=True, choices=[CURRENT_STATE_SCHEMA_VERSION])
+    p_migrate.add_argument(
+        "--legacy-reason", required=True, help="後付けにする理由 (legacy_exempt_reason に残す)"
+    )
+    p_migrate.add_argument("--out")
+
     p_qa_ref = sub.add_parser(
         "fix-qa-knowledge-ref",
         help="解釈本文を変えず、実在しない knowledge_ref だけを実在する参照へ差し替え",
@@ -2638,15 +2824,30 @@ def main(argv: list[str]) -> int:
     p_qa_ref.add_argument("--repo-root", required=True, help="参照先の実在を確認する repo root")
     p_qa_ref.add_argument("--out")
 
+    p_qa_sort = sub.add_parser(
+        "sort-qa-design-applications",
+        help="解釈の内容を変えず、design_applications を C14 位相順 (上位概念→下位概念) へ並べ替え",
+    )
+    p_qa_sort.add_argument("--state", required=True)
+    p_qa_sort.add_argument("--qa-id", required=True)
+    p_qa_sort.add_argument(
+        "--sorted-at", required=True, help="並べ替えた時刻 (RFC3339 UTC。未来は拒否)"
+    )
+    p_qa_sort.add_argument("--repo-root", required=True, help="参照先の実在を確認する repo root")
+    p_qa_sort.add_argument("--out")
+
     args = ap.parse_args(argv)
 
     try:
         if args.cmd == "bootstrap":
-            _emit(bootstrap_state(args.schema_version or LEGACY_STATE_SCHEMA_VERSION), args.out)
+            _emit(bootstrap_state(args.schema_version or LEGACY_STATE_SCHEMA_VERSION), args.out, replace=False)
         elif args.cmd == "init":
             existing = load_state(args.state) if args.state else None
             state = init_state(load_json(args.taxonomy), existing, args.schema_version)
-            _emit(state, args.out)
+            in_place = bool(
+                args.state and args.out and Path(args.state).resolve() == Path(args.out).resolve()
+            )
+            _emit(state, args.out, replace=in_place)
         elif args.cmd == "add-category":
             state = load_state(args.state)
             add_category(state, load_json_arg(args.category))
@@ -2692,7 +2893,7 @@ def main(argv: list[str]) -> int:
             state = load_state(args.state)
             raw = args.decision
             decision = load_json_arg(raw)
-            set_decision(state, decision)
+            set_decision(state, decision, args.repo_root)
             _emit(state, args.out or args.state)
         elif args.cmd == "set-knowledge-candidate":
             state = load_state(args.state)
@@ -2710,10 +2911,27 @@ def main(argv: list[str]) -> int:
                 value = value["design_applications"]
             set_qa_design_applications(state, args.qa_id, value)
             _emit(state, args.out or args.state)
+        elif args.cmd == "migrate-schema":
+            state = load_state(args.state)
+            marked = migrate_schema(state, args.to, args.legacy_reason)
+            _emit(state, args.out or args.state)
+            print(
+                json.dumps({"migrated_to": args.to, "legacy_exempt": marked}, ensure_ascii=False),
+                file=sys.stderr,
+            )
         elif args.cmd == "fix-qa-knowledge-ref":
             state = load_state(args.state)
             fix_qa_knowledge_ref(state, args.qa_id, args.old_ref, args.new_ref, args.repo_root)
             _emit(state, args.out or args.state)
+        elif args.cmd == "sort-qa-design-applications":
+            state = load_state(args.state)
+            changed = sort_qa_design_applications(
+                state, args.qa_id, args.sorted_at, args.repo_root
+            )
+            # no-op でも書き出す (--out に別 path を渡したとき出力が残らない事態を作らない。
+            # fix-qa-knowledge-ref の再適用と同じ扱い)。内容は入力と同一になる。
+            _emit(state, args.out or args.state)
+            print(json.dumps({"qa_id": args.qa_id, "reordered": changed}), file=sys.stderr)
     except TransitionError as exc:
         print(f"TransitionError: {exc}", file=sys.stderr)
         return 1

@@ -6,8 +6,8 @@
  * output-template.mdの変数を実際の値で置換する
  *
  * Usage:
- *   node expand-template.js --template <path> --vars '{"title": "タイトル", ...}'
- *   node expand-template.js --template <path> --vars-file vars.json
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/expand-template.js --template <path> --vars '{"タイトル": "...", ...}'
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/expand-template.js --template <path> --vars-file vars.json
  *
  * Output:
  *   展開されたテンプレート（標準出力、または --output でファイルへ）
@@ -26,7 +26,7 @@ const EXIT_FILE_ERROR = 3;
 
 function showHelp() {
   console.log(`
-Usage: node expand-template.js [options]
+Usage: node \${PLUGIN_ROOT:-\${CLAUDE_PLUGIN_ROOT}}/scripts/expand-template.js [options]
 
 Options:
   --template <path>     テンプレートファイルのパス（必須）
@@ -45,7 +45,8 @@ Variables:
   一覧は \${PLUGIN_ROOT:-\${CLAUDE_PLUGIN_ROOT}}/prompts/x-longpost-output-file.md §4.5）:
     - タイトル / キャッチコピー / メモ / 文字起こし
     - 投稿文_短文 / 投稿文_長文A / 投稿文_長文B
-    - IdeaCompass / ハッシュタグ（生成時は空文字を渡す）
+    - IdeaCompass（展開時は空文字。skills/run-x-longpost-create/SKILL.md の Step 7.5 で入れる）
+    - ハッシュタグ（10個を改行区切りで渡す。空文字でも置き換わり missingVars に出ないが、verify-longpost.js の H1・H3 が FAIL）
   `);
 }
 

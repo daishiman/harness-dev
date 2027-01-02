@@ -16,12 +16,9 @@ goal_seek:
   full_task_spec_graph: false  # workflow-manifest の phase 依存だけを扱う縮小 profile
   engine_profile: checklist-graph  # planner の full task-spec graph と非同等 (縮小 profile)
   fork: inline
-  spec: eval-log/goal-spec.json
-  progress: eval-log/run-skill-intake-progress.json
-  intermediate: eval-log/run-skill-intake-intermediate.jsonl
   max_loops: 17  # 11 phase × 1.5 の追記余裕を切り上げ
 user-invocable: true
-disable-model-invocation: true
+disable-model-invocation: false
 effect: external-mutation
 runtime_root_policy: host-skill-path
 external_mutation_guard: {runtime_ref: "plugin:skill-governance-adapters/scripts/build-external-mutation-guard.py", flow: "preview-confirm-authorize-execute-v1"}
@@ -54,55 +51,41 @@ feedback_contract: # per-skill 評価基準(SSOT=scripts/feedback_contract_ssot.
   criteria:
     - id: IN1
       loop_scope: inner
-      text: workflow-manifest.json の phases[] を本 SKILL.md へ複製せず manifest を唯一の SSOT として参照する(二重管理 drift がない)。lint-manifest-contents.py exit 0。
-      verify_by: lint
+      text: workflow-manifest.json を phase の順序と依存関係の正本とし、phases[] を本 SKILL.md に複製していない。
+      verify_by: elegant-review
     - id: IN2
       loop_scope: inner
-      text: スキル生成スキル(run-skill-create/run-build-skill/capability-build 等)の起動禁止が hook-guard-skillgen.py(PreToolUse, exit 2)で機械強制され、intake 実行中フラグ駆動の遮断が回帰テストで担保されている。
-      verify_by: test
+      text: Key Rule 9・Gotcha 8・完了チェックリストが Phase 11 の推奨提示で終了する方針にそろい、next-action.json の mode を実行指示として扱う手順が本文にない。
+      verify_by: elegant-review
     - id: OUT1
       loop_scope: outer
       text: 業務ロジック(質問雛形・採点基準・Notion blocks 生成)を持たず 11 phase を Skill/SubAgent へ委譲し handoff JSON 契約のみで橋渡しする薄い orchestrator 設計が、非エンジニアの曖昧要望から実装可能な intake 仕様まで橋渡しする目的を最適に反映している。
       verify_by: elegant-review
-artifact_delivery:
-  contract: artifact-delivery-v1
-  state_machine:
-    initial: artifact_created
-    states: [artifact_created, minimal_guard_passed, artifact_presented, user_choice_recorded, semantic_evaluator_started, handoff_complete]
-    transitions:
-      - {from: artifact_created, event: minimum_guard_pass, to: minimal_guard_passed}
-      - {from: minimal_guard_passed, event: present_actual_artifact, to: artifact_presented}
-      - {from: artifact_presented, event: record_user_choice, to: user_choice_recorded}
-      - {from: user_choice_recorded, event: accept-as-is, to: handoff_complete}
-      - {from: user_choice_recorded, event: "light|standard|detailed", to: semantic_evaluator_started}
-      - {from: semantic_evaluator_started, event: improvement_complete, to: handoff_complete}
-    pre_choice_forbidden: [semantic-evaluator, task-fork, subagent, multi-worker, revise-loop]
-    accept_contexts: {evaluator: 0, improver: 0}
-  release: explicit-only
-  exhaustive: explicit-only
+artifact_delivery: artifact-delivery-v1
 ---
 
 ## Purpose & Output Contract
 
 非エンジニアの要望から、schema-valid な `intake.md` / `intake.json`、公開済み Notion URL、recommendation-only の `next-action.json` を作る薄い orchestrator。pre-choice はユーザー入力を推測補完しない `intake-request.json` と実行 preview の提示まで、選択後だけ manifest 駆動の phase 委譲と明示確認済み external mutation を実行する。
 
-**Key Rule**: 必ず `workflow-manifest.json` の依存・skip/retry・exitHook 契約を正本とし、`next-action.json` を後続生成の自動起動へ変換しない。
+依存関係・skip/retry・exitHook は `workflow-manifest.json` を正本とする。本文に写すと変更時にずれるため、実行時は正本を参照する。
 
 ## Runtime root contract
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 - `prompts/` 配下はこのowner Skill契約を継承する。
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` (旧名 `Task`。本文と allowed-tools の `Task` も同じ道具) に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 ## Pre-choice usable artifact execution
 
-main context は依頼文を逐語保持した `output/<hint>/intake-request.json` (`schemas/intake-request.schema.json`) と、manifest digest・予定出力・外部 mutation 範囲を示す read-only preview だけを作る。最終 `intake.md` / `intake.json` を依頼文から推測生成しない。path・digest・開き方を提示してから accept-as-is/light/standard/detailed を記録する。accept-as-is は request snapshot のローカル handoff で終了し、正式 intake / Notion URL / next-action は未生成であることを明示する。
+main context は依頼文を逐語保持した `output/<hint>/intake-request.json` (`schemas/intake-request.schema.json`) と、manifest digest・予定出力・外部 mutation 範囲を示す read-only preview だけを作る。最終 `intake.md` / `intake.json` を依頼文から推測生成しない。path・digest・開き方を提示してから accept-as-is/diagnose を記録する。accept-as-is は request snapshot のローカル handoff で終了し、正式 intake / Notion URL / next-action は未生成であることを明示する。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionおよびexternal mutation safety wrapperはlight/standard/detailedが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。actual mutationはcanonical preview→hook-confirm→authorize→execute wrapperだけを通し、release/exhaustiveは別の明示eventを必要とする。
+以下の既存workflow・goal-seek・評価・修正sectionおよびexternal mutation safety wrapperはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。actual mutationはcanonical preview→hook-confirm→authorize→execute wrapperだけを通し、release/exhaustiveは別の明示eventを必要とする。
 
 <!-- external-mutation-guard-cli:v1 -->
 ### Canonical external mutation receipt flow (mandatory)
@@ -142,7 +125,7 @@ Do not use an auto-approval flag or invoke the mutation command outside this rec
 
 ## Runtime workflow details
 
-intake plugin の中核 orchestrator。pre-choiceではmain contextが依頼文を `intake-request.json` へ損失なく保存し、schema guard と実行 preview を提示する。`workflow-manifest.json` の11 phaseを子Skill/SubAgentへ委譲する処理とNotion公開はlight/standard/detailed選択後だけ実行する。accept-as-isではSubAgent/公開とも0回で request snapshot のローカル handoffを完了し、正式 intake 完了とは表現しない。
+intake plugin の中核 orchestrator。pre-choiceではmain contextが依頼文を `intake-request.json` へ損失なく保存し、schema guard と実行 preview を提示する。`workflow-manifest.json` の11 phaseを子Skill/SubAgentへ委譲する処理とNotion公開はdiagnose選択後だけ実行する。accept-as-isではSubAgent/公開とも0回で request snapshot のローカル handoffを完了し、正式 intake 完了とは表現しない。
 
 **入力**: ユーザーの「スキルを作りたい」要望 (topic 引数任意) + 任意の Notion 明示指定 (`--page-url` / `--page-id` / `--database-id`)。Notion 明示指定は `notion_target` として intake.json に保持し、Phase 10 publish まで落とさない。
 
@@ -157,7 +140,7 @@ intake plugin の中核 orchestrator。pre-choiceではmain contextが依頼文�
 | sheet.md + interview.json | `output/<hint>/` | P4 |
 | purpose.json | `output/<hint>/purpose.json` | P5（SKIP 時は `scripts/build-skipped-purpose.py` が interview.json から作る） |
 | options.json | `output/<hint>/options.json` | P6 |
-| visuals.json + PNG 群 | `output/<hint>/visuals/` | P7 |
+| visuals.json + PNG 群 | `output/<hint>/visuals.json`、`output/<hint>/visuals/*.png` | P7 |
 | summary.{md,json} | `output/<hint>/` | P8 |
 | intake.{md,json} | `output/<hint>/` | P9 finalize |
 | self-update.json + qb-candidates.json | `output/<hint>/` | P9 exitHook (post-finalize, inline) |
@@ -171,14 +154,13 @@ intake plugin の中核 orchestrator。pre-choiceではmain contextが依頼文�
 
 1. **manifest を SSOT とする**: 固定 Steps を本文に書かず `workflow-manifest.json` の `phases[]` (id / dependsOn / delegateType / delegateName / fatal_exit_codes) を読み実行順を決める。
 2. **業務ロジックを持たない**: 質問雛形 / 技法選択 / 採点基準 / Notion blocks 生成は子 Skill / SubAgent / references に閉じる。本スキルは起動順序と handoff JSON の受け渡しのみ。
-3. **handoff JSON 必須**: 各 phase 完了時に対応 JSON ファイルが存在し、`workflow-manifest.json` と各 skill / SubAgent の `schemas/` 契約に通ること。違反時は Key Rule 5 のとおり停止する（自動で戻すのは manifest の `retryOn` / `retryTo` に書かれた P8→P4 だけ）。`schemas/` を持たない phase は、委譲先 SKILL.md の完了条件で確かめる（P6 `run-intake-option-catalog` は「tier=required の連携がすべて選択または reason 付きの除外で確定し、ユーザーが選択肢の確認に答えていること」。`options.json` が `selected_integrations` と `rejected` を持つことは形の確認にとどまり、専用の lint は未実装。P10 `run-notion-intake-publish` は pipeline の exit 0 と `notion-url.txt` の有効 URL）。
-4. **SubAgent fresh context (context:fork)**: light/standard/detailed選択後のみ、Phase 2 / 3 / 5 / 8をTask toolでSubAgent起動する。accept-as-isと提示前は起動しない。
+3. **handoff JSON 必須**: 各 phase 完了時に対応 JSON ファイルが存在し、`workflow-manifest.json` と各 skill / SubAgent の `schemas/` 契約に通ること。違反時は Key Rule 5 のとおり停止する（自動で戻すのは manifest の `retryOn` / `retryTo` に書かれた P8→P4 だけ）。P6 は委譲先 `run-intake-option-catalog` の完了条件を満たし、同スキルの `$PLUGIN_ROOT/skills/run-intake-option-catalog/scripts/validate-options-json.py` に `output/<hint>/options.json` を位置引数で渡して終了コード 0 を確認する。`schemas/` を持たない phase は委譲先 SKILL.md の完了条件で確かめる（P10 `run-notion-intake-publish` は pipeline の exit 0 と `notion-url.txt` の有効 URL）。
+4. **SubAgent fresh context (context:fork)**: diagnose選択後のみ、Phase 2 / 3 / 5 / 8をTask toolでSubAgent起動する。accept-as-isと提示前は起動しない。
 5. **失敗で停止**: phase が exit != 0 / handoff JSON 検証 fail / fatal_exit_codes hit なら停止し `intake-trace.json` に再開ポイントを記録、ユーザーへ提示。
-6. **Secret-Out-of-Repo**: Notion トークンは Keychain から都度取得 (`scripts/keychain_get_secret.py`)。リポジトリへ書き込まない。
+6. **Secret-Out-of-Repo**: Notion トークンは Keychain から都度取得 (`../../scripts/keychain_get_secret.py`)。リポジトリへ書き込まない。
 7. **Gate A (Phase 8) で停止可能**: summary 否認時は Phase 4 へ戻り再ヒアリング (最大 2 周)。
 8. **lint 自動修正禁止**: P0 lint fail は根本原因をユーザー提示し AI 判断で勝手に修正しない。
-9. **スキル生成を絶対に実行しない (hard stop / 機械強制)**: 本スキルは **ヒアリング〜Notion 公開〜Phase 11 next-action 推奨**までで完結し、`run-skill-create` / `run-build-skill` / `capability-build` 等のスキル生成スキルを **Skill / Task / Bash いずれでも起動しない**。Phase 11 の `next-action.json` の `mode` は**推奨情報**に過ぎず、本スキルがそれを実行に移すことはない。Phase 11 完了 = ワークフロー終了であり、完了レポート提示後は必ず停止する。現行 handoff は recommendation-only-v1 で、スキル生成はユーザーが別途明示的に開始する独立アクションである。
-   - **この禁止は自然言語の指示だけに依存しない (100% 機械保証)**: `hooks/hook-guard-skillgen.py` (PreToolUse: Skill|Task|Bash) が、`run-skill-intake` 実行中フラグ (lock) を hook 駆動で立て、intake 実行中に生成スキルが起動されると **exit 2 でツール呼び出し自体をハーネスがブロック**する。lock の作成・遮断・解除は全て hook が行いモデル挙動に依存しない。本 Key Rule (プロンプト層) は「なぜ止まるか」の意図説明であり、保証の主体は hook 層である。配線は plugin root の `hooks/hooks.json`（plugin.json は hooks キーを持たない）、実証は repo root の `tests/test_skill_intake_guard_skillgen.py`。
+9. **推奨を提示して終了する**。本スキルではスキル生成を起動せず、Phase 11 の `next-action.json` の `mode` を推奨として完了レポートに示して終了する。スキル生成はユーザーが別に開始するため、この推奨を実行に移さない。
 10. **Phase 9 exitHook の inline 自己更新**: `run-intake-finalize` が `intake.json` を生成した後にだけ、`run-skill-intake` が `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/measure_value_realized.py"` を起動して計測結果を `self-update.json` へ保存する。次に同じ `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/update_question_bank.py" --derive-from-intake` で `sections.10_self_updater.question_bank_additions` を `qb-candidates.json` へ決定論的に導出し、`--apply` なしで preview する。別ターンの明示承認後だけ `--apply`し、`declining=true` なら適用しない。採点・候補導出・重複排除ロジックは各 script を正本とし、orchestrator に再実装しない。
 
 ## ゴールシーク実行
@@ -193,17 +175,17 @@ intake plugin の中核 orchestrator。pre-choiceではmain contextが依頼文�
 
 ### 完了チェックリスト (Checklist)
 
-- [ ] `Step 0` 前提検証 PASS (`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-notion-ready.py" --check-api` exit 0)。PASS 済みなら API キー / Notion トークンをユーザーに再質問しない。exit 44 のときだけ `references/keychain-setup.md` を案内し停止
+- [ ] `Step 0` 前提検証 PASS (`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-notion-ready.py" --check-api` exit 0)。PASS 済みなら API キー / Notion トークンをユーザーに再質問しない。exit 44 のときだけ `references/keychain-setup.md` を案内し停止する。案内には「Runtime root contract」に従ってこの実行で解決した `PLUGIN_ROOT` の絶対パスを添える。
 - [ ] `output/<hint>/` と `eval-log/intake-trace.json` 初期化済み (hint は topic から仮決定)
 - [ ] `workflow-manifest.json` の全 phase を manifest 順・dependsOn 充足後に処理し、delegate/schema/handoff digest を attempt ごとに `intake-trace.json` へ記録済み。実行 phase 一覧や依存辺は本文へ複製していない
 - [ ] manifest の `skipWhen` / `skipReason` と `retryOn` / `retryTo` / `maxRetries` に一致する場合だけ SKIP/RETRY とし、それ以外を成功へ畳んでいない
 - [ ] manifest で exitHook を持つ phase は hook PASS 証跡を path+SHA-256 で記録済み。final verifier 自身は RUNNING 記録→exit 0→PASS 記録の順で確定する
-- [ ] `intake.json.notion_target` が存在し、update mode では `notion-publish-result.json.page_id` と一致している。未公開・不一致なら `run-skill-create` を次アクションとして推奨していない
-- [ ] `quality_gate.py output/<hint>/intake.json` PASS
-- [ ] `cross_check.py output/<hint>/intake.json output/<hint>/intake.md` PASS
+- [ ] `intake.json.notion_target` が存在し、update mode では `notion-publish-result.json.page_id` と一致している。未公開・不一致なら `run-build-skill` を次アクションとして推奨していない
+- [ ] Phase 9 の `record-finalize-gates.py` が記録した `output/<hint>/intake.json` の `validation.quality_gate` が PASS
+- [ ] 同じ検査結果の `validation.cross_check` が PASS
 - [ ] `eval-log/intake-trace.json` が `schemas/output.schema.json` 準拠で、全 attempt の delegate・時刻・handoff path/digest・exit code と条件付き skip/retry、exitHook 証跡を保持している
-- [ ] 完了レポート提示済み (項目: hint / phases_succeeded / gate_a_result / skip_reasons / notion_url / next_action_mode、日本語本文・パラメーター名は英語)。`next_action_mode` は**推奨として**提示し、「次に `run-skill-create` を起動するとスキル生成に進めます (任意・別アクション)」と案内するに留める
-- [ ] 完了レポート提示後に **`run-skill-create` / `run-build-skill` / `capability-build` 等のスキル生成を起動していない** (Key Rule 9 / Gotcha 8。intake はここで停止する)
+- [ ] 完了レポート提示済み (項目: hint / phases_succeeded / gate_a_result / skip_reasons / notion_url / next_action_mode、日本語本文・パラメーター名は英語)。`next_action_mode` は推奨として示した。
+- [ ] Key Rule 9 に従い、Phase 11 の推奨を提示して終了し、スキル生成を起動していない。
 
 ### ゴールシークループ
 
@@ -241,9 +223,9 @@ intake plugin の中核 orchestrator。pre-choiceではmain contextが依頼文�
 3. **SubAgent context 漏洩**: Phase 2 / 3 / 5 / 8 で Task tool を使わず Skill tool で呼ぶと主スレッド context が混入し Sycophancy/バイアスが発生する。
 4. **Phase 4→5 skip 条件**: `needs_excavation=false` のときのみ skip 可。理由を `intake-trace.json` に書かない skip は禁止。skip しても purpose.json は `scripts/build-skipped-purpose.py` で作る（P6・P7・P11 が読むため、無いと P11 の `decide-mode.py` が exit 3 で止まる）。
 5. **Gate A 周回上限**: Phase 8 否認 → Phase 4 戻しは最大 2 周。3 周目は停止。
-6. **Notion トークン**: 環境変数 / リポジトリへ置かず Keychain から都度取得 (`scripts/keychain_get_secret.py`)。
-7. **manifest 二重管理禁止**: phases[] を本 SKILL.md にコピペしない。`lint-manifest-contents.py` を必ず通す。
-8. **next-action を実行と誤読しない (最重要)**: Phase 11 の `next-action.json` / `harness_creator_handoff_phase` / 「harness-creator 引き渡し」という語は **推奨の記述**であって実行指示ではない。完了レポート提示後に `run-skill-create` 等を続けて起動してはならない。「では作成します」と続行せず、`mode` と推奨を提示して停止する (Key Rule 9)。スキル生成が必要ならユーザーが明示的に別途開始する。
+6. **Notion トークン**: 環境変数 / リポジトリへ置かず Keychain から都度取得 (`../../scripts/keychain_get_secret.py`)。
+7. phase の順序と依存関係は `workflow-manifest.json` の `phases[]` を参照する。本文に写すと、片方だけを更新したときにずれる。
+8. `harness_creator_handoff_phase` や「harness-creator 引き渡し」は Phase 11 の推奨を指す。Key Rule 9 に従い、`mode` を提示したら終了する。
 
 ## Additional Resources
 
@@ -253,7 +235,7 @@ intake plugin の中核 orchestrator。pre-choiceではmain contextが依頼文�
 - `schemas/intake-request.schema.json` — pre-choice の推測補完なし user-input snapshot
 - `references/workflow-sequence.md` — 11 phase の起動順序と前提 JSON 依存図 (人間向け)
 - `references/handoff-contract.md` — 各 phase の handoff JSON schema 一覧
-- `references/keychain-setup.md` — Notion トークンの Keychain 登録手順 (Step 0 exit 44 案内先、単独配布で自己完結するよう本 skill に同梱)
+- `references/keychain-setup.md` — Notion トークンの Keychain 登録手順。Step 0 が exit 44 のとき、完了チェックリストに従って `PLUGIN_ROOT` の絶対パスとともに案内する。
 - `references/resource-map.yaml` — 他 reference を読む前の最小読込先マップ
 - `../../scripts/measure_value_realized.py` — Phase 9 exitHook の post-finalize 計測実装 (書込みなし)
 - `../../scripts/update_question_bank.py` — Phase 9 exitHook の `qb-candidates.json` 導出・重複排除・dry-run・承認後適用実装
@@ -262,5 +244,5 @@ intake plugin の中核 orchestrator。pre-choiceではmain contextが依頼文�
 - 子 Skill: `run-intake-kickoff` / `run-intake-interview` / `run-intake-option-catalog` / `run-intake-visualize` / `run-intake-next-action` / `run-intake-finalize` / `run-notion-intake-publish`
 - SubAgent: `skill-intake-assumption-challenger` / `skill-intake-user-profiler` / `skill-intake-purpose-excavator` / `skill-intake-summarizer`
 - **単一発火点 (公開 SSOT)**: Notion 公開は `intake_publish_pipeline.py` のみを発火点とし、SubAgent / sibling `run-notion-intake-publish` から二重に render/publish を直叩きしない。指定 page がある場合 `--page-id` / `--page-url` を最優先で渡し、page_id 解決不能時は exit 51 で停止する。All-or-Nothing: PNG 1 枚でも欠けたら `verify_notion_assets.py` で停止し途中公開しない。quality_gate / completeness FAIL は LLM 判断で勝手に直さずユーザーへ提示する (推測補完禁止)。
-- 既存スキルとの関係: `run-skill-elicit` (技術者向け `skill-brief.json` を作る別入口) / `run-skill-create` (ユーザーが別途開始する後続。現行は intake.json の直接消費ではなく Step 1 から開始し、Notion 指定時だけ公開証跡を検査) / `assign-notion-fidelity-evaluator` (Phase 10 内部起動)。intake は recommendation-only で停止する (Key Rule 9)。
+- 利用者が仕様を確認後、`run-build-skill` の作成を別に起動する。Notion の指定があるときは公開証跡を検査する。`assign-notion-fidelity-evaluator` は Phase 10 で起動する。
 - Slash command の起動正本は本スキル (`run-skill-intake`)。`/intake-publish <hint>` (Notion 再公開) / `/intake-status <hint>` (進行確認) は別 skill が担う。

@@ -62,11 +62,11 @@
       "name": "run-notion-task-sync",
       "spec": "phase-05-implementation.md",
       "depends_on": ["C09", "C10"],
-      "builder": "run-skill-create",
+      "builder": "run-build-skill",
       "build_kind": "skill",
       "build_args": {
         "skill_name": "run-notion-task-sync",
-        "kind": "run",
+        "kind": "skill",
         "brief_path": "briefs/skill-brief-C01.json"
       },
       "build_target": "plugins/notion-task-sync/skills/run-notion-task-sync/",
@@ -78,11 +78,11 @@
       "name": "run-notion-task-backfill",
       "spec": "phase-05-implementation.md",
       "depends_on": ["C09", "C10"],
-      "builder": "run-skill-create",
+      "builder": "run-build-skill",
       "build_kind": "skill",
       "build_args": {
         "skill_name": "run-notion-task-backfill",
-        "kind": "run",
+        "kind": "skill",
         "brief_path": "briefs/skill-brief-C03.json"
       },
       "build_target": "plugins/notion-task-sync/skills/run-notion-task-backfill/",
@@ -94,11 +94,11 @@
       "name": "run-notion-task-reconcile",
       "spec": "phase-05-implementation.md",
       "depends_on": ["C09", "C01"],
-      "builder": "run-skill-create",
+      "builder": "run-build-skill",
       "build_kind": "skill",
       "build_args": {
         "skill_name": "run-notion-task-reconcile",
-        "kind": "run",
+        "kind": "skill",
         "brief_path": "briefs/skill-brief-C02.json"
       },
       "build_target": "plugins/notion-task-sync/skills/run-notion-task-reconcile/",

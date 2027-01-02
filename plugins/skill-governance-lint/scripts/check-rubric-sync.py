@@ -15,14 +15,13 @@
 """check-rubric-sync.py — upstream rubric と evaluator 派生 rubric の版ずれ検出.
 
 ref-skill-design-rubric/references/rubric.json (upstream 正本) の SHA-256 と rubric_version
-を計算し、assign-skill-design-evaluator/references/rubric.json と照合する。
+を計算し、run-build-skill/references/rubric.json と照合する。
 
 照合戦略:
-  1. assign 側に `rubric_hash` フィールドがあれば、その値と upstream SHA-256 を
-     直接比較する（厳密一致モード）。
-  2. `rubric_hash` フィールドが無い場合は、`rubric_version` を比較する
-     （バージョン同期モード）。
-  3. どちらでも不一致なら exit 1 で `RUBRIC_DRIFT:` メッセージを stderr に出力。
+  1. 両方の `rubric_version` を比較する。
+  2. 派生側に `rubric_hash` があれば SHA-256 と `upstream_version_pin` も照合する。
+     ハッシュが無い旧派生でも、明示された pin は正本の版と照合する。
+  3. 不一致は exit 1 で `RUBRIC_DRIFT:` を stderr に出力する。
 
 stdlib only / Python 3.9+.
 """
@@ -49,7 +48,7 @@ DERIVED = (
     / "plugins"
     / "harness-creator"
     / "skills"
-    / "assign-skill-design-evaluator"
+    / "run-build-skill"
     / "references"
     / "rubric.json"
 )
@@ -79,8 +78,23 @@ def main() -> int:
     upstream_version = upstream_doc.get("rubric_version")
     derived_version = derived_doc.get("rubric_version")
     derived_hash_field = derived_doc.get("rubric_hash")
+    if not isinstance(upstream_version, str) or not upstream_version or derived_version != upstream_version:
+        print(
+            "RUBRIC_DRIFT: rubric_version mismatch\n"
+            f"  upstream  ({UPSTREAM.relative_to(REPO_ROOT)}): {upstream_version}\n"
+            f"  derived   ({DERIVED.relative_to(REPO_ROOT)}): {derived_version}",
+            file=sys.stderr,
+        )
+        return 1
+    if derived_hash_field is not None or "upstream_version_pin" in derived_doc:
+        pin = derived_doc.get("upstream_version_pin")
+        if pin != upstream_version:
+            print(
+                f"RUBRIC_DRIFT: upstream_version_pin mismatch: upstream={upstream_version} derived={pin}",
+                file=sys.stderr,
+            )
+            return 1
 
-    # Mode 1: hash field present -> strict compare
     if derived_hash_field is not None:
         if derived_hash_field != upstream_hash:
             print(
@@ -95,17 +109,6 @@ def main() -> int:
             f"version={upstream_version}"
         )
         return 0
-
-    # Mode 2: version compare
-    if upstream_version != derived_version:
-        print(
-            "RUBRIC_DRIFT: rubric_version mismatch\n"
-            f"  upstream  ({UPSTREAM.relative_to(REPO_ROOT)}): {upstream_version}\n"
-            f"  derived   ({DERIVED.relative_to(REPO_ROOT)}): {derived_version}\n"
-            f"  upstream sha256: {upstream_hash}",
-            file=sys.stderr,
-        )
-        return 1
 
     print(
         f"OK: rubric_version matches ({upstream_version}); "

@@ -48,7 +48,7 @@ Idea Compassは、1つのアイデアを4つの方角から関連づけて理解
 
 | リソース         | パス                                                              | 読込条件 |
 | ---------------- | ----------------------------------------------------------------- | -------- |
-| 00ネタファイル   | `${XLP_NETA_FILE}`（未設定で `${XLP_VAULT_ROOT}` がある場合のみ、[output-config.json](../skills/run-x-longpost-create/references/output-config.json) の `paths.netaFile` template を解決） | **必須** |
+| 00ネタファイル   | `${XLP_NETA_FILE}`（未設定で `${XLP_VAULT_ROOT}` がある場合のみ、[output-config.json](../skills/run-x-longpost-create/references/output-config.json) の `paths.netaFile` template を解決。どちらも無ければ止める（推測したパスを使わない）） | **必須** |
 | 投稿ファイル     | 当該投稿の `.md` ファイル                                         | **必須** |
 
 ---
@@ -264,10 +264,10 @@ background:: [[X長文投稿-prompt作成 - 2026-03-19_個人開発でドキュ�
 
 | 呼び出しワークフロー | 次エージェント | 渡すもの                                                                 |
 | -------------------- | -------------- | ------------------------------------------------------------------------ |
-| 長文投稿フロー       | なし（最終工程） | Idea Compassセクションを投稿ファイルの `# Idea Compass` 見出し直下に挿入 |
+| 長文投稿フロー       | なし（最終工程） | Idea Compassセクションを作業フォルダの `ic.txt` に書く。`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/assemble.js` が作業ファイル（出力先に置く前の版）の `# Idea Compass` 見出し直下に差し込む（[x-longpost-output-file.md](./x-longpost-output-file.md) §4.5.1） |
 | 8投稿フロー          | なし（オプション） | 必要に応じて投稿ファイルに追記                                          |
 
-**挿入位置**: 投稿ファイルのfront matter直後、`# Idea Compass` 見出しの下に配置する。`# Next Action` より前に位置する。
+**挿入位置**: 作業ファイル（8投稿フローでは投稿ファイル）のfront matter直後、`# Idea Compass` 見出しの下に配置する。`# Next Action` より前に位置する。
 
 ---
 
@@ -275,18 +275,16 @@ background:: [[X長文投稿-prompt作成 - 2026-03-19_個人開発でドキュ�
 
 ```
 Phase 3: 出力整形
-├─ LLM: split-thread       スレッド分割
-├─ LLM: create-short-post  短文投稿生成（オプション）
-└─ LLM: output-file        ファイル出力
+└─ LLM: x-longpost-output-file        ファイル出力
          │
          ▼
 Phase 3.5: アイデアコンパス
-└─ LLM: generate-idea-compass
+└─ LLM: x-longpost-generate-idea-compass
    ├─ 投稿テーマからキーワード・概念を抽出
    ├─ 00ネタファイルから全リンクノートを取得
    ├─ 12の関係性タイプ（4方角×3）にノートを選定
-   └─ Obsidianプロパティ形式で投稿ファイルの `# Idea Compass` に挿入
+   └─ Obsidianプロパティ形式で作業ファイルの `# Idea Compass` に挿入
          │
          ▼
-[出力完了] 投稿ファイル + Idea Compass
+[出力完了] 作業ファイル + Idea Compass（このあと SKILL.md Step 7.8・8）
 ```

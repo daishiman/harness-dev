@@ -108,6 +108,24 @@ def test_lint_file_clean_passes(MOD, tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # lint_file — SE-FM-required
 # ---------------------------------------------------------------------------
+def test_lint_file_frontmatter_allows_extra_key_and_reordered_keys(MOD, tmp_path, monkeypatch):
+    monkeypatch.setattr(MOD, "REPO", tmp_path)
+    doc = _good_doc().replace("model: sonnet\n", "", 1).replace(
+        "---\nname:", "---\ncontext_isolation: fork\nmodel: sonnet\nname:", 1
+    )
+    p = _write(tmp_path, "skill-intake-x.md", doc)
+    assert MOD.lint_file(p) == []
+
+
+def test_lint_file_frontmatter_missing_model_reports_error(MOD, tmp_path, monkeypatch):
+    monkeypatch.setattr(MOD, "REPO", tmp_path)
+    doc = _good_doc().replace("model: sonnet\n", "context_isolation: fork\n", 1)
+    p = _write(tmp_path, "skill-intake-x.md", doc + "\nmodel: sonnet\n")
+    assert [(item["rule_id"], item["severity"]) for item in MOD.lint_file(p)] == [
+        ("SE-FM-required", "error"),
+    ]
+
+
 def test_lint_file_missing_frontmatter(MOD, tmp_path, monkeypatch):
     monkeypatch.setattr(MOD, "REPO", tmp_path)
     doc = _good_doc().replace("tools: Read, Write\n", "")  # tools 行を削除し FM 正規表現を壊す

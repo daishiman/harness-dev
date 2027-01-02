@@ -17,9 +17,9 @@ keep=精神維持 / transform=対象ドメインへ写像 / drop=廃止 / replac
 
 | 旧 Phase | 判定 | 置換先 |
 |---|---|---|
-| P1 要件定義 | transform | 目的ドリブン要件定義 (`run-goal-elicit`→goal-spec)。taskType/visual 分類 DROP、kind/prefix/placement 分類へ |
+| P1 要件定義 | transform | 目的ドリブン要件定義 (`goal-spec の作成`→goal-spec)。taskType/visual 分類 DROP、kind/prefix/placement 分類へ |
 | P2 設計 (validation matrix/type 互換) | transform | コンポーネント設計 (5 種写像 + kind/hierarchy/pattern)。type 互換 → schema 契約 |
-| P3 設計レビューゲート | keep | P03 design-review = `run-elegant-review` C1-C4 (design) ゲートへ写像・proposer≠approver |
+| P3 設計レビューゲート | keep | P03 design-review = 完成物の独立した C1-C4 検査へ写像・proposer≠approver |
 | P4 テスト設計 (TDD Red) | transform | criteria を test-first 導出 (feedback_contract inner=lint exit0 / outer=verdict PASS)。Red=未達 criteria |
 | P5 実装 (TDD Green) | transform | Green=criteria を goal-seek ループで充足。実 build は L4 へ委譲、本スキルは「Green の達成条件」を要件化 |
 | P6 テスト実行 (vitest 80%) | transform | vitest/pnpm を DROP、pytest harness-coverage ≥80% (6 種別×二軸・kind 別パス) へ |
@@ -40,11 +40,11 @@ Electron IPC・safeInvoke / Cloudflare・D1・Workers / Phase 11 スクリーン
 
 | # | id | phase_name (kebab) | 日本語 | category | gate_type | 目的 | 成果物 | 完了条件 |
 |---|---|---|---|---|---|---|---|---|
-| 1 | P01 | requirements | 要件定義 | 要件 | none | 目的ドリブン要件定義 (`run-goal-elicit`→goal-spec)・`target_plugin_slug` 確定・MCP 中核なら制約開示 | `goal-spec.json` | purpose/background/goal/checklist 充足・target_plugin_slug 固定・checklist 各 verify_by 付き |
+| 1 | P01 | requirements | 要件定義 | 要件 | none | 目的ドリブン要件定義 (`goal-spec の作成`→goal-spec)・`target_plugin_slug` 確定・MCP 中核なら制約開示 | `goal-spec.json` | purpose/background/goal/checklist 充足・target_plugin_slug 固定・checklist 各 verify_by 付き |
 | 2 | P02 | design | 設計 | 設計 | none | 5 種写像で N 実体を `component-inventory.json` へ分解・依存 DAG・**envelope(plugin.json) 設計 owner**・plugin-level surface 採否 (`notion_config` 含む) + `feedback_deploy` 確定 | N 実体の分解・依存 DAG・envelope 設計・surface 採否が確定した状態 (plan 時 artifact=`component-inventory.json` + `envelope-draft/plugin.json`) | 各実体の kind/`build_target` 確定・DAG 非循環・considered 5 種 |
 | 3 | P03 | design-review | 設計レビューゲート | レビュー | design-gate | elegant-review C1-C4 (design)・proposer≠approver | design レビュー verdict | C1-C4 全 PASS |
 | 4 | P04 | test-design | テスト設計 | テスト | tdd-red | criteria を test-first 導出 (feedback_contract inner/outer)・未達=Red | 各 skill loop component の `feedback_contract.criteria` | criteria が SSOT 形式・inner/outer 各≥1・purpose 由来 (未達=Red) |
-| 5 | P05 | implementation | 実装 | 実装 | tdd-green | per-entity build を委譲 (`run-skill-create`/`run-build-skill`)・**build routing runnable checklist (inventory top-sort 順)**・phase 順≠build 順 | 全 buildable component の build 委譲経路が確定した状態=宣言型の到達状態 (plan 時 artifact=`handoff-run-plugin-dev-plan.json` の routes) | 全 buildable component が route 化・builder/build_kind 整合・top-sort 可能 |
+| 5 | P05 | implementation | 実装 | 実装 | tdd-green | per-entity build を委譲 (`run-build-skill` の作成)・**build routing runnable checklist (inventory top-sort 順)**・phase 順≠build 順 | 全 buildable component の build 委譲経路が確定した状態=宣言型の到達状態 (plan 時 artifact=`handoff-run-plugin-dev-plan.json` の routes) | 全 buildable component が route 化・builder/build_kind 整合・top-sort 可能 |
 | 6 | P06 | test-run | テスト実行 | テスト | none | harness coverage 拡充 (≥80% kind 別・6 種別×二軸)・現状値焼かない | 各 component の `harness_coverage` ブロック | min≥80 設計・kind_pass が kind 整合 |
 | 7 | P07 | acceptance-criteria | 受入基準判定 | 判定 | none | 二値 AC を各 component の受入へ・受入確認 (build 後の見方) | index「受入確認」章 + component checklist | purpose 由来の受入観点が二値で列挙 |
 | 8 | P08 | refactoring | リファクタリング | 改善 | tdd-refactor | SSOT 重複排除 (`lint-ssot-duplication`・上書き一本化)。該当なければ `{applicable:false, reason}` 可 | `plugin_meta.ssot_dedup` 記録 | 重複 0 or N/A 明示 |
@@ -52,7 +52,7 @@ Electron IPC・safeInvoke / Cloudflare・D1・Workers / Phase 11 スクリーン
 | 10 | P10 | final-review | 最終レビューゲート | レビュー | final-gate | elegant-review C1-C4 (final) + governance + unassigned 0 | final レビュー verdict | C1-C4 全 PASS・unassigned 0・governance PASS |
 | 11 | P11 | evidence | 手動テスト検証 | 検証 | evidence | スクショ DROP→Markdown evidence 5 要素 | evidence 5 要素 | lint exit0 / schema parity / build-trace coverage / content-review verdict / coverage JSON が観測可能 |
 | 12 | P12 | documentation | ドキュメント | 文書 | none | 6 タスク雛形 (中学生説明 Part1 概念+Part2 技術)・反映先=`feedback_contract_ssot`/`lessons-learned`/`bundles.json`・**distribution/install 手順** | doc + install 手順 (+ feedback 受け皿の `.notion-config.json` セットアップの宣言的注記=plan は DB キーのみ宣言し DB ID は設置先供給) | 6 タスク充足・反映先明示 |
-| 13 | P13 | release | 完了(PR/リリース) | 完了 | none | IPC/Cloudflare 全 DROP・PR は責務外 soft note のみ (評価ゲート化しない)。Claude/Codex への install は `plugin_meta.install` の build 側完了条件として完了チェックリストに載せる | feature→main soft note + install receipt | (評価ゲートなし)・PR 言及は note 留め・install は receipt `verified=true` |
+| 13 | P13 | release | 完了(PR/リリース) | 完了 | none | IPC/Cloudflare 全 DROP・PR は責務外 soft note のみ (評価ゲート化しない)。4 製品への install は `plugin_meta.install` の build 側完了条件として完了チェックリストに載せる | feature→main soft note + install receipt | (評価ゲートなし)・PR 言及は note 留め・install は receipt `verified=true` |
 
 - gate_type enum: `none | design-gate | final-gate | tdd-red | tdd-green | tdd-refactor | qa | evidence` (`specfm.GATE_TYPES`)。
 - category は日本語ラベル (enum 緩め・上表の値・`specfm.PHASE_CATEGORY`)。

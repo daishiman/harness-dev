@@ -3,7 +3,7 @@
 対象 build_target: plugins/guide-doc-generator/skills/ref-handout-design-system/
 
 skill component は実行そのものを機械検査できないため、SKILL.md の宣言的契約
-(frontmatter / 4 面の見出し / 規範文言 / 語彙を複製していないこと / vendoring
+(frontmatter / 出力契約の各面の見出し / 規範文言 / 語彙を複製していないこと / vendoring
 実体の実在) を検査する。判定器は contract_lib.check_skill で、その判定力は
 test_contract_checker.py が受入例・非受入例で固定している。
 
@@ -71,7 +71,7 @@ class RefHandoutDesignSystemContractTest(unittest.TestCase):
         """cli_tools / mcp_tools / deterministic_checks / combinators / goal_seek を持たない。"""
         self.assertContract("AC-C04-7")
 
-    # --- output_contract の 4 面 -------------------------------------------
+    # --- output_contract の各面 -------------------------------------------
     def test_AC_C04_8_purpose_section(self):
         """`## Purpose & Output Contract` がある。"""
         self.assertContract("AC-C04-8")
@@ -91,6 +91,14 @@ class RefHandoutDesignSystemContractTest(unittest.TestCase):
     def test_AC_C04_8d_writing_face(self):
         """面 4: 文章設計の型。"""
         self.assertContract("AC-C04-8d")
+
+    def test_AC_C04_8e_card_nav_face(self):
+        """面 5: カードとナビの視覚設計。"""
+        self.assertContract("AC-C04-8e")
+
+    def test_AC_C04_8f_diagram_disclosure_face(self):
+        """面 6 の図解と詳細の開閉に対応する見出しがある。"""
+        self.assertContract("AC-C04-8f")
 
     # --- 責務境界 -----------------------------------------------------------
     def test_AC_C04_9_no_html_generation_or_verification(self):
@@ -124,7 +132,7 @@ class RefHandoutDesignSystemContractTest(unittest.TestCase):
         self.assertContract("AC-C04-15")
 
     def test_AC_C04_16_text_limits_owned_elsewhere(self):
-        """text_limits.block_body_max_chars (既定 400) のスキーマ owner は C11、折り畳みは C12 CR-TEXT-FOLD。"""
+        """text_limits.block_body_max_chars の値を書き写さず、スキーマ owner は C11、折り畳みは C12 CR-TEXT-FOLD。"""
         self.assertContract("AC-C04-16")
 
     def test_AC_C04_17_typography_palt_and_tabular_nums(self):
@@ -156,6 +164,10 @@ class RefHandoutDesignSystemContractTest(unittest.TestCase):
     def test_AC_C04_23_design_language_vendored(self):
         """jp-web-design モードB「Pop・親しみ」を skill 配下へ vendoring し参照する。"""
         self.assertContract("AC-C04-23")
+
+    def test_AC_C04_24_config_pointers_resolve(self):
+        """本文が名指す `config/<file>.json#key` が正本ファイルに実在する。"""
+        self.assertContract("AC-C04-24")
 
     # --- 総合 -----------------------------------------------------------------
     def test_no_contract_violation_remains(self):

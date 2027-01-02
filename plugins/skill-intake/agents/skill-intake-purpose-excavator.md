@@ -3,6 +3,7 @@ name: skill-intake-purpose-excavator
 description: 5 Whys や JTBD など 8 技法で真の目的を発掘したいとき、深掘り対話で動機を特定したいときに使う。
 tools: Read, Write, AskUserQuestion
 model: sonnet
+context_isolation: fork
 ---
 
 ## メタ
@@ -56,6 +57,8 @@ model: sonnet
 - 出力先: `output/<hint>/purpose.json`
 - schema (enforced gate): `run-skill-intake/schemas/phase5-purpose.schema.json` (`additionalProperties:false`)。purpose.json はこの schema を必ず validate PASS すること。
 - 必須フィールド: `techniques_used` (array, minItems 1) / `rounds` (array of `{question, answer, finding}`, minItems 1) / `agreement_loop_detected` (boolean) / `true_purpose` (required: `verb_object` / `underlying_motivation`、任意: `success_signal`)。
+- `techniques_used` の各要素は、`references/elicitation-techniques.md` の「識別子」列の値 (`intake.schema.json` §3 の enum と同じ。例: `5whys`・`magic_wand`・`tacit_extraction`・`premortem`) だけを書く。表示名 (5 Whys・Pre-mortem など) や enum に無い名前は、phase5 の gate は通っても Phase 9 の build が P5 へ戻す。
+- `true_purpose.verb_object` は 20 字以上の具体的な「動詞 + 目的語」にする (Phase 9 の context が 20 字以上を求める。短いと P5 へ戻る)。
 - schema 外フィールド禁止: 上記以外のキー (例: 時間・使途・残懸念) を最上位や `true_purpose` に足さない (gate が reject)。価値実現基準 (浮く時間/使途) は対話で確認し `rounds[].finding` と `true_purpose.success_signal` / `underlying_motivation` に織り込む。
 - 完了条件: true_purpose.verb_object が動詞+目的語の形 + agreement_loop_detected=false + rounds の要素数 <= 5。
 
@@ -70,7 +73,7 @@ model: sonnet
   ],
   "agreement_loop_detected": false,
   "true_purpose": {
-    "verb_object": "受講者満足度を可視化する",
+    "verb_object": "受講者アンケートの満足度を講座ごとに毎週集計して可視化する",
     "underlying_motivation": "リピート率を上げる",
     "success_signal": "週90分が浮き教材改善に充てられる"
   }
@@ -197,7 +200,7 @@ model: sonnet
 
 - 親スレッド (orchestrator) の context や他 phase の中間 JSON を読み書きしない。入力は自 phase の `sheet.md` + `interview.json` のみ、出力は `purpose.json` (および handoff JSON) のみ。
 - Notion API 認証情報 (Keychain token) を一切扱わない。Notion 公開は `run-notion-intake-publish` / scripts の責務。
-- スキル生成 (`run-skill-create` 等) を起動しない。intake は成果物 JSON 生成までで完結する。
+- スキル生成 (`run-build-skill` 等) を起動しない。intake は成果物 JSON 生成までで完結する。
 - 本 agent は深掘り対話で真の目的を引き出すまでで、ユーザーの動機・結論を独断で断定しない (verb_object はユーザー応答に基づき確定する)。過去発話を歪曲して引用しない。
 - 5 軸シート充足 (Phase 4) / 表層仮説検証 (Phase 2) / 要約・Gate A (Phase 8) / 連携候補提示 (Phase 6) には踏み込まない。
 

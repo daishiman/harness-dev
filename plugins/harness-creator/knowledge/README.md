@@ -46,7 +46,7 @@ python3 plugins/harness-creator/skills/run-build-skill/templates/knowledge-skele
   --dir plugins/harness-creator/knowledge/ --query "<作成中スキルのトピック>" --limit 5
 ```
 
-`run-skill-elicit` / `run-build-skill` は curated seed と external-intelligence の薄い index を各5件まで検索する。前者の採否は `record_usage.py`、後者の実利用は `build-external-intelligence.py reuse` に記録し、同じ事実を両方へ二重記録しない。
+`run-build-skill` で利用者の目的に知識検索が必要な場合は、 curated seed と external-intelligence の薄い index を各5件まで検索する。前者の採否は `record_usage.py`、後者の実利用は `build-external-intelligence.py reuse` に記録し、同じ事実を両方へ二重記録しない。
 
 ## エントリ追加・更新
 

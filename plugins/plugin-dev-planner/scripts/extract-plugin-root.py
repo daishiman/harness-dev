@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # /// script
 # name: extract-plugin-root
-# version: 0.2.0
+# version: 0.3.0
 # purpose: 兄弟 plugin の root を、install 先の配置に依存せず絶対パスで返す vendored 共有 CLI。
 #          `${PLUGIN_ROOT}/../<plugin>` は repo の plugins/ でしか兄弟に届かないため、その代わりに使う。
 # inputs:
 #   - argv: <plugin-name> [--from <plugin-root>]
 #   - env: CLAUDE_CONFIG_DIR / CODEX_HOME / HOME
 #   - files: <claude-config>/plugins/installed_plugins.json, <root>/.claude-plugin/plugin.json,
-#            <root>/.codex-plugin/plugin.json
+#            <root>/.codex-plugin/plugin.json, <root>/.antigravity-plugin/plugin.json
 # outputs:
 #   - stdout: 解決した plugin root の絶対パス 1 行
 #   - exit: 0=解決 / 1=見つからない / 2=usage
@@ -59,13 +59,14 @@ import sys
 from pathlib import Path
 from typing import Iterator, Optional
 
-MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
+# Antigravity の配布物は .antigravity-plugin/ だけを持つので、3 つのどれでも plugin と認める。
+MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".antigravity-plugin/plugin.json")
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 SEMVER_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?")
 
 
 def manifest_name(root: Path) -> Optional[str]:
-    """root が plugin なら manifest の name を返す (どちらの host の manifest でもよい)。"""
+    """root が plugin なら manifest の name を返す (どの host の manifest でもよい)。"""
     for rel in MANIFESTS:
         try:
             data = json.loads((root / rel).read_text(encoding="utf-8"))

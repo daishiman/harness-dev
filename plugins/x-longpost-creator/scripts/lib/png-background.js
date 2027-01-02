@@ -215,6 +215,21 @@ function classifyBackground(filePath, backgroundRule) {
     return { status: "pass", reason: null, rgb, hex };
   }
 
+  // サムネイルの背景は投稿ごとに選ぶ（2026-12-16）。濃紺の地もオフホワイトの地もよく、
+  // 機械で止めるのは貼り先の白い UI と地続きになる純白だけ。暗さの下限は置かない。
+  if (backgroundRule.rule === "not-white") {
+    if (rgb.every((v) => v > backgroundRule.maxChannel)) {
+      return {
+        status: "fail",
+        reason: "background-too-white",
+        rgb,
+        hex,
+        detail: `背景が純白に寄りすぎている（四隅の中央値 ${hex}。どれか1チャンネルが ${backgroundRule.maxChannel} 以下である必要がある）。貼り先の白い UI と地続きになり画像の輪郭が消える`,
+      };
+    }
+    return { status: "pass", reason: null, rgb, hex };
+  }
+
   return { status: "unchecked", reason: null, rgb, hex };
 }
 

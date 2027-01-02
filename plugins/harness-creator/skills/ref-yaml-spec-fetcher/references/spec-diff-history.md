@@ -1,6 +1,622 @@
 # Spec Diff History
 
 このファイルは `.github/workflows/update-yaml-spec.yml` が週次自動更新する。最新が上。
+## 2026-12-28T04:44:33Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -782,9 +782,9 @@
+ in your terminal and look at the skill’s row labeled
+ claude.ai sync
+ .
+-Typing the shared name,
++If you type the shared name,
+ /<name>
+-, runs the other command when that command is, for example:
++, in your terminal, commands such as these run instead of the synced skill:
+ A built-in command or a
+ bundled skill
+ A skill at any
+@@ -3607,9 +3607,9 @@
+ Your organization’s allow rules still apply alongside yours.
+ That’s expected: Claude Code merges
+ permissions.allow
+-across scopes, unless your organization sets
++across scopes. If your organization sets
+ allowManagedPermissionRulesOnly
+-.
++, the key limits which of your own rules apply.
+ ##### Exceptions to managed settings precedence
+ For a few keys whose values restrict a session, Claude Code honors a restrictive value from a scope that otherwise couldn’t override managed settings.
+ The following table lists those keys, the value Claude Code honors, and from where:
+@@ -3716,7 +3716,9 @@
+ .claude/settings.json
+ is ignored. See
+ the key’s entry
+-for a file you leave out at launch
++for when a user or local
++false
++doesn’t apply
+ syncClaudeAiSkills
+ false
+ from any managed source,
+@@ -3789,7 +3791,9 @@
+ Shared project settings
+ (
+ .claude/settings.json
+-): read in a session with one repository outside a project’s threads, because the file is part of the clone and the session starts inside it. Commit a setting there to apply it in those sessions.
++): read if the session started with one repository and none was added since. Commit a setting there to apply it in those sessions. Some sessions, such as a project’s threads,
++load less of the file
++.
+ Shared project settings with several repositories
+ : in an Anthropic-hosted environment, a session with several repositories starts above the clones and reads only the
+ enabledPlugins
+@@ -3825,11 +3829,11 @@
+ /config
+ : in your browser at claude.ai/code, opens
+ Settings > Code
+-instead of changing a value. To change a setting for a cloud session, set an
++. To change a setting for a cloud session, set an
+ environment variable
+-on the environment. In a session with one repository outside a project’s threads, you can instead commit the key to that repository’s
++on the environment. In a session that reads your repository’s
+ .claude/settings.json
+-.
++, you can instead commit the key to that file.
+ What carries over from your setup
+ lists the rest:
+ CLAUDE.md
+@@ -3990,7 +3994,15 @@
+ /statusline
+ to configure your status line
+ claude-code-guide
+-Haiku
++Haiku. The agent can switch if the
++default Haiku
++isn’t available in your cloud provider account or
++LLM gateway
++and you haven’t
++pinned one
++. It can then use the
++CLAUDE_CODE_SUBAGENT_MODEL
++variable’s value, or else your conversation’s model
+ When you ask questions about Claude Code features
+ web-fetch
+ Haiku, or the model of the conversation that starts it
+... (2691 more lines)
+```
+
+## 2026-12-21T03:55:16Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -504,11 +504,11 @@
+ add_dirs
+ in Python load the same way, because the SDK passes them as
+ --add-dir
+-. The
++. If you list a directory under
+ permissions.additionalDirectories
+-setting in
+-settings.json
+-grants file access only and loads none of these.
++instead, see
++how to load its skills
++.
+ Claude Code watches
+ .claude/skills/
+ in a directory you pass with
+@@ -587,7 +587,7 @@
+ , which omits bundled skills
+ Any of those locations and a
+ built-in command
+-In a local terminal session, your skill replaces the built-in command, but not its aliases. A project
++In a local terminal session, your skill can replace the built-in command, but not its aliases. A project
+ usage
+ skill replaces
+ /usage
+@@ -630,9 +630,9 @@
+ A plugin skill and a skill at any of the locations above
+ Both load, because plugin skills are namespaced as
+ /plugin-name:skill-name
+-Any of the above and the short name of a skill
++Any of the above and a skill
+ synced from your claude.ai account
+-The other skill or command. The synced skill is then listed and runs only under its full name. See
++See
+ When a synced skill name matches another command
+ ##### Use skills in Cowork and cloud sessions
+ Cowork
+@@ -678,24 +678,20 @@
+ skills locations
+ .
+ ###### Where synced skills load
+-In a Cowork or cloud session, Claude Code loads the skills enabled for your claude.ai account, and
++How you get the skills enabled for your claude.ai account depends on the session:
++Cowork and cloud sessions
++: Claude Code loads the skills, and
+ Skills in Cowork and cloud sessions
+ says how to choose which skills those sessions get.
+-In your terminal, Claude Code syncs those skills in sessions where you sign in with your claude.ai account. When the session starts, Claude Code downloads your account’s skills into
+-~/.claude/skills/synced/
+-in the background, then checks claude.ai for changes while the session runs. When a check finds that a skill was added, edited, or turned off on claude.ai, Claude Code adds, updates, or removes it in the running session without a restart. Syncing in terminal sessions requires Claude Code v2.1.273 or later.
+-The checks run less often while the session is idle:
+-While you or Claude work in the session
+-: a check runs about every 10 minutes.
+-While the session is idle
+-: a check runs about every 40 minutes. When you type in the session again, Claude Code checks within a few minutes if the last check was more than 10 minutes ago.
++Terminal sessions
++: Claude Code syncs the skills in sessions where you sign in with your claude.ai account. When the session starts, Claude Code downloads your account’s skills in the background. Syncing in terminal sessions requires Claude Code v2.1.273 or later.
+ A short
+ non-interactive
+-run can finish before a newly added skill downloads, in which case a later session downloads it. To make a non-interactive run download your skills and wait for the list before it answers the prompt, set
++run can finish before a newly added skill downloads, in which case a later session downloads it. On a machine that hasn’t synced your skills before, set
+ CLAUDE_CODE_SYNC_SKILLS
+ to
+ 1
+-.
++to make the run wait for the skill list before it answers the prompt.
+ To sync skills without
+ CLAUDE_CODE_SYNC_SKILLS
+ , a terminal session needs both of these:
+@@ -770,54 +766,31 @@
+ .
+ To stop syncing for everyone, an organization can turn off the
+ Plugins and skills
+-setting on claude.ai. The downloaded skills then stop loading and move to
+-~/.claude/skills/.trash/
+-, where you can recover the files until Claude Code
+-deletes them
+-.
+... (3284 more lines)
+```
+
+## 2026-12-14T12:23:38Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -129,7 +129,7 @@
+ auto mode
+ your default permission mode and to
+ pre-approve
+-read-only commands that you frequently deny
++read-only commands that keep getting denied
+ Usage
+ : on a Pro, Max, Ultra, Team, or Enterprise plan, the
+ changes
+@@ -689,22 +689,30 @@
+ : a check runs about every 10 minutes.
+ While the session is idle
+ : a check runs about every 40 minutes. When you type in the session again, Claude Code checks within a few minutes if the last check was more than 10 minutes ago.
+-The sync never delays startup, because Claude waits for a skill’s download only when it invokes that skill. A short
++A short
+ non-interactive
+-run can therefore finish before a newly added skill downloads, in which case a later session downloads it. To make a non-interactive run download your skills and wait for the list before it answers the prompt, set
++run can finish before a newly added skill downloads, in which case a later session downloads it. To make a non-interactive run download your skills and wait for the list before it answers the prompt, set
+ CLAUDE_CODE_SYNC_SKILLS
+ to
+ 1
+-. Before v2.1.273, terminal sessions downloaded them only in a
+--p
+-run with this variable set.
+-To sync without
++.
++To sync skills without
+ CLAUDE_CODE_SYNC_SKILLS
+-, a terminal session must
+-fetch feature flags
+-and have a claude.ai
++, a terminal session needs both of these:
++A
+ /login
+-. That automatic sync is off when a
++sign-in with your claude.ai account
++Feature-flag fetching
++. If you set only
++DISABLE_TELEMETRY
++or
++DO_NOT_TRACK
++, which turn fetching off, you can still sync on v2.1.341 or later. You can’t sync if you also point
++ANTHROPIC_BASE_URL
++at a host other than Anthropic’s
++Without
++CLAUDE_CODE_SYNC_SKILLS
++, a terminal session doesn’t sync skills when a
+ profile or federation credential
+ ranks above your login or you set
+ ANTHROPIC_AUTH_TOKEN
+@@ -739,7 +747,6 @@
+ If you sign in with
+ /login
+ during a session, restart Claude Code to start syncing.
+-Skills that an earlier session synced stay on disk. Claude Code loads them in later sessions signed in to the same account, even when it can’t reach claude.ai.
+ Claude Code downloads synced skills and never uploads them. If you or Claude edit a file under
+ ~/.claude/skills/synced/
+ , the change isn’t saved to your claude.ai account, and a later sync can overwrite or remove it. To change a synced skill, update it on claude.ai; the next sync downloads the new version.
+@@ -753,20 +760,21 @@
+ and
+ xlsx
+ , always sync. For the rest, turn a skill on or off in your skills settings on claude.ai to change whether it syncs.
+-To stop syncing on a machine, set
++###### Turn off skill sync
++To stop downloading your claude.ai skills in a machine’s terminal sessions, set
+ syncClaudeAiSkills
+ to
+ false
+-in your user settings. Claude Code stops downloading, and the next time it starts it moves the skills it already synced to
+-~/.claude/skills/.trash/
+-and no longer loads them. Your organization can turn syncing off for everyone by turning off Skills on claude.ai. To stop syncing while leaving Skills on, it can set the same key in
++in your user settings. An organization can set the same key in
+ managed settings
+ .
+-If your organization turns Skills off on claude.ai, Claude Code removes the downloaded skills and they stop loading. The removed skills move to
++To stop syncing for everyone, an organization can turn off the
++Plugins and skills
++setting on claude.ai. The downloaded skills then stop loading and move to
+... (2930 more lines)
+```
+
+## 2026-12-07T06:08:20Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -198,17 +198,11 @@
+ simplify
+ in place, Claude Code’s commit instructions tell Claude to run it right before each commit, except for changes to docs or tests. This requires Claude Code v2.1.286 or later. Claude gets that instruction when these conditions hold at the start of the session:
+ Location
+-: the skill loads from the enterprise, personal, project, or additional-directory
++: the skill, or a
++.claude/commands/
++file with the same name, loads from the enterprise, personal, or project
+ location
+-, or from a
+-.claude/commands/
+-file with that name. The recipe that
+-/verify
+-records at your repo root is a project skill, so it counts. The bundled
+-/verify
+-and
+-/simplify
+-, plugin skills, and skills from your claude.ai account don’t count.
++. Bundled skills, plugin skills, and skills from your claude.ai account don’t count.
+ Invocation
+ : Claude can invoke the skill. If you’ve
+ stopped Claude from invoking it
+@@ -274,6 +268,9 @@
+ prompt-audit
+ Flag instructions written for older models in your prompts, skills, and tool descriptions and propose fixes as a diff
+ v2.1.221 or later
++harness-audit
++Flag agent harness code written for older models, such as loop limits, subagents, or context management, and propose fixes as a diff
++v2.1.335 or later
+ cost-optimize
+ Profile where your project’s Claude API spend goes and propose savings from options such as prompt caching, trimming unneeded input and output tokens, batch processing, effort, and model choice, one change at a time
+ v2.1.247 or later
+@@ -474,6 +471,11 @@
+ with the subdirectory’s path, which requires Claude Code v2.1.257 or later. For a worktree session that you start from the desktop app, see
+ What worktrees share with the main checkout
+ .
++While the
++sandbox
++is on, and until you restart after turning it off, nested skills don’t load when Claude works on files in their subdirectory. To use them, start Claude Code in the subdirectory or run
++/cd
++with its path.
+ When a nested skill’s directory name matches another skill’s name, both stay available. With a
+ deploy
+ skill at the repository root and another in
+@@ -574,19 +576,15 @@
+ runs the personal one
+ Any of those locations and a
+ bundled skill
+-with a name other than
+-ship
+-,
+-ship-local
+-, or
+-steward
+-Your skill replaces the bundled command, but not its aliases. A project
+-code-review
++Your skill, unless Claude Code reserves the name. A project
++doctor
+ skill replaces
+-/code-review
+-, and the bundled alias
+-/review
+-doesn’t run your skill
++/doctor
++, and the alias
++/checkup
++still runs the bundled skill. To confirm yours loaded in a local terminal session, look for it in
++/skills
++, which omits bundled skills
+ Any of those locations and a
+ built-in command
+ In a local terminal session, your skill replaces the built-in command, but not its aliases. A project
+@@ -651,7 +649,7 @@
+ ~/.claude/skills/
+ on your machine, Claude Code reports that the skill was not found when a
+ cloud scheduled task
+-invokes it. This happens because each run starts as a fresh cloud session. To make a personal skill available in these sessions:
++invokes it. This happens because each run starts as a fresh cloud session. You can make a personal skill available in these sessions through your claude.ai account or the repository:
+... (4961 more lines)
+```
+
+## 2026-11-30T06:05:44Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -574,13 +574,19 @@
+ runs the personal one
+ Any of those locations and a
+ bundled skill
++with a name other than
++ship
++,
++ship-local
++, or
++steward
+ Your skill replaces the bundled command, but not its aliases. A project
+ code-review
+ skill replaces
+ /code-review
+ , and the bundled alias
+ /review
+-never runs your skill
++doesn’t run your skill
+ Any of those locations and a
+ built-in command
+ In a local terminal session, your skill replaces the built-in command, but not its aliases. A project
+@@ -593,6 +599,20 @@
+ A skill and a file in
+ .claude/commands/
+ The skill
++A skill or command of yours named
++ship
++,
++ship-local
++, or
++steward
++Where
++/ship
++is available, the bundled
++/ship
++or
++/steward
++. Claude Code
++doesn’t load yours
+ A project-root skill and a nested skill
+ Both load. See
+ monorepos and subdirectories
+@@ -680,29 +700,43 @@
+ . Before v2.1.273, terminal sessions downloaded them only in a
+ -p
+ run with this variable set.
+-Claude Code syncs only in a session that signs in with your claude.ai account and
+-fetches feature flags from Anthropic
+-. It doesn’t sync in these sessions:
+-A session that doesn’t use a sign-in stored by
++To sync without
++CLAUDE_CODE_SYNC_SKILLS
++, a terminal session must
++fetch feature flags
++and have a claude.ai
+ /login
+-, such as one that authenticates with an API key, or one where
++. That automatic sync is off when a
++profile or federation credential
++ranks above your login or you set
+ ANTHROPIC_AUTH_TOKEN
+ ,
+ CLAUDE_CODE_OAUTH_TOKEN
+-, or an
++, or
+ apiKeyHelper
+-script supplies the credential
+-A session that doesn’t fetch feature flags, such as one on Amazon Bedrock or one where you set
++. With or without
++CLAUDE_CODE_SYNC_SKILLS
++, terminal sessions that don’t sync include:
++A session with only
++CLAUDE_CODE_OAUTH_TOKEN
++and no account in
++~/.claude.json
++, or with no claude.ai credential, such as one with only an API key
++A
++Claude apps gateway
+... (2201 more lines)
+```
+
+## 2026-11-23T05:42:41Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -30,17 +30,26 @@
+ commands reference
+ .
+ Custom commands have been merged into skills.
+-A file at
++Your existing
++.claude/commands/
++files keep working. Claude can invoke them without you typing the command. Edit a command to stop Claude from invoking it on its own, or convert a command that needs more than one file to a skill:
++Stop Claude from invoking a command on its own
++: add
++disable-model-invocation: true
++to the command file’s
++frontmatter
++Add
++supporting files
++such as scripts
++: convert the command to a skill. For example, move
+ .claude/commands/deploy.md
+-and a skill at
++to
+ .claude/skills/deploy/SKILL.md
+-both create
++. The
++folder name becomes the command
++, so you still type
+ /deploy
+-and work the same way. Your existing
+-.claude/commands/
+-files keep working. Skills add optional features: a directory for supporting files, frontmatter to
+-control whether you or Claude invokes them
+-, and the ability for Claude to load them automatically when relevant.
++.
+ Claude Code skills follow the
+ Agent Skills
+ open standard, which works across multiple AI tools. Claude Code extends the standard with additional features like
+@@ -350,15 +359,17 @@
+ Cowork or cloud sessions
+ Project
+ .claude/skills/<skill-name>/SKILL.md
+-Sessions in this repository, but not
+-cloud threads in a project
++Sessions in this repository. For a project’s cloud threads, check
++which threads load it
+ . Commit it so your team gets it too
+ Nested
+ <subdir>/.claude/skills/<skill-name>/SKILL.md
+ Sessions started in or below
+ <subdir>
+-, but not cloud threads in a project. Outside those threads, a session started above it loads the skill once Claude works on files there. See
++. A session started above it can load the skill once Claude works on files there. See
+ monorepos and subdirectories
++. For a project’s cloud threads, check
++which threads load it
+ Additional directory
+ .claude/skills/<skill-name>/SKILL.md
+ in a directory you pass with
+@@ -613,9 +624,9 @@
+ cloud scheduled tasks
+ , don’t read
+ ~/.claude/skills/
+-on your machine. Both interactive and scheduled Cowork sessions load the skills enabled for your claude.ai account, synced at session start. Manage them from
+-Customize
+-in the Desktop app sidebar or from the skills settings on claude.ai.
++on your machine. Both interactive and scheduled Cowork sessions load the skills enabled for your claude.ai account, synced at session start. Manage those skills at
++claude.ai/customize/skills/yours
++.
+ If a skill exists only in
+ ~/.claude/skills/
+ on your machine, Claude Code reports that the skill was not found when a
+@@ -623,16 +634,14 @@
+ invokes it. This happens because each run starts as a fresh cloud session. To make a personal skill available in these sessions:
+ For Cowork sessions, cloud sessions, and cloud threads in a
+ project
+-, enable the skill for your claude.ai account. In a project’s cloud thread, skills committed to a repository’s
+-.claude/skills/
+-aren’t available.
++, enable the skill for your claude.ai account.
+ Some sessions in a self-hosted environment
+... (5201 more lines)
+```
+
+## 2026-11-16T04:42:26Z
+
+実仕様ページに変更を検知。
+
+```diff
+--- 
++++ 
+@@ -30,17 +30,26 @@
+ commands reference
+ .
+ Custom commands have been merged into skills.
+-A file at
++Your existing
++.claude/commands/
++files keep working. Claude can invoke them without you typing the command. Edit a command to stop Claude from invoking it on its own, or convert a command that needs more than one file to a skill:
++Stop Claude from invoking a command on its own
++: add
++disable-model-invocation: true
++to the command file’s
++frontmatter
++Add
++supporting files
++such as scripts
++: convert the command to a skill. For example, move
+ .claude/commands/deploy.md
+-and a skill at
++to
+ .claude/skills/deploy/SKILL.md
+-both create
++. The
++folder name becomes the command
++, so you still type
+ /deploy
+-and work the same way. Your existing
+-.claude/commands/
+-files keep working. Skills add optional features: a directory for supporting files, frontmatter to
+-control whether you or Claude invokes them
+-, and the ability for Claude to load them automatically when relevant.
++.
+ Claude Code skills follow the
+ Agent Skills
+ open standard, which works across multiple AI tools. Claude Code extends the standard with additional features like
+@@ -52,7 +61,6 @@
+ . See
+ Using skill frontmatter outside Claude Code
+ for which frontmatter fields are part of the standard and which are Claude Code extensions.
+-​
+ Bundled skills
+ Claude Code includes a set of bundled skills, such as
+ /doctor
+@@ -67,11 +75,9 @@
+ , and
+ /claude-api
+ . Bundled skills are prompt-based: they give Claude detailed instructions and let it orchestrate the work using its tools. Most built-in commands instead execute fixed logic directly.
+-You invoke a bundled skill the same way as any other skill, by typing
++You invoke a bundled skill by typing
+ /
+-followed by the skill name. Claude invokes some bundled skills automatically when relevant; others, including
+-/verify
+-, run only when you invoke them, which keeps you in control of when these longer-running checks spend time and tokens.
++followed by the skill name. Claude invokes some bundled skills automatically when relevant.
+ Most bundled skills are available in every session. A few depend on a specific feature:
+ /workflow-authoring
+ , for example, is available only when
+@@ -96,7 +102,6 @@
+ , marked
+ Skill
+ in the Purpose column.
+-​
+ Check your setup with
+ /doctor
+ Run
+@@ -148,7 +153,6 @@
+ for outdated or conflicting instructions instead of running the checkup. The
+ prompt-audit
+ subcommand requires Claude Code v2.1.283 or later.
+-​
+ Run and verify your app
+ Three bundled skills work together to launch your app and confirm changes against the running app instead of tests alone:
+ Skill
+@@ -188,7 +192,6 @@
+ /verify
+ .
+ Claude edits the recorded file only when it steered a run wrong, such as a command that failed or a missing step, so you can commit the file without per-session diffs.
+-​
+... (3877 more lines)
+```
+
 ## 2026-11-09T04:36:57Z
 
 実仕様ページに変更を検知。
@@ -20,7 +636,7 @@
 @@ -1577,9 +1579,7 @@
  ${CLAUDE_SKILL_DIR}
  and
- ${CLAUDE_PROJECT_DIR}
+ ${CLAUDE_PROJECT_DIR:-$PWD}
 -in two places: the skill’s markdown content, and Bash rules in the
 -allowed-tools
 -frontmatter. In

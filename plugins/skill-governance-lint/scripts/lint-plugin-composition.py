@@ -682,7 +682,38 @@ def check_duplicate_refs(caps: list[dict]) -> list[str]:
     ]
 
 
-def _actual_public_surfaces(plugin_dir: Path) -> dict[str, set[str]]:
+# hook command が plugin root 経由で指す script (例: "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/x.py")。
+WIRED_HOOK_SCRIPT_RE = re.compile(r"PLUGIN_ROOT[^/\s\"']*/(?P<path>[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.(?:py|sh))")
+
+
+def _wired_hook_scripts(plugin_dir: Path, plugin_json: dict | None) -> set[str]:
+    """hook manifest が hooks/ の外から直接呼ぶ script を plugin root からの path で返す。
+
+    CLI と hook で 1 本の script を共用するときは hooks.json が scripts/ の実体を直接呼ぶ
+    (hooks/ に symlink の別名を置くと、Grok の local install は落とし、Antigravity の変換は拒む)。
+    """
+    if not isinstance(plugin_json, dict) or not isinstance(plugin_json.get("hooks"), dict):
+        return set()
+    root = plugin_dir.resolve()
+    wired: set[str] = set()
+    for groups in plugin_json["hooks"].values():
+        for group in groups if isinstance(groups, list) else []:
+            hooks = group.get("hooks") if isinstance(group, dict) else None
+            for hook in hooks if isinstance(hooks, list) else []:
+                command = hook.get("command") if isinstance(hook, dict) else None
+                for match in WIRED_HOOK_SCRIPT_RE.finditer(command if isinstance(command, str) else ""):
+                    relative = match.group("path")
+                    target = (plugin_dir / relative).resolve()
+                    if (
+                        not relative.startswith("hooks/")
+                        and target.is_relative_to(root)
+                        and target.is_file()
+                    ):
+                        wired.add(relative)
+    return wired
+
+
+def _actual_public_surfaces(plugin_dir: Path, plugin_json: dict | None = None) -> dict[str, set[str]]:
     return {
         "skill": {
             f"skills/{path.parent.name}"
@@ -698,12 +729,15 @@ def _actual_public_surfaces(plugin_dir: Path) -> dict[str, set[str]]:
             f"hooks/{path.name}"
             for path in plugin_dir.glob("hooks/*")
             if path.is_file() and path.suffix in {".py", ".sh"}
-        },
+        }
+        | _wired_hook_scripts(plugin_dir, plugin_json),
     }
 
 
-def _declared_public_surfaces(caps: list[dict], plugin_dir: Path) -> dict[str, set[str]]:
-    actual_hooks = _actual_public_surfaces(plugin_dir)["hook"]
+def _declared_public_surfaces(
+    caps: list[dict], plugin_dir: Path, plugin_json: dict | None = None
+) -> dict[str, set[str]]:
+    actual_hooks = _actual_public_surfaces(plugin_dir, plugin_json)["hook"]
     hook_by_stem = {Path(ref).stem: ref for ref in actual_hooks}
     declared = {kind: set() for kind in ("skill", "agent", "command", "hook")}
     for cap in caps:
@@ -723,12 +757,14 @@ def _declared_public_surfaces(caps: list[dict], plugin_dir: Path) -> dict[str, s
     return declared
 
 
-def check_public_surface_parity(caps: list[dict], plugin_dir: Path) -> list[str]:
+def check_public_surface_parity(
+    caps: list[dict], plugin_dir: Path, plugin_json: dict | None = None
+) -> list[str]:
     """Composition is the exact public S/A/C/H inventory, not a sample."""
 
     findings: list[str] = []
-    actual = _actual_public_surfaces(plugin_dir)
-    declared = _declared_public_surfaces(caps, plugin_dir)
+    actual = _actual_public_surfaces(plugin_dir, plugin_json)
+    declared = _declared_public_surfaces(caps, plugin_dir, plugin_json)
     for kind in ("skill", "agent", "command", "hook"):
         for ref in sorted(actual[kind] - declared[kind]):
             findings.append(f"composition omits {kind} surface: {ref}")
@@ -1197,7 +1233,7 @@ def lint_composition(path: Path) -> tuple[list[str], list[str], int | None]:
         "semver": lambda: check_semver(text),
         "duplicate-refs": lambda: check_duplicate_refs(caps),
         "ref-exists": lambda: check_ref_exists(caps, plugin_dir),
-        "public-surface-parity": lambda: check_public_surface_parity(caps, plugin_dir),
+        "public-surface-parity": lambda: check_public_surface_parity(caps, plugin_dir, plugin_json),
         "hook-wiring": lambda: check_hook_wiring(caps, plugin_json),
         "dependency-graph": lambda: check_dependency_graph(
             caps, dependencies, plugin_dir

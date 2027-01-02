@@ -1681,11 +1681,17 @@ def build_parser():
     return parser
 
 
+def same_target(left, right):
+    if left.resolve() == right.resolve():
+        return True
+    return left.exists() and right.exists() and left.samefile(right)
+
+
 def check_out_path(value, html_path, label):
     path = Path(value)
     if not path.parent.is_dir():
         raise LaunchAbort("%s の親ディレクトリが存在しない: %s" % (label, path.parent))
-    if os.path.realpath(str(path)) == os.path.realpath(str(html_path)):
+    if same_target(path, html_path):
         raise LaunchAbort("%s を --html と同一実体にできない (入力の書き換えの禁止)" % label)
     return path
 
@@ -1769,6 +1775,8 @@ def run(args):
 
     out_path = check_out_path(args.out, html_path, "--out") if args.out else None
     report_path = check_out_path(args.report, html_path, "--report") if args.report else None
+    if out_path is not None and report_path is not None and same_target(out_path, report_path):
+        raise LaunchAbort("--out と --report は別々のファイルに指定する")
 
     compare_config = None
     if args.compare:
@@ -1803,7 +1811,7 @@ def run(args):
     for entry in extractor.optional_gaps:
         diagnostics.append("%s %s %s" % (W_OPTIONAL, entry["pointer"], entry["reason"]))
 
-    roundtrip = {"compared": False, "equivalent": True, "diffs": []}
+    roundtrip = {"compared": False, "equivalent": None, "diffs": []}
     if compare_config is not None:
         expected = normalize_for_compare(compare_config, c12)
         actual = normalize_for_compare(config, c12)
@@ -1833,7 +1841,7 @@ def run(args):
         }
         write_atomic(report_path, serialize(report))
 
-    if out_path is not None and roundtrip["equivalent"]:
+    if out_path is not None and roundtrip["equivalent"] is not False:
         write_atomic(out_path, serialize(config))
 
     summary = ("EXTRACTED sections=%d parts=%d exact=%d heuristic=%d unrecoverable=%d"
@@ -1845,7 +1853,7 @@ def run(args):
 
     emit(diagnostics)
 
-    if not roundtrip["equivalent"]:
+    if roundtrip["equivalent"] is False:
         return EXIT_VIOLATION
     if unrecoverable:
         return EXIT_VIOLATION

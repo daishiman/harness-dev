@@ -1,41 +1,55 @@
 {
-  "target": {
-    "plugin": "flyer-studio",
-    "skill": "assign-flyer-analysis-evaluator",
-    "skill_md_sha256": "d3f7256876630c83aecfe48ceff9db3163469baa9893b7ed2a87ac6428e1225f"
-  },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "independent-metadata-diff-reviewer /root/review_flyer_ci",
-  "reviewed_at": "2026-10-31T16:24:47.341846+00:00",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "evidenceAlignment",
-      "completeness",
-      "changeDiscipline",
-      "feasibility",
-      "VERSION-METADATA-ONLY"
-    ],
-    "positive_feedback": [
-      "変更前snapshotと最終sourceを独立比較し、frontmatter.versionまたはroot.version（package-lockはpackages[\"\"].versionも）を除く全データが同値であることを確認した。Skill本文・責務・criteria・所有・実行条件・workflowの資源と依存辺は不変。",
-      "plugin固有check_versions（build-local-package.py:749-768）はmanifest/package/EVALS/workflow/Skill/agentの同版を要求する。1.3.2への同期はこの機械契約を満たし、意味上の能力や実行結果を追加しない。",
-      "従前の意味判断は変更前SHAに一致する既存content-reviewを根拠履歴として継承する。今回の独立検査はversionメタデータ差分と非version同値性に限定した。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 1,
-    "hook_trigger": "manual:parent-delegated-independent-version-metadata-only-review",
-    "next_action": "none"
-  },
-  "notes": "既存判定を今回フル再評価したものではない。独立検査は22ファイルのversion限定差分、非versionデータ同値、両release manifestのname等の不変性。eleganceの従前の意味判断を継承し、旧criteria IDの評価は根拠履歴に属する（今回新規評価はVERSION-METADATA-ONLY）。履歴: eval-log/flyer-studio/assign-flyer-analysis-evaluator/content-review/elegance-verdict.json, SHA-256=db9a4482c22c3e95aa24b9d594e213c0d841dccabedaac1381318bb786a89d2d, 対象旧SHA=19bd38110c43a66823cfffa073b70b8d2b02a5941726ff6a8ffd5db66659609c, 判定=PASS, reviewer=independent-content-reviewer B (fresh context, port-hh-flyer-rubric-20261030), reviewed_at=2026-10-30T13:22:24Z。現対象SHA=d3f7256876630c83aecfe48ceff9db3163469baa9893b7ed2a87ac6428e1225f。findings_summaryとnegative_feedbackは既存所見を隠さず保持した履歴であり、今回新規欠陥や現行での再確認を意味しない。近隣sourceのversionも同時に正規化比較した。30思考法フル実走、host trial、人間の新たな承認、実画像再評価はしていない。scorer再実行もこの5 skillではしていない。根拠はmetadata-version-review.jsonと各*-inherited-review.json。source/fixture/既存eval-logの編集なし。"
+ "target": {
+  "plugin": "flyer-studio",
+  "skill": "assign-flyer-analysis-evaluator",
+  "skill_md_sha256": "7d1d448a391c6d60526a0ba4906986ecf6158c3369394a9d8228dfd3d1754d3f",
+  "reviewed_skill_md_sha256": "7d1d448a391c6d60526a0ba4906986ecf6158c3369394a9d8228dfd3d1754d3f",
+  "skill_dir_digest": "4f5143131bbf4fe6e52f7ab0f8b797aaf262f283d960e8ee8ce45e473e79b727"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 1,
+  "dependency_break": 0,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T03:42:24Z",
+ "iterations": 1,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "C1",
+   "C2",
+   "C3",
+   "C4",
+   "evidenceAlignment",
+   "completeness",
+   "changeDiscipline",
+   "feasibility"
+  ],
+  "positive_feedback": [
+   "frontmatter に足された pair: run-analyze-flyer は、本文の『run-analyze-flyer が生成した analysis-review.json の評価テンプレート』、Gotchas の FIX の戻り先 ../run-analyze-flyer/SKILL.md、「実行への接続」の『テンプレートの生成・再発行は呼出元の run-analyze-flyer』、workflow-manifest.json の stageDependencies と resultReturn、plugin-composition.yaml と registry.json の calls 辺のどれとも一致し、generator/evaluator の対応が frontmatter だけで読めるようになった。",
+   "Gotchas が完了条件を『4 条件が具体根拠付き PASS・必須修正 0・診断者と別担当・同一 hash で analysis-review-validate が通る』と機械で確かめられる形で並べ、『これは完成画像 PASS ではない』『評価者が制作を起動しない』で評価の範囲を言い切っている。",
+   "前の評価で直ったとされた 2 点 (開けない元画像は stage-common の「画像の実見」どおり判定を書かずに返す、提案者と同じ context で呼ばれたら記入せずに返す) は今の版でも「ゴールシーク実行」と「実行への接続」にそのまま残り、評価の独立性は弱まっていない。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] 「実行への接続」は PLUGIN_ROOT で `python3 scripts/build-flyer.py analysis-review-validate --project <DIR>` を shell 実行させ、Gotchas はこの検査が通ることを完了の条件にしているのに、frontmatter に `runtime_root_policy: host-skill-path` が無く、本文にも root の決め方 (Runtime root contract) が無い。正本の ref-cross-platform-runtime/references/runtime-portability.md「product別 plugin root 契約」は、同梱 resource を shell 実行する owner SKILL にこの 2 つを求め、Claude Code 以外 (Codex・Antigravity・Grok) では提示された SKILL.md の絶対 path から plugin manifest を持つ祖先を上方探索し、manifest の name の一致を確かめてから root にするとしている。同じ plugin の run-intake-flyer と run-skill-feedback はこれを持つ。この skill は stage-common の『skills/<stage>/SKILL.md の 2 階層上』に頼るが、stage-common の「独立性」は Codex・Antigravity・Grok で汎用の子へ『その SKILL.md と agent の本文・評価の材料』を渡すとだけ書くので、子が SKILL.md の絶対 path を受け取って root を決めるのかが読めない。『2 階層上』は 4 製品の配置でどれも正しい root になり、実行するのは読取検査だけで、検査が通らなければ完了にならない (fail-closed) ので low とする。audit-capability-parity.py は text fence の中のこのコマンドを検出しないので、機械の検査では見つからない。直し方の案: run-intake-flyer と同じく frontmatter に `runtime_root_policy: host-skill-path` を足し、「実行への接続」に root の決め方を短く置く。少なくとも『呼出側は子へ SKILL.md の絶対 path も渡し、子はその 2 階層上を PLUGIN_ROOT とし、manifest の name が flyer-studio であることを確かめる』と 1 文足す。"
+  ],
+  "iteration": 1,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "実行への接続"
+   ]
+  }
+ },
+ "notes": "読んだもの: SKILL.md 全体 (51 行)、agents/analysis-evaluator.md、references/evaluation-contract.md、workflow-manifest.json、plugin の references/stage-common.md (全文)・workflow.md・runtime.md、schemas/analysis-review.schema.json、scripts/build-flyer.py と cli.cjs の analysis-review-validate (読取専用で validateReview を呼ぶ)、run-analyze-flyer/SKILL.md、run-intake-flyer/SKILL.md の root contract、plugin-composition.yaml、registry.json、ref-cross-platform-runtime の runtime-portability.md「product別 plugin root 契約」。実在の確認: frontmatter と本文が指す responsibility_refs・schema_refs・reference_refs・リンク先とアンカー (#共通の判断手順・#画像の実見・#独立性・#stage-ごとの要点) はすべて実在し、欠落は 0。変更の確認: 前の評価が見た版 (pre.SKILL.md、sha が前の verdict の 87b8ad… と一致) から今への差分は frontmatter の `pair: run-analyze-flyer` の 1 行だけで、本文と description は変わっておらず背景の説明どおり。skill_dir_digest は前の verdict と同じ 4f5143… で、SKILL.md 以外の skill 内の文書も変わっていない。pair の妥当性: この evaluator が評価する analysis.json と analysis-review.json のテンプレートを作るのは run-analyze-flyer で、FIX の戻り先・workflow-manifest の stageDependencies と resultReturn・composition と registry の calls 辺・run-analyze-flyer の OUT1 のどれも同じ相手を指す。ほかに挙げるべき相手は無い。相手は flyer-studio にだけあり、.claude/skills との名前の衝突は無い。run-analyze-flyer は effect local-artifact なので Step 7 の 7-4 は当たらない。lint-skill-dep-step7.py は全 5 条件 PASS。frontmatter のキーを固定する検査 (flyer の tests・validate-frontmatter) で pair を拒むものは無い。4 条件: C1 矛盾なし (SKILL・evaluation-contract・stage-common の戻り先と独立性の記述は一致)、C2 漏れなし (入力・出力・完了条件・戻り先・開けない画像の扱いが揃う)、C3 整合性は root 契約の 1 件 (low) を除き整合、C4 依存関係整合 (参照先はすべて実在し、pair の相手も実在)。4 製品: どの製品でも『2 階層上』は正しい root になり、独立性は stage-common の読み替え (Codex は spawn_agent に fork_turns=\"none\"、Antigravity は invoke_subagent、Grok は spawn_subagent) で起こせ、起こせないときは未判定のまま人の独立レビューへ返すので、どれか 1 つだけの環境でも手順は詰まらない。root の受け渡しが読みにくい点だけを low として挙げた。feedback_contract は frontmatter に無いので、criteria_evaluated は C1〜C4 と evaluation-contract の 4 条件にした。rubric では PD-002 (本文の先頭 30 行に禁則の目印が無い) が medium で残るが、PD-002 は強調語を求める点で較正の正本 harness-calibration-canon.md とぶつかり、rubric 改訂案の下書き (commit 3c9d2e9df) があるので elegance の指摘には数えない。flyer-studio の CHANGELOG の Unreleased に pair の追加の記載が無いのは plugin 単位の記録の話で、この skill の指摘にはしない。30 思考法は実施していない。"
 }

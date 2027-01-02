@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: check-route-component-parity
-# purpose: E2 境界ゲート。handoff の routes[] と component-inventory.json の components[] が 1:1 対応することを検査し、run-skill-create (PB-C06) が build 開始前に parity 不一致を fail-closed で止められるようにする。
+# purpose: E2 境界ゲート。handoff の routes[] と component-inventory.json の components[] が 1:1 対応することを検査し、run-build-skill の作成 (PB-C06) が build 開始前に parity 不一致を fail-closed で止められるようにする。
 # inputs:
 #   - argv: <handoff-json> [--inventory <inventory-json>]
 # outputs:
@@ -17,7 +17,7 @@
 """routes[] ↔ component-inventory.json の parity を検査する独立ゲート。
 
 check-build-handoff.py は handoff 全体 (routing/top-sort/envelope) を検証する重いゲートだが、
-build 実行入口 (run-skill-create=PB-C06) は「route が inventory と 1:1 で一致するか」だけを
+build 実行入口 (run-build-skill の作成=PB-C06) は「route が inventory と 1:1 で一致するか」だけを
 build 開始前に軽く preflight したい。本 script はその parity 部分のみを切り出した focused gate。
 
 harness-creator/scripts/ 配下の plugin-root script のため cross-plugin の specfm を import せず

@@ -23,8 +23,8 @@ Marketplace から install した場合の呼び出し名は通常 `/spec-drift-
    - `--issue` が無い / 番号が数値でない場合は argument-hint (`[--issue NUMBER]`) を表示し、**判定を行わず停止**する。issue 未指定時は「どの spec-drift issue をトリアージするか」を利用者に確認する案内を出す (例: `bd`/`gh issue list` などで対象 issue 番号を確認し `--issue <番号>` を付けて再実行する旨)。
 
 2. **委譲起動 (C01)**: `Skill(run-spec-drift-triage, args="--issue <NUMBER>")` を起動する。
-   - パス解決はすべて `$CLAUDE_PLUGIN_ROOT` 起点とし、本 command 側では scripts/schemas/references への直接パスを組み立てない (C11 aggregate → C08 parse → C09 map → triage の決定論段と参照解決は C01 skill が担う)。
-   - C01 は対象 issue に紐づく全未triage完全 diff を `complete=true`/digest 一致で再構成し、hunk 単位に構造化した上で artifact kind/path と name/type/required/enum/semantics 各軸の before/after/evidence を判定し、`triage-report` schema 準拠のレポートを `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/triage-report.json` へ emit する。
+   - 同梱資産は C01 skill の「Runtime root contract」に従って `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` 起点で解決する。
+   - C01 は対象 issue に紐づく全未triage完全 diff を `complete=true`/digest 一致で再構成し、hunk 単位に構造化した上で artifact kind/path と name/type/required/enum/semantics 各軸の before/after/evidence を判定し、`triage-report` schema 準拠のレポートを `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/triage-report.json` へ emit する。
    - 完全性を証明できない入力 (truncated preview 等) は C01 が fail-closed で拒否する。本 command はその結果をそのまま提示するだけで、判定を上書きしない。
 
 3. **完了提示**: C01 が返す triage-report のパスと要約 (対象 issue、commit pair、影響ありと判定された artifact/軸の有無) をそのまま提示する。本 command は可否を判定しない (薄いラッパ)。

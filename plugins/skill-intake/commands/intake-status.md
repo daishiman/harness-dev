@@ -10,18 +10,16 @@ argument-hint: "[<skill-name-hint>]"
 
 ## 振る舞い
 
-1. `output/$ARGUMENTS/` (または `output/*/`) の各ディレクトリで以下を集計:
-   - `intake.json` の 5 軸充足度 (`output_destination` / `info_source` / `share_target` / `true_problem` / `knowledge_assets` の有無)
-   - `visuals/*.svg` + `visuals/*.png` 枚数
-   - `notion-url.txt` の有無
-   - `notion-log.json.status` (success / partial / failed / 未公開)
-2. Markdown 表で表示。
+1. `run-intake-status` skill を `$ARGUMENTS` (hint。省略可) で実行する。
+2. 列と証拠の対応は skill の Key Rule 1 が正本。要点: 5 軸は `interview.json` で数え、notion は `notion-log.json` の `status` が `published` で `notion-url.txt` に URL があるときだけ `✓` (失敗は `failed (<stage>)`、ログが無ければ `未公開`)。
+3. ファイルは作らず、直さない。
 
 ## 出力例
 
 ```
-| hint                | kickoff | profile | 5 axes | visuals | notion |
-|---------------------|---------|---------|--------|---------|--------|
-| google-forms-gen    | ✓       | ✓       | 5/5    | 12+8    | ✓      |
-| daily-report-gen    | ✓       | ✓       | 4/5    | 6+4     | 未公開 |
+| hint                | phase | kickoff | profile | 5 axes | visuals | notion          |
+|---------------------|-------|---------|---------|--------|---------|-----------------|
+| google-forms-gen    | P11   | ✓       | ✓       | 5/5    | 12+8    | ✓               |
+| daily-report-gen    | P4    | ✓       | ✓       | 4/5    | 0+0     | 未公開          |
+| weekly-digest       | P9    | ✓       | ✓       | 5/5    | 10+6    | failed (render) |
 ```

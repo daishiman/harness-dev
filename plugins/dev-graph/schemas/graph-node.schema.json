@@ -487,13 +487,23 @@
         "object",
         "null"
       ],
-      "description": "GitHub Issue との紐付け。C14 (decompose) が起票した時点でissue_numberを書き込み、C03 (sync) はlinkage済みノードを新規起票せずupdated_at比較のみを行う (create→syncの起票非重複契約・要件C7)",
+      "description": "GitHub Issue との紐付け。C14 (decompose) が起票した時点でissue_numberを書き込み、C03 (sync) はlinkage済みノードを新規起票せず観測した field_snapshot と現在値を照合する (create→syncの起票非重複契約・要件C7)",
       "properties": {
         "issue_number": {
           "type": "integer"
         },
         "repo": {
           "type": "string"
+        },
+        "field_snapshot": {
+          "type": "object",
+          "description": "前回ローカルと GitHub の両方で一致を観測したフィールド。C03 の三者比較に使う。",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "title": {"type": "string", "minLength": 1},
+            "state": {"enum": ["open", "closed"]}
+          }
         },
         "linked_at": {
           "type": "string",

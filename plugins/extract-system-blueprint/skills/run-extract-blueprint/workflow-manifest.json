@@ -1,29 +1,10 @@
 {
-  "artifact_delivery_contract": {
-    "contract": "artifact-delivery-v1",
-    "state_machine": {
-      "initial": "artifact_created",
-      "states": ["artifact_created", "minimal_guard_passed", "artifact_presented", "user_choice_recorded", "semantic_evaluator_started", "handoff_complete"],
-      "transitions": [
-        {"from": "artifact_created", "event": "minimum_guard_pass", "to": "minimal_guard_passed"},
-        {"from": "minimal_guard_passed", "event": "present_actual_artifact", "to": "artifact_presented"},
-        {"from": "artifact_presented", "event": "record_user_choice", "to": "user_choice_recorded"},
-        {"from": "user_choice_recorded", "event": "accept-as-is", "to": "handoff_complete"},
-        {"from": "user_choice_recorded", "event": "light|standard|detailed", "to": "semantic_evaluator_started"},
-        {"from": "semantic_evaluator_started", "event": "improvement_complete", "to": "handoff_complete"}
-      ],
-      "pre_choice_forbidden": ["semantic-evaluator", "task-fork", "subagent", "multi-worker", "revise-loop"],
-      "accept_contexts": {"evaluator": 0, "improver": 0}
-    },
-    "phase_activation": "all-legacy-phases-after-semantic_evaluator_started",
-    "release": "explicit-only",
-    "exhaustive": "explicit-only"
-  },
+  "artifact_delivery_contract": {"contract": "artifact-delivery-v1", "phase_activation": "all-legacy-phases-after-semantic_evaluator_started"},
   "$schema": "http://json-schema.org/draft-07/schema#",
   "schemaVersion": 1,
   "workflowId": "run-extract-blueprint",
   "skill": "run-extract-blueprint",
-  "description": "Main contextが認可済み最小snapshotからactual blueprint draftを作成・guard・提示する。独立分析・Mermaid拡充・評価のlegacy phasesはlight/standard/detailed選択後だけ起動する。",
+  "description": "Main contextが認可済み最小snapshotからactual blueprint draftを作成・guard・提示する。独立分析・Mermaid拡充・評価のlegacy phasesはdiagnose選択後だけ起動する。",
   "phases": [
     {
       "id": "R1-fetch",
@@ -33,7 +14,7 @@
       "dependsOn": [],
       "entryHook": "PreToolUse:C08",
       "exitHook": null,
-      "resourceIds": ["prompt-r1", "script-authz", "script-fetch"],
+      "resourceIds": ["prompt-r1", "script-authz", "script-fetch", "script-render"],
       "fatal_exit_codes": [1, 2]
     },
     {
@@ -65,6 +46,7 @@
     {"id": "prompt-r3", "kind": "prompt", "path": "./prompts/R3-document.md", "phaseIds": ["R3-document"]},
     {"id": "script-authz", "kind": "script", "path": "../../scripts/authz-classify.py", "phaseIds": ["R1-fetch"]},
     {"id": "script-fetch", "kind": "script", "path": "../../scripts/fetch-snapshot.py", "phaseIds": ["R1-fetch"]},
+    {"id": "script-render", "kind": "script", "path": "../../scripts/browser-render.py", "phaseIds": ["R1-fetch"]},
     {"id": "script-doc", "kind": "script", "path": "../../scripts/doc-emit.py", "phaseIds": ["R3-document"]},
     {"id": "script-mermaid", "kind": "script", "path": "../../scripts/mermaid-validate.py", "phaseIds": ["R3-document"]},
     {"id": "schema-blueprint", "kind": "schema", "path": "../../schemas/system-blueprint.schema.json", "phaseIds": ["R3-document"]}

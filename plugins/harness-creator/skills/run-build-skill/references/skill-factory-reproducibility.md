@@ -1,6 +1,6 @@
 # Skill Factory 再現性契約
 
-`run-build-skill` は、単一の Skill を作るだけでなく、Skill / SubAgent / Hook / script / config を横展開できる量産基盤として動く。個別案件の具体値は成果物へ直書きせず、必ず変数・rubric・adapter・trace に分離する。
+`run-build-skill` は、単一の Skill を作るだけでなく、Skill / SubAgent / Hook / script / config を横展開できる量産基盤として動く。個別案件の具体値は成果物へ直書きせず、変数・rubric・adapter・trace に分離する。
 
 ## 必須モデル
 

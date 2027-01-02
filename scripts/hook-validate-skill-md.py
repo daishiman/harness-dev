@@ -1,1 +1,0 @@
-../plugins/skill-governance-hooks/scripts/hook-validate-skill-md.py

@@ -11,7 +11,7 @@
           },
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/build-external-mutation-guard.py\" hook-confirm",
+            "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/build-external-mutation-guard.py\" hook-confirm",
             "timeout": 8,
             "statusMessage": "Binding external mutation confirmation"
           }
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/build-external-mutation-guard.py\" pretool",
+            "command": "python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/build-external-mutation-guard.py\" pretool",
             "timeout": 8
           }
         ]

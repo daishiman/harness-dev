@@ -372,6 +372,25 @@ def test_pkg_003_ds_store_does_not_break_shared_feedback_copy(tmp_path):
     assert MOD.check_pkg_003(a) == []
 
 
+def test_pkg_003_pytest_cache_does_not_break_shared_feedback_copy(tmp_path):
+    # 写しの中で pytest を回して .pytest_cache ができても、配布物の一致は崩れない (.gitignore 対象で CI には無い)
+    a = _plugin(tmp_path, "demo")
+    b = _plugin(tmp_path, "other")
+    _write_plugin_json(a, {"name": "demo"})
+    _write_plugin_json(b, {"name": "other"})
+    for plug in (a, b):
+        _write_skill(plug, "run-skill-feedback", _full_required_fm())
+    cache = a / "skills" / "run-skill-feedback" / ".pytest_cache" / "v" / "cache"
+    cache.mkdir(parents=True)
+    (cache / "lastfailed").write_text("{}", encoding="utf-8")
+
+    assert MOD.check_pkg_003(a) == []
+
+    # 名前が似ているだけのファイルは配布物として数え、違いは衝突として検出する
+    (a / "skills" / "run-skill-feedback" / ".pytest_cache.md").write_text("note\n", encoding="utf-8")
+    assert len(MOD.check_pkg_003(a)) == 1
+
+
 def _load_ssot():
     path = Path(__file__).resolve().parents[2] / "plugins" / "harness-creator" / "scripts" / "feedback_contract_ssot.py"
     spec = importlib.util.spec_from_file_location("feedback_contract_ssot_for_parity", path)
@@ -380,19 +399,23 @@ def _load_ssot():
     return mod
 
 
-@pytest.mark.parametrize("shape", ["plain", "empty_dir", "symlink", "bytecode", "nested_pycache_md", "ds_store"])
+@pytest.mark.parametrize(
+    "shape", ["plain", "empty_dir", "nested_empty_dir", "symlink", "bytecode", "nested_pycache_md", "ds_store", "pytest_cache"])
 def test_tree_fingerprint_matches_feedback_contract_ssot(tmp_path, shape):
     # PKG-003 の一致判定と feedback_contract_ssot.is_vendored_feedback_skill を食い違わせない。
     # 除外の定数と算出を写しているので、同じツリーで同じ digest になることを固定する
     ssot = _load_ssot()
-    assert (MOD._BYTECODE_CACHE_DIR, MOD._BYTECODE_SUFFIXES, MOD._FINDER_METADATA) == (
-        ssot._BYTECODE_CACHE_DIR, ssot._BYTECODE_SUFFIXES, ssot._FINDER_METADATA)
+    assert (MOD._BYTECODE_CACHE_DIR, MOD._BYTECODE_SUFFIXES, MOD._PYTEST_CACHE_DIR, MOD._FINDER_METADATA) == (
+        ssot._BYTECODE_CACHE_DIR, ssot._BYTECODE_SUFFIXES, ssot._PYTEST_CACHE_DIR, ssot._FINDER_METADATA)
     root = tmp_path / "skill"
     (root / "scripts").mkdir(parents=True)
     (root / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
     (root / "scripts" / "x.py").write_text("x = 0\n", encoding="utf-8")
     if shape == "empty_dir":
         (root / "references").mkdir()
+    elif shape == "nested_empty_dir":
+        (root / "references" / "empty").mkdir(parents=True)
+        (root / "references" / ".DS_Store").write_bytes(b"\x00finder")
     elif shape == "symlink":
         (root / "link.md").symlink_to("SKILL.md")
     elif shape == "bytecode":
@@ -405,11 +428,15 @@ def test_tree_fingerprint_matches_feedback_contract_ssot(tmp_path, shape):
     elif shape == "ds_store":
         (root / ".DS_Store").write_bytes(b"\x00finder")
         (root / "scripts" / ".DS_Store").write_bytes(b"\x00finder")
+    elif shape == "pytest_cache":
+        (root / ".pytest_cache" / "v" / "cache").mkdir(parents=True)
+        (root / ".pytest_cache" / "v" / "cache" / "lastfailed").write_text("{}", encoding="utf-8")
+        (root / ".pytest_cache.md").write_text("note\n", encoding="utf-8")
     assert MOD._tree_fingerprint(root) == ssot.directory_content_sha256(root)
 
 
-def test_pkg_003_empty_dir_or_symlink_difference_is_a_collision(tmp_path):
-    # SSOT と同じく、空のディレクトリや symlink の違いも配布コピーの不一致として扱う
+def test_pkg_003_empty_dir_matches_but_symlink_difference_is_a_collision(tmp_path):
+    # 空のディレクトリだけの違いは無視し、symlink の違いは配布コピーの不一致として扱う。
     a = _plugin(tmp_path, "demo")
     b = _plugin(tmp_path, "other")
     _write_plugin_json(a, {"name": "demo"})
@@ -417,7 +444,10 @@ def test_pkg_003_empty_dir_or_symlink_difference_is_a_collision(tmp_path):
     for plug in (a, b):
         _write_skill(plug, "run-skill-feedback", _full_required_fm())
     assert MOD.check_pkg_003(a) == []
-    (a / "skills" / "run-skill-feedback" / "references").mkdir()
+    references = a / "skills" / "run-skill-feedback" / "references"
+    references.mkdir()
+    assert MOD.check_pkg_003(a) == []
+    (references / "link").symlink_to("../SKILL.md")
     assert len(MOD.check_pkg_003(a)) == 1
 
 
@@ -558,6 +588,34 @@ def test_pkg_004_empty_values_and_unreasoned_exemption_fail(tmp_path):
     assert any("responsibility_refs" in e for e in evid)
     assert any("schema_refs" in e for e in evid)
     assert any("manifest" in e for e in evid)
+
+
+def test_pkg_004_respects_prompt_and_schema_exemptions_for_their_own_fields(tmp_path):
+    p = _plugin(tmp_path)
+    _write_skill(p, "sk", (
+        "name: demo-skill\n"
+        "description: a demo\n"
+        "kind: ref\n"
+        "completeness_exempt:\n"
+        '  - "prompts: the lookup uses only the body"\n'
+        '  - "schemas: the lookup returns prose"'
+    ))
+    findings = MOD.check_pkg_004(p)
+    assert len(findings) == 1
+    assert "manifest" in findings[0]["evidence"]
+
+
+def test_pkg_004_reports_commented_empty_fields(tmp_path):
+    p = _plugin(tmp_path)
+    _write_skill(p, "sk", (
+        "name: demo-skill\n"
+        'description: "見出し # 1" # メモ\n'
+        "kind: ref\n"
+        "responsibility_refs: [prompts/R1.md]\n"
+        "schema_refs: [] # 値は空\n"
+        "manifest: # 値は空"
+    ))
+    assert len(MOD.check_pkg_004(p)) == 2
 
 
 def test_pkg_004_no_frontmatter(tmp_path):
@@ -769,6 +827,32 @@ def test_pkg_006_registered_via_package_contract_sidecar(tmp_path):
     assert MOD.check_pkg_006(p) == []
 
 
+
+def test_pkg_006_entry_point_resolves_to_script_wired_from_hooks_json(tmp_path):
+    # hooks/ に別名を置かず、hooks.json が scripts/ の実体を直接呼ぶ。契約の同じ名前はそこへ解決する。
+    p = _plugin(tmp_path)
+    (p / "hooks").mkdir(parents=True)
+    (p / "scripts").mkdir()
+    (p / "scripts" / "guard.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+    (p / "hooks" / "hooks.json").write_text(json.dumps({
+        "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+            {"type": "command", "command": 'python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/guard.py" pretool'}
+        ]}]}
+    }), encoding="utf-8")
+    _write_plugin_json(p, {"name": "demo", "version": "1.0.0", "description": "wired script hook"})
+    _write_package_contract(p, {
+        "package_mode": "bundle",
+        "entry_points": {"hooks": ["guard.py"]},
+        "distribution": {"distributable": False},
+        "pkg_checks": {},
+    })
+
+    assert MOD.check_pkg_006(p) == []
+
+    (p / "scripts" / "guard.py").unlink()
+    fs = MOD.check_pkg_006(p)
+    assert fs and {f["pkg_id"] for f in fs} == {"PKG-006"}
+
 def test_pkg_006_registered_via_settings(tmp_path):
     p = _plugin(tmp_path)
     (p / "hooks").mkdir(parents=True)
@@ -800,11 +884,11 @@ def test_pkg_006_settings_broken_json_skipped(tmp_path):
     assert len(fs) == 1
 
 
-def test_pkg_006_invalid_shlex_command_falls_back_to_split(tmp_path):
+def test_pkg_006_invalid_shlex_command_is_not_a_registration(tmp_path):
     p = _plugin(tmp_path)
     (p / "hooks").mkdir(parents=True)
     (p / "hooks" / "guard.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
-    # 閉じない引用符で shlex.split が ValueError -> .split() フォールバック
+    # 閉じない引用符の command は実行できない。split で登録成功に読み替えない。
     _write_plugin_json(p, {
         "name": "demo",
         "hooks": {
@@ -813,7 +897,9 @@ def test_pkg_006_invalid_shlex_command_falls_back_to_split(tmp_path):
             ]
         },
     })
-    assert MOD.check_pkg_006(p) == []
+    fs = MOD.check_pkg_006(p)
+    assert any("構造または command が不正" in f["evidence"] for f in fs)
+    assert any("未登録" in f["evidence"] for f in fs)
 
 
 def test_pkg_006_registered_command_without_file_is_finding(tmp_path):
@@ -1197,6 +1283,18 @@ def test_pkg_014_feedback_skip_reason_is_explicit_runtime_exemption(tmp_path):
     assert MOD.check_pkg_014(p) == []
 
 
+def test_pkg_014_nested_skip_reason_does_not_exempt_the_entire_contract(tmp_path):
+    p = _plugin(tmp_path)
+    fm = _runtime_fm(kind="assign") + (
+        "\nfeedback_contract:\n"
+        "  criteria:\n"
+        "    - id: C1\n"
+        "      skip_reason: individual criterion is not applicable"
+    )
+    _write_skill(p, "assign-demo", fm)
+    assert any("with-feedback-contract" in row["evidence"] for row in MOD.check_pkg_014(p))
+
+
 def test_pkg_014_symlinked_compatibility_skill_is_source_owned(tmp_path):
     p = _plugin(tmp_path)
     (p / "skills").mkdir()
@@ -1369,6 +1467,15 @@ def test_main_check_single_normalization(tmp_path):
     out = json.loads(proc.stdout)
     assert out["verdict"]["total"] == 1
     assert "PKG-002" in out["pkg_checks"]
+
+
+def test_main_check_runs_only_requested_subset(tmp_path):
+    root = _make_plugins_root(tmp_path)
+    proc = _run_cli(["--plugin", "demo", "--plugins-root", str(root),
+                     "--check", "pkg-002,pkg-004,pkg-002"])
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert list(out["pkg_checks"]) == ["PKG-002", "PKG-004"]
 
 
 def test_main_output_to_file(tmp_path):
@@ -1546,3 +1653,263 @@ def test_script_has_pep723_header():
     for key in ("name", "purpose", "inputs", "outputs", "contexts", "network",
                 "write-scope", "dependencies"):
         assert f"# {key}:" in head, key
+
+
+@pytest.mark.parametrize("body", [
+    "print('runs on import')\n",
+    "count += 1\n",
+    "if True:\n    run()\n",
+    "def broken(:\n",
+    "try:\n    run()\nexcept ImportError:\n    pass\n",
+    "try:\n    import optional\nexcept Exception:\n    pass\n",
+])
+def test_support_module_ast_rejects_execution_or_invalid_syntax(tmp_path, body):
+    script = tmp_path / "helper.py"
+    script.write_text(body, encoding="utf-8")
+    assert MOD.is_import_only_support_module(script) is False
+
+
+@pytest.mark.parametrize("body", [
+    '"""module docs"""\nimport os\nfrom pathlib import Path\nx = 1\ny: int = 2\n'
+    'def f():\n    run()\nclass C:\n    pass\n',
+    "try:\n    import optional\nexcept ImportError:\n    optional = None\n",
+    "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from optional import Thing\n",
+    "import typing\nif typing.TYPE_CHECKING:\n    from optional import Thing\n",
+])
+def test_support_module_ast_accepts_declarations_and_optional_imports(tmp_path, body):
+    script = tmp_path / "helper.py"
+    script.write_text(body, encoding="utf-8")
+    assert MOD.is_import_only_support_module(script) is True
+
+
+@pytest.mark.parametrize("source,hooks", [
+    (source, value) for source in ("hooks-file", "plugin")
+    for value in (None, 3, {"PreToolUse": {}}, {"PreToolUse": [3]})
+] + [("hooks-file", [])])
+def test_pkg_006_invalid_hooks_map_is_finding(tmp_path, source, hooks):
+    p = _plugin(tmp_path)
+    if source == "hooks-file":
+        (p / "hooks").mkdir()
+        (p / "hooks" / "hooks.json").write_text(json.dumps({"hooks": hooks}), encoding="utf-8")
+    else:
+        _write_plugin_json(p, {"name": "demo", "hooks": hooks})
+    fs = MOD.check_pkg_006(p)
+    assert fs
+    assert all(Path(f["location"]).is_absolute() for f in fs)
+
+
+@pytest.mark.parametrize("prefix", ["${NOT_PLUGIN_ROOT}", "${CLAUDE_PLUGIN_ROOT_EXTRA}", "~/.claude"])
+def test_pkg_006_only_exact_plugin_root_tokens_register_hook(tmp_path, prefix):
+    p = _plugin(tmp_path)
+    (p / "hooks").mkdir()
+    (p / "hooks" / "guard.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+    (p / "hooks" / "hooks.json").write_text(
+        _hooks_json(f"python3 {prefix}/hooks/guard.py"), encoding="utf-8")
+    assert any("未登録" in f["evidence"] for f in MOD.check_pkg_006(p))
+
+
+@pytest.mark.parametrize("kind", ["command", "default-hook-file"])
+def test_pkg_006_symlink_cannot_depend_on_outside_plugin(tmp_path, kind):
+    p = _plugin(tmp_path)
+    (p / "hooks").mkdir()
+    if kind == "command":
+        outside = tmp_path / "outside.py"
+        outside.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+        (p / "hooks" / "guard.py").symlink_to(outside)
+        (p / "hooks" / "hooks.json").write_text(
+            _hooks_json("python3 ${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"), encoding="utf-8")
+    else:
+        outside = tmp_path / "outside.json"
+        outside.write_text(_hooks_json("true"), encoding="utf-8")
+        (p / "hooks" / "hooks.json").symlink_to(outside)
+    assert any("plugin の中に無い" in f["evidence"] for f in MOD.check_pkg_006(p))
+
+
+def test_pkg_006_non_utf8_hook_file_is_finding(tmp_path):
+    p = _plugin(tmp_path)
+    (p / "hooks").mkdir()
+    (p / "hooks" / "hooks.json").write_bytes(b"\xff")
+    assert MOD.check_pkg_006(p)
+
+
+@pytest.mark.parametrize("target", ["missing.json", "hooks.json"])
+def test_pkg_006_broken_or_cyclic_default_hook_file_is_finding(tmp_path, target):
+    p = _plugin(tmp_path)
+    (p / "hooks").mkdir()
+    (p / "hooks" / "hooks.json").symlink_to(target)
+    assert MOD.check_pkg_006(p)
+
+
+def test_pkg_006_hook_file_read_error_is_finding(tmp_path, monkeypatch):
+    p = _plugin(tmp_path)
+    (p / "hooks").mkdir()
+    hook_file = p / "hooks" / "hooks.json"
+    hook_file.write_text(_hooks_json("true"), encoding="utf-8")
+    original = Path.read_text
+
+    def read_text(path, *args, **kwargs):
+        if path == hook_file:
+            raise PermissionError("blocked hook file")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    fs = MOD.check_pkg_006(p)
+    assert len(fs) == 1
+    assert "JSON の object として読めない" in fs[0]["evidence"]
+
+
+@pytest.mark.parametrize("slug", ["../other", "a/b", "/tmp/demo", "", "Demo", "a_b", "-demo", "demo-"])
+def test_main_rejects_invalid_plugin_slug_before_resolution(tmp_path, slug):
+    root = _make_plugins_root(tmp_path)
+    proc = _run_cli([f"--plugin={slug}", "--plugins-root", str(root)])
+    assert proc.returncode == 2
+    assert "invalid --plugin" in proc.stderr
+    assert proc.stdout == ""
+
+
+@pytest.mark.parametrize("slug,accepted", [("1demo", False), ("a", False), ("demo--test", True)])
+def test_main_plugin_slug_matches_contract_schema(tmp_path, slug, accepted):
+    root = _make_plugins_root(tmp_path, name=slug)
+    proc = _run_cli([f"--plugin={slug}", "--plugins-root", str(root), "--check", "pkg-007"])
+    assert proc.returncode == (0 if accepted else 2)
+    if not accepted:
+        assert "invalid --plugin" in proc.stderr
+
+
+# PKG-007: 明示 script_refs と配布内完結性の境界
+
+def _pkg007_ref_skill(tmp_path, refs):
+    root = tmp_path / 'plugin'
+    folder = root / 'skills' / 'run-demo'
+    folder.mkdir(parents=True)
+    md = folder / 'SKILL.md'
+    md.write_text('---\nname: run-demo\n' + refs + '\n---\n本文\n')
+    return root, folder, md
+
+
+def _pkg007_ref_script(path, text='#!/usr/bin/env python3\n', mode=0o755):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    path.chmod(mode)
+    return path
+
+
+@pytest.mark.parametrize('refs', [
+    'script_refs:\n  - "scripts/check.py" # note',
+    "script_refs: ['scripts/check.py'] # note",
+])
+def test_pkg_007_refs_yaml_block_flow_quotes_comments(tmp_path, refs):
+    root, folder, _ = _pkg007_ref_skill(tmp_path, refs)
+    _pkg007_ref_script(folder / 'scripts/check.py')
+    assert MOD.check_pkg_007(root) == []
+
+
+@pytest.mark.parametrize('refs', [
+    'script_refs: scripts/check.py', 'script_refs: null', 'script_refs: [3]',
+    'script_refs: [scripts/check.py',
+    'script_refs: []\nscript_refs: []',
+    'script_refs: [""]',
+])
+def test_pkg_007_refs_malformed_yaml_or_refs_fail_at_source(tmp_path, refs):
+    root, _, md = _pkg007_ref_skill(tmp_path, refs)
+    fs = MOD.check_pkg_007(root)
+    assert len(fs) == 1
+    assert fs[0]['location'] == str(md)
+
+
+def test_pkg_007_refs_skill_candidate_precedes_plugin_candidate(tmp_path):
+    root, folder, _ = _pkg007_ref_skill(tmp_path, 'script_refs: [scripts/check.py]')
+    local = _pkg007_ref_script(folder / 'scripts/check.py', 'print(1)\n', 0o644)
+    _pkg007_ref_script(root / 'scripts/check.py')
+    fs = MOD.check_pkg_007(root)
+    assert len(fs) == 1
+    assert fs[0]['location'] == str(local)
+    assert 'shebang' in fs[0]['evidence'] and '+x' in fs[0]['evidence']
+
+
+@pytest.mark.parametrize('kind', ['broken', 'external'])
+def test_pkg_007_refs_invalid_first_candidate_is_not_rescued(tmp_path, kind):
+    root, folder, md = _pkg007_ref_skill(tmp_path, 'script_refs: [scripts/check.py]')
+    local = folder / 'scripts/check.py'
+    local.parent.mkdir()
+    target = tmp_path / 'outside.py'
+    if kind == 'external':
+        _pkg007_ref_script(target)
+    local.symlink_to(target)
+    _pkg007_ref_script(root / 'scripts/check.py')
+    fs = MOD.check_pkg_007(root)
+    assert len(fs) == 1
+    assert fs[0]['location'] == (str(md) if kind == 'broken' else str(target))
+
+
+def test_pkg_007_refs_missing_reference_fails_even_without_root_scripts(tmp_path):
+    root, _, md = _pkg007_ref_skill(tmp_path, 'script_refs: [scripts/missing.py]')
+    fs = MOD.check_pkg_007(root)
+    assert len(fs) == 1 and fs[0]['location'] == str(md)
+
+
+def test_pkg_007_refs_explicit_helper_is_not_exempt(tmp_path):
+    root, folder, _ = _pkg007_ref_skill(tmp_path, 'script_refs: [scripts/helper.py]')
+    _pkg007_ref_script(folder / 'scripts/helper.py', 'def helper():\n    pass\n', 0o644)
+    fs = MOD.check_pkg_007(root)
+    assert len(fs) == 1 and 'shebang' in fs[0]['evidence'] and '+x' in fs[0]['evidence']
+
+
+def test_pkg_007_refs_unreferenced_root_helper_keeps_existing_exemption(tmp_path):
+    root, _, _ = _pkg007_ref_skill(tmp_path, 'script_refs: []')
+    _pkg007_ref_script(root / 'scripts/helper.py', 'def helper():\n    pass\n', 0o644)
+    assert MOD.check_pkg_007(root) == []
+
+
+def test_pkg_007_refs_duplicate_aliases_and_root_scan_emit_one_finding(tmp_path):
+    root, folder, _ = _pkg007_ref_skill(tmp_path, 'script_refs: [scripts/a.py, scripts/b.py, ../../scripts/check.py]')
+    real = _pkg007_ref_script(root / 'scripts/check.py', 'print(1)\n', 0o644)
+    (folder / 'scripts').mkdir()
+    (folder / 'scripts/a.py').symlink_to(real)
+    (folder / 'scripts/b.py').symlink_to(real)
+    fs = MOD.check_pkg_007(root)
+    assert len(fs) == 1
+    assert fs[0]['location'] == str(real)
+    assert 'scripts/a.py' in fs[0]['evidence'] and 'scripts/b.py' in fs[0]['evidence']
+
+
+def test_pkg_007_refs_permission_contract_uses_mode_bits(tmp_path, monkeypatch):
+    root, folder, _ = _pkg007_ref_skill(tmp_path, 'script_refs: [scripts/check.py]')
+    _pkg007_ref_script(folder / 'scripts/check.py', mode=0o500)
+    monkeypatch.setattr(os, 'access', lambda *args: False)
+    assert MOD.check_pkg_007(root) == []
+
+
+def test_pkg_007_refs_reference_directory_is_not_script(tmp_path):
+    root, folder, _ = _pkg007_ref_skill(tmp_path, 'script_refs: [scripts/check.py]')
+    (folder / 'scripts/check.py').mkdir(parents=True)
+    fs = MOD.check_pkg_007(root)
+    assert len(fs) == 1 and '通常ファイル' in fs[0]['evidence']
+
+
+def test_pkg_007_declares_pyyaml_with_valid_pep723():
+    tomllib = pytest.importorskip("tomllib")
+    block = SCRIPT.read_text().split('# /// script\n', 1)[1].split('# ///', 1)[0]
+    metadata = tomllib.loads('\n'.join(line.removeprefix('# ') for line in block.splitlines()))
+    assert metadata['dependencies'] == ['PyYAML>=6.0']
+
+
+@pytest.mark.parametrize("failure", ["unreadable", "non-utf8"])
+def test_pkg_007_input_read_error_remains_exit2(tmp_path, monkeypatch, capsys, failure):
+    root, _, md = _pkg007_ref_skill(tmp_path, 'script_refs: []')
+    _write_package_contract(root)
+    if failure == "non-utf8":
+        md.write_bytes(b"\xff")
+    else:
+        original = Path.read_text
+
+        def read_text(path, *args, **kwargs):
+            if path == md:
+                raise PermissionError("blocked skill")
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read_text)
+    _argv(monkeypatch, ["--plugin-dir", str(root), "--check", "pkg-007"])
+    assert MOD.main() == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "入力を読めない" in captured.err

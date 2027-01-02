@@ -1,0 +1,180 @@
+{
+ "policy": "plugins/harness-creator/skills/run-elegant-review/references/convergence-policy.json",
+ "formula": {
+  "delta_neg": "|条件つき指摘の件数(今回) − 同(前回)| ÷ 同(前回)。condition を持つ指摘 (smell を除く) を数える",
+  "delta_pos": "|total_score(今回) − total_score(前回)|",
+  "note": "convergence-policy.json は delta_neg・delta_pos の式を定めていない (delta_threshold=0.10 だけを定める)。この式は orchestrator が決めたもので、人の確認に回す"
+ },
+ "iterations": [
+  {
+   "iteration": 1,
+   "file": "findings-iter1.json",
+   "loop_count": 0,
+   "issues": 66,
+   "condition_issues": 56,
+   "by_condition": {
+    "C1": 7,
+    "C2": 29,
+    "C3": 10,
+    "C4": 10
+   },
+   "total_score": 0.45
+  },
+  {
+   "iteration": 2,
+   "file": "findings-iter2.json",
+   "loop_count": 1,
+   "issues": 40,
+   "condition_issues": 30,
+   "by_condition": {
+    "C1": 2,
+    "C2": 11,
+    "C3": 8,
+    "C4": 9
+   },
+   "total_score": 0.605
+  },
+  {
+   "iteration": 3,
+   "file": "findings.json",
+   "loop_count": 2,
+   "issues": 37,
+   "condition_issues": 32,
+   "by_condition": {
+    "C1": 2,
+    "C2": 15,
+    "C3": 7,
+    "C4": 8
+   },
+   "total_score": 0.66
+  }
+ ],
+ "deltas": [
+  {
+   "from": 1,
+   "to": 2,
+   "delta_neg": 0.464,
+   "delta_neg_direction": "減った",
+   "delta_pos": 0.155
+  },
+  {
+   "from": 2,
+   "to": 3,
+   "delta_neg": 0.067,
+   "delta_neg_direction": "増えた",
+   "delta_pos": 0.055
+  }
+ ],
+ "threshold": 0.1,
+ "halt_condition": "converged_with_failures",
+ "status": "incomplete",
+ "iteration_count": 2,
+ "safety_valve_fired": false,
+ "supplement": {
+  "added_by": "orchestrator (独立承認の low 指摘を受けて足した。上の formula・deltas・halt_condition は変えない)",
+  "churn_2_to_3": {
+   "condition_issues": {
+    "iter2": 30,
+    "iter3": 32,
+    "gone": 9,
+    "new": 11,
+    "kept": 21,
+    "symmetric_difference_ratio": 0.667,
+    "gone_ids": [
+     "F-0016",
+     "F-0304",
+     "F-0620",
+     "F-1001",
+     "F-1301",
+     "F-1602",
+     "F-1603",
+     "F-1607",
+     "F-1608"
+    ],
+    "new_ids": [
+     "F-2001",
+     "F-2003",
+     "F-2004",
+     "F-2301",
+     "F-2303",
+     "F-2304",
+     "F-2305",
+     "F-2601",
+     "F-2602",
+     "F-2603",
+     "F-2901"
+    ]
+   },
+   "all_issues": {
+    "iter2": 40,
+    "iter3": 37,
+    "gone": 15,
+    "new": 12,
+    "kept": 25,
+    "note": "smell を含めた数。smell は 1 件 (F-2902) が新しく、6 件 (F-0006・F-0311・F-0319・F-1302・F-1305・F-1306) が消えた"
+   },
+   "note": "Δneg (0.067) は正味の件数しか見ない。中身は 2/3 が入れ替わった。止まったのは改善が出し尽くされたからではなく、指摘の場所が移ったからかもしれない"
+  },
+  "per_condition_2_to_3": {
+   "C1": {
+    "iter2": 2,
+    "iter3": 2,
+    "ratio": 0.0
+   },
+   "C2": {
+    "iter2": 11,
+    "iter3": 15,
+    "ratio": 0.364,
+    "direction": "増えた"
+   },
+   "C3": {
+    "iter2": 8,
+    "iter3": 7,
+    "ratio": -0.125,
+    "direction": "減った"
+   },
+   "C4": {
+    "iter2": 9,
+    "iter3": 8,
+    "ratio": -0.111,
+    "direction": "減った"
+   }
+  },
+  "negative_feedback_thresholds": {
+   "all_conditions_score_min": {
+    "threshold": 0.85,
+    "result": "判定できない",
+    "note": "findings.json の four_conditions は verdict と violation_count だけで、条件ごとの score を持たない。total_score は 0.66"
+   },
+   "delta_findings_count_max_ratio": {
+    "threshold": 0.2,
+    "net_ratio": 0.067,
+    "symmetric_difference_ratio": 0.667,
+    "note": "正味では満たすが、入れ替わりでは満たさない。policy はどちらで数えるかを定めていない"
+   },
+   "no_regression": {
+    "threshold": true,
+    "result": false,
+    "note": "C2 が 11→15 件に増えた (反復 3 の新しい指摘のうち 7 件が C2)。B7 は『改善の hunk が 4 条件を悪くしたか』で判定するので、新しく見つかった指摘の増加では発火しない"
+   }
+  },
+  "positive_feedback": {
+   "policy_store": "plugins/harness-creator/skills/run-elegant-review/references/amplified-patterns.json",
+   "store_patterns_now": 6,
+   "promoted_in_this_run": 0,
+   "candidates_from_meta_lane": {
+    "iter1": 9,
+    "iter2": 5,
+    "iter3": 9
+   },
+   "thresholds": {
+    "min_amplify_targets_per_iteration": 1,
+    "delta_new_patterns_max": 1,
+    "horizontal_transfer_required": true
+   },
+   "result": "候補は毎回出たが、置き場には 1 件も入れていない。横展開 (transferred_to) もしていない",
+   "note": "上の delta_pos は total_score の差で、policy の positive_feedback (新しいパターンの数) とは別の量。新しいパターンの数で数えると、どの反復も 0 で閾値を自然に下回る。何も入れずに止まるのは policy の anti_patterns『負フィードバックのみ運用』に近い。どの候補を置き場に入れるか (同種は統合する) は利用者に聞く"
+  },
+  "policy_change": "convergence-policy.json は変えていない。Δ の式と no_regression・入れ替わりの扱いを policy に書くかは利用者に聞く"
+ }
+}

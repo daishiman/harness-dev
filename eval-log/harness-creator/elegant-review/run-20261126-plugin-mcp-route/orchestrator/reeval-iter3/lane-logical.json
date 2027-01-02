@@ -1,0 +1,254 @@
+{
+ "lane": "logical",
+ "agent": "elegant-logical-structural-analyst",
+ "iteration": 3,
+ "paradigms": [
+  {
+   "paradigm_id": 1,
+   "paradigm_name": "critical",
+   "label": "批判的思考",
+   "category": "A-logical",
+   "template": "前提を疑え。'なぜそう言えるか' を根拠まで遡る",
+   "detects": [
+    "contradiction",
+    "smell"
+   ]
+  },
+  {
+   "paradigm_id": 2,
+   "paradigm_name": "deduction",
+   "label": "演繹思考",
+   "category": "A-logical",
+   "template": "一般則 → 個別事例。rubric → 当該 skill への当てはめ齟齬を検出",
+   "detects": [
+    "inconsistency"
+   ]
+  },
+  {
+   "paradigm_id": 3,
+   "paradigm_name": "induction",
+   "label": "帰納的思考",
+   "category": "A-logical",
+   "template": "複数事例 → 一般化。類似 skill から共通 pattern 逸脱を検出",
+   "detects": [
+    "inconsistency",
+    "omission"
+   ]
+  },
+  {
+   "paradigm_id": 4,
+   "paradigm_name": "abduction",
+   "label": "アブダクション",
+   "category": "A-logical",
+   "template": "観測結果 → 最尤仮説。findings の根本原因を 1 つに収束させる",
+   "detects": [
+    "contradiction"
+   ]
+  },
+  {
+   "paradigm_id": 5,
+   "paradigm_name": "vertical",
+   "label": "垂直思考",
+   "category": "A-logical",
+   "template": "一直線深掘り。Why を 5 回繰り返し本質に到達",
+   "detects": [
+    "omission"
+   ]
+  },
+  {
+   "paradigm_id": 6,
+   "paradigm_name": "decomposition",
+   "label": "要素分解",
+   "category": "B-structural",
+   "template": "対象を構成要素に分解し各要素を独立検査",
+   "detects": [
+    "omission",
+    "dependency_break"
+   ]
+  },
+  {
+   "paradigm_id": 7,
+   "paradigm_name": "mece",
+   "label": "MECE",
+   "category": "B-structural",
+   "template": "漏れなく重複なく。required-element checklist を MECE で構成",
+   "detects": [
+    "omission",
+    "contradiction"
+   ]
+  },
+  {
+   "paradigm_id": 8,
+   "paradigm_name": "two-axis",
+   "label": "2 軸思考",
+   "category": "B-structural",
+   "template": "重要度×緊急度等で象限分け。優先度誤りを検出",
+   "detects": [
+    "smell"
+   ]
+  },
+  {
+   "paradigm_id": 9,
+   "paradigm_name": "process",
+   "label": "プロセス思考",
+   "category": "B-structural",
+   "template": "工程 step を時系列分解し step 間 gap を検出",
+   "detects": [
+    "dependency_break"
+   ]
+  }
+ ],
+ "prior_issues": [
+  {
+   "paradigm_id": 2,
+   "id": "F-1001",
+   "severity": "medium",
+   "bucket": "schema",
+   "description": "SKILL.md の頭書き (frontmatter) の読み方が TS と Python で違う。TS の build-bundles.ts:293-302 は YAML の parse に失敗すると黙って {} を返し、その結果 :693-695 で name は id、description は空、userInvocable は true になる。Python の validate-mcp-route.py:930-964 の _frontmatter は行ごとの簡易な読みで、YAML の誤りを見つけない。:967-978 の _user_invocable と :1525-1546 の MR-003 も、この読み方を使う。そのため、たとえば description: Use when: X のように YAML として誤った頭書きでも、MR-003 は通る。一方 build は黙って description を空にし、user-invocable: false も無視して prompt を作る。MR-006 は userInvocable の差なら見つけるが、description は比べない (validate-mcp-route.py:1373-1374)。共有の表 mcp-route-cases.json にも frontmatter の項目が無い。",
+   "recommended_intervention": "次の 3 つを行う。(1) build-bundles.ts の frontmatter() で、parse の誤りを throw にするか、excluded と理由に載せる。(2) mcp-route-cases.json に frontmatter の表を足し、TS と Python の両方で回す。表には、user-invocable の字面のゆれ・誤った YAML・引用符付きの key を含める。(3) MR-006 で skill の description も比べる。",
+   "condition_signal": "inconsistency",
+   "location": {
+    "file": "services/plugin-mcp/scripts/build-bundles.ts",
+    "line": 293
+   },
+   "depends_on": [
+    "F-0012"
+   ],
+   "root_cause": "frontmatter の読み方が共有の規則に入っておらず、TS (完全な YAML の parser) と Python (簡易な行ごとの読み) で別々に書かれている。しかも TS は失敗を握りつぶすので、食い違っても気づけない。",
+   "condition": "C3"
+  },
+  {
+   "paradigm_id": 3,
+   "id": "F-0006",
+   "severity": "low",
+   "bucket": "other",
+   "description": "(反復 2: 一部だけ直った) (1) web/api.ts:126-129 の LocalRuntimeSpec は、plugin-spec.ts:57-60 を手で写したもの。型が一致するかを確かめる試験は無い。(2) 拡張子ごとの規則が 3 つの表に分かれている。CODE_EXT (build-bundles.ts:131)、NEEDS_BY_EXT (runtime-tar.ts:162-171)、正規表現 (runtime-tar.ts:185, 190) である。TS の中でこれらが一致するかは、Python の試験 (test_validate_mcp_route.py:392-406) が間接に見ているだけ。",
+   "recommended_intervention": "[機械的] clip は src/mcp/text.ts に 1 つだけ置き、3 か所から import する。catalog.ts の型は mcp-route.ts から re-export する (逆向きでもよい)。CODE_EXT と NEEDS_BY_EXT は、拡張子から要るコマンドへの 1 つの表から両方を作る。web/api.ts の型は、src/catalog.ts と src/api/plugin-spec.ts から type だけを import する (tsconfig.web.json の include で読めるかを確かめる)。[判断要] web/api.ts:4 の「web は Worker の型を読まない」方針を残すなら、型の一致を確かめる型レベルの試験を足す。",
+   "condition_signal": "smell",
+   "location": {
+    "file": "services/plugin-mcp/src/mcp/local.ts",
+    "line": 18,
+    "section": "clip"
+   },
+   "depends_on": [],
+   "root_cause": "共通の小さな部品を置くモジュールが無い"
+  },
+  {
+   "paradigm_id": 3,
+   "id": "F-1002",
+   "severity": "medium",
+   "bucket": "hook-ci",
+   "description": "同じ codex-hook-map.json を 2 つの実装が別々に解釈しており、同じ hook でも Codex への写し方が変わる。TS (mcp-route.ts:506-526 translateCodexMatcher と :532-564 codexHookSettings) は matcherAliases・codexHandlerFields・eventTimeoutMaxSeconds を使い、トークンを trim する。Python (build-hook-registry.py:92-118 translate_matcher と :121-170) が読むのは codexEvents・toolScopedEvents・toolMap の 3 つだけ (:41)。そのため Python は、トークンを trim しない (:100)・別名を残さない・if・asyncRewake・onFailure を持つ handler を除外しない (:145-166)・SessionEnd の timeout を 3 秒に切り詰めない (:163)。具体的には、matcher が Agent のとき、TS は残すが Python では到達不能になる。Bash は、TS では shell_command|exec_command|Bash、Python では shell_command|exec_command になる。表の description (codex-hook-map.json:2) は Python が 3 つしか読まないことを書いている。しかし rules (:47・:50・:51) は写すときの一般的な規則として書かれており、repo の .codex/hooks.json を作る側はそれを守っていない。build-hook-registry.py を mcp-route-cases.json の codexHooks の表で回す試験も無い。",
+   "recommended_intervention": "build-hook-registry.py の matcher の訳と handler の除外を、mcp-route-cases.json の codexHooks の表に照らす pytest を足し、TS と同じ規則に揃える。揃えないことにするなら、codex-hook-map.json の rules の各項に、どちらの実装に効く規則かを明記する。",
+   "condition_signal": "inconsistency",
+   "location": {
+    "file": "plugins/harness-creator/scripts/build-hook-registry.py",
+    "line": 92
+   },
+   "depends_on": [],
+   "root_cause": "対応表 (データ) は 1 つにしたが、表を解釈する規則は 2 つの実装に別々に書かれたまま。Phase 3 で、共有の表による照合を TS の側にだけ足した。",
+   "condition": "C3"
+  },
+  {
+   "paradigm_id": 6,
+   "id": "F-0012",
+   "condition": "C4",
+   "severity": "high",
+   "bucket": "schema",
+   "description": "(反復 2: 一部だけ直った) 定数の照合は、今も TS の字面を正規表現で読む方法 (test_validate_mcp_route.py:124-152・355-428) に頼っている。validate-mcp-route.py:98-171 の定数の写しと、約 1700 行ある build の完全な写しも残っている。規則の本体 (拡張子・予約語・dir の表) を JSON にして TS と Python の両方が読む形には、まだなっていない。",
+   "recommended_intervention": "[機械的] services/plugin-mcp/scripts/ に部品用の表を足す。中身は、小さな plugin の木を入力にして、build の結論 (pass か throw) と MR の結論を並べたもの。mcp-route-cases.json と同じく、vitest と pytest の両方で回す。収集の定数は build-bundles.ts から JSON (例: scripts/bundle-rules.json) に出し、TS と Python の両方がそれを読むようにして、正規表現読みをやめる。",
+   "condition_signal": "dependency_break",
+   "location": {
+    "file": "plugins/harness-creator/tests/test_validate_mcp_route.py",
+    "line": 327,
+    "section": "_ts_set"
+   },
+   "depends_on": [],
+   "root_cause": "規則を 2 つの言語で持つ設計なのに、照合の仕組みを contract の読み方にしか作らなかった"
+  },
+  {
+   "paradigm_id": 7,
+   "id": "F-0016",
+   "condition": "C2",
+   "severity": "medium",
+   "bucket": "doc",
+   "description": "(反復 2: 一部だけ直った) skippedPlugins (slug が不正などで丸ごと外したプラグイン) は g4-excluded.md にしか書かれない。目録 (catalog.ts に欄が無い) にも管理画面にも出ない。g4-excluded.md は gitignore の対象のままで、追跡するかどうかは利用者の判断が要る。",
+   "recommended_intervention": "[機械的] plugin-spec の excluded を {kind, via, files} から {kind, via, files, reasons[]} に広げる (reason は種類ごとに 1 つ)。PluginsHome の「配らないもの」には、その理由を出す。目録には skippedPlugins (slug と reason) を残し、管理画面のプラグイン一覧の末尾に「MCP に載せていないプラグイン」として出す。[判断要] g4-excluded.md を repo に commit して追跡するかを決める。追跡すれば、diff で承認できるようになる。",
+   "condition_signal": "omission",
+   "location": {
+    "file": "services/plugin-mcp/web/screens/PluginsHome.tsx",
+    "line": 714,
+    "section": "McpSpec の配らないもの"
+   },
+   "depends_on": [],
+   "root_cause": "宣言を生成物にだけ書き、画面と repo に戻す経路を作らなかった"
+  },
+  {
+   "paradigm_id": 7,
+   "id": "F-1901",
+   "severity": "low",
+   "bucket": "doc",
+   "description": "(orchestrator の観察) plugins/harness-creator/CHANGELOG.md に `## [Unreleased]` が 2 つある。:5 はこのワークツリーの MCP 経路の作業 (Phase 3 より前、pre-phase3.patch:87632) で足した節。:134 は HEAD の時点から 1.4.54 の下にある古い節 (HEAD の :111)。Keep a Changelog では Unreleased は 1 つで、先頭にだけ置く。2 つあると、次に版を切るときにどちらの節を版へ移すかが決まらない。",
+   "recommended_intervention": "古い :134 の節が、どの版で出たものかを利用者が決める。決めたら `## [Unreleased]` を `## <版> — <日付>` に改める。決まるまでは、:134 の見出しに『(旧・版未定)』を添えるなどして、:5 と見分けられるようにする。",
+   "condition_signal": "inconsistency",
+   "location": {
+    "file": "plugins/harness-creator/CHANGELOG.md",
+    "line": 134
+   },
+   "depends_on": [],
+   "root_cause": "古い Unreleased の節が版へ移されないまま残り、そこへ新しい Unreleased を先頭に足した",
+   "condition": "C3"
+  },
+  {
+   "paradigm_id": 9,
+   "id": "F-0021",
+   "condition": "C2",
+   "severity": "medium",
+   "bucket": "rubric-governance",
+   "description": "(反復 2: 一部だけ直った) post_review は 57〜59 行のどれでも未実施のまま。未追跡の 85 ファイルについては、rollback の文自体が「ファイル単位の自動の巻き戻しはできない」としている。巻き戻すには人が差分を見るしかなく、利用者の判断が要る。",
+   "recommended_intervention": "[機械的] 追補の proposal (例: PROP-2026-11-26-PLUGIN-MCP-LOCAL-P2) を足し、抜けたファイルの target_path・sha256 と rollback を記録する。既存の行は書き換えない。[判断要] post_review を誰がいつ行うかを決め、その結果を同じ log に残す。",
+   "condition_signal": "omission",
+   "location": {
+    "file": ".claude/changelog/governance-log.jsonl",
+    "line": 58,
+    "section": "PROP-2026-11-26-PLUGIN-MCP-GUIDE-P2"
+   },
+   "depends_on": [],
+   "root_cause": "前の proposal の target_path を写したまま、続きの変更を記録した"
+  },
+  {
+   "paradigm_id": 9,
+   "id": "F-1003",
+   "severity": "high",
+   "bucket": "hook-ci",
+   "description": "git で追跡している .github/workflows/harness-creator-kit-ci.yml:247-283 が、追跡していない services/plugin-mcp に強く依存している (:264 の pnpm-lock.yaml と :267 の install)。validate-mcp-route.py には、services/plugin-mcp が無ければ n/a にする扱いがある (plugins/harness-creator/CHANGELOG.md:12)。しかし CI の job には同じ守りが無い。追跡しているファイルだけを先に commit すると、verify が赤になる。commit の予定は未確認。 (同じものを メタ思考 の F-1307 も独立に見つけた: .github/workflows/harness-creator-kit-ci.yml:243) (同じものを システム思考 の F-1601 も独立に見つけた: .github/workflows/harness-creator-kit-ci.yml:267)",
+   "recommended_intervention": "同じ変更の中で services/plugin-mcp も commit する。分けて commit するなら、job に hashFiles('services/plugin-mcp/package.json') != '' の条件を付ける。",
+   "condition_signal": "dependency_break",
+   "location": {
+    "file": ".github/workflows/harness-creator-kit-ci.yml",
+    "line": 264
+   },
+   "depends_on": [
+    "F-0021"
+   ],
+   "root_cause": "新しい service がまだ git で追跡されていないのに、それを前提にした CI の job を、追跡しているファイルに先に足した。",
+   "condition": "C4"
+  },
+  {
+   "paradigm_id": 9,
+   "id": "F-1902",
+   "severity": "medium",
+   "bucket": "eval-log",
+   "description": "(orchestrator の観察) Phase 3 の executor の報告に載っていた変更は 67 ファイルで、Phase 3 開始より後に中身が変わったファイル (mtime) と比べると 35 ファイルが報告から漏れていた。governance-log の 59 行目は両者の和集合 (102 件) で記録したが、報告だけを信じていたら記録から漏れていた。",
+   "recommended_intervention": "executor の報告の『変えたファイル』を、自己申告でなく機械で作る。Phase 3 の開始時に時刻の印 (または未追跡ファイルの sha256 の一覧) を残し、終わりに差分を出して報告と照らす。食い違えば Phase 3 を閉じない。",
+   "condition_signal": "smell",
+   "location": {
+    "file": "plugins/harness-creator/skills/run-elegant-review/SKILL.md"
+   },
+   "depends_on": [],
+   "root_cause": "変更の一覧が executor の自己申告だけで、照合の仕組みが無い"
+  }
+ ],
+ "new_issue_id_from": "F-2001",
+ "new_issue_id_to": "F-2099"
+}

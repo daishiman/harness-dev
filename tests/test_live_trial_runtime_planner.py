@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / "plugins/harness-creator/skills/run-skill-live-trial/scripts"
+SCRIPTS = ROOT / "plugins/harness-creator/skills/run-build-skill/scripts"
 
 
 def _planner():

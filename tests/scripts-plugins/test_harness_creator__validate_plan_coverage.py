@@ -99,6 +99,26 @@ def test_verify_missing_component(tmp_path):
     assert any("C04" in e for e in mc)
 
 
+def test_superseded_component_still_requires_the_successor(tmp_path):
+    _make_plugin(tmp_path)
+    inventory = _inv()
+    retired = {
+        "id": "C10",
+        "component_kind": "hook",
+        "build_target": "plugins/demo/hooks/old-check.py",
+        "superseded_by": "C09",
+        "supersession_reason": "納品前の自己完結性検査へ統合",
+    }
+    inventory["components"].append(retired)
+    assert MOD.verify(inventory, tmp_path)[0] == []
+
+    (tmp_path / "plugins/demo/scripts/demo-check.py").unlink()
+    assert any(error.startswith("C09 ") for error in MOD.verify(inventory, tmp_path)[0])
+
+    retired["superseded_by"] = "C10"
+    assert any(error.startswith("C10 ") for error in MOD.verify(inventory, tmp_path)[0])
+
+
 def test_verify_missing_surface(tmp_path):
     _make_plugin(tmp_path, composition=False)
     _, ms, _ = MOD.verify(_inv(), tmp_path)

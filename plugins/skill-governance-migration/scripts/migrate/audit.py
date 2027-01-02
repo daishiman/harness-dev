@@ -3,13 +3,14 @@
 # name: migrate-audit
 # purpose: Classify Markdown sections into migration categories for run-migrate-audit.
 # inputs:
-#   - argv: input markdown path and options
+#   - argv: --input PATH [--input PATH ...] --output PATH [--origin ORIGIN]
 # outputs:
-#   - stdout: audit JSON
+#   - file: --output の監査 JSON
+#   - stdout: 状態と集計の JSON
 #   - stderr: validation errors
 # contexts: [A, B]
 # network: false
-# write-scope: none
+# write-scope: --output で指定されたファイルとその親ディレクトリ
 # dependencies: []
 # requires-python: ">=3.9"
 # ///
@@ -39,22 +40,18 @@ RULES = [
 ]
 
 
-def detect_origin(input_path: Path) -> str:
-    """入力ファイルパスから origin を判定する（doc/21 source-tier 自動派生用）。
+ORIGINS = ("article", "internal-doc", "external-spec", "unknown")
 
-    返値:
-      - "article"        : 元記事 Markdown (Agent Skill 大全 等) 由来
-      - "internal-doc"   : リポジトリ内製の設計書 (doc/ClaudeCode スキルの設計書/ 等) 由来
-      - "external-spec"  : 外部公式仕様 (claude.com docs 等) のローカル写し
-      - "unknown"        : 判定不能（保守的に internal 扱いされる）
-    """
+
+def detect_origin(input_path: Path, declared_origin: str | None = None) -> str:
+    """確認済みの由来を優先し、パスからは外部公式仕様と推定しない。"""
+    if declared_origin is not None:
+        return declared_origin
     s = str(input_path)
     if "Agent Skill" in s or "skill大全" in s.lower():
         return "article"
     if "ClaudeCodeスキルの設計書" in s or "/doc/" in s.replace("\\", "/"):
         return "internal-doc"
-    if "claude.com" in s or "external-spec" in s:
-        return "external-spec"
     return "unknown"
 
 
@@ -88,56 +85,74 @@ def split_sections(md_text: str) -> list[tuple[str, str]]:
     return sections
 
 
-def suggest_skill_name(kind: str, heading: str) -> str | None:
-    if kind in {"always-on", "docs"}:
+def suggest_skill_name(kind: str, heading: str, position: int, used_names: set[str]) -> str | None:
+    if kind in {"always-on", "docs", "hook"}:
         return None
-    # heading から英数字以外を除去し小文字 kebab-case 化
-    slug = re.sub(r"[^a-z0-9]+", "-", heading.lower()).strip("-")[:30]
-    if not slug:
-        slug = "from-migration"
-    prefix = {"ref": "ref", "run": "run", "wrap": "wrap",
-              "assign": "assign", "delegate": "delegate", "hook": "ref"}[kind]
-    return f"{prefix}-{slug}"
+    heading_without_variables = re.sub(r"\{\{[^}]*\}\}", " ", heading)
+    slug = re.sub(r"[^a-z0-9]+", "-", heading_without_variables.lower()).strip("-")[:30].rstrip("-")
+    name = f"{kind}-{slug}"
+    # 仮名の接頭辞を予約し、通常名と節番号から作る仮名が衝突しないようにする。
+    if not slug or name in used_names or "-migration-draft-" in name:
+        name = f"{kind}-migration-draft-{position}"
+    used_names.add(name)
+    return name
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--input", required=True, help="path to CLAUDE.md or prompt file")
+    ap.add_argument("--input", required=True, action="append", help="入力ファイルのパス（繰り返し指定可）")
     ap.add_argument("--output", required=True, help="path to write audit JSON")
+    ap.add_argument("--origin", choices=ORIGINS, help="出典を確認済みの場合に由来を明示する")
     args = ap.parse_args()
 
-    src = Path(args.input)
-    if not src.exists():
-        print(json.dumps({"status": "failure", "errors": [f"not found: {src}"]}))
+    sources = [Path(path) for path in args.input]
+    errors = [f"not found: {src}" for src in sources if not src.is_file()]
+    seen = set()
+    for src in sources:
+        if not src.is_file():
+            continue
+        resolved = src.resolve()
+        if resolved in seen:
+            errors.append(f"入力ファイルが重複している: {src} ({resolved})")
+        seen.add(resolved)
+    if errors:
+        print(json.dumps({"status": "failure", "errors": errors}))
         return 1
 
-    sections = split_sections(src.read_text(encoding="utf-8"))
+    multiple = len(sources) > 1
     classified = []
+    used_names: set[str] = set()
     summary = {"ref_candidates": 0, "run_candidates": 0, "hook_candidates": 0,
-               "kept_in_claude_md": 0, "total_sections": len(sections)}
-    for h, body in sections:
-        kind, rationale = classify_section(h, body)
-        skill_name = suggest_skill_name(kind, h)
-        classified.append({
-            "heading": h,
-            "classification": kind,
-            "rationale": rationale,
-            "suggested_skill_name": skill_name,
-        })
-        if kind == "ref":
-            summary["ref_candidates"] += 1
-        elif kind == "run":
-            summary["run_candidates"] += 1
-        elif kind == "hook":
-            summary["hook_candidates"] += 1
-        elif kind == "always-on":
-            summary["kept_in_claude_md"] += 1
+               "kept_in_claude_md": 0, "total_sections": 0}
+    counts = {"ref": "ref_candidates", "run": "run_candidates", "hook": "hook_candidates",
+              "always-on": "kept_in_claude_md"}
+    for src in sources:
+        provenance = {"input_file": str(src), "origin": detect_origin(src, args.origin)}
+        for heading, body in split_sections(src.read_text(encoding="utf-8")):
+            summary["total_sections"] += 1
+            kind, rationale = classify_section(heading, body)
+            skill_name = suggest_skill_name(kind, heading, summary["total_sections"], used_names)
+            if kind == "hook":
+                rationale = f"決定論の禁則。昇格先はレビューで決める。{rationale}"
+            section = {
+                "heading": heading,
+                "classification": kind,
+                "rationale": rationale,
+                "suggested_skill_name": skill_name,
+            }
+            if multiple:
+                section.update(provenance)
+            classified.append(section)
+            if kind in counts:
+                summary[counts[kind]] += 1
+
+    if multiple:
+        provenance = {"input_files": [str(src) for src in sources]}
 
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
-        "input_file": str(src),
-        "origin": detect_origin(src),
+        **provenance,
         "sections": classified,
         "summary": summary,
     }, ensure_ascii=False, indent=2), encoding="utf-8")

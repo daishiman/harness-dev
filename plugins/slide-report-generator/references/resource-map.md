@@ -12,7 +12,6 @@
 | agent の Task adapter | `agents/*.md` |
 | skill-local 手続き知識 | `skills/<skill>/references/resource-map.yaml` |
 | runtime schema | `schemas/*.schema.json` |
-| vendor integrity（upstream byte-pin + managed overlay） | `vendor/vendor-digest-manifest.json` + `scripts/lint-vendor-parity.py` |
 | package contract | `references/package-contract.json` |
 
 このファイルは上記の inventory を複製しない。重複を避けるため、共有 reference の読込条件だけを保持する。

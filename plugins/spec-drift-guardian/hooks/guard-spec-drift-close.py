@@ -34,8 +34,8 @@ close 検出 (close_detection):
 artifact 解決 (artifact_resolution):
   tracker key をキーに $CLAUDE_PROJECT_DIR/.spec-drift/<key>/ 配下の
     triage-report.json / triage-verdict.json / sync-proposal.json / sync-audit-verdict.json
-  と対象 post-image を解決し、C10 (scripts/check-triage-complete.py) へ 4 artifact と --target-root を
-  供給する。判定ロジック (applied_verified / independently_verified_no_change の許可、proposal-only/
+  を解決し、C10 (scripts/check-triage-complete.py) へ渡す。影響なしの経路は C01 と C03 の
+  2 artifact で起動する。判定ロジック (applied_verified / independently_verified_no_change の許可、proposal-only/
   未承認/未適用/validator 不備の遮断) は C10 が SSOT であり、本 hook では再実装しない。
 
 fail-closed の規律 (boundary):
@@ -103,6 +103,9 @@ def _project_dir(cwd: Path) -> Path:
     env = os.environ.get("CLAUDE_PROJECT_DIR")
     if env:
         return Path(env)
+    for ancestor in (cwd, *cwd.parents):
+        if (ancestor / ".git").exists():
+            return ancestor
     return cwd
 
 
@@ -162,16 +165,20 @@ def _gate_issue(issue: str, project_dir: Path, target_root: Path) -> tuple[int, 
     artifact_dir = project_dir / ".spec-drift" / issue
     resolved: dict[str, Path] = {}
     missing: list[str] = []
-    for filename, flag in _ARTIFACTS:
+    for filename, flag in _ARTIFACTS[:2]:
         path = artifact_dir / filename
         if not path.exists():
             missing.append(filename)
         resolved[flag] = path
+    sync_artifacts = {flag: artifact_dir / filename for filename, flag in _ARTIFACTS[2:]}
+    if any(path.exists() for path in sync_artifacts.values()):
+        missing.extend(path.name for path in sync_artifacts.values() if not path.exists())
+        resolved.update(sync_artifacts)
     if missing:
         return 2, (
             f"[guard-spec-drift-close] issue #{issue} の close を遮断しました。"
             f"必要な artifact が {artifact_dir} に見つかりません: {', '.join(missing)}。"
-            "triage / 独立 verdict / propose / audit を完了してから close してください。"
+            "triage と独立 verdict を揃え、影響がある場合は提案と監査も完了してください。"
         )
 
     c10 = _plugin_root() / "scripts" / "check-triage-complete.py"
@@ -182,8 +189,8 @@ def _gate_issue(issue: str, project_dir: Path, target_root: Path) -> tuple[int, 
         )
 
     cmd = [sys.executable, str(c10), "--issue", issue]
-    for _, flag in _ARTIFACTS:
-        cmd += [flag, str(resolved[flag])]
+    for flag, path in resolved.items():
+        cmd += [flag, str(path)]
     cmd += ["--target-root", str(target_root)]
 
     try:
@@ -212,8 +219,7 @@ def main() -> int:
     command = (payload.get("tool_input") or {}).get("command", "") or ""
     cwd = Path(payload.get("cwd") or os.getcwd())
     project_dir = _project_dir(cwd)
-    # target-root は cwd 優先 (実 post-image の所在)。cwd 不明時のみ project_dir。
-    target_root = cwd if payload.get("cwd") else project_dir
+    target_root = project_dir
 
     targets, unresolved = _close_targets(command)
     if not targets and not unresolved:

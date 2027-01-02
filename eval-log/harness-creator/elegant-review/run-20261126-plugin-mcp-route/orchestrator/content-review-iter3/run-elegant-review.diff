@@ -1,0 +1,34 @@
+diff --git a/plugins/harness-creator/skills/run-elegant-review/SKILL.md b/plugins/harness-creator/skills/run-elegant-review/SKILL.md
+index 05ba6af32..02c455607 100644
+--- a/plugins/harness-creator/skills/run-elegant-review/SKILL.md
++++ b/plugins/harness-creator/skills/run-elegant-review/SKILL.md
+@@ -293,10 +293,11 @@ CONST_002（30 種全使用）は緩和しない。全30種が finding を出し
+ - **入力**: Phase 2 全 SubAgent の findings 集約
+ - **操作**: 依存 DAG 生成（B3, `paradigm_findings[].issues[].location + depends_on` から自動構築）→ 優先順位決定（`issues[].severity`: critical > high > medium > low）→ orchestrator が独立対象を非重複 write scope の executor へ並列割当し、依存ありは直列化（各 executor は再帰起動しない）→ `dry_run=false` かつ `auto_fixable=true` のみ最小パッチ適用 / それ以外は提案のみ → 4 条件再検証（max_iter=3）。run成果物の materialize は orchestrator だけが行い、git commit は `commit_authorized=true` の明示時だけ行う
+ - **出力**: `schemas/findings.schema.json` 準拠の `findings.json` 最終版 + `review-<scope_mode>.md`
+-- **完了判定 signal**: 4 条件 PASS（contradiction/omission/inconsistency/dependency_break 全て 0 件）
++- **完了判定 signal**: 4 条件 PASS（contradiction/omission/inconsistency/dependency_break 全て 0 件）+ 書く前の写しとの差分から機械で出した変更ファイルの集合が、executor の報告の `changed_paths[]` の和集合と一致（B7）
+ - **失敗時アクション**:
+   - max_iter 到達 → `status: incomplete`、`human_review` 必須、force_pass 禁止
+   - 改善後に 4 条件悪化 → 当該反復で適用した hunk だけを戻し、先行するユーザー差分には触れない（B7）
++  - 差分と報告が食い違う → Phase 3 を閉じない。食い違ったファイルを調べ、記録を差分に合わせてから閉じる（B7）
+ 
+ ### Codex 委譲判定基準（B5）
+ 
+@@ -307,8 +308,14 @@ CONST_002（30 種全使用）は緩和しない。全30種が finding を出し
+ ## 副作用境界 / ロールバック（B7）
+ 
+ - **Phase 1 / Phase 2 は read-only**: 対象を編集しない
+-- **Phase 3 のみ対象 write 可**: `dry_run=false` の場合に限り、集約済み findings に紐づく最小パッチを適用する。改善前に `git diff --binary` の出力を `eval-log/<plugin>/<skill>/elegant-review/<run-id>/pre-phase3.patch` として記録する
+-- **改善後に 4 条件悪化を検出**: `pre-phase3.patch` を根拠に当該反復の changed hunk だけを逆適用する。git revert / stash / reset は使わず、既存ユーザー dirty state を不変に保つ。commit 済みの場合も自動 `git revert` はせず orchestrator へ rollback 案を返す
++- **Phase 3 のみ対象 write 可**: `dry_run=false` の場合に限り、集約済み findings に紐づく最小パッチを適用する
++- **書く前に写しを取る**: executor を起動する前に、orchestrator が run の dir（`eval-log/<plugin>/<skill>/elegant-review/<run-id>/`）へ次の 3 つを置く。どれも executor の write scope の全部を対象にする
++  - `pre-phase3.patch`: `git diff --binary` の出力。git が追跡するファイルの、先行するユーザー差分
++  - `pre-phase3-snapshot.tar.gz`: git が追跡していない dir の tar。git の外の dir は checkout でも patch でも戻せないので、これが唯一の戻し先になる
++  - `pre-phase3-sha256.json`: 追跡するファイルと追跡しないファイルの両方の path と sha256 の一覧、取った時刻
++  - tar と一覧には、依存・生成物・secret を入れない（例: `node_modules`・`dist`・`build`・`.wrangler`・`.dev.vars*`）。除く名前は tar と一覧で同じにする
++- **終わりに変更を機械で出す**: 同じ除外で sha256 の一覧を取り直し、前の一覧との差分を changed・added・removed に分ける。executor の報告は自己申告なので、この差分と照らす。報告に無い変更か、変わっていない報告が 1 件でもあれば、Phase 3 を閉じない。governance-log に書く変更の一覧と rollback_plan は、報告でなくこの差分から書く
++- **改善後に 4 条件悪化を検出**: 追跡するファイルは `pre-phase3.patch` を根拠に当該反復の changed hunk だけを逆適用する。追跡しないファイルは tar から戻し、差分の added のファイルは orchestrator が利用者に確かめてから外す。git revert / stash / reset は使わず、既存ユーザー dirty state を不変に保つ。commit 済みの場合も自動 `git revert` はせず orchestrator へ rollback 案を返す
+ - **`dry_run=true`**: 対象ファイルの Edit / Write と commit / PR を禁止し、評価成果の eval-log への保存だけを許可する
+ 
+ ## proposer ≠ approver（C4、23 章準拠）

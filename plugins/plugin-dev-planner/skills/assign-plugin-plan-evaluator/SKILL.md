@@ -23,7 +23,7 @@ contract:
     inputs: [plan_dir, output]
     outputs: [plan-findings.json]
   invariant:
-    - 必ず context:fork で起動し、親 (architect / orchestrator) の解釈バイアスを引き継がないこと
+    - 必ず独立 context で起動し (Claude Code は `context: fork`、ほかの製品は plugin-dev-plan-evaluator agent を fork の worker として起動)、親 (architect / orchestrator) の解釈バイアスを引き継がないこと
     - 評価対象 plan を書き換えず findings の出力のみ行うこと (write=findings only、Goodhart 防止)
     - 4条件 verdict を全付与し、空 findings を残さない (PASS でも info を 1 件以上) こと
     - plan-scoped 決定論ゲート (io-contract §11 の plan-scoped 集合) の exit code を一次根拠とし、自然言語で PASS 判定しないこと
@@ -62,6 +62,7 @@ agent_refs:
   - ../../agents/plugin-dev-plan-evaluator.md
 pair: run-plugin-dev-plan
 role_suffix: evaluator
+runtime_root_policy: host-skill-path
 ---
 
 # assign-plugin-plan-evaluator
@@ -83,12 +84,22 @@ role_suffix: evaluator
 | **C3 整合性あり** | 用語 / frontmatter / plugin_meta / quality_gates が同一語彙・マトリクス全行被覆 (行数正本=harness-creator-spec-reflection.md) | `check-spec-matrix-coverage --self-test` / PLAN exit0 |
 | **C4 依存関係整合** | index が P01..P13 を phase_number 昇順で全列挙・inventory component DAG 非循環・orphan 0 | `verify-index-topsort` / `detect-unassigned` / `check-build-handoff` / `check-runtime-portability` exit0 |
 
-> **C1-C4 ラベルの二層性 (語彙 disambiguate)**: 本 skill の C1-C4 は **inner の機械ゲート** (plan-scoped 決定論ゲート (io-contract §11 の plan-scoped 集合) による plan の構造検証)。`run-plugin-dev-plan` が昇格前に通す `run-elegant-review` の C1-C4 は **outer の設計レビュー** (30 思考法による elegance lint)。両者は同じ 4 概念 (矛盾なし/漏れなし/整合性あり/依存関係整合) を**別 loop-scope・別手法で二段検証する意図的な階層**であり、冗長ではない。同一ラベルが指すゲートは文脈で異なる (本 skill=inner / elegant-review=outer)。
+> このスキルの C1-C4 は計画の構造を照合する。公開する完成物の意味の検査は、作成者と別の読み取り専用文脈で行う。
+
+## Runtime root contract
+
+- `runtime_root_policy: host-skill-path` を適用する。
+- Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持ち、その `name` が `plugin-dev-planner` である祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
+- `prompts/` 配下はこのowner Skill契約を継承する。
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
+- 起動する worker は `plugin-dev-plan-evaluator` (`../../agents/plugin-dev-plan-evaluator.md`。plugin 経由の名前は `plugin-dev-planner:plugin-dev-plan-evaluator`、Codex の TOML の name は `plugin_dev_plan_evaluator`) で、`PLAN_DIR` と解決済みの `PLUGIN_ROOT` を渡す。
 
 ## Key Rules
 
-1. **context:fork 必須**: 親 (architect/orchestrator) から plan の解釈バイアスを引き継がない。
-2. **決定論ゲート優先**: スクリプト検証可能な項目は必ず exit code で判定し、LLM は契約間の意味判定のみ。
+1. **独立 context 必須**: 親 (architect/orchestrator) から plan の解釈バイアスを引き継がない。Claude Code では frontmatter の `context: fork` で分かれる。ほかの製品では skill が main context で動くので、`plugin-dev-plan-evaluator` agent を worker として起動し (Runtime root contract)、Steps はその子が行う。
+2. **決定論ゲート優先**: スクリプトで検証できる項目は exit code で判定し、LLM は契約間の意味判定だけを行う。
 3. **findings 必出**: severity ∈ {high, medium, low, info}、bucket は C1-C4 か rubric id (PLAN-001 等)。
 4. **単一 skill 退化の検出**: sub-agent / slash-command / hook / script component を不要とした根拠が goal-spec constraints または index の受入確認に無ければ C2 を high で FAIL。plugin-level surface の不要理由は `plugin_level_surfaces.<surface>.omitted_reason` (正本キー一本) で見る。
 5. **suggested_fix 明示**: high/medium には差し戻し方針を 1-2 文で明記し architect (R3) へ返す。
@@ -102,7 +113,8 @@ role_suffix: evaluator
 
 ### Step 1: 決定論ゲート (script、一次根拠)
 ```bash
-EVALUATOR_DIR=plugins/plugin-dev-planner/skills/assign-plugin-plan-evaluator
+# PLUGIN_ROOT は Runtime root contract で解決した absolute path (cwd に依らない)
+EVALUATOR_DIR="${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-plugin-plan-evaluator"
 # 全 plan-scoped 決定論ゲート (G1-G10) を束ねて実行し plan-findings.json を出力
 # (個別ゲート一覧の可読正本は run-plugin-dev-plan/references/io-contract.md §11 表)
 python3 "$EVALUATOR_DIR/scripts/evaluate-plan.py" --plan-dir "$PLAN_DIR"

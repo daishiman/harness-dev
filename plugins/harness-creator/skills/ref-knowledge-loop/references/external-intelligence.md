@@ -54,9 +54,14 @@ python3 scripts/build-external-intelligence.py verify
 python3 scripts/build-external-intelligence.py metrics
 ```
 
-`auto-record-lesson.py` は両製品の PostToolUse payload を同じ `capture` 契約へ変換する fail-soft adapter である。自動記録は再現可能な失敗観測だけを対象にし、正規化 failure signature を同一性に、個別 path/command を証拠に分離する。成功知見の抽出や promotion は自動化しない。
+| 学びの入口 | 観測と記録 |
+|---|---|
+| `hooks/external-intelligence-observe.py` → `auto-record-lesson.py` | Claude Code・Codex の PostToolUse から再現可能な道具の失敗を拾う。正規化した失敗を同一性に、個別の path・command を証拠に使う。 |
+| `record-revision.py` | 次の起動で利用者が直した成果物の差分を採る。モデルが意図を読み、[修正から学ぶ](../../run-build-skill/SKILL.md#修正から学ぶ) の手順で生の CLI に渡す。 |
 
 通常のartifact生成runtimeは上記の生engine CLIをproviderごとに直接組み立てず、[`external-intelligence-runtime-contract.md`](external-intelligence-runtime-contract.md) の共通 `search → adopt → finish` adapterを使う。この経路はproject scopeに限定し、上位5件・score threshold・summary/detail byte capを機械強制する。選択IDだけをdetail取得し、採用時にreuse、終了時にcapture最大1件を記録する。memory未生成・破損・timeoutはwarningとし、artifact生成を止めない。
+
+`record-revision.py` で差分を採る「修正から学ぶ」手順は例外。効果を観測してから `reuse` を記録するため生の CLI を使い、`capture` は手順で定めた上限まで差分ごとに行う。
 
 ## 長期運用境界
 

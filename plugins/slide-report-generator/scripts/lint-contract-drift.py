@@ -470,6 +470,11 @@ _SECTION_READER_EXEMPT = (
 _CODE_SUFFIXES = (".py", ".js", ".cjs", ".mjs")
 
 
+def _is_browser_installation(path: Path, root: Path) -> bool:
+    """ローカルに復元した Playwright の配布物をプラグイン実装から除外する。"""
+    return path.relative_to(root).parts[:2] == ("vendor", "playwright-browsers")
+
+
 def _section_ref_re(section: str) -> re.Pattern:
     """節名の参照だけを拾う。`print(` のような同名の言語機能は拾わない。"""
     return re.compile(r"""["'\[]""" + re.escape(section) + r"""["'\]]|\.""" + re.escape(section) + r"\b")
@@ -485,7 +490,7 @@ def _contract_loaders(root: Path) -> list[Path]:
     for path in sorted(root.rglob("*")):
         if path.suffix not in _CODE_SUFFIXES or not path.is_file():
             continue
-        if "node_modules" in path.parts or ".git" in path.parts:
+        if "node_modules" in path.parts or ".git" in path.parts or _is_browser_installation(path, root):
             continue
         if "frame-contract" in path.read_text(encoding="utf-8", errors="ignore"):
             out.append(path)
@@ -600,6 +605,8 @@ def _definer_files(root: Path) -> list[Path]:
     out: list[Path] = []
     for path in root.rglob("*"):
         if not path.is_file() or path.suffix not in _DEFINER_SUFFIXES:
+            continue
+        if _is_browser_installation(path, root):
             continue
         rel = path.relative_to(root).as_posix()
         if rel.startswith("tests/") or "/tests/" in rel or "node_modules/" in rel:

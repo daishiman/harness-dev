@@ -1,0 +1,24 @@
+{
+  "local_intelligence": true,
+  "required_files": [
+    "hooks/aggregate-evals.py",
+    "hooks/diff-rubric-impact.py",
+    "hooks/external-intelligence-observe.py",
+    "hooks/lint-capability-manifest.py",
+    "hooks/wrap-git-commit-safe.py",
+    "references/antigravity-packaging.md",
+    "references/antigravity-runtime.md",
+    "scripts/manage-antigravity-hooks.py",
+    "scripts/hook_payload.py",
+    "skills/run-build-skill/scripts/auto-record-lesson.py",
+    "skills/run-build-skill/scripts/lint-capability-manifest.py",
+    "skills/run-skill-rubric-governance/scripts/aggregate-evals.py",
+    "skills/run-skill-rubric-governance/scripts/diff-rubric-impact.py",
+    "skills/wrap-git-commit-safe/scripts/preflight-git-commit.py",
+    "scripts/extract-harness-audit-evidence.py",
+    "scripts/lint-harness-calibration.py",
+    "references/harness-calibration-canon.md"
+  ],
+  "skills": [],
+  "agents": []
+}

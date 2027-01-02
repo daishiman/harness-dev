@@ -83,7 +83,7 @@ SOURCE_TIER_VALUES = {
     "image-derived",     # 画像 OCR / 手描き図由来の翻文を含む
     "code-unavailable",  # 実コード未取得（記事説明由来の推定）
     "code-verified",     # 実コードを取得し検証済み
-    "internal",          # 本リポジトリ内部発祥（doc/ 配下の内製設計書を含む）
+    "internal",          # 本リポジトリ内部発祥（installers/doc/ 配下の内製設計書を含む）
     "external-spec",     # 外部公式仕様書（claude.com docs 等）
 }
 KIND_VALUES = {"run", "ref", "assign", "wrap", "delegate", "workflow", "reference",
@@ -95,10 +95,11 @@ NON_SKILL_KINDS = {"agent", "hook", "command", "plugin-composition", "prompt", "
 # SKILL.md / 非SKILL.md(agent/hook/...) の双方がこの同一集合を共有する。
 COMMON_CORE_REQUIRED = _load_common_core_required()
 # kind 固有の必須フィールド (同 schema の kind<Kind>.required)。
-# agent の tools 宣言は oneOf (tools か tools-inherit: true のどちらか一方) なので
-# ここには置かず、_agent_tools_errors で検査する。
+# agent の tools 宣言は oneOf (tools か tools-inherit: true のどちらか一方)、context 分離方針は
+# context_isolation か旧表記 isolation: fork|inherit のどちらかなので、ここには置かず
+# _agent_tools_errors と _agent_isolation_errors で検査する。
 KIND_SPECIFIC_REQUIRED = {
-    "agent": ("isolation",),
+    "agent": (),
     "command": ("argument-hint", "allowed-tools"),
     "hook": ("event", "command"),
     "plugin-composition": ("capabilities",),
@@ -374,6 +375,40 @@ def _agent_tools_errors(fm: dict) -> list[str]:
     return []
 
 
+CONTEXT_ISOLATION_VALUES = ("fork", "inherit")
+# Claude Code 公式の isolation で意味を持つ値は worktree だけ。fork / inherit は旧表記。
+ISOLATION_VALUES = ("worktree", *CONTEXT_ISOLATION_VALUES)
+
+
+def _agent_isolation_errors(fm: dict) -> list[str]:
+    """kindAgent の context 分離方針: context_isolation (fork|inherit) が正本。
+
+    Claude Code 公式の `isolation` は worktree (一時的な git worktree で動かす) の意味なので、
+    repo が使ってきた isolation: fork|inherit は旧表記として warn にとどめ、context_isolation
+    への改名を促す。旧表記と context_isolation の併記は、どちらが正本か決まらないので error。
+    正本は capability-manifest.schema.json#/definitions/kindAgent の anyOf / not。
+    """
+    ref = "(capability-manifest.schema.json#/definitions/kindAgent)"
+    context = fm.get("context_isolation")
+    isolation = fm.get("isolation")
+    errs: list[str] = []
+    if context is not None and context not in CONTEXT_ISOLATION_VALUES:
+        errs.append(f"kind=agent: 'context_isolation' must be one of {list(CONTEXT_ISOLATION_VALUES)}, "
+                    f"got {context!r} {ref}")
+    if isolation is not None and isolation not in ISOLATION_VALUES:
+        errs.append(f"kind=agent: 'isolation' must be one of {list(ISOLATION_VALUES)}, got {isolation!r} {ref}")
+    legacy = isolation in CONTEXT_ISOLATION_VALUES
+    if legacy and context is not None:
+        errs.append(f"kind=agent: legacy 'isolation: {isolation}' and 'context_isolation' are both declared; "
+                    f"keep only 'context_isolation' {ref}")
+    elif legacy:
+        errs.append(f"warn: kind=agent: 'isolation: {isolation}' is the legacy spelling; rename it to "
+                    f"'context_isolation: {isolation}' (Claude Code reads 'isolation' as worktree only) {ref}")
+    elif context is None:
+        errs.append(f"kind=agent: missing required field 'context_isolation' (fork|inherit) {ref}")
+    return errs
+
+
 def validate_capability(p: Path, fm: dict, text: str) -> tuple[str, list[str]]:
     """SKILL.md 以外の Capability (agent/command/hook/...) を commonCore + kind 固有で検証する。
 
@@ -397,12 +432,16 @@ def validate_capability(p: Path, fm: dict, text: str) -> tuple[str, list[str]]:
     if name and not re.match(r"^[a-z][a-z0-9-]*$", name):
         errs.append(f"name '{name}' must be kebab-case (^[a-z][a-z0-9-]*$)")
     # kind 固有の必須フィールド
-    for field in KIND_SPECIFIC_REQUIRED.get(kind, ()):  # noqa: B007
+    required = KIND_SPECIFIC_REQUIRED.get(kind, ())
+    if kind in {"prompt", "workflow"} and _scalar(fm, "prompt_format") == "completion-contract":
+        required = ("contract",)
+    for field in required:
         if field not in fm or fm[field] in (None, "", []):
             errs.append(f"kind={kind}: missing required field '{field}' "
                         f"(capability-manifest.schema.json#/definitions/kind{kind.title().replace('-', '')})")
     if kind == "agent":
         errs.extend(_agent_tools_errors(fm))
+        errs.extend(_agent_isolation_errors(fm))
     # 未展開テンプレート変数
     _unresolved_re = re.compile(r"\{\{[^}]+\}\}")
     for _k, _v in fm.items():

@@ -662,7 +662,7 @@ def _self_test() -> int:
                 {"id": "C1", "component_kind": "script", "name": "lint-a", "depends_on": [],
                  "builder": "plugin-scaffold", "build_target": f"plugins/{slug}/scripts/lint-a.py"},
                 {"id": "C2", "component_kind": "skill", "name": "run-b", "depends_on": ["C1"],
-                 "builder": "run-skill-create", "build_target": f"plugins/{slug}/skills/run-b/"},
+                 "builder": "run-build-skill", "build_target": f"plugins/{slug}/skills/run-b/"},
             ],
         }
         reports_dir = root / "eval-log" / slug / "build"

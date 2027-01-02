@@ -12,11 +12,11 @@
 ### 入力契約
 
 - `hint` (任意): 対象output名。
-- 実在証拠 (出力表6列と1:1): `kickoff.json`、`profile.json`、`intake.json` (5軸)、`visuals/*.{svg,png}`、`notion-url.txt`、`notion-log.json`。
+- 実在証拠: 列ごとの対応は SKILL.md の Key Rule 1 が正本 (phase は `run-skill-intake` の「出力」表の成果物、5 軸は `interview.json`、notion は `notion-log.json` と `notion-url.txt`)。
 
 ### 出力契約
 
-`hint | kickoff | profile | 5 axes | visuals | notion`のMarkdown表を返す。欠落は未完了、JSON parse不能は理由付きerrorとし、成功に変換しない。
+`hint | phase | kickoff | profile | 5 axes | visuals | notion`のMarkdown表を返す。欠落は未完了、JSON parse不能は理由付きerrorとし、成功に変換しない。
 
 ## Layer 3: インフラ層
 
@@ -40,7 +40,8 @@
 ### 完了チェックリスト
 
 - [ ] 対象hintの集合を確定した。
-- [ ] kickoff/profile/5軸/visual/Notionの証拠を対象ごとに再集計した。
+- [ ] phase/kickoff/profile/5軸/visual/Notionの証拠を対象ごとに再集計した。
+- [ ] 途中のphaseの成果物の欠けを根拠に挙げた。
 - [ ] 欠落・parse不能・状態不明を成功に変換していない。
 - [ ] 対象ごとにMarkdown表の1行が存在する。
 - [ ] ファイルを生成・修復・更新していない。

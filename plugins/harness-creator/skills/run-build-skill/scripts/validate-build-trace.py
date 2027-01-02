@@ -124,19 +124,40 @@ REQUIRED_SCRIPT_CONTEXTS = {"A", "B", "C", "D", "E"}
 REQUIRED_GOVERNANCE_ROLES = {"proposer", "reviewer", "approver", "tooling"}
 
 # RTM (requirement_coverage): brief の非空フィールドのうち被覆宣言を要求しないもの。
-# 識別・分類・build フラグ配管系は他ゲート (lint-skill-name / brief schema enum /
-# variant_support クロスチェック) が既に担保している。
-NON_REQUIREMENT_BRIEF_FIELDS = {
-    "skill_name", "prefix", "kind", "role_suffix", "hierarchy_level",
-    "output_language", "parameter_language_exception",
-    "source_url_or_path", "source_tier", "last_audited_date", "audit_trigger",
-    "mass_production_profile", "paradigm_profile",
-    "consult_build_knowledge", "with_subagent_hint", "with_hooks",
-    # 初回依頼の原文は要件の出典であって要件そのものではない。要件は goal /
-    # purpose_background / key_constraints 等へ構造化済みで、原文との突合は初稿診断の evaluator が
-    # intent_anchor として担う (Step 12.6)。成果物要素への写像を求めると空宣言になる。
-    "user_request_verbatim",
-}
+# 正本は skill-brief.schema.json の property に付けた "x-rtm-exempt" (値は除外の理由)。
+# ここで手書きの集合を持つと、brief に field を足すたびに 2 か所を手で同期することになる。
+BRIEF_SCHEMA_PATH = (
+    Path(__file__).resolve().parents[2].parent / "skills" / "run-build-skill" / "schemas" / "skill-brief.schema.json"
+)
+
+
+def _load_rtm_exempt_fields(schema_path: Path) -> tuple[frozenset[str], str | None]:
+    """schema の x-rtm-exempt から RTM 除外集合を作る。読めないときは (空集合, 理由) を返す。
+
+    除外の理由が空の印は除外として認めない。理由を書かずに被覆宣言を外せると、
+    要求を黙って RTM から落とす抜け道になるため。
+    """
+    try:
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return frozenset(), f"{schema_path} を読めない ({exc.__class__.__name__})"
+    props = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(props, dict):
+        return frozenset(), f"{schema_path} に properties が無い"
+    exempt: set[str] = set()
+    for name, spec in props.items():
+        if not isinstance(spec, dict) or "x-rtm-exempt" not in spec:
+            continue
+        reason = spec["x-rtm-exempt"]
+        if not isinstance(reason, str) or not reason.strip():
+            return frozenset(), f"{schema_path} の {name}.x-rtm-exempt に除外の理由が無い"
+        exempt.add(name)
+    if not exempt:
+        return frozenset(), f"{schema_path} に x-rtm-exempt の印が 1 つも無い"
+    return frozenset(exempt), None
+
+
+NON_REQUIREMENT_BRIEF_FIELDS, _RTM_EXEMPT_LOAD_ERROR = _load_rtm_exempt_fields(BRIEF_SCHEMA_PATH)
 REQUIREMENT_DISPOSITIONS = {"mapped", "not_applicable"}
 # brief フィールドパス: 例 key_constraints[2] / boundary / knowledge_loop.pattern
 REQUIREMENT_ID_PATH_RE = re.compile(
@@ -208,7 +229,7 @@ def _validate_prompt_generation_model(
     The CLI always supplies it; when ``brief_path`` is declared, the brief must
     be loadable and its prompt-required responsibility IDs must equal the trace
     IDs exactly. ``prompt_required`` defaults to true and explicit false is
-    excluded, matching the build loop in references/build-steps.md.
+    excluded, matching the schema for the existing skill handoff.
     """
     errs: list[str] = []
     model = data.get("prompt_generation_model")
@@ -464,7 +485,7 @@ def _validate_prompt_provenance(data: dict) -> list[str]:
 # id.pattern / verify_by.enum / loop_scope / kind 分類を一本化し drift を機械的に封じる。
 #
 # 解決順: (a) env CLAUDE_PLUGIN_ROOT/scripts → (b) 上方探索 (vendored plugin 内コピーを
-# dev/install 双方で発見) → (c) 全滅時は最小 fallback。**絶対に raise しない**
+# dev/install 双方で発見) → (c) 全滅時は最小 fallback。
 # (build-time に plugin 単独 install されても import-time クラッシュさせない)。
 # fallback 時は criteria 検証を skip し WARN を出す (build-time のみ・crash させない)。
 import os as _os
@@ -511,7 +532,7 @@ def _hc_env_root() -> Path | None:
     拒否するのは manifest が読めて **別 plugin と確認できた** 場合だけにする。
     判定材料が無い (manifest 不在) env は従来どおり採用し、既存挙動を後退
     させない。vendored コピー先 (company-master / skill-intake) でも同様。
-    本関数も import-time に呼ばれるため絶対に raise しない。
+    本関数も 読み込み時に呼ばれるため例外を外に伝えない。
     """
     expected = _self_plugin_name()
     if not expected:
@@ -531,7 +552,7 @@ def _hc_env_root() -> Path | None:
 
 
 def _load_feedback_contract_ssot():
-    """feedback_contract_ssot を fail-soft に解決する (絶対に raise しない)。"""
+    """feedback_contract_ssot を 見つからないときは代わりの値を返す。"""
     import importlib.util
 
     candidates: list[Path] = []
@@ -785,6 +806,12 @@ def _validate_requirement_coverage(data: dict, trace_path: Path) -> list[str]:
         )
         return errs
 
+    if _RTM_EXEMPT_LOAD_ERROR:
+        # 除外集合が分からないまま被覆完全性を判定すると、どの field を求めるかが
+        # 決まらない。空集合で続けず、ここで止める。
+        errs.append(f"RTM 除外の正本を読めないため被覆完全性を検査できない: {_RTM_EXEMPT_LOAD_ERROR}")
+        return errs
+
     # requirement_id の brief 上の実在検査 + 被覆フィールド集合の構築
     covered_fields: set[str] = set()
     for idx, rid in valid_ids:
@@ -1020,14 +1047,22 @@ def _check_kind_agent(data: dict) -> list[str]:
             f.append(f"agent.tools-inherit must be true: {data.get('tools-inherit')!r}")
     elif not (isinstance(tools, str) and tools.strip()) and not (isinstance(tools, list) and tools):
         f.append("agent.tools must be non-empty string or array (or declare tools-inherit: true)")
-    if not data.get("isolation"):
-        f.append("agent.isolation missing (fork|worktree|inherit)")
-    elif data.get("isolation") not in {"fork", "worktree", "inherit"}:
-        f.append(f"agent.isolation invalid: {data.get('isolation')!r}")
+    # context 分離方針は context_isolation (fork|inherit) が正本。Claude Code 公式の isolation は
+    # worktree の意味で、isolation: fork|inherit は移行期間だけ受け付ける旧表記 (併記は不可)。
+    context, isolation = data.get("context_isolation"), data.get("isolation")
+    legacy = isolation in {"fork", "inherit"}
+    if context is not None and context not in {"fork", "inherit"}:
+        f.append(f"agent.context_isolation invalid: {context!r}")
+    if isolation is not None and isolation not in {"fork", "worktree", "inherit"}:
+        f.append(f"agent.isolation invalid: {isolation!r}")
+    if legacy and context is not None:
+        f.append("agent.context_isolation and legacy agent.isolation: fork|inherit are exclusive")
+    elif context is None and not legacy:
+        f.append("agent.context_isolation missing (fork|inherit)")
     model = data.get("model")
     if model and model not in {"sonnet", "opus", "haiku", "inherit"}:
         f.append(f"agent.model invalid: {model!r}")
-    if not data.get("phase"):
+    if data.get("prompt_format") != "completion-contract" and not data.get("phase"):
         f.append("agent.phase missing")
     return f
 
@@ -1095,6 +1130,8 @@ def _check_kind_command(data: dict, manifest_path: Path | None) -> list[str]:
 
 
 def _check_kind_prompt(data: dict) -> list[str]:
+    if data.get("prompt_format") == "completion-contract":
+        return [] if isinstance(data.get("contract"), dict) else ["prompt.contract is required"]
     f: list[str] = []
     layers = data.get("layers")
     if not isinstance(layers, list) or len(layers) != 7:
@@ -1118,6 +1155,8 @@ def _check_kind_prompt(data: dict) -> list[str]:
 
 
 def _check_kind_workflow(data: dict) -> list[str]:
+    if data.get("prompt_format") == "completion-contract":
+        return [] if isinstance(data.get("contract"), dict) else ["workflow.contract is required"]
     f: list[str] = []
     phases = data.get("phases")
     if not isinstance(phases, list) or not phases:
@@ -1333,7 +1372,7 @@ def _check_kind_plugin_composition(data: dict, manifest_path: Path | None) -> li
     # plugin-composition 専用 kind だが、composition が bundled script を dependency
     # endpoint として宣言しうる。ここから欠けると schema が受理する bundle を
     # 決定論 validator だけが拒否する schema drift になる。
-    cap_kinds = {"skill", "agent", "hook", "command", "prompt", "workflow", "script"}
+    cap_kinds = {"skill", "agent", "hook", "command", "prompt", "workflow", "script", "mcp"}
     plugin_name = manifest_path.parent.name if manifest_path is not None else data.get("name")
     cap_refs: set[str] = set()
     for i, c in enumerate(caps):
@@ -1452,6 +1491,7 @@ _KIND_DISPATCH = {
     "plugin-composition": lambda d, p: _check_kind_plugin_composition(d, p),
     "prompt": lambda d, _p: _check_kind_prompt(d),
     "workflow": lambda d, _p: _check_kind_workflow(d),
+    "mcp": lambda d, _p: [] if d.get("registration") == ".mcp.json" else ["mcp.registration must refer to .mcp.json"],
 }
 
 
@@ -1534,10 +1574,10 @@ def _self_test() -> int:
             True,
         ),
         (
-            "agent-missing-isolation",
+            "agent-missing-context-isolation",
             {
                 "name": "agent-sample",
-                "description": "isolation を欠落させた失敗ケース。",
+                "description": "context_isolation を欠落させた失敗ケース。",
                 "kind": "agent",
                 "version": "0.1.0",
                 "owner": "team-test",
@@ -1618,7 +1658,7 @@ def main() -> int:
 
     path = Path(argv[0])
     # A-3 強制化: ファイル未存在 or 空は FAIL (exit 1) として扱う
-    # run-build-skill Step 3.5 開始前に必ずトレースを記録することを強制する。
+    # 構築の完了検査に進む前にトレースの有無を検査する。
     if not path.exists():
         print(f"FAIL: skill-build-trace.json not found: {path}", file=sys.stderr)
         print("run-build-skill Step 3.5 を開始する前に skill-build-trace.json を作成してください。", file=sys.stderr)
@@ -1787,13 +1827,18 @@ def main() -> int:
             if status not in {"PASS", "N/A"}:
                 errs.append(f"invalid gate status: {gate}={gates.get(gate)}")
 
-    # run-skill-create は lint_target_sha256 が今の skill ディレクトリの digest と一致するときだけ
-    # lint receipt を使い回す。形の崩れた値は照合を常に外して黙って再実行に回すので、ここで止める。
-    # 値の無い旧 trace は再利用されないだけなので許す。
+    # run-build-skill の作成は lint_target_sha256 が今の skill ディレクトリの digest と一致するときだけ
+    # lint receipt を使い回す。derive-verification-contract --evidence-dir は、さらに lint_brief_sha256 が
+    # 今の brief と一致するときだけ Step 12 の build-conformance を receipt にする。形の崩れた値は
+    # 照合を常に外して黙って再実行に回すので、ここで止める。値の無い旧 trace は再利用されないだけなので許す。
     if "lint_target_sha256" in data and not re.fullmatch(
         r"[0-9a-f]{64}", str(data.get("lint_target_sha256", ""))
     ):
         errs.append("lint_target_sha256 must be 64 lowercase hex chars")
+    if "lint_brief_sha256" in data and not re.fullmatch(
+        r"[0-9a-f]{64}", str(data.get("lint_brief_sha256", ""))
+    ):
+        errs.append("lint_brief_sha256 must be 64 lowercase hex chars")
 
     script_model = data.get("script_execution_model")
     if not isinstance(script_model, dict):

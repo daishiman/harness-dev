@@ -745,6 +745,32 @@ def test_public_surface_inventory_is_bidirectional(tmp_path):
     assert any("composition omits skill surface: skills/run-extra" in f for f in findings)
 
 
+
+def test_hook_wired_from_scripts_is_a_public_hook_surface(tmp_path):
+    # hooks.json が scripts/ の実体を直接呼ぶ hook も、composition の hook ref に対応づく。
+    composition = (
+        "name: fixture-plugin\n"
+        "description: fixture plugin composition for a hook wired from scripts.\n"
+        "kind: plugin-composition\nversion: 1.0.0\nowner: team-test\n"
+        "capabilities:\n"
+        "  - { kind: skill, ref: skills/run-alpha, tier: core }\n"
+        '  - { kind: hook, ref: "hook:PreToolUse-Bash/guard", tier: core }\n'
+    )
+    plugin_json = {"name": "fixture-plugin", "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+        {"type": "command", "command": 'python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/guard.py" pretool'}
+    ]}]}}
+    comp = build_plugin(tmp_path, composition, plugin_json)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "guard.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+
+    findings, _, err = MOD.lint_composition(comp)
+    assert err is None
+    assert not any("surface" in f for f in findings), findings
+
+    (tmp_path / "scripts" / "guard.py").unlink()
+    findings, _, err = MOD.lint_composition(comp)
+    assert any("composition declares non-public hook surface: hooks/guard" in f for f in findings)
+
 def test_cross_plugin_route_requires_owner_entrypoint_and_package_dependency(tmp_path):
     repo = tmp_path
     plugin = repo / "plugins" / "caller"

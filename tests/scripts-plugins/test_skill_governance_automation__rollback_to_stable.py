@@ -540,6 +540,7 @@ def test_plan_restores_content_and_carries_the_recorded_hash(tmp_path):
     assert (plan["target_hash"], plan["rubric_id"]) == ("sha256:" + "a" * 64, "skill-design")
     # run-governance-automation の手順と同じく、派生の rubric.json を一組で戻し、templates/ はあれば戻す
     assert "派生した rubric.json" in plan["steps"][0] and "templates/ があれば" in plan["steps"][0]
+    assert "closed の行を入れた commit（猶予が 0 日なら発効の commit）" in plan["steps"][0]
     assert plan["target_hash"] in plan["steps"][1]
     # hash の照合は書き込まずに行う。--dry-run が無いと rubric_hash を書き込み、一組で戻した派生の
     # rubric.json と合わなくなる（rubric_hash を持たない版を戻したときに RUBRIC_DRIFT）

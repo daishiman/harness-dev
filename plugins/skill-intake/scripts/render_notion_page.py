@@ -177,7 +177,7 @@ def project_db_properties(ctx, db_schema=None):
     db_schema=None のときは notion-db-schema.json (v2) 準拠の固定集合を返す
     (render / quality_gate の後方互換: キー・型・順序を従来と完全一致で維持)。
     """
-    p = ctx.get('notion_db_properties') or {}
+    p = (ctx.get('publication') or {}).get('notion_db_properties') or ctx.get('notion_db_properties') or {}
     out = {}
     for name, canonical_type, src_key in _DB_PROP_SPEC:
         default = '' if canonical_type in ('title', 'rich_text') else None
@@ -408,7 +408,62 @@ def _render_artifacts(ctx, blocks):
 
 # ===== Top-level =====
 
+def procedure_diagram(procedure):
+    def label(value):
+        return ' '.join(str(value).split()).replace('"', '&quot;')
+
+    if procedure["mode"] == "overview_fallback":
+        overview = procedure["overview"]
+        lines = ["flowchart TD", '  P["現状手順の概要"]']
+        for key, name in (("step_count_estimate", "工程数"), ("participants", "関与者"), ("frequency", "頻度")):
+            lines.append(f'  P --- {key}["{name} {label(overview[key])}"]')
+        return "\n".join(lines)
+
+    lines = ["flowchart TD"]
+    for index, step in enumerate(procedure["steps"]):
+        lines.append(f'  S{index}["{label(step["action"])}"]')
+        if index:
+            lines.append(f"  S{index - 1} --> S{index}")
+    return "\n".join(lines)
+
+
+def render_phase_publication(ctx):
+    """Phase 9 の検証済み成果を、その時点に存在する内容から Notion ブロックへ変換する。"""
+    schema_path = SCRIPT_DIR.parent / "skills/run-intake-finalize/schemas/output.schema.json"
+    jsonschema.validate(ctx, json.loads(schema_path.read_text(encoding="utf-8")))
+    validation = ctx["validation"]
+    if any(validation[key] != "PASS" for key in ("render", "quality_gate", "cross_check")) or validation.get("failures"):
+        raise ValueError("Phase 9 の成果物が検証済みではありません")
+    publication = ctx["publication"]
+    labels = list(publication["sections"])
+    if [label.split(".", 1)[0] for label in labels] != [str(i) for i in range(12)]:
+        raise ValueError("公開するセクションの番号または順序が不正です")
+    procedure = (ctx["sections"].get("6_five_axes_summary") or {}).get("procedure") or {}
+    blocks = [heading(1, ctx["skill_name_hint"])]
+    for label, contents in publication["sections"].items():
+        blocks.append(heading(2, label))
+        for index in range(0, len(contents), MAX_RT):
+            blocks.append(paragraph(contents[index:index + MAX_RT]))
+        if label.startswith("6.") and procedure:
+            blocks.append(code(procedure_diagram(procedure), "mermaid"))
+        section = "§" + label.split(".", 1)[0]
+        for figure in publication["visuals"]["sections"][section]:
+            blocks.append({"object": "block", "type": "image", "image": {
+                "type": "local_png",
+                "local_png": {"path": figure["png_path"], "sha256": figure["sha256"]},
+                "caption": rt(figure.get("caption") or figure["figure_id"]),
+            }})
+    return {"properties": project_db_properties(ctx), "children": blocks}
+
+
 def render(ctx):
+    if "publication" in ctx:
+        return render_phase_publication(ctx)
+    if "legacy_publication" in ctx:
+        validation = ctx["validation"]
+        if any(validation[key] != "PASS" for key in ("render", "quality_gate", "cross_check")) or validation.get("failures"):
+            raise ValueError("Phase 9 の成果物が検証済みではありません")
+        ctx = ctx["legacy_publication"]["legacy_context"]
     # render-intake-final.py と同じく intake-final-schema.json で context を厳密検証する。
     # 検証失敗は jsonschema.ValidationError として上位に伝播。
     jsonschema.validate(ctx, _load_schema())
@@ -463,7 +518,11 @@ def main(argv):
     except Exception as e:
         sys.stderr.write(f'input error: {e}\n')
         return 2
-    out = render(ctx)
+    try:
+        out = render(ctx)
+    except (OSError, ValueError, jsonschema.ValidationError) as exc:
+        print(f"Notion 描画の入力を検証できません: {exc}", file=sys.stderr)
+        return 1
     text = json.dumps(out, ensure_ascii=False, indent=2)
     if out_file:
         with open(out_file, 'w', encoding='utf-8') as f:

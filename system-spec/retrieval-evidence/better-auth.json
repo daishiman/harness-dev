@@ -1,0 +1,83 @@
+{
+  "target_id": "better-auth",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://api.github.com/repos/better-auth/better-auth/releases/latest",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T03:31:32Z",
+      "purpose": "鮮度再照合 (C05 doc_freshness 所見: v1.7.27 は最新でない)",
+      "points": [
+        "tag_name: v1.7.28",
+        "published_at: 2026-11-24T15:09:40Z",
+        "html_url: https://github.com/better-auth/better-auth/releases/tag/v1.7.28"
+      ]
+    },
+    {
+      "url": "https://github.com/better-auth/better-auth/releases/tag/v1.7.28",
+      "retrieved_at": "2026-11-25T03:31:59Z",
+      "purpose": "v1.7.28 の変更点 (bug fix のみ)",
+      "points": [
+        "`/revoke-session` と `/admin/revoke-user-session` が、session が残っているのに成功を返す問題を修正 (#12858)",
+        "`secondaryStorage` で cache 済みの session を消せないとき、利用者の全 session の取消を成功扱いにしない (#12858)",
+        "user の削除は、実際に削除されたときだけ成功を返す。hook の拒否や DB での削除の skip では `FAILED_TO_DELETE_USER` を返す (#12858)",
+        "`generateBackupCodes` が最新の利用者の状態を読む。取り消された session は拒否される (#12907)",
+        "@better-auth/oauth-provider: `WWW-Authenticate: Basic` に RFC 7617 が求める `realm` を追加 (#12789)。RFC 6749 で許されない文字を含む client ID が PostgreSQL で 500 になる問題を `invalid_client` に修正 (#12854)",
+        "@better-auth/api-key: Cloudflare Workers で、前の request が lock を解放せずに終わると API キーの参照リストの書込みが止まる問題を修正 (#12909)",
+        "同じ email への同時の Email OTP 要求と、電話番号 OTP の扱いを修正 (#12893)"
+      ]
+    },
+    {
+      "url": "https://www.better-auth.com/docs/guides/cloudflare",
+      "retrieved_at": "2026-11-24T13:15:33Z",
+      "points": [
+        "逐語: \"Cloudflare Workers enable Node.js compatibility by default from compatibility date `2026-08-04`.\" それより前の互換日付では `\"compatibility_flags\": [\"nodejs_compat\"]` を付ける",
+        "逐語: \"Better Auth reads environment variables from `process.env`.\" `BETTER_AUTH_SECRET` は `npx wrangler secret put BETTER_AUTH_SECRET` で設定し、local では `.dev.vars` か `.env` を使う",
+        "逐語: \"Cloudflare Workers KV is eventually consistent, cannot expire a key sooner than 60 seconds\"。KV は secondary storage の要件を満たせないとして Redis などを代替に挙げる",
+        "逐語: \"Workers don't allow I/O across requests, so an auth instance at module scope cannot hold a client that keeps connections open\"",
+        "逐語: \"Requests to a Worker don't carry the client address in `X-Forwarded-For`\""
+      ]
+    },
+    {
+      "url": "https://www.better-auth.com/docs/integrations/hono",
+      "retrieved_at": "2026-11-24T13:15:13Z",
+      "points": [
+        "逐語: `app.all(\"/api/auth/*\", (c) => auth.handler(c.req.raw));`",
+        "逐語: \"When `credentials` is enabled, configure an explicit CORS origin instead of `*`\"。同じ origin を `trustedOrigins` にも加える",
+        "middleware で `auth.api.getSession({ headers: c.req.raw.headers })` を呼び、`c.set(\"session\", session)` で保持する"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/better-auth/better-auth/releases/latest",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T13:14:43Z",
+      "points": [
+        "tag_name: v1.7.27",
+        "published_at: 2026-11-20T10:50:11Z",
+        "html_url: https://github.com/better-auth/better-auth/releases/tag/v1.7.27"
+      ]
+    },
+    {
+      "url": "https://www.better-auth.com/docs/concepts/session-management",
+      "retrieved_at": "2026-11-24T22:07:05Z",
+      "points": [
+        "逐語: \"The session expires after 7 days by default.\"",
+        "逐語: cookie cache は \"storing session data in a short-lived, signed cookie\" で、毎回 DB を読まずに有効性を確かめる",
+        "逐語: \"revoked sessions may remain active on other devices until the cookie cache expires\"",
+        "取消の API は `revokeSession` / `revokeOtherSessions` / `revokeSessions`。cookieCache の maxAge の既定値は記載が無い (設定例は 5 分)"
+      ]
+    },
+    {
+      "url": "https://www.better-auth.com/docs/plugins/2fa",
+      "retrieved_at": "2026-11-24T22:07:18Z",
+      "points": [
+        "逐語: \"This plugin offers two main methods to do a second factor verification\" (OTP と TOTP)。backup code は回復用の別機能",
+        "逐語: \"Non-credential sign-in methods such as email OTP, magic link, OAuth/social\" は既定で 2FA の対象外。必要なら hook の実装を加える",
+        "逐語: \"1 additional table to store the two factor authentication data\" (`user` 表に項目 1 つと `twoFactor` 表)",
+        "役割や利用者ごとに 2FA を必須にする方法は記載が無い"
+      ]
+    }
+  ],
+  "official_basis": "better-auth.com と github.com/better-auth は Better Auth project の公式",
+  "version_basis": "文書ページに版表記が無いため、2026-11-25T03:31:32Z 時点の最新 release v1.7.28 を version とする"
+}

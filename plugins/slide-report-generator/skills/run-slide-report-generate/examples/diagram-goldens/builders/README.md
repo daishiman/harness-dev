@@ -72,7 +72,7 @@ golden はビルダーの戻り値を 1 バイトも加工しない。その結�
   **warning への降格ではなく無出力**にした（D17 の `<path>` 版も同じ）。
 
 ビルダー幾何の変更は vendor 配下（`svg-kit.cjs` / `svg-structures.cjs`）で行い、
-`lint-vendor-parity.py` の `ADDITIVE_LOCAL_FORK` に不変トークンとして登録済み。
+この goldens の 10 枚で確かめる。
 
 その後に追加した **D18（文字収容）** も 10 枚すべて無警告。決定論経路は
 `kit.fitText` が箱の内寸を `幅 − 24px` で見積もるのに対し D18 の許容は

@@ -173,6 +173,27 @@ def test_collect_resolves_plugin_relative_hook_config(tmp_path):
     assert not any("declares hooks not on disk" in err for err in errs)
 
 
+
+def test_collect_counts_hook_wired_from_scripts(tmp_path):
+    # manifest に hooks が無くても hooks/hooks.json を読み、scripts/ を直接呼ぶ hook を数える。
+    d = _make_plugin(
+        tmp_path,
+        "p6",
+        manifest={"name": "p6", "version": "1.0.0", "description": "hook wired from scripts"},
+        scripts=["guard.py"],
+    )
+    (d / "hooks").mkdir()
+    (d / "hooks" / "hooks.json").write_text(json.dumps({
+        "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+            {"type": "command", "command": 'python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/guard.py" pretool'}
+        ]}]}
+    }), encoding="utf-8")
+
+    assert MOD.collect(d)["hooks"] == ["guard.py"]
+
+    (d / "scripts" / "guard.py").unlink()
+    assert MOD.collect(d)["hooks"] == []
+
 def test_collect_reports_invalid_plugin_relative_hook_config(tmp_path):
     d = _make_plugin(
         tmp_path,

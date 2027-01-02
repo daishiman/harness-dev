@@ -66,18 +66,18 @@ def validate_row(row, type_map):
 
     # 口座番号
     acct = (row.get("振込先_口座番号", "") or "").strip()
-    if acct and not re.fullmatch(r"\d{7}", acct):
-        errors.append(f"口座番号は7桁半角数字: '{acct}'")
+    if acct and not re.fullmatch(r"[0-9]{7}", acct):
+        errors.append("口座番号は7桁の半角数字で入力する")
 
     # 口座種類
     kind = (row.get("振込先_口座種類", "") or "").strip()
     if kind and kind not in ("普通", "当座"):
-        errors.append(f"口座種類は普通/当座: '{kind}'")
+        errors.append("口座種類は普通または当座を選択する")
 
     # 口座名義フリガナ
     kana = (row.get("振込先_口座名義（フリガナ）", "") or "").strip()
     if kana and not KANA_RE.match(kana):
-        warnings.append(f"口座名義(フリガナ)にカナ以外が含まれる可能性: '{kana}'")
+        warnings.append("口座名義（フリガナ）にカナ以外が含まれていないか確認する")
 
     # 日付
     start = (row.get("契約開始日", "") or "").strip()

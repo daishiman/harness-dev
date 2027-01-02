@@ -9,7 +9,7 @@
 
 | Layer | 言語 | 役割 | 例 |
 |---|---|---|---|
-| L1: Lifecycle / Provisioning | **Bash (.sh)** | ディレクトリ作成、symlink、mv、chmod、git操作、OS標準CLI呼び出し | `install.sh`, `uninstall.sh`, `migrate-from-project.sh` |
+| L1: Lifecycle / Provisioning | **Bash (.sh)** | ディレクトリ作成、symlink、mv、chmod、git操作、OS標準CLI呼び出し | `scripts/install-git-hooks.sh`, `scripts/install-bundle.sh` |
 | L2: Logic / Tooling | **Python (.py)** | 構造化データ解析、validation、lint、hook、API呼出、secrets管理 | `sink_*.py`, `lint-*.py`, `hook-*.py`, `keychain_helper.py`, `audit_secret_leak.py` |
 
 **原則**: Bash はファイルシステムを動かすだけ。ロジックが要るなら `python3 script.py` を呼ぶ。
@@ -111,7 +111,7 @@ if __name__ == "__main__":
 
 1. **macOSデフォルトのみ**: 例外コードも `/usr/bin/python3` (stdlib) と `/bin/bash` + 標準CLI (`curl`/`security`/`find` 等) だけで動くこと。`import yaml` `import requests` 等は不可。
 2. **5行ルール**: Bash内の heredoc Python は5行以内。超えるなら独立 `.py` に切り出す。
-3. **記録**: 例外箇所のコード冒頭に `# EXCEPTION: <理由> (<日付>)` コメント必須。レビュー (`run-elegant-review`) で grep して棚卸し可能にする。
+3. **記録**: 例外箇所のコード冒頭に `# EXCEPTION: <理由> (<日付>)` コメント必須。監査（`run-build-skill audit`） で grep して棚卸し可能にする。
 4. **クロスプラットフォーム**: Linux/Windows 対応を将来導入する場合、Bash側はOS分岐 (`uname` で判定) で許容。`security` (Keychain) の代替は Python 側で抽象化 (`keychain_helper.py` にOS分岐を集約) し、kit 利用者には CLI 統一を維持する。
 5. **承認**: solo_operator_mode のため自己承認。ただし例外を入れる commit には `convention-exception:` プレフィクスを付け、git log で追跡可能にする。
 
@@ -119,7 +119,7 @@ if __name__ == "__main__":
 
 ## 7. 関連
 
-- `doc/ClaudeCodeスキルの設計書/28-script-execution-model.md` — script実行の責務分離
+- `installers/doc/ClaudeCodeスキルの設計書/28-script-execution-model.md` — script実行の責務分離
 - `manifest.json` — kit が公開するscript一覧 (Layer/言語別に整理)
 - `manifest.json` の `requirements.forbidden_dependencies` — 追加禁止ライブラリの正典リスト
 - `scripts/lint-forbidden-deps.py` — forbidden_dependencies の自動検出 (CI/pre-commit用)
@@ -142,7 +142,7 @@ if __name__ == "__main__":
 - skill-local script は **`python3 creator-kit/skills/<skill>/scripts/foo.py`** と書く (`.claude/skills/...` 形式は禁止)
 - これにより Phase 0 移行時にもパス参照が破綻しない
 
-**過去の二重管理**: `run-skill-create/SKILL.md` で `scripts/build-manifest-registration-plan.py` と書きつつ実体は `creator-kit/scripts/` にあった等の不整合は、§8 ルールで一意に解消する。
+**過去の二重管理**: 旧作成スキル本文で `scripts/build-manifest-registration-plan.py` と書きつつ実体は `creator-kit/scripts/` にあった等の不整合は、§8 ルールで一意に解消する。
 
 ### 8.1 命名形式の使い分け（kebab-case / snake_case）
 
@@ -203,7 +203,7 @@ export EVAL_LOG_DIR="$PROJECT_ROOT/eval-log"       # 任意（デフォルトで
 | 経路 | 役割 | 主体 |
 |---|---|---|
 | frontmatter `rubric_refs:` リスト | 静的宣言 (L0 + L2) | SKILL.md 作成者 |
-| CLI `--rubric-refs <path>...` | append-only 動的注入 (L1) | runner / orchestrator (run-build-skill / run-skill-create) |
+| CLI `--rubric-refs <path>...` | append-only 動的注入 (L1) | runner / orchestrator (run-build-skill の作成) |
 | `DOMAIN_RUBRIC_REFS` 環境変数 | rubric-registry.json から domain で解決された L1 一覧 | `resolve-skill-dirs.sh` |
 
 **優先順位**: frontmatter `rubric_refs` の後ろに `--rubric-refs` の値が append される。`merge_strategy: deep-merge` + `conflict_policy: most-specific-wins` により リスト末尾 (= 最 specific = L2) が優先される。**override は禁止 (append-only)**、これにより L0/L1 の存在が消えないことを保証する。
@@ -218,17 +218,17 @@ auto-backfill に頼らず**作成時点で正しい値を入れる**ことで�
 
 | source-tier | 選択条件 | 典型ソース | 補足 |
 |---|---|---|---|
-| `article-text` | **元記事 Markdown** の本文を実ファイルで確認済み | `doc/【コード共有有】Agent Skill大全 …/【…】.md` | 設計書21 が article-text を「元記事 Markdown を確認済み」と定義する |
-| `image-derived` | 画像 OCR / 手描き図から翻文した内容を含む | `doc/【…】/Pasted image *.png` 由来の本文 | 設計書21 image-extraction-map の対応行を `source:` に書く |
+| `article-text` | **元記事 Markdown** の本文を実ファイルで確認済み | 元記事の `.md` | 設計書21 が article-text を「元記事 Markdown を確認済み」と定義する |
+| `image-derived` | 画像 OCR / 手描き図から翻文した内容を含む | 元記事に貼られた画像 (`Pasted image *.png`) 由来の本文 | 設計書21 image-extraction-map の対応行を `source:` に書く |
 | `code-unavailable` | 記事説明由来でコード現物が未取得 | 記事中の `skills.zip` / Notion 同梱コードがリポジトリに存在しない時 | 取得後 `code-verified` に昇格する |
 | `code-verified` | 実コードを取得し動作を検証済み | リポジトリに同梱した参照実装 | 設計書21 再監査ルール 7 で昇格 |
-| `internal` | **本リポジトリ内製** の設計書・規約・lint・hook 由来 | `doc/ClaudeCodeスキルの設計書/20-…`, `21-…`, `22-…` 等 | doc/ 配下の内製ドキュメントはすべてこちらに分類する |
+| `internal` | **本リポジトリ内製** の設計書・規約・lint・hook 由来 | `installers/doc/ClaudeCodeスキルの設計書/20-…`, `21-…`, `22-…` 等 | `installers/doc/` 配下の内製ドキュメントはすべてこちらに分類する |
 | `external-spec` | 外部公式仕様書 (claude.com docs / GitHub docs 等) のローカル写しまたは参照 | `https://code.claude.com/docs/en/skills` 等 | URL を `source:` に書く |
 
 ### 9.1 判定フロー（3問）
 
 1. **ソースは外部公式仕様 URL か？** → Yes: `external-spec`
-2. **ソースは内製の `doc/` 配下か？** → Yes: `internal`
+2. **ソースは内製の `installers/doc/` 配下か？** → Yes: `internal`
 3. **元記事 Markdown かその派生か？**
    - 元記事 .md 本文確認済み → `article-text`
    - 画像由来の翻文 → `image-derived`

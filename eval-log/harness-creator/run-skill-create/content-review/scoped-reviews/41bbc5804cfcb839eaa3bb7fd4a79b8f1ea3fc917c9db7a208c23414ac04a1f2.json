@@ -1,0 +1,17 @@
+{
+ "kind": "scoped-content-review",
+ "plugin": "harness-creator",
+ "skill": "run-skill-create",
+ "from_sha": "eb553055268e717e6fb9255180531e0c654ec6e94d7820cd6b1d56e655a95fad",
+ "to_sha": "41bbc5804cfcb839eaa3bb7fd4a79b8f1ea3fc917c9db7a208c23414ac04a1f2",
+ "sections": [
+  "Key Rules"
+ ],
+ "verdicts": {
+  "elegance": "PASS",
+  "rubric": "PASS"
+ },
+ "negative_feedback": [],
+ "reviewer": "assign-skill-design-evaluator",
+ "reviewed_at": "2026-12-12T07:37:35Z"
+}

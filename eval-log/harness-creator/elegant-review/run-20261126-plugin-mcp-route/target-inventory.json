@@ -1,0 +1,824 @@
+{
+ "run_id": "run-20261126-plugin-mcp-route",
+ "created_at": "2026-11-26T12:19:13.920304+00:00",
+ "scope_mode": "repo",
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "run-skill-create",
+  "scope_mode": "repo"
+ },
+ "excluded": [
+  ".claude/handoff/*（hook の生成物）",
+  ".artifact-delivery/*（hook の生成物）",
+  ".dev.vars（秘密）",
+  "build/・dist/・node_modules/（gitignore）"
+ ],
+ "file_count": 134,
+ "set_digest_sha256": "3adb66eb7b2d5d6f921a3ce3fcfa5e395d485e9d654d73fb73712663817b66af",
+ "files": [
+  {
+   "path": ".claude/changelog/governance-log.jsonl",
+   "git_status": "M",
+   "bytes": 225574,
+   "sha256": "2247ac648b227dd162c0590ef08ae0384b5eea15fccaa847916fead5612ca910"
+  },
+  {
+   "path": "plugins/harness-creator/CHANGELOG.md",
+   "git_status": "M",
+   "bytes": 93276,
+   "sha256": "9b8ed20c44aab3256ecc57546a2f8acb26b6717f5a29a0dac56f2f50325dfdcd"
+  },
+  {
+   "path": "plugins/harness-creator/README.md",
+   "git_status": "M",
+   "bytes": 26473,
+   "sha256": "3d06a0ccdc267afba295293adc44ecf79f4c27618479500362999ddf9ceb9f31"
+  },
+  {
+   "path": "plugins/harness-creator/plugin-composition.yaml",
+   "git_status": "M",
+   "bytes": 23659,
+   "sha256": "4cae79c271a83095a9de97b49c0f7c1b0bb06dc96b8bd0e1301c5902633c5248"
+  },
+  {
+   "path": "plugins/harness-creator/references/package-contract.json",
+   "git_status": "M",
+   "bytes": 17989,
+   "sha256": "910d2ba61ebe9b5cf83ccd612e8f5370f667ab5ae468cdd17e6e356dc39b13de"
+  },
+  {
+   "path": "plugins/harness-creator/scripts/validate-mcp-route.py",
+   "git_status": "??",
+   "bytes": 43423,
+   "sha256": "8523842a159491662af325562d6e577b4ae05e7028792b111216c1c9c538a982"
+  },
+  {
+   "path": "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md",
+   "git_status": "M",
+   "bytes": 15278,
+   "sha256": "d854a2d205ab06dc4ab3293ce67285c165dbdea93a386ecd88c085089b8d4057"
+  },
+  {
+   "path": "plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json",
+   "git_status": "M",
+   "bytes": 18676,
+   "sha256": "7bb29c155cb8797701c159935e5fdc8ccc1537f99298bf70108cbeed8fc7cf80"
+  },
+  {
+   "path": "plugins/harness-creator/skills/run-skill-create/SKILL.md",
+   "git_status": "M",
+   "bytes": 32954,
+   "sha256": "e4c88a96cb3a83c4907737ca61681fd3f940fe42d6c359af389d48fcd8dd33fc"
+  },
+  {
+   "path": "plugins/harness-creator/skills/run-skill-create/references/gate-templates.md",
+   "git_status": "M",
+   "bytes": 9465,
+   "sha256": "dd46edaf82e3ee00e4f1f55887c5a920fc3312986731b6df967e08862294c7ad"
+  },
+  {
+   "path": "plugins/harness-creator/skills/run-skill-create/workflow-manifest.json",
+   "git_status": "M",
+   "bytes": 21037,
+   "sha256": "6e7328cb891fed0ec86267060aaa5885a54c35f2578118173cd6047b09397c41"
+  },
+  {
+   "path": "plugins/harness-creator/tests/test_validate_mcp_route.py",
+   "git_status": "??",
+   "bytes": 57908,
+   "sha256": "f707fed8a6ace17d9f183fc4072cff6a2b7b5ab407a5d3fedcc916d71e8173f6"
+  },
+  {
+   "path": "services/plugin-mcp/.dev.vars.example",
+   "git_status": "??",
+   "bytes": 675,
+   "sha256": "01de7e9ecf47aab83d9d6e11685e69d7afdd83879eeb1da3c5c9bca134e7d8fc"
+  },
+  {
+   "path": "services/plugin-mcp/.gitignore",
+   "git_status": "??",
+   "bytes": 139,
+   "sha256": "6766924b67ac63fbb7c01410b8adc463d6b2976de5b375831bb35548f0c1bc70"
+  },
+  {
+   "path": "services/plugin-mcp/docs/personal-data.md",
+   "git_status": "??",
+   "bytes": 6180,
+   "sha256": "8c9fe600b924e755f0e40eca251bc56447a26e8b914261e69f98752c3b07c56e"
+  },
+  {
+   "path": "services/plugin-mcp/docs/product/design-conformance.json",
+   "git_status": "??",
+   "bytes": 178673,
+   "sha256": "25a23f204aac37e0dd0d6a0c53036dbeba59e64e2efbc212c5780fefc62a5f11"
+  },
+  {
+   "path": "services/plugin-mcp/docs/product/design-profile.json",
+   "git_status": "??",
+   "bytes": 3449,
+   "sha256": "64af2abb6f2753467a77edbe94e0c57f431739625a6adbeffc6d5dc3bd4b8120"
+  },
+  {
+   "path": "services/plugin-mcp/docs/product/design-runtime-evidence.json",
+   "git_status": "??",
+   "bytes": 252974,
+   "sha256": "76af2e9efb46d8333b1f96290033fb251501f40d0025cab9fb51447251879ad2"
+  },
+  {
+   "path": "services/plugin-mcp/docs/product/design-runtime-scenarios.json",
+   "git_status": "??",
+   "bytes": 2453,
+   "sha256": "56dd4fe232be4157234e7dd998c07c13022bf93416fd6fd6bfcf6d434cb974e1"
+  },
+  {
+   "path": "services/plugin-mcp/index.html",
+   "git_status": "??",
+   "bytes": 304,
+   "sha256": "62e87bb8bc1f01912bfe1c8561f815c726f3b4ba65a75b34ba4f96b3c76bca0d"
+  },
+  {
+   "path": "services/plugin-mcp/migrations/0001_app.sql",
+   "git_status": "??",
+   "bytes": 2444,
+   "sha256": "55ab7df20f51f621711b130469603767773fb55d077a41728f2a93eedf238ff9"
+  },
+  {
+   "path": "services/plugin-mcp/migrations/0002_better_auth.sql",
+   "git_status": "??",
+   "bytes": 1936,
+   "sha256": "f66ad35f17400d3633dcd8a7b29470d64937e0f98c8a387a99af326834342e20"
+  },
+  {
+   "path": "services/plugin-mcp/migrations/0003_counters.sql",
+   "git_status": "??",
+   "bytes": 500,
+   "sha256": "ef7de469dea5492429b28edfd2ca7500be88960f2199cff60c9d92c224f05136"
+  },
+  {
+   "path": "services/plugin-mcp/migrations/0004_user_profile.sql",
+   "git_status": "??",
+   "bytes": 822,
+   "sha256": "bee25242fde8a5b5dce571fe1f6fd2817ace68dbf6d9a679169780f591b9cbed"
+  },
+  {
+   "path": "services/plugin-mcp/package.json",
+   "git_status": "??",
+   "bytes": 1520,
+   "sha256": "5b3975afff7e3f7c9a610072dd9c9c219f3aaa0ab086a87e238116fc0fda9a65"
+  },
+  {
+   "path": "services/plugin-mcp/pnpm-lock.yaml",
+   "git_status": "??",
+   "bytes": 102842,
+   "sha256": "d2784d71b64aa2871864ad486fe9f7029316e983e9cd70ea149d8fa029b3e6d0"
+  },
+  {
+   "path": "services/plugin-mcp/runtime/runtime.py",
+   "git_status": "??",
+   "bytes": 9020,
+   "sha256": "b2d781f55bad99e75bae9ff6ca2596bad63b1397113de218d67d39342ba16ce4"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/build-bundles.ts",
+   "git_status": "??",
+   "bytes": 33292,
+   "sha256": "7efb6bc9cdc060ee14c43e3fa5d5569a190657e6037ed3b971a857b04ce30a53"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/gen-auth-schema.ts",
+   "git_status": "??",
+   "bytes": 1324,
+   "sha256": "9271f6c098820c0180e6713aaac2d23de426d8acf5b1d645c5f42deb4ad3163d"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/gen-parity-fixtures.ts",
+   "git_status": "??",
+   "bytes": 16908,
+   "sha256": "8f236c3a8c654b15622cb8cbb88427a46083c7094e79ef680133b6aae01f0420"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/mcp-guide.ts",
+   "git_status": "??",
+   "bytes": 5139,
+   "sha256": "3e16cd1b8ce599387250c4ae47de02db1422b118792caef49a3a1f4da2b1fea7"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/mcp-route-cases.json",
+   "git_status": "??",
+   "bytes": 21367,
+   "sha256": "dca33366ff446a551170f030ff823eefb83cc71f800f9831c5e165ad58c097e1"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/mcp-route.ts",
+   "git_status": "??",
+   "bytes": 10173,
+   "sha256": "f3ed93f66bc8f4d864fda9351159c8e97cfa93432774dbbd04fa00f52b60fd3d"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/measure-fixed-cost.ts",
+   "git_status": "??",
+   "bytes": 5211,
+   "sha256": "ad6f500b18ecaee3e8ab7a942a13a49c54711ff0d69d53da121cfe5bbba83f35"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/parity-fuzz.ts",
+   "git_status": "??",
+   "bytes": 2230,
+   "sha256": "7c79c3ab8f84fc234582dd07b1cf157cfdc991dcc5b4ee10ce30bc18167f425c"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/parity-sources.ts",
+   "git_status": "??",
+   "bytes": 1144,
+   "sha256": "7f4140aef612918ab98f1547d7b0b2b4c7fec96656bd992353da9d89d940bed1"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/runtime-tar.ts",
+   "git_status": "??",
+   "bytes": 7422,
+   "sha256": "5ed67c7f0809760450976974e29dd4533738c8632b1e8981803d9d8bd6a6c24b"
+  },
+  {
+   "path": "services/plugin-mcp/scripts/setup-dev-vars.ts",
+   "git_status": "??",
+   "bytes": 1225,
+   "sha256": "35fa08940bc61d3221060178689fdf35bd4143e01046b1d126945c008eb7d8b4"
+  },
+  {
+   "path": "services/plugin-mcp/seed/accounts.ts",
+   "git_status": "??",
+   "bytes": 5070,
+   "sha256": "d15dd76b6d9c79061fa63d7f1cdf8ef1fcfb70a98e170b167670aa9d2059e0ed"
+  },
+  {
+   "path": "services/plugin-mcp/seed/otp.ts",
+   "git_status": "??",
+   "bytes": 2869,
+   "sha256": "6cfd286f1ac455496a87b884797e5832280c8d9dfbf4bdd8947d581d68f285f4"
+  },
+  {
+   "path": "services/plugin-mcp/seed/seed.ts",
+   "git_status": "??",
+   "bytes": 17567,
+   "sha256": "dfaa696bd7ddfd463b1f966163d498320dd423ac4228a5d0f001c08893d325a1"
+  },
+  {
+   "path": "services/plugin-mcp/seed/totp.ts",
+   "git_status": "??",
+   "bytes": 1887,
+   "sha256": "4c2227d948b965e20e534aac60d0c99e5cc95d43a177fd92332bb2310e38d890"
+  },
+  {
+   "path": "services/plugin-mcp/src/api/admin.ts",
+   "git_status": "??",
+   "bytes": 23365,
+   "sha256": "c8dc190f4defb47340a3b974625af99a640ccdf5cbfc0db403eb62fef883bc07"
+  },
+  {
+   "path": "services/plugin-mcp/src/api/app.ts",
+   "git_status": "??",
+   "bytes": 7450,
+   "sha256": "3a75cc38870c4ed2e899fc7caf73b7a4ae1052888b06d0ed477ccc82c41a6ebf"
+  },
+  {
+   "path": "services/plugin-mcp/src/api/guard.ts",
+   "git_status": "??",
+   "bytes": 3007,
+   "sha256": "1281fbaf6a54eecf81669eda4f3b6a73575821eeff3e3b432bf8e9d4ea946d72"
+  },
+  {
+   "path": "services/plugin-mcp/src/api/my.ts",
+   "git_status": "??",
+   "bytes": 5657,
+   "sha256": "f01b1f48d91a52ff4f443e6fb39793cdd837ce5a3a859880e92e429267507350"
+  },
+  {
+   "path": "services/plugin-mcp/src/api/plugin-spec.ts",
+   "git_status": "??",
+   "bytes": 5473,
+   "sha256": "aabf72818fb3f5cba284dc2626111ef23927f6a38bba72d3985c12ca63e3c061"
+  },
+  {
+   "path": "services/plugin-mcp/src/auth/auth.ts",
+   "git_status": "??",
+   "bytes": 3079,
+   "sha256": "07d10adf0f496556d88f04d1594af60999454e1035f7581e95cb8057cda6457c"
+  },
+  {
+   "path": "services/plugin-mcp/src/auth/options.ts",
+   "git_status": "??",
+   "bytes": 4374,
+   "sha256": "2a1ed3a0ffc6e3223702e931d933dd576ee6c6cad20bc728745a88c6e438fcec"
+  },
+  {
+   "path": "services/plugin-mcp/src/catalog.ts",
+   "git_status": "??",
+   "bytes": 7462,
+   "sha256": "06918779cf4803c027303ad15c863a8d21cc8ffe1c8b25d0465e2f073562da05"
+  },
+  {
+   "path": "services/plugin-mcp/src/cron/daily.ts",
+   "git_status": "??",
+   "bytes": 10346,
+   "sha256": "e94bd33cf8c66a4f97ae792f46eed183288a9f9ad4eca7f4cde013963158cad5"
+  },
+  {
+   "path": "services/plugin-mcp/src/cron/limits.ts",
+   "git_status": "??",
+   "bytes": 3097,
+   "sha256": "9fb9193ff2e8a36f1af88ab40b1379bb75af1945f6dc6e28d64e8144f546fb37"
+  },
+  {
+   "path": "services/plugin-mcp/src/domain/check-and-audit.ts",
+   "git_status": "??",
+   "bytes": 3953,
+   "sha256": "031f0d59616bdf0148e78ed5a281ed9661ac95062dda05aa687d33c6350eac77"
+  },
+  {
+   "path": "services/plugin-mcp/src/domain/hmac.ts",
+   "git_status": "??",
+   "bytes": 2751,
+   "sha256": "88f45b73a1a078b3ce7a8d25f4f55f583b16db41b2284a7b06d95d41c5e834af"
+  },
+  {
+   "path": "services/plugin-mcp/src/domain/rate-limit.ts",
+   "git_status": "??",
+   "bytes": 764,
+   "sha256": "3e1626ecc90621b0d915fc243cf16996c48944770cfbfd2875c4945554f9adc4"
+  },
+  {
+   "path": "services/plugin-mcp/src/env.ts",
+   "git_status": "??",
+   "bytes": 1939,
+   "sha256": "adeb94a1005e5a0f3b15d01736a855afa256b3fb0593163e926703517070aa6e"
+  },
+  {
+   "path": "services/plugin-mcp/src/index.ts",
+   "git_status": "??",
+   "bytes": 3584,
+   "sha256": "bc6f4623e5eaec0415726b74a98c928bdbca963bcffd8c8efc1750fed33b1a25"
+  },
+  {
+   "path": "services/plugin-mcp/src/mcp/budget.ts",
+   "git_status": "??",
+   "bytes": 4208,
+   "sha256": "9881d078ae0cdbe96408722dc3cda1356e7b6430e3c99e2235456733a7896f0e"
+  },
+  {
+   "path": "services/plugin-mcp/src/mcp/compose.ts",
+   "git_status": "??",
+   "bytes": 7529,
+   "sha256": "1f7201e7c4a5d31e3c3d4ca44e612be0c639d1b6a436b2f0a471df617fb4b107"
+  },
+  {
+   "path": "services/plugin-mcp/src/mcp/handler.ts",
+   "git_status": "??",
+   "bytes": 11367,
+   "sha256": "6618f6ae87f995d2257bde795efc96a8af5154fafaace14038091c2fd6bc1921"
+  },
+  {
+   "path": "services/plugin-mcp/src/mcp/local.ts",
+   "git_status": "??",
+   "bytes": 13494,
+   "sha256": "c621dade158d20fa3198beba848159530e0e11eda8e2d7f0504b02adc7bdbd50"
+  },
+  {
+   "path": "services/plugin-mcp/src/mcp/resolve.ts",
+   "git_status": "??",
+   "bytes": 4280,
+   "sha256": "1fe238234f262243439933cfc78eb12de7c9f753f9e5ade361e02ea851a135dd"
+  },
+  {
+   "path": "services/plugin-mcp/src/mcp/server.ts",
+   "git_status": "??",
+   "bytes": 20849,
+   "sha256": "64e27b48083b16b23fdd1ac883b20f9160d53fe5b677a7e17ad41145f7b0b11d"
+  },
+  {
+   "path": "services/plugin-mcp/src/oauth/authorize.ts",
+   "git_status": "??",
+   "bytes": 8448,
+   "sha256": "eaa963c75e88ee31cd581085846064a972233a4bf3fd9f043fc6b98c35a0293f"
+  },
+  {
+   "path": "services/plugin-mcp/src/oauth/html.ts",
+   "git_status": "??",
+   "bytes": 3568,
+   "sha256": "c42749e43ec52cf3b3644f82dff681d9735909db9cda557fa1e0d7a57d6bd90f"
+  },
+  {
+   "path": "services/plugin-mcp/src/oauth/register.ts",
+   "git_status": "??",
+   "bytes": 4757,
+   "sha256": "1e65a5d8306be10c44255b34008bd34c49fb17e0c16477403e46412255024342"
+  },
+  {
+   "path": "services/plugin-mcp/src/oauth/server.ts",
+   "git_status": "??",
+   "bytes": 5704,
+   "sha256": "adc1e4a7878626f92879a10a4c7418ebbad2619a9fa2f990f8a8f6559412f794"
+  },
+  {
+   "path": "services/plugin-mcp/src/runtime/route.ts",
+   "git_status": "??",
+   "bytes": 6648,
+   "sha256": "d32404f18138fe71cedb244707b8ac115a0f577847f8ee1e1968c58c7c2d07ac"
+  },
+  {
+   "path": "services/plugin-mcp/src/runtime/token.ts",
+   "git_status": "??",
+   "bytes": 2392,
+   "sha256": "5e991a8f5c7f14f12e10c386f311a8aacffc776ca04a27e576f8f3366535adbf"
+  },
+  {
+   "path": "services/plugin-mcp/src/scripts/continuation.ts",
+   "git_status": "??",
+   "bytes": 3578,
+   "sha256": "2f1ee8f0f045c35b718059bf40b9d4be24df35cc287f14926f708fb6f15a497d"
+  },
+  {
+   "path": "services/plugin-mcp/src/scripts/cpu-budget.ts",
+   "git_status": "??",
+   "bytes": 2831,
+   "sha256": "d0c4544403e8cf30a4391f835c6f91f5fb8dc0dbd183beb1d57ca768413939a1"
+  },
+  {
+   "path": "services/plugin-mcp/src/scripts/ported.ts",
+   "git_status": "??",
+   "bytes": 908,
+   "sha256": "2c3132f42743e1ffb04d1bb2848bbb9678d171a1846e7d6d16433b7a810c2f04"
+  },
+  {
+   "path": "services/plugin-mcp/src/scripts/pydatetime.ts",
+   "git_status": "??",
+   "bytes": 8557,
+   "sha256": "fdccfb077b997b78311ae66b5f0e2672f6d36a32f84c5ee26331b00b0a52d887"
+  },
+  {
+   "path": "services/plugin-mcp/src/scripts/pyjson.ts",
+   "git_status": "??",
+   "bytes": 13186,
+   "sha256": "68327b2ffa5f7459673598b909b3d6e88c51c5db1362930982ce38dd84b36332"
+  },
+  {
+   "path": "services/plugin-mcp/src/scripts/pyregex.ts",
+   "git_status": "??",
+   "bytes": 34941,
+   "sha256": "fb0afea0214c69cd7768d9dc76b6b79fe2ff4e1b7f7436e6f3d4965a3d59a169"
+  },
+  {
+   "path": "services/plugin-mcp/src/scripts/run.ts",
+   "git_status": "??",
+   "bytes": 10813,
+   "sha256": "98f33b71bc01a1ef58dc689915b6f00571fb4268a33021e2c1f7f53b25173b60"
+  },
+  {
+   "path": "services/plugin-mcp/src/scripts/validate-json-schema-subset.ts",
+   "git_status": "??",
+   "bytes": 23696,
+   "sha256": "75876f814091e27551222ab65e40e9243ef9a702dffcbb2f6329fecadd882612"
+  },
+  {
+   "path": "services/plugin-mcp/src/scripts/validate-title.ts",
+   "git_status": "??",
+   "bytes": 4588,
+   "sha256": "5e390984fa4966c5047c109bf5d52dcc3e1efc7c3b2a35f10e7020787dcc1117"
+  },
+  {
+   "path": "services/plugin-mcp/src/styles/aidd/catalog-default.css",
+   "git_status": "??",
+   "bytes": 50612,
+   "sha256": "4f43d5990dd46f8c05b05f3b3455ce58bb152b42152e1d531442582bf75b85ea"
+  },
+  {
+   "path": "services/plugin-mcp/src/styles/aidd/hiraga-color-system.css",
+   "git_status": "??",
+   "bytes": 13939,
+   "sha256": "02c56ffee2f041b8589f25c3385c72345c61ea162911fe276f5daf997ffdf995"
+  },
+  {
+   "path": "services/plugin-mcp/test/api/admin.test.ts",
+   "git_status": "??",
+   "bytes": 24683,
+   "sha256": "fd29a077a5e0d3b0e094cf01246741cb244f225f256feb030fca4fbad9483620"
+  },
+  {
+   "path": "services/plugin-mcp/test/api/helpers.ts",
+   "git_status": "??",
+   "bytes": 6790,
+   "sha256": "0d0a6e95b2407dbb7b9cd50096f7ed8610dc883bd0b8542f0b8817332845367c"
+  },
+  {
+   "path": "services/plugin-mcp/test/api/http.test.ts",
+   "git_status": "??",
+   "bytes": 24606,
+   "sha256": "1f67d7ec48d488108385a2da1c18398e9914531896fdf977fee6425ec63ca323"
+  },
+  {
+   "path": "services/plugin-mcp/test/apply-migrations.ts",
+   "git_status": "??",
+   "bytes": 262,
+   "sha256": "75b44224d0297c93d3e7358b61a9b856bd5b2e153393e5a37ad6c6e294a87aac"
+  },
+  {
+   "path": "services/plugin-mcp/test/cron/daily.test.ts",
+   "git_status": "??",
+   "bytes": 15789,
+   "sha256": "a6d7a63aab843eb436169d7cf3dceafffc2a96ffa20018fc30aa8654858ab9ba"
+  },
+  {
+   "path": "services/plugin-mcp/test/db/query-plan.test.ts",
+   "git_status": "??",
+   "bytes": 11687,
+   "sha256": "7937f357ea66ba915c48da2aba468f73fe65d48bf891741c988b4bc549cff689"
+  },
+  {
+   "path": "services/plugin-mcp/test/env.d.ts",
+   "git_status": "??",
+   "bytes": 341,
+   "sha256": "1be994808eb680d418c1f7785348e51da264c39d18782fd2affb66349bb6cb14"
+  },
+  {
+   "path": "services/plugin-mcp/test/mcp/handler.test.ts",
+   "git_status": "??",
+   "bytes": 23022,
+   "sha256": "f52be8674e34dbfa0d190410f82686967e4d7b90f0bb4f693739c0e62742ecc2"
+  },
+  {
+   "path": "services/plugin-mcp/test/mcp/helpers.ts",
+   "git_status": "??",
+   "bytes": 7133,
+   "sha256": "84e2b9554b3ce37273fc3a2e613bc969c7c734ed7b3460db330f8596a372d1db"
+  },
+  {
+   "path": "services/plugin-mcp/test/mcp/plugin-spec.test.ts",
+   "git_status": "??",
+   "bytes": 5933,
+   "sha256": "51818352738ce212e1d53ff3d1ff37a95f5130d4a40a15ec9e9df580baa659cb"
+  },
+  {
+   "path": "services/plugin-mcp/test/mcp/server.test.ts",
+   "git_status": "??",
+   "bytes": 25672,
+   "sha256": "384d8c957790303714b0f9a62d879f8dad64f7a9ad32a5eda3e65bb0c45c956c"
+  },
+  {
+   "path": "services/plugin-mcp/test/oauth/flow.test.ts",
+   "git_status": "??",
+   "bytes": 18568,
+   "sha256": "224bbc4c299b17193c40962553d1adb67a07c4cf0cfb80e2cecb083cfe2b4b68"
+  },
+  {
+   "path": "services/plugin-mcp/test/parity/compare.ts",
+   "git_status": "??",
+   "bytes": 6080,
+   "sha256": "cec744ec7efe68fe5ed8ade50e8d104a138c45b4f3697c98713f073313946b90"
+  },
+  {
+   "path": "services/plugin-mcp/test/parity/fixtures.json",
+   "git_status": "??",
+   "bytes": 1008922,
+   "sha256": "583514e0f656a8eaf2d62bfe136e08b1e7229c6288f55c788078c2bb9c9de69c"
+  },
+  {
+   "path": "services/plugin-mcp/test/parity/fixtures.ts",
+   "git_status": "??",
+   "bytes": 863,
+   "sha256": "70de31545f24f9f49f383fe8ea9cd6eca62c3266c336572f200732c8d1b20ed7"
+  },
+  {
+   "path": "services/plugin-mcp/test/parity/oracle.py",
+   "git_status": "??",
+   "bytes": 6749,
+   "sha256": "1e416b0ebec12d70308bb246d3b0e8efa577d2017ff8bd8b9d5444c921959160"
+  },
+  {
+   "path": "services/plugin-mcp/test/parity/schema.test.ts",
+   "git_status": "??",
+   "bytes": 2340,
+   "sha256": "14e7458f50d5614f9de94802facfbf9536da3db56f96fc8850a2c09899ab4271"
+  },
+  {
+   "path": "services/plugin-mcp/test/parity/sources.test.ts",
+   "git_status": "??",
+   "bytes": 884,
+   "sha256": "005e4a47de229366940c04e1516c28ee2c33106f8e4ff4c6985b87f50f59b113"
+  },
+  {
+   "path": "services/plugin-mcp/test/parity/title.test.ts",
+   "git_status": "??",
+   "bytes": 641,
+   "sha256": "e6585f76f7989dd0965cc96f597e49c35f84376cba4aeb04a1a612fabb7f8dcd"
+  },
+  {
+   "path": "services/plugin-mcp/test/raw.d.ts",
+   "git_status": "??",
+   "bytes": 284,
+   "sha256": "b6620d92f16b68b6aa041a7816bdfab6b720b1ad78013ec42a5ff9d7eddf088e"
+  },
+  {
+   "path": "services/plugin-mcp/test/runtime/local-parts.test.ts",
+   "git_status": "??",
+   "bytes": 11154,
+   "sha256": "3e7eaf59b3fd9b637a6820a1869b45fce9cfd985e4287e1140cae66c8afea9d1"
+  },
+  {
+   "path": "services/plugin-mcp/test/runtime/route.test.ts",
+   "git_status": "??",
+   "bytes": 12537,
+   "sha256": "f9dc1802d211384ac24b75e67315d408278e0da8c2a313888fc78f6906817f8e"
+  },
+  {
+   "path": "services/plugin-mcp/test/runtime/test_runtime.py",
+   "git_status": "??",
+   "bytes": 7769,
+   "sha256": "31919b6b04f02985e967ce8e858a3f2147b9b98c971100662f619e4c1f841cf7"
+  },
+  {
+   "path": "services/plugin-mcp/test/scripts/continuation.test.ts",
+   "git_status": "??",
+   "bytes": 6092,
+   "sha256": "07b269e2d2ab96f45eebe7a115dd3b1fef32c913c253cfd2f0b4a1551bc9668e"
+  },
+  {
+   "path": "services/plugin-mcp/test/scripts/mcp-guide.test.ts",
+   "git_status": "??",
+   "bytes": 5108,
+   "sha256": "f2f1a8cba9c13c12ee1ca8e8a7cd434b1cc65b6d1745c733c1a599c5f4706412"
+  },
+  {
+   "path": "services/plugin-mcp/test/scripts/mcp-route.test.ts",
+   "git_status": "??",
+   "bytes": 7229,
+   "sha256": "f31806c279de943c3c467f548e6e379388fe7094da50b202e1fb403d8b625eec"
+  },
+  {
+   "path": "services/plugin-mcp/test/scripts/run.test.ts",
+   "git_status": "??",
+   "bytes": 14271,
+   "sha256": "aeaf93637cf6cced1a24662c3848eb21f04652f91cfd73341cb909a6432ad9eb"
+  },
+  {
+   "path": "services/plugin-mcp/test/web/format.test.ts",
+   "git_status": "??",
+   "bytes": 2265,
+   "sha256": "383621149ab81858c73a921651a9b08b736544e3110718bc45ea86d68eebd70a"
+  },
+  {
+   "path": "services/plugin-mcp/test/web/logic.test.ts",
+   "git_status": "??",
+   "bytes": 11815,
+   "sha256": "20a39355620364701678f7d89cdb6cf7e0bd96a50a5d491658dc701537f0ff2b"
+  },
+  {
+   "path": "services/plugin-mcp/tsconfig.base.json",
+   "git_status": "??",
+   "bytes": 407,
+   "sha256": "bacd6af219da3f999c4e89718861cdfff6384876d0364bd14bf239c54a6aacff"
+  },
+  {
+   "path": "services/plugin-mcp/tsconfig.json",
+   "git_status": "??",
+   "bytes": 254,
+   "sha256": "47136af59903a03b4bd01adc28fc8db7bf7c71bfb55f79b773809af3953efb4d"
+  },
+  {
+   "path": "services/plugin-mcp/tsconfig.node.json",
+   "git_status": "??",
+   "bytes": 229,
+   "sha256": "685769ba25b3056ae459cd08bc80727de7a68352c9988172f8526883c040e30c"
+  },
+  {
+   "path": "services/plugin-mcp/tsconfig.web.json",
+   "git_status": "??",
+   "bytes": 209,
+   "sha256": "85dbef3c6f025967dd3741f2e686355a633fa2e2644742eadf8fca30a8e416b3"
+  },
+  {
+   "path": "services/plugin-mcp/vite.config.ts",
+   "git_status": "??",
+   "bytes": 499,
+   "sha256": "14663ffda9914b5ccff1baeb3609a6f92354dde6f7389eb8ae879560499b8d4b"
+  },
+  {
+   "path": "services/plugin-mcp/vitest.config.ts",
+   "git_status": "??",
+   "bytes": 1326,
+   "sha256": "ab086b2a37d9ccd6669714d50ca26cddeaa7b941a780999061470f34aa3407a1"
+  },
+  {
+   "path": "services/plugin-mcp/web/App.tsx",
+   "git_status": "??",
+   "bytes": 5989,
+   "sha256": "8ce66924ba654cbf6a6165ca55035351c114f5c8fa8d219822879cd23dee43dd"
+  },
+  {
+   "path": "services/plugin-mcp/web/api.ts",
+   "git_status": "??",
+   "bytes": 19634,
+   "sha256": "ebccc2cfe928414a42e7fa413bbb3a3c9f165f546b39fae97a478bcc42fb269b"
+  },
+  {
+   "path": "services/plugin-mcp/web/dev-fixture.ts",
+   "git_status": "??",
+   "bytes": 50798,
+   "sha256": "2c288843e9f22e86afa00c96bf976256be69af31c6beb6628593b3909163b044"
+  },
+  {
+   "path": "services/plugin-mcp/web/format.ts",
+   "git_status": "??",
+   "bytes": 10482,
+   "sha256": "cf1b7cb9b415b0dc68f6ee7c591d14873f93f2a433bf8471a47579402e25c354"
+  },
+  {
+   "path": "services/plugin-mcp/web/hooks/ux-patterns.tsx",
+   "git_status": "??",
+   "bytes": 12102,
+   "sha256": "5ee93c9263e75ce463c7484e0ebb3826382612bd8aab29c076756eaf95a62979"
+  },
+  {
+   "path": "services/plugin-mcp/web/index.css",
+   "git_status": "??",
+   "bytes": 19919,
+   "sha256": "d9e974a9cac7c07843852ea1bb2e2d915afe5bbd7e1802f73ebd759f3be11582"
+  },
+  {
+   "path": "services/plugin-mcp/web/logic.ts",
+   "git_status": "??",
+   "bytes": 16417,
+   "sha256": "c76dd7c0892e1fc338039e42734662ef3ce63bba07c8e58815709f9682f9945d"
+  },
+  {
+   "path": "services/plugin-mcp/web/main.tsx",
+   "git_status": "??",
+   "bytes": 841,
+   "sha256": "a8eed48a1c18f6b9aefbfeac0dc0323f1501a0fd71e7bdd1ea23d69c4b5cdbdb"
+  },
+  {
+   "path": "services/plugin-mcp/web/screens/AccessSheet.tsx",
+   "git_status": "??",
+   "bytes": 16110,
+   "sha256": "019fbacbef94684fce2c180bdd56f33e84044dd50c7b20fd989efd4e5cd388cf"
+  },
+  {
+   "path": "services/plugin-mcp/web/screens/Audit.tsx",
+   "git_status": "??",
+   "bytes": 13363,
+   "sha256": "28392056d3446daf8cefb3a18ac818f1c6327f23657f18c934ea942b6fbbb3c3"
+  },
+  {
+   "path": "services/plugin-mcp/web/screens/Guide.tsx",
+   "git_status": "??",
+   "bytes": 14084,
+   "sha256": "568a5b991efbafd92e81cc0c701eba94169d57945782a42a964dbab39c644f37"
+  },
+  {
+   "path": "services/plugin-mcp/web/screens/Login.tsx",
+   "git_status": "??",
+   "bytes": 13885,
+   "sha256": "d6e5de580af5c1fe72183526e7631864cda406eb0d49c57c7cbfc3845206b086"
+  },
+  {
+   "path": "services/plugin-mcp/web/screens/MyPlugins.tsx",
+   "git_status": "??",
+   "bytes": 3110,
+   "sha256": "e0274bdd1cd3e93b522f17c0b188de8d0c6319d4de811d4902ecdeb92ad58806"
+  },
+  {
+   "path": "services/plugin-mcp/web/screens/PluginGuide.tsx",
+   "git_status": "??",
+   "bytes": 19401,
+   "sha256": "93a198e4132f020b9f01d53b6800a8980ea78f668603df2eac97e33f468f1a46"
+  },
+  {
+   "path": "services/plugin-mcp/web/screens/PluginsHome.tsx",
+   "git_status": "??",
+   "bytes": 30624,
+   "sha256": "23233748647d4eac11cf38d551f4aafe93f8134e30a3cc8ff6d37bb50c7ad60a"
+  },
+  {
+   "path": "services/plugin-mcp/web/screens/Usage.tsx",
+   "git_status": "??",
+   "bytes": 7236,
+   "sha256": "7286a5b3ba7eea067ad1069f05bc8da365191695656f5d17e50cd4ebdb7a0b13"
+  },
+  {
+   "path": "services/plugin-mcp/web/screens/Users.tsx",
+   "git_status": "??",
+   "bytes": 24606,
+   "sha256": "c0ee327aa9e9503f853d4d98cdf4547ba2968aaaad8cceaa4e5d7d7acddab4f0"
+  },
+  {
+   "path": "services/plugin-mcp/web/ui.tsx",
+   "git_status": "??",
+   "bytes": 18550,
+   "sha256": "57801c8e1eaed1a233f3ceab7108830b2e0a1301eb86eac5470a97f2780804d8"
+  },
+  {
+   "path": "services/plugin-mcp/wrangler.jsonc",
+   "git_status": "??",
+   "bytes": 2642,
+   "sha256": "f7a30d63cdd914d3f6def41cb41add9e111ef5da38bddedcc000822f293b93d9"
+  }
+ ]
+}

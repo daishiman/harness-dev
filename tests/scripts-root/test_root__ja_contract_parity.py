@@ -52,7 +52,7 @@ def agent_section_lint():
 @pytest.fixture(scope="module")
 def findings_score():
     return _load(
-        HC / "skills" / "assign-skill-design-evaluator" / "scripts" / "render-findings-score.py",
+        HC / "skills" / "run-build-skill" / "scripts" / "render-findings-score.py",
         "ja_parity_findings_score",
     )
 

@@ -22,39 +22,32 @@ feedback_contract:
   criteria:
     - id: IN1
       loop_scope: inner
-      text: 実在helperのhelpを確認してsecretの存在確認を値取得から分離しstdout stderr logへ値を出していない
+      text: 実在helperの入口をheaderかhelpで確認してsecretの存在確認を値取得から分離しstdout stderr logへ値を出していない
       verify_by: script
     - id: OUT1
       loop_scope: outer
       text: key backend present value_exposed falseだけを報告し登録 更新 削除はユーザー承認後に限定している
       verify_by: evaluator
-artifact_delivery:
-  contract: artifact-delivery-v1
-  state_machine:
-    initial: artifact_created
-    states: [artifact_created, minimal_guard_passed, artifact_presented, user_choice_recorded, semantic_evaluator_started, handoff_complete]
-    transitions:
-      - {from: artifact_created, event: minimum_guard_pass, to: minimal_guard_passed}
-      - {from: minimal_guard_passed, event: present_actual_artifact, to: artifact_presented}
-      - {from: artifact_presented, event: record_user_choice, to: user_choice_recorded}
-      - {from: user_choice_recorded, event: accept-as-is, to: handoff_complete}
-      - {from: user_choice_recorded, event: "light|standard|detailed", to: semantic_evaluator_started}
-      - {from: semantic_evaluator_started, event: improvement_complete, to: handoff_complete}
-    pre_choice_forbidden: [semantic-evaluator, task-fork, subagent, multi-worker, revise-loop]
-    accept_contexts: {evaluator: 0, improver: 0}
-  release: explicit-only
-  exhaustive: explicit-only
+artifact_delivery: artifact-delivery-v1
+runtime_root_policy: host-skill-path
 ---
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実回答をmain contextで作成する。secret・欠測・矛盾のminimal guardだけを実行し、根拠refつきの現物をそのまま提示してからaccept-as-is/light/standard/detailedを記録する。accept-as-isはそのままhandoff完了とし、後続sectionを実行しない。
+Purpose & Output Contractの最小の実回答をmain contextで作成する。secret・欠測・矛盾のminimal guardだけを実行し、根拠refつきの現物をそのまま提示してからaccept-as-is/diagnoseを記録する。accept-as-isはそのままhandoff完了とし、後続sectionを実行しない。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはlight/standard/detailedが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
 
 # run-governance-secrets
+
+## Runtime root contract
+
+- `runtime_root_policy: host-skill-path` を適用する。
+- Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索し、manifest `name` が `skill-governance-secrets` であることを確かめて論理 `PLUGIN_ROOT` を解決する。
+- `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。
 
 ## Purpose & Output Contract
 
@@ -62,15 +55,18 @@ Purpose & Output Contractの最小の実回答をmain contextで作成する。s
 
 ## Key Rules
 
-- plugin rootは`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}`で解決する。
 - secret値をstdout/stderr、log、成果物へ出さない。
 - key名とbackendを明示し、存在確認を値取得から分離する。
 - 登録・更新・削除はユーザー承認後のみ行う。
 
 ## ゴールシーク実行
 
-対象key/backend/helperを確定し、helpと存在確認を行う。不在なら値を尋ねず安全な登録手順を提示する。
+対象key/backend/helperを確定し、helperの入口を`scripts/secrets/README.md`とscript先頭のheaderで確かめる。値を返さずに存在だけを答える入口があるときだけ、それで存在を確かめる。その入口が無いときは、値を返す関数を呼んで存在を確かめることはせず、presentを`unverified`として理由を添える。不在なら値を尋ねず安全な登録手順を提示する。
 
 ## 検証
 
-`key | backend | present | value_exposed=false`だけを報告する。
+`key | backend | present (true / false / unverified と理由) | value_exposed=false`だけを報告する。
+
+## つまずきやすい点
+
+- repo rootの`scripts/secrets/`にも同名のhelperがあり、中身はplugin側と違う。cwdからの相対pathで呼ぶと別の版に当たるので、解決した`PLUGIN_ROOT`から呼ぶ。

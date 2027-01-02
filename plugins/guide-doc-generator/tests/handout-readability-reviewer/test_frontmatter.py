@@ -62,9 +62,9 @@ class TestFrontmatterValues(H.AgentContractTestCase):
     def test_kind_is_agent(self):
         self.assertEqual("agent", self.fm.get("kind"))
 
-    def test_isolation_is_fork(self):
+    def test_context_isolation_is_fork(self):
         self.assertEqual(
-            "fork", self.fm.get("isolation"), "独立 context は fork で宣言する"
+            "fork", self.fm.get("context_isolation"), "独立 context は fork で宣言する"
         )
 
     def test_owner_skill_is_c03(self):

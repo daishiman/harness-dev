@@ -1,0 +1,877 @@
+diff --git a/.github/workflows/harness-creator-kit-ci.yml b/.github/workflows/harness-creator-kit-ci.yml
+index ee638d071..85c095d76 100644
+--- a/.github/workflows/harness-creator-kit-ci.yml
++++ b/.github/workflows/harness-creator-kit-ci.yml
+@@ -240,20 +240,65 @@ jobs:
+           python3 plugins/skill-governance-automation/scripts/re-evaluate-on-rubric-bump.py \
+             --eval-log-dir eval-log
+ 
++  # 認証付き MCP (services/plugin-mcp) の目録を CI の checkout から作り直し、plugin の手元と一致するかを
++  # validate-mcp-route.py (Python の写し) で照合し、規則の正本 (mcp-route.ts) の試験を回す。
++  # 目録 (build/bundles/) は .gitignore の対象で PR の diff に出ないため、作り直しの忘れと TS・Python の写しのずれをここで止める。
++  # secret は使わない (vitest の binding は vitest.config.ts の試験用の値)。
++  mcp-route-catalog:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++
++      - uses: actions/setup-python@v5
++        with:
++          python-version: '3.11'
++
++      - uses: pnpm/action-setup@v4
++        with:
++          version: 10.19.0
++
++      - uses: actions/setup-node@v4
++        with:
++          node-version: '22'
++          cache: pnpm
++          cache-dependency-path: services/plugin-mcp/pnpm-lock.yaml
++
++      - name: Install plugin-mcp dependencies
++        run: pnpm -C services/plugin-mcp install --frozen-lockfile
++
++      - name: Build the MCP catalog from plugins/
++        run: pnpm -C services/plugin-mcp bundles
++
++      - name: Check every plugin against the catalog (MR-001〜MR-008)
++        run: python3 -I plugins/harness-creator/scripts/validate-mcp-route.py --repo-root . --all --check-catalog
++
++      - name: Run plugin-mcp tests (vitest)
++        run: pnpm -C services/plugin-mcp exec vitest run
++
++      # runtime pack の runtime.py は Python なので、vitest (workers の中で python を起動できない) とは別に回す。
++      # 名前の規則を mcp-route-cases.json の names と src/api/slug.ts に当て、TS の規則とのずれもここで止める。
++      - name: Run plugin-mcp runtime tests (pytest)
++        run: |
++          python3 -m pip install --quiet -r requirements-dev.txt
++          python3 -I -m pytest services/plugin-mcp/test/runtime -p no:cacheprovider -q
++
+   # Branch protection が参照する従来の check 名 `verify` は維持し、
+-  # 並列な2 jobのどちらかが失敗・cancelなら fail-closed で赤にする。
++  # 並列な 3 job のどれかが失敗・cancel なら fail-closed で赤にする。
+   verify:
+     if: always()
+     needs:
+       - governance
+       - plugin-tests
++      - mcp-route-catalog
+     runs-on: ubuntu-latest
+     steps:
+       - name: Require governance and plugin test success
+         env:
+           GOVERNANCE_RESULT: ${{ needs.governance.result }}
+           PLUGIN_TESTS_RESULT: ${{ needs.plugin-tests.result }}
++          MCP_ROUTE_CATALOG_RESULT: ${{ needs.mcp-route-catalog.result }}
+         run: |
+-          echo "governance=$GOVERNANCE_RESULT plugin-tests=$PLUGIN_TESTS_RESULT"
++          echo "governance=$GOVERNANCE_RESULT plugin-tests=$PLUGIN_TESTS_RESULT mcp-route-catalog=$MCP_ROUTE_CATALOG_RESULT"
+           test "$GOVERNANCE_RESULT" = success
+           test "$PLUGIN_TESTS_RESULT" = success
++          test "$MCP_ROUTE_CATALOG_RESULT" = success
+diff --git a/plugins/harness-creator/CHANGELOG.md b/plugins/harness-creator/CHANGELOG.md
+index c48a6444e..28cf27c16 100644
+--- a/plugins/harness-creator/CHANGELOG.md
++++ b/plugins/harness-creator/CHANGELOG.md
+@@ -2,6 +2,29 @@
+ 
+ 本ファイルは [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に準拠し、`harness-creator` plugin (旧名 `skill-creator`) の変更履歴を記録する。設計書 33 章 `change-governance` に紐付き、SemVer に従う。
+ 
++## [Unreleased]
++
++### Added (2026-11-26〜27 認証付き MCP の経路 (G4) を、plugin を作る流れに組み込む)
++
++repo の `services/plugin-mcp`（Cloudflare Worker 1 つ）は、ログインした人だけに plugin を MCP で配る。skill の本文を読ませ、commands を MCP の prompt に、agents を `get_agent(name)` に出し、hook と手元の script を runtime pack（tar.gz）にまとめて権限のある利用者にだけ `prepare_runtime` から渡す。これまでは plugin を作ったあとに目録を手で作り直していた。Harness Creator が plugin を作るたびに、MCP の経路も同じ流れで作り直して検査するようにした。経路の考え方（route・guide・local_runtime・手元で動かす部品の決まり）は `skills/ref-pkg-contract/SKILL.md` の「MCP の経路」が正本で、server 側の動き（起動・secret・deploy・接続）は `services/plugin-mcp/README.md` に書いた。
++
++- **`mcp_distribution`（package-contract の新しいキー）**: `references/package-contract.json` に書く。書かなければ `{"route": "included"}` と読む。`route`・`reason`・`guide`・`local_runtime` の形は `skills/ref-pkg-contract/schemas/package-contract.schema.json` が正本。required は足していないので、既存の contract はそのまま通る。harness-creator 自身の contract には `included` と `{"mode": "pack"}` を明記した。
++- **`scripts/validate-mcp-route.py`**: 目録を作る build（`services/plugin-mcp/scripts/build-bundles.ts`）と同じ規則で、載せる前提を確かめる。`services/plugin-mcp` が無い repo では、目録の照合を n/a にする。excluded の plugin は MR-004 の slug と「目録に無い」ことだけを見る。
++  - MR-001 contract の `mcp_distribution` の形（guide・local_runtime を含む）。
++  - MR-002 manifest の name・description・version。
++  - MR-003 SKILL.md の頭書きの name と description。
++  - MR-004 名前と置き場所（64 字まで、予約名 `_plugin`・`_agents`・`_commands`、plugin 直下の dir、`_plugin-mcp`、plugin の外を指す symlink）。
++  - MR-005 本文になるファイル・agents と commands の .md・`hooks/hooks.json` が UTF-8 で読める。
++  - MR-006（`--check-catalog`）生成済みの目録・経路の一覧・runtime pack が、手元から build が作るものと一致する。一致しなければ、目録の作り直しを忘れている。
++  - MR-007 guide の例が指す skill が実在し、利用者が呼べる。
++  - MR-008 手元で動かす部品（agents・commands・hooks.json）が build の規則で読める。hooks.json は local_runtime が off でも確かめる。
++  - warnings に出すもの: guide が無い（skill の説明から作った例が出る）、agent・command の description が無い、Codex に写せない hook がある、local_runtime が off で hook を配らない、MCP の上では動かない script・TS 版を run_script で出す script の件数。
++- **写しを同じ表で照合する**: 判定の規則は `services/plugin-mcp/scripts/mcp-route.ts` の実装が正本で、`validate-mcp-route.py` はその写し。両者が共有する例の表 `services/plugin-mcp/scripts/mcp-route-cases.json` を、TS の試験と `tests/test_validate_mcp_route.py` の両方で回す。定数と予約名は Python の試験が TS の字面と突き合わせる。JS と Python で `\s` の範囲が違う字は、すべて禁じた。
++- **`references/codex-hook-map.json`（新設）**: Claude Code の hook を Codex の `.codex/hooks.json` へ写す対応表の正本。`build-hook-registry.py` と目録の build がここから読み、Codex で動かない event・tool・field は `codexUnreachable` に出す。
++- **run-skill-create の Step 3.57・3.58**: 3.56 の後ろに `mcp-route-sync`（目録を作り直す）と `mcp-route-check`（`validate-mcp-route.py --check-catalog`）を足した。`local-marketplace-register` は 3.58 の後に動く。`services/plugin-mcp` が無い repo では、3.57 は N/A になる。
++- **Gate 2.5 と CL-4e**: Gate 2.5 で `mcp_distribution` の値（excluded の理由、guide、local_runtime）を確かめる。目録は `.gitignore` の対象で diff に出ないため、承認するのは contract の値だけになる。完了の checklist の CL-4e は、目録を作り直してから照合が exit 0 になり、WARN を完了レポートに転記すること。
++- **composition と CI**: `plugin-composition.yaml` に MCP の経路の invariant・`validate-mcp-route.py` の capability・`run-skill-create` からの依存を足した。`.github/workflows/harness-creator-kit-ci.yml` に、目録を作って照合し TS の試験を回す job `mcp-route-catalog` を足した。
++
+ ## 1.4.71 — 2026-11-23
+ 
+ - build-plugin-release.py の自動採番で作られた版。変更内容の記述は未記入。
+diff --git a/plugins/harness-creator/README.md b/plugins/harness-creator/README.md
+index be3ef14a6..df3a22aa5 100644
+--- a/plugins/harness-creator/README.md
++++ b/plugins/harness-creator/README.md
+@@ -124,6 +124,34 @@ python3 "$HARNESS_REPO_ROOT/plugins/harness-creator/scripts/audit-capability-par
+ package依存は選択pluginだけでなく推移閉包を導入する。実在する`dev-graph`と
+ `system-dev-planner`の相互依存は同一SCCとして共同導入し、receiptにも記録する。
+ 
++### 生成した plugin を認証付き MCP にも載せる
++
++repo の `services/plugin-mcp` は、ログインした人だけに plugin を MCP で配る Worker である。
++載せるか外すか、利用者に出す使い方 (guide)、hook と手元の script の配り方 (local_runtime) は、
++各 plugin の `references/package-contract.json` の `mcp_distribution` だけで決める。値の決め方と
++手元で動かす部品 (hook・command・agent) の決まりは `skills/ref-pkg-contract/SKILL.md` の「MCP の経路」が正本で、
++Worker の起動・secret・deploy・Claude Code と Codex からの接続は `services/plugin-mcp/README.md` に書いてある。
++手本は harness-creator 自身の `references/package-contract.json`。
++
++`run-skill-create` は Step 3.57 で目録を作り直し、Step 3.58 で contract と目録を照合する。
++目録（`services/plugin-mcp/build/bundles/`）は `.gitignore` の対象なので、diff には出ない。手で流すときは次の 2 つ。
++
++```bash
++HARNESS_REPO_ROOT="/absolute/path/to/harness"
++pnpm -C "$HARNESS_REPO_ROOT/services/plugin-mcp" bundles
++python3 "$HARNESS_REPO_ROOT/plugins/harness-creator/scripts/validate-mcp-route.py" \
++  --repo-root "$HARNESS_REPO_ROOT" --all --check-catalog
++```
++
++exit 1 の読み方:
++
++- MR-006 が fail: 目録の作り直しを忘れている（contract・本文・部品を変えたのに目録が古い）。上の `bundles` を流し直す。
++- MR-007 が fail: guide の例が、無い skill か利用者が呼べない skill を指している。
++- MR-001〜MR-005・MR-008 が fail: contract・manifest・頭書き・名前と置き場所・commands・agents・`hooks/hooks.json` のどれかが build の規則に合わない。判定 JSON の `detail` を読んで直し、`bundles` から流し直す。
++- WARN（exit 0 のまま）: guide が無い、agent・command の description が無い、Codex に写せない hook がある、local_runtime が off で hook を配らない、MCP の上では動かない script・TS 版を run_script で出す script の件数。完了レポートに転記する。
++
++`services/plugin-mcp` が無い repo では、目録の照合を n/a にする。
++
+ ## ハーネスとは / なぜ skill-creator から改名したか
+ 
+ 本 plugin は 2026-07-02 に `skill-creator` から `harness-creator` へ改名した。理由: このプラグインが構築しているのは単体のスキルではなく、スキル・エージェント・フック・コマンド・評価・統治を束ねた**ハーネス全体**だから。
+diff --git a/plugins/harness-creator/plugin-composition.yaml b/plugins/harness-creator/plugin-composition.yaml
+index 0d9648fb0..bfd0d91af 100644
+--- a/plugins/harness-creator/plugin-composition.yaml
++++ b/plugins/harness-creator/plugin-composition.yaml
+@@ -35,6 +35,7 @@ contract:
+     - "project native surface projection の owner は scripts/sync-native-surfaces.py (C01)、plugin manifest/repo marketplace projection の owner は scripts/sync-plugin-platforms.py とする。Claude/Codex共通local user installは scripts/install-local-plugins.py、Codex local/Git単独installは scripts/install-codex-plugin.py へ明示分離し、hook trustは pending_user_gate のまま保持する (enforcement: tests/test_native_surface_repo_integration.py + tests/test_sync_plugin_platforms.py + tests/test_install_local_plugins.py + tests/test_install_codex_plugin.py)"
+     - "構築時 component DAG と完成後 Skill runtime DAG を別契約とし、対象データが graph であることだけで task-graph engine を選ばない。loop Skill は engine/fork を明示し、workflow dependsOn と委譲先は解決可能かつ非循環であること (enforcement: scripts/lint-skill-runtime-profiles.py)"
+     - "native-surfaces.toml は共通 hook delivery と Codex discovery の期待意味論、`.claude-plugin/plugin.json` + `.codex-plugin-overrides.json` はCodex package入力、`.codex-plugin/plugin.json` + root marketplaceはsync-plugin-platforms.pyの生成物とする。生成物を次回desired入力へ戻さず、非公式 `.agents/settings.json`・`.agents/{agents,commands,hooks}`・plugin/project hook重複を禁止する (enforcement: scripts/check-native-surface-parity.py + scripts/sync-plugin-platforms.py --all --check)"
++    - "認証付き MCP (repo の services/plugin-mcp) への配り方は references/package-contract.json の mcp_distribution (route・reason・guide・local_runtime) だけで決め、値の決め方と手元で動かす部品 (hook・command・agent) の決まりは skills/ref-pkg-contract/SKILL.md の「MCP の経路」を正本とする。contract の形は schema、判定の規則は services/plugin-mcp/scripts/mcp-route.ts の実装、services/plugin-mcp/scripts/mcp-route-cases.json は TS と Python が共有する例の表、scripts/validate-mcp-route.py は同じ表に従う写しで、写しを足さない。目録 (services/plugin-mcp/build/bundles/) は生成物で手で書かず、run-skill-create の Step 3.57 が作り直し、Step 3.58 が手元と目録の一致を MR-001〜MR-008 で照合する (enforcement: scripts/validate-mcp-route.py --all --check-catalog + tests/test_validate_mcp_route.py + services/plugin-mcp/test/scripts/mcp-route.test.ts + services/plugin-mcp/test/scripts/mcp-route-rules.test.ts + .github/workflows/harness-creator-kit-ci.yml の job mcp-route-catalog)"
+ 
+ capabilities:
+   - { kind: skill, ref: skills/assign-plugin-package-evaluator, tier: core }
+@@ -105,6 +106,7 @@ capabilities:
+   - { kind: script, ref: scripts/hook-router.py, tier: core }
+   - { kind: script, ref: scripts/sync-plugin-platforms.py, tier: core }
+   - { kind: script, ref: scripts/install-codex-plugin.py, tier: core }
++  - { kind: script, ref: scripts/validate-mcp-route.py, tier: core }
+   - { kind: script, ref: scripts/sync-native-surfaces.py,        tier: core }
+   - { kind: script, ref: scripts/lint-skill-runtime-profiles.py, tier: core }
+   - { kind: script, ref: scripts/record-task-graph-knowledge.py, tier: core }
+@@ -126,6 +128,7 @@ dependencies:
+   - { from: skills/run-goal-seek,           to: skills/run-goal-elicit,             type: calls }
+   - { from: skills/run-skill-create,        to: skills/run-build-skill,             type: calls }
+   - { from: skills/run-skill-create,        to: skills/run-codex-plugin-package,    type: calls }
++  - { from: skills/run-skill-create,        to: scripts/validate-mcp-route.py,      type: calls }
+   - { from: skills/run-build-skill,         to: agents/run-build-skill-subagent,    type: calls }
+   - { from: skills/run-build-skill,         to: agents/elegant-initial-draft-evaluator, type: calls }
+   - { from: skills/run-build-skill,         to: agents/elegant-improvement-executor, type: calls }
+diff --git a/plugins/harness-creator/references/native-surface-operations.md b/plugins/harness-creator/references/native-surface-operations.md
+index 6d53f9350..06016b5dd 100644
+--- a/plugins/harness-creator/references/native-surface-operations.md
++++ b/plugins/harness-creator/references/native-surface-operations.md
+@@ -205,7 +205,7 @@ plugins/harness-creator/scripts/hook-router.py
+ | Claude 専用 event | `TaskCompleted` / `PostToolUseFailure` / `FileChanged` | 無し |
+ | Codex 専用 event | 無し | `PermissionRequest` / `SubagentStart` |
+ 
+-tool 名の対応表の正本は `build-hook-registry.py` の `TOOL_MAP`。
++tool 名の対応表の正本は `references/codex-hook-map.json` (`build-hook-registry.py` と services/plugin-mcp の build が同じ表を読む)。
+ 対応 tool が無い hook は**黙って落とさず** `codex_unreachable` として毎回報告する。
+ 
+ skill 起動 guard (`PreToolUse` + `Skill`/`Task` matcher) だけは、Codex 側で
+diff --git a/plugins/harness-creator/references/package-contract.json b/plugins/harness-creator/references/package-contract.json
+index 885a18ad2..f15460a57 100644
+--- a/plugins/harness-creator/references/package-contract.json
++++ b/plugins/harness-creator/references/package-contract.json
+@@ -80,6 +80,36 @@
+       "github-ref"
+     ]
+   },
++  "mcp_distribution": {
++    "route": "included",
++    "guide": {
++      "summary": "Claude Code の skill とプラグインを、品質の検査を通しながら作り、直し、出荷前に検査する。",
++      "examples": [
++        {
++          "prompt": "harness-creator の run-skill-create で、会議メモから議事録を作る skill を新しく作って。",
++          "skill": "run-skill-create"
++        },
++        {
++          "prompt": "作りたい skill の要望を、run-skill-elicit で聞き取りながら brief.json にまとめて。",
++          "skill": "run-skill-elicit"
++        },
++        {
++          "prompt": "plugins/ の中の自分のプラグインを run-plugin-package-check で出荷前に検査して、落ちた項目と直し方を教えて。",
++          "skill": "run-plugin-package-check"
++        },
++        {
++          "prompt": "既存の skill を run-skill-iter-improve で実際に動かしながら改善して。",
++          "skill": "run-skill-iter-improve"
++        },
++        {
++          "prompt": "harness-creator でできることを一覧にして、いまの作業に合うものを教えて。"
++        }
++      ]
++    },
++    "local_runtime": {
++      "mode": "pack"
++    }
++  },
+   "depends_on": [
+     "skill-governance-adapters"
+   ],
+diff --git a/plugins/harness-creator/scripts/build-hook-registry.py b/plugins/harness-creator/scripts/build-hook-registry.py
+index b0ac59007..59065674a 100755
+--- a/plugins/harness-creator/scripts/build-hook-registry.py
++++ b/plugins/harness-creator/scripts/build-hook-registry.py
+@@ -4,6 +4,7 @@
+ # purpose: plugins/*/hooks/hooks.json (Claude 側の正本) を唯一の入力として、hook-router が読む .codex/hooks/registry.json と、その router を呼ぶ .codex/hooks.json の managed entry を決定論生成する。Codex は plugin_hooks が removed のため plugin 配下 hooks.json を読めず、この投影が Codex 側の唯一の配達経路になる。
+ # inputs:
+ #   - argv: --repo-root PATH [--apply|--check|--dry-run(既定 check)] [--json]
++#   - file: references/codex-hook-map.json (Claude と Codex の event・tool の対応表の正本)
+ # outputs:
+ #   - stdout: 状態文字列 (既定) / JSON report (--json)。drift path・Codex 到達不能 entry・非対応 event。
+ #   - write: .codex/hooks/registry.json 全体 と .codex/hooks.json の managed entry のみ (atomic replace)。foreign handler (bd 等) は温存。
+@@ -35,42 +36,59 @@ REGISTRY_REL = ".codex/hooks/registry.json"
+ CODEX_HOOKS_REL = ".codex/hooks.json"
+ MARKER = "# harness-managed:hook-router"
+ 
+-# Codex 0.148.0 の HookEventsToml が受け付ける event (実測)。ここに無い event を
+-# 投影すると Codex 側で沈黙するので、生成せず「Claude 専用」として報告する。
+-CODEX_EVENTS = {
+-    "PreToolUse", "PermissionRequest", "PostToolUse", "PreCompact", "PostCompact",
+-    "SessionStart", "SessionEnd", "UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop",
+-}
+-
+-# matcher が tool 名に対して効く event。これ以外 (SessionStart 等) の matcher は
+-# tool 名ではなく trigger 種別なので、翻訳せずそのまま通す。
+-TOOL_SCOPED_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest"}
+-
+-# ホスト間の tool 名語彙。Claude の matcher をそのまま Codex へ渡すと 1 件も
+-# 一致しない (Codex に Bash / Edit / Write という tool 名は存在しない)。
+-TOOL_MAP: dict[str, tuple[str, ...]] = {
+-    "Bash": ("shell_command", "exec_command"),
+-    "Edit": ("apply_patch",),
+-    "Write": ("apply_patch",),
+-    "MultiEdit": ("apply_patch",),
+-    "NotebookEdit": ("apply_patch",),
+-    "Read": ("read_file",),
+-    # 対応 tool が存在しないもの。空タプルは「Codex では到達不能」を意味し、
+-    # 黙って落とさず report に出す。
+-    "Skill": (),
+-    "Task": (),
+-    "WebFetch": (),
+-    "WebSearch": (),
+-    "Glob": (),
+-    "Grep": (),
+-}
+-CODEX_TOOL_NAMES = {name for names in TOOL_MAP.values() for name in names}
++# Claude と Codex の event・tool の対応表の正本は references/codex-hook-map.json。
++# この script と services/plugin-mcp の build (scripts/mcp-route.ts の codexHookSettings) が同じ表を読む。
++# ここで使うのは codexEvents・toolScopedEvents・toolMap の 3 つ。
++#   codexEvents: Codex 0.148.0 の HookEventsToml が受け付ける event (実測)。ここに無い event を
++#     投影すると Codex 側で沈黙するので、生成せず「Claude 専用」として報告する。
++#   toolScopedEvents: matcher が tool 名に対して効く event。これ以外 (SessionStart 等) の matcher は
++#     tool 名ではなく trigger 種別なので、翻訳せずそのまま通す。
++#   toolMap: ホスト間の tool 名語彙。Claude の matcher をそのまま Codex へ渡すと 1 件も
++#     一致しない (Codex に Bash / Edit / Write という tool 名は存在しない)。空の配列は
++#     「Codex では到達不能」を意味し、黙って落とさず report に出す。
++CODEX_HOOK_MAP_PATH = Path(__file__).resolve().parents[1] / "references" / "codex-hook-map.json"
+ 
+ 
+ class ContractError(Exception):
+     pass
+ 
+ 
++def _str_list(doc: dict, key: str) -> list[str]:
++    value = doc.get(key)
++    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
++        raise ContractError(f"{CODEX_HOOK_MAP_PATH.name}: {key} は文字列の配列にしてください")
++    return value
++
++
++def load_codex_hook_map(path: Path = CODEX_HOOK_MAP_PATH) -> tuple[set[str], set[str], dict[str, tuple[str, ...]]]:
++    """対応表から (CODEX_EVENTS, TOOL_SCOPED_EVENTS, TOOL_MAP) を読む。読めなければ ContractError。"""
++    try:
++        doc = json.loads(path.read_text(encoding="utf-8"))
++    except (OSError, json.JSONDecodeError) as exc:
++        raise ContractError(f"cannot read {path}: {exc}") from exc
++    if not isinstance(doc, dict):
++        raise ContractError(f"{path.name}: 最上位は object にしてください")
++    tool_map = doc.get("toolMap")
++    if not isinstance(tool_map, dict):
++        raise ContractError(f"{path.name}: toolMap は object にしてください")
++    mapped: dict[str, tuple[str, ...]] = {}
++    for name, targets in tool_map.items():
++        if not isinstance(targets, list) or not all(isinstance(t, str) for t in targets):
++            raise ContractError(f"{path.name}: toolMap.{name} は文字列の配列にしてください")
++        mapped[name] = tuple(targets)
++    return set(_str_list(doc, "codexEvents")), set(_str_list(doc, "toolScopedEvents")), mapped
++
++
++try:
++    CODEX_EVENTS, TOOL_SCOPED_EVENTS, TOOL_MAP = load_codex_hook_map()
++except ContractError as _exc:  # import 時に落とさず、run() で exit 3 にする
++    CODEX_EVENTS, TOOL_SCOPED_EVENTS, TOOL_MAP = set(), set(), {}
++    _MAP_ERROR: ContractError | None = _exc
++else:
++    _MAP_ERROR = None
++CODEX_TOOL_NAMES = {name for names in TOOL_MAP.values() for name in names}
++
++
+ def translate_matcher(matcher: str) -> tuple[str, list[str]]:
+     """Claude の tool matcher を Codex の tool 名へ翻訳する。
+ 
+@@ -253,6 +271,8 @@ def atomic_write(path: Path, text: str) -> None:
+ 
+ 
+ def run(repo: Path, mode: str) -> tuple[dict, int]:
++    if _MAP_ERROR is not None:
++        raise _MAP_ERROR
+     if not (repo / ROUTER_REL).is_file():
+         raise ContractError(f"router missing: {ROUTER_REL}")
+     entries, unreachable = collect_entries(repo)
+diff --git a/plugins/harness-creator/skills/ref-pkg-contract/SKILL.md b/plugins/harness-creator/skills/ref-pkg-contract/SKILL.md
+index 0912f567a..9d1818292 100644
+--- a/plugins/harness-creator/skills/ref-pkg-contract/SKILL.md
++++ b/plugins/harness-creator/skills/ref-pkg-contract/SKILL.md
+@@ -91,6 +91,79 @@ Claude 側を true へ強制的に引き上げない。Codex projection は
+ `run-codex-plugin-package` / `sync-plugin-platforms.py` が生成・検査する。
+ 根拠は `schemas/package-contract.schema.json` の `codex_distribution`（36 章の埋め込み schema は骨格だけで、この key を載せていない）。
+ 
++## MCP の経路（`mcp_distribution`）
++
++認証付き MCP（repo の `services/plugin-mcp`。ログインした人だけが skill 本文を読める配り方）は
++`mcp_distribution` で宣言する。この節は経路の考え方の説明の正本で、README・CHANGELOG・`plugin-composition.yaml`・
++`run-skill-create` はここを指す。規則の正本は次のように分ける。package-contract の形は schema
++（`schemas/package-contract.schema.json` の `mcp_distribution`）、判定の規則は `services/plugin-mcp/scripts/mcp-route.ts` の実装
++（歩き方と振り分けは `build-bundles.ts`、pack に入れるファイルは `runtime-tar.ts`）、`services/plugin-mcp/scripts/mcp-route-cases.json` は
++TS と Python が共有する例の表、`scripts/validate-mcp-route.py` は同じ表に従う写し。MCP の server 側のふるまい（tool・prompt・
++権限・起動・deploy）は `services/plugin-mcp/README.md` に書く。
++
++書かなければ `{"route": "included"}` と読み、MCP の目録に載る。
++外すときは `{"route": "excluded", "reason": "<1 行の理由>"}` と書き、理由は `g4-excluded.md` にそのまま載る。
++`reason` は 1〜200 字（code point で数える）で、空白だけの文と制御文字・U+2028・U+2029・U+FEFF を入れない。
++included の plugin は、MCP の利用者の画面に出す使い方を `guide` に、手元で動かす部品の配り方を `local_runtime` に書く（どちらも excluded には書けない）。
++
++```json
++"mcp_distribution": {
++  "route": "included",
++  "guide": {
++    "summary": "<何ができるかの 1 文>",
++    "examples": [
++      { "prompt": "<利用者が Claude Code にそのまま打てる頼み方>", "skill": "<skills/ のフォルダ名>" },
++      { "prompt": "<plugin> でできることを一覧にして、いまの作業に合うものを教えて。" }
++    ]
++  }
++}
++```
++
++`guide` に書ける key は `summary` と `examples` だけで、`examples` は必須。`summary` は省略でき、省くと plugin.json の
++`description` の最初の文（「。」まで）が出る。`summary` は 1〜200 字、`examples` は 1〜6 件（作るときは 3〜5 件）、
++各例に書ける key は `prompt`（必須、1〜300 字）と `skill`（任意、`^[a-z0-9][a-z0-9-]*$`）だけ。字数と 1 行の決まりは `reason` と同じ。
++skill を指す例は、`skills/<skill>/SKILL.md` があり頭書きの `user-invocable` が false でない skill だけを指す
++（`scripts/validate-mcp-route.py` の MR-007。目録を作る `services/plugin-mcp` も同じ理由で止まる）。最後の例は skill を指さず、
++何ができるかを聞く頼み方にする。`guide` を書かなければ、目録は skill の説明から例を作る（目録の `guide.source` が `derived`）。
++目録の作り直しと照合は `run-skill-create` の Step 3.57・3.58 が受け持つ。
++
++included の plugin の、手元で動かす部品（`hooks/hooks.json` の hook と、手元で動かす script）は
++`local_runtime` で配るかどうかを決める。書かなければ `{"mode": "pack"}` と同じで、部品を 1 つの tar.gz（runtime pack）に
++まとめ、権限のある利用者にだけ MCP の `prepare_runtime` から 10 分だけ使える URL と token を渡す。pack は
++`~/.cache/plugin-mcp/<slug>/<version>-<sha12>/` に展開され、script は `PLUGIN_ROOT`・`CLAUDE_PLUGIN_ROOT` をそこにして動く。
++hook は利用者が同意したあとに `_plugin-mcp/runtime.py hooks install` が project の中へ書く（Claude Code は
++`.claude/settings.local.json`、Codex は `.codex/hooks.json`）。Codex へは `references/codex-hook-map.json` の表で写し、
++Codex に無い event・tool・field の hook は黙って落とさず目録の `codexUnreachable` に出す（MR-008 は warnings に書く）。
++配らないときは `{"mode": "off", "reason": "<1 行の理由>"}` と書く。`reason` は off のときだけ書け（off なら必須、pack には書けない）、
++規則は `mcp_distribution.reason` と同じ。`local_runtime` に書ける key は `mode` と `reason` だけで、`mode` は `pack` か `off` だけ。
++excluded の plugin には書けない（MCP に載らないので、pack を渡す入口が無い）。
++
++```json
++"mcp_distribution": { "route": "included", "local_runtime": { "mode": "off", "reason": "<配らない理由の 1 文>" } }
++```
++
++`commands/<name>.md` は MCP の prompt `<name>`（どの command も任意の引数を 1 つ受ける。本文に `$ARGUMENTS` があれば置き換え、
++無ければ Claude Code と同じく本文の末尾に `ARGUMENTS: <引数>` を足す）に、`agents/<name>.md` と `skills/<id>/agents/<name>.md` は
++`get_agent(name)` が返す頭書きと本文になる（`local_runtime` に関係なく出る）。pack なら `_plugin-mcp/runtime.py agents install` が
++project の subagent（Claude Code は `.claude/agents/<name>.md`、Codex は `.codex/agents/<name>.toml`）にもする。
++`get_agent` の定義を汎用の subagent の頭に付けて使うときと Codex では、頭書きの tools・model の制限は効かない。
++
++手元で動かす部品の形は、`scripts/validate-mcp-route.py` の MR-008 が build と同じ規則で確かめる（build が止まる形は MR-008 も止める）。
++
++- `agents/`・`skills/<id>/agents/`・`commands/` には `.md` だけを置く。名前（= ファイル名の stem）は `^[a-z0-9][a-z0-9-]*$` で
++  64 字まで。頭書きに `name` を書くならファイル名の stem と同じにし、`description` も書く（無ければ warnings）。
++- agent の名前は plugin の中で 1 か所だけ（`agents/` と `skills/*/agents/` を合わせて数える）。
++- command の名前は、どの skill の id（`skills/<id>/`）とも重ねない。`user-invocable` が false の skill も比べる
++  （MCP の prompt の名前がぶつかり、目録の build が止まる）。skill の id は `_plugin`・`_agents`・`_commands`（束の名前）にしない。
++- command の本文は、引数の分を残して MCP の prompt の応答の予算に収める。
++- `hooks/hooks.json` は `local_runtime` が off でも build が読むので、off でも形（event の名前・handler の key・正の秒数の
++  `timeout`）が崩れていれば止まる。off なら hook を配らないことを warnings に書く。
++- pack なら、`dependencies` を持つ `package.json` の隣に lockfile を置く。
++
++目録の `localRuntime`・`agents`・`commands`・`hooks` との照合は MR-006（`--check-catalog`）が受け持つ。権限を外しても、展開済みの pack と
++書き込んだ hook・subagent は利用者の手元に残る（止まるのは次の `prepare_runtime` からの配布だけ）。手元に残って困る部品は off にするか、
++excluded にする。
++
+ ## plugin root の外への参照（PKG-009）
+ 
+ SKILL.md が plugin root の外を名指ししてよいのは、`package-contract.json` で宣言したものと、lint の既定の許可 prefix だけ。
+diff --git a/plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json b/plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json
+index c5ac77819..b3b006973 100644
+--- a/plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json
++++ b/plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json
+@@ -93,6 +93,82 @@
+       },
+       "additionalProperties": false
+     },
++    "mcp_distribution": {
++      "description": "認証付き MCP (services/plugin-mcp) の経路に載せるかの契約。省略は included と同じ。excluded は理由を必須とし、guide と local_runtime を書けず、目録 (catalog) にこの plugin を載せない。included は guide で利用者の画面に出す使い方を、local_runtime で手元で動かす部品 (hook・手元の script) を配るかどうかを書ける。package-contract の形はこの schema、判定の規則は services/plugin-mcp/scripts/mcp-route.ts の実装、services/plugin-mcp/scripts/mcp-route-cases.json は TS と Python が共有する例の表、scripts/validate-mcp-route.py は同じ表に従う写し (考え方の説明の正本は skills/ref-pkg-contract/SKILL.md の「MCP の経路」)。",
++      "type": "object",
++      "required": ["route"],
++      "properties": {
++        "route": { "enum": ["included", "excluded"] },
++        "reason": {
++          "description": "1〜200 字。空白以外の字を含み、制御文字 (U+0000〜U+001F・U+007F〜U+009F)・U+2028・U+2029・U+FEFF を含まない (G4 の一覧で 1 行に収めるため。JS と Python で空白の範囲がずれる字も、ここで入れないことにして結論をそろえる)。",
++          "type": "string",
++          "minLength": 1,
++          "maxLength": 200,
++          "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ufeff])[\\s\\S]*\\S"
++        },
++        "guide": {
++          "description": "MCP の利用者の画面に出す使い方。route が included のときだけ書ける。summary は何ができるかの 1 文、examples は利用者が Claude Code にそのまま打てる頼み方 (1〜6 件。3〜5 件を勧め、最後の例は何ができるかを聞く頼み方にする)。書かなければ、目録は skill の説明から例を作る (source: derived)。判定の規則は services/plugin-mcp/scripts/mcp-route.ts の readGuide の実装で、scripts/validate-mcp-route.py は同じ表 (mcp-route-cases.json) に従う写し (形は MR-001、例が指す skill は MR-007、目録との照合は MR-006)。",
++          "type": "object",
++          "required": ["examples"],
++          "properties": {
++            "summary": {
++              "description": "1〜200 字。reason と同じ 1 行の規則。省略すると plugin.json の description の最初の文 (最初の「。」まで。無ければ全体) を使う。",
++              "type": "string",
++              "minLength": 1,
++              "maxLength": 200,
++              "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ufeff])[\\s\\S]*\\S"
++            },
++            "examples": {
++              "type": "array",
++              "minItems": 1,
++              "maxItems": 6,
++              "items": {
++                "type": "object",
++                "required": ["prompt"],
++                "properties": {
++                  "prompt": {
++                    "description": "1〜300 字。reason と同じ 1 行の規則。利用者が打つ頼み方の文。",
++                    "type": "string",
++                    "minLength": 1,
++                    "maxLength": 300,
++                    "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ufeff])[\\s\\S]*\\S"
++                  },
++                  "skill": {
++                    "description": "例が使う skill のフォルダ名 (skills/<id>/)。このプラグインの、利用者が呼べる skill (頭書きの user-invocable が false でない) だけを書ける (MR-007)。mcp-route.ts の SKILL_ID_RE と同じ形で、末尾の (?!\\n) は Python の re の $ が末尾の改行の前でも合うのを止める (JS の $ はもともと合わない)。",
++                    "type": "string",
++                    "pattern": "^[a-z0-9][a-z0-9-]*$(?!\\n)"
++                  }
++                },
++                "additionalProperties": false
++              }
++            }
++          },
++          "additionalProperties": false
++        },
++        "local_runtime": {
++          "description": "手元で動かす部品 (hooks/hooks.json の hook と手元の script) を runtime pack (1 つの tar.gz) に入れて配るかどうか。route が included のときだけ書ける。省略は {\"mode\": \"pack\"} と同じ。pack は、権限のある利用者に MCP の prepare_runtime から 10 分だけ使える URL を渡し、~/.cache/plugin-mcp/<slug>/<version>-<sha12>/ に展開して PLUGIN_ROOT・CLAUDE_PLUGIN_ROOT をそこにして動かす (hook は同意のあとに project の .claude/settings.local.json か .codex/hooks.json へ書く。Codex に写せない hook は目録の codexUnreachable に出る)。off は配らない理由 (reason) が要る。配った pack と書き込んだ hook・subagent は、権限を外しても利用者の手元に残る (止まるのは次の prepare_runtime からの配布だけ)。判定の規則は services/plugin-mcp/scripts/mcp-route.ts の readLocalRuntime の実装で、scripts/validate-mcp-route.py は同じ表 (mcp-route-cases.json) に従う写し (形は MR-001、部品の形は MR-008、目録との照合は MR-006)。",
++          "type": "object",
++          "required": ["mode"],
++          "properties": {
++            "mode": { "enum": ["pack", "off"] },
++            "reason": {
++              "description": "mode が off のときだけ書け、off なら必須。1〜200 字で、mcp_distribution.reason と同じ 1 行の規則。手元で動かす部品を配らない理由を書く (G4 の一覧と利用者の画面に出す)。",
++              "type": "string",
++              "minLength": 1,
++              "maxLength": 200,
++              "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ufeff])[\\s\\S]*\\S"
++            }
++          },
++          "additionalProperties": false,
++          "if": { "properties": { "mode": { "const": "off" } } },
++          "then": { "required": ["reason"] },
++          "else": { "not": { "required": ["reason"] } }
++        }
++      },
++      "additionalProperties": false,
++      "if": { "properties": { "route": { "const": "excluded" } } },
++      "then": { "required": ["reason"], "not": { "anyOf": [{ "required": ["guide"] }, { "required": ["local_runtime"] }] } }
++    },
+     "depends_on": {
+       "description": "harness 用の plugin 間依存台帳。公式 plugin manifest には混在させない。",
+       "type": "array",
+diff --git a/plugins/harness-creator/skills/run-skill-create/SKILL.md b/plugins/harness-creator/skills/run-skill-create/SKILL.md
+index ea400addb..34103bac6 100644
+--- a/plugins/harness-creator/skills/run-skill-create/SKILL.md
++++ b/plugins/harness-creator/skills/run-skill-create/SKILL.md
+@@ -125,6 +125,8 @@ release/exhaustiveは別の明示eventを必要とする。
+ 5. **handoff 保存**: 各ゲート通過時に `workflow-manifest.json` の `phases[].handoff` の path へ handoff JSON を `schemas/handoff.schema.json` 準拠で残す。PostCompact hook で復元。
+ 6. **plugin/marketplace 登録は確認後**: legacy manifest.json は `build-manifest-registration-plan.py --plugin plugins/<plugin>` の提案 → Gate 2.5 承認 → `--apply` の順。新形式 plugin.json plugin のルート `marketplace.json` / `bundles.json` 登録は `scripts/validate-plugin-completeness.py --fix`（append-only・冪等・書込後自己再検証）が担い、人間が PR diff で最終承認する（破壊的変更を含まない append-only ゆえ生成フロー内で自動実行可）。
+    Codex 面は `run-codex-plugin-package` に委譲する。Claude plugin envelopeを持つ全pluginを対象に、新規/既存を状態から判定する同一upsertが `.codex-plugin/plugin.json` と `.agents/plugins/marketplace.json` を同期し、手書きの二重管理はしない。Codex固有値は `.codex-plugin-overrides.json` へ明示する。
++   認証付き MCP 面 (`services/plugin-mcp`) は Step 3.57・3.58 が受け持つ。MCP に載せるか外すか・利用者に出す使い方・手元で動かす部品の配り方は `plugins/<plugin>/references/package-contract.json` の `mcp_distribution` だけで決め、値の決め方と部品 (hook・command・agent) の決まりは `ref-pkg-contract` の「MCP の経路」を正本として読む。3.57 が目録 (`build/bundles/`) を作り直し、3.58 の `scripts/validate-mcp-route.py --check-catalog` が MR-001〜MR-008 で手元と目録の一致を確かめる。`build/bundles/` は生成物で `.gitignore` の対象なので diff には出ない (Gate 2.5 で承認するのは `mcp_distribution` の値だけ)。
++   **included の plugin は、作るたびに Gate 2.5 の前に `mcp_distribution.guide` と `local_runtime` を決める**。guide は `summary` と、利用者が Claude Code にそのまま打てる頼み方 `examples` 3〜5 件を書き、最後の例で何ができるかを聞く (手本は `plugins/harness-creator/references/package-contract.json` の guide)。`hooks/hooks.json` か手元で動かす script があれば `local_runtime` は既定の pack にし、配らない理由があるときだけ off と 1 行の理由を書く。`commands/<name>.md` は MCP の prompt、`agents/<name>.md` は `get_agent` に自動でなるので、command の名前はどの skill の id とも重ねない (`user-invocable` が false の skill も含む)。hook は Claude Code と Codex の両方に写り、Codex に写せない hook と description の無い agent・command は 3.58 の WARN として完了レポートに転記する。権限を外しても手元に残る部品があるので、残って困るなら off か excluded にする。
+    これに対し **CL-4c の `build-plugin-release.py` は承認境界の外側 (＝承認後) に置く**。理由は `validate-plugin-completeness.py --fix` と性質が違うため: `write_version()` は `plugin.json` の version 行を原文 in-place 置換し、そこから公開 `marketplace.json` (`sync_public_marketplace_version()`) と `.codex-plugin/plugin.json` (`sync_codex_manifest_version()`) を追従させる **既存行の書き換え**であり (さらに `_run()` が `bumped` 非空のとき `regenerate_config_version_lock()` で `config-version-lock.json` も再生成する)、append-only の安全性論拠がそのまま使えない。よって生成フロー内で自動実行してよいのは**読み取りのみの `--check`** に限る。version を実際に上げる実行は **Gate 2.5 承認後に、`--only <plugin>` を必ず付けて**行う — `_run()` は `only = set(args.only) or None` なので無指定は全 plugin 走査となり、本フローと無関係な変更済み plugin まで同じ実行で patch bump されるため、`--only` は範囲を宣言する必須引数として扱う。
+ 
+ 7. **resource-map 先読み**: `references/resource-map.yaml` を最初に読み、必要ファイルのみ open。
+@@ -139,6 +141,8 @@ release/exhaustiveは別の明示eventを必要とする。
+ [Step 3 manifest-register] [Gate 2.5] [Step 3.5 bundle-register]
+ [Step 3.55 codex-platform-sync] run-codex-plugin-package (Codex manifest + repo marketplace upsert)
+ [Step 3.56 codex-platform-check] 同じ入力をcheck-onlyで再検査
++[Step 3.57 mcp-route-sync] pnpm -C services/plugin-mcp bundles (認証付き MCP の目録を再生成。services/plugin-mcp が無い repo では N/A)
++[Step 3.58 mcp-route-check] validate-mcp-route.py --check-catalog (mcp_distribution・guide・local_runtime と手元の部品の形・目録の照合 MR-001〜008)
+ [Step 3.6 local-marketplace-register] build-local-marketplace.py (非配布 plugin の install 経路)
+ [Step 3.7 plugin-release-record] build-plugin-release.py --only <plugin> (内容 hash 記録 / patch 採番。Gate 2.5 承認後・--only 必須。Key Rule 6)
+ [Step 4a p0-lint] create 固有 lint のみ (build と重複する lint は build-trace の lint receipt を再利用。fail→停止して findings を提示し、利用者が選んだときだけ build から 1 回やり直す) ─[Gate 2 diff]─▶
+@@ -167,6 +171,7 @@ release/exhaustiveは別の明示eventを必要とする。
+ - [ ] `<skill_name>/` 一式 (SKILL.md + references/ + scripts/) が `Skill(run-build-skill, args=[skill_name, kind, --mode={mode}])` で生成され、`eval-log/skill-build-trace.json` が `../run-build-skill/schemas/skill-build-trace.schema.json` 準拠・章 coverage 全 PASS/N/A/skip 理由付き <!-- CL-3 -->
+ - [ ] **新規 plugin の場合** `python3 ${HARNESS_ROOT:-.}/scripts/validate-plugin-completeness.py --fix` 実行済みで、`marketplace.json` plugins[] + `bundles.json` (`bundle_targets`) へ append-only 登録され、検出モード (`validate-plugin-completeness.py`) が exit 0。プロジェクト固有 (横展開しない) は未登録理由がレポートに記録されている <!-- CL-4 exempt: 登録の運用操作項目。validate-plugin-completeness.py が機械検査し評価 criteria の対象外 -->
+ - [ ] **Claude plugin envelope を持つ場合** 同一upsertを実行し、`sync-plugin-platforms.py --all --check` が exit 0。`.codex-plugin/plugin.json` と `.agents/plugins/marketplace.json` の両方が差分に含まれる <!-- CL-4d exempt: Codex 配布 projection を generator と回帰テストが機械検査 -->
++- [ ] **Claude plugin envelope を持ち、repo に `services/plugin-mcp` がある場合** `pnpm -C services/plugin-mcp bundles` を流し直したうえで `python3 "$PLUGIN_ROOT/scripts/validate-mcp-route.py" --repo-root . --plugin plugins/<plugin> --check-catalog` が exit 0。MCP から外す plugin は `mcp_distribution.reason` に 1 行の理由があり、目録に載っていない。MCP に載せる plugin は `mcp_distribution.guide` に summary と、利用者がそのまま打てる頼み方 3〜5 件 (skill を指す例は利用者が呼べる skill だけ。最後は何ができるかを聞く例) を書き、MR-007 が pass。guide を書かないなら、その理由と、skill の説明から作った例が出ることを完了レポートに書いている。`mcp_distribution.local_runtime` は、hook か手元で動かす script があれば pack (書かないか `{"mode": "pack"}`)、配らない理由があるときだけ off と 1 行の理由にしていて、MR-008 (`ref-pkg-contract` の「MCP の経路」の手元で動かす部品の決まり) が pass。権限を外しても展開済みの pack と hook・subagent は手元に残ることを完了レポートに書いている。WARN (guide が無い・agent と command の description が無い・Codex に写せない hook がある・local_runtime が off で hook を配らない・MCP の上では動かない script・TS 版を run_script で出す script の件数) は完了レポートに転記している <!-- CL-4e exempt: MCP 経路を validate-mcp-route.py と回帰テストが機械検査 -->
+ - [ ] **新規 plugin の場合** `python3 ${HARNESS_ROOT:-.}/scripts/build-local-marketplace.py` 実行済みで、`marketplaces/local/.claude-plugin/marketplace.json` が再生成され `--check` が exit 0。公開 marketplace は `distributable:false` を載せられない (MK-004) ため、非配布 plugin を手元の Claude Code へ install する経路はこれだけ。**CL-4c を実行するなら本項は不要** (`build-plugin-release.py` は pending が 1 件でもあれば local marketplace を再生成する)。単独で要るのは pending が空で local marketplace 側だけ drift しているときに限る <!-- CL-4b exempt: 登録の運用操作項目。build-local-marketplace.py --check が機械検査し評価 criteria の対象外 -->
+ - [ ] `python3 ${HARNESS_ROOT:-.}/scripts/build-plugin-release.py --only <plugin>` 実行済みで `--check` が exit 0 (書き込みを伴う実行は Gate 2.5 承認後・`--only` 必須。Key Rule 6)。marketplace install は version 単位の copy なので、version を据え置いたまま内容を直すと install 済み plugin へ届かない。内容 hash 対応表への記録 (新 plugin) と patch 採番 (既存 plugin の変更) がここで済む <!-- CL-4c exempt: 登録の運用操作項目。build-plugin-release.py --check が機械検査し評価 criteria の対象外 -->
+ - [ ] 他 plugin リソースを呼ぶ場合 `.claude-plugin/bundles.json` の現行 bundle (`skills-full` / `skills-intake`) のうち `plugin.json.bundle_targets` で宣言した対象へ登録済み (上記 `--fix` が `bundle_targets` を読み自動 append)。不要なら理由がレポートにある (理由なき未登録は rubric 違反) <!-- CL-5 exempt: 登録の運用操作項目。validate-plugin-completeness.py が機械検査し評価 criteria の対象外 -->
+diff --git a/plugins/harness-creator/skills/run-skill-create/references/gate-templates.md b/plugins/harness-creator/skills/run-skill-create/references/gate-templates.md
+index bcf714214..d1df097ef 100644
+--- a/plugins/harness-creator/skills/run-skill-create/references/gate-templates.md
++++ b/plugins/harness-creator/skills/run-skill-create/references/gate-templates.md
+@@ -24,18 +24,23 @@ options:
+ 
+ 確認する成果物:
+ - Step 3 の command (`build-manifest-registration-plan.py --plugin plugins/<plugin>`) が stdout に出した JSON。生成先の plugin を読んだ結果で、新形式 plugin (`.claude-plugin/plugin.json`) は読んだ `plugin_manifest`・`name`・`version` と空の `proposals` が出る。未登録ファイルの追加提案が `proposals` に並ぶのは legacy `manifest.json` を持つ plugin だけ
++- MCP の経路: 生成先 plugin の `references/package-contract.json` の `mcp_distribution` を、`ref-pkg-contract` の「MCP の経路」(値の決め方の正本) に照らして承認する。形と規則は Step 3.58 (`validate-mcp-route.py`) が機械で確かめるので、ゲートで人が見るのは値の意図だけ:
++  - 載せるか外すか: 書いていなければ `included` (認証付き MCP の目録に載る)。`excluded` なら `reason` の 1 行が、外す理由として利用者に分かる文か (`g4-excluded.md` にそのまま載る)
++  - 使い方 (`included` のとき): `guide` の `summary` が何ができるかの 1 文か、`examples` が利用者が Claude Code にそのまま打てる頼み方で、最後の例が何ができるかを聞く頼み方か。`guide` が無ければ、skill の説明から作った例が出ることを承認するか
++  - 手元で動かす部品 (`included` のとき): `local_runtime` が pack なら、権限のある利用者が `prepare_runtime` から hook と手元の script を受け取り、権限を外しても展開済みの pack と書き込んだ hook・subagent が手元に残ることを承認するか。off なら、配らない理由が利用者に分かる文か。`commands/*.md` は MCP の prompt に、`agents/*.md` は `get_agent` になることを承認するか
+ - 承認したあとに動く書き込み (manifest の phases 順):
+   - legacy の `--apply` (対象 plugin の `manifest.json` へ `proposals` を追記)
+   - Step 3.5 の `validate-plugin-completeness.py --fix` (`marketplace.json` / `bundles.json` への append-only 登録)
+   - Step 3.55 の `sync-plugin-platforms.py --apply` (`plugins/<plugin>/.codex-plugin/plugin.json` と `.agents/plugins/marketplace.json` の upsert)
++  - Step 3.57 の `pnpm -C services/plugin-mcp bundles` (`services/plugin-mcp/build/bundles/` の目録と skill 本文の束を作り直す。生成物で `.gitignore` の対象なので diff には出ない。`services/plugin-mcp` が無い repo では動かない。続く Step 3.58 の `validate-mcp-route.py --check-catalog` は読むだけ)
+   - Step 3.6 の `build-local-marketplace.py` (`marketplaces/local/.claude-plugin/marketplace.json` の再生成)
+   - Step 3.7 の `build-plugin-release.py --only <plugin>` (内容 hash の記録と version の採番。version を上げるときは `plugin.json` の version 行と、それに追従する公開 `marketplace.json`・`.codex-plugin/plugin.json` の既存行を書き換え、`config-version-lock.json` を作り直す。SKILL.md の Key Rule 6)
+ 
+ ```
+-question: "登録 plan を確認しました。この内容で plugin / marketplace への登録と release 記録へ進めてよろしいですか？"
++question: "登録 plan と MCP の経路・使い方 (guide) を確認しました。この内容で plugin / marketplace / MCP の目録への登録と release 記録へ進めてよろしいですか？"
+ options:
+   - "承認 (Step3.5へ)": legacy なら --apply してから、bundle-register から plugin-release-record までを順に通す
+-  - "差戻し": 直す点を書き添える。plugin.json / manifest.json 側の誤りならそれを直して Step 3 から登録 plan を作り直し、Gate 2.5 を出し直す。skill 本体の誤りなら run-build-skill --mode update (build) からやり直す
++  - "差戻し": 直す点を書き添える。plugin.json / manifest.json / package-contract.json (`mcp_distribution`・`mcp_distribution.guide`) 側の誤りならそれを直して Step 3 から登録 plan を作り直し、Gate 2.5 を出し直す。skill 本体の誤りなら run-build-skill --mode update (build) からやり直す
+ ```
+ 
+ ## Gate 2: diff確認
+diff --git a/plugins/harness-creator/skills/run-skill-create/workflow-manifest.json b/plugins/harness-creator/skills/run-skill-create/workflow-manifest.json
+index 030503a02..72a5eab38 100644
+--- a/plugins/harness-creator/skills/run-skill-create/workflow-manifest.json
++++ b/plugins/harness-creator/skills/run-skill-create/workflow-manifest.json
+@@ -115,14 +115,48 @@
+       "artifact": ["plugins/<plugin>/.codex-plugin/plugin.json", ".agents/plugins/marketplace.json"],
+       "comment": "applyと独立したcheckを機械実行し、生成直後のdriftをfail-closedで拒否する。create/updateは同一upsert。",
+       "fatal_exit_codes": [1, 3],
+-      "transition": {"gate": "plugin manifest非該当またはCodex projection checkがexit 0", "on_pass": "local-marketplace-register", "on_fail": "abort"}
++      "transition": {"gate": "plugin manifest非該当またはCodex projection checkがexit 0", "on_pass": "mcp-route-sync", "on_fail": "abort"}
++    },
++    {
++      "id": "mcp-route-sync",
++      "step": 3.57,
++      "gate": null,
++      "title": "認証付き MCP の目録 (catalog) 再生成",
++      "dependsOn": ["codex-platform-check"],
++      "entryHook": null,
++      "exitHook": null,
++      "condition": "plugin_manifest.exists == true AND mcp_service.exists == true",
++      "resourceIds": ["../ref-pkg-contract/SKILL.md"],
++      "delegateSkill": null,
++      "command": "pnpm -C services/plugin-mcp bundles",
++      "artifact": ["services/plugin-mcp/build/bundles/catalog.js", "services/plugin-mcp/build/bundles/g4-excluded.md"],
++      "comment": "mcp_service は services/plugin-mcp/package.json の有無。無い repo ではこの段を N/A にし、3.58 は目録の照合 (MR-006) だけ n/a を返す。package-contract.json の mcp_distribution に従って目録を作り直す。何が目録・prompt・get_agent・runtime pack になるかは ../ref-pkg-contract/SKILL.md の「MCP の経路」が正本。build/bundles/ は生成物 (.gitignore の対象) なので commit しない。",
++      "fatal_exit_codes": [1],
++      "transition": {"gate": "plugin manifest非該当、mcp_service非該当、または目録の再生成がexit 0", "on_pass": "mcp-route-check", "on_fail": "abort"}
++    },
++    {
++      "id": "mcp-route-check",
++      "step": 3.58,
++      "gate": null,
++      "title": "MCP 経路の契約と目録の照合",
++      "dependsOn": ["mcp-route-sync"],
++      "entryHook": null,
++      "exitHook": null,
++      "condition": "plugin_manifest.exists == true",
++      "resourceIds": ["../ref-pkg-contract/SKILL.md"],
++      "delegateSkill": null,
++      "command": "python3 ${PLUGIN_ROOT}/scripts/validate-mcp-route.py --repo-root . --plugin plugins/<plugin> --check-catalog",
++      "artifact": [],
++      "comment": "MR-001〜MR-008 の中身は scripts/validate-mcp-route.py の docstring、値の決め方は ../ref-pkg-contract/SKILL.md の「MCP の経路」が正本。excluded の plugin は MR-004 の slug と、目録に無いことだけを確かめる。MR-006 が fail なら 3.57 の流し忘れなので、3.57 からやり直す。MR-007 が fail なら guide の例が指す skill を package-contract.json で直し、Step 3 から Gate 2.5 を出し直す。MR-002〜005・MR-008 が fail なら manifest・頭書き・名前・置き場所・hooks.json・commands・agents を直し、3.57 からやり直す。WARN (MCP の上では動かない script・TS 版を run_script で出す script・guide が無いこと・description の無い agent と command・Codex に写せない hook・off で hook を配らないこと) は完了レポートに転記する。",
++      "fatal_exit_codes": [1, 2, 3],
++      "transition": {"gate": "validate-mcp-route.py が exit 0", "on_pass": "local-marketplace-register", "on_fail": "abort"}
+     },
+     {
+       "id": "local-marketplace-register",
+       "step": 3.6,
+       "gate": null,
+       "title": "ローカル clone marketplace 再生成",
+-      "dependsOn": ["codex-platform-check"],
++      "dependsOn": ["mcp-route-check"],
+       "entryHook": null,
+       "exitHook": null,
+       "resourceIds": [],
+diff --git a/scripts/discover_repo_tests.py b/scripts/discover_repo_tests.py
+index 7aeb41486..e1428d0a2 100644
+--- a/scripts/discover_repo_tests.py
++++ b/scripts/discover_repo_tests.py
+@@ -71,13 +71,16 @@ EXCLUDE_DIR_NAMES: frozenset[str] = frozenset(
+ # pytest が収集するテストファイル名パターン (harness-creator-kit-ci.yml 機構B と同一規約)。
+ TEST_GLOBS: tuple[str, ...] = ("test_*.py", "*_test.py")
+ 
+-# CI がテストを実行する到達 top-level。各成分が harness-creator-kit-ci.yml の実行 step に対応する:
++# CI がテストを実行する到達 root (repo-relative の dir)。各値が harness-creator-kit-ci.yml の実行 step に対応する:
+ #   "tests"   -> 機構A: `python3 -m pytest tests/ ...` が tests/ を再帰実行
+ #   "plugins" -> 機構B: root=Path("plugins") の os.walk が plugins/ 配下を収集実行
+-# repo-relative パスの *先頭成分* がこの集合に属する test が「CI 到達」とみなされる。
+-# この定数を更新するときは harness-creator-kit-ci.yml の実行 step も必ず連動させること
+-# (連動の機械検証は run-plugin-dev-plan/tests/test_ci_integration.py へ将来昇格)。
+-CI_REACHABLE_TOP_LEVEL: tuple[str, ...] = ("tests", "plugins")
++#   "services/plugin-mcp/test/runtime"
++#             -> 機構C: mcp-route-catalog job の `python3 -I -m pytest services/plugin-mcp/test/runtime ...`
++# repo-relative パスの成分の並びが、どれかの値の成分の並びで始まる test が「CI 到達」とみなされる
++# (1 成分の値は、先頭成分との一致と同じ)。名前は過去の 1 成分だけの頃のまま。
++# この定数を更新するときは harness-creator-kit-ci.yml の実行 step と、
++# lint-test-discovery-coverage.py の CI_RUN_EVIDENCE も必ず連動させること (check_evidence_parity が照合する)。
++CI_REACHABLE_TOP_LEVEL: tuple[str, ...] = ("tests", "plugins", "services/plugin-mcp/test/runtime")
+ 
+ 
+ def repo_root_default() -> Path:
+@@ -112,7 +115,13 @@ def discover_test_files(root: Path) -> list[PurePosixPath]:
+ 
+ def is_ci_reachable(rel: PurePosixPath) -> bool:
+     """repo-relative パスが CI のテスト実行で到達する位置にあるか。"""
+-    return bool(rel.parts) and rel.parts[0] in CI_REACHABLE_TOP_LEVEL
++    # 成分の並びで前方一致させる (文字列の前方一致だと runtimeX/ や runtime-old/ まで拾う)。
++    # top-level の "services" にしないのは、services/ の下で CI が回さない test まで到達と数えないため。
++    # 空の値 ("" や ".") は成分が無く、すべての path に一致してしまうので数えない。
++    return any(
++        root_parts and rel.parts[: len(root_parts)] == root_parts
++        for root_parts in (PurePosixPath(r).parts for r in CI_REACHABLE_TOP_LEVEL)
++    )
+ 
+ 
+ def orphan_test_files(root: Path) -> list[PurePosixPath]:
+diff --git a/scripts/lint-test-discovery-coverage.py b/scripts/lint-test-discovery-coverage.py
+index 86decb301..ec6386c57 100644
+--- a/scripts/lint-test-discovery-coverage.py
++++ b/scripts/lint-test-discovery-coverage.py
+@@ -134,6 +134,8 @@ CI_RUN_EVIDENCE: dict[str, tuple[str, ...]] = {
+     "tests": ("pytest tests/",),
+     # 機構B: discover_repo_tests SSOT を使う extracted runner が plugin pytest を実行
+     "plugins": ("python3 scripts/validate-plugin-test-roots.py", "--workers 4"),
++    # 機構C: mcp-route-catalog job が runtime pack の runtime.py の test を pytest で実行
++    "services/plugin-mcp/test/runtime": ("pytest services/plugin-mcp/test/runtime",),
+ }
+ 
+ CI_WORKFLOW_REL = ".github/workflows/harness-creator-kit-ci.yml"
+@@ -211,11 +213,11 @@ def check_orphans(
+     for rel in real_orphans:
+         errors.append(
+             f"{rel}: CI のテスト実行で到達しない位置に test がある "
+-            f"(到達 top-level = {list(drt.CI_REACHABLE_TOP_LEVEL)})。"
++            f"(到達 root = {list(drt.CI_REACHABLE_TOP_LEVEL)}。path の成分の並びで前方一致)。"
+             "修正方法: (1) この test を tests/ または plugins/<plugin>/ 配下へ移す "
+             "(CI 機構A/Bが拾う)、(2) CI 到達 root を増やすなら "
+-            "discover_repo_tests.CI_REACHABLE_TOP_LEVEL と harness-creator-kit-ci.yml の実行 step を "
+-            "連動更新する、(3) 意図的に CI 非実行なら ALLOWLIST に理由付きで宣言する"
++            "discover_repo_tests.CI_REACHABLE_TOP_LEVEL と harness-creator-kit-ci.yml の実行 step と "
++            "CI_RUN_EVIDENCE を連動更新する、(3) 意図的に CI 非実行なら ALLOWLIST に理由付きで宣言する"
+         )
+ 
+     reachable = len(all_tests) - len(orphans)
+diff --git a/tests/test_lint_test_discovery_coverage.py b/tests/test_lint_test_discovery_coverage.py
+index beaf136b4..777f4ee17 100644
+--- a/tests/test_lint_test_discovery_coverage.py
++++ b/tests/test_lint_test_discovery_coverage.py
+@@ -9,7 +9,8 @@ elegant-review finding (2026-06-30, 3 analyst 収束 LS-F1 / SS-02 / SS-05):
+ 
+ 検証する不変条件:
+   - discover_test_files: test_*.py / *_test.py を収集し除外 dir (.git/vendor 等) を剪定
+-  - is_ci_reachable / orphan_test_files: 先頭成分が tests/・plugins/ 以外 = orphan
++  - is_ci_reachable / orphan_test_files: path の成分の並びが到達 root のどれでも始まらない = orphan
++    (1 成分の root は先頭成分の一致と同じ結論。services/plugin-mcp/test/runtime は成分の境界で切る)
+   - group_plugin_tests: 機構B の per-plugin グルーピング (tests/ 配下/colocate 双方)
+   - lint check_orphans: orphan で fail / clean で ok / allowlist 空理由・stale で fail
+   - lint check_ci_runs_roots: 実行証跡欠落で fail / 揃えば ok / CI yml 不在で skip
+@@ -56,14 +57,19 @@ def make_repo(tmp_path: Path, files: list[str], ci_yml: str | None = None) -> Pa
+     return root
+ 
+ 
+-# harness-creator-kit-ci.yml の到達 root 実行証跡 (機構A + 機構B) を満たす最小 yml。
++# harness-creator-kit-ci.yml の到達 root 実行証跡 (機構A + 機構B + 機構C) を満たす最小 yml。
+ GOOD_CI = """jobs:
+   verify:
+     steps:
+       - run: python3 -m pytest tests/ plugins/skill-governance-lint/tests/ -q
+       - run: python3 scripts/validate-plugin-test-roots.py --workers 4
++  mcp-route-catalog:
++    steps:
++      - run: python3 -I -m pytest services/plugin-mcp/test/runtime -p no:cacheprovider -q
+ """
+ 
++RUNTIME_ROOT = "services/plugin-mcp/test/runtime"
++
+ 
+ class TestDiscovery:
+     def test_finds_test_files_both_patterns(self, tmp_path):
+@@ -94,6 +100,105 @@ class TestDiscovery:
+         assert DRT.is_ci_reachable(PurePosixPath("plugins/foo/tests/test_b.py"))
+         assert not DRT.is_ci_reachable(PurePosixPath("scripts/test_c.py"))
+         assert not DRT.is_ci_reachable(PurePosixPath("test_root_level.py"))
++        assert not DRT.is_ci_reachable(PurePosixPath("testsX/test_d.py"))
++        assert not DRT.is_ci_reachable(PurePosixPath("a/tests/test_e.py"))
++
++    # 1 成分の root の結論と、機構C の root の境界を確かめる path。
++    SAMPLE_PATHS = [
++        "tests/test_a.py",
++        "tests/sub/test_b.py",
++        "plugins/foo/tests/test_c.py",
++        "testsX/test_d.py",
++        "tests-old/test_e.py",
++        "plugin/test_f.py",
++        "scripts/test_g.py",
++        "test_root_level.py",
++        "doc/tests/test_h.py",
++        "a/plugins/test_i.py",
++        "",
++        f"{RUNTIME_ROOT}/test_runtime.py",
++        f"{RUNTIME_ROOT}/sub/test_j.py",
++        f"{RUNTIME_ROOT}X/test_k.py",
++        f"{RUNTIME_ROOT}-old/test_l.py",
++        "services/plugin-mcp/test/test_m.py",
++        "services/plugin-mcp/test/other/test_n.py",
++        "services/plugin-mcp/test_runtime.py",
++        "services/test_o.py",
++        f"x/{RUNTIME_ROOT}/test_p.py",
++    ]
++
++    @staticmethod
++    def _first_component_rule(rel: PurePosixPath, roots=("tests", "plugins")) -> bool:
++        # 広げる前の is_ci_reachable (先頭成分が集合に属する)。
++        return bool(rel.parts) and rel.parts[0] in roots
++
++    def _samples(self) -> list[PurePosixPath]:
++        # 手で選んだ境界の path と、実 repo の全 test file。
++        return [PurePosixPath(p) for p in self.SAMPLE_PATHS] + DRT.discover_test_files(ROOT)
++
++    def test_single_component_roots_keep_their_verdict(self, monkeypatch):
++        # 1 成分の値だけなら、広げた判定は広げる前の判定 (先頭成分の一致) と全く同じ結論になる。
++        samples = self._samples()
++        with monkeypatch.context() as m:
++            m.setattr(DRT, "CI_REACHABLE_TOP_LEVEL", ("tests", "plugins"))
++            differ = [str(p) for p in samples if DRT.is_ci_reachable(p) != self._first_component_rule(p)]
++        assert differ == []
++        # 実の値でも、結論が変わるのは機構C の root の下の path だけ。
++        runtime = PurePosixPath(RUNTIME_ROOT).parts
++        changed = {p for p in samples if DRT.is_ci_reachable(p) != self._first_component_rule(p)}
++        assert changed == {p for p in samples if p.parts[: len(runtime)] == runtime}
++        assert PurePosixPath(f"{RUNTIME_ROOT}/test_runtime.py") in changed
++
++    def test_runtime_root_matches_at_component_boundary(self):
++        reachable = [f"{RUNTIME_ROOT}/test_runtime.py", f"{RUNTIME_ROOT}/sub/test_j.py"]
++        # 文字列の前方一致なら通ってしまう dir (runtimeX・runtime-old) と、services/ の下のほかの場所。
++        not_reachable = [
++            f"{RUNTIME_ROOT}X/test_k.py",
++            f"{RUNTIME_ROOT}-old/test_l.py",
++            "services/plugin-mcp/test/test_m.py",
++            "services/plugin-mcp/test/other/test_n.py",
++            "services/plugin-mcp/test_runtime.py",
++            "services/test_o.py",
++            f"x/{RUNTIME_ROOT}/test_p.py",
++        ]
++        assert [p for p in reachable if not DRT.is_ci_reachable(PurePosixPath(p))] == []
++        assert [p for p in not_reachable if DRT.is_ci_reachable(PurePosixPath(p))] == []
++
++    def test_orphan_detection_under_services(self, tmp_path):
++        root = make_repo(
++            tmp_path,
++            [
++                f"{RUNTIME_ROOT}/test_runtime.py",
++                f"{RUNTIME_ROOT}X/test_a.py",
++                f"{RUNTIME_ROOT}-old/test_b.py",
++                "services/other/test_c.py",
++            ],
++        )
++        orphans = {str(p) for p in DRT.orphan_test_files(root)}
++        assert orphans == {
++            f"{RUNTIME_ROOT}X/test_a.py",
++            f"{RUNTIME_ROOT}-old/test_b.py",
++            "services/other/test_c.py",
++        }
++
++    def test_reachable_roots_are_plain_relative_dirs(self):
++        # 値は成分の並びで比べるので、"./x"・"x/"・"/x"・"x/../y"・"" のような書き方を置かない。
++        bad = [
++            r
++            for r in DRT.CI_REACHABLE_TOP_LEVEL
++            if not PurePosixPath(r).parts
++            or PurePosixPath(r).as_posix() != r
++            or PurePosixPath(r).is_absolute()
++            or ".." in PurePosixPath(r).parts
++        ]
++        assert bad == []
++        assert RUNTIME_ROOT in DRT.CI_REACHABLE_TOP_LEVEL
++
++    def test_empty_root_matches_nothing(self, monkeypatch):
++        # 成分の無い値は、すべての path の前方に一致してしまう。判定は数えない側に倒す。
++        monkeypatch.setattr(DRT, "CI_REACHABLE_TOP_LEVEL", ("", "."))
++        assert not DRT.is_ci_reachable(PurePosixPath("scripts/test_a.py"))
++        assert not DRT.is_ci_reachable(PurePosixPath(""))
+ 
+     def test_orphan_detection(self, tmp_path):
+         root = make_repo(
+@@ -247,6 +352,7 @@ class TestLintCiRunsRoots:
+         assert errors == []
+         assert any("CI runs 'tests/'" in line for line in report)
+         assert any("CI runs 'plugins/'" in line for line in report)
++        assert any(f"CI runs '{RUNTIME_ROOT}/'" in line for line in report)
+ 
+     def test_missing_mechanism_fails(self, tmp_path):
+         # 機構B (plugins walk) を欠いた CI yml
+@@ -272,6 +378,7 @@ class TestLintCiRunsRoots:
+           # python3 -m pytest tests/ -q
+           echo skipped  # pytest tests/
+       - run: python3 scripts/validate-plugin-test-roots.py --workers 4
++      - run: python3 -I -m pytest services/plugin-mcp/test/runtime -q
+ """
+ 
+     def test_comment_only_evidence_is_not_counted(self, tmp_path):
+@@ -307,6 +414,26 @@ class TestLintCiRunsRoots:
+         intact = make_repo(tmp_path / "intact", ["tests/test_a.py"], ci_yml="".join(lines))
+         assert LINTMOD.check_ci_runs_roots(intact)[0] == []
+ 
++    def test_real_workflow_runtime_evidence_is_the_mcp_route_catalog_step(self, tmp_path):
++        # 機構C の証跡の文字列は、実 workflow の中で mcp-route-catalog job の step の run: にだけある。
++        # その行を消すと機構C だけが NG になり (コメントなどほかの場所では満たされない)、消さなければ OK。
++        import yaml
++
++        (evidence,) = LINTMOD.CI_RUN_EVIDENCE[RUNTIME_ROOT]
++        text = (ROOT / LINTMOD.CI_WORKFLOW_REL).read_text(encoding="utf-8")
++        steps = yaml.safe_load(text)["jobs"]["mcp-route-catalog"]["steps"]
++        assert [s["name"] for s in steps if evidence in s.get("run", "")] == ["Run plugin-mcp runtime tests (pytest)"]
++        lines = text.splitlines(keepends=True)
++        hits = [i for i, line in enumerate(lines) if evidence in line]
++        assert len(hits) == 1
++        assert lines[hits[0]].strip() == f"python3 -I -m pytest {RUNTIME_ROOT} -p no:cacheprovider -q"
++        root = make_repo(tmp_path, ["tests/test_a.py"], ci_yml="".join(lines[: hits[0]] + lines[hits[0] + 1 :]))
++        errors, report = LINTMOD.check_ci_runs_roots(root)
++        assert len(errors) == 1 and f"'{RUNTIME_ROOT}/'" in errors[0]
++        assert any("CI runs 'tests/'" in line for line in report)
++        intact = make_repo(tmp_path / "intact", ["tests/test_a.py"], ci_yml=text)
++        assert LINTMOD.check_ci_runs_roots(intact)[0] == []
++
+     def test_unparsable_workflow_fails_closed(self, tmp_path):
+         root = make_repo(tmp_path, ["tests/test_a.py"], ci_yml=GOOD_CI + "  bad: [unclosed\n")
+         errors, _ = LINTMOD.check_ci_runs_roots(root)

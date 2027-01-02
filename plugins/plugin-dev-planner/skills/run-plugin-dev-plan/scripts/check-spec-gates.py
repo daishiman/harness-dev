@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: check-spec-gates
-# purpose: component-inventory.json の各 component の quality_gates(p0_lint網羅/build_trace/elegant_review C1-C4/content_review verdict/evaluator>=80,high0) と harness_coverage(min>=80/kind_pass) を specfm で値域検証し、index.plugin_meta の plugin 階層規律 (Claude/Codex 両 platform への install 契約を含む) を値域検証する決定論ゲート。
+# purpose: component-inventory.json の各 component の quality_gates(p0_lint網羅/build_trace/elegant_review C1-C4/content_review verdict/evaluator>=80,high0) と harness_coverage(min>=80/kind_pass) を specfm で値域検証し、index.plugin_meta の plugin 階層規律 (Claude Code・Codex・Antigravity・Grok への install 契約を含む) を値域検証する決定論ゲート。
 # inputs:
 #   - argv: <md ...> | --specs-dir DIR [--inventory FILE]
 # outputs:
@@ -147,10 +147,10 @@ def check_plugin_meta(pm: dict) -> list[str]:
 
 
 def check_install(inst: dict) -> list[str]:
-    """plugin_meta.install (Claude/Codex 両 platform への install 契約) を値域検証する。
+    """plugin_meta.install (Claude Code・Codex・Antigravity・Grok への install 契約) を値域検証する。
 
     plan が「作れば install できる」と黙って仮定しないよう、登録先・strict 検証・release 順序・
-    隔離/実環境 install 検証を宣言させる。opt-out は platform 除外と実環境 install 省略だけで、
+    隔離/実環境 install 検証を宣言させる。opt-out は製品の除外と実環境 install 省略だけで、
     どちらも理由の明示を要する (feedback_deploy の enabled:false+reason と同型)。
     """
     errs: list[str] = []
@@ -161,9 +161,8 @@ def check_install(inst: dict) -> list[str]:
     unknown = sorted(set(platforms) - set(specfm.INSTALL_PLATFORMS))
     if unknown:
         errs.append(f"install.platforms に未知の platform {unknown!r} (許容 {list(specfm.INSTALL_PLATFORMS)!r})")
-    for req in specfm.INSTALL_REQUIRED_PLATFORMS:
-        if req not in platforms:
-            errs.append(f"install.platforms は {req} を含むこと (manifest 正本の platform は除外不可)")
+    if not set(platforms) & set(specfm.INSTALL_PLATFORMS):
+        errs.append("install.platforms が空 (少なくとも 1 製品へ install する)")
     excluded = inst.get("excluded_platforms") or {}
     if not isinstance(excluded, dict):
         errs.append("install.excluded_platforms は {platform: 除外理由} の dict であること")
@@ -173,13 +172,11 @@ def check_install(inst: dict) -> list[str]:
             if plat in excluded:
                 errs.append(f"install.platforms と excluded_platforms の両方に {plat} がある (どちらか一方に決める)")
             continue
-        if plat in specfm.INSTALL_REQUIRED_PLATFORMS:
-            continue
         reason = excluded.get(plat)
         if not (isinstance(reason, str) and reason.strip()):
             errs.append(
                 f"install.platforms に {plat} が無いのに excluded_platforms.{plat} の理由が無い"
-                " (両 platform への install が既定。外すなら理由を明示する)"
+                " (4 製品への install が既定。外すなら理由を明示する)"
             )
 
     if str(inst.get("codex_manifest", "")).strip() != specfm.INSTALL_CODEX_MANIFEST:
@@ -191,7 +188,7 @@ def check_install(inst: dict) -> list[str]:
     if not isinstance(registries, list):
         errs.append(f"install.registries は登録先の list であること (現値 {registries!r})")
         registries = []
-    # Runtime opt-out never removes either product package/catalog.
+    # 製品を外しても Claude Code・Codex の package/catalog は残す (Grok と Antigravity も .claude-plugin を元にする)。
     for plat in specfm.INSTALL_PLATFORMS:
         reg = specfm.INSTALL_REGISTRY_BY_PLATFORM.get(plat)
         if reg and reg not in registries:
@@ -199,7 +196,8 @@ def check_install(inst: dict) -> list[str]:
 
     if inst.get("strict_validate") is not True:
         errs.append(
-            "install.strict_validate は true であること (claude plugin validate --strict を通す。"
+            "install.strict_validate は true であること (claude plugin validate --strict か、claude CLI の無い環境では"
+            " grok plugin validate を通す。"
             'hook command の plugin root は "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/..." とクォートする)'
         )
     if str(inst.get("release", "")).strip() != specfm.INSTALL_RELEASE_ORDER:
@@ -214,8 +212,8 @@ def check_install(inst: dict) -> list[str]:
     else:
         if verify.get("isolated") is not True:
             errs.append(
-                "install.verify.isolated は true であること (install-local-plugins.py を"
-                " --claude-config-dir/--codex-home 付きで回し verified=true を確認する)"
+                "install.verify.isolated は true であること (install-local-plugins.py を対象製品の"
+                " --claude-config-dir/--codex-home/--grok-home/--antigravity-home 付きで回し verified=true を確認する)"
             )
         live = verify.get("live")
         if live is False:

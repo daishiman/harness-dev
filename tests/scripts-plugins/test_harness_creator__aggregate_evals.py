@@ -653,6 +653,9 @@ def test_same_anomaly_state_has_no_actionable_delta():
 # ── main ─────────────────────────────────────────────────────────────────────
 def _redirect(monkeypatch, tmp_path, *, evals_json=None, score_records=None, verdicts=None):
     """全 path helper を tmp へ向け、必要に応じて sink を用意する。"""
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    monkeypatch.delenv("HARNESS_CREATOR_PROPOSALS_DIR", raising=False)
+    monkeypatch.setattr(MOD, "_repo_root", lambda: tmp_path)
     base = tmp_path / "eval-log"
     if evals_json is not None:
         ep = tmp_path / "EVALS.json"

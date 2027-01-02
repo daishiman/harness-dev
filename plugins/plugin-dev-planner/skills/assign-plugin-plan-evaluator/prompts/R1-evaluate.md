@@ -110,7 +110,7 @@
 
 ### 6.1 上位接続
 - 呼び出し元: run-plugin-dev-plan (R4 verify-traceability)
-- 後続: NG は architect (R3) へ差し戻し、PASS は昇格 (run-elegant-review C1-C4)
+- 後続: NG は architect (R3) へ差し戻し、PASS は昇格 (独立した完了検査の C1-C4)
 
 ### 6.2 並列性
 - 単発 (1 plan = 1 評価)

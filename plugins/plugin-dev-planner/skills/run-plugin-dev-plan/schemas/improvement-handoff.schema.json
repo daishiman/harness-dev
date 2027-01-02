@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "improvement-handoff",
-  "description": "E3 境界契約: 改善成果物 (run-elegant-review / content-review 等) を run-plugin-dev-plan --mode update が構造化入力として受理し goal-spec.source_improvement へ記録するためのハンドオフ。C09 (emit-improvement-handoff) が emit し、C01 が消費し、C05 (check-provenance-chain) が chain 追跡に使う。",
+  "description": "E3 境界契約: 改善成果物 (監査や完了検査) を run-plugin-dev-plan --mode update が構造化入力として受理し goal-spec.source_improvement へ記録するためのハンドオフ。C09 (emit-improvement-handoff) が emit し、C01 が消費し、C05 (check-provenance-chain) が chain 追跡に使う。",
   "type": "object",
   "required": ["schema_version", "source", "target_plugin_slug", "plan_dir", "findings"],
   "additionalProperties": false,
@@ -28,7 +28,7 @@
         },
         "generated_by": {
           "type": "string",
-          "description": "生成器 (例 run-elegant-review)。任意。"
+          "description": "生成器 (例 run-build-skill)。任意。"
         }
       }
     },

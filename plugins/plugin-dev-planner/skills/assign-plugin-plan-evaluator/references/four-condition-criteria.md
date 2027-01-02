@@ -17,12 +17,12 @@ source-tier: internal
 
 plan 内の契約が相互に衝突しないこと。`check-build-handoff.py` exit0 (handoff routing の builder↔component_kind 整合) を決定論の一次根拠とし、残りは意味判定 (script では捕捉しにくい)。
 
-- inventory component の `component_kind` と handoff route の builder/build_kind が整合するか (例: script kind を run-skill-create へ投入していないか — script は親 skill 付随物)。
+- inventory component の `component_kind` と handoff route の builder/build_kind が整合するか (例: script kind を run-build-skill へ投入していないか — script は親 skill 付随物)。
 - index の `plugin_meta` (manifest/marketplace/cachebuster) と inventory component の `quality_gates` / phase frontmatter の値が相反しないか。
 - harness の `surfaces` と実体 capability が矛盾しないか。
 - `distributable` フラグと bundles/marketplace 登録意図が整合するか。
 
-**FAIL 例**: inventory component が `component_kind: script` なのに handoff route が run-skill-create/skill を指示している (builder↔component_kind 矛盾)。
+**FAIL 例**: inventory component が `component_kind: script` なのに handoff route が run-build-skill/skill を指示している (builder↔component_kind 矛盾)。
 
 ## C2 漏れなし (no_missing)
 

@@ -76,7 +76,7 @@ def evaluation_command(repo_root: Path, target: Path) -> list[str]:
             or entry.get("merge_strategy") != "deep-merge"
             or entry.get("conflict_policy") != "most-specific-wins"):
         raise ValueError("invalid registered UBM L1 composition contract")
-    evaluator = root / "plugins/harness-creator/skills/assign-skill-design-evaluator"
+    evaluator = root / "plugins/harness-creator/skills/run-build-skill"
     l2 = evaluator / "references/rubric.json"
     renderer = evaluator / "scripts/render-findings-score.py"
     missing = [str(path) for path in (l0, l2, renderer) if not path.is_file()]

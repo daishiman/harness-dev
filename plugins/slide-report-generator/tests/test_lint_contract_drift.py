@@ -631,6 +631,17 @@ def test_unlisted_definer_is_reported(tmp_path):
     assert "2 個" in got[0]["message"]
 
 
+def test_downloaded_browser_assets_are_excluded_from_contract_discovery(tmp_path):
+    root = _mk_min_plugin(tmp_path)
+    installed = _mk_definer(
+        root,
+        'const css = ":root { --overlay-color: #123456; }"; const path = "frame-contract.json";',
+        "vendor/playwright-browsers/chromium/chrome-linux64/resources/overlay/main.js",
+    )
+    assert _orphan(root, installed) == []
+    assert root / installed not in mod._contract_loaders(root)
+
+
 def test_registering_as_a_route_silences_it(tmp_path, monkeypatch):
     # わざと揃える (1): 経路として登録すれば黙る。
     root = _mk_min_plugin(tmp_path)

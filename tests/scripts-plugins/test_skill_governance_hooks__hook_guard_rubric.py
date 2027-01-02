@@ -71,7 +71,7 @@ def test_registry_suffixes_extends_from_registry(tmp_path, monkeypatch):
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PROJECT_ROOT", str(tmp_path))
-    reg_dir = tmp_path / "creator-kit" / "config"
+    reg_dir = tmp_path / "plugins" / "skill-governance-config" / "config"
     reg_dir.mkdir(parents=True)
     (reg_dir / "rubric-registry.json").write_text(
         json.dumps(
@@ -95,7 +95,7 @@ def test_registry_suffixes_malformed_json_is_skipped(tmp_path, monkeypatch):
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PROJECT_ROOT", str(tmp_path))
-    reg_dir = tmp_path / "creator-kit" / "config"
+    reg_dir = tmp_path / "plugins" / "skill-governance-config" / "config"
     reg_dir.mkdir(parents=True)
     (reg_dir / "rubric-registry.json").write_text("{not valid json", encoding="utf-8")
     # JSONDecodeError は continue でスキップ → default のみ残る (例外を投げない)
@@ -164,6 +164,12 @@ def test_is_guarded_assign_glob(tmp_path, monkeypatch):
     assert MOD.is_guarded("a/assign-x/nested/rubric.json") is True
 
 
+def test_relocated_evaluator_rubric_stays_guarded(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert MOD.is_guarded("plugins/harness-creator/skills/run-build-skill/references/rubric.json")
+    assert MOD.is_guarded("/cache/harness-creator/1.4.93/skills/run-build-skill/references/rubric.json")
+
+
 def test_is_guarded_backslash_normalized(tmp_path, monkeypatch):
     _clean_env(monkeypatch)
     _isolate_cwd(monkeypatch, tmp_path)
@@ -184,7 +190,7 @@ def test_is_guarded_from_registry(tmp_path, monkeypatch):
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PROJECT_ROOT", str(tmp_path))
-    reg_dir = tmp_path / "creator-kit" / "config"
+    reg_dir = tmp_path / "plugins" / "skill-governance-config" / "config"
     reg_dir.mkdir(parents=True)
     (reg_dir / "rubric-registry.json").write_text(
         json.dumps({"rubrics": [{"rubric": "custom/path/myrubric.json"}]}),
@@ -306,7 +312,7 @@ def test_main_deny_uses_registry_suffix(monkeypatch, tmp_path, capsys):
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PROJECT_ROOT", str(tmp_path))
-    reg_dir = tmp_path / "creator-kit" / "config"
+    reg_dir = tmp_path / "plugins" / "skill-governance-config" / "config"
     reg_dir.mkdir(parents=True)
     (reg_dir / "rubric-registry.json").write_text(
         json.dumps({"rubrics": [{"rubric": "deep/custom-rubric.json"}]}), encoding="utf-8"

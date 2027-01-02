@@ -2,7 +2,7 @@
 # /// script
 # name: doc-to-skill-adapter
 # version: 0.1.0
-# purpose: 設計書 doc/**/NN-*.md を 1 artifact として assign-skill-design-evaluator に渡せる brief JSON に変換（26章ドッグフード起動装置）
+# purpose: 設計書 doc/**/NN-*.md を 1 artifact として 設計書の採点に使う brief JSON に変換（26章ドッグフード起動装置）
 # inputs:
 #   - --doc: 対象 .md ファイル（必須）
 #   - --out: 出力 brief JSON のパス（必須）

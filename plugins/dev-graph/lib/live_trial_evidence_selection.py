@@ -17,6 +17,9 @@ criteria-test/scenario-verdict.json は人間・機械双方が採用した evid
 OUT1 が参照する schema-valid PASS verdict を優先する。receipt が欠落した場合だけ従来の
 辞書順 fallback を許容し、存在する receipt の破損・不整合は呼出側が fail-closed にできる
 よう選択エラーを返す。
+
+repo の live-trial/ には、受理に使う run（receipt が指す run）と最新の run と、ほかの追跡
+ファイルが名指しする run だけを置き、それ以外の run は git の履歴に任せる。
 """
 from __future__ import annotations
 

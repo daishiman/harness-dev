@@ -1,6 +1,20 @@
 version: 1
 read_when:
+  - file: ../../references/intake-final-source-map.yaml
+    when: Phase 1-8 の成果物から context.json を組み立てるとき
+  - file: ../../references/intake-final-prompts.yaml
+    when: 組み立て表の entry が prompt_id を指すとき
   - file: references/template-pointer.md
     when: Jinja2 テンプレ / schema の正本パスを確認するとき
   - file: references/validation-flow.md
-    when: render → quality_gate → cross_check の順序と失敗戻り先を確認するとき
+    when: 検証の順序と差し戻し先 (retry_phase) を確かめるとき
+  - file: ../../scripts/render-intake-final.py
+    when: intake-final.md を描くとき (phase 成果物の経路は公開候補と notion-manifest.json も書く)
+  - file: ../../scripts/build-intake-json.py
+    when: context.json の経路で render の後に context.json から v2 の intake.json を写すとき
+  - file: ../../scripts/convert_md_to_json.py
+    when: phase 成果物の経路で intake.md を公開写しの intake.json へ変換し、intake-request.json から notion_target を導くとき
+  - file: scripts/record-finalize-gates.py
+    when: build か convert が 0 で終わった後に検証を走らせ validation を書き戻すとき
+  - file: ../../references/intake.schema.json
+    when: intake.json の中身 (v2 契約と cross-field rule) を確かめるとき

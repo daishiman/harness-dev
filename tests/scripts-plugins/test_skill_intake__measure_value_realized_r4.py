@@ -51,6 +51,13 @@ def test_score_five_axes_alias_key():
     assert MVR.score(intake, None)["axes_filled"] == len(MVR.AXES)
 
 
+def test_score_output_target_key_counts_as_output_axis():
+    # convert_md_to_json / check_completeness が使う内部 key 'output_target' も出力先の軸として数える
+    axes = _full_axes()
+    axes["output_target"] = axes.pop("output_destination")
+    assert MVR.score({"5_axes": axes}, None)["axes_filled"] == len(MVR.AXES)
+
+
 def test_score_short_axis_not_counted():
     # 3 文字以下 / 非 str は未充足扱い
     axes = {

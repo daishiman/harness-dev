@@ -27,6 +27,15 @@ DEFAULT_OUT = Path(__file__).resolve().parents[1] / "references/canonical-page-s
 DEFAULT_PAGE_ID = "35195d6503b781788e31f59b4e05e705"
 
 
+def _recorded_path(source: Path) -> str:
+    # 既定の正本は絶対 path で解決されるので、そのまま記録すると作業した機械の path が
+    # snapshot に焼き込まれる。plugin 内の正本は plugin root 相対で記録する。
+    try:
+        return source.resolve().relative_to(PLUGIN_ROOT).as_posix()
+    except ValueError:
+        return str(source)
+
+
 def _now_jst() -> str:
     jst = _dt.timezone(_dt.timedelta(hours=9))
     return _dt.datetime.now(jst).replace(microsecond=0).isoformat()
@@ -70,7 +79,7 @@ def extract(source: Path, page_id: str) -> dict:
         "generated_at": _now_jst(),
         "canonical_page_id": page_id,
         "derived_from": {
-            "path": str(source),
+            "path": _recorded_path(source),
             "sha256": _sha256(source),
         },
         "sections": sections,

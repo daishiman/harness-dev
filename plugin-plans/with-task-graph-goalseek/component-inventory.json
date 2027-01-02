@@ -225,7 +225,8 @@
         "C07"
       ],
       "placement_scope": "skill",
-      "build_target": "plugins/harness-creator/skills/run-build-skill/scripts/render-combinators.py",
+      "build_target": "plugins/harness-creator/skills/run-build-skill/scripts/sync-runtime-assets.py",
+      "historical_build_target": "plugins/harness-creator/skills/run-build-skill/scripts/render-combinators.py",
       "side_effect_targets": [
         "plugins/harness-creator/skills/run-build-skill/schemas/build-flags.schema.json",
         "plugins/harness-creator/skills/run-build-skill/schemas/goal-seek-loop.schema.json"

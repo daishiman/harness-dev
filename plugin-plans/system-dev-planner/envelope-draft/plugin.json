@@ -63,7 +63,7 @@
           {
             "type": "command",
             "command": "python3 $CLAUDE_PLUGIN_ROOT/hooks/guard-implementation-readiness.py",
-            "timeout": 10000
+            "timeout": 10
           }
         ]
       }

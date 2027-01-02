@@ -1,0 +1,45 @@
+{
+  "target_id": "nodejs-typescript",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://nodejs.org/api/typescript.html",
+      "retrieved_at": "2026-11-24T14:43:27Z",
+      "points": [
+        "Node.js v26.13.1 documentation。Stability: 2 - Stable",
+        "type stripping は v22.18.0 と v23.6.0 で既定で有効、v24.12.0 と v25.2.0 で stable。v22.6.0 で追加、v24.3.0 で実験的機能の警告が出なくなった",
+        "v26.0.0 で `--experimental-transform-types` は削除された",
+        "消去できない構文 (enum、実行時のコードを持つ namespace、parameter properties、import alias) と decorators は使えない",
+        "tsconfig.json は読まず (paths の変換もしない)、型検査もしない。全構文や tsconfig を使うには tsx などの第三者製ツールを案内している",
+        "import では拡張子 (.ts) を書く必要がある。型だけの import には `import type` が必要",
+        "node_modules 配下の .ts は扱わない。.tsx は扱わない"
+      ]
+    },
+    {
+      "url": "https://nodejs.org/en/about/previous-releases",
+      "retrieved_at": "2026-11-24T14:43:51Z",
+      "points": [
+        "LTS は v26 (Lithium)・v24 (Krypton)・v22 (Jod)。v27 は Alpha。v25・v23・v20 以前は EOL",
+        "逐語: \"Production applications should only use _Active LTS_ or _Maintenance LTS_ releases.\"",
+        "表の状態欄は LTS / Alpha / EOL の 3 種で、Active と Maintenance の区別は表に無い"
+      ]
+    },
+    {
+      "url": "https://github.com/nodejs/node",
+      "retrieved_at": "2026-11-24T23:51:22Z",
+      "status": "supplementary",
+      "purpose": "Round I の I4 (確認なしで自動導入し hash か署名で確かめる) に使う Node.js の公式配布元と検証方法の裏付け",
+      "points": [
+        "逐語: \"Binaries, installers, and source tarballs are available at https://nodejs.org/en/download/.\"",
+        "逐語: \"Download directories contain a SHASUMS256.txt.asc file with SHA checksums for the files and the releaser PGP signature.\"",
+        "release の公開鍵は nodejs/release-keys の gpg/pubring.kbx から取得する (README の例: curl -fsLo \"/path/to/nodejs-keyring.kbx\" \"https://github.com/nodejs/release-keys/raw/HEAD/gpg/pubring.kbx\")",
+        "署名の検証の例: gpgv --keyring=<keyring> --output SHASUMS256.txt < SHASUMS256.txt.asc",
+        "逐語 (LTS): \"Releases under Long Term Support, with a focus on stability and security.\"",
+        "逐語 (Current): \"intended for library authors and CI pipelines, not for production use.\"",
+        "導入に管理者権限が要るかは、この取得では確かめていない (未確認)"
+      ]
+    }
+  ],
+  "official_basis": "nodejs.org は OpenJS Foundation の Node.js project 直営",
+  "version_basis": "文書ページの表記 Node.js v26.13.1 documentation を version とする"
+}

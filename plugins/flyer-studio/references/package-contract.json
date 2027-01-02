@@ -58,7 +58,7 @@
     "agents": {
       "flyer-color-reviewer": {
         "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent flyer-color-reviewer (color lens) through the stage skills whose workflow-manifest declares it; in Codex the stage applies the same lens knowledge in its own context.",
+        "purpose": "Expose Claude agent flyer-color-reviewer (color lens) through the stage skills whose workflow-manifest declares it; when a stage calls the lens in Codex, it starts the flyer_<lens>_reviewer custom agent from .codex/agents if present, otherwise spawn_agent with agents/<name>.md and fork_turns=\"none\" (stage-common independence); a stage that does not call the lens applies the same lens knowledge itself.",
         "arguments": {
           "policy": "preserve",
           "notes": "Preserve the image, materials and essence clauses handed to the lens and translate only host-specific invocation syntax."
@@ -88,7 +88,7 @@
       },
       "flyer-composition-reviewer": {
         "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent flyer-composition-reviewer (composition lens) through the stage skills whose workflow-manifest declares it; in Codex the stage applies the same lens knowledge in its own context.",
+        "purpose": "Expose Claude agent flyer-composition-reviewer (composition lens) through the stage skills whose workflow-manifest declares it; when a stage calls the lens in Codex, it starts the flyer_<lens>_reviewer custom agent from .codex/agents if present, otherwise spawn_agent with agents/<name>.md and fork_turns=\"none\" (stage-common independence); a stage that does not call the lens applies the same lens knowledge itself.",
         "arguments": {
           "policy": "preserve",
           "notes": "Preserve the image, materials and essence clauses handed to the lens and translate only host-specific invocation syntax."
@@ -118,7 +118,7 @@
       },
       "flyer-typography-reviewer": {
         "relation": "semantic-equivalent",
-        "purpose": "Expose Claude agent flyer-typography-reviewer (typography lens) through the stage skills whose workflow-manifest declares it; in Codex the stage applies the same lens knowledge in its own context.",
+        "purpose": "Expose Claude agent flyer-typography-reviewer (typography lens) through the stage skills whose workflow-manifest declares it; when a stage calls the lens in Codex, it starts the flyer_<lens>_reviewer custom agent from .codex/agents if present, otherwise spawn_agent with agents/<name>.md and fork_turns=\"none\" (stage-common independence); a stage that does not call the lens applies the same lens knowledge itself.",
         "arguments": {
           "policy": "preserve",
           "notes": "Preserve the image, materials and essence clauses handed to the lens and translate only host-specific invocation syntax."

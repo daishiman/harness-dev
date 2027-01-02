@@ -620,3 +620,33 @@ def test_main_inprocess_input_missing_exit3(tmp_path, monkeypatch, capsys):
         _run_main(monkeypatch, _argv(paths, out))
     assert ei.value.code == 3
     assert "input missing" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("artifact", [MOD.PUBLISH_RESULT_NAME, MOD.NOTION_LOG_NAME, MOD.INTAKE_JSON_NAME])
+def test_cli_publish_gate_rejects_non_object_artifacts(tmp_path, artifact):
+    paths = _inputs(tmp_path)
+    out = _write_published(tmp_path, log_page_id=DASHED)
+    (tmp_path / artifact).write_text("[]", encoding="utf-8")
+    proc = _run(_argv(paths, out), cwd=str(tmp_path))
+    assert proc.returncode == 2
+    assert "JSON object が必要" in proc.stderr
+    assert not out.exists()
+
+
+def test_cli_publish_gate_rejects_two_invalid_page_ids(tmp_path):
+    paths = _inputs(tmp_path)
+    out = _write_published(tmp_path, page_id="invalid-result", log_page_id="invalid-log")
+    proc = _run(_argv(paths, out), cwd=str(tmp_path))
+    assert proc.returncode == 2
+    assert "page_id が不正" in proc.stderr
+    assert not out.exists()
+
+
+def test_cli_publish_gate_resolves_page_id_from_database_view_url(tmp_path):
+    paths = _inputs(tmp_path)
+    view = "a" * 32
+    notion_page_url = f"https://notion.so/{view}?p={HEX32}"
+    out = _write_published(tmp_path, log_page_id=DASHED, intake_target={"page_url": notion_page_url})
+    proc = _run(_argv(paths, out), cwd=str(tmp_path))
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(out.read_text(encoding="utf-8"))["mode"] == "A"

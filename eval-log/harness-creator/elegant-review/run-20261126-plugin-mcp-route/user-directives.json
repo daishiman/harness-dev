@@ -1,0 +1,59 @@
+{
+  "run_id": "run-20261126-plugin-mcp-route",
+  "directives": [
+    {
+      "id": "UD-1",
+      "received_at": "2026-11-26T12:22:40.725951+00:00",
+      "phase_at_receipt": "phase1-reset (C1 実行中)",
+      "verbatim": "プラグインの内容をMCPから全て漏れなく実行できるかってところが、整っているかってところが大事です。",
+      "handling": "original_goal は変えない (original_goal_hash の不変を保つ)。merged_directive_for_next として各周回へ渡し、Phase 2 の 3 分析者で最優先の観点にする。漏れなし (C2/omission) の判定で、部品の種類ごとに MCP の経路があるかを確かめる。"
+    },
+    {
+      "id": "UD-2",
+      "verbatim": "アカウントの設定とか管理とかっていうところができるようにしておいてほしいです。で、サイドバーを閉じたり開いたりっていうところもできるようにしておくっていうところと、ヘッダーに関しても整えるようにしておいてほしいです。",
+      "received_during": "Phase 1 完了後〜Phase 2 起動前",
+      "handling": "Phase 3 で web/ を単独の executor に任せて実装する: アカウントの設定・管理の画面 (利用者自身と管理者)、サイドバーの開閉、ヘッダーの整理。キットの CSS は変えず web/index.css で上書き。data-aidd-copy を付け、jp-web-design の監査を通す。Phase 2 では web/ の観察の観点にする。"
+    },
+    {
+      "id": "UD-3",
+      "verbatim": "Claude Codeからprepare_runtimeを自動で呼ぶとか、この辺、うまいこと仕組みとして整えられないんですかね。このMCPを使う際に、これだとプラグインの機能をすべてMCPとして使い切れないっていう形になるかと思います。このMCPを実行した時に、自動でこれを初回呼び出すとか、そういうような仕組みってできないんですかね。",
+      "received_during": "Phase 2 (3 分析担当の実行中)",
+      "handling": "Phase 3 で実装する (UD-1 の一部として最優先)。設計: (A) runtime pack を持つ plugin の get_skill・get_agent・command の prompt の 1 ページ目の先頭に、冪等な「手元の準備」の手順 (済んでいれば何もしない sh・短期の URL) を同梱し、Claude が判断せずに最初の作業の前に通る形にする。hook を持つ plugin は全 skill に、hook を持たない plugin は本文が ${CLAUDE_PLUGIN_ROOT}・${CLAUDE_SKILL_DIR} の下を使う skill に付ける。(B) runtime.py に hooks status を足し、hook が未導入のときだけ print を見せて同意を得る流れにする (同意の段は残す)。(C) server instructions の先頭で「使い始めに 1 回準備する」を示す。(D) 利用者の画面の説明を同じ情報から出す。準備の文の正本は 1 か所 (local.ts) にし、prepare_runtime・同梱・画面はそこから派生させる。",
+      "limits": "MCP サーバーは手元でコードを実行できないため、Claude Code の Bash 実行の確認と hook 導入の同意は残る (安全のため意図して残す)。取消後は新しい download が止まるが、手元の dir と入れた hook は残る。",
+      "free_tier": "runtime の URL の鍵は HMAC 署名だけで作り、D1・KV に書かない (server.ts prepare_runtime → issueRuntimeToken)。同梱しても書き込みは増えない。"
+    },
+    {
+      "id": "UD-4",
+      "verbatim": "codexも同様ですよ",
+      "received_during": "Phase 2 (system-strategic 分析担当の実行中)",
+      "handling": "UD-3 と同じ水準 (subagent・hook・手元の準備を MCP から使い切る) を Codex にも用意する。Phase 3 で実装する。(1) hook: runtime.py の hooks install|status|uninstall に --client codex を足し、project の .codex/hooks.json へ入れる。形は Claude Code と同じ {hooks:{<Event>:[{matcher,hooks:[{type:command,command}]}]}}。command は PLUGIN_MCP_HOOK の印で包み、ほかの entry は保つ。PLUGIN_ROOT と CLAUDE_PLUGIN_ROOT を export する (Codex の hook は session の cwd で動くため)。Claude の tool 名の matcher は Codex の名前へ置き換える (Bash→shell_command|exec_command、Edit・Write・MultiEdit・NotebookEdit→apply_patch、Read→read_file)。対応表の正本は plugins/harness-creator/scripts/build-hook-registry.py の TOOL_MAP・CODEX_EVENTS で、build はその値を pack の _plugin-mcp/manifest.json に正規化して入れる。runtime.py は表を持たずにそれを読む。Codex で動かない event と tool は黙って落とさず status と install の出力に出す。入れた後は Codex の /hooks で信頼してもらう。(2) subagent: agents install|status|uninstall --client claude|codex を足す。<project>/.claude/agents/<name>.md、または <project>/.codex/agents/<name>.toml に書く。TOML は name (英数と _)・description・developer_instructions の 3 つだけにする。model・sandbox_mode・approval は書かず、親から引き継ぐ (権限を広げない)。印で自分の入れたものだけを消せるようにし、user の ~/.codex と ~/.claude は触らない。これで ON-2 (subagent が入らない) を両 client で解く。(3) 手元の準備の文 (local.ts の正本) と server instructions を client 別に出す。Claude Code は settings.local.json と .claude/agents、Codex は .codex/hooks.json と .codex/agents を示す。(4) command: Codex が MCP の prompt を出すかは公式の文書で確かめられなかった (2026-11-26 に learn.chatgpt.com/docs/extend/mcp を確認。tool の設定だけが書かれている)。そこで、prompt と同じ本文を返す tool の経路を足し、Codex からも command を呼べるようにする。local.ts:143 と local.ts:248 にある「Codex は同じ会話の中で subagent として動かす・hook なし」という説明は、この仕組みに置き換える。",
+      "limits": "Codex の command hook は /hooks で利用者が信頼するまで動かない (Codex の仕様。迂回しない)。Bash 実行の確認と、hook と agent を入れる同意は、両 client とも残す。Codex に対応する tool がない matcher (Skill・Task・WebFetch・WebSearch・Glob・Grep) の hook は Codex では動かず、そのことを報告するだけにする。取消で止まるのは新しい download だけで、手元の dir と入れた hook・agent は残る。",
+      "free_tier": "Codex 向けも同じ HMAC の runtime token と pack を使うので、D1・KV への書き込みは増えない。",
+      "sources": [
+        "aidd-agent-kit/CODEX-PLACEMENT.md (repo の正本。2026-08-13 確認)",
+        "plugins/harness-creator/scripts/build-hook-registry.py:40-71 (TOOL_MAP・CODEX_EVENTS)",
+        "plugins/harness-creator/native-surfaces.toml:34-36 (Codex は plugin 配下の hooks.json を読まない)",
+        "https://learn.chatgpt.com/docs/extend/mcp?surface=cli (2026-11-26 に GET。OAuth と url は書かれ、prompt と resource は書かれていない)"
+      ]
+    },
+    {
+      "id": "UD-5",
+      "verbatim": "個人アカウントの設定、自分自身のアカウントの設定の変更など、この辺りを整えられないですかね。パスワード、メールアドレス、名前などなど",
+      "received_during": "Phase 3 (executor の並行実行中)",
+      "decisions": {
+        "received_at": "2026-11-26T16:40:39.778515+00:00",
+        "via": "AskUserQuestion (N1-N4 に沿った中立な問。推奨は比較の後の別の段に参考として示した)",
+        "email": "本人が申請し管理者が承認",
+        "name_org": "本人も変えられる",
+        "password": "Google のログインだけのまま"
+      },
+      "handling": "E-web へ。本人の情報の表示・password を持つ人の変更・Google の人への案内 (A1-A6) に加え、B1 名前と所属の本人による変更 (監査に残し値は書かない)、B2 メールアドレスの申請と承認 (migration 0005、承認の batch で users.email と Better Auth の user.email をそろえ、古い google の account の行を消し、確認コード・session・MCP の接続は残す)。管理者の承認の欄は部品にして、Users.tsx への組み込みは orchestrator が行う。"
+    },
+    {
+      "id": "UD-6",
+      "verbatim": "ダッシュボードのUI、めちゃくちゃ見にくいです。もうちょっと整えてほしいです。",
+      "received_during": "Phase 3 (executor の並行実行中)",
+      "handling": "orchestrator が Orca で 1440/1024/390 の画面を撮って P1-P6 を特定し (利用者の行の高さ・プラグインの一覧の狭さと二重のスクロール・監査ログの常設の帯・スマートフォンの下のタブのはみ出し・全体の密度と見出しの強弱)、E-integrate に直す前と後の比較つきで任せた。"
+    }
+  ]
+}

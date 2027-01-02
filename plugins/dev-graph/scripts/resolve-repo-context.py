@@ -48,30 +48,31 @@ GITHUB_REMOTE = re.compile(
 
 
 def discover(explicit: str | None) -> tuple[Path, str]:
-    choices: list[tuple[str, str]] = []
-    if explicit:
-        choices.append((explicit, "explicit --repo-root"))
     trusted = os.environ.get("CLAUDE_PROJECT_DIR")
-    if trusted:
-        choices.append((trusted, "CLAUDE_PROJECT_DIR"))
-    cp = __import__("subprocess").run(
-        ["git", "rev-parse", "--show-toplevel"], text=True, capture_output=True, check=False
-    )
-    if cp.returncode == 0:
-        choices.append((cp.stdout.strip(), "git toplevel"))
-    for parent in (Path.cwd(), *Path.cwd().parents):
-        if (parent / ".git").exists() or (parent / ".dev-graph").is_dir():
-            choices.append((str(parent), "cwd marker"))
-            break
-    if not choices:
-        raise ContractError("repository root cannot be resolved")
-    root = Path(choices[0][0]).expanduser().resolve(strict=True)
+    if explicit:
+        selected = explicit, "explicit --repo-root"
+    elif trusted:
+        selected = trusted, "CLAUDE_PROJECT_DIR"
+    else:
+        cp = __import__("subprocess").run(
+            ["git", "rev-parse", "--show-toplevel"], text=True, capture_output=True, check=False
+        )
+        if cp.returncode == 0:
+            selected = cp.stdout.strip(), "git toplevel"
+        else:
+            for parent in (Path.cwd(), *Path.cwd().parents):
+                if (parent / ".git").exists() or (parent / ".dev-graph").is_dir():
+                    selected = str(parent), "cwd marker"
+                    break
+            else:
+                raise ContractError("repository root cannot be resolved")
+    root = Path(selected[0]).expanduser().resolve(strict=True)
     actual = Path(git(["rev-parse", "--show-toplevel"], root)).resolve(strict=True)
     if root != actual:
         raise ContractError(f"selected root is not current worktree root: {root} != {actual}")
     if trusted and Path(trusted).expanduser().resolve(strict=True) != root:
         raise ContractError("--repo-root and CLAUDE_PROJECT_DIR disagree")
-    return root, choices[0][1]
+    return root, selected[1]
 
 
 def repository_id_for(remote: str, common: Path) -> str:
@@ -89,11 +90,18 @@ def _absolute_git_path(raw: str, root: Path) -> Path:
     return (root / path).resolve(strict=True) if not path.is_absolute() else path.resolve(strict=True)
 
 
-def verify_common_ownership(root: Path, git_dir: Path, common: Path) -> None:
-    """Prove that the selected worktree and common directory are one repository."""
+def verify_common_ownership(
+    root: Path, git_dir: Path, common: Path, *, git_paths: tuple[str, str] | None = None
+) -> str:
+    """Prove common authority and return the already-verified origin URL."""
     try:
-        objects = _absolute_git_path(git(["rev-parse", "--git-path", "objects"], root), root)
-        config = _absolute_git_path(git(["rev-parse", "--git-path", "config"], root), root)
+        if git_paths is None:
+            git_paths = (
+                git(["rev-parse", "--git-path", "objects"], root),
+                git(["rev-parse", "--git-path", "config"], root),
+            )
+        objects = _absolute_git_path(git_paths[0], root)
+        config = _absolute_git_path(git_paths[1], root)
         common_objects = (common / "objects").resolve(strict=True)
         common_config = (common / "config").resolve(strict=True)
     except OSError as exc:
@@ -116,6 +124,7 @@ def verify_common_ownership(root: Path, git_dir: Path, common: Path) -> None:
     common_remote = git(["--git-dir", str(common), "remote", "get-url", "origin"], root, check=False)
     if root_remote != common_remote:
         raise ContractError("worktree and git common dir resolve different origin remotes")
+    return root_remote
 
 
 def _validate_relative(raw: Any, label: str) -> Path:
@@ -186,18 +195,24 @@ def main() -> int:
     parser.add_argument("--mode", choices=("read", "write"), default="read")
     args = parser.parse_args()
     root, trust = discover(args.repo_root)
-    common_raw = git(["rev-parse", "--git-common-dir"], root)
-    common = Path(common_raw)
-    if not common.is_absolute():
-        common = root / common
-    common = common.resolve(strict=True)
-    git_dir_raw = git(["rev-parse", "--git-dir"], root)
-    git_dir = Path(git_dir_raw)
-    if not git_dir.is_absolute():
-        git_dir = root / git_dir
-    git_dir = git_dir.resolve(strict=True)
-    verify_common_ownership(root, git_dir, common)
-    remote = git(["remote", "get-url", "origin"], root, check=False)
+    # Hooks call this resolver for each command. Query all four paths in one Git
+    # process, then apply the same containment and common-authority checks.
+    raw_paths = git([
+        "rev-parse", "--git-common-dir", "--git-dir",
+        "--git-path", "objects", "--git-path", "config",
+    ], root).splitlines()
+    if len(raw_paths) == 4 and all(raw_paths):
+        common_raw, git_dir_raw, objects_raw, config_raw = raw_paths
+        git_paths = (objects_raw, config_raw)
+    else:
+        # A path containing a newline cannot be unambiguously split. Use the
+        # individual queries in that case, retaining support for such paths.
+        common_raw = git(["rev-parse", "--git-common-dir"], root)
+        git_dir_raw = git(["rev-parse", "--git-dir"], root)
+        git_paths = None
+    common = _absolute_git_path(common_raw, root)
+    git_dir = _absolute_git_path(git_dir_raw, root)
+    remote = verify_common_ownership(root, git_dir, common, git_paths=git_paths)
     repository_id = repository_id_for(remote, common)
     config_arg = Path(args.config)
     if config_arg.is_absolute():

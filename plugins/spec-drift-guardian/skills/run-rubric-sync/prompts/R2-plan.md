@@ -19,23 +19,23 @@
 
 ### 1.1 不変ルール
 - **propose mode は read-only**: 実ファイル (rubric/schema/template) を一切 Edit しない。生成するのは `sync-proposal.json` (status=proposed) のみ。
-- 出力先は `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-proposal.json`、`schemas/sync-proposal.schema.json` 準拠。
+- 出力先は `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json`、`schemas/sync-proposal.schema.json` 準拠。
 - `target_path` は `references/apply-gate-policy.md` §1 の allowlist glob 内**のみ**。外は提案に含めない。
 - 決定論部分 (target×axis 裏取り・pre-image hash・proposal_sha256) は Bash/script、意味判断 (最小差分の文面) のみ LLM。
 
 ### 1.2 倫理ガード
 - Edit 差分は**最小**に留める (影響軸に無関係な整形・並べ替えを混ぜない=過剰変更を C04 に FAIL されないため)。
-- 対象ファイル現状を必ず Read してから before/pre-image を確定する (記憶で hash を捏造しない)。
+- 対象ファイル現状を Read してから before/pre-image を確定する (pre-image hash は実ファイルから取り、記憶で組み立てない)。
 
 ## Layer 2: ドメイン層 (本質ロジック)
 
 ### 2.1 責務 (Single Responsibility)
-- 担当: R1 の解決済み候補ごとに、(1) `map-field-impact.py` で target×axis を独立再確認、(2) 対象ファイル現状に対する**最小 Edit 差分** (old_string/new_string もしくは unified diff) を組立、(3) 現状ファイルの `pre_image_sha256` を算出、(4) allowlist target_path を明示、(5) 各候補を `proposals[]` の 1 要素へ格納、(6) container の `proposal_sha256` を全 proposals[] の正規化 digest で算出し、status=`proposed` の sync-proposal.json (コンテナ形) を emit。
+- 担当: R1 の解決済み候補ごとに、(1) `map-field-impact.py` で target×axis を独立再確認、(2) 対象ファイルだけに適用できる最小の Git unified diff を組立、(3) 現状ファイルの `pre_image_sha256` を算出、(4) allowlist target_path を明示、(5) 各候補を `proposals[]` の 1 要素へ格納、(6) container の `proposal_sha256` を全 proposals[] の正規化 digest で算出し、status=`proposed` の sync-proposal.json (コンテナ形) を emit。
 - 非担当: 実適用 (R3)、apply-gate 検証 (R3)、独立監査 (C04)。container の approval と各 `proposals[]` の post_image/validator は propose では空 (approval.granted=false・post_image_sha256=null・validator_results=[])。
 
 ### 2.2 ドメインルール
 - 各 impact は `axis ∈ {name, type, required, enum, semantics}` の 1 軸へ写像し、target_path×axis 単位で `proposals[]` の 1 要素を作る (proposals は minItems 1)。
-- `proposed_diff` は当該 axis の before→after を反映する**最小**変更。無関係行を含めない。
+- `proposed_diff` は当該 axis の before→after を反映する**最小**変更。ヘッダーには `a/<target_path>` と `b/<target_path>` を使い、新規作成の元は `/dev/null` とする。同一ファイルの差分は `proposals[]` 順で先行差分を反映した候補に適用できるよう作り、全軸の `pre_image_sha256` には適用前の値を使う。
 - `pre_image_sha256` = 対象ファイル現状内容の sha256 (apply-gate-policy §3 の手順)。ファイル不在時は before=null の新規提案として扱う。
 - container の `proposal_sha256` は apply-gate-policy §4 の正規化 (container の issue と全 proposals[] の不変核 target_path/axis/before/after/proposed_diff/pre_image_sha256、target_path 昇順連結) で算出。apply 時の揮発フィールドで値が動かないこと。
 - status=proposed では各 `proposals[].post_image_sha256=null`・`proposals[].validator_results=[]`、container の `approval={granted:false, by:null, evidence:null}`。
@@ -96,7 +96,7 @@
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 - [ ] 各候補 target×axis を `map-field-impact.py` で独立再確認し、triage の axis と一致している (不一致は除外・理由記録)。
 - [ ] 各 proposal 要素の `target_path` が allowlist glob 内である。
-- [ ] `proposed_diff` が当該 axis の before→after を反映する最小変更で、無関係行を含まない。
+- [ ] 各 `proposed_diff` は当該 axis の before→after を反映する Git unified diff で、宣言した 1 ファイルだけを変更する。
 - [ ] `before`/`after` が対象ファイル現状 (Read 済み) と整合し、新規は before=null で表現している。
 - [ ] 各 `proposals[].pre_image_sha256` が現状ファイル内容 sha256 と一致 (apply-gate-policy §3 手順)。
 - [ ] container の `proposal_sha256` が apply-gate-policy §4 の正規化 (全 proposals[]) で算出され、揮発フィールドに依存しない。
@@ -132,4 +132,4 @@
 ## 出力指示
 
 LLM は R1 の解決済み候補ごとに、対象ファイル現状を Read し、`map-field-impact.py` で target×axis を独立再確認し、当該 axis の before→after を反映する**最小** `proposed_diff` を組み立て、`pre_image_sha256` (apply-gate-policy §3) を算出し、各候補を `post_image_sha256=null`・`validator_results=[]` の `proposals[]` 要素として作る。container は `status="proposed"`・`approval.granted=false` とし、`proposal_sha256` (apply-gate-policy §4・全 proposals[]) を算出する。
-allowlist 外・軸再確認不可の候補は proposals に含めず理由を提示する。結果を `schemas/sync-proposal.schema.json` 準拠のコンテナ (proposals[] minItems 1) として `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/sync-proposal.json` へ emit する。実ファイルは一切 Edit しない。余計な前置き・思考過程出力は禁止。
+allowlist 外・軸再確認不可の候補は proposals に含めず理由を提示する。結果を `schemas/sync-proposal.schema.json` 準拠のコンテナ (proposals[] minItems 1) として `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/sync-proposal.json` へ emit する。実ファイルは一切 Edit しない。余計な前置き・思考過程出力は禁止。

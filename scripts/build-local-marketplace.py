@@ -67,9 +67,7 @@ symlink なので machine 非依存で commit でき、別 clone でもそのま
 
 新しい plugin を作ったときの自動反映
 ------------------------------------
-`run-skill-create` の workflow-manifest が `validate-plugin-completeness.py --fix`
-の直後に本 script を呼ぶ。加えて `run-ci-checks.sh` が `--check` を実行するので、
-手動で plugin を追加した場合も pre-push / CI で drift が fail-closed 検出される。
+ローカル導入用の目録を更新するときに本スクリプトを使う。`run-ci-checks.sh` は `--check` でリポジトリの状態と目録の差を検出する。
 
 usage:
   python3 scripts/build-local-marketplace.py            # 生成 (既定 marketplaces/local)

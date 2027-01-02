@@ -15,8 +15,8 @@ REJECT_CASES = [
     ),
     (
         "isolation-not-fork",
-        "isolation: fork",
-        "isolation: none",
+        "context_isolation: fork",
+        "context_isolation: none",
         "AC-C05-2",
     ),
     (

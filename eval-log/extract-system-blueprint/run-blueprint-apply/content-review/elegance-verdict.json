@@ -2,36 +2,43 @@
   "target": {
     "plugin": "extract-system-blueprint",
     "skill": "run-blueprint-apply",
-    "skill_md_sha256": "cd4f75db0bddf6e0b785e80b4c697309ec718cb4088f39851741b68d46732ff1"
+    "skill_md_sha256": "d9ffb5b609b5f37ef68845ed973308b7459c4440ee6c67c39e22a39f07543a5e",
+    "reviewed_skill_md_sha256": "d9ffb5b609b5f37ef68845ed973308b7459c4440ee6c67c39e22a39f07543a5e",
+    "skill_dir_digest": "9ff0535b1de7a93d51ad725e29df309560800b39a73ea3d2410b4a11be6cbdd2"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 1,
+    "inconsistency": 2,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "install-portability focused combined content review (incremental profile, independent evaluator context)",
-  "reviewed_at": "2026-10-04T22:32:19Z",
+  "reviewer": "codex-subagent:ubm_delta_review",
+  "reviewed_at": "2026-12-15T04:49:50+00:00",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": ["IN1", "OUT1"],
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
+    ],
     "positive_feedback": [
-      "差分は L133 の 1 行で、親ディレクトリ起点の兄弟参照 `../../../harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md` を『harness-creator plugin の `skills/run-build-skill/references/goal-seek-paradigm.md` (出典表記。本 plugin には同梱しない)』へ書き換えた。参照先は実在し、同じ plugin の run-extract-blueprint (L163) と一字一句同じ書式で揃っている。",
-      "goal-seek の実行に使う `validate-goal-seek-anchor.py` (L171) と `doc-emit.py --check-apply` (L191) は自 plugin 内の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` から解決されるので、harness-creator の文書は出典の表示にとどまり、install 先で兄弟 plugin が無くても実行は妨げられない。",
-      "差分は引用の書き方だけで、Purpose & Output Contract・fail-closed の受理順序・完了チェックリスト CL-1..CL-6・network 0 境界・artifact_delivery の状態機械は変わっていない。IN1/OUT1 の判定根拠は無傷で、skill 配下のテスト (tests/test_blueprint_apply_criteria_coverage.py) も 3 passed。"
+      "C1: R1 の拒否分岐と R3 の版不一致時の再検証が明記されている。",
+      "C2: PASS receipt と現行添付を入口で照合し、同じ JSON を R2 の判断へ渡す。",
+      "C3: SKILL と R1/R2/R3 の入力契約・コマンドで R1 hash が一致する。",
+      "C4: C11 の read_verified_draft が R1 と R3 で同一内容を検証する。R3 の版不一致は exit 2 で止まる。"
     ],
     "negative_feedback": [
-      "low (inconsistency, 今回の差分外・前回から継続): L93 の役割 blockquote が『パス解決は `$CLAUDE_PLUGIN_ROOT` 起点、成果物は `$CLAUDE_PROJECT_DIR`/cwd 配下』という移行前の表記のまま。sibling の run-extract-blueprint は『Runtime root contract の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` 起点』へ更新済みで、散文層の表記が非対称。実行行ではないため実害は無い。"
+      "[low / inconsistency] allowed-tools と manifest の Task 表記は Runtime で案内する Agent と語が異なる。",
+      "[low / inconsistency] R2-recommend:46 の3分類を全て埋める条件は、根拠のない補完を禁止する条件と競合し得る。"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:install-portability",
+    "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "install 先での兄弟 plugin 解決 (PR #83 follow-up) の incremental focused combined review。`git diff HEAD` の SKILL.md 差分 (L133 の引用書き換え 1 行) を読み、SKILL.md の frontmatter・Runtime root contract・役割 blockquote・ゴールシーク節を再読して (a)矛盾なし (b)漏れなし (c)記述規約整合 (d)依存関係整合 (e)rubric high severity 0 を 1 回で判定した。引用先の実在を確認し、skill 配下 (SKILL.md・prompts・references) に親ディレクトリ起点の兄弟参照が残っていないことを grep と scripts/lint-sibling-plugin-paths.py (exit 0) で確認した。prompts の `../../../schemas/...` と resource-map の `../../../scripts/doc-emit.py` は自 plugin 内を指す参照で、兄弟参照ではない。この skill の scripts と references は今回変更されていない。criteria_evaluated は frontmatter feedback_contract の IN1/OUT1 全件。finding は差分外の low 1 件 (前回から継続) のみで、high/medium は 0 件のため PASS とする。PASS の射程は design claim (静的設計 adequacy) に限る。"
+  "notes": "C14 の現行境界を独立静的再検査。C11 の検証済み Blueprint JSON を R2 へ固定し、R3 が同じ hash を再検証する。版不一致の exit 2 は R1 に戻す。実 blueprint と独立 worker の実走は未検査。"
 }

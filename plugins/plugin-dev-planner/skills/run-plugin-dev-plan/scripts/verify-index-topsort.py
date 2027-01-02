@@ -174,6 +174,8 @@ def _verify_task_graph_derived(plan_dir: Path, ordered: list[str], has_section: 
     if not has_section:
         errors.append("index にフェーズ一覧 section が無い (task-graph-derived)")
     seen = set(ordered)
+    if ordered != sorted(ordered):
+        errors.append("index フェーズ一覧が昇順ではない (task-graph-derived)")
     missing = [p for p in expected if p not in seen]
     if missing:
         errors.append(f"index フェーズ一覧に task-graph 由来 phase が欠落: {missing}")

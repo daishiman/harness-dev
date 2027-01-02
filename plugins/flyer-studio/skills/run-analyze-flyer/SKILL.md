@@ -39,27 +39,12 @@ reference_refs:
   - references/analysis-contract.md
   - ../../references/stage-common.md
   - ../../references/design-knowledge-index.json
-artifact_delivery:
-  contract: artifact-delivery-v1
-  state_machine:
-    initial: artifact_created
-    states: [artifact_created, minimal_guard_passed, artifact_presented, user_choice_recorded, semantic_evaluator_started, handoff_complete]
-    transitions:
-      - {from: artifact_created, event: minimum_guard_pass, to: minimal_guard_passed}
-      - {from: minimal_guard_passed, event: present_actual_artifact, to: artifact_presented}
-      - {from: artifact_presented, event: record_user_choice, to: user_choice_recorded}
-      - {from: user_choice_recorded, event: accept-as-is, to: handoff_complete}
-      - {from: user_choice_recorded, event: "light|standard|detailed", to: semantic_evaluator_started}
-      - {from: semantic_evaluator_started, event: improvement_complete, to: handoff_complete}
-    pre_choice_forbidden: [semantic-evaluator, task-fork, subagent, multi-worker, revise-loop]
-    accept_contexts: {evaluator: 0, improver: 0}
-  release: explicit-only
-  exhaustive: explicit-only
+artifact_delivery: artifact-delivery-v1
 ---
 
 # 現物を診断し、根拠のある改善案へまとめる
 
-実行担当は[stage agent](agents/artifact-analyst.md)、判断の基準は[stage contract](references/analysis-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に必ず従う。
+実行担当は[stage agent](agents/artifact-analyst.md)、判断の基準は[stage contract](references/analysis-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に従う。
 
 ## Purpose & Output Contract（目標と入出力）
 
@@ -70,15 +55,15 @@ artifact_delivery:
 
 ## 選ぶ前の実成果物の作成
 
-「Purpose & Output Contract」の最小の実成果物を親コンテキストで作る。ここでの実成果物は、元画像を 1 枚ずつ開いて書いた診断と改善案の下書き（読み順・保持点・問題の観察・要求ごとの改善案と採否の仮置き）である。effect に応じた最低限の検査（元画像が読み込めて開けるか・秘密情報・取り消せない操作・壊れたファイル）だけを行い、現物（会話に示した下書き本文。ファイルに書いた場合はパス・ハッシュ値・開き方）を見せたうえで、現状で試す／軽微／標準／詳細のどれにするかを記録する（記録する値は順に `accept-as-is`・`light`・`standard`・`detailed`）。現状で試すならその場で引き継ぎを完了とし、後続の節を実行しない。
+「Purpose & Output Contract」の最小の実成果物を親コンテキストで作る。ここでの実成果物は、元画像を 1 枚ずつ開いて書いた診断と改善案の下書き（読み順・保持点・問題の観察・要求ごとの改善案と採否の仮置き）である。effect に応じた最低限の検査（元画像が読み込めて開けるか・秘密情報・取り消せない操作・壊れたファイル）だけを行い、現物（会話に示した下書き本文。ファイルに書いた場合はパス・ハッシュ値・開き方）を見せたうえで、現状で試すか診断するかを記録する（記録する値は順に `accept-as-is`・`diagnose`）。現状で試すならその場で引き継ぎを完了とし、後続の節を実行しない。
 
 下書きは analysis.json ではなく、制作へ渡す分析の代わりにもならない。analysis-template・analysis-seal・提案評価の台帳づくりと、stage agent への受け渡しは、この段ではしない。現状で試すを選んだときは提案評価で PASS した分析が無いため、制作の段へは進めない。提案評価の FIX や premise の戻しで入り直したときは前に記録した深さを引き継ぎ、選び直しを求めない（共通の規則は[深さの選択と戻り](../../references/stage-common.md#深さの選択と戻り)）。
 
 ## 選んだ深さでの改善の実行
 
-以下の既存の節（ゴールシーク実行・Gotchas・実行への接続）は、軽微・標準・詳細のどれかが記録されて `semantic_evaluator_started` へ遷移したときだけ実行する。リリースと完全監査は別イベントとして明示されたときだけ行う。
+以下の既存の節（ゴールシーク実行・Gotchas・実行への接続）は、「診断する」が記録されて `semantic_evaluator_started` へ遷移したときだけ実行する。リリースと完全監査は別イベントとして明示されたときだけ行う。
 
-選んだ後は stage agent が analysis.json を作り、別 context の[提案評価](../assign-flyer-analysis-evaluator/SKILL.md)と、その FIX をここで直す改善 cycle を回す。
+選んだ後は stage agent が analysis.json を作り、別 context の[提案評価](../assign-flyer-analysis-evaluator/SKILL.md)と、その FIX をここで直す改善 cycle を回す。別 context の起こし方は[独立性](../../references/stage-common.md#独立性)に従う。
 
 選んだ深さで、提案評価の独立性・4 条件の判定・cycle の上限（[design-contract](../../references/design-contract.json) の cycleBudget）を緩めない。深さが変えるのは、元画像を観察する領域の細かさと、要求ごとの改善候補の比較にかける手間の量だけである。提案評価で PASS になっていない分析は制作へ渡さない。会話に示した下書きは、この受け渡しに当たらない。
 
@@ -105,7 +90,7 @@ analysis.json が元画像の SHA・観察領域・保持点・全適用要求�
 
 ### ゴールシークループ
 
-1. 未達の `[ ]` を 1 つ選ぶ → 2. その未達に効く行動を選ぶ（元画像の観察を足す・採否と理由を書き直す・analysis-validate を通す・提案評価へ渡す・返された FIX を反映する）→ 3. 実行する → 4. 検査と評価の出力で `[x]` を更新する → 全項目が `[x]` になるまで繰り返す。提案評価の FIX による往復は cycle を消費する。上限（`max_loops: 3` は cycleBudget の写し）に達しても未達なら完了扱いにせず、INCOMPLETE として未達と次に必要な修正を返す。
+1. 未達の `[ ]` を 1 つ選ぶ → 2. その未達に効く行動を選ぶ（元画像の観察を足す・採否と理由を書き直す・analysis-validate を通す・提案評価へ渡す・返された FIX を反映する）→ 3. 実行する → 4. 検査と評価の出力で `[x]` を更新する → 全項目が `[x]` になるまで繰り返す。提案評価の FIX による往復は cycle を消費する。上限は cycle-ledger.json の消費数で数え（frontmatter の `max_loops` は cycleBudget と同じ値の写し）、cycleBudget に達しても未達なら完了扱いにせず、INCOMPLETE として未達と次に必要な修正を返す。
 
 ### ゴールシーク配線
 
@@ -137,6 +122,8 @@ PY
 ## Gotchas（完了判定と戻り）
 
 元画像を個別に開き、全適用要求の判断、保持点、観察領域、必要指針ID、nextActionsが実内容で記録され、analysis-validateが通る。機械PASSは提案品質の独立承認ではない。
+
+開けない元画像があれば analysis.json を書かず、[画像の実見](../../references/stage-common.md#画像の実見)どおり入力不足として返す。
 
 別contextの[提案評価](../assign-flyer-analysis-evaluator/SKILL.md)へ渡し、FIXはここで直す。入力不足はこのstageで補い、既に許可された分析・修正を細切れの再確認へ戻さない。
 

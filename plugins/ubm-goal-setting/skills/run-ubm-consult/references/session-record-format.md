@@ -16,7 +16,7 @@
 - 既定は `persistence_consent=false`。保存同意は利用者が記録を希望したときだけ、保存内容・置き場・期限を説明して確認する。希望していない利用者へ保存の質問を足さない。
 - 同意の有無に依らず検証用の記録を組み立てる。非永続の場合は `validate-consult-session.py --ephemeral`（保存同意の要求だけ免除）を終了コード0で通して会話内要約を返す。`sessions/` 配下へ書き込まず、検証用の一時ファイルと会話内の検証用記録を破棄する。
 - 同意時だけ `eval-log/ubm-goal-setting/run-ubm-consult/sessions/<session_id>/handoff.json` を一時ファイルから原子的なリネームで作る。
-- `eval-log` 配下のパスはリポジトリのルート起点で解決する（`cwd` 相対解決禁止）。
+- `eval-log` 配下のパスは `../../../references/agent-root-contract.md` の `project_root` を起点に解決する。
 - `latest.json` は `{session_id, path}` のポインタだけを持ち、過去の記録を上書きしない。追記専用の `index.jsonl` へ `session_id/path/created_at/status` を追記する。
 - `session_id` は衝突しない識別子、`created_at` は ISO 8601、`retention_until` は既定30日以内。期限後は削除対象。
 - 保存期限切れの掃除: `validate-consult-session.py --gc <sessions root>` が `retention_until` 超過の記録と孤立セッションを走査する。`retention_until` を持たない記録（誘導分岐）は `created_at` から既定の30日で期限を決める。先に全セッションを検査して削除計画を作り、検査の途中では何も消さない。試し実行が既定・`--apply` でのみ実削除し `index.jsonl` へ `status=deleted` 行を追記する（`index.jsonl` を開けなければ1件も消さない）。symlink のセッション・通常ファイルでない／読めない／object でない `handoff.json`・不正な `retention_until`・`retention_until` が無く `created_at` も読めない記録は、誤削除を避けて保持し `needs_review` に理由付きで出すので、手動で確認する。終了コードは 0=走査完了、2=sessions root が無い・削除や追記の失敗（`errors` に残す）・`--gc` と `--record`/`--transcript`/`--ephemeral` の同時指定・`--gc` 無しの `--apply`。

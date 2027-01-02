@@ -3,7 +3,7 @@
 各エントリは `## <term>` → 定義 / 文脈 / 関連 の3行構成を原則とする。
 
 ## ハーネス (harness)
-Skill / Agent / Hook / Command / Plugin-Composition / Prompt / Workflow とその評価・統治機構 (rubric / verdict / lint / feedback loop) を束ねた構築物の総体。単体の Skill は部品単位であり、ハーネス ⊃ skill の包含関係にある — 単体スキルを作る概念には「スキル/skill」を使い、総体を構築する概念には「ハーネス/harness」を使う (2026-07-02 意味論境界)。plugin 名 harness-creator (旧 skill-creator) はこの総体を構築・評価・統治するメタ能力を指し、doc/harness-coverage-spec.md のハーネス (構築物総体の品質装具) と同系譜。関連: CapabilityBundle, reflective loop, harness-coverage-spec。
+Skill / Agent / Hook / Command / Plugin-Composition / Prompt / Workflow とその評価・統治機構 (rubric / verdict / lint / feedback loop) を束ねた構築物の総体。単体の Skill は部品単位であり、ハーネス ⊃ skill の包含関係にある — 単体スキルを作る概念には「スキル/skill」を使い、総体を構築する概念には「ハーネス/harness」を使う (2026-07-02 意味論境界)。plugin 名 harness-creator (旧 skill-creator) はこの総体を構築・評価・統治するメタ能力を指し、installers/doc/harness-coverage-spec.md のハーネス (構築物総体の品質装具) と同系譜。関連: CapabilityBundle, reflective loop, harness-coverage-spec。
 
 ## Goodhart
 測定指標を最適化対象にすると指標自体が壊れる法則。Skill設計では「採点者と被採点物の context 分離」で構造的に防ぐ。関連: 09章, fork context, assign-evaluator。
@@ -12,7 +12,7 @@ Skill / Agent / Hook / Command / Plugin-Composition / Prompt / Workflow とそ�
 生成本体 (run-*) と評価器 (assign-*) を別 Skill / 別 context に分離する設計パターン。`pair:` frontmatter で双方向リンクする。
 
 ## fork context
-Sub-agent 起動時に親 context を継承しない実行モード。assign-* は必ず fork で動かし、生成本体の作業メモリを汚さない。
+Sub-agent 起動時に親 context を継承しない実行モード。assign-* は親の履歴を渡さず起動する で動かし、生成本体の作業メモリを汚さない。
 
 ## rubric_refs
 Skill が依拠する rubric.json の参照リスト。L0 (upstream) → L1/L2 (local override) の順で deep-merge される。
@@ -30,7 +30,7 @@ rubric_refs の合成方式。`deep-merge` は同id ルールをフィールド�
 SKILL.md 本文は100〜300行に圧縮、詳細は `references/` に分離する読込戦略。token 効率と認知負荷の最適化（07章）。
 
 ## dogfooding
-自Skill群の lint / rubric を自Skill自身に適用すること。例: run-build-skill の SKILL.md を assign-skill-design-evaluator で採点。
+自Skill群の lint / rubric を自Skill自身に適用すること。例: run-build-skill の SKILL.md を render-findings-score.py で採点。
 
 ## evaluator contract
 assign-* が STDOUT に出す JSON スキーマ: `{rubric_id, rubric_version, rubric_hash, target, score, threshold, passed, findings[], pending_human[]}`。

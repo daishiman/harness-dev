@@ -1,6 +1,8 @@
 ---
 name: intake
 description: ヒアリングインタビューを起動 (run-skill-intake, 11 phase) — 5 軸ヒアリング・図解マスト・指定 Notion ページ公開まで一気通貫
+allowed-tools:
+  - Skill
 argument-hint: "[topic] [--page-url <notion-page-url>|--page-id <notion-page-id>] [--database-id <notion-db-id>]"
 ---
 
@@ -14,7 +16,7 @@ argument-hint: "[topic] [--page-url <notion-page-url>|--page-id <notion-page-id>
 2. スキル側の 11 phase (kickoff → … → finalize → Notion publish → next-action) が `workflow-manifest.json` 順に起動する。
 3. Gate A (summarizer) でユーザー承認を得てから Notion 公開に進む。
 4. 完了後、Markdown 正本 / JSON 副本 / Notion URL のパスを返す。
-5. **スキル生成は実行しない**: ワークフローは Phase 11 (next-action) の `mode` 推奨提示で**完結・停止**する。`/intake` は `run-skill-create` / `run-build-skill` / `capability-build` 等を自動起動しない。スキルを実際に作成したい場合は、ユーザーが別途明示的に `run-skill-create` を起動する (intake はヒアリング〜Notion 公開〜推奨までを担う独立フロー)。
+5. **スキル生成は実行しない**: ワークフローは Phase 11 (next-action) の `mode` 推奨提示で**完結・停止**する。`/intake` は `run-build-skill` の作成 等を自動起動しない。スキルを実際に作成したい場合は、ユーザーが別途明示的に `run-build-skill` を起動する (intake はヒアリング〜Notion 公開〜推奨までを担う独立フロー)。
 
 ## 事前条件
 

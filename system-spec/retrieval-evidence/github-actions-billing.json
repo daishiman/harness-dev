@@ -1,0 +1,48 @@
+{
+  "target_id": "github-actions-billing",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+      "retrieved_at": "2026-11-24T14:28:26Z",
+      "points": [
+        "public repository の標準 GitHub-hosted runner は無料で、含まれる利用量を減らさない",
+        "逐語: \"Larger runners are billed for public repositories.\"",
+        "GitHub Free の private repository には artifact storage 500 MB・含まれる compute が月 12 USD 相当 (分ではなく金額で示す)・cache 10 GB/repository",
+        "self-hosted runner は無料で、含まれる利用量を減らさない",
+        "ページに最終更新日の表示は無い"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/github/docs/commits?path=content/billing/concepts/product-billing/github-actions.md&per_page=1",
+      "tool": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T14:29:00Z",
+      "points": [
+        "公式 docs の正本 repository (github/docs) で、このページの source の最終 commit は 2026-10-28T15:36:59Z (8e7396e5e2e0)"
+      ]
+    },
+    {
+      "url": "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+      "retrieved_at": "2026-11-25T07:43:15Z",
+      "points": [
+        "ページに \"Last updated\"・dateModified・日付の表示は無い",
+        "\"Standard GitHub-hosted runners in public repositories\" は無料の利用に含まれる",
+        "逐語: \"Larger runners are billed for public repositories.\"",
+        "self-hosted runner は逐語 \"remains free independently and does not reduce the included compute usage.\"",
+        "GitHub Free の private repository: artifact storage \"500 MB\"、含まれる compute は月 \"$12 USD\" (逐語 \"expressed as a monetary amount, not a fixed number of minutes or other usage units.\")、cache \"10 GB\" per repository",
+        "料金変更や \"Starting\" の施行日の記載は無く、前回 (2026-11-24T14:28:26Z) の要点から変わっていない"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/github/docs/commits?path=content/billing/concepts/product-billing/github-actions.md&per_page=3",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:43:17Z",
+      "points": [
+        "正本 repository (github/docs、既定 branch main) で、このページの source の最終 commit は今も 8e7396e5e2e0 2026-10-28T15:36:59Z (#63873)",
+        "その前は 7c06b1d8a446 2026-07-09 (#62124)、2050814b3f87 2026-06-23 \"Fix Actions storage billing: cache separation, pricing, and custom image entitlements (#61775)\""
+      ]
+    }
+  ],
+  "official_basis": "docs.github.com は GitHub の公式文書。最終更新日はページに表示が無いため、同じ publisher の正本 repository の最終 commit 日で補う",
+  "version_basis": "正本 repository の最終 commit 日 2026-10-28 (8e7396e5e2e0、2026-11-25T07:43:17Z に再確認) を last_updated とする (前回から変わらない)"
+}

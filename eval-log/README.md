@@ -2,7 +2,7 @@
 
 設計書23章「自己進化ループ」の **記録ストック** を保持する正本ディレクトリ。
 書き込み責任は `assign-skill-design-evaluator`（および将来追加される他 evaluator）が負い、
-唯一の書き込み経路は `creator-kit/scripts/write-eval-log.py`。
+唯一の書き込み経路は `plugins/skill-governance-automation/scripts/write-eval-log.py`。
 
 ## ファイル一覧
 
@@ -36,18 +36,18 @@
 ```bash
 # evaluator のSTDOUTを直接パイプ
 Skill(assign-skill-design-evaluator) target=path/to/SKILL.md | \
-  python3 creator-kit/scripts/write-eval-log.py
+  python3 plugins/skill-governance-automation/scripts/write-eval-log.py
 
 # またはファイル経由
-python3 creator-kit/scripts/write-eval-log.py --input ./build-report.json
+python3 plugins/skill-governance-automation/scripts/write-eval-log.py --input ./build-report.json
 ```
 
 ## 読み取り側 (フィードバックループ)
 
 | 用途 | スクリプト |
 |---|---|
-| rubric改正時の全Skill再評価 | `creator-kit/scripts/re-evaluate-on-rubric-bump.py` |
-| 違反率時系列の集計 | `creator-kit/scripts/aggregate-violation-rate.py` (Phase 1 で追加予定) |
+| rubric改正時の全Skill再評価 | `plugins/skill-governance-automation/scripts/re-evaluate-on-rubric-bump.py` |
+| 違反率時系列の集計 | `plugins/harness-creator/skills/run-skill-rubric-governance/scripts/aggregate-evals.py` |
 | 安定版凍結判定 | 23章 § 自己進化ループの終了条件 (N=10, M=5%) |
 
 ## 環境変数

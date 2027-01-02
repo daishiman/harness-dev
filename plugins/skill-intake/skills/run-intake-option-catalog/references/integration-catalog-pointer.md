@@ -1,5 +1,5 @@
 # Integration Catalog Pointer
 
-正本: `plugins/skill-intake/references/integration-catalog.md` (plugin 共有 references、`${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/references/integration-catalog.md`)
+正本: plugin 共有の `references/integration-catalog.md`。path は `"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/references/integration-catalog.md"` (plugin root の解き方は SKILL.md の Runtime root contract)。
 
-aggregator 廃止に伴い asset は plugin 直下 `references/` へ移設済み。Read で上記正本を参照する。
+「サービス一覧」の `id` 列が options.json に書く `id` の正本で、`scripts/validate-options-json.py` も同じ表を読む。

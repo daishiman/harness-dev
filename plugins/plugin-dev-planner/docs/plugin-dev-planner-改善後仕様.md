@@ -12,7 +12,7 @@
 
 **プラグイン構想 1 件を、2 軸直交 (ライフサイクル軸=13 フェーズ / 成果物実体軸=N 個の buildable component) に分解する「前段の計画」プラグイン。**
 
-- 実プラグイン/実コードは**作らない**(build は harness-creator の `run-skill-create` / `run-build-skill` へ委譲)。
+- 実プラグイン/実コードは**作らない**(build は harness-creator の `run-build-skill` の作成 へ委譲)。
 - 出力は「計画」のみ = **index(main) + 13 フェーズファイル + `component-inventory.json`**。各 component は harness-creator の評価基準を目録エントリで携帯し、後段 build へそのまま投入できる粒度。
 - 起動: `/plugin-dev-plan <構想> [--mode create|update] [--out-dir <path>]`
 
@@ -70,7 +70,7 @@ plan は**直交する 2 軸**を、二重に持たず (正規化) 保持する:
 
 | # | id | phase_name | 日本語 | category | gate_type | 主な役割 |
 |---|---|---|---|---|---|---|
-| 1 | P01 | requirements | 要件定義 | 要件 | none | 目的ドリブン要件定義(run-goal-elicit→goal-spec)・target_plugin_slug 確定 |
+| 1 | P01 | requirements | 要件定義 | 要件 | none | 目的ドリブン要件定義(goal-spec の作成→goal-spec)・target_plugin_slug 確定 |
 | 2 | P02 | design | 設計 | 設計 | none | 5 種写像で N 実体を inventory へ分解・依存 DAG・**envelope(plugin.json)設計 owner** |
 | 3 | P03 | design-review | 設計レビューゲート | レビュー | design-gate | elegant-review C1-C4(design)・proposer≠approver |
 | 4 | P04 | test-design | テスト設計 | テスト | tdd-red | criteria を test-first 導出(feedback_contract inner/outer)・未達=Red |
@@ -125,7 +125,7 @@ build_target / quality_gates / harness_coverage / feedback_contract は phase fr
       "skill_kind": "run",                 // component_kind==skill のとき(fallback kind)
       "depends_on": ["C09","C10"],         // component 間依存(循環なし)
       "build_target": "plugins/notion-task-sync/skills/run-notion-task-sync/",  // 非空必須
-      "builder": "run-skill-create",       // handoff と一致
+      "builder": "run-build-skill",       // handoff と一致
       "build_kind": "skill",
       "quality_gates": { /* §6 */ },       // 旧 C*.md frontmatter から載せ替え
       "harness_coverage": { "min": 80, "kind_pass": "..." },
@@ -153,7 +153,7 @@ build_target / quality_gates / harness_coverage / feedback_contract は phase fr
 
 | component_kind | 主な必須キー | 後段 builder |
 |---|---|---|
-| **skill** | skill-brief 14 base + `skill_kind` + 条件付き(goal/purpose_background/checklist/responsibilities 等)+(run/wrap/delegate なら)feedback_contract.criteria(inner+outer)+ goal_seek + prompt_layer + combinators | `run-skill-create` |
+| **skill** | skill-brief 14 base + `skill_kind` + 条件付き(goal/purpose_background/checklist/responsibilities 等)+(run/wrap/delegate なら)feedback_contract.criteria(inner+outer)+ goal_seek + prompt_layer + combinators | `run-build-skill` |
 | **sub-agent** | name / description / tools(最小権限)/ independent_context:true / responsibility_anchor / prompt_layer | 親 skill build 内 `run-build-skill --with-subagent` |
 | **slash-command** | name / description / argument-hint / allowed-tools / disable-model-invocation | 親 skill build 内 `run-build-skill kind=command` |
 | **hook** | event / matcher / exit_semantics / settings_wiring / fail_closed:true | 親 skill build 内 `run-build-skill --with-hooks` |
@@ -170,7 +170,7 @@ quality_gates:
 harness_coverage: {min: 80, kind_pass: <kind別>}
 ```
 
-index(main) は `plugin_meta`(manifest / marketplace / cachebuster / validate_plugin + distribution/pkg_contract/governance/ci/ssot_dedup/feedback_deploy/install)を携帯。install はコアで、Claude Code と Codex の両方への install (登録先・strict 検証・release 順序・隔離/実環境 install) を既定にする。feedback_deploy はコア(常時・opt-out は `{enabled:false, reason}`)で、Notion 受け皿は `notion_sink{config_key, schema_ref, resolution}` を宣言し DB ID は設置先 `.notion-config.json` が供給する(契約は `references/io-contract.md` §9)。
+index(main) は `plugin_meta`(manifest / marketplace / cachebuster / validate_plugin + distribution/pkg_contract/governance/ci/ssot_dedup/feedback_deploy/install)を携帯。install はコアで、Claude Code・Codex・Antigravity・Grok への install (登録先・strict 検証・Antigravity 版・release 順序・隔離/実環境 install) を既定にする。feedback_deploy はコア(常時・opt-out は `{enabled:false, reason}`)で、Notion 受け皿は `notion_sink{config_key, schema_ref, resolution}` を宣言し DB ID は設置先 `.notion-config.json` が供給する(契約は `references/io-contract.md` §9)。
 
 ---
 
@@ -221,7 +221,7 @@ skill×3 / sub-agent×3 / slash-command×2 / hook×1 / 共有 script×2 = **同�
 
 ## 9. 境界(変わらない原則)
 
-- 実プラグイン `plugins/<slug>/` は**作らない**(計画のみ)。実 build は run-skill-create/run-build-skill へ委譲。
+- 実プラグイン `plugins/<slug>/` は**作らない**(計画のみ)。実 build は run-build-skill の作成 へ委譲。
 - `distributable:false`(marketplace/bundles 非登録・計画専用プラグイン)。
 - `--mode update` は Edit 差分のみ(全書き換え禁止)。
 - スクショは取得しない(Markdown/CLI 主体ゆえ lint/test/coverage のテキスト受入証跡で完了を証明)。
@@ -244,6 +244,6 @@ skill×3 / sub-agent×3 / slash-command×2 / hook×1 / 共有 script×2 = **同�
 
 ## 11. コミット前の残手順(未実施)
 
-1. content-review verdict の再生成(SKILL/refs/prompts 変更のため・`run-elegant-review` + `assign-skill-design-evaluator` で genuine 生成・SHA 手書換禁止)
-2. `make sync`(`.claude/` の symlink 展開)
+1. content-review verdict の再生成(SKILL/refs/prompts 変更のため・独立した完了検査と機械採点の現物から記録・SHA 手書換禁止)
+2. `make native-surfaces`(`.claude/` の symlink 展開)
 3. `git archive HEAD` でクリーンチェックアウト検証(新 phase ファイルが tracked かの再発防止)

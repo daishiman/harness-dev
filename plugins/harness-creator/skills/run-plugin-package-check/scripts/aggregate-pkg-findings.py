@@ -145,10 +145,17 @@ def ids_by_output_dir(manifest: dict) -> dict[str, list[str]]:
         parts = output.split("/") if isinstance(output, str) else []
         if len(parts) < 2 or not parts[-2].startswith("pkg-"):
             continue
-        delegate = step.get("delegate_args")
-        raw_ids = delegate.get("pkg_ids") if isinstance(delegate, dict) else None
-        keys = {report_id(r) for r in (raw_ids if isinstance(raw_ids, list) else [step.get("id")])}
-        result.setdefault(parts[-2], set()).update(k for k in keys if k)
+        if Path(str(step.get("command", ""))).name == "validate-plugin-package.py":
+            args = step.get("args", [])
+            if not isinstance(args, list) or "--check" not in args:
+                raise InputError("manifest のパッケージ検査に --check が無い")
+            check_index = args.index("--check") + 1
+            if check_index == len(args) or not isinstance(args[check_index], str):
+                raise InputError("manifest の --check に PKG ID が無い")
+            ids = parse_pkg(args[check_index])
+        else:
+            ids = [report_id(step.get("id"))]
+        result.setdefault(parts[-2], set()).update(pkg_id for pkg_id in ids if pkg_id)
     return {d: sorted(ids) for d, ids in result.items() if ids}
 
 
@@ -161,7 +168,8 @@ def _single_status(data: dict) -> tuple[str, str | None]:
     """PKG result 形式の status を返す。読めなければ ("fail", 理由)。"""
     status = data.get("status")
     if status in STATUSES:
-        return status, None
+        reason = data.get("skip_reason")
+        return status, reason if status == "skip" and isinstance(reason, str) else None
     if status is not None:
         return "fail", f"未知の status: {status!r}"
     # 旧 lint-pkg-009.py は lint-external-refs.py --json をそのまま出していた (status なし)

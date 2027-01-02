@@ -5,7 +5,7 @@
 import { mkdirSync } from 'fs';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
-import { configurePluginLocalPlaywright, setupCommand } from './playwright-runtime.js';
+import { configurePluginLocalPlaywright, loadPlaywright, setupCommand } from './playwright-runtime.js';
 import { VIEWPORT } from './utils.js';
 
 configurePluginLocalPlaywright();
@@ -22,7 +22,7 @@ if (mode === '--capture' && !outputArg) {
 
 let chromium;
 try {
-  ({ chromium } = await import('playwright'));
+  ({ chromium } = loadPlaywright());
 } catch (error) {
   console.error(`playwright unavailable: ${error.message}`);
   console.error(`run: ${setupCommand()}`);

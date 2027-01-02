@@ -49,7 +49,7 @@ class HandoutContentArchitectContractTest(unittest.TestCase):
         )
 
     def test_AC_C05_2_frontmatter_identity(self):
-        """name / kind / isolation / owner_skill / prompt_layer と必須キーが揃う (AC1)。"""
+        """name / kind / context_isolation / owner_skill / prompt_layer と必須キーが揃う (AC1)。"""
         self.assertContract("AC-C05-2")
 
     def test_AC_C05_3_tools_are_read_and_write_only(self):

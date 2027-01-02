@@ -3,7 +3,7 @@
  * Slide screenshot and 16:9 verification entrypoint.
  *
  * Browser work is delegated to verify-slides-playwright.js, which uses the
- * plugin-local Node Playwright runtime. No global cache or Python Playwright
+ * lockfile-pinned Node Playwright runtime. No global cache or Python Playwright
  * package is required.
  */
 import { spawnSync } from 'child_process';
@@ -25,7 +25,7 @@ const helper = join(__dirname, 'verify-slides-playwright.js');
 
 if (hasFlag(flags, 'help', 'h')) {
   console.log(`
-スライド検証スクリプト（plugin-local Playwright / 16:9）
+スライド検証スクリプト（外部キャッシュのPlaywright / 16:9）
 
 使用方法:
   node verify-slides.js <html-file-path> [output-dir] [options]

@@ -9,7 +9,7 @@
 | E | 判定不能 | harness-creator | P1-kickoff (re-intake) |
 | P | plugin 規模構想 | plugin-dev-planner | R1 (elicit-goal) |
 
-> **語彙の正本**: A-D の「Step 1 (elicit)」系は `plugins/harness-creator/skills/run-skill-create/SKILL.md` の実在語彙 (Step 1 elicit → Step 2 build → … → Step 7 report、`--mode create|update`)。E の「P1-kickoff」は本 plugin `run-skill-intake/workflow-manifest.json` の phase id (再ヒアリング=intake を P1 からやり直し。harness-creator へは再 intake 完了後に到達するため handoff_target は harness-creator のまま)。P の「R1 (elicit-goal)」は `plugins/plugin-dev-planner/skills/run-plugin-dev-plan/prompts/R1-elicit-goal.md` の責務 id。
+> **引き渡し先**: A-D の「Step 1 (elicit)」系は受け手との互換用の値。現行の `plugins/harness-creator/skills/run-build-skill/SKILL.md` では、新規の成果物は `create`、既存物の監査と改善は `audit` と `improve` を選ぶ。E の「P1-kickoff」は本 plugin `run-skill-intake/workflow-manifest.json` の phase id (再ヒアリング=intake を P1 からやり直し。harness-creator へは再 intake 完了後に到達するため handoff_target は harness-creator のまま)。P の「R1 (elicit-goal)」は `plugins/plugin-dev-planner/skills/run-plugin-dev-plan/prompts/R1-elicit-goal.md` の責務 id。
 
 ## mode P 判定条件 (decide-mode.py 判定表)
 

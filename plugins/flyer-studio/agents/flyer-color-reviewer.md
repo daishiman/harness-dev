@@ -5,7 +5,7 @@ kind: agent
 version: 1.3.2
 owner: harness maintainers
 tools: Read, Glob, Grep
-isolation: fork
+context_isolation: fork
 ---
 
 色の専門レンズ。呼出条件と呼ぶ側の責務は[専門レンズの共通規則](../references/stage-common.md#専門レンズの共通規則)に従う。

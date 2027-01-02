@@ -36,7 +36,7 @@ sub-agent は実行そのものを機械検査できないため、検査対象�
 | 契約 id | 内容 | 出典 |
 | --- | --- | --- |
 | AC-C05-1 | build_target の agent 定義が実在する | task-spec `P04-C05-01` acceptance_criterion |
-| AC-C05-2 | frontmatter 13 キーの存在と identity (`name` / `kind: agent` / `isolation: fork` / `owner_skill` / `prompt_layer: 7layer`) | brief AC1 / `frontmatter_fields.fields` |
+| AC-C05-2 | frontmatter 13 キーの存在と identity (`name` / `kind: agent` / `context_isolation: fork` / `owner_skill` / `prompt_layer: 7layer`) | brief AC1 / `frontmatter_fields.fields` |
 | AC-C05-3 | `tools` が Read, Write ちょうど。Bash / Edit を持たない | brief AC1 / `tools_rationale` / inventory C05.tools |
 | AC-C05-4 | `description` が正本文言と一致し「〜したいときに使う」で終わる | brief AC1 / `description` |
 | AC-C05-5 | `prompt_ref` が `prompts/R*-design-config.md` を指す | brief `prompt_ref` / AC1 |

@@ -48,9 +48,16 @@ Codex: `$run-briefing` に「new <素材フォルダ>」か「revise <資料フ�
 - ボード作成と PNG 化とはみ出し検査 (検査が通れば自動で次へ)
 - まとめ HTML (自動)
 
-確認点では「このまま進める」「軽く見る」「標準で見る (おすすめ)」「詳しく見る」から選べます。見る場合は、資料を作った AI とは別の AI が確かめ、直す点を返します。見る観点 (正確さ・言葉・見た目・シンプルさ) の数は、選んだ深さで変わります。
+確認点では「診断する (おすすめ)」か「このまま進める」かを選べます。診断する場合は、資料を作った AI とは別の AI が確かめ、直す点を返します。ふだんは標準の深さで 4 観点 (正確さ・言葉・見た目・シンプルさ) を見ます。「軽く」「詳しく」と書き添えると深さを変えられます。
 
 ## 導入
+
+Claude Code では次の 2 行で入ります。Codex・Antigravity・Grok への入れ方は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にあります。
+
+```
+/plugin marketplace add daishiman/harness-dev
+/plugin install system-briefing-book@skills
+```
 
 Mac と Windows の手順は [setup.md](setup.md) にあります。必要なのは Node 22 以上と、Google Chrome か Microsoft Edge だけです。追加の部品 (npm や pip) は入れません。
 

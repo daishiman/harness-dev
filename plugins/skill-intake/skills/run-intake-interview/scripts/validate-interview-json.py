@@ -2,12 +2,13 @@
 """Validate run-intake-interview interview.json against its schema and stop gate."""
 from __future__ import annotations
 
+import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 
-USAGE = "usage: validate-interview-json.py <interview.json>"
 SCRIPT_DIR = Path(__file__).resolve().parent
 SCHEMA_PATH = SCRIPT_DIR.parent / "schemas" / "output.schema.json"
 PLUGIN_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts"
@@ -31,7 +32,8 @@ INTENT_SLOTS = [
     "output_spec.audience",
     "output_spec.cadence",
 ]
-PII_HINTS = ("株式会社", "有限会社", "合同会社", " Inc", " LLC", "さん", "様")
+COMPANY_NAME_HINTS = ("株式会社", "有限会社", "合同会社", " Inc", " LLC")
+MASKED_NAME = re.compile(r"\{\{var_\w+\}\}")
 
 
 def _walk_strings(value):
@@ -41,32 +43,50 @@ def _walk_strings(value):
         for item in value:
             yield from _walk_strings(item)
     elif isinstance(value, dict):
-        for item in value.values():
+        for key, item in value.items():
+            yield key
             yield from _walk_strings(item)
 
 
-def _contains_unmasked_pii(value: str) -> bool:
-    if "{{var_" in value:
-        return False
-    return any(hint in value for hint in PII_HINTS)
+def _contains_unmasked_pii(value: str, known_names: list[str]) -> bool:
+    remaining = MASKED_NAME.sub("", value)
+    folded = remaining.casefold()
+    return any(hint in remaining for hint in COMPANY_NAME_HINTS) or any(
+        name in folded for name in known_names
+    )
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print(USAGE, file=sys.stderr)
-        return 2
-    path = Path(argv[0])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("interview", type=Path)
+    parser.add_argument("--known-names-stdin", action="store_true")
+    args = parser.parse_args(argv)
+    path = args.interview
+    known_names = []
+    if args.known_names_stdin:
+        try:
+            names = json.load(sys.stdin)
+        except (OSError, ValueError):
+            print("FAIL known names: JSON 配列が必要", file=sys.stderr)
+            return 2
+        if not isinstance(names, list) or not all(isinstance(name, str) and name.strip() for name in names):
+            print("FAIL known names: 非空文字列の配列が必要", file=sys.stderr)
+            return 2
+        known_names = [name.strip().casefold() for name in names]
     if not path.is_file():
         print(f"FAIL file not found: {path}", file=sys.stderr)
         return 2
 
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+        if any(_contains_unmasked_pii(s, known_names) for s in _walk_strings(data)):
+            print("FAIL possible unmasked company/person text; replace with {{var_*}}", file=sys.stderr)
+            return 1
         schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
         validator_cls = jsonschema.validators.validator_for(schema)
         validator_cls.check_schema(schema)
         validator = validator_cls(schema)
-        errors = sorted(validator.iter_errors(data), key=lambda e: list(e.absolute_path))
+        errors = sorted(validator.iter_errors(data), key=lambda e: tuple(map(str, e.absolute_path)))
     except Exception as exc:
         print(f"FAIL invalid json/schema: {exc}", file=sys.stderr)
         return 2
@@ -114,6 +134,18 @@ def main(argv: list[str]) -> int:
         return 1
 
     rows_by_name = {row.get("name"): row.get("content", "") for row in data.get("five_axes", {}).get("rows", [])}
+    content_fields = list(rows_by_name.items())
+    for section in ("input_spec", "output_spec"):
+        for key, value in intent[section].items():
+            if f"{section}.{key}" in INTENT_SLOTS:
+                content_fields.append((f"{section}.{key}", value))
+    incomplete = [
+        field for field, value in content_fields
+        if any(not part.strip() or "[?]" in part for part in _walk_strings(value))
+    ]
+    if incomplete:
+        print(f"FAIL blank or unresolved content: {incomplete}", file=sys.stderr)
+        return 1
     output_sink = intent.get("output_spec", {}).get("sink", "")
     input_sources = intent.get("input_spec", {}).get("sources", [])
     if output_sink and rows_by_name.get("出力先") != output_sink:
@@ -121,13 +153,6 @@ def main(argv: list[str]) -> int:
         return 1
     if input_sources and rows_by_name.get("情報源") != " / ".join(input_sources):
         print("FAIL five_axes 情報源 must derive from intent_contract.input_spec.sources joined by ' / '", file=sys.stderr)
-        return 1
-
-    leaking = [s for s in _walk_strings(data) if _contains_unmasked_pii(s)]
-    if leaking:
-        print("FAIL possible unmasked company/person text; replace with {{var_*}}", file=sys.stderr)
-        for item in leaking[:5]:
-            print(f"  - {item[:120]}", file=sys.stderr)
         return 1
 
     print("PASS")

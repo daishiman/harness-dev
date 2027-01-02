@@ -16,7 +16,7 @@ network / keychain は無し (純粋なファイル I/O とテキスト変換)�
   description フォールバック / tools 無しなら tools 行省略
 - kindAgent 契約: 文字列形 allowed-tools の分割 / tools 既定は Read (全継承は --tools-inherit
   明示時だけ tools-inherit: true) / advisor と --tools-inherit の組み合わせは exit 2 /
-  kind・version・owner・isolation の出力 (version・owner は推測で埋めない) /
+  kind・version・owner・context_isolation の出力 (version・owner は推測で埋めない) /
   生成物が lint-capability-manifest・validate-frontmatter・lint-agent-prompt-content を通る
 
 を tmp_path 配下の fixture で実入力 assert + main を subprocess(sys.executable) と
@@ -307,7 +307,7 @@ def test_main_no_steps_section_placeholder(tmp_path, monkeypatch, capsys):
         skill_name="nosteps", skill_md=str(skill), output_dir=str(out_dir))
     assert rc == 0
     content = (out_dir / "nosteps-subagent.md").read_text(encoding="utf-8")
-    assert "Refer to the source skill purpose and output contract." in content
+    assert "Return the requested result with traceable evidence" in content
 
 
 def test_main_no_purpose_uses_description_and_placeholder(tmp_path, monkeypatch, capsys):
@@ -320,9 +320,9 @@ def test_main_no_purpose_uses_description_and_placeholder(tmp_path, monkeypatch,
     assert rc == 0
     content = (out_dir / "np-subagent.md").read_text(encoding="utf-8")
     # role 節は purpose が無いので description を採用
-    assert "## Layer 1: Basic definition\n\njust a desc" in content
+    assert "## Goal\n\njust a desc" in content
     # 出力節は purpose 不在の placeholder
-    assert "The output satisfies the purpose and output contract above." in content
+    assert "Report unmet criteria and observations to the parent." in content
 
 
 def test_main_no_description_fallback(tmp_path, monkeypatch, capsys):
@@ -351,7 +351,7 @@ def test_main_no_tools_defaults_to_read(tmp_path, monkeypatch, capsys):
     assert "tools: Read" in content
     assert "tools-inherit" not in content  # 全継承は既定にしない (明示したときだけ)
     # model 行は常にある
-    assert "model: opus" in content
+    assert "model: inherit" in content
 
 
 def test_main_tools_inherit_flag_declares_inherit(tmp_path, monkeypatch, capsys):
@@ -367,7 +367,7 @@ def test_main_tools_inherit_flag_declares_inherit(tmp_path, monkeypatch, capsys)
     content = (out_dir / "inh-subagent.md").read_text(encoding="utf-8")
     assert "tools-inherit: true" in content
     assert "\ntools:" not in content
-    assert "(writer)" in content  # 全ツール継承は書き込みの道具を含むので auto は writer
+    assert "Write only within the parent-authorized scope" in content  # 全ツール継承は書き込みの道具を含むので auto は writer
 
 
 def test_main_tools_inherit_overrides_allowed_tools(tmp_path, monkeypatch, capsys):
@@ -409,7 +409,8 @@ def test_main_emits_capability_manifest_fields(tmp_path, monkeypatch, capsys):
     assert "kind: agent" in content
     assert 'version: "2.3.4"' in content  # SKILL.md の version を引き継ぐ
     assert 'owner: "team-x"' in content
-    assert "isolation: inherit" in content
+    assert "\ncontext_isolation: inherit\n" in content
+    assert "\nisolation:" not in content  # worktree を頼まない限り公式の isolation は出さない
 
 
 def test_main_version_comment_is_not_copied(tmp_path, monkeypatch, capsys):
@@ -447,7 +448,7 @@ def test_main_assign_skill_defaults_to_fork(tmp_path, monkeypatch, capsys):
         skill_name="assign-x", skill_md=str(skill), output_dir=str(out_dir))
     assert rc == 0
     content = (out_dir / "assign-x-subagent.md").read_text(encoding="utf-8")
-    assert "isolation: fork" in content
+    assert "\ncontext_isolation: fork\n" in content
 
 
 def test_main_isolation_flag_overrides_default(tmp_path, monkeypatch, capsys):
@@ -460,7 +461,39 @@ def test_main_isolation_flag_overrides_default(tmp_path, monkeypatch, capsys):
         isolation="worktree")
     assert rc == 0
     content = (out_dir / "assign-y-subagent.md").read_text(encoding="utf-8")
-    assert "isolation: worktree" in content
+    # 旧引数 --isolation worktree は --worktree として扱い、context 分離は既定 (assign-* は fork) のまま
+    assert "\nisolation: worktree\n" in content
+    assert "\ncontext_isolation: fork\n" in content
+
+
+@pytest.mark.parametrize("flags,expected,worktree", [
+    ({"context_isolation": "inherit"}, "inherit", False),
+    ({"isolation": "inherit"}, "inherit", False),  # 旧引数は --context-isolation の別名
+    ({"worktree": True}, "fork", True),
+    ({"context_isolation": "inherit", "worktree": True}, "inherit", True),
+])
+def test_main_context_isolation_and_worktree_flags(tmp_path, monkeypatch, capsys, flags, expected, worktree):
+    skill = tmp_path / "SKILL.md"
+    _write(skill, "---\nname: assign-z\ndescription: d\n---\n## Steps\n### A: x\n")
+    out_dir = tmp_path / "agents"
+    rc, _ = _run_main_inproc(
+        monkeypatch, capsys,
+        skill_name="assign-z", skill_md=str(skill), output_dir=str(out_dir), **flags)
+    assert rc == 0
+    content = (out_dir / "assign-z-subagent.md").read_text(encoding="utf-8")
+    assert f"\ncontext_isolation: {expected}\n" in content
+    assert ("\nisolation: worktree\n" in content) is worktree
+
+
+def test_main_rejects_both_isolation_spellings(tmp_path, monkeypatch, capsys):
+    skill = tmp_path / "SKILL.md"
+    _write(skill, "---\nname: run-q\ndescription: d\n---\n## Steps\n### A: x\n")
+    with pytest.raises(SystemExit) as excinfo:
+        _run_main_inproc(
+            monkeypatch, capsys,
+            skill_name="run-q", skill_md=str(skill), output_dir=str(tmp_path / "agents"),
+            context_isolation="fork", isolation="inherit")
+    assert excinfo.value.code == 2
 
 
 def test_main_creates_nested_output_dir(tmp_path, monkeypatch, capsys):
@@ -541,19 +574,26 @@ def _generate(tmp_path, skill_text, skill_name="run-foo", extra=()):
     return Path(r.stdout.strip())
 
 
-def _lint_stderr(path: Path) -> str:
+def _lint_context(path: Path) -> str:
+    """lint hook が返す additionalContext の文 (違反が無ければ空文字)。
+
+    違反は stdout の hookSpecificOutput.additionalContext に載り、stderr は hook 内部の不具合だけ。
+    """
     r = subprocess.run(
         [sys.executable, str(LINT)],
         input=json.dumps({"tool_input": {"file_path": str(path)}}),
         capture_output=True, text=True)
     assert r.returncode == 0
-    return r.stderr.strip()
+    assert r.stderr.strip() == ""
+    if not r.stdout.strip():
+        return ""
+    return json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
 
 
 def test_generated_agent_with_tools_passes_lint(tmp_path):
     out = _generate(tmp_path, FULL_SKILL)
     assert "tools: Bash, Read" in out.read_text(encoding="utf-8")
-    assert _lint_stderr(out) == ""
+    assert _lint_context(out) == ""
 
 
 def test_generated_inherit_agent_passes_lint(tmp_path):
@@ -563,23 +603,23 @@ def test_generated_inherit_agent_passes_lint(tmp_path):
         if ln != "allowed-tools:" and not ln.startswith("  - ")) + "\n"
     out = _generate(tmp_path, no_tools, extra=("--tools-inherit",))
     assert "tools-inherit: true" in out.read_text(encoding="utf-8")
-    assert _lint_stderr(out) == ""
+    assert _lint_context(out) == ""
 
 
 def test_generated_agent_without_owner_is_flagged_by_lint(tmp_path):
     # owner を推測で埋めないので、SKILL.md 側の欠落はそのまま lint が報告する
     no_owner = FULL_SKILL.replace("owner: team-x\n", "")
     out = _generate(tmp_path, no_owner)
-    err = json.loads(_lint_stderr(out))
-    assert any("owner" in e for e in err["errors"])
+    ctx = _lint_context(out)
+    assert str(out) in ctx and "owner" in ctx
 
 
 def test_generated_agent_without_version_is_flagged_by_lint(tmp_path):
     # version も owner と同じ規則 (0.1.0 で補わない)
     no_version = FULL_SKILL.replace("version: 2.3.4\n", "")
     out = _generate(tmp_path, no_version)
-    err = json.loads(_lint_stderr(out))
-    assert any("version" in e for e in err["errors"])
+    ctx = _lint_context(out)
+    assert str(out) in ctx and "version" in ctx
 
 
 @pytest.mark.parametrize("extra", [(), ("--tools-inherit",)])
@@ -632,7 +672,7 @@ def test_auto_writer_role_and_advisor_rejection_share_normalized_tools(tmp_path,
     assert result.returncode == 0, result.stderr
     content = (tmp_path / 'agents/run-example-subagent.md').read_text()
     assert 'tools: Read, ' in content and ', Bash\n' in content
-    assert '(writer)' in content
+    assert 'Write only within the parent-authorized scope' in content
     result = subprocess.run(args + ['--role', 'advisor'], capture_output=True, text=True)
     assert result.returncode == 2
     assert 'advisor role cannot' in result.stderr
@@ -651,7 +691,7 @@ def test_advisor_rejects_every_write_tool(tmp_path, tools):
     assert r.returncode == 2 and "advisor role cannot" in r.stderr
     r = subprocess.run(base, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert "(writer)" in (tmp_path / "agents/run-x-subagent.md").read_text(encoding="utf-8")
+    assert "Write only within the parent-authorized scope" in (tmp_path / "agents/run-x-subagent.md").read_text(encoding="utf-8")
 
 
 def test_map_tools_space_separated_scalar_keeps_every_tool():
@@ -689,11 +729,11 @@ def test_quoted_description_escapes_are_decoded():
     assert fm["name"] == "it's"
 
 
-def test_layer2_and_layer4_are_not_duplicates():
+def test_derived_read_only_agent_keeps_boundary_and_completion():
     body = BS.render_agent_body("x-subagent", "p", "", "ja", "advisor")
-    l2 = body.split("## Layer 2", 1)[1].split("## Layer 3", 1)[0].split("\n", 1)[1].strip()
-    l4 = body.split("## Layer 4", 1)[1].split("## Layer 5", 1)[0].split("\n", 1)[1].strip()
-    assert l2 != l4
+    assert "読み取り専用" in body
+    assert "## ゴール" in body and "## 完了条件" in body
+    assert "自己採点" not in body
 
 
 def test_header_documents_language_and_role():

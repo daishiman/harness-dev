@@ -29,7 +29,7 @@
 
 ## Layer 3: インフラ層
 
-- 使用資産: bd-bridgeとgh-bridge。Issue と Projects field の export は各計画の `bridge_args` で gh-bridge (`issue-update`/`issue-close`/`project-item-edit`)、import は計画の `update_input` を run-dev-graph-node の `update` で反映し、export/import の無い周の `link_input` と C14 の `linkage_proposal` は run-dev-graph-node の `link-github` で記録する。beads は `bd-bridge.py --op create` の receipt の `feature_epic.id`・`parity[]` を run-dev-graph-node の `link-beads` で記録し、package member の文書は `register-package.py materialize` で揃え、2回目の create には記録した `bd_issue_id` を manifest に入れる。confirmations と conflicts (`unsupported-export` を含む) は書かずに R6 へ渡す。Issue の計画を先に反映して計画し直し、その計画を Projects の計画の `--issue-plan` に渡す。`held` の import は Issue 側が片付くまで反映しない。
+- 使用資産: bd-bridge と gh-bridge。Issue と Projects field の export は各計画の `bridge_args` で gh-bridge (`issue-update`/`issue-close`/`project-item-edit`)、import は計画の `update_input` を run-dev-graph-node の `update` で反映する。C14 の `linkage_proposal` と各計画の `link_input` は `link-github` で記録する。Issue の import があれば反映して再計画し、再計画に残る `link_input` は export や未解決行があっても記録する。Projects field の `link_input` は export/import の無い周に記録する。beads は `bd-bridge.py --op create` の receipt の `feature_epic.id`・`parity[]` を run-dev-graph-node の `link-beads` で記録し、package member の文書は `register-package.py materialize` で揃え、2回目の create には記録した `bd_issue_id` を manifest に入れる。confirmations と conflicts (`unsupported-export` を含む) は外部へ書き込まず R6 へ渡す。最新の graph revision で Issue の計画を作り、Projects の計画の `--issue-plan` に渡す。`held` の import は Issue 側が片付くまで反映しない。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層
@@ -56,7 +56,8 @@
 ## Layer 6: オーケストレーション層
 
 - 共通の内容は `../../references/prompt-common-layers.md` の「Layer 6」に従う。
-- 部分失敗を次回C03へ渡す。
+- 通常の Projects field 更新で一部失敗した場合は、成功・失敗・応答不明の操作を別々に記録する。現在の Issue と Projects の値を再取得し、現在の graph revision から新しい plan を生成して、残った操作だけを適用する。応答前に適用済みの変更は新しい plan では再発行されない。
+- `--retry-from` は C14 の初期投影 receipt の再試行に使う。通常の既存項目の更新失敗からは上記の再観測と再計画で復帰する。
 
 ## Layer 7: UserInput
 

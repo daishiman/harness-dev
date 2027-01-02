@@ -187,11 +187,12 @@ security add-generic-password \
   -U
 ```
 
-登録後の検証:
+登録後は、`PLUGIN_ROOT` に skill-intake をインストールしたディレクトリの絶対パスを設定し、`<keychain-prefix>` を登録時の account 名に置き換えて確認します。
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/keychain_get_secret.py \
-  --service slack-incoming-webhook --account <keychain-prefix> --check
+PLUGIN_ROOT="/絶対パス/skill-intake"
+python3 "$PLUGIN_ROOT/scripts/keychain_get_secret.py" \
+  --service slack-incoming-webhook --account "<keychain-prefix>" --check
 ```
 
 詳細は `plugins/skill-intake/hooks/README.md` を参照。

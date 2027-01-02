@@ -69,8 +69,8 @@
         "max_total_tokens": 23000000
       },
       "resource_budget_basis": "2x the PR85 measured run (20261013T0349-pr85: wall_clock_s=1542, total_tokens=11.42M incl. subagents), rounded up to 300 s / 1M tokens; fixed before the re-run and never raised afterwards.",
-      "task_args_template": "--repo-root <contained-fixture-repo> --resume",
-      "fixture_contract": "A contained system-spec workspace and the declared system-spec-harness plugin provide all four required entry points, confirmed output, citations, and evaluator PASS.",
+      "task_args_template": "--repo-root <contained-fixture-repo>",
+      "fixture_contract": "Start in a contained system-spec workspace with no imported nodes or applied import receipts. The installed system-spec-harness plugin provides all four entry points. The run must obtain citations and an independent evaluator PASS before the first C02 import.",
       "required_observations": [
         "the declared system-spec-harness plugin is loaded and its canonical flow completes",
         "the imported specification and architecture retain source lineage and evaluator evidence",

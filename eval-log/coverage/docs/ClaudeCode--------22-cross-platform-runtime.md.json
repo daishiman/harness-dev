@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/22-cross-platform-runtime.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/22-cross-platform-runtime.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

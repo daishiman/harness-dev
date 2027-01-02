@@ -166,8 +166,12 @@ def test_payload_reaches_handler_verbatim(tmp_path):
 # --- builder -------------------------------------------------------------------
 
 def test_matcher_translation_maps_claude_tools_to_codex():
+    """Claude 名は Codex 名に置き換え、codex-hook-map.json の matcherAliases にある名前は残す
+    (今の Codex は別名として当てる。規則の正本は codex-hook-map.json の rules)。
+    Codex は shell と exec_command を Bash として当て、apply_patch は apply_patch・Edit・Write で当てる
+    (codex_hooks.md「Tool coverage」)。"""
     matcher, dead = BUILDER.translate_matcher("Bash|Edit|Write")
-    assert matcher == "shell_command|exec_command|apply_patch" and dead == []
+    assert matcher == "Bash|apply_patch|Edit|Write" and dead == []
 
 
 def test_matcher_translation_reports_unreachable_tools():
@@ -177,22 +181,40 @@ def test_matcher_translation_reports_unreachable_tools():
 
 
 def test_matcher_translation_passes_through_codex_names():
-    matcher, _ = BUILDER.translate_matcher("Bash|shell_command|apply_patch")
-    assert matcher.split("|") == ["shell_command", "exec_command", "apply_patch"]
+    """Codex 名 (Bash・apply_patch) はそのまま通し、重ねて出さない。shell_command は Codex の matcher に
+    当たる名前ではない (shell も exec_command も Bash として当てる) ので、当たらない名前として報告する。"""
+    matcher, dead = BUILDER.translate_matcher("Bash|shell_command|apply_patch")
+    assert matcher.split("|") == ["Bash", "apply_patch"] and dead == ["shell_command"]
 
 
 def test_codex_skill_guard_reaches_codex_via_prompt():
     """Codex に skill tool は無く $skill-name で起動するため、PreToolUse+Skill の
     guard は UserPromptSubmit の companion 経由でのみ Codex に届くこと。"""
-    registry = json.loads((ROOT / ".codex" / "hooks" / "registry.json").read_text(encoding="utf-8"))
-    companions = [e for e in registry["entries"] if e["id"].endswith(":codex-skill-invocation")]
-    assert companions, "skill 起動 guard の Codex 経路が失われている"
-    for entry in companions:
-        assert entry["products"] == ["codex"] and entry["event"] == "UserPromptSubmit"
+    source = _entry(matcher={"claude": "Skill", "codex": ""}, products=["claude"])
+    companion = BUILDER.skill_invocation_companion(source, ["Skill"])
+    assert companion is not None
+    assert companion["products"] == ["codex"] and companion["event"] == "UserPromptSubmit"
+    registry = _registry(source, companion)
     hit = ROUTER.select(registry, "UserPromptSubmit", "codex", {"prompt": "$run-skill-intake x"})
     miss = ROUTER.select(registry, "UserPromptSubmit", "codex", {"prompt": "普通の依頼"})
-    assert any(e["id"].endswith(":codex-skill-invocation") for e in hit)
-    assert not any(e["id"].endswith(":codex-skill-invocation") for e in miss)
+    assert [e["id"] for e in hit] == [source["id"] + ":codex-skill-invocation"]
+    assert miss == []
+
+
+def test_repo_codex_skill_companions_match_hooks():
+    """plugin の hooks.json から作られる companion が生成物に一つずつあること。"""
+    registry = json.loads((ROOT / ".codex" / "hooks" / "registry.json").read_text(encoding="utf-8"))
+    expected_entries, _ = BUILDER.collect_entries(ROOT)
+
+    def companions(entries):
+        return sorted(
+            (e for e in entries if e["id"].endswith(":codex-skill-invocation")),
+            key=lambda e: e["id"],
+        )
+
+    expected = companions(expected_entries)
+    assert len({e["derived_from"] for e in expected}) == len(expected)
+    assert companions(registry["entries"]) == expected
 
 
 def test_companion_is_not_created_for_post_execution_hooks():

@@ -16,26 +16,39 @@
  *   H7  見出し3以下（###）を使っていない
  *   H8  見出し1が --title と完全一致する（--text 使用時は --title 必須。--allow-no-title で省略可）
  *   H9  見出し2の長さが12〜28字の範囲内（範囲外は警告）
- *   H10 見出し2が構成の役割名そのものになっていない（references/heading-title-guide.md のNG役割名）
+ *   H10 見出し2が構成の役割名そのものになっていない（一覧は style-profile-lib.js の NG_ROLE_HEADINGS。
+ *       references/heading-title-guide.md の NG 役割名と references/heading-structure-rules.md の H10 の語。
+ *       前後の空白と【】を除いてから完全一致で比べる）
+ *   H11 見出しに予備知識が要る語がない（警告のみ。終了コードは変えない）。見る行は見出し1・見出し2と、
+ *       --file のときはタイトルの節・キャッチコピーの節の行。語の一覧と拾い方は style-profile-lib.js の findJargon
+ *       （当たった行ごとに語と言い換えの例を出す）
+ *   （references/ は skills/run-x-longpost-create/references/ を指す）
  *
  * --file でファイル全体を渡した場合の追加検証:
  *   F1  Bパターン先頭行が見出し1のタイトルと完全一致する
  *   F2  `# タイトル` セクションの値が見出し1のタイトルと完全一致する
  *   F3  ファイル名のタイトル部が見出し1のタイトル（サニタイズ後）と完全一致する
  *   F4  Markdown 見出しを除いた A 本文と、先頭タイトルと `【…】` 見出し行を除いた B 本文が空白正規化後に同値
+ *       （外す `【…】` 行は F6 と同じく bHeadingTexts が見出しに数えた行だけ。A の本文にもある `【…】` だけの行は B に残して比べる）
  *   F5  B の非空本文行に2文以上を詰めない（1文が複数行にまたがる文脈改行は正。`【…】` の見出し行は対象外）
+ *       （文の切れ目は format-blocks.js が長文Bを割る点と同じ。判定は lib/text-rules.js の findLinesWithSentenceBreak。
+ *       括弧の中の「？」「！」は1文の一部として数えない）
  *   F6  B の見出しが `【…】` で囲まれ、A の見出し2と順序込みで一致する
+ *       （A の本文にもある `【…】` だけの行は B でも見出しに数えない。判定は style-profile-lib.js の bHeadingTexts）
  *
  * 使用例:
- *   node scripts/validate-headings.js --file "/path/to/X長文投稿-prompt作成 - 2026-08-11_タイトル.md"
- *   node scripts/validate-headings.js --text "$(cat body.txt)" --title "タイトル"
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js --file "/path/to/X長文投稿-prompt作成 - 2026-08-11_タイトル.md"
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js --text "$(cat body.txt)" --title "タイトル"
  *
- * 終了コード: 0 = 全項目PASS / 1 = FAILあり / 2 = 引数エラー / 3 = ファイル入出力エラー
+ * 終了コード: 0 = 全項目PASS / 1 = FAILあり / 2 = 引数エラー / 3 = ファイルが読めない・Aパターン直後のコードブロックが無い
  */
 
 const fs = require("fs");
 const path = require("path");
-const { findEmoji } = require("./lib/text-rules.js");
+const { findEmoji, findLinesWithSentenceBreak } = require("./lib/text-rules.js");
+// 見出しの判定（A の `#`・`##` と B の `【…】`）は format-blocks.js の buildB・verify-longpost.js の L6 と共通。
+// H10 の役割名・H11 の予備知識が要る語・節の取り出しも lib に1つだけ置く
+const { aHeadingOf, isBHeadingLine, aH2Texts: aH2TextsOf, bHeadingTexts: bHeadingTextsOf, NG_ROLE_HEADINGS, findJargon, extractParts } = require("./style-profile-lib");
 
 const EXIT_PASS = 0;
 const EXIT_FAIL = 1;
@@ -51,19 +64,6 @@ const DEFAULT_MAX_LEAD_CHARS = 300;
 // 見出し2の推奨長（範囲外は警告）
 const DEFAULT_MIN_H2_CHARS = 12;
 const DEFAULT_MAX_H2_CHARS = 28;
-
-// references/heading-title-guide.md「避けるべき汎用的なタイトル」および
-// 「セクション別タイトル作成例」の NG に列挙された役割名のみ（推測で追加しない）
-const NG_ROLE_HEADINGS = [
-  "問いかけ",
-  "理想の状態",
-  "現状の問題",
-  "原因分析",
-  "このままだと",
-  "最悪の未来",
-  "解決策",
-  "まとめ",
-];
 
 const FILENAME_PREFIX = "X長文投稿-prompt作成 - ";
 
@@ -87,7 +87,13 @@ Options:
   --max-lead-chars <n> リード文の最大文字数（デフォルト: ${DEFAULT_MAX_LEAD_CHARS}）
   -h, --help          このヘルプを表示
 
-終了コード: 0 = PASS / 1 = FAIL / 2 = 引数エラー / 3 = ファイルエラー
+警告だけの項目（warnings に出し、終了コードは変えない）:
+  H5  見出し2の個数（--strict-h2-count のときは FAIL）
+  H9  見出し2の長さ
+  H11 見出しに予備知識が要る語（見出し1・見出し2。--file のときはタイトルの節・キャッチコピーの節も。
+      当たった行ごとに語と言い換えの例を出す。一覧は style-profile-lib.js の findJargon）
+
+終了コード: 0 = PASS / 1 = FAIL / 2 = 引数エラー / 3 = ファイルが読めない・Aパターン直後のコードブロックが無い
 `);
 }
 
@@ -210,46 +216,37 @@ function extractBBodyLines(bBody) {
   return titleIndex === -1 ? [] : lines.slice(titleIndex + 1);
 }
 
-/** B の見出し行（`【…】` だけの行）かを判定する。 */
-const B_HEADING_RE = /^【[^【】]+】$/u;
-function isBHeadingLine(line) {
-  return B_HEADING_RE.test(String(line).normalize("NFC").trim());
-}
-
-/** B の見出し行から `【】` を外した中身を返す。 */
-function stripBHeadingMarkers(line) {
-  return String(line).normalize("NFC").trim().slice(1, -1);
-}
+// B の見出し行（`【…】` だけの行）の判定は style-profile-lib.js の isBHeadingLine（NFC・前後の空白を除いてから見る）
 
 /**
- * B の1行に文末（句点相当）が2つ以上詰まっていないかを判定する。
- * B は文字数でなく文脈（文節・句読点の切れ目）で改行するため、1文が複数行にまたがるのは正しい。
- * 禁じるのは「1行へ2文以上を詰める」ことだけなので、終端記号の個数が0または1なら PASS とする。
- * `!?` のような連続終端記号は1組として扱う。
+ * F4 で A の本文と比べる B の本文行を返す（先頭タイトルの後ろの行から、見出しに数えた `【…】` 行を除いたもの）。
+ * どの `【…】` 行を見出しに数えるかは style-profile-lib.js の bHeadingTexts に任せる（F6・verify-longpost.js の L6 と同じ数え方）。
+ * A の本文にもある `【…】` だけの行（告知の題名など）は見出しに数えないので、B から外さずに残して A の本文と比べる。
+ * bHeadingTexts は B の行を先頭から順に見て決めるため、行 j までの B で数えた見出しの数が
+ * 行 j-1 までより1つ増えたときだけ、行 j を見出しとして外す。
  */
-function hasAtMostOneSentence(line) {
-  const text = String(line).normalize("NFC").trim();
-  if (text === "") return true;
-  let terminatorGroups = 0;
-  let previousWasTerminator = false;
-  for (let index = 0; index < text.length; index++) {
-    const character = text[index];
-    let isTerminator = /[。！？!?]/u.test(character);
-    if (character === "." || character === "．") {
-      const previous = text[index - 1] || "";
-      const next = text[index + 1] || "";
-      const decimalPoint = /[0-9０-９]/u.test(previous) && /[0-9０-９]/u.test(next);
-      const sentencePosition = next === "" || /\s|[」』）】〕〉》”’"')\]]/u.test(next);
-      isTerminator = !decimalPoint && sentencePosition;
+function extractComparableBLines(bBody, aBody) {
+  const lines = String(bBody).split("\n");
+  const titleIndex = lines.findIndex(line => line.trim() !== "");
+  if (titleIndex === -1) return [];
+  const out = [];
+  let counted = 0;
+  for (let j = titleIndex + 1; j < lines.length; j++) {
+    if (!isBHeadingLine(lines[j])) {
+      out.push(lines[j]);
+      continue;
     }
-    if (isTerminator && !previousWasTerminator) terminatorGroups++;
-    previousWasTerminator = isTerminator;
+    const n = bHeadingTextsOf(lines.slice(0, j + 1).join("\n"), aBody).length;
+    if (n === counted) out.push(lines[j]); // A の本文にもある `【…】` 行: 見出しに数えないので本文に残す
+    counted = n;
   }
-  if (terminatorGroups >= 2) return false;
-  // 終端記号を含む行は、その記号が行末（閉じ括弧・閉じ引用符は許可）に来ていること
-  if (terminatorGroups === 1) return /[。！？!?．.]+[」』）】〕〉》”’"')\]]*$/u.test(text);
-  return true;
+  return out;
 }
+
+// F5（B の1行に2文以上を詰めない）の文の切れ目は lib/text-rules.js の findLinesWithSentenceBreak が持つ。
+// format-blocks.js が長文Bを割る点と同じ切れ目なので、ここに別の判定を書かない。
+// B は文字数でなく文脈（文節・句読点の切れ目）で改行するため、1文が複数行にまたがるのは正しい。
+// 禁じるのは「行の中に文の切れ目がある」ことだけ（括弧の中の「？」「！」は1文の一部として数えない）
 
 function analyzeBody(body, opts) {
   const lines = body.split("\n");
@@ -258,8 +255,8 @@ function analyzeBody(body, opts) {
   // 見出し行の収集（コードフェンス内は対象外だが、本文自体がブロック内なので単純走査で足りる）
   const headings = [];
   lines.forEach((line, i) => {
-    const m = line.match(/^(#{1,6})\s+(.*\S)\s*$/);
-    if (m) headings.push({ line: i + 1, level: m[1].length, text: m[2] });
+    const h = aHeadingOf(line);
+    if (h) headings.push({ line: i + 1, level: h.level, text: h.text });
   });
 
   const firstNonEmptyIndex = lines.findIndex(l => l.trim() !== "");
@@ -393,8 +390,9 @@ function analyzeBody(body, opts) {
       : `範囲外 ${h2LengthOut.length}件: ${h2LengthOut.map(h => `L${h.line}(${h.len}字): ${h.text}`).join(" / ")}`,
   });
 
-  // H10: 見出し2が構成の役割名そのもの（NG役割名と完全一致）になっていないか
-  const roleHeadings = h2s.filter(h => NG_ROLE_HEADINGS.includes(h.text.normalize("NFC").trim()));
+  // H10: 見出し2が構成の役割名そのもの（NG役割名と完全一致）になっていないか。前後の空白と【】を除いてから比べる
+  const roleText = (text) => text.normalize("NFC").trim().replace(/^【(.*)】$/u, "$1").trim();
+  const roleHeadings = h2s.filter(h => NG_ROLE_HEADINGS.includes(roleText(h.text)));
   checks.push({
     id: "H10",
     name: "見出し2が役割名そのものでない",
@@ -402,6 +400,23 @@ function analyzeBody(body, opts) {
     detail: roleHeadings.length === 0
       ? "役割名の見出しなし"
       : `役割名の見出し: ${roleHeadings.map(h => `L${h.line}: ${h.text}`).join(" / ")}（references/heading-title-guide.md の具体的なタイトルへ書き換える）`,
+  });
+
+  // H11: 見出しに予備知識が要る語（警告のみ）。見出し1・見出し2と、--file のときはタイトルの節・キャッチコピーの節の行
+  const jargonLines = [
+    ...headings.filter(h => h.level <= 2).map(h => ({ where: `見出し${h.level} L${h.line}`, text: h.text })),
+    ...(opts.jargonLines || []),
+  ]
+    .map(item => ({ ...item, found: findJargon(item.text) }))
+    .filter(item => item.found.length > 0);
+  checks.push({
+    id: "H11",
+    name: "見出しに予備知識が要る語がない",
+    ok: true,
+    severity: jargonLines.length === 0 ? "info" : "warning",
+    detail: jargonLines.length === 0
+      ? "予備知識が要る語なし（一覧にある語と〇〇力の形だけを見た。一覧に無い語は人が確かめる）"
+      : `${jargonLines.length}行: ${jargonLines.map(item => `${item.where}: ${item.text}（${item.found.map(f => `「${f.term}」→ 言い換えの例「${f.hint}」`).join("・")}）`).join(" / ")}`,
   });
 
   return { checks, title, h2Count: h2s.length, headings };
@@ -474,6 +489,19 @@ function main() {
     body = args.text;
   }
 
+  // H11 でも見る行: タイトルの節・キャッチコピーの節（--file のとき）。先頭の `- ` は外し、区切り線と `{{…}}` の置き場のままの行は見ない
+  const jargonLines = [];
+  if (fileText !== null) {
+    const parts = extractParts(fileText);
+    for (const [where, sectionBody] of [["タイトルの節", parts.title], ["キャッチコピーの節", parts.catchcopy]]) {
+      for (const line of sectionBody.split("\n")) {
+        if (/^\s*[-=]{3,}\s*$/.test(line) || /\{\{[^}]*\}\}/.test(line)) continue;
+        const text = line.trim().replace(/^[-*]\s*/, "").trim();
+        if (text) jargonLines.push({ where, text });
+      }
+    }
+  }
+
   const analysis = analyzeBody(body, {
     maxTitle: args.maxTitle,
     minH2: args.minH2,
@@ -485,6 +513,7 @@ function main() {
     strictH2Count: args.strictH2Count,
     strictAdjacent: args.strictAdjacent,
     title: args.title,
+    jargonLines,
   });
 
   // ファイル全体を渡した場合の一貫性検証
@@ -526,10 +555,12 @@ function main() {
     });
 
     const bBodyLines = bBody === null ? [] : extractBBodyLines(bBody);
-    // A は Markdown 見出しを除いて比較するため、B も `【…】` の見出し行を除いて比較する
+    // F5 の対象行（`【…】` だけの行はすべて外す。F5 は文の数だけを見るため）
     const bProseLines = bBodyLines.filter(line => !isBHeadingLine(line));
+    // A は Markdown 見出しを除いて比較するため、B も見出しの `【…】` 行を除いて比較する。
+    // 外すのは F6 と同じ数え方で見出しに数えた行だけで、A の本文にもある `【…】` 行は残す
     const normalizedA = extractComparableABody(body);
-    const normalizedB = normalizeComparableBody(bProseLines.join("\n"));
+    const normalizedB = normalizeComparableBody(bBody === null ? "" : extractComparableBLines(bBody, body).join("\n"));
     extraChecks.push({
       id: "F4",
       name: "A/B本文が空白・改行正規化後に同値",
@@ -541,9 +572,9 @@ function main() {
           : `不一致（A ${countChars(normalizedA)}文字 / B ${countChars(normalizedB)}文字）`,
     });
 
-    const invalidBLines = bBodyLines
-      .map((line, index) => ({ line, lineNumber: index + 2 }))
-      .filter(item => item.line.trim() !== "" && !isBHeadingLine(item.line) && !hasAtMostOneSentence(item.line));
+    // 文の切れ目は format-blocks.js と同じ（lib/text-rules.js）。`【…】` の見出し行は判定せず、括弧の深さをそこで0に戻す
+    const invalidBLines = findLinesWithSentenceBreak(bBodyLines, isBHeadingLine)
+      .map(hit => ({ line: bBodyLines[hit.index], lineNumber: hit.index + 2 }));
     extraChecks.push({
       id: "F5",
       name: "B本文に1行2文が無い",
@@ -558,12 +589,9 @@ function main() {
     });
 
     // F6: B の見出しが `【…】` で囲まれ、A の見出し2と順序込みで一致する
-    const aH2Texts = analysis.headings
-      .filter(h => h.level === 2)
-      .map(h => h.text.normalize("NFC").trim());
-    const bHeadingTexts = bBodyLines
-      .filter(line => isBHeadingLine(line))
-      .map(line => stripBHeadingMarkers(line).trim());
+    // B の `【…】` 行のうち、A の本文にもある `【…】` 行（告知の題名など）は見出しに数えない（style-profile-lib.js の bHeadingTexts）
+    const aH2Texts = aH2TextsOf(body);
+    const bHeadingTexts = bBody === null ? [] : bHeadingTextsOf(bBody, body);
     // `【】` が付いていない見出し行の取りこぼしを拾う（A の見出し2と同一文言の素の行）
     const unbracketed = bBodyLines
       .map((line, index) => ({ text: line.normalize("NFC").trim(), lineNumber: index + 2 }))
@@ -599,7 +627,7 @@ function main() {
     warnings: warnings.map(c => `${c.id} ${c.name}: ${c.detail}`),
     nextAction: failed.length === 0
       ? null
-      : "FAIL項目を修正してから再実行する。H3はタイトルを50文字以内へリライト、H4は見出し1の後に見出し2を必ず置く、H10は役割名の見出しを内容の核心を表す具体的な見出しへ書き換える。F4はA/Bの本文内容を一致させ、F5は該当行を分割して1行に2文以上を詰めた行を無くし（1文を文脈で複数行に割るのは正）、F6はBの見出し行を `【】` で囲んでAの見出し2と同一文言・同一順序へ揃える。PASSするまで出力を確定しない。",
+      : "FAIL項目を修正してから再実行する。H3はタイトルを50文字以内へリライト、H4は見出し1の後に見出し2を必ず置く、H10は役割名の見出しを内容の核心を表す具体的な見出しへ書き換える。F4はA/Bの本文内容を一致させ、F5は該当行を分割して1行に2文以上を詰めた行を無くし（1文を文脈で複数行に割るのは正）、F6はBの見出し行を `【】` で囲んでAの見出し2と同一文言・同一順序へ揃える。PASSするまで出力を確定しない。本スクリプトがPASSしても完成ではない（区切り線の閉じを見ないため）。完成と呼ぶのは validate-headings.js --file と verify-longpost.js --file の両方が終了コード0になってから（skills/run-x-longpost-create/references/heading-structure-rules.md §3.3）。",
   };
 
   console.log(JSON.stringify(result, null, 2));

@@ -28,47 +28,18 @@
 
 ## インストール
 
-2 通りあります。どちらでも同じものが入ります。
-
-### A. marketplace から入れる (通常はこちら)
-
-```bash
-claude
-```
-
-Claude Code を起動したら、次を順に実行します。
+Claude Code を起動したら、次を順に実行します。すでに marketplace を追加済みなら 2 行目だけで足ります。
 
 ```
 /plugin marketplace add daishiman/harness-dev
 /plugin install guide-doc-generator@skills
 ```
 
-すでに marketplace を追加済みなら 2 行目だけで足ります。更新は次のとおりです。
+Codex・Antigravity・Grok への入れ方、clone からの導入、更新と削除は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にあります。
 
-```
-/plugin marketplace update skills
-/plugin update guide-doc-generator
-```
+clone の中で `make native-surfaces` を使って `.claude/` 配下へ展開する場合、guide-doc-generator は既定では有効になっていません。先に `.claude/settings.json` の `enabledPlugins` へ `"guide-doc-generator@skills": true` を足してから実行してください。
 
-### B. リポジトリを clone してローカルで使う (開発者向け)
-
-```bash
-git clone https://github.com/daishiman/harness-dev.git
-cd harness-dev
-make sync
-```
-
-`make sync` が `.claude/` 配下へ skills / agents / commands を展開します。展開後は marketplace 経由と同じスラッシュコマンドが使えます。
-
-clone 版で `/plugin` からも入れたい場合は、リポジトリの中にローカル marketplace を組み立てられます。
-
-```bash
-python3 scripts/build-local-marketplace.py
-```
-
-生成された `marketplaces/local` を `/plugin marketplace add ./marketplaces/local` で追加します。
-
-### C. 書込ガード
+### 書込ガード
 
 生成した資料を後から手で編集したとき、うっかり外部 URL や絵文字が混ざるのを書込直後に知らせる hook があります。plugin を install・enable し hook trust を承認すると、Claude/Codex の両方が共通の `hooks/hooks.json` から登録します。
 

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "plugin-goal-spec",
-  "description": "run-plugin-dev-plan R1 の出力契約。run-goal-elicit の汎用 goal-spec に plugin 固有アンカーを加えた専用 schema。",
+  "description": "run-plugin-dev-plan R1 の出力契約。汎用 goal-spec に plugin 固有アンカーを加えた専用 schema。",
   "type": "object",
   "required": [
     "purpose",

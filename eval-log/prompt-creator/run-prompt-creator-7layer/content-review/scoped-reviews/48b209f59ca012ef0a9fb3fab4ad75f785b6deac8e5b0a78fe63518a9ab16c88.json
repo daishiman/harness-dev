@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "prompt-creator",
+  "skill": "run-prompt-creator-7layer",
+  "from_sha": "10bd17d9d49e898f664365626be9c77de5e9d9321837285d429859566a124600",
+  "to_sha": "48b209f59ca012ef0a9fb3fab4ad75f785b6deac8e5b0a78fe63518a9ab16c88",
+  "sections": [
+    "run-prompt-creator-7layer > Additional Resources"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T05:19:44Z"
+}

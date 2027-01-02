@@ -17,7 +17,7 @@
 | 付録 B C1-C4 設計評価 | `skills/assign-prompt-design-evaluator/references/c1-c4-criteria.md` |
 | 付録 C SubAgent ハイブリッド契約 | `skills/run-prompt-creator-7layer/references/subagent-hybrid-format.md` |
 | フロー / フェーズ / 完了条件 | `skills/run-prompt-creator-7layer/SKILL.md` |
-| ゴールシーク 6 ステップ正本 | `plugins/harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md` |
+| ゴールシーク 6 ステップ正本 | `plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md` |
 
 ---
 
@@ -43,7 +43,7 @@ prompt-creator は「7 層構造プロンプトを生成・更新する」メタ
 
 ### SubAgent (`agents/*.md`) を作る場合
 
-frontmatter（plugin YAML）+ 本文 7 層のハイブリッド形式で生成する（付録 C）。生成は `run-build-skill` が本スキルを必ず経由し、直後に `lint-agent-prompt-content.py` を fail-closed ゲートで走らせる。
+frontmatter（plugin YAML）+ 本文 7 層のハイブリッド形式で生成する（付録 C）。run-build-skill の生成でプロンプト作成にこの経路を使うときは、直後に `lint-agent-prompt-content.py` で検査する。
 
 ---
 
@@ -61,7 +61,7 @@ frontmatter（plugin YAML）+ 本文 7 層のハイブリッド形式で生成�
 | 期待成果 | 7 層 (L1→L7) を厳守し、L5 がゴール定義+完了チェックリスト+実行方式で宣言され、C1-C4 全 PASS の検証済みプロンプト + build-trace |
 | 成功基準 | `verify-completeness.py` + `validate-prompt.py` + `lint-agent-prompt-section.py` + C1-C4 設計評価が全 PASS |
 | スコープ (含む) | エンドユーザー向け成果物プロンプトの生成。owner_agent の `Prompt Templates` / `Self-Evaluation` 2 セクションへの注入 |
-| スコープ (含まない) | 9 セクション骨格生成 (run-build-skill 責務) / brief 作成 (run-skill-elicit 責務) / governance lint 本体 (skill-governance-lint 責務) |
+| スコープ (含まない) | ハーネス本体の生成 (run-build-skill の責務) / brief 作成 (既存計画の責務) / governance lint 本体 (skill-governance-lint 責務) |
 
 **不変ルール**:
 1. **1 Layer = 1 出力** — 7 層を 1 レスポンスで一括生成しない（Layer 単位生成 → merge。依存方向 L7→L1 の可視化とレビュー単位独立化のため）。
@@ -141,7 +141,7 @@ Phase 5 戻り検証+設計ゲート (C1-C4)             [script + evaluator for
 
 - **並列性**: Layer 内は並列可、Layer 間は依存方向 (L7→L1) を保持して逐次。同一 responsibility-id への同時実行は排他（trace 競合回避）。
 - **呼出元非依存の不変契約**: 注入の構造ID `prompt_templates` / `self_evaluation` は不変。表示名は明示 `ja` / `en` または対象agentの正規見出しから継承し、日本語では `プロンプトの型` / `自己採点`、英語では `Prompt Templates` / `Self-Evaluation` を使う。同一agent内で混在させない（`lint-agent-prompt-section.py` の検証契約と 1:1）。brief 供給時は Phase 1-3 の全ユーザー対話を skip し、導出確認は brief.user_confirmed に委譲（orchestrator の user_question_budget=1 違反防止）。
-- **worker 内蔵ゲート（経路非依存）**: C1-C4 設計評価は worker 完了条件に内蔵。run-build-skill Step 7.5 直呼び・orchestrator 経由・手動起動のどの経路でも同一の設計保証が成立。
+- **worker 内蔵ゲート（経路非依存）**: C1-C4 設計評価は worker 完了条件に内蔵。run-build-skill の生成からの呼び出し・orchestrator 経由・手動起動のどの経路でも同一の設計保証が成立。
 
 ### Layer 7: ユーザーインタラクション層
 
@@ -190,7 +190,7 @@ L5 サブ構造は `seven-layer-format.md`「Layer 5 契約」が唯一の正本
 
 - **禁止**: 「推論手順/思考プロセス/手順/Steps」見出し配下の連番手順列挙。チェックリストへの手順埋め込み（「Edit で X を書く」型）。合格条件の数量レンジ定義。
 - **必須**: 達成ゴールは成果状態（「〜が〜の状態になっている」完了形・観測可能）。完了チェックリスト全項目が第三者 YES/NO 判定可能。実行方式はゴールシークループ（6 ステップ・Step 5=Anchor）を宣言。
-- **ゴールシーク正本追従**: `plugins/harness-creator/skills/run-build-skill/references/goal-seek-paradigm.md`（6 ステップ・Step 5=Anchor 版）に追従する。
+- **ゴールシーク正本追従**: `plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md`（6 ステップ・Step 5=Anchor 版）に追従する。
 
 ### フォーマット変換（既定 Markdown）
 
@@ -235,7 +235,7 @@ YAML 正規形を `convert-format.py` で変換。Markdown: Layer→`##` 見出�
 - **frontmatter 必須キー**: `name`（ファイル名 stem と一致・kebab-case）/ `description`（「〜なとき、〜したいときに使う。」形式）/ `tools`。推奨: `model` / `isolation`(fork/inherit) / `owner_skill` / `source`(本文 authoring 元 prompts/<R-id>.md の相対パス・drift 追跡) / `kind:agent` / `version` / `since`。
 - **禁止**: frontmatter に 7 層見出しを書かない（7 層は `---` 終端後）。
 - **本文契約**: `## Layer 1:`〜`## Layer 7:`。L5 は 5.1-5.4（l5-contract v2.0.0）。禁止事項（連番手順列挙・チェックリスト手順埋込・数量レンジ）は `verify-completeness.py` が fail-closed 検出。
-- **機械検証**: harness-creator の `lint-agent-prompt-content.py`（`--mode agent`/`--mode prompt`/`--check-vendor-parity`）。生成フローは run-build-skill が prompt-creator を必ず経由し直後に fail-closed ゲート実行、build_trace に `source_contract_ref` / `prompt_creator_invocation` を記録。
+- **機械検証**: harness-creator の `lint-agent-prompt-content.py`（`--mode agent`/`--mode prompt`/`--check-vendor-parity`）。run-build-skill の生成で prompt-creator を使う経路は、直後に検査し、build trace に `source_contract_ref` / `prompt_creator_invocation` を記録。
 
 ---
 

@@ -1,21 +1,14 @@
 # Makefile — harness ローカル開発補助
-# 二重正本 drift 防止: creator-kit/skills/ 変更後に sync ターゲットを実行すること。
-# CI では --check gate (harness-creator-kit-ci.yml) が走るため二重防護となる。
+# 二重正本 drift 防止: plugins/*/{skills,agents,commands}/ 変更後に native-surfaces を実行すること。
+# CI では native-surfaces-check が走り、書き込みなしで drift を止める。
 
-.PHONY: sync sync-check hook-registry hook-registry-check native-surfaces native-surfaces-dry-run native-surfaces-apply native-surfaces-check native-surfaces-pr-ready artifact-delivery entrypoint-artifact-first lint plugin-package-check contract-intake vendored-ssot tenant-isolation runtime-portability readme-portability sibling-plugin-paths prompt-contract-drift config-version-lock feedback-contract content-review pytest coverage llm-coverage coverage-gate harness-coverage harness-ratchet goal-seek-baseline test help
+.PHONY: hook-registry hook-registry-check native-surfaces native-surfaces-dry-run native-surfaces-apply native-surfaces-check native-surfaces-pr-ready artifact-delivery entrypoint-artifact-first lint plugin-package-check contract-intake vendored-ssot tenant-isolation runtime-portability readme-portability sibling-plugin-paths prompt-contract-drift config-version-lock feedback-contract content-review pytest coverage llm-coverage coverage-gate harness-coverage harness-ratchet goal-seek-baseline test help
 
 # LLM_COV_SINCE: 新規スキルの coverage gate 境界日。これ以降に since された loop-kind スキルは
 # coverage-gate で <80% なら fail-closed。既存スキルは ratchet で段階的に底上げ。
-LLM_COV_SINCE ?= 2026-06-24
+# 日付は CI (governance-check.yml の llm-coverage gate) と同じにする。
+LLM_COV_SINCE ?= 2026-01-01
 COV_THRESHOLD ?= 80
-
-## sync: creator-kit/skills/ を .claude/skills/ に同期する（--apply）
-sync:
-	bash scripts/sync-skills-to-claude.sh --apply
-
-## sync-check: 同期差分がないことを確認する（CI gate 相当、--check）
-sync-check:
-	bash scripts/sync-skills-to-claude.sh --check
 
 ## native-surfaces: repo-owned native projections を apply してから read-only parity check する
 native-surfaces:
@@ -52,68 +45,12 @@ native-surfaces-pr-ready:
 
 ## lint: スキル lint 一式 + skill-intake contract test + vendored SSOT + runtime/README ポータビリティ + ローカル marketplace drift 検証を実行する
 lint: artifact-delivery entrypoint-artifact-first contract-intake vendored-ssot legacy-plugin-name tenant-isolation runtime-portability readme-portability sibling-plugin-paths prompt-contract-drift local-marketplace install-docs distributable-ssot goal-seek-baseline
-	python3 scripts/lint-skill-name.py --skills-dir plugins/harness-creator/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/harness-creator/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/harness-creator/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/contract-generator/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/contract-generator/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/contract-generator/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/skill-intake/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/skill-intake/skills
-	# skill-intake の validate-frontmatter は effect enum 違反で FAIL するため
-	# lint-plugin-lint-coverage.py の ALLOWLIST に理由付きで宣言済み (後日是正)
-	python3 scripts/lint-skill-name.py --skills-dir plugins/system-spec-harness/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/system-spec-harness/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/system-spec-harness/skills
-	# 以下4 plugin は distributable: true 化で公開 marketplace の配布対象になったため
-	# skills lint の被覆へ編入した (lint-plugin-lint-coverage.py が UNCOVERED を検出)
-	python3 scripts/lint-skill-name.py --skills-dir plugins/dev-graph/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/dev-graph/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/dev-graph/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/slide-report-generator/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/slide-report-generator/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/slide-report-generator/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/spec-drift-guardian/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/spec-drift-guardian/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/spec-drift-guardian/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/system-dev-planner/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/system-dev-planner/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/system-dev-planner/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/guide-doc-generator/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/guide-doc-generator/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/guide-doc-generator/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/system-briefing-book/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/system-briefing-book/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/system-briefing-book/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/x-longpost-creator/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/x-longpost-creator/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/x-longpost-creator/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/flyer-studio/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/flyer-studio/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/flyer-studio/skills
-	# governance fleet 7 pluginもmarketplace登録と同時に3種lintへ必ず配線する。
-	python3 scripts/lint-skill-name.py --skills-dir plugins/skill-governance-adapters/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/skill-governance-adapters/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/skill-governance-adapters/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/skill-governance-automation/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/skill-governance-automation/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/skill-governance-automation/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/skill-governance-config/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/skill-governance-config/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/skill-governance-config/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/skill-governance-hooks/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/skill-governance-hooks/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/skill-governance-hooks/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/skill-governance-lint/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/skill-governance-lint/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/skill-governance-lint/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/skill-governance-migration/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/skill-governance-migration/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/skill-governance-migration/skills
-	python3 scripts/lint-skill-name.py --skills-dir plugins/skill-governance-secrets/skills
-	python3 scripts/lint-skill-description.py --skills-dir plugins/skill-governance-secrets/skills
-	python3 scripts/validate-frontmatter.py --skills-dir plugins/skill-governance-secrets/skills
-	python3 scripts/lint-plugin-lint-coverage.py
+	# skill の lint 3 本を全 plugin に当てる (plugin ごとの手書き配線はしない。CI の governance-check と同じ巡回)
+	@rc=0; for d in plugins/*/skills; do \
+	  python3 scripts/lint-skill-name.py --skills-dir "$$d" || rc=1; \
+	  python3 scripts/lint-skill-description.py --skills-dir "$$d" || rc=1; \
+	  python3 scripts/validate-frontmatter.py --skills-dir "$$d" || rc=1; \
+	done; exit $$rc
 	# repo 全域の全 test が CI のテスト実行で到達することを fail-closed 検査 (elegant-review 2026-06-30)
 	python3 scripts/lint-test-discovery-coverage.py
 	# marketplace ↔ plugins / bundles 双方向整合 (MK-001..003 / BD-001) を fail-closed 検査
@@ -224,7 +161,7 @@ content-review:
 	python3 scripts/lint-content-review.py --all
 	python3 scripts/lint-live-trial-verdict.py --all
 
-## pytest: tests/ 配下の振る舞いテストを実行する (hook-guard-skillgen 等の機械保証を回帰検証)
+## pytest: tests/ 配下の振る舞いテストを実行する (外部変更ガードなどを回帰検証)
 pytest:
 	python3 -m pytest tests/ -q
 
@@ -237,7 +174,6 @@ coverage:
 	COVERAGE_FILE="$(PWD)/.coverage" COVERAGE_PROCESS_START="$(PWD)/.coveragerc" PYTHONPATH="$(PWD)" \
 	  python3 -m pytest tests/ -q --cov --cov-report=json:eval-log/code-coverage.json -p no:cacheprovider || true
 	@python3 -c "import json;d=json.load(open('eval-log/code-coverage.json'));p=round(d['totals']['percent_covered'],1);print(f'[coverage] code line coverage {p}% / 閾値 $(COV_THRESHOLD)%');print('[OK] code coverage >=閾値' if p>=$(COV_THRESHOLD) else '[WARN] code coverage <閾値 (ratchet)')"
-	@python3 -c "import json;d=json.load(open('eval-log/code-coverage.json'));p=round(d['totals']['percent_covered'],1);print(f'[coverage] code line coverage {p}% / 閾値 $(COV_THRESHOLD)%');print('[WARN] code coverage <閾値 (ratchet)' if p < $(COV_THRESHOLD) else '[OK] code coverage >=閾値')"
 
 ## llm-coverage: LLM 駆動部分(criteria+checklist 被覆)のカバレッジを計測する (WARN, ratchet baseline)
 llm-coverage:
@@ -248,7 +184,7 @@ coverage-gate:
 	python3 scripts/validate-llm-coverage.py --all --threshold $(COV_THRESHOLD) \
 	  --gate-new --since $(LLM_COV_SINCE)
 
-## harness-coverage: ハーネス仕様(全種別×二軸 >=80%)の整備状況を横断集計する (doc/harness-coverage-spec.md)
+## harness-coverage: ハーネス仕様(全種別×二軸 >=80%)の整備状況を横断集計する (installers/doc/harness-coverage-spec.md)
 ##   先に make coverage / llm-coverage を走らせ eval-log の *-coverage.json を生成しておくこと。
 harness-coverage:
 	python3 scripts/validate-harness-coverage.py --threshold $(COV_THRESHOLD)
@@ -259,11 +195,10 @@ harness-ratchet:
 	python3 scripts/validate-harness-coverage.py --ratchet
 
 ## test: native-surfaces-check + lint + plugin-package-check + feedback-contract + content-review + pytest + gate-phase0 を順に実行する
-##   (coverage / llm-coverage は WARN のため test には含めず、coverage-gate を CI で別途実行する)
-##   native-surfaces-check (C01 単一 desired-set) が legacy sync-check を置換する。
-##   legacy sync-check は enabled-scope を持たず disabled plugin まで投影を要求するため C01 と両立しない
-##   (native surface projection は enabled plugin scope のみ。governance-check.yml / kit-ci も native-surfaces-check を強制)。
-test: native-surfaces-check lint plugin-package-check feedback-contract content-review pytest llm-coverage
+##   (coverage / llm-coverage は WARN だけで結果を変えないので含めず、止める側の coverage-gate を CI と同じ日付で流す)
+##   native surface の検査は native-surfaces-check (C01 単一 desired-set・enabled plugin scope のみ) だけで行う
+##   (governance-check.yml / kit-ci も native-surfaces-check を強制)。
+test: native-surfaces-check lint plugin-package-check feedback-contract content-review pytest coverage-gate
 	python3 scripts/gate-phase0.py
 
 ## help: このメッセージを表示する

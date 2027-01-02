@@ -2,7 +2,9 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-skill-iter-improve",
-    "skill_md_sha256": "27d36765f59f11677498a4978a3c39e0627152314014eb7f301ed22587da930e"
+    "skill_md_sha256": "4cb146afb3f47fa13bee335c82cbafe83b2a25f6f249be6d7137e39985420d8a",
+    "reviewed_skill_md_sha256": "4cb146afb3f47fa13bee335c82cbafe83b2a25f6f249be6d7137e39985420d8a",
+    "skill_dir_digest": "d9670f9f5201850144f9c3a752d800876d6f741d4af9ff023f6950d5871ae197"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -13,8 +15,8 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "stale-verdict-refresh focused combined content review (incremental profile, independent evaluator context) の rubric 投影",
-  "reviewed_at": "2026-08-24T13:06:00Z",
+  "reviewer": "assign-skill-design-evaluator",
+  "reviewed_at": "2026-12-12T02:09:29Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -27,9 +29,9 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "frontmatter (goal_seek block・script_refs・IN3) と本文 (配線節・proof plan 局面・GOAL VERIFICATION) の宣言↔実装 parity が取れており、宣言だけの空文が無い。IN3 の verify_by 値は SSOT (feedback_contract_ssot.py) で有効。",
-      "CL anchor と exempt 注記は checklist 全件の被覆を機械的に追える形式で書かれ、criteria の derived_from との突合で漏れが無いことを実読で確認した。",
-      "文体・用語 (task-graph 変種・unresolved eval・fail-closed) は run-build-skill 側 references の正本語彙と一貫している。"
+      "120 行が、この skill が実際に起こす相手に合う書き方になった。まず「agents/ に定義を持つ agent を起こさない」と言い切る。次に「判定者独立性」の 3 役を、正本の言う「agents/ に定義を持たない独立の評価役」に当て、親の会話を渡さないこと (Codex は fork_turns=\"none\")、子の完了を待つことを書いた。どちらも正本 runtime-portability.md 58〜67 行へのリンクで指す。OUT2 と INVARIANT 2 の前提 (履歴を共有しない別個体) が、4 製品のどれでも崩れない。",
+      "Claude Code の道具の名前に頼る書き方を外した。fork prompt の核は「target skill <target> を <task args> で起動し」、集計は「子の完了を待ってから結果を読む。待ち方は worker の起動の正本に従う」になった。allowed-tools の外にあった `Bash(run_in_background=true)` の polling も消えた。",
+      "edit 局面に、較正の削除をこの skill の判定軸でどう測るかを書いた。較正の正本の「当て方と測り方」3 を残 blocker で読み替え、score は INVARIANT 3 のとおり判定に使わないと明記した。評価経路にある確認を消すときは touches_evaluation_path を true にする、という規則を理由つきで足し、較正という名目で独立判定を素通りする穴を閉じた。"
     ],
     "negative_feedback": [],
     "iteration": 1,
@@ -37,5 +39,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "elegance 側 verdict と同一の focused combined review (独立 evaluator context) の rubric 投影。30 思考法は実施しておらず、実施も申告しない。採点の扱いを正確に述べる: ref-skill-design-rubric の全 rule を機械実行して数値 score を算出したのではなく、変更差分全体に対して構造規範 (記述規約整合・refs 実在・宣言↔実装 parity・criteria 被覆) を実読で確認し、combined review の単一判断として high/medium/low finding 0 件を根拠に PASS とした。criteria_evaluated は本 skill frontmatter の feedback_contract.criteria 全 5 件 (IN1/IN2/IN3/OUT1/OUT2)。live trial は実行しておらず、本 PASS は静的 design claim だけである。"
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。"
 }

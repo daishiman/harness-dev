@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: team-platform
 tools: Read, Glob, Grep
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-plugin-dev-plan
 responsibility_id: E3-review

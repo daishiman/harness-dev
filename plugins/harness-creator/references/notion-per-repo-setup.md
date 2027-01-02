@@ -56,7 +56,7 @@ cp .notion-config.example.json .notion-config.json
 
 ### 1.3 Notion DB 用意
 
-`doc/notion-schema/*.schema.json` の properties 定義に従って、
+`installers/doc/notion-schema/*.schema.json` の properties 定義に従って、
 Notion 側に 3 つの DB を作成する。
 
 ```bash
@@ -119,7 +119,7 @@ Notion 連携を使わない repo でも harness-creator / skill-intake を syml
 | Config 雛形 | `<repo-root>/.notion-config.example.json` | YES |
 | Loader SSOT | `plugins/harness-creator/scripts/notion_config.py` | YES |
 | Loader symlink | `plugins/skill-intake/scripts/notion_config.py` → 上記 | YES (symlink) |
-| Schema 正本 | `doc/notion-schema/*.schema.json` (db_id を含まない) | YES |
+| Schema 正本 | `installers/doc/notion-schema/*.schema.json` (db_id を含まない) | YES |
 | Setup 手順 | このファイル | YES |
 
 ---
@@ -130,7 +130,7 @@ Notion 連携を使わない repo でも harness-creator / skill-intake を syml
 
 ```bash
 # 1. 現状の db_id を抽出
-grep '"db_id"' doc/notion-schema/*.schema.json
+grep '"db_id"' installers/doc/notion-schema/*.schema.json
 
 # 2. .notion-config.json を作成（上記 1.1 参照）
 

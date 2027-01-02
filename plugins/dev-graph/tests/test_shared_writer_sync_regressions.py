@@ -282,7 +282,90 @@ class ProjectImportJoinTest(unittest.TestCase):
         self.assertEqual(first["conflicts"], [])
 
 
+    def test_import_precedes_export_of_the_same_field_on_another_project(self) -> None:
+        graph, config, remote = project_inputs(("P1", "P3"))
+        config["github"]["projects"][1]["field_mappings"][0]["direction"] = "local_to_project"
+        first = PROJECTS.plan(graph, config["github"], remote, {}, STAMP)
+        self.assertEqual(first["exports"], [])
+        self.assertEqual(first["update_input"]["updates"][0]["node_patch"], {"priority": "high"})
+        graph["nodes"][0].update(first["update_input"]["updates"][0]["node_patch"])
+        second = PROJECTS.plan(graph, config["github"], remote, {}, STAMP)
+        self.assertEqual([(row["project_alias"], row["local"]) for row in second["exports"]], [("b", "P1")])
+
+    def test_partial_project_fetch_withholds_only_the_affected_import(self) -> None:
+        graph, config, remote = project_inputs()
+        failed = remote["projects"].pop("a")
+        remote["errors"] = {"a": {"project": "HTTP 429"}}
+        plan = PROJECTS.plan(graph, config["github"], remote, {}, STAMP)
+        self.assertEqual((plan["imports"], plan["exports"], plan["link_input"]), ([], [], None))
+        self.assertEqual(plan["held"][0]["reason"], "same-field-project-unobserved")
+        self.assertEqual(plan["missing_items"][0]["fetch_error"], "HTTP 429")
+
+        remote["projects"]["a"] = failed
+        plan = PROJECTS.plan(graph, config["github"], remote, {}, STAMP)
+        self.assertEqual(plan["imports"], [])
+        self.assertEqual([row["kind"] for row in plan["conflicts"]], ["cross-project-import"] * 2)
+
+    def test_write_response_loss_replans_only_remaining_project_edits(self) -> None:
+        graph, config, remote = project_inputs(("P2", "P2"))
+        node = graph["nodes"][0]
+        node["priority"] = "high"
+        first = PROJECTS.plan(graph, config["github"], remote, {}, STAMP)
+        self.assertEqual([row["project_alias"] for row in first["exports"]], ["a", "b"])
+
+        remote["projects"]["a"]["items"]["PVTI_a"]["Priority"] = "P1"
+        resumed = PROJECTS.plan(graph, config["github"], remote, {}, STAMP)
+        self.assertEqual([row["project_alias"] for row in resumed["exports"]], ["b"])
+        self.assertEqual((resumed["imports"], resumed["link_input"]), ([], None))
+
+    def test_export_held_for_missing_peer_never_marks_export_target_synced(self) -> None:
+        graph, config, remote = project_inputs(("P2", "P2"))
+        node = graph["nodes"][0]
+        node["priority"] = "high"
+        node["github_project_linkages"][1]["sync_state"] = "linked"
+        remote["projects"].pop("a")
+        plan = PROJECTS.plan(graph, config["github"], remote, {}, STAMP)
+        self.assertEqual((plan["exports"], plan["link_input"], plan["converged"]), ([], None, False))
+
+    def test_decision_must_explicitly_bind_null_values(self) -> None:
+        self.assertFalse(PROJECTS._bound({"remote": "P1"}, PROJECTS.ABSENT, None, "P1"))
+        self.assertFalse(PROJECTS._bound({"local": "P1"}, PROJECTS.ABSENT, "P1", None))
+        self.assertTrue(PROJECTS._bound({"local": "P1", "remote": None}, PROJECTS.ABSENT, "P1", None))
+
+
 class SyncProgressTest(unittest.TestCase):
+    def test_github_state_reason_preserves_pr_completion_and_allows_explicit_task_reopen(self) -> None:
+        node = github_task()
+        node["issue_linkage"] = {"repo": "acme/web", "issue_number": 12, "field_snapshot": {"state": "open"}}
+        node["completion_evidence"] = {"policy": "linked_pr_merged_all"}
+        graph = {"graph_revision": 1, "nodes": [node]}
+        remote = fixtures.issue_remote(node["title"], node["updated_at"], state="closed")
+        issue = remote["issues"]["acme/web#12"]
+        issue["state_reason"] = "COMPLETED"
+        report = ISSUES.plan(graph, {}, remote, {})
+        self.assertEqual([row["kind"] for row in report["conflicts"]], ["remote-close-awaiting-pr"])
+        self.assertIsNone(report["update_input"])
+
+        node["completion_evidence"] = {"policy": "manual"}
+        github = {"completion_policy": {"trigger": "linked_pr_merged"}}
+        configured = ISSUES.plan(graph, github, remote, {})
+        self.assertEqual([row["kind"] for row in configured["conflicts"]], ["remote-close-awaiting-pr"])
+        self.assertIsNone(configured["update_input"])
+
+        issue["state_reason"] = "NOT_PLANNED"
+        report = ISSUES.plan(graph, github, remote, {})
+        self.assertEqual(report["imports"][0]["node_patch"], {"status": "closed"})
+
+        node["status"] = "closed"
+        node["issue_linkage"]["field_snapshot"]["state"] = "closed"
+        issue.update(state="open", state_reason="REOPENED")
+        report = ISSUES.plan(graph, {}, remote, {})
+        self.assertEqual(report["imports"][0]["node_patch"], {"status": "active"})
+        node["status"] = "done"
+        report = ISSUES.plan(graph, {}, remote, {})
+        self.assertEqual([row["kind"] for row in report["conflicts"]], ["remote-reopen"])
+        self.assertIsNone(report["update_input"])
+
     def test_missing_conflicted_or_flagged_issues_are_not_converged(self) -> None:
         node = github_task()
         node["issue_linkage"] = {"repo": "acme/web", "issue_number": 12}
@@ -296,7 +379,12 @@ class SyncProgressTest(unittest.TestCase):
                 self.assertEqual((report["changes"], report["unresolved_count"], report["converged"]), (0, 1, False))
                 self.assertEqual(len(report[key]), 1)
                 self.assertNotEqual(report["next"], "converged")
-        report = ISSUES.plan(graph, {}, fixtures.issue_remote(node["title"], node["updated_at"]), {})
+        remote = fixtures.issue_remote(node["title"], node["updated_at"])
+        report = ISSUES.plan(graph, {}, remote, {})
+        self.assertEqual((report["converged"], report["unresolved_count"], report["next"]),
+                         (False, 0, "apply link_input, then plan again"))
+        node["issue_linkage"] = report["link_input"]["links"][0]["issue_linkage"]
+        report = ISSUES.plan(graph, {}, remote, {})
         self.assertEqual((report["converged"], report["unresolved_count"], report["next"]), (True, 0, "converged"))
 
     def test_missing_skipped_and_persistent_project_conflicts_are_not_converged(self) -> None:

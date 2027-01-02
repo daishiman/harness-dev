@@ -1,190 +1,270 @@
 # intake-final-source-map.yaml
 # intake-final-template.md.tmpl の context 変数を「どこから埋めるか」の正本マッピング。
+# Phase 9 (run-intake-finalize) がこの表を使うのは、context.json の経路で利用者が組み立て直しを明示したときだけで、
+# そのときは退避を取ってから上から順に output/<hint>/context.json を組み立てる。phase 成果物の経路 (既定) はこの表を使わない。
+# context.json の経路の render-intake-final.py は context.json だけを読み、各 phase の JSON を寄せ集めて代わりにすることはしない。
 #
-# 4つの経路:
-#   subagent: 既存 skill-intake-* SubAgent との対話で埋める（推奨）
-#   prompt:   intake-final-prompts.yaml の 7層構造プロンプトで LLM 単独実行
-#   manual:   人手記入 or 自動派生（rendered or computed）
-#   inline:   owner Skill が実在 script を直接起動して決定的に埋める
+# 組み立ての規則:
+#   1. 各 entry の output_file を output/<hint>/ から読む。無い・読めないときは推測で埋めず、
+#      defaults.fallback_when_missing=block に従ってその entry の phase を retry_phase にして FAIL を返す。
+#   2. producer の値が context の形とそのまま同じなら写す。形が違う entry は prompt_id の prompt
+#      (intake-final-prompts.yaml) で写す。prompt が読むのは output_file と inputs に挙げたものだけ。
+#      利用者の事実と決定 (何を・どこから・誰に・いつ・どれを採用したか) は、そこに無いものを足さない。
+#      context の形に要る表現 (選択肢の pro/con/weight と採らなかった案・図の Mermaid と凡例と一言・
+#      output_priority の文言など) は、その entry の notes に従って入力から作ってよい。
+#      採用 (adopted・is_top) は入力で根拠づけ、根拠が無ければその entry の phase へ戻す。
+#   3. source_route=prompt と derived の entry は、context の項目と inputs に挙げたファイルだけから作る。
+#      読める context の項目は、それより上で組み立てたものに限る。
+#   4. 組み立てた context.json を render-intake-final.py が intake-final-schema.json で検査する。
+#      落ちたら推測で直さない。戻し先は skills/run-intake-finalize/references/validation-flow.md の
+#      「差し戻し先」が正本で、render の不合格は P9 (この表の組み立てのやり直し) になる。
+#      組み立て直しても producer の値が足りないと分かったときに、初めて規則 1 の phase へ戻す。
+#   5. schema で必須でない項目のうち、下の optional_without_producer に挙げたものは producer が無い。
+#      組み立てでは置かない (推測で作らない)。template と build-intake-json.py は欠けていても動く。
+#
+# 5つの経路:
+#   subagent: skill-intake-* SubAgent が書いた JSON から写す
+#   inline:   owner Skill が書いた JSON から写す
+#   prompt:   Phase 9 が intake-final-prompts.yaml の prompt で、組み立て済みの context から作る
+#   derived:  Phase 9 が組み立て済みの context か出力先の実ファイルから決まった規則で作る (LLM を使わない)
+#   manual:   人手記入 (現在は該当なし)
 #
 # 各エントリ:
 #   path:          context オブジェクト内の dot-path（例: "purpose.true_purpose"）
-#   source_route:  subagent | prompt | manual | inline
-#   subagent:      対応 SubAgent 名（source_route=subagent のとき）
-#   owner_skill:   実行所有 Skill（source_route=inline のとき）
-#   runtime_ref(s): owner Skill が起動する実在 script の plugin-root 相対 path
+#   phase:         値を作る phase (P1-P9)。FAIL のときの retry_phase になる
+#   source_route:  subagent | inline | prompt | derived | manual
+#   subagent:      SubAgent 名 (agents/ にある名前。source_route=subagent のとき)
+#   owner_skill:   出力 JSON を書く Skill (source_route=inline のとき)
 #   output_file:   producer 出力 JSON 名（例: "purpose.json"）
 #   output_field:  出力 JSON 内の JSON Pointer
-#   prompt_id:     intake-final-prompts.yaml の id（source_route=prompt のとき）
+#   inputs:        prompt / derived が読む context の項目か追加の出力ファイル
+#   prompt_id:     intake-final-prompts.yaml の id
 #   responsibility_id: prompt-creator-7layer の R-id（再生成時に渡す）
 #   notes:         備考
 
-schema_version: "1.0"
+schema_version: "1.1"
 template_ref: "intake-final-template.md.tmpl"
 schema_ref: "intake-final-schema.json"
+assembled_by: "skills/run-intake-finalize (Phase 9 の P1-collect)"
+output: "output/<hint>/context.json"
 
 defaults:
   fallback_when_missing: "block"   # block | warn | default-empty
   responsibility_prefix: "R-INTAKE-FINAL-"
 
+# producer が無く、組み立てで置かない optional 項目 (規則 5)。
+# convert_v1_to_v2_context.py が v1 intake から写すときだけ値が入る。
+optional_without_producer:
+  - "meta.skill_title_ja"
+  - "meta.pattern_label"
+  - "meta.workflow_pattern_code"
+  - "meta.workflow_pattern_label"
+  - "meta.depth_minutes"
+  - "executive_summary.purpose_narrative"
+  - "executive_summary.handoff_note"
+
 mappings:
 
   # ===== meta =====
   - path: "meta.skill_name_hint"
-    source_route: subagent
-    subagent: skill-intake-kickoff
+    phase: P1
+    source_route: inline
+    owner_skill: run-intake-kickoff
     output_file: kickoff.json
     output_field: "/skill_name_hint"
     responsibility_id: R-INTAKE-FINAL-META-01
+    notes: "kickoff の pattern は context の pattern (英小文字で始まり 4-32 字) より緩い。合わなければ直して写さず P1 へ戻す (output/<hint>/ の名前も変わるため)"
   - path: "meta.generated_at"
-    source_route: manual
-    notes: "render-intake-final.py が ISO 8601 で自動付与可"
+    phase: P9
+    source_route: derived
+    notes: "組み立てた時刻を ISO 8601 で入れる。同じ context.json からの再 render では変わらない"
   - path: "meta.pattern_code"
-    source_route: subagent
-    subagent: skill-intake-kickoff
+    phase: P1
+    source_route: inline
+    owner_skill: run-intake-kickoff
     output_file: kickoff.json
-    output_field: "/pattern_code"
+    output_field: "/pattern"
     responsibility_id: R-INTAKE-FINAL-META-02
+    notes: "kickoff の A-E をそのまま写す (context の enum も A-E)"
   - path: "meta.depth"
-    source_route: subagent
-    subagent: skill-intake-kickoff
+    phase: P1
+    source_route: inline
+    owner_skill: run-intake-kickoff
     output_file: kickoff.json
     output_field: "/depth"
     responsibility_id: R-INTAKE-FINAL-META-03
+    notes: "kickoff の quick は context の light に写す。standard・detailed はそのまま"
   - path: "meta.vocabulary_tier"
+    phase: P3
     source_route: subagent
     subagent: skill-intake-user-profiler
     output_file: profile.json
     output_field: "/vocabulary_tier"
     responsibility_id: R-INTAKE-FINAL-META-04
-  - path: "meta.value_realized_score"
-    source_route: inline
-    owner_skill: run-skill-intake
-    runtime_ref: scripts/measure_value_realized.py
-    output_file: self-update.json
-    output_field: "/value_realized_score"
-    responsibility_id: R-INTAKE-FINAL-META-05
-    notes: "run-skill-intake が計測 JSON を self-update.json へ集約する"
-
-  # ===== executive_summary =====
-  - path: "executive_summary.true_purpose"
-    source_route: subagent
-    subagent: skill-intake-purpose-excavator
-    output_file: purpose.json
-    output_field: "/true_purpose"
-    responsibility_id: R-INTAKE-FINAL-EXEC-01
-  - path: "executive_summary.design_choices"
-    source_route: subagent
-    subagent: skill-intake-option-presenter
-    output_file: options.json
-    output_field: "/adopted_summary"
-    responsibility_id: R-INTAKE-FINAL-EXEC-02
-  - path: "executive_summary.handoff_mode"
-    source_route: subagent
-    subagent: skill-intake-next-action-advisor
-    output_file: next-action.json
-    output_field: "/recommended_mode"
-    responsibility_id: R-INTAKE-FINAL-EXEC-03
+  - path: "meta.status"
+    phase: P8
+    source_route: derived
+    inputs: ["summary.json /approval_status"]
+    notes: "approved なら 'Gate A承認済み'。revision_requested は Phase 9 に来ない (P8 へ戻す)。build-intake-json.py が照らす"
 
   # ===== assumption =====
   - path: "assumption"
+    phase: P2
     source_route: subagent
     subagent: skill-intake-assumption-challenger
     output_file: assumption.json
     output_field: ""
     prompt_id: prompts.assumption
     responsibility_id: R-INTAKE-FINAL-ASSUMPTION
-    notes: "ブロック丸ごと assumption.json と同形。candidates[].adopted の boolean を必ず1件true"
+    notes: "deep_candidates→candidates、confirmed_deep_problem→deep_problem と形が違うので prompt で写す。candidates は deep_candidates の label を順に写し、id は D1・D2・D3 と振り直す。v2 の §1 は 3 件ちょうどなので、deep_candidates が 3 件でなければ写さずに P2 へ戻す (build-intake-json.py も P2 で落とす)。adopted は user_picked と同じ id か label の候補だけ true (必ず 1 件)。user_picked と一致する候補が無いとき (3 件をすべて退けて surface_request のまま先送りにした) は adopted を作らず、写さずに P2 へ戻す (build-intake-json.py も adopted:true が 1 件でなければ P2 で落とす)。blind_spots・time_freed_intent は同名の項目を写す"
 
   # ===== profile =====
   - path: "profile"
+    phase: P3
     source_route: subagent
     subagent: skill-intake-user-profiler
     output_file: profile.json
     output_field: ""
     prompt_id: prompts.profile
     responsibility_id: R-INTAKE-FINAL-PROFILE
-    notes: "dimensions は expertise/role/context/constraints/motivation/sharing_intent の6軸固定"
+    notes: "dimensions は expertise/role/context/constraints/motivation/sharing_intent の6軸固定。producer と context で形が違うので prompt で写す: dimensions[] は順に写し、dim→name、confidence は mid→medium (low・high はそのまま)、value はそのまま。evidence は context では必須だが producer では任意なので、producer に無ければ空文字 \"\" を置き、根拠を作らない (v2 の evidence は任意)。vocabulary_tier はそのまま写す。implications は tone_guidelines を順に写し、無ければ置かない (questions_to_avoid は写さない)。6 軸がそろわない・同じ軸が重なるときは写さずに P3 へ戻す。build-intake-json.py は逆向き (name→dim、medium→mid) で v2 へ写す"
+
+  # ===== five_axes =====
+  - path: "five_axes"
+    phase: P4
+    source_route: inline
+    owner_skill: run-intake-interview
+    output_file: interview.json
+    output_field: "/five_axes"
+    inputs: ["interview.json /intent_contract", "summary.json /revision_notes"]
+    prompt_id: prompts.five_axes
+    responsibility_id: R-INTAKE-FINAL-FIVE-AXES
+    notes: "rows・pipeline は interview.json /five_axes、intent_contract は interview.json /intent_contract から写す。Gate A (P8) で直した内容があれば summary.json の revision_notes を反映する。rows は出力先/情報源/共有相手/真の課題/ナレッジ資産の5軸固定"
 
   # ===== purpose =====
   - path: "purpose"
+    phase: P5
     source_route: subagent
     subagent: skill-intake-purpose-excavator
     output_file: purpose.json
     output_field: ""
+    inputs: ["interview.json /intent_contract/output_spec", "five_axes"]
     prompt_id: prompts.purpose
     responsibility_id: R-INTAKE-FINAL-PURPOSE
-    notes: "techniques_used_str は ' → ' 区切り。output_priority の is_top は必ず1件true。P5 を SKIP した経路の purpose.json は build-skipped-purpose.py が作り、techniques_used は印 skip:needs_excavation=false の1要素 (§3 への写し方は references/handoff-contract.md の「P5 を SKIP した経路の §3」)"
+    notes: "true_purpose は purpose.json /true_purpose/verb_object、underlying_motivation は /true_purpose/underlying_motivation、rounds は rounds の件数。techniques_used_str は techniques_used を ' → ' でつなぐ。技法の名前は intake.schema.json の §3 の enum (5whys・jtbd・magic_wand・day_in_the_life・pain_story・reverse_brief・tacit_extraction・premortem・outcome_question・constraint_relaxation・stakeholder_map・current_workaround) で、無い名前は写さずに P5 へ戻す (build-intake-json.py も P5 で落とす)。作り手の excavator は references/elicitation-techniques.md の「識別子」列 (同じ enum) で techniques_used を書く。output_priority は purpose.json に無いので、output_spec (sink・format・granularity・audience) と true_purpose が名指す成果物を並べて作り、true_purpose が直接名指す 1 件だけ is_top=true。tacit_where・tacit_strategy・differentiation_text は rounds の finding に出ていれば書き、無ければ置かない。P5 を SKIP した経路の purpose.json は build-skipped-purpose.py が作り、techniques_used は印 skip:needs_excavation=false の1要素 (§3 への写し方は references/handoff-contract.md の「P5 を SKIP した経路の §3」)"
 
   # ===== options =====
   - path: "options"
-    source_route: subagent
-    subagent: skill-intake-option-presenter
+    phase: P6
+    source_route: inline
+    owner_skill: run-intake-option-catalog
     output_file: options.json
     output_field: ""
+    inputs: ["interview.json /intent_contract", "five_axes", "purpose", "references/integration-catalog.md"]
     prompt_id: prompts.options
     responsibility_id: R-INTAKE-FINAL-OPTIONS
-    notes: "groups[].options[].adopted は各グループ厳密に1件true（render-intake-final.py が検証）"
+    notes: "groups には Notion DB の固定列になる 3 つ (責務境界 O1-、テーマ抽出 T1-、配信タイミング S1-) を必ず置き、ほかの軸は options.json に根拠があるときだけ足す。各グループの選択肢 2-5 件と pro・con・weight は inputs から作る。adopted は各グループ厳密に 1 件 true (render-intake-final.py が検証) で、責務境界は options.json の selected_integrations・component_requests・plugin_scale、テーマ抽出は five_axes の情報源とナレッジ資産、配信タイミングは intent_contract の input_spec.trigger・output_spec.cadence を根拠にする。根拠が無いグループは推測で採らずに P6 へ戻す。connectors は input_sources=input_spec.sources と selected_integrations、knowledge_assets=five_axes のナレッジ資産、outputs=output_spec.sink、scheduler=input_spec.trigger と frequency から写す。rejected は採らなかった選択肢の con に理由を残す"
 
   # ===== figures =====
   - path: "figures"
-    source_route: subagent
-    subagent: skill-intake-visualizer
-    output_file: figures.json
-    output_field: ""
+    phase: P7
+    source_route: inline
+    owner_skill: run-intake-visualize
+    output_file: visuals.json
+    output_field: "/sections"
+    inputs: ["options", "purpose", "five_axes", "references/visualization-mandatory-rules.md"]
     prompt_id: prompts.figures
     responsibility_id: R-INTAKE-FINAL-FIGURES
-    notes: "entries は5枚固定（全体アーキ/テーマ抽出/日次パイプ/Before-After/責務境界）"
+    notes: "entries は 5 枚固定 (全体アーキ/テーマ抽出/日次パイプ/Before-After/責務境界)。visuals.json は図の型 (カタログの figure_id) と PNG の置き場だけを持ち Mermaid 本文を持たないので、§5 の figure_id を図の型にして、上で組み立てた options・purpose・five_axes に出てくる名前だけで Mermaid・legend・one_liner を作る。mandatory_rules_check は build-intake-json.py が enforce_visualization_rules.py で同じ規則を照らし、合わなければ P9 (作り直し) で落とす。visuals.json が無いか §5 に図が無いときだけ P7 へ戻す"
 
-  # ===== five_axes =====
-  - path: "five_axes"
+  # ===== section_diagrams =====
+  - path: "section_diagrams"
+    phase: P9
+    source_route: derived
+    responsibility_id: R-INTAKE-FINAL-SECTION-DIAGRAMS
+    notes: "章別の図には今は producer が無いので、空の map {} を置く (schema は必須だが空の map を通す)。visuals.json (run-intake-visualize の output.schema.json) は図の型と PNG の置き場だけを持ち Mermaid の本文を持たないので、写せる図が無い。規則 2 の「入力から作ってよい表現」に章別の図は入れず、prompt でも作らない。render_notion_page.py は空の章を飛ばすので、Notion に章別の図は出ない。章別の図を出すには、先に run-intake-visualize の出力に章ごとの Mermaid の本文を足し、この entry をそこから写す形に戻す (references/rubric.json の SE-intake-viz-coverage はそれまで warn)"
+
+  # ===== executive_summary =====
+  - path: "executive_summary.true_purpose"
+    phase: P5
     source_route: subagent
-    subagent: skill-intake-summarizer
-    output_file: sheet.json
-    output_field: "/five_axes"
-    prompt_id: prompts.five_axes
-    responsibility_id: R-INTAKE-FINAL-FIVE-AXES
-    notes: "rows は出力先/情報源/共有相手/真の課題/ナレッジ資産の5軸固定。ナレッジ資産は must:true"
+    subagent: skill-intake-purpose-excavator
+    output_file: purpose.json
+    output_field: "/true_purpose/verb_object"
+    responsibility_id: R-INTAKE-FINAL-EXEC-01
+    notes: "verb_object をそのまま写す。context は 20 字以上を求めるが producer の schema は 1 字から通すので、20 字に満たなければ言葉を足さずに P5 へ戻す (excavator の出力契約も 20 字以上を求める)"
+  - path: "executive_summary.design_choices"
+    phase: P9
+    source_route: derived
+    inputs: ["options.groups[].options[] の adopted"]
+    responsibility_id: R-INTAKE-FINAL-EXEC-02
+    notes: "採用した選択肢の id を ' × ' でつないだ短縮表記 (例: O1 × T3 × S3)"
 
   # ===== design_decisions =====
   - path: "design_decisions"
+    phase: P9
     source_route: prompt
+    inputs: ["options", "purpose.output_priority"]
     prompt_id: prompts.design_decisions
     responsibility_id: R-INTAKE-FINAL-DESIGN
-    notes: "options.json の adopted 群から派生可能。render-intake-final.py で computed 化候補"
 
   # ===== open_questions =====
   - path: "open_questions"
-    source_route: subagent
-    subagent: skill-intake-handoff
-    output_file: intake.json
-    output_field: "/open_questions"
+    phase: P4
+    source_route: inline
+    owner_skill: run-intake-interview
+    output_file: interview.json
+    output_field: "/unresolved"
+    inputs: ["interview.json /pending_probes"]
     responsibility_id: R-INTAKE-FINAL-QUESTIONS
-    notes: "extract_open_questions.py の出力をそのまま利用"
+    notes: "unresolved の各文を {question, blocking, defer_to} にする。pending_probes が残る項目は blocking=true。無ければ空配列"
 
   # ===== handoff =====
   - path: "handoff"
-    source_route: subagent
-    subagent: skill-intake-next-action-advisor
-    output_file: next-action.json
-    output_field: ""
+    phase: P9
+    source_route: prompt
+    inputs: ["five_axes", "open_questions"]
     prompt_id: prompts.handoff
     responsibility_id: R-INTAKE-FINAL-HANDOFF
+    notes: "Phase 9 時点の推奨。Phase 11 の decide-mode.py が next-action.json で引き渡しを確定し、context は書き換えない"
+  - path: "executive_summary.handoff_mode"
+    phase: P9
+    source_route: derived
+    inputs: ["handoff.recommended_mode"]
+    responsibility_id: R-INTAKE-FINAL-EXEC-03
+    notes: "standard と human-review は human-review に、fast-track・draft-only はそのまま写す (executive_summary の enum に standard は無い)。build-intake-json.py の MODE_TO_ES と同じ対応で、違えば build が P9 で落とす"
 
   # ===== self_update =====
   - path: "self_update"
-    source_route: inline
-    owner_skill: run-skill-intake
-    runtime_refs:
-      - scripts/measure_value_realized.py
-      - scripts/update_question_bank.py
-    output_file: self-update.json
-    output_field: ""
+    phase: P9
+    source_route: prompt
+    inputs: ["組み立て済みの context 全体", "kickoff.json /qa_log", "interview.json /qa_log"]
     prompt_id: prompts.self_update
     responsibility_id: R-INTAKE-FINAL-SELF-UPDATE
-    notes: "run-skill-intake が計測結果と候補を集約。question-bank は dry-run 提示→別ターンの明示承認後だけ --apply。declining=true は apply しない"
+    notes: "Phase 9 の自己採点と question-bank 追加候補。value_realized_score は references/value-realization-criteria.md に従う 0-100 の自己採点で、下の meta.value_realized_score はここから写す。件数は決まった規則で入れる: candidates_detected = question_bank_additions の件数、skipped_duplicates = question_bank_additions のうち update_question_bank.py の dedup が落とす件数 (question-bank.md に既にある質問・追加の中での重複・空の質問。正規化も dedup と同じ。build-intake-json.py が同じ dedup で数え直して照合する。run-intake-revise の昇格 (--revision) では元の run が apply した後の bank で数え直さず、0 以上 candidates_detected 以下かだけを見る)、candidates_applied = 0 (Phase 9 では apply しない)。Phase 9 の exitHook のうち update_question_bank.py --derive-from-intake は intake.json の §10 の question_bank_additions を読む。measure_value_realized.py は §10 を読まず、§6 の 5 軸・§8 の未決・図の数から 0-1 の点を別に出して self-update.json に書く (尺度も出どころも違うので、ここの値と照らさない)。question-bank は dry-run 提示→別ターンの明示承認後だけ --apply。declining=true は apply しない"
+
+  - path: "meta.value_realized_score"
+    phase: P9
+    source_route: derived
+    inputs: ["self_update.value_realized_score"]
+    notes: "上の self_update の値を写す (self_update を組み立ててから入れるので、meta の中でこの項目だけここに置く)。build-intake-json.py が照らす"
 
   # ===== artifacts =====
   - path: "artifacts"
-    source_route: manual
-    notes: "render-intake-final.py が output_dir の実ファイルを列挙して自動充填する候補"
+    phase: P9
+    source_route: derived
+    notes: "base_path は output/<hint>/。files は組み立て時に実在するファイルだけを並べる"
+
+  # ===== notion_target =====
+  - path: "notion_target"
+    phase: P1
+    source_route: derived
+    inputs: ["intake-request.json /notion_target"]
+    notes: "run-skill-intake が Phase 1 より前 (pre-choice) に起動時の --page-url / --page-id / --database-id を逐語で置いた intake-request.json の notion_target から決まった規則で作る (ファイルが無ければ指定は null と同じ)。page_id か page_url があれば {mode: update, page_id: その page (page_url からは notion_config.canonical_notion_id で取り出す), source: arg (page_id) / url (page_url), require_update: true, allow_create: false}。page_id と page_url が別のページを指すか page_id を取り出せなければ P1 へ戻す (P1-kickoff ではなく、利用者に指定を確かめ直して intake-request.json を作り直す。run-intake-finalize の references/validation-flow.md の差し戻し先)。指定が null か database_id だけなら {mode: create-explicit, source: explicit_create, require_update: false, allow_create: true}。database_id の指定があればそのまま database_id に入れる。build-intake-json.py が同じ規則で照らし、違えば P9 で落とす。改訂 (run-intake-revise) では変えない (前回の intake.json と同じ値かを render-intake-final.py と build-intake-json.py が見る)"
+
+  # ===== notion_db_properties =====
+  - path: "notion_db_properties"
+    phase: P9
+    source_route: derived
+    inputs: ["meta", "five_axes", "handoff", "purpose", "options"]
+    notes: "名前=intake-final-schema.json の x-derive の順で、組み立て時点で値があるもの: meta.skill_title_ja、無ければ purpose.true_purpose を publish_notion_page.py の derive_ja_title と同じく整形 (末尾の したい・します・する・。を落とし 30 字で切る)、それも空なら meta.skill_name_hint。ワークフロー=meta.workflow_pattern_label、無ければ section_canonical_map.json の workflow_pattern の既定値 'A単体'。実行環境=references/execution-surface-rubric.md の判定木を options と five_axes に当てて決め、判定できなければ 'Claude Code'。ステータス=meta.status、パターン=meta.pattern_code、深度=meta.depth、熟練度=meta.vocabulary_tier (novice→初級 / intermediate→中級 / expert→上級)、テーマ抽出・責務境界・配信タイミング=options.groups の同じ title のグループで採用した選択肢の '<id> <label>'、真の課題=five_axes.rows の真の課題の content、出力先・共有相手=five_axes.rows の同名軸を区切って配列にしたもの、引き渡しモード=handoff.recommended_mode、作成日=meta.generated_at をそのまま (date-time)。残りの項目は intake-final-schema.json の説明に従って同じ context から写す。名前・出力先・共有相手・ナレッジ資産タグ・実行環境を除く列は build-intake-json.py がこの規則で照らし、違えば P9 で落とす"

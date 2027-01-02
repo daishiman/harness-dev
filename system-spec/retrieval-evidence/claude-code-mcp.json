@@ -1,0 +1,93 @@
+{
+  "target_id": "claude-code-mcp",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://code.claude.com/docs/en/mcp",
+      "retrieved_at": "2026-11-24T13:08:37Z",
+      "points": [
+        "remote server は HTTP transport を推奨: `claude mcp add --transport http <name> <url>`",
+        "SSE transport は非推奨。v2.1.265 以降は自動で fallback する",
+        "設定 scope は local / project (`.mcp.json`) / user",
+        "認証は `/mcp` から行う。`--client-id` / `--client-secret` / `--callback-port` で事前登録の OAuth client を指定できる",
+        "逐語: \"Claude Code also supports servers that use a Client ID Metadata Document (CIMD) instead of Dynamic Client Registration, and discovers these automatically.\"",
+        "`claude mcp login`、`--header \"Authorization: Bearer ...\"`、`headersHelper` がある",
+        "plugin は plugin root の `.mcp.json` か `plugin.json` の `mcpServers` で MCP server を同梱でき、tool 名は `mcp__plugin_<plugin>_<server>__<tool>` になる"
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/mcp",
+      "retrieved_at": "2026-11-24T13:40:03Z",
+      "points": [
+        "逐語: \"MCP servers can expose resources that you can reference using @ mentions, similar to how you reference files.\"",
+        "逐語: \"Claude Code automatically provides tools to list and read MCP resources when servers support them\"",
+        "逐語: \"Claude Code lists each MCP prompt as `/servername:promptname (MCP)`. Typing `/mcp__servername__promptname` also runs it.\"",
+        "逐語: \"the default maximum is 25,000 tokens\" (MCP tool の出力。`MAX_MCP_OUTPUT_TOKENS` で変更でき、10,000 tokens を超えると警告を表示する)",
+        "`anthropic/maxResultSizeChars` を宣言しない tool は、50,000 文字を超える text の結果が file に保存される"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/anthropics/claude-code/releases",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T13:08:38Z",
+      "points": [
+        "最新 release v2.1.331 published_at 2026-11-23T21:34:41Z",
+        "直前 release v2.1.330 published 2026-11-20"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/anthropics/claude-code/releases?per_page=5",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:39:15Z",
+      "points": [
+        "最新 release v2.1.332 published_at 2026-11-25T01:32:14Z",
+        "直前 release v2.1.331 published_at 2026-11-23T21:34:41Z (前回照合時の版)"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/anthropics/claude-code/releases/tags/v2.1.332",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:39:21Z",
+      "points": [
+        "逐語: \"Added skills from MCP servers (beta). They show as `server:skill` in the `/` menu; other skills keep their names\"",
+        "逐語: \"Added a `PreSkillShellCommand` hook event that can refuse a skill or command's inline shell commands as it loads\"",
+        "逐語: \"Fixed SSE MCP servers hanging or refusing every tool call after their event stream was cut and came back on a new endpoint or not at all, until reconnected by hand\"",
+        "逐語: \"Fixed MCP tool calls failing with \\\"malformed task handle\\\" when the server's task ID is longer than 128 characters; IDs of up to 1,024 characters now work\"",
+        "逐語: \"Fixed the terminal freezing, and ignoring Ctrl+C, while a local MCP server floods its standard output\""
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/mcp",
+      "retrieved_at": "2026-11-25T07:39:52Z",
+      "note": "ページ本文 178,344 文字のうち先頭 100,000 文字",
+      "points": [
+        "逐語: \"HTTP servers are the recommended option for connecting to remote MCP servers.\"",
+        "逐語: \"The SSE (Server-Sent Events) transport is deprecated.\" HTTP から SSE への自動切替は v2.1.265 以降",
+        "設定 scope は local (既定) / project (`.mcp.json`) / user (`~/.claude.json`)",
+        "`claude mcp login <name>` で shell から OAuth を実行できる。`headersHelper` で接続時に header を生成できる",
+        "MCP tasks は v2.1.304 以降。server 作者向けの表は taskId を \"At most 128 printable ASCII characters\" のままで、v2.1.332 の release notes (1,024 文字まで) にまだ追随していない",
+        "ページに最終更新日の表記は無い"
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/mcp",
+      "retrieved_at": "2026-11-25T07:40:05Z",
+      "note": "同じページの 100,000 文字目以降 (WebFetch offset 100000)",
+      "points": [
+        "新しい節 \"Use skills from MCP servers\"。逐語: \"With Skills over MCP, a server can provide skills alongside its tools. This works for claude.ai connectors, servers you add, and servers from plugins.\"",
+        "自作の server から skill を出すには MCP の Skills extension (https://modelcontextprotocol.io/extensions/skills/overview) を実装する",
+        "逐語: \"MCP skills are in public beta and require Claude Code v2.1.331 or later.\" (release notes は v2.1.332 で追加としており、記載が食い違う)",
+        "逐語: \"A skill's name is `<server>:<skill>`.\" 例は `/docs:pdf report.pdf`",
+        "承認: auto mode では classifier が判断し、Manual / acceptEdits では prompt が出る。permission rule `Skill(mcp__docs__*)`・`Skill(docs:pdf)` で遮断・都度確認・許可を指定できる",
+        "逐語: \"Skills can direct Claude to run code. Servers can change skills at any time. Add only servers you trust.\"",
+        "Pro / Max / Ultra の /login では on。Team / Enterprise では組織が有効にするまで off (connector は Owner が Skills over MCP を on、その他の server は managed settings の `disableDirectMcpSkills` を false)",
+        "非対応: cloud sessions、`claude -p`、`claude remote-control` server mode、GitHub Actions、Agent SDK、Desktop app の connector・Desktop extension、cloud provider、custom `ANTHROPIC_BASE_URL`、HIPAA / zero data retention。Fable か Opus 4.8・Sonnet 5・Haiku 5.5 以降のモデルが要る",
+        "1 server あたり 100 skills まで。scan 対象は 1 file 100 KB・1 skill 400 KB まで",
+        "Troubleshoot 表: \"Confirm the server supports MCP revision 2026-07-28 or later\"",
+        "既存の要点は変わらず掲載: CIMD の自動発見 (逐語 \"Claude Code also supports servers that use a Client ID Metadata Document (CIMD) instead of Dynamic Client Registration, and discovers these automatically.\")、\"the default maximum is 25,000 tokens\"、50,000 文字超の text 結果は file 保存、`anthropic/maxResultSizeChars` の上限 500,000 文字、HTTP / SSE の応答は 16 MiB まで、\"/servername:promptname (MCP)\"、resources は \"@ mentions\""
+      ]
+    }
+  ],
+  "official_basis": "code.claude.com と github.com/anthropics は Anthropic 直営",
+  "version_basis": "文書ページに版表記が無いため、取得時点の Claude Code 最新 release v2.1.332 (published_at 2026-11-25T01:32:14Z、2026-11-25T07:39:15Z に確認) を version とする"
+}

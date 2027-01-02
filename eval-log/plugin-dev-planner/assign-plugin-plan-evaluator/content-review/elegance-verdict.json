@@ -2,40 +2,71 @@
   "target": {
     "plugin": "plugin-dev-planner",
     "skill": "assign-plugin-plan-evaluator",
-    "skill_md_sha256": "db123e35716c6c330433e4fc98f06728391d448b703e4f3dd0bf2bbd4631f633"
+    "skill_md_sha256": "46c6524b8a200acb05b13244f995293a7efcab6550c5eabfa36e9e5cf3a34a17",
+    "reviewed_skill_md_sha256": "46c6524b8a200acb05b13244f995293a7efcab6550c5eabfa36e9e5cf3a34a17",
+    "skill_dir_digest": "34d1ffb100c28e3efe981647e1f6324c568dfe7fcf76dee651ede226af072e7d"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "focused combined content review (incremental profile, independent evaluator context)",
-  "reviewed_at": "2026-08-24T11:10:00Z",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "新設 Key Rule 8 (鮮度台帳と証拠再利用の分離) は scripts/evaluate-plan.py の実装 (STALENESS_RULE 定数・_collect_evaluated_inputs の plan_dir.rglob 再帰収集・evaluator 出力/transient 除外) と文言レベルで一致しており、宣言↔実装 drift が無い。",
-      "Rule 8 が指す正本 plugins/harness-creator/skills/run-build-skill/references/verification-obligation-protocol.md は実在し、obligation fingerprint の決定論導出 (claim・入力 digest・checker 契約・上流 fingerprint) と current PASS receipt の再利用条件を実際に規定している。参照は空指しではない。",
-      "同じ規則が責務正本 prompts/R1-evaluate.md の「鮮度台帳と semantic 証拠再利用の境界」節および完了チェックリストにも同一語彙 (resolver / exact fingerprint / PASS receipt DAG) で存在し、SKILL.md 要約と責務正本の間に矛盾が無い。",
-      "「この台帳は semantic 再評価範囲を決めず、verdict 再利用を認可しない」という境界宣言は、run-build-skill 側 content-review-protocol.md の admission_control 記述 (sha 一致は pre-filter であり proof 再利用の十分条件ではない、正準 resolver は fingerprint と receipt evidence SHA を照合) と整合している。"
-    ],
-    "negative_feedback": [],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "notes": "SKILL.md 変更 (merge-base b1d8e88→HEAD の diff = Key Rules への規則 8 の 1 行追加のみ) を受けた incremental focused combined review。builder とは別 context の独立 evaluator が (a)矛盾 (b)漏れ (c)規約整合 (d)依存関係整合 (e)rubric high severity を 1 回の読解で同時判定し、結果を elegance/rubric の 2 verdict へ分離投影した。30 思考法は実施しておらず、実施も申告しない。実際に読んだもの: 本 SKILL.md 全文、diff、scripts/evaluate-plan.py の evaluated_inputs emit 実装 (定数群 L53-68・_collect_evaluated_inputs L324-345・出力キー evaluated_inputs/staleness_rule L380-381)、prompts/R1-evaluate.md の該当節、verification-obligation-protocol.md 全文、content-review-protocol.md の resolver/admission_control 記述、schemas/plan-findings.schema.json の evaluated_inputs/staleness_rule 定義。確認結果: (a) 規則 8 は既存 Rule 2 (決定論ゲート優先) や R1-evaluate の「決定論ゲートは常に全走する」と矛盾しない (鮮度台帳の射程は semantic 証拠再利用のみ)。(b) 言及される仕組みは全て実在 (evaluated_inputs[] emit・envelope-draft/task-specs nested 収集・fingerprint/PASS receipt 規定)。(c) 用語 (resolver/exact fingerprint/receipt DAG) は protocol・prompt と同一語彙。(d) 参照パス 2 件 (scripts/evaluate-plan.py・verification-obligation-protocol.md) 実在。(e) high/medium finding 0。criteria_evaluated について: 本 skill は kind=assign で自身の feedback_contract を携帯しない (Gotcha 5 に明記・N/A)。列挙した IN1/IN2/OUT1/OUT2 は pair skill run-plugin-dev-plan の feedback_contract criteria であり、評価器側 (OUT2 の fork evaluator 役・IN1/IN2 の決定論ゲート束ね役) からの整合を確認した。前回 verdict (2026-07-11) の positive_feedback は今回の変更範囲外の主張のため盲目的に引き継がず、今回の評価で確認した事実のみ記載した。",
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 0,
+    "inconsistency": 4,
     "dependency_break": 0,
     "smell": 0
+  },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
+  "reviewed_at": "2026-12-12T18:33:13Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "notes": "経路 4 (文書全体の再レビュー)。コマンドと結果: (1) python3 scripts/lint-content-review.py --print-target plugin-dev-planner/assign-plugin-plan-evaluator → exit 0。target はその出力をそのまま写した。(2) git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/plugin-dev-planner/skills/assign-plugin-plan-evaluator plugins/plugin-dev-planner/skills/assign-plugin-plan-evaluator → SKILL.md:87 の注記、prompts/R1-evaluate.md:113、references/four-condition-criteria.md:20,25 (run-skill-create → run-build-skill) が変わった。agents は変わっていない。(3) script_refs の 9 本、scripts/evaluate-plan.py、validate-task-graph.py、references/plan-rubric.json、schemas/plan-findings.schema.json、agents/plugin-dev-plan-evaluator.md (context_isolation: fork)、.codex/agents/plugin-dev-plan-evaluator.toml、R4-verify-traceability.md、io-contract.md、run-plugin-dev-plan の harness-creator-spec-reflection.md、run-build-skill の verification-obligation-protocol.md を test -e で確かめ、全部実在。check-build-handoff.py の ALLOWED_BUILDERS に run-build-skill がある。(4) 消された名前 (run-elegant-review / run-skill-create / run-skill-live-trial / assign-skill-design-evaluator / elegant-* の分析 agent) を skill dir で grep → tests/test_gate_parity.py の履歴コメントだけで、出典としての言及なので違反にしない。(5) PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider で skill の tests を流し 21 passed。(6) render-findings-score.py --rubric-refs plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json --target plugins/plugin-dev-planner/skills/assign-plugin-plan-evaluator (書き込みなし) → score 90、PD-002 medium、pending_human は BD-004。PD-002 は rubric 側に任せ、elegance には重ねない。criteria について: frontmatter に feedback_contract が無い (kind=assign。Gotcha 5)。lint の期待 criteria は空集合なので、実際に評価した 4 条件 C1-C4 (SKILL.md「4条件 評価軸」) を criteria_evaluated に入れた。前回の verdict にあった IN1/IN2/OUT1/OUT2 は frontmatter に無いので写していない。未検査: 実際の plan を渡した evaluator agent の実走はしていない。判定: medium 以上の矛盾・漏れ・依存の破れは無く、low の不整合 4 件だけなので PASS。",
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "C1",
+      "C2",
+      "C3",
+      "C4"
+    ],
+    "positive_feedback": [
+      "決定論ゲート (evaluate-plan.py が plan-rubric.json の G1-G11 を束ねる) を一次根拠にし、LLM は契約間の意味の突合だけに絞る分担が、Step 1-3 と plan-rubric.json の写像で一貫している。",
+      "置き換えで run-skill-create を run-build-skill に直した箇所 (references/four-condition-criteria.md:20,25) は check-build-handoff.py の ALLOWED_BUILDERS と合い、参照が解決する。",
+      "agents/plugin-dev-plan-evaluator.md (context_isolation: fork) と .codex/agents/plugin-dev-plan-evaluator.toml がそろい、独立 context の評価が製品をまたいで成り立つ。"
+    ],
+    "negative_feedback": [
+      "[low / inconsistency] SKILL.md:87 の新しい注記「このスキルの C1-C4 は計画の構造を照合する。公開する完成物の意味の検査は、作成者と別の読み取り専用文脈で行う。」は、同じ表の C1 の行 (SKILL.md:82「意味判定 (script では捕捉不能、契約間突合)」) と Step 3 (SKILL.md:126-127 の LLM による意味判定) とずれる。このスキルも意味を判定しているのに「構造を照合する」と言い切っている。旧注記にあった「同じ C1-C4 の名前が inner の機械ゲートと outer の設計レビューの 2 層を指す」という区別が消え、prompts/R1-evaluate.md:113 の「独立した完了検査の C1-C4」との関係が読み取れない。「公開する完成物」が plan か生成物かも曖昧。",
+      "[low / inconsistency] Runtime root contract の SKILL.md:96-97 は worker の起動を製品で限らずに書き、Claude Code の起動口 `Agent` も挙げる。一方 Key Rule 1 (SKILL.md:101) と contract.invariant (SKILL.md:26) は「Claude Code は context: fork、ほかの製品は agent を起動する」とする。Claude Code で agent を起こすのか fork で走るのかが 2 通りに読める。",
+      "[low / inconsistency] allowed-tools (SKILL.md:15) は `Task` を挙げ、本文 (SKILL.md:96) は `Agent` を使う。同じ道具だという注記が無い。",
+      "[low / inconsistency] 4条件の表と Step 1 が plan-rubric.json の写像とずれる。evaluate-plan.py と plan-rubric.json は G1-G11 を回す (G11 = validate-task-graph は C4) のに、SKILL.md:118 は「G1-G10」と書き、C4 の行 (SKILL.md:85)・references/four-condition-criteria.md:52-56,67・script_refs (SKILL.md:32-42)・resource-map.yaml に validate-task-graph が無い。C1 の行 (SKILL.md:82) は「script では捕捉不能」とするが、G8 の check-build-handoff は C1 に写像されている。C3 の行には G3/G4 が無い。判定は script が機械で決めるので、ずれは文書の上だけ。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual-full-content-review",
+    "next_action": "none"
+  },
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "4条件 評価軸 (R4 の独立 skill 昇格)",
+        "Step 3: 意味判定 (LLM、契約間突合のみ)"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "Runtime root contract",
+        "Key Rules"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Runtime root contract"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "4条件 評価軸 (R4 の独立 skill 昇格)",
+        "Step 1: 決定論ゲート (script、一次根拠)"
+      ]
+    }
   }
 }

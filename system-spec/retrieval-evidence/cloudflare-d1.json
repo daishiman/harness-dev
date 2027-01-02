@@ -1,0 +1,142 @@
+{
+  "target_id": "cloudflare-d1",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/d1/platform/limits/",
+      "retrieved_at": "2026-11-24T13:07:17Z",
+      "page_last_updated": "2026-11-20",
+      "points": [
+        "Free: database 10 個、database あたり 500 MB、account 合計 5 GB",
+        "Free: Worker の 1 呼び出しあたり 50 クエリ",
+        "Free: Time Travel (point-in-time 復元) は 7 日"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/platform/pricing/",
+      "retrieved_at": "2026-11-24T13:07:30Z",
+      "page_last_updated": "2026-10-30",
+      "points": [
+        "Free: 読み取り 500 万行 / 日、書き込み 10 万行 / 日、ストレージ 5 GB",
+        "逐語: \"When your account hits the daily read and/or write limits, you will not be able to run queries against D1.\""
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/platform/pricing/",
+      "retrieved_at": "2026-11-24T13:36:18Z",
+      "page_last_updated": "2026-10-30",
+      "points": [
+        "逐語: \"Rows read measure how many rows a query reads (scans), regardless of the size of each row.\"",
+        "逐語: \"Defining indexes on your table(s) reduces the number of rows read by a query when filtering on that indexed field.\" index 付きの列への書込は index 分の rows written が加わる",
+        "Free の日次上限は 00:00 UTC にリセットされる"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/reference/time-travel/",
+      "retrieved_at": "2026-11-24T22:07:03Z",
+      "page_last_updated": "2026-11-20",
+      "points": [
+        "逐語: \"7 days on the Workers Free plan or 30 days on the Workers Paid plan\"",
+        "`wrangler d1 time-travel restore <DB> --timestamp=<UNIX_TIMESTAMP>` (bookmark 指定も可) で、逐語: \"overwrites the database in place\"。表単位の復元は記載が無い",
+        "逐語: \"In-flight queries and transactions will be cancelled.\"",
+        "逐語: \"Database history and restoring a database incur no additional costs.\""
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/worker-api/d1-database/",
+      "retrieved_at": "2026-11-24T22:07:04Z",
+      "page_last_updated": "2026-06-22",
+      "points": [
+        "逐語: \"Batched statements are SQL transactions\"",
+        "逐語: \"If a statement in the sequence fails, then an error is returned for that specific statement, and it aborts or rolls back the entire sequence.\"",
+        "batch の文の数の上限は記載が無い"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/best-practices/import-export-data/",
+      "retrieved_at": "2026-11-24T22:07:19Z",
+      "page_last_updated": "2026-11-20",
+      "points": [
+        "`npx wrangler d1 export <database_name> --remote --output=./database.sql` で .sql へ export する (`--table` / `--no-data` / `--no-schema`)",
+        "逐語: \"A running export will block other database requests.\"",
+        "仮想表 (FTS5 など) を含むと export できない。定期実行の方法は記載が無い"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/reference/data-security/",
+      "retrieved_at": "2026-11-25T03:38:33Z",
+      "page_last_updated": "2026-04-21",
+      "purpose": "脅威モデルの暗号化の確認状況 (D1 の保存データの暗号化は未確認だった) を確かめる。retrieved_at は取得直後に実測した時刻",
+      "points": [
+        "逐語: \"All objects stored in D1, including metadata, live databases, and inactive databases are encrypted at rest.\"",
+        "逐語: \"Encryption and decryption are automatic, do not require user configuration to enable\"",
+        "逐語: \"Objects are encrypted using AES-256\"、\"D1 uses GCM (Galois/Counter Mode) as its preferred mode.\"",
+        "逐語: \"Encryption keys are managed by Cloudflare\"。利用者が自分の鍵を持てるかは記載が無い",
+        "Worker・ネットワーク内・D1 の間は TLS。HTTP API と wrangler の接続も TLS (HTTPS)",
+        "Time Travel とバックアップの暗号化は記載が無い。page_last_updated は JSON-LD の dateModified"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/platform/limits/",
+      "retrieved_at": "2026-11-25T13:31:41Z",
+      "page_last_updated": "2026-11-20",
+      "purpose": "速度設計 (Round P) の一括操作と往復回数の前提を確かめる。retrieved_at は取得直後に date -u で実測した時刻",
+      "points": [
+        "Free: Queries per Worker invocation は 50 (Paid 1,000)",
+        "逐語: \"The Queries per Worker invocation limit is an exception: a `db.batch()` call counts as a single query against it, not one query per statement.\"",
+        "逐語: \"For example, a batch containing 2,000 statements executes in a single Worker invocation, while issuing 2,000 individual queries in one invocation fails with `Too many API requests by single Worker invocation`.\"",
+        "逐語: \"Limits for individual queries (listed above) apply to each individual statement contained within a batch statement.\" 1 クエリの bound parameters は 100、SQL 文の長さは 100 KB",
+        "逐語: \"You can open up to six connections (to D1) simultaneously for each invocation of your Worker.\"",
+        "逐語: \"Each individual D1 database is inherently single-threaded, and processes queries one at a time.\" 往復を減らすには batch() で per-request overhead を 1 回にする"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/best-practices/read-replication/",
+      "retrieved_at": "2026-11-25T13:31:41Z",
+      "page_last_updated": "2026-08-10",
+      "purpose": "管理 UI の一覧に読み取り複製を使うかを判断する前提を確かめる。retrieved_at は取得直後に date -u で実測した時刻",
+      "points": [
+        "逐語: \"To use read replication, you must use the D1 Sessions API, otherwise all queries will continue to be executed only by the primary database.\"",
+        "逐語: \"D1 asynchronously replicates changes from the primary database instance to all read replicas.\" 複製は任意に古いことがある",
+        "逐語: \"Sessions API ensures sequential consistency for all queries in a session.\" bookmark は x-d1-bookmark ヘッダなどで次のリクエストへ渡す",
+        "withSession(\"first-primary\") は最初のクエリを primary へ送る。withSession() は first-unconstrained と同じ",
+        "逐語: \"D1 read replication is built into D1, so you don’t pay extra storage or compute costs for read replicas.\" 有効化はダッシュボードか REST API (read_replication.mode=auto)。wrangler での有効化は記載が無い",
+        "逐語: \"Sessions API is only available via the D1 Worker Binding and not yet available via the REST API.\""
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/configuration/data-location/",
+      "retrieved_at": "2026-11-25T13:31:41Z",
+      "page_last_updated": "2026-10-02",
+      "purpose": "D1 primary の置き場所 (location hint) を速度設計に入れる前提を確かめる。retrieved_at は取得直後に date -u で実測した時刻",
+      "points": [
+        "逐語: \"By default, D1 will automatically create your primary database instance in a location close to where you issued the request to create a database.\"",
+        "location hint は作成時に指定する: `wrangler d1 create <NAME> --location=apac` (wnam/enam/weur/eeur/apac/oc)",
+        "逐語: \"Providing a location hint does not guarantee that D1 runs in your preferred location. Instead, it will run in the nearest possible location (by latency) to your preference.\"",
+        "逐語 (read replication の節): \"D1 request latency is dependent on the physical proximity of a user to the primary database instance.\""
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/platform/pricing/",
+      "retrieved_at": "2026-11-25T13:42:12Z",
+      "page_last_updated": "2026-10-30",
+      "purpose": "速度設計 (Round P) の書込み量の見積り (監査ログの削除と索引の分) を確かめる。retrieved_at は取得直後に date -u で実測した時刻。page_last_updated は JSON-LD の dateModified",
+      "points": [
+        "逐語: \"Write operations include `INSERT`, `UPDATE`, and `DELETE`. Each of these operations contribute towards rows written.\" 監査ログを消す DELETE も書込みの行数に数える",
+        "逐語: \"Indexes will add an additional written row when writes include the indexed column, as there are two rows written: one to the table itself, and one to the index.\"",
+        "逐語: \"Tables and indexes both count towards storage consumed.\""
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/d1/sql-api/query-json/",
+      "retrieved_at": "2026-11-25T13:42:12Z",
+      "page_last_updated": "2026-11-20",
+      "purpose": "一括操作 (最大 1,150 件) を固定の文の数で 1 回の batch に収める方法を確かめる。retrieved_at は取得直後に date -u で実測した時刻 (pricing と同じコマンドで続けて取得し、どちらも 13:42:12Z を実測)。page_last_updated は JSON-LD の dateModified",
+      "points": [
+        "逐語: \"Use `json_each` to expand an array into multiple rows. This can be useful when composing a `WHERE column IN (?)` query over several values.\"",
+        "Worker からは配列を `JSON.stringify` して 1 つの bound parameter として渡す例が載っている (`UPDATE users SET last_audited = ?1 WHERE id IN (SELECT value FROM json_each(?2))`)。bound parameters 100 の上限に件数が左右されない"
+      ]
+    }
+  ],
+  "version_basis": "主 URL (limits) の最終更新日 2026-11-20 を last_updated とする"
+}

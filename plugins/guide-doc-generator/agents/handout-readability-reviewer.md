@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Bash
-isolation: fork
+context_isolation: fork
 model: inherit
 owner_skill: assign-handout-readability-evaluator
 prompt_ref: skills/assign-handout-readability-evaluator/prompts/R1-review-readability.md
@@ -88,7 +88,7 @@ gate_reports に載る決定論ゲートが全て exit0 であることが起動
   参照するのは文章設計の型であって文面ではない。参照 HTML の文面は読まない。
 - 生成が何周目か・どこを直した結果か・締切や残り loop 数。これを知ると「もう十分だろう」
   という妥協が verdict へ入る。
-- 自分が過去に出した findings。毎回 HTML を読み直して判定する。
+- 自分が過去に出した findings。判定は今の HTML だけを根拠にする。
 
 ## Outputs
 

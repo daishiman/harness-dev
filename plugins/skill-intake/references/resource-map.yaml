@@ -42,7 +42,7 @@ canonical_hierarchy:
 references:
   elicitation-techniques:
     path: references/elicitation-techniques.md
-    read_when: "skill-intake-interviewer / skill-intake-purpose-excavator 起動時、または 5 Whys/JTBD/Magic Wand 等の技法選択が必要なとき"
+    read_when: "skill-intake-purpose-excavator が深掘りの技法を選ぶとき"
     purpose: "8 技法の適用条件・問いかけ例・誤用を参照し、対話の型を選ぶ"
 
   user-profile-dimensions:
@@ -52,7 +52,7 @@ references:
 
   handoff-contract:
     path: references/handoff-contract.md
-    read_when: "skill-intake-handoff が intake.json を生成するとき、または validate_intake.py が schema 検証するとき"
+    read_when: "run-intake-finalize が intake.json を生成するとき、または validate_intake.py が必須項目を検査するとき"
     purpose: "JSON Schema (draft-07) に準拠した正規出力を生成・検証"
 
   notion-integration:
@@ -77,7 +77,7 @@ references:
 
   question-bank:
     path: references/question-bank.md
-    read_when: "skill-intake-interviewer が次の質問を選択するとき、または run-skill-intake / run-intake-revise が update_question_bank.py の dry-run で追記候補を確認するとき"
+    read_when: "run-intake-interview が質問文を参照するとき、または run-skill-intake / run-intake-revise が update_question_bank.py の dry-run で追記候補を確認するとき"
     purpose: "深度 × 5 軸の格子から最適な質問を抽出。ナレッジ資産軸 Q33-Q41 は MUST"
 
   vocabulary-tiers:
@@ -92,7 +92,7 @@ references:
 
   completeness-criteria:
     path: references/completeness-criteria.md
-    read_when: "scripts/check_completeness.py 実行時、または skill-intake-next-action-advisor がモード判定するとき"
+    read_when: "scripts/check_completeness.py 実行時"
     purpose: "24 項目チェック・5 軸全充足・ナレッジ資産 MUST の判定基準"
 
   failure-modes:
@@ -119,11 +119,6 @@ references:
     path: references/mermaid-visualization-guide.md
     read_when: "skill-intake-visualizer 起動時、または scripts/select_diagram_type.py 実行時"
     purpose: "20 種カタログ (Mermaid 12 + 独自 SVG 8) からセクション×ユーザー熟練度に応じて図種を選択"
-
-  quality-rubric:
-    path: references/quality-rubric.md
-    read_when: "各 SubAgent の出力後、自己採点フェーズ・scripts/quality_gate.py 実行時"
-    purpose: "5 次元 (完全性／一貫性／深度／検証可能性／簡潔性) の自己採点と閾値判定"
 
   anti-patterns:
     path: references/anti-patterns.md
@@ -169,6 +164,6 @@ load_strategy:
     user-profiler: ["user-profile-dimensions"]
     interviewer: ["elicitation-techniques", "question-bank", "surface-vs-deep-patterns"]
     visualizer: ["mermaid-visualization-guide", "visualization-mandatory-rules"]
-    summarizer: ["quality-rubric", "completeness-criteria"]
+    summarizer: ["completeness-criteria"]
     handoff: ["handoff-contract"]
     notion-publisher: ["notion-integration", "keychain-setup", "notion-db-schema"]

@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "skill-governance-automation",
+  "skill": "run-governance-automation",
+  "from_sha": "d7e435195d27d34e58ae83cd37bc4fdc21bebeed0f5bde7b08719a87d5d2284c",
+  "to_sha": "6734abfb1ee7dea11823d7076f0c64bea0588a9d8abfbf977df4f1e926849bcb",
+  "sections": [
+    "run-governance-automation > Runtime root contract"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T00:53:21Z"
+}

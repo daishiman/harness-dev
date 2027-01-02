@@ -22,11 +22,11 @@ exit code 契約:
   0  非該当 pass-through / C10 OK (close 許可)
   2  artifact 欠落 / C10 不在・INCOMPLETE / issue 番号抽出不能 (fail-closed)
 
-C10 の起動は「一時 plugin root の scripts/check-triage-complete.py スタブ」を CLAUDE_PLUGIN_ROOT で
-差し替えて制御する (OK=exit0 / INCOMPLETE=exit3 のスタブ)。実 C10 実装には依存しない。
+C10 の結果別の検査はスタブで制御する。提案と監査が無い経路は実 C10 まで実行する。
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -120,6 +120,45 @@ def test_partial_artifacts_blocks(tmp_path):
     assert "sync-audit-verdict.json" in res.stderr
 
 
+def test_two_artifact_close_requires_independent_no_change(tmp_path):
+    art_dir = tmp_path / ".spec-drift" / "17"
+    art_dir.mkdir(parents=True)
+    digest = "a" * 64
+    report = {
+        "issue": 17, "base_commit": "0000000", "source_commit": "1111111",
+        "diff_sha256": digest, "complete": True, "impacts": [],
+    }
+    verdict = {
+        "issue": 17, "diff_sha256": digest, "agree": True,
+        "rederived_impacts": [], "findings": [],
+    }
+    (art_dir / "triage-report.json").write_text(json.dumps(report), encoding="utf-8")
+    verdict_path = art_dir / "triage-verdict.json"
+    verdict["verdict_sha256"] = hashlib.sha256(
+        json.dumps(verdict, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    verdict_path.write_text(json.dumps(verdict), encoding="utf-8")
+    res = _run("gh issue close 17", tmp_path, plugin_root=HOOK.parents[1])
+    assert res.returncode == 0, res.stderr
+    assert "independently_verified_no_change" in res.stderr
+
+    impact = {
+        "artifact_kind": "rubric", "artifact_path": "rubric.json", "axis": "enum",
+        "before": "old", "after": "new", "impacted": True, "evidence": "diff",
+    }
+    report["impacts"] = [impact]
+    verdict["rederived_impacts"] = [impact]
+    verdict.pop("verdict_sha256")
+    verdict["verdict_sha256"] = hashlib.sha256(
+        json.dumps(verdict, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    (art_dir / "triage-report.json").write_text(json.dumps(report), encoding="utf-8")
+    verdict_path.write_text(json.dumps(verdict), encoding="utf-8")
+    res = _run("gh issue close 17", tmp_path, plugin_root=HOOK.parents[1])
+    assert res.returncode == 2
+    assert "影響ありの close には" in res.stderr
+
+
 # ─────────────────── (c) C10 OK → exit0 (close 許可) ───────────────────
 def test_c10_ok_allows_close(tmp_path):
     project_dir = tmp_path / "proj"
@@ -189,14 +228,14 @@ def test_bd_non_close_commands_pass_through(tmp_path):
         assert res.returncode == 0, (command, res.stderr)
 
 
-def test_bd_close_partial_artifacts_blocks(tmp_path):
+def test_bd_close_blocks_invalid_triage_artifacts(tmp_path):
     art_dir = tmp_path / ".spec-drift" / "HarnessHub-abc"
     art_dir.mkdir(parents=True)
     for name in _ARTIFACT_NAMES[:2]:
         (art_dir / name).write_text("{}", encoding="utf-8")
     res = _run("bd close HarnessHub-abc", tmp_path)
     assert res.returncode == 2
-    assert "artifact" in res.stderr
+    assert "必須キー欠落" in res.stderr
 
 
 def test_bd_bridge_close_partial_artifacts_blocks(tmp_path):

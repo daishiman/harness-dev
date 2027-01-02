@@ -40,7 +40,7 @@ class NotionHttpError(Exception):
         self.body = body
 
 
-def notion_fetch(path, method='GET', body=None, token=None):
+def notion_fetch(path, method='GET', body=None, token=None, *, content_type=None):
     t = token or _resolve_token()
     headers = {
         'Authorization': f'Bearer {t}',
@@ -48,8 +48,8 @@ def notion_fetch(path, method='GET', body=None, token=None):
     }
     data = None
     if body is not None:
-        headers['Content-Type'] = 'application/json'
-        data = json.dumps(body, ensure_ascii=False).encode('utf-8')
+        headers['Content-Type'] = content_type or 'application/json'
+        data = body if content_type else json.dumps(body, ensure_ascii=False).encode('utf-8')
     req = urllib.request.Request(f'{BASE}{path}', data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req) as resp:

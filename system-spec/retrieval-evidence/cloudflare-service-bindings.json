@@ -1,0 +1,37 @@
+{
+  "target_id": "cloudflare-service-bindings",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/",
+      "retrieved_at": "2026-11-24T14:28:28Z",
+      "page_last_updated": "2026-11-12",
+      "points": [
+        "逐語: \"Service bindings allow one Worker to call into another, without going through a publicly-accessible URL.\"",
+        "逐語: \"Service bindings don't increase costs.\"",
+        "逐語: \"Each request to a Worker via a Service binding counts toward your subrequest limit.\" 逐語: \"A single request has a maximum of 32 Worker invocations, and each call to a Service binding counts towards this limit.\"",
+        "呼び出す側と呼ばれる側を別の言語で書けるかは記載が無い (例はすべて JavaScript)。Free で使えるかの明記も無い"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/pricing/",
+      "retrieved_at": "2026-11-24T14:28:46Z",
+      "page_last_updated": "2026-11-18",
+      "points": [
+        "逐語: \"Requests made from your Worker to another worker via a Service Binding do not incur additional request fees.\"",
+        "Standard pricing では Worker A から B を呼ぶと、A の 1 リクエストと A・B の CPU 時間の合計で数える"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/limits/",
+      "retrieved_at": "2026-11-24T14:30:26Z",
+      "page_last_updated": "2026-11-19",
+      "points": [
+        "Free と Paid の両方の列を持つ Subrequests の節に、逐語: \"Use Service Bindings to send requests from one Worker to another on your account without going over the Internet.\"",
+        "Free のサブリクエストは 1 invocation あたり 50、内部宛は 1,000。service binding の呼び出しがどちらに数えられるかは記載が無い",
+        "逐語: \"Workers triggered via Service bindings share the same connection limit.\" (同時接続 6)"
+      ]
+    }
+  ],
+  "version_basis": "主 URL (Service bindings) の最終更新日 2026-11-12 を last_updated とする"
+}

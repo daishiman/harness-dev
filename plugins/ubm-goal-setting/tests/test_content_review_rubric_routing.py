@@ -15,7 +15,7 @@ SCRIPT = PLUGIN / "scripts/validate-design-rubric.py"
 REGISTRY = "plugins/skill-governance-config/config/rubric-registry.json"
 L1 = "plugins/ubm-goal-setting/skills/run-ubm-knowledge-sync/references/rubric.json"
 L0 = "plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json"
-EVALUATOR = "plugins/harness-creator/skills/assign-skill-design-evaluator"
+EVALUATOR = "plugins/harness-creator/skills/run-build-skill"
 L2 = f"{EVALUATOR}/references/rubric.json"
 RENDERER = f"{EVALUATOR}/scripts/render-findings-score.py"
 
@@ -115,7 +115,7 @@ def test_owner_rubric_symlink_cannot_inject_foreign_rules(routing_fixture, ances
 def test_same_id_delta_changes_only_background_check():
     composer = load_module(ROOT / "plugins/skill-governance-automation/scripts/compose-rubrics.py")
     l0 = ROOT / "plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json"
-    l2 = ROOT / "plugins/harness-creator/skills/assign-skill-design-evaluator/references/rubric.json"
+    l2 = ROOT / "plugins/harness-creator/skills/run-build-skill/references/rubric.json"
     base = composer.compose([str(l0), str(l2)], "deep-merge", "most-specific-wins")
     actual = composer.compose([str(l0), str(ROOT / L1), str(l2)], "deep-merge", "most-specific-wins")
     before = {r["id"]: r for r in base["rules"]}

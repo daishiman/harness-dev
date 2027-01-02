@@ -1,6 +1,6 @@
 # CHANGELOG テンプレート（改名エントリ用）
 
-run-skill-rename Step 4 が `references/CHANGELOG.md` に追記する雛形。
+run-skill-rename の changelog 工程（workflow-manifest.json の `changelog` step）が、改名後の skill の `references/CHANGELOG.md`（`$OUT_BASE/$NEW_NAME/references/CHANGELOG.md`）に追記する雛形。
 
 ```markdown
 ## {{date}} rename: {{old_name}} → {{new_name}}

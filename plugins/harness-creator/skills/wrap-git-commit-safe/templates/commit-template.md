@@ -24,4 +24,4 @@
 
 - 1 行目は 72 文字以内。
 - body は本変更の "why" を 1-2 文で書く。
-- TODO(human): 本リポジトリ固有の scope 一覧を確定する。
+- scope は commit する repository の慣例に従う。上の「scope の例」は harness repository での例。

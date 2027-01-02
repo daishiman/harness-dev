@@ -11,6 +11,7 @@ render→fidelity→gate→publish の段階配線 / log・url・result 書き�
 
 全ファイル I/O は tmp_path 配下に限定し repo を汚さない。実通信・実 keychain は呼ばない。
 """
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -519,6 +520,62 @@ def test_main_blocks_out_override(monkeypatch, capsys, tmp_path):
     assert IPP.main() == 0
     render_args = [r for r in rec if r[0] == "render"][0][1]
     assert str(blocks) in render_args
+
+
+def _stage_args(rec, label):
+    return [r for r in rec if r[0] == label][0][1]
+
+
+def test_main_renders_from_sibling_context_of_phase9_intake(monkeypatch, capsys, tmp_path):
+    # Phase 9 の intake.json は sections の形で render の入力形ではない。同じ場所の context.json を
+    # render と fidelity guard に渡し、quality_gate と publish は intake.json のまま読む。
+    intake = _intake(tmp_path)
+    context = tmp_path / "context.json"
+    context.write_text("{}", encoding="utf-8")
+    pub_out = json.dumps({"id": "p", "url": "https://u", "mode": "create"}).encode()
+    rec = _stub_stages(monkeypatch, publish_rc=0, publish_stdout=pub_out)
+    _set_argv(monkeypatch, "--intake", str(intake), "--allow-create")
+    assert IPP.main() == 0
+    render_args = _stage_args(rec, "render")
+    assert render_args[render_args.index("--ctx") + 1] == str(context)
+    assert _stage_args(rec, "fidelity_guard")[0] == str(context)
+    gate_args = _stage_args(rec, "quality_gate")
+    assert gate_args[gate_args.index("--intake") + 1] == str(intake)
+    pub_cmd = _stage_args(rec, "publish_proc")
+    assert pub_cmd[pub_cmd.index("--intake") + 1] == str(intake)
+
+
+def test_main_renders_candidate_itself_not_canonical_context(monkeypatch, capsys, tmp_path):
+    # 改訂候補 (context の形) を --intake に渡したとき、隣の正本 context.json で render しない。
+    candidate = _intake(tmp_path, name="context-revision-2.json")
+    (tmp_path / "context.json").write_text('{"old": true}', encoding="utf-8")
+    pid = "12345678-1234-1234-1234-123456789abc"
+    pub_out = json.dumps({"id": pid, "url": "https://u", "mode": "update"}).encode()
+    rec = _stub_stages(monkeypatch, publish_rc=0, publish_stdout=pub_out)
+    _set_argv(monkeypatch, "--intake", str(candidate), "--revise", "--page-id", pid)
+    assert IPP.main() == 0
+    render_args = _stage_args(rec, "render")
+    assert render_args[render_args.index("--ctx") + 1] == str(candidate)
+    assert _stage_args(rec, "fidelity_guard")[0] == str(candidate)
+
+
+def test_main_approved_bytes_render_from_staged_copy(monkeypatch, capsys, tmp_path):
+    # 承認済み SHA の経路は bytes を一時ディレクトリへ写して render する。出力先の正本 context.json は読まない。
+    payload = '{"candidate": 3}'
+    candidate = _intake(tmp_path, payload=payload, name="context-revision-3.json")
+    (tmp_path / "context.json").write_text('{"old": true}', encoding="utf-8")
+    sha = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    pid = "12345678-1234-1234-1234-123456789abc"
+    pub_out = json.dumps({"id": pid, "url": "https://u", "mode": "update"}).encode()
+    rec = _stub_stages(monkeypatch, publish_rc=0, publish_stdout=pub_out)
+    _set_argv(monkeypatch, "--intake", str(candidate), "--intake-sha256", sha, "--revise",
+              "--page-id", pid, "--rollback-out", str(tmp_path / "notion-rollback-3.json"))
+    assert IPP.main() == 0
+    rendered_from = Path(_stage_args(rec, "render")[_stage_args(rec, "render").index("--ctx") + 1])
+    assert rendered_from.parent != tmp_path
+    assert rendered_from != tmp_path / "context.json"
+    published = tmp_path / f"intake-published-{sha}.json"
+    assert published.read_text(encoding="utf-8") == payload
 
 
 def test_main_default_manifest_missing_exits_2(monkeypatch, capsys, tmp_path):

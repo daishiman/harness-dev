@@ -2,21 +2,33 @@
   "target": {
     "plugin": "prompt-creator",
     "skill": "assign-prompt-design-evaluator",
-    "skill_md_sha256": "c3a6c002021c039035fb77541b4157e529095830166b5f340d997856c1d59b12"
+    "skill_md_sha256": "c3a6c002021c039035fb77541b4157e529095830166b5f340d997856c1d59b12",
+    "reviewed_skill_md_sha256": "c3a6c002021c039035fb77541b4157e529095830166b5f340d997856c1d59b12",
+    "skill_dir_digest": "603a256c8252af5e4fe3b47d1ce91c27eec6ab1abbdb01a6362e024d81dc4c8a"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
-  "reviewer": "independent-rename-review-subagent-f",
-  "reviewed_at": "2026-07-02T22:00:00+09:00",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:54:37Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": ["C1", "C2", "C3", "C4"],
+    "criteria_evaluated": [
+      "C1",
+      "C2",
+      "C3",
+      "C4"
+    ],
     "positive_feedback": [
-      "完全性 3/3: Purpose & Output Contract・C1-C4 評価軸表・4 パスレビュー (Pass 0-4)・Key Rules・ゴール駆動評価の局面カタログ・Gotchas・Additional Resources を漏れなく備える。入出力契約 (prompt_path/brief/output→findings.json) と完了条件 (verdict 全付与+severity 配列) が明示。",
-      "一貫性 3/3・簡潔性 3/3: 用語統一 (C1-C4/Pass 0-4/findings/fork) が全節で一貫し、harness-creator 改名後も rubric_refs の正本注記が矛盾を残さない。120 行と簡潔で、詳細は references/prompt-rubric.json・c1-c4-criteria.md へ委譲する Progressive Disclosure が効いている。",
-      "検証可能性 3/3: C1-C4 各 Gate に合格条件 (l5-contract v2.0.0 参照付き) を条件で明記し、局面カタログに具体コマンド (verify-completeness.py --input / validate-prompt.py --phase prompt) と exit code 証跡化を指定。深度 2/3: mass_production_risk への high 付与や scripted-check 優先など評価器固有の設計判断が掘られている。"
+      "description の 2 つの発動条件が、C1-C4 の表と 4 パスの節、ゴール駆動評価の局面カタログ (機械評価・意味判定・findings 出力) と Key Rule 1 に 1 対 1 で対応している。"
     ],
     "negative_feedback": [],
     "iteration": 1,
@@ -24,5 +36,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "quality-rubric.md 5 次元で genuine 採点 (完全性3/一貫性3/深度2/検証可能性3/簡潔性3=14/15)。全次元が閾値 2 以上で PASS。改名は記述品質を毀損せず、harness-creator 正本参照 (ref-skill-design-rubric) が rubric 継承宣言と整合。criteria は本 skill が feedback_contract 非携帯のため設計ゲート C1-C4 を採用。"
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/20) と LLM 判定 1 件 (BD-004) から生成した。"
 }

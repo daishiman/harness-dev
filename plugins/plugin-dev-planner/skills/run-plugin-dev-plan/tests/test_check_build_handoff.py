@@ -6,8 +6,12 @@ phase-05-implementation.md)。旧 本数固定/derived_count/force_13 ブロッ�
 from __future__ import annotations
 
 import json
+import shutil
+from pathlib import Path
 
 from conftest import component_entry, write_inventory, write_phase_spec
+
+_SAMPLE_PLAN = Path(__file__).resolve().parents[1] / "examples" / "sample-plan"
 
 
 def _write_plan(tmp_path, overrides: dict | None = None):
@@ -33,9 +37,9 @@ def _write_plan(tmp_path, overrides: dict | None = None):
                 "name": "run-sample",
                 "spec": "phase-05-implementation.md",
                 "depends_on": [],
-                "builder": "run-skill-create",
+                "builder": "run-build-skill",
                 "build_kind": "skill",
-                "build_args": {"skill_name": "run-sample", "kind": "run"},
+                "build_args": {"skill_name": "run-sample", "kind": "skill"},
                 "build_target": "plugins/sample-plugin/skills/run-sample/",
                 "status": "planned",
             },
@@ -75,7 +79,7 @@ def _write_inventory_for_handoff(tmp_path):
         overrides={
             "name": "run-sample",
             "build_target": "plugins/sample-plugin/skills/run-sample/",
-            "build_args": {"skill_name": "run-sample", "kind": "run"},
+            "build_args": {"skill_name": "run-sample", "kind": "skill"},
         },
     )
     c02 = component_entry(
@@ -122,9 +126,9 @@ def test_inventory_provenance_compares_build_args(tmp_path, handoff):
 
 def test_builder_mismatch_fails(tmp_path, handoff):
     path, data = _write_plan(tmp_path)
-    data["routes"][0]["builder"] = "run-build-skill"
+    data["routes"][0]["builder"] = "parent-skill-build"
     errs = handoff.validate_handoff(data, path)
-    assert any("builder=run-skill-create" in e for e in errs)
+    assert any("builder=run-build-skill" in e for e in errs)
 
 
 def test_build_kind_mismatch_fails(tmp_path, handoff):
@@ -198,7 +202,7 @@ def test_plugin_scaffold_route_needs_script_path(tmp_path, handoff):
 def _skill_with_child_script_routes(parent_ref: str = "C01") -> list[dict]:
     """親 skill C01 と、その build_target 配下に置かれる placement=skill script C09。
 
-    C09 (parent-skill-build) は build_target が C01 (run-skill-create) の dir 配下ゆえ二相 build の
+    C09 (parent-skill-build) は build_target が C01 (run-build-skill) の dir 配下ゆえ二相 build の
     順序逆転が生じる。requires_parent_scaffold で親 skill id を宣言する契約を検証するための fixture。
     """
     script = {
@@ -215,8 +219,8 @@ def _skill_with_child_script_routes(parent_ref: str = "C01") -> list[dict]:
     skill = {
         "id": "C01", "component_kind": "skill", "name": "run-sample",
         "spec": "phase-05-implementation.md", "depends_on": ["C09"],
-        "builder": "run-skill-create", "build_kind": "skill",
-        "build_args": {"skill_name": "run-sample", "kind": "run"},
+        "builder": "run-build-skill", "build_kind": "skill",
+        "build_args": {"skill_name": "run-sample", "kind": "skill"},
         "build_target": "plugins/sample-plugin/skills/run-sample/",
         "status": "planned",
     }
@@ -306,7 +310,7 @@ def test_executor_backed_declared_status_must_match(tmp_path, handoff):
     path, data = _write_plan(tmp_path)
     data["routes"][0]["builder_status"] = "executor-backed"  # 正しい明示宣言は通る
     assert handoff.validate_handoff(data, path) == []
-    data["routes"][0]["builder_status"] = "contract-only"  # run-skill-create と不一致
+    data["routes"][0]["builder_status"] = "contract-only"  # run-build-skill と不一致
     errs = handoff.validate_handoff(data, path)
     assert any("builder_status='executor-backed' を要求" in e for e in errs)
 
@@ -427,7 +431,7 @@ def test_main_invalid_json_returns_usage_error(tmp_path, handoff):
 def test_main_validation_error_returns_one(tmp_path, handoff):
     """検証エラーを持つ handoff は main が stderr へ出力し exit 1 を返す。"""
     path, data = _write_plan(tmp_path)
-    data["routes"][0]["builder"] = "run-build-skill"  # skill は run-skill-create であるべき
+    data["routes"][0]["builder"] = "parent-skill-build"
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     assert handoff.main([str(path)]) == 1
 
@@ -446,3 +450,58 @@ def test_relative_plan_dir_is_cwd_independent(monkeypatch, tmp_path, handoff):
     monkeypatch.chdir(tmp_path.parent)  # repo-root でも skill dir でもない無関係 cwd
     assert handoff.main([str(path)]) == 0
     assert handoff.validate_handoff(data, path) == []
+
+
+def _sample_plan_with_first_skill(tmp_path, change):
+    """手本 plan を写し、最初の skill component を change で書き換えて handoff の検査結果を返す。"""
+    plan = tmp_path / "sample-plan"
+    shutil.copytree(_SAMPLE_PLAN, plan)
+    inv_path = plan / "component-inventory.json"
+    doc = json.loads(inv_path.read_text(encoding="utf-8"))
+    comp = next(c for c in doc["components"] if c["component_kind"] == "skill")
+    change(comp)
+    inv_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    handoff_path = plan / "handoff-run-plugin-dev-plan.json"
+    return comp["id"], handoff_path, json.loads(handoff_path.read_text(encoding="utf-8"))
+
+
+def test_skill_brief_projection_rejects_key_the_brief_cannot_carry(tmp_path, handoff):
+    """skill component に skill-brief へ写せないキーがあれば、ハンドオフ前の plan の時点で落ちる (OUT2)。"""
+    cid, path, data = _sample_plan_with_first_skill(
+        tmp_path, lambda comp: comp.__setitem__("planner_note", "brief へ写せないキー")
+    )
+    errs = handoff.validate_handoff(data, path.resolve())
+    assert any(cid in e and "余剰キー" in e and "planner_note" in e for e in errs)
+    assert handoff.main([str(path)]) == 1
+
+
+def test_skill_brief_projection_accepts_features_predicate(tmp_path, handoff):
+    """io-contract の指示どおり features で knowledge_loop を opt-in しても、射影は落ちない。"""
+    _, path, data = _sample_plan_with_first_skill(
+        tmp_path, lambda comp: comp.__setitem__("features", ["knowledge_loop"])
+    )
+    assert handoff.validate_handoff(data, path.resolve()) == []
+
+
+def test_skill_brief_projection_rejects_kind_that_differs_from_name_prefix(tmp_path, handoff):
+    """skill_kind が名前の接頭辞と食い違う component は、build へ渡す前の plan の時点で落ちる (OUT2)。"""
+    def change(comp):
+        comp["skill_kind"] = "assign"
+        comp["prefix"] = "assign"
+
+    cid, path, data = _sample_plan_with_first_skill(tmp_path, change)
+    errs = handoff.validate_handoff(data, path.resolve())
+    assert any(cid in e and "接頭辞と kind が一致しない" in e for e in errs)
+    assert handoff.main([str(path)]) == 1
+
+
+
+def test_skill_brief_projection_reports_criterion_that_misses_checklist(tmp_path, handoff):
+    """checklist が配列でなく criterion を載せられない component は、型違反と未搬送の両方で落ちる。"""
+    cid, path, data = _sample_plan_with_first_skill(
+        tmp_path, lambda comp: comp.__setitem__("checklist", "差分抽出")
+    )
+    errs = handoff.validate_handoff(data, path.resolve())
+    assert any(cid in e and "$.checklist (type" in e for e in errs)
+    assert any(cid in e and "criterion が brief の checklist に無い" in e for e in errs)
+    assert handoff.main([str(path)]) == 1

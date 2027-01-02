@@ -8,7 +8,7 @@ import tomllib
 
 import pytest
 
-SCRIPT=Path(__file__).resolve().parents[1]/"plugins/harness-creator/skills/run-skill-live-trial/scripts/manage-codex-live-trial.py"
+SCRIPT=Path(__file__).resolve().parents[1]/"plugins/harness-creator/skills/run-build-skill/scripts/manage-codex-live-trial.py"
 
 
 def case(tmp_path):

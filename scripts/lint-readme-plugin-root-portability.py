@@ -53,7 +53,7 @@
   `plugins/*/.claude-plugin/plugin.json` の `hooks[].command` /
   `plugins/*/skills/*/SKILL.md` / `plugins/*/skills/*/prompts/*.md` /
   `*setup*.md` 命名でない reference (execution-contract.md / hook-wiring.md /
-  build-steps.md 等の LLM・開発者向け仕様) 等。これらは走査 glob に入らない。
+  build-notes.md 等の LLM・開発者向け仕様) 等。これらは走査 glob に入らない。
   また文書本文の散文 (blockquote / 段落 / 表) の inline code も、コピペ対象の
   コマンドフェンスではないため対象外 (fence 内のみを走査する)。
 
@@ -84,7 +84,7 @@ PY_LANGS = {"python", "py", "python3"}
 # 検査対象 doc の glob。README (常にユーザー向け) + ユーザー向け setup 手順
 # (references 配下の *setup*.md。marketplace 導入者が手順として読み bash を素の
 # ターミナルへコピペしうる)。LLM/開発者向け reference (execution-contract.md /
-# hook-wiring.md / build-steps.md 等) は *setup*.md 命名でないため対象外
+# hook-wiring.md / build-notes.md 等) は *setup*.md 命名でないため対象外
 # (それらは Claude Code 注入文脈で $CLAUDE_PLUGIN_ROOT が解決され裸で正しい)。
 TARGET_DOC_GLOBS = (
     "plugins/*/README.md",

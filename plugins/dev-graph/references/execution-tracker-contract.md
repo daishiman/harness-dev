@@ -237,9 +237,6 @@ C28 `bd-bridge.py --op ready --parity-manifest` が受け取る manifest は gra
 C03 sync (`reconcile-github-lifecycle.py`) も C28 manifest 生成 (`build-parity-manifest.py`) も `lint-open-residue.py` も、走査の起点は例外なく graph の node である。したがって **node が graph から消えた瞬間、その node を指していた bd issue は全ての検査の視界から同時に外れる**。issue は `external_ref: dev-graph:<消えた node>` を抱えたまま open で残り、GC/削除のたびに orphan が積み上がる。
 
 - C28 の `graph_node_missing` は、`bd ready` の候補になった orphan だけを可視化する。ready に上がらない orphan (closed 済み・依存で blocked 等) は原理的に捕まらないため、**分類の精緻化だけでは検査として完結しない**。
-- 運用時の棚卸しは C28 `--op orphan-audit` が担う。全 bd issue を canonical graph と突合し、参照先の無い issue に `restore_node` / `merge_pending` / `repoint_or_close` の処分 owner を付けて全件返す (read-only)。node を物理削除する前は `--op removal-preflight` で、人が選んだ処分 (`cancel_deletion` / `close_issue_first` / `detach_external_ref_first`) が Beads へ反映済みかを確認する。bridge はどちらでも自動 close / detach をしない。
-- 品質ゲートとしての全数突合は `scripts/lint-orphan-external-ref.py` が担う。bd export を起点に graph を引き、参照先が実在しない issue を `closed_residue` (履歴の残骸) / `merge_pending` (他 ref に node 実在) / `node_restorable` (md 実体あり = C02 復元) / `true_orphan` (実体なし = 処分要) へ仕分け、非クローズの残置を fail-closed で遮断する。
-- 既知の未処分 orphan は repository 側データの shrink-only baseline (既定は repo-root 相対の `scripts/dev-graph-orphan-baseline.json`、`--baseline` で別 path も指定できる) に凍結し、**新規発生のみ**を違反とする。baseline を増やす変更は「orphan を生み続ける経路を塞ぐ」という目的そのものを無効化するため認めない。処分が済んだ行は lint 出力の `resolved_baseline_entries[]` に現れ、削除を督促する (残すと同じ参照が再発しても違反にならない穴になる)。
-- baseline を plugins/ 側へ焼き込まないのは仕組み/ナレッジ境界による。`plugins/dev-graph/` は他 repo へ持ち出せる portable な仕組みであり、特定 repo の node id を抱えると持ち出した先で意味を失う。既知 orphan は repo 固有ナレッジなので repo 側データとして入力で受け渡す。
-- 本 lint は bd の live 状態 (Dolt DB) を要求するのでローカル品質ゲートで実行する。`.beads/issues.jsonl` は受動エクスポートであり状態判定の正本ではないため読まない。
+- 全数の棚卸しは C28 `--op orphan-audit` だけが担い、`run-dev-graph-sync` が beads 同期の最後に `--scan-refs` を付けて呼ぶ (付けないと、ほかの ref にだけある node を指す issue を `merge_pending` に分けられない)。closed を含む全 bd issue を bd の live 状態 (Dolt DB) から読んで canonical graph と突合し、参照先の無い issue に `restore_node` / `merge_pending` / `repoint_or_close` の処分 owner を付けて全件返す (read-only)。`.beads/issues.jsonl` は受動エクスポートであり状態判定の正本ではないため読まない。bd の状態は CI に無いので、この突合は CI では走らない。
+- node を物理削除する前は `--op removal-preflight` で、人が選んだ処分 (`cancel_deletion` / `close_issue_first` / `detach_external_ref_first`) が Beads へ反映済みかを確認する。bridge はどちらでも自動 close / detach をしない。
 

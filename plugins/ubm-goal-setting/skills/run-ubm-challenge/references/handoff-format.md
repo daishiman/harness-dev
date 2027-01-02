@@ -4,7 +4,7 @@
 
 ## 置き場
 
-`SKILL.md` の `goal_seek.handoff` を、呼出元のプロジェクトルートから絶対パスへ解決する。Claude Codeでは `CLAUDE_PROJECT_DIR`、Codexではホストから渡されたプロジェクトルートを使う。作業ディレクトリから推測せず、未解決なら記録せず理由を伝える。
+`SKILL.md` の `goal_seek.handoff` を、`../../../references/agent-root-contract.md` の `project_root` から絶対パスへ解決する。未解決なら記録せず理由を伝える。
 
 ## 形
 

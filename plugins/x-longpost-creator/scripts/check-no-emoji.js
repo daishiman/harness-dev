@@ -5,9 +5,12 @@
  * テキストまたはファイルに絵文字（Extended_Pictographic）が含まれていないか検証する。
  * ✓ ✗ → ① などのテキスト記号は絵文字として扱わない。
  *
+ * 判定は lib/text-rules.js の findEmojiByLine（行ごと。validate-headings.js の H6・validate-title.js・verify-longpost.js の NG2 と同じ正規表現）。
+ * 異体字セレクタ（U+FE0F）・ゼロ幅接合子（U+200D）でつながった並びは1件と数える。
+ *
  * 使用例:
- *   node scripts/check-no-emoji.js --file /path/to/file.md
- *   node scripts/check-no-emoji.js --text "検証したいテキスト"
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js --file /path/to/file.md
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-no-emoji.js --text "検証したいテキスト"
  *
  * 終了コード: 0 = 絵文字なし / 1 = 絵文字あり / 2 = 引数・入出力エラー
  */

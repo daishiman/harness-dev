@@ -1,0 +1,34 @@
+[
+  {
+    "paradigm_id": 9,
+    "issue": {
+      "id": "F-2901",
+      "severity": "medium",
+      "bucket": "dogfooding",
+      "condition_signal": "omission",
+      "condition": "C2",
+      "description": "run-elegant-review の B7 (Phase 3 の写しと戻し方) は、git が追跡するファイルの pre-phase3.patch しか定めていない。git の外のファイル (今回の services/plugin-mcp の 85 件など) は戻し先が無く、executor の報告の『変えたファイル』も自己申告のまま照らされない (F-1902・F-1605 の根)。反復 3 で SKILL.md に写し 3 種 (patch・tar・sha256 の一覧) と終わりの機械の差分を書き足したが、独立 reviewer の範囲つき再レビューが FAIL を返した: (1) workflow-manifest.json の phase3-execute (completion_signal・failure_action・phase3-entry・phase3-exit・step3) に同じ約束が無い (2) 食い違ったときの分け方が無い (書く範囲の外の報告に無い変更は戻して human_review、変わっていない報告は residual_risks、記録先は governance-log と review の変更一覧) (3) 写しが 1 つの固定の名前で、3 回までの反復ごとに取り直す名前 (pre-phase3-iter<N>.*) が無い (4) dry_run のときの changed_paths[] (空で、差分も空) が無い (5) scope_mode=repo の run の dir (<skill> を省く) と .gitignore:87 の tar の型が合わない (6) tar の対象 (追跡しない dir) と一覧・戻しの対象 (追跡しないファイル) がずれ、追跡する dir の中の追跡しないファイルが抜ける (7) delegate-codex-skill-review の出力に changed_paths[] が無い (8) governance-log と rollback_plan を誰がどこへ書くかの段が無い。skill 自身の B7 (悪化させた hunk を戻す) に従い、書き足しは反復 3 の前 (sha256 e27bc85e…) に戻した。戻した文は orchestrator/content-review-iter3/run-elegant-review.iter3-reverted.md に残す。",
+      "recommended_intervention": "[利用者の判断] B7 を直すには、SKILL.md と workflow-manifest.json の phase3-execute と executor の出力の契約 (changed_paths[]) を一緒に変え、content-review を全部やり直す必要がある (I/O 契約の節に当たるので範囲つき再レビューでは結び直せない)。上の (1)〜(8) を要件にして、次の review の反復か別の作業で直すかを利用者が決める。直すまでは、orchestrator が今回と同じく、Phase 3 の前に追跡しない dir の tar と sha256 の一覧を手で取り、変更一覧を報告と mtime・sha256 の差分の和集合で記録する。",
+      "location": {
+        "file": "plugins/harness-creator/skills/run-elegant-review/SKILL.md",
+        "section": "副作用境界 / ロールバック（B7）"
+      },
+      "root_cause": "B7 は git の中だけを戻し先と考えて書かれ、git の外の dir を Phase 3 が変える場合と、executor の報告を機械で照らす段を持たない。SKILL.md だけを直すと manifest・executor の出力契約と食い違う。"
+    }
+  },
+  {
+    "paradigm_id": 25,
+    "issue": {
+      "id": "F-2902",
+      "severity": "low",
+      "bucket": "other",
+      "condition_signal": "smell",
+      "description": "harness-creator の中身 (run-elegant-review・run-skill-create の SKILL.md、validate-mcp-route.py、package-contract の schema など) が変わったのに、plugin の版が上がっていない。scripts/build-plugin-release.py --check (読むだけ) が exit 1 で「[changed] harness-creator 1.4.71」を返す。版を上げると marketplace と配布物を書き換えるので、この review の範囲 (marketplace を書き換えない) では動かせない。",
+      "recommended_intervention": "[利用者の判断] 公開する時点で、利用者が scripts/build-plugin-release.py で harness-creator を 1.4.71 に上げ、--check が exit 0 になることを確かめる。上げるまでは配布物に今回の変更が載らない。",
+      "location": {
+        "file": "plugins/harness-creator/.claude-plugin/plugin.json"
+      },
+      "root_cause": "版の上げは release の工程で、review の Phase 3 の書き込み範囲 (marketplace を書き換えない) の外にある。"
+    }
+  }
+]

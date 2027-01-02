@@ -36,11 +36,9 @@ _SPEC.loader.exec_module(C10)
 
 ISSUE = 17
 DIFF_SHA = "a" * 64
-PROPOSAL_SHA = "b" * 64
-VERDICT_SHA = "c" * 64
 PRE_IMAGE_SHA = "d" * 64
 # allowlist (apply-gate-policy §1) に一致するパス。
-TARGET_REL = "plugins/harness-creator/skills/assign-skill-design-evaluator/references/rubric.json"
+TARGET_REL = "plugins/harness-creator/skills/run-build-skill/references/rubric.json"
 TARGET_REL2 = "plugins/harness-creator/skills/run-build-skill/schemas/skill-build-trace.schema.json"
 APPLIED_CONTENT = b'{"rubric": "synced"}\n'
 APPLIED_CONTENT2 = b'{"$schema": "x", "type": "object"}\n'
@@ -72,8 +70,8 @@ def base_report(impacted: bool = True) -> dict:
     }
 
 
-def base_verdict(agree: bool = True) -> dict:
-    return {
+def base_verdict(agree: bool = True, impacted: bool = True) -> dict:
+    verdict = {
         "issue": ISSUE,
         "diff_sha256": DIFF_SHA,
         "rederived_impacts": [
@@ -83,14 +81,15 @@ def base_verdict(agree: bool = True) -> dict:
                 "axis": "enum",
                 "before": "old",
                 "after": "new",
-                "impacted": True,
+                "impacted": impacted,
                 "evidence": "independent rederivation",
             }
         ],
         "agree": agree,
         "findings": [],
-        "verdict_sha256": VERDICT_SHA,
     }
+    verdict["verdict_sha256"] = C10.triage_verdict_digest(verdict)
+    return verdict
 
 
 def proposal_item(
@@ -124,9 +123,8 @@ def base_proposal(
     """sync-proposal コンテナ。issue/proposal_sha256/status/approval は issue 単位のゲート。"""
     if proposals is None:
         proposals = [proposal_item(TARGET_REL, post_image, validators_pass)]
-    return {
+    proposal = {
         "issue": ISSUE,
-        "proposal_sha256": PROPOSAL_SHA,
         "status": status,
         "approval": {
             "granted": granted,
@@ -135,13 +133,21 @@ def base_proposal(
         },
         "proposals": proposals,
     }
+    proposal["proposal_sha256"] = C10.proposal_digest(proposal)
+    if granted:
+        proposal["approval"]["proposal_sha256"] = proposal["proposal_sha256"]
+    return proposal
 
 
-def base_audit(verdict: str = "PASS") -> dict:
+def base_audit(verdict: str = "PASS", proposal: dict | None = None) -> dict:
+    proposal = proposal or base_proposal()
     return {
         "issue": ISSUE,
-        "proposal_sha256": PROPOSAL_SHA,
-        "audited_targets": [{"target_path": TARGET_REL, "axis": "enum"}],
+        "proposal_sha256": proposal["proposal_sha256"],
+        "audited_targets": [
+            {"target_path": row["target_path"], "axis": row["axis"]}
+            for row in proposal["proposals"]
+        ],
         "omissions": [],
         "excesses": [],
         "allowlist_violations": [],
@@ -206,12 +212,18 @@ def test_applied_verified_ok(tmp_path):
         proposal_item(TARGET_REL, post1, True, "enum"),
         proposal_item(TARGET_REL2, post2, True, "type"),
     ]
+    report, verdict = base_report(), base_verdict()
+    report["impacts"].append({**report["impacts"][0], "artifact_path": TARGET_REL2, "axis": "type"})
+    verdict["rederived_impacts"].append({
+        **verdict["rederived_impacts"][0], "artifact_path": TARGET_REL2, "axis": "type",
+    })
+    verdict["verdict_sha256"] = C10.triage_verdict_digest(verdict)
     proc, payload = run(
         tmp_path,
-        base_report(impacted=True),
-        base_verdict(agree=True),
+        report,
+        verdict,
         base_proposal(status="applied_verified", granted=True, proposals=proposals),
-        base_audit(verdict="PASS"),
+        base_audit(proposal=base_proposal(proposals=proposals)),
     )
     assert proc.returncode == 0, proc.stderr
     assert payload["result"] == "OK"
@@ -289,7 +301,7 @@ def test_no_change_ok(tmp_path):
     proc, payload = run(
         tmp_path,
         base_report(impacted=False),
-        base_verdict(agree=True),
+        base_verdict(impacted=False),
         base_proposal(status="proposed", granted=False, post_image=None),
         base_audit(verdict="PASS"),
     )
@@ -303,11 +315,14 @@ def test_beads_tracker_key_no_change_ok(tmp_path):
     """Beads id を 4 artifact の共通 key として close 判定できる。"""
     issue = "HarnessHub-abc"
     report = base_report(impacted=False)
-    verdict = base_verdict(agree=True)
+    verdict = base_verdict(impacted=False)
     proposal = base_proposal(status="proposed", granted=False, post_image=None)
     audit = base_audit(verdict="PASS")
     for artifact in (report, verdict, proposal, audit):
         artifact["issue"] = issue
+    verdict["verdict_sha256"] = C10.triage_verdict_digest(verdict)
+    proposal["proposal_sha256"] = C10.proposal_digest(proposal)
+    audit["proposal_sha256"] = proposal["proposal_sha256"]
     paths = {
         "--triage-report": _write(tmp_path, "beads-triage-report.json", report),
         "--triage-verdict": _write(tmp_path, "beads-triage-verdict.json", verdict),
@@ -542,6 +557,8 @@ def _seed_target(root: Path, rel: str = TARGET_REL, body: str = '{"seed": 1}') -
 
 
 def _run_pre_apply(tmp_path: Path, proposal, audit, target_root: Path, verdict=None, report=None):
+    if audit is None:
+        audit = base_audit(proposal=proposal)
     pp = _write(tmp_path, "sync-proposal.json", proposal)
     ap = _write(tmp_path, "sync-audit-verdict.json", audit)
     vp = _write(tmp_path, "triage-verdict.json", verdict if verdict is not None else base_verdict(True))
@@ -564,7 +581,7 @@ def _proposed(pre_sha, *, granted=True, target_path=TARGET_REL):
 def test_pre_apply_allows_when_all_four_gates_pass(tmp_path):
     root = tmp_path / "repo"
     sha = _seed_target(root)
-    proc = _run_pre_apply(tmp_path, _proposed(sha), base_audit("PASS"), root)
+    proc = _run_pre_apply(tmp_path, _proposed(sha), None, root)
     assert proc.returncode == 0
     assert "apply_allowed" in proc.stdout
 
@@ -573,7 +590,7 @@ def test_pre_apply_blocks_on_pre_image_hash_drift(tmp_path):
     # G4: 提案作成後に対象ファイルが第三者に書き換えられた = pre-image drift。
     root = tmp_path / "repo"
     _seed_target(root)
-    proc = _run_pre_apply(tmp_path, _proposed("a" * 64), base_audit("PASS"), root)
+    proc = _run_pre_apply(tmp_path, _proposed("a" * 64), None, root)
     assert proc.returncode == 1
     assert "hash drift" in proc.stderr and "G4" in proc.stderr
 
@@ -581,14 +598,14 @@ def test_pre_apply_blocks_on_pre_image_hash_drift(tmp_path):
 def test_pre_apply_blocks_when_unapproved(tmp_path):
     root = tmp_path / "repo"
     sha = _seed_target(root)
-    proc = _run_pre_apply(tmp_path, _proposed(sha, granted=False), base_audit("PASS"), root)
+    proc = _run_pre_apply(tmp_path, _proposed(sha, granted=False), None, root)
     assert proc.returncode == 1 and "G2" in proc.stderr
 
 
 def test_pre_apply_blocks_on_audit_fail(tmp_path):
     root = tmp_path / "repo"
     sha = _seed_target(root)
-    proc = _run_pre_apply(tmp_path, _proposed(sha), base_audit("FAIL"), root)
+    proc = _run_pre_apply(tmp_path, _proposed(sha), base_audit("FAIL", proposal=_proposed(sha)), root)
     assert proc.returncode == 1 and "G1" in proc.stderr
 
 
@@ -596,7 +613,7 @@ def test_pre_apply_blocks_outside_allowlist(tmp_path):
     root = tmp_path / "repo"
     outside = "src/secret.py"
     sha = _seed_target(root, rel=outside)
-    proc = _run_pre_apply(tmp_path, _proposed(sha, target_path=outside), base_audit("PASS"), root)
+    proc = _run_pre_apply(tmp_path, _proposed(sha, target_path=outside), None, root)
     assert proc.returncode == 1 and "G3" in proc.stderr
 
 
@@ -614,7 +631,7 @@ def test_pre_apply_allows_new_file_proposal_with_null_pre_image(tmp_path):
     # 対象ファイル不在 = 新規作成提案 (apply-gate-policy §3)。pre=null で通る。
     root = tmp_path / "repo"
     root.mkdir()
-    proc = _run_pre_apply(tmp_path, _proposed(None), base_audit("PASS"), root)
+    proc = _run_pre_apply(tmp_path, _proposed(None), None, root)
     assert proc.returncode == 0
 
 
@@ -622,7 +639,7 @@ def test_pre_apply_blocks_null_pre_image_when_file_exists(tmp_path):
     # 新規作成提案のはずが実在する = 提案の前提が崩れている。
     root = tmp_path / "repo"
     _seed_target(root)
-    proc = _run_pre_apply(tmp_path, _proposed(None), base_audit("PASS"), root)
+    proc = _run_pre_apply(tmp_path, _proposed(None), None, root)
     assert proc.returncode == 1 and "G4" in proc.stderr
 
 
@@ -633,7 +650,7 @@ def test_pre_apply_blocks_agree_for_other_diff(tmp_path):
     sha = _seed_target(root)
     stale = base_verdict(True)
     stale["diff_sha256"] = "9" * 64  # triage-report とは別 diff への verdict
-    proc = _run_pre_apply(tmp_path, _proposed(sha), base_audit("PASS"), root, verdict=stale)
+    proc = _run_pre_apply(tmp_path, _proposed(sha), None, root, verdict=stale)
     assert proc.returncode == 1
     assert "diff_sha256" in proc.stderr
 
@@ -643,7 +660,7 @@ def test_pre_apply_blocks_when_verifier_disagrees(tmp_path):
     # close で初めて弾くのでは、誤った triage に基づく Edit が既に入っている。
     root = tmp_path / "repo"
     sha = _seed_target(root)
-    proc = _run_pre_apply(tmp_path, _proposed(sha), base_audit("PASS"), root,
+    proc = _run_pre_apply(tmp_path, _proposed(sha), None, root,
                           verdict=base_verdict(False))
     assert proc.returncode == 1
     assert "agree" in proc.stderr
@@ -713,8 +730,73 @@ def test_pre_apply_blocks_path_traversal_escape(tmp_path):
     victim.write_text('{"victim": true}', encoding="utf-8")
     sha = hashlib.sha256(victim.read_bytes()).hexdigest()
     escape = "plugins/harness-creator/../../outside/rubric.json"
-    proc = _run_pre_apply(tmp_path, _proposed(sha, target_path=escape), base_audit("PASS"), root)
+    proc = _run_pre_apply(tmp_path, _proposed(sha, target_path=escape), None, root)
     assert proc.returncode == 1
     assert "G3" in proc.stderr and "allowlist 外" in proc.stderr
     # ゲート自身は副作用なし (write-scope:none)
     assert victim.read_text(encoding="utf-8") == '{"victim": true}'
+
+
+def test_pre_apply_recomputes_digest_after_proposal_content_changes(tmp_path):
+    root = tmp_path / "repo"
+    proposal = _proposed(_seed_target(root))
+    audit = base_audit(proposal=proposal)
+    proposal["proposals"][0]["proposed_diff"] = "- old\n+ different\n"
+    result = _run_pre_apply(tmp_path, proposal, audit, root)
+    assert result.returncode == 1
+    assert "提案本文の再計算値と不一致" in result.stderr
+
+
+def test_pre_apply_blocks_old_approval_even_if_new_proposal_is_audited(tmp_path):
+    root = tmp_path / "repo"
+    proposal = _proposed(_seed_target(root))
+    proposal["proposals"][0]["proposed_diff"] = "- old\n+ revised\n"
+    proposal["proposal_sha256"] = C10.proposal_digest(proposal)
+    audit = base_audit(proposal=proposal)
+
+    result = _run_pre_apply(tmp_path, proposal, audit, root)
+
+    assert result.returncode == 1
+    assert "承認の proposal_sha256 が現行の提案と不一致" in result.stderr
+
+
+def test_pre_apply_requires_audit_of_each_target_and_axis(tmp_path):
+    root = tmp_path / "repo"
+    proposal = _proposed(_seed_target(root))
+    audit = base_audit(proposal=proposal)
+    audit["audited_targets"][0]["axis"] = "type"
+    result = _run_pre_apply(tmp_path, proposal, audit, root)
+    assert result.returncode == 1
+    assert "対象パス・軸と不一致" in result.stderr
+
+
+def test_pre_apply_rejects_symlink_in_allowed_tree(tmp_path):
+    root = tmp_path / "repo"
+    target = root / TARGET_REL
+    target.parent.mkdir(parents=True)
+    outside = tmp_path / "original"
+    outside.write_text("original", encoding="utf-8")
+    target.symlink_to(outside)
+    result = _run_pre_apply(tmp_path, _proposed(C10.sha256_file(outside)), None, root)
+    assert result.returncode == 1
+    assert "シンボリックリンク" in result.stderr
+
+
+def test_pre_apply_rejects_mutated_triage_with_old_diff_digest(tmp_path):
+    root = tmp_path / "repo"
+    proposal = _proposed(_seed_target(root))
+    report = base_report()
+    report["impacts"][0]["after"] = "report changed after verification"
+    proc = _run_pre_apply(tmp_path, proposal, None, root, report=report)
+    assert proc.returncode == 1
+    assert "独立検証の影響内容と不一致" in proc.stderr
+
+
+def test_pre_apply_rejects_audited_proposal_for_different_impact(tmp_path):
+    root = tmp_path / "repo"
+    proposal = _proposed(_seed_target(root))
+    proposal["proposals"][0]["after"] = "different"
+    proposal["proposal_sha256"] = C10.proposal_digest(proposal)
+    proc = _run_pre_apply(tmp_path, proposal, None, root)
+    assert proc.returncode == 1
+    assert "独立検証で確定した影響と不一致" in proc.stderr

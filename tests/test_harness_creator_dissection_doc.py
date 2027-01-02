@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins" / "harness-creator"
-DOC = ROOT / "doc" / "harness-creator-完全解剖.md"
+DOC = ROOT / "installers" / "doc" / "harness-creator-完全解剖.md"
 
 
 def _manifest(product: str) -> dict:
@@ -34,13 +34,16 @@ def test_dissection_describes_single_shared_hook_without_claude_double_load() ->
     text = DOC.read_text(encoding="utf-8")
     claude = _manifest("claude")
     codex = _manifest("codex")
-    shared = PLUGIN / codex["hooks"]
+    shared = PLUGIN / "hooks" / "hooks.json"
 
     assert "hooks" not in claude
-    assert codex["hooks"] == "./hooks/hooks.json"
+    # Codex 用は hooks.json と native-surfaces.toml の codex_matcher から
+    # build-hook-registry.py が作る生成物。正本は hooks.json のまま。
+    assert codex["hooks"] == "./hooks/codex-hooks.json"
     assert shared.is_file()
+    assert (PLUGIN / codex["hooks"]).is_file()
     assert "Claude は標準自動検出" in text
-    assert "Codex manifest は `./hooks/hooks.json` を明示参照" in text
+    assert "Codex manifest は `./hooks/codex-hooks.json` を明示参照" in text
     # 配線規模は共有正本から導出する。文字列を直書きすると hooks.json を増減しても
     # doc が古いまま緑になり、解説が実装から静かに乖離する。
     wired = json.loads(shared.read_text(encoding="utf-8"))

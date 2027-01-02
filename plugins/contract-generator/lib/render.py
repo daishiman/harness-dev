@@ -86,7 +86,41 @@ def upload_as_gdoc(token, docx_path, name, folder_id):
     return res["id"], res.get("webViewLink", f"https://docs.google.com/document/d/{res['id']}/edit")
 
 
-def store_pdf(token, clean_docx_path, name, folder_id, persist_dir=None):
+def draft_version(token, document_id):
+    result = config_auth.gapi_get(f"{DRIVE}/{document_id}", token, params={
+        "fields": "version,mimeType,trashed", "supportsAllDrives": "true",
+    })
+    version = result.get("version")
+    if not isinstance(version, str) or not version.isdecimal() or result.get("mimeType") != GDOC_MIME or result.get("trashed"):
+        raise ValueError("確認する下書き Google Docs の版を取得できません")
+    return version
+
+
+def export_draft(token, document_id):
+    return config_auth.gapi_get(
+        f"{DRIVE}/{document_id}/export", token, params={"mimeType": DOCX_MIME}, raw=True,
+    )
+
+
+def find_finalized_pdf(token, folder_id, approval_sha256):
+    result = config_auth.gapi_get(DRIVE, token, params={
+        "q": (
+            f"'{folder_id}' in parents and trashed=false and mimeType='{PDF_MIME}' "
+            f"and appProperties has {{key='contractFinalization' and value='{approval_sha256}'}}"
+        ),
+        "fields": "files(id,webViewLink),nextPageToken,incompleteSearch",
+        "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",
+    })
+    files = result.get("files", [])
+    if len(files) > 1 or result.get("nextPageToken") or result.get("incompleteSearch"):
+        raise ValueError("確定済み PDF を一意に特定できません")
+    if not files:
+        return None
+    file = files[0]
+    return file.get("webViewLink") or f"https://drive.google.com/file/d/{file['id']}/view"
+
+
+def store_pdf(token, clean_docx_path, name, folder_id, persist_dir=None, *, approval_sha256=None):
     """黄色除去 .docx → 一時 Google Docs → PDF export → フォルダ保存。returns (pdf_id, link)。
 
     O27: PDF 中間ファイルは TemporaryDirectory 内に閉じ込め関数終了時に確実削除。
@@ -105,8 +139,10 @@ def store_pdf(token, clean_docx_path, name, folder_id, persist_dir=None):
             try:
                 with open(pdf_path, "wb") as fh:
                     fh.write(pdf)
-                pf = _upload(token, {"name": f"{name}.pdf", "parents": [folder_id]},
-                             pdf, PDF_MIME)
+                metadata = {"name": f"{name}.pdf", "parents": [folder_id], "mimeType": PDF_MIME}
+                if approval_sha256:
+                    metadata["appProperties"] = {"contractFinalization": approval_sha256}
+                pf = _upload(token, metadata, pdf, PDF_MIME)
                 dest = persist_dir or os.environ.get("HARNESS_OUTPUT_DIR")
                 if dest:
                     os.makedirs(dest, exist_ok=True)

@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "contract-generator",
+  "skill": "run-template-sync",
+  "from_sha": "00d4777a354379392a7fa47972bff344b1d3ebf6aff55b95c9bfea3b7210f674",
+  "to_sha": "3c12dda8944fb00ec212218f449e2037aff0a430b7bc0c01d42280e00808d5d0",
+  "sections": [
+    "run-template-sync > Runtime root contract"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T01:26:10Z"
+}

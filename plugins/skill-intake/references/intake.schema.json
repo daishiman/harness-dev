@@ -220,7 +220,7 @@
           "type": "array",
           "minItems": 1,
           "description": "P5 で使った技法。P5 を SKIP した経路 (interview.json.needs_excavation=false、build-skipped-purpose.py が作る) に限り、印 skip:needs_excavation=false の1要素だけを許す。印と技法の混在は allOf で拒否し、印と interview.json の一致は x-cross-field-rules の excavation_skip_matches_interview で検査する。",
-          "items": {"enum": ["5whys", "jtbd", "reverse_brief", "magic_wand", "tacit_extraction", "premortem", "outcome_question", "constraint_relaxation", "skip:needs_excavation=false"]}
+          "items": {"enum": ["5whys", "jtbd", "reverse_brief", "magic_wand", "day_in_the_life", "pain_story", "tacit_extraction", "premortem", "outcome_question", "constraint_relaxation", "stakeholder_map", "current_workaround", "skip:needs_excavation=false"]}
         },
         "rounds": {"type": "integer", "minimum": 1},
         "agreement_loop_detected": {"type": "boolean", "default": false},
@@ -253,7 +253,7 @@
         {
           "$comment": "2要素以上なら深掘りした経路なので、skip の印を含めず8技法だけにする (印は単独のときだけ許す)。",
           "if": {"required": ["techniques_used"], "properties": {"techniques_used": {"type": "array", "minItems": 2}}},
-          "then": {"properties": {"techniques_used": {"items": {"enum": ["5whys", "jtbd", "reverse_brief", "magic_wand", "tacit_extraction", "premortem", "outcome_question", "constraint_relaxation"]}}}}
+          "then": {"properties": {"techniques_used": {"items": {"enum": ["5whys", "jtbd", "reverse_brief", "magic_wand", "day_in_the_life", "pain_story", "tacit_extraction", "premortem", "outcome_question", "constraint_relaxation", "stakeholder_map", "current_workaround"]}}}}
         }
       ]
     },

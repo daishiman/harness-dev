@@ -38,10 +38,11 @@
 | field | type | required | 説明 |
 |---|---|---|---|
 | observation fact records | json | yes | R1 が書き出した snapshot/observation fact |
+| render result | json | no | C1 が鍵画面ごとに C15 `--result-out` で書く `<run-dir>/render/<screen_id>/render-result.json` (`{url, exit_code, result, error}`)。C03 が読み、無い画面は C15 未試行の gap にする |
 | site coverage manifest | json | yes | in_scope/pending/excluded 台帳 |
 
 ### 2.4 出力契約
-- 各 analyzer が fact / inference を分離 JSON として成果物ディレクトリへ直接書き出す (sub-agent 最終応答は coverage manifest + 出力パス一覧のみ=応答長起因の無言欠落を排除)。
+- 各 analyzer が fact / inference を分離 JSON として成果物ディレクトリへ Write で書き出す (sub-agent 最終応答は coverage manifest + 出力パス一覧のみ=応答長起因の無言欠落を排除)。
 - 統合 essence + feature_map(fact 集約) + user_journeys(推測) + security_design/delivery_topology(推測) を明示区別する。
 
 ## Layer 3: インフラ層 (外部依存)
@@ -56,7 +57,7 @@
 | synthesizer | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/architecture-essence-synthesizer.md` | essence 統合 + Mermaid |
 
 ### 3.2 外部ツール / API
-- Task ツールで各 analyzer を独立 context (fork) 起動する。C06 は `mermaid-validate.py`/`doc-emit.py` を Bash で参照する。
+- 各 analyzer を独立 context の worker として起動する（起動口は SKILL.md の Runtime root contract）。C06 は `mermaid-validate.py`/`doc-emit.py` を Bash で参照し、出力は Write で書き出す。
 
 ## Layer 4: 共通ポリシー層
 
@@ -67,7 +68,7 @@
 - 各 analyzer の coverage manifest (対象数/抽出数/not_observed 数) を集約し stdout にサマリ。
 
 ### 4.3 セキュリティ
-- analyzer は追加 network なしで既取得 fact (C09 の静的 HTTP 観測 fact=DOM 構造/宣言スタイル等、および browser-render(C15)取得時は JS 実行後 DOM/rendered screenshot fact) から採取する。browser-render がブラウザ不在(exit 3)だった観測のみ observation_gap(reason=browser-unavailable)であり fact へ昇格させない。C04/C05/C13 は tools=Read, Write (Write は分離 JSON の PLAN 成果物ディレクトリへの直接書出に必須) のみを持ち、write_scope は PLAN 成果物ディレクトリ配下に限る。network・新規観測・write_scope 外への書出へ越境しない。
+- analyzer は追加 network なしで既取得 fact (C09 の静的 HTTP 観測 fact=DOM 構造/宣言スタイル等、および C15 が取れた鍵画面の JS 実行後 DOM/rendered screenshot fact) から採取する。ブラウザの再描画は取得済み HTML に限定する。C15 を起動するのは R1 の C1 で、C03 は C1 が残した `<run-dir>/render/<screen_id>/render-result.json` を読むだけである。C15 が exit 3 だった画面の観測は返却された reason の observation_gap (browser-unavailable なら `cause` 付き。照合できる snapshot が無ければ snapshot-unavailable)、exit 0 で screenshot が無い画面の screenshot は observation_gap(reason=screenshot-failed)、外部 CSS・JavaScript・API に依存して再描画で再現されない観測は observation_gap(reason=external-assets-not-replayed) であり fact へ昇格させない。C03 は browser-unavailable と screenshot-failed の画面を `site_inventory.render_gaps` に載せる。C03 は tools=Read, Grep, Write、C04/C05/C13 は tools=Read, Write、C06 は tools=Read, Write, Bash (Bash は `mermaid-validate.py` と palette の集約だけ) を持ち、どの analyzer も Bash・WebFetch で対象 origin を取得しない。Write は分離 JSON の PLAN 成果物ディレクトリへの書き出しに使い、write_scope は PLAN 成果物ディレクトリ配下に限る。network・新規観測・write_scope 外への書出へ越境しない。
 
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
@@ -114,4 +115,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-Task ツールで `frontend-surface-analyzer` を先行起動して fact records を得てから、`backend-inference-analyzer` / `uiux-rationale-analyzer` / `content-intent-analyzer` を C03 fact 起点の直交レーンとして起動し、最後に `architecture-essence-synthesizer` へ fan-in する。各 analyzer には実名レンズ見出し・cross-lens conflicts・neutral synthesis・非模倣/非推薦 guard を展開し、fact と inference (evidence_refs+confidence 必須) を明示区別して収集する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は件数・gap・confidence 分布サマリのみ、前置き禁止。
+各 analyzer を独立 context の worker として起動する（起動口は SKILL.md の Runtime root contract）。`frontend-surface-analyzer` を先行起動して fact records を得てから、`backend-inference-analyzer` / `uiux-rationale-analyzer` / `content-intent-analyzer` を C03 fact 起点の直交レーンとして起動し、最後に `architecture-essence-synthesizer` へ fan-in する。各 analyzer には実名レンズ見出し・cross-lens conflicts・neutral synthesis・非模倣/非推薦 guard を展開し、fact と inference (evidence_refs+confidence 必須) を明示区別して収集する。Layer 5 の完了チェックリストを唯一の停止条件とし、未充足項目を特定→解消手順を都度立案→実行→自己評価→全項目充足まで反復する (固定手順なし、上限: Layer 4 最大反復回数)。出力は件数・gap・confidence 分布サマリのみ、前置き禁止。

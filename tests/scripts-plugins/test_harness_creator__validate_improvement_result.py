@@ -587,7 +587,7 @@ def test_manifest_records_fail_closed(tmp_path: Path, mod, mutate, match):
 @pytest.mark.parametrize(
     ("target", "mutate", "match"),
     [
-        ("review", lambda v: v.update(schema_version=2), "review requires"),
+        ("review", lambda v: v.update(schema_version=3), "review requires"),
         ("review", lambda v: v.update(subject=""), "review subject"),
         ("review", lambda v: v.update(findings={}), "findings must be an array"),
         ("review", lambda v: v["findings"].__setitem__(0, "bad"), "must be an object"),
@@ -698,31 +698,12 @@ def test_cli_returns_machine_readable_pass_and_fail(tmp_path: Path):
     assert "auto promotion" in failed.stderr
 
 
-def test_prompt_and_agent_define_one_bounded_improvement_worker():
+def test_approved_finding_scope_is_kept_without_a_fixed_editor_agent():
     prompt = PROMPT.read_text(encoding="utf-8")
-    agent = AGENT.read_text(encoding="utf-8")
-    for token in (
-        "selected_finding_ids",
-        "max_rounds",
-        "baseline_target_manifest",
-        "remediation_paths[]",
-        "add / delete / modify",
-        "{path, line, sha256}",
-        "validate-improvement-result.py",
-        "--gate-state <state_ref>",
-        "--target-root <canonical-target-root>",
-        "accept-draft",
-        "auto_promote_release=false",
-    ):
-        assert token in prompt
-    assert "elegant-improvement-executor" in agent
-    assert "selected_finding_ids" in agent
-    assert "max_rounds" in agent
-    assert "R6-bounded-improve.md" in agent
-    assert "--gate-state <state_ref> --target-root <target_root>" in agent
-    assert "remediation_paths[]" in agent
-    assert "{path, line, sha256}" in agent
-    assert "他Agentを起動しない" in agent
+    assert "改善の判断" in prompt
+    assert "承認された箇所" in prompt
+    assert "再検査の結果" in prompt
+    assert not AGENT.exists()
 
 
 def test_authoritative_gate_state_is_required_and_exact(tmp_path: Path, mod):

@@ -3,7 +3,6 @@ import base64
 import importlib.util
 import html
 import json
-import os
 from pathlib import Path
 import urllib.parse
 
@@ -119,8 +118,7 @@ def test_qr_svg_uses_display_width_instead_of_module_count():
         assert 'width: 37px' not in output
 
 
-def test_figure_zoom_keeps_natural_width_and_keyboard_focus(tmp_path):
-    playwright = pytest.importorskip("playwright.sync_api")
+def test_figure_zoom_keeps_natural_width_and_keyboard_focus(tmp_path, chromium):
     render = load("render-handout")
     renderer = painter()
     svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400"><rect width="1200" height="400" fill="white"/><text x="20" y="40" font-size="16">担当間の受け渡し</text></svg>'
@@ -131,21 +129,14 @@ def test_figure_zoom_keeps_natural_width_and_keyboard_focus(tmp_path):
             '<style>'+render.build_css(render.load_theme_tokens("pop"))+'</style><body><main class="wrap">'+output+
             '</main><script>'+render.build_script()+'</script></body></html>')
     path = tmp_path / "figure.html"; path.write_text(html, encoding="utf-8")
-    with playwright.sync_playwright() as p:
-        options = {"headless": True}
-        if os.environ.get("HANDOUT_BROWSER"):
-            options["executable_path"] = os.environ["HANDOUT_BROWSER"]
-        elif not Path(p.chromium.executable_path).is_file():
-            pytest.skip("表示確認用ブラウザがありません")
-        browser = p.chromium.launch(**options)
-        page = browser.new_page(viewport={"width": 375, "height": 900}); page.goto(path.as_uri())
-        assert page.locator('.diagram-image').evaluate("el=>el.getBoundingClientRect().width") == 1200
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        button = page.locator('.diagram-expand'); button.focus(); page.keyboard.press('Enter')
-        assert page.locator('dialog[open]').count() == 1
-        assert page.locator('dialog .diagram-image').evaluate("el=>el.getBoundingClientRect().width") == 1200
-        assert page.locator('dialog .diagram-viewport').evaluate("el=>el.scrollWidth>el.clientWidth")
-        page.keyboard.press('Escape')
-        assert page.locator('dialog[open]').count() == 0
-        assert button.evaluate("el=>el===document.activeElement")
-        browser.close()
+    page = chromium.new_page(viewport={"width": 375, "height": 900}); page.goto(path.as_uri())
+    assert page.locator('.diagram-image').evaluate("el=>el.getBoundingClientRect().width") == 1200
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    button = page.locator('.diagram-expand'); button.focus(); page.keyboard.press('Enter')
+    assert page.locator('dialog[open]').count() == 1
+    assert page.locator('dialog .diagram-image').evaluate("el=>el.getBoundingClientRect().width") == 1200
+    assert page.locator('dialog .diagram-viewport').evaluate("el=>el.scrollWidth>el.clientWidth")
+    page.keyboard.press('Escape')
+    assert page.locator('dialog[open]').count() == 0
+    assert button.evaluate("el=>el===document.activeElement")
+    page.close()

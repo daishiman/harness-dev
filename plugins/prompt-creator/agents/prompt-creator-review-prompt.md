@@ -5,7 +5,7 @@ tools: Read, Write, Bash
 model: sonnet
 owner_skill: assign-prompt-design-evaluator
 responsibility_id: R1
-isolation: fork
+context_isolation: fork
 since: 2026-05-22
 last-audited: 2026-06-24
 ---
@@ -83,4 +83,4 @@ owner skill `assign-prompt-design-evaluator` の R1 (evaluate) を実行する�
 ## Handoff
 
 - 呼び出し元: `run-prompt-create` (Step 3b) / owner skill `assign-prompt-design-evaluator`
-- 出力: findings.json を caller へ返す (後続の Gate 3 / governance 判定は caller 側)
+- 出力: findings.json を caller へ返す (後続の完了判定は呼び出し元が担当)

@@ -25,13 +25,13 @@
   "properties": {
     "meta": {
       "type": "object",
-      "x-source": "kickoff.json + sheet.json",
+      "x-source": "kickoff.json + profile.json + Phase 9 の派生 (intake-final-source-map.yaml)",
       "required": ["skill_name_hint", "generated_at", "pattern_code", "depth", "vocabulary_tier", "status", "value_realized_score"],
       "properties": {
         "skill_name_hint": {"type": "string", "pattern": "^[a-z][a-z0-9-]{3,31}$"},
         "skill_title_ja": {"type": "string", "maxLength": 30, "description": "Notion DB 名前列に投入する日本語タイトル。例: '商談文字起こし→契約書自動生成→Slack配信'。30 字以内、記号 → で工程を示す。未指定なら publisher が purpose.verb_object から自動生成し、それも空なら skill_name_hint へフォールバック。"},
         "generated_at": {"type": "string", "format": "date-time"},
-        "pattern_code": {"type": "string", "enum": ["A", "B", "C"]},
+        "pattern_code": {"type": "string", "enum": ["A", "B", "C", "D", "E"]},
         "pattern_label": {"type": "string"},
         "workflow_pattern_code": {"type": "string"},
         "workflow_pattern_label": {"type": "string"},
@@ -45,7 +45,7 @@
 
     "executive_summary": {
       "type": "object",
-      "x-source": "summary.json",
+      "x-source": "purpose.json + Phase 9 の派生 (intake-final-source-map.yaml)",
       "required": ["true_purpose", "design_choices", "handoff_mode"],
       "properties": {
         "true_purpose": {"type": "string", "minLength": 20},
@@ -188,7 +188,7 @@
 
     "figures": {
       "type": "object",
-      "x-source": "figures.json",
+      "x-source": "visuals.json (Phase 7) を Phase 9 が prompts.figures で写す",
       "required": ["entries", "mandatory_rules_check"],
       "properties": {
         "entries": {
@@ -223,7 +223,7 @@
 
     "five_axes": {
       "type": "object",
-      "x-source": "sheet.json + intake.json",
+      "x-source": "interview.json (Phase 4) + summary.json の revision_notes (Phase 8)",
       "required": ["rows", "pipeline", "intent_contract"],
       "properties": {
         "rows": {
@@ -319,7 +319,7 @@
 
     "open_questions": {
       "type": "array",
-      "x-source": "intake.json open_questions",
+      "x-source": "interview.json の unresolved (Phase 4)",
       "items": {
         "type": "object",
         "required": ["question", "blocking", "defer_to"],
@@ -333,7 +333,7 @@
 
     "handoff": {
       "type": "object",
-      "x-source": "next-action.json",
+      "x-source": "Phase 9 の prompts.handoff (Phase 11 の next-action.json は別に引き渡しを確定する)",
       "required": ["recommended_mode", "skip_to_phase", "reason"],
       "properties": {
         "recommended_mode": {"type": "string", "enum": ["fast-track", "standard", "human-review", "draft-only"]},
@@ -345,7 +345,7 @@
 
     "self_update": {
       "type": "object",
-      "x-source": "self-update.json",
+      "x-source": "Phase 9 の prompts.self_update (exitHook は intake.json の §10 から self-update.json を作る)",
       "required": ["candidates_detected", "candidates_applied", "skipped_duplicates", "value_realized_score"],
       "properties": {
         "candidates_detected": {"type": "integer", "minimum": 0},
@@ -393,7 +393,7 @@
 
     "notion_target": {
       "type": "object",
-      "x-source": "runtime input + publish result",
+      "x-source": "起動時の指定を Phase 1 が intake.json に保持した値",
       "description": "Notion 出力先の正本。ユーザーが --page-url / --page-id を指定した場合、この object を Phase 10 publish まで保持し、指定 page 以外への出力を禁止する。",
       "required": ["mode"],
       "properties": {
@@ -419,7 +419,7 @@
 
     "notion_db_properties": {
       "type": "object",
-      "x-source": "派生（intake-final-context 各部から projector が生成）",
+      "x-source": "Phase 9 が context の各部から派生 (intake-final-source-map.yaml)",
       "description": "Notion DB (database_id_env=INTAKE_NOTION_DATABASE_ID) へ送る16プロパティの正本。本ブロックの値は render_notion_page.py が DB 投稿時に使う。実 Notion ページ 35195d6503b781788e31f59b4e05e705 のプロパティ集合と同型。実行環境 (Claude Code / Cowork / 両方) をプロパティとして追加 (2026-05-22)。",
       "required": ["名前", "ステータス", "パターン", "ワークフロー", "深度", "熟練度", "テーマ抽出", "責務境界", "配信タイミング", "出力先", "共有相手", "引き渡しモード", "真の課題", "実行環境", "作成日"],
       "properties": {
@@ -468,7 +468,7 @@
 
     "section_diagrams": {
       "type": "object",
-      "x-source": "visualizer SubAgent が各章用 mermaid を組み立てて出力",
+      "x-source": "今は producer が無く、Phase 9 が空の map を置く (visuals.json は Mermaid の本文を持たない。intake-final-source-map.yaml の section_diagrams)",
       "description": "章別の section_diagrams マップ。key は section_canonical_map.json の section_key (§5 除く §1-§4, §6-§10)、value は diagram object の配列。§5 (visualizer) は既存 figures フィールドが正本のためここには含めない。",
       "additionalProperties": false,
       "properties": {

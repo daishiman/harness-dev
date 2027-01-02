@@ -1,0 +1,23 @@
+{
+  "postgen-eval": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PostToolUse hooks/hook-postgen-eval.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "notices": {
+    "PreInvocation": [
+      {
+        "command": "python3 -B ./scripts/antigravity-hook-bridge.py notices",
+        "timeout": 5
+      }
+    ]
+  }
+}

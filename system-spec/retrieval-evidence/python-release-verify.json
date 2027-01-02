@@ -1,0 +1,41 @@
+{
+  "target_id": "python-release-verify",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://www.python.org/downloads/metadata/sigstore/",
+      "retrieved_at": "2026-11-24T23:51:18Z",
+      "purpose": "Round I の I4 (確認なしで自動導入し hash か署名で確かめる) に使う Python の検証方法の裏付け",
+      "points": [
+        "検証の command: python -m sigstore verify identity --bundle <file>.sigstore --cert-identity <id> --cert-oidc-issuer <issuer> <file>",
+        "3.14 (PEP 745) と 3.15 (PEP 790) の release は、identity が release manager の公開アドレス (hugo@python.org)、issuer が https://github.com/login/oauth",
+        "逐語: \"Starting with Python 3.14, Sigstore is the only method of signing and verification of release artifacts.\" (PEP 761)",
+        "ページに更新日の表記は無い"
+      ]
+    },
+    {
+      "url": "https://www.python.org/downloads/",
+      "retrieved_at": "2026-11-24T23:51:45Z",
+      "points": [
+        "見出し \"Download the latest version of Python\" の下に \"Download Python 3.15.2\"。release の一覧で 3.15.2 は Oct. 25, 2026",
+        "release line の表: 3.16 pre-release (2027-10-06 予定) / 3.15 bugfix (2026-10-09、2031-10 まで) / 3.14 bugfix (2025-10-07、2030-10 まで) / 3.13・3.12・3.11 security / 3.10 end-of-life (2026-10-01。最後は 3.10.22)",
+        "Windows の主な download は逐語: \"Download Python install manager\"。代わりに逐語: \"Or get the standalone installer for Python 3.15.2\"",
+        "install manager が installer を置き換えるという記載は無い"
+      ]
+    },
+    {
+      "url": "https://www.python.org/downloads/release/python-3152/",
+      "retrieved_at": "2026-11-24T23:51:46Z",
+      "points": [
+        "逐語: release date \"Oct. 25, 2026\"",
+        "Files の表の列は逐語: \"Version\", \"Operating system\", \"Description\", \"File size\", \"Sigstore\", \"SBOM\", \"SHA-256 checksum\"",
+        "macOS installer (\"for macOS 10.15 and later\") と Windows installer (64-bit が \"Recommended\"、32-bit、ARM64) が並び、各 file に SHA-256 が載る",
+        "Windows の見出しの下には \"Download Python install manager\" の link が 1 つだけあり、説明は無い",
+        "download の検証手順は書かれていない (Sigstore と SBOM は別ページへの link)",
+        "導入に管理者権限が要るかは、この取得では確かめていない (未確認)"
+      ]
+    }
+  ],
+  "official_basis": "python.org は Python Software Foundation の公式 site",
+  "version_basis": "downloads ページが最新とする Python 3.15.2 を version とする"
+}

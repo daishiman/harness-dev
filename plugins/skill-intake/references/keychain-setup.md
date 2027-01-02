@@ -4,7 +4,13 @@ description: macOS Keychain への Notion トークン登録手順 (PAT / Intern
 type: reference
 ---
 
-# Keychain Setup — Notion トークン登録手順
+# macOS Keychain への Notion トークン登録手順
+
+確認スクリプトを実行する端末で、`PLUGIN_ROOT` に skill-intake をインストールしたディレクトリの絶対パスを設定します。
+
+```bash
+PLUGIN_ROOT="/絶対パス/skill-intake"
+```
 
 ## 1. Notion トークンの種類
 
@@ -36,133 +42,64 @@ type: reference
 
 ## 4. macOS Keychain への登録
 
-### 4.0 安全原則 — AI アシスタント越しに PAT を渡さない
+### 4.0 トークンの入力先
 
-`security add-generic-password -w 'ntn_...'` のように **PAT 文字列を引数として** Claude Code / その他 AI アシスタントの Bash ツール経由で実行すると、PAT が以下に残留する:
+コマンド引数やチャットにトークンを含めると履歴や実行ログに残るため、利用者自身のローカル端末で Keychain の非表示プロンプトに入力します。AI アシスタントと共有するのは登録・確認の結果だけです。
 
-- アシスタントの会話履歴 / コンテキスト
-- ツール実行ログ・トランスクリプト
-- シェル履歴 (`~/.zsh_history` 等)
-- (チーム共有の場合) 共有プロンプト・スクショ
+以下の例では、`keychain_prefix` を利用環境の接頭辞に置き換えます。リポジトリ設定や §6 で service 名または account 名を指定している場合は、登録にも同じ名前を使います。
 
-**必ず以下の 2 ルールを守る**:
-
-1. `-w` フラグを使わず **対話入力モード**で登録する (PAT 文字列はターミナルにしか出ない)
-2. 登録コマンドは **ユーザー自身のローカルターミナルで実行**する。AI アシスタントには「登録した」事実だけ伝える
+```bash
+keychain_prefix="利用環境の接頭辞"
+keychain_service="notion-api-key.$keychain_prefix"
+keychain_account="$keychain_prefix"
+```
 
 ### 4.1 既存登録の確認 (任意)
 
 ```bash
-security find-generic-password -s notion-api-key.<keychain-prefix> -a <keychain-prefix> 2>/dev/null \
+/usr/bin/security find-generic-password -s "$keychain_service" -a "$keychain_account" >/dev/null 2>&1 \
   && echo "既存あり (更新になります)" \
   || echo "未登録 (新規登録します)"
 ```
 
-### 4.2 登録 — 対話入力モード (推奨)
+### 4.2 Keychain のアクセス設定を選んで登録
+
+| 設定 | 読み取り時の挙動と選ぶ目安 |
+|---|---|
+| `-T /usr/bin/security`（既定） | skill-intake が使う `/usr/bin/security` に項目の読み取りを許可します。Keychain がロック解除されていれば、この項目の読み取りごとに承認する必要がないため、定常運用や自動実行に向きます。同じユーザー権限でこのコマンドを呼べる処理にも、この許可が適用されます。 |
+| `-T ''` | 項目を事前に許可するアプリを登録しません。読み取りごとに利用者が「許可」を選ぶ、より厳格な運用です。共有アカウントの端末などで、トークンへのアクセスをその都度判断したい場合に選びます。 |
+
+下の例は既定の設定です。都度承認する場合は `-T /usr/bin/security` を `-T ''` に置き換えます。`-w` を引数なしで末尾に置くと、トークンの入力を求める非表示プロンプトが開きます。
 
 ```bash
-# 既存があれば削除 (再登録時のみ)
-security delete-generic-password \
-  -s notion-api-key.<keychain-prefix> \
-  -a <keychain-prefix> 2>/dev/null
-
-# 登録 — 対話入力モード (パスワードがシェル履歴に残らない)
-# 重要: `-w` を **引数なしで末尾に** 置くこと。
-#       `-w` を省略すると空パスワードで黙って登録される (プロンプトは出ない)。
-security add-generic-password \
-  -s notion-api-key.<keychain-prefix> \
-  -a <keychain-prefix> \
-  -T '' \
+/usr/bin/security add-generic-password \
+  -s "$keychain_service" \
+  -a "$keychain_account" \
+  -T /usr/bin/security \
   -U \
   -w
-
-# 実行後、`password data for new item:` プロンプトが出るので
-# ntn_xxx... または secret_xxx... を貼り付けて Enter
-# (入力中の文字は表示されないが正常動作)
 ```
 
-### 4.3 登録 — 一括モード (非推奨 / 自動化スクリプト専用)
+`-U` は既存項目のトークンを更新します。すでに登録した項目のアクセス設定を切り替える場合は、再入力できるトークンを用意し、対象の service 名と account 名を確認します。項目を削除して再登録することを利用者が選んだ場合だけ、ローカル端末で次を実行してから、選んだ `-T` で登録します。
 
 ```bash
-# シェル履歴に残るため、対話入力モードが使えない CI/CD などでのみ使う
-security add-generic-password \
-  -s notion-api-key.<keychain-prefix> \
-  -a <keychain-prefix> \
-  -w 'ntn_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' \
-  -T '' \
-  -U
+/usr/bin/security delete-generic-password -s "$keychain_service" -a "$keychain_account"
 ```
 
-または `-w` で直接渡す (シェル履歴に残るため非推奨):
+## 5. 動作確認
+
+登録した項目を指定し、トークン本体を表示せずに確認します。成功すると `OK` が出ます。
 
 ```bash
-security add-generic-password \
-  -s notion-api-key.<keychain-prefix> \
-  -a <keychain-prefix> \
-  -w 'ntn_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' \
-  -T '' \
-  -U
+python3 "$PLUGIN_ROOT/scripts/keychain_get_secret.py" \
+  --service "$keychain_service" --account "$keychain_account" --check
 ```
 
-### オプション解説
-
-| オプション | 意味 |
-|---|---|
-| `-s` | service 名 (= `notion-api-key.<keychain-prefix>`) |
-| `-a` | account 名 (= `harness`、`INTAKE_KEYCHAIN_ACCOUNT` で上書き可) |
-| `-w` | パスワード本体 (省略すると対話入力) |
-| `-T ''` | アクセス許可アプリ空 (毎回承認ダイアログ。最も厳格) |
-| `-T /usr/bin/security` | security コマンド自身に許可 (CLI 自動化時のみ) |
-| `-U` | 既存があれば更新 |
-
-## 5. 動作検証 (2 段階)
-
-### 5.1 段階 1 — Keychain 取得確認 (本体を表示せず)
+Notion 側のデータベース設定と Mermaid CLI（`mmdc`）の準備ができたら、skill-intake の実行時と同じ設定で公開先にアクセスできるかを確認します。検査はデータベースの読み取りを行い、成功時に `api=ok` を表示します。
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/post-keychain-add.sh
+python3 "$PLUGIN_ROOT/scripts/validate-notion-ready.py" --check-api
 ```
-
-期待出力:
-```
-[skill-intake] Keychain 取得テスト: service=notion-api-key.<keychain-prefix>, account=<keychain-prefix>
-OK: トークン取得成功 (長さ=N, prefix=ntn_...)
-    トークン本体は表示しません。
-```
-
-### 5.2 段階 2 — Notion API 接続テスト (whoami + DB アクセス)
-
-```bash
-TOKEN=$(security find-generic-password -s notion-api-key.<keychain-prefix> -a <keychain-prefix> -w)
-
-# whoami: PAT が API に届くか
-echo "whoami:"; curl -sS https://api.notion.com/v1/users/me \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Notion-Version: 2022-06-28" | python3 -m json.tool | head -20
-
-# DB access: 対象 DB に届くか (事前に export INTAKE_NOTION_DATABASE_ID=<your-database-id>)
-echo "DB access:"; curl -sS "https://api.notion.com/v1/databases/${INTAKE_NOTION_DATABASE_ID:?INTAKE_NOTION_DATABASE_ID is required}" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Notion-Version: 2022-06-28" | python3 -m json.tool | head -30
-
-unset TOKEN  # 環境変数からも消す
-```
-
-成功条件:
-- whoami: あなたの Notion ユーザー情報 (`object: "user"`, `id`, `name` など) が返る
-- DB access: DB の `title`, `properties` などが返る
-
-### 5.3 段階 3 (任意) — 本体取得確認
-
-PAT 文字列を画面に出してでも確認したい場合のみ:
-
-```bash
-security find-generic-password \
-  -s notion-api-key.<keychain-prefix> \
-  -a <keychain-prefix> -w
-```
-
-ターミナル履歴に残るため、確認後は `clear` 等で画面をクリアすることを推奨。
 
 | エラー | 意味 | 対処 |
 |---|---|---|
@@ -170,16 +107,6 @@ security find-generic-password \
 | HTTP 401 `API token is invalid` | トークン期限切れ・取り消し済み | Notion 側で新規発行 → Keychain 再登録 |
 | HTTP 403 `Access denied` | PAT/Integration が対象 DB に未接続 | Notion DB の `⋯` → `接続` で integration 追加 (PAT は発行者がアクセスできる DB 限定) |
 | HTTP 404 | DB ID 誤り | `INTAKE_NOTION_DATABASE_ID` を再確認 |
-
-### 5.4 結果共有チェックリスト (AI アシスタント連携時)
-
-セットアップ完了を AI アシスタントに伝える際、**PAT 本体は絶対に貼らない**。代わりに以下を共有する:
-
-- [ ] `bash ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/post-keychain-add.sh` が `OK: トークン取得成功 (長さ=N, prefix=ntn_...)` を出力
-- [ ] `whoami` の HTTP ステータス (200 / 401 / 403)
-- [ ] DB access の HTTP ステータス (200 / 401 / 403 / 404)
-- [ ] (404 の場合) 提供 URL の DB ID を再確認、または別 DB を使うか
-- [ ] (403 の場合) Notion 側で DB の `接続` メニューに PAT/Integration を追加したか
 
 ## 6. 環境変数で上書きしたい場合
 
@@ -192,17 +119,11 @@ export INTAKE_KEYCHAIN_ACCOUNT=skill-intake-bot
 export INTAKE_NOTION_DATABASE_ID=ffffffffffffffffffffffffffffffff
 ```
 
-`scripts/keychain_get_secret.py` はこれらを自動参照する。未設定なら既定値 (`account=<keychain-prefix>`) にフォールバック。
+`$PLUGIN_ROOT/scripts/keychain_get_secret.py` は Keychain の service 名と account 名の上書きを参照します。`INTAKE_NOTION_DATABASE_ID` は Notion 接続先の上書きに使います。
 
 ## 7. ローテーション
 
-3〜6 ヶ月ごとに以下:
-
-1. Notion 側で新トークン発行
-2. `security add-generic-password -U` で Keychain を上書き更新
-3. 旧トークンを Notion 側で `取り消す`
-4. `bash ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/post-keychain-add.sh` で取得確認
-5. `curl /v1/users/me` で動作確認
+3〜6 か月ごとの更新では、Notion で新しいトークンを発行し、§4.2 の登録コマンドで Keychain 項目を更新します。§5 で新しいトークンの動作を確認してから、利用者が Notion 側で旧トークンを取り消します。
 
 ## 8. トラブル: 「インストール可能なワークスペースがありません」
 
@@ -215,4 +136,4 @@ export INTAKE_NOTION_DATABASE_ID=ffffffffffffffffffffffffffffffff
 
 ## 9. macOS 以外
 
-Linux: `pass`, Windows: `cmdkey` などに差し替える。`scripts/keychain_get_secret.py` を OS 判定で分岐させる修正が必要。今版では macOS のみ対応。
+現在の `$PLUGIN_ROOT/scripts/keychain_get_secret.py` は macOS に対応しています。別の OS で使うには、その OS の資格情報ストアに対応する実装が必要です。

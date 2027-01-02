@@ -119,6 +119,7 @@ class GateHandoffTest(unittest.TestCase):
         html = work / "roundtrip.html"
         res = H.run_render(["--config", normalized, "--out", html])
         self.assertEqual(0, res.returncode, res.stderr)
+        original = html.read_bytes()
 
         extracted = work / "extracted.json"
         proc = run_peer("extract-handout-config.py", ["--html", html, "--out", extracted])
@@ -130,6 +131,23 @@ class GateHandoffTest(unittest.TestCase):
 
         proc = run_peer("validate-handout-config.py", ["--config", extracted])
         self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
+
+        self._require_peer("verify-handout-selfcontained.py")
+        normalized_extract = work / "normalized-extract.json"
+        proc = run_peer("validate-handout-config.py",
+                        ["--config", extracted, "--normalize", "--out", normalized_extract])
+        self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
+        regenerated = work / "regenerated.html"
+        res = H.run_render(["--config", normalized_extract, "--out", regenerated])
+        self.assertEqual(0, res.returncode, res.stdout + res.stderr)
+        proc = run_peer("verify-handout-selfcontained.py", ["--html", regenerated])
+        self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
+        for candidate in (html, regenerated):
+            proc = run_peer("extract-handout-config.py",
+                            ["--html", candidate, "--compare", normalized_extract])
+            self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
+            self.assertIn("roundtrip=EQUIVALENT", proc.stdout)
+        self.assertEqual(original, html.read_bytes())
 
     def test_external_reference_violations_match_c16_exactly(self):
         """AC-C11-20: C11 の exit 1 と C16 の違反リストが件数・箇所ともに一致する。"""

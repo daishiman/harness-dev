@@ -1,16 +1,33 @@
 # intake-final-prompts.yaml
-# intake-final-template の各 context ブロックを LLM 単独で埋めるための 7 層構造プロンプト集。
-# 既存 SubAgent を使わず prompt-creator-7layer 経由で context.json を生成したいときに使う。
+# intake-final-template の各 context ブロックを埋めるための 7 層構造プロンプト集。
+# Phase 9 が各 phase の成果物を context の形へ写すときと、既存 SubAgent を使わず
+# prompt-creator-7layer 経由で context.json を生成したいときの両方に使う (下の「使い方」)。
 #
 # 各プロンプトは 7 層構造の Layer 1 / 2 / 4 / 5 / 7 を最小構成で持つ。
 # Layer 3 (インフラ) / 6 (オーケストレーション) は common セクションを参照。
 # 出力スキーマは intake-final-schema.json の対応サブツリーに準拠（必ず JSON で返す）。
 #
-# 使い方:
+# 使い方は 2 つあり、規則が違う。
+#
+# (1) Phase 9 (run-intake-finalize) の組み立て: intake-final-source-map.yaml の prompt_id から呼ぶ。
+#     各 phase の成果物を context の形へ写すだけで、次の規則が下の各 prompt より優先する。
+#       - 読むのは、その entry の output_file と inputs に挙げたものだけ (layer5 の input_keys は
+#         (2) のときの目安で、Phase 9 では source-map が正本)
+#       - 質問しない。layer7_interaction と common.layer4 の「確認質問を返す」は使わない
+#       - 利用者の事実と決定 (何を・どこから・誰に・いつ・どれを採用したか) は、そこに無いものを
+#         足さない。値が足りないときは埋めずに、その entry の phase を retry_phase にして FAIL を返す
+#       - context の形に要る表現 (pro/con/weight と採らなかった案・Mermaid・legend・one_liner・
+#         output_priority の文言など) は、source-map のその entry の notes に従って入力から作ってよい。
+#         adopted と is_top は入力で根拠づけ、根拠が無ければ FAIL を返す
+#       - success_criteria の件数 (3 件以上など) は (2) のときの目安で、(1) では届かなくても作り足さずに
+#         続ける。intake-final-schema.json の minItems に届かないときだけ、その entry の phase へ戻す
+#       - source-map の notes が決まった規則で決める項目 (self_update の件数など) は prompt で作らない
+#
+# (2) 生成 (Phase 1-8 の SubAgent を使わずに context.json を一から作るとき):
 #   prompt-creator-7layer に渡す:
 #     --inject-sections layer1,layer2,layer5,layer7
 #     --responsibility-id <intake-final-source-map.yaml の responsibility_id>
-#   または直接 LLM にこの YAML エントリをそのまま投げる。
+#   または直接 LLM にこの YAML エントリをそのまま投げる。layer7 の質問はこちらでだけ使う。
 
 schema_version: "1.0"
 output_schema_ref: "intake-final-schema.json"
@@ -56,7 +73,7 @@ prompts:
     layer1_basic:
       purpose: "表層リクエストを 3 つの深層候補に分岐し、1 つを採択することで本丸の課題を特定する"
       success_criteria:
-        - "candidates が 2-5 件、各候補が表層と明確に異なる視点"
+        - "candidates が 3 件 (D1・D2・D3)、各候補が表層と明確に異なる視点"
         - "candidates[].adopted=true がちょうど 1 件"
         - "deep_problem が採択候補の言い換えではなく、なぜそこが本丸かの説明を含む"
     layer2_domain:
@@ -164,7 +181,7 @@ prompts:
       terms:
         mandatory_rules: "visualization-mandatory-rules.md の 6 項目"
     layer5_agent_spec:
-      input_keys: ["context.options", "context.purpose"]
+      input_keys: ["context.options", "context.purpose", "context.five_axes", "visuals.json /sections"]
       output_keys: ["figures.entries", "figures.mandatory_rules_check"]
       output_shape_ref: "intake-final-schema.json#/properties/figures"
     layer7_interaction:
@@ -228,7 +245,7 @@ prompts:
         - "skip_to_phase が明示（例: 'Phase 2'）"
         - "reason が 5 軸 verified などの根拠を含む"
     layer5_agent_spec:
-      input_keys: ["context.five_axes", "context.open_questions", "validation 結果"]
+      input_keys: ["context.five_axes", "context.open_questions"]
       output_keys: ["handoff.recommended_mode", "handoff.skip_to_phase", "handoff.reason", "handoff.starting_note"]
       output_shape_ref: "intake-final-schema.json#/properties/handoff"
     layer7_interaction:
@@ -246,8 +263,9 @@ prompts:
         - "question_bank_additions に新規 3 件以上、各 technique を明示"
         - "session_observations に再現可能な学び 2 件以上"
     layer5_agent_spec:
-      input_keys: ["全フェーズの出力", "対話履歴"]
-      output_keys: ["self_update.value_realized_score", "self_update.deductions", "self_update.question_bank_additions", "self_update.session_observations", "self_update.skipped_phases"]
+      input_keys: ["組み立て済みの context 全体", "kickoff.json /qa_log", "interview.json /qa_log"]
+      output_keys: ["self_update.value_realized_score", "self_update.score_rationale", "self_update.deductions", "self_update.question_bank_additions", "self_update.session_observations", "self_update.skipped_phases"]
+      notes: "candidates_detected・candidates_applied・skipped_duplicates は intake-final-source-map.yaml の self_update の規則で決まるので、この prompt では作らない"
       output_shape_ref: "intake-final-schema.json#/properties/self_update"
       runtime_owner: "skill:run-skill-intake"
       runtime_refs: ["scripts/measure_value_realized.py", "scripts/update_question_bank.py"]

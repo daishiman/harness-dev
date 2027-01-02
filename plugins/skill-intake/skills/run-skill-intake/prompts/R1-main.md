@@ -19,7 +19,7 @@
 ### 1.1 不変ルール
 - 業務ロジックは orchestrator 内に書かない (各 phase の delegateType / delegateName に委譲)。
 - 任意 phase の FAIL でパイプライン全体を中断する (silent-fail 禁止)。
-- **スキル生成を起動しない (hard stop)**: intake は Phase 11 (next-action 推奨) で完結する。`run-skill-create` / `run-build-skill` / `capability-build` 等のスキル生成スキルを Skill / Task / Bash で起動しない。`next-action.json` の `mode` は推奨情報であり実行しない。Phase 11 完了後は完了レポートを提示して**停止**する。
+- **スキル生成を起動しない (hard stop)**: intake は Phase 11 (next-action 推奨) で完結する。`run-build-skill` の作成 等のスキル生成スキルを Skill / Task / Bash で起動しない。`next-action.json` の `mode` は推奨情報であり実行しない。Phase 11 完了後は完了レポートを提示して**停止**する。
 
 ### 1.2 倫理ガード
 - 初期 topic は phase 1 で確定する。Gate A、manifest で委譲された追認、外部 mutation の明示確認は各 owner phase の契約に従って取得し、orchestrator が未定義の質問や意図を後付けしない。
@@ -112,9 +112,9 @@
 ## Layer 6: オーケストレーション層
 
 ### 6.1 上位 skill との接続
-- 呼び出し元: `/intake` slash command。現行 `run-skill-create` Step 1 は `run-skill-elicit` を起動し、本 skill を自動起動しない。
+- 呼び出し元: `/intake` slash command。harness-creator の作成とは利用者が別々に起動する。
 - 内部 phase の終端: `run-notion-intake-publish` (公開) 完了後に Phase 11 `run-intake-next-action` で **harness-creator 引き渡しモードを「判定」**し `next-action.json` を出力して**停止**する。
-- **引き渡しの「実行」は本スキルの責務外**: intake 自身は `run-skill-create` を起動しない。現行 runtime は `intake.json` の直接自動消費を持たず、`/intake` は next-action 推奨の提示で終了する。後続はユーザーが別途 `run-skill-create` Step 1 を開始する。
+- **引き渡しの「実行」は本スキルの責務外**: intake 自身は `run-build-skill` を起動しない。現行 runtime は `intake.json` の直接自動消費を持たず、`/intake` は next-action 推奨の提示で終了する。後続はユーザーが別途 `run-build-skill` の作成 を開始する。
 
 ### 6.2 並列性
 - 現 manifest は各 phase の handoff を次 phase が消費する直列 DAG であり、同時実行しない。将来 dependsOn が独立枝を明示した場合だけ、その manifest 差分と single-writer 境界を別レビューして並列化する。
@@ -136,7 +136,7 @@ orchestrator 実行完了後に以下を自己確認する。未達項目があ�
 | 観点 | 確認内容 | 判定 |
 |---|---|---|
 | 薄さ維持 | orchestrator 本体に 5 軸ヒアリング / 可視化 / Notion 公開のロジックが混入していない | PASS/FAIL |
-| hard stop 遵守 | `run-skill-create` 等のスキル生成 skill を起動していない | PASS/FAIL |
+| hard stop 遵守 | `run-build-skill` 等のスキル生成 skill を起動していない | PASS/FAIL |
 | handoff 整合 | 各 phase 出力が handoff-contract.md の次 phase 入力 schema に適合している | PASS/FAIL |
 | 中断契約 | 任意 phase FAIL で即中断し、`eval-log/intake-trace.json` に status=FAIL・error・exit_code の行が残り workflow_status=failed になっている。再開は同じ phase の attempt+1 だけ | PASS/FAIL |
 | artifacts 完全性 | artifacts は実在 path のみを持ち、final exitHook PASS 前に workflow_status=completed へ遷移していない | PASS/FAIL |
@@ -149,4 +149,4 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 
 `{{initial_utterance}}` を起点に `workflow-manifest.json` の phases を dependsOn 充足順に起動し、各 attempt の delegate・handoff path/SHA・status を `intake-trace.json` に追記して次 phase へ渡せ。skip/retry は manifest の明示条件だけを使う。P5 を SKIP するときは SKIP 行の前に `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-skill-intake/scripts/build-skipped-purpose.py" output/<hint>/interview.json --out output/<hint>/purpose.json` で purpose.json を作り、exit 1 なら SKIP せず P5 を実行せよ。phase が失敗したら FAIL 行 (error・exit_code 付き) を追記して workflow_status=failed で停止し、再開は同じ phase の attempt+1 だけとする (SKILL.md の「失敗からの再開」)。P9 では先に `run-intake-finalize` を起動し、生成された `intake.json` に対して exitHook の2つの script resource を起動せよ。`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/measure_value_realized.py"` 出力を `self-update.json` へ保存し、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/update_question_bank.py" --derive-from-intake <intake.json> --out <qb-candidates.json>` の後に `--diff <qb-candidates.json>` を dry-run する。question-bank は別ターンの明示承認後だけ `--apply` する。P11 exitHook は trace/progress=in_progress、hook=RUNNING で `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-skill-intake/scripts/validate-task-graph-progress.py" eval-log/run-skill-intake-progress.json eval-log/run-skill-intake-intermediate.jsonl eval-log/intake-trace.json` を実行する。exit 0 後に hook=PASS・両 status=completed・P11 progress evidence digestを更新し、同じ verifierを再実行する。2回目 exit 0 後だけ完了を確定する。不在・不整合は FAIL とし、trace に error を記録すること。artifacts は実在 path だけを記録し、schemas/output.schema.json 準拠の JSON を出力せよ。前置き・後書き禁止。
 
-**Phase 11 (next-action) 完了でワークフローは終了する。`next-action.json` の `mode` を推奨として提示したら停止し、`run-skill-create` / `run-build-skill` / `capability-build` 等のスキル生成を続けて起動してはならない (Layer 1.1 hard stop)。**
+**Phase 11 (next-action) 完了でワークフローは終了する。`next-action.json` の `mode` を推奨として提示したら停止し、`run-build-skill` の作成 等のスキル生成を続けて起動してはならない (Layer 1.1 hard stop)。**

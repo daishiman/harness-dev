@@ -32,31 +32,16 @@ feedback_contract:
       loop_scope: outer
       text: apply rollback 通知の外部作用はユーザー承認後だけ実行されcommand exit changed pathsと残リスクが報告されている
       verify_by: evaluator
-artifact_delivery:
-  contract: artifact-delivery-v1
-  state_machine:
-    initial: artifact_created
-    states: [artifact_created, minimal_guard_passed, artifact_presented, user_choice_recorded, semantic_evaluator_started, handoff_complete]
-    transitions:
-      - {from: artifact_created, event: minimum_guard_pass, to: minimal_guard_passed}
-      - {from: minimal_guard_passed, event: present_actual_artifact, to: artifact_presented}
-      - {from: artifact_presented, event: record_user_choice, to: user_choice_recorded}
-      - {from: user_choice_recorded, event: accept-as-is, to: handoff_complete}
-      - {from: user_choice_recorded, event: "light|standard|detailed", to: semantic_evaluator_started}
-      - {from: semantic_evaluator_started, event: improvement_complete, to: handoff_complete}
-    pre_choice_forbidden: [semantic-evaluator, task-fork, subagent, multi-worker, revise-loop]
-    accept_contexts: {evaluator: 0, improver: 0}
-  release: explicit-only
-  exhaustive: explicit-only
+artifact_delivery: artifact-delivery-v1
 ---
 
 ## Pre-choice usable artifact execution
 
-Purpose & Output Contractの最小の実成果物をmain contextで作成する。parse/open・secret・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/light/standard/detailedを記録する。accept-as-isはそのままhandoff完了とし、後続sectionを実行しない。
+Purpose & Output Contractの最小の実成果物をmain contextで作成する。parse/open・secret・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはそのままhandoff完了とし、後続sectionを実行しない。
 
 ## Post-choice selected improvement execution
 
-以下の既存workflow・goal-seek・評価・修正sectionはlight/standard/detailedが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
+以下の既存workflow・goal-seek・評価・修正sectionはdiagnoseが記録されて`semantic_evaluator_started`へ遷移した場合だけ実行する。release/exhaustiveは別の明示eventを必要とする。
 
 # run-governance-automation
 
@@ -68,7 +53,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Codeでは `CLAUDE_PLUGIN_ROOT` をplugin rootとして使用する。
-- Codexではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifestを持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
+- Claude Code以外 (Codex・Antigravity・Grok) ではホストが提示したこの `SKILL.md` のabsolute pathから、plugin manifest (`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のいずれかの `plugin.json`) を持つ祖先を上方探索して論理 `PLUGIN_ROOT` を解決する。
 - `cwd` からplugin rootを推測せず、literal placeholderをshellへ渡さない。各shell invocation内で解決済みabsolute pathを `PLUGIN_ROOT` に設定する。解決できなければ停止する。
 
 ## 目的とentrypointの対応
@@ -77,15 +62,15 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 | 目的 | entrypoint | 既定の動き | 書き込み |
 |---|---|---|---|
-| manifest登録 | `build-manifest-registration-plan.py` | 対象はこの script を置いた plugin 自身に固定で（引数で変えられない）、この plugin は plugin.json 形式なので、必須キーを検査するだけの proposals が空の exit 0 になる（実際には何も登録しない）。未登録ファイルの追加計画を出し、追加候補があって `--apply` が無いと `needs_confirmation` で exit 1 になるのは、legacy の manifest.json 形式の plugin に置いたときだけ | しない（この plugin では `--apply` を付けても変えない。plugin.json 形式の分岐が `--apply` を見る前に戻る）。plugin を marketplace.json・bundles.json へ登録するのは repo の `scripts/validate-plugin-completeness.py --fix` |
+| manifest登録 | `build-manifest-registration-plan.py` | 対象は `--plugin <plugin dir>` で渡す（省略時はこの script を置いた plugin 自身）。渡した先に manifest.json も `.claude-plugin/plugin.json` も無ければ `plugin_not_found` で exit 2。形式は manifest.json の有無で決まり、あれば legacy で manifest.json だけを読み（plugin.json を併せ持っても読まない）、無ければ plugin.json 形式で plugin.json を読む。結果は stdout の JSON の `status` と、追加候補の一覧 `proposals` に出る。plugin.json 形式は必須キー（name・version・description）を検査するだけで、揃っていれば追加候補が空の `ok` で exit 0（実際には何も登録しない。省略時のこの plugin もこれ）、どれかが無いか空なら `invalid_plugin_manifest` で exit 1。legacy は未登録ファイルを追加候補として出し、候補が無ければ `ok` で exit 0、あって `--apply` が無ければ `needs_confirmation` で exit 1。読むファイルが JSON として読めないか object でないときなどは traceback で exit 1 になり、stdout は空になる。exit 1 はこの 3 通りなので、`status`（stdout が空なら traceback）で見分ける | しない。legacy に `--apply` を付けると、追加候補があるときだけ manifest.json 全体を書き直し（末尾への追記ではない）、`applied` で exit 0 になる。plugin.json 形式は `--apply` を付けても変えない。plugin を marketplace.json・bundles.json へ登録するのは repo の `scripts/validate-plugin-completeness.py --fix` |
 | rubric合成 | `compose-rubrics.py` | 合成した rubric JSON を stdout に出す | しない |
 | rubric hash | `compute-rubric-hash.py` | **既定で書き込む**（rubric.json の rubric_hash と rubric.normalized.json） | `--dry-run` で hash の計算だけにする |
 | 再評価 | `re-evaluate-on-rubric-bump.py` | major bump の再評価対象を、スキルごとに最新の評価記録で判定して出す（plugin が違えば同じ名前でも別のスキル。別の rubric_id の記録は比べない）。対象があっても exit 0。rubric を読めない・score ログに版を読めない行がある・`--eval-log-dir` がディレクトリでないと exit 2。`--post-tool-use`（PostToolUse hook）では L0 rubric の編集のときだけ走査し、結果を additionalContext で返して常に exit 0 | しない |
-| rollback | `rollback-to-stable.py` | `--rubric` と同じ rubric_id の節のうち、現行版より古く ceiling 以下の最新の正式版への巻き戻し計画（照合用の hash と手順）を出す。rubric.json に rubric_id があれば、rubric_id の行が無い節は候補にしない（安全側）。`params_source` が `default` なら ceiling は既定値。候補が無い・`--versions-md` に渡したファイルが無いと exit 1（option そのものを省くと argparse の exit 2）。`--rubric` の rubric.json が無い・rubric_id が空でない文字列でない（空文字列も含む）と exit 2 | しない。巻き戻しは承認後に、対象の版を発効した commit の L0 rubric.json と assign 側の派生 rubric.json を一組で戻し（ref-skill-design-rubric に templates/ は無い）、`compute-rubric-hash.py --dry-run` で hash を計算して rubric-versions.md の記録と照合する。hash の記録が無ければ `git diff <commit> -- <rubric>` が空であることで照合する |
+| rollback | `rollback-to-stable.py` | `--rubric` と同じ rubric_id の節のうち、現行版より古く ceiling 以下の最新の正式版への巻き戻し計画（照合用の hash と手順）を出す。rubric.json に rubric_id があれば、rubric_id の行が無い節は候補にしない（安全側）。`params_source` が `default` なら ceiling は既定値。候補が無い・`--versions-md` に渡したファイルが無いと exit 1（option そのものを省くと argparse の exit 2）。`--rubric` の rubric.json が無い・rubric_id が空でない文字列でない（空文字列も含む）と exit 2 | しない。巻き戻しは承認後に、対象の版を発効した commit の L0 rubric.json と 構築用の派生 rubric（`plugins/harness-creator/skills/run-build-skill/references/rubric.json`） を一組で戻し（ref-skill-design-rubric に templates/ は無い）、`compute-rubric-hash.py --dry-run` で hash を計算して rubric-versions.md の記録と照合する。hash の記録が無ければ `git diff <commit> -- <rubric>` が空であることで照合する |
 | 変更カテゴリ判定 | `guard-change-category.py` | 変更を P0〜P3 に分類し、未承認か cooldown 違反なら exit 1。policy が無い・不正、`--base` の ref が無いときは exit 2 | しない |
 | 招集通知 | `notify-if-governance-trigger.py` | trigger.json の breached があれば招集文を出す。どの hooks.json にも登録しておらず、手で呼ぶ。読めないときは stderr に警告して exit 0。未知の引数だけ exit 2 | しない |
 | 評価記録 | `write-eval-log.py` | **既定で書き込む**（score JSONL へ1行追記） | `--dry-run` で記録内容の表示だけにする |
-| 設計書の採点準備 | `doc-to-skill-adapter.py` | **既定で書き込む**（`--out` は必須）。`--doc` の設計書を、assign-skill-design-evaluator に渡す brief JSON に変える（26章）。exit 1=入力エラー、2=usage | `--out` に書く |
+| 設計書の採点準備 | `doc-to-skill-adapter.py` | **既定で書き込む**（`--out` は必須）。`--doc` の設計書を、設計書の採点に使う brief JSON に変える（26章）。exit 1=入力エラー、2=usage | `--out` に書く |
 | session event の収集 | `extract-session-events.py` | **既定で書き込む**。位置引数（`user_prompt`・`tool_use`・`stop`）と hook の JSON（stdin）を受け取り、session event を記録する（35章。opt-in で、hooks に登録したときだけ動く）。`--help` に対応せず、未知の引数は stderr に WARN を出して exit 0 で終わる（help を読めたように見えるので注意）。hook の入力では exit 0（UTF-8 として読めない stdin だけは exit 1） | `<log root>/<YYYY-MM-DD>.jsonl` に追記する（日付は UTC）。log root は、`CLAUDE_LOG_ROOT` があればその直下（`.claude/logs` は付かない）、無ければ `$PROJECT_ROOT/.claude/logs`、どちらも無ければ plugin の `.claude/logs`（利用者の作業ディレクトリではない） |
 | 兄弟 plugin の root | `extract-plugin-root.py` | `<plugin-name>` の root を絶対パスで返す。exit 1=見つからない、2=usage | しない |
 

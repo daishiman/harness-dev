@@ -164,6 +164,16 @@ def lint_file(
     except (OSError, UnicodeDecodeError) as e:
         return [f"{path}: read error: {e}"]
 
+    frontmatter = text.split("---", 2)[1] if text.startswith("---\n") else ""
+    if re.search(r"(?m)^prompt_format:\s*completion-contract\s*$", frontmatter):
+        for japanese, english in (("ゴール", "Goal"), ("完了条件", "Completion criteria")):
+            sections = [find_section(text, f"## {heading}") for heading in (japanese, english)]
+            if sum(bool(section and section.strip()) for section in sections) != 1:
+                findings.append(f"{path}: {japanese} の見出しと本文を確認してください")
+        if strict_coverage and brief_path is not None:
+            findings.extend(_lint_responsibility_coverage(path, text, brief_path))
+        return findings
+
     locales = [
         {lang for lang, headings in (("en", REQUIRED_HEADINGS), ("ja", REQUIRED_HEADINGS_JA)) if has_heading_line(text, headings[index])}
         for index in range(2)

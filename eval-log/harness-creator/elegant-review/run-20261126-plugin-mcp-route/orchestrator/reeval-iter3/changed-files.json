@@ -1,0 +1,596 @@
+{
+  "iteration": 3,
+  "baseline": "eval-log/harness-creator/elegant-review/run-20261126-plugin-mcp-route/iter3-pre-sha256.json (taken_at 2026-11-27T09:41:49+0900) と <run>/iter3-pre-codex/",
+  "method": "snap.py diff で写しの sha256 一覧と今を比べた (除外: node_modules・dist・build・.wrangler・.artifact-delivery・.claude・.dev.vars*)。.codex は写しとの cmp",
+  "generated_at": "2026-11-27T09:24:38+00:00",
+  "counts": {
+    "changed": 60,
+    "added": 18,
+    "removed": 0
+  },
+  "rows": [
+    {
+      "path": ".github/workflows/governance-check.yml",
+      "kind": "changed",
+      "lanes": [
+        "D"
+      ]
+    },
+    {
+      "path": "plugins/harness-creator/CHANGELOG.md",
+      "kind": "changed",
+      "lanes": [
+        "D",
+        "D (続き)"
+      ]
+    },
+    {
+      "path": "plugins/harness-creator/README.md",
+      "kind": "changed",
+      "lanes": [
+        "D"
+      ]
+    },
+    {
+      "path": "plugins/harness-creator/scripts/build-hook-registry.py",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "plugins/harness-creator/scripts/validate-mcp-route.py",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md",
+      "kind": "changed",
+      "lanes": [
+        "D"
+      ]
+    },
+    {
+      "path": "plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "plugins/harness-creator/skills/run-skill-create/SKILL.md",
+      "kind": "changed",
+      "lanes": [
+        "D"
+      ]
+    },
+    {
+      "path": "plugins/harness-creator/skills/run-skill-create/references/gate-templates.md",
+      "kind": "changed",
+      "lanes": [
+        "orchestrator"
+      ],
+      "note": "orchestrator: Gate 2.5 の文に MCP の経路の承認を合わせた (担当の書く範囲の外だったので orchestrator が直した)"
+    },
+    {
+      "path": "plugins/harness-creator/tests/test_validate_mcp_route.py",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/README.md",
+      "kind": "changed",
+      "lanes": [
+        "D"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/docs/personal-data.md",
+      "kind": "changed",
+      "lanes": [
+        "D"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/docs/product/design-conformance.json",
+      "kind": "changed",
+      "lanes": [
+        "orchestrator"
+      ],
+      "note": "orchestrator: jp-web-design verify の出力 (生成物。新しいファイルの検査が増えた)"
+    },
+    {
+      "path": "services/plugin-mcp/package.json",
+      "kind": "changed",
+      "lanes": [
+        "D"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/runtime/runtime.py",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/scripts/build-bundles.ts",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/scripts/mcp-route-cases.json",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/scripts/mcp-route.ts",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/scripts/runtime-tar.ts",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/api/admin.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/api/plugin-spec.ts",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/auth/options.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/catalog.ts",
+      "kind": "changed",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/mcp/handler.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/mcp/local.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/mcp/prep-text.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/mcp/server.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/oauth/authorize.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/oauth/connections.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/oauth/server.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/runtime/route.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/runtime/token.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/api/admin.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/mcp/handler.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/mcp/plugin-spec.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "A",
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/mcp/server.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/runtime/local-parts.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/runtime/route.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/web/dev-fixture-parity.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/web/format.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/web/local-runtime-text.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/web/logic.test.ts",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/App.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/api.ts",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/components/connections.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/components/local-runtime.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/dev-fixture.ts",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/format.ts",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/index.css",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/logic.ts",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/screens/AccessSheet.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/screens/Account.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/screens/Guide.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/screens/Login.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/screens/MyPlugins.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/screens/PluginGuide.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/screens/PluginsHome.tsx",
+      "kind": "changed",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "tests/test_hook_router.py",
+      "kind": "changed",
+      "lanes": [
+        "orchestrator"
+      ],
+      "note": "orchestrator: build-hook-registry の matcher の別名 (codex-hook-map.json の matcherAliases) に試験を合わせた"
+    },
+    {
+      "path": "plugins/harness-creator/tests/test_build_hook_registry.py",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "scripts/validate-governance-log.py",
+      "kind": "added",
+      "lanes": [
+        "D"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/scripts/frontmatter.ts",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/scripts/refs-ratchet.ts",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/scripts/route-rules.ts",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/scripts/unresolved-refs-baseline.json",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/src/route-table.ts",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/mcp/prep-text.test.ts",
+      "kind": "added",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/runtime/runtime-py-text.test.ts",
+      "kind": "added",
+      "lanes": [
+        "A"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/scripts/frontmatter.test.ts",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/scripts/refs-ratchet.test.ts",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/scripts/route-rules.test.ts",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/scripts/route-table.test.ts",
+      "kind": "added",
+      "lanes": [
+        "C"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/web/api-types.test.ts",
+      "kind": "added",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/web/revoke-text.test.ts",
+      "kind": "added",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/test/web/skipped-plugins.test.ts",
+      "kind": "added",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "services/plugin-mcp/web/components/prep-text.tsx",
+      "kind": "added",
+      "lanes": [
+        "B"
+      ]
+    },
+    {
+      "path": "tests/test_validate_governance_log.py",
+      "kind": "added",
+      "lanes": [
+        "D"
+      ]
+    },
+    {
+      "path": ".codex/hooks.json",
+      "kind": "changed",
+      "lanes": [
+        "orchestrator"
+      ],
+      "note": "orchestrator: build-hook-registry.py で作り直した (Claude 名の別名を残す)。写しは <run>/iter3-pre-codex/hooks.json"
+    },
+    {
+      "path": ".codex/hooks/registry.json",
+      "kind": "changed",
+      "lanes": [
+        "orchestrator"
+      ],
+      "note": "orchestrator: build-hook-registry.py で作り直した。写しは <run>/iter3-pre-codex/hooks/"
+    }
+  ],
+  "reverted": [
+    {
+      "path": "plugins/harness-creator/skills/run-elegant-review/SKILL.md",
+      "by": "orchestrator",
+      "why": "範囲つき再レビューが FAIL (8 件)。B7 に従い反復 3 で当てた hunk を戻した (sha256 e27bc85e… = 反復 3 の前の写し = HEAD)。穴は F-2901 で持ち越す",
+      "kept_copy": "orchestrator/content-review-iter3/run-elegant-review.iter3-reverted.md"
+    },
+    {
+      "path": "plugins/harness-creator/CHANGELOG.md",
+      "scope": "partial (反復 3 で足した節のうち 2 か所だけ)",
+      "hunks": [
+        "7 行目の見出しから「、Phase 3 で変えたファイルを機械で出す」を外した",
+        "run-elegant-review/SKILL.md の Phase 3 と B7 の項 (旧 10 行目) を外した"
+      ],
+      "by": "orchestrator (B7 の戻しの続き)",
+      "why": "run-elegant-review/SKILL.md を B7 で HEAD に戻したのに、その変更を述べる CHANGELOG の項が残っていた (再評価 system lane の F-2602)。ほかの項は残っている変更を述べているので変えていない",
+      "kept_copy": "eval-log/harness-creator/elegant-review/run-20261126-plugin-mcp-route/orchestrator/content-review-iter3/CHANGELOG.pre-b7-completion.md"
+    }
+  ],
+  "housekeeping": [
+    {
+      "what": "この session の PreCompact hook が cwd に書いた .claude/handoff/*.md を scratchpad へ移した (中身ではないので rows に入れない)",
+      "paths": [
+        "plugins/harness-creator/skills/run-build-skill/templates/task-graph-engine/scripts/.claude/ (7 件。content-review の stale-dir-digest の原因)",
+        "services/plugin-mcp/.claude/ (194 件。git は無視)",
+        "plugins/.claude/ (2 件。git は無視)"
+      ],
+      "left": "plugins/system-spec-harness/ の下の handoff (触らない約束)"
+    }
+  ]
+}

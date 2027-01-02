@@ -5,7 +5,7 @@ kind: agent
 version: 0.2.0
 owner: harness-maintainers
 tools: Read, Grep, Glob, Bash
-isolation: fork
+context_isolation: fork
 ---
 
 ルートの必須入力・解決・停止条件は、親から受け取った `plugin_root` の下の `references/agent-root-contract.md` を Read して適用する。親が解決した絶対パスだけを使う。本文の `$PLUGIN_ROOT`・`$PROJECT_ROOT`・`$UBM_VAULT_ROOT` は、それぞれ入力の `plugin_root`・`project_root`・`vault_root` の検証済みの値を表す（同契約のとおり）。
@@ -135,7 +135,7 @@ Tier の定義（どの資料がどの Tier か）は `${PLUGIN_ROOT}/skills/run
 #### 入力
 
 - **plugin_root**: 親が解決したプラグインの絶対パス（必須）
-- **project_root**: host が示した呼び出し元プロジェクトの絶対パス（必須）
+- **project_root**: 親が解決した呼び出し元プロジェクトの絶対パス（必須）
 - **vault_root**: 親が検証した UBM_VAULT_ROOT の絶対パス（必須）
 - **goal_type**: `weekly` / `monthly` / `quarterly` / `yearly` のいずれか（`bimonthly` を受け取った場合は `quarterly` として扱う＝後方互換の別名）
 - **target_period**: `YYYY-MM-DD`〜`YYYY-MM-DD` 形式

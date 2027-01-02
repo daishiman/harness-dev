@@ -1,0 +1,54 @@
+{
+  "skill": "run-dev-graph-system-spec",
+  "recorded_at": "2026-11-25T10:51:22Z",
+  "original_goal_hash": "30a1de05fc91233a51fb054852bc389252948f969d89393207f5ef5c382ce454",
+  "run": 2,
+  "status": "in_progress",
+  "checklist": [
+    {
+      "item": "system_spec content root が caller repo 内で repository_id/common-dir と一致する",
+      "status": "achieved",
+      "evidence": "C24 receipt (repo_root と content_roots.system_spec が同じ repo)。run 1 で build-evaluation-context.py が exit 0"
+    },
+    {
+      "item": "system-spec-harness が plugin-composition.yaml の version の範囲と required 4 entry points を満たす",
+      "status": "achieved",
+      "evidence": "run 1 で確認済み。run 2 の evaluator の前に再確認する"
+    },
+    {
+      "item": "elicit/条件付き doc-fetch/compile/evaluator が system-spec-harness Skill 経由だけで実行される",
+      "status": "achieved",
+      "evidence": "run 1 と同じ正規の writer・compile・evaluator だけを使う"
+    },
+    {
+      "item": "coverage/source-citation/evaluator gate が全て PASS である",
+      "status": "not_achieved",
+      "evidence": "run 1 の evaluator 5周目は FAIL (report sha256 bfa2f00c151bc836eef694aca8dd357b4bc60efb042bc4ac8ac077b7b74d456e)。run 2 の evaluator は未実施"
+    },
+    {
+      "item": "C02 登録 node の source_lineage/confirmation/evaluator evidence/readiness が欠落0である",
+      "status": "not_achieved",
+      "evidence": "evaluator が PASS でないため、R3 の規則により C02 の payload を作っていない"
+    },
+    {
+      "item": "dev-graph 内に同等 elicitation/compile logic の複製が0件である",
+      "status": "achieved",
+      "evidence": "dev-graph 側に elicit/compile の実装を追加していない"
+    }
+  ],
+  "feedback_criteria": [
+    {
+      "id": "IN1",
+      "status": "not_achieved",
+      "evidence": "run 2 の周回のゲートは未実施。問い直しと再確定の後に4ゲートを回す"
+    },
+    {
+      "id": "OUT1",
+      "status": "external_pending",
+      "evidence": "run の後の live trial が判定する"
+    }
+  ],
+  "evaluator_rounds_used": 0,
+  "evaluator_rounds_max": 5,
+  "next": "dec-script-runtime と dec-mcp-capabilities を、ドメインモデル (qa-rg2-domain-model) と Round H/I/J の確定を起点に中立な問で問い直し、writer で再確定する。infrastructure の『本章での適用』を手元実行に合わせて直し、compile → 4ゲート → evaluator を回す"
+}

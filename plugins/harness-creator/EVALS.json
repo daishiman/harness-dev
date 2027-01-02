@@ -5,13 +5,6 @@
   "evaluations": [
     {
       "date": "2026-05-22",
-      "skill": "run-skill-create",
-      "kind": "run",
-      "verdict": "baseline",
-      "findings": []
-    },
-    {
-      "date": "2026-05-22",
       "skill": "run-build-skill",
       "kind": "run",
       "verdict": "baseline",
@@ -19,14 +12,7 @@
     },
     {
       "date": "2026-05-22",
-      "skill": "run-elegant-review",
-      "kind": "run",
-      "verdict": "baseline",
-      "findings": []
-    },
-    {
-      "date": "2026-05-22",
-      "skill": "assign-skill-design-evaluator",
+      "skill": "run-build-skill",
       "kind": "assign",
       "verdict": "baseline",
       "findings": []

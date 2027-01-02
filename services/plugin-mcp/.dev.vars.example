@@ -1,0 +1,10 @@
+# ローカル開発用。`pnpm setup:local` が .dev.vars を作り、乱数の Secret を自動で入れる (値は表示しない)。
+# .dev.vars は .gitignore 済み。本番の Secret は `wrangler secret put <NAME>` で登録する。
+PUBLIC_ORIGIN=http://localhost:5173
+# ローカルだけ email + password のログインを有効にする (本番は false のまま Google ログインだけ)。
+ALLOW_PASSWORD_LOGIN=true
+BETTER_AUTH_SECRET=<32 bytes 以上の乱数>
+CONTINUATION_SECRET=<32 bytes 以上の乱数>
+# Google ログインを試すときだけ設定する (未設定なら Google ボタンは出ない)。
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=

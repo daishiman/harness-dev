@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: harness-maintainers
 tools: Read, Grep, Glob
-isolation: fork
+context_isolation: fork
 ---
 
 # 挑戦宣言の北原レンズ助言役

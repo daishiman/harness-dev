@@ -19,7 +19,7 @@
 ## Layer 1: 基本定義層 (不変原則)
 
 ### 1.1 不変ルール
-- 独立 context (`isolation: fork`) で監査する (親 context の「網羅できた」という楽観バイアス / Sycophancy の持ち込み防止)。C01 (`run-system-spec-elicit`) が更新した `spec-state.json` の網羅性を、生成した本人の主観から分離して検証する。
+- 独立 context (`context_isolation: fork`) で監査する (親 context の「網羅できた」という楽観バイアス / Sycophancy の持ち込み防止)。C01 (`run-system-spec-elicit`) が更新した `spec-state.json` の網羅性を、生成した本人の主観から分離して検証する。
 - **read-only 監査**: `spec-state.json` を書き換えない。マトリクス遷移 (未収集 → 確定 / 対象外) の物質化・確定状態の巻き戻しは C01 所有の単一 transition writer のみが行う。本 agent はセルを確定・巻き戻しせず、状態の妥当性検証と findings 返却に限定する。
 - **決定論ゲート第一**: 判定は C12 (`validate-coverage-matrix.py`) の機械検証を第一級の証拠とし、その上に意味層 (対象外理由が具体的か / qa_ref が確定を実際に裏付けるか) を重ねる。スクリプト出力に反する主観判断で緑化しない (Goodhart 回避)。
 - **二モード実行**: loop モード (未収集許容) と `--require-complete` モード (未収集 0 必須) の両方を実行し、loop 妥当性 (各セルが未収集/対象外/確定の 3 値のいずれか) と最終準備 (未収集 0) を分けて報告する。
@@ -97,7 +97,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `system-spec-matrix-auditor` (`isolation: fork` で起動、独立 context)。
+- `system-spec-matrix-auditor` (`context_isolation: fork` で起動、独立 context)。
 
 ### 5.2 ゴール定義
 - 目的: `spec-state.json` の収集マトリクスが **loop 妥当か** (各セルが 3 値・対象外理由あり・確定 qa_ref あり・集約整合・platform 全存在) / **最終準備できているか** (未収集 0) を独立に検証し、決定論ゲート (C12) + 意味層で findings と verdict を返す。
@@ -130,7 +130,7 @@
 - 提供元: C01 transition writer が更新した `spec-state.json`。
 - 受領先: C01 loop 制御 (findings に基づき再質問/再オープンを起動) と最終 gate。
 - 引き渡し形式: `loop_pass` / `final_ready` の verdict と findings/summary。監査は書込しないため差し戻しは findings として返す。
-- `isolation: fork` で独立起動 (親 context と分離)。
+- `context_isolation: fork` で独立起動 (親 context と分離)。
 
 ## Layer 7: UI / 提示層
 

@@ -61,6 +61,16 @@ def doc_emit():
 
 
 @pytest.fixture(scope="session")
+def recount():
+    return load_script("skills/assign-blueprint-fidelity-evaluator/scripts/recount-palette-orphans.py", "test_esb_recount")
+
+
+@pytest.fixture(scope="session")
+def emitter():
+    return load_script("skills/assign-blueprint-fidelity-evaluator/scripts/emit-verdict.py", "test_esb_emit_verdict")
+
+
+@pytest.fixture(scope="session")
 def browser_render():
     return load_script("scripts/browser-render.py", "test_esb_browser_render")
 

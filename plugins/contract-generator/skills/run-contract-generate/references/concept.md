@@ -1,6 +1,6 @@
 # run-contract-generate 概念設計 (Concept)
 
-> 参考スキル `doc/参考Skill/contract-generator/`(対話駆動・個人向け中心) の**思想・プロンプト・法令ナレッジ**を継承しつつ、
+> 参考スキル `installers/doc/参考Skill/contract-generator/`(対話駆動・個人向け中心) の**思想・プロンプト・法令ナレッジ**を継承しつつ、
 > 実運用(Drive上の.docxひな形 × Sheets管理台帳)に合わせて**「照合・差込エンジン」へパラダイム転換**した新スキルの概念。
 
 ## 1. 一言コンセプト

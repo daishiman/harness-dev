@@ -63,12 +63,23 @@ if argv[:2] == ["api", "graphql"]:
         out({"data": {"addProjectV2ItemById": {"item": {"id": item["id"]}}}})
     if "updateProjectV2ItemFieldValue" in query:
         fail_if("project-item-edit", var["item"])
+        fail_if("project-field-edit", f"{var['item']}:{var['field']}")
         next(i for i in state["items"] if i["id"] == var["item"])["fields"][var["field"]] = var["option"]
         out({"data": {"updateProjectV2ItemFieldValue": {"projectV2Item": {"id": var["item"]}}}})
     if "items(first:100" in query:
         nodes = [{"id": i["id"], "content": {"id": i["content"]}} for i in state["items"] if i["project"] == var["id"]]
         out({"data": {"node": {"items": {"nodes": nodes, "pageInfo": {"hasNextPage": False, "endCursor": None}}}}})
+    if "fieldValues(first:100" in query:
+        item = next((i for i in state["items"] if i["id"] == var["id"]), None)
+        fields = [] if item is None else [
+            {"name": opt["name"], "field": {"name": field["name"]}}
+            for field in state["project"]["fields"]["nodes"]
+            for opt in field.get("options", [])
+            if item["fields"].get(field["id"]) == opt["id"]
+        ]
+        out({"data": {"node": None if item is None else {"fieldValues": {"nodes": fields}}}})
     if "projectV2(number" in query:
+        fail_if("project-resolve", var["number"])
         out({"data": {"user": {"projectV2": state["project"]}, "organization": None}})
 sys.stderr.write(f"unexpected gh call: {argv}\n"); sys.exit(9)
 '''
@@ -153,6 +164,69 @@ class GithubProjectionTest(unittest.TestCase):
         self.assertEqual(sorted(i["content"] for i in final["items"]), sorted(i["id"] for i in final["issues"]))
         self.assertEqual({i["fields"].get("PVTSSF_status") for i in final["items"]}, {"opt_progress"})
         self.assertEqual(self.output.read_bytes(), graph)
+
+    def test_missing_project_option_produces_retry_report_and_preserves_issues(self) -> None:
+        original = self.output.read_bytes()
+        state = self.state()
+        state["project"]["fields"]["nodes"][1]["options"] = []
+        self.write(self.state_path, state)
+        run = self.project("--report", "option-retry.json")
+        self.assertEqual(run.returncode, 3, run.stdout + run.stderr)
+        report = json.loads(run.stdout)
+        self.assertEqual(len(report["pending_retry"]), 13)
+        self.assertEqual({r["last_error_code"] for r in report["pending_retry"]}, {"project_field_or_option_unavailable"})
+        self.assertEqual(mutations(self.state()["calls"]), {"issue-create": 13, "project-item-add": 0, "project-item-edit": 0})
+        state = self.state()
+        state["project"]["fields"]["nodes"][1]["options"] = PROJECT["fields"]["nodes"][1]["options"]
+        self.write(self.state_path, state)
+        retry = self.project("--retry-from", "option-retry.json")
+        self.assertEqual(retry.returncode, 0, retry.stdout + retry.stderr)
+        self.assertEqual(mutations(self.state()["calls"]), {"issue-create": 13, "project-item-add": 13, "project-item-edit": 13})
+        self.assertEqual(self.output.read_bytes(), original)
+
+    def test_metadata_read_failure_keeps_retryable_rows(self) -> None:
+        state = self.state()
+        state["fail"] = [{"op": "project-resolve", "key": "7", "times": 1}]
+        self.write(self.state_path, state)
+        run = self.project("--report", "metadata-retry.json")
+        self.assertEqual(run.returncode, 3, run.stdout + run.stderr)
+        pending = json.loads(run.stdout)["pending_retry"]
+        self.assertEqual({row["operation"] for row in pending}, {"project-resolve"})
+        self.assertEqual(len(self.state()["issues"]), 13)
+
+        retry = self.project("--retry-from", "metadata-retry.json")
+        self.assertEqual(retry.returncode, 0, retry.stdout + retry.stderr)
+        self.assertEqual(len(self.state()["items"]), 13)
+
+    def test_retry_reads_field_values_before_repeating_uncertain_write(self) -> None:
+        graph = json.loads(self.output.read_bytes())
+        for node in graph["nodes"]:
+            node["priority"] = "high"
+        self.write(self.output, graph)
+        config = json.loads(self.config.read_bytes())
+        config["github"]["projects"][0]["field_mappings"].append({
+            "local_field": "priority", "project_field_name": "Priority", "value_type": "single_select",
+            "direction": "local_to_project", "option_map": {"high": "P1"},
+        })
+        self.write(self.config, config)
+        state = self.state()
+        state["project"]["fields"]["nodes"].append({
+            "id": "PVTF_priority", "name": "Priority", "options": [{"id": "opt_p1", "name": "P1"}],
+        })
+        state["fail"] = [{"op": "project-field-edit", "key": "PVTI_5:PVTF_priority", "times": 1}]
+        self.write(self.state_path, state)
+
+        run = self.project("--report", "field-retry.json")
+        self.assertEqual(run.returncode, 3, run.stdout + run.stderr)
+        pending = json.loads(run.stdout)["pending_retry"]
+        self.assertEqual([(item["graph_node_id"], item["operation"]) for item in pending],
+                         [("task-P05", "project-item-edit")])
+        count = len(self.state()["calls"])
+        retry = self.project("--retry-from", "field-retry.json")
+        self.assertEqual(retry.returncode, 0, retry.stdout + retry.stderr)
+        self.assertEqual(mutations(self.state()["calls"][count:]), {"issue-create": 0, "project-item-add": 0, "project-item-edit": 1})
+        item = next(row for row in self.state()["items"] if row["id"] == "PVTI_5")
+        self.assertEqual(item["fields"], {"PVTSSF_status": "opt_progress", "PVTF_priority": "opt_p1"})
 
     def test_out3_dry_run_previews_every_projection_without_a_write(self) -> None:
         graph = self.output.read_bytes()

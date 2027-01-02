@@ -43,7 +43,8 @@ def test_knowledge_sync_uses_safe_task_graph_profile() -> None:
     assert "ready_set" in text and "selected_item" in text
     assert "self-reflect 完了 gate" in text
     assert "preview 後の exact reply は親が受け" in text
-    assert '"$PROJECT_ROOT/eval-log/' in text
+    assert '"{resolved_progress_path}" "{resolved_intermediate_path}"' in text
+    assert "$PROJECT_ROOT" not in text
     assert 'skills/run-ubm-knowledge-sync/scripts/extract-ready-set-from-checklist.py' in text
     assert '../../scripts/validate-inline-goal-seek-anchor.py' in text
     assert 'scripts/validate-knowledge-sync-task-graph.py' in text

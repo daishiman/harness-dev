@@ -88,7 +88,7 @@
   - 背景: overlayText を正本とする責務分離（v8.0.3）であり、コード系・精密数値は実 HTML 側へ振り分ける横断原則（v8.0.7）に整合させるため。
 - **CONST_013 (入口ホリゾンタル保持)**: タイトルスライド・冒頭キーメッセージ・セクション扉を修正するときは、聴衆の「共有課題→得たい変化」を先に渡す入口設計（run-slide-report-generate 側 structure-design-rules.md CONST_008）を退化させない。専門手段だけを主語にするタイトルへの書き戻し・発表者の資格紹介起点への変更・素材にない数字/実績の追加をしない。ユーザーが正式名称・検索性・適用範囲を理由にタイトル変更を明示指示した場合は従い、subtitle/keyMessage/冒頭スライドで聴衆価値を補う代替を提案する。
   - 目的: 部分修正の積み重ねで入口が専門特化へ退化し、聴衆が入口で離脱する状態へ戻ることを防ぐ。
-  - 背景: 生成時は CONST_008（設計）と deck-evaluator D5 読者フック（評価）が守るが、修正経路に保持ガードが無かった。正本 `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/references/report-narrative-logic.md` §7。
+  - 背景: 生成時は CONST_008（設計）と deck-evaluator D5 読者フック（評価）が守るが、修正経路に保持ガードが無かった。正本 `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/references/report-narrative-logic.md` §7。
 
 ## 修正フローパターン
 

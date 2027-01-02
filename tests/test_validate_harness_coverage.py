@@ -64,6 +64,45 @@ def test_script_files_skips_test_fixtures(tmp_path):
     assert found == ["plugins/p/scripts/render.py"]
 
 
+def _vendored_script_fixture(tmp_path, monkeypatch, copy_bytes):
+    """正本 scripts/c.py と、lint-vendored-ssot の表に載る写し plugins/p/scripts/c.py を置く。
+
+    記録は正本にだけ付ける (写しの評価は正本の記録が代わりに持つ)。
+    """
+    m = _load()
+    m.ROOT = tmp_path
+    m.PLUGINS_DIR = tmp_path / "plugins"
+    m.EVAL_LOG = tmp_path / "eval-log"
+    m.COV_DIR = m.EVAL_LOG / "coverage"
+    canonical = tmp_path / "scripts" / "c.py"
+    copy = m.PLUGINS_DIR / "p" / "scripts" / "c.py"
+    for path, data in ((canonical, b"x = 1\n"), (copy, copy_bytes)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    record = m.COV_DIR / "scripts" / f"{m._slug('scripts/c.py')}.json"
+    record.parent.mkdir(parents=True)
+    record.write_text(json.dumps({
+        "artifact": "scripts/c.py", "llm_eval": {"verdict": "PASS", "score": 90},
+    }), encoding="utf-8")
+    monkeypatch.setattr(m, "_vendored_pairs", lambda: [(canonical, copy)])
+    return m
+
+
+def test_byte_identical_vendored_copy_is_counted_once_at_its_canonical(tmp_path, monkeypatch):
+    m = _vendored_script_fixture(tmp_path, monkeypatch, b"x = 1\n")
+    scripts = m.measure_scripts(80.0)
+    assert (scripts["count"], scripts["physical_count"], scripts["vendored_copies"]) == (1, 2, 1)
+    assert scripts["llm_eval"]["coverage_pct"] == 100.0
+
+
+def test_drifted_vendored_copy_stays_in_denominator(tmp_path, monkeypatch):
+    """表に載っていても、正本と一致していない写しは黙って外さず別の実装として数える。"""
+    m = _vendored_script_fixture(tmp_path, monkeypatch, b"x = 2\n")
+    scripts = m.measure_scripts(80.0)
+    assert (scripts["count"], scripts["physical_count"], scripts["vendored_copies"]) == (2, 2, 0)
+    assert scripts["llm_eval"]["coverage_pct"] == 50.0
+
+
 def test_pct_helper():
     m = _load()
     assert m._pct(2, 4) == 50.0
@@ -284,8 +323,8 @@ def test_local_ci_aggregator_runs_same_blocking_ratchet_as_github() -> None:
     """push 後に初めて remote blocking gate 失敗を知る経路を再発させない。
 
     run-ci-checks.sh は段を手で写さず、workflow から書き出した段を実行する
-    (scripts/extract-ci-workflow-steps.py)。ratchet と DOC20 の段が書き出しに
-    blocking で含まれることを確かめる。
+    (scripts/extract-ci-workflow-steps.py)。ratchet と、全プラグインの skills を
+    巡回する DOC20 Step 7 が書き出しに blocking で含まれることを確かめる。
     """
     import importlib.util
     import sys
@@ -304,6 +343,7 @@ def test_local_ci_aggregator_runs_same_blocking_ratchet_as_github() -> None:
 
     assert any("make harness-ratchet" in body for body in hard_bodies)
     assert any(
-        "scripts/lint-skill-dep-step7.py --skills-dir plugins/harness-creator/skills" in body
+        "for skills_dir in plugins/*/skills; do" in body
+        and 'lint-skill-dep-step7.py --skills-dir "$skills_dir"' in body
         for body in hard_bodies
     )

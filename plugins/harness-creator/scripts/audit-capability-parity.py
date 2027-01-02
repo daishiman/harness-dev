@@ -72,6 +72,18 @@ RUNTIME_ROOT_CONTRACT_TOKENS_JA = (
     "シェルを呼ぶたび",
     "`prompts/` の下のファイルも、このスキルの決まりに従う",
 )
+RUNTIME_ROOT_CONTRACT_TOKENS_EN = (
+    "## Runtime root contract",
+    "runtime_root_policy: host-skill-path",
+    "Claude Code",
+    "`CLAUDE_PLUGIN_ROOT`",
+    "absolute `SKILL.md` path",
+    "plugin manifest",
+    "`cwd`",
+    "literal placeholder",
+    "each shell invocation",
+    "`prompts/`",
+)
 RUNTIME_ROOT_CANONICAL_REF = (
     "../ref-cross-platform-runtime/references/runtime-portability.md"
 )
@@ -81,6 +93,7 @@ RUNTIME_ROOT_CANONICAL_TOKENS = (
     "absolute `SKILL.md` path",
     ".codex-plugin/plugin.json",
     ".claude-plugin/plugin.json",
+    ".antigravity-plugin/plugin.json",
     "cwd推測",
     "literal placeholder",
     "各shell invocation",
@@ -284,16 +297,48 @@ def _owner_declared_skills(
     return owner_plugin, declared
 
 
+def _wired_hook_scripts(plugin: Path) -> set[str]:
+    """hook manifest が hooks/ の外から plugin root 経由で直接呼ぶ script の名前。
+
+    hook の入口は hooks/ 直下が基本だが、CLI と hook で 1 本の script を共用するときは
+    hooks.json が scripts/ の実体を直接呼ぶ (hooks/ に symlink の別名を置くと、Grok の
+    local install は落とし、Antigravity の変換は拒む)。読めない manifest は hook 照合側が報告する。
+    """
+    try:
+        manifest = _load_json(plugin / ".claude-plugin" / "plugin.json", required=False)
+        events = _hook_events(_hook_document(plugin, manifest))
+    except AuditError:
+        return set()
+    names: set[str] = set()
+    for groups in events.values():
+        for group in groups:
+            hooks = group.get("hooks", []) if isinstance(group, dict) else []
+            for hook in hooks if isinstance(hooks, list) else []:
+                command = hook.get("command") if isinstance(hook, dict) else None
+                if not isinstance(command, str) or "PLUGIN_ROOT" not in command:
+                    continue
+                for match in HOOK_PATH_RE.finditer(command):
+                    relative = match.group("path")
+                    target = _contained_path(plugin, relative)
+                    if (
+                        not relative.startswith("hooks/")
+                        and target is not None
+                        and target.is_file()
+                        and target.suffix in {".py", ".sh"}
+                    ):
+                        names.add(target.name)
+    return names
+
+
 def _surface_names(plugin: Path, kind: str) -> list[str]:
     directory, pattern = SURFACE_DIRS[kind]
     root = plugin / directory
-    if not root.is_dir():
-        return []
-    paths = sorted(root.glob(pattern))
+    paths = sorted(root.glob(pattern)) if root.is_dir() else []
     if kind == "skills":
         return [path.parent.name for path in paths]
     if kind == "hooks":
-        return [path.name for path in paths if path.is_file() and path.suffix in {".py", ".sh"}]
+        names = {path.name for path in paths if path.is_file() and path.suffix in {".py", ".sh"}}
+        return sorted(names | _wired_hook_scripts(plugin))
     return [path.stem for path in paths]
 
 
@@ -484,27 +529,23 @@ def _owner_skill(path: Path, skills_root: Path) -> Path | None:
 
 
 def _runtime_root_contract_missing(plugin: Path, owner_body: str, *, has_prompts: bool = True) -> list[str]:
-    """インラインの契約 (英語か日本語) か、共有の正本の契約が、どれか全部揃っていれば受け入れる。"""
-
-    en_tokens = tuple(t for t in RUNTIME_ROOT_CONTRACT_TOKENS if has_prompts or "`prompts/`" not in t)
-    ja_tokens = tuple(t for t in RUNTIME_ROOT_CONTRACT_TOKENS_JA if has_prompts or "`prompts/`" not in t)
+    """完成した言語別の契約、または既存の共有契約を照合する。"""
     body = owner_body.split("---", 2)[-1] if owner_body.startswith("---") else owner_body
-    inline_missing = [
-        token for token in en_tokens if token not in body
-    ]
+    # 旧来の混在した表記は、保存済みスキルとの互換用に受け付ける。
+    alternatives = (
+        RUNTIME_ROOT_CONTRACT_TOKENS_EN,
+        RUNTIME_ROOT_CONTRACT_TOKENS_JA,
+        RUNTIME_ROOT_CONTRACT_TOKENS,
+    )
+    inline_missing = min(
+        (
+            [token for token in tokens if token not in body and (has_prompts or "`prompts/`" not in token)]
+            for tokens in alternatives
+        ),
+        key=len,
+    )
     if not inline_missing:
         return []
-    inline_missing_ja = [
-        token for token in ja_tokens if token not in body
-    ]
-    if not inline_missing_ja:
-        return []
-    # どちらの組も揃わないときは、多く含まれている方の欠けを示す (同数なら英語の組)。
-    if (
-        len(RUNTIME_ROOT_CONTRACT_TOKENS_JA) - len(inline_missing_ja)
-        > len(RUNTIME_ROOT_CONTRACT_TOKENS) - len(inline_missing)
-    ):
-        inline_missing = inline_missing_ja
     if not any(h in body for h in ("## Runtime root contract", "## 実行時のルートの決め方")):
         return inline_missing
     if RUNTIME_ROOT_CANONICAL_REF not in owner_body:

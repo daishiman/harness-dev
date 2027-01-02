@@ -1,0 +1,20 @@
+[
+  {
+    "name": "get_ticket_status",
+    "description": "Return the status of a ticket.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {"id": {"type": "string"}},
+      "required": ["id"]
+    }
+  },
+  {
+    "name": "get_ticket_owner",
+    "description": "Return the owner of a ticket.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {"id": {"type": "string"}},
+      "required": ["id"]
+    }
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "slide-report-generator",
+  "skill": "run-cross-deck-review",
+  "from_sha": "cf3b9db319383622b712414795af7d4b5cb89c242f10b8399090b0fb5531ebbe",
+  "to_sha": "0845f435cc1ad4a514c9005e68c554e034a922957a8cbd6ebcaa3a8ba7a202ef",
+  "sections": [
+    "run-cross-deck-review > Runtime root contract",
+    "run-cross-deck-review > Gotchas"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T01:36:51Z"
+}

@@ -1,22 +1,10 @@
-"""feedback_contract の SSOT 整合 (drift 防止) を機械担保するテスト。
-
-elegant-review (2026-06-24) で検出した綻びを再発防止する:
-- SS2/LS1: 評価・改善ループ契約節が templates 直書き (template モード) と
-  render-combinators 定数 (atomic モード) の2経路に並存し、片方だけ文面が drift
-  していた。両経路は各 COMPOSER_MODE で load-bearing なので、文面一致を test で固定。
-- SS10/LS10/MD2: brief 非導出のフォールバック既定文面の正本を feedback_contract_ssot に
-  集約し、render-frontmatter の出力と一致することを固定 (is_fallback_text で検出可能)。
-- LS4: kind 抽出を feedback_contract_ssot.read_kind に一本化したことを固定。
-"""
+"""既存のフィードバック契約の評価基準が正本を使うことを確かめる。"""
 import importlib.util
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_BUILD = ROOT / "plugins" / "harness-creator" / "skills" / "run-build-skill"
-RENDER_COMBINATORS = RUN_BUILD / "scripts" / "render-combinators.py"
-RENDER_FRONTMATTER = RUN_BUILD / "scripts" / "render-frontmatter.py"
 SSOT = ROOT / "scripts" / "feedback_contract_ssot.py"
-TEMPLATES = RUN_BUILD / "templates"
 VALIDATE_BUILD_TRACE = RUN_BUILD / "scripts" / "validate-build-trace.py"
 
 
@@ -25,32 +13,6 @@ def _load(path: Path, name: str):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)  # type: ignore[union-attr]
     return mod
-
-
-def test_templates_match_combinator_section_body():
-    """templates 直書きの評価・改善ループ契約節 == combinator 定数 (両経路の文面一致)。"""
-    rc = _load(RENDER_COMBINATORS, "render_combinators")
-    section = rc.FEEDBACK_CONTRACT_SECTION
-    heading = section.splitlines()[0]
-    body = "".join(section.splitlines()[1:])  # 定数本文は1段落 (内部改行なし)
-    assert heading == "## 評価・改善ループ契約"
-    for tpl in ("run.md", "wrap.md", "delegate.md"):
-        text = (TEMPLATES / tpl).read_text(encoding="utf-8")
-        assert heading in text, f"{tpl}: 評価・改善ループ契約 見出し欠落"
-        assert body in text, (
-            f"{tpl}: 契約節の文面が render-combinators の FEEDBACK_CONTRACT_SECTION と drift"
-        )
-
-
-def test_render_frontmatter_fallback_matches_ssot():
-    """brief 非導出時の fallback 文面が SSOT (feedback_contract_ssot) と同源。"""
-    fc = _load(SSOT, "feedback_contract_ssot")
-    rf = _load(RENDER_FRONTMATTER, "render_frontmatter")
-    m = rf._feedback_contract_mapping({"skill_name": "run-x", "goal": "G を達成する"})
-    assert m["feedback_contract_inner_criteria_text"] == fc.fallback_inner_text("run-x")
-    assert m["feedback_contract_outer_criteria_text"] == fc.fallback_outer_text("G を達成する")
-    assert fc.is_fallback_text(m["feedback_contract_inner_criteria_text"])
-    assert fc.is_fallback_text(m["feedback_contract_outer_criteria_text"])
 
 
 def test_is_fallback_text_rejects_genuine_criteria():

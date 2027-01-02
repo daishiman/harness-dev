@@ -1,7 +1,7 @@
 """render-findings-score.py の genuine な機能テスト。
 
 対象:
-  plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py
+  plugins/harness-creator/skills/run-build-skill/scripts/render-findings-score.py
 
 方針:
 - 純関数 (load_rubric / split_frontmatter / check_rule) を実ファイルから importlib で
@@ -24,7 +24,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = (
     ROOT
-    / "plugins/harness-creator/skills/assign-skill-design-evaluator/scripts/render-findings-score.py"
+    / "plugins/harness-creator/skills/run-build-skill/scripts/render-findings-score.py"
 )
 
 _SPEC = importlib.util.spec_from_file_location("render_findings_score", SCRIPT)
@@ -217,6 +217,20 @@ def test_fm005_fail_non_verb():
     assert "not a verb" in f["message"]
 
 
+def test_fm005_filename_dot_does_not_cut_the_first_sentence():
+    # ファイル名の '.' は文の区切りではない。区切ると head が「既存 CLAUDE」で終わり、
+    # 後ろの「移行する」を見ないまま not a verb になる
+    desc = "既存 CLAUDE.md を Skill 群へ移行するとき、棚卸しを機械化したいときに使う。"
+    assert RFS.check_rule(_rule("FM-005"), {"description": desc}, "", Path(".")) is None
+
+
+def test_fm005_sentence_period_still_ends_the_first_sentence():
+    # 文末の '.' (後ろが空白) は従来どおり区切る。2 文目の動詞では救わない
+    desc = "Thing happens here. Score the skill."
+    f = RFS.check_rule(_rule("FM-005"), {"description": desc}, "", Path("."))
+    assert f is not None and "not a verb" in f["message"]
+
+
 def test_fm005_empty_desc_no_finding():
     # desc 空なら finding 無し
     assert RFS.check_rule(_rule("FM-005"), {"description": ""}, "", Path(".")) is None
@@ -337,13 +351,21 @@ def test_nm003_pass_all_py(tmp_path):
     assert RFS.check_rule(_rule("NM-003"), {"name": "run-x"}, "", d) is None
 
 
-def test_nm003_fail_non_py(tmp_path):
+def test_nm003_pass_lifecycle_sh(tmp_path):
+    # 第10条と lint-skill-tree.py は L1 lifecycle の .sh を scripts/ に置くことを認める
     d = tmp_path / "run-x"
     (d / "scripts").mkdir(parents=True)
     (d / "scripts" / "a.sh").write_text("x", encoding="utf-8")
+    assert RFS.check_rule(_rule("NM-003"), {"name": "run-x"}, "", d) is None
+
+
+def test_nm003_fail_other_ext(tmp_path):
+    d = tmp_path / "run-x"
+    (d / "scripts").mkdir(parents=True)
+    (d / "scripts" / "a.ps1").write_text("x", encoding="utf-8")
     f = RFS.check_rule(_rule("NM-003"), {"name": "run-x"}, "", d)
     assert f is not None
-    assert "non-py" in f["message"]
+    assert "other than .py/.sh" in f["message"]
 
 
 # ============================================================================
@@ -464,6 +486,93 @@ def _stub_compose(monkeypatch, rubric):
 def _run_main(monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["render-findings-score.py", *argv])
     return RFS.main()
+
+
+@pytest.mark.parametrize("prohibition,old_score,final_score", [
+    ("必ず根拠を記録する。", 100, 90),
+    ("根拠を記録する。", 90, 90),
+    ("## 守ること", 100, 100),
+])
+def test_pd002_grace_keeps_current_score_until_finalized(tmp_path, prohibition, old_score, final_score):
+    skill, _ = _write_skill_dir(tmp_path, body=f"\n## 目的と出力契約\n{prohibition}\n")
+    rubric_file = tmp_path / "rubric.json"
+    rule = _rule("PD-002", severity="medium")
+    old = _rubric([rule], threshold=95)
+    enacted = _rubric([{**rule, "grace_check_profile": "explicit-prohibition"}],
+                      threshold=95, rubric_version="2.0.0")
+    closed = _rubric([{**rule, "check_profile": "explicit-prohibition"}],
+                     threshold=95, rubric_version="2.0.0")
+
+    results = []
+    for rubric in (old, enacted, closed):
+        rubric_file.write_text(json.dumps(rubric), encoding="utf-8")
+        run = subprocess.run([sys.executable, "-I", str(SCRIPT), "--rubric", str(rubric_file),
+                              "--target", str(skill)], text=True, capture_output=True, check=True)
+        results.append(json.loads(run.stdout))
+    baseline, grace, final = results
+
+    assert grace["score"] == baseline["score"] == old_score
+    for field in ("findings", "passed", "coverage"):
+        assert grace[field] == baseline[field]
+    assert all(finding["severity"] == "medium" for finding in grace["findings"])
+    assert final["score"] == final_score
+    assert grace["rubric_version"] == final["rubric_version"] == "2.0.0"
+    assert "grace_warnings" not in final
+    if final_score < 100:
+        (warning,) = grace["grace_warnings"]
+        (finding,) = final["findings"]
+        assert warning == {**finding, "severity": "low"}
+        assert final["passed"] is False
+    else:
+        assert "grace_warnings" not in grace
+
+
+@pytest.mark.parametrize("severity", ["medium", "high"])
+def test_added_rule_warns_without_entering_coverage_until_finalized(tmp_path, severity, monkeypatch, capsys):
+    skill, _ = _write_skill_dir(tmp_path, body="\n## 目的と出力契約\n## 守ること\n")
+    upstream = SCRIPT.parents[2] / "ref-skill-design-rubric/references/rubric.json"
+    override = SCRIPT.parents[1] / "references/rubric.json"
+    rubric = json.loads(upstream.read_text(encoding="utf-8"))
+    added = {"id": "GX-001", "area": "body", "severity": severity, "applies_to_kinds": ["skill"],
+             "check": "body contains '## 例'", "rationale": "猶予のある追加"}
+    modified = tmp_path / "rubric.json"
+
+    def score(path):
+        run = subprocess.run([sys.executable, "-I", str(SCRIPT), "--rubric-refs", str(path),
+                              str(override), "--target", str(skill)], text=True, capture_output=True, check=True)
+        return json.loads(run.stdout)
+
+    baseline = score(upstream)
+    rubric["rules"].append({**added, "grace_warning_only": True})
+    modified.write_text(json.dumps(rubric), encoding="utf-8")
+    grace = score(modified)
+    for field in ("score", "passed", "coverage", "unscored", "findings"):
+        assert grace[field] == baseline[field]
+    assert grace["coverage"]["applicable_rules"] == 24
+    assert "blocking_reason" not in grace
+    (warning,) = grace["grace_warnings"]
+    assert (warning["id"], warning["severity"]) == ("GX-001", "low")
+    assert added["check"] in warning["message"]
+
+    rubric["rules"][-1] = added
+    modified.write_text(json.dumps(rubric), encoding="utf-8")
+    final = score(modified)
+    assert "grace_warnings" not in final
+    assert final["coverage"]["applicable_rules"] == 25
+    assert final["unscored"][-1]["id"] == "GX-001"
+    assert ("blocking_reason" in final) == (severity == "high")
+
+    reason = "例が判定条件を満たすかは意味判断が要る"
+    monkeypatch.setitem(RFS.LLM_JUDGE_RULES, "GX-001", reason)
+    rc = _run_main(monkeypatch, ["--rubric-refs", str(modified), str(override), "--target", str(skill)])
+    assert rc == 0
+    final_human = json.loads(capsys.readouterr().out)
+    assert "grace_warnings" not in final_human
+    assert final_human["coverage"]["applicable_rules"] == 25
+    assert final_human["coverage"]["pending_human"] == baseline["coverage"]["pending_human"] + 1
+    assert {"id": "GX-001", "reason": reason} in final_human["pending_human"]
+    assert final_human["unscored"] == baseline["unscored"]
+    assert "blocking_reason" not in final_human
 
 
 def test_main_perfect_score_passes(monkeypatch, tmp_path, capsys):
@@ -1368,3 +1477,249 @@ def test_validate_rubric_accepts_partial_overlay_and_repo_rubrics():
     assert RFS.validate_rubric({"rules": [], "threshold": "80"}, "s")["threshold"] == "80"
     for path in sorted(ROOT.glob("plugins/*/skills/*/references/rubric.json")):
         RFS.load_rubric(path)  # 例外を出さない
+
+
+# ============================================================================
+# --write-rubric-verdict: 機械採点 + LLM 判定から rubric-verdict.json を書く (harness-g67 step 2)
+# ============================================================================
+
+from jsonschema import Draft7Validator  # noqa: E402
+
+VERDICT_SCHEMA = ROOT / "plugins/harness-creator/skills/run-build-skill/schemas/content-review-verdict.schema.json"
+CRITERIA_FRONT = (
+    "feedback_contract:\n  max_iterations: 2\n  criteria:\n"
+    "    - id: IN1\n      text: 入力を確かめる\n      verify_by: script\n"
+)
+JUDGED_RULES = [_rule("FM-001", "low"), _rule("BD-004", "high", "body"), _rule("XX-999", "high", "body")]
+
+
+def _verdict_repo(tmp_path, name="run-do-thing", front=CRITERIA_FRONT):
+    """lint-content-review.py --print-target が使える最小の repo (tmp に閉じる)。"""
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "scripts").mkdir()
+    for script in ("lint-content-review.py", "feedback_contract_ssot.py"):
+        (tmp_path / "scripts" / script).write_bytes((ROOT / "scripts" / script).read_bytes())
+    d = tmp_path / "plugins" / "p1" / "skills" / name
+    d.mkdir(parents=True)
+    (d / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: Score things. Use when A, or B.\n{front}---"
+        "\n## Purpose & Output Contract\nx\n## Gotchas\ny\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "eval-log" / "p1" / name / "content-review" / "rubric-verdict.json"
+    return d, out
+
+
+def _judgments(tmp_path, **override):
+    doc = {
+        "reviewer": "assign-skill-design-evaluator",
+        "judgments": {
+            "BD-004": {"verdict": "PASS", "reason": "trigger 2 つが手順 1・2 に対応する"},
+            "XX-999": {"verdict": "PASS", "reason": "本文を読んで満たすと判断した"},
+        },
+        "positive_feedback": ["契約の節が先頭にある"],
+    }
+    doc.update(override)
+    path = tmp_path / "judgments.json"
+    path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def _write_verdict(monkeypatch, tmp_path, rules=JUDGED_RULES, judgments=None, skill=None):
+    rp = tmp_path / "rubric.json"
+    rp.write_text(json.dumps(_rubric([])), encoding="utf-8")
+    d, out = skill or _verdict_repo(tmp_path)
+    _stub_compose(monkeypatch, _rubric(rules))
+    rc = _run_main(monkeypatch, [
+        "--rubric", str(rp), "--target", str(d),
+        "--write-rubric-verdict", str(out), "--judgments", str(judgments or _judgments(tmp_path)),
+    ])
+    return rc, out
+
+
+def _lint_of(tmp_path):
+    spec = importlib.util.spec_from_file_location("lint_content_review_rfs", tmp_path / "scripts" / "lint-content-review.py")
+    lint = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lint)
+    return lint
+
+
+def test_rubric_verdict_is_written_from_the_score_and_the_judgments(monkeypatch, tmp_path, capsys):
+    rc, path = _write_verdict(monkeypatch, tmp_path)
+    captured = capsys.readouterr()
+    assert rc == 0, captured.err
+    stdout = json.loads(captured.out)
+    assert stdout["rubric_verdict"] == {"path": str(path), "verdict": "PASS"}
+    assert _schema_errors(stdout) == []  # rubric_verdict を足した出力も schema を満たす
+    verdict = json.loads(path.read_text(encoding="utf-8"))
+    assert verdict["review_kind"] == "rubric" and verdict["verdict"] == "PASS"
+    assert verdict["reviewer"] == "assign-skill-design-evaluator"
+    assert verdict["feedback_loop"]["criteria_evaluated"] == ["IN1"]  # frontmatter の criteria から
+    assert verdict["feedback_loop"]["negative_feedback"] == []
+    assert verdict["feedback_loop"]["next_action"] == "none"
+    assert "BD-004, XX-999" in verdict["notes"] and stdout["rubric_hash"] in verdict["notes"]
+    Draft7Validator(json.loads(VERDICT_SCHEMA.read_text(encoding="utf-8"))).validate(verdict)
+    # target は lint の --print-target と同じで、lint の検査をそのまま通る
+    lint = _lint_of(tmp_path)
+    assert verdict["target"]["skill_md_sha256"] == lint._skill_sha256("p1", "run-do-thing")
+    assert verdict["target"]["skill_dir_digest"] == lint._skill_dir_digest("p1", "run-do-thing")
+    assert lint._check_verdict(path, "p1", "run-do-thing", "rubric-verdict.json") is None
+
+
+def test_every_gap_is_reported_at_once_and_nothing_is_written(monkeypatch, tmp_path, capsys):
+    judgments = _judgments(tmp_path, judgments={"BD-004": {"verdict": "PASS", "reason": "ok"}}, positive_feedback=[])
+    rc, path = _write_verdict(monkeypatch, tmp_path, judgments=judgments)
+    err = capsys.readouterr().err
+    assert rc == 3
+    assert "XX-999: 判定が無い" in err and "positive_feedback が空" in err  # 1 回で全部並ぶ
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("override, message", [
+    ({"judgments": {"BD-004": {"verdict": "PASS", "reason": "ok"}, "XX-999": {"verdict": "PASS", "reason": "ok"},
+                    "FM-001": {"verdict": "PASS", "reason": "上書き"}}}, "FM-001: 機械で採点した rule"),
+    ({"judgments": {"BD-004": {"verdict": "OK", "reason": "ok"}, "XX-999": {"verdict": "PASS", "reason": "ok"}}}, "BD-004: verdict は"),
+    ({"judgments": {"BD-004": {"verdict": "PASS", "reason": " "}, "XX-999": {"verdict": "PASS", "reason": "ok"}}}, "BD-004: reason"),
+    ({"reviewer": "elegant-improvement-executor"}, "独立した評価者"),
+    ({"reviewer": ""}, "reviewer が無い"),
+    ({"criteria_evaluated": ["OUT1"]}, "['IN1'] が無い"),
+    ({"criteria_evaluated": ["IN1", "IN1"]}, "重複の無い"),
+    ({"notes": 3}, "notes は文字列"),
+])
+def test_judgments_that_do_not_close_the_gaps_are_rejected(monkeypatch, tmp_path, capsys, override, message):
+    rc, path = _write_verdict(monkeypatch, tmp_path, judgments=_judgments(tmp_path, **override))
+    assert rc == 3
+    assert message in capsys.readouterr().err
+    assert not path.exists()
+
+
+def test_a_skill_without_criteria_needs_criteria_evaluated(monkeypatch, tmp_path, capsys):
+    skill = _verdict_repo(tmp_path, front="")
+    rc, path = _write_verdict(monkeypatch, tmp_path, skill=skill)
+    assert rc == 3 and "評価した criteria が無い" in capsys.readouterr().err and not path.exists()
+    rc, path = _write_verdict(monkeypatch, tmp_path, skill=skill, judgments=_judgments(tmp_path, criteria_evaluated=["C1"]))
+    assert rc == 0 and json.loads(path.read_text(encoding="utf-8"))["feedback_loop"]["criteria_evaluated"] == ["C1"]
+
+
+def test_a_failed_judgment_makes_the_verdict_fail(monkeypatch, tmp_path, capsys):
+    judgments = _judgments(tmp_path, judgments={
+        "BD-004": {"verdict": "FAIL", "reason": "trigger の 2 つ目に対応する手順が無い"},
+        "XX-999": {"verdict": "PASS", "reason": "ok"},
+    })
+    rc, path = _write_verdict(monkeypatch, tmp_path, judgments=judgments)
+    assert rc == 0
+    verdict = json.loads(path.read_text(encoding="utf-8"))
+    assert verdict["verdict"] == "FAIL"
+    assert verdict["feedback_loop"]["negative_feedback"] == ["[judgment] BD-004: trigger の 2 つ目に対応する手順が無い"]
+    assert verdict["feedback_loop"]["next_action"] == "improve"
+    assert json.loads(capsys.readouterr().out)["rubric_verdict"]["verdict"] == "FAIL"
+
+
+def test_a_machine_high_finding_fails_the_verdict_whatever_the_judgments_say(monkeypatch, tmp_path):
+    skill = _verdict_repo(tmp_path, name="run-do-thing")
+    rules = [_rule("NM-002", "high", "naming"), *JUDGED_RULES[1:]]
+    md = skill[0] / "SKILL.md"
+    md.write_text(md.read_text(encoding="utf-8").replace("name: run-do-thing", "name: do-thing"), encoding="utf-8")
+    rc, path = _write_verdict(monkeypatch, tmp_path, rules=rules, skill=skill)
+    assert rc == 0
+    verdict = json.loads(path.read_text(encoding="utf-8"))
+    assert verdict["verdict"] == "FAIL"
+    assert verdict["feedback_loop"]["negative_feedback"][0].startswith("[high] NM-002: ")
+
+
+def test_a_low_finding_is_listed_but_does_not_fail_the_verdict(monkeypatch, tmp_path):
+    skill = _verdict_repo(tmp_path)
+    md = skill[0] / "SKILL.md"
+    md.write_text(md.read_text(encoding="utf-8").replace("name: run-do-thing", "name: Run-Do-Thing"), encoding="utf-8")
+    rc, path = _write_verdict(monkeypatch, tmp_path, skill=skill)
+    assert rc == 0
+    verdict = json.loads(path.read_text(encoding="utf-8"))
+    assert verdict["verdict"] == "PASS"
+    (finding,) = verdict["feedback_loop"]["negative_feedback"]
+    assert finding.startswith("[low] FM-001: ") and finding.endswith("(frontmatter.name)")
+    assert verdict["findings_summary"]["smell"] == 1
+
+
+def test_a_repo_without_the_lint_is_an_input_error(monkeypatch, tmp_path, capsys):
+    d, path = _verdict_repo(tmp_path)
+    (tmp_path / "scripts" / "lint-content-review.py").unlink()
+    rc, path = _write_verdict(monkeypatch, tmp_path, skill=(d, path))
+    assert rc == 2 and "lint-content-review.py" in capsys.readouterr().err
+    assert not path.exists()
+
+
+def test_unreadable_judgments_are_an_input_error(monkeypatch, tmp_path, capsys):
+    broken = tmp_path / "judgments.json"
+    broken.write_text("{not json", encoding="utf-8")
+    rc, path = _write_verdict(monkeypatch, tmp_path, judgments=broken)
+    assert rc == 2 and "--judgments" in capsys.readouterr().err
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("extra", [
+    ["--write-rubric-verdict", "x/rubric-verdict.json"],
+    ["--judgments", "j.json"],
+    ["--write-rubric-verdict", "x/elegance-verdict.json", "--judgments", "j.json"],
+])
+def test_write_rubric_verdict_argument_errors_exit_2(tmp_path, extra):
+    d, _ = _write_skill_dir(tmp_path)
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--rubric", str(tmp_path / "r.json"), "--target", str(d), *extra],
+        capture_output=True, text=True,
+    )
+    assert proc.returncode == 2
+    assert not (tmp_path / "x").exists()
+
+
+# ---------- 出力 schema との一致 ------------------------------------------------
+# 機械採点の実出力とスキーマを照合する。
+
+OUTPUT_SCHEMA = SCRIPT.parent.parent / "schemas" / "evaluator-output.schema.json"
+
+
+def _schema_errors(out):
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.loads(OUTPUT_SCHEMA.read_text(encoding="utf-8"))
+    validator = jsonschema.Draft7Validator(schema)
+    return [f"{list(e.path)}: {e.message}" for e in validator.iter_errors(out)]
+
+
+@pytest.mark.parametrize("rules,blocked", [
+    # 減点・high finding (required_fixes) ・pending_human (LLM judge)
+    ([_rule("NM-001", "high", "naming"), {"id": "BD-004", "severity": "high", "area": "body", "check": ""}], {}),
+    # 対象種別が違う rule (not_applicable) と判定実装の無い high rule (unscored + blocking_reason)
+    ([{"id": "AG-002", "severity": "high", "area": "agent", "check": "", "applies_to_kinds": ["agent"]},
+      {"id": "ZZ-999", "severity": "high", "area": "future", "check": ""}], {}),
+    # rubric の文面待ち (blocked_on を持つ pending_human)
+    ([{"id": "ZZ-100", "severity": "low", "area": "future", "check": ""}], {"ZZ-100": "rubric 文面待ち"}),
+])
+def test_main_output_matches_the_output_schema(monkeypatch, tmp_path, capsys, rules, blocked):
+    rp = tmp_path / "rubric.json"
+    rp.write_text(json.dumps(_rubric(rules)), encoding="utf-8")
+    d = tmp_path / "wrong-dir"
+    d.mkdir()
+    (d / "SKILL.md").write_text(
+        "---\nname: run-do-thing\ndescription: Score things. Use when A, or B.\n---"
+        "\n## Purpose & Output Contract\nx\n## Gotchas\ny\n",
+        encoding="utf-8",
+    )
+    _stub_compose(monkeypatch, _rubric(rules))
+    monkeypatch.setattr(RFS, "BLOCKED_ON_RUBRIC", blocked)
+    _run_main(monkeypatch, ["--rubric", str(rp), "--target", str(d)])
+    out = json.loads(capsys.readouterr().out)
+    assert _schema_errors(out) == []
+
+
+def test_real_skill_output_matches_the_output_schema():
+    """実 rubric と実 skill で回した出力も schema を満たす (stub を挟まない経路)。"""
+    skills = ROOT / "plugins/harness-creator/skills"
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--rubric-refs",
+         str(skills / "ref-skill-design-rubric/references/rubric.json"),
+         str(skills / "run-build-skill/references/rubric.json"),
+         "--target", str(skills / "run-build-skill")],
+        capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert _schema_errors(out) == []

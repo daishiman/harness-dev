@@ -187,6 +187,20 @@ def test_prose_version_drift_detects_stale_head_across_major_upgrade():
     assert "11.22.0" in bfr.prose_version_drift(rec)
 
 
+@pytest.mark.parametrize(
+    "summary",
+    ["現行安定版は11.16.0。", "最新安定版は 11.16.0。", "最新安定版は11.16.0。", "版は11.16.0 のまま"],
+)
+def test_prose_version_drift_detects_unspaced_and_latest_stable(summary):
+    # 日本語の直後に空白なしで続く版と「最新安定版」の主張も、取り残しとして拾う。
+    assert "11.16.0" in bfr.prose_version_drift(_pnpm_rec(summary))
+
+
+def test_prose_version_drift_ignores_dates_and_hash_fragments():
+    rec = _pnpm_rec("2026-08-16T02:49:50Z に照合。sha abc11.16.0def、tag build-11.16.0")
+    assert bfr.prose_version_drift(rec) is None
+
+
 def test_prose_version_drift_allows_current_head():
     rec = _pnpm_rec("現行安定版は 11.22.0。\n\n[以下は履歴] 2026-07 の照合では 11.16.0 だった")
     assert bfr.prose_version_drift(rec) is None
@@ -345,18 +359,76 @@ def test_in1_fixture_valid_exit0():
     assert vsc.main(["--targets", targets, "--references", refs, "--repo-root", str(SKILL_DIR)]) == 0
 
 
-def test_in1_fixture_missing_target_exit1(capsys):
-    targets = str(FIXTURES / "fixture-targets.json")
-    refs = str(FIXTURES / "fixture-references-missing.json")
-    assert vsc.main(["--targets", targets, "--references", refs, "--repo-root", str(SKILL_DIR)]) == 1
-    assert "postgres" in capsys.readouterr().err
+def _fixture_findings(name: str) -> list[str]:
+    targets = json.loads((FIXTURES / "fixture-targets.json").read_text(encoding="utf-8"))
+    refs = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+    return vsc.validate(targets, refs, repo_root=SKILL_DIR)
 
 
-def test_in1_fixture_host_mismatch_exit1(capsys):
+# 負例は正例から 1 か所だけ変えたものにし、落ちる理由が意図した 1 つだけであることを確かめる。
+# 別の理由 (digest 不一致・retrieved_at の一括一致) でも落ちると、意図した検査が壊れても緑のままになる。
+def test_in1_fixture_missing_target_fails_only_on_missing():
+    findings = _fixture_findings("fixture-references-missing.json")
+    assert len(findings) == 1, findings
+    assert "参照欠落" in findings[0] and "postgres" in findings[0]
+
+
+def test_in1_fixture_host_mismatch_fails_only_on_host():
+    findings = _fixture_findings("fixture-references-host-mismatch.json")
+    assert len(findings) == 1, findings
+    assert "official_host" in findings[0] and "react" in findings[0]
+
+
+def test_in1_fixture_negative_cli_exit1(capsys):
     targets = str(FIXTURES / "fixture-targets.json")
-    refs = str(FIXTURES / "fixture-references-host-mismatch.json")
-    assert vsc.main(["--targets", targets, "--references", refs, "--repo-root", str(SKILL_DIR)]) == 1
-    assert "official_host" in capsys.readouterr().err
+    for name in ("fixture-references-missing.json", "fixture-references-host-mismatch.json"):
+        refs = str(FIXTURES / name)
+        assert vsc.main(["--targets", targets, "--references", refs, "--repo-root", str(SKILL_DIR)]) == 1
+    assert "FAIL: 1 件" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- #
+# version_derived_from: 版番号が本文に出ないページを派生元の版で記録する経路     #
+# --------------------------------------------------------------------------- #
+def _derived_pair(tmp_path: Path) -> list[dict]:
+    """react (版が本文にある) と、react の版で記録する react-howto (本文に版が無い) の 2 件。"""
+    origin = _react_rec()
+    howto = _react_rec()
+    howto.update(
+        target_id="react-howto",
+        retrieved_at="2026-07-11T00:01:00Z",
+        source_url="https://react.dev/learn",
+        summary="React の how-to。版番号は本文に無いので react の版で記録する",
+        version_derived_from="react",
+    )
+    _attach_evidence(tmp_path, [origin])
+    evidence = tmp_path / "evidence" / "react-howto.txt"
+    content = b"WebFetch evidence for react-howto (no version string on this page)\n"
+    evidence.write_bytes(content)
+    howto["evidence_ref"] = str(evidence.relative_to(tmp_path))
+    howto["evidence_sha256"] = hashlib.sha256(content).hexdigest()
+    return [origin, howto]
+
+
+def test_build_record_keeps_version_derived_from(tmp_path):
+    _, howto = _derived_pair(tmp_path)
+    assert bfr.build_record(howto)["version_derived_from"] == "react"
+    assert "version_derived_from" not in bfr.build_record(_react_rec())
+
+
+def test_in1_assemble_then_validate_with_version_derived_from(tmp_path):
+    # assemble が派生元の欄を落とすと、続く validate は F7 (版番号が証跡に現れない) で落ちる。
+    refs = _write(tmp_path, "fetched-references.json", bfr.assemble(_derived_pair(tmp_path)))
+    tgt = _write(tmp_path, "t.json", {"targets": ["react", "react-howto"]})
+    assert vsc.main(["--targets", tgt, "--references", refs, "--repo-root", str(tmp_path)]) == 0
+
+
+def test_in1_without_version_derived_from_fails_f7(tmp_path):
+    records = _derived_pair(tmp_path)
+    del records[1]["version_derived_from"]
+    refs = _write(tmp_path, "fetched-references.json", bfr.assemble(records))
+    tgt = _write(tmp_path, "t.json", {"targets": ["react", "react-howto"]})
+    assert vsc.main(["--targets", tgt, "--references", refs, "--repo-root", str(tmp_path)]) == 1
 
 
 def test_c02_contract_owns_seed_outside_candidate_qualification():

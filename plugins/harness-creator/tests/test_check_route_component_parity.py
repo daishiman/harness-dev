@@ -1,7 +1,7 @@
 """check-route-component-parity.py (PB-C08) の機能テスト。
 
 routes[]↔component-inventory.json の 1:1 parity を検査する独立ゲートの受入・負例・
-usage error を固定する。E2 境界: run-skill-create が build 前に parity 不一致を止める。
+usage error を固定する。E2 境界: run-build-skill が build 前に parity 不一致を止める。
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ def _route(rid, **over):
         "id": rid,
         "component_kind": "skill",
         "name": "run-sample",
-        "builder": "run-skill-create",
+        "builder": "run-build-skill",
         "build_kind": "skill",
         "build_target": "plugins/sample/skills/run-sample/",
         "placement_scope": "skill",

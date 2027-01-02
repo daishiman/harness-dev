@@ -1,7 +1,7 @@
 """feedback_contract.criteria を持つ全実体 skill を genuine 検証する単一 parametrized テスト。
 
 各 criterion (id/loop_scope/verify_by) を実際に検証することで、ハーネス仕様
-(doc/harness-coverage-spec.md) の skills mechanical 軸 (criteria 被覆) を genuine に満たす。
+(installers/doc/harness-coverage-spec.md) の skills mechanical 軸 (criteria 被覆) を genuine に満たす。
 
 被覆対象は **build_criteria_roster.discover() が動的探索する** (ハードコード表を持たない)。
 旧版のハードコード32本は量産された新 skill (company-master / notion-gmail-send /

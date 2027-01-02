@@ -1,69 +1,52 @@
 {
-  "artifact_delivery_contract": {
-    "contract": "artifact-delivery-v1",
-    "state_machine": {
-      "initial": "artifact_created",
-      "states": ["artifact_created", "minimal_guard_passed", "artifact_presented", "user_choice_recorded", "semantic_evaluator_started", "handoff_complete"],
-      "transitions": [
-        {"from": "artifact_created", "event": "minimum_guard_pass", "to": "minimal_guard_passed"},
-        {"from": "minimal_guard_passed", "event": "present_actual_artifact", "to": "artifact_presented"},
-        {"from": "artifact_presented", "event": "record_user_choice", "to": "user_choice_recorded"},
-        {"from": "user_choice_recorded", "event": "accept-as-is", "to": "handoff_complete"},
-        {"from": "user_choice_recorded", "event": "light|standard|detailed", "to": "semantic_evaluator_started"},
-        {"from": "semantic_evaluator_started", "event": "improvement_complete", "to": "handoff_complete"}
-      ],
-      "pre_choice_forbidden": ["semantic-evaluator", "task-fork", "subagent", "multi-worker", "revise-loop"],
-      "accept_contexts": {"evaluator": 0, "improver": 0}
-    },
-    "phase_activation": "all-legacy-phases-after-semantic_evaluator_started",
-    "release": "explicit-only",
-    "exhaustive": "explicit-only"
-  },
+  "artifact_delivery_contract": {"contract": "artifact-delivery-v1", "phase_activation": "all-legacy-phases-after-semantic_evaluator_started"},
   "$schema": "http://json-schema.org/draft-07/schema#",
   "schemaVersion": 1,
   "workflowId": "run-skill-rubric-governance",
   "skill": "run-skill-rubric-governance",
-  "description": "rubric 改正 Runbook。提案 -> 影響評価 -> 猶予 -> 発効 を 1 本のワークフローで管理する。",
+  "description": "rubric 改正 Runbook。提案、影響評価、ボード承認を経て発効する。猶予がある場合は発効後に期間を置き、終了時に同じ提案を完了する。",
   "phases": [
     {
       "id": "proposal",
       "step": 1,
       "title": "改正提案の受領",
-      "resourceIds": ["templates/proposal.json", "references/governance-board.md"],
-      "output_artifact": "log/proposal.jsonl"
+      "resourceIds": ["templates/proposal.json", "references/governance-board.md"]
     },
     {
       "id": "impact",
       "step": 2,
       "title": "影響評価 (diff-rubric-impact)",
       "dependsOn": ["proposal"],
-      "resourceIds": ["scripts/diff-rubric-impact.py"],
-      "output_artifact": "log/impact.jsonl"
+      "resourceIds": ["scripts/diff-rubric-impact.py"]
     },
     {
       "id": "review",
       "step": 3,
       "title": "ボード承認",
       "dependsOn": ["impact"],
-      "resourceIds": ["references/governance-board.md", "references/version-rules.md"],
-      "output_artifact": "log/review.jsonl"
-    },
-    {
-      "id": "grace",
-      "step": 4,
-      "title": "猶予期間 (lint-rubric-violation)",
-      "dependsOn": ["review"],
-      "resourceIds": ["scripts/lint-rubric-violation.py"],
-      "output_artifact": "log/grace.jsonl"
+      "resourceIds": ["references/governance-board.md", "references/version-rules.md"]
     },
     {
       "id": "enact",
-      "step": 5,
+      "step": 4,
       "title": "発効と version bump",
+      "dependsOn": ["review"],
+      "resourceIds": ["references/version-rules.md"]
+    },
+    {
+      "id": "grace",
+      "step": 5,
+      "title": "発効後の猶予と warning の観測（猶予がある場合）",
+      "dependsOn": ["enact"],
+      "resourceIds": ["scripts/lint-rubric-violation.py"]
+    },
+    {
+      "id": "finalize",
+      "step": 6,
+      "title": "猶予終了後に目標の状態を反映し台帳を closed にする（猶予がある場合）",
       "dependsOn": ["grace"],
-      "resourceIds": ["references/version-rules.md"],
-      "output_artifact": "log/enact.jsonl"
+      "resourceIds": ["references/version-rules.md"]
     }
   ],
-  "fatal_exit_codes": [2, 3]
+  "fatal_exit_codes": [2]
 }

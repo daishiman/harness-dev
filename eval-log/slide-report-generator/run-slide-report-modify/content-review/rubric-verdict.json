@@ -1,1 +1,40 @@
-{"target": {"plugin": "slide-report-generator", "skill": "run-slide-report-modify", "skill_md_sha256": "dd3e4e5607604870c42acffdb39f100a9579766a98d5705da8c2dda5b98ba613"}, "review_kind": "rubric", "verdict": "PASS", "reviewer": "cr-merge-guard-migration-v1 (focused combined content review, incremental profile)", "reviewed_at": "2026-08-21T00:00:00Z", "iterations": 1, "human_review_required": false, "feedback_loop": {"loop_scope": "both", "criteria_evaluated": ["IN1", "OUT1"], "positive_feedback": ["局所修正という単一責務が、境界節の三方向の委譲 (新規生成/横断検証/下流 agent dispatch) と Gotchas の『全書き換え禁止』で閉じている。", "mode 判定 (slide/report) を成果物の実ファイル構成から行い、曖昧時は --mode を優先して validate-output-mode.py で値域検証する、という決定順序が書かれている。"], "negative_feedback": ["low: 散文 2 箇所 (:91,:171) の plugin root 表記が旧形で残る。"], "iteration": 1, "iteration_limit": 3, "hook_trigger": "manual:merge-guard-migration-recheck", "next_action": "none"}, "notes": "frontmatter 全項目と本文を通読。feedback_contract.criteria id は tests/criteria/criteria_roster.py:73 の (IN1, OUT1) と一致。artifact_delivery.state_machine は lint-entrypoint-artifact-first.py の正準定義と一致し、lint-entrypoint-artifact-first.py / lint-artifact-delivery.py はいずれも OK。high severity 0。"}
+{
+  "target": {
+    "plugin": "slide-report-generator",
+    "skill": "run-slide-report-modify",
+    "skill_md_sha256": "b5c17fc3f981647086601a6ad642f251d9d77bf503285200183333059ff18d2d",
+    "reviewed_skill_md_sha256": "b5c17fc3f981647086601a6ad642f251d9d77bf503285200183333059ff18d2d",
+    "skill_dir_digest": "50ed500f38fba597f804d0e5723710991d3f5d257388a8e6a14de8855976ce39"
+  },
+  "review_kind": "rubric",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "reviewer": "srg_content_review (独立した内容レビュー担当)",
+  "reviewed_at": "2026-12-19T00:10:51Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "SKILL.md の決定論チェックと追加リソース、R1-orchestrate 3.3、manifest R1 が外部キャッシュ復元に同じ setup-playwright.py を指定する。Node の OS/CPU・lockfile ハッシュで保存先を分離する実装と整合し、既存 --install/--preflight の呼び方で修正後の実描画検証を準備できる。",
+      "局所修正の入力モードを IN1 で検証し、非対象箇所の不変性・正本同期を完了チェックリストの条件にしている。OUT1 の実行経路は R3 にあり、slide は verify-slides.js 等、report は再レンダ整合・実描画 bundle・静的ゲート・deck-evaluator を用いる。初回提示と diagnose 後の worker 起動境界も示す。",
+      "manifest の3 phase の依存関係、14 resource の path/phaseIds、frontmatter の schema/責務参照は全件解決する。Runtime root contract に4製品の worker 起動方法があり、キャッシュ先の変更で依存解決が新たに阻害されない。"
+    ],
+    "negative_feedback": [],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/24) と LLM 判定 1 件 (BD-004) から生成した。 独立した意味判定 BD-004: 既存成果物の指定箇所のみの部分修正は Purpose & Output Contract、mode 判定、R1/R2 に対応する。意匠・技術コアと非対象箇所を保って再評価する条件は R2 の局所性、および R3 と決定論チェックに対応する。"
+}

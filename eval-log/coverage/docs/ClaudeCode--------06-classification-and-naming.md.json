@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/06-classification-and-naming.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/06-classification-and-naming.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

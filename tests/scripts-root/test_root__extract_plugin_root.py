@@ -59,6 +59,15 @@ def test_repo_layout_resolves_sibling(tmp_path, homes):
     assert MOD.resolve("skill-governance-adapters", me, tmp_path) == guard.resolve()
 
 
+def test_antigravity_only_manifest_resolves_self_and_sibling(tmp_path, homes):
+    # Antigravity の配布物は .antigravity-plugin/ だけを持つ。それでも自分と兄弟を plugin と認める。
+    me = _plugin(tmp_path / "dist" / "dev-graph", "dev-graph", host=".antigravity-plugin")
+    guard = _plugin(tmp_path / "dist" / "skill-governance-adapters", "skill-governance-adapters",
+                    host=".antigravity-plugin")
+    assert MOD.resolve("dev-graph", me, tmp_path) == me.resolve()
+    assert MOD.resolve("skill-governance-adapters", me, tmp_path) == guard.resolve()
+
+
 def test_own_name_returns_self(tmp_path, homes):
     me = _plugin(tmp_path / "plugins" / "skill-governance-adapters", "skill-governance-adapters")
     assert MOD.resolve("skill-governance-adapters", me, tmp_path) == me.resolve()
@@ -238,30 +247,3 @@ def test_vendored_copy_resolves_from_its_own_plugin(tmp_path, homes):
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip() == str(guard.resolve())
-
-
-@pytest.mark.parametrize("host_space", [False, True])
-def test_workflow_resolver_commands_quote_paths_and_stop_when_missing(tmp_path, homes, host_space):
-    claude, _ = homes
-    host = _plugin(tmp_path / ("host path" if host_space else "host"), "harness-creator")
-    (host / "scripts").mkdir()
-    (host / "scripts" / "extract-plugin-root.py").write_bytes(SCRIPT.read_bytes())
-    provider = _plugin(tmp_path / "provider path", "skill-governance-automation")
-    (provider / "scripts").mkdir()
-    checker = provider / "scripts" / "build-manifest-registration-plan.py"
-    checker.write_text("print('CHECKER_EXECUTED')\n", encoding="utf-8")
-    _installed(claude, {"skill-governance-automation@market": [{"scope": "user", "installPath": str(provider)}]})
-    manifest = json.loads((ROOT / "plugins/harness-creator/skills/run-skill-create/workflow-manifest.json").read_text())
-    phase = next(p for p in manifest["phases"] if p["id"] == "manifest-register")
-    env = dict(os.environ, PLUGIN_ROOT=str(host))
-    done = subprocess.run(["bash", "-c", phase["command"]], env=env, cwd=tmp_path,
-                          capture_output=True, text=True, check=False)
-    assert done.returncode == 0, done.stderr
-    assert done.stdout.strip() == "CHECKER_EXECUTED"
-    _installed(claude, {})
-    missing = subprocess.run(["bash", "-c", phase["command"]], env=env, cwd=tmp_path,
-                             capture_output=True, text=True, check=False)
-    assert missing.returncode in phase["fatal_exit_codes"]
-    assert "plugin not found: skill-governance-automation" in missing.stderr
-    assert "can't open file" not in missing.stderr
-    assert "CHECKER_EXECUTED" not in missing.stdout

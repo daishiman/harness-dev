@@ -1,0 +1,245 @@
+{
+  "applied_count": 14,
+  "artifacts": [
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "specs/plugin-mcp.md",
+      "graph_node_id": "spec-plugin-mcp",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "417b793a12725e6c0d5c196a8dfa2b9d5537a228f436f2cf838db2a89db5f37d",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "architecture/plugin-mcp.md",
+      "graph_node_id": "arch-plugin-mcp",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "ea23d7700e504bf95a71c71ae6f275f29ed00bf32f55324f7e2f63041dd47943",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 1.0,
+        "decision": "c14_macro_contract",
+        "margin": 1.0
+      },
+      "file_path": "features/plugin-mcp.md",
+      "graph_node_id": "feature-plugin-mcp",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "ed688859bfed5e054f7697b933f5f31355ce6cd36ff20c707d235424b22ac64f",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "docs/plugin-mcp.md",
+      "graph_node_id": "doc-plugin-mcp",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "de9b9f533fd908fd8458193ab032b013498972bf103e8237606b42d9addc3ea3",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t01-scaffold.md",
+      "graph_node_id": "task-plugin-mcp-t01-scaffold",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "a9d1a454df3fc3e972cee5f272c713ed5e009be2c248569a428c982a19a0a6dc",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t02-d1-schema.md",
+      "graph_node_id": "task-plugin-mcp-t02-d1-schema",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "4ea5aa490632d91b33e159c878bc1b290efd673d6f1761da9dd57cc8685a31f2",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t03-build-bundles.md",
+      "graph_node_id": "task-plugin-mcp-t03-build-bundles",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "8278dfa840df898bd7c83703a81d7e94d6d99f7f735548e0bafe0582ae0149e9",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t04-oauth.md",
+      "graph_node_id": "task-plugin-mcp-t04-oauth",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "5f1a8d4c85565d96d691be831caf26c379b143a99a6907a518770e9876d29c78",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t05-check-audit.md",
+      "graph_node_id": "task-plugin-mcp-t05-check-audit",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "3bbf5f7715bc28e41a8557c589467d92106209cdd384d82020be7ad590b87c10",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t06-mcp-handler.md",
+      "graph_node_id": "task-plugin-mcp-t06-mcp-handler",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "94c4c53cdb3eb10abcc8ef3f79319aa8aa4ad2a18d104c2f3945399524d349cb",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t07-admin-api.md",
+      "graph_node_id": "task-plugin-mcp-t07-admin-api",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "24a47838469d120934738ea84d3c41e7838b0cbfc89d45b13a1378ac25c226ad",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t08-admin-ui.md",
+      "graph_node_id": "task-plugin-mcp-t08-admin-ui",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "baa691141890d7928a59b1f03cb493c6c1fca3704c8d1c93e81afff09bed66c7",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t09-cron.md",
+      "graph_node_id": "task-plugin-mcp-t09-cron",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "6f3f19fbcdf3d089b973cded0facfb7f5238f0eec87c5d9614f203957a930b4e",
+      "sha256_before": null
+    },
+    {
+      "classification": {
+        "confidence": 0.97,
+        "decision": "auto",
+        "margin": 0.94
+      },
+      "file_path": "tasks/plugin-mcp-t10-continuation-parity.md",
+      "graph_node_id": "task-plugin-mcp-t10-continuation-parity",
+      "implementation_readiness": "complete",
+      "missing_sections": [],
+      "readiness_fill": [],
+      "sha256_after": "f23e6eed1b10b8b3864ac25daaea2b6ca575a8a7fb3219250a5b985e098b08aa",
+      "sha256_before": null
+    }
+  ],
+  "graph_digest_after": "sha256:e47c701a26348250312f9ec998d60f571ebdac5573a1bb8f961b37a952703a35",
+  "graph_path": ".dev-graph/state/graph.json",
+  "graph_revision_after": 29,
+  "graph_revision_before": 28,
+  "input_sha256": "98988d7ab455a81213ed20892ebb4a66107f1e8fcc5cec441caf886d49c4a720",
+  "node_ids": [
+    "spec-plugin-mcp",
+    "arch-plugin-mcp",
+    "feature-plugin-mcp",
+    "doc-plugin-mcp",
+    "task-plugin-mcp-t01-scaffold",
+    "task-plugin-mcp-t02-d1-schema",
+    "task-plugin-mcp-t03-build-bundles",
+    "task-plugin-mcp-t04-oauth",
+    "task-plugin-mcp-t05-check-audit",
+    "task-plugin-mcp-t06-mcp-handler",
+    "task-plugin-mcp-t07-admin-api",
+    "task-plugin-mcp-t08-admin-ui",
+    "task-plugin-mcp-t09-cron",
+    "task-plugin-mcp-t10-continuation-parity"
+  ],
+  "operation": "add",
+  "owner": "C02/run-dev-graph-node",
+  "pre_write_validation": {
+    "findings": 0,
+    "validator": "validate-graph-schema.py"
+  },
+  "receipt_path": ".dev-graph/state/receipts/node-r000029-add.json",
+  "recorded_at": "2026-11-25T14:58:21.221096Z",
+  "repository_id": "github:daishiman/harness-dev",
+  "schema_version": "1.0.0",
+  "status": "applied",
+  "template_sources": [
+    "repository:architecture-backend.md",
+    "repository:architecture-data.md",
+    "repository:architecture-frontend.md",
+    "repository:architecture-infrastructure.md",
+    "repository:architecture-security.md",
+    "repository:architecture.md",
+    "repository:document.md",
+    "repository:feature.md",
+    "repository:specification.md",
+    "repository:task.md"
+  ]
+}

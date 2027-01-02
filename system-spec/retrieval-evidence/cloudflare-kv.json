@@ -1,0 +1,19 @@
+{
+  "target_id": "cloudflare-kv",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/kv/platform/limits/",
+      "retrieved_at": "2026-11-24T13:07:41Z",
+      "page_last_updated": "2026-10-30",
+      "points": [
+        "逐語: Free \"100,000 reads per day\"",
+        "逐語: Free \"1,000 writes per day\"",
+        "同一 key への書き込みは \"1 per second\"",
+        "Free: ストレージ 1 GB、key 512 bytes、value 25 MiB",
+        "結果整合性の伝播時間 (60 秒) についてはこのページに記載が無い"
+      ]
+    }
+  ],
+  "version_basis": "ページ表記の最終更新日 2026-10-30 を last_updated とする"
+}

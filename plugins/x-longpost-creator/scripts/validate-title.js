@@ -11,13 +11,13 @@
  *   T1 文字数    50文字以内（コードポイント数・空白含む）
  *   T2 非空      前後の空白を除いて1文字以上
  *   T3 単一行    改行を含まない
- *   T4 絵文字    絵文字（Extended_Pictographic）を含まない
+ *   T4 絵文字    絵文字（Extended_Pictographic）を含まない（判定は lib/text-rules.js の findEmoji）
  *   T5 禁止表現  「〜した話」型など title-guidelines §3.3 の禁止表現を含まない
  *   T6 ファイル名 ファイル名に使えない文字（\ / : * ? " < > |）を含まない
  *
  * 使用例:
- *   node scripts/validate-title.js --title "プロンプトが思い通りに動かない。原因は前提の省略"
- *   node scripts/validate-title.js --title "..." --max 50
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-title.js --title "プロンプトが思い通りに動かない。原因は前提の省略"
+ *   node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-title.js --title "..." --max 50
  *
  * 終了コード: 0 = 全項目PASS / 1 = FAILあり / 2 = 引数エラー
  */
@@ -29,7 +29,7 @@ const { findEmoji } = require("./lib/text-rules.js");
 
 const DEFAULT_MAX_CHARS = 50;
 
-// title-guidelines.md §3.3 / create-title.md §9 の禁止表現
+// references/title-guidelines.md §3.3 / prompts/x-longpost-create-title.md §9 の禁止表現（正本は title-guidelines.md §3.3）
 const FORBIDDEN_PATTERNS = [
   // 一般形: 動詞連体形（〜た/〜だ）＋「話」。「決めた話」「気づいた話」なども検出する。
   // 「昔話」「小話」のように直前が「た/だ」でない語は対象外。
@@ -51,7 +51,7 @@ const FILENAME_NG_CHARS = /[\\/:*?"<>|]/g;
 
 function showHelp() {
   console.log(`
-Usage: node validate-title.js --title <string> [options]
+Usage: node \${PLUGIN_ROOT:-\${CLAUDE_PLUGIN_ROOT}}/scripts/validate-title.js --title <string> [options]
 
 Options:
   --title <string>   検証対象のタイトル（必須）

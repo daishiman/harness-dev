@@ -17,7 +17,6 @@ pytest で機械保証する。CI の `python3 -m pytest tests/ -q`
      *setup*.md 命名でない reference (LLM/開発者向け) → 対象外
 
 import 経路: dash 入り script のため importlib.util.spec_from_file_location
-(test_plugin_lint_coverage.py のパターンに倣う)。
 """
 import importlib.util
 import json
@@ -394,13 +393,13 @@ class TestSetupDocScope:
         )
 
     def test_non_setup_reference_not_scanned(self, tmp_path):
-        # *setup*.md 命名でない reference (build-steps.md 等) は Claude Code 注入文脈で
+        # *setup*.md 命名でない reference (build-notes.md 等) は Claude Code 注入文脈で
         # 実行される LLM/開発者向け仕様のため裸変数でも対象外に保つ。
         root = tmp_path / "repo"
         (root / "plugins").mkdir(parents=True)
         pdir = _make_plugin_root(root, "ship")
         (pdir / "references").mkdir()
-        (pdir / "references" / "build-steps.md").write_text(
+        (pdir / "references" / "build-notes.md").write_text(
             '```bash\npython3 "$CLAUDE_PLUGIN_ROOT/lib/x.py"\n```\n', encoding="utf-8"
         )
         errors, _ = MOD.check_repo(root)

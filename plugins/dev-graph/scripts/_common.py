@@ -16,10 +16,27 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any, Sequence
+
+
+MARKDOWN_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
+
+
+def markdown_fence_after(line: str, open_fence: str | None) -> str | None:
+    """Return the fence still open after this Markdown line."""
+    match = MARKDOWN_FENCE.match(line)
+    if match is None:
+        return open_fence
+    marker, tail = match.groups()
+    if open_fence is None:
+        return marker if marker[0] == "~" or "`" not in tail else None
+    if marker[0] == open_fence[0] and len(marker) >= len(open_fence) and not tail.strip():
+        return None
+    return open_fence
 
 
 class ContractError(RuntimeError):

@@ -212,7 +212,6 @@
     ],
     "plugins/x-longpost-creator/skills/run-x-longpost-create/SKILL.md": [
       "goal-seek-heading",
-      "step-outside-catalog",
       "wiring-section",
       "intermediate-tokens",
       "verification-tokens"

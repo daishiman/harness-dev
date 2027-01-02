@@ -36,7 +36,7 @@
       {"id": "external", "label": "外部情報", "description": "記事・本・動画・論文などを使う。"}
     ]
   },
-  "invariant": "各軸は 1 問ずつ (L1.1)。深掘りは Phase 5 (purpose-excavator) の責務であり、本 interview では depth に応じて 1 軸 1 Q-ID を固定選択する。",
+  "invariant": "各軸は 1 問ずつ (L1.1)。深掘りは intake Phase 5 の skill-intake-purpose-excavator が担当し、本 interview では depth に応じて 1 軸 1 Q-ID を固定選択する。",
   "plan_by_depth": {
     "light": {
       "output": "Q02",

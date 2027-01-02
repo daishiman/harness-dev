@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "skill-governance-hooks",
+  "skill": "run-governance-hooks",
+  "from_sha": "b9080d00ad1220801335e369bd7d01f8b257c5da86a46bdd72c0802b3258734f",
+  "to_sha": "43dfb3bffe6f2493c1fbaf5bab5e9abf6cbecdface54262b40f05df008155ada",
+  "sections": [
+    "run-governance-hooks > つまずきやすい点"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T05:19:44Z"
+}

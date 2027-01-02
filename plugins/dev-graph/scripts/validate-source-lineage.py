@@ -68,7 +68,11 @@ def lineage_findings(nodes: list[dict[str, Any]], root: Path) -> list[dict[str, 
             findings.append({"node": node_id, "code": "lineage_digest_invalid",
                              "detail": f"source_digest {digest!r} は sha256 の 64 桁 hex でなければならない"})
             continue
-        actual = hashlib.sha256(target.read_bytes()).hexdigest()
+        try:
+            actual = hashlib.sha256(target.read_bytes()).hexdigest()
+        except OSError:
+            findings.append({"node": node_id, "code": "lineage_source_unreadable", "detail": f"{raw} を読み取れない"})
+            continue
         if actual != digest:
             findings.append({"node": node_id, "code": "lineage_digest_mismatch",
                              "detail": f"{raw}: source_digest {digest} と現物の sha256 {actual} が一致しない"})

@@ -59,16 +59,23 @@ def test_creator_kit_ci_discovers_all_plugin_test_files():
 
 
 def test_governance_check_has_plugin_dev_planner_conformance():
-    """governance-check.yml に plugin-dev-planner の conformance lint block がある (A4-10)。"""
+    """governance-check.yml の skill lint が plugins/*/skills を巡回し、本 plugin を外していない (A4-10)。
+
+    plugin ごとの手書き配線はやめ、全 plugin を 1 つの巡回で当てる。本 plugin が
+    completeness の除外 (COMPLETENESS_SKIP) に入ったら、規律が外れたとして落とす。
+    """
     gov = _read_or_skip("governance-check.yml")
     required = [
-        "validate-frontmatter.py --skills-dir plugins/plugin-dev-planner/skills",
-        "lint-skill-name.py --skills-dir plugins/plugin-dev-planner/skills",
-        "lint-skill-description.py --skills-dir plugins/plugin-dev-planner/skills",
-        "lint-skill-completeness.py --skills-dir plugins/plugin-dev-planner/skills",
+        'for d in plugins/*/skills; do',
+        'validate-frontmatter.py --skills-dir "$d"',
+        'lint-skill-name.py --skills-dir "$d"',
+        'lint-skill-description.py --skills-dir "$d"',
+        'lint-skill-completeness.py --skills-dir "$d"',
     ]
     missing = [r for r in required if r not in gov]
-    assert missing == [], f"governance-check.yml に plugin-dev-planner conformance 配線が欠落: {missing}"
+    assert missing == [], f"governance-check.yml の skill lint の巡回が欠落: {missing}"
+    skip_block = gov.split("COMPLETENESS_SKIP:", 1)[1].split("run:", 1)[0] if "COMPLETENESS_SKIP:" in gov else ""
+    assert "plugin-dev-planner" not in skip_block.split(), "plugin-dev-planner が completeness の除外に入っている"
 
 
 def test_governance_check_has_harness_coverage_selfcheck():

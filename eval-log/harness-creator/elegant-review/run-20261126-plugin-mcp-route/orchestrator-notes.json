@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "source": "利用者の質問 (Phase 2 実行中):「手元で動かすためには、どのようにしてこのhooksとかサブエージェントかっていうところをインストールするんですか？MCPの方から自動でインストールしてくるような仕組みになっているんですか？」",
+  "observations": [
+    {
+      "id": "ON-1",
+      "fact": "hook を入れるきっかけが、本文の script 参照に依存している。server.ts usageLines (233-237) は「本文が ${CLAUDE_PLUGIN_ROOT} の下の script や hook を使うときは、先に prepare_runtime を呼び」と案内するが、hook は作業の前後に自動で動くもので本文から参照されない。手元の script を使わない作業では prepare_runtime が呼ばれず、hook の導入が提案されないまま終わりうる。",
+      "scope": "hooks/hooks.json を持つ 13 plugin・hook 33 件 (contract-generator 1, dev-graph 5, extract-system-blueprint 1, guide-doc-generator 1, harness-creator 6, plugin-dev-planner 2, skill-governance-adapters 3, skill-intake 7, slide-report-generator 1, spec-drift-guardian 1, system-dev-planner 1, system-spec-harness 3, ubm-goal-setting 1)",
+      "condition_signal": "omission",
+      "axis": "UD-1",
+      "phase3_candidate": "instructions・get_skill の応答で、hook を持つ plugin には「hook が N 件あり、未導入なら prepare_runtime で入れられる」を最初の使用時に示す。利用者の画面にも同じ説明を出す (正本は 1 か所から派生させる)。"
+    },
+    {
+      "id": "ON-2",
+      "fact": "subagent はインストールしない設計。get_agent は定義を返し、Claude Code は Agent (general-purpose) の prompt の先頭に定義を置いて動かす (local.ts composeAgent)。~/.claude/agents へは書かないため /agents の一覧には出ず、tools・model は強制できない。",
+      "condition_signal": "smell",
+      "axis": "UD-1"
+    }
+  ]
+}

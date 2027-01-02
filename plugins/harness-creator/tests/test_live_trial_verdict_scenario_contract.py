@@ -21,7 +21,7 @@ SCRIPT = (
     / "plugins"
     / "harness-creator"
     / "skills"
-    / "run-skill-live-trial"
+    / "run-build-skill"
     / "scripts"
     / "live-trial-verdict.py"
 )

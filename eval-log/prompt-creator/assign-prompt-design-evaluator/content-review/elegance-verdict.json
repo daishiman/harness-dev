@@ -2,34 +2,69 @@
   "target": {
     "plugin": "prompt-creator",
     "skill": "assign-prompt-design-evaluator",
-    "skill_md_sha256": "c3a6c002021c039035fb77541b4157e529095830166b5f340d997856c1d59b12"
+    "skill_md_sha256": "c3a6c002021c039035fb77541b4157e529095830166b5f340d997856c1d59b12",
+    "reviewed_skill_md_sha256": "c3a6c002021c039035fb77541b4157e529095830166b5f340d997856c1d59b12",
+    "skill_dir_digest": "603a256c8252af5e4fe3b47d1ce91c27eec6ab1abbdb01a6362e024d81dc4c8a"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "independent-rename-review-subagent-f",
-  "reviewed_at": "2026-07-02T22:00:00+09:00",
-  "iterations": 1,
-  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
+    "omission": 1,
+    "inconsistency": 2,
+    "dependency_break": 1,
     "smell": 0
   },
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:54:12Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "notes": "経路 4 (文書全体の再レビュー、iteration 1。前回 PASS だが dir digest が変わったので再評価)。コマンドと結果: (1) python3 scripts/lint-content-review.py --print-target prompt-creator/assign-prompt-design-evaluator → exit 0。target はその出力を写した (評価の前後で 2 回流して同じ値)。(2) git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/prompt-creator/skills/assign-prompt-design-evaluator plugins/prompt-creator/skills/assign-prompt-design-evaluator → 1 ファイルで 2 行が変わった。prompts/R1-evaluate.md の :104 (呼び出し元を「run-prompt-create の design-evaluate」にした) と :105 (「(elegant-review は自動では起動しない)」を削った)。SKILL.md は変わっていない (sha は前回と同じ c3a6c002…)。(3) 前回の low 2 件 (SKILL.md:106 の schemas の path、runtime_root_policy の欠け) を照合した。どちらも未解消で、今回の指摘 1 と 2 に引き継いだ。(4) 今回の変更の波及を照合した。run-prompt-create の workflow-manifest.json の design-evaluate (:113-114、step 4) と governance (:162-167、preconditions と auto_approve_conditions)、SKILL.md:128 (Key Rule 5) を見た。あわせて run-prompt-creator-7layer の SKILL.md:130 も見た (指摘 3、4)。(5) frontmatter の参照の実在を確かめた。script_refs の 2 本、references の prompt-rubric.json・c1-c4-criteria.md・resource-map.yaml、source の quality-criteria.md (§7 は :204)、schema_refs の ../run-prompt-create/schemas/findings.schema.json、responsibility_refs の prompts/R1-evaluate.md はすべて実在した。schemas/findings.schema.json (SKILL.md:106 の書き方) は無い。prompt-rubric.json の global_thresholds (0.95 / high 0 / medium 2) は R1:38 と 5.3 の値と一致した。(6) findings.schema.json の evaluator の enum (assign-prompt-design-evaluator / rubric-aggregate) に、本 skill の名前が残っていることを確かめた。(7) render-findings-score.py (書き込みなし) → score 100。pending_human は BD-004 だけ。criteria: frontmatter に criteria が無いので、本 skill の評価軸 C1-C4 を criteria_evaluated とした (前回と同じ)。C1 と C2 は表 (:71-72) と Gotcha 1 の区別で、C3 は再現性の根拠 (output_schema・script_refs・5.3) の実在で、C4 は R1 の 5.3 の完了チェックリストが YES/NO で判定できることで確かめた。context: fork は lint が求める構造なので評価の対象外とした。未検査: 実際のプロンプトを評価させる実走はしていない。prompt-rubric.json の regex の一つ一つは読み直していない。判定: medium 以上の矛盾・漏れ・依存の破れは無く、指摘は low だけなので PASS。",
   "feedback_loop": {
     "loop_scope": "both",
-    "criteria_evaluated": ["C1", "C2", "C3", "C4"],
-    "positive_feedback": [
-      "改名 (skill-creator→harness-creator) に伴う参照追従が正確: rubric_refs の `ref-skill-design-rubric` が L0 共通設計 rubric として harness-creator 正本と注記され、実体 plugins/harness-creator/skills/ref-skill-design-rubric/ が実在する。旧固有名 (skill-creator/skill_creator/スキルクリエイター) の残存は本 SKILL.md 全文 grep で 0 件。意味論境界も正しい — 本 skill は単発設計評価器で、固有名の active 参照は plugin 名 harness-creator のみ、部品単位語 (findings/prompt/Layer) は skill 表現を維持している。",
-      "C4 依存整合を実測で確認: script_refs (../run-prompt-creator-7layer/scripts/verify-completeness.py・validate-prompt.py)、schema_refs (../run-prompt-create/schemas/findings.schema.json)、responsibility_refs (prompts/R1-evaluate.md)、references (prompt-rubric.json・c1-c4-criteria.md) が全て実在。相対パス参照は改名の影響外で健全。",
-      "C1/C2 整合: invariant 4 項 (context:fork 必須 / write=findings only による Goodhart 防止 / C1-C4 全付与+空 findings 禁止 / high 1 件で全体 FAIL) が本文 Key Rules 1-6・Gotchas 4 と矛盾なく一貫。goal-seek-paradigm 適用マトリクスで assign-* をループ非対象と明示し、feedback_contract 非携帯 (単発 read-only 評価器) の設計が自己整合。C3 再現性の合格条件も l5-contract v2.0.0 併記で prompt-rubric.json と同期。"
+    "criteria_evaluated": [
+      "C1",
+      "C2",
+      "C3",
+      "C4"
     ],
-    "negative_feedback": [],
+    "positive_feedback": [
+      "R1-evaluate.md:104-105 から elegant-review への言及が消え、呼び出し元が実在する phase 名 (run-prompt-create の design-evaluate) で書かれた。評価役の側から自動で再評価を起こさないという約束は、Layer 2.1 の「非担当: 修正実行…Governance 判定」と 5.4 の「評価器はループしない」で保たれている。",
+      "本文には評価の観点 (C1-C4 の表、4 パス) と停止条件だけを置いている。正本は prompts/R1-evaluate.md の Layer 5、references/prompt-rubric.json、c1-c4-criteria.md、quality-criteria.md §7 に分けた。global_thresholds の値も、rubric (prompt-rubric.json:39) と R1 の 2.2・5.3 で一致している。",
+      "read-only の評価役として、完了条件 (SKILL.md:100、R1 の 5.3) に「評価対象への書換 0 件」を入れている。scripted checks の exit code を証跡として findings に残させ、LLM の裁量で判定を緩めない作りになっている。"
+    ],
+    "negative_feedback": [
+      "[low / dependency_break] 「ゴール駆動評価 (固定手順なし)」の局面カタログの「findings 出力」(SKILL.md:106) は、今も `schemas/findings.schema.json` 準拠で Write すると書く (前回から未解消)。この skill に schemas/ は無い。同じ文書の :63 と :119 は `../run-prompt-create/schemas/findings.schema.json` と正しく書くので、取り違えは起きにくい。なお prompts/R1-evaluate.md では、:16・:47・:55・:91 が skill の dir を起点に `../run-prompt-create/...` と書き、:75 だけがファイルを起点に `../../run-prompt-creator-7layer/...` と書く。同じファイルの中で path の起点が 2 通りある。",
+      "[low / omission] 局面カタログの「客観検証 (script)」(SKILL.md:103) は、`verify-completeness.py` と `validate-prompt.py` を名前だけで実行させる (前回から未解消)。実体は script_refs (:32-33) が指す `../run-prompt-creator-7layer/scripts/` にある。それなのに、runtime_root_policy も Runtime root contract も持たない。script_refs が SKILL.md からの相対で位置を決めているので、どの製品でも解決でき、low とした。",
+      "[low / inconsistency] 呼び出し元の記述が skill の中で食い違う。今回直した prompts/R1-evaluate.md:104 は「run-prompt-create の design-evaluate」と書く。一方、SKILL.md:120 は「caller: `run-prompt-create` (Step 3b)」のままである。run-prompt-create の manifest では、Step 3b は artifact-present-handoff (提示) を指し、design-evaluate は step 4 (workflow-manifest.json:114) である。また、どちらの記述も、run-prompt-creator-7layer の worker 内蔵ゲートを呼び出し元に挙げていない (7layer SKILL.md:130 は、そのゲートが本 skill を fork すると書く)。後続の「Step 5 governance」(R1:105) は run-prompt-create から呼ばれたときだけの話になる。",
+      "[low / inconsistency] R1-evaluate.md:105 の後続「Gate 3 (findings の記録)」と :113 の「Markdown サマリは Gate 3 で生成」、references/c1-c4-criteria.md:55 の「Gate 4 で solo_operator_auto」が指す gate は、run-prompt-create に無い。run-prompt-create で数値の gate_id を持つのは p0-lint の Gate 2 だけで (run-prompt-create SKILL.md:128 の Key Rule 5)、design-evaluate と governance は gate:null である。findings の記録も Markdown サマリも、どの phase の誰の仕事か、ここからはたどれない。"
+    ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
-  "notes": "harness-creator 改名後の genuine 再評価。旧固有名残存 0・harness-creator 参照および全ローカル/相対参照の実在を実測で確認。C1-C4 いずれも defect なし。本 skill は frontmatter に feedback_contract を持たない設計評価器のため criteria は設計ゲート C1-C4 を採る (期待 criteria 集合=空、schema の非空要件を C1-C4 で充足)。改名は依存破壊も意味論境界違反も導入していない。PASS。"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "ゴール駆動評価 (固定手順なし)"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "ゴール駆動評価 (固定手順なし)"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Additional Resources"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "ゴール駆動評価 (固定手順なし)",
+        "Additional Resources"
+      ]
+    }
+  }
 }

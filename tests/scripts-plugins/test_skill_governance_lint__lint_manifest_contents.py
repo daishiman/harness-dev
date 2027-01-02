@@ -321,7 +321,7 @@ def test_main_legacy_manifest_reports_missing_skill_and_bad_agent_target(tmp_pat
 def test_main_legacy_manifest_settings_example_validation(tmp_path, monkeypatch, capsys):
     kit = _point_module_at(tmp_path, monkeypatch)
     (kit / "config").mkdir(exist_ok=True)
-    # deny 空 + FileChanged / TaskCreated 欠落 の settings example
+    # deny 空 + rubric の守り (PreToolUse hook-guard-rubric) 欠落 の settings example
     (kit / "config" / "claude-settings-hooks.json.example").write_text(
         json.dumps({"permissions": {"deny": []}, "hooks": {}}), encoding="utf-8"
     )
@@ -330,8 +330,7 @@ def test_main_legacy_manifest_settings_example_validation(tmp_path, monkeypatch,
     out = capsys.readouterr().out
     assert rc == 1
     assert "missing permissions.deny" in out
-    assert "missing FileChanged hook" in out
-    assert "missing TaskCreated hook" in out
+    assert "missing PreToolUse hook-guard-rubric" in out
 
 
 def test_main_legacy_manifest_bidirectional_flag(tmp_path, monkeypatch, capsys):

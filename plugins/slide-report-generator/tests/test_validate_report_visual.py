@@ -1027,14 +1027,12 @@ def test_canonical_generate_consumers_enable_required_structure_mode(tmp_path):
     assert required_args in orchestrator
 
     hook = _load_postgen_hook()
-    # PostToolUse は生成直後に意味評価を強制せず、実HTMLの最小guardと
-    # 成果物提示→利用者選択までを返す。詳細のreport visual gateは利用者が
-    # 診断/releaseを選んだ後に上記canonical commandで実行する。
+    # PostToolUse は生成直後に意味評価を強制せず、実HTMLの最小guardが落ちたときだけ
+    # 知らせる。詳細のreport visual gateは利用者が診断/releaseを選んだ後に上記
+    # canonical commandで実行する。
     (tmp_path / "report.html").write_text(
         "<!doctype html><html><body>usable report</body></html>", encoding="utf-8"
     )
     context, guard_status = hook.build_context("report", str(tmp_path))
     assert guard_status == "pass"
-    assert "artifact_presented" in context
-    assert "user_choice_recorded" in context
-    assert "deck-evaluator" not in context
+    assert context == ""

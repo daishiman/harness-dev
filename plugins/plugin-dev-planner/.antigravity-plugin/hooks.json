@@ -1,0 +1,23 @@
+{
+  "enforce-provenance-chain": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|invoke_subagent",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PreToolUse hooks/enforce-provenance-chain.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "notices": {
+    "PreInvocation": [
+      {
+        "command": "python3 -B ./scripts/antigravity-hook-bridge.py notices",
+        "timeout": 5
+      }
+    ]
+  }
+}

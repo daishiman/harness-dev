@@ -37,7 +37,7 @@ router.json の routing_rules を参照
 格納先: {category}-relationship.json (最もマッチ数が多いファイル)
 ```
 
-エージェントはファイル名をハードコードしない。必ず `router.json` 経由でファイル名を取得する。
+エージェントはファイル名をハードコードしない。`router.json` 経由でファイル名を取得する。
 
 ---
 
@@ -119,7 +119,7 @@ Stage 1 でクエリキーワードをシノニム展開してからスコアリ
 種別例: 提案書 / 戦略書 / 事例集 / アイデア / 要約 / レポート
 
 出力先は `knowledge-index.json` の `output_dir` または SKILL.md の成果物セクションで定義。
-出力前に必ずユーザーに内容を確認してから書き込む。
+出力前に外部の知識を登録する場合は、誤った内容が共有されないよう書込対象を利用者と確認する。
 
 ---
 
@@ -130,7 +130,7 @@ Stage 1 でクエリキーワードをシノニム展開してからスコアリ
 ```json
 {
   "path": "{{SOURCE_FILE_PATH}}",
-  "source_type": "youtube|markdown|pdf",
+  "source_type": "youtube|markdown|pdf|text|other",
   "status": "pending|processed|needs-update|deprecated",
   "file_hash": "sha256hex",
   "file_modified": "YYYY-MM-DD",
@@ -186,25 +186,31 @@ Stage 1 でクエリキーワードをシノニム展開してからスコアリ
 
 ### 12.3 curated seed のブラッシュアップ運用
 
-ナレッジは「使うほど良くなる」閉ループで運用する。日次/定期で以下を回す。
+curated seed の利用状況は、定期的に以下の手順で測る。利用者が繰り返す直しを学ぶ場合は、`revision_learning` を指定し、成果物の差分から意図を読んで external-intelligence に記録する。修正時の再利用を測り、verified になった知見は所有者が承認してから curated seed へ取り込む。
 
 ```
-検索   : python3 scripts/search_knowledge.py "<query>"
+検索   : python3 scripts/search_knowledge.py --query "<query>"
   ↓ 活用 (AI が成果物生成に利用)
-記録   : python3 scripts/record_usage.py --record   (usage-log.jsonl に追記)
+記録   : python3 scripts/record_usage.py --record --query "<query>" \
+           --matched-ids <id1,id2> --used-ids <id1> --satisfaction helpful|neutral|unhelpful
+         (usage-log.jsonl に 1 行追記。--query は必須)
   ↓
-分析   : python3 scripts/record_usage.py --analyze --emit-queue <queue>
-         (§12.2 の品質改善パターン4種を検出し brushup キューを出力)
+分析   : python3 scripts/record_usage.py --analyze --emit-queue [<queue>]
+         (§12.2 の品質改善パターン4種を検出し brushup キューを出力。<queue> 省略時は brushup-queue.jsonl)
   ↓ キューを見て改善 (title/keywords/background を編集 — AI/人の判断)
-付与   : python3 scripts/record_usage.py --mark-needs-update <id>
-         (再処理が必要なエントリに status: needs-update を付与)
+付与   : python3 scripts/record_usage.py --analyze --mark-needs-update
+         (--analyze が検出したエントリ ID に status: needs-update を付与。ID は引数で渡さない)
 ```
+
+各 script の引数の正本は `--help` の出力 (雛形 `run-build-skill/templates/knowledge-skeleton/scripts/`)。ここに書いた例と食い違ったら `--help` に従う。
 
 `add_entry.py` は runtime external intelligence で promoted まで到達した知見を curated seed へ取り込むレビュー工程で使う。未検証の新知見を直接追記しない:
 
 ```
-python3 scripts/add_entry.py --category <cat> --title ... --background ... --keywords ... --source ...
+python3 scripts/add_entry.py --category <cat> --title ... --intent ... --background ... --keywords ... --source ...
 ```
+
+schema 上 `title|content` の一方と `intent|purpose` の一方が必須なので、`--intent` (または `--json` の `purpose`) を省くと検証で止まる。
 
 二層分離: 決定論 (スクリプト) が担うのは「検証・検索品質記録・status付与・パターン検出」、内容判断 (AI/人) が担うのは「何を改善するか・何を promoted seed として採用するか」。runtime 観測の lifecycle は [external-intelligence.md](external-intelligence.md) だけに定義する。
 

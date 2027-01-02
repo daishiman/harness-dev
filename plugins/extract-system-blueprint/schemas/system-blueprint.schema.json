@@ -322,7 +322,31 @@
           }
         },
         "crawl_mode": { "type": "string", "enum": ["single", "full_site"], "description": "クロールモード。" },
-        "layout_template_dedup": { "description": "layout template hash による同型ページ重複排除の記録。" }
+        "layout_template_dedup": { "description": "layout template hash による同型ページ重複排除の記録。" },
+        "key_screens": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "鍵画面の唯一の所在 (任意)。screens[].screen_id と content/feature_map/user_journeys の screen_ref が指す screen_id の一覧。screens[] が 1 件以上あるときは、各鍵画面が screens[] に observed で現れるか render_gaps に裏付け付きで載ることを doc-emit.py --check-screens が検査する。screens[] が空のときの数え方は C02 が鍵画面ごとに判定する。"
+        },
+        "render_gaps": {
+          "type": "array",
+          "description": "C15 (browser-render) を試したが screens[] に載せられなかった画面の記録 (任意)。C03 が render/<screen_id>/render-result.json から書く。exit 3 で reason=browser-unavailable の画面は reason=browser-unavailable と result.cause (reason=snapshot-unavailable・cause null の画面は取得側の欠けなので載せず、鍵画面の gap として数える)、exit 0 で screenshot_path が null の画面は reason=screenshot-failed。exit 1・2 の画面と C15 を試していない画面は載せない。doc-emit.py --check-screens が各項目を同じ url の最後の browser_render[] 記録と突き合わせ、裏付けのある画面だけ鍵画面の欠落から外す。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["screen_id", "url", "reason"],
+            "properties": {
+              "screen_id": { "type": "string", "minLength": 1, "description": "取れなかった画面の screen_id (key_screens と同じ値)。" },
+              "url": { "type": "string", "minLength": 1, "description": "C15 に渡した url (browser_render[].url と同じ値)。" },
+              "reason": { "type": "string", "enum": ["browser-unavailable", "screenshot-failed"], "description": "exit 3 は browser-unavailable、exit 0 で screenshot だけ取れなかったものは screenshot-failed。" },
+              "cause": { "type": "string", "enum": ["binary-not-found", "launch-failed", "timeout"], "description": "reason=browser-unavailable のときの render-result.json の result.cause。" }
+            },
+            "if": { "properties": { "reason": { "const": "browser-unavailable" } } },
+            "then": { "required": ["cause"] },
+            "else": { "not": { "required": ["cause"] } }
+          }
+        }
       }
     },
     "essence": {
@@ -341,7 +365,7 @@
     },
     "screens": {
       "type": "array",
-      "description": "画面別の観測 (任意)。browser-render(C15: ローカル headless Chrome via Bash)が取得できた鍵画面のみ screenshot/computed layout を持つ screen として供給し、ブラウザ不在時は本配列は空 (該当観測は observation_gap)。screen を供給した場合のみ各 screen の layout/raster 参照整合を doc-emit.py --check-screens が検査する。",
+      "description": "画面別の観測 (任意)。browser-render(C15: ローカル headless Chrome via Bash)が screenshot まで取れた画面だけを screenshot/computed layout を持つ screen として供給する。取れなかった画面は site_inventory.render_gaps に載り、どの画面も取れなければ本配列は空。screen を供給した場合のみ各 screen の layout/raster 参照整合を doc-emit.py --check-screens が検査する。",
       "items": { "$ref": "#/$defs/screen" }
     },
     "mermaid_refs": {
@@ -383,9 +407,9 @@
       ],
       "properties": {
         "screen_id": { "type": "string", "description": "画面識別子。" },
-        "screenshot_ref": { "type": "string", "description": "redacted original screenshot のローカル参照。" },
-        "annotated_screenshot_ref": { "type": "string", "description": "注釈焼込 annotated PNG のローカル参照。" },
-        "layout_overlay_ref": { "type": "string", "description": "番号付き注釈 overlay SVG のローカル参照。" },
+        "screenshot_ref": { "type": "string", "description": "redacted original screenshot のローカル参照。C03 は C15 の出力 (<run-dir>/render/<screen_id>/ + result.screenshot_path) を指し、C11 が draft 内 screens/ へ写して draft 内の参照に焼き戻す。" },
+        "annotated_screenshot_ref": { "type": "string", "description": "screenshot を <image> で参照し番号付き注釈を重ねた SVG のローカル参照 (C11 が書いて焼き戻す)。" },
+        "layout_overlay_ref": { "type": "string", "description": "番号付き注釈 overlay SVG のローカル参照 (C11 が書いて焼き戻す)。" },
         "viewport": {
           "type": "object",
           "additionalProperties": true,

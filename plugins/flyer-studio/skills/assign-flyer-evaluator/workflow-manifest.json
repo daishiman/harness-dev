@@ -19,7 +19,6 @@
         "stage-contract",
         "knowledge-index",
         "runtime",
-        "entrypoint",
         "artifact-schema",
         "composition-reviewer",
         "typography-reviewer",
@@ -61,14 +60,6 @@
       "id": "runtime",
       "kind": "reference",
       "path": "../../references/runtime.md",
-      "phaseIds": [
-        "V1-evaluate-images"
-      ]
-    },
-    {
-      "id": "entrypoint",
-      "kind": "script",
-      "path": "../../scripts/build-flyer.py",
       "phaseIds": [
         "V1-evaluate-images"
       ]

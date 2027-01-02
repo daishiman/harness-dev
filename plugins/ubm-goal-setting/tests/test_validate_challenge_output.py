@@ -453,9 +453,10 @@ def test_long_sum_without_total_is_linear():
     import time
 
     text = "＋".join(["1万円"] * 6000) + "。"
-    started = time.perf_counter()
+    # 純粋なパーサーの計算量を測る。並行CIジョブによるCPU待ち時間は含めない。
+    started = time.process_time()
     assert V.find_sums(text) == []
-    assert time.perf_counter() - started < 1.0
+    assert time.process_time() - started < 1.0
 
 
 def test_find_sums_keeps_each_formula_separate():
@@ -522,11 +523,11 @@ def test_long_digit_runs_are_linear():
     import time
 
     text = "1" * 20000
-    started = time.perf_counter()
+    started = time.process_time()
     V.AMOUNT_RE.search(text)
     V.HEADCOUNT_RE.search(text)
     V.check_money_reason(text)
-    assert time.perf_counter() - started < 1.0
+    assert time.process_time() - started < 1.0
 
 
 # ---- 3回目の独立レビューの減点の再発防止 (harness-6qz) --------------------------------------------
@@ -590,10 +591,10 @@ def test_clause_splitting_and_settled_check_are_linear(unit):
     import time
 
     text = unit * 20000
-    started = time.perf_counter()
+    started = time.process_time()
     V.check_money_reason(text)
     V.incurred_cost_clauses(text)
-    assert time.perf_counter() - started < 1.0
+    assert time.process_time() - started < 1.0
 
 
 # ---- 否定・予定の付いた「回収済み」 (PR #85 の独立レビューの [中]) -----------------------------------
@@ -693,9 +694,9 @@ def test_collected_tail_check_is_linear(unit):
     import time
 
     text = unit * 20000
-    started = time.perf_counter()
+    started = time.process_time()
     V.check_money_reason(text)
-    assert time.perf_counter() - started < 1.0
+    assert time.process_time() - started < 1.0
 
 
 def test_help_exits_0():

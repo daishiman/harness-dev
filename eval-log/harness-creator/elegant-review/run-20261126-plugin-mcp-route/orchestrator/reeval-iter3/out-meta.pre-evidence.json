@@ -1,0 +1,838 @@
+{
+ "lane": "meta",
+ "agent": "elegant-meta-divergent-analyst",
+ "prior_issue_verdicts": [
+  {
+   "id": "F-0305",
+   "verdict": "partial",
+   "evidence": [
+    "plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json:327",
+    "plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json:104",
+    "services/plugin-mcp/src/catalog.ts:292",
+    "services/plugin-mcp/scripts/mcp-route.ts:38",
+    "services/plugin-mcp/runtime/runtime.py:6",
+    "plugins/harness-creator/scripts/validate-mcp-route.py:474",
+    "services/plugin-mcp/runtime/runtime.py:114",
+    "services/plugin-mcp/src/mcp/text.ts:24"
+   ],
+   "reason": "直ったもの: schema の 1 行の文の規則は $defs/oneLineText (327-331) に移り、104・114・127・150 は $ref で参照する。GuideExample は catalog.ts:292 の 1 つになり、mcp-route.ts:38 はそれを import する。runtime.py:6 は manifest を読む。",
+   "remaining": "normalize_hooks が validate-mcp-route.py:474 に写しとして残る。照合の表があるので食い違えば試験が落ちる。quote の規則は runtime.py:114-116 の sh_quote と text.ts:24-26 の shQuote の 2 つに分かれたまま。runtime.py:115 の docstring は local.ts を参照元として挙げるが、実装は text.ts にある。"
+  },
+  {
+   "id": "F-0304",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/src/route-table.ts:39",
+    "services/plugin-mcp/web/format.ts:225",
+    "services/plugin-mcp/src/catalog.ts:86",
+    "services/plugin-mcp/web/components/connections.tsx:19",
+    "services/plugin-mcp/web/screens/PluginsHome.tsx:782",
+    "services/plugin-mcp/web/screens/Guide.tsx:206",
+    "services/plugin-mcp/web/components/prep-text.tsx:20"
+   ],
+   "reason": "種類と経路の対応は route-table.ts:39-51 の ROUTE_TABLE と ROUTE_ROW の 1 つの表になった。format.ts・catalog.ts と web の各画面 (connections・PluginsHome・Guide・prep-text) は、この表と PREP_TEXT から文を取る。取消の主語と名詞の言い方のずれも PREP_TEXT に集まった。",
+   "remaining": "Guide.tsx:193・195 にある 403 の説明は手で書いたままだが、orchestrator の主張とは食い違わない。"
+  },
+  {
+   "id": "F-1301",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/src/mcp/server.ts:218",
+    "services/plugin-mcp/src/mcp/local.ts:357",
+    "services/plugin-mcp/test/mcp/server.test.ts:531"
+   ],
+   "reason": "server.ts:218 の instructions と local.ts:357-358 の応答は、どちらも RUNTIME_BASE_NEEDS をもとに要るものの一覧を作る。両者が同じ一覧になることは server.test.ts:531-538 で確かめている。",
+   "remaining": ""
+  },
+  {
+   "id": "F-1302",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/test/runtime/runtime-py-text.test.ts:43",
+    "services/plugin-mcp/test/runtime/runtime-py-text.test.ts:79",
+    "services/plugin-mcp/runtime/runtime.py:79",
+    "services/plugin-mcp/runtime/runtime.py:836"
+   ],
+   "reason": "runtime.py の写しの定数 (CODEX_TRUST_NOTE・CLAUDE_HOOKS_NOTE・DECLINED_NOTE・SKIPPED_NOTE) は、runtime-py-text.test.ts:43-84 の表で PREP_TEXT と照合されるようになった。意図して変えた句 (skippedScripts) も表に書いてある。79-84 では、それぞれの定数が実際に使われていることも確かめている。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0308",
+   "verdict": "needs_human",
+   "evidence": [
+    ".claude/changelog/governance-log.jsonl:59",
+    ".claude/changelog/governance-log.jsonl:57",
+    "scripts/validate-governance-log.py:67",
+    "scripts/validate-governance-log.py:168"
+   ],
+   "reason": "governance-log.jsonl は 59 行のままで、57-59 行には post_review の key が無い。本文には「未実施」と書いてある。反復 3 の行はまだ追記されていない。validate-governance-log.py は LEGACY_ROWS=59 で、post_review が無い行を WARN にするだけ。反復 3 の行に services/plugin-mcp の全ファイルの sha256 を載せる予定は、orchestrator と利用者の判断に属する。",
+   "remaining": "rollback の文にある「85 ファイルが未追跡」が今もそうかは未確認。impact_report に解けない参照の件数を載せる件は、F-0309 の残りと重なる。"
+  },
+  {
+   "id": "F-0306",
+   "verdict": "partial",
+   "evidence": [
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:9",
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:317",
+    "plugins/harness-creator/scripts/validate-mcp-route.py:1568",
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:711"
+   ],
+   "reason": "定数と予約名の照合は、build が書き出す build/bundles/route-rules.json を読む形に移った (test:9-10・317-343、validate-mcp-route.py:1568-1596)。値が食い違えば exit 3 で止まる。",
+   "remaining": "test_validate_mcp_route.py:711-720 の test_mr007_message_matches_ts_build_guide は、今も services/plugin-mcp/scripts/mcp-guide.ts の template literal を regex で読む。TS の書き方を変えるだけで Python の試験が落ちる依存が、1 件残っている。"
+  },
+  {
+   "id": "F-0309",
+   "verdict": "partial",
+   "evidence": [
+    "services/plugin-mcp/scripts/build-bundles.ts:835",
+    "services/plugin-mcp/scripts/refs-ratchet.ts:35",
+    "services/plugin-mcp/scripts/unresolved-refs-baseline.json:1",
+    "plugins/harness-creator/CHANGELOG.md:19",
+    "plugins/harness-creator/skills/run-skill-create/SKILL.md:174",
+    "plugins/harness-creator/CHANGELOG.md:41",
+    "plugins/harness-creator/scripts/validate-mcp-route.py:64"
+   ],
+   "reason": "解けない参照は build-bundles.ts:437-475 で抜き出し、835-857 で WARN に出す。refs-ratchet.ts:35-45 は baseline (合計 79) と比べ、増えれば throw するので build と CI が止まる。",
+   "remaining": "(a) run-skill-create SKILL.md:174 の CL-4e と CHANGELOG.md:41 の WARN の一覧に載っていない。(b) 比べるのは plugin ごとの件数だけなので、同じ plugin の中で 1 件直して 1 件増えても通る。減ったときの基準は手で下げる (build-bundles.ts:852-854) ので、放っておくと余りが溜まる。(c) 誤検出 (prompts/R1-R3・lib/config_auth.load_party_a など) が本物の欠け (references/goal-seek-paradigm.md) と区別されずに baseline に入っている。(d) governance-log の impact_report に件数が無い。(e) Python 側は extractPathRefs を写さない (validate-mcp-route.py:64-66)。"
+  },
+  {
+   "id": "F-0311",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/test/web/api-types.test.ts:8",
+    "services/plugin-mcp/test/web/api-types.test.ts:24",
+    "services/plugin-mcp/test/web/api-types.test.ts:66",
+    "services/plugin-mcp/web/api.ts:267"
+   ],
+   "reason": "web/api.ts の型の写しは、expectTypeOf で正本の型と照らしている (gates.json の typecheck は exit 0)。MAX_BULK と MAX_AUDIT_DELETE は値を照合する (66-67)。写しは残るが、食い違えば typecheck か試験が落ちる。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0310",
+   "verdict": "needs_human",
+   "evidence": [
+    "plugins/harness-creator/skills/run-skill-create/SKILL.md:128",
+    "plugins/harness-creator/CHANGELOG.md:45"
+   ],
+   "reason": "services/plugin-mcp/route-lock は無い。run-skill-create SKILL.md:128 と CHANGELOG.md:45 は、build/bundles を gitignore にし、承認の対象を mcp_distribution の値だけとしている。届く範囲そのものを承認の対象にするかは方針の判断で、コードは変わっていない。",
+   "remaining": ""
+  },
+  {
+   "id": "F-1304",
+   "verdict": "partial",
+   "evidence": [
+    "services/plugin-mcp/README.md:12",
+    "services/plugin-mcp/README.md:162",
+    "plugins/harness-creator/skills/run-skill-create/SKILL.md:129",
+    "plugins/harness-creator/skills/run-skill-create/references/gate-templates.md:30",
+    "plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json:143",
+    "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md:137",
+    "plugins/harness-creator/scripts/validate-mcp-route.py:21",
+    "services/plugin-mcp/scripts/mcp-route.ts:13",
+    "plugins/harness-creator/plugin-composition.yaml:38",
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:3"
+   ],
+   "reason": "取消の後に残るものは、ref-pkg-contract SKILL.md:182-188 を指す形にまとまった (README・run-skill-create・gate-templates・schema:143)。SKILL.md:137 には CLAUDE_SKILL_DIR も書かれた。",
+   "remaining": "役割を宣言する同じ文の写しが、validate-mcp-route.py:21-22・mcp-route.ts:13・plugin-composition.yaml:38・test:3-6・schema:97・CHANGELOG.md:42 に残り、どれも試験で照らしていない。そのうち 1 件はすでに食い違っている (F-2301)。"
+  },
+  {
+   "id": "F-1303",
+   "verdict": "needs_human",
+   "evidence": [
+    "services/plugin-mcp/src/mcp/prep-text.ts:31",
+    "services/plugin-mcp/src/mcp/local.ts:447",
+    "services/plugin-mcp/runtime/runtime.py:932"
+   ],
+   "reason": "runtime.py の hooks install・agents install・setup run には、--confirm も digest も無い。同意は、今も LLM に向けた文 (prep-text.ts:31-33・local.ts:447) の上にしか無い。digest を必須にするかは利用者の判断で、コードは変わっていない。",
+   "remaining": "Claude Code 側に Codex の trust と同じ gate があるかは未確認。"
+  },
+  {
+   "id": "F-1306",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/web/index.css:290",
+    "services/plugin-mcp/web/index.css:437",
+    "services/plugin-mcp/web/index.css:471",
+    "services/plugin-mcp/web/index.css:501",
+    "services/plugin-mcp/web/index.css:505"
+   ],
+   "reason": ".plugin-detail-title の font-size は 291 から消え、290 の注記のとおり「見出しの強弱」の節 (505) の 1 か所にまとまった。guide-step-title の色は 437 では指定せず、501-503 だけで決める。アカウントの節 (471-492) は guide の規則 (405-469) の後ろに移り、guide の規則は 1 か所にまとまった。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0319",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/web/logic.ts:116",
+    "services/plugin-mcp/web/App.tsx:109",
+    "services/plugin-mcp/web/screens/Login.tsx:57",
+    "services/plugin-mcp/test/web/logic.test.ts:187"
+   ],
+   "reason": "見出しのサービス名は logic.ts:116-118 の serviceName が役割ごとに決める (member は「Plugin MCP」、admin は「Plugin MCP 管理」)。App.tsx と Login.tsx はこの関数を使い、logic.test.ts:187-198 が確かめる。",
+   "remaining": ""
+  },
+  {
+   "id": "F-1305",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/web/logic.ts:40",
+    "services/plugin-mcp/web/logic.ts:49",
+    "services/plugin-mcp/web/screens/Account.tsx:35",
+    "services/plugin-mcp/web/index.css:487"
+   ],
+   "reason": "ACCOUNT_NAV の label は「アカウントの設定」になり、ナビ・題・メニューの呼び名がそろった。ACCOUNT_SECTIONS (logic.ts:49) から Account.tsx の SectionToc が目次を作る。index.css:487-492 は、目次から飛んだ見出しが上に固定したヘッダーに隠れないよう余白を取る。",
+   "remaining": ""
+  }
+ ],
+ "paradigm_findings": [
+  {
+   "paradigm_id": 10,
+   "paradigm_name": "meta",
+   "category": "C-meta",
+   "agent": "elegant-meta-divergent-analyst",
+   "observations": [
+    "UD-1 の部品ごとの経路 (ref-pkg-contract SKILL.md:157-163): skill・reference は get_skill・get_reference、agent は get_agent と pack の agents install、command は MCP の prompt と get_command、hook は pack の hooks install、script は run_script か pack の dir で動かす。種類と経路の正本は services/plugin-mcp/src/route-table.ts:39-51 の 1 つの表になった。",
+    "届かない部品も黙って落ちない。.mcp.json・.lsp.json・settings.json・output-styles・bin は services/plugin-mcp/scripts/runtime-tar.ts:59-65 で kind other・via none・理由つきとして G4 の一覧に載り、利用者の画面では services/plugin-mcp/web/screens/PluginGuide.tsx:473-524 が理由つきで出す。表に無い top の dir は services/plugin-mcp/scripts/build-bundles.ts:272-276 が build を止める。",
+    "本文が参照する path のうち解けないもの 79 件は WARN として出る。件数が増えれば refs-ratchet.ts:35-45 が止める (gates.json の bundles)。「全て漏れなく」の需要側 (本文が要る物) は件数の ratchet で守るところまで来たが、同じ plugin の中での入れ替わりは見えない (F-0309)。",
+    "UD-4: Codex への hook の写しは codex-hook-map.json の表に従い、写せない hook は目録の codexUnreachable に出る (SKILL.md:139-140)。ただし利用者が選ぶ画面には出ない (F-2302。naive に記録)。Codex が MCP の prompt を出すかは未確認のまま (SKILL.md:159-160)。",
+    "枠組み自体の見直し: review が入力にする変更の一覧 (changed-files.json:4) は secret の dir を名前で一律に除くので、repo 直下の .claude/ も落ちる (F-2305)。review の入力を作る手順も、網羅の対象に入れる必要がある。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-2305",
+      "F-0309"
+     ],
+     "violation_count": 2
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    }
+   },
+   "issues": [
+    {
+     "id": "F-2305",
+     "severity": "low",
+     "bucket": "eval-log",
+     "condition_signal": "omission",
+     "condition": "C2",
+     "description": "反復 3 の変更の一覧は secret の dir を名前で一律に除くので、追跡している dir の変更まで落とす。eval-log/harness-creator/elegant-review/run-20261126-plugin-mcp-route/orchestrator/reeval-iter3/changed-files.json:4 の method は「除外: node_modules・dist・build・.wrangler・.artifact-delivery・.claude・.dev.vars*」で、services/plugin-mcp/.claude/ だけでなく repo 直下の .claude/ (changelog/governance-log.jsonl など) が変わっても B7 の差分に出ない。plugins/harness-creator/skills/run-elegant-review/SKILL.md:316 の除外の例は範囲を決めていない。317 は governance-log と rollback を差分から書くと定めているので、governance-log の変更を見落とす経路になる。反復 3 で repo 直下の .claude/ が実際に変わったかは未確認。",
+     "recommended_intervention": "[機械的] 除外を path の範囲 (services/plugin-mcp/.claude/・services/plugin-mcp/.artifact-delivery/・**/.dev.vars*) で書き、changed-files.json の method にもその範囲を載せる。run-elegant-review SKILL.md:316 に「secret を含む dir は名前でなく path で除く。repo 直下の .claude/changelog は除かない」と足す。",
+     "location": {
+      "file": "eval-log/harness-creator/elegant-review/run-20261126-plugin-mcp-route/orchestrator/reeval-iter3/changed-files.json",
+      "line": 4
+     },
+     "depends_on": [],
+     "root_cause": "除外を名前で書き、secret の dir と追跡する dir が同じ名前を持つ場合を考えていない。",
+     "auto_fixable": true
+    }
+   ],
+   "score": 0.7,
+   "reusable_abstraction": "「全て漏れなく」という網羅の主張は、供給側 (配る物の表)・需要側 (本文が要る物)・観測側 (review が見る差分) の 3 つを別々に測る。それぞれに、届かない物を理由つきで一覧に出す出口を持たせる。どれか 1 つの除外規則 (名前による一律の除外など) が、ほかの側の網羅を黙って削らないよう、除外は path の範囲で書く。",
+   "template_variables": {
+    "supply_table": "配る物の種類と経路の表 (例: route-table.ts)",
+    "demand_probe": "本文が要る物を抜き出す仕組み (例: build-bundles.ts の unresolvedRefsOf)",
+    "observation_scope": "review が見る差分の範囲と除外の規則 (例: changed-files.json の method)",
+    "unreachable_sink": "届かない物を理由つきで載せる一覧 (例: g4-excluded.md・PluginGuide の Unreachable)"
+   },
+   "reuse_surface": "skill",
+   "negative_cases": [
+    "配る物が 1 種類だけで、需要側を測る必要が無い配布 (単一の静的ファイルなど) では、3 つの側を分けるのは過剰。",
+    "secret の dir と追跡する dir の名前がぶつからない repo では、名前で除いても網羅は削れない。"
+   ],
+   "re_audit_trigger": "route-table.ts に種類を足すとき、または run-elegant-review の変更の一覧の除外規則を変えるとき"
+  },
+  {
+   "paradigm_id": 11,
+   "paradigm_name": "abstraction",
+   "category": "C-meta",
+   "agent": "elegant-meta-divergent-analyst",
+   "observations": [
+    "F-0304 の表は services/plugin-mcp/src/route-table.ts:39-51 にまとまった。format.ts:225-250・catalog.ts:86-92・connections.tsx:19,24・PluginsHome.tsx:782-786・Guide.tsx:206・prep-text.tsx:20-33 は、この表と PREP_TEXT から文を取る。",
+    "RUNTIME_BASE_NEEDS は server.ts:218 と local.ts:357-358 の両方が使い、server.test.ts:531-538 が照らす (F-1301)。",
+    "TS から Python への文の写しは runtime-py-text.test.ts:43-84 の表で照合する形になり、意図した違い (skippedScripts の句) も表に書かれた (F-1302)。",
+    "写しが残る箇所: normalize_hooks (plugins/harness-creator/scripts/validate-mcp-route.py:474) と、sh_quote (services/plugin-mcp/runtime/runtime.py:114-116) と shQuote (services/plugin-mcp/src/mcp/text.ts:24-26) の 2 実装。runtime.py:115 の docstring は local.ts を指すが、実装は text.ts にある (F-0305。smell)。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "PARTIAL",
+     "evidence": [
+      "F-0305"
+     ],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.8,
+   "reusable_abstraction": "種類から経路、経路から各層の文への対応を 1 つの表 (行 = 種類、列 = 層ごとの文) に置き、各層は表を引くだけにする。言語の境界を越える写しが要るときは、build が表を JSON に書き出して相手に読ませるか、正本との差を表で明示した照合の試験を置く。表で照らせない手書きの説明は、正本の字面を含むかを試験で確かめる。",
+   "template_variables": {
+    "row_key": "種類 (text・agent・command・hook・script・test・binary・other)",
+    "columns": "層ごとの文 (管理画面・利用者・G4・取消の後に手元に残るか)",
+    "export_path": "build が書き出す JSON (例: build/bundles/route-rules.json)",
+    "intentional_diff_table": "意図した違いを書く表 (例: runtime-py-text.test.ts の ROWS)"
+   },
+   "reuse_surface": "reference",
+   "negative_cases": [
+    "1 つの層でしか使わない文を表にすると、参照が 1 段増えるだけになる。",
+    "quote の規則のように言語ごとの実行時の挙動が問題になるものは、表よりも同じ入力を両方に通す照合の試験 (property test) が合う。"
+   ],
+   "re_audit_trigger": "route-table.ts に行か列を足すとき、または TS の正本を写す Python・shell の消費者を足すとき"
+  },
+  {
+   "paradigm_id": 12,
+   "paradigm_name": "double-loop",
+   "category": "C-meta",
+   "agent": "elegant-meta-divergent-analyst",
+   "observations": [
+    "前回の改善 (取消の事実の正本を ref-pkg-contract SKILL.md の 1 節にする) は反映された。README.md:12-13,162-164・run-skill-create SKILL.md:129・gate-templates.md:30・schema:143 は SKILL.md を指し、SKILL.md:137 には CLAUDE_SKILL_DIR が書かれた。",
+    "学習の学習としては足りない。正本を route-table.ts・route-rules.json へ動かしたのに、正本を宣言する文の写しを直していない。CHANGELOG.md:42 は CHANGELOG.md:18 と食い違う。正本を名乗る SKILL.md:97-102 自体が、新しい正本を挙げていない (F-2301)。",
+    "F-0306 の照合は route-rules.json に移った (test:9-10,317-343、validate-mcp-route.py:1568-1596)。ただし test_validate_mcp_route.py:711-720 は、今も mcp-guide.ts の template literal を regex で読む。",
+    "governance-log.jsonl は 59 行で、57-59 行には post_review の key が無い。反復 3 の行はまだ無い (F-0308。利用者の判断待ち)。validate-governance-log.py:67-68,168-169 は WARN にするだけ。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-2301"
+     ],
+     "violation_count": 1
+    },
+    "C2": {
+     "verdict": "PARTIAL",
+     "evidence": [
+      "F-0308"
+     ],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-0306"
+     ],
+     "violation_count": 1
+    }
+   },
+   "issues": [
+    {
+     "id": "F-2301",
+     "severity": "low",
+     "bucket": "doc",
+     "condition_signal": "contradiction",
+     "condition": "C1",
+     "description": "正本を route-table.ts・route-rules.json へ動かしたのに、正本を宣言する文の写しが古いまま残り、互いに食い違う。plugins/harness-creator/CHANGELOG.md:42 は「定数と予約名は Python の試験が TS の字面と突き合わせる」と書く。同じ [Unreleased] の CHANGELOG.md:18 と plugins/harness-creator/tests/test_validate_mcp_route.py:9-10 は、route-rules.json と突き合わせ、TS の字面は読まないと書く。正本を名乗る plugins/harness-creator/skills/ref-pkg-contract/SKILL.md:97-102 は判定の規則の正本を mcp-route.ts とし、services/plugin-mcp/src/route-table.ts (種類と経路の表)・services/plugin-mcp/scripts/route-rules.ts と build/bundles/route-rules.json (振り分けの定数)・services/plugin-mcp/scripts/refs-ratchet.ts を挙げていない。同じ宣言の写しは test_validate_mcp_route.py:3-6・package-contract.schema.json:97・services/plugin-mcp/scripts/mcp-route.ts:13 にもある。",
+     "recommended_intervention": "[機械的] CHANGELOG.md:42 を CHANGELOG.md:18 と同じ事実 (route-rules.json と突き合わせる) に直す。ref-pkg-contract SKILL.md:98-102 に、route-table.ts・route-rules.ts (build が route-rules.json を書き出す)・refs-ratchet.ts と unresolved-refs-baseline.json を足す。test:3-6・schema:97・mcp-route.ts:13・validate-mcp-route.py:21-22・plugin-composition.yaml:38 の宣言は、ref-pkg-contract SKILL.md の節を指す 1 文に縮める。",
+     "location": {
+      "file": "plugins/harness-creator/CHANGELOG.md",
+      "line": 42
+     },
+     "depends_on": [
+      "F-1304"
+     ],
+     "root_cause": "正本を動かす変更で、「X が正本」と宣言する文を grep で洗い出さなかった。そのため、宣言の写しを正本の移動と同じ変更で直していない。",
+     "auto_fixable": true
+    }
+   ],
+   "score": 0.55,
+   "reusable_abstraction": "正本を動かす変更では、(1) 新しい正本、(2) 正本を宣言する文の全件、(3) 古い正本の字面を読む試験の全件、の 3 つを同じ変更で直す。宣言の文は 1 か所にだけ置き、ほかの場所からは指すだけにする。宣言の写しは lint-ssot-duplication の対象に入れる。",
+   "template_variables": {
+    "new_ssot": "新しい正本の path",
+    "declaration_pattern": "正本を宣言する文を grep する型 (例: 「の正本」「と突き合わせる」)",
+    "legacy_readers": "古い正本の字面を読む試験 (例: test_mr007 の regex)"
+   },
+   "reuse_surface": "rubric",
+   "negative_cases": [
+    "正本の場所が変わらず中身だけが変わる変更では、宣言を洗い出す必要は無い。",
+    "CHANGELOG の過去の版の節は、その時点の事実の記録なので直さない (対象は [Unreleased] の節だけ)。"
+   ],
+   "re_audit_trigger": "「正本」「SSOT」と宣言する文を含むファイルを変える PR、または lint-ssot-duplication の対象を変えるとき"
+  },
+  {
+   "paradigm_id": 13,
+   "paradigm_name": "brainstorming",
+   "category": "D-divergent",
+   "agent": "elegant-meta-divergent-analyst",
+   "observations": [
+    "F-0309 の今の形: build-bundles.ts:835-857 が解けない参照を WARN に出し、refs-ratchet.ts:35-45 が unresolved-refs-baseline.json (合計 79) と plugin ごとの件数で比べて、増えれば throw する。CI でも harness-creator-kit-ci.yml:270 の bundles で止まる。",
+    "代替案を広げる: (1) 件数でなく項目の集合 (plugin・skill・path) を基準にし、同じ plugin の中での入れ替わりも fail にする。(2) 減ったら基準を自動で書き直すか、基準と一致しなければ fail にして下げ忘れを防ぐ。(3) 誤検出 (prompts/R1-R3、lib/config_auth.load_party_a など) を理由つきの allowlist に移し、本物の欠けと分ける。(4) 件数を governance-log の impact_report に載せる。(5) run-skill-create SKILL.md:174 の CL-4e と CHANGELOG.md:41 の WARN の一覧に足す。(6) Python 側も build/bundles の routes.json を読んで照合する (validate-mcp-route.py:64-66 は写さないと明記している)。(7) 本物の欠け references/goal-seek-paradigm.md を作るか、参照を直す。",
+    "絞り込み: (1) と (3) の組み合わせが最も効く。件数で比べるだけでは 1 件直して 1 件増えても通るので、需要側の網羅を守る目的には足りない。",
+    "PLUGINS_DIR を指定した build で比べないのは、fixture での build を分けるための意図した形と読める (未確認)。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-0309"
+     ],
+     "violation_count": 1
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.6,
+   "reusable_abstraction": "すぐには直しきれない既存の欠けは、件数ではなく項目の集合を基準 (baseline) にした ratchet で守る。増えたら fail にし、減ったら同じ変更で基準を下げる (一致しなければ fail)。誤検出は理由つきの allowlist に分け、基準の件数は変更の記録 (impact_report) に載せる。",
+   "template_variables": {
+    "item_key": "項目を一意に決める key (例: plugin・skill・path)",
+    "baseline_file": "基準のファイル (例: unresolved-refs-baseline.json)",
+    "allowlist": "誤検出を理由つきで載せる表",
+    "ledger": "件数を記録する先 (例: governance-log の impact_report)"
+   },
+   "reuse_surface": "config",
+   "negative_cases": [
+    "欠けを 0 件にできるなら、ratchet にせず最初から fail にする。",
+    "外部 URL の到達性のように時間で揺れる項目 (lint-external-refs の 404 件) では、自分の変更と無関係に基準が動くので、項目の ratchet が誤って止まる。"
+   ],
+   "re_audit_trigger": "unresolved-refs-baseline.json を変えるとき、または unresolvedRefsOf の抜き出しの規則を変えるとき"
+  },
+  {
+   "paradigm_id": 14,
+   "paradigm_name": "lateral",
+   "category": "D-divergent",
+   "agent": "elegant-meta-divergent-analyst",
+   "observations": [
+    "移植 1 (lockfile): package manager の lockfile と同じように、届く範囲の要約 (分類ごとの path と pack の sha256) を route-lock として commit し、CI で作り直して比べれば、届く範囲の増減が diff に出る。今は services/plugin-mcp/route-lock が無く、run-skill-create SKILL.md:128 と CHANGELOG.md:45 は、承認するのは mcp_distribution の値だけと書く (F-0310。利用者の判断待ち)。",
+    "移植 2 (文書の transclusion): 散文の写しを正本の節への link に置き換える方式は進んだ (F-1304)。役割の宣言の写しは validate-mcp-route.py:21-22・mcp-route.ts:13・plugin-composition.yaml:38・test:3-6・schema:97・CHANGELOG.md:42 に残り、試験で照らしていない。",
+    "移植 3 (snapshot test): runtime-py-text.test.ts の表は、snapshot test と同じく「意図した違いを明示した写し」になっている。この形は文書の写しにも使える。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PARTIAL",
+     "evidence": [
+      "F-0310"
+     ],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.7,
+   "reusable_abstraction": "生成物を全部 gitignore にせず、人が承認すべき要約 (届く範囲) だけを lock として commit し、CI で作り直した lock と比べる。作り直せる本体は gitignore のまま残し、承認で見る diff を要約の増減だけに絞る。",
+   "template_variables": {
+    "lock_path": "要約の置き場 (例: services/plugin-mcp/route-lock/<slug>.json)",
+    "summary_fields": "要約に入れる欄 (分類ごとの path・pack の sha256)",
+    "regen_command": "作り直す command (例: pnpm -C services/plugin-mcp bundles)"
+   },
+   "reuse_surface": "template",
+   "negative_cases": [
+    "要約が build のたびに揺れる (時刻や並び順を含む) と、lock の diff が毎回出て、承認が形だけになる。",
+    "届く範囲を承認の対象にしない方針を利用者が選んだ場合は要らない。"
+   ],
+   "re_audit_trigger": "利用者が F-0310 の方針を決めたとき、または build/bundles の出力の構成を変えるとき"
+  },
+  {
+   "paradigm_id": 15,
+   "paradigm_name": "paradox",
+   "category": "D-divergent",
+   "agent": "elegant-meta-divergent-analyst",
+   "observations": [
+    "「やらない場合」を考える: 取消のときに手元の物を消さない設計は避けられない (手元に置いた pack と hook・agent は、サーバーからは消せない)。その代わり、何が残るかを、配る時点と取り消す時点で同じ文の正本から出している。prep-text.ts:16-19 は、接続の取消では MCP が止まるが token は 10 分まで download できること、権限の取消では download も止まることを書く。40-43 は、残る物と片付け方を書く。",
+    "ref-pkg-contract SKILL.md:182-188 と Guide.tsx:193,195 は、orchestrator が確かめた主張より強いことを書いていない (C1 は無し)。prep-text.test.ts:29-33 も、接続の取消が download を止めるとは言わないことを確かめている。",
+    "同意を機械で確かめないこと (やらない場合) の結果: runtime.py の hooks install・agents install・setup run には --confirm も digest も無く、print で中身を見せたかを確かめない (F-1303。利用者の判断待ち)。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PARTIAL",
+     "evidence": [
+      "F-1303"
+     ],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.7,
+   "reusable_abstraction": "手元に残ることを避けられない配り方では、残さないことを目指す代わりに、残る物の一覧と client ごとの消し方を 3 か所に同じ正本から出す。3 か所とは、配る時点・取り消す時点・MCP を呼べなくなった後に見る画面。あわせて、取消の種類ごとに何が止まり何が止まらないかを分けて書く。",
+   "template_variables": {
+    "residue_list": "手元に残る物 (pack・hook・agent)",
+    "revocation_kinds": "取消の種類と止まる物 (接続の取消 = MCP、権限の取消 = MCP と download)",
+    "clients": "消し方が違う client (claude・codex)",
+    "surfaces": "文を出す面 (MCP の応答・runtime.py の print・web の画面)"
+   },
+   "reuse_surface": "template",
+   "negative_cases": [
+    "手元に何も書かない配り方 (本文を読むだけ) では、残る物の一覧は要らない。",
+    "取消と同時に手元の物まで遠隔で消せる仕組み (MDM の遠隔消去など) がある環境では、一覧を出すより遠隔の消去を先に考える。"
+   ],
+   "re_audit_trigger": "手元に書き込む tool・command を足すとき、または token の期限や取消の判定の順 (src/runtime/route.ts) を変えるとき"
+  },
+  {
+   "paradigm_id": 16,
+   "paradigm_name": "analogy",
+   "category": "D-divergent",
+   "agent": "elegant-meta-divergent-analyst",
+   "observations": [
+    "類似 1: runtime-py-text.test.ts:43-84 は、TS から Python への文の写しを表で照合し、表の定数が使われていることも確かめる。test_validate_mcp_route.py:711-720 は、mcp-guide.ts の template literal を regex で読む。同じ「TS の正本を Python が写す」問題に 2 通りの解き方があり、後者だけが TS の字面に依存する (F-0306 の残り)。違いが生まれたのは、MR-007 の文が build の出力 (route-rules.json) に入っていないためと読める。",
+    "類似 2: codex_hook_of は codex-hook-map.json を共有し、2 つの言語が同じ表を読む (CHANGELOG.md:20)。normalize_hooks (validate-mcp-route.py:474) は表ではなく解析の処理の写しで、照合の試験で守っている。data は共有できるが、処理は写すしかない、という違い。",
+    "類似 3: 解けない参照には ratchet の基準 (79 件) があるが、lint-external-refs の EXTERNAL 404 件には基準が無く、exit 1 のまま smell として扱われている (gates.json)。同じ「直しきれない既存の欠け」でも、基準を持つのは片方だけ。",
+    "類似 4: api-types.test.ts:8-9,24,66-67 の MAX_BULK・MAX_AUDIT_DELETE の照合と型の expectTypeOf (F-0311 は解決) は、runtime-py-text.test.ts と同じく「写しを残して試験で照らす」形。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "PARTIAL",
+     "evidence": [
+      "F-0306"
+     ],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.75,
+   "reusable_abstraction": "言語の境界を越える写しのうち、data (表・定数・文) は build の出力の JSON を共有し、処理 (解析・quote) は同じ入力を通す照合の試験で守る。相手のソースの字面を regex で読む照合は、どちらも使えないときの最後の手段にし、使うなら理由を試験の中に書く。",
+   "template_variables": {
+    "artifact_kind": "写す物が data か処理か",
+    "shared_export": "共有する build の出力 (例: route-rules.json・codex-hook-map.json)",
+    "parity_test": "照合の試験 (例: runtime-py-text.test.ts の ROWS)"
+   },
+   "reuse_surface": "reference",
+   "negative_cases": [
+    "lint-external-refs の 404 件は外部の到達性で、時間とともに揺れる。そのため、refs の ratchet の類推 (基準を置いて増えたときだけ止める) はそのままでは当てはまらない。",
+    "Guide.tsx:193,195 のような言い換えの説明文は字面を共有しないので、表で照合する類推は当てはまらず、意味が食い違っていないかは人が見るしかない。",
+    "normalize_hooks のような解析の処理は JSON に書き出せないので、data を共有する類推は当てはまらない。"
+   ],
+   "re_audit_trigger": "TS の正本を Python・shell が写す箇所を新しく作るとき、または test_validate_mcp_route.py に TS のファイルを読む試験を足すとき"
+  },
+  {
+   "paradigm_id": 17,
+   "paradigm_name": "if",
+   "category": "D-divergent",
+   "agent": "elegant-meta-divergent-analyst",
+   "observations": [
+    "もし plugin の本文が 10 倍なら: 本文 22.28 MiB (gates.json の bundles) は 222.8 MiB になり、上限の 56 MiB を超える。build-bundles.ts:830-834 が build を止めるので、黙って通ることはない。runtime pack (23.64 MiB) と Worker (25.16 MiB) が 10 倍になって非圧縮 64 MiB を超えたとき、build がどこで止めるかは未確認。",
+    "もし plugin の数が 10 倍 (230 個) なら: 解けない参照の基準 (79 件) も同じように増え、件数で比べる ratchet では項目の入れ替わりがさらに見えにくくなる (F-0309)。",
+    "極端な場合: 接続を取り消した後は MCP を呼べないので、片付けの手がかりは画面の文 (PREP_TEXT.cleanup) だけになる。その文には `--client codex` が無く、runtime.py:932 の既定は claude なので、Codex の hook・agent が残りうる (F-2304)。MCP を呼べる間なら、local.ts:490-509 の loop が両方の client を外す。",
+    "取消の後に、client が MCP 無しで片付けられるか (前に受け取った応答を覚えているか) は未確認。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-2304"
+     ],
+     "violation_count": 1
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    }
+   },
+   "issues": [
+    {
+     "id": "F-2304",
+     "severity": "low",
+     "bucket": "other",
+     "condition_signal": "inconsistency",
+     "condition": "C3",
+     "description": "片付けの文の正本が、写しより情報が少ない。services/plugin-mcp/src/mcp/prep-text.ts:40-43 の PREP_TEXT.cleanup は「Claude Code の分も Codex の分も `runtime.py hooks uninstall`・`agents uninstall` で外します」とだけ書き、`--client codex` を書いていない。services/plugin-mcp/runtime/runtime.py:932 の --client の既定は claude なので、文のとおりに打つと Claude Code の分しか外れない。web の CleanupText (services/plugin-mcp/web/components/prep-text.tsx:26-33) は、この文をそのまま出す。一方、ref-pkg-contract SKILL.md:187 (「Codex の分は `--client codex` を付ける」)、runtime.py:551・815、MCP の応答の services/plugin-mcp/src/mcp/local.ts:490-509 (`for CLIENT in claude codex` の loop) は、client ごとに書いている。試験 services/plugin-mcp/test/mcp/prep-text.test.ts:35-41 は「Codex」の語があることを確かめるだけで、`--client codex` は確かめていない。",
+     "recommended_intervention": "[機械的] PREP_TEXT.cleanup を client ごとの手順に分け、`--client codex` を書く。local.ts:490-509 の loop と同じ形の command を正本の側に置き、local.ts はそれを引く。prep-text.test.ts に、`--client codex` を含むことの assert を足す。",
+     "location": {
+      "file": "services/plugin-mcp/src/mcp/prep-text.ts",
+      "line": 42
+     },
+     "depends_on": [],
+     "root_cause": "「両方の分」を 1 文にまとめ、client ごとに違う引数を文の形 (列挙か loop) で表さなかった。",
+     "auto_fixable": true
+    }
+   ],
+   "score": 0.65,
+   "reusable_abstraction": "client ごとに引数が違う操作は、文の正本でも client を列挙した形 (表か loop の command) で持ち、「両方の分」の 1 文にまとめない。MCP を呼べなくなった後に見る面 (画面) が MCP の応答と同じ command を出すことを、試験で確かめる。",
+   "template_variables": {
+    "best": "MCP を呼べる間に「片付けて」と頼む場合。local.ts:490-509 の loop が claude と codex の両方を外し、全部外せたときだけ pack の dir を消す。",
+    "worst": "Codex だけを使う利用者が、取消の後に画面の文のとおり runtime.py hooks uninstall を打つ場合。既定の claude の分だけが外れ、Codex の hook (信頼済みなら動き続ける) と agent が残る。",
+    "edge": "接続だけを取り消し、権限は残した場合。MCP は止まるが、出した token は 10 分まで pack を download でき、手元の pack と hook はそのまま動く。PREP_TEXT.revokeConnection はこの差を書いている (prep-text.test.ts:29-33)。"
+   },
+   "reuse_surface": "adapter",
+   "negative_cases": [
+    "client が 1 つしか無い配布では、列挙の形は要らない。",
+    "uninstall の既定が全 client を外す形なら、文に引数を書かなくても残らない。"
+   ],
+   "re_audit_trigger": "3 つ目の client を足すとき、または runtime.py の --client の既定を変えるとき"
+  },
+  {
+   "paradigm_id": 18,
+   "paradigm_name": "naive",
+   "category": "D-divergent",
+   "agent": "elegant-meta-divergent-analyst",
+   "observations": [
+    "初めて使う Codex の利用者は、plugin の画面で選ぶ時点では、Codex で動かない hook があることが分からない。local-runtime.tsx:121 の文は、両方の client で同じ hook が動くように読める (F-2302)。",
+    "plugin の画面のコマンドの節は、Claude Code の呼び方だけを書く (PluginGuide.tsx:307,339)。Codex の利用者が、共通の使い方 (Guide.tsx:122) の案内で plugin の画面へ来ても、呼び方が分からない (F-2303)。",
+    "member の見出しは serviceName (logic.ts:116-118) によって「Plugin MCP」になり、「管理」の語は admin にだけ出る (F-0319 は解決)。ナビと題は ACCOUNT_NAV.label (logic.ts:40) の「アカウントの設定」にそろい、目次もある (F-1305 は解決)。",
+    "届かない部品 (.mcp.json など) は PluginGuide.tsx:473-524 が理由つきで出すので、初めて見る人にも、なぜ無いのかが分かる。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-2302",
+      "F-2303"
+     ],
+     "violation_count": 2
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [],
+     "violation_count": 0
+    }
+   },
+   "issues": [
+    {
+     "id": "F-2302",
+     "severity": "medium",
+     "bucket": "other",
+     "condition_signal": "omission",
+     "condition": "C2",
+     "description": "Codex で動かない hook が、利用者が選ぶ時点の画面と API に出ない (UD-4)。目録 (build/bundles/catalog.js) には codexUnreachable が空でない plugin が 7 件ある。例えば PreToolUse の Skill|Task に掛かる守りの hook (hook-guard-skillgen) は、Codex に同じ tool が無いので Codex では全く動かない。これを利用者に知らせるのは、prepare_runtime の応答 (services/plugin-mcp/src/mcp/local.ts:436-442) と runtime.py の print だけ。web に渡す型 services/plugin-mcp/src/api/plugin-spec.ts:59 の hooks は {event, matcher} だけで、Codex の欄を持たない。services/plugin-mcp/web/components/local-runtime.tsx:121 は「フックは、Claude Code や Codex が作業の前後に自動で動かす検査です」と書き、128 で claudeHooks と codexHooks を並べるので、どちらの client でも同じ hook が動くように読める。",
+     "recommended_intervention": "[機械的] plugin-spec.ts の runtime.hooks に、Codex で動くか (all・partial・none) とその理由を足し、目録の codexUnreachable から埋める。PluginGuide の LocalRuntime と local-runtime.tsx に、Codex で動かない hook の件数と名前を出す。文は local.ts:438-442 と同じ正本 (PREP_TEXT に足す) から取る。plugin-spec の試験と画面の試験を足し、jp-web-design verify を通す。",
+     "location": {
+      "file": "services/plugin-mcp/src/api/plugin-spec.ts",
+      "line": 59
+     },
+     "depends_on": [],
+     "root_cause": "届かないことを、入れる時点 (LLM への応答と print) にだけ伝え、利用者が plugin を選ぶ時点 (画面と API の型) まで運ぶ経路を作っていない。",
+     "auto_fixable": true
+    },
+    {
+     "id": "F-2303",
+     "severity": "low",
+     "bucket": "doc",
+     "condition_signal": "omission",
+     "condition": "C2",
+     "description": "plugin ごとの使い方の画面のコマンドの節は、Claude Code での呼び方だけを書く (UD-4)。services/plugin-mcp/web/screens/PluginGuide.tsx:307 は「Claude Code で / を打つと…並びます」、339 は「打ち込むとき: /…」だけで、Codex の利用者がその command を呼ぶ方法 (名前を挙げて頼むと get_command で本文を読む) が無い。共通の使い方の画面では、services/plugin-mcp/web/screens/Guide.tsx:115 が節の題で Claude Code に限り、158-159 が Codex ではふだんの言葉で頼むと書くので、Guide.tsx 自体に食い違いは無い。ただし Guide.tsx:122 は「呼べるものの一覧は、各プラグインの使い方にあります」と、plugin の画面へ案内する。正本の表 plugins/harness-creator/skills/ref-pkg-contract/SKILL.md:159-160 は、Codex が MCP の prompt を出すかを反復 2 から「未確認」のまま残している。",
+     "recommended_intervention": "[判断要] Codex の実機で MCP の prompt が出るかを確かめる。出なければ、PluginGuide.tsx の Commands に Codex の行 (例:「Codex では、コマンドの名前を挙げて頼むと本文を読みに行きます」) を足す。出るなら、その呼び方を足す。どちらの場合も、SKILL.md:159-160 の「未確認」を確かめた結果で置き換える。",
+     "location": {
+      "file": "services/plugin-mcp/web/screens/PluginGuide.tsx",
+      "line": 307
+     },
+     "depends_on": [],
+     "root_cause": "Codex で prompt がどう出るかを確かめないまま、確かめた側 (Claude Code) の呼び方だけで画面の文を書いた。",
+     "auto_fixable": false
+    }
+   ],
+   "score": 0.55,
+   "reusable_abstraction": "届かないこと・動かないことは、入れる時点 (LLM への応答・print) だけでなく、利用者が選ぶ時点 (画面と API の型) にも、client ごとに同じ正本から出す。画面に渡す型に client ごとの欄が無いことは、型の試験で見つけられるようにする。",
+   "template_variables": {
+    "decision_surface": "利用者が選ぶ面 (例: PluginGuide・local-runtime.tsx)",
+    "install_surface": "入れる時点の面 (例: local.ts の応答・runtime.py の print)",
+    "per_client_field": "client ごとに動くかを表す欄 (例: codexUnreachable)",
+    "api_type": "画面に渡す型 (例: plugin-spec.ts の runtime.hooks)"
+   },
+   "reuse_surface": "rubric",
+   "negative_cases": [
+    "どの部品もすべての client で同じに動く plugin では、client ごとの欄は空になるだけ。",
+    "入れる前に選ぶ画面が無い配り方 (CLI だけ) では、入れる時点で知らせれば足りる。"
+   ],
+   "re_audit_trigger": "plugin-spec.ts の型を変えるとき、codex-hook-map.json を変えるとき、または新しい client に対応するとき"
+  }
+ ],
+ "amplified_pattern_candidates": [
+  {
+   "candidate_id": "AP-meta-iter3-10",
+   "source_paradigm_id": 10,
+   "reusable_abstraction": "網羅の主張は、供給側・需要側・観測側を別々に測り、それぞれに理由つきの「届かない一覧」を持たせる。除外は path の範囲で書く。",
+   "reuse_surface": "skill",
+   "evidence_issue_ids": [
+    "F-2305",
+    "F-0309"
+   ],
+   "re_audit_trigger": "route-table.ts に種類を足すとき、または run-elegant-review の変更の一覧の除外規則を変えるとき"
+  },
+  {
+   "candidate_id": "AP-meta-iter3-11",
+   "source_paradigm_id": 11,
+   "reusable_abstraction": "種類から経路、経路から各層の文への対応を 1 つの表に置く。言語の境界では、build の出力の JSON を共有するか、意図した違いを明示した照合の表で守る。",
+   "reuse_surface": "reference",
+   "evidence_issue_ids": [
+    "F-0305"
+   ],
+   "re_audit_trigger": "route-table.ts に行か列を足すとき、または TS の正本を写す Python・shell の消費者を足すとき"
+  },
+  {
+   "candidate_id": "AP-meta-iter3-12",
+   "source_paradigm_id": 12,
+   "reusable_abstraction": "正本を動かす変更では、新しい正本・正本を宣言する文の全件・古い正本を読む試験の全件を同じ変更で直す。",
+   "reuse_surface": "rubric",
+   "evidence_issue_ids": [
+    "F-2301",
+    "F-0306"
+   ],
+   "re_audit_trigger": "「正本」「SSOT」と宣言する文を含むファイルを変える PR、または lint-ssot-duplication の対象を変えるとき"
+  },
+  {
+   "candidate_id": "AP-meta-iter3-13",
+   "source_paradigm_id": 13,
+   "reusable_abstraction": "直しきれない既存の欠けは、項目の集合を基準にした ratchet で守る (増えたら fail、減ったら基準を同じ変更で下げる、誤検出は理由つきの allowlist に分ける)。",
+   "reuse_surface": "config",
+   "evidence_issue_ids": [
+    "F-0309"
+   ],
+   "re_audit_trigger": "unresolved-refs-baseline.json を変えるとき、または unresolvedRefsOf の抜き出しの規則を変えるとき"
+  },
+  {
+   "candidate_id": "AP-meta-iter3-14",
+   "source_paradigm_id": 14,
+   "reusable_abstraction": "生成物のうち、人が承認すべき要約だけを lock として commit し、CI で作り直したものと比べる。",
+   "reuse_surface": "template",
+   "evidence_issue_ids": [
+    "F-0310"
+   ],
+   "re_audit_trigger": "利用者が F-0310 の方針を決めたとき、または build/bundles の出力の構成を変えるとき"
+  },
+  {
+   "candidate_id": "AP-meta-iter3-15",
+   "source_paradigm_id": 15,
+   "reusable_abstraction": "手元に残る物と client ごとの消し方を、配る時点・取り消す時点・MCP を呼べなくなった後の画面の 3 か所に同じ正本から出し、取消の種類ごとに何が止まるかを分けて書く。",
+   "reuse_surface": "template",
+   "evidence_issue_ids": [
+    "F-1303"
+   ],
+   "re_audit_trigger": "手元に書き込む tool・command を足すとき、または token の期限や取消の判定の順を変えるとき"
+  },
+  {
+   "candidate_id": "AP-meta-iter3-16",
+   "source_paradigm_id": 16,
+   "reusable_abstraction": "言語の境界を越える写しのうち、data は build の出力を共有し、処理は同じ入力を通す照合の試験で守る。相手のソースを regex で読むのは最後の手段にする。",
+   "reuse_surface": "reference",
+   "evidence_issue_ids": [
+    "F-0306"
+   ],
+   "re_audit_trigger": "TS の正本を Python・shell が写す箇所を新しく作るとき"
+  },
+  {
+   "candidate_id": "AP-meta-iter3-17",
+   "source_paradigm_id": 17,
+   "reusable_abstraction": "client ごとに引数が違う操作は、文の正本でも client を列挙した形で持ち、MCP の応答と画面が同じ command を出すことを試験で確かめる。",
+   "reuse_surface": "adapter",
+   "evidence_issue_ids": [
+    "F-2304"
+   ],
+   "re_audit_trigger": "3 つ目の client を足すとき、または runtime.py の --client の既定を変えるとき"
+  },
+  {
+   "candidate_id": "AP-meta-iter3-18",
+   "source_paradigm_id": 18,
+   "reusable_abstraction": "届かない・動かないことは、入れる時点だけでなく選ぶ時点 (画面と API の型) にも、client ごとに同じ正本から出す。",
+   "reuse_surface": "rubric",
+   "evidence_issue_ids": [
+    "F-2302",
+    "F-2303"
+   ],
+   "re_audit_trigger": "plugin-spec.ts の型を変えるとき、codex-hook-map.json を変えるとき、または新しい client に対応するとき"
+  }
+ ],
+ "notes": [
+  "UD-1・UD-4 のまとめ: 部品の種類ごとの経路は route-table.ts の表と SKILL.md:157-163 の表でそろい、届かない部品 (UNSUPPORTED_COMPONENTS と表に無い dir) は理由つきで見えるか、build が止まる。Codex 側に残るのは、F-2302 (Codex で動かない hook が画面と API に出ない)・F-2303 (plugin の画面にコマンドの Codex での呼び方が無い)・F-2304 (片付けの文の正本に --client codex が無い) の 3 件。",
+  "violation_count の数え方: FAIL の根拠 (open か partial の prior、または新しい指摘) だけを数えた。needs_human や smell による PARTIAL は evidence に載せたが、0 件として数えた。",
+  "gates.json は orchestrator の主張として扱った。build-plugin-release-check は exit 1 (harness-creator 1.4.71 の版の上げ忘れ)。governance-check.yml:162-164 の CI が落ちる見込みだが、版を上げるかは利用者の判断 (needs_human)。lint-content-review の古い判定 8 件は、最後の独立承認で見直すと orchestrator が分類している。lint-external-refs の 404 件は反復 3 より前からある。",
+  "未確認: Codex が MCP の prompt を出すか。services/plugin-mcp が git で未追跡かどうか (rollback の前提)。取消の後に client が MCP 無しで片付けられるか。runtime pack と Worker が 10 倍になったとき、build がどこで止めるか。反復 3 で repo 直下の .claude/ が変わったか。",
+  "読んでいないもの: .dev.vars・services/plugin-mcp/.artifact-delivery/・services/plugin-mcp/.claude/・subagent の .output ファイル。build/bundles/catalog.js は、codexUnreachable の部分だけを Grep の -o で見た。token・secret・TOTP の鍵の値は見ていない。"
+ ]
+}

@@ -60,7 +60,7 @@ def test_classify_sink_adapter_is_p0(no_name_change):
 
 
 def test_classify_p1_doc_paths_is_p1(no_name_change):
-    p = "doc/ClaudeCodeスキルの設計書/33-change-governance/policy.md"
+    p = "installers/doc/ClaudeCodeスキルの設計書/33-change-governance/policy.md"
     assert G.classify_change(p) == "P1_structural"
 
 
@@ -73,6 +73,14 @@ def test_classify_governance_policy_is_p1(no_name_change):
     assert G.classify_change(G.POLICY_REL_PATH) == "P1_structural"
 
 
+def test_classify_review_snapshot_separately_from_active_rubric():
+    archive = "eval-log/task/08/claude-skills.before/ref-skill-design-rubric/references/rubric.json"
+    active = "plugins/harness-creator/skills/ref-skill-design-rubric/references/rubric.json"
+    assert G.classify_change(archive, "D") == "P2_content"
+    assert G.classify_change(archive.replace("/references/", "/"), "D") == "P2_content"
+    assert G.classify_change(active, "D") == "P1_structural"
+
+
 def test_classify_rubric_json_is_p1(no_name_change):
     assert G.classify_change("kit/skills/x/rubric.json") == "P1_structural"
 
@@ -83,7 +91,7 @@ def test_classify_gitignore_is_p3(no_name_change):
 
 
 def test_classify_doc_body_is_p2(no_name_change):
-    assert G.classify_change("doc/readme.md") == "P2_content"
+    assert G.classify_change("installers/doc/readme.md") == "P2_content"
 
 
 def test_classify_references_is_p2(no_name_change):

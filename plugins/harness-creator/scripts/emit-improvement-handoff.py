@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # name: emit-improvement-handoff
-# purpose: E3 境界の emitter。改善成果物 (run-elegant-review / content-review 等の findings) と routing 引数から improvement-handoff.json を正規化生成し、run-plugin-dev-plan --mode update (PB-C01) が受理できる構造化入力を produce する。
+# purpose: E3 境界の emitter。改善成果物 (監査・完了検査等の findings) と routing 引数から improvement-handoff.json を正規化生成し、run-plugin-dev-plan --mode update (PB-C01) が受理できる構造化入力を produce する。
 # inputs:
 #   - argv: --source-kind K --source-ref R --target-plugin-slug S --plan-dir D --findings F.json [--schema-version V] [--generated-by G] [--source-intake I] [--prev-goal-spec P] [--origin-request-kind OK] [--origin-request-ref OR] [-o OUT]
 # outputs:
@@ -16,7 +16,7 @@
 # ///
 """改善成果物 → improvement-handoff.json 正規化 emitter (E3)。
 
-改善フロー (run-elegant-review 等) の findings を、run-plugin-dev-plan が --mode update で
+改善フロー (監査等) の findings を、run-plugin-dev-plan が --mode update で
 受理する improvement-handoff.schema.json 準拠の JSON へ正規化する。schema 正本は
 plugins/plugin-dev-planner/skills/run-plugin-dev-plan/schemas/improvement-handoff.schema.json。
 本 script は harness-creator/scripts/ の plugin-root script のため cross-plugin import を避け、

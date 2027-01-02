@@ -3,7 +3,7 @@
 # name: build-subagent
 # purpose: Emit a Claude Code subagent markdown (7-layer body, advisor/writer role) derived from a SKILL.md
 # inputs:
-#   - argv: --skill-name NAME --skill-md PATH [--output-dir DIR] [--language auto|ja|en] [--role auto|advisor|writer] [--model M] [--isolation fork|worktree|inherit] [--tools-inherit]
+#   - argv: --skill-name NAME --skill-md PATH [--output-dir DIR] [--language auto|ja|en] [--role auto|advisor|writer] [--model M] [--context-isolation fork|inherit] [--worktree] [--tools-inherit]
 # outputs:
 #   - file: <output-dir>/<skill-name>-subagent.md
 #   - stdout: generated path
@@ -21,7 +21,7 @@ Usage:
   build-subagent.py --skill-name run-build-skill \\
       --skill-md /path/to/SKILL.md \\
       [--output-dir .claude/agents/] [--language auto|ja|en] [--role auto|advisor|writer]
-      [--isolation fork|worktree|inherit] [--tools-inherit]
+      [--context-isolation fork|inherit] [--worktree] [--tools-inherit]
 
 Output format (Claude Code subagent spec + CapabilityManifest kindAgent):
   ---
@@ -31,8 +31,9 @@ Output format (Claude Code subagent spec + CapabilityManifest kindAgent):
   version: <from SKILL.md version; 無ければ省く (lint が欠落を報告する)>
   owner: <from SKILL.md owner; 無ければ省く (lint が欠落を報告する)>
   tools: <comma-joined from allowed-tools; 無ければ Read>   # --tools-inherit のときだけ `tools-inherit: true`
-  model: opus  # default changed to opus (PF-F3-001)
-  isolation: <--isolation; 省略時は assign-* なら fork、それ以外は inherit>
+  model: inherit  # 深さは指定された effort を使う
+  context_isolation: <--context-isolation; 省略時は assign-* なら fork、それ以外は inherit>
+  isolation: worktree   # --worktree のときだけ (Claude Code 公式の値。一時的な git worktree で動かす)
   ---
   # <skill-name>-subagent
   ## Layer 1〜7 (7 層の骨格。Layer 5 にゴール定義・完了チェックリスト・達成ゴール)
@@ -171,73 +172,27 @@ def resolve_language(body: str, requested: str = "auto") -> str:
 
 
 def render_agent_body(name: str, purpose: str, source_operations: str, language: str, role: str) -> str:
-    """Two role profiles share the current seven-layer contract, without losing source constraints."""
-    ja = language == "ja"
-    labels = ("基本定義層", "ドメイン定義層", "インフラストラクチャ定義層", "共通ポリシー層", "エージェント定義層", "オーケストレーション層", "ユーザーインタラクション層") if ja else ("Basic definition", "Domain definition", "Infrastructure", "Shared policy", "Agent definition", "Orchestration", "User interaction")
-    role_rule = ("読み取り専用。値やファイルを変更せず、根拠付きの助言を親へ返す。" if role == "advisor" else "書き込み先は親の許可範囲に限り、出力契約の検証に合格してから保存する。検査の実行失敗は停止して親へ返す。") if ja else ("Read only: return evidence and advice to the parent without changing files or user values." if role == "advisor" else "Write only within the parent-authorized scope; validate the output contract before saving. Stop and return validator execution errors to the parent.")
-    goal_heading = "### 5.2 ゴール定義" if ja else "### 5.2 Goal definition"
-    checklist = "### 5.3 完了チェックリスト" if ja else "### 5.3 Completion checklist"
-    goal = "達成ゴール: 親が要求した出力が、目的と出力契約を満たし、根拠をたどれる状態になっている。" if ja else "Achievement goal: the parent-requested output satisfies the purpose and output contract and its evidence can be traced."
-    checks = "- [ ] 必須入力とパスの出所を確かめた。\n- [ ] 出力が上の目的と出力契約を満たす。\n- [ ] 役割の許可範囲を守り、検証の成否と根拠を親へ返せる。" if ja else "- [ ] Required inputs and path provenance are verified.\n- [ ] The output satisfies the purpose and output contract above.\n- [ ] Role permissions are respected and validation results and evidence are available to the parent."
-    loop = "目的と完了チェックリストを読み、未達を解消する方法を状況に応じて決める。実行後に検証し、original_goal（不変）/ current_goal_snapshot / delta_from_original / merged_directive_for_next / drift_signal を親へ返す。親の反復上限に達した場合は残る未達と根拠を返す。" if ja else "Read the goal and completion checklist, choose actions for unmet conditions, execute, and validate. Return original_goal (immutable), current_goal_snapshot, delta_from_original, merged_directive_for_next, and drift_signal to the parent. At the parent-defined iteration bound, return remaining gaps and evidence."
-    prompt = "## プロンプトの型" if ja else "## Prompt Templates"
-    evaluate = "## 自己採点" if ja else "## Self-Evaluation"
-    return f"""# {name}
-
-## Layer 1: {labels[0]}
-
-{purpose}
-
-## Layer 2: {labels[1]}
-
-{role_rule}
-
-## Layer 3: {labels[2]}
-
-{"親から入力・解決済み絶対パス・出力契約を受け取る。元スキルの操作制約:" if ja else "Receive inputs, resolved absolute paths, and the output contract from the parent. Source skill operation constraints:"}
-
-{source_operations or ("元スキルの目的と出力契約を参照する。" if ja else "Refer to the source skill purpose and output contract.")}
-
-## Layer 4: {labels[3]}
-
-{"根拠の無い断定をせず、確かめられなかったことは未確認として親へ返す。秘密情報や個人情報を出力に写さない。" if ja else "Do not assert without evidence; report anything you could not verify as unverified. Do not copy secrets or personal data into the output."}
-
-## Layer 5: {labels[4]}
-
-### 5.1 {"担当エージェント" if ja else "Assigned agent"}
-
-{name} ({role})
-
-{goal_heading}
-
-{"目的: 上記の目的と出力契約を満たす。背景: 親が独立した役割として委譲した作業を実行する。" if ja else "Purpose: satisfy the purpose and output contract above. Background: the parent delegates this work as an independent role."}
-
-{goal}
-
-{checklist}
-
-{checks}
-
-### 5.4 {"実行方式" if ja else "Execution mode"}
-
-{loop}
-
-## Layer 6: {labels[5]}
-
-{"親が指定した依存順序と停止条件に従い、最終出力・検証結果・未達だけを返す。" if ja else "Respect the parent-defined dependencies and stop conditions; return final output, validation, and unmet conditions."}
-
-## Layer 7: {labels[6]}
-
-{"ユーザーへの対話と保存許可は親が担当する。" if ja else "The parent owns user interaction and save authorization."}
-
-{prompt}
-
-(対話なし: 自動実行 agent) — {"親が入力・役割・出力契約を渡す。" if ja else "The parent supplies inputs, role, and output contract."}
-
-{evaluate}
-
-{"検証可能性と簡潔性を上の完了チェックリストで確かめ、未達は親へ返す。" if ja else "Check verifiability (検証可能性) and conciseness against the completion checklist; return remaining gaps to the parent."}
-"""
+    if language == "ja":
+        goal, why, completion, boundary = ("ゴール", "理由", "完了条件", "境界")
+        context = "親から受け取る入力と成果物の契約に従い、必要な証拠を特定できる形で返す。"
+        role_rule = ("読み取り専用。値やファイルを変更せず、根拠付きの助言を親へ返す。"
+                     if role == "advisor" else
+                     "書き込み先は親が指定した許可範囲に限る。並行する作業との競合を防ぐため。")
+        safety = "秘密情報や個人情報を出力に写さない。確かめられない事項は未確認として親へ返す。"
+        check = "完成物の未達は、該当する条件と観測結果を親へ返す。再試行の上限は親の明示した値を使う。"
+    else:
+        goal, why, completion, boundary = ("Goal", "Why", "Completion criteria", "Boundaries")
+        context = "Return the requested result with traceable evidence so the parent can use it."
+        role_rule = ("Read only: return evidence and advice to the parent without changing files or user values."
+                     if role == "advisor" else
+                     "Write only within the parent-authorized scope to avoid collisions with other work.")
+        safety = "Keep secrets and personal data out of output. Label facts you could not verify."
+        check = "Report unmet criteria and observations to the parent. Use the retry limit supplied by the parent."
+    return (
+        f"# {name}\n\n## {goal}\n\n{purpose}\n\n## {why}\n\n{context}\n\n"
+        f"## {boundary}\n\n{role_rule}\n{safety}\n\n{source_operations}\n\n"
+        f"## {completion}\n\n{check}\n"
+    )
 
 
 def main() -> int:
@@ -247,9 +202,15 @@ def main() -> int:
     ap.add_argument("--output-dir", default=".claude/agents/")
     ap.add_argument("--language", choices=("auto", "ja", "en"), default="auto")
     ap.add_argument("--role", choices=("auto", "advisor", "writer"), default="auto")
-    ap.add_argument("--model", default="opus")  # PF-F3-001: 全Opus既定 (ユーザー方針)
-    # 省略時は schema の規約どおり assign-* (評価器) を fork、それ以外を inherit にする
-    ap.add_argument("--isolation", choices=("fork", "worktree", "inherit"))
+    ap.add_argument("--model", default="inherit")
+    # 省略時は schema の規約どおり assign-* (評価器) を fork、それ以外を inherit にする。
+    # Claude Code 公式の isolation は worktree の意味なので、context 分離は context_isolation に書く。
+    separation = ap.add_mutually_exclusive_group()
+    separation.add_argument("--context-isolation", choices=("fork", "inherit"))
+    # 旧引数。fork|inherit は --context-isolation、worktree は --worktree として扱う
+    separation.add_argument("--isolation", choices=("fork", "worktree", "inherit"), help=argparse.SUPPRESS)
+    ap.add_argument("--worktree", action="store_true",
+                    help="Claude Code 公式の isolation: worktree を出す (一時的な git worktree で動かす)")
     # 既定は最小権限 (allowed-tools 由来、無ければ Read)。全ツール継承は明示したときだけ
     ap.add_argument("--tools-inherit", action="store_true")
     args = ap.parse_args()
@@ -284,7 +245,10 @@ def main() -> int:
     if role == "advisor" and write_tools:
         print(f"advisor role cannot declare write tools: {', '.join(write_tools)}", file=sys.stderr)
         return 2
-    isolation = args.isolation or ("fork" if args.skill_name.startswith("assign-") else "inherit")
+    legacy = args.isolation if args.isolation in ("fork", "inherit") else None
+    context_isolation = (args.context_isolation or legacy
+                         or ("fork" if args.skill_name.startswith("assign-") else "inherit"))
+    worktree = args.worktree or args.isolation == "worktree"
 
     out_dir = Path(args.output_dir)
     out_path = out_dir / f"{args.skill_name}-subagent.md"
@@ -294,6 +258,7 @@ def main() -> int:
         f"name: {args.skill_name}-subagent",
         f"description: {json.dumps(desc, ensure_ascii=False)}",
         "kind: agent",
+        "prompt_format: completion-contract",
     ]
     # version と owner は推測で埋めない。SKILL.md に無ければ省き、lint に欠落を報告させる
     for key in ("version", "owner"):
@@ -302,7 +267,12 @@ def main() -> int:
             fm_lines.append(f"{key}: {json.dumps(value.strip(), ensure_ascii=False)}")
     fm_lines.append("tools-inherit: true" if args.tools_inherit else f"tools: {tools or 'Read'}")
     fm_lines.append(f"model: {args.model}")
-    fm_lines.append(f"isolation: {isolation}")
+    effort = fm.get("effort")
+    if effort in ("low", "medium", "high", "xhigh", "max"):
+        fm_lines.append(f"effort: {effort}")
+    fm_lines.append(f"context_isolation: {context_isolation}")
+    if worktree:
+        fm_lines.append("isolation: worktree")
     fm_lines.append("---")
 
     # Preserve operational constraints in infrastructure, never as a fixed thinking process.

@@ -1,0 +1,28 @@
+{
+  "target_id": "vite",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://vite.dev/guide/",
+      "retrieved_at": "2026-11-24T13:15:13Z",
+      "points": [
+        "逐語: \"Vite requires Node.js version 20.19+, 22.12+.\"",
+        "雛形は `npm create vite@latest`。template に `react-ts` などがある",
+        "逐語: build は \"bundles your code with Rolldown\"",
+        "ナビゲーションの版表記は v8.3.7 (release v8.3.8 より 1 つ前の表記のまま)"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/vitejs/vite/releases/latest",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T13:14:44Z",
+      "points": [
+        "tag_name: v8.3.8",
+        "published_at: 2026-11-11T02:46:37Z",
+        "html_url: https://github.com/vitejs/vite/releases/tag/v8.3.8"
+      ]
+    }
+  ],
+  "official_basis": "vite.dev と github.com/vitejs は Vite project の公式",
+  "version_basis": "GitHub の最新 release v8.3.8 を version とする。文書のナビゲーション表記 v8.3.7 は追随が遅れているだけで、同じ 8.3 系列"
+}

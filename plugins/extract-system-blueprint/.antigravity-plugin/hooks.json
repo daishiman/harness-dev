@@ -1,0 +1,23 @@
+{
+  "pre-fetch-authz-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PreToolUse hooks/pre-fetch-authz-guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "notices": {
+    "PreInvocation": [
+      {
+        "command": "python3 -B ./scripts/antigravity-hook-bridge.py notices",
+        "timeout": 5
+      }
+    ]
+  }
+}

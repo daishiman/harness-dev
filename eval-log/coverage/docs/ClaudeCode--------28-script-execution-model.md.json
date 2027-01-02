@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/28-script-execution-model.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/28-script-execution-model.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

@@ -11,7 +11,7 @@ source-tier: internal
 
 > 本スキルは固定手順でなく**目的ドリブン**で動く。以下を P1 + 横断パラダイムとして要件化する。正本の数値/形式は harness-creator-spec-reflection.md の D1-D6 を参照。
 
-1. **要件定義 = goal-spec 固定**: `run-goal-elicit` が曖昧構想から `purpose/background/goal/checklist` を `<PLAN_DIR>/goal-spec.json` に固める。`PLAN_DIR` は既定 `plugin-plans/<plugin-slug>/` (可視・永続の tracked deliverable) で、`target_plugin_slug` とともに goal-spec へ固定する。checklist 各項目は `{id:^C[0-9]+$, criterion, done, verify_by ∈ {reasoning,script,lint,test,human}}`。追加質問せず仮定は constraints/open_questions に明示。
+1. **要件定義 = goal-spec 固定**: `goal-spec の作成` が曖昧構想から `purpose/background/goal/checklist` を `<PLAN_DIR>/goal-spec.json` に固める。`PLAN_DIR` は既定 `plugin-plans/<plugin-slug>/` (可視・永続の tracked deliverable) で、`target_plugin_slug` とともに goal-spec へ固定する。checklist 各項目は `{id:^C[0-9]+$, criterion, done, verify_by ∈ {reasoning,script,lint,test,human}}`。追加質問せず仮定は constraints/open_questions に明示。
 
 2. **固定手順禁止**: 「## ゴールシーク実行」4 ブロック (ゴール=観測可能完了形 1 文 / 目的背景 Why / 完了チェックリスト=二値 / ループ) + 6 ステップ (現状評価→手順生成→実行→検証→Anchor Step→反復・既定 5 周)。AI 最尤ゴール推定。
 

@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "system-spec-harness",
+  "skill": "run-system-spec-elicit",
+  "from_sha": "fc6c6bf2d9fa04bcc629c4fa42a18976465df654d52c9c487a49b883318ff921",
+  "to_sha": "ee8db548d37d3114881bba9ab2dc7931dfb5c63ca12325021f049cad0ce06bcb",
+  "sections": [
+    "run-system-spec-elicit > Runtime root contract"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T01:36:51Z"
+}

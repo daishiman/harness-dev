@@ -1,27 +1,31 @@
 #!/usr/bin/env python3
 # /// script
 # name: browser-render
-# purpose: MCP 非依存でブラウザがレンダリングした情報 (JS 実行後 DOM・viewport screenshot) を取得する
-#          決定論ユーティリティ。ローカルの headless Chrome/Chromium バイナリを subprocess (CLI) で
-#          起動する = MCP サーバー接続ではない。C12(authz-classify) の AuthzEvidence と request budget を
-#          必須入力に取り、allow 以外 (deny/unknown/期限切れ) は取得を一切行わず fail-closed する
-#          (判定ロジックは C12 を import 共有し重複実装しない)。ブラウザバイナリが解決できない環境では
-#          exit 3 + status=browser-unavailable を返し、呼び出し側 (C03) は該当観測を observation_gap
-#          (blocked, reason=browser-unavailable) として記録して静的 HTTP 観測へ縮退する (graceful)。
-#          瞬間負荷レバー: 1 起動 = 1 navigation・min_interval 尊重・subprocess timeout・remote font 由来の
-#          ハング回避 (--disable-remote-fonts --virtual-time-budget)。budget 消費は ledger へ記録する。
+# purpose: C09 が取得した HTML を digest で照合し、ローカル headless Chrome/Chromium (subprocess・MCP 非依存) で
+#          オフライン再描画して JS 実行後 DOM・viewport screenshot を取得する。認可は C12 の decide() を
+#          import 共有して二重に fail-closed する。呼ぶのは R1-fetch の C1 (鍵画面ごと) で、結果は
+#          --result-out の JSON に残る。C03 は R2 でその JSON を読むだけで、本 script を起動しない。
+#          対象 origin へは通信しない (名前解決と proxy を塞いだ file:// 再描画)。外部資源に依存する観測は欠測とする。
+#          再描画できないときは exit 3 を返す: status=browser-unavailable と cause (binary-not-found /
+#          launch-failed / timeout)、または reason=snapshot-unavailable (描画に使える snapshot が一件に確定しない・
+#          digest 不一致)。C03 は該当観測を observation_gap として記録して静的 HTTP 観測へ縮退する (graceful)。
+#          --request-ledger の browser_render[] には、失敗した試みも含めて 1 回の起動ごとに 1 件を追記する。
 # inputs:
 #   - argv: --url URL --out-dir DIR --authz-evidence FILE --request-budget FILE
-#           [--screenshot] [--viewport WxH] [--timeout SEC] [--browser-bin PATH]
-#           [--request-ledger FILE] [--self-test]
+#           --snapshot-index FILE [--screenshot] [--viewport WxH] [--timeout SEC] [--browser-bin PATH]
+#           [--request-ledger FILE] [--result-out FILE] [--self-test]
 #   - env: ESB_BROWSER_BIN (明示バイナリパス。--browser-bin より優先度低)
 # outputs:
-#   - stdout: JSON {url, status, browser_bin, rendered_dom_path, screenshot_path, notes}
-#   - stderr: deny|unknown / バイナリ不在 / 起動失敗 等の violation
-#   - exit: 0=OK / 1=認可外・起動失敗 / 2=usage / 3=browser-unavailable (graceful 縮退シグナル)
+#   - stdout: JSON {url, status, reason, cause, browser_bin, source_mode, rendered_dom_path, screenshot_path,
+#             elapsed_ms, notes} (exit 0 と exit 3 のとき。cause は browser-unavailable のときだけ値を持つ)
+#   - --result-out: JSON {url, exit_code, result, error} を exit に関わらず書く。result は stdout と同じ
+#                   JSON (exit 1/2 では null)、error は stderr と同じ文 (exit 0/3 では null)
+#   - stderr: deny|unknown / usage の violation
+#   - exit: 0=OK / 1=認可外 だけ / 2=usage / 3=再描画できない (browser-unavailable+cause または
+#           snapshot-unavailable。graceful 縮退シグナル)
 # contexts: [C, E]
-# network: true
-# write-scope: --out-dir 配下および --request-ledger で指定した PLAN 成果物ファイルのみ
+# network: false
+# write-scope: --out-dir 配下、--request-ledger・--result-out で指定した PLAN 成果物ファイルのみ
 # dependencies: []
 # requires-python: ">=3.10"
 # ///
@@ -29,23 +33,28 @@
 
 browser-runtime MCP を廃した後の rendered-observation 取得経路。ローカルにインストール済みの
 Chrome/Chromium バイナリを CLI (subprocess) で叩くだけで、MCP サーバーへは一切接続しない。
-呼び出しは C03 が ``Bash(python3 browser-render.py --url ...)`` で行い、URL は C08 fetch-authz hook の
-認可境界内に入る (hook が Bash コマンドの URL を捕捉して AuthzEvidence を検査する)。本 script 自身も
-C12 の ``decide()`` を import 共有して二重に fail-closed する。
+描画するのは C09 が許可範囲で取得した本文 (``--snapshot-index`` の digest と一致するもの) だけで、
+一時ディレクトリへ書いた HTML を file:// で開き、名前解決と proxy を塞いで対象へ通信させない。
+呼び出しは R1-fetch の C1 が鍵画面ごとに ``Bash(python3 browser-render.py --url ... --snapshot-index ...
+--result-out ...)`` で行い、URL は C08 fetch-authz hook の認可境界内に入る (hook が Bash コマンドの URL を
+捕捉して AuthzEvidence を検査する)。本 script 自身も C12 の ``decide()`` を import 共有して二重に fail-closed する。
 
-バイナリが無い環境 (CI・最小コンテナ等) では exit 3 (browser-unavailable) を返し、C03 は該当観測を
-observation_gap として記録して静的 HTTP 観測のみで続行する。これによりブラウザの有無に関わらず
-plugin は動作し、ある時だけ rendered fact が増える (progressive enhancement)。
+再描画できない環境 (CI・最小コンテナ等のバイナリ不在、起動失敗、timeout) や、描画に使える snapshot が
+無いときは exit 3 を返す。C03 は R2 で --result-out の JSON を読み、該当観測を observation_gap として
+記録して静的 HTTP 観測のみで続行する。これによりブラウザの有無に関わらず plugin は動作し、
+ある時だけ rendered fact が増える (progressive enhancement)。
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -68,9 +77,20 @@ _BROWSER_CANDIDATES = (
 _COMMON_FLAGS = (
     "--headless=new",
     "--disable-gpu",
-    "--no-sandbox",
     "--disable-remote-fonts",
     "--hide-scrollbars",
+)
+
+# file:// 再描画で対象へも第三者へも通信させない起動フラグ。名前解決を全部 NOTFOUND にし、
+# proxy も到達しない番地へ向ける (proxy 経由では resolver rules が効かないため)。
+_OFFLINE_FLAGS = (
+    "--disable-background-networking",
+    "--disable-quic",
+    "--disable-extensions",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--host-resolver-rules=MAP * ~NOTFOUND",
+    "--proxy-server=http://127.0.0.1:9",
+    "--proxy-bypass-list=<-loopback>",
 )
 
 
@@ -101,15 +121,13 @@ class AuthzDenied(Exception):
 
 
 def resolve_browser_bin(explicit: str | None) -> str | None:
-    """ブラウザバイナリを --browser-bin → env ESB_BROWSER_BIN → PATH 探索の順で解決する。"""
-    for cand in (explicit, os.environ.get("ESB_BROWSER_BIN")):
-        if cand:
-            p = Path(cand)
-            if p.is_file() and os.access(p, os.X_OK):
-                return str(p)
-            found = shutil.which(cand)
-            if found:
-                return found
+    """明示したバイナリが無ければ起動を中止し、省略時だけ既定候補を探索する。"""
+    candidate = explicit or os.environ.get("ESB_BROWSER_BIN")
+    if candidate:
+        path = Path(candidate)
+        if path.is_file() and os.access(path, os.X_OK):
+            return str(path)
+        return shutil.which(candidate)
     for name in _BROWSER_CANDIDATES:
         found = shutil.which(name)
         if found:
@@ -143,17 +161,9 @@ def _authorize(url: str, evidence_path: str, budget_path: str) -> None:
         raise AuthzDenied(f"AuthzEvidence が allow でない ({decision}): {reason}")
     if budget.get("granted") is not True:
         raise AuthzDenied("request budget が granted=true でない")
-
-
-def _min_interval_sleep(budget_path: str) -> None:
-    """budget の min_interval_ms を尊重して瞬間負荷レバーを緩めない。"""
-    try:
-        budget = json.loads(Path(budget_path).read_text(encoding="utf-8"))
-        ms = int(((budget.get("load_policy") or {}).get("min_interval_ms")) or 0)
-    except (OSError, json.JSONDecodeError, TypeError, ValueError):
-        ms = 0
-    if ms > 0:
-        time.sleep(min(ms, 5000) / 1000.0)
+    origin = _AUTHZ._origin_of(url)
+    if not origin or budget.get("origin") != origin or evidence.get("origin") != origin:
+        raise AuthzDenied("URL と対象 origin の認可が一致しません")
 
 
 def _run_browser(bin_path: str, extra: list[str], url: str, timeout: int) -> subprocess.CompletedProcess:
@@ -163,105 +173,184 @@ def _run_browser(bin_path: str, extra: list[str], url: str, timeout: int) -> sub
     )
 
 
-def render(args) -> int:
+def _snapshot_body(path: Path, url: str) -> tuple[bytes, str]:
+    index = json.loads(path.read_text(encoding="utf-8"))
+    entries = [row for row in index["snapshots"] if row.get("url") == url]
+    if len(entries) != 1 or entries[0].get("truncated") or entries[0].get("http_status") != 200:
+        raise ValueError("描画に使えるスナップショットが一件に確定しません")
+    row = entries[0]
+    source = Path(row["body_path"]).resolve()
+    if not source.is_relative_to(path.parent.resolve()):
+        raise ValueError("スナップショット本体が取得ディレクトリにありません")
+    data = source.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != row["body_sha256"]:
+        raise ValueError("取得時のスナップショット digest と一致しません")
+    return data, digest
+
+
+def _run_snapshot_browser(bin_path, extra, html, timeout):
+    with tempfile.TemporaryDirectory(prefix="blueprint-offline-") as directory:
+        source = Path(directory) / "snapshot.html"
+        source.write_bytes(html)
+        return _run_browser(
+            bin_path, [*extra, *_OFFLINE_FLAGS, f"--user-data-dir={Path(directory) / 'profile'}"],
+            source.as_uri(), timeout,
+        )
+
+
+def _append_ledger(path: str | None, entry: dict) -> None:
+    """--request-ledger の browser_render[] へ 1 起動分を追記する (再試行で非リセット)。"""
+    if not path:
+        return
+    ledger_path = Path(path)
+    try:
+        ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else {}
+    except (OSError, json.JSONDecodeError):
+        ledger = {}
+    ledger.setdefault("browser_render", []).append(entry)
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    ledger_path.write_text(json.dumps(ledger, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _payload(url: str, bin_path: str | None, reason: str | None, cause: str | None, dom_rel: str | None,
+             shot_rel: str | None, elapsed_ms: int, notes: list[str]) -> dict:
+    return {
+        "url": url,
+        "status": "ok" if reason is None else "browser-unavailable",
+        "reason": reason,
+        "cause": cause,
+        "browser_bin": bin_path,
+        "source_mode": "snapshot-offline",
+        "rendered_dom_path": dom_rel,
+        "screenshot_path": shot_rel,
+        "elapsed_ms": elapsed_ms,
+        "notes": notes,
+    }
+
+
+def _render(args) -> tuple[int, dict]:
+    """再描画して (exit code, stdout payload) を返す。認可外は AuthzDenied、usage は UsageError。
+
+    再描画できなかった理由は exit 3 に分けて返す。ブラウザ側は reason=browser-unavailable と
+    cause: binary-not-found (バイナリ不在)・launch-failed (dump-dom の起動失敗や非 0 終了)・timeout
+    (dump-dom が --timeout 内に終わらない)。描画に使える snapshot が無いときは reason=snapshot-unavailable
+    (cause なし)。DOM を取れた後の screenshot 失敗は notes に残して exit 0 のままにする。
+    """
     if not args.url or not args.out_dir or not args.authz_evidence or not args.request_budget:
         raise UsageError("--url --out-dir --authz-evidence --request-budget は必須")
     if _AUTHZ is not None and _AUTHZ._origin_of(args.url) is None:
         raise UsageError(f"URL の origin を解決できない: {args.url}")
 
     _authorize(args.url, args.authz_evidence, args.request_budget)
+    if args.screenshot:
+        w, h = _parse_viewport(args.viewport)
+
+    def gap(reason: str, cause: str | None, bin_path: str | None, note: str,
+            snapshot_sha256: str | None = None) -> tuple[int, dict]:
+        _append_ledger(args.request_ledger, {
+            "url": args.url, "status": "browser-unavailable", "reason": reason, "cause": cause,
+            "rendered": False, "screenshot": False, "screenshot_requested": bool(args.screenshot),
+            "elapsed_ms": 0, "mode": "snapshot-offline",
+            "snapshot_sha256": snapshot_sha256, "screenshot_sha256": None})
+        return 3, _payload(args.url, bin_path, reason, cause, None, None, 0, [note])
 
     bin_path = resolve_browser_bin(args.browser_bin)
     if bin_path is None:
-        payload = {
-            "url": args.url,
-            "status": "browser-unavailable",
-            "browser_bin": None,
-            "rendered_dom_path": None,
-            "screenshot_path": None,
-            "notes": "ローカルに Chrome/Chromium バイナリが見つからない。C03 は該当観測を "
-                     "observation_gap(blocked, reason=browser-unavailable) として静的 HTTP 観測へ縮退する。",
-        }
-        sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
-        return 3
+        return gap("browser-unavailable", "binary-not-found", None,
+                   "ローカルに Chrome/Chromium バイナリが見つからない (--browser-bin・ESB_BROWSER_BIN・既定候補)")
+
+    try:
+        if not getattr(args, "snapshot_index", None):
+            raise ValueError("C09 のスナップショット索引がありません")
+        html, snapshot_sha256 = _snapshot_body(Path(args.snapshot_index), args.url)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return gap("snapshot-unavailable", None, bin_path, str(exc))
 
     out_dir = Path(args.out_dir)
     (out_dir / "rendered").mkdir(parents=True, exist_ok=True)
     host = urlsplit(args.url).hostname or "page"
-    slug = host.replace(".", "_")
+    page_key = hashlib.sha256(args.url.encode("utf-8")).hexdigest()[:24]
+    slug = f"{host.replace('.', '_')}-{page_key}"
 
-    _min_interval_sleep(args.request_budget)
     notes: list[str] = []
+    cause: str | None = None
+    dom_rel: str | None = None
+    shot_rel: str | None = None
+    shot_digest: str | None = None
     started = time.monotonic()
 
     # (1) JS 実行後 DOM を dump-dom で取得。
-    dom_rel = f"rendered/{slug}.rendered.html"
-    dom_path = out_dir / dom_rel
     try:
-        dom = _run_browser(bin_path, ["--dump-dom"], args.url, args.timeout)
+        dom = _run_snapshot_browser(bin_path, ["--dump-dom"], html, args.timeout)
     except subprocess.TimeoutExpired:
-        sys.stderr.write(f"browser dump-dom timeout ({args.timeout}s): {args.url}\n")
-        return 1
-    if dom.returncode != 0:
-        sys.stderr.write(f"browser dump-dom 失敗 (exit {dom.returncode}): {dom.stderr.strip()[:400]}\n")
-        return 1
-    dom_path.write_text(dom.stdout, encoding="utf-8")
+        cause = "timeout"
+        notes.append(f"dump-dom が {args.timeout}s 以内に終わらない")
+    except OSError as exc:
+        cause = "launch-failed"
+        notes.append(f"dump-dom を起動できない: {exc}")
+    else:
+        if dom.returncode != 0:
+            cause = "launch-failed"
+            notes.append(f"dump-dom が exit {dom.returncode} で終わった: {dom.stderr.strip()[:400]}")
+        else:
+            dom_rel = f"rendered/{slug}.rendered.html"
+            (out_dir / dom_rel).write_text(dom.stdout, encoding="utf-8")
 
-    # (2) screenshot (任意)。
-    shot_rel = None
-    if args.screenshot:
-        w, h = _parse_viewport(args.viewport)
-        shot_rel = f"rendered/{slug}.screenshot.png"
-        shot_path = out_dir / shot_rel
-        _min_interval_sleep(args.request_budget)
+    # (2) screenshot (任意)。DOM を取れたときだけ撮る。失敗は notes に残して exit 0 のまま。
+    if args.screenshot and dom_rel is not None:
+        shot_path = out_dir / f"rendered/{slug}.screenshot.png"
+        shot_path.unlink(missing_ok=True)
         try:
-            shot = _run_browser(
-                bin_path,
-                [f"--screenshot={shot_path}", f"--window-size={w},{h}"],
-                args.url, args.timeout,
+            shot = _run_snapshot_browser(
+                bin_path, [f"--screenshot={shot_path}", f"--window-size={w},{h}"], html, args.timeout,
             )
         except subprocess.TimeoutExpired:
-            sys.stderr.write(f"browser screenshot timeout ({args.timeout}s): {args.url}\n")
-            return 1
-        if shot.returncode != 0 or not shot_path.is_file():
-            sys.stderr.write(f"browser screenshot 失敗 (exit {shot.returncode}): {shot.stderr.strip()[:400]}\n")
-            shot_rel = None
-            notes.append("screenshot 取得に失敗 (DOM は取得済み)")
+            notes.append(f"screenshot が {args.timeout}s 以内に終わらない (DOM は取得済み)")
+        except OSError as exc:
+            notes.append(f"screenshot を起動できない (DOM は取得済み): {exc}")
+        else:
+            if shot.returncode == 0 and shot_path.is_file():
+                shot_rel = f"rendered/{slug}.screenshot.png"
+                shot_digest = hashlib.sha256(shot_path.read_bytes()).hexdigest()
+            else:
+                notes.append(f"screenshot 取得に失敗 (exit {shot.returncode}・DOM は取得済み): "
+                             f"{shot.stderr.strip()[:400]}")
 
     elapsed_ms = int((time.monotonic() - started) * 1000)
+    reason = None if cause is None else "browser-unavailable"
+    # リモート通信を伴わない再描画を、C09 が許可範囲で取得した本文に結び付ける (失敗した試みも残す)。
+    _append_ledger(args.request_ledger, {
+        "url": args.url, "status": "ok" if reason is None else "browser-unavailable", "reason": reason,
+        "cause": cause, "rendered": dom_rel is not None, "screenshot": shot_rel is not None,
+        "screenshot_requested": bool(args.screenshot), "elapsed_ms": elapsed_ms, "mode": "snapshot-offline", "snapshot_sha256": snapshot_sha256,
+        "screenshot_sha256": shot_digest})
+    return (0 if reason is None else 3), _payload(args.url, bin_path, reason, cause, dom_rel, shot_rel,
+                                                  elapsed_ms, notes)
 
-    # budget ledger へ navigation 消費を追記 (再試行で非リセット)。
-    if args.request_ledger:
-        ledger_path = Path(args.request_ledger)
-        try:
-            ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else {}
-        except (OSError, json.JSONDecodeError):
-            ledger = {}
-        entry = ledger.setdefault("browser_render", [])
-        entry.append({"url": args.url, "rendered": True, "screenshot": bool(shot_rel), "elapsed_ms": elapsed_ms})
-        ledger_path.parent.mkdir(parents=True, exist_ok=True)
-        ledger_path.write_text(json.dumps(ledger, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    payload = {
-        "url": args.url,
-        "status": "ok",
-        "browser_bin": bin_path,
-        "rendered_dom_path": dom_rel,
-        "screenshot_path": shot_rel,
-        "elapsed_ms": elapsed_ms,
-        "notes": notes,
-    }
+def render(args) -> int:
+    """再描画して stdout へ payload を書き、exit code を返す (AuthzDenied と UsageError は呼び出し側へ上げる)。"""
+    code, payload = _render(args)
     sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
-    return 0
+    return code
+
+
+def _write_result(path: str, url: str | None, code: int, payload: dict | None, error: str | None) -> None:
+    """--result-out へ結果を書く。C03 は R2 でこの file だけを読み、本 script を起動しない。"""
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"url": url, "exit_code": code, "result": payload, "error": error},
+                              ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def _self_test() -> int:
-    """実ブラウザ非依存の自己テスト: バイナリ解決・graceful 縮退・認可 fail-closed・偽バイナリ経路。"""
-    import tempfile
-
+    """実ブラウザ非依存の自己テスト: バイナリ解決・graceful 縮退・snapshot 照合・認可 fail-closed・偽バイナリ経路。"""
     failures: list[str] = []
+    checked: list[str] = []
 
     def check(label: str, ok: bool) -> None:
+        checked.append(label)
         if not ok:
             failures.append(label)
 
@@ -269,6 +358,18 @@ def _self_test() -> int:
         sys.stderr.write(f"self-test: authz module (C12) を読み込めない: {_AUTHZ_PATH}\n")
         return 1
 
+    _self_test_cases(check)
+
+    total = len(checked)
+    sys.stdout.write(
+        f"self-test: {'PASS' if not failures else 'FAIL'} ({total - len(failures)}/{total} ケース緑)\n"
+    )
+    for line in failures:
+        sys.stdout.write(f"  - {line}\n")
+    return 0 if not failures else 1
+
+
+def _self_test_cases(check) -> None:
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         url = "https://example.com/"
@@ -282,38 +383,51 @@ def _self_test() -> int:
         bud_path = tmp / "budget.json"
         ev_path.write_text(json.dumps(evidence), encoding="utf-8")
         bud_path.write_text(json.dumps(budget), encoding="utf-8")
+        body = tmp / "body.html"
+        body.write_text("<html><body>fixture</body></html>", encoding="utf-8")
+        snapshot = tmp / "snapshot-index.json"
+        snapshot.write_text(json.dumps({"snapshots": [{
+            "url": url, "http_status": 200, "body_path": str(body),
+            "body_sha256": hashlib.sha256(body.read_bytes()).hexdigest(),
+        }]}), encoding="utf-8")
+        ledger_path = tmp / "ledger.json"
 
         # (1) バイナリ不在 → browser-unavailable (exit 3) で graceful 縮退
-        os.environ.pop("ESB_BROWSER_BIN", None)
         ns = argparse.Namespace(
             url=url, out_dir=str(tmp / "out"), authz_evidence=str(ev_path),
             request_budget=str(bud_path), screenshot=False, viewport="1280x900",
             timeout=30, browser_bin=str(tmp / "no-such-bin"), request_ledger=None,
+            snapshot_index=str(snapshot),
         )
-        rc = render(ns)
-        check("バイナリ不在 → exit 3 (browser-unavailable)", rc == 3)
+        rc, payload = _render(ns)
+        check("バイナリ不在 → exit 3 (browser-unavailable, cause=binary-not-found)",
+              rc == 3 and payload["cause"] == "binary-not-found")
 
         # (2) 偽ブラウザバイナリで dump-dom + screenshot 経路が成立する
         fake = tmp / "fake-chrome.sh"
+        argv_log = tmp / "argv.txt"
         fake.write_text(
             "#!/usr/bin/env bash\n"
+            f"printf '%s\\n' \"$@\" > '{argv_log}'\n"
             "shot=\"\"\n"
             "for a in \"$@\"; do case \"$a\" in --screenshot=*) shot=\"${a#--screenshot=}\";; esac; done\n"
             "if [ -n \"$shot\" ]; then printf 'PNG' > \"$shot\"; else printf '<html><body>rendered</body></html>'; fi\n",
             encoding="utf-8",
         )
         fake.chmod(0o755)
-        ns2 = argparse.Namespace(
-            url=url, out_dir=str(tmp / "out2"), authz_evidence=str(ev_path),
-            request_budget=str(bud_path), screenshot=True, viewport="1280x900",
-            timeout=30, browser_bin=str(fake), request_ledger=str(tmp / "ledger.json"),
-        )
+        ns2 = argparse.Namespace(**{**vars(ns), "out_dir": str(tmp / "out2"), "screenshot": True,
+                                    "browser_bin": str(fake), "request_ledger": str(ledger_path)})
         rc2 = render(ns2)
         check("偽ブラウザで dump-dom+screenshot → exit 0", rc2 == 0)
-        check("rendered DOM が保存される", (tmp / "out2" / "rendered" / "example_com.rendered.html").is_file())
-        check("screenshot が保存される", (tmp / "out2" / "rendered" / "example_com.screenshot.png").is_file())
-        check("ledger に browser_render が記録される",
-              "browser_render" in json.loads((tmp / "ledger.json").read_text()))
+        check("rendered DOM が保存される", len(list((tmp / "out2" / "rendered").glob("*.rendered.html"))) == 1)
+        check("screenshot が保存される", len(list((tmp / "out2" / "rendered").glob("*.screenshot.png"))) == 1)
+        entry = json.loads(ledger_path.read_text())["browser_render"][-1]
+        check("ledger に snapshot digest 付きの browser_render が記録される",
+              entry["mode"] == "snapshot-offline" and entry["snapshot_sha256"] == hashlib.sha256(body.read_bytes()).hexdigest())
+        argv = argv_log.read_text(encoding="utf-8").splitlines()
+        check("名前解決と proxy を塞いだ file:// 再描画で起動する",
+              "--host-resolver-rules=MAP * ~NOTFOUND" in argv and "--proxy-server=http://127.0.0.1:9" in argv
+              and argv[-1].startswith("file://") and "--no-sandbox" not in argv)
 
         # (3) deny な evidence → AuthzDenied で fail-closed (decide() が実際に deny 評価する policy で作る)
         deny_policy = {"robots": {"http_status": 200, "target_path_allowed": False}}
@@ -321,11 +435,8 @@ def _self_test() -> int:
         d_dec, d_rea = _AUTHZ.decide(deny_ev, deny_policy)
         deny_ev.update(decision=d_dec, decision_reason=d_rea)
         (tmp / "deny.json").write_text(json.dumps(deny_ev), encoding="utf-8")
-        ns3 = argparse.Namespace(
-            url=url, out_dir=str(tmp / "out3"), authz_evidence=str(tmp / "deny.json"),
-            request_budget=str(bud_path), screenshot=False, viewport="1280x900",
-            timeout=30, browser_bin=str(fake), request_ledger=None,
-        )
+        ns3 = argparse.Namespace(**{**vars(ns2), "out_dir": str(tmp / "out3"), "screenshot": False,
+                                    "authz_evidence": str(tmp / "deny.json"), "request_ledger": None})
         denied = False
         try:
             render(ns3)
@@ -333,18 +444,31 @@ def _self_test() -> int:
             denied = True
         check("deny evidence → AuthzDenied (fail-closed)", denied)
 
-    total = 6
-    sys.stdout.write(
-        f"self-test: {'PASS' if not failures else 'FAIL'} ({total - len(failures)}/{total} ケース緑)\n"
-    )
-    for line in failures:
-        sys.stdout.write(f"  - {line}\n")
-    return 0 if not failures else 1
+        # (4) dump-dom が非 0 で終わる → exit 3 (cause=launch-failed)・ledger に失敗の試みを追記
+        broken = tmp / "broken-chrome.sh"
+        broken.write_text("#!/usr/bin/env bash\necho 'crash' >&2\nexit 1\n", encoding="utf-8")
+        broken.chmod(0o755)
+        ns4 = argparse.Namespace(**{**vars(ns2), "out_dir": str(tmp / "out4"), "screenshot": False,
+                                    "browser_bin": str(broken)})
+        rc4, payload4 = _render(ns4)
+        last = json.loads(ledger_path.read_text())["browser_render"][-1]
+        check("dump-dom 非 0 → exit 3 (cause=launch-failed)・ledger に失敗の試みを追記",
+              rc4 == 3 and payload4["cause"] == "launch-failed"
+              and last["cause"] == "launch-failed" and last["rendered"] is False)
+
+        # (5) snapshot が無い URL → exit 3 (reason=snapshot-unavailable)・ledger に追記
+        ns5 = argparse.Namespace(**{**vars(ns2), "url": "https://example.com/missing",
+                                    "out_dir": str(tmp / "out5"), "screenshot": False})
+        rc5, payload5 = _render(ns5)
+        last = json.loads(ledger_path.read_text())["browser_render"][-1]
+        check("snapshot 不在 → exit 3 (reason=snapshot-unavailable)・ledger に追記",
+              rc5 == 3 and payload5["reason"] == "snapshot-unavailable" and payload5["cause"] is None
+              and last["reason"] == "snapshot-unavailable")
 
 
 def _parse_args(argv):
     ap = argparse.ArgumentParser(
-        description="MCP 非依存の headless Chrome/Chromium レンダリング取得 (JS 後 DOM + screenshot)",
+        description="MCP 非依存の headless Chrome/Chromium オフライン再描画 (JS 後 DOM + screenshot)",
     )
     ap.add_argument("--url")
     ap.add_argument("--out-dir")
@@ -353,8 +477,11 @@ def _parse_args(argv):
     ap.add_argument("--screenshot", action="store_true")
     ap.add_argument("--viewport", default="1280x900")
     ap.add_argument("--timeout", type=int, default=30)
-    ap.add_argument("--browser-bin", default=None)
+    ap.add_argument("--browser-bin", default=None, help="指定した実行ファイルが使えなければ exit 3")
     ap.add_argument("--request-ledger", default=None)
+    ap.add_argument("--snapshot-index", default=None, help="C09 が発行した snapshot-index.json")
+    ap.add_argument("--result-out", default=None,
+                    help="結果 JSON {url, exit_code, result, error} を exit に関わらず書く file。C03 は R2 でこれを読む")
     ap.add_argument("--self-test", action="store_true")
     return ap.parse_args(argv)
 
@@ -363,14 +490,21 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse_args(list(sys.argv[1:] if argv is None else argv))
     if args.self_test:
         return _self_test()
+    payload: dict | None = None
+    error: str | None = None
     try:
-        return render(args)
+        code, payload = _render(args)
     except UsageError as exc:
-        sys.stderr.write(str(exc) + "\n")
-        return 2
+        code, error = 2, str(exc)
     except AuthzDenied as exc:
-        sys.stderr.write(f"BLOCK fetch-authz: {exc}\n")
-        return 1
+        code, error = 1, f"BLOCK fetch-authz: {exc}"
+    if payload is not None:
+        sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    if error is not None:
+        sys.stderr.write(error + "\n")
+    if args.result_out:
+        _write_result(args.result_out, args.url, code, payload, error)
+    return code
 
 
 if __name__ == "__main__":

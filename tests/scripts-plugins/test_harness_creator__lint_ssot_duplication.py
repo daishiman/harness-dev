@@ -383,6 +383,28 @@ def test_collect_plugin_dir_globs_md_json(MOD, tmp_path):
     assert len(files) == 2
 
 
+def test_collect_plugin_dir_drops_git_ignored_local_output(MOD, tmp_path):
+    # hook が書く session handoff は gitignore 済みで clean checkout の CI には無い。
+    # 数えるとローカルでだけ --strict が落ちるので外し、追跡対象と未追跡の非 ignore は残す。
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    _write_md(tmp_path, ".gitignore", ".claude/handoff/\n")
+    for name in ("one", "two"):
+        _write_md(tmp_path, f".claude/handoff/{name}.md", _PASSAGE_BLOCK)
+    kept = _write_md(tmp_path, "skills/a/SKILL.md", "x")
+    files, _ = MOD.collect(["--plugin-dir", str(tmp_path)])
+    assert files == [kept]
+    r = _run(["--plugin-dir", str(tmp_path), "--strict"])
+    assert r.returncode == 0, r.stderr
+
+
+def test_collect_plugin_dir_outside_git_keeps_every_file(MOD, tmp_path, monkeypatch):
+    # repo の外 (check-ignore が 128) では何も外さない
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    _write_md(tmp_path, ".claude/handoff/one.md", "x")
+    files, _ = MOD.collect(["--plugin-dir", str(tmp_path)])
+    assert [p.name for p in files] == ["one.md"]
+
+
 def test_collect_plugin_dir_missing_value(MOD):
     files, strict = MOD.collect(["--plugin-dir"])
     assert files == []
@@ -494,3 +516,62 @@ def test_main_in_process_strict_warn_exit_1(MOD, tmp_path, capsys):
     b = _write_json(tmp_path, "b.json", {"required": ["w", "x", "y", "z"]})
     assert MOD.main([str(a), str(b), "--strict"]) == 1
     assert "WARN  DUP-REQUIRED-SET" in capsys.readouterr().err
+
+
+def _vendored_registry_fixture(MOD, tmp_path, monkeypatch, *, registered=True, registry=True):
+    root = tmp_path / "repo"
+    canonical = _write_md(root, "owner/source.md", _PASSAGE_BLOCK)
+    copy = _write_md(root, "plugin/copy.md", _PASSAGE_BLOCK)
+    monkeypatch.setattr(MOD, "__file__", str(root / "plugin/scripts/lint-ssot-duplication.py"))
+    if registry:
+        table = root / "scripts/lint-vendored-ssot.py"
+        table.parent.mkdir(parents=True)
+        pairs = '[(ROOT / "owner/source.md", ROOT / "plugin/copy.md")]' if registered else '[]'
+        table.write_text(
+            "from pathlib import Path\nROOT = Path(__file__).resolve().parent.parent\n"
+            + "VENDORED_PAIRS = " + pairs + "\n"
+        )
+    return root, canonical, copy
+
+
+def test_passage_registered_byte_identical_copy_is_not_an_owner(MOD, tmp_path, monkeypatch):
+    root, canonical, copy = _vendored_registry_fixture(MOD, tmp_path, monkeypatch)
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    assert MOD.check_passages([canonical, copy]) == []
+    assert not (root / "scripts/__pycache__").exists()
+
+
+def test_passage_registered_byte_drift_remains_an_owner(MOD, tmp_path, monkeypatch):
+    _, canonical, copy = _vendored_registry_fixture(MOD, tmp_path, monkeypatch)
+    copy.write_text(_PASSAGE_BLOCK + "different trailing content\n")
+    assert len(MOD.check_passages([canonical, copy])) == 1
+
+
+def test_passage_unregistered_identical_copy_remains_an_owner(MOD, tmp_path, monkeypatch):
+    _, canonical, copy = _vendored_registry_fixture(MOD, tmp_path, monkeypatch, registered=False)
+    assert len(MOD.check_passages([canonical, copy])) == 1
+
+
+def test_passage_registered_copy_remains_when_canonical_is_outside_input_scope(MOD, tmp_path, monkeypatch):
+    root, _, copy = _vendored_registry_fixture(MOD, tmp_path, monkeypatch)
+    unknown = _write_md(root, "plugin/unknown.md", _PASSAGE_BLOCK)
+    assert len(MOD.check_passages([copy, unknown])) == 1
+
+
+def test_passage_without_repo_registry_keeps_previous_detection(MOD, tmp_path, monkeypatch):
+    _, canonical, copy = _vendored_registry_fixture(MOD, tmp_path, monkeypatch, registry=False)
+    assert len(MOD.check_passages([canonical, copy])) == 1
+
+
+@pytest.mark.parametrize("shape", ["file", "directory"])
+def test_passage_registered_symlink_copy_remains_an_owner(MOD, tmp_path, monkeypatch, shape):
+    root, canonical, copy = _vendored_registry_fixture(MOD, tmp_path, monkeypatch)
+    if shape == "file":
+        copy.unlink()
+        copy.symlink_to(canonical)
+    else:
+        target = _write_md(root, "actual/copy.md", _PASSAGE_BLOCK)
+        copy.unlink()
+        copy.parent.rmdir()
+        copy.parent.symlink_to(target.parent, target_is_directory=True)
+    assert len(MOD.check_passages([canonical, copy])) == 1

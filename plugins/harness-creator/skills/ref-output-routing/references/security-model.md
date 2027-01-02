@@ -2,7 +2,7 @@
 
 ## 原則
 
-1. **API key は Claude (LLM) context に絶対に乗せない**
+1. 外部 API のキーは adapter の実行文脈に限る。モデルに渡すと応答や実行ログに残るため。
 2. **リポジトリ配下の任意のファイルに key を平文保存しない** (`.env` も禁止)
 3. **macOS Keychain を唯一の信頼境界とする**
 4. **adapter scriptが subprocess内で key を取得し、HTTP呼出しに直接使う**

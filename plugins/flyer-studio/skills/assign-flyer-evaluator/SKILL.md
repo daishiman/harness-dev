@@ -7,6 +7,7 @@ owner: harness maintainers
 version: 1.3.2
 effect: local-artifact
 role_suffix: evaluator
+pair: run-create-flyer
 user-invocable: false
 context: fork
 manifest: workflow-manifest.json
@@ -24,7 +25,7 @@ reference_refs:
 
 # 新しい完成画像を案ごとに独立評価する
 
-実行担当は[stage agent](agents/visual-review-coordinator.md)、手順・評価の量・統合・合否は[stage contract](references/review-contract.md)。PLUGIN_ROOT・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に必ず従う。
+実行担当は[stage agent](agents/visual-review-coordinator.md)、手順・評価の量・統合・合否は[stage contract](references/review-contract.md)。PLUGIN_ROOT・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に従う。
 
 ## Purpose & Output Contract（目標と入出力）
 
@@ -43,4 +44,4 @@ reference_refs:
 
 ## 実行への接続
 
-この stage はコマンドを実行しない。評価テンプレート（pilot-review.json・visual-review.json の雛形）の生成と finalize は run-create-flyer が行い、評価担当は記入だけを行う。
+この stage はコマンドを実行しない。評価テンプレート（pilot-review.json・visual-review.json の雛形）の生成と finalize は run-create-flyer が行い、評価担当は記入だけを行う。記入するのは、呼出側が[独立性](../../references/stage-common.md#独立性)の読み替えどおり制作者と別の context で起こしたときだけで、制作者と同じ context で呼ばれたら記入せずに返す。専門レンズも同じ読み替えで起こす。

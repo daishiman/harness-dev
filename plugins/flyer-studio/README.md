@@ -25,7 +25,7 @@ python3 scripts/build-flyer.py doctor
 claude --plugin-dir .
 ```
 
-この README のある dir が PLUGIN_ROOT。Node.js 22 以降、Chrome か Playwright Chromium、Poppler の pdftoppm・pdfinfo・pdffonts を使います。ブラウザを明示する場合は FLYER_BROWSER に実行ファイルの絶対パスを指定します。[INSTALL](INSTALL.md) に両ホストのローカル導入方法があります。作成と検査でグローバル設定・信頼設定・外部同期を変更しません。
+この README のある dir が PLUGIN_ROOT。Node.js 22 以降、Chrome か Playwright Chromium、Poppler の pdftoppm・pdfinfo・pdffonts を使います。ブラウザを明示する場合は FLYER_BROWSER に実行ファイルの絶対パスを指定します。[INSTALL](INSTALL.md) に両ホストのローカル導入方法があります。4 製品（Claude Code・Codex・Antigravity・Grok）への入れ方の全体は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にあります。作成と検査でグローバル設定・信頼設定・外部同期を変更しません。
 
 ## 設計と素材
 

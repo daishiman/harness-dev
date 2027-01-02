@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/26-meta-skill-dogfooding.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/26-meta-skill-dogfooding.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

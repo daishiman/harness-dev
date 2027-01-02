@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Write
-isolation: fork
+context_isolation: fork
 model: inherit
 owner_skill: run-handout-build
 prompt_ref: skills/run-handout-build/prompts/R2a-design-config.md

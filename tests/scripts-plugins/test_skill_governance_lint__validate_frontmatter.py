@@ -260,12 +260,12 @@ def test_validate_capability_agent_missing_kind_specific(tmp_path):
         "kind": "agent",
         "version": "1.0.0",
         "owner": "team-test",
-        # tools / isolation 欠落
+        # tools / context_isolation 欠落
     }
     name, errs = MOD.validate_capability(p, fm, "")
     assert name == "my-agent"
     assert any("missing required field 'tools'" in e for e in errs)
-    assert any("missing required field 'isolation'" in e for e in errs)
+    assert any("missing required field 'context_isolation'" in e for e in errs)
 
 
 # agent の tools 宣言は「tools か tools-inherit: true のどちらか一方」
@@ -276,7 +276,7 @@ _AGENT_BASE = {
     "kind": "agent",
     "version": "1.0.0",
     "owner": "team-test",
-    "isolation": "inherit",
+    "context_isolation": "inherit",
 }
 
 
@@ -306,7 +306,7 @@ def test_validate_capability_agent_rejects_bad_tools_declaration(tmp_path, tools
 def test_validate_file_agent_tools_inherit_end_to_end(tmp_path):
     """parse_fm 経由 (YAML の true とコメント) でも tools-inherit: true を受理し、併記は拒否する。"""
     head = ("---\nname: my-agent\ndescription: テスト用エージェント定義です十分長い説明文。\n"
-            "kind: agent\nversion: 1.0.0\nowner: team-test\nisolation: inherit\n")
+            "kind: agent\nversion: 1.0.0\nowner: team-test\ncontext_isolation: inherit\n")
     ok = tmp_path / "ok.md"
     ok.write_text(head + "tools-inherit: true  # 全ツール継承\n---\nbody\n", encoding="utf-8")
     _name, errs = MOD.validate_file(ok)
@@ -315,6 +315,54 @@ def test_validate_file_agent_tools_inherit_end_to_end(tmp_path):
     both.write_text(head + "tools: Read\ntools-inherit: true\n---\nbody\n", encoding="utf-8")
     _name, errs = MOD.validate_file(both)
     assert any("not both" in e for e in errs), errs
+
+
+# context 分離方針は context_isolation (fork|inherit) が正本。Claude Code 公式の isolation は
+# worktree の意味なので、isolation: fork|inherit は旧表記として warn にとどめる (移行期間)。
+_AGENT_NO_ISOLATION = {k: v for k, v in _AGENT_BASE.items() if k != "context_isolation"}
+
+
+@pytest.mark.parametrize("decl", [
+    {"context_isolation": "fork"},
+    {"context_isolation": "inherit"},
+    {"context_isolation": "fork", "isolation": "worktree"},
+])
+def test_validate_capability_agent_accepts_context_isolation(tmp_path, decl):
+    fm = {**_AGENT_NO_ISOLATION, "tools": "Read", **decl}
+    _name, errs = MOD.validate_capability(tmp_path / "agent.md", fm, "")
+    assert errs == [], errs
+
+
+@pytest.mark.parametrize("value", ["fork", "inherit"])
+def test_validate_capability_agent_legacy_isolation_only_warns(tmp_path, value):
+    fm = {**_AGENT_NO_ISOLATION, "tools": "Read", "isolation": value}
+    _name, errs = MOD.validate_capability(tmp_path / "agent.md", fm, "")
+    assert len(errs) == 1 and errs[0].startswith("warn:"), errs
+    assert f"context_isolation: {value}" in errs[0]
+
+
+@pytest.mark.parametrize("decl,needle", [
+    ({"context_isolation": "fork", "isolation": "fork"}, "both declared"),
+    ({"context_isolation": "worktree"}, "'context_isolation' must be one of"),
+    ({"isolation": "weird"}, "'isolation' must be one of"),
+    ({"isolation": "worktree"}, "missing required field 'context_isolation'"),
+])
+def test_validate_capability_agent_rejects_bad_isolation(tmp_path, decl, needle):
+    fm = {**_AGENT_NO_ISOLATION, "tools": "Read", **decl}
+    _name, errs = MOD.validate_capability(tmp_path / "agent.md", fm, "")
+    hard = [e for e in errs if not e.startswith("warn:")]
+    assert any(needle in e for e in hard), errs
+
+
+def test_main_agent_with_legacy_isolation_exits_zero_with_warning(tmp_path):
+    """旧表記だけの agent は exit 0 (warn) のまま、改名先を stderr に示す。"""
+    agent = tmp_path / "legacy.md"
+    agent.write_text("---\nname: my-agent\ndescription: テスト用エージェント定義です十分長い説明文。\n"
+                     "kind: agent\nversion: 1.0.0\nowner: team-test\ntools: Read\nisolation: fork\n---\nbody\n",
+                     encoding="utf-8")
+    result = subprocess.run([sys.executable, str(SCRIPT), str(agent)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert "warn:" in result.stderr and "context_isolation: fork" in result.stderr
 
 
 def test_validate_capability_hook_valid(tmp_path):

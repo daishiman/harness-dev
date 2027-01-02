@@ -1,0 +1,62 @@
+{
+  "target_id": "cloudflare-agents-mcp",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/agents/guides/remote-mcp-server/",
+      "retrieved_at": "2026-11-24T13:02:43Z",
+      "page_last_updated": "2026-10-27",
+      "points": [
+        "`createMcpHandler` で stateless な remote MCP server を構成する",
+        "`McpAgent` は非推奨扱いで「Migrate to MCP SDK v2」への移行が案内されている",
+        "transport は Streamable HTTP で endpoint は `/mcp`",
+        "認証なしの雛形 `remote-mcp-authless` から作り `npx wrangler@latest deploy` でデプロイする",
+        "認可は `workers-oauth-provider` (`OAuthAuthorizationServer` / `OAuthResourceServer`) を使い、tool 内では `getMcpAuthContext()` で認可文脈を得る",
+        "Claude Code からの接続例: `claude mcp add --transport http math <URL>/mcp`"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/agents/guides/remote-mcp-server/",
+      "retrieved_at": "2026-11-25T07:41:28Z",
+      "page_last_updated": "2026-10-27",
+      "points": [
+        "本文に \"Last updated\" の表記は無く、JSON-LD の `\"dateModified\":\"2026-10-27\"` だけが日付",
+        "`createMcpHandler` は stateless で、request ごとに factory から新しい `McpServer` を作る (Durable Object も session も要らない)",
+        "`McpAgent` は reference に \"deprecated API\" として残り、既存 server 向けに MCP SDK v2 への移行手引きがある",
+        "MCP skills や protocol revision 2026-07-28 への言及は無い"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/agents/guides/remote-mcp-server/",
+      "method": "curl (HEAD 相当、redirect の確認)",
+      "retrieved_at": "2026-11-25T07:42:04Z",
+      "points": [
+        "旧 URL は 301 で https://developers.cloudflare.com/agents/model-context-protocol/guides/remote-mcp-server/ へ移り、移転先は 200",
+        "docs の再構成による移転で、同じ host 内の canonical URL へ source_url を移す"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/cloudflare/cloudflare-docs/commits?path=src/content/docs/agents/model-context-protocol/guides/remote-mcp-server.mdx&per_page=3",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:42:23Z",
+      "points": [
+        "Cloudflare 公式 docs の正本 repository (cloudflare/cloudflare-docs、既定 branch production) で、このページの source の最終 commit は 62ac2c7c6b72 2026-10-27T10:26:37Z \"[Agents] Document MCP servers with createMcpHandler only (#34525)\"",
+        "その前は 9cd5a27c110a 2026-10-22 (#32891)、864e2626f899 2026-07-27 \"[Agents] Add MCP SDK v2 migration guide (#32175)\"",
+        "旧 path (src/content/docs/agents/guides/remote-mcp-server.mdx) の最終 commit は 2026-06-03 の \"[Agents] Restructure docs (#31098)\" で、以後は新 path で更新されている"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/agents/model-context-protocol/guides/remote-mcp-server/",
+      "retrieved_at": "2026-11-25T07:42:59Z",
+      "page_last_updated": "2026-10-27",
+      "points": [
+        "本文に \"Last updated\" の表記は無く、JSON-LD の `dateModified` は \"2026-10-27\" (正本 repository の最終 commit 日と一致)",
+        "逐語: \"The handler is stateless: each request gets a fresh `McpServer` from a factory function\"",
+        "逐語: \"To move an existing `McpAgent` server, refer to\" Migrate to MCP SDK v2。逐語: \"The deprecated API is documented in the\" `McpAgent` reference",
+        "Claude Code からの接続例: `claude mcp add --transport http math https://remote-mcp-server-authless.your-account.workers.dev/mcp`"
+      ]
+    }
+  ],
+  "official_basis": "developers.cloudflare.com は Cloudflare の公式文書、github.com/cloudflare/cloudflare-docs はその正本 repository",
+  "version_basis": "canonical URL の JSON-LD dateModified 2026-10-27 と、正本 repository の最終 commit 日 2026-10-27 (62ac2c7c6b72、2026-11-25T07:42:23Z に確認) が一致するので 2026-10-27 を last_updated とする (前回から変わらない)"
+}

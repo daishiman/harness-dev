@@ -1,54 +1,60 @@
 {
-  "target": {
-    "plugin": "harness-creator",
-    "skill": "run-elegant-review",
-    "skill_md_sha256": "53e95693ba8fc07745a27eb7996c4f3cf9ab2215aa45000f376bd788ace608ba"
+ "target": {
+  "plugin": "harness-creator",
+  "skill": "run-elegant-review",
+  "skill_md_sha256": "f6efa19e82b1c7d0abeed0b9961ab449dbdb1d5aef33a6aac75329c49aa427c3",
+  "reviewed_skill_md_sha256": "f6efa19e82b1c7d0abeed0b9961ab449dbdb1d5aef33a6aac75329c49aa427c3",
+  "skill_dir_digest": "0efb00f3c603d37b74ce4a5c926514cb8eaf0b3734149a002c53f46987c08ad9"
+ },
+ "review_kind": "elegance",
+ "verdict": "PASS",
+ "findings_summary": {
+  "contradiction": 0,
+  "omission": 0,
+  "inconsistency": 1,
+  "dependency_break": 1,
+  "smell": 0
+ },
+ "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
+ "reviewed_at": "2026-12-12T02:03:19Z",
+ "iterations": 2,
+ "human_review_required": false,
+ "feedback_loop": {
+  "loop_scope": "both",
+  "criteria_evaluated": [
+   "IN1",
+   "IN2",
+   "OUT1",
+   "OUT2"
+  ],
+  "positive_feedback": [
+   "worker の起動の行を、正本 (runtime-portability.md「product別 plugin root 契約」の「worker の起動」) へのリンク 1 行にし、本文を写さず、何がそこにあるか (4 製品の起動口、plugin だけを入れた Codex の渡し方と fork_turns、子の完了を待つこと) だけを括弧で添えた。正本が変わってもこの skill は古くならない。",
+   "halt_conditions の status の対応表に converged_with_failures→incomplete を足し、convergence-policy.json の 4 条件と 1:1 になった。「停止条件」の 4 項目とも合う。",
+   "強調語を外すとき、「意味変更を伴う修正は false にする (Phase 3 が自動で当てるため)」「解除条件を同時に定める (終了条件の無い免除は検査を恒久的に無効にするため)」のように理由を添えた文にした。承認の境界の「必ず別 SubAgent context」(321 行) は残し、較正の lint でも keep になっている。"
+  ],
+  "negative_feedback": [
+   "[low / inconsistency] Gotcha 11 (SKILL.md 369 行) は、強調語を外したときに「35 章 observable は step6 が PASS・FAIL によらず emit する」と書き換えられた。しかし「35 章 observable 配線（B8）」(325 行)・workflow-manifest.json の observable.trigger・emit-observable.py (107 行で、FAIL が無く safety_valve_fired も偽なら何も書かずに return 0) は、emit するのは 4 条件のどれかが FAIL か safety_valve_fired=true のときだけと決めている。PASS・FAIL によらないのは step6 を走らせることで、emit ではない。Gotcha 11 の文脈 (安全弁) で読めば「安全弁が働いたら 4 条件の結果によらず emit」と取れるが、文だけを読むと PASS の回にも event が出ると読める。直し方の案: 「safety_valve_fired=true なら、4 条件の PASS・FAIL によらず step6 が event を emit する」と主語と条件を書く。",
+   "[low / dependency_break] この SKILL.md は同梱の script を shell で走らせる (182 行 `python3 scripts/validate-paradigm-coverage.py`、229 行 `python3 scripts/build-verdict.py`、174〜177 行 `../run-build-skill/templates/task-graph-engine/scripts/...`) のに、frontmatter に runtime_root_policy: host-skill-path も Runtime root contract の節も無い。runtime-portability.md の「product別 plugin root 契約」は、同梱の資源を shell で走らせる skill にこの 2 つを求め、cwd の推測を禁じている。しかも 182 行は skill 相対の scripts/... と project root 相対の eval-log/... を 1 つのコマンドに混ぜているので、cwd が project root なら script が見つからず (repo の root に scripts/validate-paradigm-coverage.py は無い)、skill の dir なら eval-log の場所がずれる。新しい worker の行が指す正本の「上で決めた root」も、この契約で決める root である。直し方の案: frontmatter に runtime_root_policy: host-skill-path を足し、Runtime root contract の節で SKILL_DIR (Claude Code は CLAUDE_SKILL_DIR、ほかの製品はホストが示した SKILL.md の絶対 path の dir) を決める。script は \"$SKILL_DIR/scripts/...\"、成果物は \"${CLAUDE_PROJECT_DIR:-$PWD}/eval-log/...\" と書き分ける。"
+  ],
+  "iteration": 2,
+  "iteration_limit": 3,
+  "hook_trigger": "manual-full-content-review",
+  "next_action": "none"
+ },
+ "notes": "全体の再評価 (FAIL の後の 2 回目)。読んだもの: BRIEF-fix-review.md、SKILL.md 全文 (376 行)、prev-elegance.json、skill.diff、refs.diff (variable-template-contract.md の強調語 2 か所)、harness-creator.plugin.diff (CHANGELOG と feedback-to-improvement-runbook.md)、workflow-manifest.json の observable と phase3 の step6、references/convergence-policy.json の halt_conditions、scripts/emit-observable.py の発火条件、runtime-portability.md の「product別 plugin root 契約」と「worker の起動」。実在確認: リンク先の ref-cross-platform-runtime/references/runtime-portability.md と見出し「product別 plugin root 契約」、agents/elegant-* 6 本 (どれも context_isolation: fork)、.antigravity-plugin/agents/ に同名の 6 本と run-build-skill-subagent、frontmatter の script_refs・reference_refs (1 回目に全件確認済みで、今回の差分は参照を足し引きしていない)。repo の root に scripts/validate-paradigm-coverage.py は無い。較正の lint は error 0・warn 0・keep 2 (321 行の承認の境界の HC-09、160 行の HC-08)。1 回目の指摘の判定: #1 [medium / inconsistency] worker の起動の行が正本と合わない→直った (正本へのリンク 1 行になり、Antigravity・Grok・子の完了待ちは正本で決まる。「解決済み root」の語も消えた)。#2 [low / smell] 強調語 4 か所→直った (lint の warn は 0。ただし 369 行の書き換えで新しい指摘 1 が生まれた)。#3 [low / omission] converged_with_failures の欠け→直った (229 行の括弧が policy の 4 条件と一致)。持ち越しは無い。新しい指摘: Gotcha 11 の emit の条件の書き方 (指摘 1)、同梱 script の root の決め方 (指摘 2。1 回目は挙げていないが、worker の行が正本の root を指すようになったので、ここで挙げる)。4 条件の結論: C1 矛盾なし→PASS。C2 漏れなし→PASS。C3 整合性→PASS (low 1 件)。C4 依存関係整合→PASS (low 1 件)。4 製品の単独動作: worker の起動は正本で 4 製品とも決まる (Antigravity は写された同名 subagent が実在、Grok は harness-creator:<name>)。Codex CLI が無い環境では Phase 3 の委譲を見送る (manifest の skip_when)。同梱 script の path は cwd に頼るが (指摘 2)、どの製品でも model が skill の dir を補えば動く。feedback_contract: IN1・IN2 は validate-paradigm-coverage.py と findings.schema.json で、OUT1 は完了条件・停止条件・CL-9 の force_pass 禁止で、OUT2 は「proposer ≠ approver」の節と Gotcha 6 で満たす。BD-004 は PASS。high と medium は 0 件なので PASS。30 思考法は実施していない。",
+ "finding_locations": {
+  "elegance:1": {
+   "sections": [
+    "Gotchas",
+    "35 章 observable 配線（B8）"
+   ]
   },
-  "review_kind": "elegance",
-  "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 1,
-    "dependency_break": 1,
-    "smell": 8
-  },
-  "reviewer": "independent-content-reviewer-20261114 (Claude subagent, incremental profile, fresh review of SKILL.md 53e95693)",
-  "reviewed_at": "2026-11-14T02:32:43+09:00",
-  "iterations": 1,
-  "human_review_required": false,
-  "feedback_loop": {
-    "loop_scope": "both",
-    "criteria_evaluated": [
-      "IN1",
-      "IN2",
-      "OUT1",
-      "OUT2"
-    ],
-    "positive_feedback": [
-      "削除済みの資産 (check-review-trigger.py、elegant-review-trigger、review-queue、elegant-bounded-improvement-executor、elegant-4-conditions) を指す参照は、run-elegant-review の配下 (SKILL.md・references・prompts・workflow-manifest.json・schemas) と plugins/harness-creator/agents に 1 件も残っていない (grep で確認)。resource-map.yaml からも該当行が消えている。残っているのは repo 直下 .claude/agents の dangling symlink だけ (negative 1)。",
-      "改善 executor を elegant-improvement-executor の 1 体にまとめ、改善範囲を引数 selected_finding_ids / max_rounds / output_contract (agents/elegant-improvement-executor.md:40-45) で受ける形にしたので、bounded 版との契約の二重管理が消えた。省略時は従来どおりの Phase 3 範囲になるので、run-elegant-review 側の呼び方を変えずに済む。",
-      "新しい scripts/sync-content-review-sha.py は、header と docstring の説明が content-review-protocol.md:130-148 の条件 a/b/c および --help の出力と一致する。scratch の仮 repo で noop (0)、範囲外の id (1)、dry-run (0)、rebound (0)、already-bound (0)、使用済みの id (1)、sha 形式の誤り (2) の各分岐を回し、exit code が header の記述どおりであることを確かめた。書き込みは一時ファイルからの os.replace で、条件を満たさないときは verdict を変えない。",
-      "sha の結び直しを lint-content-review.py の緩和ではなく、監査記録 sha_rebinds[] (content-review-verdict.schema.json。tool は const sync-content-review-sha、finding_ids には pattern がある) として足した。stale-sha 検査そのものは変えていないので、条件を満たさない編集は従来どおり再レビューに回る。executor:77 が exit 1 を『要再レビュー』として residual_risks に載せる規則も、拒否時の扱いとして筋が通っている。",
-      "SKILL.md 本文の差分は L52 のコメントと L74 の script_refs の 2 行だけで、L184 の content_review_outer_reeval.max_iterations=3、halt_conditions の 4 キー、STRICT_SIGNAL_FROM=20260809 はいずれも references/convergence-policy.json と scripts の実物に一致する。"
-    ],
-    "negative_feedback": [
-      "[medium/dependency_break・今回] executor 統合で plugins/harness-creator/agents/elegant-bounded-improvement-executor.md を消したが、git 管理下の symlink .claude/agents/elegant-bounded-improvement-executor.md (mode 120000、リンク先 ../../plugins/harness-creator/agents/elegant-bounded-improvement-executor.md) が残って dangling になっている。skill の外だが、.github/workflows/governance-check.yml:29 と同じ形の `python3 scripts/lint-skill-description.py` (引数なし) が FileNotFoundError で exit 1 になり、引数に plugins/harness-creator/skills/run-elegant-review を渡しても exit 1 になる。このままだと CI の governance-check が落ちる。直し方: この symlink を git から外し、`python3 scripts/lint-skill-description.py` が exit 0 になることと、`build-claude-symlinks.py --check` に dangling が出ないことを確かめる。",
-      "[medium/omission・今回] 統合後の executor は改善範囲を `selected_finding_ids` で受け取り (agents/elegant-improvement-executor.md:21・25・43)、commands/skill-improve.md:20・23 は findings を `id` 付きで一覧にして、その id を渡す。ところが Phase 2 の出力 schema schemas/findings.schema.json:107-142 の issues[] には `id` プロパティが無い (required にも properties にも無く、id を前提にしているのは depends_on の pattern `^F-[0-9]{4}$` だけ)。実在の eval-log/**/findings.json 28 本でも、issue 570 件のうち id を持つのは 87 件だけ。採番する主体も書式も決まっていないので、利用者の選択が executor へ確実に届かない。また『selected_finding_ids の外を編集しない』(executor:25) も機械で確かめられない。直し方: findings.schema.json の issues に `id` (pattern `^F-[0-9]{4}$`) を足し、Phase 2 の集約時に orchestrator が未採番の issue に番号を振ると SKILL.md に書く。schema の変更が重いなら、少なくとも skill-improve.md の手順 2 に採番規則 (F-NNNN、集約順) を書く。",
-      "[medium/inconsistency・今回] incremental profile では、同じ評価結果を elegance と rubric の 2 verdict に分けて書く (run-build-skill/references/content-review-protocol.md:56)。そのため両 verdict の negative_feedback は同じ順に同じ文が並ぶ。一方 scripts/sync-content-review-sha.py:166-175・236-237 は、使用済みかどうかを `<review_kind>:<n>` の文字列で判定する。結果として、同じ指摘を elegance:n と rubric:n で 2 回使って結び直せてしまい、protocol L139・L148 と script L33 の『1 つの指摘で結び直せるのは 1 回だけ』が incremental では守られない。scratch の仮 repo で確かめた: negative_feedback が同一の 2 verdict に対し、elegance:1 で rebound (exit 0) した後、内容を変えて rubric:1 (同じ『指摘A』) でも rebound (exit 0) でき、sha_rebinds は [[elegance:1],[rubric:1]] になった。直し方: 両 verdict の n 番目の文が同じなら elegance:n と rubric:n を同じ指摘とみなし、どちらかを使った時点で両方を使用済みにする。合わせて protocol L139 にこの同一視を 1 文足す。",
-      "[low/smell・以前から] SKILL.md:242 の括弧書き『(converged→`complete` / diverged→`human_escalate` / max_iterations_reached→`incomplete`)』に converged_with_failures→`incomplete` が無い。references/convergence-policy.json の halt_conditions は 4 キーあり、SKILL.md の停止条件と findings.schema.json の写像には 4 件そろっているので矛盾ではない。直し方: 括弧に『converged_with_failures→`incomplete`』を足す。",
-      "[low/smell・以前から] agents/elegant-improvement-executor.md:75 (4.2 失敗時挙動) は、max_rounds を使い切った場合と Δneg が 2 周連続で増えた場合しか書いていない。Δneg/Δpos が閾値未満で止まっても C1-C4 に FAIL が残る場合に incomplete を返す規則が無い (prompts/R3-phase3-execute.md:30 と convergence-policy の converged_with_failures にはある)。統合後の agent だけを読むと、停滞時に complete を返す余地が残る。直し方: L75 に『改善が閾値未満で止まっても C1-C4 に FAIL が残るなら convergence_status=incomplete (human_review 必須)』を 1 文足す。",
-      "[low/smell・以前から、今回の統合で目立つようになった] agents/elegant-improvement-executor.md:109 (6.2) は『1 worker のみ。…分割・fan-out・再帰起動を行わない』と書く。一方 SKILL.md:309、prompts/R3-phase3-execute.md:16・87・149 は『orchestrator が独立 finding を非重複 write scope の executor へ並列割当』と書く。executor:27 の『並列化は呼び出し元が所有』と合わせて読めば矛盾ではないが、6.2 だけを読むと executor の複数起動まで禁じているように読める。直し方: 6.2 を『各起動は 1 worker として単独で動き、自分で分割・fan-out・再帰起動しない。複数起動への並列割当は呼び出し元が決める』に直す。",
-      "[low/smell・今回] commands/skill-improve.md:19 は『run-elegant-review を --dry-run で起動する (Phase 1-2 の分析と C1〜C4 判定だけ)』と書く。しかし SKILL.md:327 と prompts/R3-phase3-execute.md:52 では、dry_run=true は Edit / Write を禁じるだけで、Phase 3 は適用予定の patch と検証結果を返す提案モードとして動く。--dry-run が Phase 2 で止まるとは SKILL.md のどこにも書かれていない。直し方: skill-improve.md の手順 1 を『--dry-run で起動し、Phase 3 の提案 patch は使わず、Phase 2 の集約 findings だけを一覧に使う』と書き直す。または Phase 2 で止める起動の仕方を SKILL.md 側に定義する。",
-      "[low/smell・今回] agents/elegant-improvement-executor.md:47-49 (2.3 入出力契約) には、run-elegant-review Phase 3 と run-build-skill Step 12.7 の 2 経路しか書かれていない。L31 で新しく足した『content-review verdict の指摘を SKILL.md へ当てる』経路について、入力 (どの verdict を、誰が渡すか) と id の名前空間が書かれていない。この経路の id は `<review_kind>:<n>` で、findings の F-NNNN とは別物である。直し方: 2.3 に 3 本目の経路として content-review verdict を足し、`selected_finding_ids` に入る id が呼び出し元によって F-NNNN と `<review_kind>:<n>` のどちらになるかを書く。",
-      "[low/smell・今回] scripts/sync-content-review-sha.py:36-37 の docstring は、verdict の件数を『harness-creator の 38 本』とハードコードしている。今日時点では実数 38 本と一致するが、verdict が増減すると説明だけが古くなる。直し方: 件数を書かず、『harness-creator を含む全 plugin の content-review verdict は findings[] も指摘ごとの id も持たない』とだけ書く。",
-      "[low/smell・今回] agents/elegant-improvement-executor.md:31・60 は script を `run-elegant-review/scripts/sync-content-review-sha.py` と相対表記で示す。一方 script の --repo-root の既定値は `.` で (L304)、SKILL.md を `<repo-root>/plugins/<plugin>/skills/<skill>/SKILL.md` として引く (L180)。そのため repo root 以外の場所から呼ぶと exit 2 になる。plugins/harness-creator/skills から --repo-root を付けずに --dry-run を呼んで、『SKILL.md がありません』で exit 2 になることを確かめた。直し方: L31 の呼び方を `python3 plugins/harness-creator/skills/run-elegant-review/scripts/sync-content-review-sha.py --repo-root <repo-root> ...` にし、repo root から呼ぶことを明記する。",
-      "[low/smell・今回] SKILL.md は scripts/sync-content-review-sha.py を frontmatter の script_refs (L74) に足しただけで、本文にはこの script の役割も呼ぶ時機も書いていない (呼ぶ時機は references/resource-map.yaml:71-73 の read_when にしか無い)。直し方: Phase 3 か content-review に触れる節に、『content-review verdict の指摘を当てた後は executor がこの script で sha を結び直す。条件の正本は content-review-protocol』という 1 文を足す。"
-    ],
-    "iteration": 1,
-    "iteration_limit": 3,
-    "hook_trigger": "manual",
-    "next_action": "none"
-  },
-  "notes": "incremental profile の unresolved semantic batch として、(a)〜(e) を 1 つの context でまとめて判定した (content-review-protocol.md の incremental 手順)。30 思考法は使っていない。著者とは別の subagent による新規のレビューで、既存の verdict の結論は流用していない。読んだもの: SKILL.md 全 390 行 (特に L3・52・74・89-112・146・184・242・248・268・309・327)、references/resource-map.yaml (L71-73 ほか)、references/convergence-policy.json (halt_conditions と loop_bounds)、scripts/sync-content-review-sha.py 全 343 行、workflow-manifest.json、prompts/R3-phase3-execute.md 全文、schemas/findings.schema.json (L107-142)、plugins/harness-creator/agents/elegant-improvement-executor.md 全文、plugins/harness-creator/commands/skill-improve.md、run-build-skill/references/content-review-protocol.md (L56・L130-148)、run-build-skill/schemas/content-review-verdict.schema.json、.github/workflows/governance-check.yml:27-30、既存の 2 verdict (形の参考のみで、結論は流用していない)。実行したコマンドと exit code (すべて worktree root から実行。PYTHONPYCACHEPREFIX は scratchpad/pycache に設定): (1) shasum -a 256 SKILL.md → 53e95693…608ba (開始時と書き込み後で同じ)。(2) python3 scripts/lint-ssot-duplication.py は top-level に存在せず exit 2。実体 python3 plugins/harness-creator/skills/run-build-skill/scripts/lint-ssot-duplication.py --plugin-dir plugins/harness-creator --strict → exit 0 (schemas=87 md=186)、--plugin-dir plugins/harness-creator/skills/run-elegant-review --strict → exit 0。(3) python3 -m pytest -q -p no:cacheprovider tests/scripts-plugins/test_harness_creator__elegant_review_kit_contract.py tests/scripts-plugins/test_harness_creator__sync_content_review_sha.py → exit 0 (31 passed)。(4) python3 scripts/validate-frontmatter.py <SKILL.md> → 0。python3 scripts/lint-skill-tree.py <skill dir> → 0。python3 scripts/lint-script-naming.py <skill dir> → 0 (OK=9、PENDING 1 は emit-observable)。python3 scripts/lint-feedback-contract.py --all → 0。python3 scripts/lint-dependency-direction.py --skills-dir plugins/harness-creator/skills → 0。python3 scripts/lint-artifact-delivery.py --repo-root . → 0。python3 scripts/lint-entrypoint-artifact-first.py --repo-root . → 0。(5) python3 scripts/lint-skill-description.py <skill dir> → 1、引数なし (CI と同じ形) → 1。どちらも dangling symlink の FileNotFoundError (negative 1)。--skills-dir plugins/harness-creator/skills → 0 (OK=31)。(6) python3 plugins/harness-creator/scripts/lint-agent-prompt-content.py --mode agent / --mode prompt --plugins-dir plugins → どちらも scanned=0 で exit 1 (呼び方の誤り)。--plugins-dir plugins/harness-creator に直すと agent 7 件・prompt 35 件でどちらも exit 0。(7) python3 scripts/build-claude-symlinks.py --plugins-dir plugins --target-dir .claude --check → 3 (run-skill-update-notifier の git 管理外 __pycache__ の残骸に起因する分は、指示により finding にしていない)。(8) python3 plugins/harness-creator/skills/run-elegant-review/scripts/validate-paradigm-coverage.py --phase-order eval-log → 0 (22 run、警告 269 件)。(9) sync-content-review-sha.py --help → 0。scratch の仮 repo (scratchpad/cr-elegant-1794590831、scratchpad/cr-dup-1794591059) で各分岐と、同じ指摘を elegance:1 → rubric:1 で 2 回結び直せることを確かめた (どちらも exit 0)。plugins/harness-creator/skills から --repo-root を付けずに --dry-run を呼ぶと exit 2。(10) eval-log/**/findings.json の issues の id 保有数を python で数えた → 28 本、570 件中 87 件。判定: (a) 矛盾は 0 件。executor 6.2 と R3 の並列の書き方の差は、executor:27 と合わせて読めば矛盾ではないので smell とした。(b) 漏れは 1 件 (medium、findings の id)。(c) 規約整合と (d) 依存関係整合は、skill 本体には違反が無い。dependency_break は skill 外の dangling symlink の 1 件 (medium)、inconsistency は sync script の 1 指摘 1 回の抜け穴の 1 件 (medium)。(e) rubric の high は 0 件。high/critical は 0 件なので PASS。medium 3 件はどれも今回の差分で生じたもので、次の改善で直すことを勧める。とくに negative 1 は CI の governance-check を落とすので、merge の前に直すこと。"
+  "elegance:2": {
+   "sections": [
+    "ゴールシークループ",
+    "ゴールシーク配線（task-graph 変種）",
+    "完了条件（4 条件 → 観測 signal）"
+   ]
+  }
+ }
 }

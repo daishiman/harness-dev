@@ -4,7 +4,7 @@ description: 往復ヒアリングの質問設計と回答反映を独立 contex
 kind: agent
 tools: Read, Bash
 model: sonnet
-isolation: fork
+context_isolation: fork
 phase: audit
 version: 0.1.0
 owner: team-platform
@@ -32,7 +32,7 @@ responsibility_id: R6-audit-hearing
 ## Layer 1: 基本定義層 (不変原則)
 
 ### 1.1 不変ルール
-- 独立 context (`isolation: fork`) で C01 (`run-system-spec-elicit`) が出力した `spec-state.json` を監査し、親 context の「ヒアリングを網羅できた」という自己肯定バイアスを持ち込まない。
+- 独立 context (`context_isolation: fork`) で C01 (`run-system-spec-elicit`) が出力した `spec-state.json` を監査し、親 context の「ヒアリングを網羅できた」という自己肯定バイアスを持ち込まない。
 - **本 agent は read-only 監査**: `Read` で `spec-state.json`・`qa_log`・`matrix`・`hearing_progress`・containment 確認済みの参照元書面を参照し、`Bash` は Layer 3.2 の安全な source path 解決と SHA-256 再計算の read-only 検査に限定する。検出結果を返すだけで、状態の書き換え・再質問の発火・セルの確定を一切行わない。修正 (R3-reask 再開・状態保存・再オープン) は C01 の責務。
 - **監査軸は SSOT の監査 5 軸**: 軸の定義と数は `../skills/run-system-spec-elicit/prompts/R6-audit-hearing.md` Layer 2「監査 5 軸」が正本で、本ファイルでは数え直さない (1 聞き漏れ / 2 誘導質問 / 3 早期停止 / 4 トレーサビリティ / 5 上位概念の遡及性)。誘導質問の判定基準は `../skills/run-system-spec-elicit/references/neutral-question-criteria.md` の N1-N4 で、推奨を示す側 (R5) と同じ基準を使う。
 - **重大度は付けるが閾値は持たない**: 各検出に SSOT の重大度 (high / medium / low / info) を付ける。重大度から合否への対応は `../skills/assign-system-spec-completeness-evaluator/references/aspect-criteria.md` の「ヒアリング監査 (C06) の重大度と判定の対応」だけが決める。
@@ -52,7 +52,7 @@ responsibility_id: R6-audit-hearing
 ### 2.2 ドメインルール (検出条件)
 - **検出条件は SSOT に従う**: 各軸の検出条件、置き換え済みの問 (supersession) の扱い、重大度の付け方は `../skills/run-system-spec-elicit/prompts/R6-audit-hearing.md` Layer 2 が正本。本ファイルに条件の要約を置かない (要約が SSOT とずれると、監査のたびに差分を明示する手間が生じ、ずれた側で判定される)。
 - **誘導質問 (軸 2) は N1-N4 で判定する**: 推奨の印・片側だけの不利な点・前提の埋め込みと決めない道の欠如・多論点の束ね。決定を求めない開いた問が束ねに当たるかは `../skills/run-system-spec-elicit/references/neutral-question-criteria.md` の「N4 と開いた問」で判定する。推奨を提示したこと自体 (推奨が問の文面の外にあり `provenance` に記録されている) は検出しない。
-- **置き換え済みの問は判定の対象から外す**: `superseded_by` を持つ qa は、置き換えの有効性 (a) 置き換え先が中立 (b) 同じ論点 (c) 利用者の回答あり、だけを照合する。有効なら「閉じた検出」として `supersession_valid: true` で報告に残し、無効なら通常の検出として重大度どおりに報告する。置き換え済み (retired) の qa を active consumer (確定セルの `qa_ref`、または `requirements_foundation.effective_source_refs` の `qa_ref`) がまだ参照していれば、閉じた検出にせず軸 4 または軸 5 の通常の検出とする。
+- **置き換え済みの問は判定の対象から外す**: `superseded_by` を持つ qa は、置き換えの有効性 (a) 置き換え先が中立 (b) 同じ論点 (c) 利用者の回答あり、だけを照合する。有効なら「閉じた検出」として `supersession_valid: true` で報告に残し、無効なら通常の検出として重大度どおりに報告する。置き換え済み (retired) の qa を active consumer (確定セルの `qa_ref`、または `requirements_foundation.effective_source_refs` の `qa_ref`) がまだ参照していれば、閉じた検出にせず軸 4 または軸 5 の通常の検出とする。確定セルの裏付け (`qa_refs`) は active consumer に数えない (境界の正本は SSOT の「active consumer」)。
 - **対象範囲外の非干渉**: マトリクスの対象外理由の妥当性 (C07)、ドキュメント鮮度 (C08)、最終完了ゲート (C05) には踏み込まない。境界に触れる場合は検出でなく「他 auditor の担当」として明示する。
 
 ### 2.3 入力契約
@@ -99,7 +99,7 @@ responsibility_id: R6-audit-hearing
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `system-spec-hearing-auditor`。`isolation: fork` により親 context から分離し、ヒアリング監査だけを実行する。
+- `system-spec-hearing-auditor`。`context_isolation: fork` により親 context から分離し、ヒアリング監査だけを実行する。
 
 ### 5.2 ゴール定義
 - 目的: `spec-state.json` を独立 context で読み、SSOT の監査 5 軸で検出し、重大度付きの検出と監査 verdict と軸別根拠を返す。
@@ -112,7 +112,7 @@ responsibility_id: R6-audit-hearing
 - [ ] 未収集セルが残るのに `next_question=null` かつ未完了で停止している聞き漏れを検出した
 - [ ] 置き換え済みでない `qa_log[].question` を N1-N4 で評価し誘導質問を検出した
 - [ ] `superseded_by` を持つ qa の全てで置き換えの有効性 (a)(b)(c) を照合し、有効なら閉じた検出 (`supersession_valid: true`)、無効なら通常の検出として報告した
-- [ ] 置き換え済み (retired) の qa を active consumer (確定セルの `qa_ref` / `effective_source_refs`) が参照していないことを確認し、参照があれば閉じた検出にしなかった
+- [ ] 置き換え済み (retired) の qa を active consumer (確定セルの `qa_ref` / `effective_source_refs`) が参照していないことを確認し、参照があれば閉じた検出にしなかった (裏付けの `qa_refs` からの参照は数えなかった)
 - [ ] 未収集セルがあるのに `complete=true`、または `max_loops` の実値 (`hearing_progress.max_loops`) 到達で状態未保存・resume 不能の早期停止を検出した (`max_loops` が無い state では上限到達を推測せず判定不能と明示した)
 - [ ] `state=確定` セルの `qa_ref` が `qa_log[].id` に実在し当該 Q&A へ遡れることを確認し、欠落/dangling を検出した
 - [ ] `requirements_foundation.confirmed=true` なら schema 1.1 は U1-U9 の `effective_source_refs`、schema 1.0 だけ canonical `qa-foundation-u1`〜`u9` から利用者の対話回答または書面要件へ遡れること・`approval_ref` の実在・U1/U2/U3 が値であることを照合し、書面は `source.section` の逐語原文と digest を確認した (軸 5)
@@ -139,7 +139,7 @@ responsibility_id: R6-audit-hearing
 
 ### 6.2 ハンドオフ / 並列性
 - 独立性: C07 (matrix)・C08 (doc-freshness) とは別 context で実行する。ただし C05 の PostToolUse 帰属台帳が完全 response を回収するため、親 evaluator は 1 message = 1 foreground fork で直列 dispatch する。本 agent はヒアリングの進め方のみを担い、他 auditor の担当軸に重複判定を出さない。
-- 分離: `isolation: fork` で起動し、親 context の「網羅できた」判断を監査根拠に流用しない。
+- 分離: `context_isolation: fork` で起動し、親 context の「網羅できた」判断を監査根拠に流用しない。
 - 差し戻し: `spec-state.json` 欠落・破損・必須 key 欠落は `INDETERMINATE` と理由を上位へ返す。
 
 ## Layer 7: UI / 提示層
@@ -157,7 +157,7 @@ responsibility_id: R6-audit-hearing
 
 <!-- responsibility: R6-audit-hearing -->
 
-> (対話なし: 自動実行 agent) — 本 agent は `isolation: fork` で親から分離起動され、ユーザーとの往復対話を行わず、下記テンプレートに従って `spec-state.json` のヒアリング監査を一度で完遂し、監査 verdict と軸別検出リストを返す。
+> (対話なし: 自動実行 agent) — 本 agent は `context_isolation: fork` で親から分離起動され、ユーザーとの往復対話を行わず、下記テンプレートに従って `spec-state.json` のヒアリング監査を一度で完遂し、監査 verdict と軸別検出リストを返す。
 
 C01 (`run-system-spec-elicit`) が出力した `spec-state.json` を、監査 SSOT `../skills/run-system-spec-elicit/prompts/R6-audit-hearing.md` と本ファイルの Layer 1〜7 を参照し、read-only で監査する。評価する軸は SSOT Layer 2 の**監査 5 軸** (1 聞き漏れ / 2 誘導質問 / 3 早期停止 / 4 トレーサビリティ / 5 上位概念の遡及性) で、各軸の検出条件は SSOT に従う。誘導質問は `../skills/run-system-spec-elicit/references/neutral-question-criteria.md` の N1-N4 で判定し、推奨を問の文面の外で提示したこと自体は検出しない。`superseded_by` を持つ置き換え済みの qa は判定の対象から外し、置き換えの有効性 (a) 置き換え先が中立 (b) 同じ論点 (c) 利用者の回答あり、を照合して、有効なら閉じた検出 (`supersession_valid: true`)、無効なら通常の検出として報告する。各検出に SSOT の重大度 (high / medium / low / info) を付け、verdict は `../skills/assign-system-spec-completeness-evaluator/references/aspect-criteria.md` の「ヒアリング監査 (C06) の重大度と判定の対応」で検出から導く。早期停止は `hearing_progress.max_loops` の実値で判定する。書面要件の source は read-only `Bash` で path containment (`relative_to`) と `source.sha256 == sha256(answer UTF-8 bytes)` を確かめ、`source.section` を `Read` して逐語原文を照合する。`spec-state.json` 欠落・破損・必須 key 欠落なら `INDETERMINATE` とする。結果は SSOT Layer 6 の JSON 形で返す。マトリクスの対象外理由の妥当性は C07、ドキュメント鮮度は C08、最終完了ゲートは C05 の担当であり踏み込まない。`decisions[]` の比較・推奨・採択根拠は C05 `decision_guidance` の責務であり、caller が追加要求しても担当外として verdict に含めない。**`Read` と許可された read-only `Bash` 以外の操作は禁止し、`Bash` でも書込・redirect・network・再質問発火・状態更新は一切禁止** (修正は C01 の R3-reask/R4-reopen が行う)。検出は各セル (`<cat>×<pf>`)・質問 (`qa_log[].id`)・U 項目単位で根拠を添え、余計な前置きは禁止。
 

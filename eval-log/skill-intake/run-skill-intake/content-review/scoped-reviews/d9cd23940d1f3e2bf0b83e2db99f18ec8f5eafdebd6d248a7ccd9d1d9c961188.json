@@ -1,0 +1,17 @@
+{
+  "kind": "scoped-content-review",
+  "plugin": "skill-intake",
+  "skill": "run-skill-intake",
+  "from_sha": "ad40db29f038a5aeb84db575a4ab3a7ca2fd7a888000d2feffe1e23713a052d3",
+  "to_sha": "d9cd23940d1f3e2bf0b83e2db99f18ec8f5eafdebd6d248a7ccd9d1d9c961188",
+  "sections": [
+    "Runtime root contract"
+  ],
+  "verdicts": {
+    "elegance": "PASS",
+    "rubric": "PASS"
+  },
+  "negative_feedback": [],
+  "reviewer": "assign-skill-design-evaluator (独立 context、範囲つき再レビュー)",
+  "reviewed_at": "2026-12-12T01:36:51Z"
+}

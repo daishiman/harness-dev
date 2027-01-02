@@ -1,0 +1,22 @@
+{
+ "iteration": 3,
+ "started_at": "2026-11-27T09:41:49+0900",
+ "files": {
+  "tar": "iter3-pre-plugin-mcp.tar.gz",
+  "sha256_list": "iter3-pre-sha256.json",
+  "tracked_patch": "iter3-pre.patch"
+ },
+ "excluded": [
+  "node_modules",
+  "dist",
+  "build",
+  ".wrangler",
+  ".pytest_cache",
+  "__pycache__",
+  ".artifact-delivery (鍵 .guard-key-local を含む)",
+  ".claude/handoff",
+  ".dev.vars*"
+ ],
+ "tool": "orchestrator/snap.py",
+ "note": "scratchpad が片付けられて作業用の script が消えたため、snap.py をここに置き直した (2026-11-27 10:04 頃)。写しそのものは 09:41 に取ったもので、消えていない。"
+}

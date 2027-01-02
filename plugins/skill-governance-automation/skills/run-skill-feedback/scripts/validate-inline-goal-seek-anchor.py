@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # /// script
 # name: validate-inline-goal-seek-anchor
-# purpose: goal-seek progress と intermediate JSONL の不変ゴールアンカーを fail-closed 検証する。
+# purpose: goal-seek の progress・intermediate・指定された goal-spec のゴールを照合する。
 # inputs:
-#   - argv: <progress.json> <intermediate.jsonl>
+#   - argv: <progress.json> <intermediate.jsonl> [--goal-spec <goal-spec.json>]
 # outputs:
 #   - stdout: PASS 要約
 #   - stderr: 契約違反
-#   - exit: 0=PASS / 1=contract violation (progress・intermediate のどちらかが無い・ファイルでない場合を含む。
+#   - exit: 0=PASS / 1=契約違反 (証跡または指定の goal-spec が無い・ファイルでない場合を含む。
 #     周回の証跡が無いことは違反として扱う) / 2=引数の誤り、または在るファイルを JSON として読めない
 #     (非 UTF-8・壊れた JSON・深すぎる入れ子・読み取りの OS エラー)
 # contexts: [C, E]
@@ -19,12 +19,12 @@
 """goal-seek の original_goal 不変性と SHA-256 固定を検証する。
 
 progress に周回数 (iteration) があるときは、intermediate の最後の iteration と一致することも確かめる
-(周回の記録漏れの検出)。original_goal と progress の hash を同時に書き換えた改ざんは、比べる外部の正本が
-無いので検出できない。
+(周回の記録漏れの検出)。goal-spec を渡したときは、その goal が各周回の original_goal と一致することも確かめる。
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import sys
@@ -41,11 +41,14 @@ REQUIRED_KEYS = {
 }
 
 
-def validate(progress_path: Path, intermediate_path: Path) -> tuple[int, str]:
+def validate(progress_path: Path, intermediate_path: Path, goal_spec_path: Path | None = None) -> tuple[int, str]:
     if not progress_path.is_file() or not intermediate_path.is_file():
         return 1, "progress/intermediate が不在（周回証跡の absence-as-violation）"
+    if goal_spec_path is not None and not goal_spec_path.is_file():
+        return 1, "指定された goal-spec が不在"
     try:
         progress = json.loads(progress_path.read_text(encoding="utf-8"))
+        goal_spec = json.loads(goal_spec_path.read_text(encoding="utf-8")) if goal_spec_path is not None else None
         rows = [
             json.loads(line)
             for line in intermediate_path.read_text(encoding="utf-8").splitlines()
@@ -83,6 +86,8 @@ def validate(progress_path: Path, intermediate_path: Path) -> tuple[int, str]:
         return 1, "original_goal が空"
     if any(row["original_goal"] != anchor for row in rows):
         return 1, "original_goal が周回間で drift"
+    if goal_spec_path is not None and (not isinstance(goal_spec, dict) or goal_spec.get("goal") != anchor):
+        return 1, "goal-spec の goal が original_goal と一致しない"
     try:
         encoded = anchor.encode("utf-8")
     except UnicodeEncodeError:
@@ -96,10 +101,12 @@ def validate(progress_path: Path, intermediate_path: Path) -> tuple[int, str]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        sys.stderr.write("usage: validate-inline-goal-seek-anchor.py <progress.json> <intermediate.jsonl>\n")
-        return 2
-    code, message = validate(Path(argv[0]), Path(argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("progress", type=Path)
+    parser.add_argument("intermediate", type=Path)
+    parser.add_argument("--goal-spec", type=Path)
+    args = parser.parse_args(argv)
+    code, message = validate(args.progress, args.intermediate, args.goal_spec)
     stream = sys.stdout if code == 0 else sys.stderr
     stream.write(message + "\n")
     return code

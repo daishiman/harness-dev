@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skill-kind", default="run", choices=specfm.SKILL_KINDS, help="skill kind (--kind skill 用)")
     ap.add_argument("--id", default="C01", help="component id (--kind 用)")
     ap.add_argument("--plugin-slug", default="sample-plugin", help="index/P13 skeleton の target plugin slug")
-    ap.add_argument("--install-contract", type=Path, help="P13用install契約JSON (省略時は両製品既定)")
+    ap.add_argument("--install-contract", type=Path, help="P13用install契約JSON (省略時は4製品の既定)")
     args = ap.parse_args(argv)
 
     if args.phase is not None:

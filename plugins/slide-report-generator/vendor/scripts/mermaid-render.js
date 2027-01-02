@@ -12,16 +12,18 @@
 
 import { readFileSync, writeFileSync } from 'fs';
 import { pathToFileURL } from 'url';
+import { resolve } from 'path';
+import { runtimeNodeModules } from './playwright-runtime.js';
 // 配色は svg-kit の TOKENS を唯一の出どころにする。ここに色値 (var() の第 2 引数を
 // 含む) を書くと、CSS 変数が届かない単体 SVG のときだけ旧配色で描かれる。
 import kit from './svg-kit.cjs';
 
-const MERMAID_BUNDLE_URL = new URL('../node_modules/mermaid/dist/mermaid.min.js', import.meta.url);
+const MERMAID_BUNDLE_PATH = resolve(runtimeNodeModules, 'mermaid', 'dist', 'mermaid.min.js');
 let cachedMermaidBundle = null;
 
 function localMermaidBundle() {
   if (cachedMermaidBundle === null) {
-    cachedMermaidBundle = readFileSync(MERMAID_BUNDLE_URL, 'utf8').replace(/<\/script/gi, '<\\/script');
+    cachedMermaidBundle = readFileSync(MERMAID_BUNDLE_PATH, 'utf8').replace(/<\/script/gi, '<\\/script');
   }
   return cachedMermaidBundle;
 }

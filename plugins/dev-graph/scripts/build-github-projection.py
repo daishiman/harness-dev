@@ -59,6 +59,14 @@ class BridgeFailure(Exception):
         self.detail = detail.splitlines()[-1] if detail else ""
 
 
+class ProjectFieldUnavailable(ContractError):
+    code = "project_field_or_option_unavailable"
+
+    @property
+    def detail(self) -> str:
+        return str(self)
+
+
 def bridge(op: str, **fields: Any) -> Any:
     argv = [sys.executable, "-B", str(BRIDGE), "--op", op]
     for key, value in fields.items():
@@ -117,9 +125,9 @@ def initial_fields(config: dict[str, Any], project: dict[str, Any], node: dict[s
         field = fields.get(mapping["project_field_name"].casefold()) or {}
         option = next((o for o in field.get("options", []) if o.get("name") == option_name), None)
         if not option:
-            raise ContractError(f"project {config['alias']} has no {mapping['project_field_name']} option {option_name}")
+            raise ProjectFieldUnavailable(f"project {config['alias']} has no {mapping['project_field_name']} option {option_name}")
         resolved.append({"local_field": mapping["local_field"], "field_id": field["id"],
-                         "option_id": option["id"], "option_name": option_name})
+                         "option_id": option["id"], "option_name": option_name, "field_name": field["name"]})
     return resolved
 
 
@@ -164,7 +172,7 @@ def project_one(target: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         ctx["mutations"].append({"operation": op, "graph_node_id": node_id, "project_alias": alias})
         return result
 
-    def pending(op: str, alias: str | None, exc: BridgeFailure) -> None:
+    def pending(op: str, alias: str | None, exc: BridgeFailure | ProjectFieldUnavailable) -> None:
         ctx["pending_retry"].append({"graph_node_id": node_id, "project_alias": alias, "operation": op,
                                      "last_error_code": exc.code, "detail": exc.detail})
 
@@ -184,28 +192,42 @@ def project_one(target: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         entry["issue"] = {**issue, "action": "created"} if issue else {"action": "planned"}
     links = []
     for alias in target["aliases"]:
-        config, project = ctx["projects"][alias], ctx["resolved"][alias]
-        fields = initial_fields(config, project, node)
-        item_id, op = None, "project-item-add"
+        config = ctx["projects"][alias]
+        project = ctx["resolved"].get(alias)
+        item_id, op = None, "project-resolve"
         try:
-            items = bridge("project-item-find", project_id=project["id"], content_id=issue["id"])["items"] if issue else []
+            if project is None:
+                raise ctx["project_errors"][alias]
+            op = "project-item-find"
+            items = bridge(op, project_id=project["id"], content_id=issue["id"])["items"] if issue else []
             if len(items) > 1:
                 raise ContractError(f"{node_id}: {len(items)} items hold one Issue in project {alias}")
             item_id = items[0]["id"] if items else None
-            # A found item was initialized when it was added; only a pending edit is repeated on it.
             if item_id and (node_id, alias) not in ctx["force_edit"]:
                 entry["projects"].append({"project_alias": alias, "item_id": item_id, "action": "existing"})
                 links.append(linkage(config, project["id"], item_id, "linked", {}, now))
                 continue
-            if not item_id:
+            op = "project-item-edit"
+            fields = initial_fields(config, project, node)
+            observed = None
+            if item_id:
+                op = "project-item-values"
+                observed = bridge(op, item_id=item_id)
+                if observed is None:
+                    raise ProjectFieldUnavailable(f"project item {item_id} disappeared during retry")
+            else:
+                op = "project-item-add"
                 added = mutate(op, alias, project_id=project["id"], content_id=issue["id"] if issue else None)
                 item_id = added["data"]["addProjectV2ItemById"]["item"]["id"] if added else None
             op = "project-item-edit"
             for field in fields:
+                if observed is not None and observed.get(field["field_name"]) == field["option_name"]:
+                    continue
                 mutate(op, alias, project_id=project["id"], item_id=item_id, field_id=field["field_id"], option_id=field["option_id"])
-        except BridgeFailure as exc:
-            pending(op, alias, exc)
-            links.append(linkage(config, project["id"], item_id, "pending_retry", {}, now, exc.code))
+        except (BridgeFailure, ProjectFieldUnavailable) as exc:
+            # A retry of item field reads must run the same initialization checks.
+            pending("project-item-edit" if op == "project-item-values" else op, alias, exc)
+            links.append(linkage(config, project["id"] if project else None, item_id, "pending_retry", {}, now, exc.code))
             entry["projects"].append({"project_alias": alias, "item_id": item_id, "action": "pending_retry"})
             continue
         snapshot = {field["local_field"]: field["option_name"] for field in fields}
@@ -249,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
                 scope[node_id] = None  # the Issue itself failed: the whole node runs again.
             elif scope.get(node_id, set()) is not None:
                 scope.setdefault(node_id, set()).add(alias)
-            if row["operation"] == "project-item-edit":
+            if row["operation"] in {"project-item-add", "project-item-edit"}:
                 force_edit.add((node_id, alias))
         kept = {t["node"]["graph_node_id"] for t in targets} & scope.keys()
         skipped += [{"graph_node_id": n, "reason": "pending node is no longer an eligible github task"} for n in sorted(scope.keys() - kept)]
@@ -258,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
                    for t in targets if t["node"]["graph_node_id"] in kept]
     ctx: dict[str, Any] = {"repo": repo, "now": utc_now(), "dry_run": a.dry_run, "force_edit": force_edit,
                            "projects": {x["alias"]: x for x in github.get("projects", [])},
-                           "resolved": {}, "issues": {}, "mutations": [], "planned": [], "pending_retry": []}
+                           "resolved": {}, "project_errors": {}, "issues": {}, "mutations": [], "planned": [], "pending_retry": []}
     if targets:
         if github.get("enabled") is not True or not isinstance(repo, str) or "/" not in repo:
             raise ContractError("binding=github tasks need github.enabled=true and github.issue_repository OWNER/REPO")
@@ -277,10 +299,10 @@ def main(argv: list[str] | None = None) -> int:
                 ctx["issues"][node["graph_node_id"]] = found[0]
         for alias in sorted({alias for target in targets for alias in target["aliases"]}):
             project = ctx["projects"][alias]
-            ctx["resolved"][alias] = bridge("project-resolve", owner=project["owner_login"], project_number=project["project_number"])
-        for target in targets:
-            for alias in target["aliases"]:
-                initial_fields(ctx["projects"][alias], ctx["resolved"][alias], target["node"])
+            try:
+                ctx["resolved"][alias] = bridge("project-resolve", owner=project["owner_login"], project_number=project["project_number"])
+            except BridgeFailure as exc:
+                ctx["project_errors"][alias] = exc
     projected = [project_one(target, ctx) for target in targets]
     report = {"schema_version": "1.0.0", "dry_run": a.dry_run, "issue_repository": repo, "retry_from": a.retry_from,
               "projected": projected, "skipped": skipped, "mutations": ctx["mutations"],

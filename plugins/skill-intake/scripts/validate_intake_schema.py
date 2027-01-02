@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""intake.json を intake.schema.json (Draft 2020-12) で検証する pre-publish hook.
+"""公開する intake.json を、その作り方に合う契約 (Draft 2020-12) で検証する pre-publish hook.
+
+intake.json は 2 種類あり、中身で分ける (run-intake-finalize の 2 つの経路の出力)。
+  - v2 (schema_version がある): build-intake-json.py が context.json から書いたもの。
+    intake.schema.json と x-cross-field-rules で検証する。
+  - 公開写し (schema_version が無く、publication か legacy_publication を持つ):
+    convert_md_to_json.py が書いたもの。run-intake-finalize の schemas/output.schema.json で検証し、
+    notion_target を必須として intake.schema.json の notion_target の形でも検証する
+    (公開先が無いと初回公開が target 不明で止まるため、公開前に落とす)。
 
 Usage:
   python3 validate_intake_schema.py <intake.json path>
@@ -25,6 +33,35 @@ import _jsonschema_compat as jsonschema
 # と同一の root 解決規約に統一し、repo-root レイアウト (parents[3]) への依存を撤去。
 PLUGIN_ROOT = Path(os.environ.get("CLAUDE_PLUGIN_ROOT") or Path(__file__).resolve().parents[1])
 SCHEMA_PATH = PLUGIN_ROOT / "references" / "intake.schema.json"
+OUTPUT_SCHEMA_PATH = PLUGIN_ROOT / "skills" / "run-intake-finalize" / "schemas" / "output.schema.json"
+PUBLICATION_KEYS = ("publication", "legacy_publication")
+
+
+def is_publication_copy(instance) -> bool:
+    """convert_md_to_json.py が書いた公開写しか (schema_version を持つ v2 は含めない)。"""
+    return (isinstance(instance, dict) and "schema_version" not in instance
+            and any(key in instance for key in PUBLICATION_KEYS))
+
+
+def _schema_errors(validator_cls, schema: dict, instance, prefix: str = "") -> list[str]:
+    errors = sorted(validator_cls(schema).iter_errors(instance), key=lambda e: list(map(str, e.absolute_path)))
+    return [f"[{'/'.join(map(str, (prefix, *e.absolute_path))).strip('/') or '<root>'}] {e.message}" for e in errors]
+
+
+def publication_copy_errors(instance: dict, intake_schema: dict) -> list[str]:
+    """公開写しを run-intake-finalize の出力スキーマで、notion_target を v2 契約の notion_target で検証する。"""
+    output_schema = json.loads(OUTPUT_SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator_cls = jsonschema.validators.validator_for(output_schema)
+    validator_cls.check_schema(output_schema)
+    errors = _schema_errors(validator_cls, output_schema, instance)
+    if "notion_target" not in instance:
+        errors.append("[notion_target] 公開写しに notion_target が無い "
+                      "(convert_md_to_json.py が intake-request.json から書く。Phase 9 からやり直す)")
+    else:
+        target_schema = intake_schema["properties"]["notion_target"]
+        errors += _schema_errors(jsonschema.validators.validator_for(intake_schema), target_schema,
+                                 instance["notion_target"], "notion_target")
+    return errors
 
 
 def _resolve_dotted(obj, dotted: str):
@@ -120,6 +157,20 @@ def main(argv: list[str]) -> int:
 
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     instance = json.loads(target.read_text(encoding="utf-8"))
+
+    if is_publication_copy(instance):
+        if not OUTPUT_SCHEMA_PATH.exists():
+            print(f"ERROR: schema not found at {OUTPUT_SCHEMA_PATH}", file=sys.stderr)
+            return 3
+        copy_errors = publication_copy_errors(instance, schema)
+        if not copy_errors:
+            print(f"PASS: {target} は公開写しとして {OUTPUT_SCHEMA_PATH.name} と notion_target の契約に適合する",
+                  file=sys.stderr)
+            return 0
+        print(f"FAIL: {target} (公開写し) に {len(copy_errors)} 件の不適合", file=sys.stderr)
+        for message in copy_errors[:20]:
+            print(f"  - {message}", file=sys.stderr)
+        return 1
 
     validator_cls = jsonschema.validators.validator_for(schema)
     validator_cls.check_schema(schema)

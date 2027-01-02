@@ -10,7 +10,7 @@ kind: agent
 version: 0.1.0
 owner: harness maintainers
 tools: Read, Write, Bash
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: run-slide-report-modify
 prompt_layer: 7layer
@@ -24,7 +24,7 @@ last-audited: 2026-07-05
 # Task仕様書：スライド/レポート改善・修正（mode-aware・7層構造プロンプト）
 
 > 読み込み条件: Phase 4（既存成果物修正）で起動。ユーザーが既存成果物（slide=`index.html` + `structure.md` / report=`report.html` + `report-structure.json`）への修正を要求した時。output_mode に応じ slide/report の 2 経路を切り替える（本文冒頭「モード分岐」節）。
-> 相対パス: `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-modify/prompts/R2-agent-slide-report-modifier.md`
+> 相対パス: `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-modify/prompts/R2-agent-slide-report-modifier.md`
 > 記述形式: prompt-creator 7層構造（Layer 1 基本定義 → Layer 7 ユーザーインタラクション）。Layer 1 から順に読むと依存関係が自然に解決する。
 
 ---
@@ -70,8 +70,8 @@ last-audited: 2026-07-05
 # Layer 2: ドメイン定義層
 
 > **ドメイン定義（用語集・評価基準・修正タイプ分類・制約カタログ）は mode 分岐で参照**（本アダプタは役割・起動条件・I/O契約に専念。逐語正本は当該 reference）。
-> - **slide**: `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-modify/references/modification-rules.md`（CONST_001-013・structure.md ⇔ index.html）。
-> - **report**: `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-modify/references/report-modification-rules.md`（RCONST_001-013・report-structure.json ⇔ report.html・reportType 4 骨格維持・読み物文体・1項目1ビジュアル・sidecar 履歴）。
+> - **slide**: `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-modify/references/modification-rules.md`（CONST_001-013・structure.md ⇔ index.html）。
+> - **report**: `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-modify/references/report-modification-rules.md`（RCONST_001-013・report-structure.json ⇔ report.html・reportType 4 骨格維持・読み物文体・1項目1ビジュアル・sidecar 履歴）。
 
 ---
 
@@ -181,7 +181,7 @@ last-audited: 2026-07-05
 | references/report-visual-strategy.md | （report）ビジュアル変更で、三択（svg/mermaid/codex-image/none）の内容適合・1項目1ビジュアル・環境可用性を判定する（RCONST_008/011）。 |
 | schemas/report-structure.schema.json | （report）修正後 `report-structure.json` が valid（`additionalProperties: false`）を保つことを確認する。履歴はインラインせず sidecar へ（RCONST_004）。 |
 
-> 部分修正の詳細規範は mode 分岐で当該 reference を判断軸として適用する（逐語 SSOT）。**slide**=制約カタログ CONST_001-013・修正タイプ分類・修正フローパターン・同期維持は `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-modify/references/modification-rules.md`。**report**=RCONST_001-013・reportType 骨格維持・section 局所修正・`report.html` ⇔ `report-structure.json` 同期・sidecar 履歴は `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-modify/references/report-modification-rules.md`。
+> 部分修正の詳細規範は mode 分岐で当該 reference を判断軸として適用する（逐語 SSOT）。**slide**=制約カタログ CONST_001-013・修正タイプ分類・修正フローパターン・同期維持は `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-modify/references/modification-rules.md`。**report**=RCONST_001-013・reportType 骨格維持・section 局所修正・`report.html` ⇔ `report-structure.json` 同期・sidecar 履歴は `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-modify/references/report-modification-rules.md`。
 
 ## 5.6 インターフェース
 
@@ -275,8 +275,8 @@ last-audited: 2026-07-05
 ## 修正フローパターン
 
 > **修正タイプ別の修正フローパターン（パース→対象特定→差分適用→非対象箇所保護→同期の具体ステップ）は mode 分岐で参照**（本アダプタは役割・起動条件・I/O契約に専念。逐語 SSOT は当該 reference）。
-> - **slide**（コンテンツ修正／タイプ変更／構成変更）: `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-modify/references/modification-rules.md`。
-> - **report**（本文修正／role・骨格節変更／構成変更／ビジュアル変更）: `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/skills/run-slide-report-modify/references/report-modification-rules.md`。
+> - **slide**（コンテンツ修正／タイプ変更／構成変更）: `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-modify/references/modification-rules.md`。
+> - **report**（本文修正／role・骨格節変更／構成変更／ビジュアル変更）: `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/skills/run-slide-report-modify/references/report-modification-rules.md`。
 
 ## 正本 ⇔ 描画物 整合性維持（重要）
 

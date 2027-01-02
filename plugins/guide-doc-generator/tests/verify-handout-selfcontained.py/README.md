@@ -28,7 +28,7 @@ Python 3.10+ の標準ライブラリのみ。現状は **354 tests / 354 failur
 | `test_icons_symbols_anchors.py` | SC-06 / SC-07 / SC-08 |
 | `test_figures_sc09.py` | SC-09 (R21 goal-spec C55) |
 | `test_sc10_bundle_closure.py` | **SC-10 (同梱閉包の包括規則)**。script@src / iframe / link / CSS url() の残余を塞ぐ |
-| `test_module_api.py` | module_api / **AC-C16-11 (C10 との判定一致)** / AC-C16-12 (規則本文の非複製) |
+| `test_module_api.py` | module_api / **AC-C16-11 (fixture ごとの C16 の判定)** / AC-C16-12 (規則本文の非複製) |
 
 ### 共通 fixture の考え方
 
@@ -61,9 +61,9 @@ Python 3.10+ の標準ライブラリのみ。現状は **354 tests / 354 failur
 | 契約 | 固定した境界 | テスト |
 | --- | --- | --- |
 | CR-EXT | **text node の URL 文字列は違反にしない**。リンク化した瞬間 SC-01 が捕える。alt/title の URL も違反にしない | `test_external_refs.TestTextNodeUrlBoundary` (8 件) / `test_sc10_bundle_closure.TestSC10TextNodeBoundaryPreserved` |
-| CR-EXT (実装 detection) | `SC-01 / SC-02 / SC-03 / SC-04 / SC-10` の 5 つ。SC-10 も `scan_external_references` が返す (C10 / C11 へ届く) | `hb_c16.EXTERNAL_REF_DETECTIONS` / `test_sc10_bundle_closure.TestSC10ModuleApi` |
+| CR-EXT (実装 detection) | `SC-01 / SC-02 / SC-03 / SC-04 / SC-10` の 5 つ。SC-10 も `scan_external_references` が返す (C11 へ届く) | `hb_c16.EXTERNAL_REF_DETECTIONS` / `test_sc10_bundle_closure.TestSC10ModuleApi` |
 | CR-EMOJI | ★U+2605 / ☆U+2606 / ✔U+2714 / ♪U+266A / ■U+25A0 / ©U+00A9 / ®/™/▶/⚙ (いずれも VS16 なし) は **pass**。ブロック denylist を使っていないことをソース検査でも確認 | `test_emoji.TestSC05PassesJapaneseSymbols` / `test_module_api.TestScanEmoji.test_no_block_denylist_in_source` |
-| invariant | C10 と C16 が同一入力に同一判定 | `test_module_api.TestAcC16_11` (16 件) |
+| invariant | 外部参照と絵文字の判定は C16 だけが持つ (C11 は C16 を呼ぶ) | `test_module_api.TestAcC16_11` / `TestAcC16_12` |
 
 ### acceptance_checks
 
@@ -79,7 +79,7 @@ Python 3.10+ の標準ライブラリのみ。現状は **354 tests / 354 failur
 | AC-C16-08 | `test_cli_contract.TestUsageErrors` |
 | AC-C16-09 | `test_cli_contract.TestWriteScope` |
 | AC-C16-10 | `test_cli_contract.TestDeterminism` |
-| AC-C16-11 | `test_module_api.TestAcC16_11` (違反有無 15 fixture + 違反コードポイント 4 fixture)。相対 script@src / インライン script / iframe も C10 と一致させる |
+| AC-C16-11 | `test_module_api.TestAcC16_11` (違反有無 15 fixture + 違反コードポイント 4 fixture)。相対 script@src / インライン script / iframe も仕様どおりに判定する |
 | AC-C16-12 | `test_module_api.TestAcC16_12` |
 | AC-C16-R21-55a | `test_figures_sc09.TestAcC16_R21_55a` (SC-01..SC-04 が同時に PASS することも検査) |
 | AC-C16-R21-55b | `test_figures_sc09.TestAcC16_R21_55b` |

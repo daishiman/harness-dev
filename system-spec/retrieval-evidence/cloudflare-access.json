@@ -1,0 +1,34 @@
+{
+  "target_id": "cloudflare-access",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/",
+      "retrieved_at": "2026-11-24T13:03:32Z",
+      "page_last_updated": "2026-11-05",
+      "points": [
+        "MCP server portal は 1 portal あたり最大 120 server を束ねる",
+        "server の直接 URL を使うと portal の policy を迂回できるため、Access を server の OAuth provider にすることが推奨されている",
+        "managed OAuth (WWW-Authenticate による開始) とサービストークン (`CF-Access-Client-Id` / `CF-Access-Client-Secret`) に対応する",
+        "逐語: \"Emails, Groups, Country, and Device Posture Checks will be enforced.\""
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/cloudflare-one/account-limits/",
+      "retrieved_at_note": "個別の時刻は控えていない。13:03:32Z の取得と 13:04:29Z の取得の間に取得した",
+      "page_last_updated": "2026-11-17",
+      "points": [
+        "Applications は 500 まで、Free プランのカスタム application は 50 まで"
+      ]
+    },
+    {
+      "url": "https://www.cloudflare.com/plans/sase-zero-trust/",
+      "retrieved_at": "2026-11-24T13:04:29Z",
+      "points": [
+        "逐語: Free プランの上限 \"50 users\"",
+        "逐語: Pay-as-you-go \"$7 /user/month\""
+      ]
+    }
+  ],
+  "version_basis": "主 URL (mcp-portals) の最終更新日 2026-11-05 を last_updated とする"
+}

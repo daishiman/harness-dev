@@ -33,11 +33,11 @@ plugin_meta:
     enabled: true
     notion_sink:
       config_key: improvement-request
-      schema_ref: doc/notion-schema/improvement-request.schema.json
+      schema_ref: installers/doc/notion-schema/improvement-request.schema.json
       resolution: notion_config
     portability: vendored
   install:
-    platforms: [claude, codex]
+    platforms: [claude, codex, antigravity, grok]
     codex_manifest: .codex-plugin/plugin.json
     registries: [harness-local, codex-repo]
     strict_validate: true
@@ -61,7 +61,7 @@ plugin_meta:
 - **最上位目的 (purpose)**: タスク台帳を Notion DB へ冪等同期する。
 - **仕様駆動 (大前提)**: 本計画は harness-creator 仕様を基に作成される (規律の焼き先=`harness-creator-spec-reflection.md` マトリクスの引用・独自流儀の発明禁止)。要件の正本は `goal-spec.json` の checklist (C1/C2)、仕様書 (本 index + 13 phase) はその被覆であり、実装との乖離が出たら**仕様を先に更新**してから build へ戻す (spec-first)。
 - **スコープ (含む)**: index + 13 フェーズ計画 + `component-inventory.json` の生成 (計画=L3 契約)。
-- **スコープ (含まない)**: 実プラグイン/実コードの build (L4・後段 run-skill-create / run-build-skill へ委譲)、PR/配布登録。
+- **スコープ (含まない)**: 実プラグイン/実コードの build (L4・後段 run-build-skill の作成 へ委譲)、PR/配布登録。
 
 ## ドメイン知識
 - **2 軸直交**: ライフサイクル軸 (13 phase・人間可読) と成果物実体軸 (N=11 component・機械 SSOT) を二重に持たない。
@@ -72,7 +72,7 @@ plugin_meta:
 ## インフラ
 - **実行環境**: スクリプトは Python 標準ライブラリのみ (.sh/.js 新規禁止・scripts 内 yaml import 禁止)。lint/スクリプト起動は repo-root cwd 前提、skill 資産は self-relative 参照。
 - **同梱決定論ゲート (2 層命名・機械正本=`specfm.GATE_SCRIPTS`)**: core 5 scripts / 6 invocations = verify-index-topsort (§9 section 床+phase 完全性+DAG) / detect-unassigned / check-spec-frontmatter / check-spec-gates / check-spec-matrix-coverage (--self-test + PLAN の 2 起動)。拡張ゲート = check-plugin-goal-spec / check-requirements-coverage / check-surface-inventory / check-build-handoff / validate-task-graph (デフォルト成果物 task-graph.json の 10 検査) / check-runtime-portability / check-plugin-surface-audit (総数の人間可読正本=io-contract §11 表)。
-- **build の始め方 (consumer 手順・宣言のみ)**: 後段 builder は `handoff-run-plugin-dev-plan.json` の routes を top-sort 順に消費する。skill route は routes[].build_args の `brief_path` (render-skill-brief.py) で inventory から skill-brief JSON を決定論射影して `run-skill-create` へ渡す (詳細手順は焼かない)。
+- **build の始め方 (consumer 手順・宣言のみ)**: 後段 builder は `handoff-run-plugin-dev-plan.json` の routes を top-sort 順に消費する。skill route は routes[].build_args の `brief_path` (render-skill-brief.py) で inventory から skill-brief JSON を決定論射影して `run-build-skill` へ渡す (詳細手順は焼かない)。
 - **コンポーネント目録の所在**: buildable な実体 (skill×3 / sub-agent×3 / slash-command×2 / hook×1 / script×2 = 計 11) は `component-inventory.json` が唯一の SSOT。build_target・依存 DAG・quality_gates・harness_coverage・feedback_contract を目録側が保持する。
 - **Plugin-level surfaces**:
 
@@ -83,7 +83,7 @@ plugin_meta:
   | harness/eval | required | `EVALS.json` + `plugin_meta.harness_eval` |
   | references/config/assets | required | `plugin_meta.ssot_dedup` |
   | notion_config | required | inventory `plugin_level_surfaces.notion_config` (DB キーのみ宣言・ID は設置先 `.notion-config.json` 供給) + `plugin_meta.feedback_deploy.notion_sink` |
-  | install (Claude/Codex) | required | `plugin_meta.install` (`.codex-plugin/plugin.json` 投影・harness-local/codex-repo 登録・strict 検証・隔離/実環境 install) |
+  | install (Claude Code・Codex・Antigravity・Grok) | required | `plugin_meta.install` (`.codex-plugin/plugin.json` 投影・harness-local/codex-repo 登録・strict 検証・Antigravity 版・隔離/実環境 install) |
   | MCP/app connector | omitted | component inventory の omitted_reason |
 
 ## 環境ポリシー
@@ -121,7 +121,7 @@ plugin_meta:
 
 ## 受入確認
 
-> 計画 (上記) が満たすのは「各 component が評価基準を携帯し決定論ゲートを通る」こと。**組み上がった実プラグインが当初 purpose を満たすか**は build 後に下記で確認する。plan は受入基準を**契約として焼く**だけで、実行は後段 build (run-skill-create の harness criteria-test)。purpose の正本 = `goal-spec.purpose`「タスク台帳を Notion DB へ冪等同期する」。
+> 計画 (上記) が満たすのは「各 component が評価基準を携帯し決定論ゲートを通る」こと。**組み上がった実プラグインが当初 purpose を満たすか**は build 後に下記で確認する。plan は受入基準を**契約として焼く**だけで、実行は後段 build (run-build-skill の harness criteria-test)。purpose の正本 = `goal-spec.purpose`「タスク台帳を Notion DB へ冪等同期する」。
 
 | 受入観点 (purpose 由来) | 確認の見方 (build 後) | 焼き先 |
 |---|---|---|
@@ -130,6 +130,6 @@ plugin_meta:
 | 過去分が取りこぼしなく移行される | 初期一括投入後に台帳全件が Notion に存在 | backfill skill (C03) の OUT criterion |
 | 発行漏れが網羅的に検出される | 既知の発行漏れを注入し reconcile が全件検出 | reconcile skill (C02) の OUT criterion |
 | 破壊的操作で消えない | guard hook が物理削除を fail-closed で阻む | guard hook (C11) |
-| Claude Code と Codex の両方で使える | `install-local-plugins.py` を隔離環境で回して両 platform が verified=true、続けて `--plugin notion-task-sync` で手元の Claude/Codex へ入れ、skill 一覧に出る | `plugin_meta.install.verify` |
+| 利用者が入れている製品 (Claude Code・Codex・Antigravity・Grok) で使える | 隔離環境で `install-local-plugins.py` に対象製品を `--platform` で明示し、対応する隔離先の旗 (`--claude-config-dir`・`--codex-home`・`--grok-home`・`--antigravity-home`) を付けた receipt が verified=true、`sync-plugin-platforms.py --antigravity` の `--check` が exit 0、続けて手元の製品へ入れて skill 一覧に出る。CLI の無い製品は未実施と理由を残す | `plugin_meta.install.verify` |
 
-build 後、各 component の `feedback_contract.criteria` が criteria-test として実行され、上表の受入が PASS して初めて「purpose を満たすプラグインが出来た」と確定する。`EVALS.json` の `llm_eval` はこの受入が評価系に配線されていることを宣言する。
+build 後、各 skill component の `feedback_contract.criteria` の文言は skill-brief の `checklist` を通って生成 skill の完了条件に入り、独立した完了検査がそれに照らす。上表の受入が PASS して初めて「purpose を満たすプラグインが出来た」と確定する。`EVALS.json` の `llm_eval` はこの受入が評価系に配線されていることを宣言する。

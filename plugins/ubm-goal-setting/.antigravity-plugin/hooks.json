@@ -1,0 +1,23 @@
+{
+  "ubm-write-path-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PreToolUse hooks/ubm-write-path-guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "notices": {
+    "PreInvocation": [
+      {
+        "command": "python3 -B ./scripts/antigravity-hook-bridge.py notices",
+        "timeout": 5
+      }
+    ]
+  }
+}

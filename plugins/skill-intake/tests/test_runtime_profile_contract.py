@@ -63,7 +63,7 @@ def test_revise_exit_61_is_consistent_across_manifest_skill_and_prompt() -> None
         (REVISE_DIR / "workflow-manifest.json").read_text(encoding="utf-8")
     )
     phases = {phase["id"]: phase for phase in manifest["phases"]}
-    assert phases["P7-log"]["fatal_exit_codes"] == [2, 61]
+    assert phases["P7-log"]["fatal_exit_codes"] == [61]
     assert phases["P8-self-update"]["fatal_exit_codes"] == [61]
 
     skill_text = (REVISE_DIR / "SKILL.md").read_text(encoding="utf-8")

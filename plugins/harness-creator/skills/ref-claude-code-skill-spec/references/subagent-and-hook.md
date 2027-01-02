@@ -39,7 +39,7 @@ Skill 内 `hooks/<event>.py` を参照させる構成も可。新規 hook は Py
 
 ### A. evaluator を hook から呼ぶ
 
-PostToolUse(Write) で `assign-skill-design-evaluator` 起動 → score 80 未満なら警告。
+PostToolUse(Write) で `assign-plugin-package-evaluator` 起動 → score 80 未満なら警告。
 
 ### B. delegate Skill から subagent 起動
 
@@ -47,7 +47,7 @@ PostToolUse(Write) で `assign-skill-design-evaluator` 起動 → score 80 未�
 
 ### C. Agent Team の Critic 役
 
-`assign-*-evaluator` を Critic として配置。Goodhart 防止のため必ず fork。
+`assign-*-evaluator` を Critic として配置。Goodhart 防止のため親の履歴を渡さず起動する。
 
 ## アンチパターン
 

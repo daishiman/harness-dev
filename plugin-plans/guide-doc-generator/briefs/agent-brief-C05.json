@@ -99,7 +99,7 @@
     {
       "id": "AC1",
       "how": "build 後の plugins/guide-doc-generator/agents/handout-content-architect.md の frontmatter を読む",
-      "expected": "name=handout-content-architect / description が本 brief の description と一致 (『〜したいときに使う』形式) / tools: Read, Write / isolation: fork / kind: agent / owner_skill: run-handout-build / prompt_ref が責務 prompt を指す。validate-frontmatter と lint-skill-description が exit0"
+      "expected": "name=handout-content-architect / description が本 brief の description と一致 (『〜したいときに使う』形式) / tools: Read, Write / context_isolation: fork / kind: agent / owner_skill: run-handout-build / prompt_ref が責務 prompt を指す。validate-frontmatter と lint-skill-description が exit0"
     },
     {
       "id": "AC2",
@@ -184,7 +184,7 @@
       "version",
       "owner",
       "tools",
-      "isolation: fork",
+      "context_isolation: fork",
       "model",
       "owner_skill",
       "prompt_ref",

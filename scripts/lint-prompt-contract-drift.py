@@ -136,7 +136,12 @@ def _changed_prompt_files(base):
     return sorted(out)
 
 
-PLUGIN_ROOT_PREFIXES = ("$CLAUDE_PLUGIN_ROOT/", "${CLAUDE_PLUGIN_ROOT}/", "CLAUDE_PLUGIN_ROOT/")
+LOCAL_PLUGIN_ROOT_NAMES = frozenset({"CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"})
+# root 変数の所有者と依存先はプロンプトの Runtime root contract に合わせる。
+DEPENDENCY_PLUGIN_ROOTS = {
+    ("dev-graph", "SYSTEM_SPEC_ROOT"): "system-spec-harness",
+    ("prompt-creator", "GOV_LINT_DIR"): "skill-governance-lint",
+}
 
 
 def _bases(prompt_path: Path):
@@ -157,14 +162,17 @@ def _resolve_multi(ref: str, prompt_path: Path):
 
     プロンプト内の相対 (../) は prompt ファイルのディレクトリ (prompts/) 起点。
     bare (schemas/X) は skill-root 起点。<skill>/references/X は skills-dir 起点。
-    共有 script は plugin-root 直下。$CLAUDE_PLUGIN_ROOT/ は plugin-root へ展開。
+    共有 script は plugin-root 直下。宣言済みの root 変数は所有する plugin の位置へ展開。
     どの正当 base でも解決できなければ drift。
     """
     prompt_dir, skill_root, skills_dir, plugin_root = _bases(prompt_path)
-    for pfx in PLUGIN_ROOT_PREFIXES:
-        if ref.startswith(pfx):
-            cand = (plugin_root / ref[len(pfx):]).resolve()
-            return cand if cand.exists() else None
+    first, _, suffix = ref.partition("/")
+    alias = first.removeprefix("$").strip("{}")
+    dependency = DEPENDENCY_PLUGIN_ROOTS.get((plugin_root.name, alias))
+    if suffix and (alias in LOCAL_PLUGIN_ROOT_NAMES or dependency):
+        owner = plugin_root.parent / dependency if dependency else plugin_root
+        cand = (owner / suffix).resolve()
+        return cand if cand.exists() else None
     if ref.startswith("plugins/"):
         cand = (ROOT / ref).resolve()
         return cand if cand.exists() else None
@@ -198,6 +206,14 @@ def check_tier1_referenced_paths(prompt_path: Path, text: str):
     lines = text.splitlines()
     for m in PATH_RE.finditer(text):
         raw = _strip_token(m.group("path"))
+        # ${VAR}/scripts/ の場合は正規表現が }/ の後ろだけを捕捉する。
+        start = m.start("path")
+        if start >= 2 and text[start - 2:start] == "}/":
+            var_start = text.rfind("${", max(0, start - 70), start - 2)
+            if var_start >= 0:
+                variable = text[var_start + 2:start - 2]
+                if variable in LOCAL_PLUGIN_ROOT_NAMES or variable in {key[1] for key in DEPENDENCY_PLUGIN_ROOTS}:
+                    raw = f"{variable}/{raw}"
         if not raw or any(c in PLACEHOLDER_CHARS for c in raw):
             continue
         # 捕捉トークンの直後が glob/placeholder 継続文字 (例: references/diagram-*.md は

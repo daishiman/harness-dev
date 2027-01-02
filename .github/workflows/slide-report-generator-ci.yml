@@ -1,6 +1,6 @@
 name: Slide Report Generator Browser CI
 
-# plugin-local の Playwright Chromium を復元し、vendor の受け入れテストを実ブラウザで回す。
+# lockfile で固定した外部キャッシュに Playwright Chromium を復元し、vendor の受け入れテストを実ブラウザで回す。
 # scripts/run-ci-checks.sh はこの段も手元で実行する (paths の絞り込みは手元では効かない)。
 # 初回は npm ci と Chromium の取得で network を使う。手元で飛ばすときは
 # CI_CHECKS_SKIP_JOBS="playwright-runtime" を渡す。
@@ -23,7 +23,7 @@ on:
 
 jobs:
   playwright-runtime:
-    name: Plugin-local Chromium acceptance
+    name: Lockfile-pinned Chromium acceptance
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -39,10 +39,10 @@ jobs:
           cache: npm
           cache-dependency-path: plugins/slide-report-generator/vendor/package-lock.json
 
-      - name: Cache plugin-local Chromium
+      - name: Cache lockfile-pinned browser runtime
         uses: actions/cache@v4
         with:
-          path: plugins/slide-report-generator/vendor/playwright-browsers
+          path: ~/.cache/slide-report-generator
           key: slide-report-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('plugins/slide-report-generator/vendor/package-lock.json') }}
 
       - name: Restore and exercise the browser runtime

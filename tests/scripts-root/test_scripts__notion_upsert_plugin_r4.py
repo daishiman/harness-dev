@@ -288,7 +288,7 @@ def test_scan_plugin_distributable_false_uses_clone_only_instruction(tmp_path):
     )
     info = NUP.scan_plugin(pdir)
     assert info["distributable"] is False
-    assert info["install_cmd"] == "非配布: repo clone 環境で make sync を実行して利用"
+    assert info["install_cmd"] == "非配布: repo clone 環境で make native-surfaces を実行して利用"
 
 
 # ============================================================
@@ -355,7 +355,7 @@ def test_build_page_children_with_skills_full_structure():
         "version": "1.0",
         "plugin_desc": "",
         "distributable": False,
-        "install_cmd": "非配布: repo clone 環境で make sync を実行して利用",
+        "install_cmd": "非配布: repo clone 環境で make native-surfaces を実行して利用",
         "skills": [
             {"name": "run-a", "desc": "Aする", "triggers": ["ta1", "ta2"],
              "argument_hint": "<x>", "kind": "run", "purpose": "目的A"},
@@ -382,7 +382,7 @@ def test_build_page_children_with_skills_full_structure():
     assert len(toggles) == 2
     # code ブロックに clone-only instruction が出る
     codes = [b["code"]["rich_text"][0]["text"]["content"] for b in blocks if b["type"] == "code"]
-    assert "非配布: repo clone 環境で make sync を実行して利用" in codes
+    assert "非配布: repo clone 環境で make native-surfaces を実行して利用" in codes
     # triggers 集約: ta1/ta2 が「こんなときに使う」bullet に
     bullets = [b["bulleted_list_item"]["rich_text"]
                for b in blocks if b["type"] == "bulleted_list_item"]

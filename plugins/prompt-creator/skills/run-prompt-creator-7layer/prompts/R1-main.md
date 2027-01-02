@@ -31,7 +31,7 @@
 
 ### 2.1 責務 (Single Responsibility)
 - 担当: skill-brief またはヒアリング結果から 7 層プロンプトを Layer 単位で生成し、merge → validate → owner_agent .md へ注入するまでの単一フロー。
-- 非担当: 9 セクション骨格生成 (run-build-skill 責務) / brief 自体の作成 (run-skill-elicit 責務) / governance lint 本体 (skill-governance-lint 責務)。
+- 非担当: 9 セクション骨格生成 (run-build-skill 責務) / brief 自体の作成 (既存計画の責務) / governance lint 本体 (skill-governance-lint 責務)。
 
 ### 2.2 ドメインルール
 - `--responsibility-id` が指定された場合は `skill-local-v1` 規約で
@@ -43,7 +43,7 @@
 ### 2.3 入力契約
 | field | type | required | 説明 |
 |---|---|---|---|
-| skill-brief | path | yes | `run-skill-elicit` 産出の brief.json |
+| skill-brief | path | yes | 既存計画が作った brief、または prompt-brief |
 | responsibility-id | string | conditional | `skill-local-v1` 既定で必須、`brief.responsibilities[].id` と 1:1 |
 | target-agent | path | no | owner_agent がある場合のみ注入対象として指定 |
 | format | enum(yaml/md/json/xml) | no | 既定 md (本テンプレ準拠)、ループ呼出時は呼出側既定値を尊重 |
@@ -70,12 +70,13 @@
 | build-trace-schema | ../run-prompt-create/schemas/build-trace.schema.json | orchestrator handoff 時 |
 
 ### 3.2 外部ツール / API
-- `python3 scripts/scaffold-prompt.py` — Layer 別雛形生成
-- `python3 scripts/merge-layers.py` — 1 prompt md/yaml へ統合
-- `python3 scripts/validate-prompt.py` — schema/構造検証
-- `python3 scripts/verify-completeness.py` — Layer 充足検証
-- `python3 plugins/skill-governance-lint/scripts/lint-agent-prompt-section.py` — 戻り検証
-- `python3 scripts/log-usage.py` — `LOGS.md` への利用統計記録
+script は SKILL.md「Runtime root contract」で解いた root から呼ぶ (`S="${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-prompt-creator-7layer/scripts"`)。
+- `python3 "$S/scaffold-prompt.py"` — Layer 別雛形生成
+- `python3 "$S/merge-layers.py"` — 1 prompt md/yaml へ統合
+- `python3 "$S/validate-prompt.py"` — schema/構造検証
+- `python3 "$S/verify-completeness.py"` — Layer 充足検証
+- `python3 "$GOV_LINT_DIR/scripts/lint-agent-prompt-section.py"` — 戻り検証 (`GOV_LINT_DIR` の解き方と、解けないときの扱いは SKILL.md の Additional Resources「戻り検証」)
+- `python3 "$S/log-usage.py"` — `LOGS.md` への利用統計記録
 
 ## Layer 4: 共通ポリシー層
 
@@ -124,7 +125,7 @@
 ## Layer 6: オーケストレーション層
 
 ### 6.1 上位 skill との接続
-- 呼び出し元: `run-skill-create` / `run-build-skill` (Step 7.5) / 手動 user-invocation
+- 呼び出し元: `run-prompt-create` の build 局面と利用者による個別起動
 - 後続 phase: `lint-agent-prompt-section.py` 戻り検証 → orchestrator への完了報告
 
 ### 6.2 並列性

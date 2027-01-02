@@ -345,7 +345,8 @@ def _resolved_nodes(nodes: list[dict[str, Any]], intents: dict[str, str], mode: 
     return result
 
 
-def _promotion_matches(root: Path, registration_path: Path, registration: dict[str, Any]) -> None:
+def _promotion_matches(root: Path, registration_path: Path, registration: dict[str, Any],
+                       package_path: Path, package: dict[str, Any]) -> dict[str, bytes]:
     raw = registration.get("promotion_receipt")
     if not isinstance(raw, str): raise ContractError("promotion_receipt path missing")
     receipt_path = _path(root, raw, must_exist=True)
@@ -357,6 +358,38 @@ def _promotion_matches(root: Path, registration_path: Path, registration: dict[s
     if isinstance(manifest, str):
         manifest_path = _path(root, manifest, must_exist=True)
         if manifest_path != registration_path: raise ContractError("promotion receipt points to a different registration manifest")
+    return _verified_generation_specs(package_path, package, registration["source_digest"],
+                                      current="generation_id" in receipt)
+
+
+def _verified_generation_specs(package_path: Path, package: dict[str, Any], source_digest: str,
+                               *, current: bool = False) -> dict[str, bytes]:
+    generation = package_path.parent
+    staging_manifest = generation / "staging-manifest.json"
+    if not current and not staging_manifest.exists():
+        return {}  # Historical receipts predate the published generation manifest.
+    files = _json_object(contained(staging_manifest, generation, must_exist=True)).get("files")
+    task_paths = package["task_spec_paths"]
+    required = {"feature-package.json", "workstream-inventory.json", "task-graph.json", "system-build-handoff.json", *task_paths}
+    if (package_path.name != "feature-package.json" or not isinstance(files, dict)
+            or set(files) != required or len(required) != len(PHASES) + 4):
+        raise ContractError("published generation manifest does not cover the exact package inputs")
+    digest = hashlib.sha256()
+    verified: dict[str, bytes] = {}
+    for relative in sorted(required):
+        content = _path(generation, relative, must_exist=True).read_bytes()
+        if hashlib.sha256(content).hexdigest() != str(files[relative]).removeprefix("sha256:"):
+            raise ContractError(f"published generation input digest mismatch: {relative}")
+        digest.update(relative.encode() + b"\0")
+        digest.update(content)
+        digest.update(b"\0")
+        if relative in task_paths:
+            verified[relative] = content
+        if relative == "feature-package.json" and json.loads(content) != package:
+            raise ContractError("feature package changed during registration preview")
+    if "sha256:" + digest.hexdigest() != source_digest:
+        raise ContractError("published generation digest does not match promotion receipt")
+    return verified
 
 
 def _find_node(nodes: list[dict[str, Any]], node_id: str) -> dict[str, Any] | None:
@@ -405,7 +438,7 @@ def _body_after_frontmatter(data: bytes) -> tuple[list[str], bytes] | None:
 
 
 def _plan_artifacts(root: Path, package_path: Path, package: dict[str, Any], nodes: list[dict[str, Any]],
-                    keys: list[str], *, refresh: bool) -> list[dict[str, Any]]:
+                    keys: list[str], *, refresh: bool, verified_specs: dict[str, bytes] | None = None) -> list[dict[str, Any]]:
     """One plan row per member artifact: create a missing file, keep an identical one, refresh a stale frontmatter.
 
     register (refresh=False) never overwrites: a different file at the path is someone else's. materialize
@@ -422,7 +455,7 @@ def _plan_artifacts(root: Path, package_path: Path, package: dict[str, Any], nod
         if not isinstance(lineage_path, str) or _path(root, lineage_path, must_exist=True) != spec_path:
             raise ContractError(f"{node['graph_node_id']}: source_lineage.source_path does not point to "
                                 f"task_spec_paths[{index}] ({spec_paths[index]})")
-        spec = spec_path.read_bytes()
+        spec = verified_specs[spec_paths[index]] if verified_specs else spec_path.read_bytes()
         text = _member_text(node, keys, spec)
         target = contained(root / node["file_path"], root, must_exist=False)
         before = target.read_bytes() if target.is_file() else None
@@ -517,7 +550,7 @@ def _register(args: argparse.Namespace) -> dict[str, Any]:
     package = _json_object(package_path); _validate_package(package, package_schema)
     registration = _json_object(registration_path)
     incoming = _validate_registration(registration, package, node_schema)
-    _promotion_matches(root, registration_path, registration)
+    verified_specs = _promotion_matches(root, registration_path, registration, package_path, package)
     mode = _tracker_mode(root, args.config, args.tracker_mode)
     resolved = _resolved_nodes(incoming, registration["binding_intents"], mode, node_schema)
     keys = _frontmatter_keys()
@@ -588,7 +621,7 @@ def _register(args: argparse.Namespace) -> dict[str, Any]:
         }
         _validate_schema(receipt, receipt_schema, receipt_schema, "registration-receipt")
         # C11 checks every graph node's artifact, so the members' files land in the same transaction as the nodes.
-        rows = _plan_artifacts(root, package_path, package, resolved, keys, refresh=False)
+        rows = _plan_artifacts(root, package_path, package, resolved, keys, refresh=False, verified_specs=verified_specs)
         if args.dry_run:
             return {**receipt, "dry_run": True, "idempotent": False, "write_count": 0,
                     "planned_artifacts": _artifact_report(rows)}
@@ -667,7 +700,10 @@ def _materialize(args: argparse.Namespace) -> dict[str, Any]:
                 raise ContractError(f"{node_id} is not a registered member of {package['feature_package_id']}")
             _validate_schema(node, node_schema, node_schema, f"output.nodes[{node_id}]")
             members.append(node)
-        rows = _plan_artifacts(root, package_path, package, members, keys, refresh=True)
+        promotion = package_path.parent / "atomic-promotion-receipt.json"
+        current = promotion.exists() and "generation_id" in _json_object(contained(promotion, root, must_exist=True))
+        verified_specs = _verified_generation_specs(package_path, package, receipt["source_digest"], current=current)
+        rows = _plan_artifacts(root, package_path, package, members, keys, refresh=True, verified_specs=verified_specs)
         pending = [row for row in rows if row["action"] != "unchanged"]
         report = {"status": "materialized" if pending else "noop", "dry_run": bool(args.dry_run),
                   "feature_package_id": package["feature_package_id"], "parent_feature": package["parent_feature"],

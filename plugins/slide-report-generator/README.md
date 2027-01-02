@@ -14,8 +14,8 @@ Node 製レンダリング/画像/印刷/検証エンジンは `vendor/` に **b
 | skills | `run-slide-report-generate` (主オーケストレータ) / `run-slide-report-modify` / `run-cross-deck-review` |
 | agents | 17 thin Task adapters (詳細 7 層 prompt は各 owner skill の `prompts/R*.md`) |
 | commands | `/slide-report-generate` / `/slide-report-status` |
-| hooks | `hook-postgen-eval.py` (PostToolUse・最小guard・成果物提示・利用者選択を促すadvisory・fail-soft) |
-| scripts | 主要な plugin-root scripts: `setup-playwright.py` / `validate-output-mode.py` / `lint-vendor-parity.py` / `validate-plugin-completeness.py` / `lint-reference-attribution.py` / `validate-report-visual.py` / `lint-contract-drift.py` / `lint-count-parity.py` (散文の数詞 ↔ 正本の実測値。件数は `ls scripts/` が正本なのでここに書かない) |
+| hooks | `hook-postgen-eval.py` (PostToolUse・最小guard。落ちたときだけ知らせる・fail-soft) |
+| scripts | 主要な plugin-root scripts: `setup-playwright.py` / `validate-output-mode.py` / `validate-plugin-completeness.py` / `lint-reference-attribution.py` / `validate-report-visual.py` / `lint-contract-drift.py` / `lint-count-parity.py` (散文の数詞 ↔ 正本の実測値。件数は `ls scripts/` が正本なのでここに書かない) |
 | schemas | `structure.schema.json` (slide) / `report-structure.schema.json` (report・共通コア共有) ほか |
 | references | 42 upstream + report 新規 5 (report-types / report-writing-rules / report-visual-strategy / mermaid-integration / report-narrative-logic) |
 | vendor | Node engine 一式 (191 files byte 携行: 真 schema 4本は plugin-root `schemas/` live SSOT) + report 新規 Node 2 (render-report.js / mermaid-render.js) |
@@ -28,18 +28,20 @@ Node 製レンダリング/画像/印刷/検証エンジンは `vendor/` に **b
 /slide-report-status <project-dir>               # 進行状況/フェーズ確認
 ```
 
-`run-slide-report-generate` skill がまず生成 (HTML / 決定論 render-slide.cjs / Codex 画像 / report render-report.js) → 最小guard → 現物提示 → 利用者選択を完了する。`light / standard / detailed` が選ばれた場合だけ、hearing・構成設計・仕様確定ゲート・生成後評価 (deck-evaluator・30種思考法・mode-aware) を選択範囲で駆動する。`accept-as-is` は evaluator 0 / improver 0 でhandoffを終え、release/exhaustiveは別の明示eventを必要とする。
+`run-slide-report-generate` skill は hearing (R1) → 構成設計と仕様確定ゲート (R2) → 生成 (HTML / 決定論 render-slide.cjs / Codex 画像 / report render-report.js) と最小guard (R3) → 現物提示 (R4) → 利用者選択 (R5) までを進める。仕様確定ゲートの WARN は成果物前に質問せず、仮定として R4 で明記する。`diagnose` が選ばれた場合だけ R6 で生成後評価 (evaluate-deck・deck-evaluator・30種思考法・mode-aware) を行い、指摘を提示してから改善の深さを 1 回だけ聞く (既定は standard・最大 3 周)。`accept-as-is` は evaluator 0 / improver 0 でhandoffを終え、release/exhaustiveは別の明示eventを必要とする。
 
 ## 初回セットアップ
+
+plugin 自体は Claude Code で `/plugin marketplace add daishiman/harness-dev` のあと `/plugin install slide-report-generator@skills` で入る。4 製品への入れ方は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) にある。
 
 Node engine は `vendor/` に携行済み。初回は次の1コマンドで、lockfileどおりの `node_modules` とOS/CPUに合うChromiumをプラグイン内へ復元する:
 
 ```bash
-python3 "${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/scripts/setup-playwright.py" --install
-python3 "${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/scripts/validate-output-mode.py" --preflight
+python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/setup-playwright.py" --install
+python3 "${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}/scripts/validate-output-mode.py" --preflight
 ```
 
-Chromium は platform-specific のためgitには固定同梱せず、インストール先ごとに `vendor/playwright-browsers/` へ取得する。`vendor/package.json` の `postinstall` も同じinstallerを呼ぶため、`vendor/` で `npm ci` した場合もglobal Playwright cacheへは保存しない。runtimeは自身のファイル位置からplugin rootを解決するため、install先の絶対パスに依存しない。
+Node依存とChromiumは `package-lock.json` のSHA-256およびNodeのOS/CPU別に `~/.cache/slide-report-generator/` へ復元する。`SRG_RUNTIME_CACHE_DIR` にプラグイン外の絶対パスを指定して保存先を変更できる。`setup-playwright.py --install`（または `vendor/` で `npm run setup:playwright`）を使用することで、プラグイン本体の内容は保持され、CodexのHook承認も安定する。`npm test` はこの外部ランタイムとcoverage保存先を使用する。
 
 `vendor/package.json` / lockfile とPlaywright runtimeは additive semantic gate、upstream vendor本体はsha256 pinで検証する。検証の正本は `EVALS.json` の `harness.mechanical[]` と下記の品質コマンド。
 
@@ -56,10 +58,10 @@ Mermaid は runtime 依存を増やさず、`mermaid-render.js` が CDN 初期�
 
 ## 品質・再現性
 
-- **vendor integrity**: `python3 "$CLAUDE_PLUGIN_ROOT/scripts/lint-vendor-parity.py"` が `vendor/vendor-digest-manifest.json` と照合する。upstream 非改変ファイルは sha256 pin、明示local overlayは owner付き semantic contract + tests/goldens で検証する。runtime schema は重複を避けて plugin-root `schemas/` を live SSOT にする。
+- **vendor**: `vendor/` は plugin が持つ描画エンジンで、ふるまいは `vendor/tests` と diagram goldens で確かめる。runtime schema は重複を避けて plugin-root `schemas/` を live SSOT にする。
 - **plugin completeness**: `python3 "$CLAUDE_PLUGIN_ROOT/scripts/validate-plugin-completeness.py"` が manifest 名・entry_points・hook 実体・必須 surface を検証する。
 - **mode 検証**: `validate-output-mode.py` が `output_mode`/`reportType` の値域を fail-closed 検証。
-- **生成後advisory**: `hook-postgen-eval.py` は deck/report 中核ファイル書込を検知し、実HTMLの UTF-8 open / HTML parse / 空・NUL破損 / secret だけを検査する。子プロセスや deck-evaluator は起動せず、成果物の提示と `accept-as-is / light / standard / detailed` の選択を促す。semantic evaluatorは改善レベル選択後だけ起動する。
+- **生成後advisory**: `hook-postgen-eval.py` は deck/report 中核ファイル書込を検知し、実HTMLの UTF-8 open / HTML parse / 空・NUL破損 / secret だけを検査する。落ちたときだけ中身を返し、PASS は無音にする。子プロセスや deck-evaluator は起動しない。成果物の提示と `accept-as-is / diagnose` の選択は SKILL.md の R4/R5 が持ち、semantic evaluatorは診断選択後だけ起動する。
 - **改善要望ループ**: `run-skill-feedback`（`skills/run-skill-feedback` は harness-creator の SSOT へ向く任意 symlink adapter）で本プラグインの skill への改善要望を起票・集約できる。これは本プラグイン所有の entry point ではないため、handoff routes / `plugin-composition.yaml` / `.claude-plugin/plugin.json` には含めない。
 
 `distributable: false` (社内専用・marketplace/bundle 非登録)。

@@ -20,7 +20,7 @@ SCRIPT = (
     / "plugins"
     / "harness-creator"
     / "skills"
-    / "run-skill-create"
+    / "run-build-skill"
     / "scripts"
     / "validate-intake-publish-ready.py"
 )

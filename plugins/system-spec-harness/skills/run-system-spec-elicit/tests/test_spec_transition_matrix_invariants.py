@@ -174,3 +174,12 @@ def test_run_chunk_persists_actual_max_loops() -> None:
     state = mod.init_state(_taxonomy())
     mod.run_chunk(state, [], max_loops=2)
     assert state["hearing_progress"]["max_loops"] == 2
+
+
+def test_init_rejects_existing_excluded_matrix_even_during_schema_upgrade() -> None:
+    state = mod.init_state(_taxonomy())
+    row = state["matrix"]["database"]
+    row["web"] = {"state": "対象外", "reason": "承認済みの対象範囲"}
+    with pytest.raises(mod.TransitionError, match="bootstrap state 専用"):
+        mod.init_state(_taxonomy(), state, schema_version="1.1")
+    assert row["web"]["reason"] == "承認済みの対象範囲"

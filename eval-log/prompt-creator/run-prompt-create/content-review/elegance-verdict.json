@@ -2,21 +2,24 @@
   "target": {
     "plugin": "prompt-creator",
     "skill": "run-prompt-create",
-    "skill_md_sha256": "888172096b442f9911e694cbe0fe5a06487e5819f6e363dca72874941cbbe411"
+    "skill_md_sha256": "58dc548c0b21bd27ca8266330ca527b980cf52241d50e362067dad2992d1e5f6",
+    "reviewed_skill_md_sha256": "58dc548c0b21bd27ca8266330ca527b980cf52241d50e362067dad2992d1e5f6",
+    "skill_dir_digest": "ef3ae6ac85f64bec3040bb0d5883a5afb35140ab7dee03df3a929b74f8667662"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
+    "omission": 1,
+    "inconsistency": 2,
+    "dependency_break": 1,
+    "smell": 1
   },
-  "reviewer": "runtime-profile-core-focused-review",
-  "reviewed_at": "2026-08-24T00:45:09Z",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:52:40Z",
   "iterations": 1,
   "human_review_required": false,
+  "notes": "経路 4 (文書全体の再レビュー、iteration 1。前回 PASS だが SKILL.md の sha がずれたので再評価)。コマンドと結果: (1) python3 scripts/lint-content-review.py --print-target prompt-creator/run-prompt-create → exit 0。target はその出力を写した (評価の前後で 2 回流して同じ値)。(2) git diff --no-index --stat /Users/dm/orca/workspaces/harness/main-2/plugins/prompt-creator/skills/run-prompt-create plugins/prompt-creator/skills/run-prompt-create → 6 ファイル (10 行足して 10 行削った)。変わったのは次の箇所。SKILL.md の :179 (exhaustive の案内)、:199 (Gotcha 7)、:211 (利用者が呼ぶ先)。prompts/R2-gate-review.md:42。schemas の findings (title と description、evaluator の enum から run-elegant-review を外した)、handoff (run-skill-create 互換の文を削った)、prompt-brief (例を run-build-skill に替えた)。workflow-manifest.json:120 (「集約する」)。(3) 前回の low 4 件を照合した。#1 elegant-review の取り残しは解消 (grep で残りは SKILL.md:84 の verify_by: elegant-review だけ。これは CRITERIA_VERIFY_BY の語彙なので違反にしない)。#2 max_retry の記録先、#3 TODO の扱い、#4 required_fixes の受け口は未解消。(4) findings.schema.json の evaluator の enum から run-elegant-review を外した影響を grep で確かめた。plugins/ と eval-log/ に \"evaluator\": \"run-elegant-review\" を出すもの・保存済みのものは無い。agents/prompt-creator-review-prompt.md:38 は assign-prompt-design-evaluator を出す。(5) `run-build-skill audit` の案内先を確かめた。run-build-skill の SKILL.md:4 の argument-hint と :80-84 のモード表に audit があり、`--scope prompt` も受ける。案内として成り立つ。(6) run-prompt-creator-7layer の SKILL.md:38,:130,:182 と、manifest の build (:46-47) と design-evaluate (:113-135) を照合した (指摘 1)。manifest の resourceIds と p0-lint の 9 コマンドが指す 8 本の script、references/resource-map.yaml の file はすべて実在した。(7) render-findings-score.py (書き込みなし) → score 90 / threshold 80。PD-002 (medium。本文の先頭 30 行に禁則が無い) は rubric の側で数えるので、elegance には重ねていない。pending_human は BD-004 だけ。criteria: frontmatter の IN1・IN2・OUT1 を全部評価した。IN1 と IN2 は起動モードの節と、elicit の行の exit 2 の条件 (SKILL.md:160) で確かめた。OUT1 (verify_by: elegant-review) は Phase 別の表の完了条件と完了レポート形式の欄が対応しているかで確かめた。Pre-choice/Post-choice の見出しと Runtime root contract は lint が求める構造なので評価の対象外とした。未検査: run-prompt-create を端から端まで実走していない。p0-lint の 9 コマンドも今回は流していない。判定: medium 以上の矛盾・漏れ・依存の破れは無く、指摘は low だけなので PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -25,13 +28,51 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "inline/inline が親orchestratorの制御責務に適合し、fork評価は委譲先skillの契約へ保持して二重forkを導入していない。"
+      "elegant-review の取り残しが SKILL.md (:179・:199・:211)、R2-gate-review.md:42、findings / handoff / prompt-brief の schema、manifest:120 からまとめて消えた。置き換え先の `run-build-skill audit` は実在するモード (`--scope prompt` あり) を指し、利用者が明示的に起こすという Gotcha 7 の約束を弱めていない。",
+      "findings.schema.json の evaluator の enum を狭めたが、それを出す側 (agents/prompt-creator-review-prompt.md:38) と保存済みの eval-log にその値が無いことを確かめられる。schema を狭めても既存の出力は壊れない。",
+      "manifest を実行順の正本にし、SKILL.md は phase ごとのゴールと完了条件だけを宣言するという分担が保たれている。design-evaluate の深さと周回 (manifest の depth_choice) も、R2-gate-review.md:40-41 と同じ言い方でそろっている。"
     ],
-    "negative_feedback": [],
+    "negative_feedback": [
+      "[low / inconsistency] Gotcha 7 (SKILL.md:199) と workflow-manifest.json:120 は「C1-C4 の自動評価は design-evaluate に集約する」と書く。一方、委譲先の run-prompt-creator-7layer は C1-C4 設計評価を worker の完了条件に内蔵する (7layer SKILL.md:38,:130,:182)。免除の条件は「呼出元が機械証跡 (design-findings JSON) で保証する場合のみ」。build の起動 (manifest:47) は免除の合図も findings のパスも渡さない。build は design-evaluate (step 4) より前に走り、accept-as-is では findings JSON がそもそも作られない。条件を字面どおり読むと、worker が提示の前に評価役を fork することになり、Key Rule 2 (SKILL.md:125) の「診断選択後に design-evaluate 1 つだけ」、:165 の「choice前の起動は順序違反」、Gotcha 1 にぶつかる。7layer SKILL.md:130 に「run-prompt-create では…design-evaluate がこの設計評価を担う」と明記されていて、実際にはそう読めるので low とした (7layer 側の指摘 2 の裏側)。",
+      "[low / omission] Gate 2 の差し戻しは最大 3 周 (manifest:72 の max_retry=3、SKILL.md:162、Gotcha 3 の :195) だが、何周目かを記録する欄が schemas/handoff.schema.json に無い (additionalProperties:false。improvement_round は design-evaluate の周回専用)。前回から未解消。3 周目で止める判断を、再開した実行では handoff から復元できない。",
+      "[low / inconsistency] SKILL.md:162 の p0-lint の行は「`TODO` …は findings 付きで build へ差し戻し」と書く。一方、Gate 2 で流れる run-prompt-creator-7layer/scripts/validate-prompt.py:107 は `TODO(human)` を通す (`TODO(?!\\(human\\))`)。前回から未解消。`TODO(human)` は意図して残す印なので、例外であることを表に書けば足りる。",
+      "[low / dependency_break] manifest:47 は、改善の周回と governance の差し戻しのときに「required_fixes を直す対象として渡す」と書く。しかし受け取る口が無い。run-prompt-creator-7layer の arguments (SKILL.md:6-7) にも schemas/prompt-brief.schema.json にも required_fixes が無い。前回から未解消。required_fixes は handoff.schema.json:31 にだけある。渡し方は呼ぶ側の LLM の裁量に任される。",
+      "[low / smell] Key Rule 10 (SKILL.md:134) が「doc/prompt-creator/ 由来の核心原則」と書くが、doc/prompt-creator/ は作業ツリーにも main-2 にも無い (doc/ は installers/doc/ へ移ったが、そこにも prompt-creator は無い)。出所の注記なので動きは変わらないが、根拠をたどれない。"
+    ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:runtime-profile-migration",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
-  "notes": "runtime-profile migration の incremental focused combined review。current SKILL.md 全文と変更依存を読み、(a)矛盾なし (b)漏れなし (c)規約整合 (d)依存関係整合で今回導入の未解決 medium/high 0、L0 rubric high severity 0 を確認した。既存の変更差分外 medium は focused scope 外。"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Key Rules",
+        "Phase 別ゴールと完了条件 (宣言核)",
+        "Gotchas"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "Phase 別ゴールと完了条件 (宣言核)",
+        "Gotchas"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Phase 別ゴールと完了条件 (宣言核)"
+      ]
+    },
+    "elegance:4": {
+      "sections": [
+        "End-to-End Flow (概観図。正本は workflow-manifest.json)",
+        "Phase 別ゴールと完了条件 (宣言核)"
+      ]
+    },
+    "elegance:5": {
+      "sections": [
+        "Key Rules"
+      ]
+    }
+  }
 }

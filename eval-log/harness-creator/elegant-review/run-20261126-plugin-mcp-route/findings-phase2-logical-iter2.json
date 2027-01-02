@@ -1,0 +1,731 @@
+{
+ "lane": "logical",
+ "agent": "elegant-logical-structural-analyst",
+ "prior_issue_verdicts": [
+  {
+   "id": "F-0001",
+   "verdict": "resolved",
+   "evidence": [
+    "plugins/harness-creator/scripts/validate-mcp-route.py:1549-1553",
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:915-923",
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:926-933"
+   ],
+   "reason": "_check_local_parts は build_model の parts を使うようになった。試験も、食い違いがあるときに fail することを期待している。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0002",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/scripts/mcp-route.ts:235-242",
+    "services/plugin-mcp/scripts/build-bundles.ts:580-584",
+    "services/plugin-mcp/src/mcp/server.ts:150-155",
+    "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md:156-157",
+    "plugins/harness-creator/CHANGELOG.md:20"
+   ],
+   "reason": "promptCollisions が全 skill の名前と比べ、衝突すると build を止める。server.ts で command を黙って外す処理は無くなり、契約の文と CHANGELOG の記述もこれと一致している。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0003",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/src/mcp/resolve.ts:32-34",
+    "services/plugin-mcp/src/mcp/resolve.ts:84-97",
+    "services/plugin-mcp/src/mcp/local.ts:48-50",
+    "services/plugin-mcp/src/mcp/compose.ts:166-167"
+   ],
+   "reason": "ROOT_VARS と SKILL_VARS を分けた。skill の変数は skill の dir だけを探し、skill が無ければ needsSkill を返す。手元で動かすときも CLAUDE_SKILL_DIR を export する。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0004",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/runtime/runtime.py:4-6",
+    "services/plugin-mcp/runtime/runtime.py:357",
+    "services/plugin-mcp/scripts/mcp-route.ts:337-407"
+   ],
+   "reason": "runtime.py は manifest の hooks[client] だけを読み、hook の正規化は mcp-route.ts の normalizeHooks の 1 か所で行う。Python の normalize_hooks は、表で照合するための写しとして残っている (F-0012 の側の話)。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0005",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/src/api/slug.ts:4-5",
+    "services/plugin-mcp/src/api/app.ts:51-54",
+    "services/plugin-mcp/src/index.ts:23",
+    "services/plugin-mcp/src/runtime/route.ts:30",
+    "services/plugin-mcp/web/logic.ts:94-106",
+    "services/plugin-mcp/scripts/build-bundles.ts:522",
+    "services/plugin-mcp/test/scripts/mcp-route-rules.test.ts:140-145",
+    "services/plugin-mcp/test/runtime/test_runtime.py:160-162"
+   ],
+   "reason": "slug の形の正本を SLUG_PATTERN の 1 か所にまとめ、API・Worker・web・build がそれを使う。nameError と SLUG_RE が一致することは試験で確かめている。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0006",
+   "verdict": "partial",
+   "evidence": [
+    "services/plugin-mcp/src/mcp/text.ts:7",
+    "services/plugin-mcp/src/mcp/text.ts:24",
+    "services/plugin-mcp/web/api.ts:13",
+    "services/plugin-mcp/web/api.ts:126-129",
+    "services/plugin-mcp/src/api/plugin-spec.ts:57-60",
+    "services/plugin-mcp/scripts/build-bundles.ts:131",
+    "services/plugin-mcp/scripts/runtime-tar.ts:162-171",
+    "services/plugin-mcp/scripts/runtime-tar.ts:185",
+    "services/plugin-mcp/scripts/runtime-tar.ts:190"
+   ],
+   "reason": "clip と shQuote は text.ts の 1 か所になり、compose.ts・local.ts・server.ts がそれを import する。web/api.ts も ExcludedKind と Via を import するようになった。",
+   "remaining": "(1) web/api.ts:126-129 の LocalRuntimeSpec は、plugin-spec.ts:57-60 を手で写したもの。型が一致するかを確かめる試験は無い。(2) 拡張子ごとの規則が 3 つの表に分かれている。CODE_EXT (build-bundles.ts:131)、NEEDS_BY_EXT (runtime-tar.ts:162-171)、正規表現 (runtime-tar.ts:185, 190) である。TS の中でこれらが一致するかは、Python の試験 (test_validate_mcp_route.py:392-406) が間接に見ているだけ。"
+  },
+  {
+   "id": "F-0007",
+   "verdict": "resolved",
+   "evidence": [
+    "plugins/harness-creator/CHANGELOG.md:5-26"
+   ],
+   "reason": "MR-001〜008 の記述は 1 つの Added の節にまとまり、互いに矛盾する文は無くなった。別件として CHANGELOG.md:134 に 2 つ目の ## [Unreleased] があるが、Phase 3 で入ったものかは未確認。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0008",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/scripts/runtime-tar.ts:27-31",
+    "services/plugin-mcp/scripts/runtime-tar.ts:40",
+    "services/plugin-mcp/scripts/build-bundles.ts:93-105",
+    "services/plugin-mcp/scripts/build-bundles.ts:255"
+   ],
+   "reason": "TEST_DIRS は tests だけになり、fixtures を残す理由はコメントに書かれた。PACK_SKIP_DIRS は TEST_DIRS と GENERATED_DIRS から作られ、build も同じ定数を import する。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0009",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/scripts/build-bundles.ts:701-704",
+    "services/plugin-mcp/src/mcp/compose.ts:121",
+    "services/plugin-mcp/src/mcp/compose.ts:140-143",
+    "services/plugin-mcp/src/mcp/local.ts:155-160",
+    "plugins/harness-creator/scripts/validate-mcp-route.py:1379"
+   ],
+   "reason": "context・agent・allowedTools・needsRuntime を目録に載せ、本文を組み立てるときに forkLines と notEnforced として伝える。MR-006 はこれらの欄を、SKILL.md の sha256 を通して間接に照合する。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0010",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/scripts/build-bundles.ts:569-579",
+    "services/plugin-mcp/scripts/build-bundles.ts:713-726",
+    "plugins/harness-creator/scripts/validate-mcp-route.py:1395-1399"
+   ],
+   "reason": "agents/*.md と skills/*/agents/*.md の両方を集め、Python の検査も同じ 2 つの置き場所を見る。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0011",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/scripts/build-bundles.ts:257",
+    "services/plugin-mcp/scripts/runtime-tar.ts:43-44",
+    "services/plugin-mcp/scripts/runtime-tar.ts:49-55"
+   ],
+   "reason": "dot で始まるファイルは理由付きで除外する。対応していない部品 (.mcp.json・.lsp.json・settings.json・output-styles・bin) は、UNSUPPORTED_COMPONENTS で via none と宣言されている。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0012",
+   "verdict": "partial",
+   "evidence": [
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:441-445",
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:124-152",
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:355-428",
+    "plugins/harness-creator/scripts/validate-mcp-route.py:98-171"
+   ],
+   "reason": "共有の表 mcp-route-cases.json は 10 key に増え、TS と Python の両方がそれで回るようになった。",
+   "remaining": "定数の照合は、今も TS の字面を正規表現で読む方法 (test_validate_mcp_route.py:124-152・355-428) に頼っている。validate-mcp-route.py:98-171 の定数の写しと、約 1700 行ある build の完全な写しも残っている。規則の本体 (拡張子・予約語・dir の表) を JSON にして TS と Python の両方が読む形には、まだなっていない。"
+  },
+  {
+   "id": "F-0013",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/scripts/mcp-route.ts:214",
+    "services/plugin-mcp/runtime/runtime.py:52"
+   ],
+   "reason": "予約語の表は TS と Python で揃っていて、test_validate_mcp_route.py の :362 と :1027 で照合している。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0014",
+   "verdict": "resolved",
+   "evidence": [
+    "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md:94-157",
+    "plugins/harness-creator/README.md:132",
+    "plugins/harness-creator/skills/run-skill-create/SKILL.md:128",
+    "plugins/harness-creator/skills/run-skill-create/references/gate-templates.md:27",
+    "plugins/harness-creator/plugin-composition.yaml:38"
+   ],
+   "reason": "数値と規則は ref-pkg-contract の「MCP の経路」の節にまとまった。ほかの 4 つの文書は、その節を正本として参照するだけになった。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0015",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/web/screens/Account.tsx:16-21",
+    "services/plugin-mcp/web/screens/Users.tsx:21-24",
+    "services/plugin-mcp/web/screens/Login.tsx:13",
+    "services/plugin-mcp/web/screens/PluginsHome.tsx:18"
+   ],
+   "reason": "profile・totp・local-runtime・password・email-change・connections・email-requests を web/components/ に切り出し、各画面がそれを import する。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0016",
+   "verdict": "partial",
+   "evidence": [
+    "services/plugin-mcp/src/api/plugin-spec.ts:41",
+    "services/plugin-mcp/src/api/plugin-spec.ts:76-96",
+    "services/plugin-mcp/web/screens/PluginsHome.tsx:725-727",
+    "services/plugin-mcp/scripts/build-bundles.ts:499",
+    "services/plugin-mcp/scripts/build-bundles.ts:528",
+    "services/plugin-mcp/scripts/build-bundles.ts:831",
+    "services/plugin-mcp/.gitignore:6"
+   ],
+   "reason": "除外の理由は reasons[] として管理画面に出るようになった。",
+   "remaining": "skippedPlugins (slug が不正などで丸ごと外したプラグイン) は g4-excluded.md にしか書かれない。目録 (catalog.ts に欄が無い) にも管理画面にも出ない。g4-excluded.md は gitignore の対象のままで、追跡するかどうかは利用者の判断が要る。"
+  },
+  {
+   "id": "F-0017",
+   "verdict": "resolved",
+   "evidence": [
+    "plugins/harness-creator/scripts/validate-mcp-route.py:1362-1444"
+   ],
+   "reason": "MR-006 は、版・skill・全ファイルの字数と sha256・guide・localRuntime・agents と commands・hooks・codexUnreachable・scripts・routes・runtime pack を比べる。比べないのは reason・group と、build が作る欄だけ。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0018",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/src/api/app.ts:153-199",
+    "services/plugin-mcp/web/screens/Account.tsx:366-410",
+    "services/plugin-mcp/web/App.tsx:251"
+   ],
+   "reason": "/me の profile・email-change・password・sessions・connections と、TOTP の登録・再登録の画面ができた。別件として、管理者の TOTP を別の管理者が再設定することは今も禁じられている (web/logic.ts:329、src/api/admin.ts:335)。端末を失くした管理者をどう回復させるかは、利用者が決める点として残る。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0019",
+   "verdict": "resolved",
+   "evidence": [
+    "services/plugin-mcp/web/App.tsx:50",
+    "services/plugin-mcp/web/App.tsx:160",
+    "services/plugin-mcp/web/App.tsx:176",
+    "services/plugin-mcp/web/App.tsx:220-258"
+   ],
+   "reason": "開閉の状態を localStorage に残し、aria-expanded・data-nav・アカウントのメニューを付けた。index.css:66 のコメントは未確認。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0020",
+   "verdict": "resolved",
+   "evidence": [
+    ".github/workflows/harness-creator-kit-ci.yml:247-283",
+    ".github/workflows/harness-creator-kit-ci.yml:287-304",
+    "scripts/discover_repo_tests.py:77-83",
+    "scripts/lint-test-discovery-coverage.py:138"
+   ],
+   "reason": "CI は bundles の build → validate --all --check-catalog → vitest → runtime の pytest の順に回り、verify がこれを必須にする。plugin-tests の job では目録を要る pytest が skip されるが、同じ照合を MR-006 が CI の中で行う。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0021",
+   "verdict": "partial",
+   "evidence": [
+    ".claude/changelog/governance-log.jsonl:57",
+    ".claude/changelog/governance-log.jsonl:59"
+   ],
+   "reason": "59 行目で、Phase 3 の 102 ファイルと sha256 を補った。",
+   "remaining": "post_review は 57〜59 行のどれでも未実施のまま。未追跡の 85 ファイルについては、rollback の文自体が「ファイル単位の自動の巻き戻しはできない」としている。巻き戻すには人が差分を見るしかなく、利用者の判断が要る。"
+  },
+  {
+   "id": "F-0022",
+   "verdict": "resolved",
+   "evidence": [
+    "eval-log/harness-creator/elegant-review/run-20261126-plugin-mcp-route/user-directives.json:5",
+    "eval-log/harness-creator/elegant-review/run-20261126-plugin-mcp-route/user-directives.json:53"
+   ],
+   "reason": "UD-1〜UD-6 が逐語で 5・12・18・26・40・53 行に記録されている。",
+   "remaining": ""
+  },
+  {
+   "id": "F-0023",
+   "verdict": "resolved",
+   "evidence": [
+    "plugins/harness-creator/scripts/validate-mcp-route.py:95",
+    "plugins/harness-creator/scripts/validate-mcp-route.py:1452-1457"
+   ],
+   "reason": "REBUILD_HINT を定数にし、目録が古いときと無いときの失敗の文で使う。",
+   "remaining": ""
+  }
+ ],
+ "paradigm_findings": [
+  {
+   "paradigm_id": 1,
+   "paradigm_name": "批判的思考",
+   "category": "A-logical",
+   "agent": "elegant-logical-structural-analyst",
+   "observations": [
+    "試験が誤った期待値を固定していないかを見た。plugins/harness-creator/tests/test_validate_mcp_route.py:915-933 は食い違いがあるときに fail を期待し (F-0001)、services/plugin-mcp/test/scripts/mcp-route-rules.test.ts:140-145 は nameError と SLUG_RE が一致することを確かめる。確かめた範囲では、誤った振る舞いを正として固定した試験は見つからなかった。",
+    "ただし frontmatter の読み方 (F-1001) と、build-hook-registry.py による Codex の matcher の訳し方 (F-1002) には、TS と Python を突き合わせる試験が無い。誤った期待値を固定しているのではなく、期待値そのものが無い状態である。",
+    "F-0002 は resolved。services/plugin-mcp/src/mcp/server.ts:150-155 から、command を黙って外す処理が無くなった。",
+    "plugins/harness-creator/CHANGELOG.md:134 に 2 つ目の ## [Unreleased] がある (F-0007 の別件)。Phase 3 で入ったかは未確認で、smell として記録だけ残す。",
+    "F-0018 の別件: services/plugin-mcp/web/logic.ts:329 と services/plugin-mcp/src/api/admin.ts:335 は、管理者の TOTP の再設定を今も禁じている。回復をどうするかは利用者が決めること。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/mcp-route.ts:235-242",
+      "plugins/harness-creator/CHANGELOG.md:5-26"
+     ],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/src/mcp/server.ts:135-155"
+     ],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-0012 (partial): plugins/harness-creator/scripts/validate-mcp-route.py:98-171 の定数の写しが残る"
+     ],
+     "violation_count": 1
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/runtime-tar.ts:40"
+     ],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.8
+  },
+  {
+   "paradigm_id": 2,
+   "paradigm_name": "演繹思考",
+   "category": "A-logical",
+   "agent": "elegant-logical-structural-analyst",
+   "observations": [
+    "前提: 判定の規則の正本は mcp-route.ts と build にあり、Python (validate-mcp-route.py) はそれを写したもの。ここから、同じ入力なら同じ判定になるはずだと導ける。",
+    "slug (F-0005)・予約語 (F-0013)・hook の正規化 (F-0004) は、共有の表か試験でつないであり、この前提に合う。",
+    "frontmatter の読み方はこの前提に反する。services/plugin-mcp/scripts/build-bundles.ts:293-302 は YAML の parse の誤りを握りつぶして {} を返す。plugins/harness-creator/scripts/validate-mcp-route.py:930-964 は行ごとの簡易な読みで、YAML の誤りに気づかない (F-1001)。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/src/api/slug.ts:4-5"
+     ],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PASS",
+     "evidence": [
+      "plugins/harness-creator/scripts/validate-mcp-route.py:1362-1444"
+     ],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-1001: services/plugin-mcp/scripts/build-bundles.ts:293-302 と plugins/harness-creator/scripts/validate-mcp-route.py:930-964"
+     ],
+     "violation_count": 1
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/runtime/runtime.py:357"
+     ],
+     "violation_count": 0
+    }
+   },
+   "issues": [
+    {
+     "id": "F-1001",
+     "condition": "C3",
+     "condition_signal": "inconsistency",
+     "severity": "medium",
+     "bucket": "schema",
+     "description": "SKILL.md の頭書き (frontmatter) の読み方が TS と Python で違う。TS の build-bundles.ts:293-302 は YAML の parse に失敗すると黙って {} を返し、その結果 :693-695 で name は id、description は空、userInvocable は true になる。Python の validate-mcp-route.py:930-964 の _frontmatter は行ごとの簡易な読みで、YAML の誤りを見つけない。:967-978 の _user_invocable と :1525-1546 の MR-003 も、この読み方を使う。そのため、たとえば description: Use when: X のように YAML として誤った頭書きでも、MR-003 は通る。一方 build は黙って description を空にし、user-invocable: false も無視して prompt を作る。MR-006 は userInvocable の差なら見つけるが、description は比べない (validate-mcp-route.py:1373-1374)。共有の表 mcp-route-cases.json にも frontmatter の項目が無い。",
+     "recommended_intervention": "次の 3 つを行う。(1) build-bundles.ts の frontmatter() で、parse の誤りを throw にするか、excluded と理由に載せる。(2) mcp-route-cases.json に frontmatter の表を足し、TS と Python の両方で回す。表には、user-invocable の字面のゆれ・誤った YAML・引用符付きの key を含める。(3) MR-006 で skill の description も比べる。",
+     "location": "services/plugin-mcp/scripts/build-bundles.ts:293-302",
+     "depends_on": [
+      "F-0012"
+     ],
+     "root_cause": "frontmatter の読み方が共有の規則に入っておらず、TS (完全な YAML の parser) と Python (簡易な行ごとの読み) で別々に書かれている。しかも TS は失敗を握りつぶすので、食い違っても気づけない。",
+     "auto_fixable": false
+    }
+   ],
+   "score": 0.7
+  },
+  {
+   "paradigm_id": 3,
+   "paradigm_name": "帰納的思考",
+   "category": "A-logical",
+   "agent": "elegant-logical-structural-analyst",
+   "observations": [
+    "共有の規則を読む側が複数ある例を集めた。(1) slug は 4 か所で実装されている (services/plugin-mcp/scripts/mcp-route.ts:66・:212、services/plugin-mcp/src/api/slug.ts:4、services/plugin-mcp/runtime/runtime.py:49-51、validate-mcp-route.py)。どれも試験でつないである。(2) 予約語は試験でつないである (F-0013)。(3) codex-hook-map.json を読む側は 2 つあるのに、試験でつないでいない (F-1002)。",
+    "ここから言えること: 試験でつないだ表は揃っており、つないでいない表だけが食い違っている。食い違うかどうかは、表を共有しているかではなく、共有の表 (mcp-route-cases.json) で両方を回しているかで決まる。",
+    "F-0012 の残り: plugins/harness-creator/tests/test_validate_mcp_route.py:124-152 は、今も TS の字面を正規表現で読んでいる。",
+    "F-0006 の残り: 拡張子の規則が 3 つの表に分かれている (services/plugin-mcp/scripts/build-bundles.ts:131、services/plugin-mcp/scripts/runtime-tar.ts:162-171)。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/test/scripts/mcp-route-rules.test.ts:140-145"
+     ],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PASS",
+     "evidence": [
+      "plugins/harness-creator/tests/test_validate_mcp_route.py:441-445"
+     ],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-1002: plugins/harness-creator/scripts/build-hook-registry.py:92-118 と services/plugin-mcp/scripts/mcp-route.ts:506-564",
+      "F-0006 (partial): services/plugin-mcp/scripts/runtime-tar.ts:162-171"
+     ],
+     "violation_count": 2
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [
+      "plugins/harness-creator/scripts/build-hook-registry.py:49"
+     ],
+     "violation_count": 0
+    }
+   },
+   "issues": [
+    {
+     "id": "F-1002",
+     "condition": "C3",
+     "condition_signal": "inconsistency",
+     "severity": "medium",
+     "bucket": "hook-ci",
+     "description": "同じ codex-hook-map.json を 2 つの実装が別々に解釈しており、同じ hook でも Codex への写し方が変わる。TS (mcp-route.ts:506-526 translateCodexMatcher と :532-564 codexHookSettings) は matcherAliases・codexHandlerFields・eventTimeoutMaxSeconds を使い、トークンを trim する。Python (build-hook-registry.py:92-118 translate_matcher と :121-170) が読むのは codexEvents・toolScopedEvents・toolMap の 3 つだけ (:41)。そのため Python は、トークンを trim しない (:100)・別名を残さない・if・asyncRewake・onFailure を持つ handler を除外しない (:145-166)・SessionEnd の timeout を 3 秒に切り詰めない (:163)。具体的には、matcher が Agent のとき、TS は残すが Python では到達不能になる。Bash は、TS では shell_command|exec_command|Bash、Python では shell_command|exec_command になる。表の description (codex-hook-map.json:2) は Python が 3 つしか読まないことを書いている。しかし rules (:47・:50・:51) は写すときの一般的な規則として書かれており、repo の .codex/hooks.json を作る側はそれを守っていない。build-hook-registry.py を mcp-route-cases.json の codexHooks の表で回す試験も無い。",
+     "recommended_intervention": "build-hook-registry.py の matcher の訳と handler の除外を、mcp-route-cases.json の codexHooks の表に照らす pytest を足し、TS と同じ規則に揃える。揃えないことにするなら、codex-hook-map.json の rules の各項に、どちらの実装に効く規則かを明記する。",
+     "location": "plugins/harness-creator/scripts/build-hook-registry.py:92-118",
+     "depends_on": [],
+     "root_cause": "対応表 (データ) は 1 つにしたが、表を解釈する規則は 2 つの実装に別々に書かれたまま。Phase 3 で、共有の表による照合を TS の側にだけ足した。",
+     "auto_fixable": false
+    }
+   ],
+   "score": 0.7
+  },
+  {
+   "paradigm_id": 4,
+   "paradigm_name": "アブダクション",
+   "category": "A-logical",
+   "agent": "elegant-logical-structural-analyst",
+   "observations": [
+    "観察: 規則が 3 か所 (validate-mcp-route.py・build-bundles.ts・mcp-route.ts) に重なる状態は、反復 2 でも形を変えて残っている。最も筋の通る説明は、Python の検査が、node の無い plugin CI でも動く独立した検査役として作られていることである (plugins/harness-creator/CHANGELOG.md:12 の n/a の扱い、plugins/harness-creator/scripts/validate-mcp-route.py:1362-1444)。重なり自体は意図されたものとみられる。問題は、重なった実装を揃える仕組みが、TS の字面を正規表現で読む方法に頼っていることにある (F-0012 の残り)。",
+    "Phase 3 で、mcp-route.ts の判定の多くは TS の側で 1 か所にまとまった。normalizeHooks (services/plugin-mcp/scripts/mcp-route.ts:337-407)、promptCollisions (:235-242)、slug (services/plugin-mcp/src/api/slug.ts:4-5) である。build-bundles.ts も、これらを import して使う形になった (services/plugin-mcp/scripts/build-bundles.ts:586-589)。",
+    "文書とコードの矛盾を探した。CHANGELOG.md:5-26 と ref-pkg-contract/SKILL.md:94-157 の記述は、いまのコードの振る舞いと一致していた。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [
+      "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md:156-157",
+      "services/plugin-mcp/src/mcp/server.ts:150-155"
+     ],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PASS",
+     "evidence": [
+      "plugins/harness-creator/scripts/validate-mcp-route.py:1362-1444"
+     ],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-0012 (partial): plugins/harness-creator/tests/test_validate_mcp_route.py:355-428"
+     ],
+     "violation_count": 1
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/build-bundles.ts:586-589"
+     ],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.75
+  },
+  {
+   "paradigm_id": 5,
+   "paradigm_name": "垂直思考",
+   "category": "A-logical",
+   "agent": "elegant-logical-structural-analyst",
+   "observations": [
+    "UD-1 を部品の種類ごとに掘り下げた。skill は get_skill と prompt (services/plugin-mcp/src/mcp/server.ts:135-147)。reference は get_reference。command は prompt と get_command (server.ts:150-155、Codex 向けは UD-4)。agent は get_agent と、runtime.py の agents install (claude は md、codex は toml)。hook は pack と、runtime.py の hooks install (services/plugin-mcp/runtime/runtime.py:357)。手元の script は run_script か pack。どの種類にも MCP の経路がある。",
+    "Codex に届かない hook は、黙って落とさず codexUnreachable に出る (services/plugin-mcp/scripts/build-bundles.ts:611)。",
+    "Codex の client が MCP の prompt を表示するかは未確認 (UD-4 の文でも確かめられていない)。command を get_command の tool で呼べることは確認した。",
+    "経路の入口より前で、プラグインを丸ごと外す場合がある。その skippedPlugins は g4-excluded.md にしか書かれず、利用者からは見えない (F-0016 の残り、services/plugin-mcp/scripts/build-bundles.ts:831)。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/src/mcp/resolve.ts:84-97"
+     ],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-0016 (partial): services/plugin-mcp/scripts/build-bundles.ts:499 と :831"
+     ],
+     "violation_count": 1
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/src/mcp/local.ts:48-50"
+     ],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/runtime/runtime.py:4-6"
+     ],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.75
+  },
+  {
+   "paradigm_id": 6,
+   "paradigm_name": "要素分解",
+   "category": "B-structural",
+   "agent": "elegant-logical-structural-analyst",
+   "observations": [
+    "プラグインを要素に分けて、それぞれの扱いを見た。frontmatter・本文・参照・script・hook・agent・command・dot ファイル・対応していない部品である。dot ファイル (F-0011)、tests と fixtures (F-0008)、agent の 2 つの置き場所 (F-0010) は resolved。対応していない部品は services/plugin-mcp/scripts/runtime-tar.ts:49-55 で宣言されている。",
+    "web の型を部品として見ると、LocalRuntimeSpec だけは手で写したものが残っている (services/plugin-mcp/web/api.ts:126-129 と services/plugin-mcp/src/api/plugin-spec.ts:57-60、F-0006 の残り)。",
+    "frontmatter という要素には、TS と Python に共通の規則が無い (F-1001。issue は演繹思考に記載)。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/runtime-tar.ts:27-31"
+     ],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/build-bundles.ts:569-579",
+      "services/plugin-mcp/scripts/runtime-tar.ts:49-55"
+     ],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-0006 (partial): services/plugin-mcp/web/api.ts:126-129"
+     ],
+     "violation_count": 1
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/build-bundles.ts:93-105"
+     ],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.75
+  },
+  {
+   "paradigm_id": 7,
+   "paradigm_name": "MECE",
+   "category": "B-structural",
+   "agent": "elegant-logical-structural-analyst",
+   "observations": [
+    "経路 (via) は body・run_script・prompt・agent・pack・none の 6 つで、漏れが無い。決まっていないファイルは、pack に入れたかどうかで pack か none になる (services/plugin-mcp/scripts/build-bundles.ts:631-634)。pack にあるのに経路の一覧に無いファイルがあれば、build を止める (:636)。",
+    "対応していない部品は via none で宣言されている (services/plugin-mcp/scripts/runtime-tar.ts:49-55)。いまの plugins/ に bin と output-styles は 0 件 (Glob で確認)。",
+    "MR-006 で比べる欄は F-0017 で広がった (plugins/harness-creator/scripts/validate-mcp-route.py:1362-1444)。ただし skill の description は比べる対象に入っていない (:1373-1374、F-1001 の一部)。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/build-bundles.ts:636"
+     ],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-1001 (issue は演繹思考に記載): plugins/harness-creator/scripts/validate-mcp-route.py:1373-1374 で description を比べない"
+     ],
+     "violation_count": 1
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/build-bundles.ts:631-634"
+     ],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/runtime-tar.ts:40"
+     ],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.8
+  },
+  {
+   "paradigm_id": 8,
+   "paradigm_name": "2 軸思考",
+   "category": "B-structural",
+   "agent": "elegant-logical-structural-analyst",
+   "observations": [
+    "1 つ目の軸を client (Claude Code / Codex)、2 つ目の軸を部品の種類とした。skill は、Claude では prompt と get_skill、Codex では get_skill (prompt は未確認)。command は、Claude では prompt、Codex では get_command。agent は、Claude では md、Codex では toml として install する。hook は、Claude では claudeHookSettings、Codex では codexHookSettings と codexUnreachable で扱う (services/plugin-mcp/scripts/build-bundles.ts:611)。script は、どちらの client でも run_script か pack。表に空いた欄は無い。",
+    "3 つ目の軸として、Codex に写す経路を分けた。repo の .codex/hooks.json を作る build-hook-registry.py と、MCP の runtime pack を作る mcp-route.ts である。この 2 つの欄では、同じ hook でも結果が違う (F-1002。issue は帰納的思考に記載)。",
+    "新しい smell は見つからなかった。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/src/mcp/server.ts:135-155"
+     ],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/scripts/build-bundles.ts:611-620"
+     ],
+     "violation_count": 0
+    },
+    "C3": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-1002 (issue は帰納的思考に記載): plugins/harness-creator/references/codex-hook-map.json:47"
+     ],
+     "violation_count": 1
+    },
+    "C4": {
+     "verdict": "PASS",
+     "evidence": [
+      "services/plugin-mcp/runtime/runtime.py:357"
+     ],
+     "violation_count": 0
+    }
+   },
+   "issues": [],
+   "score": 0.75
+  },
+  {
+   "paradigm_id": 9,
+   "paradigm_name": "プロセス思考",
+   "category": "B-structural",
+   "agent": "elegant-logical-structural-analyst",
+   "observations": [
+    "CI は、bundles の build → validate --all --check-catalog → vitest → runtime の pytest の順に回る (.github/workflows/harness-creator-kit-ci.yml:247-283)。verify はこれを必須にする (:287-304)。F-0020 は resolved。",
+    "この job は、git で追跡していない services/plugin-mcp に強く依存している (:264 の pnpm-lock.yaml、:267 の install)。それなのに job には、services/plugin-mcp が無いときに飛ばす守りが無い (F-1003)。",
+    "governance の流れは、post_review が 57〜59 行のどれでも未実施で、rollback は人の手に頼る (.claude/changelog/governance-log.jsonl:59、F-0021 の残り)。",
+    "orchestrator の主張 (tsc・vitest 936 件・pnpm build) は、こちらでは実行できないので未確認。"
+   ],
+   "condition_matrix": {
+    "C1": {
+     "verdict": "PASS",
+     "evidence": [
+      ".github/workflows/harness-creator-kit-ci.yml:287-304"
+     ],
+     "violation_count": 0
+    },
+    "C2": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-0021 (partial): .claude/changelog/governance-log.jsonl:59 の post_review が未実施"
+     ],
+     "violation_count": 1
+    },
+    "C3": {
+     "verdict": "PASS",
+     "evidence": [
+      "scripts/discover_repo_tests.py:77-83",
+      "scripts/lint-test-discovery-coverage.py:138"
+     ],
+     "violation_count": 0
+    },
+    "C4": {
+     "verdict": "FAIL",
+     "evidence": [
+      "F-1003: .github/workflows/harness-creator-kit-ci.yml:264"
+     ],
+     "violation_count": 1
+    }
+   },
+   "issues": [
+    {
+     "id": "F-1003",
+     "condition": "C4",
+     "condition_signal": "dependency_break",
+     "severity": "low",
+     "bucket": "hook-ci",
+     "description": "git で追跡している .github/workflows/harness-creator-kit-ci.yml:247-283 が、追跡していない services/plugin-mcp に強く依存している (:264 の pnpm-lock.yaml と :267 の install)。validate-mcp-route.py には、services/plugin-mcp が無ければ n/a にする扱いがある (plugins/harness-creator/CHANGELOG.md:12)。しかし CI の job には同じ守りが無い。追跡しているファイルだけを先に commit すると、verify が赤になる。commit の予定は未確認。",
+     "recommended_intervention": "同じ変更の中で services/plugin-mcp も commit する。分けて commit するなら、job に hashFiles('services/plugin-mcp/package.json') != '' の条件を付ける。",
+     "location": ".github/workflows/harness-creator-kit-ci.yml:264",
+     "depends_on": [
+      "F-0021"
+     ],
+     "root_cause": "新しい service がまだ git で追跡されていないのに、それを前提にした CI の job を、追跡しているファイルに先に足した。",
+     "auto_fixable": false
+    }
+   ],
+   "score": 0.7
+  }
+ ],
+ "notes": [
+  "read-only を守った。.dev.vars・<scratchpad>/e2e/ の *.sh・subagent の .output ファイル・token・secret・TOTP の鍵の値は、読んでも表示してもいない。",
+  "orchestrator の主張 (tsc exit 0・vitest 936 件 pass・pnpm build exit 0・jp-web-design の verify v0・v1 PASS) は、こちらで実行できないので未確認。",
+  "Codex の client が MCP の prompt を表示するかは未確認。command を Codex から呼べることは、get_command の tool (services/plugin-mcp/src/mcp/server.ts:135-142) で確認した。",
+  "規則の重なりのいま: 判定の規則は TS の中では mcp-route.ts にまとまった。Python の写しは、独立した検査役として意図的に残されている。両者を揃える仕組みは、共有の表 (10 key) と、TS の字面を正規表現で読む方法の 2 つ (F-0012 の残り)。共有の表に入っていない規則 (frontmatter と、build-hook-registry.py による Codex の matcher の訳) だけが食い違っている (F-1001・F-1002)。",
+  "_detect_setup の順は TS と Python で違う。ただし _setup_key で並べ替えてから比べるので実害は無い。extractPathRefs は TS にしか無く、MR-006 は件数だけを比べる。これは宣言されたとおりの振る舞い。",
+  "新しい issue は F-1001 (演繹思考)・F-1002 (帰納的思考)・F-1003 (プロセス思考) の 3 件で、どれも 1 つの思考法にだけ書いた。ほかの思考法の condition_matrix で触れるときは、id で参照するだけにした。"
+ ]
+}

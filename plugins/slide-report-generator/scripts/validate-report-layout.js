@@ -224,9 +224,9 @@ async function run() {
     process.exit(1);
   }
 
-  const { configurePluginLocalPlaywright } = require(path.join(VENDOR, 'scripts', 'playwright-runtime.js'));
+  const { configurePluginLocalPlaywright, loadPlaywright } = require(path.join(VENDOR, 'scripts', 'playwright-runtime.js'));
   configurePluginLocalPlaywright();
-  const { chromium } = require(path.join(VENDOR, 'node_modules', 'playwright'));
+  const { chromium } = loadPlaywright();
 
   let errors = 0;
   let warnings = 0;

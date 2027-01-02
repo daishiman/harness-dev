@@ -20,16 +20,16 @@ SSOT_PATH = ROOT / "scripts" / "feedback_contract_ssot.py"
 
 LINT_CONTENT_REVIEW = ROOT / "scripts" / "lint-content-review.py"
 LINT_FEEDBACK_PROTOCOL = ROOT / "scripts" / "lint-feedback-protocol.py"
-RENDER_COMBINATORS = (
+SYNC_RUNTIME_ASSETS = (
     ROOT
     / "plugins" / "harness-creator" / "skills" / "run-build-skill"
-    / "scripts" / "render-combinators.py"
+    / "scripts" / "sync-runtime-assets.py"
 )
 
 CONSUMERS = [
     LINT_CONTENT_REVIEW,
     LINT_FEEDBACK_PROTOCOL,
-    RENDER_COMBINATORS,
+    SYNC_RUNTIME_ASSETS,
 ]
 
 # 判定用スタンドアロン *リテラル* / 比較を禁止する (パス構築や SSOT 由来エイリアスは許容)。
@@ -92,7 +92,7 @@ def test_engine_skills_closure_is_ssot_frozenset(fc):
     """エンジン閉包 (収束ポリシー/評価経路) の列挙は SSOT の frozenset のみ (散在禁止)。"""
     assert isinstance(fc.ENGINE_SKILLS, frozenset)
     assert fc.ENGINE_SKILLS == frozenset(
-        {"run-elegant-review", "run-skill-iter-improve", "run-skill-live-trial"}
+        {"run-build-skill"}
     )
 
 
@@ -101,11 +101,11 @@ def test_requires_subject_copy_truth_table(fc):
     for engine in sorted(fc.ENGINE_SKILLS):
         assert fc.requires_subject_copy("harness-creator", engine) is True
     # 通常 skill は直接編集を維持 (False)
-    for normal in ("run-build-skill", "run-skill-feedback", ""):
+    for normal in ("run-migrate-audit", "run-skill-feedback", ""):
         assert fc.requires_subject_copy("harness-creator", normal) is False
     # 他 plugin はエンジン名の skill でも False (交差条件は自己 plugin のみ)
     for other in ("company-master", "mf-kessai-invoice-check", ""):
-        assert fc.requires_subject_copy(other, "run-elegant-review") is False
+        assert fc.requires_subject_copy(other, "run-build-skill") is False
 
 
 # ────────────── (b-1) 判定用リテラルが consumer に残っていない ──────────────
@@ -135,9 +135,9 @@ def test_self_dogfooding_plugin_dir_exists(fc):
 
 
 def test_self_derive_parity_with_ssot_literal(fc):
-    """parents[N].name self-derive する consumer (render-combinators)
+    """parents[N].name self-derive する consumer (sync-runtime-assets)
     と SSOT literal の値が一致する。二重管理 drift (consumer 依存で述語真理値が分裂) を検知。"""
-    for consumer, depth in ((RENDER_COMBINATORS, 3),):
+    for consumer, depth in ((SYNC_RUNTIME_ASSETS, 3),):
         derived = consumer.resolve().parents[depth].name
         assert derived == fc.SELF_DOGFOODING_PLUGIN, (
             f"{consumer.name}: parents[{depth}].name={derived!r} が "
@@ -159,8 +159,8 @@ def test_feedback_protocol_uses_predicate():
     assert "import feedback_contract_ssot" in src
 
 
-def test_render_combinators_uses_predicate():
-    src = RENDER_COMBINATORS.read_text(encoding="utf-8")
+def test_sync_runtime_assets_uses_predicate():
+    src = SYNC_RUNTIME_ASSETS.read_text(encoding="utf-8")
     assert "is_feedback_deploy_exempt" in src
     assert "feedback_contract_ssot" in src
 
@@ -168,15 +168,15 @@ def test_render_combinators_uses_predicate():
 # ───────────── (b-3) 二段確認: import して runtime で SSOT に解決する ─────────────
 
 
-def test_render_combinators_resolves_ssot_at_runtime():
-    mod = _load(RENDER_COMBINATORS, "render_combinators_under_test")
+def test_sync_runtime_assets_resolves_ssot_at_runtime():
+    mod = _load(SYNC_RUNTIME_ASSETS, "sync_runtime_assets_under_test")
     assert mod._FC.is_feedback_deploy_exempt("harness-creator") is True
     assert mod._FC.is_feedback_deploy_exempt("company-master") is False
 
 
 def test_apply_feedback_loop_still_skips_self(tmp_path):
     """apply_feedback_loop は harness-creator では自己コピーを作らない。"""
-    mod = _load(RENDER_COMBINATORS, "render_combinators_behavior")
+    mod = _load(SYNC_RUNTIME_ASSETS, "sync_runtime_assets_behavior")
     sc = tmp_path / "harness-creator"
     sc.mkdir()
     link = mod.apply_feedback_loop(sc)

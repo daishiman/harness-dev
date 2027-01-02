@@ -6,20 +6,22 @@ type: reference
 
 # 問い設計技法カタログ（8 技法）
 
-`skill-intake-interviewer` / `skill-intake-purpose-excavator` SubAgent がここから技法を選択して対話を組み立てる。各技法は「目的・適用条件・問いかけ例・期待回答・誤用」を明示する。サンプルは `google-forms-generator` を題材にする。
+`skill-intake-purpose-excavator` が深掘りの問いに合う技法を選ぶ。各技法は「目的・適用条件・問いかけ例・期待回答・誤用」を明示する。サンプルは `google-forms-generator` を題材にする。
 
 ## 技法一覧
 
-| # | 技法 | 一言で | 主用途 | 深度 |
-|---|------|--------|--------|------|
-| 1 | 5 Whys | なぜを 5 回 | 真因深掘り | 高 |
-| 2 | JTBD | 雇う仕事 | 動機構造化 | 高 |
-| 3 | Magic Wand | 魔法の杖 | 理想像炙り出し | 中 |
-| 4 | Pain Story | 痛みの物語 | 直近挫折の再現 | 中 |
-| 5 | Day in the Life | 一日の流れ | 文脈把握 | 中 |
-| 6 | Reverse Brief | 逆提案 | 認識合わせ | 高 |
-| 7 | Stakeholder Map | 関係者地図 | 共有相手特定 | 低 |
-| 8 | Current Workaround | いまの代替手段 | 痛み定量化 | 中 |
+| # | 技法 | 識別子 | 一言で | 主用途 | 深度 |
+|---|------|--------|--------|--------|------|
+| 1 | 5 Whys | `5whys` | なぜを 5 回 | 真因深掘り | 高 |
+| 2 | JTBD | `jtbd` | 雇う仕事 | 動機構造化 | 高 |
+| 3 | Magic Wand | `magic_wand` | 魔法の杖 | 理想像炙り出し | 中 |
+| 4 | Pain Story | `pain_story` | 痛みの物語 | 直近挫折の再現 | 中 |
+| 5 | Day in the Life | `day_in_the_life` | 一日の流れ | 文脈把握 | 中 |
+| 6 | Reverse Brief | `reverse_brief` | 逆提案 | 認識合わせ | 高 |
+| 7 | Stakeholder Map | `stakeholder_map` | 関係者地図 | 共有相手特定 | 低 |
+| 8 | Current Workaround | `current_workaround` | いまの代替手段 | 痛み定量化 | 中 |
+
+`purpose.json` の `techniques_used` には、表示名ではなく「識別子」列の値を書く。識別子の正本は `intake.schema.json` の §3 (`3_purpose_excavator.techniques_used`) の enum で、この辞書の 8 つのほかに、本文をここに持たない `tacit_extraction` (Tacit Extraction)・`premortem` (Pre-mortem)・`outcome_question`・`constraint_relaxation` がある。enum に無い名前は、Phase 9 の `build-intake-json.py` が P5 へ戻す。
 
 ---
 

@@ -6,7 +6,7 @@
 #   - argv: <handoff-json>
 # outputs:
 #   - stdout: OK summary
-#   - stderr: schema/routing/top-sort/envelope violation
+#   - stderr: schema/routing/top-sort/envelope/skill-brief 射影 violation / standalone 開示
 #   - exit: 0=OK / 1=violation / 2=usage error
 # contexts: [C, E]
 # network: false
@@ -17,11 +17,14 @@
 """build handoff 契約を検証する。
 
 run-plugin-dev-plan 自体は L4 実 build を行わない。代わりに、後段 build skill が
-迷わず消費できる routing artifact を出すことをこの gate で保証する。
+迷わず消費できる routing artifact を出すことをこの gate で保証する。skill component は
+ハンドオフで render-skill-brief.py が作る skill-brief と同じ射影を plan の時点で作り、
+実 schema と照らす (OUT2)。
 """
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -30,7 +33,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import specfm  # noqa: E402
 
 ALLOWED_BUILDERS = {
-    "run-skill-create",
     "run-build-skill",
     "parent-skill-build",
     "plugin-scaffold",
@@ -101,7 +103,7 @@ def _route_errors(route: dict, idx: int, ids: set[str], plan_dir: Path) -> list[
         errors.append(f"{prefix}.build_args が非空 object でない")
     elif builder == "run-build-skill" and build_args.get("kind") != build_kind:
         errors.append(f"{prefix}.build_args.kind={build_args.get('kind')!r} が build_kind={build_kind!r} と不一致")
-    elif builder == "run-skill-create":
+    elif builder == "run-build-skill" and build_kind == "skill":
         if not str(build_args.get("skill_name", "")).strip():
             errors.append(f"{prefix}.build_args.skill_name が空")
         # brief_path は render-skill-brief.py 出力先の宣言 (plan_dir 相対・推奨
@@ -301,6 +303,68 @@ def _load_inventory_components(plan_dir: Path) -> list[dict]:
     if not isinstance(data, dict) or not isinstance(data.get("components"), list):
         return []
     return [c for c in data["components"] if isinstance(c, dict)]
+
+
+def _goal_spec_user_request(plan_dir: Path) -> str | None:
+    """<plan_dir>/goal-spec.json の user_request_verbatim を fail-soft に返す。
+
+    render-skill-brief.py が隣の goal-spec から brief へ写す値と同じものを使う。goal-spec の
+    形の検査は check-plugin-goal-spec.py の担当なので、読めなければ None にする。
+    """
+    path = plan_dir / "goal-spec.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None
+    value = data.get("user_request_verbatim") if isinstance(data, dict) else None
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _check_skill_brief_projection(plan_dir: Path) -> list[str]:
+    """inventory の各 skill component が skill-brief へ射影でき、実 schema を満たすか検査する。
+
+    射影と照合は render-skill-brief.py の project_brief / validate_against_schema をそのまま
+    使う (同じ規則を二重に書かない)。feedback_contract の各 criterion の text が brief の
+    checklist に載ったか (L4 の完了条件へ届くか) も criteria_carry_errors で照らす。
+    inventory の無い孤立 handoff fixture では何もしない。
+    実 schema の無い単独 install では照合を省き、そのことを stderr へ開示する。
+    """
+    targets = [c for c in _load_inventory_components(plan_dir)
+               if str(c.get("component_kind", "")).strip() == "skill"]
+    if not targets:
+        return []
+    loader = importlib.util.spec_from_file_location(
+        "render_skill_brief", Path(__file__).with_name("render-skill-brief.py")
+    )
+    renderer = importlib.util.module_from_spec(loader)
+    loader.loader.exec_module(renderer)
+    schema_path = renderer.find_schema_path()
+    if schema_path is None:
+        sys.stderr.write(
+            f"standalone: 実 schema (plugins/{renderer.SCHEMA_REL}) が見つからないため "
+            "skill-brief 射影の照合を省略した。\n"
+        )
+        return []
+    try:
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        return [f"skill-brief.schema.json を読めない: {exc}"]
+    user_request = _goal_spec_user_request(plan_dir)
+    errors: list[str] = []
+    for comp in targets:
+        cid = str(comp.get("id", "")).strip() or "<id なし>"
+        try:
+            brief = renderer.project_brief(comp, user_request)
+        except ValueError as exc:
+            errors.append(f"inventory component {cid} を skill-brief へ射影できない: {exc}")
+            continue
+        for err in renderer.validate_against_schema(brief, schema):
+            errors.append(f"inventory component {cid} の skill-brief 射影が {err}")
+        for err in renderer.criteria_carry_errors(comp, brief):
+            errors.append(f"inventory component {cid} の {err}")
+    return errors
 
 
 def _check_manifest_entry_points_coverage(entry_points: object, comps: list[dict], prefix: str) -> list[str]:
@@ -525,6 +589,7 @@ def validate_handoff(data: object, handoff_path: Path) -> list[str]:
     }
     errors.extend(_check_builder_status([r for r in routes if isinstance(r, dict)], open_issue_ids))
     errors.extend(_check_inventory_provenance(routes, plan_dir))
+    errors.extend(_check_skill_brief_projection(plan_dir))
     errors.extend(_check_envelope(data.get("envelope"), plan_dir, target_plugin_slug))
     errors.extend(_check_task_graph_ref(data, plan_dir))
     errors.extend(_check_cycle_id_parity(data, plan_dir))

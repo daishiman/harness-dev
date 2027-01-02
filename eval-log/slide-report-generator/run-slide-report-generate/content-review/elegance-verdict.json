@@ -1,1 +1,62 @@
-{"target": {"plugin": "slide-report-generator", "skill": "run-slide-report-generate", "skill_md_sha256": "b304c0d797f053695e265674ff2998968fd1d65ecf15ea19288065be7a6e5186"}, "review_kind": "elegance", "verdict": "PASS", "reviewer": "install-portability focused combined content review (incremental profile, independent evaluator context)", "reviewed_at": "2026-10-04T22:30:28Z", "iterations": 1, "human_review_required": false, "feedback_loop": {"loop_scope": "both", "criteria_evaluated": ["IN1", "IN2", "OUT1"], "positive_feedback": ["IN2 ゲートの実行パスを、install 先で兄弟に届かない `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/../system-spec-harness/scripts/...` から plugin 自身の `scripts/validate-information-priority.py` へ一貫して切り替えた。対象は SKILL.md:171,:222、prompts R1-orchestrate.md:157・R2-agent-structure-designer.md:147・R2-agent-report-structure-designer.md:140、agents/structure-designer.md:37・report-structure-designer.md:45、workflow-manifest.json:203 (`../../scripts/validate-information-priority.py`) で、宣言 (criteria IN2) と実行経路が同じ 1 本の同梱 script を指す。SRG 単独 install でも IN2 が成立する。", "同梱した scripts/validate-information-priority.py と schemas/information-priority-map.schema.json は system-spec-harness の正本と sha256 が一致し (448494ea… / 4ed0087f…)、scripts/lint-vendored-ssot.py に組として登録されている (実行して 33 組 byte 一致で OK)。複製の drift を repo 側で機械的に止める仕組みが、複製と同時に入っている。", "原理の正本 information-design.md を「system-spec-harness plugin の `skills/ref-system-design-knowledge/references/information-design.md` (出典表記)」と書き、同梱しない理由 (実行時に読む path ではない、原理の再掲は二重定義になる) を SKILL.md:135,:263,:283 と references/information-priority-rules.md:3-7 で揃えて述べている。写像 (SRG 固有) と原理 (外部正本) の責務分離が保たれた。", "Gotchas の配置非依存 (SKILL.md:235) に、兄弟相対参照を禁止する理由 (install 先 `<cache>/<marketplace>/<plugin>/<version>/` では `..` の先が同じ plugin の別 version 群になる) を書き、再発の判断材料を本文に残した。"], "negative_feedback": ["low (記述規約・移行漏れ): 原理の正本 information-design.md の引用が、prompts の 3 か所 (R1-orchestrate.md:70、R2-agent-structure-designer.md:212、R2-agent-report-structure-designer.md:175) で repo root 起点の `plugins/system-spec-harness/skills/ref-system-design-knowledge/references/information-design.md` のまま残っている。同じ差分が SKILL.md と information-priority-rules.md を出典表記へ揃え、同じ 3 ファイルの gate コマンド行も書き換えたのに、この 3 行は移行されていない。SRG は marketplace に登録された配布 plugin なので、scripts/lint-sibling-plugin-paths.py の docstring の方針では本文の引用は出典表記で書く。repo root 形は lint-sibling-plugin-paths の検出対象外 (dotdot/dirname/pyparent/osjoin のみ) で、機械では止まらない。実行パスではなく、SRG 固有の写像は同梱の information-priority-rules.md が持つため low とした。", "low (曖昧さ): SKILL.md:235 と information-priority-rules.md:38 の `scripts/lint-vendored-ssot.py` は repo root の script だが、SKILL.md:235 では直前に plugin-root glue = `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}/scripts/…` を並べているため、plugin 内の script とも読める。install 先には存在せず repo 側でだけ走ることが書かれていない。", "low (依存関係・plugin レベル): 同梱した scripts/validate-information-priority.py と scripts/extract-plugin-root.py が plugin-composition.yaml の script inventory に宣言されておらず、SRG の validate-plugin-completeness が undeclared として報告する。この gate は HEAD 時点で既に別の理由 (bundle_targets、entry_points/hooks の欠落、validate-inline-goal-seek-anchor.py の未宣言) で exit 1 なので、今回の差分で新たに赤くなったわけではない。", "low (差分外・前回からの持ち越し): `## 決定論チェック` の前置き (:161) が実行時期を無条件に読ませ、R6 限定は R3 (:151) を読まないと確定しない。", "low (差分外・前回からの持ち越し): :213 の (2)「R3 生成後に成果物 HTML へ当てる」が時期条件 (改善レベル選択後の R6) を再掲せず、R3 での即時実行とも読める。", "low (前回からの持ち越し): 散文中の plugin root 表記 (:127,:135,:235,:242,:244) が旧 `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}` 形のままで、実行行の `${SRG_ROOT:-${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}}` 形と揃っていない。今回の差分は :135 (schema のパス) と :235 を書き換えたが旧形を踏襲した。実行行ではないので動作への影響は無い。"], "iteration": 1, "iteration_limit": 3, "hook_trigger": "manual:install-portability", "next_action": "none"}, "notes": "HEAD (f30813a) の SKILL.md を評価した前回 verdict (sha 9786229c…) の後に入った、install 先での兄弟参照の修正を対象に、builder とは別 context の独立 evaluator が incremental profile の focused combined review を 1 回行った。(a)矛盾 (b)漏れ (c)記述規約整合 (d)依存関係整合 (e)rubric high severity を同時に判定し、elegance/rubric の 2 verdict へ分けて投影した。30 思考法は実施しておらず、実施したとも申告しない。読んだもの: 現行 SKILL.md 全文 (285 行、sha は書き込み直前に再計算)、SKILL.md・prompts 3 本・references/information-priority-rules.md・workflow-manifest.json・agents 2 本の差分、untracked の同梱 3 ファイル (validate-information-priority.py、information-priority-map.schema.json、extract-plugin-root.py)、scripts/lint-vendored-ssot.py の登録、scripts/lint-sibling-plugin-paths.py の docstring。参照先の実在: information-design.md、同梱 2 ファイル、workflow-manifest の `../../scripts/validate-information-priority.py` はいずれも実在する。同梱 script は stdlib のみで schema を実行時に読まないため、schema の同梱は文書と検証用の複製である。決定論の確認: scripts/lint-sibling-plugin-paths.py OK (exit 0)、scripts/lint-vendored-ssot.py OK (33 組 byte 一致)、SRG の pytest は 361 passed / 7 skipped。SRG 内の lint-reference-attribution.py と lint-contract-drift.py は差分が触れていないファイル (HEAD から存在) 由来で失敗するため finding の対象外とした。参考情報で finding ではないもの: agents 2 本の gate 行は `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}` 形で、agents 全体の既存の書き方に合わせている。README の distributable:false と package-contract.json の distributable:true の不一致は差分外の既存事項。結果は high/medium 0 件、low 6 件 (うち今回の差分に関わるもの 3 件、持ち越し 3 件)。PASS の射程は design claim (SKILL.md と参照契約・同梱物の静的設計 adequacy) に限る。実際の install 先 (Claude/Codex の cache) での IN2 ゲート実行は検証していない。"}
+{
+  "target": {
+    "plugin": "slide-report-generator",
+    "skill": "run-slide-report-generate",
+    "skill_md_sha256": "c7e1abb8960c9b5b77d82f54b69b592d3ab1d7401d64fc4a58149e026f784817",
+    "reviewed_skill_md_sha256": "c7e1abb8960c9b5b77d82f54b69b592d3ab1d7401d64fc4a58149e026f784817",
+    "skill_dir_digest": "830cfad9316689aec9b5947993b819f28c9f2dabfa2378a0c698119bc05274eb"
+  },
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 1,
+    "omission": 0,
+    "inconsistency": 1,
+    "dependency_break": 1,
+    "smell": 0
+  },
+  "reviewer": "srg_content_review (独立した内容レビュー担当)",
+  "reviewed_at": "2026-12-19T00:10:50Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "外部ランタイム移行の説明が SKILL.md の決定論チェック・追加リソース、R1-orchestrate の 3.2 と 4.1、R3-agent-deck-evaluator の復元手順、manifest の R1、generate command で一致する。setup-playwright.py の runtime_paths は package-lock.json の SHA-256 と Node の platform-arch から plugin 外の保存先を決め、依存復元と検査はそれぞれ --install/--check のままなので、既存の呼び方が有効である。",
+      "IN1 の mode/reportType の fail-closed 検査と IN2 の構成前情報優先度検査を、R1→R2 のハンドオフと完了チェックリストに写像している。OUT1 は diagnose 後の deck-evaluator・D5 と mode 別の視覚品質検査に対応し、accept-as-is に評価を強制していない。",
+      "6 phase の dependsOn は直列で、manifest の70 resource の path と phaseIds、frontmatter の16 responsibility refs と3 schema refs はすべて解決する。外部キャッシュへの移行で生成・提示・選択・選択後評価の責務や起動順は変わらない。"
+    ],
+    "negative_feedback": [
+      "[low / contradiction] R1-orchestrate.md 2.4 の生成レポートの列挙に status/checks がなく、findings は diagnose 時だけとある。generation-report.schema.json では status/checks/findings が required であり、SKILL.md の Purpose & Output Contract は正しく列挙する。既存の低重大度所見であり、SKILL.md と schema を正として読めば補える。実行契約側の出力項目を正本への参照に直すと解消する。",
+      "[low / inconsistency] hearing-facilitator の agent と R1-agent-hearing-facilitator.md の description は「独立 context」と記すが、双方の context_isolation と SKILL.md の R1 が指定するのは inherit。起動時は明示キーに従うため低重大度で、description を会話履歴を引き継ぐ旨に合わせると解消する。",
+      "[low / dependency_break] vendor/assets/gas-deploy-guide.md に5行、structure-template.md に1行の旧式 ${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT} が現存する。Claude Code 以外でその例を直接実行し SRG_ROOT が無い場合、PLUGIN_ROOT を解決済みでも /vendor/scripts を指す。SKILL.md の実行コマンドは新式であり今回の移行と無関係な既存低重大度所見だが、携行例の root 式を統一すると解消する。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual-incremental-content-review",
+    "next_action": "none"
+  },
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Purpose & Output Contract"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "R1: ヒアリングと mode 確定"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Gotchas"
+      ]
+    }
+  },
+  "notes": "現行 SKILL.md 全体、R1-orchestrate.md、変更された R3-agent-deck-evaluator.md の周辺節、manifest、generation-report.schema.json、hearing-facilitator の定義、vendor/assets の旧式参照、CLI実装、変更差分および既存所見を読み合わせた。初回レビューで指摘した旧 plugin-local 表記の混在は修正後の skill/command 全体の検索で解消を確認。C1: 外部キャッシュの保存先説明と CLI の実装が一致し、新規の矛盾0。生成レポートの既存所見1件。C2: 生成と再評価に必要な起動順、復元・検査の契約、停止条件の追加漏れ0。従来の4製品の起動記述不足も Runtime root contract で解消済み。C3: SKILL.md、prompt、manifest、command のランタイム説明に旧表記の残存0。hearing-facilitator の既存所見1件。C4: 70 resource と全 phaseIds、frontmatter参照は解決し、外部移行後も CLI の引数は一致する。vendor/assets の旧式参照のみ既存所見1件。IN1/IN2/OUT1 は設計上の検証経路と条件を確認した。今回の変更に由来する high/medium/low 所見は0、既存低重大度所見3件のため設計 adequacy は PASS。実際の生成・30種思考法の評価は本静的レビューの対象外。"
+}

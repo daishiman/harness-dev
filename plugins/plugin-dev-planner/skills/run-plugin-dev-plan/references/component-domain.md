@@ -44,8 +44,8 @@ plugin が生成し得る**buildable な capability 種別**。`skill-brief.sche
 
 | 構成要素 | 定義 | 実体例 |
 |---|---|---|
-| **skill** | `SKILL.md` 入口の能力単位 (kind ∈ run/ref/wrap/assign/delegate) | `run-skill-create` |
-| **sub-agent** | `agents/*.md`、独立 context | `assign-skill-design-evaluator` |
+| **skill** | `SKILL.md` 入口の能力単位 (kind ∈ run/ref/wrap/assign/delegate) | `run-build-skill` |
+| **sub-agent** | `agents/*.md`、独立 context | `elegant-initial-draft-evaluator` |
 | **slash-command** | `commands/*.md` | `/install-bundle` |
 | **hook** | `plugin.json`/`settings.json` 配線スクリプト。`hooks/hooks.json` の command は `python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/<file>.py"` とクォートする (未クォートは `claude plugin validate --strict` で落ちる・`plugin_meta.install.strict_validate`) | `preflight-git-commit.py` |
 | **script** | `scripts/*.py`、決定論処理 | `validate-build-trace.py` |
@@ -102,11 +102,11 @@ component は `component_kind` (分類軸 5 種) と直交する属性 `placemen
 | hook | `plugin.json`/`settings.json` 配線スクリプト |
 | script | `scripts/*.py`・決定論処理 |
 | phase ファイル | 本スキル(L2)が出力する 1 フェーズ=1 Markdown (`phase-NN-<kebab>.md`)・上から順に読める宣言型タスク仕様 (8 節・L3 ファイル軸) |
-| component | `component-inventory.json` の `components[]` 1 エントリ (L3 build 軸)・`run-skill-create`/`run-build-skill` 投入可能粒度・1 実体=1 `build_target` |
+| component | `component-inventory.json` の `components[]` 1 エントリ (L3 build 軸)・`run-build-skill` の作成 投入可能粒度・1 実体=1 `build_target` |
 | フェーズ | プラグイン開発ライフサイクルの 1 段階 (§8 P01-P13)。従来 Phase 1-13 を写像した 13 フェーズ |
 | name(slug) | 機械識別子 (例 `run-plugin-dev-plan`)・lint で形式検証 |
 | displayName | 人間向け表示名・slug と区別 |
-| 依頼書 | `run-skill-create` への入力 (skill-brief 相当) |
+| 依頼書 | `run-build-skill` への入力 (skill-brief 相当) |
 | TDD (本文脈) | Red=未達 criteria/チェックリスト項目、Green=goal-seek ループで充足し lint/test/verdict exit0/PASS (vitest でなく pytest harness-coverage) |
 | N | buildable 実体の数 = inventory `components[]` 件数。kind 数 (5) でもフェーズ数 (13) でもなく、同一 kind 複数実体を含む実体数の射影 (input でなく output) |
 
@@ -115,9 +115,9 @@ component は `component_kind` (分類軸 5 種) と直交する属性 `placemen
 | 層 | 内容 |
 |---|---|
 | L0 | プラグイン構想 (本スキルへの入力) |
-| L1 | 道具 `run-skill-create` (既存) |
+| L1 | 道具 `run-build-skill` (既存) |
 | L2 | 本スキル `run-plugin-dev-plan` (計画を生成する) |
 | L3 | 13 phase files + index + `component-inventory.json` (L2 を実行して作る)。ファイル軸=phase、build 軸=inventory の 2 軸。index は manifest/marketplace/cachebuster/validation 契約を `plugin_meta` に持つ |
 | L4 | 実プラグイン (L3 の各 inventory component を L1 に投入して作る) |
 
-本スキルは L3 までを担い、L4 (実 build) は各 inventory component を `run-skill-create`/`run-build-skill` へ委譲する。実コードは生成しない。
+本スキルは L3 までを担い、L4 (実 build) は各 inventory component を `run-build-skill` の作成 へ委譲する。実コードは生成しない。

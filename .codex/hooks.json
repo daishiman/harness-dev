@@ -16,11 +16,11 @@
       {
         "hooks": [
           {
-            "command": "python3 \"plugins/harness-creator/scripts/hook-router.py\" --event PostToolUse --host codex # harness-managed:hook-router:PostToolUse",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/plugins/harness-creator/scripts/hook-router.py\" --event PostToolUse --host codex # harness-managed:hook-router",
             "type": "command"
           }
         ],
-        "matcher": "apply_patch|exec_command|shell_command"
+        "matcher": "Agent|Bash|Edit|Write|apply_patch"
       }
     ],
     "PreCompact": [
@@ -39,18 +39,19 @@
       {
         "hooks": [
           {
-            "command": "python3 \"plugins/harness-creator/scripts/hook-router.py\" --event PreToolUse --host codex # harness-managed:hook-router:PreToolUse",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/plugins/harness-creator/scripts/hook-router.py\" --event PreToolUse --host codex # harness-managed:hook-router",
             "type": "command"
           }
         ],
-        "matcher": "apply_patch|exec_command|shell_command"
+        "matcher": "Agent|Bash|Edit|Write|apply_patch"
       }
     ],
     "SessionEnd": [
       {
         "hooks": [
           {
-            "command": "python3 \"plugins/harness-creator/scripts/hook-router.py\" --event SessionEnd --host codex # harness-managed:hook-router:SessionEnd",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/plugins/harness-creator/scripts/hook-router.py\" --event SessionEnd --host codex # harness-managed:hook-router",
+            "timeout": 3,
             "type": "command"
           }
         ]
@@ -70,28 +71,18 @@
       {
         "hooks": [
           {
-            "command": "python3 \"plugins/harness-creator/scripts/hook-router.py\" --event SessionStart --host codex # harness-managed:hook-router:SessionStart",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/plugins/harness-creator/scripts/hook-router.py\" --event SessionStart --host codex # harness-managed:hook-router",
             "type": "command"
           }
         ],
         "matcher": "resume|startup"
       }
     ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "command": "python3 \"plugins/harness-creator/scripts/hook-router.py\" --event Stop --host codex # harness-managed:hook-router:Stop",
-            "type": "command"
-          }
-        ]
-      }
-    ],
     "SubagentStop": [
       {
         "hooks": [
           {
-            "command": "python3 \"plugins/harness-creator/scripts/hook-router.py\" --event SubagentStop --host codex # harness-managed:hook-router:SubagentStop",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/plugins/harness-creator/scripts/hook-router.py\" --event SubagentStop --host codex # harness-managed:hook-router",
             "type": "command"
           }
         ]
@@ -110,7 +101,7 @@
       {
         "hooks": [
           {
-            "command": "python3 \"plugins/harness-creator/scripts/hook-router.py\" --event UserPromptSubmit --host codex # harness-managed:hook-router:UserPromptSubmit",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/plugins/harness-creator/scripts/hook-router.py\" --event UserPromptSubmit --host codex # harness-managed:hook-router",
             "type": "command"
           }
         ]

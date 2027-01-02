@@ -9,7 +9,7 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-HC = ROOT / 'plugins/harness-creator/skills/run-skill-live-trial/scripts'
+HC = ROOT / 'plugins/harness-creator/skills/run-build-skill/scripts'
 SSH = ROOT / 'plugins/system-spec-harness'
 SCRIPTS = SSH / 'skills/assign-system-spec-completeness-evaluator/scripts'
 

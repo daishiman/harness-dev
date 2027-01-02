@@ -9,7 +9,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = (
-    REPO / "plugins" / "harness-creator" / "skills" / "run-skill-live-trial" / "scripts"
+    REPO / "plugins" / "harness-creator" / "skills" / "run-build-skill" / "scripts"
 )
 
 

@@ -120,16 +120,9 @@ https://www.notion.so/<workspace>/<32文字の英数字>?v=...
 
 **重要**: シークレットは Keychain にのみ保管します。`.env`・コード・コミット履歴・環境変数には絶対に置きません。
 
-### 3-1. Notion PAT を登録
+### 3-1. Notion トークンを登録
 
-```bash
-security add-generic-password \
-  -s notion-api-key.<keychain-prefix> \
-  -a <keychain-prefix> \
-  -T '' -U
-```
-
-プロンプトに **2-1 でメモした Notion Integration Secret** を貼り付けて Enter（画面には表示されません）。
+2-1 で取得した Notion Integration Secret を、[Keychain への登録手順](references/keychain-setup.md#4-macos-keychain-への登録)に沿って、手元の端末で登録します。
 
 ### 3-2. (任意) Slack Webhook を登録
 
@@ -160,7 +153,14 @@ skill-intake の Keychain 取得テスト（keychain_get_secret.py --check）を
 
 ## 4. plugin インストール
 
-3つの方式があります。**A方式（Marketplace経由）が推奨**です。
+導入手順の正本は [harness-dev の README「Part 1: 導入」](https://github.com/daishiman/harness-dev/blob/main/README.md#part-1-導入) です (Claude Code・Codex・Antigravity・Grok)。この plugin だけを Claude Code に入れる最小の手順は次のとおりです。
+
+```
+/plugin marketplace add daishiman/harness-dev
+/plugin install skill-intake@skills
+```
+
+agents・commands・hooks・skills は install と同時に有効になります。
 
 > **単独インストールについて**: 本 plugin は `skill-intake` のみを単独 install しても、
 > **ヒアリング → Markdown/JSON 生成 → 指定 Notion ページへの publish というコアフローが
@@ -175,23 +175,12 @@ skill-intake の Keychain 取得テスト（keychain_get_secret.py --check）を
 > 移行計画等の保守者専用資材（migration-plan-v2.md / RENAME_PLAN.md / v1→v2 変換系スクリプト）も
 > `package.exclude` により配布から除外済みです。
 > ただし改善要望投入 `/run-skill-feedback`、および intake 完了後に別アクションとして開始できる
-> `run-skill-create` は、いずれも **harness-creator が提供する機能**です。harness-creator は
-> **配布対象外（`distributable: false`）** で marketplace から install できないため、これらは
-> **repo を clone した開発環境でのみ**利用できます（skill-intake のコアフロー = ヒアリング →
-> Markdown/JSON 生成 → Notion publish には不要）。現行 `run-skill-create` は `intake.json` を
+> `run-build-skill` は、いずれも **harness-creator が提供する機能**です。harness-creator は
+> 公開目録 (`skills`) に載らない (`distributable: false`) ため、これらは
+> **repo を clone して入れたときだけ**利用できます（skill-intake のコアフロー = ヒアリング →
+> Markdown/JSON 生成 → Notion publish には不要）。現行 `run-build-skill` は `intake.json` を
 > 直接消費せず、ユーザーが clone 環境で別途 Step 1 を開始します。
-> なお `harness-intake` bundle は skill-intake + skill-governance-secrets のみで、harness-creator は含みません。
-
-### 方式A: GitHub Marketplace から install（推奨）
-
-Claude Code セッション内で:
-
-```
-/plugin marketplace add OWNER/harness
-/plugin install skill-intake@harness
-```
-
-これで agents/commands/hooks/skills すべて自動有効化されます。
+> なお bundle `skills-intake` は skill-intake・skill-governance-adapters・skill-governance-secrets で、harness-creator は含みません。
 
 インストール後の vendor 配布確認は、Claude Code のチャットで次のように頼みます:
 
@@ -204,35 +193,7 @@ skill-intake の vendor 配布確認（validate-plugin-vendor.py）を実行し�
 
 > clone 開発者向け: repo-root の端末から `python3 plugins/skill-intake/scripts/validate-plugin-vendor.py` でも実行できます（単独 install では `${CLAUDE_PLUGIN_ROOT}` が端末シェルでは解決されないため、端末からの直接実行は不可）。
 
-### 方式B: ローカル開発（clone してそのまま使う）
-
-```bash
-git clone https://github.com/OWNER/harness.git
-cd harness
-claude
-```
-
-Claude Code 起動後:
-
-```
-/plugin marketplace add ./
-/plugin install skill-intake@harness
-```
-
-### 方式C: symlink で連結（既に worktree 内で開発中）
-
-このリポジトリ内で開発作業をしている場合、`.claude/` 配下に既に symlink が貼られています。追加作業不要で `/intake` などが使えます。
-
-新規 worktree でセットアップする場合は:
-
-```bash
-cd .claude/skills && \
-  for d in ../../plugins/skill-intake/skills/*/; do ln -sfn "$d" "$(basename $d)"; done && \
-cd ../agents && \
-  for f in ../../plugins/skill-intake/agents/skill-intake-*.md; do ln -sfn "$f" "$(basename $f)"; done && \
-cd ../commands && \
-  for f in ../../plugins/skill-intake/commands/*.md; do ln -sfn "$f" "$(basename $f)"; done
-```
+このリポジトリの clone の中で開発しているときは、`.claude/` に symlink が貼られているので、追加の作業なしで `/intake` などが使えます。新しい worktree では repo root で `make native-surfaces` を実行して張り直します。
 
 ✅ **確認**: `/help` で `/intake`・`/intake-publish`・`/intake-revise`・`/intake-status` が表示される。
 
@@ -282,7 +243,11 @@ Keychain への `security` コマンド直叩きを禁止します（Claude が�
 
 各テストは **Claude Code のチャットで依頼するのが一次手段**です。
 
-> clone 開発者向け: 各テストの `python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/...` コマンドは repo-root の端末からも直接実行できます（単独 install では `${CLAUDE_PLUGIN_ROOT}` が端末シェルでは解決されないため、端末からの直接実行は不可）。
+端末から直接実行する場合は、`PLUGIN_ROOT` に skill-intake をインストールしたディレクトリの絶対パスを設定します。
+
+```bash
+PLUGIN_ROOT="/絶対パス/skill-intake"
+```
 
 ### 6-1. Keychain 取得
 
@@ -294,7 +259,7 @@ skill-intake の Keychain 取得テスト（keychain_get_secret.py --check）を
 
 → `OK: トークン取得成功`。`exit 44` ならステップ3に戻る。
 
-> clone 開発者向け直接実行: `python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/keychain_get_secret.py --check`
+> 端末で実行する場合は `python3 "$PLUGIN_ROOT/scripts/keychain_get_secret.py" --check` を使います。
 
 ### 6-2. Notion DB スキーマ検証
 
@@ -306,7 +271,7 @@ skill-intake の verify_notion_schema.py を --database-id <2-3 でメモした 
 
 → 200 OK + プロパティ列挙が出れば成功。403 なら 2-2 の Connections を見直し。
 
-> clone 開発者向け直接実行: `python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/verify_notion_schema.py --database-id "<32文字 ID>" --on-conflict skip-warn`
+> 端末で実行する場合は `python3 "$PLUGIN_ROOT/scripts/verify_notion_schema.py" --database-id "<32文字 ID>" --on-conflict skip-warn` を使います。
 
 ### 6-3. Slack hook テスト（任意）
 
@@ -318,7 +283,7 @@ skill-intake の keychain_get_secret.py を --service slack-incoming-webhook --a
 
 → `OK` なら Slack 通知も自動で有効。`exit 44` でも公開フローは silent skip で続行。
 
-> clone 開発者向け直接実行: `python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/keychain_get_secret.py --service slack-incoming-webhook --account <keychain-prefix> --check`
+> 端末で実行する場合は `python3 "$PLUGIN_ROOT/scripts/keychain_get_secret.py" --service slack-incoming-webhook --account "<keychain-prefix>" --check` を使います。
 
 ### 6-4. 実接続 publish smoke（検証用ページのみ）
 
@@ -330,7 +295,7 @@ skill-intake の smoke_notion_publish.py を --hint <output-hint> --page-url <�
 
 実際に検証用ページへ PATCH 更新する場合だけ `--execute` を付けて依頼します。本番ページでは実行しないでください。
 
-> clone 開発者向け直接実行: `python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/smoke_notion_publish.py --hint "<output-hint>" --page-url "https://www.notion.so/<検証用ページURL>" [--execute]`
+> 端末でコマンドの確認だけを行う場合は `python3 "$PLUGIN_ROOT/scripts/smoke_notion_publish.py" --hint "<output-hint>" --page-url "https://www.notion.so/<検証用ページURL>"` を使います。
 
 この smoke は新規ページを作成しません。`--page-url` / `--page-id` が無ければ exit 2、page_id が解決できなければ下位 pipeline が exit 51 で停止します。
 
@@ -453,7 +418,7 @@ Claude Code セッション内で:
 
 | 症状 | 原因 | 対処 |
 |---|---|---|
-| `/intake` が表示されない | plugin 未認識 | ステップ4の方式A/B/Cを再実施 |
+| `/intake` が表示されない | plugin 未認識 | ステップ4をやり直す |
 | `exit 44` Keychain | トークン未登録 | ステップ3を再実施 |
 | 403 Forbidden (Notion API) | DB に Integration 未 Connect / 既定の固定 DB（保守者チーム専用）のまま実行 | ステップ2-2 Connections 追加。既定の固定 DB のまま実行した場合は、自分で作成した DB の ID を `.notion-config.json` に設定（ステップ7-1） |
 | `database_id is required` | `.notion-config.json` / `INTAKE_NOTION_DATABASE_ID` / `--database-id` が未設定 | 通常は `.notion-config.json` に `databases.hearing-sheet.db_id` を設定。CI/staging では env を明示 export |
@@ -486,11 +451,9 @@ plugins/skill-intake/
 ├── references/                        # 共有 references — 旧 aggregator から移設した SSOT 正本
 ├── assets/                            # Mermaid 12 + samples 8 + SVG 8 カタログ (28本) — 旧 aggregator から移設
 ├── schemas/                           # handoff / findings / intake-final (3本) — 旧 aggregator から移設
-├── hooks/                             # PreToolUse / PostToolUse / Stop / SessionEnd (4本 + README)
-│   ├── hook-guard-skillgen.py         # intake 実行中の skill 生成を exit 2 で 100% ブロック
+├── hooks/                             # PreToolUse (公開前の検査 2本 + README)
 │   ├── pre-publish-secret-scrub.sh    # 公開前 secret 走査 (exit 2 でブロック)
 │   ├── pre-publish-schema-validate.py # 公開前スキーマ検証
-│   ├── post-publish-notify.sh         # scripts/post_publish_notify.py 互換 entry
 │   └── README.md
 ├── scripts/                           # 共有スクリプト (Python 3.9+、vendor/python を自動使用)
 │   ├── post-keychain-add.sh           # Keychain 登録直後の検証 (手動)
@@ -543,7 +506,6 @@ plugins/skill-intake/
 
 | イベント | 実行 hook | 役割 |
 |---|---|---|
-| PreToolUse (Skill\|Task\|Bash) / PostToolUse (Skill) / Stop / SessionEnd | `hook-guard-skillgen.py` | intake 実行中の skill 生成 (`run-skill-create` / `run-build-skill` 等) を exit 2 で 100% ブロック。lock は `run-skill-intake` 開始で作成し、正常終了 / SessionEnd / TTL で解除 |
 | PreToolUse (Bash) | `pre-publish-secret-scrub.sh` | `output/` 配下を走査し Notion PAT / Bearer / 汎用キー混入を検知 (exit 2 でブロック) |
 | PreToolUse (Bash) | `pre-publish-schema-validate.py` | intake/notion-blocks の JSON Schema 検証 |
 | publish pipeline success post-step | `scripts/post_publish_notify.py` | Notion 公開成功 receipt/hint を入力に Slack webhook を1 event 1回だけ送信（opt-in、汎用 Bash hook ではない） |
@@ -552,11 +514,10 @@ plugins/skill-intake/
 
 | Skill | 対象 | 図解 | Notion 公開 |
 |---|---|---|---|
-| `run-skill-elicit` (harness-creator plugin) | 技術者 | ❌ | ❌ |
 | **`run-skill-intake`** (本 plugin) | **非技術者対応** | ✅ Mermaid 12+SVG 8 | ✅ Keychain × REST API |
-| `run-skill-create` (harness-creator plugin) | スキル本体生成 | — | — |
+| `run-build-skill` (harness-creator plugin) | スキル本体生成 | — | — |
 
-非技術者向けヒアリングは本 plugin の `run-skill-intake` を独立起動する。現行 `run-skill-create` は intake.json を直接消費せず、intake 完了後にユーザーが別途 Step 1 を開始する。Notion 指定時は公開証跡だけを機械検証する。
+非技術者向けヒアリングは本 plugin の `run-skill-intake` を独立起動する。現行 `run-build-skill` は intake.json を直接消費せず、intake 完了後にユーザーが別途作成を開始する。Notion 指定時は公開証跡だけを機械検証する。
 
 ### 環境変数一覧
 

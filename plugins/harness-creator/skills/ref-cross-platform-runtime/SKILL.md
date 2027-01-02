@@ -11,12 +11,15 @@ owner: team-platform
 since: 2026-05-19
 version: 0.1.0
 # doc/21 source-traceability
-source: doc/ClaudeCodeスキルの設計書/22-cross-platform-runtime.md
+source: installers/doc/ClaudeCodeスキルの設計書/22-cross-platform-runtime.md
 source-tier: internal
 last-audited: 2026-05-19
 audit-trigger: source-update
 hierarchy_level: L0
 responsibility_refs: [prompts/R1-search-summarize.md]
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-cross-platform-runtime
@@ -36,7 +39,7 @@ Python 標準ライブラリを実行基盤の正本とし、Mac / Linux / Windo
 
 ## Boundary
 - **責務**: OS 判定動線・フォールバック文面・no-deps 原則の宣言
-- **非責務**: 個別 secret 取得（→ `scripts/cross_platform_secret.py` に委譲）
+- **非責務**: 個別 secret 取得（`skill-governance-automation` の取得処理を使う）
 
 ## Key Rules
 1. 実行は Python 標準ライブラリを既定にする。生成・検証・adapter・hook（設計書 28 章 §3.2 の L2）は `.py` を正本とし、`.js` / `.sh` で新規に作らない。

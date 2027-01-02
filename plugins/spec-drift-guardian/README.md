@@ -19,7 +19,7 @@ Git repository の root、Python 3.10 以上 (stdlib のみ)、Claude Code。iss
 /rubric-sync --issue 17 --mode apply     # 監査 PASS + 明示承認が揃った場合のみ適用
 ```
 
-artifact は `$CLAUDE_PROJECT_DIR/.spec-drift/<issue>/` 配下に出ます (`triage-report.json` / `triage-verdict.json` / `sync-proposal.json` / `sync-audit-verdict.json`)。この dir は transient で、追跡しません。
+artifact は `${CLAUDE_PROJECT_DIR:-$PWD}/.spec-drift/<issue>/` 配下に出ます (`triage-report.json` / `triage-verdict.json` / `sync-proposal.json` / `sync-audit-verdict.json`)。この dir は transient で、追跡しません。
 
 close 前 hook は GitHub の `gh issue close <number>` に加え、Beads の正規経路 `bd-bridge.py --op close --bd-issue-id <id>` と直接 CLI の `bd close <id>` / `bd update <id> --status closed` を捕捉します。Beads は `.spec-drift/<id>/` が存在する spec-drift 対象だけを C10 で検査し、通常 task は通過させます。proposal だけ、独立 verdict 不足、C10 不完全の状態ではどの close 経路も fail-closed で停止します。
 

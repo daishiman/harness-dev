@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/03-yaml-frontmatter-reference.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/03-yaml-frontmatter-reference.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

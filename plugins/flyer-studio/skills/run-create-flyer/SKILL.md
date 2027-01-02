@@ -48,27 +48,12 @@ reference_refs:
   - references/production-contract.md
   - ../../references/stage-common.md
   - ../../references/design-knowledge-index.json
-artifact_delivery:
-  contract: artifact-delivery-v1
-  state_machine:
-    initial: artifact_created
-    states: [artifact_created, minimal_guard_passed, artifact_presented, user_choice_recorded, semantic_evaluator_started, handoff_complete]
-    transitions:
-      - {from: artifact_created, event: minimum_guard_pass, to: minimal_guard_passed}
-      - {from: minimal_guard_passed, event: present_actual_artifact, to: artifact_presented}
-      - {from: artifact_presented, event: record_user_choice, to: user_choice_recorded}
-      - {from: user_choice_recorded, event: accept-as-is, to: handoff_complete}
-      - {from: user_choice_recorded, event: "light|standard|detailed", to: semantic_evaluator_started}
-      - {from: semantic_evaluator_started, event: improvement_complete, to: handoff_complete}
-    pre_choice_forbidden: [semantic-evaluator, task-fork, subagent, multi-worker, revise-loop]
-    accept_contexts: {evaluator: 0, improver: 0}
-  release: explicit-only
-  exhaustive: explicit-only
+artifact_delivery: artifact-delivery-v1
 ---
 
 # 目的に合わせて制作し、採用済み改善を実物へ反映する
 
-実行担当は[stage agent](agents/flyer-producer.md)、判断の基準は[stage contract](references/production-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に必ず従う。
+実行担当は[stage agent](agents/flyer-producer.md)、判断の基準は[stage contract](references/production-contract.md)。PLUGIN_ROOT・実行形式・記録・戻り先・本質アンカー・知識の読み方・独立性は[stage-common](../../references/stage-common.md)に従う。
 
 ## Purpose & Output Contract（目標と入出力）
 
@@ -79,7 +64,7 @@ artifact_delivery:
 
 ## 選ぶ前の実成果物の作成
 
-「Purpose & Output Contract」の最小の実成果物を親コンテキストで作る。ここでの実成果物は、確認済みの brief と素材から作る 1 案の下書きの紙面（executionPlan があるときは pilot 案の 1 つ）で、`validate` と `render --id <案ID>` が書き出す `out/<案ID>/` の print.pdf と PDF 由来 PNG である。描くのは 1 案でも、validate は全案（brief の count）の scene を検査する（init が全案の雛形を作るのは concepts だけで、scene は空である）。effect に応じた最低限の検査（validate の型・必須事実・素材の公開条件、ファイルが読み込めて開けるか・秘密情報・取り消せない操作・壊れたファイル）だけを行い、現物（PDF と PNG のパス・ハッシュ値・開き方）を見せたうえで、現状で試す／軽微／標準／詳細のどれにするかを記録する（記録する値は順に `accept-as-is`・`light`・`standard`・`detailed`）。現状で試すならその場で引き継ぎを完了とし、後続の節を実行しない。
+「Purpose & Output Contract」の最小の実成果物を親コンテキストで作る。ここでの実成果物は、確認済みの brief と素材から作る 1 案の下書きの紙面（executionPlan があるときは pilot 案の 1 つ）で、`validate` と `render --id <案ID>` が書き出す `out/<案ID>/` の print.pdf と PDF 由来 PNG である。描くのは 1 案でも、validate は全案（brief の count）の scene を検査する（init が全案の雛形を作るのは concepts だけで、scene は空である）。effect に応じた最低限の検査（validate の型・必須事実・素材の公開条件、ファイルが読み込めて開けるか・秘密情報・取り消せない操作・壊れたファイル）だけを行い、現物（PDF と PNG のパス・ハッシュ値・開き方）を見せたうえで、現状で試すか診断するかを記録する（記録する値は順に `accept-as-is`・`diagnose`）。現状で試すならその場で引き継ぎを完了とし、後続の節を実行しない。
 
 下書きを validate する前に、この段で紙面に合わせて brief.policy の文字量（maxChars）と中心軸にそろえる意味群（axisGroups。intake で center がおまかせなら center も）を決め、brief.json へ書く（preset なしの init はどちらも空で作る）。preset の値は下書きとして扱い、今回の紙面で確かめ直す（[runtime の案件と素材](../../references/runtime.md#案件と素材)の E2 と同じ扱い）。
 
@@ -87,9 +72,9 @@ artifact_delivery:
 
 ## 選んだ深さでの改善の実行
 
-以下の既存の節（ゴールシーク実行・Gotchas・実行への接続）は、軽微・標準・詳細のどれかが記録されて `semantic_evaluator_started` へ遷移したときだけ実行する。リリースと完全監査は別イベントとして明示されたときだけ行う。
+以下の既存の節（ゴールシーク実行・Gotchas・実行への接続）は、「診断する」が記録されて `semantic_evaluator_started` へ遷移したときだけ実行する。リリースと完全監査は別イベントとして明示されたときだけ行う。
 
-選んだ後は stage agent が全案を制作し、別 context の[完成画像評価](../assign-flyer-evaluator/SKILL.md)と、その FIX を fixClass どおりに直す改善 cycle を回す。
+選んだ後は stage agent が全案を制作し、別 context の[完成画像評価](../assign-flyer-evaluator/SKILL.md)と、その FIX を fixClass どおりに直す改善 cycle を回す。別 context の起こし方は[独立性](../../references/stage-common.md#独立性)に従う。
 
 選んだ深さで、評価の量（[review-rubric の評価コストの原則](../../references/review-rubric.md#評価コストの原則)）・専門レンズの昇格（design-contract の expertEscalation）・cycle の上限（cycleBudget）を緩めない。深さが変えるのは、処方として比べる構図・書体・背景の候補の数と、その比較にかける手間の量だけである。詳細を選んでも、詳細 30 法（[thirty-methods](../../references/thirty-methods.md)）は workflow の規則どおり利用者が明示したときだけ加える。
 
@@ -122,7 +107,7 @@ artifact_delivery:
 
 ### ゴールシークループ
 
-1. 未達の `[ ]` を 1 つ選ぶ → 2. その未達に効く行動を選ぶ（処方の候補を比べて scene と designIntent を直す・validate と render と verify を通す・評価テンプレートを出して別担当へ渡す・FIX を fixClass どおりに受ける・前提の崩れをヒアリングへ戻す）→ 3. 実行する → 4. 検査と評価の出力で `[x]` を更新する → 全項目が `[x]` になるまで繰り返す。FIX による往復は cycle を消費する。上限（`max_loops: 3` は cycleBudget の写し）に達しても未達なら完了扱いにせず、finalize の INCOMPLETE と未達・次に必要な修正を返す。
+1. 未達の `[ ]` を 1 つ選ぶ → 2. その未達に効く行動を選ぶ（処方の候補を比べて scene と designIntent を直す・validate と render と verify を通す・評価テンプレートを出して別担当へ渡す・FIX を fixClass どおりに受ける・前提の崩れをヒアリングへ戻す）→ 3. 実行する → 4. 検査と評価の出力で `[x]` を更新する → 全項目が `[x]` になるまで繰り返す。FIX による往復は cycle を消費する。上限は cycle-ledger.json の消費数で数え（frontmatter の `max_loops` は cycleBudget と同じ値の写し）、cycleBudget に達しても未達なら完了扱いにせず、finalize の INCOMPLETE と未達・次に必要な修正を返す。
 
 ### ゴールシーク配線
 

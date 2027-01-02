@@ -2,21 +2,24 @@
   "target": {
     "plugin": "harness-creator",
     "skill": "run-codex-plugin-install",
-    "skill_md_sha256": "9e6169e1feb1a81e329a0a9122d81c0336cdb86687a01fb110efdfe928e4be8b"
+    "skill_md_sha256": "587f30f2e7c9c0bbc086446c27e0b8fb4e638dec7c5fd0b3eb97200f6aacf34d",
+    "reviewed_skill_md_sha256": "587f30f2e7c9c0bbc086446c27e0b8fb4e638dec7c5fd0b3eb97200f6aacf34d",
+    "skill_dir_digest": "9dd31dbb14a93a97e7be708a35da8c6ae525f82cf0a39fdba9b64e0fb93fb7c4"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
+    "omission": 1,
+    "inconsistency": 1,
     "dependency_break": 0,
-    "smell": 4
+    "smell": 0
   },
-  "reviewer": "install-portability focused combined content review (incremental profile, independent evaluator context)",
-  "reviewed_at": "2026-10-04T22:29:26Z",
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも、前回の評価役とも別)",
+  "reviewed_at": "2026-12-12T19:46:27Z",
   "iterations": 1,
   "human_review_required": false,
+  "notes": "経路 4 の全体の再レビュー (iteration 1)。前回の verdict は main-2 の並行セッションの版に対する PASS で、cr-findings-fix4.md でこの skill は FAIL ではなく「hc の中のほかの場所」の項 (SKILL.md:167・:171 のリンク切れ) に挙がっていた。\n[差分] `git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/harness-creator/skills/run-codex-plugin-install plugins/harness-creator/skills/run-codex-plugin-install` の差は 3 行だけ: SKILL.md:167・:171 の `../run-build-skill/references/goal-seek-paradigm.md` → `../run-skill-feedback/references/goal-seek-paradigm.md`、agents/openai.yaml:4 のコメント (消えた render-combinators.py の行を「明示起動の設定を scripts/lint-skill-runtime-profiles.py で照合する。」へ)。R1-install.md・install-routes.md・workflow-manifest.json は main-2 と同じ。\n[前回の指摘 (リンク切れ) の確認] 解消: WT に旧パス run-build-skill/references/goal-seek-paradigm.md は無く (test -e で gone)、新パスは実在。SKILL.md:171 のアンカー #中間成果物ドリフト圧縮アンカー は paradigm:88 の見出し「中間成果物（ドリフト圧縮アンカー）」と GitHub の見出し規則で一致。SKILL.md:167 の「frontmatter `goal_seek:` の項」は paradigm:81 の箇条「**frontmatter `goal_seek:`**」(inline 既定・needs_independent_context での fork 導出) として実在。openai.yaml:4 の新コメントは lint-skill-runtime-profiles.py:32-33・:136-140 が disable-model-invocation と policy.allow_implicit_invocation の一致を実際に検査するので正しい (パスは plugin root 起点の plugins/harness-creator/scripts/ に実在)。\n[読んだもの] SKILL.md 全文 (frontmatter の feedback_contract.criteria IN1・OUT1・OUT2 と goal_seek を含む)、references/install-routes.md 全文、prompts/R1-install.md 全文、workflow-manifest.json 全文、agents/openai.yaml、run-skill-feedback/references/goal-seek-paradigm.md の 1-135 行、ref-cross-platform-runtime/references/runtime-portability.md の「product別 plugin root 契約」節、install-codex-plugin.py・install-local-plugins.py の argparse と receipt を作る箇所。\n[実在の確認] 自作の相対リンク検査 (GitHub の見出し規則で slug を作る) を SKILL.md・install-routes.md・R1-install.md に当て、10 件すべて exists=True、アンカー付き 5 件すべて anchor=True。test -e で plugin の scripts/install-local-plugins.py・install-codex-plugin.py・extract-plugin-root.py・sync-codex-agents.py・hook-router.py、repo の scripts/build-plugin-release.py・.codex/hooks.json (hook-router を呼ぶ)・.claude-plugin/bundles.json、skill-governance-adapters の external mutation guard の script が実在。消えた名前 (run-elegant-review・run-skill-live-trial・run-skill-create・assign-skill-design-evaluator・elegant-* の分析 agent 5 つ・render-combinators・旧 paradigm パス) を skill dir 全体で grep し、該当は frontmatter の `verify_by: live-trial` だけ。これは feedback_contract_ssot.py:35 の CRITERIA_VERIFY_BY に今も有効な値で、lint-feedback-contract.py が OUT criteria に求める値なので、消えた skill の参照ではない。\n[実装との突き合わせ] Gotcha 2 の引数 (--source/--ref/--plugin/--approved-plugin/--codex-home だけ) は install-codex-plugin.py:830-852 の build_parser と一致。Gotcha 1 の parents[3] は install-local-plugins.py:48 と一致。Gotcha 3 の 1 種類の選択は同:1408 と一致。--agy・--trust-grok・4 つの隔離先の旗・--check・--platform 既定 installed は同:1367-1402 の build_parser と一致。SKILL.md・install-routes.md が挙げる receipt field とエラー文言 (completed_plugin_commands・activation_collisions・skipped_platforms・native_validation・conflicting_plugin_ids・added_plugins・failed_plugin・phase・resolved_revision・revision_evidence.rechecked_after_plugin_add/git_head/git_dirty・unexpected_plugins、Claude user-scope verification failed などの 4 つ、marketplace is not registered の 2 つ、cannot read marketplace JSON) は grep で実装に全件ある。Antigravity の activation.enabled/trust=pending_user_gate と marketplace=None は install-local-plugins.py:1134-1154 と一致。\n[lint と test] `python3 plugins/harness-creator/skills/run-build-skill/scripts/lint-goal-seek.py <SKILL.md>` → OK (exit 0)。`python3 plugins/harness-creator/scripts/lint-skill-runtime-profiles.py --plugin harness-creator --skill run-codex-plugin-install` → exit 0 (inline/inline)。`python3 scripts/lint-entrypoint-artifact-first.py` → OK (この skill の行なし)。`python3 scripts/lint-feedback-contract.py --all`・`python3 scripts/lint-sibling-plugin-paths.py` → この skill の行なし。`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider plugins/harness-creator/tests/test_install_codex_plugin.py plugins/harness-creator/tests/test_install_local_plugins.py` → 108 passed (IN1 の verify_by: test の裏づけ)。\n[criteria] IN1: SKILL.md:177・:245-253、Gotcha 4、manifest の fatal_exit_codes [2,3] と各 gate の on_fail=abort、install-routes の status 表が、非0・非JSON・exit 1 (pending_user_gate・stale_runtime)・同名多重activation・revision 不一致を成功にしないことで一貫。OUT1: 対象plugin集合 = 指定 + dependency_closure の定義 (SKILL.md:65、R1:27、install-routes:8-10) と承認集合の事前照合・事後照合、Antigravity 以外の enabled 確認 (:153・:226)、信頼の保持 (:70・:72・:159) がある。OUT2: preview→hook-confirm→authorize→execute の canonical flow (SKILL.md:86-117)、ユーザー確認を親会話で取ること (:167、R1:78)、Git の 2 段承認と handoff の範囲 (:144、manifest handoff gate) がある。文書としては 3 つとも満たす。\n[見たが指摘にしないもの] Pre-choice / Post-choice 節の定型文と英語の見出しは lint-entrypoint-artifact-first.py:145-147 が求めるもので、同じ文が 76 個の SKILL.md にある。accept-as-is が「preview だけ・未install」、diagnose が install へ進む分岐を意味する語の使い方は repo 共通の契約語で、SKILL.md:78 が意味を明記しているので指摘にしない。FM-003 (description の trigger 数) は rubric の機械採点に任せ、ここには重ねない。paradigm の「既定 5 周」と SKILL.md の 3 周は frontmatter max_loops: 3・max_iterations: 3 と manifest max_loops: 3 で skill 内は一貫。\n[未検査] frontmatter の source (https://developers.openai.com/plugins/build/plugins) の内容 (ネットワークを使わない)。Codex・Grok・Antigravity・Claude Code の CLI の実際の振る舞い (Codex が trusted project のときだけ .codex/agents/ を読む、grok plugin update が local 導入を更新しない、など SKILL.md と install-routes.md が観測として書く外部仕様)。OUT2 の verify_by: live-trial の実走証拠: eval-log/harness-creator/run-codex-plugin-install/live-trial/ は無く、`python3 scripts/lint-live-trial-verdict.py --plugin harness-creator` はこの skill について verdict.json が無いと出す (試行期間中は WARN)。これは今回の変更で生じたものではなく、内容のレビューの範囲の外なので、この verdict は文書の整合だけを判定している。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -25,21 +28,30 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "guard block の新しい 2 段構成 (preview の前に同梱 resolver を 1 回だけ実行し、表示された絶対パスを <GUARD_PLUGIN_ROOT> として preview / authorize / execute に埋める) は guard 側の canonical 判定と噛み合っている。guard は shlex で分解した argv に括弧などの shell 制御トークンがあれば拒否し、第 2 token の basename と flag 集合の完全一致で canonical 呼び出しを見分けるので、$(...) で resolver を埋め込む書き方は canonical と認識されない。解決を独立した 1 回に切り出す形がこの判定と両立する。",
-      "停止規則が fail-closed に直結している。resolver は未検出で exit 1、usage 誤りで exit 2 を返すので、本文の『非 0 なら外部変更をせずに止まり、skill-governance-adapters の install を案内する』で両方とも止まる。harness-creator の plugin.json の dependencies も skill-governance-adapters を宣言しており、案内先と依存宣言が一致する。",
-      "『確認待ちの間は他の Bash が遮断されるので再解決しない』という注意は guard の実装 (完了も取消もされていない preview がある間、canonical でない Bash を deny する) と一致する。user-global な Codex install という本 skill の外部変更でも、preview から execute までの間に resolver を呼び直して遮断される事故を手順の側で先に塞いでいる。",
-      "resolver の呼び出しは python3 で始まり、allowed-tools の Bash(python3 *) の範囲に収まる。<GUARD_PLUGIN_ROOT> は既存の角括弧 placeholder の置換規則に収まり、置換規則を新しく増やしていない。dogfooding 対象として skill 配下の他ファイルに差分が無いことも確認した。"
+      "承認した対象plugin集合を guard の argv に `--approved-plugin` として入れ、helper が `plugin add` の前に同じ集合と照合する (SKILL.md:84、install-routes.md:19-21・:157、install-codex-plugin.py の --approved-plugin)。preview で承認した範囲と実際に入る範囲が同じ基準で結ばれ、事後の install_order 照合は確かめ直しの役に限られる。",
+      "Git source の closure が marketplace 登録の後にしか決まらない問題を、登録だけの 1 段めと helper の 2 段めに guard を分けて解き、途中で止まったときに残る状態 (marketplace 登録・snapshot cache・upgrade による snapshot の移動) と、残すかを決めるのは利用者であることを SKILL.md:248-249、install-routes.md:115-160、manifest :46・:63 で同じ形で書いている。",
+      "信頼の境界 (Claude Code・Codex・Antigravity の hook_trust=user-review-required、Grok は利用者が信頼すると答えたときだけ --trust-grok、起動引数に最初から付いていても答えとみなさない、Antigravity の activation.enabled/trust=pending_user_gate) が SKILL.md:70・:72・:131・:159・:231、R1-install.md:20・:44、install-routes.md:53-56、manifest の handoff gate で食い違いなくそろっている。",
+      "失敗時の receipt (local clone route は progress.completed_plugin_commands・conflicting_plugin_ids、単一local/Git route は phase・added_plugins・failed_plugin) から、何が入ったまま残り何が不明かを利用者に言える形にしており、install-codex-plugin.py・install-local-plugins.py の実装の field 名と一致する。"
     ],
     "negative_feedback": [
-      "[low / 差分由来・停止形態の記述漏れ] 前回 run の preview が完了も取消もされずに残っていると、新設の resolver 呼び出し自体が pending guard により PreToolUse で deny される。これは『resolver が非 0 で終わる』とは別の止まり方で、本文の停止規則はこの場合を名指ししていない。外部変更は起きないので fail-closed は保たれ、安全性への影響は無い。停止規則を『resolver が非 0 で終わるか、呼び出しが遮断されたら』まで広げると読み手が迷わない。",
-      "[low / 差分外の既存・判定外] guard block に取消の経路 (guard の cancel アクション。canonical な引数は --project-root と --preview-receipt) が書かれていない。新しい文言が遮断を明示したことで、利用者が preview を辞退したときに TTL (900 秒) が切れるまで Bash が使えなくなる点が目立つようになった。実際の遮断は execute の完了か取消まで続く。repo 共通の guard block の課題として扱う。",
-      "[low / 判定外寄り・version skew] resolver の最後の fallback (Claude と Codex の cache 全体から最新 version を選ぶ) は、hook として実際に動いている skill-governance-adapters と別の version を指しうる。通常はその手前の installed_plugins.json 経由で一致し、receipt 形式が version 間で互換な限り実害は無い。",
-      "[low / 差分外の既存・判定外 (rubric PD-002 の定義上の severity は medium)] 本文冒頭 30 行に『## Purpose』も『## Output Contract』も無い状態は HEAD の時点で既にあり (見出しは本文 39 行目)、今回の guard block への 12 行追記で本文 51 行目まで遠のいた。合否は変わっていないので本差分が持ち込んだ問題ではない。guard block と artifact-delivery wrapper を Purpose より前に置く repo 共通の配置に起因するため、横断課題として扱う。"
+      "[low / omission] SKILL.md:171 (### ゴールシーク検証) が「アンカーの機械検査は goal-seek正本を適用する」と書くが、実行する validator を名指ししない。リンク先 paradigm の「中間成果物（ドリフト圧縮アンカー）」は 5 要素と drift_signal・original_goal_hash を定義するだけで、実行コマンドも `required_keys` の語も持たない (`required_keys` は lint-goal-seek.py:106 が求める語)。同じ plugin の `skills/run-skill-feedback/scripts/validate-inline-goal-seek-anchor.py <progress.json> <intermediate.jsonl>` が REQUIRED_KEYS・original_goal_hash・iteration の一致を fail-closed で検査するので、それを `$PLUGIN_ROOT` 起点で名指しすると、照合の手段が 1 つに決まる。いまは実行役が python3 で手書き照合でき、誤った完了には至らないので low。",
+      "[low / inconsistency] workflow-manifest.json:58・:74 が local clone route 全体を `local-all` と呼ぶ。:75-77 の検証コマンドは --all・--plugin・--bundle の 3 つを並べているので意味は通るが、:58 の install gate「for the local-all route also the keys of receipt.platforms ...」だけを読むと --all のときだけの検査に見える。SKILL.md:152・:175 と R1-install.md:61 は「local clone route」と呼ぶので、manifest の route 名をそろえると読み違いの余地が消える。"
     ],
     "iteration": 1,
     "iteration_limit": 3,
-    "hook_trigger": "manual:install-portability",
+    "hook_trigger": "manual-full-content-review",
     "next_action": "none"
   },
-  "notes": "【profile=incremental / focused combined review】builder とは別 context の独立 evaluator として、HEAD (f30813a) 以後の未コミット差分を 1 context で評価し、(a)矛盾なし (b)漏れなし (c)記述規約整合 (d)依存関係整合 (e)rubric high severity 0 を 1 回で判定した。単一の結合レビュー結果を elegance / rubric の 2 verdict へ分離投影しており、本ファイルは elegance 側 (4 条件) の投影である。30 思考法は実施しておらず、実施したとも申告しない。 【差分】skill 配下の変更は SKILL.md 1 件 (+15/-3) のみ (dogfooding 対象のため skill 配下の他ファイルも status で確認し、差分無し)。guard block の差し替えで、親ディレクトリ経由の兄弟 plugin 参照をやめ、preview の前に plugin 同梱の scripts/extract-plugin-root.py で skill-governance-adapters の root を 1 回解決し、得た絶対パスを <GUARD_PLUGIN_ROOT> として preview / authorize / execute に使う形へ変えた。 【読んだもの】SKILL.md 全文と差分、plugin 同梱の resolver、skill-governance-adapters の guard script (Read ツールで canonical 判定・pending 中の遮断・cancel アクション・TTL を確認)、同 plugin の hooks.json、harness-creator の .claude-plugin/plugin.json。本文の goal-seek 正本への相対リンク (../run-build-skill/references/goal-seek-paradigm.md) は同じ plugin 内で解決し、差分外で有効。 【実行したもの】(1) 同梱 resolver を repo 上で実行し skill-governance-adapters の root を exit 0 で返すこと、存在しない名前で exit 1、引数なしで exit 2 を実測。(2) CLAUDE_CONFIG_DIR と CODEX_HOME を scratchpad に向けて install 配置 (<cache>/<marketplace>/<plugin>/<version>/) を模擬し、Claude と Codex の両 cache 配置で adapters を解決すること、adapters を外すと exit 1 になることを実測。(3) lint-vendored-ssot = 33 件 byte 一致、lint-sibling-plugin-paths --json = exit 0 / finding 0、同梱 resolver と正本の sha 一致と実行ビットを確認。(4) pytest -p no:cacheprovider で tests/scripts-root/test_root__extract_plugin_root.py と tests/test_lint_sibling_plugin_paths.py = 28 passed。(5) 本文冒頭 30 行の PD-002 条件を HEAD と現行で比較し、合否が変わらないことを確認。(6) 書き込み直前に shasum -a 256 で SKILL.md = 9e6169e1feb1a81e329a0a9122d81c0336cdb86687a01fb110efdfe928e4be8b を実測。 【判定】(a) 矛盾 0: 新しい段落は既存の placeholder 置換規則・Runtime root contract (共有正本へのリンク)・Gotchas と食い違わない。(b) 漏れ 0 (medium 以上): PreToolUse 遮断という停止形態が名指しされていない点は low。(c) 規約整合: frontmatter の external_mutation_guard.runtime_ref は既に plugin: 記法。(d) 依存関係整合: 同梱 resolver が実在し、plugin.json が依存を宣言している。(e) rubric high severity 0。findings はすべて low で smell に計上した。criteria IN1 の検証経路は本差分で変わらず、OUT1 / OUT2 は behavioral claim のため live trial の実走証拠に委ねる。 【PASS の射程】design claim (静的設計 adequacy) に限る。guard flow (preview→hook-confirm→authorize→execute) と install 先での resolver の実挙動は behavioral claim であり、live trial の実走証拠を別途要する。"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "ゴールシーク実行 > ゴールシーク検証"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "検証"
+      ]
+    }
+  }
 }

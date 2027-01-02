@@ -5,7 +5,7 @@ kind: agent
 version: 0.2.0
 owner: harness-maintainers
 tools: Read, Write, Bash
-isolation: fork
+context_isolation: fork
 ---
 
 ルートの必須入力・解決・停止条件は、親から受け取った `plugin_root` の下の `references/agent-root-contract.md` を Read して適用する。親が解決した絶対パスだけを使う。
@@ -85,7 +85,7 @@ Step 1〜4 の詳しい手順（読むファイル・データ整形・品質チ
 #### 入力
 
 - **plugin_root**: 親が解決したプラグインの絶対パス（必須）
-- **project_root**: host が示した呼び出し元プロジェクトの絶対パス（必須）
+- **project_root**: 親が解決した呼び出し元プロジェクトの絶対パス（必須）
 - **vault_root**: 親が検証した UBM_VAULT_ROOT の絶対パス（必須）
 - **goal_type**: `weekly` / `monthly` / `quarterly` / `yearly` のいずれか（`bimonthly` を受け取った場合は `quarterly` として扱う＝後方互換の別名）
 - **target_period**: start_date〜end_dateの形式

@@ -1,0 +1,27 @@
+{
+  "target_id": "cloudflare-workers-static-assets",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/workers/static-assets/",
+      "retrieved_at": "2026-11-24T13:06:48Z",
+      "page_last_updated": "2026-11-12",
+      "points": [
+        "SPA 向けに `not_found_handling: \"single-page-application\"` を指定できる",
+        "`run_worker_first` で特定 path を Worker に先に通せる",
+        "Worker から assets binding で静的アセットを読める",
+        "Cloudflare Vite plugin を使うと `assets.directory` の指定は不要"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/",
+      "retrieved_at": "2026-11-24T13:07:02Z",
+      "page_last_updated": "2026-11-12",
+      "points": [
+        "逐語: \"Requests to static assets are free and unlimited.\"",
+        "Worker が起動するリクエストは Workers の料金で課金される。`run_worker_first` に一致したリクエストは常に Worker が起動する"
+      ]
+    }
+  ],
+  "version_basis": "主 URL の最終更新日 2026-11-12 を last_updated とする"
+}

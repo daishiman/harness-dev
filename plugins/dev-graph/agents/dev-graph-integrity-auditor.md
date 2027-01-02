@@ -6,7 +6,7 @@ version: 0.1.0
 owner: harness maintainers
 tools: Read, Bash
 model: sonnet
-isolation: fork
+context_isolation: fork
 owner_skill: run-dev-graph-node
 source: plugin-plans/dev-graph/component-inventory.json#C06
 ---

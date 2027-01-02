@@ -34,7 +34,6 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
-import warnings
 
 import keychain_get_secret as kc
 
@@ -116,16 +115,12 @@ PARTY_A_REQUIRED_KEYS = ("name", "address", "representative", "title", "rep_name
 
 
 def _party_a_candidate_paths():
-    """優先順位: 環境変数 > ~/.config/contract-generator > [後方互換]~/.config/tenant > plugin 同梱 default。"""
+    """優先順位: 環境変数 PARTY_A_JSON_PATH > ~/.config/contract-generator > plugin 同梱 default。
+
+    旧い名前の環境変数は期限 (2026-09-30) を過ぎたので読まない。同梱 default は値が空なので、
+    旧い名前だけを設定していると load_party_a が必須キー欠落で止まる (空の甲で契約書を作らない)。
+    """
     env_path = os.environ.get("PARTY_A_JSON_PATH", "").strip()
-    legacy_env_path = os.environ.get("XL_PARTY_A_JSON_PATH", "").strip()
-    if legacy_env_path and not env_path:
-        warnings.warn(
-            "XL_PARTY_A_JSON_PATH is deprecated; use PARTY_A_JSON_PATH",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        env_path = legacy_env_path
     app_path = os.path.join(xdg_config_dir(), "party_a.json")  # 正本(google-config と同居)
     # plugin 同梱: lib/ の親 = plugin ルート → references/party_a.default.json
     plugin_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

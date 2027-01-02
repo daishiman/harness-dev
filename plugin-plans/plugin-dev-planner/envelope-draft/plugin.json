@@ -35,7 +35,7 @@
           {
             "type": "command",
             "command": "python3 $CLAUDE_PLUGIN_ROOT/hooks/hook-validate-plugin-plan.py",
-            "timeout": 10000
+            "timeout": 10
           }
         ]
       }
@@ -47,7 +47,7 @@
           {
             "type": "command",
             "command": "python3 $CLAUDE_PLUGIN_ROOT/hooks/enforce-provenance-chain.py",
-            "timeout": 10000
+            "timeout": 10
           }
         ]
       }

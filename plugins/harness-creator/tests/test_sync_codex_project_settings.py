@@ -18,12 +18,12 @@ projector = importlib.util.module_from_spec(PROJECTOR_SPEC)
 PROJECTOR_SPEC.loader.exec_module(projector)
 
 
-def fixture(tmp_path, *, delivery="plugin", products=None):
-    # delivery=plugin の hook は Codex に届かない (plugin_hooks が removed)。
-    # 既定の products を delivery から導き、fixture 自体が到達不能な主張を
-    # 持たないようにする。契約違反そのものを試す test だけが products を明示する。
+def fixture(tmp_path, *, delivery="plugin", products=None, extra=""):
+    # Codex は plugin の hooks も読む (.codex-plugin/plugin.json の hooks、無ければ hooks/hooks.json)。
+    # よって delivery=plugin の hook は Claude と Codex の両方へ plugin が配る。delivery=project は
+    # この projector が .codex/hooks.json へ書く Codex 専用の hook。extra は [[hooks]] の末尾に足す行。
     products = products if products is not None else (
-        ["claude"] if delivery == "plugin" else ["codex"]
+        ["claude", "codex"] if delivery == "plugin" else ["codex"]
     )
     products = json.dumps(products)
     repo = tmp_path / "repo"
@@ -67,7 +67,7 @@ matcher = "startup|resume|clear"
 command = "python3 $CLAUDE_PLUGIN_ROOT/hooks/auto-sync.py"
 delivery = "{delivery}"
 products = {products}
-''')
+{extra}''')
     return repo, contract
 
 
@@ -223,13 +223,40 @@ def test_contract_cannot_redirect_child_writes_outside_exact_managed_paths(tmp_p
     assert not (repo / "outside.json").exists()
 
 
-def test_plugin_delivery_cannot_claim_codex_reach(tmp_path):
-    """delivery=plugin + products=codex は到達不能な主張なので契約段階で落ちること。
+def test_plugin_delivery_may_claim_codex_reach_without_project_copy(tmp_path):
+    """delivery=plugin + products=codex は正しい主張 (Codex は plugin の hooks も読む)。
 
-    projector は plugin delivery の handler を .codex/hooks.json から除去するため、
-    この組合せを許すと「Codex でも動く」と宣言しながら実体は Codex を外れる。
-    Codex への配達は build-hook-registry.py が生成する project 層 router が担う。
+    Codex へは plugin の manifest が配るので、project 層 (.codex/hooks.json) には写さない。
+    写すと、plugin を有効にした利用者の Codex で同じ hook が 2 回動く (複数の層の hook は合算される)。
     """
-    repo, contract = fixture(tmp_path, delivery="plugin", products=["claude", "codex"])
-    with pytest.raises(mod.ContractError, match="cannot reach Codex"):
+    repo, contract = fixture(tmp_path, delivery="plugin", products=["claude", "codex"],
+                             extra='codex_matcher = "startup|resume"')
+    report, code = mod.run(repo, contract, "apply")
+    assert code == 0 and report["delivery"] == {"sync": "plugin"}
+    hooks = json.loads((repo / ".codex" / "hooks.json").read_text())
+    commands = [h["command"] for groups in hooks["hooks"].values() for g in groups for h in g["hooks"]]
+    assert commands == ["bd codex-hook SessionStart"]
+
+
+@pytest.mark.parametrize(
+    "products, extra, message",
+    [(["claude", "codex"], "codex_matcher = \"\"", "codex_matcher must be a non-empty string"),
+     (["claude", "codex"], "codex_matcher = 3", "codex_matcher must be a non-empty string"),
+     (["claude"], "codex_matcher = \"Bash\"", "codex_matcher needs codex in products")],
+    ids=["空", "文字列でない", "codex に配らない"],
+)
+def test_codex_matcher_contract(tmp_path, products, extra, message):
+    repo, contract = fixture(tmp_path, delivery="plugin", products=products, extra=extra)
+    with pytest.raises(mod.ContractError, match=message):
         mod.run(repo, contract, "check")
+
+
+def test_project_delivery_uses_codex_matcher(tmp_path):
+    """.codex/hooks.json は Codex だけが読むので、project 配達の hook の group には codex_matcher を書く。"""
+    repo, contract = fixture(tmp_path, delivery="project", extra='codex_matcher = "startup|resume"')
+    assert mod.run(repo, contract, "apply")[1] == 0
+    hooks = json.loads((repo / ".codex" / "hooks.json").read_text())
+    managed = [g for g in hooks["hooks"]["SessionStart"]
+               if any("harness-managed:harness-creator:sync" in h["command"] for h in g["hooks"])]
+    assert [g["matcher"] for g in managed] == ["startup|resume"]
+    assert mod.run(repo, contract, "check")[1] == 0

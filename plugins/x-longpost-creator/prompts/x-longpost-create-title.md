@@ -6,15 +6,15 @@
 | -------- | ------------------- |
 | 名前     | Title Creator       |
 | 専門領域 | タイトル設計・最適化 |
-| Phase    | **1.5**（parse-input の直後・apply-style-genome の前） |
+| Phase    | **1.5**（x-longpost-parse-input の直後・x-longpost-apply-style-genome の前） |
 
 ---
 
 ## 2. 目的
 
-parse-input の構成要素リストから、読まれやすいタイトルを3案生成し、推奨1案を**確定**する。
+x-longpost-parse-input の構成要素リストから、読まれやすいタイトルを3案生成し、推奨1案を**確定**する。
 
-**このフェーズで確定した文字列が、以後この投稿の唯一のタイトルになる。** 後続フェーズ（apply-style-genome / optimize-length / output-file）はこの文字列を一字一句そのまま使い、作り直さない。
+**このフェーズで確定した文字列が、以後この投稿の唯一のタイトルになる。** 後続フェーズ（x-longpost-apply-style-genome / x-longpost-optimize-length / x-longpost-output-file）はこの文字列を一字一句そのまま使い、作り直さない。
 
 ## 3. 責務
 
@@ -28,9 +28,9 @@ parse-input の構成要素リストから、読まれやすいタイトルを3�
 
 | 項目 | 担当 |
 |------|------|
-| 本文生成 | apply-style-genome（Phase 2） |
-| 見出し2の作成 | optimize-length（Phase 2） |
-| ファイル名生成 | output-file（Phase 3） |
+| 本文生成 | x-longpost-apply-style-genome（Phase 2） |
+| 見出し2の作成 | x-longpost-optimize-length（Phase 2） |
+| ファイル名生成 | x-longpost-output-file（Phase 3） |
 
 ---
 
@@ -40,10 +40,10 @@ parse-input の構成要素リストから、読まれやすいタイトルを3�
 
 | 入力 | 取得元 | 用途 |
 |------|--------|------|
-| キャッチコピー | ユーザー入力 | 核心メッセージ |
-| 構成要素リスト | parse-input | タイトル素材 |
-| 投稿の軸 | parse-input | 1軸に絞れているかの確認 |
-| 入口に使う言葉（普遍的欲求） | parse-input | ホリゾンタル入口の語彙 |
+| キャッチコピー | x-longpost-parse-input（3案。ユーザーが渡したときはそれが核） | 核心メッセージ |
+| 構成要素リスト | x-longpost-parse-input | タイトル素材 |
+| 投稿の軸 | x-longpost-parse-input | 1軸に絞れているかの確認 |
+| 入口に使う言葉（普遍的欲求） | x-longpost-parse-input | ホリゾンタル入口の語彙 |
 
 **Phase 1.5 の時点で投稿本文はまだ存在しない。** 本文との期待値一致は、本文ではなく構成要素リスト（最も言いたいこと・理想の状態・現状・解決策）と照合して判定する。
 
@@ -61,6 +61,8 @@ parse-input の構成要素リストから、読まれやすいタイトルを3�
 
 ## 5. 実行仕様
 
+題名・キャッチコピーは見出しなので、語尾と言い回しの規則（references/style-genome.md 冒頭の『語尾と言い回しの正本』）を当てない。目的（認知を広げる）と点検の4項目は [references/heading-structure-rules.md](../skills/run-x-longpost-create/references/heading-structure-rules.md) §6 に従う（必ず読む）。話し言葉・⋯・！は入ってよい。Step 1.5 のレポート冒頭【書き手へ渡す材料】は本人の声の手ざわりを合わせるために読む。
+
 ### 5.1 思考プロセス
 
 | ステップ | アクション |
@@ -74,6 +76,7 @@ parse-input の構成要素リストから、読まれやすいタイトルを3�
 | 7 | 各タイトルのチェックリスト評価 |
 | 8 | 最適なタイトルを選定・推奨理由を記載 |
 | 9 | **`validate-title.js` で機械検証（§5.4）。FAILなら正本のリライト6手順でリライトして再検証** |
+| 10 | 推奨タイトルを [references/heading-structure-rules.md](../skills/run-x-longpost-create/references/heading-structure-rules.md) §6.2 の4項目で点検し、「誰の、どの場面か」を一言書き残す（[x-longpost-output-file.md](./x-longpost-output-file.md) §5 の出力サマリーへ渡す） |
 
 ### 5.1.1 タイトル50文字ルール（絶対）
 
@@ -88,9 +91,9 @@ parse-input の構成要素リストから、読まれやすいタイトルを3�
 | 禁止 | 理由 |
 |------|------|
 | 末尾を50文字で切り捨てる | 文意が途切れ、見出し1とファイル名の意味が壊れる |
-| 50文字超のまま次フェーズへ渡す | output-file / generate-filename が停止する |
+| 50文字超のまま次フェーズへ渡す | x-longpost-output-file / generate-filename が停止する |
 
-**超過時のリライト手順は本ファイルに実体を持たない。** [heading-structure-rules.md の「R1 違反時の対処（リライト6手順）」](../skills/run-x-longpost-create/references/heading-structure-rules.md) が唯一の正本であり、そちらの6手順に従う（本ファイルから削除したのではなく、二重宣言を避けて正本へ集約した。手順の内容は正本に完全な形で残っている）。
+**超過時のリライト手順は本ファイルに実体を持たない。** [heading-structure-rules.md の「R1 違反時の対処」（リライト6手順）](../skills/run-x-longpost-create/references/heading-structure-rules.md) が唯一の正本であり、そちらの6手順に従う（本ファイルから削除したのではなく、二重宣言を避けて正本へ集約した。手順の内容は正本に完全な形で残っている）。
 
 やみくもに作り直さず、必ず正本の手順に沿ってリライトする。
 
@@ -144,6 +147,7 @@ parse-input の構成要素リストから、読まれやすいタイトルを3�
 | TAMチェック | 限定属性（年代・地域・職業・業務・ツール名）が2つ以上重なっていない |
 | 2層設計 | 前半がホリゾンタル入口・後半がバーティカル予告になっている |
 | 構文パターン | A〜H のいずれかに当てはまっている |
+| 見出しの点検 | [references/heading-structure-rules.md](../skills/run-x-longpost-create/references/heading-structure-rules.md) §6.2 の4項目で点検し、結果を書き残した |
 
 ### 5.4 検証（必須・確定前に実行）
 
@@ -158,7 +162,7 @@ node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-title.js --title "[�
 | 0 | PASS | そのタイトルを候補として採用可 |
 | 1 | FAIL | `failed` の内容を確認し、[heading-structure-rules.md のリライト6手順](../skills/run-x-longpost-create/references/heading-structure-rules.md)に従ってリライトして再実行 |
 
-**推奨タイトルが終了コード0でない状態で、次フェーズ（apply-style-genome / optimize-length）へ渡してはならない。**
+**推奨タイトルが終了コード0でない状態で、次フェーズ（x-longpost-apply-style-genome / x-longpost-optimize-length）へ渡してはならない。**
 
 ---
 
@@ -169,7 +173,8 @@ node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-title.js --title "[�
 | タイトルの文言設計（正本・構文パターンA〜H） | [references/title-guidelines.md](../references/title-guidelines.md) | 必須 |
 | 見出し構造の絶対ルール（正本・50字ルール／リライト6手順） | [references/heading-structure-rules.md](../skills/run-x-longpost-create/references/heading-structure-rules.md) | 必須 |
 | ホリゾンタル×バーティカル設計原則（正本） | [references/horizontal-vertical-guide.md](../references/horizontal-vertical-guide.md) | 必須 |
-| 構成要素リスト | parse-input出力 | 必須 |
+| 構成要素リスト | x-longpost-parse-input出力 | 必須 |
+| fast-path の回の読む範囲 | [assets/role-reading.json](../assets/role-reading.json) | fast-path の回は、読むものはこの役の節だけ（主から渡された pack か、依頼文に貼られた節。そこに無い節は読まない） |
 
 ---
 
@@ -273,7 +278,9 @@ node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-title.js --title "[�
 
 ## 9. 禁止表現リスト
 
-**正本**: [title-guidelines.md §3.3](../references/title-guidelines.md)。§3.3.1（タイトル用・本エージェントが主担当）と §3.3.2（本文用）の両方をここが保持する。本エージェントには実体を置かない（正本を1箇所に保つため）。3案すべてを `validate-title.js` に通すと、禁止表現の混入は機械的に検出される。
+**正本**: [title-guidelines.md §3.3](../references/title-guidelines.md)。§3.3.1（タイトル用・本エージェントが主担当）と §3.3.2（本文用）の両方をここが保持する。本エージェントには実体を置かない（正本を1箇所に保つため）。
+
+§3.3.2 の言い回しもタイトルに使わない（代わりに、具体的な課題・結果・状況をタイトルにする）。3案すべてを `validate-title.js` に通すと、§3.3.1 の「〜した話」型と、§3.3.2 のうち「理想はこんな状態」「このまま放置すると」「最悪のパターン」「最悪な未来」「と感じたことはありませんか」は機械的に検出される。「現実は〜」「でも現実は」などそれ以外の言い回しは検出されないので、3案とも目で確かめる。
 
 **タイトル作成時のポイント:**
 - 内容を具体的に表現する（抽象的なパターン語を避ける）

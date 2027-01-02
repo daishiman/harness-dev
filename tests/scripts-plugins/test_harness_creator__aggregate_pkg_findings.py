@@ -110,6 +110,20 @@ def test_pkg_batch_is_expanded_per_pkg_id(repo):
     assert (summary["run"], summary["phase"]) == (RUN, "all")
 
 
+def test_unavailable_semantic_check_is_not_promoted_by_mechanical_pass(repo):
+    _log(repo, "pkg-batch", _evaluator_output(PKG_003="pass"))
+    _log(repo, "pkg-003", {
+        "pkg_id": "PKG-003",
+        "status": "skip",
+        "skip_reason": "独立した評価者の判定が得られなかった",
+        "findings": [],
+    })
+    summary = _agg(["PKG-003"])
+    assert _statuses(summary) == {"PKG-003": "skip"}
+    assert summary["verdict"]["pass"] == 0
+    assert summary["pkg_checks"]["PKG-003"]["status_note"] == "独立した評価者の判定が得られなかった"
+
+
 def test_reviewer_repro_batch_014_and_raw_009_are_not_skipped(repo):
     # pkg-batch/・pkg-014/ (evaluator 出力) と pkg-009/ (lint --json の生出力) で exit 0・全部 skip になっていた
     _log(repo, "pkg-batch", _evaluator_output(PKG_003="fail"))

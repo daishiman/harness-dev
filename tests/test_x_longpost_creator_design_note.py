@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins" / "x-longpost-creator"
-DOC = ROOT / "doc" / "x-longpost-creator-設計ノート.md"
+DOC = ROOT / "installers" / "doc" / "x-longpost-creator-設計ノート.md"
 
 # 設計ノートの effect 列は散文の語で、artifact-delivery.json の enum 値とは
 # 語彙が 1 箇所だけ異なる。成果物を作らない参照 skill を散文では reference と

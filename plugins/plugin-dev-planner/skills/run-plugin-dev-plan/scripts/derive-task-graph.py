@@ -124,6 +124,67 @@ def _phase_titles(plan_dir: Path) -> dict[str, str]:
     return titles
 
 
+def _parse_task_spec(path: Path) -> tuple[dict, dict[str, list[str]]]:
+    """実行可能タスクの frontmatter とグラフの辺の宣言を読む。"""
+    try:
+        fm = specfm.parse_frontmatter(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ValueError(f"{path.name} を読めない: {exc}") from exc
+    task_id = _nonempty_string(fm.get("id"), "id", path)
+    if task_id != path.stem:
+        raise ValueError(f"{path.name}: id={task_id!r} は filename stem={path.stem!r} と一致必須")
+
+    phase_ref = _nonempty_string(fm.get("phase_ref"), "phase_ref", path)
+    if not _PHASE_REF_RE.match(phase_ref):
+        raise ValueError(f"{path.name}: phase_ref={phase_ref!r} は P01..P13 必須")
+    execution_kind = _nonempty_string(fm.get("execution_kind"), "execution_kind", path)
+    if execution_kind not in ("direct-task", "component-build"):
+        raise ValueError(
+            f"{path.name}: execution_kind は direct-task|component-build のみ "
+            "(phase-gate は producer が phase root として導出する)"
+        )
+
+    raw_route = fm.get("route_ref")
+    route_ref = raw_route.strip() if isinstance(raw_route, str) and raw_route.strip() else None
+    if execution_kind == "component-build" and route_ref is None:
+        raise ValueError(f"{path.name}: component-build は明示 route_ref 必須")
+    if execution_kind == "direct-task" and route_ref is not None:
+        raise ValueError(f"{path.name}: direct-task は route_ref を持てない")
+
+    acceptance = fm.get("acceptance_criterion")
+    if not (isinstance(acceptance, str) and acceptance.strip()):
+        criteria = fm.get("acceptance_criteria")
+        if isinstance(criteria, list) and criteria and isinstance(criteria[0], str):
+            acceptance = criteria[0]
+    acceptance = _nonempty_string(acceptance, "acceptance_criterion", path)
+    write_scope = _nonempty_string(fm.get("write_scope"), "write_scope", path)
+    title = _nonempty_string(fm.get("title"), "title", path)
+    entity = fm.get("entity_ref")
+    entity_ref = entity.strip() if isinstance(entity, str) and entity.strip() else None
+
+    leaf = {
+        "id": task_id,
+        "title": title,
+        "phase_ref": phase_ref,
+        "entity_ref": entity_ref,
+        "state": "pending",
+        "write_scope": write_scope,
+        "acceptance_criterion": acceptance,
+        "execution_kind": execution_kind,
+        "route_ref": route_ref,
+        "task_spec_ref": f"task-specs/{path.name}",
+    }
+    produces = _string_list(fm.get("produces"), "produces", path)
+    if not produces:
+        raise ValueError(f"{path.name}: produces は 1 件以上必須 (1 spec = 1 検証可能成果物)")
+    relations = {
+        "depends_on": _string_list(fm.get("depends_on"), "depends_on", path),
+        "produces": produces,
+        "consumes": _string_list(fm.get("consumes"), "consumes", path),
+    }
+    return leaf, relations
+
+
 def _derive_task_spec_shape(plan_dir: Path) -> dict:
     """task-specs/*.md を正本に 1 spec = 1 dispatchable leaf として graph を導出する。
 
@@ -142,65 +203,14 @@ def _derive_task_spec_shape(plan_dir: Path) -> dict:
     phase_leaves: dict[str, list[str]] = {}
 
     for path in spec_paths:
-        try:
-            fm = specfm.parse_frontmatter(path.read_text(encoding="utf-8"))
-        except OSError as exc:
-            raise ValueError(f"{path.name} を読めない: {exc}") from exc
-        task_id = _nonempty_string(fm.get("id"), "id", path)
-        if task_id != path.stem:
-            raise ValueError(f"{path.name}: id={task_id!r} は filename stem={path.stem!r} と一致必須")
+        leaf, declared = _parse_task_spec(path)
+        task_id = leaf["id"]
         if task_id in seen_ids:
             raise ValueError(f"task id が重複: {task_id}")
         seen_ids.add(task_id)
-
-        phase_ref = _nonempty_string(fm.get("phase_ref"), "phase_ref", path)
-        if not _PHASE_REF_RE.match(phase_ref):
-            raise ValueError(f"{path.name}: phase_ref={phase_ref!r} は P01..P13 必須")
-        execution_kind = _nonempty_string(fm.get("execution_kind"), "execution_kind", path)
-        if execution_kind not in ("direct-task", "component-build"):
-            raise ValueError(
-                f"{path.name}: execution_kind は direct-task|component-build のみ "
-                "(phase-gate は producer が phase root として導出する)"
-            )
-
-        raw_route = fm.get("route_ref")
-        route_ref = raw_route.strip() if isinstance(raw_route, str) and raw_route.strip() else None
-        if execution_kind == "component-build" and route_ref is None:
-            raise ValueError(f"{path.name}: component-build は明示 route_ref 必須")
-        if execution_kind == "direct-task" and route_ref is not None:
-            raise ValueError(f"{path.name}: direct-task は route_ref を持てない")
-
-        acceptance = fm.get("acceptance_criterion")
-        if not (isinstance(acceptance, str) and acceptance.strip()):
-            criteria = fm.get("acceptance_criteria")
-            if isinstance(criteria, list) and criteria and isinstance(criteria[0], str):
-                acceptance = criteria[0]
-        acceptance = _nonempty_string(acceptance, "acceptance_criterion", path)
-        write_scope = _nonempty_string(fm.get("write_scope"), "write_scope", path)
-        title = _nonempty_string(fm.get("title"), "title", path)
-        entity = fm.get("entity_ref")
-        entity_ref = entity.strip() if isinstance(entity, str) and entity.strip() else None
-
-        leaves.append({
-            "id": task_id,
-            "title": title,
-            "phase_ref": phase_ref,
-            "entity_ref": entity_ref,
-            "state": "pending",
-            "write_scope": write_scope,
-            "acceptance_criterion": acceptance,
-            "execution_kind": execution_kind,
-            "route_ref": route_ref,
-            "task_spec_ref": f"task-specs/{path.name}",
-        })
-        produces = _string_list(fm.get("produces"), "produces", path)
-        if not produces:
-            raise ValueError(f"{path.name}: produces は 1 件以上必須 (1 spec = 1 検証可能成果物)")
-        relations[task_id] = {
-            "depends_on": _string_list(fm.get("depends_on"), "depends_on", path),
-            "produces": produces,
-            "consumes": _string_list(fm.get("consumes"), "consumes", path),
-        }
+        leaves.append(leaf)
+        relations[task_id] = declared
+        phase_ref = leaf["phase_ref"]
         phase_leaves.setdefault(phase_ref, []).append(task_id)
 
     phase_ids = set(phase_leaves)
@@ -611,13 +621,56 @@ def _derive_fixed_13_phase(plan_dir: Path) -> dict:
     return {"schema_version": "1.0", "nodes": nodes, "edges": edges}
 
 
+def _add_discovered_tasks(plan_dir: Path, graph: dict) -> dict:
+    """旧 phase 形状でも、受理して実体化した発見タスクを再導出の入力に含める。"""
+    leaves = {}
+    declared = {}
+    for path in sorted((plan_dir / "task-specs").glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        # 過去に発行した spec も受け入れる。通常の phase 用タスクの写しは取り込まない。
+        origin = specfm.parse_frontmatter(text).get("discovery_origin")
+        if origin != "accepted-discovered-task" and "本 spec は planner の外ループ (accept-discovered-task.py) が" not in text:
+            continue
+        candidate, relations = _parse_task_spec(path)
+        leaves[candidate["id"]] = candidate
+        declared[candidate["id"]] = relations
+
+    if not leaves:
+        return graph
+
+    base_nodes = {node["id"]: node for node in graph["nodes"]}
+    node_ids = set(base_nodes) | set(leaves)
+    edge_keys = {(edge["type"], edge["from"], edge["to"]) for edge in graph["edges"]}
+    for task_id, leaf in leaves.items():
+        if task_id in base_nodes:
+            raise ValueError(f"{task_id}: phase のチェックリストと受理済み task spec が重複する")
+        phase_ref = leaf["phase_ref"]
+        if base_nodes.get(phase_ref, {}).get("execution_kind") != "phase-gate":
+            raise ValueError(f"{task_id}: 受理済みタスクの親 phase {phase_ref} が不在")
+        rel = declared[task_id]
+        missing = sorted(set(rel["depends_on"]) - node_ids)
+        if missing:
+            raise ValueError(f"{task_id}: 受理済みタスクの依存先が不在: {', '.join(missing)}")
+        edge_keys.add(("parent_of", phase_ref, task_id))
+        edge_keys.add(("depends_on", phase_ref, task_id))
+        edge_keys.update(("depends_on", task_id, dep) for dep in rel["depends_on"])
+        edge_keys.update(("produces", task_id, artifact) for artifact in rel["produces"])
+        edge_keys.update(("consumes", artifact, task_id) for artifact in rel["consumes"])
+
+    return {
+        **graph,
+        "nodes": [*graph["nodes"], *leaves.values()],
+        "edges": [{"type": typ, "from": src, "to": dst} for typ, src, dst in sorted(edge_keys)],
+    }
+
+
 def derive(plan_dir: Path) -> dict:
     """shape marker で producer を分岐し、両 shape に明示的な execution type を与える。"""
     plan_dir = Path(plan_dir)
     marker = shape_marker(plan_dir)
     if marker == _TARGET_SHAPE:
         return _derive_task_spec_shape(plan_dir)
-    return _derive_fixed_13_phase(plan_dir)
+    return _add_discovered_tasks(plan_dir, _derive_fixed_13_phase(plan_dir))
 
 
 def _canon_node(n: dict) -> dict:

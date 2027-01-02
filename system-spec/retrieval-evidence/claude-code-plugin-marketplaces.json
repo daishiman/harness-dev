@@ -1,0 +1,78 @@
+{
+  "target_id": "claude-code-plugin-marketplaces",
+  "tool": "WebFetch + gh api (read-only)",
+  "fetches": [
+    {
+      "url": "https://code.claude.com/docs/en/plugin-marketplaces",
+      "retrieved_at": "2026-11-24T13:08:50Z",
+      "points": [
+        "`marketplace.json` は name / owner / plugins を持つ。plugin の source は relative / github / git-subdir / url / archive / npm / command",
+        "private marketplace は利用者の機械にある git の認証情報に依存する",
+        "逐語: \"Claude Code has no git token of its own, and marketplace.json has no field for one.\"",
+        "archive source は `sha256` で固定でき、`headers` / `headersHelper` (v2.1.238 以降、entry 側は `\"strict\": false` が必須) で Bearer token を付けられる。別 origin への redirect では header が落ちる",
+        "管理者は managed settings の `strictKnownMarketplaces` (allowlist)・`extraKnownMarketplaces`・`enabledPlugins`・`autoUpdate` を使える",
+        "自動更新は既定で off。`GITHUB_TOKEN` だけでは background check は認証されない",
+        "Team / Enterprise では claude.ai の組織設定から同期でき、その場合 repository は private か internal が必須"
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/plugins/host-marketplace",
+      "retrieved_at": "2026-11-24T13:08:58Z",
+      "points": [
+        "逐語: \"Show different entries to different users: entries carry no audience field, and every user who adds the marketplace sees the whole catalog. Host separate marketplaces for separate audiences.\""
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/anthropics/claude-code/releases",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-24T13:08:38Z",
+      "points": [
+        "最新 release v2.1.331 published_at 2026-11-23T21:34:41Z"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/anthropics/claude-code/releases?per_page=5",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:39:15Z",
+      "points": [
+        "最新 release v2.1.332 published_at 2026-11-25T01:32:14Z。直前の v2.1.331 は 2026-11-23T21:34:41Z (前回照合時の版)"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/anthropics/claude-code/releases/tags/v2.1.332",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:39:21Z",
+      "points": [
+        "marketplace 関連の変更: 逐語 \"Improved `claude plugin marketplace add` on Windows to wait and try again in some cases when another program, such as a virus scanner, briefly holds the downloaded files\"",
+        "`~/.claude/plugins/cache` に `temp_*` folder が溜まる問題と、plugin の \"not cached\" error が `/reload-plugins` ではなく `/plugin` を案内する問題が直った",
+        "marketplace.json の欄・認証・配布範囲の仕様変更は記載が無い"
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/plugin-marketplaces",
+      "retrieved_at": "2026-11-25T07:40:37Z",
+      "points": [
+        "ページは \"Create a marketplace\" の手順書に再構成されている。private repository の認証と更新配布の説明は plugins/host-marketplace へ移った",
+        "逐語: \"The file requires a `name`, an `owner`, and a `plugins` array.\" 各 entry は `name` と `source` を持つ",
+        "source は relative path / `github` / `git-subdir` に加え `url` / `archive` / `npm` / `command`",
+        "逐語: \"Claude Code clones the repository and fetches only the git submodules that hold plugin files. Requires Claude Code v2.1.295 or later.\"",
+        "ページに最終更新日の表記は無い"
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/plugins/host-marketplace",
+      "retrieved_at": "2026-11-25T07:40:51Z",
+      "points": [
+        "逐語: \"Claude Code has no git token of its own, and `marketplace.json` has no field for one.\" (利用者の機械にある git の認証情報に依存する)",
+        "background auto-update は逐語 \"It's off for your marketplace until a user or admin turns it on\"。`GITHUB_TOKEN` を環境に置くだけでは background check は認証されない",
+        "逐語: \"entries carry no audience field, and every user who adds the marketplace sees the whole catalog. Host separate marketplaces for separate audiences.\"",
+        "archive は `sha256` で固定できる。`headers` / `headersHelper` は plugin の entry 側では v2.1.238 以降で、`headersHelper` を置く entry は `\"strict\": false` が必須",
+        "organization sync では github.com / gitlab.com の marketplace repository が private か internal である必要がある",
+        "managed settings の `strictKnownMarketplaces` が allowlist",
+        "download 上限: `url` source の marketplace.json は 5 MiB / 10 秒、archive の zip は 256 MiB / 120 秒"
+      ]
+    }
+  ],
+  "official_basis": "code.claude.com と github.com/anthropics は Anthropic 直営",
+  "version_basis": "文書ページに版表記が無いため、取得時点の Claude Code 最新 release v2.1.332 (published_at 2026-11-25T01:32:14Z、2026-11-25T07:39:15Z に確認) を version とする"
+}

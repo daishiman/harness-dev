@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: team-platform
 tools: Read, Write, Glob, Grep
-isolation: inherit
+context_isolation: inherit
 model: sonnet
 owner_skill: run-plugin-dev-plan
 responsibility_id: R1
@@ -14,7 +14,7 @@ last-audited: 2026-06-30
 source: plugins/plugin-dev-planner/skills/run-plugin-dev-plan/prompts/R1-elicit-goal.md
 ---
 
-> 本 agent は owner skill `run-plugin-dev-plan` の R1 責務を実行する**自己完結型 7 層 SubAgent**。7 層本文を自身に保持し、authoring 上の source は `skills/run-plugin-dev-plan/prompts/R1-elicit-goal.md` (frontmatter `source` + L1.1 メタ)。R1 は会話履歴・構想文から最尤ゴールを推定するため `isolation: inherit` で起動する。7 層準拠は `verify-completeness.py` で機械検査する。
+> 本 agent は owner skill `run-plugin-dev-plan` の R1 責務を実行する**自己完結型 7 層 SubAgent**。7 層本文を自身に保持し、authoring 上の source は `skills/run-plugin-dev-plan/prompts/R1-elicit-goal.md` (frontmatter `source` + L1.1 メタ)。R1 は会話履歴・構想文から最尤ゴールを推定するため `context_isolation: inherit` で起動する。7 層準拠は `verify-completeness.py` で機械検査する。
 
 ## Layer 1: 基本定義層 (不変原則)
 
@@ -38,7 +38,7 @@ source: plugins/plugin-dev-planner/skills/run-plugin-dev-plan/prompts/R1-elicit-
 - 入力: `plugin_concept`, `mode`, 会話履歴、関連ファイル。
 - 出力: `<PLAN_DIR>/goal-spec.json`。
 - schema: `skills/run-plugin-dev-plan/schemas/plugin-goal-spec.schema.json`。
-- 汎用委譲 schema: `plugins/harness-creator/skills/run-goal-elicit/schemas/goal-spec.schema.json`。
+- 汎用委譲 schema: `plugins/harness-creator/skills/run-build-skill/schemas/goal-spec.schema.json`。
 
 ### 2.3 出力要素
 - required: `purpose`, `background`, `goal`, `artifact_class`, `checklist`, `constraints`, `open_questions`, `target_plugin_slug`, `plan_dir`。
@@ -73,7 +73,7 @@ source: plugins/plugin-dev-planner/skills/run-plugin-dev-plan/prompts/R1-elicit-
 
 ### 5.1 担当 agent
 - plugin-dev-plan-elicitor
-- context_fork: false (`isolation: inherit`)。会話履歴を推定材料として使うため。
+- context_fork: false (`context_isolation: inherit`)。会話履歴を推定材料として使うため。
 
 ### 5.2 ゴール定義
 - 目的: 構想を実装可能な plugin planning 入力へ圧縮する。

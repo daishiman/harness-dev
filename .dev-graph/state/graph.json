@@ -1,5 +1,5 @@
 {
-  "graph_revision": 20,
+  "graph_revision": 29,
   "nodes": [
     {
       "acceptance": [],
@@ -1933,6 +1933,2424 @@
       "title": "初期化前ガード修復と残存証跡を最終レビューして公開する",
       "tracker_binding": "none",
       "updated_at": "2026-11-03T14:26:24.611844Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "specification",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "specification",
+          "candidate_path": "specs/pkg007-runtime.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/pkg007-runtime.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "harness-zb7qで承認されたPKG007の対象scope・配布依存・開発lint分離を記録するspecification。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T03:37:44.999349Z",
+      "depends_on": [],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "specs/pkg007-runtime.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "spec-pkg007-runtime",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T04:28:59.559803Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "arch-pkg007-runtime",
+        "feature-pkg007-runtime"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "pkg007",
+        "mvp",
+        "publication-review"
+      ],
+      "target_date": null,
+      "template_id": "specification",
+      "template_version": "1.0.0",
+      "title": "明示script参照の配布検査と共通feedback単独配布の仕様",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T04:28:59.559803Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "architecture",
+      "artifact_subtypes": [
+        "backend"
+      ],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "architecture",
+          "candidate_path": "architecture/pkg007-runtime.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/pkg007-runtime.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "harness-zb7qで承認されたPKG007の対象scope・配布依存・開発lint分離を記録するarchitecture。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T03:37:44.999349Z",
+      "depends_on": [],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "architecture/pkg007-runtime.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "arch-pkg007-runtime",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T04:28:59.559803Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "spec-pkg007-runtime"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "pkg007",
+        "mvp",
+        "publication-review"
+      ],
+      "target_date": null,
+      "template_id": "architecture",
+      "template_version": "1.0.0",
+      "title": "検査正本と自己完結runtimeを分ける設計",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T04:28:59.559803Z"
+    },
+    {
+      "acceptance": [
+        "PKG007全23pluginと最新の対象回帰523件が成功する",
+        "vendor352一致・対象23plugin release整合・SSOT unit55件と厳格schema87/Markdown188件が成功する",
+        "C02登録5nodeがdraft/pendingかつreadiness completeになる",
+        "仕様受領書のSHAと実writer receiptが一致し秘密を含まない",
+        "未実行のlive/Notionと既存coverage未達をdraft PRへ明記する"
+      ],
+      "architecture_refs": [
+        "arch-pkg007-runtime"
+      ],
+      "artifact_kind": "feature",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "feature",
+          "candidate_path": "features/pkg007-runtime.md",
+          "confidence": 1.0
+        }
+      ],
+      "classification_confidence": 1.0,
+      "classification_reason": "declared by the C14 macro contract (run-dev-graph-decompose)",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T03:37:44.999349Z",
+      "depends_on": [],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "features/pkg007-runtime.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": "PKG007の対象と実行規則が一意になり、feedbackのruntime資産が配布内で解決し、通常起動の追加LLM/全repo走査が0である",
+      "graph_node_id": "feature-pkg007-runtime",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T04:28:14.437839Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": "配布したpluginの実行参照を開発時に確かめ、共通feedbackをrepo配置へ依存せず利用できるようにする",
+      "related_nodes": [
+        "spec-pkg007-runtime",
+        "doc-pkg007-runtime"
+      ],
+      "resource_scope": [],
+      "scope_in": [
+        "明示script_refs＋既存root検査",
+        "runtime4本＋anchor＋2schemaと必要refsの同梱",
+        "repo lintのbuild役割移管",
+        "22配布コピー同期",
+        "今回共通部品を含む23pluginのpatch採番・正規metadata生成・整合検査",
+        "仕様5文書・SHA受領書・対象限定draft PR",
+        "PR91 CI指摘に限定した参照索引metadata・scriptヘッダー補完と正規同期"
+      ],
+      "scope_out": [
+        "HTTP API/DB/認証方式の変更",
+        "本文/他refsの網羅検査",
+        "全体coverage達成",
+        "新exact13計画",
+        "実Notion API/live再走",
+        "install/自動merge"
+      ],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "pkg007",
+        "mvp",
+        "publication-review"
+      ],
+      "target_date": null,
+      "template_id": "feature",
+      "template_version": "1.0.0",
+      "title": "明示scriptの配布検査と共通feedback runtime",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T04:28:14.437839Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "document",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/pkg007-runtime.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/pkg007-runtime.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "harness-zb7qで承認されたPKG007の対象scope・配布依存・開発lint分離を記録するdocument。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T03:37:44.999349Z",
+      "depends_on": [],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "docs/pkg007-runtime.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "doc-pkg007-runtime",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T04:28:14.437839Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-pkg007-runtime",
+        "spec-pkg007-runtime",
+        "arch-pkg007-runtime",
+        "task-pkg007-runtime"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "pkg007",
+        "mvp",
+        "publication-review"
+      ],
+      "target_date": null,
+      "template_id": "document",
+      "template_version": "1.0.0",
+      "title": "PKG007と共通feedbackの変更を理解する",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T04:28:14.437839Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/pkg007-runtime.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/pkg007-runtime.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "harness-zb7qで承認されたPKG007の対象scope・配布依存・開発lint分離を記録するtask。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T03:37:44.999349Z",
+      "depends_on": [
+        "spec-pkg007-runtime",
+        "arch-pkg007-runtime"
+      ],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/pkg007-runtime.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-pkg007-runtime",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T04:28:59.559803Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-pkg007-runtime",
+        "doc-pkg007-runtime"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "pkg007",
+        "mvp",
+        "publication-review"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "PKG007修復を最終レビューし仕様反映してdraft公開する",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T04:28:59.559803Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "specification",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "specification",
+          "candidate_path": "specs/remaining-publication.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/remaining-publication.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "harness-esj6で承認された元ブランチ残存の公開統合を記録するspecification。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T05:00:55.517262Z",
+      "depends_on": [],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "specs/remaining-publication.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "spec-remaining-publication",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T05:00:55.517262Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "arch-remaining-publication",
+        "feature-remaining-publication"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "remaining-publication",
+        "mvp",
+        "source-integration"
+      ],
+      "target_date": null,
+      "template_id": "specification",
+      "template_version": "1.0.0",
+      "title": "元ブランチ残存を失わず安全に公開する仕様",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T05:00:55.517262Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "architecture",
+      "artifact_subtypes": [
+        "backend"
+      ],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "architecture",
+          "candidate_path": "architecture/remaining-publication.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/remaining-publication.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "harness-esj6で承認された元ブランチ残存の公開統合を記録するarchitecture。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T05:00:55.517262Z",
+      "depends_on": [],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "architecture/remaining-publication.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "arch-remaining-publication",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T05:28:08.821327Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "spec-remaining-publication"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "remaining-publication",
+        "mvp",
+        "source-integration"
+      ],
+      "target_date": null,
+      "template_id": "architecture",
+      "template_version": "1.0.0",
+      "title": "main保全・全件分類・証拠分離による公開統合設計",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T05:28:08.821327Z"
+    },
+    {
+      "acceptance": [
+        "初期2284statusが理由と対応先付きでmanifestへ全件対応する",
+        "mainの公開済み修復と既存25nodeを保持する",
+        "親quality-gatesの今回最小ゲートが成功する",
+        "privacy3派生物と旧SHAを検証でき秘密/非公開tempを公開しない",
+        "今回5nodeがdraft/pending/readiness completeで登録される",
+        "元rootに正常commitの履歴を残した後に公開branchの履歴へ揃える"
+      ],
+      "architecture_refs": [
+        "arch-remaining-publication"
+      ],
+      "artifact_kind": "feature",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "feature",
+          "candidate_path": "features/remaining-publication.md",
+          "confidence": 1.0
+        }
+      ],
+      "classification_confidence": 1.0,
+      "classification_reason": "declared by the C14 macro contract (run-dev-graph-decompose)",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T05:00:55.517262Z",
+      "depends_on": [],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "features/remaining-publication.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": "初期2284statusすべての行き先と理由が台帳で追え、main公開済み修復を保った7機能群が追加draft PRへ提出され、元rootに正常commitの履歴が残って公開branchと整合する",
+      "graph_node_id": "feature-remaining-publication",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T05:00:55.517262Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": "未公開の改善・仕様・検証成果を失わず公開し、元rootも公開履歴へ揃える",
+      "related_nodes": [
+        "spec-remaining-publication",
+        "doc-remaining-publication"
+      ],
+      "resource_scope": [],
+      "scope_in": [
+        "7機能群の未公開hunkと必要履歴の3way統合",
+        "main公開済み/新規統合/履歴保存/秘密匿名化/非公開tempの全件分類",
+        "privacy3派生物と旧verdict SHAの由来保全",
+        "正規5文書・writer receipt・親quality台帳による最小ゲート",
+        "対象限定commit/push/draft PRと元rootの履歴収束"
+      ],
+      "scope_out": [
+        "secret/鍵/実行時承認記録/private raw locatorの公開",
+        "PR91 PKG007と既存25nodeの退行",
+        "新exact13・全system-spec再ヒアリング",
+        "全LLM評価/実API/live再走",
+        "既存全体coverage達成やmanual completionの自動done認定"
+      ],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "remaining-publication",
+        "mvp",
+        "source-integration"
+      ],
+      "target_date": null,
+      "template_id": "feature",
+      "template_version": "1.0.0",
+      "title": "元ブランチ全残存を追跡可能な追加PRへ公開する",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T05:00:55.517262Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "document",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/remaining-publication.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/remaining-publication.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "harness-esj6で承認された元ブランチ残存の公開統合を記録するdocument。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T05:00:55.517262Z",
+      "depends_on": [],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "docs/remaining-publication.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "doc-remaining-publication",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T05:00:55.517262Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "spec-remaining-publication",
+        "arch-remaining-publication",
+        "feature-remaining-publication",
+        "task-remaining-publication"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "remaining-publication",
+        "mvp",
+        "source-integration"
+      ],
+      "target_date": null,
+      "template_id": "document",
+      "template_version": "1.0.0",
+      "title": "残っていた改善を安全に公開するための案内",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T05:00:55.517262Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/remaining-publication.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/remaining-publication.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "harness-esj6で承認された元ブランチ残存の公開統合を記録するtask。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-16T05:00:55.517262Z",
+      "depends_on": [
+        "spec-remaining-publication",
+        "arch-remaining-publication"
+      ],
+      "domain": "development-workflow",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/remaining-publication.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-remaining-publication",
+      "implementation_readiness": {
+        "checked_at": "2026-11-16T05:28:08.821327Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "harness-creator",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-remaining-publication",
+        "doc-remaining-publication"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "remaining-publication",
+        "mvp",
+        "source-integration"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "元ブランチ全残存を最終統合し仕様反映して追加PRへ公開する",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-16T05:28:08.821327Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "specification",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "specification",
+          "candidate_path": "specs/plugin-mcp.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する specification。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "specs/plugin-mcp.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "spec-plugin-mcp",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "arch-plugin-mcp",
+        "feature-plugin-mcp"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "specification",
+      "template_version": "1.0.0",
+      "title": "プラグインを指定の利用者だけに remote MCP で届ける仕様",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "architecture",
+      "artifact_subtypes": [
+        "frontend",
+        "backend",
+        "infrastructure",
+        "data",
+        "security"
+      ],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "architecture",
+          "candidate_path": "architecture/plugin-mcp.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する architecture。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "architecture/plugin-mcp.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "arch-plugin-mcp",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "spec-plugin-mcp"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "architecture",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp の1 Worker 構成 (MCP・OAuth・管理 UI・D1/KV)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [
+        "権限のある人が Claude Code と Codex の両方で導入して tool を呼べる",
+        "権限の無い人・取り消した人・止めた人・非公開のプラグインへの接続と呼び出しが拒否される (成功0件)",
+        "1つのプラグインの権限だけを取り消した人の token の更新が拒否される",
+        "管理 UI だけで利用者の追加・削除、権限の付与・取消、公開・非公開の6操作を終えられる",
+        "script の TS 版がパリティ試験で元と同じ結果を返す",
+        "KV と D1 の使用量が無料枠の7割以内に収まり、超えたら警告が出る"
+      ],
+      "architecture_refs": [
+        "arch-plugin-mcp"
+      ],
+      "artifact_kind": "feature",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "feature",
+          "candidate_path": "features/plugin-mcp.md",
+          "confidence": 1.0
+        }
+      ],
+      "classification_confidence": 1.0,
+      "classification_reason": "declared by the C14 macro contract (run-dev-graph-decompose)",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "features/plugin-mcp.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": "harness-creator の MCP が1 Worker に載り、権限のある人は両クライアントで tool を呼べ、権限の無い人・取り消した人は拒否され、運用者は管理 UI だけで6操作を終えられる",
+      "graph_node_id": "feature-plugin-mcp",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": "同じ repo のプラグインを、MCP の経路でログインした指定の利用者だけに Claude Code と Codex から使わせ、取消を次の呼び出しから効かせる",
+      "related_nodes": [
+        "spec-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [],
+      "scope_in": [
+        "services/plugin-mcp の1 Worker (MCP・OAuth・管理 API・管理 UI)",
+        "D1 の権限と監査・KV の OAuth grant",
+        "呼び出しごとの3点確認と監査",
+        "Cron の削除・集計・警告",
+        "script の TypeScript 版とパリティ試験"
+      ],
+      "scope_out": [
+        "各プラグインの機能の変更",
+        "不特定多数への公開・販売",
+        "有料プラン前提の構成",
+        "hook と手元のファイル・git を扱う script の MCP 提供",
+        "プラグインの経路 (GitHub marketplace) の利用制限"
+      ],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "feature",
+      "template_version": "1.0.0",
+      "title": "プラグインの MCP の経路 (指定利用者だけの remote MCP)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "document",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する document。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "docs/plugin-mcp.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "doc-plugin-mcp",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "feature-plugin-mcp"
+      ],
+      "resource_scope": [],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "document",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp の実装の手引き",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t01-scaffold.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t01-scaffold.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t01-scaffold.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t01-scaffold",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/wrangler.jsonc",
+        "services/plugin-mcp/tsconfig.json",
+        "services/plugin-mcp/vite.config.ts",
+        "services/plugin-mcp/vitest.config.ts"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T01: 土台 (wrangler.jsonc・tsconfig・vite・vitest)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t02-d1-schema.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t02-d1-schema.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t01-scaffold"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t02-d1-schema.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t02-d1-schema",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/migrations/",
+        "services/plugin-mcp/seed/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T02: D1 の migration と seed",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t03-build-bundles.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t03-build-bundles.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t01-scaffold"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t03-build-bundles.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t03-build-bundles",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/scripts/build-bundles.ts",
+        "services/plugin-mcp/src/bundles/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T03: build-bundles (プラグイン本文の同梱と一覧 JSON)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t04-oauth.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t04-oauth.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t04-oauth.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t04-oauth",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/oauth/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T04: OAuth (AS は1つ、ResourceServer はプラグインごと、PRM、tokenExchangeCallback)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t05-check-audit.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t05-check-audit.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t05-check-audit.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t05-check-audit",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/domain/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T05: check-and-audit (往復1回) と ratelimit",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t06-mcp-handler.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t06-mcp-handler.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t03-build-bundles",
+        "task-plugin-mcp-t04-oauth",
+        "task-plugin-mcp-t05-check-audit"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t06-mcp-handler.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t06-mcp-handler",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/mcp/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T06: MCP (stateless の createMcpHandler、tools・prompts・resources・instructions)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t07-admin-api.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t07-admin-api.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema",
+        "task-plugin-mcp-t05-check-audit"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t07-admin-api.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t07-admin-api",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/api/",
+        "services/plugin-mcp/src/auth/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T07: Hono の管理 API と Better Auth + TOTP",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t08-admin-ui.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t08-admin-ui.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t07-admin-api"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t08-admin-ui.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t08-admin-ui",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/web/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T08: React の管理画面 (権限の格子、狭い画面では一覧から詳細)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t09-cron.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t09-cron.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t02-d1-schema",
+        "task-plugin-mcp-t05-check-audit"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t09-cron.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t09-cron",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/cron/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T09: Cron (90日の削除、usage_daily、7割の警告)",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
+    },
+    {
+      "acceptance": [],
+      "architecture_refs": [],
+      "artifact_kind": "task",
+      "artifact_subtypes": [],
+      "beads_linkage": null,
+      "classification_candidates": [
+        {
+          "artifact_kind": "task",
+          "candidate_path": "tasks/plugin-mcp-t10-continuation-parity.md",
+          "confidence": 0.97
+        },
+        {
+          "artifact_kind": "document",
+          "candidate_path": "docs/plugin-mcp-t10-continuation-parity.md",
+          "confidence": 0.03
+        }
+      ],
+      "classification_confidence": 0.97,
+      "classification_reason": "確定した system-spec (plugin-mcp、Round P4 まで) から、MCP の経路の実装を記録する task。",
+      "completion_evidence": {
+        "completed_at": null,
+        "evidence_refs": [],
+        "policy": "manual",
+        "reconciled_at": null,
+        "source": null,
+        "status": "not_applicable"
+      },
+      "confirmation_evidence": {
+        "evaluated_digest": null,
+        "evaluator": null,
+        "evidence_ref": null
+      },
+      "confirmation_status": "draft",
+      "created_at": "2026-11-25T14:58:21.221096Z",
+      "depends_on": [
+        "spec-plugin-mcp",
+        "arch-plugin-mcp",
+        "task-plugin-mcp-t06-mcp-handler"
+      ],
+      "domain": "plugin-distribution",
+      "evaluation_status": "pending",
+      "execution_contexts": [],
+      "feature_package_id": null,
+      "file_path": "tasks/plugin-mcp-t10-continuation-parity.md",
+      "github_project_linkages": [],
+      "github_publication": {
+        "labels": [],
+        "milestone": null,
+        "mode": "local_only",
+        "project_aliases": []
+      },
+      "goal": null,
+      "graph_node_id": "task-plugin-mcp-t10-continuation-parity",
+      "implementation_readiness": {
+        "checked_at": "2026-11-25T14:58:21.221096Z",
+        "missing_sections": [],
+        "status": "complete"
+      },
+      "issue_linkage": null,
+      "iteration": null,
+      "owners": [
+        "harness-maintainers"
+      ],
+      "parent_feature": null,
+      "phase_ref": null,
+      "priority": null,
+      "project_id": "plugin-mcp",
+      "pull_request_linkages": [],
+      "purpose": null,
+      "related_nodes": [
+        "feature-plugin-mcp",
+        "doc-plugin-mcp"
+      ],
+      "resource_scope": [
+        "services/plugin-mcp/src/scripts/",
+        "services/plugin-mcp/test/parity/"
+      ],
+      "scope_in": [],
+      "scope_out": [],
+      "source_lineage": {
+        "imported_at": null,
+        "origin_kind": "manual",
+        "source_digest": null,
+        "source_path": null,
+        "source_plugin": null,
+        "source_version": null
+      },
+      "start_date": null,
+      "status": "draft",
+      "tags": [
+        "plugin-mcp",
+        "cloudflare-workers",
+        "remote-mcp"
+      ],
+      "target_date": null,
+      "template_id": "task",
+      "template_version": "1.0.0",
+      "title": "plugin-mcp T10: continuation token、script の TS 版、パリティ試験",
+      "tracker_binding": "none",
+      "updated_at": "2026-11-25T14:58:21.221096Z"
     }
   ],
   "schema_version": "1.0.0"

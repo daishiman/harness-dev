@@ -13,26 +13,25 @@
 
 ### 入力契約
 
-- caller context、repo-local system-spec root、plugin source。
+- caller context、repo-local system-spec root、plugin source、任意の `--resume`。
 
 ### 出力契約
 
 - repository identity、content root、code authorityを分離したreceipt。
-- resume 判定: lineage gate の `checked=0` は新規作成、`checked>=1` かつ exit 0 は取込済み node を保持した再開。
+- resume 判定は [lineage gate](../references/lineage-gate.md) に従う。
 
 ### 責務境界
 
 - symlink元/別repo contentを読まずroot外/broken linkを許容しない。
-- lineage gate が exit 1/2 のときは取込元の付け替えや digest の書換えで辻褄を合わせず、`violations[]` を提示して停止する (artifact_delivery は `artifact_created` に留まる)。
 
 ### 受入条件
 
 - system_spec realpathがcaller repo内でrepository_id/common-dir一致になる。
-- lineage gate が exit 0 で、resume か新規作成かが `checked` から一意に決まる。
+- lineage gate が exit 0 なら `checked` と `--resume` の指定から再開・新規作成・preflight 結果の返却を決める。digest 不一致だけの場合は再取込候補を診断に含める。
 
 ## Layer 3: インフラ層
 
-- 使用資産: resolve-repo-context、`../../scripts/validate-source-lineage.py --repo-root <DEV_GRAPH_ROOT> [--graph <path>] [--node-id <id> ...]` (skill root 起点。副作用なし、exit 0=pass / 1=violation / 2=usage・入力エラー)。
+- 使用資産: `"$PLUGIN_ROOT/scripts/resolve-repo-context.py"`、`"$PLUGIN_ROOT/scripts/validate-source-lineage.py"`。
 - path は caller repository context または skill-relative reference から解決し、環境固有の絶対 path を成果物へ保存しない。
 
 ## Layer 4: 共通ポリシー層
@@ -55,7 +54,7 @@
 ### 5.3 完了チェックリスト (ゴール到達の停止条件)
 
 - [ ] system_spec realpathがcaller repo内でrepository_id/common-dir一致になる
-- [ ] `validate-source-lineage.py` が exit 0 で、`checked` に応じて新規作成か再開かを決めた
+- [ ] `validate-source-lineage.py` の結果から、新規作成・再開・再取込候補の提示・停止のいずれかを決めた
 
 ## Layer 6: オーケストレーション層
 

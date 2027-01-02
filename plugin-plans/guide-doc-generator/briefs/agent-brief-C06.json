@@ -79,7 +79,7 @@
     {
       "id": "AC1",
       "how": "build 後の plugins/guide-doc-generator/agents/handout-readability-reviewer.md の frontmatter を読む",
-      "expected": "name=handout-readability-reviewer / description が本 brief の description と一致 / tools: Read, Bash (Write を含まない) / isolation: fork / kind: agent / owner_skill: assign-handout-readability-evaluator / prompt_ref が責務 prompt を指す。validate-frontmatter と lint-skill-description が exit0"
+      "expected": "name=handout-readability-reviewer / description が本 brief の description と一致 / tools: Read, Bash (Write を含まない) / context_isolation: fork / kind: agent / owner_skill: assign-handout-readability-evaluator / prompt_ref が責務 prompt を指す。validate-frontmatter と lint-skill-description が exit0"
     },
     {
       "id": "AC2",
@@ -139,7 +139,7 @@
       "version",
       "owner",
       "tools",
-      "isolation: fork",
+      "context_isolation: fork",
       "model",
       "owner_skill",
       "prompt_ref",
@@ -147,7 +147,7 @@
       "since",
       "last-audited"
     ],
-    "note": "レビュアー系 (ui-quality-reviewer / structure-validator) は tools: Read, Bash・isolation: fork で揃っており、C06 はこの先例と同型"
+    "note": "レビュアー系 (ui-quality-reviewer / structure-validator) は tools: Read, Bash・context_isolation: fork で揃っており、C06 はこの先例と同型"
   },
   "body_sections": [
     "# handout-readability-reviewer",

@@ -1,0 +1,130 @@
+{
+ "lane": "meta",
+ "pass_evidence": {
+  "10": {
+   "C1": [
+    "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md:157-163",
+    "services/plugin-mcp/src/route-table.ts:39-48",
+    "services/plugin-mcp/scripts/runtime-tar.ts:55-65"
+   ],
+   "C3": [
+    "services/plugin-mcp/src/route-table.ts:50-51",
+    "services/plugin-mcp/web/screens/PluginGuide.tsx:476-514",
+    "services/plugin-mcp/src/mcp/local.ts:438-442"
+   ],
+   "C4": [
+    "services/plugin-mcp/scripts/build-bundles.ts:272-276",
+    ".github/workflows/harness-creator-kit-ci.yml:269-273"
+   ]
+  },
+  "11": {
+   "C1": [
+    "services/plugin-mcp/src/mcp/local.ts:353-359",
+    "services/plugin-mcp/src/mcp/server.ts:218"
+   ],
+   "C2": [
+    "plugins/harness-creator/skills/ref-pkg-contract/schemas/package-contract.schema.json:326-332",
+    "services/plugin-mcp/test/runtime/runtime-py-text.test.ts:43-70"
+   ],
+   "C4": [
+    "services/plugin-mcp/src/catalog.ts:291-294",
+    "services/plugin-mcp/scripts/mcp-route.ts:30-39"
+   ]
+  },
+  "12": {
+   "C3": [
+    "services/plugin-mcp/README.md:11-13",
+    "services/plugin-mcp/README.md:162-164",
+    "plugins/harness-creator/skills/run-skill-create/references/gate-templates.md:30"
+   ]
+  },
+  "13": {
+   "C1": [
+    "services/plugin-mcp/scripts/refs-ratchet.ts:34-45",
+    "services/plugin-mcp/scripts/build-bundles.ts:843-854",
+    "plugins/harness-creator/CHANGELOG.md:18"
+   ],
+   "C3": [
+    "services/plugin-mcp/scripts/build-bundles.ts:835-842",
+    "services/plugin-mcp/src/catalog.ts:288"
+   ],
+   "C4": [
+    ".github/workflows/harness-creator-kit-ci.yml:269-270",
+    "services/plugin-mcp/scripts/build-bundles.ts:843-851"
+   ]
+  },
+  "14": {
+   "C1": [
+    "plugins/harness-creator/skills/run-skill-create/SKILL.md:128",
+    "plugins/harness-creator/CHANGELOG.md:44"
+   ],
+   "C3": [
+    "services/plugin-mcp/test/runtime/runtime-py-text.test.ts:72-84"
+   ],
+   "C4": [
+    "plugins/harness-creator/tests/test_validate_mcp_route.py:316-323",
+    "plugins/harness-creator/scripts/validate-mcp-route.py:1568-1582"
+   ]
+  },
+  "15": {
+   "C1": [
+    "services/plugin-mcp/src/mcp/prep-text.ts:16-19",
+    "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md:184-186",
+    "services/plugin-mcp/test/mcp/prep-text.test.ts:29-33"
+   ],
+   "C3": [
+    "services/plugin-mcp/web/components/prep-text.tsx:20-23",
+    "services/plugin-mcp/web/screens/Guide.tsx:206",
+    "services/plugin-mcp/test/runtime/local-parts.test.ts:226-227"
+   ],
+   "C4": [
+    "services/plugin-mcp/src/mcp/local.ts:490-509",
+    "services/plugin-mcp/test/runtime/local-parts.test.ts:217-225"
+   ]
+  },
+  "16": {
+   "C1": [
+    "plugins/harness-creator/scripts/validate-mcp-route.py:643",
+    "plugins/harness-creator/scripts/build-hook-registry.py:147",
+    "plugins/harness-creator/CHANGELOG.md:19"
+   ],
+   "C2": [
+    "services/plugin-mcp/test/web/api-types.test.ts:27-31",
+    "services/plugin-mcp/test/web/api-types.test.ts:65-68"
+   ],
+   "C3": [
+    "services/plugin-mcp/test/runtime/runtime-py-text.test.ts:43-84"
+   ]
+  },
+  "17": {
+   "C1": [
+    "services/plugin-mcp/src/mcp/prep-text.ts:10-19",
+    "plugins/harness-creator/skills/ref-pkg-contract/SKILL.md:184-185"
+   ],
+   "C2": [
+    "services/plugin-mcp/scripts/build-bundles.ts:827-834"
+   ],
+   "C4": [
+    "services/plugin-mcp/src/mcp/local.ts:490-509",
+    "services/plugin-mcp/test/runtime/local-parts.test.ts:217-225"
+   ]
+  },
+  "18": {
+   "C1": [
+    "services/plugin-mcp/web/logic.ts:36-40",
+    "services/plugin-mcp/web/screens/Account.tsx:35",
+    "services/plugin-mcp/web/App.tsx:261"
+   ],
+   "C3": [
+    "services/plugin-mcp/web/logic.ts:112-118",
+    "services/plugin-mcp/web/App.tsx:109",
+    "services/plugin-mcp/web/screens/Login.tsx:57"
+   ],
+   "C4": [
+    "services/plugin-mcp/test/web/logic.test.ts:187-196",
+    "services/plugin-mcp/test/web/logic.test.ts:219-225"
+   ]
+  }
+ },
+ "cannot_cite": []
+}

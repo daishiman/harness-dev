@@ -55,14 +55,14 @@ MOD = _load_module()
 @pytest.mark.parametrize(
     "name,expected",
     [
-        ("run-skill-create", "orchestrator"),
+        ("run-site-orchestrator", "orchestrator"),
         ("run-build-skill", "generator"),
         ("run-build-anything", "generator"),
-        ("run-skill-elicit", "generator"),
+        ("run-build-brief", "generator"),
         ("run-skill-rename", "generator"),
         ("assign-skill-design-evaluator", "evaluator"),
         ("assign-anything", "evaluator"),
-        ("run-elegant-review", "evaluator"),
+        ("assign-release-review", "evaluator"),
         ("run-skill-rubric-governance", "governance"),
         ("ref-output-routing", "reference"),
         ("ref-anything", "reference"),

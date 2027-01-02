@@ -250,8 +250,8 @@ def test_unchecked_blocks_plain_pass(tmp_path: Path) -> None:
 def test_v021_is_a_position_rule_not_a_character_count() -> None:
     """SR-3-09 は位置規則。20 文字の閾値を復活させない。
 
-    V-021 自体は生きている（`<br>` の位置を見る検査が別にある）。禁じたいのは
-    文字数へ戻すことだけなので、ID の有無ではなく desc の中身で縛る。
+    V-021 は欠番ではない（判定する検査器は無く、文節の判定はモデルが行う。SR-3-09 参照）。
+    禁じたいのは文字数へ戻すことだけなので、ID の有無ではなく desc の中身で縛る。
     """
     source = VALIDATOR.read_text(encoding="utf-8")
     assert '"V-021": { sr: "SR-3-09"' in source, "V-021 は欠番ではない"

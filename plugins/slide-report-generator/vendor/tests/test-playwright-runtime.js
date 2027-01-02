@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /**
- * Plugin-local Playwright path and Chromium acceptance test.
+ * Lockfile-pinned Playwright path and Chromium acceptance test.
  */
 import { existsSync } from 'fs';
 import {
   configurePluginLocalPlaywright,
+  loadPlaywright,
+  runtimeDir,
+  pluginRoot,
   pluginLocalBrowsersPath,
 } from '../scripts/playwright-runtime.js';
 
@@ -13,13 +16,14 @@ if (configured !== pluginLocalBrowsersPath) {
   throw new Error(`configured browser path mismatch: ${configured}`);
 }
 if (process.env.PLAYWRIGHT_BROWSERS_PATH !== pluginLocalBrowsersPath) {
-  throw new Error('PLAYWRIGHT_BROWSERS_PATH is not plugin-local');
+  throw new Error('PLAYWRIGHT_BROWSERS_PATH is outside the pinned runtime cache');
 }
 
-const { chromium } = await import('playwright');
+if (runtimeDir.startsWith(pluginRoot + '/')) throw new Error('runtime mutates the plugin bundle');
+const { chromium } = loadPlaywright();
 const executable = chromium.executablePath();
 if (!executable.startsWith(pluginLocalBrowsersPath) || !existsSync(executable)) {
-  throw new Error(`plugin-local Chromium is unavailable: ${executable}`);
+  throw new Error(`Cached Chromium is unavailable: ${executable}`);
 }
 
 console.log(`test-playwright-runtime: PASS (${executable})`);

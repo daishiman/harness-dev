@@ -5,7 +5,7 @@ kind: agent
 version: 0.1.0
 owner: team-platform
 tools: Read, Glob, Grep, Write, Bash(python3 *)
-isolation: fork
+context_isolation: fork
 model: sonnet
 owner_skill: assign-system-dev-plan-evaluator
 responsibility_id: R4

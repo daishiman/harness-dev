@@ -1,0 +1,55 @@
+{
+  "target_id": "cloudflare-workers-limits",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/limits/",
+      "retrieved_at": "2026-11-24T13:06:33Z",
+      "page_last_updated": "2026-11-19",
+      "points": [
+        "Free: 1 日 100,000 リクエスト (UTC 0 時にリセット)",
+        "Free: CPU 時間 10 ms / リクエスト",
+        "Free: サブリクエスト 50 (Cloudflare 内部宛は 1,000)",
+        "Free: メモリ 128 MB、環境変数 64、Worker 数 100、Cron Trigger 5",
+        "Free: 静的アセット 20,000 ファイル、1 ファイル 25 MiB",
+        "Paid: リクエスト上限なし、CPU 最大 5 分 (既定 30 秒)、サブリクエスト 10,000、Worker 数 500"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/limits/",
+      "retrieved_at": "2026-11-24T14:16:57Z",
+      "page_last_updated": "2026-11-19",
+      "points": [
+        "再照合: Free の CPU 時間 10 ms/HTTP リクエスト (Cron Trigger も 10 ms)、メモリ 128 MB (JavaScript heap と WebAssembly の割当てを含む)",
+        "Worker の大きさは非圧縮で 64 MiB。逐語: \"There is no compressed size limit.\"",
+        "Python Workers に固有の上限はページに記載が無い"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/",
+      "retrieved_at": "2026-11-25T03:40:19Z",
+      "page_last_updated": "2026-11-12",
+      "purpose": "脅威モデル T8 (大量の呼出し) の対策に挙げた ratelimits binding の出典を確かめる。retrieved_at は取得直後に実測した時刻",
+      "points": [
+        "wrangler の `ratelimits` に `name`・`namespace_id`・`simple.limit`・`simple.period` を書く。逐語: period は \"Must be either `10` or `60`.\"。Wrangler \"version 4.36.0 or later\" が要る",
+        "キーは API キー・利用者 ID・tenant ID などの安定した識別子を勧める。逐語: \"It is not recommended to use IP addresses or locations (regions or countries)\"",
+        "逐語: \"Counts are eventually consistent\"。設定値を超える request が通ることがある",
+        "逐語: \"Rate limits that you define and enforce in your Worker are local to the Cloudflare location\"、\"These counts do not combine into one worldwide limit.\" 厳密な全体の制限には Durable Objects を勧める",
+        "Free plan で使えるかと料金はページに記載が無い (未確認)。page_last_updated は JSON-LD の dateModified"
+      ]
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/limits/",
+      "retrieved_at": "2026-11-25T13:32:57Z",
+      "page_last_updated": "2026-11-20",
+      "purpose": "23 プラグインの本文を Worker に同梱する速度設計の前提 (大きさと起動時間) を確かめる。retrieved_at は取得直後に date -u で実測した時刻。page_last_updated は前回取得の値を据え置き",
+      "points": [
+        "Worker size (uncompressed) は Free/Paid とも 64 MiB。逐語: \"There is no compressed size limit. Only the uncompressed bundle size counts.\"",
+        "逐語: \"A Worker must parse and execute its global scope (top-level code outside of handlers) within 1 second. Larger bundles and expensive initialization code in global scope increase startup time.\"",
+        "Simultaneous outgoing connections/request は Free/Paid とも 6",
+        "changelog 2026-09-04 (https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/) 逐語: \"Previously, Cloudflare checked that compressed size and rejected deploys over 3 MB (Free) or 10 MB (Paid). That limit has been removed.\""
+      ]
+    }
+  ],
+  "version_basis": "ページ表記の最終更新日 2026-11-19 を last_updated とする"
+}

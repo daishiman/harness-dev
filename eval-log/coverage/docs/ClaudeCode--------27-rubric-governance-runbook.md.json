@@ -1,5 +1,5 @@
 {
-  "artifact": "doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md",
+  "artifact": "installers/doc/ClaudeCodeスキルの設計書/27-rubric-governance-runbook.md",
   "type": "docs",
   "mechanical": true,
   "llm_eval": {

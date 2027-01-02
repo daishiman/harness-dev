@@ -21,15 +21,6 @@ from pathlib import Path
 
 REQUIRED_KEYS = ("name", "purpose", "inputs", "outputs", "contexts", "network", "write-scope", "dependencies")
 EXEMPT_NAMES = {"__init__.py"}
-# PENDING_FRONTMATTER: doc/migration/phase3/pending-frontmatter.md の移行計画に沿って段階補完中。
-# このセットに含まれるファイルは frontmatter 不備でも警告にダウングレードする（EXCEPTION 扱い）。
-PENDING_FILES = {
-    "render-findings-score.py",
-    "diff-rubric-impact.py",
-    "lint-rubric-violation.py",
-    "pre-commit-secret-scan.py",
-    "guard-change-category.py",
-}
 
 
 def extract_frontmatter(text: str) -> dict | None:
@@ -97,7 +88,6 @@ def main() -> int:
         return 2
 
     violations = []
-    pending = []
     checked = 0
     for p in _iter_scripts(targets):
         checked += 1
@@ -115,19 +105,14 @@ def main() -> int:
             if not missing:
                 continue
             msg = f"{p}: missing keys: {', '.join(missing)}"
-        if p.name in PENDING_FILES:
-            pending.append("PENDING " + msg)
-        else:
-            violations.append(msg)
+        violations.append(msg)
 
-    for w in pending:
-        print(w, file=sys.stderr)
     if violations:
         for v in violations:
             print(v)
-        print(f"\nchecked={checked} violations={len(violations)} pending={len(pending)}", file=sys.stderr)
+        print(f"\nchecked={checked} violations={len(violations)}", file=sys.stderr)
         return 1
-    print(f"OK (checked={checked} pending={len(pending)})", file=sys.stderr)
+    print(f"OK (checked={checked})", file=sys.stderr)
     return 0
 
 

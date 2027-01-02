@@ -57,21 +57,14 @@ env で渡す場合は `.notion-config.json` を作らず
 
 ### 1.2 API トークン登録 (macOS Keychain)
 
-```bash
-read -rs NOTION_TOKEN_INPUT
-security add-generic-password \
-  -s notion-api-key.<keychain-prefix> -a <keychain-prefix> \
-  -w "$NOTION_TOKEN_INPUT" -U
-unset NOTION_TOKEN_INPUT
-```
+[Keychain への登録手順](keychain-setup.md#4-macos-keychain-への登録)を使います。リポジトリ共有運用では、手順中の service 名と account 名を `notion-api-key.<slug>` と `<slug>` に置き換えます。
 
-(repo 共有運用では service/account を `notion-api-key.<slug>` / `<slug>` に置換。)
 CI / dry-run など Keychain が無い環境でのみ、`INTAKE_ALLOW_ENV_TOKEN=1` を明示した上で
 env `NOTION_TOKEN` を fallback として利用可能。通常運用では `NOTION_TOKEN` は読まない。
 
 ### 1.3 Notion DB 用意
 
-`doc/notion-schema/*.schema.json`（repo 共有運用時）の properties 定義に従って、
+`installers/doc/notion-schema/*.schema.json`（repo 共有運用時）の properties 定義に従って、
 Notion 側に 3 つの DB を作成する。単独 install のヒアリングシートは
 `notion-config.fixed.json#databases.hearing-sheet.db_id` を既定値として使う。
 別DBへ向ける場合は既存 DB の ID を §1.1 の config に記入すれば足りる。
@@ -89,8 +82,11 @@ env `INTAKE_NOTION_PARENT_PAGE_ID`）で指定した親ページ配下に作成�
 
 ### 1.4 動作確認
 
+`PLUGIN_ROOT` に skill-intake をインストールしたディレクトリの絶対パスを設定します。
+
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/notion_config.py
+PLUGIN_ROOT="/絶対パス/skill-intake"
+python3 "$PLUGIN_ROOT/scripts/notion_config.py"
 ```
 
 `.notion-config.json` の内容と loaded path が表示されれば OK。
@@ -154,7 +150,7 @@ exit 2 で停止する。silent skip はしない。Notion 連携を使わない
 ## 4. ファイル所在
 
 `notion_config.py` は **symlink ではなく vendoring 実体** として各 plugin に同梱される
-(byte 一致は repo 保守側の `scripts/lint-intake-vendored-ssot.py` が CI で強制。単独 install
+(byte 一致は repo 保守側の `scripts/lint-vendored-ssot.py` が CI で強制。単独 install
 では検証相手の正本が無いため lint は対象外＝maintainer-only)。
 
 | 役割 | 場所 | tracked |
@@ -163,29 +159,31 @@ exit 2 で停止する。silent skip はしない。Notion 連携を使わない
 | 上書き Config 実体 | repo-root か plugin-root 直下の `.notion-config.json` | NO (gitignore) |
 | Config 雛形 | `.notion-config.example.json` | YES |
 | Loader (vendored 実体) | `plugins/skill-intake/scripts/notion_config.py` | YES |
-| Schema 正本 | `doc/notion-schema/*.schema.json` (db_id を含まない) | YES |
+| Schema 正本 | `installers/doc/notion-schema/*.schema.json` (db_id を含まない) | YES |
 | Setup 手順 | このファイル | YES |
 
 > **配布スコープ**: 上表のうち単独 install 配布物に含まれ runtime で必要なのは
-> Loader (vendored) と Config (各自用意) のみ。`scripts/lint-intake-vendored-ssot.py` /
-> `sync-intake-vendored.sh` / `build-notion-config.py` / `sync-notion-schema.py` は
+> Loader (vendored) と Config (各自用意) のみ。`scripts/lint-vendored-ssot.py`
+> (ずれたら出力の `cp <正本> <写し>` で直す) / `build-notion-config.py` / `sync-notion-schema.py` は
 > **repo 保守者専用 (monorepo 内のみ動作)** で、単独 install には不要・未同梱。
 
 ---
 
 ## 5. 既存リポジトリの移行 (repo 保守者向け)
 
+動作確認では §1.4 で設定した `PLUGIN_ROOT` を使います。
+
 旧仕様（schema 内 `db_id` 直書き）からの移行:
 
 ```bash
 # 1. 現状の db_id を抽出
-grep '"db_id"' doc/notion-schema/*.schema.json
+grep '"db_id"' installers/doc/notion-schema/*.schema.json
 
 # 2. .notion-config.json を作成（上記 1.1 参照）
 
 # 3. schema から db_id 行を削除（手動 or sed）
 
 # 4. 動作確認
-python3 ${CLAUDE_PLUGIN_ROOT:-plugins/skill-intake}/scripts/notion_config.py
+python3 "$PLUGIN_ROOT/scripts/notion_config.py"
 python3 scripts/sync-notion-schema.py --check
 ```

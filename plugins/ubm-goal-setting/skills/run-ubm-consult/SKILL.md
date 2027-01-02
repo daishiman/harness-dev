@@ -87,22 +87,7 @@ feedback_contract:
       loop_scope: outer
       text: 実際の相談を使った実地試行（live-trial）で、非処方スタンス不変条件(具体解押し付けゼロ・共同判断ターンで引き出し質問≥1・解決策の主語=ユーザー)を守ったまま R1→R4 を完走し、セッション記録を validate-consult-session.py (persistence_consent=false 時は --ephemeral) が終了コード 0 で機械検証する。
       verify_by: live-trial
-artifact_delivery:
-  contract: artifact-delivery-v1
-  state_machine:
-    initial: artifact_created
-    states: [artifact_created, minimal_guard_passed, artifact_presented, user_choice_recorded, semantic_evaluator_started, handoff_complete]
-    transitions:
-      - {from: artifact_created, event: minimum_guard_pass, to: minimal_guard_passed}
-      - {from: minimal_guard_passed, event: present_actual_artifact, to: artifact_presented}
-      - {from: artifact_presented, event: record_user_choice, to: user_choice_recorded}
-      - {from: user_choice_recorded, event: accept-as-is, to: handoff_complete}
-      - {from: user_choice_recorded, event: "light|standard|detailed", to: semantic_evaluator_started}
-      - {from: semantic_evaluator_started, event: improvement_complete, to: handoff_complete}
-    pre_choice_forbidden: [semantic-evaluator, task-fork, subagent, multi-worker, revise-loop]
-    accept_contexts: {evaluator: 0, improver: 0}
-  release: explicit-only
-  exhaustive: explicit-only
+artifact_delivery: artifact-delivery-v1
 runtime_root_policy: host-skill-path
 ---
 
@@ -124,18 +109,19 @@ runtime_root_policy: host-skill-path
 
 - `runtime_root_policy: host-skill-path` を適用する。
 - Claude Code では、プラグインのルートとして `CLAUDE_PLUGIN_ROOT` を使う。
-- Codex では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.codex-plugin/plugin.json` か `.claude-plugin/plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
+- Claude Code 以外（Codex・Antigravity・Grok）では、ホストが示したこの `SKILL.md` の絶対パスから上の階層へたどり、プラグインの定義ファイル（`.claude-plugin/`・`.codex-plugin/`・`.antigravity-plugin/` のどれかの `plugin.json`）を持つ最も近い祖先を、論理上の `PLUGIN_ROOT` とする。
 - 作業ディレクトリ（`cwd`）からプラグインのルートを推測しない。置き換える前のプレースホルダをそのままシェルへ渡さない。シェルを呼ぶたびに、その中で解決済みの絶対パスを `PLUGIN_ROOT` に入れる。
 - `prompts/` の下のファイルも、このスキルの決まりに従う。
 <!-- /runtime-root-contract:v1 -->
+- worker の起動は host-skill-path の読み替えに従う: Claude Code は `Agent` に name を、Grok は `spawn_subagent` に `<plugin名>:<name>` を渡し、Antigravity は同名 subagent を `invoke_subagent` で呼ぶ。Codex は `.codex/agents/<name>.toml` が無ければ `spawn_agent` に解決済み root の `agents/<name>.md` 本文を渡す (`context_isolation: fork` の agent には `fork_turns="none"`)。どれも子の完了を待って最終応答を受け取る。
 
 ## 選ぶ前の実成果物の作成
 
-「目的と出力契約」の最小の実成果物を親コンテキストで作る。effect に応じた最低限の検査（読み込めて開けるか・秘密情報・取り消せない操作・壊れたファイル）だけを行い、現物のパス・ハッシュ値・開き方を見せたうえで、現状で試す／軽微／標準／詳細のどれにするかを記録する（記録する値は順に `accept-as-is`・`light`・`standard`・`detailed`）。現状で試すならその場で引き継ぎを完了とし、後続の節を実行しない。
+「目的と出力契約」の最小の実成果物を親コンテキストで作る。effect に応じた最低限の検査（読み込めて開けるか・秘密情報・取り消せない操作・壊れたファイル）だけを行い、現物のパス・ハッシュ値・開き方を見せたうえで、現状で試すか診断するかを記録する（記録する値は順に `accept-as-is`・`diagnose`）。現状で試すならその場で引き継ぎを完了とし、後続の節を実行しない。
 
 ## 選んだ深さでの改善の実行
 
-以下の既存の節（全体の流れ・ゴールシーク・評価・修正）は、軽微・標準・詳細のどれかが記録されて `semantic_evaluator_started` へ遷移したときだけ実行する。リリースと完全監査は別イベントとして明示されたときだけ行う。
+以下の既存の節（全体の流れ・ゴールシーク・評価・修正）は、「診断する」が記録されて `semantic_evaluator_started` へ遷移したときだけ実行する。リリースと完全監査は別イベントとして明示されたときだけ行う。
 
 `../../references/knowledge-retrieval-contract.md` をReadし、同契約の入力表に従って決定論の重み付き検索→候補の意味選択→親による実利用IDと取得済みユーザー反応の記録を実行する。検索結果を `knowledge_candidates` として担当役へ渡し、返された実使用を実際の出力と照合する。
 
@@ -192,7 +178,7 @@ runtime_root_policy: host-skill-path
 
 ### ゴールシーク検証
 
-共通のアンカー契約は `../../references/goal-seek-anchor-contract.md` が正本。保存同意がtrueのときだけ、呼出元のプロジェクトルートと確定済みsession_idから進捗・中間ファイルの絶対パスを解決する。R4の記録検証の後に以下を実行し、終了コード0を完了条件とする。同意なしでは進捗も中間ファイルも永続せず、同じアンカー項目を会話内で保持・照合する。誘導分岐はR1で終わるため、R1の分岐別記録検証だけを行う。
+共通のアンカー契約は `../../references/goal-seek-anchor-contract.md` が正本。保存同意がtrueのときだけ、`../../references/agent-root-contract.md` の `project_root` と確定済みsession_idから進捗・中間ファイルの絶対パスを解決する。R4の記録検証の後に以下を実行し、終了コード0を完了条件とする。同意なしでは進捗も中間ファイルも永続せず、同じアンカー項目を会話内で保持・照合する。誘導分岐はR1で終わるため、R1の分岐別記録検証だけを行う。
 
 ```bash
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek-anchor.py" \
@@ -201,12 +187,12 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek
 
 ## 守ること
 
-- **処方でなく考え方**: R3 は「あなたは○○すべき」でなく「こういう見方（フレーム）があります。あなたの場合はどう当てはまりますか？」の形で複数フレームを並べる。北原原則/マインドセットの引用は1対話あたり1〜2件までとし、必ず①原則を引き出す→②ユーザー状況に翻訳→③行動に落とす3ステップで届ける（`reflect-only` を選んだ相談や `reflection` の締め方で締める相談では、③で行動を迫らず再開条件を考えさせる問いにする。phase3-coordinator の CONST_004/CONST_006 に準拠）。
+- **処方でなく考え方**: R3 は「あなたは○○すべき」でなく「こういう見方（フレーム）があります。あなたの場合はどう当てはまりますか？」の形で複数フレームを並べる。北原原則/マインドセットの引用は1対話あたり1〜2件までとし、①原則を引き出す→②ユーザー状況に翻訳→③行動に落とす3ステップで届ける（`reflect-only` を選んだ相談や `reflection` の締め方で締める相談では、③で行動を迫らず再開条件を考えさせる問いにする。phase3-coordinator の CONST_004/CONST_006 に準拠）。
 - **協働契約を最初に選ぶ**: R1 で `question-led`（問い中心）/ `framework-led`（考え方の説明中心）/ `hypothesis-example`（例を答えでなく検討材料として少量提示）/ `reflect-only`（整理だけ）の希望を確認する。AI がモードを一方的に決めない。
 - **安全分岐を先に行う**: 自傷・他害・緊急危機は通常コーチングを止め、地域の緊急窓口や信頼できる人への即時連絡を優先する。医療・法律・金融など利害の大きい相談は一般的な考え方の整理に限定し、個別判断は有資格者へ委ねる。
 - **保存は同意制**: 記録の希望があるときだけ保存内容・置き場・期限を説明して同意を確認する。既定falseで質問を追加しない。手順は `references/session-record-format.md` の「保存同意と置き場」「検証と保存の順序」に従う。
 - **引き出しファースト**: 情報提供の前後どちらでも、共同判断が残るターンには引き出し質問を最低1つ置く（停止・要約のみ・安全分岐・最終確認のターンでは強制しない。スタンス不変条件 2）。深掘りは1項目につき2回まで（追い詰めない）。
-- **解決策はユーザーの言葉で**: 収束時、解決策は必ずユーザーの発話を引用・構造化して確定する。AI が代わりに解を書き下さない。長文回答は「つまり○○ということですね？」と1文へ要約確認する。
+- **解決策はユーザーの言葉で**: 収束時、解決策はユーザーの発話を引用・構造化して確定する。AI が代わりに解を書き下さない。長文回答は「つまり○○ということですね？」と1文へ要約確認する。
 - **ゴール指向の締め**: 一般相談はユーザーが選ぶ「収束の契約」に従う（正本は `references/session-record-format.md`）。誘導・安全分岐は同資料の分岐別契約で完了する。
 - **読み取り専用の参照**: `consult-harness-artifact-graph.py`（C07）と `knowledge/*.json` は参照だけにする。起動条件と、使えないときの代わりの経路は `../../references/graph-consult-fallback-contract.md` が正本。
 
@@ -221,7 +207,7 @@ python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-inline-goal-seek
 
 ## 関連資料
 
-- **プロンプト**: `prompts/R{1..4}-*.md` — 責務単位の 7 層プロンプトの正本（`prompt-creator` プラグインの `skills/run-prompt-creator-7layer/scripts/verify-completeness.py` で 7 層と l5-contract を検証する。本プラグインには同梱しない）。
+- **プロンプト**: `prompts/R{1..4}-*.md` — 責務単位の 7 層プロンプトの正本（`prompt-creator` プラグインの `plugins/prompt-creator/skills/run-prompt-creator-7layer/scripts/verify-completeness.py` で 7 層と l5-contract を検証する。本プラグインには同梱しない）。
 - **エージェント**: `phase3-coordinator`（対話原則「愛情ある厳しさ」引き出し型の前例。R3/R4 の翻訳3ステップと「品質基準（回答パターン別対応ルール）」の節を参照）。プラグイン直下の `agents/`。
 - **スクリプト**: `../../scripts/consult-harness-artifact-graph.py`（C07・読み取り専用のグラフ参照）/ `../../scripts/validate-consult-session.py`（話し手（`role`）・出所（`source`）・同意・分岐を検証する R4 の完了ゲート）。C06 は C07 の入力を作る上流であり、本スキルから直接呼ばない。
 - **参照資料**: `references/consult-frames.md`（思考フレーム カタログの正本）/ `references/session-record-format.md`（セッション記録の形式と置き場の契約）/ `references/resource-map.yaml`（必要な分だけ段階的に読むための索引）。

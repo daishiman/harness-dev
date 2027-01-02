@@ -457,9 +457,12 @@ def main() -> int:
     parser.add_argument("--repo-root")
     parser.add_argument("--require-canonical-envelope", action="store_true",
                         help="入力が canonical store でなくても envelope を必須にする (監査経路用)")
-    parser.add_argument("--strict-artifact-readiness", action="store_true",
+    readiness_scope = parser.add_mutually_exclusive_group()
+    readiness_scope.add_argument("--strict-artifact-readiness", action="store_true",
                         help="artifact 本文の heading_missing/placeholder_only_section を violation に格上げする "
                              "(既定は artifact_readiness へ報告するだけ)")
+    readiness_scope.add_argument("--require-ready-node", action="append", default=[], metavar="ID",
+                        help="指定したノードの本文を準備済みと要求する。全ノードの schema 検査も行う。")
     args = parser.parse_args()
     canonical_store = False
     is_stdin = args.graph == "-"
@@ -486,9 +489,22 @@ def main() -> int:
     if canonical_store or args.require_canonical_envelope:
         violations = sorted(violations + envelope_findings(document),
                             key=lambda item: (item["node"], item["code"], item["detail"]))
-    readiness = readiness_findings(nodes, repo_root, load_json(TEMPLATE_CONTRACT_PATH))
-    if args.strict_artifact_readiness:
-        violations = sorted(violations + readiness, key=lambda item: (item["node"], item["code"], item["detail"]))
+    contract = load_json(TEMPLATE_CONTRACT_PATH)
+    readiness = readiness_findings(nodes, repo_root, contract)
+    require_ready = set(args.require_ready_node)
+    if require_ready:
+        selected = [node for node in nodes if node.get("graph_node_id") in require_ready]
+        unknown = require_ready - {node["graph_node_id"] for node in selected}
+        if unknown:
+            raise ContractError(f"readiness nodes do not exist: {sorted(unknown)}")
+        scoped = [item for item in readiness if item["node"] in require_ready]
+        if is_stdin:
+            # A committed artifact is required for receipt verification even when the graph is passed on stdin.
+            scoped.extend(artifact_findings(selected, repo_root, contract))
+        violations.extend(item for item in scoped if item not in violations)
+    elif args.strict_artifact_readiness:
+        violations.extend(readiness)
+    violations.sort(key=lambda item: (item["node"], item["code"], item["detail"]))
     missing = readiness_missing_sections(violations)
     dump({
         "valid": not violations,
@@ -501,7 +517,8 @@ def main() -> int:
         # 本文 readiness は既定で報告だけ。enforced=true のときだけ同じ finding が violations にも入る。
         "artifact_readiness": {
             "status": "complete" if not readiness else "incomplete",
-            "enforced": args.strict_artifact_readiness,
+            "enforced": bool(args.strict_artifact_readiness or require_ready),
+            "enforced_node_ids": sorted(require_ready),
             "finding_count": len(readiness),
             "missing_sections": readiness_missing_sections(readiness),
             "findings": readiness,

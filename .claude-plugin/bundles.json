@@ -1,6 +1,6 @@
 {
   "$schema": "./bundles-schema.json",
-  "description": "Named plugin lists expanded by scripts/install-bundle.sh or the clone-local install-bundle command. Individual consumers use official plugin.json dependencies to auto-install the shared runtime provider.",
+  "description": "install-local-plugins.py --bundle が Claude Code・Codex・Grok・Antigravity への導入に使う名前付き plugin 一覧。導入対象には各 plugin の依存も含める。",
   "bundles": [
     {
       "name": "skills-full",

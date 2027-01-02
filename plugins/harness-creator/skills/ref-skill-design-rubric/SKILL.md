@@ -11,12 +11,15 @@ owner: team-platform
 since: 2026-05-17
 version: 0.2.0
 # auto-backfilled by backfill-source-tier.py (doc/21)
-source: doc/ClaudeCodeスキルの設計書/
+source: installers/doc/ClaudeCodeスキルの設計書/
 source-tier: internal
 last-audited: 2026-10-10
 audit-trigger: quarterly
 responsibility_refs:
   - prompts/R1-search-summarize.md
+completeness_exempt:
+  - "manifest: 参照結果を本文と参照資料から返す単一の処理で、ワークフローのフェーズを持たない。"
+  - "schemas: 資料の参照箇所と回答を文章で返すため、検証対象となる構造化成果物を持たない。"
 ---
 
 # ref-skill-design-rubric
@@ -24,7 +27,7 @@ responsibility_refs:
 ## Purpose & Output Contract
 
 Skill 設計の評価基準の **正本（upstream rubric）**。
-`assign-skill-design-evaluator` は本Skillの `references/rubric.json` を継承して採点する。
+`run-build-skill/scripts/render-findings-score.py` はこのスキルの `references/rubric.json` を継承して採点する。
 
 **出力**: なし（reference）。読み手は人間 or evaluator Skill のみ。
 
@@ -71,5 +74,5 @@ rubric 1.6.0 の全 41 rule。各 rule の `applies_to_kinds` で、どの kind�
 - `references/rubric-rationale.md` — 各ルールのwhy
 - `references/CHANGELOG.md` — 版ごとの変更の要約（承認の正本は governance-log）
 - `prompts/R1-search-summarize.md` — rubric から rule を引く責務プロンプト。query・target_layer・scope を受け、rubric_version・summary・matches の JSON を返す（副作用なし）
-- 関連: `assign-skill-design-evaluator/references/rubric.json`（override層）
+- 関連: `run-build-skill/references/rubric.json`（override層）
 - 関連: `run-skill-rubric-governance/` — 改正Runbook

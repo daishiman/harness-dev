@@ -1,1 +1,49 @@
-{"target": {"plugin": "slide-report-generator", "skill": "run-slide-report-modify", "skill_md_sha256": "dd3e4e5607604870c42acffdb39f100a9579766a98d5705da8c2dda5b98ba613"}, "review_kind": "elegance", "verdict": "PASS", "reviewer": "cr-merge-guard-migration-v1 (focused combined content review, incremental profile)", "reviewed_at": "2026-08-21T00:00:00Z", "iterations": 1, "human_review_required": false, "feedback_loop": {"loop_scope": "both", "criteria_evaluated": ["IN1", "OUT1"], "positive_feedback": ["pre-choice で main context が最小修正版を作り、Task 起動 (slide-report-modifier) は light/standard/detailed 選択後だけという境界が、選択後ワークフロー冒頭 (:112)・R2 (:120)・ゴールシーク節 (:155,:160) の 4 箇所で一貫して書かれている。", "worker が Task を持たない (tools は Read/Write/Bash) ため下流 agent は本 skill が dispatch する、という再 fork 禁止の写像が明示されている。"], "negative_feedback": ["low: 役割行 (:91) と Gotchas『配置非依存』(:171) が `${SRG_ROOT:-$CLAUDE_PLUGIN_ROOT}` の旧形のまま残り、Runtime root contract および bash 起動行 (:135-147) の dual-root 形と食い違う。実行行は全て新形で動作影響なし。"], "iteration": 1, "iteration_limit": 3, "hook_trigger": "manual:merge-guard-migration-recheck", "next_action": "none"}, "notes": "git diff HEAD の差分 (runtime_root_policy 追加・Runtime root contract 節・bash 起動行 6 本の dual-root 化・『Kanagawa 配色』→『配色トークン』) を全て読み、本文 198 行を通読した。参照実在確認: prompts/{R1-orchestrate.md,R2-agent-slide-report-modifier.md}・schemas/modification-report.schema.json・../../schemas/{structure,report-structure}.schema.json・workflow-manifest.json・references/{modification-rules.md,report-modification-rules.md}・scripts/{setup-playwright.py,validate-output-mode.py,validate-report-visual.py}・vendor/scripts/{verify-slides.js,evaluate-deck.js,validate-print.js,render-report.js,verify-report-runtime.js}。effect=local-artifact ゆえ external_mutation_guard 不要。runtime_root_policy 宣言と `## Runtime root contract` 節が揃い、python3/node 起動行は全て dual-root 形。差分は mode 判定・R1-R3・境界・受入基準を変更していない。未解決 finding は low 1 件。"}
+{
+  "target": {
+    "plugin": "slide-report-generator",
+    "skill": "run-slide-report-modify",
+    "skill_md_sha256": "b5c17fc3f981647086601a6ad642f251d9d77bf503285200183333059ff18d2d",
+    "reviewed_skill_md_sha256": "b5c17fc3f981647086601a6ad642f251d9d77bf503285200183333059ff18d2d",
+    "skill_dir_digest": "50ed500f38fba597f804d0e5723710991d3f5d257388a8e6a14de8855976ce39"
+  },
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "findings_summary": {
+    "contradiction": 1,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "reviewer": "srg_content_review (独立した内容レビュー担当)",
+  "reviewed_at": "2026-12-19T00:10:51Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "SKILL.md の決定論チェックと追加リソース、R1-orchestrate 3.3、manifest R1 が外部キャッシュ復元に同じ setup-playwright.py を指定する。Node の OS/CPU・lockfile ハッシュで保存先を分離する実装と整合し、既存 --install/--preflight の呼び方で修正後の実描画検証を準備できる。",
+      "局所修正の入力モードを IN1 で検証し、非対象箇所の不変性・正本同期を完了チェックリストの条件にしている。OUT1 の実行経路は R3 にあり、slide は verify-slides.js 等、report は再レンダ整合・実描画 bundle・静的ゲート・deck-evaluator を用いる。初回提示と diagnose 後の worker 起動境界も示す。",
+      "manifest の3 phase の依存関係、14 resource の path/phaseIds、frontmatter の schema/責務参照は全件解決する。Runtime root contract に4製品の worker 起動方法があり、キャッシュ先の変更で依存解決が新たに阻害されない。"
+    ],
+    "negative_feedback": [
+      "[low / contradiction] OUT1 の検証主体は frontmatter で evaluator/deck-evaluator、ゴールシークと受入基準の本文では outer・test/受入テストとなっている。R3 の実行契約では slide は verify-slides.js を中心とする機械評価、report は mode-aware deck-evaluator も用いる。既存低重大度所見であり R3 の手順自体は具体的である。検証主体と mode 別の実行契約を揃えると解消する。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual-incremental-content-review",
+    "next_action": "none"
+  },
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "ゴールシークと受入基準 (combinators)"
+      ]
+    }
+  },
+  "notes": "現行 SKILL.md 全体、R1-orchestrate.md の手順・mode別ゲート・停止条件、workflow-manifest.json、frontmatter参照、setup-playwright.py/validate-output-mode.py の CLI 契約、変更差分と前回所見を照合した。C1: 外部キャッシュ復元の表記は実装と一致。OUT1の検証主体の既存所見1件。C2: 依存復元・再描画ゲート、mode 判定、局所修正の必要事項に変更起因の漏れ0。4製品のworker起動説明も現行Runtime root contractで揃う。C3: SKILL.md、prompt、manifest のキャッシュ説明に旧表記残存0。C4: 全14 resource、phaseIds、schema/責務参照の解決を確認し、従来 CLI の呼出しを維持。IN1/OUT1 の設計上の検証経路を照合済み。変更起因の high/medium/low 所見は0、既存低重大度所見1件のため設計 adequacy は PASS。実成果物を編集する実走は対象外。"
+}

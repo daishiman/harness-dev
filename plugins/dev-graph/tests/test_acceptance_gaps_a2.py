@@ -344,13 +344,18 @@ class SyncIssueTombstoneTest(C02Fixture, unittest.TestCase):
         return node
 
     def test_out3_github_close_is_imported_as_status_closed_and_the_node_is_kept(self) -> None:
-        self.remote({"12": {"title": "I", "state": "CLOSED", "updatedAt": LATER}})
+        self.remote({"12": {"title": "I", "state": "CLOSED", "stateReason": "NOT_PLANNED", "updatedAt": LATER}})
         plan = self.sync_plan()
         self.assertEqual([(row["field"], row["kind"], row["node_patch"]) for row in plan["imports"]],
                          [("state", "remote-newer", {"status": "closed"})])
+        self.assertEqual(plan["imports"][0]["remote_reason"], "NOT_PLANNED")
+        self.assertIn("stateReason", self.remote_state()["calls"][0][-1].split(","))
         self.assertEqual((plan["exports"], plan["missing_issues"]), ([], []))
         self.apply_plan(plan)  # C02 update
         self.assert_kept("closed")
+        snapshot = self.sync_plan()
+        self.assertFalse(snapshot["converged"])
+        self.apply_plan(snapshot)
         again = self.sync_plan()
         self.assertEqual((again["converged"], again["changes"], again["next"]), (True, 0, "converged"))
         self.assertEqual({tuple(call[:2]) for call in self.remote_state()["calls"]}, {("issue", "view")})  # 計画は読むだけ
@@ -370,6 +375,7 @@ class SyncIssueTombstoneTest(C02Fixture, unittest.TestCase):
         self.assertEqual(remote["issues"]["12"]["state"], "CLOSED")
         self.assertIn(["issue", "close", "12", "--repo", "acme/web"], remote["calls"])
         self.assert_kept("tombstoned")
+        self.apply_plan(self.sync_plan())
         again = self.sync_plan()
         self.assertEqual((again["converged"], again["changes"], again["next"]), (True, 0, "converged"))
 
@@ -420,11 +426,15 @@ class SyncIssueTombstoneTest(C02Fixture, unittest.TestCase):
                 self.assertEqual((plan["imports"], plan["exports"], plan["update_input"], plan["deleted_issues"]), ([], [], None, []))
                 self.assertEqual((plan["converged"], plan["next"]), (False, "retry missing Issues, then plan again"))
                 self.assertEqual(self.graph.read_bytes(), graph)
-        # 回復した後の再試行は、node を tombstone にせずそのまま収束する。
+        # 回復した後の再試行は、node の status を保ったまま同期基準を記録する。
         self.remote({"12": {"title": "I", "state": "OPEN", "updatedAt": EARLIER}})
-        again = self.sync_plan()
-        self.assertEqual((again["missing_issues"], again["converged"], again["next"]), ([], True, "converged"))
+        snapshot = self.sync_plan()
+        self.assertEqual((snapshot["missing_issues"], snapshot["converged"], snapshot["next"]),
+                         ([], False, "apply link_input, then plan again"))
         self.assertEqual((self.node("issue-pub")["status"], self.graph.read_bytes()), ("draft", graph))
+        self.apply_plan(snapshot)
+        self.assertEqual(self.node("issue-pub")["status"], "draft")
+        self.assertTrue(self.sync_plan()["converged"])
 
     def test_out3_permission_and_unresolved_repository_errors_are_never_read_as_deletion(self) -> None:
         unclassified = {"permission (HTTP 403)": PERMISSION,
@@ -490,12 +500,22 @@ if argv[:2] == ["api", "graphql"]:
         fail_if("project-item-add", var["content"])
         item = {"id": f"PVTI_{len(state['items']) + 1}", "project": var["project"], "content": var["content"], "fields": {}}
         state["items"].append(item)
+        fail_if("project-item-add-response", var["content"])
         out({"data": {"addProjectV2ItemById": {"item": {"id": item["id"]}}}})
     if "updateProjectV2ItemFieldValue" in query:
         item = next(i for i in state["items"] if i["id"] == var["item"])
         fail_if("project-item-edit", item["content"])
         item["fields"][var["field"]] = var["option"]
         out({"data": {"updateProjectV2ItemFieldValue": {"projectV2Item": {"id": var["item"]}}}})
+    if "fieldValues(first:100" in query:
+        item = next((i for i in state["items"] if i["id"] == var["id"]), None)
+        if item is None:
+            out({"data": {"node": None}})
+        values = [{"name": option["name"], "field": {"name": field["name"]}}
+                  for field in state["project"]["fields"]["nodes"]
+                  for option in field.get("options", [])
+                  if item["fields"].get(field["id"]) == option["id"]]
+        out({"data": {"node": {"id": item["id"], "fieldValues": {"nodes": values}}}})
     if "items(first:100" in query:
         fail_if("project-item-find")
         nodes = [{"id": i["id"], "content": {"id": i["content"]}} for i in state["items"] if i["project"] == var["id"]]
@@ -547,6 +567,26 @@ class ProjectionFailureRetryTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(PROJECTION), "--repo-root", str(self.root), *extra],
                               text=True, capture_output=True, check=False, env=env)
 
+    def test_retry_recovers_item_when_add_succeeded_but_response_was_lost(self):
+        graph = self.output.read_bytes()
+        self.change_state(fail=[{
+            "op": "project-item-add-response", "key": "I_3", "times": 1, "message": RATE_LIMIT,
+        }])
+        first = self.project("--report", "projection-report.json")
+        self.assertEqual(first.returncode, 3, first.stdout + first.stderr)
+        pending = json.loads(first.stdout)["pending_retry"]
+        self.assertEqual([(row["graph_node_id"], row["operation"]) for row in pending],
+                         [("task-P03", "project-item-add")])
+        item_id = next(item["id"] for item in self.state()["items"] if item["content"] == "I_3")
+        before = len(self.state()["calls"])
+        retry = self.project("--retry-from", "projection-report.json")
+        self.assertEqual(retry.returncode, 0, retry.stdout + retry.stderr)
+        entry = json.loads(retry.stdout)["projected"][0]
+        self.assertEqual(entry["projects"][0]["item_id"], item_id)
+        self.assertEqual(mutations(self.state()["calls"][before:]),
+                         {"issue-create": 0, "project-item-add": 0, "project-item-edit": 1})
+        self.assert_promotion_kept(graph)
+
     def assert_promotion_kept(self, graph: bytes) -> None:
         """C14 は graph を書かない: exact-13 task の bytes も package key も binding も promotion 直後のまま。"""
         self.assertEqual(self.output.read_bytes(), graph)
@@ -592,15 +632,21 @@ class ProjectionFailureRetryTest(unittest.TestCase):
             ("Status field deleted", {"project": without_status}, "has no Status option In Progress"),
             ("Status option renamed", {"project": renamed}, "has no Status option In Progress"),
         )
-        for name, change, expected in cases:
+        for index, (name, change, expected) in enumerate(cases):
             with self.subTest(name):
                 self.change_state(**change)
                 before = len(self.state()["calls"])
                 retry = self.project("--retry-from", "projection-report.json", "--report", "retry-report.json")
-                self.assertEqual(retry.returncode, 2, retry.stdout + retry.stderr)
-                self.assertIn(expected, retry.stderr)
+                if index == 0:
+                    self.assertEqual(retry.returncode, 2, retry.stdout + retry.stderr)
+                    self.assertIn(expected, retry.stderr)
+                    self.assertFalse((self.root / "retry-report.json").exists())
+                else:
+                    self.assertEqual(retry.returncode, 3, retry.stdout + retry.stderr)
+                    remaining = json.loads((self.root / "retry-report.json").read_text())["pending_retry"]
+                    self.assertEqual([row["graph_node_id"] for row in remaining], ["task-P03", "task-P07"])
+                    self.assertTrue(all(expected in row["detail"] for row in remaining))
                 self.assertEqual(mutations(self.state()["calls"][before:]), NO_MUTATION)
-                self.assertFalse((self.root / "retry-report.json").exists())
                 self.assertEqual((self.root / "projection-report.json").read_bytes(), saved)
                 self.assert_promotion_kept(graph)
                 self.change_state(fail=[], project=PROJECTION_PROJECT)
@@ -690,8 +736,11 @@ class SyncProjectFieldFailureTest(C02Fixture, unittest.TestCase):
         # 読取り自体が権限不足・rate limit で失敗しても、planner は推測で埋めずに止まるか未取得として残す。
         cp = subprocess.run([sys.executable, str(FIELDS), "--repo-root", str(self.root)], text=True, capture_output=True,
                             env=self.failing_gh(PERMISSION), check=False)
-        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
-        self.assertIn("HTTP 403", cp.stderr)
+        self.assertEqual(cp.returncode, 0, cp.stderr)
+        blocked = json.loads(cp.stdout)
+        self.assertFalse(blocked["converged"])
+        self.assertEqual((blocked["exports"], blocked["imports"]), ([], []))
+        self.assertIn("HTTP 403", blocked["missing_items"][0]["fetch_error"])
         code, report = self.run_cli("link-github", {"links": [{"graph_node_id": "issue-pub", "issue_linkage": {
             "issue_number": 12, "repo": "acme/web", "linked_at": nodes_base.STAMP}}]})
         self.assertEqual(code, 0, report)

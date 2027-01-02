@@ -42,7 +42,7 @@
 |---|---|---|---|
 | normalized_paths | string[] | はい | R2 が用意した正規化ソース |
 | source_out | path | はい | R1 が解決した正規化ソースの親ルート（絶対パス） |
-| project_root | path | はい | host が示した呼び出し元プロジェクトの絶対パス。候補の eval-log 出力に使う |
+| project_root | path | はい | `../../../references/agent-root-contract.md` の `project_root`。候補の eval-log 出力に使う |
 | plugin_root | path | はい | 親スキルが解決したプラグインの絶対パス |
 | dry_run | bool | はい | `true` 時は抽出/グラフの書き込みを禁止 |
 
@@ -77,7 +77,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当
-- `knowledge-extractor` (Task)・`knowledge-relation-extractor` (Task, `isolation: fork`)。グラフの検証はスクリプト。
+- `knowledge-extractor` (Task)・`knowledge-relation-extractor` (Task, `context_isolation: fork`)。グラフの検証はスクリプト。
 
 ### 5.2 ゴール定義
 - 目的: 正規化ソース由来の知識と根拠付き辺が既存のグラフに非後退で反映された状態。
@@ -121,4 +121,4 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 
 通常は normalized_paths の実在と source_out 配下の絶対パスであることを確認する。`detect-knowledge-updates.py --registry "$PLUGIN_ROOT/knowledge/registry.json" --sources "$source_out"` の検知結果から normalized_paths に対応する行だけを target_files に選ぶ。file_path のキー規約（source_out の末尾2成分から始まる）と file_hash を保持し、STATUS=NEW の組は mode=new、MODIFIED の組は mode=update と分けて Task を起動する。一致ハッシュで検知されなかったソースは処理済みとして飛ばす。今回の対象を全件再構築と取り違えず、mode=full は明示 --all 時だけにする。
 
-`knowledge-extractor` へ `target_files` / 対応する `mode` / `plugin_root` / `source_root=source_out` / `knowledge_dir=親がコピーした一時knowledge_dir` を渡す。source_root を使い detector のキーから読み取り用の絶対ソースパスを解決する（vault_root を推測しない）。親は一時コピーの検証済み差分を正式保存のmanifest方式で中央guard executeから昇格する。次に `knowledge-relation-extractor` へ `knowledge_dir=plugin_root/knowledge` と `plugin_root` を渡して根拠付き辺の候補 JSON を得る。C08 は読み取り専用。候補の出力先は host が示した project_root の eval-log の絶対パスを親が決め、そこへ書き出す。この正式先への `validate-knowledge-graph.py --knowledge-dir "$PLUGIN_ROOT/knowledge" --merge-relations <展開済みの候補絶対パス>` は直接Bash実行せず、親がargv全体を中央preview→確認→authorize→executeへ渡して冪等統合と再生成を行い、終了コード0だけを graph_status=PASS とする。1/2 は停止して親へ報告する。5.3 の充足後に R4 へ遷移する。
+`knowledge-extractor` へ `target_files` / 対応する `mode` / `plugin_root` / `source_root=source_out` / `knowledge_dir=親がコピーした一時knowledge_dir` を渡す。source_root を使い detector のキーから読み取り用の絶対ソースパスを解決する（vault_root を推測しない）。親は一時コピーの検証済み差分を正式保存のmanifest方式で中央guard executeから昇格する。次に `knowledge-relation-extractor` へ `knowledge_dir=plugin_root/knowledge` と `plugin_root` を渡して根拠付き辺の候補 JSON を得る。C08 は読み取り専用。候補の出力先は `project_root` の eval-log の絶対パスを親が決め、そこへ書き出す。この正式先への `validate-knowledge-graph.py --knowledge-dir "$PLUGIN_ROOT/knowledge" --merge-relations <展開済みの候補絶対パス>` は直接Bash実行せず、親がargv全体を中央preview→確認→authorize→executeへ渡して冪等統合と再生成を行い、終了コード0だけを graph_status=PASS とする。1/2 は停止して親へ報告する。5.3 の充足後に R4 へ遷移する。

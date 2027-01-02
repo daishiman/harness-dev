@@ -1,0 +1,122 @@
+{
+  "version": "1.0",
+  "purpose": "実走の硬い上限、周回上限、同じ実行IDでのモデル起動上限を保持する。上限の適用箇所は loop_bounds と run_model_action_budget に記す。",
+  "halt_conditions": {
+    "max_iterations_reached": {
+      "rule": "iteration_count >= 3",
+      "status": "incomplete",
+      "action": "human_review",
+      "require_human_decision": true,
+      "log_remaining_findings": true,
+      "description": "安全弁。到達時は失敗扱い (force_pass禁止)。Goodhart罠回避"
+    }
+  },
+  "loop_bounds": {
+    "goal_seek_inner": {
+      "param": "inner_max_loops",
+      "value": 5,
+      "scope": "goal-seek 手順反復 (手順生成→実行→検証→Anchor の周回)。AI が文脈から都度手順を導出する内ループ。",
+      "consumed_by": [
+        "../../run-skill-feedback/references/goal-seek-paradigm.md",
+        "build-flags.schema.json#/properties/with_goal_seek/properties/max_loops"
+      ]
+    },
+    "content_review_inner_reeval": {
+      "param": "inner_loop.max_iterations",
+      "value": 3,
+      "scope": "content-review の inner 評価→改善→再評価 周回 (criteria[loop_scope=inner] を満たすまで)。",
+      "consumed_by": [
+        "build-flags.schema.json#/properties/feedback_contract/properties/inner_loop",
+        "content-review-protocol.md ループ分類表 Inner 行 上限列"
+      ]
+    },
+    "content_review_outer_reeval": {
+      "param": "max_iterations",
+      "value": 3,
+      "scope": "全体レビューをやり直すときの上限。到達後は残件と証拠を人のレビューに渡す。",
+      "consumed_by": [
+        "build-flags.schema.json#/properties/feedback_contract/properties/outer_loop",
+        "本ファイル halt_conditions.max_iterations_reached"
+      ]
+    },
+    "trial_acceptance": {
+      "params": {
+        "nudge_max": 2,
+        "stall_limit_s": 600,
+        "hard_cap_s": 7200
+      },
+      "units": "nudge_max=回 / stall_limit_s=秒 / hard_cap_s=秒 (suffix _s は秒)",
+      "scope": "live-trial の実走 acceptance 周回。nudge_max=無応答時の催促上限回数、stall_limit_s=transcript 無進行で STALL 判定するまでの秒数、hard_cap_s=1 trial の絶対打切り秒数 (超過は verdict=BLOCKED で fail-closed)。",
+      "consumed_by": [
+        "live-trial-poll.py"
+      ]
+    }
+  },
+  "run_model_action_budget": {
+    "_note": "1 run_id で起動してよい AI context の総数の正本はここ 1 か所。bounds は各ループ上限の写しで、run-build-skill/scripts/validate-run-model-budget.py が bound_sources の実値と突き合わせる。components と total は同 script の compute_worst_case(bounds) の結果 (--print-expected) を書く。上限を変えたら bounds と components/total を同時に直す。どれか 1 つでも食い違えば検査が落ちる。",
+    "unit": "model_action = AI context を 1 つ起動すること (evaluator / executor / 検証用 LLM batch / observe)",
+    "scope": "1 run_id。利用者が配布承認の再提出を求めた場合も同じ台帳を使う。",
+    "bounds": {
+      "gate_deny_cycles": 3,
+      "build_rerun_cycles": 3,
+      "initial_diagnosis_contexts": 1,
+      "improvement_rounds": 3,
+      "content_review_inner": 3,
+      "content_review_outer": 3,
+      "goal_seek_loops": 5,
+      "verification_actions": 4
+    },
+    "bound_sources": {
+      "gate_deny_cycles": [
+        "本ファイル #/run_model_action_budget/bounds/gate_deny_cycles。配布承認の再提出だけに適用。"
+      ],
+      "build_rerun_cycles": [
+        "run-build-skill/scripts/plan-verification-obligations.py RELEASE_MAX_REPAIR_ROUNDS"
+      ],
+      "initial_diagnosis_contexts": [
+        "run-build-skill/scripts/build-improvement-gate.py evaluator_context_limit"
+      ],
+      "improvement_rounds": [
+        "run-build-skill/references/improvement-levels.json#/levels/*/max_rounds (最大値)"
+      ],
+      "content_review_inner": [
+        "本ファイル #/loop_bounds/content_review_inner_reeval/value",
+        "build-flags.schema.json feedback_contract.inner_loop.max_iterations.default"
+      ],
+      "content_review_outer": [
+        "本ファイル #/loop_bounds/content_review_outer_reeval/value",
+        "本ファイル #/parameters/max_iterations",
+        "本ファイル #/halt_conditions/max_iterations_reached/rule",
+        "build-flags.schema.json feedback_contract.outer_loop.max_iterations.default"
+      ],
+      "goal_seek_loops": [
+        "本ファイル #/loop_bounds/goal_seek_inner/value",
+        "本ファイル #/parameters/inner_max_loops",
+        "build-flags.schema.json with_goal_seek.max_loops.default"
+      ],
+      "verification_actions": [
+        "run-build-skill/scripts/plan-verification-obligations.py DEFAULT_INCREMENTAL_MODEL_ACTIONS"
+      ]
+    },
+    "components": {
+      "initial_diagnosis": 4,
+      "bounded_improvement": 12,
+      "verification": 64
+    },
+    "total": 80,
+    "enforced_at": [
+      "run-build-skill/scripts/build-improvement-gate.py: 初回診断の claim と改善の認可の前に台帳へ予約する。足りなければ status=run-budget-exhausted で何も起動しない",
+      "run-build-skill/scripts/build-review-launch.py: evaluator を配送する前に claim の予約を確かめる (無ければここで予約する)",
+      "run-build-skill/scripts/plan-verification-obligations.py: --state-dir を渡すと台帳の消費を足した run 全体の残りを budget_gate.run_budget に出す"
+    ]
+  },
+  "parameters": {
+    "max_iterations": 3,
+    "inner_max_loops": 5
+  },
+  "anti_patterns": [
+    "硬い上限に達した実行の未達を成功として記録する。",
+    "同じ評価器が書き手と評価役を引き受ける。",
+    "完了条件を変えて点数だけを上げる。"
+  ]
+}

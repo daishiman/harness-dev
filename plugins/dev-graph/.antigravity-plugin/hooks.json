@@ -1,0 +1,55 @@
+{
+  "guard-graph-schema": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PreToolUse hooks/guard-graph-schema.py --repo-root {project}",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "reconcile-task-lifecycle": {
+    "SessionStart": [
+      {
+        "command": "python3 -B ./scripts/antigravity-hook-bridge.py SessionStart hooks/reconcile-task-lifecycle.py --event session-start --repo-root {project}",
+        "timeout": 10
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PostToolUse hooks/reconcile-task-lifecycle.py --event post-tool-use --repo-root {project}",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "audit-graph-authority-drift": {
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "command": "python3 -B ./scripts/antigravity-hook-bridge.py PostToolUse hooks/audit-graph-authority-drift.py --repo-root {project}",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "notices": {
+    "PreInvocation": [
+      {
+        "command": "python3 -B ./scripts/antigravity-hook-bridge.py notices",
+        "timeout": 5
+      }
+    ]
+  }
+}

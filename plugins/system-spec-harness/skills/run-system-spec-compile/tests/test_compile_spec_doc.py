@@ -230,6 +230,55 @@ def test_render_decisions_confirmed_shows_user_choice():
     assert "managed-free @ 2026-07-11T01:00:00Z" in rendered
 
 
+# writer が検証する形 ({id, role?, text} の箇条・object の cost_model・objectives の serves・
+# decisions の knowledge_refs) を、dict の repr や欠落なしに読める字面へ描くことを固定する。
+def test_bullet_list_renders_foundation_objects_without_repr():
+    lines = mod._bullet_list([
+        {"id": "SH1", "role": "運用者", "text": "plugin を配る"},
+        {"id": "C1", "text": "無料枠で運用する"},
+        "旧形の文字列",
+    ])
+    assert lines == ["- **SH1** (運用者): plugin を配る", "- **C1**: 無料枠で運用する", "- 旧形の文字列"]
+    assert not any("{" in line for line in lines)
+
+
+def test_bullet_list_keeps_extra_keys_instead_of_dropping_them():
+    (line,) = mod._bullet_list([{"id": "S1", "text": "導入できる", "measure": ["7日", "3名"]}])
+    assert line == "- **S1**: 導入できる [measure=7日、3名]"
+
+
+def test_format_cost_model_object_and_legacy_string():
+    cost = {"category": "free", "amount": 0, "currency": "USD", "billing_period": "monthly", "tco": "運用工数のみ"}
+    assert mod._format_cost_model(cost) == "free 0 USD/monthly (TCO: 運用工数のみ)"
+    assert mod._format_cost_model({"category": "unknown", "amount": None}) == "unknown 金額未確認"
+    assert mod._format_cost_model("従量課金") == "従量課金"
+    assert mod._format_cost_model(None) == "-"
+
+
+def test_render_decisions_shows_cost_object_and_knowledge_refs():
+    spec = _spec()
+    decision = spec["decisions"][0]
+    decision["options"][0]["cost_model"] = {
+        "category": "free", "amount": 0, "currency": "USD", "billing_period": "monthly", "tco": "0"
+    }
+    decision["knowledge_refs"] = ["a/ddd.md#中核概念", "b/secure-by-design.md#中核概念"]
+    rendered = mod.render_decisions(spec)
+    assert "cost=free 0 USD/monthly (TCO: 0)" in rendered
+    assert "`a/ddd.md#中核概念`<br>`b/secure-by-design.md#中核概念` |" in rendered
+    assert "{'category'" not in rendered
+    # 見出し・区切り・各行の列数が揃う (表が崩れない)。
+    table = [line for line in rendered.splitlines() if line.startswith("|")]
+    assert len({line.count(" | ") + 1 for line in table if not line.startswith("|---")}) == 1
+
+
+def test_requirements_definition_objectives_show_serves():
+    spec = _spec()
+    spec["requirements_foundation"]["objectives"][0]["serves"] = ["G1", "G2"]
+    chap = mod.compile_docset(spec, _refs())["00-requirements-definition.md"]
+    assert "| ID | 目標 | 測定基準 | 資するゴール |" in chap
+    assert "| G1, G2 |" in chap
+
+
 def test_requirements_definition_draft_when_no_foundation():
     spec = _spec()
     del spec["requirements_foundation"]  # 上位概念が無い spec-state でも空落ちさせない
@@ -238,6 +287,94 @@ def test_requirements_definition_draft_when_no_foundation():
     fm = _parse_frontmatter(chap)
     assert fm["status"] == "draft"  # 未確定
     assert "(未記入)" in chap  # 空要素は placeholder
+
+
+def _grounding_section(chap: str) -> str:
+    start = chap.index("## 確定の接地根拠 (承認)")
+    return chap[start:chap.index("## 意思決定支援 (decisions)", start)]
+
+
+def test_requirements_definition_grounds_every_u_level_approval():
+    """改訂で変えなかった U を接地する前の承認も、現行の承認の後ろに U の順で描く。"""
+    spec = _spec()
+    spec["approval_log"] = [
+        {"id": "appr-001", "note": "初回の U1-U9 を承認した"},
+        {"id": "appr-002", "note": "U1 と U3 の改訂を承認した"},
+        {"id": "appr-003", "note": "U4 の改訂を承認した"},
+    ]
+    rf = spec["requirements_foundation"]
+    rf["approval_ref"] = "appr-003"
+    by_u = {1: "appr-002", 2: "appr-001", 3: "appr-002", 4: "appr-003", 9: "appr-001"}
+    rf["effective_source_refs"] = {
+        f"U{n}": {"qa_ref": f"qa-foundation-u{n}", "approval_ref": ref} for n, ref in by_u.items()
+    }
+    assert mod.foundation_approval_refs(rf) == ["appr-003", "appr-002", "appr-001"]
+    section = _grounding_section(mod.compile_docset(spec, _refs())["00-requirements-definition.md"])
+    heads = [line for line in section.splitlines() if line.startswith("### 承認: ")]
+    assert heads == ["### 承認: `appr-003`", "### 承認: `appr-002`", "### 承認: `appr-001`"]
+    assert "初回の U1-U9 を承認した" in section
+
+
+def _blocks_under(section: str, approval_id: str) -> list[str]:
+    """承認節 1 つの下にある `####` 見出しを順に返す。"""
+    body = section.split(f"### 承認: `{approval_id}`", 1)[1].split("\n### ", 1)[0]
+    return [line for line in body.splitlines() if line.startswith("#### ")]
+
+
+def test_requirements_definition_groups_u_evidence_under_its_own_approval():
+    """各承認の下に、その承認で確定した U の根拠質疑を並べる。
+
+    名指し (本文の文字列照合) だけだと、前の承認の値を据え置いたと書いた質疑が前の承認の下に並び、
+    承認の実体である質疑が自分の承認の下に現れない。束縛で描いた質疑は同じ承認の下で重ねない。
+    """
+    spec = _spec()
+    spec["approval_log"] = [
+        {"id": "appr-001", "note": "初回の承認"},
+        {"id": "appr-002", "note": "改訂の承認"},
+    ]
+    spec["qa_log"] += [
+        {"id": "qa-u1-new", "question": "U1 の改訂を承認するか", "answer": "承認する",
+         "provenance": "U1 以外は appr-001 の値のまま"},
+        {"id": "qa-u2-old", "question": "U2 と U3 を確定するか", "answer": "ok"},
+    ]
+    rf = spec["requirements_foundation"]
+    rf["approval_ref"] = "appr-002"
+    rf["effective_source_refs"] = {
+        "U1": {"qa_ref": "qa-u1-new", "approval_ref": "appr-002"},
+        "U2": {"qa_ref": "qa-u2-old", "approval_ref": "appr-001"},
+        "U3": {"qa_ref": "qa-u2-old", "approval_ref": "appr-001"},
+    }
+    assert mod.foundation_bound_qa(rf) == {
+        "appr-002": [("qa-u1-new", ["U1"])],
+        "appr-001": [("qa-u2-old", ["U2", "U3"])],
+    }
+    section = _grounding_section(mod.compile_docset(spec, _refs())["00-requirements-definition.md"])
+    assert _blocks_under(section, "appr-002") == ["#### この承認で確定した U1 の根拠質疑: `qa-u1-new`"]
+    # qa-u1-new は本文で appr-001 を名指ししているので、appr-001 の下には名指しとして残る
+    assert _blocks_under(section, "appr-001") == [
+        "#### この承認で確定した U2・U3 の根拠質疑: `qa-u2-old`",
+        "#### この承認を名指ししている質疑: `qa-u1-new`",
+    ]
+
+
+def test_requirements_definition_marks_missing_bound_qa():
+    spec = _spec()
+    spec["approval_log"] = [{"id": "appr-001", "note": "初回の承認"}]
+    rf = spec["requirements_foundation"]
+    rf["approval_ref"] = "appr-001"
+    rf["effective_source_refs"] = {"U1": {"qa_ref": "qa-gone", "approval_ref": "appr-001"}}
+    section = _grounding_section(mod.compile_docset(spec, _refs())["00-requirements-definition.md"])
+    assert "`qa-gone` — **参照先が qa_log に存在しない**" in section
+
+
+def test_foundation_approval_refs_ignores_malformed_bindings():
+    assert mod.foundation_approval_refs({}) == []
+    rf = {
+        "approval_ref": "",
+        "effective_source_refs": {"U1": "appr-x", "U2": {"approval_ref": None}, "U3": {"approval_ref": "appr-1"}},
+    }
+    assert mod.foundation_approval_refs(rf) == ["appr-1"]
+    assert mod.foundation_approval_refs({"approval_ref": "appr-2", "effective_source_refs": []}) == ["appr-2"]
 
 
 def test_chapter_frontmatter_has_serves_goals():

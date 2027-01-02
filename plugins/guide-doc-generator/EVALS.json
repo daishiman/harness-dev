@@ -70,14 +70,6 @@
         "count": 152
       },
       {
-        "target": "guard-handout-external-ref",
-        "tests": "tests/guard-handout-external-ref/",
-        "runner": "python3 -m unittest discover -s tests/guard-handout-external-ref -t tests/guard-handout-external-ref -p 'test_*.py'",
-        "last_run": "2026-08-18",
-        "result": "OK",
-        "count": 196
-      },
-      {
         "target": "handout-build",
         "tests": "tests/handout-build/",
         "runner": "python3 -m unittest discover -s tests/handout-build -t tests/handout-build -p 'test_*.py'",

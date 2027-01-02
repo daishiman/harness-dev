@@ -42,7 +42,7 @@ EXAMPLE_JSON = {
         "hearing-sheet": {"db_id": "<your-hearing-sheet-db-id>"},
         "improvement-request": {"db_id": "<your-improvement-request-db-id>"},
     },
-    "schema_dir": "doc/notion-schema",
+    "schema_dir": "installers/doc/notion-schema",
 }
 
 
@@ -173,7 +173,7 @@ def test_non_interactive_writes_full_config(fake_repo, monkeypatch, capsys):
     assert data["databases"]["hearing-sheet"]["db_id"] == "HS"
     assert data["databases"]["improvement-request"]["db_id"] == "IR"
     # schema_dir は template から保持される
-    assert data["schema_dir"] == "doc/notion-schema"
+    assert data["schema_dir"] == "installers/doc/notion-schema"
     out = capsys.readouterr().out
     assert "wrote" in out
     assert "Next steps" in out

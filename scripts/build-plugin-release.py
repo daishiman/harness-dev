@@ -12,7 +12,7 @@
 # network: false  (--install 時のみ claude CLI がローカル marketplace を読む。外部通信はしない)
 # write-scope: plugins/*/.claude-plugin/plugin.json, plugins/*/.codex-plugin/plugin.json,
 #              plugins/*/CHANGELOG.md, plugins/*/plugin-composition.yaml,
-#              DERIVED_VERSION_SURFACES で宣言した doc/**,
+#              DERIVED_VERSION_SURFACES で宣言した installers/doc/**,
 #              .agents/plugins/marketplace.json, .claude-plugin/marketplace.json,
 #              marketplaces/local, config-version-lock.json, --lock で指定した lock file
 # dependencies: []
@@ -396,7 +396,7 @@ def sync_changelog_section(plugin_dir: pathlib.Path, version: str) -> None:
 #
 # CHANGELOG と同じ非対称がここにもある。これらは版数を **入力**にしながら bump の
 # **出力**ではなかったので、bump のたびに 1 版遅れて検査が赤くなる。実測
-# (2026-10-10 22:19 の bump 後): doc/harness-creator-完全解剖.md が 1.4.45 のまま
+# (2026-10-10 22:19 の bump 後): installers/doc/harness-creator-完全解剖.md が 1.4.45 のまま
 # 残り tests/test_harness_creator_dissection_doc.py が落ちた。手で直しても次の bump で
 # また古くなるので、採番と同じ工程で書き直す。
 #
@@ -410,18 +410,18 @@ def sync_changelog_section(plugin_dir: pathlib.Path, version: str) -> None:
 # つもりの値で検査が落ちる。
 #
 # CHANGELOG と違って fingerprint の不動点問題は起きない。これらは `plugins/` の外
-# (`doc/` 配下) にあり、どの plugin の内容にも数えられていないため、書き換えても
+# (`installers/doc/` 配下) にあり、どの plugin の内容にも数えられていないため、書き換えても
 # fingerprint は動かない。
 DERIVED_VERSION_SURFACES: tuple[tuple[str, str, str, str], ...] = (
     (
         "harness-creator",
-        "doc/harness-creator-完全解剖.md",
+        "installers/doc/harness-creator-完全解剖.md",
         r"version \S+ / skills \d+ \+ agents \d+ \+ commands \d+",
         "version {version} / skills {skills} + agents {agents} + commands {commands}",
     ),
     (
         "harness-creator",
-        "doc/harness-creator-完全解剖.md",
+        "installers/doc/harness-creator-完全解剖.md",
         r"\d+ 個の skill 名",
         "{skills} 個の skill 名",
     ),

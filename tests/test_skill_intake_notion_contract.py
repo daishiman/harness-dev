@@ -1,12 +1,57 @@
 import json
+import importlib.util
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("failed_stage", ["append", "archive"])
+def test_revise_restores_blocks_and_properties_after_partial_update(tmp_path, failed_stage):
+    source = ROOT / "plugins/skill-intake/scripts/publish_notion_page.py"
+    spec = importlib.util.spec_from_file_location("publish_notion_page_fixture", source)
+    publish = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(publish)
+    page = {"properties": {"URL": {"type": "url", "url": "https://example.invalid/previous"}}}
+    blocks = {"old-first": False, "old-second": False}
+    rollback = tmp_path / "notion-rollback-1.json"
+
+    def fetch(path, method, body=None):
+        if path == "/pages/fixture":
+            if method == "PATCH":
+                page["properties"]["URL"]["url"] = body["properties"]["URL"]["url"]
+            return page
+        if path.startswith("/blocks/fixture/children"):
+            if method == "GET":
+                return {"results": [{"id": block_id} for block_id, archived in blocks.items() if not archived]}
+            next_id = "new-first" if "new-first" not in blocks else "new-second"
+            if failed_stage == "append" and next_id == "new-second":
+                raise RuntimeError("mock API failure")
+            blocks[next_id] = False
+            return {"results": [{"id": next_id}]}
+        block_id = path.rsplit("/", 1)[-1]
+        if method == "DELETE" and failed_stage == "archive" and block_id == "old-second":
+            raise RuntimeError("mock API failure")
+        blocks[block_id] = method == "DELETE"
+        return {"id": block_id}
+
+    body = {
+        "properties": {"URL": {"url": "https://example.invalid/updated"}},
+        "children": [{"type": "paragraph"}, {"type": "paragraph"}],
+    }
+    with pytest.raises(RuntimeError, match="mock API failure"):
+        publish._replace_page_contents(fetch, "fixture", page, body, 1, rollback)
+
+    assert [block_id for block_id, archived in blocks.items() if not archived] == ["old-first", "old-second"]
+    assert page["properties"]["URL"]["url"] == "https://example.invalid/previous"
+    receipt = json.loads(rollback.read_text())
+    assert receipt["status"] == "restored"
+    assert receipt["stage"] == failed_stage
 
 
 def run_cmd(*args, env=None):
@@ -303,7 +348,7 @@ def test_run_skill_create_publish_ready_accepts_matching_target(tmp_path):
     (tmp_path / "notion-url.txt").write_text(f"https://www.notion.so/Test-{compact}\n", encoding="utf-8")
 
     result = run_cmd(
-        "plugins/harness-creator/skills/run-skill-create/scripts/validate-intake-publish-ready.py",
+        "plugins/harness-creator/skills/run-build-skill/scripts/validate-intake-publish-ready.py",
         "--dir",
         str(tmp_path),
         "--page-id",
@@ -332,7 +377,7 @@ def test_run_skill_create_publish_ready_rejects_mismatched_target(tmp_path):
     (tmp_path / "notion-url.txt").write_text(f"https://www.notion.so/Test-{compact}\n", encoding="utf-8")
 
     result = run_cmd(
-        "plugins/harness-creator/skills/run-skill-create/scripts/validate-intake-publish-ready.py",
+        "plugins/harness-creator/skills/run-build-skill/scripts/validate-intake-publish-ready.py",
         "--dir",
         str(tmp_path),
         "--page-id",
@@ -340,3 +385,109 @@ def test_run_skill_create_publish_ready_rejects_mismatched_target(tmp_path):
     )
     assert result.returncode == 2
     assert "page_id mismatch" in result.stderr
+
+
+PUBLISH_SKILL = ROOT / "plugins/skill-intake/skills/run-notion-intake-publish"
+# pipeline が段として起動する script。本 skill の手順がこれらを直接起動すると単一発火点が崩れる。
+PIPELINE_STAGE_SCRIPTS = frozenset({
+    "verify_notion_assets.py",
+    "render_notion_page.py",
+    "validate-notion-fidelity.py",
+    "quality_gate.py",
+    "publish_notion_page.py",
+    "post_publish_notify.py",
+})
+
+
+def _fenced_blocks(text):
+    return re.findall(r"^```[a-z]*\n(.*?)^```", text, flags=re.M | re.S)
+
+
+def test_publish_steps_launch_only_the_pipeline():
+    docs = [PUBLISH_SKILL / "SKILL.md", *sorted((PUBLISH_SKILL / "references").glob("*.md"))]
+    launched = set()
+    for doc in docs:
+        for block in _fenced_blocks(doc.read_text(encoding="utf-8")):
+            launched.update(re.findall(r"[\w-]+\.py", block))
+    assert "intake_publish_pipeline.py" in launched
+    assert not launched & PIPELINE_STAGE_SCRIPTS, sorted(launched & PIPELINE_STAGE_SCRIPTS)
+
+
+def _run_local_check(project, *args):
+    """SKILL.md の「1. 引数正規化とローカル検査」の block を、置き換えた値で実際に走らせる。"""
+    section = (PUBLISH_SKILL / "SKILL.md").read_text(encoding="utf-8").split("### 1. 引数正規化とローカル検査", 1)[1]
+    script = _fenced_blocks(section)[0]
+    script = script.replace("<ARGS>", " ".join(args)).replace("<PLUGIN_ROOT>", str(ROOT / "plugins/skill-intake"))
+    return subprocess.run(["bash", "-c", script], cwd=project, text=True, capture_output=True)
+
+
+@pytest.fixture
+def published(tmp_path):
+    out = tmp_path / "output" / "demo"
+    out.mkdir(parents=True)
+    (out / "intake.json").write_text(json.dumps({"publication": {}}), encoding="utf-8")
+    (out / "notion-manifest.json").write_text("{}", encoding="utf-8")
+    (out / "notion-url.txt").write_text("https://www.notion.so/Demo-0123\n", encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize("status", ["needs_recovery", "in_progress"])
+def test_local_check_stops_on_a_revise_record_left_unresolved(published, status):
+    # /intake-revise の記録は publish が --rollback-out で確かめる記録とは別のファイルなので、1 の検査が止める
+    (published / "output/demo/notion-rollback-2.json").write_text(json.dumps({"status": status}), encoding="utf-8")
+    result = _run_local_check(published, "demo")
+    assert result.returncode == 1
+    assert "notion-rollback-2.json" in result.stderr
+    assert "MODE=" not in result.stdout
+
+
+def test_local_check_treats_an_unreadable_record_as_unresolved(published):
+    (published / "output/demo/notion-rollback.json").write_text("{", encoding="utf-8")
+    result = _run_local_check(published, "demo")
+    assert result.returncode == 1
+    assert "unreadable" in result.stderr
+
+
+def test_local_check_updates_the_page_phase9_pinned_in_notion_target(tmp_path):
+    # 公開の痕跡が無くても、Phase 9 が intake-request.json の page 指定から mode=update を書いていれば
+    # create へ倒さず、その page_id を revise で update する (指定 page への create fallback の禁止)。
+    out = tmp_path / "output" / "demo"
+    out.mkdir(parents=True)
+    page_id = "0123456789abcdef0123456789abcdef"
+    target = {"mode": "update", "page_id": page_id, "source": "url", "require_update": True, "allow_create": False}
+    (out / "intake.json").write_text(json.dumps({"publication": {}, "notion_target": target}), encoding="utf-8")
+    (out / "notion-manifest.json").write_text("{}", encoding="utf-8")
+    result = _run_local_check(tmp_path, "demo")
+    assert result.returncode == 0, result.stderr
+    assert "MODE=revise" in result.stdout
+    assert f"PAGE_ID={page_id}" in result.stdout
+
+    # create-explicit は初回 create のまま (pipeline が --allow-create へ翻訳する)
+    target = {"mode": "create-explicit", "source": "explicit_create", "require_update": False, "allow_create": True}
+    (out / "intake.json").write_text(json.dumps({"publication": {}, "notion_target": target}), encoding="utf-8")
+    result = _run_local_check(tmp_path, "demo")
+    assert result.returncode == 0, result.stderr
+    assert "MODE=create" in result.stdout
+    assert "PAGE_ID=\n" in result.stdout
+
+
+def test_secret_scrub_names_the_place_but_not_the_value(tmp_path):
+    out = tmp_path / "output" / "demo"
+    out.mkdir(parents=True)
+    token = "ntn_" + "A1" * 22  # 実在しない値を実行時に組み立てる (repo の secret 検査に掛からないように)
+    (out / "note.md").write_text(f"# memo\n\nkey: {token}\n", encoding="utf-8")
+    result = subprocess.run(["bash", str(ROOT / "plugins/skill-intake/hooks/pre-publish-secret-scrub.sh")],
+                            cwd=tmp_path, stdin=subprocess.DEVNULL, text=True, capture_output=True)
+    assert result.returncode == 2
+    assert "output/demo/note.md:3" in result.stderr
+    assert token not in result.stdout + result.stderr
+
+
+def test_local_check_skips_resolved_and_superseded_records(published):
+    out = published / "output/demo"
+    (out / "notion-rollback-2.resolved.json").write_text(json.dumps({"status": "needs_recovery"}), encoding="utf-8")
+    (out / "notion-rollback-1.superseded.json").write_text(json.dumps({"status": "committed"}), encoding="utf-8")
+    (out / "notion-rollback.json").write_text(json.dumps({"status": "committed"}), encoding="utf-8")
+    result = _run_local_check(published, "demo")
+    assert result.returncode == 0, result.stderr
+    assert "MODE=revise" in result.stdout

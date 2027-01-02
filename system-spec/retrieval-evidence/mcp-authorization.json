@@ -1,0 +1,91 @@
+{
+  "target_id": "mcp-authorization",
+  "tool": "WebFetch",
+  "fetches": [
+    {
+      "url": "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization",
+      "retrieved_at": "2026-11-24T13:04:38Z",
+      "status": "superseded",
+      "note": "旧版を先に取得した。versioning ページで現行版が別にあると分かったため、この取得は採らない"
+    },
+    {
+      "url": "https://modelcontextprotocol.io/specification/versioning",
+      "retrieved_at_note": "個別の時刻は控えていない。13:04:38Z の取得と 13:06:16Z の取得の間に取得した",
+      "points": [
+        "逐語: \"The **current** protocol version is **2026-07-28**\"",
+        "2025-11-25 以前は handshake 方式の旧版"
+      ]
+    },
+    {
+      "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization",
+      "retrieved_at": "2026-11-24T13:06:16Z",
+      "points": [
+        "認可は OPTIONAL。HTTP transport では SHOULD 準拠、STDIO では SHOULD NOT (資格情報は環境から得る)",
+        "OAuth 2.1 (draft-13) を基盤とする",
+        "RFC 9728 Protected Resource Metadata の提供が MUST。クライアントも PRM から認可サーバーを発見することが MUST",
+        "認可サーバーは RFC 8414 か OpenID Connect Discovery を提供する",
+        "client 登録は CIMD が SHOULD、DCR は MAY で \"deprecated and retained for backwards compatibility\"",
+        "RFC 9207: クライアントは iss を記録して照合することが MUST、認可サーバーが iss を含めることは SHOULD",
+        "RFC 8707 の resource パラメータは認可要求とトークン要求の両方で MUST。audience の検証は MUST",
+        "逐語: \"MCP servers MUST NOT accept or transit any other tokens.\"",
+        "エラーは 401 / 403 (insufficient_scope による step-up) / 400。WWW-Authenticate に scope を含めることは SHOULD。offline_access の扱いも規定がある",
+        "例のヘッダ: `MCP-Protocol-Version: 2026-07-28`"
+      ]
+    },
+    {
+      "url": "https://modelcontextprotocol.io/specification/versioning",
+      "retrieved_at": "2026-11-25T07:45:59Z",
+      "points": [
+        "逐語: \"The **current** protocol version is [**2026-07-28**]\" (前回から変わらない)",
+        "逐語: \"The protocol version will *not* be incremented when the protocol is updated, as long as the changes maintain backwards compatibility.\"",
+        "revision の区分は Draft / Current / Final。handshake 方式の旧版は `2025-11-25` 以前"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/contents/schema",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:46:08Z",
+      "points": [
+        "正本 repository の schema directory は 2024-11-05 / 2025-03-26 / 2025-06-18 / 2025-11-25 / 2026-07-28 / draft で、2026-07-28 より新しい日付の版は無い (draft だけ)"
+      ]
+    },
+    {
+      "url": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/commits?path=docs/specification/2026-07-28/basic/authorization&per_page=3",
+      "method": "gh api (read-only)",
+      "retrieved_at": "2026-11-25T07:46:23Z",
+      "points": [
+        "2026-07-28 版の authorization は directory に分かれた: index.mdx / authorization-server-discovery.mdx / client-registration.mdx / security-considerations.mdx",
+        "最終 commit は 2bbace557bbf 2026-11-24T21:51:25Z \"docs: fix small errors in the 2026-07-28 and draft specification (#3586)\"、b7a22b5b15a5 2026-11-24T21:47:46Z (#3587)、51735935c3b6 2026-11-18 (#3556) で、いずれも誤記・link の修正。Current 版は後方互換の変更を受けうるという versioning の規定の範囲で、version は変わらない"
+      ]
+    },
+    {
+      "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization",
+      "retrieved_at": "2026-11-25T07:46:33Z",
+      "points": [
+        "逐語: \"Authorization is **OPTIONAL** for MCP implementations.\" HTTP 系 transport は SHOULD 準拠、STDIO は SHOULD NOT (資格情報は環境から得る)",
+        "OAuth 2.1 IETF DRAFT (draft-ietf-oauth-v2-1-13) を基盤とする",
+        "CIMD は認可サーバーとクライアントが SHOULD 対応。DCR は MAY で逐語 \"is deprecated and retained for backwards compatibility with authorization servers that do not support Client ID Metadata Documents.\"",
+        "MCP server は RFC 9728 Protected Resource Metadata の実装が MUST。認可サーバーは RFC 8414 か OpenID Connect Discovery の少なくとも一方を提供し、クライアントは両方に対応することが MUST",
+        "クライアントは認可サーバー metadata の `issuer` を記録して RFC 9207 の `iss` を照合する。認可サーバーが `iss` を含めるのは SHOULD (将来の版で MUST に上げる予定と明記)",
+        "RFC 8707 の `resource` は逐語 \"**MUST** be included in both authorization requests and token requests.\" server は audience が自分である token か検証することが MUST",
+        "逐語: \"MCP servers **MUST NOT** accept or transit any other tokens.\"",
+        "エラーは 401 / 403 (`error=\"insufficient_scope\"` による step-up) / 400。WWW-Authenticate に `scope` を含めることは SHOULD。`offline_access` は認可サーバー metadata にあれば MAY で付加する",
+        "追加の認可方式は MCP Authorization Extensions repository (github.com/modelcontextprotocol/ext-auth) に置かれる",
+        "例のヘッダ: `MCP-Protocol-Version: 2026-07-28`。ページに更新日の表記は無い"
+      ]
+    },
+    {
+      "url": "https://modelcontextprotocol.io/extensions/skills/overview",
+      "retrieved_at": "2026-11-25T07:46:44Z",
+      "status": "supplementary",
+      "purpose": "Claude Code の MCP skills (beta) が依存する MCP の Skills extension の位置付けを確かめる。認可仕様の version 判定には使わない",
+      "points": [
+        "公式の Skills extension は `io.modelcontextprotocol/skills`。逐語: \"[SEP-2640](...) is Final.\" Skills Over MCP Working Group が保守し、逐語 \"SDK and host support is still being implemented\"",
+        "server は `resources` capability と extension の両方を `server/discover` で宣言することが MUST で、`skills/list` と `skills/get` を実装する。skill の file は `resources/read` で配る",
+        "host は逐語 \"Treat skill content as untrusted input. Host-side code execution and permission grants such as `allowed-tools` require explicit per-skill user approval.\"",
+        "例は protocol revision `2026-07-28` 以降を前提にしている"
+      ]
+    }
+  ],
+  "version_basis": "versioning ページが現行と明示する 2026-07-28 (2026-11-25T07:45:59Z に再確認) を version とする。schema directory にも 2026-07-28 より新しい日付の版は無い (source_url にも含まれる。前回から変わらない)"
+}

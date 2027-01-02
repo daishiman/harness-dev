@@ -14,9 +14,9 @@
 
 ## 実見と記録
 
-- [評価コストの原則](../../../references/review-rubric.md#評価コストの原則) が定める評価対象の案を、review-rubric の見る順序で 1 案ずつ開く。一覧だけ・機械検査だけ・他担当の所見だけで完了にしない。最終 PDF 由来の画像を正とし、意図した配置から描画で変わった箇所も見る。顔・端末画面の公開範囲、軸、同格、書体、親子関係、自然な接続は [design-rules](../../../references/design-rules.md) に照らす。
+- [評価コストの原則](../../../references/review-rubric.md#評価コストの原則) が定める評価対象の案を、review-rubric の見る順序で 1 案ずつ開く。一覧だけ・機械検査だけ・他担当の所見だけで完了にしない。開けない画像がある案は、実見フラグを true にせず判定も書かず、[stage-common の画像の実見](../../../references/stage-common.md#画像の実見)どおり self-review の未完と同じく人の独立レビューへ返す。最終 PDF 由来の画像を正とし、意図した配置から描画で変わった箇所も見る。顔・端末画面の公開範囲、軸、同格、書体、親子関係、自然な接続は [design-rules](../../../references/design-rules.md) に照らす。
 - 縮小の初見（readingTest）を記録してから brief.purpose の読者・価値・主要行動と designIntent を読み、目的への適合を hierarchy の根拠に含める。
-- 評価対象の各案の criteria へ 5 観点を 1 件ずつ必ず書く。各件は verdict・region（紙面 mm の x/y/w/h）・observation・intentRef（その案の designIntent 内の参照先）を持つ。同じ文の使い回しや観点名の列挙を所見にしない。紙面全体を領域にするときは理由を書く。
+- 評価対象の各案の criteria へ 5 観点を 1 件ずつ書く。各件は verdict・region（紙面 mm の x/y/w/h）・observation・intentRef（その案の designIntent 内の参照先）を持つ。同じ文の使い回しや観点名の列挙を所見にしない。紙面全体を領域にするときは理由を書く。
 - 最新要求の充足は feedbackChecks へ、分析の保持点は preservationChecks へ結び、失われた保持点はその案の FIX にする。様式で崩れやすい観点は [style-profiles](../../../references/style-profiles.md)（DD11）の「レビューの重点」で重く見る。
 
 ## 統合
@@ -25,7 +25,7 @@
 
 ## 返却と再確認
 
-- 最新 fingerprint・reviewPolicyFingerprint・reviewer・reviewedAt・mode、案ごとの pngSha256 と実見フラグ（viewedFull・viewedThumbnail・viewedDetails）、readingTest・preservationChecks・criteria・expertReviews・observations・mandatoryFixes・preferenceNotes・decision を返す。制作担当と名前を変えただけで独立を装わない。
+- 最新 fingerprint・reviewPolicyFingerprint・reviewer・reviewedAt・mode、案ごとの pngSha256 と実見フラグ（viewedFull・viewedThumbnail・viewedDetails）、readingTest・preservationChecks・criteria・expertReviews・observations・mandatoryFixes・preferenceNotes・decision を返す。reviewedAt は実見した時刻で、render.json の createdAt より後にする（前の時刻は design.cjs の描画後実見の検査が拒否する）。制作担当と名前を変えただけで独立を装わない。
 - mandatoryFixes の各件は text（案 ID・画像領域・理由・元要求 ID を含む修正内容）・fixClass・serves（E1〜E5 から 1 つ以上）・returnTo を持ち、fixClass と returnTo の組は [workflow の表](../../../references/workflow.md#改善と納品) と一致させる。本質条項に結べない所見は preferenceNotes へ残し、必須修正にも cycle にも数えない。
 - 再実見の範囲と引き継ぎ済み item の扱いは [評価コストの原則](../../../references/review-rubric.md#評価コストの原則) に従う。制作者の修正説明だけで PASS へ変えず、古いレビューを手で転記しない。前の評価は reviews/<時刻>/ に退避済みで、新しい台帳には再利用が認められた item が入る。それ以外の案は未判定から始まる。
 - 台帳に残るのは所見の SHA と評価が見た画像の指紋まで。どの担当がどの入力で起動されたかは実行環境側にしか記録が無く、plugin の検査では独立性を証明できない。独立は起動した側が担保し、reviewer に制作担当と別の識別子を書く。

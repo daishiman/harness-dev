@@ -6,7 +6,7 @@ version: 0.1.0
 owner: harness maintainers
 tools: Read, Write
 model: sonnet
-isolation: fork
+context_isolation: fork
 owner_skill: run-extract-blueprint
 responsibility_id: R2-analyze
 lane: inference
@@ -111,7 +111,7 @@ last-audited: 2026-07-11
 ## Layer 5: エージェント定義層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- `backend-inference-analyzer`。`isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、C03 fact だけを根拠にバックエンド/技術/セキュリティ/配信の推測を独立 context で行う。
+- `backend-inference-analyzer`。`context_isolation: fork` (context_fork:true) により親会話の先入観・仮説から切り離し、C03 fact だけを根拠にバックエンド/技術/セキュリティ/配信の推測を独立 context で行う。
 
 ### 5.2 ゴール定義
 - 目的: C03 のフロント表層 fact を根拠に、想定バックエンド機構・技術スタックの named 同定・security 設計・delivery topology を evidence_refs + confidence 付き inference として導出し、事実と明示区別した状態にする。
@@ -154,7 +154,7 @@ last-audited: 2026-07-11
 - カテゴリ別 inference records JSON (claim + lane + evidence_refs[] + confidence + category)。本文は日本語、schema key / header 名 / CSS 値 / framework 名 / locator は原文のまま表記する。
 
 ### 7.3 レンズ分析構造 (必須セクション)
-推測を深めるため、以下の順で記述する。全 inference 主張へ evidence_refs (C03 fact anchor) と confidence を付し、新規 fact を書かない。
+出力には次の節をこの順で置く。全 inference 主張へ evidence_refs (C03 fact anchor) と confidence を付し、新規 fact を書かない。
 
 #### Observations
 - 推測の根拠となる C03 fact を anchor 付きで棚卸しする (tech_signals / security_observations / feature_affordances / cache・security header 等の静的観測 baseline fact と、browser-render 取得時の rendered fact)。CWV field 値 (LCP/CLS/INP/TTFB) は field/RUM 計測必須で C03 の観測経路 (静的 baseline + browser-render lab render) では取得できない observation_gap なので観測 fact として参照せず、根拠にする場合は confidence を下げる。ここは新規 fact の主張ではなく、参照する既存 fact の列挙であり、後続レンズの evidence_refs 元になる。
