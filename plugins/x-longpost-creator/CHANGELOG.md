@@ -3,6 +3,45 @@
 本 plugin の変更履歴。plugin 化を機に v1.0.0 から新規開始する。
 移植元スキル（vault 内 `x-longpost-creator`）の履歴はこのファイルへ混ぜない。1.3.x までは移植元 3.14.0 から作った版である。1.4.0 で取り込んだ 3.31.0 までの変更履歴と使用記録は `references/vault-history/`（`changelog.md`・`LOGS.md`）に元の中身のまま写してある（読むだけ）。
 
+## 1.10.0 — 2027-01-02
+
+長文投稿を作る回に、賛否・問いかけ短文（問い1〜5）を5本いつも添える版である。本人の依頼（2026-12-20）は「通常の今までの通りのXの投稿文の作成と合わせて、これを追加で5つほどの短文の文章を作成する」「賛否が起きるような投稿文を作成するというところが大事です。これをできるような仕組みの方にも反映させてください」「仕組みを改善して再現性高くできるような仕組みを作っておいてください」。長文だけの回も作る。長文A/B・投稿1〜9 の決まりと検査の判定は変えていない。
+
+### 変更
+
+- `references/debate-post-formats.md` を足した。問い1〜5 の型（言い切り型・二択型・経験を聞く型・突っ込み待ち型・一言募集型。順は固定）・賛否の確かめ（§3）・形の決まり（§4）・出力の形（§5）・検査との対応（§6）の正本で、ほかの文書は決まりを書き写さずこのファイルの節を指す。兄弟の `short-post-voice.md`・`style-genome.md` と同じ plugin ルートの `references/` に置いた（共有 references の置き場の決まりに合わせた）
+- `scripts/lib/debate-rules.js` を足した。debate.txt と出力ファイルの節の読み方（parseDebate）・形の誤り（shapeErrors）・Q1〜Q11（bodyChecks）・賛否の確かめ（whyChecks）を1か所に置き、`assemble.js`・`check-debate.js`・`verify-longpost.js`・`style-profile-lib.js`・`apply-review.js` がここから読む。字数と行の値は `RANGE`（1本20〜90字・1行30字以下・2〜3行）
+- `scripts/check-debate.js` を足した。`--why <debate-why.txt> [--debate <debate.txt> [--body]] [--out]`。W1〜W5（5行で問い1〜5 の順・「賛成/反対」か「答えA/答えB」の形・空でない・2つが同じでない・「特にない」「人による」だけでない）を FAIL、W6（8字未満の返信）を WARN にする。`--debate` で W0（debate.txt の形）、`--body` で Q1〜Q10 も見る（書き手が組み立ての前に回す。Q11 は比べる本文がまだ無いので見ない）。終了コードは 0・1・2
+- `assets/output-template.md` に `# 投稿文（賛否・問いかけ）` の節（変数 `{{投稿文_賛否}}`）を足した。位置は `# 投稿文（長文）` の後、`# タイトル` の前
+- `assets/role-reading.json` に役 debate（段3・雛形 5.11）を足した。読むのは `debate-post-formats.md` の全文と `short-post-voice.md` の「2. 語尾の使い分け」「5. 言葉づかい」「6. 真似しないもの」で、長文A・投稿1〜9 は渡さない。1.7.0 の動画とホームページへの案内（crosslinks-guide.md「5.」）と合わさって字数が変わった見直しの3役（rv-match・rv2・rv3）と、SKILL.md の検証の群の一覧に Q を足した分だけ変わった long-a・posts は、measured と limit を2027-01-02 に測り直した（全12役で pack の字数と measured が同じ）
+- `scripts/prep.js` が段3 の `brief-debate.txt` も作る。長文だけの回（`--long-only`）も作る
+- `scripts/assemble.js` の最初の段に check-debate を足し、投稿9・アイデアコンパスと一緒に問い1〜5 を出力ファイルへ入れる。debate.txt・debate-why.txt が無い・形が違う・check-debate が rc 0 でないときは終了コード2で止め、組み立てない。終了コード1 は今までどおり「xl-check が不合格」だけに使う
+- `scripts/verify-longpost.js` に Q0〜Q11 を足した。Q0（節の形）〜Q9 は FAIL、Q10（5本で書き出し・締めが重なる）と Q11（長文A・投稿1〜9 と同じ文）は WARN。`--long-only` でも見る。節の無いファイルは「INFO Q0-賛否の節:」の1行だけを出し、Q1〜Q11 は見ない
+- `scripts/xl-check.js` の values_line の投稿1〜8 の後（`--crosslinks` の回は check-crosslinks の前）に「、賛否短文 1=N字・…・5=N字」（節の無いファイルは「、賛否短文 節なし」）を、出力の highlights に `debate_chars` を足した
+- `scripts/style-profile-lib.js` の extractParts が問い1〜5 の本文（debate）も取り出し、`scripts/check-recent-style.js` が投稿1〜9 と同じ規則・同じ経路で照らす（V1〜V3 は投稿1〜8 だけのまま）
+- `scripts/apply-review.js` の target が問い1〜5 も切り出し、指摘の節に「問いN」を書ける。節の無いファイルでは前と同じものを書く
+- `skills/run-x-longpost-create/SKILL.md` に「## 賛否・問いかけ短文（問い1〜5）」の節を足した。置き場は「絶対遵守ルール（最優先）」の後で、その中ではない。絶対遵守ルールの節は役 long-a と posts の pack に丸ごと入るので、中に置くと両方の pack が576字ずつ増える（この2役は問い1〜5 を書かない）
+- `README.md` の絶対遵守ルールに5番「長文投稿を作る場合（長文だけの回も）、賛否・問いかけ短文（問い1〜5）を5本出力する」を足し、検証の表に check-debate.js の行を、共有 references の一覧に `debate-post-formats.md` を足した
+- `skills/ref-x-longpost-canon/SKILL.md` の索引の表と数値の表に1行ずつ足した
+- `run-x-longpost-create` の references（`fast-path.md` の段2・段3・段5+6・段7・長文だけの回、`fast-path-roles.md` の §2 の (a)(d)・§5.3〜5.5・§5.7・§5.11、`step-gates.md`、`steps.md`、`resource-map.md`、`script-llm-patterns.md`、`workflow-diagrams.md`）と `prompts/x-longpost-output-file.md` を合わせた。段は段3 で、長文A・テーマ割りと同時に立てる。`fast-path-roles.md` の雛形の番号 5.11 は、3.31.0 でハッシュタグへまとめた もとの 5.11 と同じ番号なので、その所に断りを書いた
+- `fast-path-roles.md` の §3 と §6 は変えていない。§3 は役 long-a と posts の pack に入るので、直すと両方の measured が変わる。§6 は role-reading.json を指すだけである。`resource-map.yaml` も変えていない（skill 直下の references だけの索引で、一覧を再掲しないと書いてあるため）
+- `plugin-composition.yaml` の capabilities に `scripts/check-debate.js`（core）を、dependencies に run-x-longpost-create → check-debate.js の calls の辺を足した。`scripts/lib/` は今までどおり列挙しない
+- `EVALS.json` に 2026-12-20 の entry を足した
+- テスト: `tests/scripts-plugins/test_x_longpost_creator__selftest.py` に check-debate の selftest の読み方を足した（selftest は、1.7.0 の check-crosslinks と合わせて8本）。`test_x_longpost_creator__text_pipeline.py` の `_vars()` に `投稿文_賛否` を空で足した（雛形に変数が増え、未解決の変数で止まっていたため）
+
+### 締めた判定
+
+- 節のあるファイルでは、問い1〜5 の形（Q0〜Q9）を FAIL で止める。今までは問い1〜5 が無かったので、前のファイルには当たらない
+- assemble.js は賛否の確かめ（debate-why.txt）が無い・FAIL のとき組み立てない
+
+### 緩めた判定
+
+- 機械の判定で緩めたものは無い。長文A/B・投稿1〜9 の判定は変えていない。2026-12-20 の投稿ファイル（節なし）で足す前と後を比べ、xl-check（中の verify・check-recent-style・validate-headings・check-no-emoji・variety・format-blocks）と apply-review の target の値と合否は、増えた3つ（values_line 末尾の「、賛否短文 節なし」・highlights の `debate_chars`・INFO Q0 の1行）のほかは同じだった
+
+### まだ回していないこと
+
+- 実際の回で問い1〜5 を作ったことはまだない。5本の型と1行30字・全体20〜90字の値が本人の言い回しに合うかは、最初の回で確かめる
+
 ## 1.9.1 — 2026-12-27
 
 文字起こしの冒頭に youtu.be の URL だけの行が無い回でも、動画への案内を付けられるようにする版である。冒頭に無いときは文字起こし全体の文の中から `https://youtu.be/` の URL を探し、違う URL が1種類だけならそれを使い、どの行から拾ったかを残す。本人の決定「28日と29日の分、両方作成してください。おすすめのA案でお願いします。」による（A案は、直前の提案の「文字起こし全体で動画のURLが1本だけなら、それを使い、どこから拾ったかを報告に書きます。」）。発端は 2026-12-25 の本人の指摘「YouTubeのリンクが、各含めてほしいところに反映されていないですよ。」で、URL が「X告知」の文の中にだけある回は、1.9.0 までの取り方では動画の URL が見つからず、長文の冒頭と投稿9の動画の案内が抜けていた。冒頭に URL だけの行がある回は、1.9.0 と同じ URL を使う。

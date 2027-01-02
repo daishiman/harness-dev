@@ -17,6 +17,8 @@
 
 長文投稿と8投稿を同時に作る場合は、`run-x-longpost-create` に「8投稿も作成して」と指示する。このとき **投稿9｜要約型（400〜499文字）が必ず付く**（長文パターンAの要約。8投稿だけで完了扱いにしない）。
 
+長文投稿を作る回は（長文だけの回も）、賛否・問いかけ短文（問い1〜5）を5本いつも付ける。読んだ人の意見が分かれて返信が付くことをねらう短文で、型・形・賛否の確かめの正本は `references/debate-post-formats.md`。
+
 `ref-x-longpost-canon` は `user-invocable: false` の参照 skill で、**ユーザーが直接起動するものではない**。どの規定がどのファイルにあるかをモデルが正本として照会するために置いてある。
 
 ---
@@ -110,8 +112,9 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/lib/xlp-paths.js" --print
 | 見出し・A/B表現 | `validate-headings.js --file ... --strict-h2-count` | 見出し2が3〜8個、タイトル4箇所一致、A/B本文同値 F4、Bの1行2文禁止 F5、Bの見出し `【】` 表記 F6 |
 | 文字数 | `count-chars.js` | 長文 1800〜2500 / 短文 180〜220 / 投稿9 400〜499。`--min` と `--max` は必ず渡す（既定値は持たず、未指定は終了コード 2） |
 | 語尾・言い回し | `check-recent-style.js --file ...`（書きかけの文は `--text`） | 本人の指示・本人の声・本人の手直しに照らす。FAIL が1件でもあれば終了コード 1。短文の投稿1〜8 は `--file` のとき出る V3 の WARN も 0 にする |
-| ファイル1本の仕上げ | `verify-longpost.js --file ...` | タイトルとファイル名の一致・長文A/B（1800〜2500）・短文の本数と字数・ハッシュタグ・Idea Compass・改行と塊・禁止語をまとめて判定。0 = 全項目 PASS / 1 = FAIL あり / 2 = 回せなかった |
+| ファイル1本の仕上げ | `verify-longpost.js --file ...` | タイトルとファイル名の一致・長文A/B（1800〜2500）・短文の本数と字数・ハッシュタグ・Idea Compass・改行と塊・禁止語・問い1〜5（Q0〜Q11。Q10・Q11 は WARN）をまとめて判定。0 = 全項目 PASS / 1 = FAIL あり / 2 = 回せなかった |
 | 仕上げの一括 | `xl-check.js --file ...` | verify-longpost・check-recent-style・`validate-headings.js --strict-h2-count`・check-no-emoji・reach-learnings variety・`format-blocks.js --check` を同時に回し、1つの JSON にまとめる。0 = 全部合格 / 1 = どれか不合格 / 2 = 回せなかった検査がある |
+| 賛否・問いかけ短文 | `check-debate.js --why ... --debate ... --body` | 問い1〜5 の5本・型の順・2〜3行・20〜90字・終わり方と、賛否の確かめ（想定される返信2つ）の形。FAIL が1件でもあれば終了コード 1。組み立てた後は verify-longpost の Q0〜Q11 が同じ判定で見る |
 | 動画とホームページへの案内 | `check-crosslinks.js --file ... --transcript ...` | 長文A/B の冒頭と一番最後・投稿9の最後に、決めた URL と案内文があるか。`_style/crosslinks.json` を置いた出力先でだけ働き、URL が無い回は「省いた」とする。0 = 合格・省いた / 1 = FAIL あり / 2 = 回せなかった。`xl-check.js` へ `--crosslinks` を渡すと一緒に回る |
 | ファイル名 | `generate-filename.js` | タイトル 50 文字超は終了コード 1（切り詰め禁止） |
 | 出力先 | `generate-filename.js` | `XLP_OUTPUT_DIR` も `XLP_VAULT_ROOT` も未設定なら終了コード 1（既定値へフォールバックしない） |
@@ -164,7 +167,7 @@ x-longpost-creator/
 └── ROADMAP.md
 ```
 
-複数の skill が読む共有 references（`style-genome.md` / `short-post-formats.md` / `short-post-voice.md` / `natural-voice-principles.md` / `expression-variations.md` / `anti-ai-writing-guide.md` / `horizontal-vertical-guide.md` / `title-guidelines.md` / `reach-learnings-guide.md` / `reach-variety-guide.md`）は plugin ルートの `references/` に 1 組だけ置く。`references/vault-history/` は移植元スキルの版の記録を読むだけの控えとして置いてあり、手順からは参照しない（plugin の版の記録は `CHANGELOG.md`）。`scripts/` と `assets/` は plugin ルート直下に 1 組だけ置く（`lint-skill-tree` 第 10 条により `skills/*/scripts/` には `.py` / `.sh` しか置けないため、Node スクリプトは skill 配下に置かない）。`run-x-longpost-create` だけが読む references は `skills/run-x-longpost-create/references/` に 1 組だけ置く。いずれも同一 plugin 内の相対パスで参照する（層A→層A の同一 plugin 内参照のみ）。
+複数の skill が読む共有 references（`style-genome.md` / `short-post-formats.md` / `short-post-voice.md` / `natural-voice-principles.md` / `expression-variations.md` / `anti-ai-writing-guide.md` / `horizontal-vertical-guide.md` / `title-guidelines.md` / `reach-learnings-guide.md` / `reach-variety-guide.md` / `debate-post-formats.md`）は plugin ルートの `references/` に 1 組だけ置く。`references/vault-history/` は移植元スキルの版の記録を読むだけの控えとして置いてあり、手順からは参照しない（plugin の版の記録は `CHANGELOG.md`）。`scripts/` と `assets/` は plugin ルート直下に 1 組だけ置く（`lint-skill-tree` 第 10 条により `skills/*/scripts/` には `.py` / `.sh` しか置けないため、Node スクリプトは skill 配下に置かない）。`run-x-longpost-create` だけが読む references は `skills/run-x-longpost-create/references/` に 1 組だけ置く。いずれも同一 plugin 内の相対パスで参照する（層A→層A の同一 plugin 内参照のみ）。
 
 `prompts/` は Task で起動される sub-agent ではない。frontmatter を持たず、各 skill が Read で読み込む phase 別のプロンプト文書である（ディレクトリ名は互換のため `prompts/` のまま）。
 
@@ -239,6 +242,7 @@ skill 内のパス参照は plugin root 起点で解決する。表記は `${PLU
 2. **見出し1は50文字以内** — 超過時は末尾を切り捨てず、`references/title-guidelines.md` の構文パターンに沿ってリライトし直す
 3. **見出し1の後に見出し2が必ず存在する**（3〜8個）
 4. **長文投稿を作る場合、短文は8投稿で終わらせず投稿9｜要約型（400〜499文字）を必ず出力する**
+5. **長文投稿を作る場合（長文だけの回も）、賛否・問いかけ短文（問い1〜5）を5本出力する**（正本は `references/debate-post-formats.md`）
 
 ---
 

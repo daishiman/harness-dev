@@ -9,7 +9,7 @@
     "limit": "役ごとの上限は、measured_at に測った字数に10%を足して切り上げた値。超えても rc は 0 のまま、結果 JSON に WARN を書くだけ",
     "work_files": "作業フォルダのファイル（実行中にできるもの）は pack に入れない。役が読む作業ファイルだけを持ち、雛形の本文にそのパスが無いときだけ brief が雛形の外に1行足す。要素には任意で \"must_exist\": true（brief のときにそのファイルが無ければ rc=2 で止める）と \"fresh_check\": true（apply-review.js target の控え〔パス〕.src.json があれば、控えの file と transcript を今読んで sha256 を比べ、違えば rc=2 で止める。控えが無ければ止めず warn に出す）を付けられ、付けるのは見直し役が読む切り出しだけ（書き手の置き先はまだ無いので付けない）"
   },
-  "measured_at": "2026-12-25T10:58:00+09:00",
+  "measured_at": "2027-01-02T12:36:24+09:00",
   "fast_path": {
     "file": "skills/run-x-longpost-create/references/fast-path-roles.md",
     "review_heading": "## 2. 見直し",
@@ -179,7 +179,7 @@
     "5.10": {
       "heading": "### 5.10 アイデアコンパスとハッシュタグ",
       "trailer_pack": true,
-      "note": "ボルト版 3.31.0 でハッシュタグ（もとの 5.11）をここにまとめた。置き先の名前（ic.txt・tags.txt）はもとの 5.10・5.11 のまま。reply は1個までなので、返答の行のハッシュタグの置き先は reply を付けない path の穴",
+      "note": "ボルト版 3.31.0 でハッシュタグ（もとの 5.11。1.10.0 からの 5.11 は賛否・問いかけ短文で別のもの）をここにまとめた。置き先の名前（ic.txt・tags.txt）はもとの 5.10・5.11 のまま。reply は1個までなので、返答の行のハッシュタグの置き先は reply を付けない path の穴",
       "holes": [
         { "label": "pack のパス", "pack": true, "what": "この役の pack（--pack か {work}/pack-<id>.txt）" },
         { "label": "長文Aのパス", "var": "long_a" },
@@ -188,6 +188,26 @@
         { "label": "ハッシュタグの置き先", "path": "{work}/tags.txt", "what": "assemble.js が読む名前" },
         { "label": "アイデアコンパスの置き先", "path": "{work}/ic.txt", "what": "返答の行。置き先と同じパス", "reply": true },
         { "label": "ハッシュタグの置き先", "path": "{work}/tags.txt", "what": "返答の行。置き先と同じパス" }
+      ]
+    },
+    "5.11": {
+      "heading": "### 5.11 賛否・問いかけ短文",
+      "trailer_pack": true,
+      "note": "1.10.0 で足した（ボルト版 3.31.0 で消したハッシュタグの「もとの 5.11」とは別の雛形）。reply は1個までなので、返答の行の賛否の確かめの置き先は reply を付けない path の穴（5.10 と同じ形）",
+      "holes": [
+        { "label": "pack のパス", "pack": true, "what": "この役の pack（--pack か {work}/pack-<id>.txt）" },
+        { "label": "構造化メモのパス", "var": "memo" },
+        { "label": "文字起こしのパス", "var": "transcript" },
+        { "label": "控え4本のパス", "var": "hikae4" },
+        { "label": "本人の書き方（短文用）のパス", "var": "voice_short" },
+        { "label": "賛否短文の置き先", "path": "{work}/debate.txt", "what": "assemble.js が読む名前" },
+        { "label": "賛否の確かめの置き先", "path": "{work}/debate-why.txt", "what": "assemble.js が check-debate.js に渡す名前" },
+        { "label": "賛否の確かめの置き先", "path": "{work}/debate-why.txt", "what": "assemble.js が check-debate.js に渡す名前" },
+        { "label": "賛否短文の置き先", "path": "{work}/debate.txt", "what": "assemble.js が読む名前" },
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "作業フォルダ", "var": "work" },
+        { "label": "賛否短文の置き先", "path": "{work}/debate.txt", "what": "返答の行。置き先と同じパス", "reply": true },
+        { "label": "賛否の確かめの置き先", "path": "{work}/debate-why.txt", "what": "返答の行。置き先と同じパス" }
       ]
     }
   },
@@ -257,8 +277,8 @@
       ],
       "work_files": [],
       "work_files_note": "この役は作業フォルダのファイルを work_files に持たない。構造化メモ・transcript.txt・控え4本・材料・本人の書き方は §5.1 の雛形の穴で渡す",
-      "measured": 78156,
-      "limit": 85972
+      "measured": 78158,
+      "limit": 85974
     },
     {
       "id": "themes",
@@ -279,6 +299,23 @@
       ],
       "measured": 5922,
       "limit": 6515
+    },
+    {
+      "id": "debate",
+      "label": "段3 賛否・問いかけ短文",
+      "aliases": ["賛否・問いかけ短文"],
+      "as_written": "[debate-post-formats.md](../../../references/debate-post-formats.md) の全文／short-post-voice.md「2. 語尾の使い分け」「5. 言葉づかい」「6. 真似しないもの」／transcript.txt・構造化メモ・控え4本・今回守る本人の書き方（短文用）",
+      "template": "5.11",
+      "sections": [
+        { "file": "references/debate-post-formats.md", "whole": true, "as_written": "[debate-post-formats.md](../../../references/debate-post-formats.md) の全文" },
+        { "file": "references/short-post-voice.md", "heading": "## 2. 語尾の使い分け", "as_written": "short-post-voice.md「2. 語尾の使い分け」", "note": "debate-post-formats.md 冒頭の「§2・§5・§6 に従う」の指す先。§0・§1・§3・§4・§8 は字数・改行・5段の流れが問い1〜5 の形とぶつかるので入れない" },
+        { "file": "references/short-post-voice.md", "heading": "## 5. 言葉づかい", "as_written": "「5. 言葉づかい」" },
+        { "file": "references/short-post-voice.md", "heading": "## 6. 真似しないもの", "as_written": "「6. 真似しないもの」" }
+      ],
+      "work_files": [],
+      "work_files_note": "この役は作業フォルダのファイルを work_files に持たない。構造化メモ・transcript.txt・控え4本・本人の書き方（短文用）は §5.11 の雛形の穴で渡す。長文A・投稿1〜9 は渡さない（同じ段3 で同時に書くため。重なりは段5+6 の verify の Q11 が WARN で見て、段7 で直す）",
+      "measured": 5788,
+      "limit": 6367
     },
     {
       "id": "posts",
@@ -307,8 +344,8 @@
       ],
       "work_files": [],
       "work_files_note": "この役は作業フォルダのファイルを work_files に持たない。テーマ割りの控え・構造化メモ・transcript.txt・控え4本・材料・本人の書き方は §5.2 の雛形の穴で渡す",
-      "measured": 40060,
-      "limit": 44066
+      "measured": 40062,
+      "limit": 44069
     },
     {
       "id": "post9",
@@ -356,7 +393,7 @@
       "label": "照らし合わせ役",
       "aliases": ["見直し1回目の照らし合わせ役"],
       "short_name": "照らし合わせ役",
-      "as_written": "照らし合わせ役: short-post-voice.md「0. 最優先（型にはめない）」、x-longpost-create-multi-posts.md「5.3.5」の表の「内容」の行、SKILL.md「ベストプラクティス」の「同じ表現の繰り返し」の行、style-genome.md「強調手法」の「繰り返し」の行、crosslinks-guide.md「5. 見直しで見ること」",
+      "as_written": "照らし合わせ役: short-post-voice.md「0. 最優先（型にはめない）」、x-longpost-create-multi-posts.md「5.3.5」の表の「内容」の行、SKILL.md「ベストプラクティス」の「同じ表現の繰り返し」の行、style-genome.md「強調手法」の「繰り返し」の行、debate-post-formats.md「4. 形の決まり」、crosslinks-guide.md「5. 見直しで見ること」",
       "template": "5.3",
       "opens_files": false,
       "note": "見直し役はファイルを開かない（読むのは fast-path §2 の .txt と transcript.txt、照らし合わせ役は notspoken.txt も）。sections は brief が依頼文の「決まりの抜粋」に貼る",
@@ -365,35 +402,37 @@
         { "file": "prompts/x-longpost-create-multi-posts.md", "row": { "in": "### 5.3.5 投稿9｜要約型（長文投稿と同時作成時のみ）", "cell": "内容", "with_header": true }, "as_written": "x-longpost-create-multi-posts.md「5.3.5」の表の「内容」の行", "note": "表の見出し行と区切り行も添える（どの列が何かを読み取れるように）" },
         { "file": "skills/run-x-longpost-create/references/steps.md", "row": { "in": "## ベストプラクティス", "cell": "同じ表現の繰り返し", "with_header": true }, "as_written": "SKILL.md「ベストプラクティス」の「同じ表現の繰り返し」の行", "note": "この行の左の欄は「スクリプトで決定論的処理」で、(g) とは関係がない。表の見出し行（すべきこと｜避けるべきこと）を添えないと、どちらが避けることか読めない" },
         { "file": "references/style-genome.md", "row": { "in": "### 強調手法", "cell": "繰り返し", "with_header": true }, "as_written": "style-genome.md「強調手法」の「繰り返し」の行" },
+        { "file": "references/debate-post-formats.md", "heading": "## 4. 形の決まり", "as_written": "debate-post-formats.md「4. 形の決まり」", "note": "1.10.0 で足した。(a) で問い1〜5 の数字・固有名詞・体験・主張の中身が文字起こしの範囲かを照らすため" },
         { "file": "skills/run-x-longpost-create/references/crosslinks-guide.md", "heading": "## 5. 見直しで見ること", "as_written": "crosslinks-guide.md「5. 見直しで見ること」" }
       ],
       "work_files": [
-        { "as_written": "§2 の .txt（長文A・投稿1〜9）", "path": "{work}/rv-target.txt", "must_exist": true, "fresh_check": true, "note": "apply-review.js target が書く（fast-path §1 段7）。控えは rv-target.txt.src.json" },
+        { "as_written": "§2 の .txt（長文A・投稿1〜9・問い1〜5）", "path": "{work}/rv-target.txt", "must_exist": true, "fresh_check": true, "note": "apply-review.js target が書く（fast-path §1 段7）。控えは rv-target.txt.src.json。賛否の節が無いファイル（1.10.0 より前）は問い1〜5 が入らない" },
         { "as_written": "transcript.txt", "var": "transcript" },
         { "as_written": "notspoken.txt", "path": "{work}/notspoken.txt" }
       ],
-      "measured": 875,
-      "limit": 963
+      "measured": 1566,
+      "limit": 1723
     },
     {
       "id": "rv-reader",
       "label": "読み手役",
       "aliases": ["見直し1回目の読み手役"],
       "short_name": "読み手役",
-      "as_written": "読み手役: short-post-voice.md「0. 最優先（型にはめない）」、heading-structure-rules.md「6.2 点検の4項目」",
+      "as_written": "読み手役: short-post-voice.md「0. 最優先（型にはめない）」、heading-structure-rules.md「6.2 点検の4項目」、debate-post-formats.md「3. 賛否の確かめ」",
       "template": "5.3",
       "opens_files": false,
       "note": "見直し役はファイルを開かない（読むのは fast-path §2 の .txt と transcript.txt だけ）。sections は brief が依頼文の「決まりの抜粋」に貼る",
       "sections": [
         { "file": "references/short-post-voice.md", "heading": "## 0. 最優先（型にはめない）", "as_written": "short-post-voice.md「0. 最優先（型にはめない）」" },
-        { "file": "skills/run-x-longpost-create/references/heading-structure-rules.md", "heading": "### 6.2 点検の4項目", "as_written": "heading-structure-rules.md「6.2 点検の4項目」" }
+        { "file": "skills/run-x-longpost-create/references/heading-structure-rules.md", "heading": "### 6.2 点検の4項目", "as_written": "heading-structure-rules.md「6.2 点検の4項目」" },
+        { "file": "references/debate-post-formats.md", "heading": "## 3. 賛否の確かめ", "as_written": "debate-post-formats.md「3. 賛否の確かめ」", "note": "1.10.0 で足した。(d) で問い1〜5 を1本だけ読んで賛否（問い2・3・5 は違う2つの答え）が分かれているかを見るため" }
       ],
       "work_files": [
-        { "as_written": "§2 の .txt（長文A・投稿1〜9）", "path": "{work}/rv-target.txt", "must_exist": true, "fresh_check": true, "note": "apply-review.js target が書く（fast-path §1 段7）。控えは rv-target.txt.src.json" },
+        { "as_written": "§2 の .txt（長文A・投稿1〜9・問い1〜5）", "path": "{work}/rv-target.txt", "must_exist": true, "fresh_check": true, "note": "apply-review.js target が書く（fast-path §1 段7）。控えは rv-target.txt.src.json。賛否の節が無いファイル（1.10.0 より前）は問い1〜5 が入らない" },
         { "as_written": "transcript.txt", "var": "transcript" }
       ],
-      "measured": 1272,
-      "limit": 1400
+      "measured": 1618,
+      "limit": 1780
     },
     {
       "id": "rv2",
@@ -411,25 +450,26 @@
         { "as_written": "その節に当たる transcript.txt の部分（時刻付き）", "path": "{work}/rv2-transcript.txt", "note": "rv2-target.txt と同じスクリプトが書く" },
         { "as_written": "1回目の指摘の .txt", "var": "rv1" }
       ],
-      "measured": 1716,
-      "limit": 1888
+      "measured": 2753,
+      "limit": 3029
     },
     {
       "id": "rv3",
       "label": "新しい目",
-      "as_written": "新しい目: 照らし合わせ役の抜粋",
+      "as_written": "新しい目: 照らし合わせ役の抜粋、debate-post-formats.md「3. 賛否の確かめ」",
       "template": "5.5",
       "opens_files": false,
       "sections": [
-        { "include_role": "rv-match", "as_written": "照らし合わせ役の抜粋" }
+        { "include_role": "rv-match", "as_written": "照らし合わせ役の抜粋" },
+        { "file": "references/debate-post-formats.md", "heading": "## 3. 賛否の確かめ", "as_written": "debate-post-formats.md「3. 賛否の確かめ」", "note": "1.10.0 で足した。§5.5 の雛形の「問い1〜5 は賛否が分かれているかも見る」のため" }
       ],
       "work_files": [
-        { "as_written": "仕上がった長文A・投稿1〜9（§2「新しい目」）", "path": "{work}/rv3-target.txt", "must_exist": true, "fresh_check": true, "note": "最後の apply の後に apply-review.js target が書く。控えは rv3-target.txt.src.json" },
+        { "as_written": "仕上がった長文A・投稿1〜9・問い1〜5（§2「新しい目」）", "path": "{work}/rv3-target.txt", "must_exist": true, "fresh_check": true, "note": "最後の apply の後に apply-review.js target が書く。控えは rv3-target.txt.src.json" },
         { "as_written": "transcript.txt", "var": "transcript" },
         { "as_written": "採った指摘の一覧（adopted.txt）", "path": "{work}/adopted.txt" }
       ],
-      "measured": 875,
-      "limit": 963
+      "measured": 1912,
+      "limit": 2104
     }
   ]
 }

@@ -82,6 +82,7 @@ runtime_root_policy: host-skill-path
 | **X投稿に貼る図解サムネイル（x-hook）の版面・問いの札・人物と情報商材的意匠の禁止（HK-C1〜C8・HK-01〜12）** | `skills/run-x-visual-generate/references/x-hook-style-canon.md` | `x-longpost-analyze-visual-structure.md` の hook の節、`x-longpost-design-thumbnail-prompt.md` §11、`build-visual-prompts.js`（HB）、`lint-thumbnail-prompt.js`（HL） |
 | **画風の見本画像（線の太さ・塗りの密度・簡略度）** | `assets/reference-images/manifest.json` | 文章の canon が決めるのは色・個数・余白まで。絵でしか渡せない量はここが正本で、`codex exec -i` として生成へ渡る |
 | **投稿9｜要約型（400〜499文字）の必須条件** | `prompts/x-longpost-create-multi-posts.md` §5.3.5 / MP-C07 | `skills/run-x-longpost-create/SKILL.md`「絶対遵守ルール」、`skills/run-x-multipost-create/SKILL.md` |
+| **賛否・問いかけ短文（問い1〜5）の型・形・賛否の確かめ** | `references/debate-post-formats.md` | `skills/run-x-longpost-create/SKILL.md`、`skills/run-x-longpost-create/references/fast-path.md` §1 段3、`skills/run-x-longpost-create/references/fast-path-roles.md` §5.11。判定は `check-debate.js` と `verify-longpost.js` の Q0〜Q11 |
 | **短文投稿最適化の4フェーズ・2つの呼び出しモード** | `prompts/x-longpost-short-post-optimizer.md` | `skills/run-x-shortpost-optimize/SKILL.md`、`skills/run-x-longpost-create/SKILL.md` Phase 3 |
 | **絵文字全面禁止** | `scripts/lib/text-rules.js`（共有意味実装） | `check-no-emoji.js` / `validate-title.js` / `validate-headings.js` / `build-visual-prompts.js` が各 CLI 入力境界で検査 |
 
@@ -112,6 +113,7 @@ U+2705 と `✓`（U+2713）は見た目が近いが、Extended_Pictographic に
 |------|----------|-------------|
 | 長文投稿 A/B の文字数 | **1800〜2500文字**（空白・改行を除いて数える） | 下書きは `count-chars.js --min 1800 --max 2500`（範囲外で終了コード 1）。投稿ファイルとしての合否は `verify-longpost.js` の L7・L8 |
 | 投稿9｜要約型の文字数 | **400〜499文字** | `count-chars.js --min 400 --max 499`。ファイルでは `verify-longpost.js` の S3-9 |
+| 賛否・問いかけ短文（問い1〜5）の字数と行 | 1本 **20〜90字**・2〜3行・各行30字以下（`scripts/lib/debate-rules.js` の RANGE） | `check-debate.js --why ... --debate ... --body`。ファイルでは `verify-longpost.js` の Q0〜Q11 |
 | 短文投稿（8投稿）の文字数 | **180〜220文字**（約200文字） | `count-chars.js --min 180 --max 220`。ファイルでは `verify-longpost.js` の S3-1〜S3-8 |
 | 見出し1（タイトル）の長さ | **50文字以内**（コードポイント数・空白含む） | `validate-title.js --title "..."` |
 | タイトルの字数配分 | 入口26〜32字 + 予告8〜18字 | — |

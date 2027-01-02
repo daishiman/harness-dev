@@ -31,6 +31,7 @@ X長文投稿クリエーター内の処理を「スクリプト（決定論的�
 | **届け方の学び（measure・promote・brief・variety・record）** | スクリプト | 形の数え方と記録の漏れ・二重は決まっている |
 | **組み立て・指摘の当てはめ・置く（assemble・apply-review・place）** | スクリプト | 既存のスクリプトを決まった順に呼ぶだけで、判定は持たない |
 | **役ごとに読む節の切り出し（role-pack）** | スクリプト | 正本から見出しで逐語に切り出す |
+| **賛否・問いかけ短文の形と、賛否の確かめの形（check-debate・verify の Q0〜Q11）** | スクリプト | 本数・型の順・行と字数・終わり方・返信2つの形は文字列で決まる |
 | **00ネタファイル更新** | スクリプト | ファイル操作は決定論的 |
 | **構成要素抽出** | LLM | 文脈理解・意図の解釈が必要 |
 | **矛盾解決** | LLM | 論理的判断が必要 |
@@ -40,6 +41,7 @@ X長文投稿クリエーター内の処理を「スクリプト（決定論的�
 | **短文投稿生成** | LLM | フォーマット選定と表現は創造的 |
 | **見出しの点検（4項目）** | LLM | 認知を広げる入口になっているかは読んで決める（heading-structure-rules.md §6） |
 | **学びを当てるか外すか** | LLM | 優先は「文字起こしの中身 > 本人の声 > 学び」で、ぶつかるかは読んで決める（理由は record の `--skipped` に残す） |
+| **賛否・問いかけ短文（問い1〜5）を書く・賛否が本当に分かれているか** | LLM（書くのは担当・中身を見るのは段7の見直し役） | どこで意見が割れるかは読んで決める（[debate-post-formats.md](../../../references/debate-post-formats.md) §3） |
 | **見直しの指摘と、どれを採るか** | LLM（指摘は見直し役・採るのは主） | 指摘は読んで書く。apply-review.js は当てるだけで、採否は `--take` で主が選ぶ |
 | **本人の向きを認めるか** | 本人 | candidates の一覧を見せ、認めた向きだけを `<出力先>/_style/style-rules-confirmed.json` に足す |
 
@@ -69,10 +71,12 @@ X長文投稿クリエーター内の処理を「スクリプト（決定論的�
 | `role-pack.js` | 役ごとに読む節の切り出しと依頼文 | 役・vars.json | .txt・結果 JSON |
 | `assemble.js` | fast-path の段5+6（組み立てから xl-check まで） | 作業フォルダ | 作業ファイル・assemble.json |
 | `apply-review.js` | fast-path の段2・段7（見直しの指摘を当てる） | 作業ファイル・指摘 | 結果 JSON |
+| `check-debate.js` | 賛否・問いかけ短文の賛否の確かめと、`--body` で形（Step 7.6） | debate-why.txt・debate.txt | レポート |
 | `place.js` | Step 8 の後の「置く」（fast-path の段8） | 作業ファイル | まとめ JSON |
 | `update-neta-file.js` | 00ネタファイル更新 | ファイルパス、ファイル名 | JSON（結果） |
 | `log_usage.js` | 使用記録（`XLP_LOG_FILE`） | 結果、Phase | ログファイル |
 | `lib/xlp-paths.js` | 出力先・`_style/`・`_reach/`・00ネタの決め方の1か所 | 引数と env | パス |
+| `lib/debate-rules.js` | 賛否・問いかけ短文の読み方と判定の1か所（assemble・check-debate・verify-longpost・style-profile-lib・apply-review が使う） | - | - |
 
 図解・サムネイルのスクリプト（build-visual-prompts.js など）は [resource-map.md](resource-map.md) の scripts の表を見る。
 

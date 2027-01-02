@@ -69,8 +69,8 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js" --text
 
 ```bash
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/generate-filename.js" --date "[作成日]" --title "[タイトル]"   # 1=50文字超（stderr の JSON の error に字数。切り詰めずリライトへ戻す）か、出力先が決まらない（stderr「出力先ディレクトリを解決できません」。先に XLP_OUTPUT_DIR・XLP_VAULT_ROOT か --output-dir を確かめる）か、--title が空白だけ / 2=--date・--title が無い、--date が YYYY-MM-DD でない
-# fast-path の回は、ファイル名から Step 7.4・7.5 の差し込み・Step 7.8 の format-blocks・Step 8 の xl-check までを次の1本で回す（入力は作業フォルダの long-a.txt などの .txt）
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/assemble.js" --work "[作業フォルダ]" --date "[作成日]" [--long-only]   # 0=組み立てて xl-check が0 / 1=xl-check が1（作業ファイルは残す）/ 2=入力の欠け・missingVars・回せなかった。手で直した作業ファイルは上書きせず2
+# fast-path の回は、ファイル名から Step 7.4・7.5・7.6 の差し込み・Step 7.8 の format-blocks・Step 8 の xl-check までを次の1本で回す（入力は作業フォルダの long-a.txt などの .txt）
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/assemble.js" --work "[作業フォルダ]" --date "[作成日]" [--long-only]   # 0=組み立てて xl-check が0 / 1=xl-check が1（作業ファイルは残す）/ 2=入力の欠け・missingVars・回せなかった（debate.txt・debate-why.txt の欠け・形の誤り・check-debate が0でないときも2。assemble-logs/check-debate.txt を見る）。手で直した作業ファイルは上書きせず2
 ```
 
 - スレッド分割は本人が求めた回だけ足す。手順の正本は [steps.md](steps.md) Step 7
@@ -83,8 +83,12 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/assemble.js" --work "[作業
 - `x-longpost-generate-idea-compass.md` → 投稿テーマと00ネタファイルから4方角×3ノート（計12）を選定
 - 作業フォルダの `ic.txt`（`key:: [[…]]` の行。方角の間は空行）に書き、assemble.js が作業ファイルの `# Idea Compass` セクションへ差し込む（手順の正本は [x-longpost-output-file.md](../../../prompts/x-longpost-output-file.md) §4.5.1）
 
+### Step 7.6 の要点: 賛否・問いかけ短文（LLM + スクリプト）
+- 長文Aと同じ時に問い1〜5 を5本作る（長文だけの回も作る）。型・形・賛否の確かめ・出力の形の正本は [debate-post-formats.md](../../../references/debate-post-formats.md)。作業フォルダの `debate.txt` と `debate-why.txt` に書き、assemble.js が `# 投稿文（長文）` の後へ `# 投稿文（賛否・問いかけ）` の節として差し込む（手順の正本は [steps.md](steps.md) Step 7.6）
+- `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-debate.js" --why "[debate-why.txt]" --debate "[debate.txt]" --body --out "[作業フォルダ]/check-debate.txt"` が0になるまで直す（1=不合格 / 2=回せなかった）。assemble.js は debate.txt・debate-why.txt の欠け・形の誤り・check-debate が0でないときに2で止まる
+
 ### Step 7.8 の要点: 改行と塊の整え直し（スクリプト・必須）
-長文Bは Step 7 で format-blocks が作っている。ここは投稿9とアイデアコンパスを入れた後、セクションが全部揃ってからの整え直し。長文Aは触らず、短文の詰まった行と長文Bだけが書き換わる。
+長文Bは Step 7 で format-blocks が作っている。ここは投稿9とアイデアコンパスと問い1〜5を入れた後、セクションが全部揃ってからの整え直し。長文Aは触らず、短文の詰まった行と長文Bだけが書き換わる。
 
 ```bash
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/format-blocks.js" --file "[作業ファイル]" --check   # まず測る（書き換えなし）
@@ -100,13 +104,13 @@ node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/format-blocks.js" --file "[�
 # --long-only は短文を作らない回に付ける。短文を見る項目（S1・S2・S3-1〜S3-9・S4・S5・BR1・BR3・BR6・BR7）を対象外にし、そのときの 0 は対象外を除いた項目がすべて PASS の意味
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/xl-check.js" --file "[作業ファイル]" --out "[作業フォルダ]/xl-check.json" [--long-only] [--crosslinks "[文字起こしファイル]"]   # --crosslinks は動画とホームページへの案内を見る（crosslinks-guide.md §7）。 verify・check・投稿9の字数・validate-headings・check-no-emoji・variety・format-blocks --check を同時に回す。0=全部合格 / 1=不合格あり / 2=回せなかった（回せなかった検査が1つでもあれば、不合格の検査があっても2。測っている間にファイルが変わったときも2）
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-headings.js" --file "[作業ファイル]" --title "[Step 4 の確定タイトル]" --strict-h2-count   # xl-check の中の validate-headings は --title を付けない（--strict-h2-count は付く）ので、H8 のタイトル一致はこの1回で見る。0=PASS / 1=違反あり / 2=引数の誤り / 3=ファイルが読めない・パターンA直後のコードブロックが無い
-node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-longpost.js" --file "[作業ファイル]" --out "[作業フォルダ]/verify.txt" [--long-only]   # 単独で回すとき（xl-check の中でも同じ判定で走る）。0=全項目PASS / 1=FAILあり / 2=回せなかった
+node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/verify-longpost.js" --file "[作業ファイル]" --out "[作業フォルダ]/verify.txt" [--long-only]   # 単独で回すとき（xl-check の中でも同じ判定で走る）。0=全項目PASS / 1=FAILあり / 2=回せなかった。問い1〜5 は Q0〜Q11 で見る（--long-only でも見る。Q10・Q11 は WARN）
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/check-recent-style.js" --file "[作業ファイル]" --out "[作業フォルダ]/crs.txt"   # 語尾と言い回し。0=FAIL なし / 1=FAIL あり / 2=回せなかった（分け方は [steps.md](steps.md) Step 8 の同じコマンドの注記）。投稿1〜8の V3 の WARN も0にする（その回の言葉に戻すか、その文を削る。言葉を足して消さない）。V1・V2 は表示だけ
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/reach-learnings.js" variety --file "[作業ファイル]" --out "[作業フォルダ]/variety.txt"   # 0=重なりがあっても止めない（WARN を読む）/ 1=投稿が見つからない / 2=回せなかった（--file・下書きが無い、投稿日が分からない、出力先が決まらない）/ 3=想定外の失敗
 node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/place.js" --work-file "[作業ファイル]" --applied <ID,…> --skipped "<ID>:<理由>;…" --archive --run-log "[作業フォルダ]/times.txt" --out "[作業フォルダ]/place.json" [--long-only] [--log-usage]   # 0=全段0 / 1=verify が1 / 2=回せなかった（引数の誤り・出力先が決まらないときは何も書かず、まとめ JSON だけ。同じ日付の別の版・段が回せないときも 2 で、md5 か verify で止まったら写した分を戻す）
 ```
 
-- **完了の条件**: xl-check が 0（verify-longpost の FAIL 0件・check-recent-style の FAIL 0件・投稿1〜8 の V3 の WARN 0件・見出し・絵文字・投稿9 400〜499字・`--crosslinks` を渡した回は check-crosslinks の FAIL 0件）、上の validate-headings（`--title`・`--strict-h2-count`）が 0、variety の WARN を読んで直したか直さない理由を残した、place.js が 0。check のほかの WARN・variety の WARN・塊の目安外れは合否に入れないので、まとめの highlights を読んで決める
+- **完了の条件**: xl-check が 0（verify-longpost の FAIL 0件（問い1〜5 の Q0〜Q9 も入る）・check-recent-style の FAIL 0件・投稿1〜8 の V3 の WARN 0件・見出し・絵文字・投稿9 400〜499字・`--crosslinks` を渡した回は check-crosslinks の FAIL 0件）、上の validate-headings（`--title`・`--strict-h2-count`）が 0、variety の WARN を読んで直したか直さない理由を残した、place.js が 0。check のほかの WARN・variety の WARN・塊の目安外れは合否に入れないので、まとめの highlights を読んで決める
 - 出力先に過去の投稿が無いと check-recent-style は終了コード 2（比べる相手がいない）で止まり、xl-check も 2（`回せなかった: crs`）になる。ほかの検査は回るので、まとめの不合格の欄を読んで直す。1本目は語尾と言い回しを人が確かめる
 - variety の WARN があれば入り方・1行目の最初の言葉・締めの言い方だけ直し、xl-check（単独なら verify と check）を回し直してから置く。材料が無くて直さない WARN は理由を残す（読み方は [../../references/reach-variety-guide.md](../../../references/reach-variety-guide.md)）
 - place.js は「置く」を1本で、この順に回す（正本は [x-longpost-output-file.md](../../../prompts/x-longpost-output-file.md) §4.5.1 手順5）: 同じ日付の版が無いか → 学びの記録の点検（出力先に何か書く前に ID の漏れ・二重を見る）→ 出力先へ写す → md5 → 写した先で verify → style-ledger snapshot --file → reach-learnings record → 00ネタ更新 → 旧/ へ移す → 時間の記録 → 使った記録（`--log-usage` のとき）。fast-path の回は `--applied`・`--skipped` の代わりに `--learn-dir "[作業フォルダ]"`（書き手の learn-*.txt を読む。[references/fast-path-roles.md](fast-path-roles.md) §3）

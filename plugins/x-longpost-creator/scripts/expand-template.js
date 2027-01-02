@@ -45,6 +45,7 @@ Variables:
   一覧は \${PLUGIN_ROOT:-\${CLAUDE_PLUGIN_ROOT}}/prompts/x-longpost-output-file.md §4.5）:
     - タイトル / キャッチコピー / メモ / 文字起こし
     - 投稿文_短文 / 投稿文_長文A / 投稿文_長文B
+    - 投稿文_賛否（賛否・問いかけ短文 問い1〜5。作業フォルダの debate.txt をそのまま。長文だけの回も渡す。形の正本は references/debate-post-formats.md §5）
     - IdeaCompass（展開時は空文字。skills/run-x-longpost-create/SKILL.md の Step 7.5 で入れる）
     - ハッシュタグ（10個を改行区切りで渡す。空文字でも置き換わり missingVars に出ないが、verify-longpost.js の H1・H3 が FAIL）
   `);
