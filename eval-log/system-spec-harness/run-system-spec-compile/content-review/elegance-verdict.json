@@ -1,86 +1,61 @@
 {
- "target": {
-  "plugin": "system-spec-harness",
-  "skill": "run-system-spec-compile",
-  "skill_md_sha256": "f331dc3533845a976727ed1f7cd07fc47335868852d9903a44404eb636777417",
-  "reviewed_skill_md_sha256": "f331dc3533845a976727ed1f7cd07fc47335868852d9903a44404eb636777417",
-  "skill_dir_digest": "fd076c1c7c76976c267f891a8eb350bc244706388d176cb8010ef4e4803d4f22"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 2,
-  "inconsistency": 2,
-  "dependency_break": 0,
-  "smell": 3
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とは別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T00:59:48Z",
- "iterations": 1,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "手順 0 の project root を 11 か所すべて `${CLAUDE_PROJECT_DIR:-$PWD}` に置き換えた。これで Codex でも Skill の shell で空にならず、cwd に戻る。SKILL.md と prompts に裸の `$CLAUDE_PROJECT_DIR` は 0 件。knowledge_ref の解決規則 (project 起点、写しが無ければ validator 自身の plugin root) も同じ式で書かれ、plugin 全体の決め方とそろった。",
-   "Runtime root contract の上方探索の行を、Claude Code 以外の 3 製品 (Codex・Antigravity・Grok) と 3 種の manifest に広げた。言い方は runtime-portability.md「product別 plugin root 契約」と同じ。この skill は名前付きの agent を起動しないので、worker の起動の行を持たないのも正本の範囲 (「agents/<name>.md を worker として起動する Skill」) と合っている。",
-   "構成 9 節、Key Rules 6〜8 (逐語のフェンス・旧版の印・既存章の片付け)、完了チェックリスト、Feedback Contract が、compile-spec-doc.py と tests の実際の振る舞いと対応している。skill の tests は通る (doc-fetch と合わせて 115 passed)。"
-  ],
-  "negative_feedback": [
-   "[low / inconsistency] (前回 #1 の持ち越し、直っていない) 手順 0 は今も 3 つの validator を `validate-coverage-matrix.py --matrix ...` のように名前だけで書いている。同じ行の compile コマンドが使う `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/...\"` の形になっていない。さらに今回置き換えた `${CLAUDE_PROJECT_DIR:-$PWD}` が 11 か所すべて引用符なしである。plugin の中のほかの書き方 (elicit・assign・doc-fetch の SKILL.md、commands/spec-compile.md) は `\"${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/...\"` と引用符で囲んでおり、compile だけがそろっていない。project の path に空白があると、引数が割れる。直し方の案: 3 つの validator を `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/validate-coverage-matrix.py\" --matrix \"${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json\" --require-complete` の形にし、compile コマンドの引数も引用符で囲む。",
-   "[low / inconsistency] (前回 #2 の持ち越し、直っていない) frontmatter の feedback_contract IN1 (68 行目) の text は、今も 3 つの validator を名前だけで挙げ、`--require-complete` を書いていない。本文の手順 0 と Feedback Contract IN1 は付けている。直し方の案: 「validate-coverage-matrix.py (--require-complete)、validate-source-citation.py、validate-design-knowledge-refs.py が exit0」とする。",
-   "[low / omission] (前回 C1 の持ち越し、直っていない) `_verbatim_texts` (compile-spec-doc.py 1029〜1048 行) は今も、対象外セルの reason、objectives の text と measure、`qa_log[].design_applications` の principle・rationale・tradeoffs を含まない。Key Rules 6 はこれらを逐語に数え、Key Rules 8 の片付けの範囲は「Key Rules 6 でフェンスに閉じ込める逐語」なので、文面の範囲と実装の範囲がずれている。直し方の案: `_verbatim_texts` にこれらを足すか、Key Rules 8 に範囲を実装どおりに書く。",
-   "[low / omission] (前回 C2 の持ち越し、直っていない) 要件定義書の表のセルが、今も逐語を `_table_cell` (936 行) に通していない。render_decisions (1695 行〜) の question・label・free_tier_limits・goal_fit・pros・cons・rationale など、render_requirements_definition のゴールの text と objectives の text・measure が、f-string でそのまま埋められている。直し方の案: 表のセルに入る逐語を `_table_cell` に通す。",
-   "[low / smell] (前回の持ち越し、直っていない) tests/test_compile_spec_doc_knowledge.py の 137 行は、今も plugin 相対の `skills/ref-system-design-knowledge/references/ddd.md#中核概念` を `--repo-root PLUGIN_ROOT` (148 行) で通しており、意図を説明するコメントも無い。手順 0 と spec-state-contract.md が正とする書き方は harness 配置 (`plugins/system-spec-harness/...`) なので、テストを手本に読むと正でない書き方を写しやすい。直し方の案: harness 配置に変えるか、「repo root 起点の解決を確かめるため、あえて plugin 相対で書く」とコメントを添える。",
-   "[low / smell] (前回 #8 の持ち越し、直っていない) 章構成の番号の振り方が今も 2 つある。SKILL.md の各技術章の構成 (101〜109 行) は frontmatter を 1 と数える (承認節 = 4、上流指針 = 5、設計知識 = 8)。references/chapter-template.md の 29・40・43 行は frontmatter を数えない (承認節 = 3、上流指針 = 4、設計知識 = 7)。SKILL.md 189 行の「4 の承認節」「5 の上流指針節」は SKILL.md 側の番号である。直し方の案: 番号をそろえるか、互いを見出しの名前で参照する。",
-   "[low / smell] (前回 C3 の持ち越し、直っていない) doctrine の表のセル (compile-spec-doc.py 820 行) は今も改行を空白に潰しており、`_table_cell` の `<br>` 規約と系統が違う。直し方の案: `_table_cell` に通す。"
-  ],
-  "iteration": 1,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "notes": "読んだもの: SKILL.md 全文 (213 行)、前回の verdict ($PACK の prev-elegance.json。PASS・指摘 7 件、2026-10-29)、skill.diff (Runtime root contract の 1 行と手順 0 の 1 行の変更) と refs.diff (変更なし)。ほかに prompts/R1〜R3、references/chapter-template.md と resource-map.yaml、scripts/compile-spec-doc.py (_table_cell・_foundation_verbatim_items・_verbatim_texts・render_doctrine_anchors・render_decisions・render_requirements_definition)、tests/test_compile_spec_doc_knowledge.py、commands/spec-compile.md、runtime-portability.md「product別 plugin root 契約」、build-antigravity-plugin.py の複写の仕方 (shutil.copy2 で実行属性を保つ)。\n実在の確認: frontmatter の responsibility_refs・reference_refs・script_refs・schema_refs と、本文が指す ../run-system-spec-elicit/references/spec-state-contract.md、../ref-system-design-knowledge/references、hooks/guard-confirmed-chapter-overwrite.py を ls で確かめ、すべて実在した。prompts/R2-render.md が python3 なしで呼ぶ validate-knowledge-graph.py は、実行属性と shebang を持つ。\n裸の CLAUDE_PROJECT_DIR: SKILL.md・prompts・references を grep した。`${CLAUDE_PROJECT_DIR:-$PWD}` 以外は 0 件。ただし compile の 11 か所はどれも引用符なしで、plugin の中でここだけ書き方が違う (指摘 1)。\n前回の指摘の判定: 7 件すべて「直っていない」。SKILL.md の手順 0 は変数の書き方だけが変わり、名前だけの validator と引用符なしは残る (#1)。frontmatter IN1 は変わらない (#2)。compile-spec-doc.py は前回の評価 (2026-10-29) の後にも commit があり行番号がずれたが、C1・C2・C3 の中身は残っている。tests と chapter-template.md の 2 件も残っている。どれも前回と同じく low と smell の重さで、今回の変更で重くなったものは無い。新しく見つけた medium 以上は無い。\n4 条件の結論: C1 矛盾なし。C2 漏れは持ち越しの low 2 件 (逐語の範囲・表のセル)。C3 整合性は持ち越しの low 2 件と smell 3 件。C4 依存関係: CLI・validator・schema・hook は実在し、そろっている。\n4 製品の単独動作: Claude Code は CLAUDE_PLUGIN_ROOT、Codex・Antigravity・Grok は SKILL.md の path から manifest を上へたどって plugin root を決める。project root は 4 製品とも `${CLAUDE_PROJECT_DIR:-$PWD}` で cwd に戻る。名前付きの agent を起動しないので、worker の起動の読み替えは要らない。Antigravity の配布物は shutil.copy2 で実行属性を保つので、R2 の python3 なしの呼び出しも動く。\nfeedback_contract: IN1 は validator の CLI が実在し、本文の手順 0 と Feedback Contract IN1 は --require-complete を付けている (frontmatter の text だけが欠く。指摘 2)。OUT1 は skill の tests を pytest で実行し、doc-fetch の tests と合わせて 115 passed (cwd は $PACK、-p no:cacheprovider、PYTHONDONTWRITEBYTECODE=1)。\nlint-harness-calibration (SKILL.md): error 0、warn 3、keep 1。warn はどれも以前からある強調語で、指摘にしない。\nmedium 以上は 0 件なので PASS、next_action は none。\n30 思考法は実施していない。",
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "手順 (責務プロンプト正本 = prompts/*.md)"
-   ]
+  "target": {
+    "plugin": "system-spec-harness",
+    "skill": "run-system-spec-compile",
+    "skill_md_sha256": "2d3f69557285182d3926a4f5fef7e9e6cd07ba75bd8dda27607957fa5c0bebd3",
+    "reviewed_skill_md_sha256": "2d3f69557285182d3926a4f5fef7e9e6cd07ba75bd8dda27607957fa5c0bebd3",
+    "skill_dir_digest": "454a3f9c1a052722bf9f3994be4f1ce81e14bb863651e202d36784c389bee25e"
   },
-  "elegance:2": {
-   "sections": [
-    "frontmatter: feedback_contract"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:58Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 1,
+    "dependency_break": 0,
+    "smell": 2
   },
-  "elegance:3": {
-   "sections": [
-    "Key Rules"
-   ]
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(system-spec-harness の全件 1761 passed) ",
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "出力先の解決を paths に一本化し、各所での組み立てをなくした",
+      "--require-evaluable と実在ゲートが、書き込みの前に止める",
+      "ゲートと描画が、1回だけ読んだ同じ内容を使う"
+    ],
+    "negative_feedback": [
+      "[low / inconsistency] references/chapter-template.md:6 は自分を章の構造の正本と呼び、SKILL.md:110 は参照資料と呼ぶ。構成を決めるのは render_chapter だとそろえる。",
+      "[low / smell] SKILL.md:84 の書き方では、手順0のゲートも diagnose の後に読める。「手順0〜3に従って作る」と明記する。",
+      "[low / smell] SKILL.md:106 の、章へ書き足してよい範囲が分かりにくい。人が書く節への追記だけを指すと書く。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
   },
-  "elegance:4": {
-   "sections": [
-    "Key Rules"
-   ]
-  },
-  "elegance:5": {
-   "sections": [
-    "Feedback Contract (with-feedback-contract / with-goal-seek)"
-   ]
-  },
-  "elegance:6": {
-   "sections": [
-    "Purpose & Output Contract",
-    "ゴールシーク実行"
-   ]
-  },
-  "elegance:7": {
-   "sections": [
-    "Key Rules"
-   ]
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "Purpose & Output Contract"
+      ]
+    },
+    "elegance:2": {
+      "sections": [
+        "Post-choice selected improvement execution"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Purpose & Output Contract"
+      ]
+    }
   }
- }
 }

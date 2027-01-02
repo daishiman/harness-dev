@@ -1,70 +1,59 @@
 {
- "target": {
-  "plugin": "skill-intake",
-  "skill": "assign-notion-fidelity-evaluator",
-  "skill_md_sha256": "0f437703a9390b4acfa2436bcc7dec92504b97f01ff47c2b50e49b37f5b0194c",
-  "reviewed_skill_md_sha256": "0f437703a9390b4acfa2436bcc7dec92504b97f01ff47c2b50e49b37f5b0194c",
-  "skill_dir_digest": "8f1750c451799d0e49faf9ce52102ea57f618ea3f6bd94a54ba2e4c92603557d"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 0,
-  "inconsistency": 2,
-  "dependency_break": 1,
-  "smell": 1
- },
- "reviewer": "assign-skill-design-evaluator (独立 context。SKILL.md を編集した main とも、直した作業役とも別。30 思考法は実施していない)",
- "reviewed_at": "2026-12-12T02:43:53Z",
- "iterations": 2,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "呼び出し元と実行の時点が実装と一致した。pipeline は render の後・quality_gate の前に本 skill の script を走らせ、pass 以外 (warn も) は exit 2 で止める。SKILL.md・Key Rule 1・references/fidelity-check-rules.md の 13 行が同じことを書いている。",
-   "保守作業が cwd に依存しなくなった。`--source` と `--out` を省けば script が自分の位置から正本と snapshot を解決し、`derived_from.path` を plugin root 相対で記録する。",
-   "起動例の plugin root が `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` にそろい、cwd 相対の fallback が消えた。Claude Code 以外の製品でも同じ行で走る。"
-  ],
-  "negative_feedback": [
-   "[low / inconsistency] `references/canonical-page-snapshot.json` の `derived_from.sha256` (6fb8597d…) が、今の正本 `references/section_canonical_map.json` の sha256 (2785d759…) と合わない。`derived_from.path` も repo 相対の旧形のまま。section の中身は一致しているので判定は変わらないが、完了チェックリストの「`section_canonical_map.json` を変えたときは snapshot を作り直してある」を満たしていない。直し方の案: 保守作業のコマンドを 1 回走らせて snapshot を作り直す。",
-   "[low / smell] 資源の条件に「本 skill のやり直しの上限は 3 回 (`max_iterations`)」とある。`max_iterations` は feedback_contract の改善ループの上限で、実行時のやり直しの回数ではない。較正の正本 (harness-calibration-canon.md の 91 行) も、周回の上限を資源の条件に重ねないとしている。やり直しの律速は intake 側の埋め直しで、本 skill に回数を数える場所も無い。直し方の案: その句を消し、止まり方を「利用者が埋め直しをやめたとき、score の低い section と report の path を示して止める」と書く。",
-   "[low / inconsistency] exit を「引数の誤りや入力の不在=64」としているが、argparse が拒む引数の誤りは exit 2 (fail と同じ値) になり、壊れた JSON は捕まえない例外で exit 1 (warn と同じ値) になる。pipeline は 0 以外をすべて止めるので害は小さいが、exit だけを見る呼び出し元は fail・warn と取り違える。1 回目の R3 4.1 にあったこの注記も消えている。直し方の案: script で argparse の誤りと JSONDecodeError を 64 に寄せるか、SKILL.md にこの 2 つの例外を書く。",
-   "[low / dependency_break] 量産規約として案内する `references/abstraction-contract.md` の 22 行が「`SKILL.md` Abstraction Variables 表が更新されている」を確かめさせるが、SKILL.md にその表は無い。直し方の案: チェック項目を今の SKILL.md にある書き換え先 (Purpose の canonical page_id、Key Rule 2 の正本 path) に言い換えるか、項目を消す。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "保守作業: snapshot の作り直し",
-    "完了チェックリスト (Checklist)"
-   ]
+  "target": {
+    "plugin": "skill-intake",
+    "skill": "assign-notion-fidelity-evaluator",
+    "skill_md_sha256": "72ffd9103936bdaa0eab43fdd56f1f5a36a55037d610223373145c1b17ed5c45",
+    "reviewed_skill_md_sha256": "72ffd9103936bdaa0eab43fdd56f1f5a36a55037d610223373145c1b17ed5c45",
+    "skill_dir_digest": "fef596095ca06d8fabd8f2ac0e5167346191c6d23cb53cd5b3a865d12e4664b4"
   },
-  "elegance:2": {
-   "sections": [
-    "ゴールシークループ"
-   ]
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:56Z",
+  "iterations": 2,
+  "human_review_required": false,
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 2,
+    "inconsistency": 2,
+    "dependency_break": 0,
+    "smell": 0
   },
-  "elegance:3": {
-   "sections": [
-    "Purpose & Output Contract",
-    "実行コマンド (要点)"
-   ]
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(skill-intake の全件 543 passed) 初回は medium 3件 (手で確かめるコマンドの入力と引数、score 表示の誤った 0.0、公開写しの report が schema に合わない) で FAIL。schema を2形にし、本文をそろえ、再確認で解消を確認して PASS。",
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "入力ごとの判定内容が表になり、採点と照合だけの違いがすぐ分かる",
+      "schema は2形とも追加の項目を許さず件数を固定し、途中で止まった採点が公開写しの形として通らない",
+      "exit 2 でも report が書かれない場合を示し、前回の report の取り違えを防ぐ"
+    ],
+    "negative_feedback": [
+      "[low / inconsistency] SKILL.md:43 の IN2 は excess_slots を常に求める書き方だが、公開写しの report には無い。採点したときだけと限定する。",
+      "[low / omission] SKILL.md:107-108 に、公開写しの不一致でも forced_fail が立つことと、理由の置き場 (fidelity-report.json の warnings) が無い。",
+      "[low / omission] SKILL.md:67・114 と prompts/R2.md:54 に、改訂の公開で使う候補 JSON と --markdown の経路が無い。",
+      "[low / inconsistency] prompts/R2.md:79-80 の依存の説明が実装と違う (statistics は使わず、extract-granularity-score.py が validate-notion-fidelity.py を読み込む)。"
+    ],
+    "iteration": 2,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
   },
-  "elegance:4": {
-   "sections": [
-    "Additional Resources (Progressive Disclosure)"
-   ]
+  "finding_locations": {
+    "elegance:2": {
+      "sections": [
+        "ゴールシークループ"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Purpose & Output Contract",
+        "実行コマンド (要点)"
+      ]
+    }
   }
- },
- "notes": "読んだもの: 今の SKILL.md 全文、prompts/R1.md・R2.md・R3、references (fidelity-check-rules.md・abstraction-contract.md・canonical-page-snapshot.json)、scripts 3 本、pack の skill.diff・refs.diff・plugin.diff、直し役の報告 (自己申告として扱い、本文と差分で裏を取った)。 実在と動作の確認: pipeline (scripts/intake_publish_pipeline.py) の 243〜281 行で render → fidelity_guard (非 0 で exit 2) → quality_gate の順を確かめた。tests/test_skill_intake__validate_notion_fidelity.py は 45 passed。extract-canonical-snapshot.py --help は rc 0。/intake-revise と references/section_canonical_map.json は実在する。manifest の resource はすべて実在し、exitHook は null。 1 回目の指摘の判定: NF1 [medium / dependency_break] 呼び出し元の誤記 → 直った (SKILL.md 66 行と pipeline の実装が一致)。NF2 [low] cwd 相対 → 直った。NF3 [low] fallback → 直った (108・113・122 行)。 4 条件: C1 矛盾なし PASS。C2 漏れなし PASS (exit の端の扱いは low)。C3 整合性 PASS (snapshot の由来の古さは low)。C4 依存関係 PASS (abstraction-contract の存在しない表への参照は low)。 4 製品: plugin root は PLUGIN_ROOT を先に使い、script は __file__ から正本を解決するので、どれか 1 製品だけの環境でも詰まらない。 prompts/R2.md の「intake-final-context」は validate-notion-fidelity.py の位置引数の名前と同じ現役の語なので、指摘にしない。 high・medium は 0 件で PASS。30 思考法は実施していない。"
 }

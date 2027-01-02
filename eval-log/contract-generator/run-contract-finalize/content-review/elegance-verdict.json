@@ -2,23 +2,24 @@
   "target": {
     "plugin": "contract-generator",
     "skill": "run-contract-finalize",
-    "skill_md_sha256": "6662dd287c421d5d1fb20b973dc1b19a2741e631bd80508af527bbf5c0b3b5e6",
-    "reviewed_skill_md_sha256": "6662dd287c421d5d1fb20b973dc1b19a2741e631bd80508af527bbf5c0b3b5e6",
-    "skill_dir_digest": "47f614a24eae5c7060e97b1fca6a807087db52ef3d11548a02a0c92d7c9128a7"
+    "skill_md_sha256": "5fd389a70df70c609019260c60823f3333cced53ff8ab4ba01c1cff6b4ae9c09",
+    "reviewed_skill_md_sha256": "5fd389a70df70c609019260c60823f3333cced53ff8ab4ba01c1cff6b4ae9c09",
+    "skill_dir_digest": "d203b6d7ca692241b0d91e22914a57ec2b8549a046d8068971a5b9014f47bbab"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:54Z",
+  "iterations": 3,
+  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 0,
+    "omission": 1,
     "inconsistency": 0,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "codex-subagent:intake_review",
-  "reviewed_at": "2026-12-15T11:41:07+00:00",
-  "iterations": 2,
-  "human_review_required": false,
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(contract-generator の全件 55 passed) 初回と2回目は medium 各1件 (stale-preview の確定と poll の記録が「全対象完了」になる) で FAIL。完了と言える状態だけを列挙する形に直し、3回目の確認で解消を確認して PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -27,16 +28,16 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "C1 PASS。候補確認に使う読み取りと、一行の確定を承認する実行経路を照合した。",
-      "C2 PASS。確認した Docs 版に束縛し、黄色以外の強調・条文・画像を保持する。",
-      "C3 PASS。同じ承認対象の PDF 再利用、共有と台帳更新、停止理由が本文と実装で一致する。",
-      "C4 PASS。台帳行メタデータで同一毎の並行処理を拒否し、移動後の行に書き戻す。通信中断と確認付き解除の経路を合成 API で検証した。"
+      "完了と言える状態だけを列挙するので、状態が増えても誤って完了扱いにならない",
+      "直す作業が要る件数と待っている件数を分け、承認待ちだけで原因調査を促さない",
+      "確定には明示指示が要るという約束を、記録の文でも守っている"
     ],
-    "negative_feedback": [],
-    "iteration": 2,
+    "negative_feedback": [
+      "[low / omission] lib/goal_seek_log.py:67 の snapshot の内訳に share-ready の件数が無い。次の指示には該当行の説明が載る。"
+    ],
+    "iteration": 3,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
-  },
-  "notes": "合成 API で行移動、二重確定、ロック応答喪失、承認付き解除を確認した。Slack 送信結果が不明な場合はスレッドを確認する手順である。実際の Drive、Sheets、Slack に対する書き込みは未実施。"
+  }
 }

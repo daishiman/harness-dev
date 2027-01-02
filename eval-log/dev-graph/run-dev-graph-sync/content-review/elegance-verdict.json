@@ -2,12 +2,16 @@
   "target": {
     "plugin": "dev-graph",
     "skill": "run-dev-graph-sync",
-    "skill_md_sha256": "9fd022b7932d5373a51dd65e02a0530b61ff2cbcef8f4d8cf26b55f645431b69",
-    "reviewed_skill_md_sha256": "9fd022b7932d5373a51dd65e02a0530b61ff2cbcef8f4d8cf26b55f645431b69",
-    "skill_dir_digest": "2492c85bbecf594f221c271a80c6e1d37d42b0725979d40f8b83498249b8baf0"
+    "skill_md_sha256": "6aac9007179ff715a9574f7e1ea23ba4d39e2a28bab2899b775062ce6e815453",
+    "reviewed_skill_md_sha256": "6aac9007179ff715a9574f7e1ea23ba4d39e2a28bab2899b775062ce6e815453",
+    "skill_dir_digest": "5a781634ef26a1d608133b115a1034d53a86fe9ce72e6cdfa43aa3c8e7441b19"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:54Z",
+  "iterations": 2,
+  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
@@ -15,10 +19,7 @@
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "codex-subagent:sync_evidence",
-  "reviewed_at": "2026-12-15T04:27:36+00:00",
-  "iterations": 1,
-  "human_review_required": false,
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(dev-graph の全件を実行し、失敗はこの記録が古いことによる3件と、計画書の完了条件の文面のずれ1件だけ。ずれは component-inventory.json を本文にそろえて解消した) 初回は medium 1件 (前回一致値が無い REOPENED の扱いが本文と実装で食い違う) で FAIL。直して再確認で解消を確認し PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -34,16 +35,16 @@
       "OUT9"
     ],
     "positive_feedback": [
-      "C1: 複数 Projects の同じ項目は取込を先行。観測不足時は対応する両方向の書込と同期状態更新を保留。",
-      "C2: 通常更新の部分失敗、明示 null、ページ送り、保留状態を扱い、対応する回帰テストを確認。",
-      "C3: SKILL、プロンプト、brief と planner で初期投影・通常更新の再試行契約が一致する。設定の PR 方針は Issue close の分岐へ伝播。",
-      "C4: 通常更新は C12/C02、初期投影の再試行は C14、完了判定は C26 に委譲。Issue から Projects の入力を graph revision に束縛。"
+      "criteria・手順・受入基準の条件文がそろい、実行者と評価者が同じ基準で判断できる",
+      "GitHub 側の時刻が新しくても確認待ちになることと、古い決定が再利用されないことをテストが確かめる",
+      "changes=0 と同期の完了 (converged=true) を分けている"
     ],
-    "negative_feedback": [],
-    "iteration": 1,
+    "negative_feedback": [
+      "[medium / 未実施] OUT1 (verify_by=live-trial): 実走の証跡は確かめていない。"
+    ],
+    "iteration": 2,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
-  },
-  "notes": "IN1 と OUT2〜OUT9 の設計・受入コードを照合。OUT1 の収束契約を静的に確認した。GitHub 実同期の live trial は今回の独立内容評価の範囲外。"
+  }
 }

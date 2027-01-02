@@ -24,7 +24,7 @@ ROSTER: list[tuple[str, str, tuple[str, ...]]] = [
     ("dev-graph", "run-dev-graph-sync", ("IN1", "OUT1", "OUT2", "OUT3", "OUT4", "OUT5", "OUT6", "OUT7", "OUT8", "OUT9")),
     ("dev-graph", "run-dev-graph-system-spec", ("IN1", "OUT1")),
     ("extract-system-blueprint", "assign-blueprint-fidelity-evaluator", ("IN1", "OUT1")),
-    ("extract-system-blueprint", "run-blueprint-apply", ("IN1", "OUT1")),
+    ("extract-system-blueprint", "run-blueprint-apply", ("IN1", "OUT1", "OUT2")),
     ("extract-system-blueprint", "run-extract-blueprint", ("IN1", "OUT1", "OUT2")),
     ("flyer-studio", "run-analyze-flyer", ("IN1", "IN2", "OUT1")),
     ("flyer-studio", "run-create-flyer", ("IN1", "IN2", "IN3", "OUT1")),

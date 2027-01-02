@@ -2,23 +2,24 @@
   "target": {
     "plugin": "system-spec-harness",
     "skill": "assign-system-spec-completeness-evaluator",
-    "skill_md_sha256": "684c22352728eb4e92b5366ecfd98987c3b532427df59e9dc726935bf3d8107e",
-    "reviewed_skill_md_sha256": "684c22352728eb4e92b5366ecfd98987c3b532427df59e9dc726935bf3d8107e",
-    "skill_dir_digest": "5b103da1320231957b37b9c7cef5874de02e5436cf0153af3c66b43298a12d16"
+    "skill_md_sha256": "8bd6e386e738e1d31df1e3709595c2fa7fa57b719de3fb4f3d38805edcc1c0e6",
+    "reviewed_skill_md_sha256": "8bd6e386e738e1d31df1e3709595c2fa7fa57b719de3fb4f3d38805edcc1c0e6",
+    "skill_dir_digest": "c44cc9b72a6f40bdd9da987aa5e8c0d7b8e60aa6ad6f36ccf3b08a39743bdd5c"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 0,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 0
-  },
-  "reviewer": "codex-subagent:ubm_delta_review",
-  "reviewed_at": "2026-12-15T04:33:49+00:00",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:10:37Z",
   "iterations": 1,
   "human_review_required": false,
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 2,
+    "inconsistency": 2,
+    "dependency_break": 0,
+    "smell": 2
+  },
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(system-spec-harness の全件 1761 passed) このスキルは criteria を持たない (skip_reason あり)。代わりに6観点の扱いを確認した。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -28,15 +29,43 @@
       "C4"
     ],
     "positive_feedback": [
-      "C1: スナップショット、状態、出典、独立監査の全てで評価対象を同じ絶対ルートに固定し、マトリクスは機械ゲートと C07/C06 の両方で評価。",
-      "C2: 通常レポートも発行直前にスナップショットを再取得し変更時は再評価。",
-      "C3/C4: C08 の監査入力と Codex ミラーが正本と揃い、正規 sync --check の終了コード0と3件一致を独立に確認。"
+      "仕様書の場所を自分で組み立てず、compile と同じ paths --docset で解く",
+      "receipt の発行直前にスナップショットを取り直し、完全一致を確かめる",
+      "ヒアリング監査の重大度と判定の対応を、aspect-criteria.md の 1a だけに置く"
     ],
-    "negative_feedback": [],
+    "negative_feedback": [
+      "[low / inconsistency] references/aspect-criteria.md:41-42 と SKILL.md:110 は収集ゲートの組込を未実装とするが、writer はすでに --required-info で検査している。",
+      "[low / smell] prompts/R1-score.md:23 は compile-provenance.json が任意に読める。無ければ評価しないと書く。",
+      "[low / inconsistency] SKILL.md:243 は出力を system-spec/ の外に置くとするが、R1-score.md:89 は仕様書ディレクトリの外とする。SPEC_DOCSET_DIR の外にそろえる。",
+      "[low / omission] spec_dir を省いたときの既定が prompts/R1-score.md:52 にしか無く、repo_root があっても $PWD を使う。",
+      "[low / omission] SKILL.md:249-253 の receipt のコマンド例が Claude 用だと書かれていない。Codex では絶対パスが要る。",
+      "[low / smell] SKILL.md:207 に余分な空白がある。"
+    ],
     "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "R1 の15条件、R2 の8条件に手順上の対応を確認した独立静的評価。現行版からの利用者対話や公式サイト再取得の実走は範囲外。"
+  "finding_locations": {
+    "elegance:1": {
+      "sections": [
+        "知識グラフ / doctrine の追加評価次元 (C13-C16)"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "Step 4: レポート出力と整合検査"
+      ]
+    },
+    "elegance:5": {
+      "sections": [
+        "Step 4: レポート出力と整合検査"
+      ]
+    },
+    "elegance:6": {
+      "sections": [
+        "Step 0: 評価入力を固定"
+      ]
+    }
+  }
 }

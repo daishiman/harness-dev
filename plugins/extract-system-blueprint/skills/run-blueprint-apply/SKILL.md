@@ -46,6 +46,11 @@ feedback_contract: # per-skill 評価基準。content-review verdict の criteri
       text: 生成 apply-recommendations が自社コンテキストの制約 (技術スタック/リソース/既存資産) へ接地した採用/回避/差別化の実行可能な推奨になっており、blueprint 外の無根拠主張 0 件で、独立レビューアが evidence_refs+confidence から各判断を追跡できることを受入テストが確認する
       verify_by: test
       derived_from: [CL-2, CL-3, CL-4]
+    - id: OUT2
+      loop_scope: outer
+      text: Claude Code で利用者が起動した後、C02 verdict=PASS かつ draft_hash 一致を R1 で受理してから、推奨の導出が Agent で起動した独立 context の worker に委譲され、親の会話に最終成果物の絶対パスと要約だけが返り、blueprint 本体が変わっていないことを確認する。
+      verify_by: live-trial
+      derived_from: [CL-1, CL-3, CL-6]
 source: installers/doc/ClaudeCodeスキルの設計書/
 source-tier: internal
 last-audited: 2026-07-11

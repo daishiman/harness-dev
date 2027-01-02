@@ -2,9 +2,9 @@
   "target": {
     "plugin": "system-spec-harness",
     "skill": "run-system-spec-compile",
-    "skill_md_sha256": "f331dc3533845a976727ed1f7cd07fc47335868852d9903a44404eb636777417",
-    "reviewed_skill_md_sha256": "f331dc3533845a976727ed1f7cd07fc47335868852d9903a44404eb636777417",
-    "skill_dir_digest": "fd076c1c7c76976c267f891a8eb350bc244706388d176cb8010ef4e4803d4f22"
+    "skill_md_sha256": "2d3f69557285182d3926a4f5fef7e9e6cd07ba75bd8dda27607957fa5c0bebd3",
+    "reviewed_skill_md_sha256": "2d3f69557285182d3926a4f5fef7e9e6cd07ba75bd8dda27607957fa5c0bebd3",
+    "skill_dir_digest": "454a3f9c1a052722bf9f3994be4f1ce81e14bb863651e202d36784c389bee25e"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -15,8 +15,8 @@
     "dependency_break": 0,
     "smell": 1
   },
-  "reviewer": "assign-skill-design-evaluator",
-  "reviewed_at": "2026-12-12T01:00:26Z",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:58Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -26,12 +26,12 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "手順 0 の project root を 11 か所すべて `${CLAUDE_PROJECT_DIR:-$PWD}` に置き換えた。これで Codex でも Skill の shell で空にならず、cwd に戻る。SKILL.md と prompts に裸の `$CLAUDE_PROJECT_DIR` は 0 件。knowledge_ref の解決規則 (project 起点、写しが無ければ validator 自身の plugin root) も同じ式で書かれ、plugin 全体の決め方とそろった。",
-      "Runtime root contract の上方探索の行を、Claude Code 以外の 3 製品 (Codex・Antigravity・Grok) と 3 種の manifest に広げた。言い方は runtime-portability.md「product別 plugin root 契約」と同じ。この skill は名前付きの agent を起動しないので、worker の起動の行を持たないのも正本の範囲 (「agents/<name>.md を worker として起動する Skill」) と合っている。",
-      "構成 9 節、Key Rules 6〜8 (逐語のフェンス・旧版の印・既存章の片付け)、完了チェックリスト、Feedback Contract が、compile-spec-doc.py と tests の実際の振る舞いと対応している。skill の tests は通る (doc-fetch と合わせて 115 passed)。"
+      "出力先の解決を paths に一本化し、各所での組み立てをなくした",
+      "--require-evaluable と実在ゲートが、書き込みの前に止める",
+      "ゲートと描画が、1回だけ読んだ同じ内容を使う"
     ],
     "negative_feedback": [
-      "[medium] PD-002: body head 30 lines lack a Key Rule / 禁則 (MUST / NEVER / 禁止 / 必ず / '## 守ること') (progressive-disclosure)"
+      "[medium] PD-002: body head 30 lines lack a Key Rule / 禁則 （禁則の指示語または「## 守ること」） (progressive-disclosure)"
     ],
     "iteration": 1,
     "iteration_limit": 3,

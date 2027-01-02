@@ -2,23 +2,24 @@
   "target": {
     "plugin": "system-spec-harness",
     "skill": "run-system-spec-elicit",
-    "skill_md_sha256": "ac44958bb5c6c542101e1bf2706f49345aed5c68134527b4745f0a4764e0dd39",
-    "reviewed_skill_md_sha256": "ac44958bb5c6c542101e1bf2706f49345aed5c68134527b4745f0a4764e0dd39",
-    "skill_dir_digest": "9a2d60e348734de9e3df1952de4e2aea16d5a88c0d293db2d391f4c4e94ef0a9"
+    "skill_md_sha256": "ac67448ecc41a9b256d01777c352681503565f9412a6375ff0ac12a57c479d50",
+    "reviewed_skill_md_sha256": "ac67448ecc41a9b256d01777c352681503565f9412a6375ff0ac12a57c479d50",
+    "skill_dir_digest": "78d5afb59a6920f03c90270a2655a226c70218d6b86833c59429644312b29e8e"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:58Z",
+  "iterations": 2,
+  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
+    "omission": 2,
     "inconsistency": 1,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "codex-subagent:elicit_review",
-  "reviewed_at": "2026-12-15T06:00:17+00:00",
-  "iterations": 1,
-  "human_review_required": false,
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(system-spec-harness の全件 1761 passed) 初回は medium 2件 (hook の保護範囲の説明、検証コマンドの --matrix の抜け) で FAIL。直して再確認で解消を確認し PASS。OUT2 (verify_by=live-trial) は証跡が無く未達で、この PASS は OUT2 の達成を意味しない。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -27,19 +28,31 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "C1 PASS。SKILL の成果物作成・診断、R0 の foundation 確定、R1 の matrix 検証の順序が揃う。",
-      "C2 PASS。R1 と writer が必須カテゴリ、対象外、再開、進捗を保護し、R5 が比較5軸を明記する。",
-      "C3 PASS。正本パス、required-info の終了・接地・stderr 契約が SKILL・状態契約・質問バンクで一致する。",
-      "C4 PASS。4製品の起動口と root、R1 の CLI 実体と引数を確認した。"
+      "契約文が、止まる条件 (束ね記録と確定セル) と正しい更新手段を1か所で示す",
+      "R0・R1 の検証コマンドが、prompt だけを読む実行者にも引数まで分かる",
+      "OUT2 を受入テストで代えられないとし、証跡が無い間は達成と報告しないと明記している"
     ],
     "negative_feedback": [
-      "[low / omission] 製品別の起動経路の一覧から共通契約への参照がない。",
-      "[low / inconsistency] bootstrap の引数例はプロジェクトパスに空白がある場合に引用符が必要。"
+      "[medium / 未実施] OUT2 (verify_by=live-trial): 実際の対話で確かめた証跡が無く、未達。",
+      "[low / omission] prompts/R2-interview.md・R3-reask.md・R4-reopen.md の検証コマンドが名前だけの略記で、--matrix が無い。完全な形は SKILL.md:182 にある。",
+      "[low / omission] SKILL.md:184 の lint-live-trial-verdict.py は、証跡が無くても既定では警告だけで終了コード0になることが書かれていない。",
+      "[low / inconsistency] references/spec-state-contract.md:430・432 の --matrix が正本のパスの形でない。"
     ],
-    "iteration": 1,
+    "iteration": 2,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "IN1・OUT1 の決定論テスト10件と未着手状態の移行を独立コンテキストで検証。OUT2 の手順は静的に確認し、最新版の実対話は未実走。"
+  "finding_locations": {
+    "elegance:2": {
+      "sections": [
+        "feedback-contract (with-feedback-contract)"
+      ]
+    },
+    "elegance:3": {
+      "sections": [
+        "feedback-contract (with-feedback-contract)"
+      ]
+    }
+  }
 }

@@ -1,90 +1,51 @@
 {
- "target": {
-  "plugin": "skill-intake",
-  "skill": "run-notion-intake-publish",
-  "skill_md_sha256": "f8a489167509d0cc2879d0b2d3469e7dde61a7c9fbf67a5b14850b8dc97b1aaa",
-  "reviewed_skill_md_sha256": "f8a489167509d0cc2879d0b2d3469e7dde61a7c9fbf67a5b14850b8dc97b1aaa",
-  "skill_dir_digest": "6bd8ff8a2e91b1904f6895e005378ceeedf179ca814d36d115dfebe88856e748"
- },
- "review_kind": "elegance",
- "verdict": "PASS",
- "findings_summary": {
-  "contradiction": 0,
-  "omission": 1,
-  "inconsistency": 3,
-  "dependency_break": 0,
-  "smell": 2,
-  "total": 6,
-  "by_severity": {
-   "high": 0,
-   "medium": 0,
-   "low": 6
+  "target": {
+    "plugin": "skill-intake",
+    "skill": "run-notion-intake-publish",
+    "skill_md_sha256": "2cb8b8a4c77461c69d11d1b462aead7b106c0e08c25ca0fb167e517fafcfc03c",
+    "reviewed_skill_md_sha256": "2cb8b8a4c77461c69d11d1b462aead7b106c0e08c25ca0fb167e517fafcfc03c",
+    "skill_dir_digest": "c21604a4386dfed026b2c31f625e766dba905cb398492719e8687118396820ff"
+  },
+  "review_kind": "elegance",
+  "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:57Z",
+  "iterations": 1,
+  "human_review_required": false,
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 1,
+    "inconsistency": 1,
+    "dependency_break": 0,
+    "smell": 0
+  },
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(skill-intake の全件 543 passed) ",
+  "feedback_loop": {
+    "loop_scope": "both",
+    "criteria_evaluated": [
+      "IN1",
+      "IN2",
+      "OUT1"
+    ],
+    "positive_feedback": [
+      "初回か再公開かを公開の痕跡の中身で判定し、迷うときに新規作成へ倒さない",
+      "rev 違いも含めて復元記録を検査する",
+      "中止したときに guard の pending を閉じる手順がある"
+    ],
+    "negative_feedback": [
+      "[low / inconsistency] references/resource-map.yaml:12 の「44=トークン無し・401」が、references/republish-contract.md:29 の「Keychain のトークン取得失敗・HTTP 401」と違う言い方になっている。",
+      "[low / omission] SKILL.md:259 の exit 51 の説明は、公開結果を読めず明示の page も無い場合に当てはまらない。このときは publish の段で exit 2 になる (Notion には触れない)。"
+    ],
+    "iteration": 1,
+    "iteration_limit": 3,
+    "hook_trigger": "manual",
+    "next_action": "none"
+  },
+  "finding_locations": {
+    "elegance:2": {
+      "sections": [
+        "3. pipeline 起動 (唯一の publish 発火点)"
+      ]
+    }
   }
- },
- "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。SKILL.md を直した main とは別の context で、Read/Glob/Grep だけを持つ)",
- "reviewed_at": "2026-12-16T02:45:21.269Z",
- "iterations": 2,
- "human_review_required": false,
- "feedback_loop": {
-  "loop_scope": "both",
-  "criteria_evaluated": [
-   "IN1",
-   "IN2",
-   "OUT1"
-  ],
-  "positive_feedback": [
-   "単一発火点の契約は、文書 (SKILL.md:80, 229) と lint (tests/test_skill_intake_notion_contract.py:406-413) の両方で縛られており、IN1 を機械的に確かめられる。",
-   "公開写しかどうかの判定式が SKILL.md:171、intake_publish_pipeline.py:52、republish-contract.md:10、abstraction-contract.md:14-15 で同じなので、改訂 B の入力の形 (context.json の要否) が文書と script のあいだで食い違っていない。",
-   "復元記録の status の表 (SKILL.md:260-266) は、publish の書き込み (publish_notion_page.py:395-418) とも、run-intake-revise の .resolved.json・.superseded.json の扱いとも一致している。段階 1 の Bash の glob 検査は、この表を実際に走らせて確かめられる形になっている (test_skill_intake_notion_contract.py:416-421)。",
-   "exit の表 (republish-contract.md:23-31) は、各 script の分岐 (validate-notion-ready・verify_notion_schema・pipeline・publish の 44/51/52) とそれぞれ対応している。",
-   "Pre-choice の下見を、Notion にも Keychain にも触れないローカルの処理に限っている (SKILL.md:90)。secret-scrub は一致した値を出さず、file:line だけを出す (SKILL.md:205)。秘密の値が transcript に写らない。",
-   "未実装の拒否条件を「機械判定しない」と明示して、Checklist から外している (republish-contract.md:66-76)。Goodhart 的に、満たしたことにしてしまう余地を残していない。",
-   "Gotcha 5 (SKILL.md:317-319) は、guard の pending が残ったときの閉じ方を具体的なコマンドで示している。"
-  ],
-  "negative_feedback": [
-   "[low / inconsistency] run-intake-finalize を「render の入力 context.json と intake.md / intake.json を作る」と紹介しているが、これは改訂 B より前の説明のままである。既定の phase 成果物の経路は context.json を作らない。作るのは、publication を持つ intake.json、intake-publication.json、notion-manifest.json である。本文の SKILL.md:67 と 307 は経路ごとに分けて書けているので、ここだけが古い。 根拠: plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:337, plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:67, plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:307, plugins/skill-intake/skills/run-intake-finalize/SKILL.md:116, plugins/skill-intake/skills/run-intake-finalize/SKILL.md:147 直し方: 例えば「Phase 9。intake.md / intake.json を作る (phase 成果物の経路では publication を持つ公開写しと notion-manifest.json、context.json の経路では render の入力 context.json も)。初回が fidelity で止まったときの戻り先」に直す。",
-   "[low / inconsistency] secret_keychain_label の既定値を notion-intake-token としている。実装と他の文書では、既定の Keychain service は notion-api-key.<keychain-prefix> である。別の sink へ流用する人が、この表を正本として読み違えるおそれがある。 根拠: plugins/skill-intake/skills/run-notion-intake-publish/references/abstraction-contract.md:12, plugins/skill-intake/scripts/notion_config.py:37, plugins/skill-intake/README.md:21, plugins/skill-intake/references/keychain-setup.md:53, plugins/skill-intake/references/execution-contract.md:19 直し方: 既定値を `notion-api-key.<keychain-prefix>` (account=`<keychain-prefix>`、`INTAKE_KEYCHAIN_SERVICE` で上書きできる) に直す。",
-   "[low / inconsistency] eval-log/notion-conflicts.json を「pipeline が書く」出力の列に入れている。実際にこれを書くのは、段階 2 の接続検査の verify_notion_schema.py だけである。段階 2 の説明 (SKILL.md:225) はこれを正しく書いているので、同じ文書の中で書き手の帰属が食い違う。db-id-resolution.json は publish と verify_notion_schema の両方が書くので、この列に入っていてよい。 根拠: plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:68, plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:75, plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:225, plugins/skill-intake/scripts/verify_notion_schema.py:109, plugins/skill-intake/scripts/publish_notion_page.py:555, plugins/skill-intake/scripts/verify_notion_schema.py:85 直し方: 75 行目を「接続検査 (verify_notion_schema.py) が書く eval-log/notion-conflicts.json と、接続検査と publish が書く eval-log/db-id-resolution.json」のように、書き手を分けて書く。",
-   "[low / smell] notion-publish-result.json があるかどうかだけで MODE=revise にし、notion_target も読まない。一方、pipeline の初回ゲート _has_publish_artifact は中身で判定し、page_id の無い result を公開の痕跡と見なさない。このゲートは、失敗のあとに残った空ファイルから自動で回復するために置かれている。SKILL を通すと --revise が付くので、この回復の経路には入らない。結果として verify_assets・render・fidelity・quality_gate を走らせた後、publish の exit 51 で止まる。page_id の無い result が残ることは現実には稀なので、low とした。 根拠: plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:192, plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:196, plugins/skill-intake/scripts/intake_publish_pipeline.py:103-124, plugins/skill-intake/scripts/intake_publish_pipeline.py:296, plugins/skill-intake/scripts/publish_notion_page.py:584-588 直し方: 段階 1 の判定を、result の中に page_id か id があるかで行うようにする (pipeline の _has_publish_artifact と同じ基準)。あるいは、この非対称が意図したものなら、SKILL.md:207 にその理由を 1 文書き足す。",
-   "[low / omission] 段階 1 の Bash は、公開写しでない v2 の intake.json で context.json が無ければ exit 2 にする。この分岐を確かめる test が無い。_run_local_check の fixture は、どれも {\"publication\": {}} の公開写しである。また PNG の添付 attach_local_images には、_replace_page_contents のような fake fetch の test が無い。verified_local_images と、publication を render 元にする経路は、pipeline の dry-run (test_finalize_gates.py:90-93) で間接に通っている。 根拠: plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:171-173, tests/test_skill_intake_notion_contract.py:428, tests/test_skill_intake_notion_contract.py:458, tests/test_skill_intake_notion_contract.py:467, plugins/skill-intake/scripts/publish_notion_page.py:629, plugins/skill-intake/scripts/publish_notion_page.py:636, plugins/skill-intake/tests/test_finalize_gates.py:90-93 直し方: test_skill_intake_notion_contract.py に、次の 2 つを足す。(a) schema_version を持ち publication を持たない intake.json で context.json が無いと exit 2 になり、置けば通る parametrize。(b) attach_local_images が file_uploads の順で呼ばれ、image ブロックが file_upload 参照に置き換わることを fake fetch で確かめる test。",
-   "[low / smell] 同じ理由が二重に書かれている。1 つ目は、復元記録の検査が notion-rollback.json と notion-rollback-<rev>.json の両方を読む理由で、1 の補足と「復元記録の扱い」の冒頭がほぼ同じ文である。2 つ目は exit 51 の target_mismatch・target_resolution・page_id_consistency の説明で、SKILL.md:250 と republish-contract.md:33-37 がほぼ同じ内容である。改訂 A を足したときに、参照で済む箇所まで本文に書いたと見られる。 根拠: plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:206, plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:256, plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:250, plugins/skill-intake/skills/run-notion-intake-publish/references/republish-contract.md:33-37 直し方: SKILL.md:256 を「1 の Bash が両方を見る理由は 1 の補足」の参照に縮める。SKILL.md:250 は手順に要る 1 文 (mismatch と未解決は exit 51 で、新規ページは作らない) と republish-contract.md への参照だけにする。"
-  ],
-  "iteration": 2,
-  "iteration_limit": 3,
-  "hook_trigger": "manual-full-content-review",
-  "next_action": "none"
- },
- "notes": "criteria の判定: IN1 PASS: Key Rule 1 (plugins/skill-intake/skills/run-notion-intake-publish/SKILL.md:80) が、段の script を直接呼ぶことを禁じている。段階 3 の argv (SKILL.md:233-241) が起動するのも intake_publish_pipeline.py だけである。SKILL.md と references/*.md の fenced block に段の script 名が出ないことは、lint の tests/test_skill_intake_notion_contract.py:406-413 が確かめる。fence の中に出る他の .py は 3 つで、いずれも段ではない。validate-notion-ready.py と verify_notion_schema.py は接続検査 (SKILL.md:216, 219)、extract-plugin-root.py と build-external-mutation-guard.py は guard (SKILL.md:106, 115, 122-123) である。render・quality_gate・publish を実装し直した箇所も無い (SKILL.md:135, 141)。 / IN2 PASS: 再公開では pipeline が publish に --require-update と既定の --rollback-out を渡す (plugins/skill-intake/scripts/intake_publish_pipeline.py:408-410)。page を解決できなければ stage=target_resolution の exit 51 になる (同:296-301)。既存の result と食い違えば target_mismatch の exit 51 になる (同:302-314)。quality_gate へは --result-path と --prev-page-id を渡し (同:389)、page_id_consistency (quality_gate.py:90) が同じ照合をもう一度行う。publish 側でも、page_id が無ければ create をせずに 51 を返す (publish_notion_page.py:584-588)。create は POST の直後に result を書く (同:645-649) ので、再実行は update に収束する。SKILL は notion-url.txt を --page-url として渡す (SKILL.md:189-191, 196-198)。test は tests/scripts-plugins/test_skill_intake__intake_publish_pipeline.py の 247・254・266・442・461・494・614-678 行にある。pytest は実行していない。 / OUT1 PASS: 責務は 1 層の wrapper (SKILL.md:137-141) に絞られ、流れは「副作用前の検査 (段階 1・2) → 単一発火点の起動 (段階 3) → exit code の伝搬 (SKILL.md:76, 302、republish-contract.md:21-31)」である。aggregator と fidelity guard との境界は SKILL.md:129-135 と 335 にある。All-or-Nothing・Keychain・読み取り専用の契約は SKILL.md:82-84 と republish-contract.md:46-52 に過不足なく書かれている。改訂 A (復元記録、SKILL.md:254-266) と改訂 B (公開写し、SKILL.md:67, 171-173) の入力契約は、SKILL・republish-contract.md:10・abstraction-contract.md:14-15・intake_publish_pipeline.py:52-56 で同じ式になっている。見つかった不整合はすべて low である。\nBD-004: PASS\n読んだのは Read と Grep だけで、ファイルは何も編集していない。pytest も各 script も実行していないので、test が通るかどうかは観測していない。IN2 の PASS は、コードの分岐と test の定義行を読んで判断した。行番号の基準は worktree root /private/tmp/claude-501/-Users-dm-orca-workspaces-harness-main-2/4b4e5e48-f266-42e4-bd31-090d62a0ba01/scratchpad/ci-merge である。全文を読まなかったファイルは次のとおり。tests/scripts-plugins/test_skill_intake__intake_publish_pipeline.py は test 名と一部の行だけを確かめた。verify_notion_schema.py と convert_md_to_json.py も一部しか読んでいない。finding にしなかった観察が 3 つある。(1) validate_intake_schema.py:40-43 は公開写しの条件に「schema_version が無いこと」を含めるが、SKILL.md:171 と pipeline:52 は schema_version を見ない。両方を持つ intake.json を作る producer は確かめられなかったので、推測の finding にはしなかった。(2) republish-contract.md:29 は「publish で 44 が出たら rollback の status を確かめる」としている。更新の途中で 401 が出ても復元に成功すれば再 raise されて 44 になり、status は restored になる (publish_notion_page.py:411-419, 665)。つまりこの記述は正しい。(3) validate-notion-ready.py は --database-id を受け取らず、config の DB を確かめる。さらに INTAKE_ALLOW_ENV_TOKEN=1 という CI 専用の抜け道がある。どちらも SKILL の契約とは直接ぶつからない。",
- "finding_locations": {
-  "elegance:1": {
-   "sections": [
-    "関連スキル"
-   ]
-  },
-  "elegance:2": {
-   "sections": [
-    "references/abstraction-contract.md 差し替え点の表"
-   ]
-  },
-  "elegance:3": {
-   "sections": [
-    "Purpose & Output Contract の出力"
-   ]
-  },
-  "elegance:4": {
-   "sections": [
-    "1. 引数正規化とローカル検査 (MODE の判定)"
-   ]
-  },
-  "elegance:5": {
-   "sections": [
-    "test の被覆 (改訂 B の入力の形)"
-   ]
-  },
-  "elegance:6": {
-   "sections": [
-    "1 の補足 / 復元記録の扱い / 3. pipeline 起動"
-   ]
-  }
- }
 }

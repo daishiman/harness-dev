@@ -2,23 +2,24 @@
   "target": {
     "plugin": "guide-doc-generator",
     "skill": "run-handout-extract",
-    "skill_md_sha256": "16ba6eefc3f81f4e5c29c0fd580fa2b914da4f92b61186d9dbb7e9b71ec6f807",
-    "reviewed_skill_md_sha256": "16ba6eefc3f81f4e5c29c0fd580fa2b914da4f92b61186d9dbb7e9b71ec6f807",
-    "skill_dir_digest": "b315385f4d6861ab56467fa351894835cc73f761f43dee23486892a4d876e242"
+    "skill_md_sha256": "a6da8d22fa4eaeb86cc9666034b008af13aea5e1b9d303a530e96999b3229ce6",
+    "reviewed_skill_md_sha256": "a6da8d22fa4eaeb86cc9666034b008af13aea5e1b9d303a530e96999b3229ce6",
+    "skill_dir_digest": "a500906bd90fa7c0ca9ac9d5f0f0f33525692ebdea0f03e1349da1eff8826701"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:56Z",
+  "iterations": 2,
+  "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
+    "omission": 0,
     "inconsistency": 0,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "codex-subagent:intake_review",
-  "reviewed_at": "2026-12-15T11:21:13+00:00",
-  "iterations": 2,
-  "human_review_required": false,
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(guide-doc-generator の全件 3415 passed) 初回は medium 1件 (本文から外した「通り切らないキーパスが残る」という古い注意が R2-complete に残る) で FAIL。直して再確認で解消を確認し PASS。再確認では R1-scan と R3-roundtrip を読み直していない (初回から変更なし)。OUT2 (verify_by=live-trial) は文面の対応だけを確かめた。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -27,25 +28,15 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "C1 PASS。初回の R1〜R3 と、検証未通過時の部分結果の扱いが明確である。",
-      "C2 PASS。HTML の信頼境界と、構造破損時の成果物なしが実装と手順で一致する。",
-      "C3 PASS。正規化、再レンダリング、自己完結性検査、元と再生成の2比較が一貫する。",
-      "C4 PASS。C12/C11/C16/C20 の実コマンドをつないだ合成検証で両比較が等価となり、元 HTML の内容を維持した。"
+      "マーカーがそろった HTML の検証落ちは読み落とし、マーカーの無い意味情報は利用者への確認と分け、どちらも値を作って塞ぐことを禁じている",
+      "成果物が無い場合の詳細を references/c20-output.md にまとめ、終了コードの説明が二重にならない"
     ],
     "negative_feedback": [
-      "[low / omission] 初回提示の節から、破損時に成果物がないことを規定する R1 と Gotchas を参照できると明確。"
+      "[medium / 未実施] OUT2 (verify_by=live-trial): 実走の証跡は確かめていない。"
     ],
     "iteration": 2,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
-  },
-  "notes": "IN1・OUT1 は実装と合成 fixture で確認した。OUT2 の実在する手書き HTML を使った製品上の対話は未実施。",
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "Pre-choice usable artifact execution"
-      ]
-    }
   }
 }

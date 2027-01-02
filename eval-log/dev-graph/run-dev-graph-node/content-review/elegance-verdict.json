@@ -2,23 +2,24 @@
   "target": {
     "plugin": "dev-graph",
     "skill": "run-dev-graph-node",
-    "skill_md_sha256": "05321263a68f20041f1a4fd6d6d1336a8efb8d2f73825fbc41f05e8bc169e233",
-    "reviewed_skill_md_sha256": "05321263a68f20041f1a4fd6d6d1336a8efb8d2f73825fbc41f05e8bc169e233",
+    "skill_md_sha256": "a5c55554b5082e1f38f560c318ec0aa582105bb42a781ad58892a8c806de4964",
+    "reviewed_skill_md_sha256": "a5c55554b5082e1f38f560c318ec0aa582105bb42a781ad58892a8c806de4964",
     "skill_dir_digest": "574e04a9a5f0784d39d0a340e97cc1039e19e39b6183c730e0a8f9691a093dc0"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "findings_summary": {
-    "contradiction": 0,
-    "omission": 1,
-    "inconsistency": 0,
-    "dependency_break": 0,
-    "smell": 2
-  },
-  "reviewer": "codex-subagent:sync_evidence",
-  "reviewed_at": "2026-12-15T04:39:50+00:00",
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T12:09:54Z",
   "iterations": 1,
   "human_review_required": false,
+  "findings_summary": {
+    "contradiction": 0,
+    "omission": 0,
+    "inconsistency": 0,
+    "dependency_break": 1,
+    "smell": 0
+  },
+  "notes": "rf の修正 (main の取り込み後) の内容レビュー。評価者は harness-creator:elegant-initial-draft-evaluator (Read/Glob/Grep のみ。変更を書いた担当とは別の context)。評価者はスクリプト・テスト・lint を実行していないので、criteria の判定は「手順と検査が本文・実装に対応している」という意味である。テストは親が別に実行した。(dev-graph の全件を実行し、失敗はこの記録が古いことによる3件と、計画書の完了条件の文面のずれ1件だけ。ずれは component-inventory.json を本文にそろえて解消した) ",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -28,38 +29,22 @@
       "OUT3"
     ],
     "positive_feedback": [
-      "C1: reimport-spec の分類免除、入力と停止条件がプレビュー・適用に渡る。",
-      "C2: 既存章には現在ノードのリビジョンと新しい独立評価証跡を要求する。",
-      "C3: R2 の reimports[] と revision が R3 の apply および C02 の入力に一致する。",
-      "C4: C19 の lineage gate と C02 の writer を使い、同じ根拠を別手順で作り直さない。"
+      "ロックの説明が実装と合い、2つの writer が同じロックファイルを共有する",
+      "拒否コードと次に取る操作が対で書かれている",
+      "expected_graph_revision は apply で必須、dry-run だけ省略可と明示している"
     ],
     "negative_feedback": [
-      "[low / smell] SKILL.md:174。単発の操作でゴールシーク成果物を作る指示の適用範囲は節の位置と post-choice の宣言に依存する。",
-      "[low / smell] SKILL.md:158–163,185,202–207。Pre-choice receipt の連鎖と baseline の一致は、明記された手動照合に依存する。",
-      "[low / omission] SKILL.md:175–177,208–211。Codex verifier の起動名から進捗の正規名への変換と、名前付き定義のない責務プロンプトを起動する手順を明示できる余地がある。起動名をそのまま転記した場合は検査で停止する。"
+      "[low / dependency_break] SKILL.md:110 の再取込へのリンクのアンカーが、lineage-gate.md:11 の今の見出しと一致しない (ファイルは開ける)。「改訂だけ」も、生成元の版の変更を含む今の仕様より狭い。"
     ],
     "iteration": 1,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "R2/R3 と C19 lineage gate を再照合。IN1・OUT2・OUT3 の静的根拠を確認。OUT1 の5種類の作成と更新は既存テスト設計を確認した。現行版の native live trial は未検査。",
   "finding_locations": {
     "elegance:1": {
       "sections": [
-        "ゴールシーク配線"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "完了チェックリスト",
-        "ゴールシーク検証"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "ゴールシーク配線",
-        "ゴールシーク検証"
+        "Classification and write"
       ]
     }
   }
