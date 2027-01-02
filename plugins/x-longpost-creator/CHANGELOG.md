@@ -13,11 +13,11 @@
 - `scripts/lib/debate-rules.js` を足した。debate.txt と出力ファイルの節の読み方（parseDebate）・形の誤り（shapeErrors）・Q1〜Q11（bodyChecks）・賛否の確かめ（whyChecks）を1か所に置き、`assemble.js`・`check-debate.js`・`verify-longpost.js`・`style-profile-lib.js`・`apply-review.js` がここから読む。字数と行の値は `RANGE`（1本20〜90字・1行30字以下・2〜3行）
 - `scripts/check-debate.js` を足した。`--why <debate-why.txt> [--debate <debate.txt> [--body]] [--out]`。W1〜W5（5行で問い1〜5 の順・「賛成/反対」か「答えA/答えB」の形・空でない・2つが同じでない・「特にない」「人による」だけでない）を FAIL、W6（8字未満の返信）を WARN にする。`--debate` で W0（debate.txt の形）、`--body` で Q1〜Q10 も見る（書き手が組み立ての前に回す。Q11 は比べる本文がまだ無いので見ない）。終了コードは 0・1・2
 - `assets/output-template.md` に `# 投稿文（賛否・問いかけ）` の節（変数 `{{投稿文_賛否}}`）を足した。位置は `# 投稿文（長文）` の後、`# タイトル` の前
-- `assets/role-reading.json` に役 debate（段3・雛形 5.11）を足した。読むのは `debate-post-formats.md` の全文と `short-post-voice.md` の「2. 語尾の使い分け」「5. 言葉づかい」「6. 真似しないもの」で、長文A・投稿1〜9 は渡さない。1.7.0 の動画とホームページへの案内（crosslinks-guide.md「5.」）と合わさって字数が変わった見直しの3役（rv-match・rv2・rv3）は、measured と limit を2027-01-02 に測り直した（全12役で pack の字数と measured が同じ）
+- `assets/role-reading.json` に役 debate（段3・雛形 5.11）を足した。読むのは `debate-post-formats.md` の全文と `short-post-voice.md` の「2. 語尾の使い分け」「5. 言葉づかい」「6. 真似しないもの」で、長文A・投稿1〜9 は渡さない。1.7.0 の動画とホームページへの案内（crosslinks-guide.md「5.」）と合わさって字数が変わった見直しの3役（rv-match・rv2・rv3）と、SKILL.md の検証の群の一覧に Q を足した分だけ変わった long-a・posts は、measured と limit を2027-01-02 に測り直した（全12役で pack の字数と measured が同じ）
 - `scripts/prep.js` が段3 の `brief-debate.txt` も作る。長文だけの回（`--long-only`）も作る
 - `scripts/assemble.js` の最初の段に check-debate を足し、投稿9・アイデアコンパスと一緒に問い1〜5 を出力ファイルへ入れる。debate.txt・debate-why.txt が無い・形が違う・check-debate が rc 0 でないときは終了コード2で止め、組み立てない。終了コード1 は今までどおり「xl-check が不合格」だけに使う
 - `scripts/verify-longpost.js` に Q0〜Q11 を足した。Q0（節の形）〜Q9 は FAIL、Q10（5本で書き出し・締めが重なる）と Q11（長文A・投稿1〜9 と同じ文）は WARN。`--long-only` でも見る。節の無いファイルは「INFO Q0-賛否の節:」の1行だけを出し、Q1〜Q11 は見ない
-- `scripts/xl-check.js` の values_line の末尾に「、賛否短文 1=N字・…・5=N字」（節の無いファイルは「、賛否短文 節なし」）を、出力の highlights に `debate_chars` を足した
+- `scripts/xl-check.js` の values_line の投稿1〜8 の後（`--crosslinks` の回は check-crosslinks の前）に「、賛否短文 1=N字・…・5=N字」（節の無いファイルは「、賛否短文 節なし」）を、出力の highlights に `debate_chars` を足した
 - `scripts/style-profile-lib.js` の extractParts が問い1〜5 の本文（debate）も取り出し、`scripts/check-recent-style.js` が投稿1〜9 と同じ規則・同じ経路で照らす（V1〜V3 は投稿1〜8 だけのまま）
 - `scripts/apply-review.js` の target が問い1〜5 も切り出し、指摘の節に「問いN」を書ける。節の無いファイルでは前と同じものを書く
 - `skills/run-x-longpost-create/SKILL.md` に「## 賛否・問いかけ短文（問い1〜5）」の節を足した。置き場は「絶対遵守ルール（最優先）」の後で、その中ではない。絶対遵守ルールの節は役 long-a と posts の pack に丸ごと入るので、中に置くと両方の pack が576字ずつ増える（この2役は問い1〜5 を書かない）
@@ -27,7 +27,7 @@
 - `fast-path-roles.md` の §3 と §6 は変えていない。§3 は役 long-a と posts の pack に入るので、直すと両方の measured が変わる。§6 は role-reading.json を指すだけである。`resource-map.yaml` も変えていない（skill 直下の references だけの索引で、一覧を再掲しないと書いてあるため）
 - `plugin-composition.yaml` の capabilities に `scripts/check-debate.js`（core）を、dependencies に run-x-longpost-create → check-debate.js の calls の辺を足した。`scripts/lib/` は今までどおり列挙しない
 - `EVALS.json` に 2026-12-20 の entry を足した
-- テスト: `tests/scripts-plugins/test_x_longpost_creator__selftest.py` に check-debate の selftest の読み方を足した（selftest は7本）。`test_x_longpost_creator__text_pipeline.py` の `_vars()` に `投稿文_賛否` を空で足した（雛形に変数が増え、未解決の変数で止まっていたため）
+- テスト: `tests/scripts-plugins/test_x_longpost_creator__selftest.py` に check-debate の selftest の読み方を足した（selftest は、1.7.0 の check-crosslinks と合わせて8本）。`test_x_longpost_creator__text_pipeline.py` の `_vars()` に `投稿文_賛否` を空で足した（雛形に変数が増え、未解決の変数で止まっていたため）
 
 ### 締めた判定
 

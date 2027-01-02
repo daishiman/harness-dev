@@ -165,7 +165,7 @@ ${XLP_OUTPUT_DIR}/
 | `memo.txt` | 構造化メモ（`## 構造化` の `"""` の中身） |
 | `transcript.txt` | 文字起こし原文（`## 文字起こし` の `"""` の中身）。文字起こしが無い回は空のファイルを置く（ファイルが無いと終了コード2） |
 | `debate.txt` | 賛否・問いかけ短文 問い1〜5（[references/debate-post-formats.md](../references/debate-post-formats.md) §5 の形）。無い・`## 問いN｜型` が問い1〜5 の順で型も合っていない・各問いのコードブロックが1つでない、は終了コード2 |
-| `debate-why.txt` | 問い1〜5 の賛否の確かめ（同じ §5 の形。1本1行）。ファイルには入れない。無いと終了コード2、中身の検査（scripts/check-debate.js）が FAIL なら終了コード2（段 debate） |
+| `debate-why.txt` | 問い1〜5 の賛否の確かめ（同じ §5 の形。1本1行）。ファイルには入れない。無いと終了コード2、中身の検査（scripts/check-debate.js）が FAIL なら終了コード2（段 check-debate） |
 
 どの入力も、BOM・CR と先頭・末尾の空行を落として読まれる（中の行は変わらない）。長文だけの回（`--long-only`）は `posts-*.txt` と `post9.txt` を読まない（`debate.txt` と `debate-why.txt` は読む）。
 
@@ -175,7 +175,7 @@ ${XLP_OUTPUT_DIR}/
 node ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/assemble.js --work "[作業フォルダ]" --date "YYYY-MM-DD" [--long-only]
 ```
 
-assemble.js が中で回す順（`[作業フォルダ]/assemble.json` の `stopped_at` に出る段名。止まった段より後は回さない）: inputs（.txt を読み vars.json を書く）→ debate（scripts/check-debate.js で debate-why.txt を見る）→ generate-filename（§4.2）→ guard → 手順1 expand-template-json（`--json`。`missingVars` が空か）→ 手順2 expand-template（`--output` で作業ファイルを書く）→ insert（投稿9・アイデアコンパス。Step 7.4・7.5）→ 手順3 format-blocks（長文Bを長文Aから作り、短文の詰まった行を割る。Step 7.8）→ 手順4 validate-headings（終了コード0・1は先へ進む）→ xl-check（Step 8 の検査7本。結果は `[作業フォルダ]/xl-check.json`）。
+assemble.js が中で回す順（`[作業フォルダ]/assemble.json` の `stopped_at` に出る段名。止まった段より後は回さない）: inputs（.txt を読み vars.json を書く）→ check-debate（scripts/check-debate.js で debate-why.txt を見る）→ generate-filename（§4.2）→ guard → 手順1 expand-template-json（`--json`。`missingVars` が空か）→ 手順2 expand-template（`--output` で作業ファイルを書く）→ insert（投稿9・アイデアコンパス。Step 7.4・7.5）→ 手順3 format-blocks（長文Bを長文Aから作り、短文の詰まった行を割る。Step 7.8）→ 手順4 validate-headings（終了コード0・1は先へ進む）→ xl-check（Step 8 の検査7本。結果は `[作業フォルダ]/xl-check.json`）。
 
 `validate-headings.js --file` は F4 で A の Markdown 見出しを除いた本文と B の先頭タイトルを除いた本文を空白・改行正規化して同値比較し（B の `【…】` 見出し行は比較対象外。外すのは F6 と同じ数え方で見出しに数えた行だけで、A の本文にもある `【…】` だけの行は B に残して比べる）、F5 で B の非空本文行に2文以上が詰まっていないかを検証し、F6 で B の見出しが `【】` で囲まれ A の見出し2と順序込みで一致するかを検証する。いずれかが FAIL なら候補は scratch に留め、正規配置先へ昇格させない（手順5「置く」へ進まない）。
 

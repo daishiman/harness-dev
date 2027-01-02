@@ -76,7 +76,7 @@ X長文投稿クリエーター内の処理を「スクリプト（決定論的�
 | `update-neta-file.js` | 00ネタファイル更新 | ファイルパス、ファイル名 | JSON（結果） |
 | `log_usage.js` | 使用記録（`XLP_LOG_FILE`） | 結果、Phase | ログファイル |
 | `lib/xlp-paths.js` | 出力先・`_style/`・`_reach/`・00ネタの決め方の1か所 | 引数と env | パス |
-| `lib/debate-rules.js` | 賛否・問いかけ短文の読み方と判定の1か所（assemble・check-debate・verify-longpost が使う） | - | - |
+| `lib/debate-rules.js` | 賛否・問いかけ短文の読み方と判定の1か所（assemble・check-debate・verify-longpost・style-profile-lib・apply-review が使う） | - | - |
 
 図解・サムネイルのスクリプト（build-visual-prompts.js など）は [resource-map.md](resource-map.md) の scripts の表を見る。
 

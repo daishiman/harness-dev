@@ -9,7 +9,7 @@
     "limit": "役ごとの上限は、measured_at に測った字数に10%を足して切り上げた値。超えても rc は 0 のまま、結果 JSON に WARN を書くだけ",
     "work_files": "作業フォルダのファイル（実行中にできるもの）は pack に入れない。役が読む作業ファイルだけを持ち、雛形の本文にそのパスが無いときだけ brief が雛形の外に1行足す。要素には任意で \"must_exist\": true（brief のときにそのファイルが無ければ rc=2 で止める）と \"fresh_check\": true（apply-review.js target の控え〔パス〕.src.json があれば、控えの file と transcript を今読んで sha256 を比べ、違えば rc=2 で止める。控えが無ければ止めず warn に出す）を付けられ、付けるのは見直し役が読む切り出しだけ（書き手の置き先はまだ無いので付けない）"
   },
-  "measured_at": "2027-01-02T12:20:53+09:00",
+  "measured_at": "2027-01-02T12:36:24+09:00",
   "fast_path": {
     "file": "skills/run-x-longpost-create/references/fast-path-roles.md",
     "review_heading": "## 2. 見直し",
@@ -277,8 +277,8 @@
       ],
       "work_files": [],
       "work_files_note": "この役は作業フォルダのファイルを work_files に持たない。構造化メモ・transcript.txt・控え4本・材料・本人の書き方は §5.1 の雛形の穴で渡す",
-      "measured": 78156,
-      "limit": 85972
+      "measured": 78158,
+      "limit": 85974
     },
     {
       "id": "themes",
@@ -344,8 +344,8 @@
       ],
       "work_files": [],
       "work_files_note": "この役は作業フォルダのファイルを work_files に持たない。テーマ割りの控え・構造化メモ・transcript.txt・控え4本・材料・本人の書き方は §5.2 の雛形の穴で渡す",
-      "measured": 40060,
-      "limit": 44066
+      "measured": 40062,
+      "limit": 44069
     },
     {
       "id": "post9",

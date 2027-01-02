@@ -11,7 +11,7 @@
  *   check-debate.js       作業フォルダの debate-why.txt を whyChecks で見る（FAIL があれば assemble.js が止める）
  *   verify-longpost.js    出力ファイルの `# 投稿文（賛否・問いかけ）` の節を parseDebate で読み、bodyChecks で Q1〜Q11 を出す
  *   style-profile-lib.js  extractParts の debate（check-recent-style.js が投稿1〜9 と同じ規則を当てる）
- *   apply-review.js       節の名前（DEBATE_NAME）と見出しの形（HEAD_RE）
+ *   apply-review.js       節の名前（DEBATE_NAME）
  *
  * 他のモジュールを読まない（style-profile-lib.js から読まれるので、循環させない）。
  */

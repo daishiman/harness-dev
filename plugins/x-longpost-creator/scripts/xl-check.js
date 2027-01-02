@@ -52,11 +52,12 @@
  *     長文A <N>字                                 （verify の L7 の字数）
  *     投稿9 <N>字[（範囲外）]                      （verify の S3-9 の字数。範囲は 400-499）
  *     投稿1〜8 1=<N>字[（範囲外）]・2=<N>字・…・8=<N>字（verify の S3-1〜S3-8 の字数。範囲は 180-220）
- *     check-crosslinks FAIL <N>件・WARN <M>件      （--crosslinks を渡した回だけ。全部を省いた回は「check-crosslinks 省いた」）
  *   --long-only の回は、投稿9 と投稿1〜8 の2項目の代わりに「長文だけの回（投稿9・投稿1〜8 の値なし）」を置く
- *   最後に、賛否・問いかけ短文の字数を置く（--long-only の回も置く）:
+ *   その次に、賛否・問いかけ短文の字数を置く（--long-only の回も置く）:
  *     賛否短文 1=<N>字[（範囲外）]・2=<N>字・…・5=<N>字（verify の Q5 の字数。範囲は 20-90。正本は references/debate-post-formats.md §4）
  *     節が無いファイル（verify が「INFO Q0-賛否の節:」の行を出した。1.10.0 より前のもの）は「賛否短文 節なし」、Q5 の行が読めなければ「賛否短文 不明」
+ *   --crosslinks を渡した回だけ、最後に案内の検査の件数を置く:
+ *     check-crosslinks FAIL <N>件・WARN <M>件（全部を省いた回は「check-crosslinks 省いた」）
  *   検査名は verify-longpost・check-recent-style・投稿9の字数・validate-headings・check-no-emoji・reach-learnings variety・
  *   format-blocks・測っている間にファイルが変わった。rc=2 で不合格の検査もあるときは「回せなかった: …／不合格: …」
  *   読めなかった値は「不明」と書く。< と > は〈 〉に置き換える（role-pack.js の雛形の穴と取り違えないため）

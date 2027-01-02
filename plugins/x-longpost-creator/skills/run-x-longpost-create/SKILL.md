@@ -28,7 +28,7 @@ contract:
     - 見出し1の直後に見出し2が 3〜8 個存在すること
     - 長文 A/B は 1800〜2500 文字（空白・改行を除く／count-chars.js の測定。ファイルとしての合否は verify-longpost.js の L7・L8）に収めること
     - 長文投稿と短文投稿を同時に作る場合は投稿9｜要約型（400〜499 文字。空白・改行を除く／count-chars.js の測定）を必ず出力すること
-    - 長文投稿を作る回（長文だけの回も）は賛否・問いかけ短文（問い1〜5）を5本出力し、check-debate.js と verify-longpost.js の Q0〜Q9 が FAIL 0 であること（型・形・賛否の確かめの正本は references/debate-post-formats.md。この節を入れる前に作ったファイルは verify の INFO で通る）
+    - 長文投稿を作る回（長文だけの回も）は賛否・問いかけ短文（問い1〜5）を5本出力し、check-debate.js と verify-longpost.js の Q0〜Q9 が FAIL 0 であること（型・形・賛否の確かめの正本は ../../references/debate-post-formats.md。この節を入れる前に作ったファイルは verify の INFO で通る）
     - タイトル文字列は見出し1・長文Bの先頭行・`# タイトル` セクション・ファイル名の 4 箇所で一字一句一致させること
     - 長文Aの Markdown 見出しを除いた本文と長文Bの先頭タイトルを除いた本文は、空白・改行正規化後に同値であること（比べ方の細部は references/heading-structure-rules.md §4.1）
     - 長文Bの非空本文行に2文以上を詰めないこと
@@ -214,7 +214,7 @@ runtime_root_policy: host-skill-path
 - 長文Bの分割点は必ず「、」「。」と、文末の「？」「！」の直後（括弧の中では割らない）。短文（投稿1〜8）は句読点が無くても文節の切れ目で切ってよい（[../../references/short-post-voice.md](../../references/short-post-voice.md) §3）。どちらも文節・単語の途中では絶対に切らない
 - 検証は `node "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/format-blocks.js" --file <path> --check` で行い、目安を外れたら `--check` を外して整形する。正本: [references/writing-guidelines.md](references/writing-guidelines.md) §7 / [../../references/style-genome.md](../../references/style-genome.md) L1
 
-**出力したファイルは `scripts/verify-longpost.js` で最終検証する**。count-chars.js・validate-title.js・validate-headings.js・check-no-emoji.js はそれぞれ断片（text や1項目）しか見ないため、「ファイルとして完成しているか」を見ている検査が無い。成果物1本を丸ごと読み、F/T/CC/L/S/H/I/M/BR/NG の全項目を1回で判定する。**FAIL件数0（終了コード0）になるまで完了と呼ばない**。
+**出力したファイルは `scripts/verify-longpost.js` で最終検証する**。count-chars.js・validate-title.js・validate-headings.js・check-no-emoji.js はそれぞれ断片（text や1項目）しか見ないため、「ファイルとして完成しているか」を見ている検査が無い。成果物1本を丸ごと読み、F/T/CC/L/S/H/I/M/BR/NG/Q の全項目を1回で判定する。**FAIL件数0（終了コード0）になるまで完了と呼ばない**。
 
 **語尾と言い回しは、毎回直近3日分（1日1本なので3本。声は投稿日が先の回の文字起こしも読む）の本人の書き方を読み直してから書く**。語尾と言い回しは [../../references/style-genome.md](../../references/style-genome.md) 冒頭の『語尾と言い回しの正本』と、Step 1.5 のレポート冒頭【書き手へ渡す材料】に従う（必ず読む）。
 
@@ -238,7 +238,7 @@ runtime_root_policy: host-skill-path
 
 | 用途 | 開始方法 |
 |------|----------|
-| **長文投稿作成** | 文字起こしを入力（メモとキャッチコピーはAIが作る。短文を作らないので Step 8 の verify・xl-check と、prep.js・assemble.js・place.js に `--long-only` を付ける） |
+| **長文投稿作成** | 文字起こしを入力（メモとキャッチコピーはAIが作る。投稿1〜9 を作らないので（問い1〜5 は作る） Step 8 の verify・xl-check と、prep.js・assemble.js・place.js に `--long-only` を付ける） |
 | **8投稿作成** | `run-x-multipost-create` を使う（文字起こしを入力し「8投稿作成して」と指示） |
 | **長文投稿 + 8投稿** | 文字起こしを入力し「8投稿も作成して」と指示（→ 投稿9｜要約型400〜499文字（空白・改行を除く）が必ず付く） |
 | 速く作る順番 | 長文投稿 + 8投稿の回と長文だけの回の手順書は [references/fast-path.md](references/fast-path.md) の1本だけ。段ごとに §1 のコマンドを回し、親はその rc とまとめの JSON で進め、詰まった時だけ該当する Step（[references/steps.md](references/steps.md)）を開く。互いを待たない作業は同時に回す（規則の正本は各 Step のまま。書き手の分担は [references/fast-path-roles.md](references/fast-path-roles.md)） |
@@ -273,7 +273,7 @@ runtime_root_policy: host-skill-path
 
 ## ワークフロー
 
-長文投稿は Phase 0（文字起こし構造化）→ 日付計算 → 直近3日分の書き方と届け方の学びを読む（Step 1.5・1.6）→ Phase 1（入力解析）→ Phase 1.5（タイトル確定。以後この文字列が唯一のタイトル）→ Phase 2（文章生成・文字数検証）→ Phase 3（出力整形・作業フォルダでの組み立て）→ Phase 3.4（投稿9｜要約型）→ Phase 3.5（アイデアコンパス）→ 改行と塊の整え直し（Step 7.8）→ 最終検証と配置（Step 8）の順に進む。長文投稿と 8 投稿を同時に作る場合は Phase 0 の直後に 2 系統へ分岐し、Phase 3.4（投稿9｜要約型）で合流する。
+長文投稿は Phase 0（文字起こし構造化）→ 日付計算 → 直近3日分の書き方と届け方の学びを読む（Step 1.5・1.6）→ Phase 1（入力解析）→ Phase 1.5（タイトル確定。以後この文字列が唯一のタイトル）→ Phase 2（文章生成・文字数検証。同時に別の担当が問い1〜5 を書く＝Phase 3.6・Step 7.6）→ Phase 3（出力整形・作業フォルダでの組み立て）→ Phase 3.4（投稿9｜要約型）→ Phase 3.5（アイデアコンパス）→ 改行と塊の整え直し（Step 7.8）→ 最終検証と配置（Step 8）の順に進む。長文投稿と 8 投稿を同時に作る場合は Phase 0 の直後に 2 系統へ分岐し、Phase 3.4（投稿9｜要約型）で合流する。
 
 Phase 4（図解・サムネイル2枚・X投稿に貼る図解サムネイルの標準4枚の生成）は本スキルの範囲外であり、`run-x-visual-generate` が担う。パターン A が確定した後でしか画像を作れないため、接続点は Step 8 で出力先へ置いた後に固定する。
 
