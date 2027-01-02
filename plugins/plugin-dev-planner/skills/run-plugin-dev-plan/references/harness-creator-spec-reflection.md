@@ -99,13 +99,13 @@ A1-A11(11) + B1-B5(5) + C1-C4(4) + D1-D6(6) + E1-E6(6) + F1-F8(8) + G1-G6(6) = *
 ## 完全性の証明 (§14.1 / 全サーフェス列挙 → ラベル付け)
 
 > 上記 46 行のうち 43 行は「指示インベントリ」と 1 対 1 (F8 install-portability は per-phase 転換で追加した配布携帯性規律、B4/B5 は feedback-Notion 連携で追加した宣言スロット規律) だが、それだけでは *分母が自己定義* で完全性を証明しない。
-> ここでは **harness-creator の全サーフェス (skills 22 本 + 設計書の関連章) を独立列挙**し、各々を
+> ここでは **harness-creator の全サーフェス (skills 23 本 + 設計書の関連章) を独立列挙**し、各々を
 > `反映済(行ID)` / `含意済(行IDに包含)` / `意図的除外(理由)` でラベル付けする。これにより「漏れていない」が
 > 監査可能になる (循環論法の解消)。新規 skill/章が harness-creator に増えたら本表へ追記する運用とする。
 
-### skills/ 全 22 本
+### skills/ 全 23 本
 
-> 注: `plugins/harness-creator/skills/` の skill directory と、その直下に実在する `SKILL.md` はともに **22 本**。旧 contract-generator 参照 (`run-contract-finalize`/`run-contract-generate`/`run-template-sync`) は harness-creator から削除済みで、現在の分母には含めない。
+> 注: `plugins/harness-creator/skills/` の skill directory と、その直下に実在する `SKILL.md` はともに **23 本**。旧 contract-generator 参照 (`run-contract-finalize`/`run-contract-generate`/`run-template-sync`) は harness-creator から削除済みで、現在の分母には含めない。
 
 | skill | ラベル | 根拠 |
 |---|---|---|
@@ -125,6 +125,7 @@ A1-A11(11) + B1-B5(5) + C1-C4(4) + D1-D6(6) + E1-E6(6) + F1-F8(8) + G1-G6(6) = *
 | run-build-skill | 反映済 C4/E3/F2/B3/D1/D5 | 監査・改善・作成。承認と完了条件を扱う |
 | run-codex-plugin-install | 含意済 F5/F8 | local/Git source の Codex install と receipt 検証は、PKG runtime 検証 (F5) と cwd 非依存の install-portability (F8) を実行する |
 | run-codex-plugin-package | 含意済 F3/F5/F8 | 既存 plugin の 4 製品への配り直し (Codex manifest/marketplace 同期と Antigravity 版の生成) は、plugin 完全性 (F3)・PKG 契約 (F5)・単独配布携帯性 (F8) の配布面を実行する |
+| run-meeting-notes-summarize | 意図的除外 | 会議メモを読み取り専用で要約する単独の業務 skill。プラグインの計画や生成の規律ではない |
 | run-migrate-audit | 意図的除外 | 移行監査の運用 skill。生成規律でない |
 | run-plugin-package-check | 反映済 F5/A7 | PKG smoke/permission |
 | run-skill-feedback | 反映済 D6 | feedback 配備 |

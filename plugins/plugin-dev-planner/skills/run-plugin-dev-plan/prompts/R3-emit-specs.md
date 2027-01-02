@@ -173,7 +173,7 @@ LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキ�
 Layer 5.2 のゴール + 5.3 完了チェックリストを唯一の停止条件とし、5.4 ループで
 動的に手順を生成・実行・自己評価する。入力 `component_inventory` と `goal_spec`
 を Read し、13 phase ファイルと、評価基準を焼いた inventory component と、P01..P13 昇順 index を生成する。出力は次の
-とおり (4 は `artifact_class=plugin-plan` 時のみ):
+とおり (5 は `artifact_class=plugin-plan` 時のみ):
 
 1. 13 phase ファイル (`phase-01-requirements.md` … `phase-13-release.md` / io-contract.md §2 frontmatter + §5 本文床を満たす)
 2. index.md (P01..P13 phase_number 昇順 + コンポーネント目録の所在 + 全体完了条件 + 受入確認 + plugin_meta)

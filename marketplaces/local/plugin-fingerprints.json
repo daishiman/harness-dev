@@ -23,12 +23,12 @@
       "fingerprint": "a032d4606b0e55e7fdbe095ab1f7a6a3e1cf6bcc6cc8ed815d7b913bdc4896f8"
     },
     "harness-creator": {
-      "version": "1.4.110",
-      "fingerprint": "7756042eb66b9ddd1f23849a507f72ae93d7dcdda483ef55ce7048fd20aebfcb"
+      "version": "1.4.111",
+      "fingerprint": "b2878110bdbea8a33cf02a823d1b2f00ae915b2b673c2e7bc20ed1d380b57898"
     },
     "plugin-dev-planner": {
-      "version": "0.1.48",
-      "fingerprint": "9d663105263819aa5df66a1338a81fb9df2c11179972258a6298a73307582cec"
+      "version": "0.1.49",
+      "fingerprint": "720023aaad4b6b64a7375151ae6451546baac76bb80fa205f2c437900448324f"
     },
     "prompt-creator": {
       "version": "2.1.30",
