@@ -67,7 +67,7 @@ artifact_delivery: artifact-delivery-v1
 1. **決定事項** — `| # | 決定事項 | 根拠 |`
 2. **宿題** — `| # | 内容 | 担当者 | 期限 | 根拠 |`
 
-根拠はメモ内の行番号 (`L12`、範囲は `L20-21`)。メモに書かれていない担当者・期限は推測で埋めず `未定` とし、「要確認」に列挙する。元のメモは変更しない。
+根拠は必ずメモ内の行番号で書く (`L12`、範囲は `L20-21`、離れた行は `L3, L5`)。担当者・期限を推測で埋めることは禁止。メモに無ければ `未定` とし、「要確認」に列挙する (欠落が無ければ `(なし)`)。元のメモは変更しない。
 
 ## Pre-choice usable artifact execution
 
@@ -84,10 +84,10 @@ main context で次の順に 2 表を作り、提示してから accept-as-is / 
 3. 整形スクリプトに渡す。
 
    ```bash
-   python3 "$SKILL_ROOT/scripts/render-minutes-table.py" --input <items.json> [--out <summary.md>]
+   python3 "$SKILL_ROOT/scripts/render-minutes-table.py" --input "<items.json>" [--out "<summary.md>"]
    ```
 
-   exit 0 は成功。exit 1 は入力 JSON か書き込み先の誤りなので、stderr の理由に従って直して再実行する。exit 2 は出力先が既にあるので上書きせず、利用者に別の出力先を確認する。
+   exit 0 は成功。exit 1 は入力 JSON か書き込み先の誤りなので、stderr の理由に従って直して再実行する。exit 2 は stderr で見分ける。「出力先が既に存在」とあれば上書きせず、利用者に別の出力先を確認する。`usage:` が出ていれば引数の誤りなので、コマンドを直して再実行する。
 4. 表を会話に提示する。`--out` を指定したときはそのパスも伝える。
 
 ### 抽出の基準

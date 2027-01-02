@@ -25,10 +25,12 @@ def sample() -> dict:
         "decisions": [
             {"text": "12/1 にリリースする", "lines": "L6"},
             {"text": "ステージング環境を 1 台追加する", "lines": "L10"},
+            {"text": "次回の定例は 2026-11-20 (11/20) に開く", "lines": "L13"},
         ],
         "actions": [
             {"text": "告知文を作る", "owner": "佐藤", "due": "2026-11-25 (11/25)", "lines": "L7"},
             {"text": "ステージング追加の見積もりを取る", "owner": "鈴木", "lines": "L11"},
+            {"text": "次回の定例の会議室を予約する", "owner": "田中", "due": "2026-11-18 (11/18)", "lines": "L13"},
         ],
     }
 
@@ -46,6 +48,30 @@ def test_missing_text_or_evidence_is_rejected(tmp_path, group, key):
     result = run(tmp_path, data)
     assert result.returncode == 1
     assert f"{group}[0].{key}" in result.stderr and result.stdout == ""
+
+
+@pytest.mark.parametrize("group", ["decisions", "actions"])
+@pytest.mark.parametrize("lines", ["議題2", "不明", "12", "L", "L3 L5", "L3,", "L20-"])
+def test_evidence_must_be_line_numbers(tmp_path, group, lines):
+    data = sample()
+    data[group][0]["lines"] = lines
+    result = run(tmp_path, data)
+    assert result.returncode == 1
+    assert f"{group}[0].lines" in result.stderr and result.stdout == ""
+
+
+@pytest.mark.parametrize("lines", ["L20-21", "L3, L5", "L3,L5-6"])
+def test_evidence_accepts_ranges_and_lists(tmp_path, lines):
+    data = sample()
+    data["decisions"][0]["lines"] = lines
+    result = run(tmp_path, data)
+    assert result.returncode == 0 and f"| {lines} |" in result.stdout
+
+
+def test_pending_section_is_always_present(tmp_path):
+    data = sample()
+    data["actions"][1]["due"] = "2026-11-30"
+    assert run(tmp_path, data).stdout.endswith("## 要確認\n\n(なし)\n")
 
 
 @pytest.mark.parametrize("data", [[], {"decisions": {}}, {"actions": ["文字列"]}])

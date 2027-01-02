@@ -6,10 +6,13 @@ exit: 0=成功 / 1=入力不正・書き込み失敗 / 2=出力先が既に存�
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 UNSET = "未定"
+# 根拠は L12 / L20-21。離れた行は L3, L5 のようにカンマで並べる。
+LINES_RX = re.compile(r"L\d+(-\d+)?(\s*,\s*L\d+(-\d+)?)*", re.ASCII)
 
 
 def cell(value) -> str:
@@ -24,6 +27,13 @@ def required(item: dict, key: str, where: str) -> str:
     return value
 
 
+def evidence(item: dict, where: str) -> str:
+    value = required(item, "lines", where)
+    if not LINES_RX.fullmatch(value):
+        raise ValueError(f"{where}.lines が行番号の形 (L12 / L20-21 / L3, L5) でない: {value}")
+    return value
+
+
 def render(data: dict) -> str:
     decisions = data.get("decisions", [])
     actions = data.get("actions", [])
@@ -35,7 +45,7 @@ def render(data: dict) -> str:
         out += ["| # | 決定事項 | 根拠 |", "|---|---|---|"]
         for i, d in enumerate(decisions, 1):
             where = f"decisions[{i - 1}]"
-            out.append(f"| {i} | {required(d, 'text', where)} | {required(d, 'lines', where)} |")
+            out.append(f"| {i} | {required(d, 'text', where)} | {evidence(d, where)} |")
     else:
         out.append("(なし)")
 
@@ -45,7 +55,7 @@ def render(data: dict) -> str:
         out += ["| # | 内容 | 担当者 | 期限 | 根拠 |", "|---|---|---|---|---|"]
         for i, a in enumerate(actions, 1):
             where = f"actions[{i - 1}]"
-            text, lines = required(a, "text", where), required(a, "lines", where)
+            text, lines = required(a, "text", where), evidence(a, where)
             owner = cell(a.get("owner")) or UNSET
             due = cell(a.get("due")) or UNSET
             missing = [n for n, v in (("担当者", owner), ("期限", due)) if v == UNSET]
@@ -55,8 +65,7 @@ def render(data: dict) -> str:
     else:
         out.append("(なし)")
 
-    if pending:
-        out += ["", "## 要確認", ""] + pending
+    out += ["", "## 要確認", ""] + (pending or ["(なし)"])
     return "\n".join(out) + "\n"
 
 
