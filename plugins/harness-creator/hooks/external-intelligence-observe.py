@@ -7,6 +7,10 @@
 #   - argv: hook runner が渡す引数
 # outputs:
 #   - 委譲先 script の stdout/stderr/exit code をそのまま返す
+# contexts: [C, E]
+# network: false
+# write-scope: 委譲先が解決するプラグイン外の external-intelligence 状態ディレクトリ
+# dependencies: [../skills/run-build-skill/scripts/auto-record-lesson.py]
 # ///
 """Public hook entry point that delegates to its owning skill script.
 

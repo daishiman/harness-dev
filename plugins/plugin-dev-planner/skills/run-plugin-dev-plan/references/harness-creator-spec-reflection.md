@@ -125,7 +125,7 @@ A1-A11(11) + B1-B5(5) + C1-C4(4) + D1-D6(6) + E1-E6(6) + F1-F8(8) + G1-G6(6) = *
 | run-build-skill | 反映済 C4/E3/F2/B3/D1/D5 | 監査・改善・作成。承認と完了条件を扱う |
 | run-codex-plugin-install | 含意済 F5/F8 | local/Git source の Codex install と receipt 検証は、PKG runtime 検証 (F5) と cwd 非依存の install-portability (F8) を実行する |
 | run-codex-plugin-package | 含意済 F3/F5/F8 | 既存 plugin の 4 製品への配り直し (Codex manifest/marketplace 同期と Antigravity 版の生成) は、plugin 完全性 (F3)・PKG 契約 (F5)・単独配布携帯性 (F8) の配布面を実行する |
-| run-meeting-notes-summarize | 意図的除外 | 会議メモを読み取り専用で要約する単独の業務 skill。プラグインの計画や生成の規律ではない |
+| run-meeting-notes-summarize | 意図的除外 | 会議メモの決定事項と宿題を表にまとめる単独の業務 skill (元のメモは変更しない)。プラグインの計画や生成の規律ではない |
 | run-migrate-audit | 意図的除外 | 移行監査の運用 skill。生成規律でない |
 | run-plugin-package-check | 反映済 F5/A7 | PKG smoke/permission |
 | run-skill-feedback | 反映済 D6 | feedback 配備 |
