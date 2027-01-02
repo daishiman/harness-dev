@@ -4,22 +4,22 @@
     "skill": "run-ubm-goal-setting",
     "skill_md_sha256": "3b792226c65d13f8607a011aed0ff311effed2a5d0e96f832f8ea280b2359076",
     "reviewed_skill_md_sha256": "3b792226c65d13f8607a011aed0ff311effed2a5d0e96f832f8ea280b2359076",
-    "skill_dir_digest": "0f4f4aeeb57adbd25dae0c3973ff6ead681ea4e13999cfb182b325508c9bf5d6"
+    "skill_dir_digest": "a3e016f098f87a2f68987d711837ccf74c2d956f7e2b4400efb1d5624934dfd5"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "findings_summary": {
     "contradiction": 0,
-    "omission": 1,
+    "omission": 2,
     "inconsistency": 1,
     "dependency_break": 0,
     "smell": 0
   },
-  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した Codex とも管理役とも別)",
-  "reviewed_at": "2026-12-12T18:25:58Z",
-  "iterations": 1,
+  "reviewer": "elegant-initial-draft-evaluator (独立 context の Claude Code subagent。変更した本人とは別)",
+  "reviewed_at": "2027-01-02T06:04:23Z",
+  "iterations": 2,
   "human_review_required": false,
-  "notes": "経路 4 (frontmatter が変わったので文書全体を読み直す)。読んだもの: 今の SKILL.md の全文 (frontmatter の feedback_contract.criteria を含む)、plugins/ubm-goal-setting/references/agent-root-contract.md・content-review-rubric.md、plugin-composition.yaml、CHANGELOG の 0.9.11/0.9.12、hc の measurement-evidence.md と live-trial-verdict.schema.json。コマンドと結果: (1) python3 scripts/lint-content-review.py --print-target ubm-goal-setting/run-ubm-goal-setting → target をそのまま写した。(2) git diff --no-index /Users/dm/orca/workspaces/harness/main-2/plugins/ubm-goal-setting/skills/run-ubm-goal-setting plugins/ubm-goal-setting/skills/run-ubm-goal-setting → 変わったのは SKILL.md だけで、frontmatter の OUT2 (SKILL.md:105) と「ゴールシーク実行 > ゴールシーク検証」の振る舞いの受け入れ確認 (SKILL.md:263) の「run-skill-live-trial で…」が「対象製品で…実行証拠 (実走証拠) で確認する」に変わった。references/ は変わっていない。(3) 参照の実在: 一時置き場の cr/check_refs.py で frontmatter の refs (responsibility・schema・script・rubric・reference・manifest・knowledge_loop.index・subagents) を全部 test -e し、全部実在した。本文のパスで見つからなかったのは、scripts/ や references/ に実在するファイルの短い呼び名、実行時の vault のパス、パターンの文字列だけ。例外は関連資料 (SKILL.md:307) の `prompt-placement-convention` と `verify-completeness.py` で、ubm plugin の中には無い (下の指摘 2)。cr/check_headings.py で本文が「」で指す見出し (31 件) が指し先のファイルにあることを確かめ、全部あった。(4) 消された名前の grep (run-elegant-review / run-skill-live-trial / run-skill-create / assign-skill-design-evaluator / elegant-*-analyst・reset-observer・improvement-executor) は SKILL.md に 0 件。(5) 置き換えの確認: 「run-skill-live-trial で実走」→「対象製品で実走…実行証拠で確認する」は、verify_by: live-trial と「実行証拠で確認する」が残るので、実走の証拠という要求は弱まっていない。「対象製品」は hc の語彙 (Claude Code・Codex・Antigravity・Grok のような実行製品。plugins/harness-creator/skills/run-build-skill/references/measurement-evidence.md) で ubm の中に定義は無いが、仕組みは verify_by: live-trial が選ぶので、指し先が無いことは指摘にしない。出力契約・完了条件 (検査スクリプトの終了コード 0、正式保存の中央 guard、ゴールシークのアンカー検証) は前の版と同じ。rubric で機械が採点する規約 (命名・節の有無・行数) は rubric-verdict に任せ、ここでは重ねない。未検査: 対象製品での実走 (OUT の live-trial) はこのレビューの範囲外で、実行していない。 判定: medium 以上の矛盾・漏れ・依存の破れは 0 件、low は 2 件なので PASS。",
+  "notes": "経路 4 (SKILL.md は不変で、prompts・references・assets が変わった。skill 全体を読み直す)。読んだもの: SKILL.md の全文、変わった5ファイル (interview-quick-templates.md・R2・R3・R4・output-formats.md) の差分とその節、data-contract.md、thinking-guide.md、phase3-coordinator の CONST_001/CONST_004、info-collector の要約テンプレート、増えたナレッジ7件。1回目は medium 2件で PASS にせず、verdict は書かなかった。2回目に現物で確かめた解消: (1) 期報ターン6が3つの数字を予告しながら期の売上合計を聞いていなかった点は、(2回目) の問いに入り data-contract の sales_target の集める場所とも一致した。(2) 目的を毎回聞き直す点は、変わりがないかを聞くのは1年と期報だけ、月報は無いときだけ1回、週報は聞かないと決まり、残す場所も書かれた。low だった3点 (1ターンの問い数と順番、目標に届いたときも引用が出る点、毎日の行動を確かめる時期) も解消した。参照先のターン名・Step・見出し・原則ID (PR-466・PR-467・AG-268・MS-159) は実在し、意味も合う。実行したもの: python3 -m pytest -q -p no:randomly plugins/ubm-goal-setting/tests は rc=0 (1299 passed)。--print-target は書く直前に取り直した。未検査: 対象製品での対話の実走 (OUT の live-trial) は範囲外で実行していない。判定: high・medium は 0 件、low は 3 件なので PASS。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -30,15 +30,16 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "OUT2 の置き換えで、AskUserQuestion のゲート → Phase3 → Phase5 → Phase6 と目標設定ファイルの実生成までを実走の証拠で確かめるという中身が frontmatter と本文 (SKILL.md:105・263) でそろったまま残り、約束は弱まっていない。",
-      "IN1〜IN3 の検証コマンドが種別ごとに書かれ、回す条件と rc の意味の正本を validation-gates.md の 1 か所に決めている。本文が「」で指す 31 件の見出しはすべて指し先にある。",
-      "統一ハイブリッド構造 (公式21ブロック) と品質チェックリストの件数を別物と明記し、件数で呼ばないと決めているので、数のずれによる矛盾が起きにくい。"
+      "売上・件数・毎日の行動を、それぞれ既存のターンと Step に1回ずつ割り当て、ターン3C-0 は予告だけにしたので、同じ数字を2か所で聞かない。",
+      "目的の確認を層ごとに出し分け、正本を R3 のターン3C-0 に置き、output-formats.md は参照だけにしたので、規則の正本が増えていない。",
+      "目標に届かなかったときだけ引用を出す条件が、R2 と3つの面接テンプレートでそろっている。"
     ],
     "negative_feedback": [
       "[low / inconsistency] worker の起動の呼び名が 2 つある。allowed-tools (SKILL.md:15)、全体の流れの表と注記 (SKILL.md:190-198)、ゴールシーク配線 (SKILL.md:247) は `Task` と書き、実行時のルートの決め方 (SKILL.md:134) は「Claude Code は `Agent` に name を」渡すと書く。同じ起動を指していると読めるが、呼び名をそろえると迷わない。",
-      "[low / omission] 関連資料のプロンプトの項 (SKILL.md:307) は `prompt-placement-convention` と `verify-completeness.py` をパス無しの名前だけで指す。どちらも ubm plugin の中には無く、plugins/harness-creator/skills/run-build-skill/references/prompt-placement-convention.md と plugins/prompt-creator/skills/run-prompt-creator-7layer/scripts/verify-completeness.py (同じものが plugins/harness-creator/vendor/prompt-creator/verify-completeness.py) にある。今回の変更で生じたものではないが、どの plugin のどのパスかを書かないと辿れない。"
+      "[low / omission] 関連資料のプロンプトの項 (SKILL.md:307) は `prompt-placement-convention` と `verify-completeness.py` をパス無しの名前だけで指す。どちらも ubm plugin の中には無く、plugins/harness-creator/skills/run-build-skill/references/prompt-placement-convention.md と plugins/prompt-creator/skills/run-prompt-creator-7layer/scripts/verify-completeness.py (同じものが plugins/harness-creator/vendor/prompt-creator/verify-completeness.py) にある。今回の変更で生じたものではないが、どの plugin のどのパスかを書かないと辿れない。",
+      "[low / omission] 確かめた目的を次の工程へ運ぶ欄が無い。prompts/R3-step3-goal-setting.md のターン3C-0 は、目的を冒頭の1文か成果グループの見出しに残し、次の回はそこから読むと書くが、R3 の出力契約と完了チェックリスト、references/data-contract.md の InterviewData、references/agent-info-collector-summary-template.md (plugin 直下) のどれにも目的の欄が無い。親が渡し忘れると次の回で同じ1問をもう一度聞くことがある。影響は1問の繰り返しに限られ、書く場所の規則は output-formats.md の「簡潔な記述の共通原則」にあるので low。直し方: R3 の出力契約に対話の材料として目的を1行足し、要約テンプレートの前回の目標に目的の行を1行足す。"
     ],
-    "iteration": 1,
+    "iteration": 2,
     "iteration_limit": 3,
     "hook_trigger": "manual-full-content-review",
     "next_action": "none"
