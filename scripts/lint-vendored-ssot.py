@@ -88,6 +88,11 @@ VENDORED_PAIRS = [
             "ubm-goal-setting",
         )
     ],
+    # 会議メモの要約スキルは、単独で動くよう自分の scripts/ に同梱する。
+    (
+        ANCHOR_VALIDATOR_SOURCE,
+        ROOT / "plugins/harness-creator/skills/run-meeting-notes-summarize/scripts" / ANCHOR_VALIDATOR_SOURCE.name,
+    ),
     # run-skill-feedback 本体は harness-creator を正本に、量産先へ実体コピーで配備される
     # (sync-runtime-assets.py apply_feedback_loop / feedback_contract_ssot.py の
     # is_feedback_deploy_exempt が正本側を除外する)。lint-feedback-protocol.py R7 は配備の
