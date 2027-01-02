@@ -90,7 +90,9 @@ runtime_root_policy: host-skill-path
 
 Purpose & Output Contractの最小の実成果物をmain contextで作成する。effect別のparse/open・secret・irreversible・corrupt guardだけを実行し、現物path・digest・開き方を提示してからaccept-as-is/diagnoseを記録する。accept-as-isはその場でhandoff完了とし、後続sectionを実行しない。
 
-本 skill では、選択の前に R1 の受理検証 (`--verify-draft --with-blueprint` と C02 verdict receipt の照合。通らなければここで停止)、own_context の 4 面構造化、main context による最小の recommendations の導出、`--out-dir` への書き出しと `--check-apply` の exit0 までを 1 回だけ行い、その `.json` と `.md` の絶対パスと digest を提示する。独立 context の worker への委譲と周回は含めず、diagnose の後に行う。diagnose の後は、R1 の受理検証からやり直す。
+本 skill では、選択の前に R1 の受理検証 (`--verify-draft --with-blueprint` と C02 verdict receipt の照合。通らなければここで停止)、own_context の 4 面構造化、main context による最小の recommendations の導出、`--out-dir` への書き出しと `--check-apply` の exit0 までを 1 回だけ行い、その `.json` と `.md` の絶対パスと digest を提示する。
+
+選択の前には、独立 context の worker への委譲と周回をしない。どちらも diagnose の後に、R1 の受理検証からやり直して行う。
 
 ## Post-choice selected improvement execution
 

@@ -214,11 +214,12 @@
     {
       "plugin": "extract-system-blueprint",
       "skill": "run-blueprint-apply",
-      "criteria_total": 2,
-      "criteria_covered": 2,
+      "criteria_total": 3,
+      "criteria_covered": 3,
       "covered_ids": [
         "IN1",
-        "OUT1"
+        "OUT1",
+        "OUT2"
       ],
       "uncovered_ids": [],
       "checklist_items": 6,
