@@ -28,6 +28,7 @@ contract:
     - 見出し1の直後に見出し2が 3〜8 個存在すること
     - 長文 A/B は 1800〜2500 文字（空白・改行を除く／count-chars.js の測定。ファイルとしての合否は verify-longpost.js の L7・L8）に収めること
     - 長文投稿と短文投稿を同時に作る場合は投稿9｜要約型（400〜499 文字。空白・改行を除く／count-chars.js の測定）を必ず出力すること
+    - 長文投稿を作る回（長文だけの回も）は賛否・問いかけ短文（問い1〜5）を5本出力し、check-debate.js と verify-longpost.js の Q0〜Q9 が FAIL 0 であること（型・形・賛否の確かめの正本は references/debate-post-formats.md。この節を入れる前に作ったファイルは verify の INFO で通る）
     - タイトル文字列は見出し1・長文Bの先頭行・`# タイトル` セクション・ファイル名の 4 箇所で一字一句一致させること
     - 長文Aの Markdown 見出しを除いた本文と長文Bの先頭タイトルを除いた本文は、空白・改行正規化後に同値であること（比べ方の細部は references/heading-structure-rules.md §4.1）
     - 長文Bの非空本文行に2文以上を詰めないこと
@@ -73,6 +74,7 @@ script_refs:
   - ../../scripts/apply-review.js
   - ../../scripts/place.js
   - ../../scripts/role-pack.js
+  - ../../scripts/check-debate.js
 feedback_contract:
   activation_state: semantic_evaluator_started
   max_iterations: 3
@@ -216,6 +218,17 @@ runtime_root_policy: host-skill-path
 
 - 書く前に `scripts/extract-recent-style.js` を回してレポートを読み（Step 1.5）、書いた後に `scripts/check-recent-style.js` に通す。**FAIL件数0（終了コード0）になるまで完了と呼ばない**（Step 8。2 の扱いは「Gotchas」の1項目め）。短文（投稿1〜8）では、`--file` のとき出る V3 の WARN（その回に話していない見本の言い回し）を0にする。V1・V2 は表示だけで、直す対象にしない。`--text` では V1・V2・V3 のどれも走らないので、人が確かめる。verify と check がどちらも rc=0 になり、`scripts/reach-learnings.js variety` で前回までと重なる所を確かめたら作業ファイルを出力先へ置き、置いた出力先のファイルで `scripts/style-ledger.js snapshot --file` を回してAIの初校を残す（本人の手直しを `<出力先>/_style/` の台帳に貯めるため。置く手順は Step 8 の `place.js`）
 - 正本: [../../references/style-genome.md](../../references/style-genome.md) 冒頭「語尾と言い回しの正本」。短文（投稿1〜8）の語尾・改行・組み立て・言葉づかいは [../../references/short-post-voice.md](../../references/short-post-voice.md) が正本（§0 が最優先。段の並びは §4。言葉はその回の文字起こしから取り、独り言は常体・読む人へは丁寧体で、混ざってよい）。共通の原則は [../../references/natural-voice-principles.md](../../references/natural-voice-principles.md)。本人の指示が増えたら `<出力先>/_style/style-rules-confirmed.json` に足す（同梱品は初期値で、書き換えない）
+
+---
+
+## 賛否・問いかけ短文（問い1〜5）
+
+**長文投稿を作る回は、いつもの長文A/B・投稿1〜9 に加えて「賛否・問いかけ短文」（問い1〜5）を毎回5本出力する**（長文だけの回も作る）。読んだ人が返信・引用で書き込みたくなる、賛否の分かれる2〜3行の投稿で、出力ファイルの `# 投稿文（賛否・問いかけ）` の節に入る。
+
+- 型・形・賛否の確かめ・出力の形の正本は [../../references/debate-post-formats.md](../../references/debate-post-formats.md)（ここへ書き写さない）。問い1〜5 だけはこのファイルが長文A/B・投稿1〜9 の決まりより先
+- 書く担当は [references/fast-path.md](references/fast-path.md) §1 の段3 で長文Aと同時に立てる（雛形は [references/fast-path-roles.md](references/fast-path-roles.md) §5.11）。賛否が分かれているかの書き残しは `scripts/check-debate.js` が、ファイルとしての形は Step 8 の `verify-longpost.js` の Q0〜Q11 が見る。**どちらも FAIL 0 になるまで出力を確定しない**
+
+この節は「絶対遵守ルール（最優先）」の外に置く。あの節は長文Aと投稿1〜8 の書き手の pack に丸ごと入るが、この2役は問い1〜5 を書かないため（守らせる決まりとしては frontmatter の invariants に入れてある）。
 
 ---
 

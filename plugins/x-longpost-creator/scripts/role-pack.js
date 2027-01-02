@@ -21,8 +21,8 @@
  *         --config <role-reading.json>（既定は <プラグインのフォルダ>/assets/role-reading.json）
  *
  * <役> は role-reading.json の roles の id・label・aliases のどれか:
- *   style memo long-a themes posts post9 compass rv-match rv-reader rv2 rv3
- *   （ボルト版 3.31.0 でハッシュタグの役 hashtags を compass にまとめた）
+ *   style memo long-a themes debate posts post9 compass rv-match rv-reader rv2 rv3
+ *   （ボルト版 3.31.0 でハッシュタグの役 hashtags を compass にまとめた。debate は 1.6.0 で足した賛否・問いかけ短文の役）
  *
  * pack:
  *   - 節は見出し行から、同じ深さかより浅い次の見出しの直前まで。コードフェンス（``` と ~~~）の
@@ -39,7 +39,7 @@
  *     role-reading.json の templates の並びどおりに埋める。穴の数か名前が JSON と違えば 2
  *   - 値は vars.json（{"work": "<作業フォルダの絶対パス>", ...}）から取る。キーは role-reading.json の vars。
  *     既定値のあるキーは {work} などから作る。埋まらない穴が1つでもあれば 2
- *   - trailer_pack の雛形（書き手 5.1・5.2 と 5.7〜5.10）は pack も書く（既定は <work>/pack-<id>.txt）。
+ *   - trailer_pack の雛形（書き手 5.1・5.2 と 5.7〜5.11）は pack も書く（既定は <work>/pack-<id>.txt）。
  *     雛形に「pack のパス」の穴があればそこに入れ、無ければ雛形の外に pack のパスを1行足す
  *   - 見直し役（5.3〜5.5）は pack の節を「決まりの抜粋」の穴に貼る（pack のファイルは作らない）
  *   - 雛形の無い役は 2。pack を使う

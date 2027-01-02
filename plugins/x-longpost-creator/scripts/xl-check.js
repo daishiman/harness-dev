@@ -49,12 +49,16 @@
  *     投稿9 <N>字[（範囲外）]                      （verify の S3-9 の字数。範囲は 400-499）
  *     投稿1〜8 1=<N>字[（範囲外）]・2=<N>字・…・8=<N>字（verify の S3-1〜S3-8 の字数。範囲は 180-220）
  *   --long-only の回は、投稿9 と投稿1〜8 の2項目の代わりに「長文だけの回（投稿9・投稿1〜8 の値なし）」を置く
+ *   最後に、賛否・問いかけ短文の字数を置く（--long-only の回も置く）:
+ *     賛否短文 1=<N>字[（範囲外）]・2=<N>字・…・5=<N>字（verify の Q5 の字数。範囲は 20-90。正本は references/debate-post-formats.md §4）
+ *     節が無いファイル（verify が「INFO Q0-賛否の節:」の行を出した。1.6.0 より前のもの）は「賛否短文 節なし」、Q5 の行が読めなければ「賛否短文 不明」
  *   検査名は verify-longpost・check-recent-style・投稿9の字数・validate-headings・check-no-emoji・reach-learnings variety・
  *   format-blocks・測っている間にファイルが変わった。rc=2 で不合格の検査もあるときは「回せなかった: …／不合格: …」
  *   読めなかった値は「不明」と書く。< と > は〈 〉に置き換える（role-pack.js の雛形の穴と取り違えないため）
  *   引数の誤りなどで検査を回す前に止まったときは「rc=2（回せなかった: <理由>）」だけ
  *   例: rc=1（不合格: check-recent-style）、verify-longpost FAIL 0件、check-recent-style FAIL 0件・WARN 2件（うちV3 1件）、
- *       variety WARN 0件、長文A 2104字、投稿9 452字、投稿1〜8 1=198字・2=203字・3=187字・4=210字・5=199字・6=215字・7=192字・8=226字（範囲外）
+ *       variety WARN 0件、長文A 2104字、投稿9 452字、投稿1〜8 1=198字・2=203字・3=187字・4=210字・5=199字・6=215字・7=192字・8=226字（範囲外）、
+ *       賛否短文 1=47字・2=34字・3=48字・4=46字・5=27字
  *       （実際は1行。ここでは折り返している）
  */
 const fs = require('fs');
@@ -276,11 +280,24 @@ function formatPosts(arr) {
   return arr.map((p) => (p.chars === null ? `${p.no}=不明` : `${p.no}=${p.chars}字${p.pass === false ? '（範囲外）' : ''}`)).join('・');
 }
 
+/**
+ * verify のレポートから賛否・問いかけ短文の字数を読む（Q5 の行の「1=47字・…」をそのまま使う）。
+ * 節が無い（INFO Q0-賛否の節 の行がある）ときは '節なし'、Q5 の行が無い・読めないときは null
+ */
+function debateCharsFrom(verifyText) {
+  const ls = lines(verifyText);
+  if (ls.some((x) => /^INFO Q0-賛否の節: /.test(x))) return '節なし';
+  const l = ls.find((x) => /^(PASS|FAIL) Q5-[^:]*: /.test(x));
+  const m = l && l.match(/^(?:PASS|FAIL) Q5-[^:]*: (\d+=\d+字.*?) \(\d+-\d+\)$/);
+  return m ? m[1] : null;
+}
+
 const nOf = (v, unit) => (v === null || v === undefined ? '不明' : `${v}${unit}`);
 
 /**
  * まとめ（summary）と verify のレポートの本文から、見直し役へ渡す値を作る。判定はしない（summary の値を写すだけ）
- * 戻り値: { xl_rc, long_a_chars, post9_chars, posts, posts_chars, long_only, line }
+ * 戻り値: { xl_rc, long_a_chars, post9_chars, posts, posts_chars, debate_chars, long_only, line }
+ *   debate_chars は debateCharsFrom の値（'1=47字・…' / '節なし' / null）
  *   long_only の回は post9_chars・posts・posts_chars を null にする（入れる言葉は呼ぶ側が決める）
  */
 function valuesOf(summary, verifyText) {
@@ -293,6 +310,7 @@ function valuesOf(summary, verifyText) {
     : [errs.length ? `回せなかった: ${label(errs)}` : '', fails.length ? `不合格: ${label(fails)}` : ''].filter(Boolean).join('／') || '不明';
   const posts = longOnly ? null : postsCharsFrom(verifyText);
   const post9 = longOnly ? null : (h.post9_chars ?? null);
+  const debate = debateCharsFrom(verifyText);
   const parts = [
     `rc=${summary.rc}（${verdict}）`,
     `verify-longpost FAIL ${nOf(h.verify_fail, '件')}`,
@@ -303,6 +321,7 @@ function valuesOf(summary, verifyText) {
       `投稿9 ${post9 === null ? '不明' : `${post9}字${h.post9_in_range === false ? '（範囲外）' : ''}`}`,
       `投稿1〜8 ${formatPosts(posts)}`,
     ]),
+    `賛否短文 ${debate === null ? '不明' : debate}`,
   ];
   return {
     xl_rc: summary.rc,
@@ -310,6 +329,7 @@ function valuesOf(summary, verifyText) {
     post9_chars: post9,
     posts,
     posts_chars: longOnly ? null : formatPosts(posts),
+    debate_chars: debate,
     long_only: longOnly,
     line: oneLine(parts.join('、')),
   };
@@ -421,6 +441,7 @@ async function main() {
       emoji_count: C.emoji.counts.count ?? null,
       variety_warn: C.variety.counts.warn ?? null,
       blocks_outside_guide: C.blocks.counts.outside ?? null,
+      debate_chars: debateCharsFrom(readIf(rep.verify)), // 賛否・問いかけ短文の字数（'1=47字・…' / '節なし' / null）
     },
     file_sha256: shaBefore,
     file_unchanged: !changed,
@@ -458,7 +479,7 @@ async function main() {
 }
 
 // assemble.js が values_line の作り方を使い回すため、require されたときは main を回さない
-module.exports = { valuesOf, postsCharsFrom, formatPosts, oneLine, LONG_ONLY_NOTE };
+module.exports = { valuesOf, postsCharsFrom, formatPosts, debateCharsFrom, oneLine, LONG_ONLY_NOTE };
 
 if (require.main === module) {
   main().then((rc) => { process.exitCode = rc; }, (e) => {

@@ -6,7 +6,7 @@
 name: x-longpost-creator
 description: キャッチコピーとメモ (または音声の文字起こし) から X の長文投稿・短文投稿を作成する plugin。文体適用・テーマ抽出・言語化という創造の判断を LLM に残し、文字数・タイトル長・見出し構造・絵文字ゼロという数えられる判断を Node.js スクリプトへ寄せる。
 kind: plugin-composition
-version: 1.5.0
+version: 1.6.0
 owner: team-content
 since: 2026-08-31
 last-audited: 2026-08-31
@@ -105,6 +105,9 @@ capabilities:
   - { kind: script, ref: scripts/assemble.js, tier: core }
   - { kind: script, ref: scripts/apply-review.js, tier: core }
   - { kind: script, ref: scripts/place.js, tier: core }
+  # 1.6.0 で足した賛否・問いかけ短文（問い1〜5）の賛否の確かめ。判定は scripts/lib/debate-rules.js
+  # （verify-longpost の Q と同じ lib）で、assemble.js も段5+6 の最初に呼ぶ。
+  - { kind: script, ref: scripts/check-debate.js, tier: core }
 
 # Capability 間 DAG。各 run-* skill が実際に Read する prompts と実行する scripts を列挙する
 # (SKILL.md 本文からの実参照を機械抽出して起こした)。ref-x-longpost-canon は正本索引なので
@@ -145,6 +148,7 @@ dependencies:
   - { from: skills/run-x-longpost-create, to: scripts/assemble.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/apply-review.js, type: calls }
   - { from: skills/run-x-longpost-create, to: scripts/place.js, type: calls }
+  - { from: skills/run-x-longpost-create, to: scripts/check-debate.js, type: calls }
   # run-x-multipost-create
   - { from: skills/run-x-multipost-create, to: skills/ref-x-longpost-canon, type: reads }
   - { from: skills/run-x-multipost-create, to: prompts/x-longpost-create-multi-posts.md, type: reads }

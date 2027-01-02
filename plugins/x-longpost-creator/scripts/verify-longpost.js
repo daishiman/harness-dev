@@ -18,6 +18,12 @@
  *      短文の投稿1〜8 は1本ずつ、1行平均13-20字（BR6）・各行30字以下（BR7。URL だけの行は数えない）。投稿9 は見ない。
  *      値の正本は references/short-post-voice.md §3）
  *   NG 禁止語・絵文字（禁止語は精神論と自分を疑う枕言葉。絵文字の判定は lib/text-rules.js の findEmoji）
+ *   Q  賛否・問いかけ短文（`# 投稿文（賛否・問いかけ）` の問い1〜5。判定は lib/debate-rules.js、正本は references/debate-post-formats.md §4・§6）
+ *      Q0 節の形（見出しより前の本文・閉じていないフェンス・言語付き・フェンスの外の本文）・Q1 5本・Q2 型の順・Q3 2〜3行で空行なし・
+ *      Q4 各行30字以下・Q5 20〜90字・Q6 終わり方・Q7 ハッシュタグ・URL・@なし・Q8 使わない語尾なし・Q9「意味あるの」の形なし → FAIL
+ *      Q10 書き出し・締めの重なり・Q11 長文A・投稿1〜9 と同じ文 → WARN（「WARN id:」の行。合否に使わない）
+ *      節が無いファイル（1.6.0 より前）は「INFO Q0-賛否の節:」の行だけを出し、Q1〜Q11 は見ない（前のファイルの合否は変わらない）。
+ *      節があるときは「FAIL件数:」の次の行に「WARN件数: <M>」を足す。--long-only でも見る
  *
  * validate-headings.js との関係: 見出しの判定（L1〜L6）は style-profile-lib.js の aHeadingOf・aH2Texts・bHeadingTexts を
  * validate-headings.js の F6 と共有する。validate-headings.js の F4（A/B 本文の一致）・F5（長文B の1行に2文以上）は
@@ -64,6 +70,7 @@ const notRun = (msg) => {
 process.on('uncaughtException', (e) => notRun('想定外のエラー: ' + ((e && e.stack) || e)));
 const L = require('./style-profile-lib');
 const { findEmoji } = require('./lib/text-rules.js');
+const DEBATE = require('./lib/debate-rules');
 const opt = (name, def) => L.opt(args, name, def);
 
 const usage = [
@@ -94,11 +101,14 @@ const push = (id, ok, detail) => {
   }
   out.push(`${ok ? 'PASS' : 'FAIL'} ${id}: ${detail}`);
 };
+// 賛否・問いかけ短文の節があったか・WARN の数（Q10・Q11。節が無い回は「WARN件数:」の行を出さない）
+let hasDebate = false;
+let warns = 0;
 const finish = () => {
   const fails = out.filter((l) => l.startsWith('FAIL')).length;
   const judged = out.filter((l) => /^(?:PASS|FAIL) /.test(l)).length;
   const scope = LONG_ONLY ? `\n判定した項目: ${judged}（対象外 ${skipped.length}項目: ${skipped.join('・') || 'なし'}）` : '';
-  const report = out.join('\n') + `\n${scope}\nFAIL件数: ${fails}\n`;
+  const report = out.join('\n') + `\n${scope}\nFAIL件数: ${fails}\n` + (hasDebate ? `WARN件数: ${warns}\n` : '');
   if (outPath) fs.writeFileSync(outPath, report);
   else console.log(report);
   process.exit(fails ? 1 : 0);
@@ -226,5 +236,22 @@ push('NG1-禁止語ゼロ', hit.length === 0, hit.length ? hit.join(',') : '0件
 // 異体字セレクタ・ゼロ幅接合子でつながった並びは1件と数える
 const emoji = findEmoji(body).length;
 push('NG2-絵文字ゼロ', emoji === 0, `${emoji}件`);
+
+// --- 賛否・問いかけ短文（`# 投稿文（賛否・問いかけ）`。正本は references/debate-post-formats.md §4・§6）---
+// 判定は lib/debate-rules.js の shapeErrors（Q0）と bodyChecks（Q1〜Q11）。--long-only でも見る（短文を作らない回も5本は作る）。
+// 節が無いファイル（1.6.0 より前に作ったもの）は INFO の行だけを出し、Q1〜Q11 は見ない（前のファイルの合否を変えないため）。
+// Q10・Q11 は WARN の行（合否に使わない。FAIL件数にも PASS にも数えない）。節があるときだけ末尾に「WARN件数:」の行を足す
+const debSec = secs.get((n) => n === DEBATE.DEBATE_NAME, 1, null);
+if (debSec === null) {
+  out.push(`INFO Q0-賛否の節: 節なし（「${DEBATE.DEBATE_SEC}」が無い。1.6.0 より前のファイルとして Q1〜Q11 は見ない）`);
+} else {
+  const parsed = DEBATE.parseDebate(debSec);
+  const shape = DEBATE.shapeErrors(parsed);
+  push('Q0-賛否の節の形', shape.length === 0, shape.length ? shape.join(' / ') : `問い${parsed.items.length}本・形の誤りなし`);
+  for (const c of DEBATE.bodyChecks(parsed, { others: [A, ...shortBlocks] })) {
+    if (c.level === 'WARN') { out.push(`${c.ok ? 'PASS' : 'WARN'} ${c.id}: ${c.detail}`); if (!c.ok) warns++; } else push(c.id, c.ok, c.detail);
+  }
+  hasDebate = true;
+}
 
 finish();

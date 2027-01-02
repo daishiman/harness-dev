@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const xlp = require('./lib/xlp-paths');
+const DEBATE = require('./lib/debate-rules');
 
 const FILE_RE = /^X長文投稿-prompt作成 - (\d{4}-\d{2}-\d{2})_.*\.md$/;
 
@@ -314,7 +315,11 @@ function voiceSentences(voice) {
     .filter((u) => len(u) >= 4);
 }
 
-/** 投稿ファイル1本から、長文A・長文B・短文・文字起こし（本人の声）の本文を取り出す */
+/**
+ * 投稿ファイル1本から、長文A・長文B・短文・文字起こし（本人の声）・賛否短文の本文を取り出す。
+ * debate は `# 投稿文（賛否・問いかけ）` の節の問い1〜5 の本文（lib/debate-rules.js の parseDebate。空のものは入れない）。
+ * 節が無い投稿（1.6.0 より前）は []。shorts（投稿1〜9）には入れない
+ */
 function extractParts(text) {
   const s = sections(text);
   const longA = firstFenceBody(s.get((n) => n.startsWith('Aパターン'), 2));
@@ -324,7 +329,9 @@ function extractParts(text) {
   const transcript = voiceOf(s.get((n) => n.startsWith('文字起こし'), 2));
   const title = s.get((n) => n === 'タイトル', 1).trim();
   const catchcopy = s.get((n) => n === 'キャッチコピー', 1).trim();
-  return { longA, longB, shorts, transcript, title, catchcopy };
+  const debSec = s.get((n) => n === DEBATE.DEBATE_NAME, 1, null);
+  const debate = debSec === null ? [] : DEBATE.parseDebate(debSec).items.map((it) => it.body).filter((b) => b.trim());
+  return { longA, longB, shorts, transcript, title, catchcopy, debate };
 }
 
 /**

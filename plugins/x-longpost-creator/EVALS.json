@@ -81,6 +81,14 @@
       "verdict": "updated",
       "findings": [],
       "note": "v1.5.0 で標準を図解 16:9・x-thumb 5:2・note-thumb 実 PNG 1280x670 の3枚に戻した (図解の optional を廃止)。--only は1枚だけ作り直す道として残す。図解の版面は three-panel 固定から steps / cycle / contrast を含む layout 4種へ広げ、白黒のみ (赤の例外を廃止)。図解の生成ではアイコンリスト画像を先頭の -i に毎回添付する。サムネイルの配色は構造データの palette で投稿ごとに選び、役割とコントラストを build が検査する。run-visual-set.js が build→no-emoji→lint→generate→validate を順に回し summary.json に段ごとの終了コードと画像の事実を書く。図解にも review receipt を要求する（目視は図解6項目・サムネイル5項目。図解の6項目目は情報量が見本 diagram-sample-cycle.png と同程度か）。"
+    },
+    {
+      "date": "2026-12-20",
+      "skill": "run-x-longpost-create",
+      "kind": "run",
+      "verdict": "updated",
+      "findings": [],
+      "note": "v1.6.0 で、長文投稿を作る回（長文だけの回も）に賛否・問いかけ短文（問い1〜5）を5本足した。型・形・賛否の確かめ・出力の形の正本は references/debate-post-formats.md、字数と行数の値は scripts/lib/debate-rules.js（全体20〜90字・1行30字以下・2〜3行）。段3 で賛否・問いかけ短文の担当（役 debate）を長文A・テーマ割りと同時に立て、長文A・投稿1〜9 は渡さない。担当は debate-why.txt に1本ごとの賛成・反対（問い2・3・5 は違う2つの答え）を書き、check-debate.js が形・空欄・同じ返信・「特にない」「人による」だけの返信を止める。assemble.js は debate.txt・debate-why.txt の欠け・形の誤り・check-debate の rc 1/2 を終了コード2で止める。verify-longpost.js は節のあるファイルで Q0〜Q9 を FAIL、Q10・Q11 を WARN で見る。節の無い 1.6.0 より前のファイルは INFO の1行だけを出し、長文A/B・投稿1〜9 の値と合否は変わらない（2026-12-20 のファイルで足す前と後を比べた）。賛否が本当に分かれているかは機械では見ず、段7 の見直し役が観点 (d) で見る。実際の回ではまだ回していない。"
     }
   ],
   "known_limitations": [

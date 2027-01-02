@@ -30,10 +30,11 @@
  *   - 節: 先頭の語で決める（NFKC で全角英数をそろえてから）。後ろの行番号・段の書き添えは見ない
  *       長文A / Aパターン                          → 長文Aのフェンスの中
  *       投稿N（「投稿3｜対比構造型 4段目」も可）    → # 投稿文（短文）の ## 投稿N の最初のフェンスの中
+ *       問いN（「問い2｜二択型 2行目」も可）        → # 投稿文（賛否・問いかけ）の ## 問いN の最初のフェンスの中
  *       キャッチコピー（先頭の「見出し」は外す）    → # キャッチコピー の節
  *       長文B / Bパターン                          → 当てない（format-blocks が長文Aから作る）
  *       タイトル                                   → 当てない（ファイル名・# タイトル・長文Aの1行目に出るので主が直す）
- *       1行に節が2つ（「長文A・投稿9」「投稿1〜8」）・読めない節 → 当てない
+ *       1行に節が2つ（「長文A・投稿9」「投稿1〜8」「問い1〜5」）・読めない節 → 当てない
  *   - 直した後が「（削除）」なら直す前を消す（行ごと消すときは改行も消す）。ほかの括弧書きだけの直した後
  *     （「（この3行を削る）」など）は指示文として当てない
  *   - 根拠の末尾の「 [出どころ: …]」は merge が付けたもので、根拠には数えない
@@ -49,7 +50,7 @@
  *   - --transcript があれば、採った指摘の根拠の「」『』の中が文字起こしに一字一句あるかを確かめ、無いものを unverified_quotes に返す。
  *     当てる・当てないは変えない。空白・改行・行頭の時刻（0:033 秒 など）・[鼻息] などの注記は除いて比べる。「…」で切れた引用は
  *     切れ目ごとに探す。観点が (a)(f)(h) の指摘は文字起こしだけで探す。ほかの観点は文字起こしか投稿の本文（長文A・投稿・キャッチコピー）に
- *     あればよい。「長文A「…」」「投稿3「…」」のように節名の後の引用は投稿の本文で探す。「….md「…」」「§6「…」」の引用は正本の節名
+ *     あればよい（投稿の本文には問い1〜5 も入る）。「長文A「…」」「投稿3「…」」「問い2「…」」のように節名の後の引用は投稿の本文で探す。「….md「…」」「§6「…」」の引用は正本の節名
  *     として確かめない。句読点と括弧を除けば一致するものは loose_match: true を添える
  *   - 書くもの（--outdir。既定は作業ファイルと同じフォルダ）:
  *       adopted.txt          採った指摘の節と直した後だけ（新しい目に「一覧に挙がった所は重ねて書かない」と渡す）。前の回の分は残して足す
@@ -86,11 +87,14 @@
  *
  * target（見直し役に渡す本文を作業ファイルから切り出す）:
  *   - 長文A・投稿1〜9（--long-only は長文Aだけ）のフェンスの中を、作業ファイルから1字も変えずにこの順で書く。
- *     節の見出しは `== 名前 N〜M行 ==`（名前は「長文A」か ## 投稿N の見出しの文字。N〜M は作業ファイルの行番号）
- *   - 1行目は「見直す本文: 長文A・投稿1〜9。…」。--zero-round は「1回目の指摘は0件で、直した節は無い。下の全文を8つの観点で
+ *     ファイルに「# 投稿文（賛否・問いかけ）」の節があれば、その後に問い1〜5 を続ける（--long-only の回も。節の形は
+ *     references/debate-post-formats.md §5）。節が無いファイル（1.6.0 より前）は問いを書かず、前と同じものを書く
+ *     節の見出しは `== 名前 N〜M行 ==`（名前は「長文A」か ## 投稿N・## 問いN の見出しの文字。N〜M は作業ファイルの行番号）
+ *   - 1行目は「見直す本文: 長文A・投稿1〜9。…」（問いがある回は「長文A・投稿1〜9・問い1〜5」、--long-only は「長文A・問い1〜5」）。--zero-round は「1回目の指摘は0件で、直した節は無い。下の全文を8つの観点で
  *     見る（…）。…」にして、--transcript を --transcript-out へ1字も変えずに写す
  *   - --transcript と --transcript-out は2つそろえて渡す。--zero-round はこの2つを要る（2回目の見直し役が読む写しを書くため）
- *   - 見出しかフェンスが無い節・フェンスの中が空の節が1つでもあれば、何も書かずに 2（前のファイルはそのまま）
+ *   - 見出しかフェンスが無い節・フェンスの中が空の節が1つでもあれば、何も書かずに 2（前のファイルはそのまま）。
+ *     「# 投稿文（賛否・問いかけ）」の節があって ## 問い1〜5 のどれかが欠けている・空のときも 2
  *   - 本体（--out と --transcript-out）を書いた後に、それぞれの名前に .src.json を足した控えを書く（例 rv-target.txt.src.json。
  *     中身は { tool, file, file_sha256, transcript, transcript_sha256, written_at }。file と transcript は読んだファイルの絶対パス）。
  *     role-pack.js brief の fresh_check が、作業ファイルが切り出した後に変わっていないかをこれで見る。
@@ -129,6 +133,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const { fenceBlocks } = require('./style-profile-lib');
+const { DEBATE_NAME } = require('./lib/debate-rules');
 
 const HERE = __dirname;
 const FORMAT_BLOCKS = path.join(HERE, 'format-blocks.js');
@@ -242,7 +247,7 @@ function resolveSection(label) {
   let s = label.normalize('NFKC').trim();
   s = s.replace(/^見出し\s*(?=(キャッチコピー|タイトル))/, '');
   const rest = (h) => s.slice(h.length).replace(/「[^」]*」/g, '').replace(/[（(][^）)]*[）)]/g, '');
-  const SECOND = /(長文\s*[AB]|[AB]パターン|投稿\s*\d|キャッチコピー|タイトル)/;
+  const SECOND = /(長文\s*[AB]|[AB]パターン|投稿\s*\d|問い\s*\d|キャッチコピー|タイトル)/;
   let m;
   if (/^(長文\s*B|Bパターン)/.test(s)) return { key: 'longB', name: '長文B' };
   if ((m = s.match(/^(長文\s*A|Aパターン)/))) return SECOND.test(rest(m[0])) ? { key: 'multi', name: label } : { key: 'longA', name: '長文A' };
@@ -250,6 +255,11 @@ function resolveSection(label) {
     const tail = rest(m[0]);
     if (/^\s*[〜~\-－ー–]\s*\d/.test(tail) || SECOND.test(tail)) return { key: 'multi', name: label };
     return { key: 'post' + Number(m[1]), name: '投稿' + Number(m[1]) };
+  }
+  if ((m = s.match(/^問い\s*(\d+)/))) {
+    const tail = rest(m[0]);
+    if (/^\s*[〜~\-－ー–]\s*\d/.test(tail) || SECOND.test(tail)) return { key: 'multi', name: label };
+    return { key: 'debate' + Number(m[1]), name: '問い' + Number(m[1]) };
   }
   if ((m = s.match(/^キャッチコピー/))) return SECOND.test(rest(m[0])) ? { key: 'multi', name: label } : { key: 'catchcopy', name: 'キャッチコピー' };
   if (/^タイトル/.test(s)) return { key: 'title', name: 'タイトル' };
@@ -313,6 +323,11 @@ function parseTake(s, max) {
 // ---------------------------------------------------------------- 作業ファイルの節
 
 function postNo(name) { const m = name.normalize('NFKC').match(/^投稿\s*(\d+)/); return m ? Number(m[1]) : null; }
+function debNo(name) { const m = name.normalize('NFKC').match(/^問い\s*(\d+)/); return m ? Number(m[1]) : null; }
+const DEBATE_KEYS = ['debate1', 'debate2', 'debate3', 'debate4', 'debate5'];
+const hasDebateSection = (lay) => lay.heads.some((h) => h.level === 1 && h.name === DEBATE_NAME);
+/** 節の鍵の表示名（長文A・長文B・キャッチコピー・投稿N・問いN） */
+const keyName = (k) => (k === 'longA' ? '長文A' : k === 'longB' ? '長文B' : k === 'catchcopy' ? 'キャッチコピー' : /^debate\d+$/.test(k) ? '問い' + k.slice(6) : '投稿' + k.slice(4));
 
 /** 行・フェンス・見出し（フェンスの外の # 行）を取り出す */
 function layout(text) {
@@ -354,6 +369,14 @@ function regionOf(lay, key) {
     const i = heads.findIndex((h) => h.level === 2 && h.line > heads[si].line && h.line < sEnd && postNo(h.name) === n);
     return i < 0 ? { error: '## 投稿' + n + ' の見出しが無い' } : fenceAfter(i, '## 投稿' + n);
   }
+  if (/^debate\d+$/.test(key)) {
+    const n = Number(key.slice(6));
+    const si = heads.findIndex((h) => h.level === 1 && h.name === DEBATE_NAME);
+    if (si < 0) return { error: '# ' + DEBATE_NAME + ' の見出しが無い' };
+    const sEnd = endOf(si);
+    const i = heads.findIndex((h) => h.level === 2 && h.line > heads[si].line && h.line < sEnd && debNo(h.name) === n);
+    return i < 0 ? { error: '## 問い' + n + ' の見出しが無い' } : fenceAfter(i, '## 問い' + n);
+  }
   if (key === 'catchcopy') {
     const i = heads.findIndex((h) => h.level === 1 && h.name === 'キャッチコピー');
     return i < 0 ? { error: '# キャッチコピー の見出しが無い' } : { start: heads[i].line + 1, end: endOf(i) };
@@ -370,7 +393,8 @@ function changedSections(a, b) {
   const keys = ['longA', 'longB'];
   for (const h of la.heads) { const n = h.level === 2 ? postNo(h.name) : null; if (n && !keys.includes('post' + n)) keys.push('post' + n); }
   keys.push('catchcopy');
-  const name = (k) => (k === 'longA' ? '長文A' : k === 'longB' ? '長文B' : k === 'catchcopy' ? 'キャッチコピー' : '投稿' + k.slice(4));
+  if (hasDebateSection(la) || hasDebateSection(lb)) keys.push(...DEBATE_KEYS);
+  const name = keyName;
   return keys.filter((k) => {
     const ra = regionOf(la, k);
     const rb = regionOf(lb, k);
@@ -379,10 +403,11 @@ function changedSections(a, b) {
   }).map(name);
 }
 
-/** 投稿の本文（長文A・投稿1〜N・キャッチコピー）。引用を投稿の側で探すときに使う */
+/** 投稿の本文（長文A・投稿1〜N・キャッチコピー・問い1〜5）。引用を投稿の側で探すときに使う */
 function postBodies(lay) {
   const keys = ['longA', 'catchcopy'];
   for (const h of lay.heads) { const n = h.level === 2 ? postNo(h.name) : null; if (n) keys.push('post' + n); }
+  if (hasDebateSection(lay)) keys.push(...DEBATE_KEYS);
   const out = [];
   for (const k of keys) { const r = regionOf(lay, k); if (!r.error) out.push(regionText(lay, r)); }
   return out.join('\n');
@@ -435,7 +460,7 @@ function planFixes(text, taken) {
     if (k === 'longB') { rej(fx, 'longB', '長文Bは format-blocks が長文Aから作るので手で直さない。長文Aの同じ所への指摘にして当てる'); continue; }
     if (k === 'title') { rej(fx, 'title', 'タイトルはファイル名・# タイトル・長文Aの1行目に出るので、主が3か所をそろえて直す'); continue; }
     if (k === 'multi') { rej(fx, 'multi_section', '1行に節が2つ以上ある。節ごとに1行にする'); continue; }
-    if (k === 'unknown') { rej(fx, 'unknown_section', '節が読めない（長文A・投稿N・キャッチコピーのどれかで始める）'); continue; }
+    if (k === 'unknown') { rej(fx, 'unknown_section', '節が読めない（長文A・投稿N・問いN・キャッチコピーのどれかで始める）'); continue; }
     if (!fx.basis) { rej(fx, 'no_basis', '根拠が空。根拠を書けない指摘は直さない（fast-path-roles.md §2）'); continue; }
     if (!fx.before) { rej(fx, 'before_empty', '直す前が空'); continue; }
     if (fx.after_kind === 'empty') { rej(fx, 'after_empty', '直した後が空。消すときは「（削除）」と書く'); continue; }
@@ -536,7 +561,7 @@ function quotesOf(basis) {
 
 function classifyQuote(pre) {
   if (/(\.md|§|正本|SKILL|規則|ルール)[^「」『』]*$/.test(pre)) return 'rule';
-  if (/(長文\s*[AＡBＢ]|[AＡBＢ]パターン|投稿\s*[0-9０-９]+|タイトル|キャッチコピー|見出し|本文)[^「」『』]{0,8}$/.test(pre)) return 'post';
+  if (/(長文\s*[AＡBＢ]|[AＡBＢ]パターン|投稿\s*[0-9０-９]+|問い\s*[0-9０-９]+|タイトル|キャッチコピー|見出し|本文)[^「」『』]{0,8}$/.test(pre)) return 'post';
   return 'transcript';
 }
 
@@ -928,10 +953,11 @@ function runMerge(f) {
 const TARGET_HEAD = '見直す本文: ';
 const ZERO_ROUND_HEAD = '1回目の指摘は0件で、直した節は無い。下の全文を8つの観点で見る';
 
-/** 見直し役に渡す本文（長文A・投稿1〜9）を、作業ファイルから1字も変えずに切り出す。欠けた節があれば missing に入れる */
+/** 見直し役に渡す本文（長文A・投稿1〜9・問い1〜5）を、作業ファイルから1字も変えずに切り出す。欠けた節があれば missing に入れる */
 function buildTarget(text, longOnly, zeroRound) {
   const lay = layout(text);
-  const keys = longOnly ? ['longA'] : ['longA', 'post1', 'post2', 'post3', 'post4', 'post5', 'post6', 'post7', 'post8', 'post9'];
+  const withDebate = hasDebateSection(lay);
+  const keys = (longOnly ? ['longA'] : ['longA', 'post1', 'post2', 'post3', 'post4', 'post5', 'post6', 'post7', 'post8', 'post9']).concat(withDebate ? DEBATE_KEYS : []);
   const parts = [];
   const missing = [];
   const sections = [];
@@ -940,7 +966,11 @@ function buildTarget(text, longOnly, zeroRound) {
     if (r.error) { missing.push(k + ': ' + r.error); continue; }
     if (!lay.lines.slice(r.start, r.end).some((l) => l.trim())) { missing.push(k + ': フェンスの中が空'); continue; }
     let name = '長文A';
-    if (k !== 'longA') {
+    if (/^debate\d+$/.test(k)) {
+      const n = Number(k.slice(6));
+      const h = lay.heads.filter((x) => x.level === 2 && x.line < r.start && debNo(x.name) === n).pop();
+      name = h ? h.name : '問い' + n;
+    } else if (k !== 'longA') {
       const n = Number(k.slice(4));
       const h = lay.heads.filter((x) => x.level === 2 && x.line < r.start && postNo(x.name) === n).pop();
       name = h ? h.name : '投稿' + n;
@@ -950,7 +980,7 @@ function buildTarget(text, longOnly, zeroRound) {
     parts.push('');
     sections.push({ key: k, name, start: r.start + 1, end: r.end });
   }
-  const what = longOnly ? '長文A' : '長文A・投稿1〜9';
+  const what = (longOnly ? '長文A' : '長文A・投稿1〜9') + (withDebate ? '・問い1〜5' : '');
   const headLines = [(zeroRound ? ZERO_ROUND_HEAD + '（' + what + '）' : TARGET_HEAD + what) + '。== の行の数字は作業ファイルの行番号', ''];
   return { text: headLines.concat(parts).join('\n'), missing, sections };
 }
@@ -1187,6 +1217,9 @@ function selftest(f) {
     t('節: Bパターン', sec('Bパターン 3行目') === 'longB');
     t('節: 見出し キャッチコピー3', sec('見出し キャッチコピー3（rv-target 10行）') === 'catchcopy');
     t('節: 読めない節', sec('メモ') === 'unknown');
+    t('節: 問い2｜二択型 2行目', sec('問い2｜二択型 2行目') === 'debate2' && resolveSection('問い２').name === '問い2');
+    t('節: 問い1〜5・長文A・問い2・問い1・投稿3 は2つ以上', sec('問い1〜5') === 'multi' && sec('長文A・問い2') === 'multi' && sec('問い1・投稿3') === 'multi');
+    t('引用: 問い2「…」は投稿の本文で探す', classifyQuote('問い2') === 'post' && classifyQuote('文字起こし') === 'transcript');
     t('記号: (a)(f)・g・漏れ', JSON.stringify(marksOf('(a)(f)・g・漏れ')) === '["a","f","g"]');
     t('時刻: 10:0310 分 3 秒 を除く', normalizeWithMap(['10:0310 分 3 秒あ い[鼻息]う'], true).s === 'あいう');
     t('時刻: 0:033 秒 を除く', normalizeWithMap(['0:033 秒最近'], true).s === '最近');
@@ -1377,6 +1410,43 @@ function selftest(f) {
     const quiet = { stdout: () => {}, stderr: () => {} };
     const POSTS_2_8 = [2, 3, 4, 5, 6, 7, 8].flatMap((n) => ['## 投稿' + n + '｜型' + n, '', '**テーマ**: t', '', '```', '投稿' + n + 'の本文です。', '```', '']);
     const FULL = FIXTURE.replace('---\n\n## 投稿9｜要約型', POSTS_2_8.join('\n') + '\n---\n\n## 投稿9｜要約型');
+    // 賛否・問いかけ短文の節（# 投稿文（長文）の後・# タイトル の前）
+    const DEB_TYPES = ['言い切り型', '二択型', '経験を聞く型', '突っ込み待ち型', '一言募集型'];
+    const DEB_SEC = ['# ' + DEBATE_NAME, ''].concat(DEB_TYPES.flatMap((ty, i) => ['## 問い' + (i + 1) + '｜' + ty, '', '```', '問い' + (i + 1) + 'の一行目です。', '問い' + (i + 1) + 'の二行目ですか？', '```', ''])).join('\n') + '\n';
+    const FULLD = FULL.replace('# タイトル\n', DEB_SEC + '# タイトル\n');
+    const btd = buildTarget(FULLD, false, false);
+    const posd = ['== 長文A ', '== 投稿1｜', '== 投稿9｜', '== 問い1｜言い切り型 ', '== 問い2｜二択型 ', '== 問い3｜', '== 問い4｜', '== 問い5｜一言募集型 '].map((s) => btd.text.indexOf(s));
+    const fdl = FULLD.split('\n');
+    const tdl = btd.text.split('\n');
+    const lineOkD = btd.sections.every((s) => { const at = tdl.indexOf(tdl.find((l) => l.startsWith('== ' + s.name + ' ' + s.start + '〜' + s.end + '行'))); return at >= 0 && fdl.slice(s.start - 1, s.end).every((l, j) => tdl[at + 1 + j] === l); });
+    t('target: 賛否の節があれば投稿9の後に問い1〜5 を続け、1行目に「・問い1〜5」を足す（行番号は作業ファイルの行・本文は1字も変えない）',
+      FULLD !== FULL && !btd.missing.length && btd.sections.length === 15 && posd.every((p, i) => p >= 0 && (i === 0 || p > posd[i - 1])) && lineOkD
+      && btd.text.startsWith(TARGET_HEAD + '長文A・投稿1〜9・問い1〜5。'), JSON.stringify({ posd, missing: btd.missing, n: btd.sections.length }));
+    const btdL = buildTarget(FULLD, true, false);
+    t('target: --long-only でも賛否の節があれば長文Aの後に問い1〜5', !btdL.missing.length && btdL.sections.map((s) => s.key).join() === 'longA,debate1,debate2,debate3,debate4,debate5'
+      && btdL.text.startsWith(TARGET_HEAD + '長文A・問い1〜5。') && !btdL.text.includes('== 投稿'), JSON.stringify(btdL.sections.map((s) => s.key)));
+    const tdA = path.join(dir, 'tg-da.txt');
+    fs.writeFileSync(tdA, 'まえの中身');
+    const noQ4 = FULLD.replace(/## 問い4｜突っ込み待ち型\n\n```\n[^`]*```\n\n/, '');
+    t('target: 賛否の節があって問い4が欠けていれば前のファイルを残して 2', noQ4 !== FULLD && runTarget({ file: work('tgd1', noQ4), out: tdA }, quiet) === 2 && fs.readFileSync(tdA, 'utf8') === 'まえの中身');
+    const emptyQ2 = FULLD.replace('問い2の一行目です。\n問い2の二行目ですか？\n', '');
+    t('target: 賛否の節があって問い2の中身が空なら 2', emptyQ2 !== FULLD && runTarget({ file: work('tgd2', emptyQ2), out: tdA }, quiet) === 2 && fs.readFileSync(tdA, 'utf8') === 'まえの中身');
+    t('target: 賛否の節が無いファイル（1.6.0 より前）は前と同じ10節', buildTarget(FULL, false, false).sections.length === 10 && !buildTarget(FULL, false, false).text.includes('問い'));
+    // 問いN への指摘は、その問いのフェンスの中だけに当たる
+    const dq = parseFixText([HEADER_ROW,
+      '問い2｜二択型 2行目 | 問い2の二行目ですか？ | 問い2の二行目はどっち派？ | g | 問い2「問い2の二行目ですか」',
+      '問い4 | 問い2の一行目です。 | 何か | g | 根拠',
+      '問い1〜5 | 一行目です。 | 何か | g | 根拠'].join('\n'), 'rv-d.txt');
+    dq.fixes.forEach((fx, i) => { fx.no = i + 1; Object.assign(fx, normalizeFix(fx)); });
+    const dplan = planFixes(FULLD, dq.fixes);
+    const dl = layout(dplan.newText);
+    const dr2 = regionOf(dl, 'debate2');
+    t('当てる: 問い2 への指摘は ## 問い2 のフェンスの中だけを直す（ほかの節は1字も変えない）', dplan.accepted.map((a) => a.fx.no).join() === '1' && !dr2.error
+      && regionText(dl, dr2) === '問い2の一行目です。\n問い2の二行目はどっち派？' && dplan.newText.replace('問い2の二行目はどっち派？', '問い2の二行目ですか？') === FULLD, JSON.stringify(dplan.rejected));
+    t('当てる: 問い4 の中に無い文は not_found・問い1〜5 は multi_section', JSON.stringify(dplan.rejected.map((r) => r.no + ':' + r.reason)) === '["2:not_found","3:multi_section"]', JSON.stringify(dplan.rejected));
+    t('当てる: 賛否の節が無いファイルへの問いN は section_missing', planFixes(FULL, [dq.fixes[0]]).rejected.map((r) => r.reason).join() === 'section_missing');
+    t('format-blocks の変えた節: 問いN の違いも名前で返す', JSON.stringify(changedSections(FULLD, dplan.newText)) === '["問い2"]', JSON.stringify(changedSections(FULLD, dplan.newText)));
+    t('引用: 問いの本文は投稿の本文として当たる', verifyQuotes(FULLD, dq.fixes.slice(0, 1), []).summary.verified === 1, JSON.stringify(verifyQuotes(FULLD, dq.fixes.slice(0, 1), []).unverified));
     const bt = buildTarget(FULL, false, false);
     const pos = ['== 長文A ', '== 投稿1｜', '== 投稿2｜', '== 投稿3｜', '== 投稿4｜', '== 投稿5｜', '== 投稿6｜', '== 投稿7｜', '== 投稿8｜', '== 投稿9｜'].map((s) => bt.text.indexOf(s));
     t('target: 長文A・投稿1〜9 をこの順に', FULL !== FIXTURE && !bt.missing.length && pos.every((p, i) => p >= 0 && (i === 0 || p > pos[i - 1])), JSON.stringify({ pos, missing: bt.missing }));

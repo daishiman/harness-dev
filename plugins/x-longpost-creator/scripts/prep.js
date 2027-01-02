@@ -22,7 +22,8 @@
  *   --date <YYYY-MM-DD>  作成日を渡す（calculate-next-date.js を回さない）。既定は calculate-next-date.js の nextDate
  *   --long-only          長文だけの回（主が決めて渡す。prep は決めない）。段3のテーマ割り（themes）の brief を作らない
  *                        （fast-path §1 の注「長文だけの回: …段3のテーマ割りと投稿1〜8…を省き」。style の brief は作る。
- *                        §5.7 の雛形が「長文だけの回は長文用だけを書く」としている）
+ *                        §5.7 の雛形が「長文だけの回も短文用を書く」としている。段3の賛否・問いかけ短文（debate）の brief も作る。
+ *                        問い1〜5 は長文だけの回も作るため。references/debate-post-formats.md §1）
  *   --out <path>         prep.json の置き場。既定は <work>/prep.json。作業フォルダの中だけ・.md は不可（--work と一緒に使う）
  *   --overwrite          作業フォルダに前の回の prep の出力（下の「書くもの」の名前）があっても上書きする。無ければ 2 で止める
  *                        （前の回の times.txt を黙って消さないため）。上書きの回は、子が書く style-report.txt・reach-brief.txt・
@@ -48,7 +49,7 @@
  *          reach-learnings.js brief --out <work>/reach-brief.txt [--dir <x-dir>]
  *        → materials.txt → brief-vars.json → 次の brief を同時に回す
  *          role-pack.js brief --role <役> --vars <work>/brief-vars.json --out <work>/brief-<役>.txt
- *          役は memo・style（段2で立てる役）と long-a・themes（段3の最初に立てる役。--long-only は themes を作らない）
+ *          役は memo・style（段2で立てる役）と long-a・themes・debate（段3の最初に立てる役。--long-only は themes を作らない）
  *   最初に止めた段より後の段は回さない（同時に回した2本はどちらも最後まで回し、両方の rc を prep.json に残す）。
  *   prep の後に主がすること（構造化メモが届いた後の apply-review.js quotes、段3からの段）は回さない
  *
@@ -136,6 +137,7 @@ const ROLES = [
   { id: 'style', stage: 2 },
   { id: 'long-a', stage: 3 },
   { id: 'themes', stage: 3, notLongOnly: true },
+  { id: 'debate', stage: 3 },
 ];
 const CHILD_SCRIPTS = ['calculate-next-date.js', 'extract-recent-style.js', 'reach-learnings.js', 'role-pack.js'];
 const VALUED = ['work', 'transcript', 'date', 'out', 'neta-file', 'x-dir', 'skill-dir'];
@@ -830,20 +832,20 @@ function selftest(keepDir = false) {
       const vars = readJ(path.join(w, 'brief-vars.json'));
       ok('ふつうの回: brief-vars.json は work と materials の2つだけ', vars && JSON.stringify(vars) === JSON.stringify({ work: w, materials: path.join(w, 'materials.txt') }), vars);
       const rp = r.by('role-pack-');
-      ok('ふつうの回: role-pack brief を memo・style・long-a・themes で回した', JSON.stringify(rp.map((c) => c.name).sort()) === JSON.stringify(['role-pack-long-a', 'role-pack-memo', 'role-pack-style', 'role-pack-themes']), rp.map((c) => c.name));
-      ok('ふつうの回: role-pack は materials.txt を書いた後に回った', rp.length === 4 && rp.every((c) => c.materials_at_call === mat));
-      ok('ふつうの回: brief-<役>.txt が4本あり prep.json の briefs が rc 0', ['memo', 'style', 'long-a', 'themes'].every((id) => fs.existsSync(path.join(w, `brief-${id}.txt`)) && j && j.briefs[id] && j.briefs[id].rc === 0), j && j.briefs);
-      ok('ふつうの回: brief の段（memo・style は 2、long-a・themes は 3）', j && j.briefs.memo.stage === 2 && j.briefs.style.stage === 2 && j.briefs['long-a'].stage === 3 && j.briefs.themes.stage === 3);
+      ok('ふつうの回: role-pack brief を memo・style・long-a・themes・debate で回した', JSON.stringify(rp.map((c) => c.name).sort()) === JSON.stringify(['role-pack-debate', 'role-pack-long-a', 'role-pack-memo', 'role-pack-style', 'role-pack-themes']), rp.map((c) => c.name));
+      ok('ふつうの回: role-pack は materials.txt を書いた後に回った', rp.length === 5 && rp.every((c) => c.materials_at_call === mat));
+      ok('ふつうの回: brief-<役>.txt が5本あり prep.json の briefs が rc 0', ['memo', 'style', 'long-a', 'themes', 'debate'].every((id) => fs.existsSync(path.join(w, `brief-${id}.txt`)) && j && j.briefs[id] && j.briefs[id].rc === 0), j && j.briefs);
+      ok('ふつうの回: brief の段（memo・style は 2、long-a・themes・debate は 3）', j && j.briefs.memo.stage === 2 && j.briefs.style.stage === 2 && j.briefs['long-a'].stage === 3 && j.briefs.themes.stage === 3 && j.briefs.debate.stage === 3);
       const ex = r.by('extract-recent-style')[0];
       const bf = r.by('reach-learnings')[0];
       ok('ふつうの回: extract の引数は fast-path 段2 のとおり（--dir・--no-collect なし）', ex && JSON.stringify(ex.argv) === JSON.stringify(['--exclude-date', '2031-01-02', '--report', path.join(w, 'style-report.txt')]), ex && ex.argv);
       ok('ふつうの回: brief の引数は fast-path 段2 のとおり', bf && JSON.stringify(bf.argv) === JSON.stringify(['brief', '--out', path.join(w, 'reach-brief.txt')]), bf && bf.argv);
       ok('ふつうの回: extract と brief を同時に回した（偽の子の時刻が重なる）', ex && bf && overlap([ex, bf]), ex && bf && { ex: [ex.start, ex.end], bf: [bf.start, bf.end] });
-      ok('ふつうの回: role-pack の4本を同時に回した', overlap(rp), rp.map((c) => [c.name, c.start, c.end]));
+      ok('ふつうの回: role-pack の5本を同時に回した', overlap(rp), rp.map((c) => [c.name, c.start, c.end]));
       const kids = j ? j.children : [];
       const kc = (nm) => kids.find((c) => c.name === nm);
       ok('ふつうの回: prep.json の children でも extract と brief が重なる', kc('extract') && kc('brief') && kc('extract').start_ms < kc('brief').end_ms && kc('brief').start_ms < kc('extract').end_ms);
-      ok('ふつうの回: 子の rc を prep.json の children に写した', kids.length === 7 && kids.every((c) => c.rc === 0), kids.map((c) => [c.name, c.rc]));
+      ok('ふつうの回: 子の rc を prep.json の children に写した', kids.length === 8 && kids.every((c) => c.rc === 0), kids.map((c) => [c.name, c.rc]));
       ok('ふつうの回: 学び あり・ID・段8は --learn-dir', j && j.learnings.status === 'あり' && JSON.stringify(j.learnings.own_ids) === '["S-O-01"]' && JSON.stringify(j.learnings.active_ids) === '["L-T-02","S-E-03"]' && j.learnings.place_flag === '--learn-dir', j && j.learnings);
       ok('ふつうの回: role-pack の WARN を prep.json の warn に写した', j && j.warn.some((x) => x.startsWith('role-pack style: 上限を超えた')), j && j.warn);
       ok('ふつうの回: 作業フォルダに .md が無い', walk(w).every((f) => !isMd(f)), walk(w).filter(isMd));
@@ -855,7 +857,8 @@ function selftest(keepDir = false) {
       const r = run('long-only', ['--work', w, '--transcript', transcript, '--long-only', '--date', '2031-02-03']);
       const j = readJ(path.join(w, 'prep.json'));
       ok('長文だけ: rc 0', r.rc === 0, r.stdout);
-      ok('長文だけ: themes の brief を作らない（memo・style・long-a）', JSON.stringify(r.by('role-pack-').map((c) => c.name).sort()) === JSON.stringify(['role-pack-long-a', 'role-pack-memo', 'role-pack-style']) && !fs.existsSync(path.join(w, 'brief-themes.txt')), r.by('role-pack-').map((c) => c.name));
+      ok('長文だけ: themes の brief を作らない（memo・style・long-a・debate）', JSON.stringify(r.by('role-pack-').map((c) => c.name).sort()) === JSON.stringify(['role-pack-debate', 'role-pack-long-a', 'role-pack-memo', 'role-pack-style']) && !fs.existsSync(path.join(w, 'brief-themes.txt')), r.by('role-pack-').map((c) => c.name));
+      ok('長文だけ: debate の brief は作る（問い1〜5 は長文だけの回も作る）', fs.existsSync(path.join(w, 'brief-debate.txt')) && j && j.briefs.debate && j.briefs.debate.rc === 0 && j.briefs.debate.stage === 3, j && j.briefs);
       ok('--date: calculate-next-date を回さず、その日を使う', r.by('calculate-next-date').length === 0 && j && j.date === '2031-02-03' && j.date_source === '--date');
       const ex = r.by('extract-recent-style')[0];
       ok('--date: extract の --exclude-date はその日', ex && ex.argv[1] === '2031-02-03', ex && ex.argv);
@@ -869,7 +872,7 @@ function selftest(keepDir = false) {
       ok('学びが無い(1): materials は【書き手へ渡す材料】・空行・無しの1行', readT(path.join(w, 'materials.txt')) === `${T.expectStyle}\n${NO_LEARN_LINE}\n`, readT(path.join(w, 'materials.txt')));
       ok('学びが無い(1): prep.json の parts は3つ（材料・空行・無しの1行）', j && j.materials && j.materials.parts.length === 3 && j.materials.parts[2].text === NO_LEARN_LINE, j && j.materials && j.materials.parts);
       ok('学びが無い(1): prep.json の learnings（brief_rc 1・段8は --no-record）', j && j.learnings.brief_rc === 1 && j.learnings.place_flag === '--no-record' && j.children.find((c) => c.name === 'brief').rc === 1, j && j.learnings);
-      ok('学びが無い(1): reach-brief.txt は無い・role-pack は回った', !fs.existsSync(path.join(w, 'reach-brief.txt')) && r.by('role-pack-').length === 4);
+      ok('学びが無い(1): reach-brief.txt は無い・role-pack は回った', !fs.existsSync(path.join(w, 'reach-brief.txt')) && r.by('role-pack-').length === 5);
     });
     // 4. 自分の表現と当てるがどちらも無し
     step('どちらも無し', () => {
@@ -911,6 +914,18 @@ function selftest(keepDir = false) {
       const r = run('rp-fail', ['--work', w, '--transcript', transcript], { rp_fail: 'style' });
       const j = readJ(path.join(w, 'prep.json'));
       ok('子の rc: role-pack style rc 2 → rc 2・止めた段 role-pack・ほかの役は rc 0', r.rc === 2 && j && j.stopped_at === 'role-pack' && j.briefs.style.rc === 2 && j.briefs.memo.rc === 0 && j.briefs['long-a'].rc === 0, { stdout: r.stdout, briefs: j && j.briefs });
+    });
+    step('子の rc: role-pack debate', () => {
+      const w = W('rp-fail-debate');
+      const r = run('rp-fail-debate', ['--work', w, '--transcript', transcript], { rp_fail: 'debate' });
+      const j = readJ(path.join(w, 'prep.json'));
+      ok('子の rc: role-pack debate rc 2 → rc 2・止めた段 role-pack・ほかの役は rc 0', r.rc === 2 && j && j.stopped_at === 'role-pack' && j.briefs.debate.rc === 2 && j.briefs.memo.rc === 0 && j.briefs.themes.rc === 0 && oneOut(r) && r.stdout.startsWith('prep rc=2 '), { stdout: r.stdout, briefs: j && j.briefs });
+    });
+    step('子の rc: role-pack debate（長文だけ）', () => {
+      const w = W('rp-fail-debate-long');
+      const r = run('rp-fail-debate-long', ['--work', w, '--transcript', transcript, '--long-only'], { rp_fail: 'debate' });
+      const j = readJ(path.join(w, 'prep.json'));
+      ok('子の rc: 長文だけの回も role-pack debate rc 2 → rc 2・止めた段 role-pack', r.rc === 2 && j && j.stopped_at === 'role-pack' && j.briefs.debate.rc === 2 && !j.briefs.themes, { stdout: r.stdout, briefs: j && j.briefs });
     });
     // 6. 見出しが無い・2回ある・順が違う → 推測せず 2
     const headCases = [

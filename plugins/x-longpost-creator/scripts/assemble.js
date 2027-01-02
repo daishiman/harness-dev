@@ -9,7 +9,9 @@
  *                                                 通れば 0 で一時フォルダを消す。落ちたら 1 で残す
  *
  * 判定は持たない。字数も数えない。下の既存スクリプトをこの順に呼び、終了コードを読むだけ（既存スクリプトには手を入れない）:
- *   1. 入力の .txt を読み、vars.json を書く（見るのは区切り行・投稿番号・ファイルの有無だけ）
+ *   1. 入力の .txt を読み、vars.json を書く（見るのは区切り行・投稿番号・ファイルの有無と、debate.txt の形だけ）
+ *   1b. check-debate.js --why debate-why.txt --debate debate.txt --out assemble-logs/check-debate.txt
+ *        賛否・問いかけ短文の「賛否が分かれているか」の書き残しを見る。rc 0 以外は止める（rc 1 も 2 で止める。下の終了コード）
  *   2. generate-filename.js --date <d> --title <t> --output-dir <作業フォルダ>       rc 0 以外は止める（タイトル50字超も止める）
  *   3. expand-template.js --template assets/output-template.md --vars-file vars.json --json
  *        標準出力を expand-meta.json に書く。missingVars が空でなければ止める
@@ -35,12 +37,18 @@
  *                     全部で投稿1〜8を欠けも重なりもなく覆い、各ファイルのコードブロックの外の `## 投稿N｜` が N〜M の順に1つずつ。
  *                     ファイル同士は空行・`---`・空行でつなぐ
  *   post9.txt         投稿9｜要約型（`## 投稿9｜要約型` → `**テーマ**: …` → コードブロック）
+ *   debate.txt        賛否・問いかけ短文の問い1〜5（`## 問いN｜型` → コードブロック。形の正本は references/debate-post-formats.md §5）。
+ *                     lib/debate-rules.js の shapeErrors が誤りを返したら 2（見出しの形・順・数、コードブロックの数・言語名・空、外の本文）。
+ *                     中身はそのまま `# 投稿文（賛否・問いかけ）` の節に入る（字数・終わり方などは xl-check の verify-longpost Q1〜Q11 が見る）
+ *   debate-why.txt    問い1〜5 の想定される返信（`問いN 賛成: … / 反対: …` か `問いN 答えA: … / 答えB: …`。§3・§5）。
+ *                     ファイルには入れない。check-debate.js が見る。無ければ 2
  *   ic.txt            アイデアコンパス（`key:: [[…]]` の行。方角の間は空行）
  *   tags.txt          ハッシュタグ（1行1個）
  *   memo.txt          構造化メモ（`## 構造化` の """ の中身）
  *   transcript.txt    文字起こし原文（`## 文字起こし` の """ の中身）。文字起こしが無い回は空のファイルを置く（ファイルが無いと 2）
  *   brief-vars.json   無くてもよい（組み立てには使わない）。あれば段9で brief-vars-rv.json の元にする
- *   --long-only のときは posts-*.txt と post9.txt を読まない（短文の節は空。xl-check にも --long-only を渡す）
+ *   --long-only のときは posts-*.txt と post9.txt を読まない（短文の節は空。xl-check にも --long-only を渡す）。
+ *   debate.txt と debate-why.txt は --long-only の回も読む（賛否・問いかけ短文の節は長文だけの回も作る）
  *   どの入力も BOM と CR を落とし、先頭と末尾の空行（posts-*.txt と post9.txt は区切りの `---` 行も）を落としてから使う。中の行は変えない
  *
  * 出力（すべて作業フォルダの中。X/ には書かない。X/ へ置くのは prompts/x-longpost-output-file.md §4.5.1 手順5）:
@@ -61,7 +69,9 @@
  *
  * 終了コード: 0 = 組み立てて xl-check rc 0
  *            1 = 組み立てたが xl-check が不合格（rc 1）。作業ファイルは残す
- *            2 = 入力が無い・区切りが欠けた・missingVars が空でない・下のスクリプトが回せなかった（そこで止める）。xl-check の rc 2 も 2
+ *            2 = 入力が無い・区切りが欠けた・missingVars が空でない・下のスクリプトが回せなかった（そこで止める）。xl-check の rc 2 も 2。
+ *                check-debate.js の rc 1（debate-why.txt の FAIL）も 2 で止める（1 は「組み立てたが xl-check が不合格」の意味に取っておく。
+ *                ファイルを組み立てる前に止めるので作業ファイルはできない）
  *   作業ファイルが既にあり、前回の assemble.json に残した sha256 と違う（手で直した）ときは上書きせず 2。--overwrite で上書きする
  *   作業フォルダが Obsidian のボルトの中（lib/xlp-paths.js の findVaultRoot: XLP_VAULT_ROOT の下か、上のどこかに .obsidian が
  *   ある）なら 2（作業ファイルは .md なので同期に拾われる）
@@ -74,6 +84,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const { fenceBlocks, extractParts } = require('./style-profile-lib');
 const xlp = require('./lib/xlp-paths');
+const DEBATE = require('./lib/debate-rules');
 
 const HERE = __dirname;
 const TEMPLATE = path.join(HERE, '..', 'assets', 'output-template.md');
@@ -87,6 +98,8 @@ const F = {
   tags: 'tags.txt',
   memo: 'memo.txt',
   transcript: 'transcript.txt',
+  debate: 'debate.txt',
+  debateWhy: 'debate-why.txt',
 };
 const POSTS_RE = /^posts-(\d+)-(\d+)\.txt$/;
 const POSTS_TOTAL = 8;
@@ -245,6 +258,11 @@ function collect(work, longOnly) {
   const tags = trimEdges(readInput(work, F.tags, record));
   const memo = trimEdges(readInput(work, F.memo, record));
   const transcript = trimEdges(readInput(work, F.transcript, record));
+  // 賛否・問いかけ短文（--long-only の回も読む）。形だけを見る（中身の判定は check-debate.js と verify-longpost の Q）
+  const debate = trimEdges(readInput(work, F.debate, record));
+  const dErr = DEBATE.shapeErrors(DEBATE.parseDebate(debate));
+  if (dErr.length) throw new Stop(`${F.debate}: ${dErr.join(' / ')}（形は references/debate-post-formats.md §5）`, 'inputs');
+  readInput(work, F.debateWhy, record);
   // 変数の名前と中身は prompts/x-longpost-output-file.md §4.5「変数一覧」のとおり
   const vars = {
     'タイトル': la.title,
@@ -256,6 +274,7 @@ function collect(work, longOnly) {
     '文字起こし': transcript,
     'IdeaCompass': '',
     'ハッシュタグ': tags,
+    '投稿文_賛否': debate,
   };
   return { vars, post9, ic, la, record, ignored };
 }
@@ -361,7 +380,7 @@ function assemble(o) {
     tool: 'assemble', rc: null, verdict: null, reason: null, stopped_at: null,
     work, date: o.date, long_only: o.longOnly, template: TEMPLATE,
     filename: null,
-    files: { work_file: null, vars: null, expand_meta: null, format_blocks_report: null, xl_check: null, logs: ctx.logs, summary: summaryPath },
+    files: { work_file: null, vars: null, check_debate_report: null, expand_meta: null, format_blocks_report: null, xl_check: null, logs: ctx.logs, summary: summaryPath },
     inputs: [], ignored_inputs: [], heading_check_note: null, notes: [],
     stages: ctx.stages,
     chars: { title: null, a: null, b: null, post9: null, file: null },
@@ -384,6 +403,16 @@ function assemble(o) {
     if (c.la.droppedTitleLine) S.notes.push('長文Aの先頭の「# タイトル」行は雛形が持つので落とした');
     S.files.vars = path.join(work, 'vars.json');
     fs.writeFileSync(S.files.vars, JSON.stringify(c.vars, null, 2) + '\n');
+
+    // 1b. 賛否・問いかけ短文の「賛否の確かめ」の書き残し（rc 1 も止める。ファイルを組み立てる前）
+    S.files.check_debate_report = path.join(ctx.logs, 'check-debate.txt');
+    const cd = runStage(ctx, 'check-debate', 'check-debate.js', ['--why', path.join(work, F.debateWhy), '--debate', path.join(work, F.debate), '--out', S.files.check_debate_report]);
+    if (cd.rc === 1) {
+      const rep = readText(S.files.check_debate_report) || '';
+      const bad = rep.split('\n').filter((l) => /^FAIL /.test(l)).map((l) => l.replace(/^FAIL /, '')).join(' / ');
+      throw new Stop(`check-debate.js が FAIL（${F.debateWhy} を直す。正本は references/debate-post-formats.md §3）: ${bad || firstLine(cd.out)}`, 'check-debate');
+    }
+    if (cd.rc !== 0) throw new Stop(`check-debate.js ${why(cd)}`, 'check-debate');
 
     // 2. ファイル名
     const gf = runStage(ctx, 'generate-filename', 'generate-filename.js', ['--date', o.date, '--title', c.vars['タイトル'], '--output-dir', work]);
@@ -514,7 +543,23 @@ function mainAssemble(argv) {
 }
 
 // ---------------------------------------------------------------- selftest（os.tmpdir() の一時フォルダだけを使う）
-function fixture(dir, { dropADelim = false } = {}) {
+// 賛否・問いかけ短文の試しの入力（verify-longpost の Q1〜Q11 と check-debate.js の W1〜W6 を通る形）
+const FIX_DEBATE = [
+  ['言い切り型', '組み立ては、1回で回すのが一番です。\n途中で手を入れると、かえって遅くなる。'],
+  ['二択型', '新しく投稿を作るとき、\n先に形を作る派？中身から書く派？'],
+  ['経験を聞く型', '試しの投稿で、組み立てを何度も回しました。\nみなさんは、どこでつまずきましたか？'],
+  ['突っ込み待ち型', '手で直すより、作り直す方が早いです。\n直した所を探す時間がもったいないと思っています。'],
+  ['一言募集型', '一番時間がかかっている所を、\n一言で言うと？'],
+].map(([type, body], i) => `## 問い${i + 1}｜${type}\n\n\`\`\`\n${body}\n\`\`\``).join('\n\n') + '\n';
+const FIX_WHY = [
+  '問い1 賛成: 一度に回せば、抜けた所がすぐ分かる / 反対: 途中で見ないと、最後に全部やり直しになる',
+  '問い2 答えA: 先に見出しを並べてから書き始める / 答えB: 書きたい所から書いて、後で並べる',
+  '問い3 答えA: 区切りの行を書き忘れて止まった / 答えB: 番号が飛んでいて読み込めなかった',
+  '問い4 賛成: 探すより作り直す方が、抜けが残らない / 反対: 作り直すと、良かった所まで消えてしまう',
+  '問い5 答えA: 見出しを決める所 / 答えB: 最後の見直し',
+].join('\n') + '\n';
+
+function fixture(dir, { dropADelim = false, debate = FIX_DEBATE, why = FIX_WHY } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const title = '組み立てを1回で回すための試しの投稿';
   const h2 = ['一つ目の見出しをここに置いて試します', '二つ目の見出しをここに置いて試します', '三つ目の見出しをここに置いて試します'];
@@ -538,6 +583,8 @@ function fixture(dir, { dropADelim = false } = {}) {
   fs.writeFileSync(path.join(dir, F.tags), Array.from({ length: 10 }, (_, i) => `#試しのタグ${i + 1}`).join('\n') + '\n');
   fs.writeFileSync(path.join(dir, F.memo), '試しの構造化メモです。\n');
   fs.writeFileSync(path.join(dir, F.transcript), '');
+  if (debate !== null) fs.writeFileSync(path.join(dir, F.debate), debate);
+  if (why !== null) fs.writeFileSync(path.join(dir, F.debateWhy), why);
   return { title };
 }
 
@@ -597,8 +644,14 @@ function selftest(keepDir = false) {
     ok('投稿が9本入る（投稿9は投稿8の後）', parts && parts.shorts.length === 9 && /## 投稿8｜[\s\S]*\n---\n\n## 投稿9｜/.test(text), parts && parts.shorts.length);
     ok('長文Bが長文Aから作られている', parts && parts.longB.startsWith(title) && parts.longB.includes('【一つ目の見出しをここに置いて試します】'));
     ok('アイデアコンパスが「# Idea Compass」の下に入る', /# Idea Compass\n\nsupercharged by:: \[\[試しのノートA\]\]\nso why:: \[\[試しのノートB\]\]\n\nsupports:: \[\[試しのノートC\]\]\n\n# Next Action/.test(text));
+    const iLong = text.indexOf('\n# 投稿文（長文）\n');
+    const iDeb = text.indexOf(`\n${DEBATE.DEBATE_SEC}\n\n## 問い1｜言い切り型\n`);
+    const iTitle = text.indexOf('\n# タイトル\n');
+    ok('賛否・問いかけ短文の節が「# 投稿文（長文）」の後・「# タイトル」の前に入り、問いが5本読める',
+      iLong >= 0 && iDeb > iLong && iTitle > iDeb && parts && parts.debate.length === 5 && parts.debate[4] === '一番時間がかかっている所を、\n一言で言うと？', `長文 ${iLong} 賛否 ${iDeb} タイトル ${iTitle} 本数 ${parts && parts.debate.length}`);
+    ok('debate-why.txt の中身はファイルに入らない', !text.includes('問い1 賛成:') && !text.includes('最後の見直し'));
     ok('見出しの点検はファイルに入らずまとめに写る', !text.includes('試しの書き残しです。') && sb && sb.heading_check_note === '試しの書き残しです。');
-    ok('まとめに各段の rc が残る', sb && ['generate-filename', 'expand-template-json', 'expand-template', 'format-blocks', 'validate-headings', 'xl-check'].every((n) => sb.stages.some((s) => s.name === n && typeof s.rc === 'number')));
+    ok('まとめに各段の rc が残る', sb && ['check-debate', 'generate-filename', 'expand-template-json', 'expand-template', 'format-blocks', 'validate-headings', 'xl-check'].every((n) => sb.stages.some((s) => s.name === n && typeof s.rc === 'number')));
     ok('段7の validate-headings は xl-check の headings と同じ --strict-h2-count で回す', sb && sb.stages.some((s) => s.name === 'validate-headings' && Array.isArray(s.args) && s.args.includes('--strict-h2-count')), sb && sb.stages.filter((s) => s.name === 'validate-headings').map((s) => s.args));
 
     // xl-check.json の values_line（xl-check.js の冒頭の書式）
@@ -607,6 +660,8 @@ function selftest(keepDir = false) {
     const hb = (xjb && xjb.highlights) || {};
     ok('xl-check.json に1行の values_line があり、rc・長文A・投稿9 が highlights と合う',
       typeof vl === 'string' && !/[\r\n<>]/.test(vl) && vl.startsWith(`rc=${xjb.rc}（`) && vl.includes(`長文A ${hb.a_chars}字`) && vl.includes(`投稿9 ${hb.post9_chars}字`) && /投稿1〜8 1=\d+字/.test(vl), vl);
+    ok('values_line の最後に賛否短文の字数（verify の Q5）があり、highlights.debate_chars と合う（5本とも範囲内）',
+      typeof vl === 'string' && /^1=\d+字・2=\d+字・3=\d+字・4=\d+字・5=\d+字$/.test(hb.debate_chars || '') && vl.endsWith(`、賛否短文 ${hb.debate_chars}`), `${hb.debate_chars} | ${vl}`);
 
     // brief-vars.json が無い回は brief-vars-rv.json を書かず、理由をまとめに残す（rc は上で 0 か 1）
     const bvr = path.join(b, BRIEF_VARS_RV);
@@ -627,7 +682,7 @@ function selftest(keepDir = false) {
     ok('brief-vars-rv.json の xl_values が xl-check.json の values_line と同じ', rv && xjb2 && rv.xl_values === xjb2.values_line, rv && rv.xl_values);
     const line53 = rv ? `わかっている値（段5+6の xl-check。測り直さない）: ${rv.xl_values}` : '';
     ok('fast-path §5.3 の「わかっている値」の行に入れて読める（不明が無く、rc・長文A・投稿9・投稿1〜8 の字数を含む）',
-      rv && !line53.includes('不明') && /: rc=[01]（/.test(line53) && /長文A \d+字/.test(line53) && /投稿9 \d+字/.test(line53) && /投稿1〜8 1=\d+字/.test(line53), line53);
+      rv && !line53.includes('不明') && /: rc=[01]（/.test(line53) && /長文A \d+字/.test(line53) && /投稿9 \d+字/.test(line53) && /投稿1〜8 1=\d+字/.test(line53) && /賛否短文 1=\d+字/.test(line53), line53);
 
     // 手で直した作業ファイルは上書きしない
     if (wf && fs.existsSync(wf)) {
@@ -655,6 +710,28 @@ function selftest(keepDir = false) {
       !/[\r\n]/.test(rvL.xl_values) && !/<[^<>\n]+>/.test(rvL.xl_values) && JSON.stringify(Object.keys(rvL)) === '["work","date","xl_values"]' && Object.values(rvL).every(rolePackOk), rvL && JSON.stringify(rvL));
     ok('--long-only の回の values_line は短文の値を書かない',
       xjL && typeof xjL.values_line === 'string' && xjL.values_line.includes('長文だけの回') && !/投稿9 (\d|不明)|投稿1〜8 (\d|不明)/.test(xjL.values_line) && rvL && rvL.xl_values === xjL.values_line, xjL && xjL.values_line);
+    const wfL = rcL.summary && rcL.summary.files && rcL.summary.files.work_file;
+    const pL = wfL && fs.existsSync(wfL) ? extractParts(fs.readFileSync(wfL, 'utf8')) : null;
+    ok('--long-only の回も賛否・問いかけ短文の節を作り、values_line に賛否短文の字数がある',
+      pL && pL.debate.length === 5 && pL.shorts.length === 0 && xjL && /、賛否短文 1=\d+字・/.test(xjL.values_line), `${pL && pL.debate.length} | ${xjL && xjL.values_line}`);
+
+    // 賛否・問いかけ短文の入力が悪いと 2 で止め、作業ファイルを作らない
+    const badCase = (name, opts, stage, re) => {
+      const d = path.join(root, name);
+      fixture(d, opts);
+      const r = call(d);
+      const md = fs.readdirSync(d).filter((n) => n.endsWith('.md'));
+      ok(`${name}: rc 2・${stage} の段で止まり、理由に ${re} が出て、作業ファイルを作らない`,
+        r.rc === 2 && r.summary && r.summary.stopped_at === stage && re.test(r.summary.reason || '') && md.length === 0,
+        `rc=${r.rc} ${r.summary && r.summary.stopped_at} ${r.summary && r.summary.reason} .md=${md.length}`);
+    };
+    badCase('debate-missing', { debate: null }, 'inputs', /debate\.txt/);
+    badCase('debate-why-missing', { why: null }, 'inputs', /debate-why\.txt/);
+    badCase('debate-order', { debate: FIX_DEBATE.replace('## 問い2｜二択型', '## 問い2｜一言募集型') }, 'inputs', /2番目の見出し/);
+    badCase('debate-four', { debate: FIX_DEBATE.split('\n\n## 問い5｜')[0] + '\n' }, 'inputs', /見出しが4個/);
+    badCase('debate-lang', { debate: FIX_DEBATE.replace('```\n組み立ては', '```text\n組み立ては') }, 'inputs', /言語名「text」/);
+    badCase('debate-why-w5', { why: FIX_WHY.replace('反対: 途中で見ないと、最後に全部やり直しになる', '反対: 特にない') }, 'check-debate', /W5-/);
+    badCase('debate-why-order', { why: FIX_WHY.split('\n').filter(Boolean).reverse().join('\n') + '\n' }, 'check-debate', /W1-/);
 
     // values_line の作り方（xl-check.js の valuesOf・oneLine）を作り物の値で
     const XL = require('./xl-check.js');
@@ -663,9 +740,12 @@ function selftest(keepDir = false) {
       highlights: { verify_fail: null, crs_fail: 1, crs_warn: 2, crs_v3_warn: 0, variety_warn: 0, a_chars: 2104, post9_chars: 452, post9_in_range: true } };
     const vv = XL.valuesOf(sum, vt);
     const expect = 'rc=2（回せなかった: verify-longpost／不合格: check-recent-style）、verify-longpost FAIL 不明、check-recent-style FAIL 1件・WARN 2件（うちV3 0件）、' +
-      'variety WARN 0件、長文A 2104字、投稿9 452字、投稿1〜8 1=198字・2=226字（範囲外）・3=不明・4=不明・5=不明・6=不明・7=不明・8=不明';
-    ok('valuesOf: 回せなかった・不合格を両方書き、範囲外を添え、読めない値は「不明」', vv.line === expect && vv.posts_chars === expect.split('投稿1〜8 ')[1], vv.line);
-    ok('valuesOf: 投稿1〜8 が1つも読めなければ「不明」', XL.valuesOf({ ...sum, rc: 0, errors: [], failed: [] }, null).line.endsWith('投稿1〜8 不明'));
+      'variety WARN 0件、長文A 2104字、投稿9 452字、投稿1〜8 1=198字・2=226字（範囲外）・3=不明・4=不明・5=不明・6=不明・7=不明・8=不明、賛否短文 不明';
+    ok('valuesOf: 回せなかった・不合格を両方書き、範囲外を添え、読めない値は「不明」', vv.line === expect && vv.posts_chars === expect.split('投稿1〜8 ')[1].split('、')[0] && vv.debate_chars === null, vv.line);
+    ok('valuesOf: 投稿1〜8 が1つも読めなければ「不明」', XL.valuesOf({ ...sum, rc: 0, errors: [], failed: [] }, null).line.endsWith('投稿1〜8 不明、賛否短文 不明'));
+    ok('valuesOf: 賛否の節が無いファイル（INFO Q0）は「賛否短文 節なし」、Q5 が範囲外なら「（範囲外）」をそのまま写す',
+      XL.valuesOf(sum, vt + '\nINFO Q0-賛否の節: 節なし').line.endsWith('、賛否短文 節なし')
+      && XL.valuesOf(sum, vt + '\nFAIL Q5-20〜90字: 1=47字・2=95字（範囲外）・3=48字・4=46字・5=27字 (20-90)').line.endsWith('、賛否短文 1=47字・2=95字（範囲外）・3=48字・4=46字・5=27字'));
     ok('oneLine: 改行を空白に、< > を〈 〉にする', XL.oneLine('一行目\n<穴>') === '一行目 〈穴〉');
     const bailOut = path.join(root, 'xl-bail.json');
     const rBail = spawnSync(process.execPath, [path.join(HERE, 'xl-check.js'), '--bogus', '--out', bailOut], { encoding: 'utf8', timeout: 60000 });
