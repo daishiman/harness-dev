@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PATH = ROOT / "scripts/validate-consult-session.py"
@@ -27,8 +31,17 @@ def base_record() -> dict:
     }
 
 
+def talk(solution: str = "自分で選ぶ") -> list[dict]:
+    """OUT1 の 4 要素 (考え方・問い・ユーザーの言葉・締め) がそろう最小の対話。"""
+    return [
+        {"id": "a1", "role": "assistant", "content": "こういう見方があります。あなたの場合はどうですか？"},
+        {"id": "u1", "role": "user", "content": solution},
+        {"id": "a2", "role": "assistant", "content": "見えてきたことと、まだ決めないこと、再開条件を整理しました。"},
+    ]
+
+
 def test_valid_consult_completed_uses_user_role():
-    assert MOD.validate(base_record(), [{"id": "u1", "role": "user", "content": "自分で選ぶ"}]) == []
+    assert MOD.validate(base_record(), talk()) == []
 
 
 def test_ai_text_cannot_impersonate_user_role():
@@ -58,19 +71,19 @@ def test_duplicate_transcript_turn_id_makes_cli_exit1(tmp_path, capsys):
 
 def test_record_requires_consent():
     r = base_record(); r["persistence_consent"] = False
-    assert any("consent" in e for e in MOD.validate(r, [{"id": "u1", "role": "user"}]))
+    assert any("consent" in e for e in MOD.validate(r, talk()))
 
 
 def test_ephemeral_allows_consent_false_with_complete_record():
     # consent=false の既定経路は --ephemeral (非永続前提) で完了ゲートを exit0 で通す契約
     r = base_record(); r["persistence_consent"] = False
-    assert MOD.validate(r, [{"id": "u1", "role": "user", "content": "自分で選ぶ"}], ephemeral=True) == []
+    assert MOD.validate(r, talk(), ephemeral=True) == []
 
 
 def test_ephemeral_does_not_relax_other_checks():
     r = base_record(); r["persistence_consent"] = False
     r["frames_presented"] = [{"frame_id": "GF-01", "source_ids": []}]
-    errors = MOD.validate(r, [{"id": "u1", "role": "user", "content": "自分で選ぶ"}], ephemeral=True)
+    errors = MOD.validate(r, talk(), ephemeral=True)
     assert any("source_ids" in e for e in errors), "--ephemeral が consent 以外の検査を緩めている"
 
 
@@ -79,7 +92,7 @@ def test_ephemeral_cli_exit0_with_consent_false(tmp_path, capsys):
     rec = tmp_path / "record.json"
     rec.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
     tr = tmp_path / "transcript.json"
-    tr.write_text(json.dumps([{"id": "u1", "role": "user", "content": "自分で選ぶ"}]), encoding="utf-8")
+    tr.write_text(json.dumps(talk()), encoding="utf-8")
     assert MOD.main(["--record", str(rec), "--transcript", str(tr), "--ephemeral"]) == 0
     assert json.loads(capsys.readouterr().out)["valid"] is True
     assert MOD.main(["--record", str(rec), "--transcript", str(tr)]) == 1, "--ephemeral 無しの既定は consent 必須のまま"
@@ -88,7 +101,7 @@ def test_ephemeral_cli_exit0_with_consent_false(tmp_path, capsys):
 
 def test_reflection_and_action_are_distinct_lanes():
     r = base_record(); r["closure"] = {"type": "action", "current": "今", "goal": "先", "gap": "差", "next_step": "連絡"}
-    assert MOD.validate(r, [{"id": "u1", "role": "user"}]) == []
+    assert MOD.validate(r, talk()) == []
 
 
 def test_unknown_outcome_reports_enum_violation():
@@ -98,13 +111,13 @@ def test_unknown_outcome_reports_enum_violation():
 
 def test_frames_require_nonempty_source_ids():
     r = base_record(); r["frames_presented"] = [{"frame_id": "GF-01", "source_ids": []}]
-    assert any("source_ids" in e for e in MOD.validate(r, [{"id": "u1", "role": "user"}]))
+    assert any("source_ids" in e for e in MOD.validate(r, talk()))
 
 
 def test_assistant_prescription_marker_is_error():
     errors = MOD.validate(base_record(), [
-        {"id": "u1", "role": "user", "content": "自分で選ぶ"},
-        {"id": "a1", "role": "assistant", "content": "あなたは値上げをすべきです。実行してください。"},
+        *talk(),
+        {"id": "a3", "role": "assistant", "content": "あなたは値上げをすべきです。実行してください。"},
     ])
     assert any("処方" in e for e in errors)
 
@@ -112,15 +125,101 @@ def test_assistant_prescription_marker_is_error():
 def test_stance_self_check_mismatch_is_error():
     r = base_record()
     r["stance_self_check"] = {"no_prescription": True, "user_verbalized": True}
-    # 「自分で選ぶ」は言語化マーカー非該当のため user_verbalized=true の自己申告と不一致になる
-    errors = MOD.validate(r, [{"id": "u1", "role": "user", "content": "自分で選ぶ"}])
+    # 参照先の発話が空なら、言語化したという自己申告は成り立たない
+    errors = MOD.validate(r, talk(" "))
     assert any("stance_self_check.user_verbalized" in e for e in errors)
+
+
+def test_user_verbalized_is_judged_by_referenced_turn_not_by_keywords():
+    # 特定の語 (解決・やる・決め 等) を含まない言い方でも、本人の発話を指していれば言語化とみなす
+    assert MOD.detect_transcript_elements(talk("既存のお客さんを先に回る"), ["u1"])["user_verbalized"] is True
+    # 語を含む発話があっても、解決策がそれを指していなければ言語化とみなさない
+    assert MOD.detect_transcript_elements(talk("心配する"), ["a1"])["user_verbalized"] is False
+    assert MOD.detect_transcript_elements(talk("心配する"), [])["user_verbalized"] is False
+
+
+def test_completed_record_requires_all_out1_elements():
+    only_user = [{"id": "u1", "role": "user", "content": "自分で選ぶ"}]
+    errors = MOD.validate(base_record(), only_user)
+    assert any("OUT1" in e and "frame_presented" in e and "elicit_question" in e and "next_step" in e for e in errors)
+
+
+def _stopped() -> list[dict]:
+    """考え方を示したところで、利用者が締めの整理を求めずに止めた対話。"""
+    return [
+        {"id": "a1", "role": "assistant", "content": "こういう見方があります。"},
+        {"id": "u1", "role": "user", "content": "自分で選ぶ。ここまでで大丈夫です"},
+    ]
+
+
+def test_user_stop_can_exempt_question_and_closing_only():
+    def record(*elements, reason="user_stop", source="u1"):
+        r = base_record()
+        r["transcript_exceptions"] = [
+            {"element": e, "reason": reason, "source_turn_id": source} for e in elements]
+        return r
+
+    assert MOD.validate(record("elicit_question", "next_step"), _stopped()) == []
+    assert any("next_step" in e for e in MOD.validate(record("elicit_question"), _stopped()))
+    # 考え方の提示と言語化は免除できない。理由と参照先も決められた形だけを認める。
+    for bad in (record("frame_presented"), record("user_verbalized"),
+                record("next_step", reason="time_up"), record("next_step", source="a1")):
+        assert any("transcript_exceptions" in e for e in MOD.validate(bad, _stopped()))
+    for shape in ("next_step", ["next_step"], [{"element": ["next_step"]}]):
+        r = base_record()
+        r["transcript_exceptions"] = shape
+        assert any("transcript_exceptions" in e for e in MOD.validate(r, talk()))
+
+
+def test_stop_without_ownership_confirmation_is_not_completed():
+    # 停止の例外が免除するのは問いと締めの提示だけ。本人の確認は免除しない。
+    r = base_record()
+    r["transcript_exceptions"] = [{"element": e, "reason": "user_stop", "source_turn_id": "u1"}
+                                  for e in ("elicit_question", "next_step")]
+    assert MOD.validate(r, _stopped()) == []
+    r["user_feedback"] = {"ownership_confirmed": False}
+    assert MOD.validate(r, _stopped()) == ["ユーザー所有感の確認欠落"]
+
+
+def test_catalog_only_sources_need_evidence_of_unusable_search_result():
+    def record(evidence, ids=("GF-01",)):
+        r = base_record()
+        r["frames_presented"] = [{"frame_id": "GF-01", "source_ids": list(ids)}]
+        r["consult_evidence"] = evidence
+        return r
+
+    assert MOD.validate(record({"mode": "catalog", "zero_hit": True}), talk()) == []
+    assert MOD.validate(record({"mode": "catalog", "zero_hit": False, "warnings": ["グラフが古い", "候補不採用：候補が相談に合わない"]}), talk()) == []
+    assert MOD.validate(record({"mode": "router"}, ("GF-01", "PR-001")), talk()) == []
+    for bad in (record({"mode": "catalog"}), record({"mode": "catalog", "warnings": ["グラフが古い"]}),
+                record({"mode": "catalog", "warnings": ["候補不採用： "]}), record({"mode": "catalog", "warnings": "候補不採用：x"}),
+                record({"mode": "router", "zero_hit": True}),
+                record({"mode": "catalog", "zero_hit": True}, ("GF-02",))):
+        assert any("カタログ ID" in e for e in MOD.validate(bad, talk()))
+
+
+@pytest.mark.parametrize("text", [
+    "値上げをすべきです。", "すぐに電話しなさい。", "Aが正解です。", "Aが正解だ。", "Aが正解だと思います。",
+    "Aが正解でしょう。", "Aが正解。", "これを実行してください。", "私に従ってください。",
+    "既存客から回った方がいいです。", "先に連絡したほうが良いと思います。", "先に連絡した方がいいですよね。", "今は動かない方がいい。",
+])
+def test_prescription_detects_assertions(text):
+    assert MOD.detect_prescription_stance(text)["no_prescription"] is False
+
+
+@pytest.mark.parametrize("text", [
+    "どれが正解ということはありません。", "Aが正解とは限りません。", "どれが正解だと思いますか？", "どれが正解ですか？",
+    "既存客から回った方がいいですか？", "既存客から回った方がいいですよね？", "何かをすべきですよね？", "どちらの方がいいと思いますか？", "何をすべきですか？",
+    "「値上げした方がいい」という声をどう受け止めましたか？",
+])
+def test_prescription_ignores_questions_and_denials(text):
+    assert MOD.detect_prescription_stance(text)["no_prescription"] is True
 
 
 def test_stance_self_check_consistent_passes():
     r = base_record()
     r["stance_self_check"] = {"no_prescription": True, "user_verbalized": True}
-    assert MOD.validate(r, [{"id": "u1", "role": "user", "content": "自分でやると決めました"}]) == []
+    assert MOD.validate(r, talk("自分でやると決めました")) == []
 
 
 def test_redirect_branch_does_not_require_consult_fields():
@@ -160,7 +259,7 @@ def test_redirect_requires_confirmed_referral_and_issue():
 def test_empty_solution_text_does_not_pass_provenance_alone():
     r = base_record()
     r["user_solution"]["text"] = " "
-    assert any("user_solution.text" in e for e in MOD.validate(r, [{"id": "u1", "role": "user"}]))
+    assert any("user_solution.text" in e for e in MOD.validate(r, talk()))
 
 
 def test_safety_branch_is_fail_closed():
@@ -209,9 +308,20 @@ def test_gc_collects_orphan_sessions(tmp_path):
     orphan = tmp_path / "s-orphan"
     orphan.mkdir()
     (orphan / "progress.json").write_text("{}", encoding="utf-8")
-    report = MOD.gc_sessions(tmp_path, apply=False)
+    report = MOD.gc_sessions(tmp_path, apply=False, now=datetime.now(timezone.utc) + timedelta(days=2))
     assert [d["reason"] for d in report["deleted"]] == ["orphan"]
     assert orphan.is_dir(), "dry-run が orphan を実削除している"
+
+
+def test_gc_keeps_session_that_may_be_in_progress(tmp_path):
+    """handoff は相談の最後に書くので、進行中の session も handoff を持たない。それを消さない。"""
+    active = tmp_path / "s-active"
+    active.mkdir()
+    (active / "progress.json").write_text("{}", encoding="utf-8")
+    old = (datetime.now(timezone.utc) - timedelta(days=3)).timestamp()
+    os.utime(active, (old, old))  # フォルダは古くても、中のファイルが新しければ進行中とみなす
+    report = MOD.gc_sessions(tmp_path, apply=True)
+    assert report["deleted"] == [] and report["kept"] == ["s-active"] and active.is_dir()
 
 
 def test_gc_keeps_corrupted_handoff(tmp_path):
@@ -238,10 +348,10 @@ def test_cli_requires_record_or_gc(capsys):
 # --------------------------------------------------------------------------- #
 def test_type_mismatched_record_reports_errors_without_traceback(tmp_path, capsys):
     cases = [
-        ({"outcome": []}, [{"id": "u1", "role": "user"}]),
-        ({**base_record(), "collaboration_mode": ["framework-led"]}, [{"id": "u1", "role": "user"}]),
+        ({"outcome": []}, talk()),
+        ({**base_record(), "collaboration_mode": ["framework-led"]}, talk()),
         ({**base_record(), "user_solution": {"text": "自分で選ぶ", "source_turn_ids": [{"id": "u1"}]}},
-         [{"id": "u1", "role": "user"}]),
+         talk()),
         (base_record(), ["u1", {"id": "u1", "role": "user"}]),
     ]
     for record, transcript in cases:
@@ -257,12 +367,12 @@ def test_type_mismatched_record_reports_errors_without_traceback(tmp_path, capsy
 def test_created_at_and_retention_until_must_be_iso8601():
     r = base_record()
     r["created_at"], r["retention_until"] = "x", "forever"
-    errors = MOD.validate(r, [{"id": "u1", "role": "user", "content": "自分で選ぶ"}])
+    errors = MOD.validate(r, talk())
     assert any("created_at が ISO 8601" in e for e in errors)
     assert any("retention_until が ISO 8601" in e for e in errors)
     r = base_record()
     r["retention_until"] = "2026-07-01T00:00:00Z"
-    assert any("created_at より後でない" in e for e in MOD.validate(r, [{"id": "u1", "role": "user"}]))
+    assert any("created_at より後でない" in e for e in MOD.validate(r, talk()))
 
 
 def test_null_turn_id_does_not_satisfy_provenance():
@@ -275,7 +385,7 @@ def test_null_turn_id_does_not_satisfy_provenance():
 def test_stance_self_check_requires_bool():
     r = base_record()
     r["stance_self_check"] = {"no_prescription": "false"}
-    errors = MOD.validate(r, [{"id": "u1", "role": "user", "content": "自分で選ぶ"}])
+    errors = MOD.validate(r, talk())
     assert any("stance_self_check.no_prescription が真偽値でない" in e for e in errors)
 
 

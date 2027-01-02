@@ -2,23 +2,24 @@
   "target": {
     "plugin": "ubm-goal-setting",
     "skill": "run-ubm-knowledge-sync",
-    "skill_md_sha256": "d258833d712b00ee07eaf9a5406de19186665157be3299ee02cd600eb419111f",
-    "reviewed_skill_md_sha256": "d258833d712b00ee07eaf9a5406de19186665157be3299ee02cd600eb419111f",
-    "skill_dir_digest": "9de234931b5be6670a12dd568b6648b962ce2323876f4b08e9ac418c0935557f"
+    "skill_md_sha256": "ad218b0ab7306dbb8697383e1433b7389c5552250b9953844bd9b71d5902a09a",
+    "reviewed_skill_md_sha256": "ad218b0ab7306dbb8697383e1433b7389c5552250b9953844bd9b71d5902a09a",
+    "skill_dir_digest": "987e57c5133c98551635c145ac1945e33c61e9553385282c3cea83aa88aa9ca8"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
-  "reviewer": "elegant-initial-draft-evaluator (独立 context。ナレッジと原則DBを変更した担当とは別)",
-  "reviewed_at": "2027-01-02T06:05:16Z",
-  "iterations": 2,
+  "reviewer": "elegant-initial-draft-evaluator",
+  "reviewed_at": "2027-01-02T07:33:30Z",
+  "iterations": 3,
   "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
     "omission": 1,
-    "inconsistency": 3,
+    "inconsistency": 1,
     "dependency_break": 0,
     "smell": 0
   },
+  "notes": "0.10.1（取り込む資料の選択・個人の記録を検知から外す変更）の内容レビュー。指摘を直しながら再レビューし、最後の確認で4条件がすべて PASS、新しい指摘は0件。残る低い指摘2件（どちらもこの変更より前からあり、直していない）: knowledge/registry.json に、フォルダ名が変わる前の合宿の資料のパスが残っていて、取り込み済みの資料が新規と消失の両方に出る見込み。同じファイルで「ほぼ空」と注記した月報フィードバック1件に、実物では本文があり、未抽出のまま検知されない（目標設定のときは情報収集の担当が直接読む）。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。評価者はスクリプトを実行していないので、テストは親が別に実行した（ubm-goal-setting の全件 1468 passed）。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -26,47 +27,16 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "原則DBの節どうしの参照が「次節」「前節」から節の名前に変わった。間に節を足しても、参照先がずれない。",
-      "原則DBの「目的・3か月の数字・ズレの見直し」は、引用ごとに出典IDを付け、北原さんの言葉と「適用:」の行（運用上の当てはめ）を分けている。引用はどれも該当エントリの quote と一致する。",
-      "sync-log に、番号の飛び・Rule A の同点の決め方・既存との重複の確認を残している。採番と格納先の理由を後から確かめられる。"
+      "検知から外すフォルダの正本が、検知スクリプトの定数1か所にある",
+      "資料の種別は検知の値をそのまま使い、担当ごとに付け直さない",
+      "消えた資料は知らせるだけで、ナレッジを自動で消さない"
     ],
     "negative_feedback": [
-      "[low / inconsistency] 実行時のルートの決め方 L120 と 全体の流れ L174-176・L181 と ゴールシーク配線 L199: worker の行は「Claude Code は `Agent` に name を」渡すと書く。ところが allowed-tools は `Task` で、本文も「`knowledge-extractor`（Task）」「各 Task のルート」「`Task` で委譲」「各 Task input」「Taskは正式knowledge/へ書かない」と `Task` で呼ぶ。ref-cross-platform-runtime の runtime-portability.md は「`Agent`（旧 `Task`）」と書く。同じ道具を 2 つの名前で呼んでいる。直し方の案: 本文の「Task」を「worker（Claude Code では `Agent`）」に置き換える。allowed-tools は製品の今の名前に合わせる。ほかの 5 skill と同時に直す。",
-      "[low / inconsistency] 全体の流れ L174: 親が走らせ直す検査を `skills/run-ubm-knowledge-sync/scripts/validate-knowledge-entry-source.py --knowledge-dir <…>` と書き、`python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/` が付いていない。L200・L207・L214-217 は、同じスキルの script を `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scripts/...\"` と書く。cwd は project_root なので、字面どおりに走らせると file not found で止まる。黙って誤るのではなく止まるので low とした。直し方の案: `python3 \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-knowledge-sync/scripts/validate-knowledge-entry-source.py\" --knowledge-dir \"<解決済みの一時knowledge_dir>\"` と書く。",
-      "[low / inconsistency] 依存グラフのナレッジ参照 L207: `build-capability-graph-knowledge-entry.py` に `--target-knowledge-dir \"${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/knowledge\"` を渡して「追記または統合する」とだけ書く。正式な knowledge/ への書き込みを、中央 guard の preview→確認→authorize→execute に通すとは書いていない。L165 が Read して適用せよと指す `../../references/guarded-publication-contract.md`「スクリプトが正式先を更新する経路」は、この script を名指しして「argv 全体を中央preview→ユーザー確認→authorize→executeへ渡す。正式先に対して直接Bash実行しない」と定める。だから契約まで読めば正しく動く。ただ、L207 だけを読むと直接走らせるように読める。「`--dry-run` では…plugin `knowledge/` write を no-op にする」という対比も、通常の実行では直接書くと読ませる。この文は 1 回目から同じで、今回の修正で生じたものではない。scratchpad に写した knowledge/ で試すと、この script は `knowledge-capability-graph.json` と `knowledge-index.json` を新しく作った。そのあとも Phase2・3 の検査（validate-knowledge-entry-source.py、check-knowledge-split.py）は合格のままだった。直し方の案: L207 の「渡し、…追記または統合する」を、次の文に置き換える。「一時コピーへ生成して確かめたうえで、正式先を指す argv を guarded-publication-contract.md『スクリプトが正式先を更新する経路』のとおり中央 guard の preview→確認→authorize→execute で実行し、source_ref 付きの要約を追記または統合する」。",
-      "[low / omission] 全体の流れ L176（Phase5-graph-sync）と 依存グラフのナレッジ参照 L207: 辺の候補 JSON と依存グラフの派生 JSON の置き場所を、「`eval-log/` にファイルとして書き出す」「`project_root` の `eval-log/` の下」とだけ書く。L176 には project_root も無い。ところが目的と出力契約 L108 の境界は、project_root で書いてよい場所を `eval-log/ubm-goal-setting/run-ubm-knowledge-sync/` に限り、それ以外は書く前に止めると定める。`eval-log/` の直下などに置くと、自分の境界で止まる。直し方の案: 2 か所とも「project_root の `eval-log/ubm-goal-setting/run-ubm-knowledge-sync/` の下」と書く。"
+      "[medium / 未実施] OUT1: 手順と検査のコードの読み取りで判定した。取り込む資料を選ぶ新しい手順で実際の資料を抽出し、分類の結果を確かめてはいない。"
     ],
-    "iteration": 2,
+    "iteration": 3,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"
-  },
-  "finding_locations": {
-    "elegance:1": {
-      "sections": [
-        "実行時のルートの決め方",
-        "全体の流れ",
-        "ゴールシーク実行 > ゴールシーク配線"
-      ]
-    },
-    "elegance:2": {
-      "sections": [
-        "全体の流れ"
-      ]
-    },
-    "elegance:3": {
-      "sections": [
-        "ゴールシーク実行 > 依存グラフのナレッジ参照（dependency graph knowledge）",
-        "選んだ深さでの改善の実行 > 正式保存の実行境界"
-      ]
-    },
-    "elegance:4": {
-      "sections": [
-        "全体の流れ",
-        "ゴールシーク実行 > 依存グラフのナレッジ参照（dependency graph knowledge）",
-        "目的と出力契約"
-      ]
-    }
-  },
-  "notes": "verdict=PASS（high 0、medium 0、low 4）。1 回目は medium 1・low 3 で verdict を書かずに返し、直した現物を 2 回目で確かめた。 1 回目の指摘の判定: (1) medium / 関係の根拠に逐語でない文が 2 件あった → 解消。MS-159→PR-467 は PR-467 の quote に置き換わり、根拠が言えない PR-468→AG-270 の辺は無くなった。8 辺・根拠 16 件を全件照合し、どれも起点か行き先のエントリに逐語で実在する。写しの上で作り直した knowledge-graph.json は現物と 1 バイトも違わない（node 1013・edge 8・association 2135）。 (2) low / 原則DBの「次節」「前節」→ 解消。(3) low / CHANGELOG の載せたIDの書き方 → 解消し、記載は現物と一致。(4) low / 処理時刻 → 解消し、ナレッジ 7 件のファイルの更新時刻と一致。 確かめた範囲: SKILL.md の全文（前回の評価から不変）、references、assets/kitahara-principles-db.md、2 つの agent とその規則、差分の全文。新しい 7 件（PR-466〜468・AG-268〜270・MS-159）は原文との逐語一致、格納先、必須項目、採番、related の実在を確かめた。既存 1006 件は HEAD から変更 0。 検査: validate-knowledge-entry-source.py、check-knowledge-split.py、validate-knowledge-graph.py（写しの上）は終了コード 0。pytest（plugin の tests と本 skill）は終了コード 0、1299 件合格。 引き継いだ指摘: 前回の low 5 件のうち、agent-root-contract L7 との食い違いは、契約の側が「SKILL.md の『実行時のルートの決め方』で決まるルートを script で確かめる」書き方になっていて解消済みなので外した。残る 4 件は本文が変わっていないので引き継いだ。 確かめていないこと: 採番の飛びの理由のうち、別ブランチで確認したのは PR-465 だけで、AG-267 と MS-158 は sync-log の記録による。 参考: validate-knowledge-graph.py は根拠が逐語かどうかを検査しないので、1 回目の指摘 (1) の形は機械では止まらない。"
+  }
 }

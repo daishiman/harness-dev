@@ -84,11 +84,13 @@
 | sales_target | number | はい | 今回売上目標 (Step 3 から) |
 | other_targets | string[] | はい | 今回成果目標 (Step 3 から) |
 | root_cause | string | いいえ | 差分の根本原因 (Step 2 から・行動設計の参考) |
+| prev_action_change | string[] / null | いいえ | 前期間の未達を挽回する対応行 (Step 2 から。data-contract #35)。`{今回の項目名}` は未記入で届く。初回は null |
 
 ### 2.4 出力契約 (interview_data への書込フィールド)
 | フィールド | 型 | 説明 |
 |-----------|-----|------|
 | actions | object[] | 行動目標 (data-contract #14)。要素 `{item_name, what, deadline_token, outcome_group}`。`outcome_group` は支える成果目標の項目名か `（土台）`／`（関係維持）`。毎日の行動も `deadline_token` に `毎日`／`毎朝` を入れて同じ配列に置く。行の書式は `output-formats.md` の「共通部品A 行動行」 |
+| prev_action_change | string[] / null | 受け取った対応行の `{今回の項目名}` を、確定した `actions[].item_name` で埋めたもの。利用者が挽回しないと決めた未達は「今回は挽回しない」の行 (data-contract #35。初回は null のまま)。書式は `output-formats.md` の「共通部品D 前回ブロック」 |
 | not_doing | string[] | やらないこと (3 つ以上) |
 | decision_criteria | string | 判断基準 (1 文) |
 | projects | object[] | プロジェクト別タスク (月報のみ。2 階層まで・先方担当者・行動行。行の書式は `output-formats.md` の「共通部品A 行動行」の管理用) |
@@ -104,6 +106,7 @@
 | `action-goals-best-practices` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-goal-setting/assets/action-goals-best-practices.md` | 行動目標の品質基準を照合するとき |
 | `data-contract` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-goal-setting/references/data-contract.md` | interview_data のフィールド仕様を確認するとき |
 | `selection-focus-goal-frame` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-goal-setting/references/selection-focus-goal-frame.md` | 支出を伴う行動にポジティブ事故ゲート (§4) を適用するとき / 運用カレンダー (§6・4月10月総会=東京固定、組織勉強会=東京固定、1日かけて決める日、2027年1月 大阪アカデミー開校) で期日を設計するとき |
+| `activity-link-goal-frame` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-goal-setting/references/activity-link-goal-frame.md` | 成果を支える行動を出すとき。§3 の着地点に沿って、声かけ・相談の日程の打診・次に会う日と接続先の案内は行動目標、日々の発信は習慣目標 (週報) へ分け、行動が出そろったら §4 の失わないことのゲートを 1 回見る |
 
 ### 3.2 外部ツール / API
 - なし (対話と受領済みデータのみ)。
@@ -120,6 +123,7 @@
 - 行動目標が 3 項目未満のとき: 追加を要求する。
 - どの成果目標も支えない行動が出たとき: ターン4A-2 で「土台へ移す」か「支える成果目標を新設する」かをユーザーに選ばせる。黙って `（土台）` を付けて通さない。
 - 支える行動が 0 件の成果目標が残ったとき: ターン4F で必ず埋める。行動が付かない成果目標を残したまま Step 5 へ遷移しない。
+- 前回の未達を挽回する行動が今回の行動目標に無いとき: ターン4A で行動を足すかを聞き、決まってから `prev_action_change` を埋める。足さないと答えたら理由を聞き、「共通部品D 前回ブロック」の「今回は挽回しない」の行に置き換える。実在しない項目名で埋めない。
 - 行動が成果を支えるために不足しているとき: ターン4A-1 で必要な働きかけだけを確認する。前後の全段や準備タスクを機械的に足さない。
 
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
@@ -140,7 +144,7 @@
 - [ ] 行動の件数・文字数が正本の期間別規則を満たし、本文は何をする＋期日だけになっている
 - [ ] 全行動目標が正本の採否基準を通り、自分の実行で完了を数えられる
 - [ ] 削除によって支える行動が無くなった成果目標が残っていない
-- [ ] `validate-goal-linkage.py --file <絶対パス>` が rc=0 を返す (rc=3 は照合対象 0 件で判定していないので PASS にしない)
+- [ ] `prev_action_change` の対応行がある場合、全行が、`{今回の項目名}` が `actions[].item_name` のどれかと一致する行か、理由のある「今回は挽回しない」の行になっている
 - [ ] 全行動目標を実行した場合に各成果目標に到達する整合性が取れている
 - [ ] 行動目標の並び順と期日が正本「行動目標の並び順と期日の逆算」を通っている (上から順に実行できる並び・期日の逆算・依存段の期日分離・期間末日に置いてよい項目の条件)
 - [ ] 詳細タスクの要否が `output-formats.md` の「共通部品F 層別差分表」と一致する。出力時は `data-contract` #18 の形式に従う
@@ -154,7 +158,7 @@
 ### 6.1 上位スキルとの接続
 - 呼び出し元: `run-ubm-goal-setting` Phase 3 の親コンテキスト (Step 4)。
 - 前提 Step: R3-step3-goal-setting — 売上目標・成果目標が確定していなければ、それを達成するための行動計画を設計できない。
-- 後続 Step: R5-step5-final-check — 受け渡し: 行動目標 (`actions`)、やらないこと (`not_doing`)、判断基準 (`decision_criteria`)、プロジェクト別タスク (`projects`)、習慣目標 (`habit_check`, 週報のみ)、原則 (`principles`, 月報のみ)。
+- 後続 Step: R5-step5-final-check — 受け渡し: 行動目標 (`actions`)、挽回の対応行 (`prev_action_change`)、やらないこと (`not_doing`)、判断基準 (`decision_criteria`)、プロジェクト別タスク (`projects`)、習慣目標 (`habit_check`, 週報のみ)、原則 (`principles`, 月報のみ)。
 
 ### 6.2 ハンドオフ / 並列性
 - 直列: 完了チェックリスト充足後にのみ Step 5 へ遷移する。
@@ -173,6 +177,7 @@
 | 回答の検証 | 行動行の確認 (2.2) + NG 語の照合 (4.2) + 紐づき確認 | 各回答ごと。3 項目未満なら追加要求 |
 | 網羅性の逆確認 | ターン4F (成果側・行動側の双方向で抜けを潰す) | 行動目標が出そろった直後・**必須** |
 | シンプルさの点検 | ターン4G (件数・長さ・1項目1動作) | 4F 充足の直後・**必須** |
+| 挽回の対応づけ | 発話なし (`prev_action_change` の `{今回の項目名}` を確定した項目名で埋める。対応する行動が無いときだけ 4.2 に従って聞く) | 4G 充足の直後。対応行が無ければ飛ばす。ここで行動を足したら 4F・4G をやり直してから 4C へ進む |
 | 制約の確定 | ターン4C (やらないこと 3 つ以上+判断基準 1 文) | 4G 充足後 |
 | タスク棚卸し | ターン4D（月報のみ） | 要否は `output-formats.md` の「共通部品F 層別差分表」 |
 | 習慣の確定 | ターン4E (習慣目標の運用パラメータ・週報のみ) | 週報の最後 |

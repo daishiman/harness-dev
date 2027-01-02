@@ -104,20 +104,16 @@ class CardsInsteadOfProse(unittest.TestCase):
                  if "hero-card-grid" == (el.attrs.get("class") or "")]
         self.assertEqual(1, len(grids))
 
-    def test_the_grid_flows_in_one_column(self):
-        """冒頭は 1 列で流す (2026-08-25 利用者要求)。
+    def test_the_grid_never_narrows_a_column_below_300px(self):
+        """画面幅いっぱいに並べるが、1 列を 300px より細くしない。
 
-        横並びにすると 1 列が 220px まで細り、1 行 10 字前後で折り返して語の
-        途中が切れる。読みにくさの出所は文の長さでなく列の細さだったので、
-        列数を幅へ追従させるのではなく 1 列に固定する。狭い画面で崩れないことは
-        カード 1 枚が縦積み (札が本文の 1 段上) であることが担う。
+        読みにくさの出所は列数でなく列の細さ (220px まで細ると 1 行 10 字前後で
+        語の途中が切れる)。幅が足りない画面では 1 列へ落ちる。
         """
         res, html_text, _ = render()
         self.assertEqual(0, res.returncode, res.stderr)
-        self.assertIn(".hero-card-grid {\n  display: flex;\n"
-                      "  flex-direction: column;", html_text)
-        self.assertNotIn("repeat(auto-fit", html_text.split(".hero-card {")[0]
-                         .split(".hero-card-grid {")[-1])
+        grid_css = html_text.split(".hero-card-grid {")[1].split("}")[0]
+        self.assertIn("repeat(auto-fit, minmax(min(100%, 300px), 1fr))", grid_css)
 
     def test_the_label_sits_above_the_body(self):
         """札は本文の左でなく 1 段上 (2026-08-26 利用者要求)。

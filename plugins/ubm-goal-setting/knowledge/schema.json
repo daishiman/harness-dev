@@ -840,12 +840,17 @@
   "registry_entry_schema": {
     "type": "object",
     "required": [
-      "path",
-      "source_type",
-      "status"
+      "file_path",
+      "file_hash",
+      "status",
+      "processed_date",
+      "entries_extracted",
+      "extracted_entry_ids",
+      "deleted_entry_ids",
+      "target_categories"
     ],
     "properties": {
-      "path": {
+      "file_path": {
         "type": "string"
       },
       "source_type": {
@@ -857,7 +862,8 @@
           "seminar",
           "event",
           "other"
-        ]
+        ],
+        "description": "検知スクリプトのラベルと同じ値。vault を通さず登録した支部会・アカデミーの4行だけは branch-meeting / academy-meeting が残る"
       },
       "status": {
         "enum": [
@@ -868,18 +874,48 @@
         ]
       },
       "file_hash": {
-        "type": "string"
-      },
-      "file_modified": {
-        "type": "string",
-        "format": "date"
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "MD5。null は vault に実ファイルが無い直接貼り付けのソースだけ"
       },
       "processed_date": {
         "type": "string",
-        "format": "date-time"
+        "description": "YYYY-MM-DDTHH:MM:SS（時差の表記は任意）"
       },
       "entries_extracted": {
         "type": "integer"
+      },
+      "extracted_entry_ids": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "description": "null は _note に legacy とある旧形式の行だけ"
+      },
+      "duplicate_entry_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "重複で足さなかったときに対応する既存エントリと、更新で消さずに残したエントリの ID。旧い行には無い"
+      },
+      "deleted_entry_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "このソースの更新で消した ID の累積。採番で使い直さない"
+      },
+      "_note": {
+        "type": "string"
+      },
+      "_source_url": {
+        "type": "string"
       },
       "target_categories": {
         "type": "array",

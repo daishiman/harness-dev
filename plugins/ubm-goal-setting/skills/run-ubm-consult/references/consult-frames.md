@@ -4,12 +4,12 @@
 各フレームは **選択肢＋適用視点（問い）** として提示するためのものであり、単一の処方解ではない。
 対話中に技法名（フレーム名）を振りかざさず、質問の形で自然に適用する（`phase3-coordinator` CONST_003）。
 `frame_id`（`GF-xxx`）は記録・出典管理用。`related_knowledge` は `router.json` のデュアルパスで引く既存ナレッジの
-カテゴリ／代表 ID（原則 `PR-xxx` / マインドセット `MS-xxx` / 事例）で、R3 は該当 `knowledge/*.json` を Read して
+カテゴリ／代表 ID（原則 `PR-xxx` / マインドセット `MS-xxx` / 相談 `CP-xxx` / 事例 `CS-xxx` / フェーズ別助言 `PA-xxx` / 行動指針 `AG-xxx`）で、R3 は該当 `knowledge/*.json` を Read して
 `intent`/`background` を出典として確認する。
 
 ## `thinking-guide.md` との差分理由（重複ではない・完全統合しない）
 
-機能 A（`run-ubm-goal-setting`）の思考法カタログは `thinking-guide.md` の1本。本 `consult-frames.md`（`GF-01..10`）は類似カタログに見えるが**用途軸が異なる**ため別置きにする:
+機能 A（`run-ubm-goal-setting`）の思考法カタログは `thinking-guide.md` の1本。本 `consult-frames.md`（`GF-01..13`）は類似カタログに見えるが**用途軸が異なる**ため別置きにする:
 
 - **`thinking-guide.md`**: 目標設定 Phase 3 の **Step 1〜5 に紐付いた**思考法適用ガイド（「この Step で何の思考法をどう使うか」）。正本＝`${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-goal-setting/references/thinking-guide.md`。
 - **`consult-frames.md`（本ファイル）**: Step に縛られない **相談（壁打ち）向けの適用視点**カタログ。相談種別ごとに「どの見方を選択肢として並べるか」を `frame_id`（`GF-xxx`）＋出典 ID 付きで管理する。相談は固定 Step を持たないため、Step 紐付けの `thinking-guide` とは索引軸が違う。
@@ -20,10 +20,13 @@
 |---|---|
 | GF-01 ゴール指向分解 / GF-05 逆算 | 「Step 3: 前提検証 + 目標設定」の逆算思考（No.31）・「Step横断の共通セクション」の現状→ゴール→ギャップ→次の一歩 |
 | GF-02 前提検証 | 「Step 3」のダブルループ／クリティカルシンキング（前提を疑う） |
+| GF-03 トレードオフ二軸 | 対応節なし（概念も本カタログが持つ） |
 | GF-04 因果深掘り | 「Step 2: 差分分析 + 原因深掘り」 |
 | GF-06 やらないこと設計 | 「Step 4: 行動計画」のやらないこと（3つ以上） |
 | GF-07 関係構築ファースト / GF-09 考え→思い→行動 | 「Step 5: 最終確認 + 合宿整合性」の関係構築軸の最終確認（GF-07 の基準は `run-ubm-goal-setting/references/output-formats.md` の「共通部品G 原理原則の基準」） |
 | GF-08 フェーズ適合 | 「Step 1」のフェーズ判定フレームワーク（0→1 / 1→10 / 10→100） |
+| GF-10 他者矢印への転換 | 対応節なし（概念も本カタログが持つ） |
+| GF-11 誰のための発信・活動か / GF-12 次の場への接続 / GF-13 数字で割って止まっている所を見る | 対応節なし。目標へ落とすときの正本は `run-ubm-goal-setting/references/activity-link-goal-frame.md`（GF-11〜13 は、お客様がまだいない起業初期か、今のお客様がいるかを同ファイル §2 で見分けてから選び、問いは §5 も見る） |
 
 ## 使い方（3ステップ翻訳・CONST_006）
 
@@ -44,18 +47,21 @@ R3 は**フレームを選択肢として並べ**（件数は R3 の 2.2「提�
 | GF-05 | 逆算 | ゴールの期日から逆算すると、今週やるべきことは何ですか？ | 期日がある目標・計画倒れ | マインドセット: `mindset-goal-strategy` |
 | GF-06 | やらないこと設計 | 迷いを減らすために、やらないことを3つ決めるなら？ 判断基準は1文で言うと？ | あれもこれもで動けない | 原則: `principles-business-execution` / マインドセット: `mindset-growth-habit` |
 | GF-07 | 関係構築ファースト | その売上に至る YES を、誰から何をもらうかで考えると？ まず前回 YES をくれた人から挙げると？（人数・回数は売上に至る手段） | 集客・売上の相談 | 原則: `principles-relationship` |
-| GF-08 | フェーズ適合 | 今は 0→1 / 1→10 / 10→100 のどこ？ そのフェーズで効く一手は？ | 打ち手が現フェーズと噛み合わない | `phase-advice-0to1` / `phase-advice-1to10` / `phase-advice-10to100` |
+| GF-08 | フェーズ適合 | 今は 0→1 / 1→10 / 10→100 のどこ？ そのフェーズで効く一手は？ | 打ち手が現フェーズと噛み合わない | フェーズ別助言（`PA-xxx`）: `phase-advice-0to1` / `phase-advice-1to10` / `phase-advice-10to100` |
 | GF-09 | 考え→思い→行動 | なぜそうするか（考え）→相手は何を思うか（思い）→だから何をするか（行動）で設計すると？ | 相手が動かない行動計画 | 原則: `principles-relationship` / マインドセット: `mindset-organization` |
 | GF-10 | 他者矢印への転換 | 矢印が自分に向いていませんか？ 相手に矢印を向けると打ち手はどう変わりますか？ | 自己犠牲・他者比較で消耗 | マインドセット: `mindset-self`（MS-016 / MS-020） |
+| GF-11 | 誰のための発信・活動か | その発信や活動は、今信頼してくれている誰のためですか？ 今のお客様・3歩後ろの後輩・同僚・恩師の順に並べると、抜けているのは誰ですか？ | 発信しても紹介や新規が増えない・新規ばかり追って疲れた（今のお客様がいる） | 原則: `principles-activity-link-people-order`（PR-448 / PR-451 / PR-453） / 相談: CP-106 |
+| GF-12 | 次の場への接続 | 出会った人は、次にどこで会えますか？ 見つけてもらう場から共に生きる区画までの6つの場で、空いている一番手前はどこですか？ | イベント・交流会・LINE が仕事につながらない（今のお客様がいる） | 原則: `principles-activity-link-places-and-depth`（PR-454 / PR-456） / 相談: CP-107 |
+| GF-13 | 数字で割って止まっている所を見る | その売上は、単価いくらで何人ですか？ そのための相談は何回ですか？ 接触・次へ進む人数・売上のどこで止まっていますか？ | 何から始めるか分からない・動いているのに売上が届かない（起業初期） | 原則: `principles-founding-numbers-and-volume`（PR-459 / PR-460） / 相談: CP-108 / CP-109 |
 
 ## 出典の引き方
 
-- `related_knowledge` のカテゴリ名は `router.json` の `routing_rules` / `categories` で該当 `*.json` に解決する。
+- `related_knowledge` の名前は `router.json` の `routing_rules` / `categories` で `*.json` に解決する。同名のファイルが無いものは、その名前で始まるファイル群（例: `principles-mindset` → `principles-mindset-selfhood.json` ほか）を指す。
 - 代表 ID（PR-039/PR-035/PR-032・MS-020/MS-016/MS-007 等）は `intent`/`background` を Read で確認して出典に付す。
-- グラフ参照（`consult-harness-artifact-graph.py`）が利用可能なら `--query-type local` で関連ノードを裏取りに使う。起動条件と、使えないときの代わりの手段は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/references/graph-consult-fallback-contract.md` が正本。グラフを使えないときやヒット0件のときは本カタログ＋デュアルパスのみで提示し、その旨を `consult_evidence` に記す。
+- グラフ参照（`consult-harness-artifact-graph.py`）が利用可能なら `--query-type local` で関連ノードを裏取りに使う。起動条件と、使えないときの代わりの手段は `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/references/graph-consult-fallback-contract.md` が正本。グラフを使えないときは本カタログ＋デュアルパスで提示する。検索が0件のとき、または候補がどれも合わないときは本カタログのみで提示し、`R3-frame-consult.md` 2.2 の「出典 ID」の条件に従って `consult_evidence` に記す。
 
 ## 不変則
 
 - フレームは **見方の提示**であり、選択と言語化はユーザーが行う（AI は構造化・検証のみ）。
-- 引用する北原原則/マインドセットは1対話あたり1〜2件まで（CONST_004）。
+- 本文で引用する北原原則/マインドセットは1対話あたり1〜2件まで（CONST_004）。記録の `source_ids` に残す出典 ID は別に数える。
 - 目標設定そのものの相談は本カタログの対象外（`run-ubm-goal-setting` へ誘導）。

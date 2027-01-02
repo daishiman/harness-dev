@@ -1091,6 +1091,9 @@ def test_previous_result_column_missing_fails(tmp_path: Path):
     [f"- {INITIAL_MARKER}"],
     # 要因分析の `###` 小見出し以下は対応行の検査対象外。
     DEFAULT_RECOVERY + ["", "### 要因分析", "- 先方の決裁が遅れた（期日6/26を2回延ばした）"],
+    # 利用者が挽回しないと決めた未達は、理由つきの専用行で残す。ほかの対応行と並べてよい。
+    ["- 初回提案：今回は挽回しない（理由：対象の事業（旧プラン）をやめた）"],
+    DEFAULT_RECOVERY + ["- 紹介依頼：今回は挽回しない（理由：既存客の対応を優先する）"],
 ])
 def test_recovery_section_accepts_none_initial_and_analysis(tmp_path: Path, lines: list[str]):
     r = run(write(tmp_path, WEEKLY_NAME, weekly_text(recovery=lines)), "weekly")
@@ -1104,6 +1107,10 @@ def test_recovery_section_accepts_none_initial_and_analysis(tmp_path: Path, line
     ([], "## 【前週の行動に対して未達を挽回するための行動】 が空です"),
     (["- 初回提案：期日6/26→期日7/1（今回の行動目標「診断実施」で実行）"], "期日は今回の行動目標の側にだけ書きます"),
     (["- 初回提案：Aさんへ初回提案を提示する　期日7/1"], "（今回の行動目標「{今回の項目名}」で実行）` か `- なし`"),
+    (["- 初回提案：今回は挽回しない（理由：　）"], "挽回しない理由が空です"),
+    (["- 初回提案：今回は挽回しない"], "今回は挽回しない（理由：{理由}）`"),
+    (["- 初回提案：今回は挽回しない（理由：先方が期日7/1へ延ばした）"], "期日は今回の行動目標の側にだけ書きます"),
+    (["- なし", "- 初回提案：今回は挽回しない（理由：事業をやめた）"], "の `- なし` はほかの行と並べられません"),
     (["- **初回提案** → 診断当日に提示する"], "（今回の行動目標「{今回の項目名}」で実行）` か `- なし`"),
 ])
 def test_recovery_line_violations_fail(tmp_path: Path, lines: list[str], message: str):

@@ -140,3 +140,44 @@ def test_figure_zoom_keeps_natural_width_and_keyboard_focus(tmp_path, chromium):
     assert page.locator('dialog[open]').count() == 0
     assert button.evaluate("el=>el===document.activeElement")
     page.close()
+
+
+SCENE = {"type": "image", "part_id": "IMG", "id": "scene", "asset_id": "scene"}
+CHART = {"type": "image", "part_id": "IMG", "id": "chart", "asset_id": "chart"}
+FLOW = {"type": "diagram", "part_id": "DIAGRAM", "id": "flow", "pattern": "flow", "title": "受け渡し",
+        "steps": [{"label": "依頼"}, {"label": "結果"}]}
+CARDS = {"type": "features", "part_id": "B07", "id": "cards",
+         "cards": [{"title": "依頼", "body": "条件を渡す"}]}
+
+
+@pytest.mark.parametrize("blocks,beside,below", [
+    ([SCENE, FLOW], [], ["flow"]),
+    ([SCENE, CARDS, FLOW], ["cards"], ["flow"]),
+    ([SCENE, FLOW, CARDS], [], ["flow", "cards"]),
+    ([SCENE, CARDS, CHART], ["cards"], ["chart"]),
+], ids=["scene-diagram", "scene-form-diagram", "scene-diagram-form", "scene-form-chart"])
+def test_wide_figures_go_below_the_scene_and_judgment_stays_last(blocks, beside, below):
+    """文字を読ませる図は舞台の外 (全幅)。どの並びでも判断軸は最後の部品の後ろ。"""
+    render, language = load("render-handout"), load("verify-handout-language")
+    uri = "data:image/png;base64,iVBORw0KGgo="
+    renderer = painter()
+    renderer.ctx.update(
+        phases={}, chrome_icons={}, blocks_by_type={}, part_by_type=render.part_id_by_block_type(),
+        assets={"scene": {"role": "illustration", "alt": "場面", "data_uri": uri},
+                "chart": {"role": "figure", "alt": "図表", "data_uri": uri}})
+    text = render.build_section(renderer, {
+        "id": "s", "heading": "受け渡し", "goal": "流れを示す", "lead_line": "依頼は条件と渡す。",
+        "judgment_axis": "先に条件を書く。", "blocks": blocks}, 0)
+    vocab = language.Vocabulary()
+    collector = language.Collector()
+    collector.feed(text)
+    sections = language.collect_sections(collector.root)
+    stage = next(n for n in collector.root.descendants() if n.attrs.get("class", "").startswith("stage"))
+
+    def part_names(node):
+        return [("chart" if n.attrs.get("data-hb-asset-role") == "figure" else
+                 {"DIAGRAM": "flow", CARDS["part_id"]: "cards"}.get(n.attrs["data-hb-part"], "scene"))
+                for n in node.descendants() if n.attrs.get("data-hb-part")]
+    assert part_names(stage) == ["scene"] + beside
+    assert part_names(sections[0])[:1 + len(beside + below)] == ["scene"] + beside + below
+    assert sections and not language.analyse_sections(text, sections, vocab)[2].violations

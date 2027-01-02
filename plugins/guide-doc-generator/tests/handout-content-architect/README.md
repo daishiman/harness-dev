@@ -45,7 +45,7 @@ sub-agent は実行そのものを機械検査できないため、検査対象�
 | AC-C05-8 | HTML / CSS / SVG を書かず出力が構成データ JSON 1 個。写像は C11 | brief AC3 / `boundary` |
 | AC-C05-9 | `must_not_assume` 5 項目が禁止として明記 | brief AC4 / `input_contract.must_not_assume` |
 | AC-C05-10 | 親会話の前提 (参照 HTML の文面・開発計画の文脈) が本文へ混入していない | task-spec acceptance_criterion「親会話の前提を持ち込んだ場合に落ちる検査」/ brief `isolation_rationale` |
-| AC-C05-11 | `lead_line` と section `goal` は別フィールドで両方必須、`decision_line` も別 | brief AC5 / procedure 7-8 / C40 |
+| AC-C05-11 | `lead_line` と section `goal` は別フィールドで両方必須、`judgment_axis` も別 | brief AC5 / procedure 7-8 / C40 |
 | AC-C05-12 | date が入力に無ければ日付フィールドを出さず、既定充填は C12 `--normalize` | brief AC7 / procedure 12 / C33-C35 |
 | AC-C05-13 | `presentation_order` を自分で導出せず、導出表 (prior_knowledge → order) を複製しない | RESOLUTION-R21 C49 / CR-PRESENTATION-ORDER / brief procedure 2 末尾 |
 | AC-C05-14 | `focus_theme` 1-2 件 / `ties_to` / logistics を appendix へ隔離 | R21 C47 C48 / brief procedure 2(a)(b) |

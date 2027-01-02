@@ -2,6 +2,12 @@
 # run-ubm-goal-setting の段階的開示（Progressive Disclosure）の索引。
 # references/* は目標設定対話の各 Phase が参照する補助資料。
 resources:
+  - file: visual-plan-contract.md
+    topic: 原文拘束付きAI図解・長い前提の話題分割・4層の目標の対応と未確認の区別
+    read_when: Phase5でHTMLを作るとき必ず（図解プランの作成と再検査）
+  - file: html-output-contract.md
+    topic: 期間別HTML・ページ内目次・提出管理の切替・履歴インデックス・内容保持・承認付き保存
+    read_when: Phase5で検証済みMarkdownからHTMLを生成し、保存前後の内容一致とリンクを検査するとき
   - file: validation-gates.md
     topic: 決定論ゲートの入力パス・保存前後の順序・終了コード・IN3 の1年層の引数 (--yearly / --no-yearly) の正本
     read_when: Phase4-5 の下書き・層間検査・正式保存の前
@@ -13,7 +19,10 @@ resources:
     read_when: Phase 間でデータを受け渡すとき / validate-goal-output の公式21ブロック定義を確認するとき
   - file: selection-focus-goal-frame.md
     topic: 選択と集中フレーム (北原さん 2026-08-12 コメント由来。5要素チェック・1年/期報/月報/週報の期間別の落とし込み・ポジティブ事故ゲート・運用カレンダー)
-    read_when: Phase3 Step3 で目標が1点に収束しているか検査するとき / Step4 で支出と期日を設計するとき
+    read_when: Phase2b で既存目標を見直すとき / Phase3 Step3 で目標が1点に収束しているか検査するとき / Step4 で支出と期日を設計するとき
+  - file: activity-link-goal-frame.md
+    topic: 発信と活動の連動フレーム (北原さん作成のPDF教材2本由来。段階の見分け・6つの場・相談回数の逆算・週1回の4つの数字・失わないことのゲート・助言の問い)
+    read_when: Phase2b で既存目標を見直すとき / Phase3 Step2 で止まっている所を1つに絞るとき / Step3 で月の1つと人数、期報・1年の到達点を決めるとき / Step4 で行動目標と習慣目標へ分けるとき
   - file: thinking-guide.md
     topic: 思考法統合ガイド (思考プロセス定義・実行パターン・質問テンプレート)
     read_when: Phase3 の対話で思考法を質問へ落とし込むとき

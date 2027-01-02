@@ -13,7 +13,20 @@
   --subtle: #f4f8fc;
   --card-radius: 24px;
   --font-num: "Helvetica Neue", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --phase-0: #46586a; --phase-0-soft: #edf1f5;
+  --phase-1: #1f6fb5; --phase-1-soft: #e4f1fd;
+  --phase-2: #0e7a73; --phase-2-soft: #dcf4f1;
+  --phase-3: #ad5208; --phase-3-soft: #fdeedd;
+  --phase-4: #6746b5; --phase-4-soft: #ece6fb;
+  --phase-5: #b03065; --phase-5-soft: #fde6ef;
 }
+body.handout { --ac: var(--pop-primary-deep); --acs: var(--pop-primary-soft); }
+[data-phase="0"] { --ac: var(--phase-0); --acs: var(--phase-0-soft); }
+[data-phase="1"] { --ac: var(--phase-1); --acs: var(--phase-1-soft); }
+[data-phase="2"] { --ac: var(--phase-2); --acs: var(--phase-2-soft); }
+[data-phase="3"] { --ac: var(--phase-3); --acs: var(--phase-3-soft); }
+[data-phase="4"] { --ac: var(--phase-4); --acs: var(--phase-4-soft); }
+[data-phase="5"] { --ac: var(--phase-5); --acs: var(--phase-5-soft); }
 * { box-sizing: border-box; }
 /* 停止位置の余白は 2 段に分ける。ここは節の上へ必ず空ける最小の余白 (定数)、
    目次に被る分は .section-card の scroll-margin-top (--nav-h) が足す。
@@ -44,11 +57,6 @@ body {
      影は高さを持たないので sticky のオフセット計算 (--nav-h) に影響しない。 */
   box-shadow: 0 1px 6px rgba(15, 23, 42, 0.06);
 }
-/* 節が増えても目次を隠さない。1 行に収まらなくなったら横スクロールではなく
-   折り返して 2 行目へ回す (横スクロールは「まだ右に項目がある」ことが見えない)。
-   行数の上限は config/handout-visual-policy.json#nav.max_rows が正本で、
-   そこを超えた分だけこの帯の中で縦スクロールする。帯そのものは sticky なので
-   どこまでスクロールしても目次は消えない。 */
 /* 目次を左の柱へ置く (nav.layout=sidebar)。柱は本文と横に並ぶので、
    縦は 100vh を丸ごと使えて全項目が一望でき、本文の上には一切被らない
    (--nav-h が 0 になるのはこのため)。柱の中で溢れた分だけが柱の中で
@@ -58,7 +66,7 @@ body {
    通り抜けないと本文へ入れないので、最初の Tab で本文へ跳べる出口を置く。
    display:none にすると focus できないため、幅 1px へ畳んで隠し、
    focus されたときだけ柱の上へ現れる (マウスで読む人の紙面は変わらない)。 */
-.skip-to-main {
+.vh, .skip-to-main {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -81,7 +89,7 @@ body {
   border-radius: 999px;
   background: var(--pop-primary-deep);
   color: #fff;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
   text-decoration: none;
 }
@@ -97,17 +105,25 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 帯の姿。1 行のまま横へ流し、いま読んでいる札へ JS が送る。 */
 .navbar {
   display: flex;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-content: flex-start;
-  max-height: calc(2 * 2.5rem + 20px);
-  overflow-y: auto;
+  overflow-x: auto;
   overscroll-behavior: contain;
-  padding: 10px 16px;
+  padding: 6px 12px;
   scrollbar-width: thin;
+}
+/* 段の名前。帯でも縮めない — 縮むと 1 字ずつ折れ、帯の丈と札が膨らむ。 */
+.nav-group {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--ac);
 }
 @media (min-width: 1080px) {
   .page-shell {
@@ -130,35 +146,37 @@ body {
     /* 左揃え。柱では行頭が視線の起点になるため、題も札も同じ縦線へ揃える。 */
     text-align: left;
     white-space: normal;
-    padding: 14px 14px 10px;
+    padding: 10px 14px 8px;
+    font-size: 0.88rem;
+    line-height: 1.5;
     border-bottom: 1px solid var(--line);
   }
   .pop-header--sidebar .navbar {
     flex-direction: column;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
     align-items: stretch;
-    gap: 4px;
     flex: 1 1 auto;
     min-height: 0;
-    max-height: none;
-    padding: 10px;
+    gap: 0;
+    overflow: hidden auto;
+    padding: 2px 10px 64px;
   }
+  .nav-group { margin: 5px 0 0 4px; }
   .pop-header--sidebar .nav-chip {
-    max-width: none;
-    width: 100%;
     justify-content: flex-start;
+    width: 100%;
     text-align: left;
+    min-height: 25px;
+    padding: 2px 8px 2px 4px;
+    font-size: 0.875rem;
     border-radius: 10px;
     border-color: transparent;
     background: transparent;
   }
+  .pop-header--sidebar .nav-chip-label { white-space: normal; }
+  .pop-header--sidebar .nav-chip-num { width: 1.35rem; height: 1.35rem; font-size: 0.7rem; }
   .pop-header--sidebar .nav-chip:hover,
   .pop-header--sidebar .nav-chip:focus-visible { background: #fff; }
-  .pop-header--sidebar .nav-chip[aria-current="true"] {
-    background: var(--chip-accent);
-    border-color: var(--chip-accent);
-  }
+  .pop-header--sidebar .nav-chip[aria-current="true"] { background: var(--chip-accent); }
   /* 下の帯は本文に対する操作なので、柱の上には掛けない。画面幅いっぱいに
      敷くと 100vh の柱の足元 (最後の札) が帯の下に隠れて押せなくなる。 */
   .toolbar { left: var(--side-nav-w); }
@@ -169,23 +187,21 @@ body {
      --nav-h を戻さないとアンカー移動でセクション先頭が帯の下へ潜る。 */
   :root { --nav-h: 96px; }
 }
-.navbar a { color: var(--pop-primary-deep); text-decoration: none; }
 .nav-chip {
-  /* 単色。未読・既読で色を変えず、現在地だけを塗りで示す。 */
-  --chip-accent: var(--pop-primary-deep);
+  --chip-accent: var(--ac);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
-  max-width: 16em;
   padding: 3px 12px 3px 3px;
-  /* 未選択の枠は罫線色。全チップを主題色で囲うと現在地の塗りが埋もれる。 */
+  /* 未選択の枠は罫線色。全チップを囲うと現在地の塗りが埋もれる。 */
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #fff;
-  color: var(--chip-accent);
+  color: var(--ink);
   font-size: 0.9rem;
-  line-height: 1.6;
+  line-height: 1.35;
+  text-decoration: none;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 .nav-chip-num {
@@ -201,7 +217,7 @@ body {
   font-size: 0.75rem;
   font-weight: 700;
 }
-.nav-chip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-chip-label { white-space: nowrap; }
 .nav-chip:hover, .nav-chip:focus-visible { background: var(--subtle); }
 .nav-chip[aria-current="true"] {
   background: var(--chip-accent);
@@ -209,29 +225,36 @@ body {
   color: #fff;
 }
 .nav-chip[aria-current="true"] .nav-chip-num { background: #fff; color: var(--chip-accent); }
-.wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
-.doc-head { padding: 10px 16px 0; }
-.doc-date { margin: 0; }
+/* 本文は画面の幅を使い切る。基準は 16 インチのノート (横 1728px 前後)。
+   行が長くなる分は、舞台 (.stage--split) が左に絵・右に要点へ割って受ける。 */
+.wrap { width: 100%; max-width: 2000px; margin: 0 auto; padding: 16px; }
+/* 表紙は左に絵、右に題と一言、下に目的の札。残りの一覧は札の下へ全幅で続く。 */
 .hero {
   position: relative;
-  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 8px 28px;
+  padding: 28px;
   margin-bottom: 24px;
 }
+/* 表紙の絵が無い資料は 1 列。左半分を空けない。 */
+.hero:not(:has(> .hero-thumb)) { grid-template-columns: minmax(0, 1fr); }
+.hero:not(:has(> .hero-thumb)) > :is(h1, .hero-lead) { grid-column: 1; }
 .hero-frame {
   position: absolute;
   inset: 0;
-  background: var(--subtle);
+  background: #fff;
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   pointer-events: none;
 }
 .hero > *:not(.hero-frame) { position: relative; }
 .hero-thumb {
-  margin: 0 0 16px;
+  grid-row: 1 / span 2;
+  align-self: center;
+  margin: 0;
   border-radius: var(--card-radius);
   overflow: hidden;
-  border: 1px solid var(--line);
-  background: #fff;
 }
 .hero-thumb-img {
   display: block;
@@ -242,13 +265,21 @@ body {
   aspect-ratio: 16 / 9;
   object-fit: cover;
 }
-.hero h1 { margin: 0 0 8px; }
-.date-pill {
-  display: inline-block;
-  padding: 2px 12px;
-  border-radius: 999px;
-  background: var(--pop-primary-soft);
-  color: var(--pop-primary-deep);
+.hero h1 {
+  grid-column: 2;
+  align-self: end;
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.45;
+  word-break: auto-phrase;
+  text-wrap: balance;
+}
+.hero-lead {
+  grid-column: 2;
+  align-self: start;
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+  word-break: auto-phrase;
 }
 .goal-chip {
   display: inline-block;
@@ -258,15 +289,14 @@ body {
   background: var(--pop-primary-soft);
   color: var(--pop-primary-deep);
 }
-/* 冒頭は「読む段落」でなく「1 行ずつ拾える箇条書き」。ラベルを行頭の札に固定し、
-   本文は 1 列で流す (利用者要求 R9/R3 + 2026-08-25『箇条書きでわかりやすく
-   シンプルに』)。3 枚を横へ並べると 1 列が 220px まで細り、1 行 10 字前後で
-   折り返して語の途中が切れる — 読みにくさの出所は文の長さでなく列の細さだった。 */
+/* 札は 1 枚 300px を割らない範囲で横に並べる。割る幅では縦に積む
+   (列が細いと 1 行 10 字前後で折り返し、語の途中が切れる)。 */
 .hero-card-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 16px 0;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -279,7 +309,7 @@ body {
   position: relative;
   margin: 0;
   border: 1px solid var(--line);
-  border-left: 4px solid var(--pop-primary);
+  border-top: 4px solid var(--pop-primary);
   border-radius: var(--card-radius);
   padding: 12px 16px;
   background: #fff;
@@ -291,7 +321,7 @@ body {
   border-radius: 999px;
   background: var(--pop-primary-soft);
   color: var(--pop-primary-deep);
-  font-size: 0.8em;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-align: center;
@@ -302,7 +332,8 @@ body {
    可視テキストは変えない = NAR-02 の一致は保たれる)。 */
 .hero-card-body {
   margin: 0;
-  line-height: 1.9;
+  font-weight: 600;
+  line-height: 1.7;
   line-break: strict;
   overflow-wrap: break-word;
   word-break: auto-phrase;
@@ -324,7 +355,8 @@ body {
    なる。リストごとに見出しを付け、塊として区切る。左の帯はカードと同値にして、
    冒頭の塊がどれも同じ読み口に見えるようにする。 */
 .hero-list {
-  margin: 12px 0;
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
   padding: 12px 16px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--pop-primary);
@@ -362,7 +394,7 @@ body {
   border-radius: 999px;
   background: var(--pop-primary-soft);
   color: var(--pop-primary-deep);
-  font-size: 0.8em;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 .meta-list { margin: 8px 0; padding-left: 1.2em; }
@@ -387,46 +419,227 @@ body {
 }
 .prerequisite-connectors .connector-label { font-weight: 600; }
 .prerequisite-connectors .connector-note { color: var(--ink-muted); font-size: 0.9em; }
+/* 節の枠。上から 番号・段・題 → 言いたいこと 1 文 → 舞台 → 閉じたボタン。 */
 .section-card {
-  background: var(--subtle);
+  background: #fff;
   border: 1px solid var(--line);
+  border-top: 6px solid var(--ac);
   border-radius: var(--card-radius);
-  padding: 24px;
+  padding: 26px 32px 22px;
   margin-bottom: 24px;
   scroll-margin-top: var(--nav-h, 96px);
   animation: rise-in 420ms ease-out both;
   animation-delay: var(--stagger, 0ms);
 }
-.section-label { margin: 0 0 8px; }
-.lead-line { font-weight: 600; }
-.judgment-axis {
-  border-left: 4px solid var(--pop-primary);
-  padding-left: 12px;
+.section-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.4;
 }
+.section-num, .steps--pipe .step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ac);
+  color: #fff;
+  font-weight: 700;
+}
+.section-num { min-width: 1.9em; height: 1.9em; font-size: 0.95rem; }
+.section-phase {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 1px 12px;
+  border-radius: 999px;
+  background: var(--acs);
+  color: var(--ac);
+  font-size: 0.9rem;
+  vertical-align: 0.18em;
+  white-space: nowrap;
+}
+.lead-line {
+  margin: 8px 0 4px;
+  font-size: 1.22rem;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--ac);
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+.judgment-axis > .ic, .window-bar > .ic, .fold-button > .ic { width: 1.4em; height: 1.4em; }
+.judgment-axis {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: var(--acs);
+  font-weight: 700;
+  line-height: 1.6;
+  word-break: auto-phrase;
+}
+.stage > .asset { margin: 10px 0 14px; text-align: center; }
+.stage > .asset > .asset-img { max-height: min(47vh, 420px); border-radius: 16px; }
+.stage-side { min-width: 0; }
+.stage-side > :first-child { margin-top: 0; }
+/* 要点の横に添える画像 (連絡先の QR など)。文字を読ませる図はここへ来ない。 */
+.stage--split .stage-side > .asset { max-width: 450px; margin: 14px auto 0; text-align: center; }
+.stage--split .stage-side > .asset > .asset-img { width: 100%; }
+/* 詳しい情報とメモは閉じたボタンで置く。開いたものだけが全幅へ広がる。 */
+.folds { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; }
+.folds > details { margin-top: 12px; }
+.folds > details[open] { flex: 1 0 100%; }
+.fold-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ac);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.fold-button::-webkit-details-marker { display: none; }
+.fold-button:hover { background: var(--acs); }
+.more > .fold-button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: rotate(45deg) translate(-2px, -2px);
+}
+.more[open] > .fold-button::before { transform: rotate(-135deg) translate(-2px, -2px); }
+.more-body {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--subtle);
+  font-size: 0.96rem;
+}
+.more-body > :first-child { margin-top: 0; }
+.more-body > * + * { margin-top: 14px; }
+.more-body > p, .more-body .asset-caption { max-width: 52em; }
+.stage-side > .steps + *, .stage-side > * + .steps, .stage-side > * + .window,
+.stage-side > * + .windows, .stage-side > * + .features, .stage-side > * + .table-wrap { margin-top: 14px; }
 .steps, .checklist, .downloads, .nav-links, .action-items, .handson {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.step-row, .check-row, .dl-row, .nav-link-row, .ai-row, .hs-row {
+.check-row, .dl-row, .nav-link-row, .ai-row, .hs-row {
   display: flex;
   gap: 8px;
   align-items: baseline;
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
-.step-num {
-  display: inline-block;
-  min-width: 2em;
-  color: var(--pop-primary-deep);
-  font-weight: 700;
+.checklist { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.check-row { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--subtle); }
+/* 並び。どの見せ方も行の中身は同じで、置き方だけが違う。 */
+.steps { display: grid; gap: 12px; }
+.step-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--subtle);
 }
-.step-row { display: grid; grid-template-columns: 2em minmax(140px, 1fr) minmax(0, 2fr); gap: 12px; }
-.step-label, .step-detail { min-width: 0; overflow-wrap: anywhere; }
+.step-label { font-weight: 700; line-height: 1.45; }
+.step-detail { font-size: 0.94rem; line-height: 1.55; }
+.step-label, .step-detail { min-width: 0; word-break: auto-phrase; overflow-wrap: anywhere; }
+.step-num, .step-detail:empty { display: none; }
+.step-icon { color: var(--ac); line-height: 0; }
+.step-icon .ic { width: 1.5em; height: 1.5em; }
+/* cards: アイコン付きの役割。奇数枚なら 1 枚目を 2 枚分にして段をそろえる。 */
+.steps--cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.steps--cards[style*="--n: 3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.steps--cards .step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 5px;
+  border-radius: 12px;
+  background: var(--acs);
+}
+.steps--cards.is-lead-first > .step-row:first-child { grid-column: span 2; background: var(--acs); border-color: var(--ac); }
+.steps--cards.is-lead-first > .step-row:first-child .step-icon { background: #fff; }
+/* pipe: 順に進む段。 */
+.steps--pipe { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 20px; }
+.steps--pipe > .step-row { padding: 12px 11px; border-color: transparent; background: var(--acs); }
+.steps--pipe > .step-row[data-phase] { border-top: 5px solid var(--ac); }
+.steps--pipe .step-num { width: 1.75em; height: 1.75em; margin-bottom: 3px; font-size: 0.875rem; line-height: 1; }
+.steps--pipe.is-unnumbered .step-num { display: none; }
+.steps--pipe > .step-row:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -15px;
+  width: 9px;
+  height: 9px;
+  border-top: 3px solid var(--ac);
+  border-right: 3px solid var(--ac);
+  transform: translateY(-50%) rotate(45deg);
+}
+.steps--pipe.is-tight .step-label { font-size: 0.95rem; }
+.steps--pipe.is-tight .step-detail { font-size: 0.875rem; }
+.steps--pipe.is-file .step-detail {
+  margin-top: auto;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 0.875rem;
+}
+.steps--pipe.is-file .step-detail, .steps--files .step-detail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: normal;
+}
+.steps--pipe.is-wrapped { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.steps--pipe.is-wrapped > .step-row:nth-child(4n)::after { display: none; }
+/* files / doc / index: 題名の付いた窓。 */
+.windows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.window { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.window-bar { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; background: var(--acs); color: var(--ac); font-size: 0.95rem; font-weight: 700; }
+.window .steps { gap: 0; padding: 4px 0; }
+.window .step-row { flex-direction: row; align-items: center; gap: 10px; padding: 6px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.window .step-row:last-child, .steps--index > .step-row:nth-last-child(2):nth-child(even) { border-bottom: 0; }
+.steps--files .step-icon .ic { width: 1.25em; height: 1.25em; }
+.steps--files .step-detail { order: 1; font-size: 0.88rem; font-weight: 600; }
+.steps--files .step-label { order: 2; margin-left: auto; padding: 0 9px; border-radius: 999px; background: var(--subtle); font-size: 0.875rem; white-space: nowrap; }
+.steps--doc > .step-row, .steps--index > .step-row { display: grid; grid-template-columns: 10.5em minmax(0, 1fr); gap: 12px; }
+.steps--doc .step-label, .steps--index .step-label { color: var(--ac); font-size: 0.93rem; }
+.steps--index { grid-template-columns: 1fr 1fr; }
+.steps--index > .step-row { grid-template-columns: 5.2em minmax(0, 1fr); }
+.steps--index > .step-row:first-child { grid-column: 1 / -1; background: var(--acs); }
+.steps--index > .step-row:first-child .step-detail { font-weight: 700; }
+/* sheet: 書き込む紙。下の 2 本が書く場所。 */
+.steps--sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.steps--sheet > .step-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: 4px 8px; padding: 12px 14px 42px; border: 2px dashed var(--ac); background: #fff; }
+.steps--sheet .step-label:first-of-type, .steps--sheet .step-detail { grid-column: 1 / -1; }
+.steps--sheet > .step-row::before, .steps--sheet > .step-row::after { content: ""; position: absolute; left: 14px; right: 14px; border-bottom: 1px solid var(--line); }
+.steps--sheet > .step-row::before { bottom: 14px; }
+.steps--sheet > .step-row::after { bottom: 32px; }
 .handson-title { margin: 24px 0 12px; font-size: 1.1rem; }
 .hs-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 16px;
   padding: 16px;
   margin-bottom: 12px;
@@ -442,19 +655,22 @@ body {
   font-weight: 700;
   color: var(--pop-primary-deep);
 }
-@media (max-width: 640px) {
-  .hs-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .step-row { grid-template-columns: 2em minmax(0, 1fr); gap: 4px 8px; }
-  .step-detail { grid-column: 2; }
-}
-.trio, .features { display: flex; gap: 12px; flex-wrap: wrap; }
+.trio, .features { display: flex; gap: 14px; flex-wrap: wrap; }
+.feature-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-content: start; }
+.feature-card > * { grid-column: 1 / -1; }
+.feature-card > .ic { grid-column: 1; grid-row: 1 / span 3; width: 40px; height: 40px; padding: 8px; border-radius: 12px; background: var(--acs); }
+.feature-card > .ic ~ * { grid-column: 2; }
+.card-title { margin: 0; font-size: 1.05rem; line-height: 1.45; }
+.card-body { margin: 3px 0 0; font-size: 0.96rem; line-height: 1.6; word-break: auto-phrase; }
+.card-note { margin: 3px 0 0; font-size: 0.88rem; color: var(--ink-muted); }
 .trio-card, .feature-card, .versus-side {
   flex: 1 1 220px;
   border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  padding: 12px;
-  background: var(--pop-bg);
+  border-radius: 14px;
+  padding: 13px 15px;
+  background: var(--subtle);
 }
+.more-body :is(.trio-card, .feature-card, .versus-side) { background: #fff; }
 /* 節の中のカードも冒頭と同じ返し方にする。指している 1 枚だけ左に主題色の帯が
    立ち、面が浮く (冒頭だけホバーが効くと、同じ見た目の箱で反応が食い違う)。
    帯は透明な border を最初から確保した上で色を差すので、幅は動かない。節の外枠
@@ -478,7 +694,7 @@ body {
 }
 .versus { display: flex; gap: 12px; flex-wrap: wrap; }
 .table-wrap { overflow-x: auto; }
-.table-wrap table { border-collapse: collapse; width: 100%; min-width: var(--table-min-width, 480px); }
+.table-wrap table { width: 100%; min-width: var(--table-min-width, 480px); border: 1px solid var(--line); border-collapse: separate; border-spacing: 0; border-radius: 14px; overflow: hidden; background: #fff; }
 .table-wrap th[scope="row"] { min-width: 7em; }
 .table-scroll-hint { display: none; }
 @media (max-width: 640px) {
@@ -490,10 +706,23 @@ body {
   .table-scroll-hint { display: none; }
 }
 .table-wrap th, .table-wrap td {
-  border: 1px solid var(--line);
-  padding: 6px 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.6;
   text-align: left;
+  word-break: auto-phrase;
 }
+.table-wrap tbody tr:last-child > * { border-bottom: 0; }
+.table-wrap thead th { background: var(--acs); color: var(--ac); }
+.table-wrap th .ic { width: 1.3em; height: 1.3em; margin-right: 7px; vertical-align: -0.28em; }
+/* compare: 左の避けたい形は灰、右の勧める形は節の色。map: 行見出しが柱。 */
+.table--compare table, .table--map table { min-width: 0; table-layout: fixed; }
+.table--compare .table-scroll-hint, .table--map .table-scroll-hint { display: none; }
+.table--compare thead th:first-child { width: 9.5em; background: #fff; }
+.table--compare thead th:nth-child(2) { background: var(--subtle); }
+.table--compare :is(td, thead th):nth-child(2), .table--compare th:nth-child(2) .ic { color: var(--ink-muted); }
+.table--compare td:nth-child(3) { background: var(--acs); font-weight: 700; }
+.table--map th[scope="row"] { background: var(--acs); }
 .hl-cell { background: var(--pop-primary-soft); }
 .choice-map { display: flex; gap: 8px; flex-wrap: wrap; }
 .map-item, .chip, .tab-btn {
@@ -541,6 +770,7 @@ body {
 .asset { margin: 12px 0; }
 .asset-img { max-width: 100%; height: auto; cursor: zoom-in; }
 .asset-caption { color: var(--ink-muted); font-size: 88%; }
+.asset-caption:empty { display: none; }
 .diagram { margin: 18px 0; min-width: 0; }
 .diagram-viewport { overflow-x: auto; overscroll-behavior-inline: contain; border: 1px solid var(--line); border-radius: 14px; background: var(--surface, #fff); }
 .diagram-viewport svg { display: block; width: max(100%, var(--diagram-width)); max-width: none; height: auto; }
@@ -560,8 +790,14 @@ body {
 .diagram-dialog { width: 96vw; max-width: 1400px; max-height: 94dvh; padding: 18px; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); background: var(--surface, #fff); }
 .diagram-dialog::backdrop { background: rgba(15, 23, 42, .6); }
 .diagram-dialog .diagram-viewport { margin-top: 12px; max-height: 78dvh; overflow: auto; }
-.ic { width: 1.1em; height: 1.1em; vertical-align: -0.15em; color: var(--pop-primary-deep); }
-.memo, .memo-global {
+.ic { width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.15em; color: var(--ac); }
+.glossary { display: grid; gap: 8px; margin: 20px 0; font-size: 0.92rem; line-height: 1.6; }
+.glossary-row { display: grid; grid-template-columns: minmax(7em, 14em) minmax(0, 1fr); gap: 18px; }
+.glossary-term { font-weight: 700; }
+.glossary-plain { margin: 0; }
+.memo > .fold-button { color: var(--ink-muted); font-weight: 600; }
+.memo > .memo-body { margin-top: 10px; }
+.memo-global {
   border: 1px dashed var(--line);
   border-radius: var(--card-radius);
   padding: 12px;
@@ -569,7 +805,7 @@ body {
   background: var(--pop-bg);
 }
 .memo-body { width: 100%; min-height: 4.5em; border: 1px solid var(--line); border-radius: 12px; }
-.memo-note { margin: 8px 0; font-size: 0.85rem; color: var(--muted); line-height: 1.7; }
+.memo-note { margin: 8px 0; font-size: 0.875rem; color: var(--muted); line-height: 1.7; }
 /* 画面下に常駐する帯。メモを残す手段 (埋め込み保存) は、全体メモの箱まで
    スクロールしないと押せない位置に置かない — 押されなければメモは消える。
    利用者指定 2026-08-19『フッターも常に表示。メモを埋め込んだ HTML のボタンは
@@ -610,6 +846,71 @@ body.handout { padding-bottom: 64px; }
 }
 .lightbox[hidden] { display: none; }
 .lightbox-stage img { max-width: 92vw; max-height: 82vh; }
+/* 幅いっぱいの組み方。絵は左、要点は右。文字も画面に合わせて大きくする。 */
+@media screen and (min-width: 1360px) {
+  html { font-size: clamp(16px, calc(8px + 0.56vw), 20px); }
+  .wrap { padding: 20px 28px; }
+  .hero { gap: 10px 40px; padding: 32px 40px; }
+  .hero h1 { font-size: 2.15rem; }
+  .hero-lead { font-size: 1.15rem; }
+  .section-card { padding: 26px 36px 20px; }
+  .section-label { font-size: 1.7rem; }
+  .lead-line { margin: 8px 0 14px; font-size: 1.32rem; }
+  .stage--split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 36px; align-items: center; }
+  .stage--split > .asset { margin: 0; }
+  .stage--split > .asset > .asset-img { width: 100%; max-height: none; }
+  .stage--split .steps--cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage--split .steps--cards[style*="--n: 3"] { grid-template-columns: minmax(0, 1fr); }
+  .stage--split .steps--cards > .step-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 0 14px; padding: 12px 16px; }
+  .stage--split .steps--cards .step-icon { grid-row: 1 / span 2; align-self: center; width: 46px; height: 46px; margin: 0; }
+  .stage--split .steps--cards .step-label { align-self: end; }
+  .stage--split .steps--cards .step-label:has(+ .step-detail:empty) { grid-row: 1 / span 2; align-self: center; }
+  .stage--split .steps--pipe { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .stage--split .steps--pipe > .step-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 4px 14px; padding: 8px 16px; }
+  .stage--split .steps--pipe.is-unnumbered > .step-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
+  .stage--split .steps--pipe > .step-row[data-phase] { border-top: 0; border-left: 6px solid var(--ac); }
+  .stage--split .steps--pipe .step-num, .stage--split .steps--pipe .step-detail { margin: 0; }
+  .stage--split .steps--pipe.is-file .step-detail { justify-self: start; }
+  .stage--split :is(.steps--pipe, .steps--cards) .step-label { font-size: 1.08rem; }
+  .stage--split .steps--pipe .step-detail { font-size: 1rem; }
+  .stage--split .steps--pipe > .step-row:not(:last-child)::after { display: block; top: auto; right: auto; bottom: -9px; left: 50%; width: 7px; height: 7px; transform: translateX(-50%) rotate(135deg); }
+}
+/* 要点の列が細い幅では、横並びのカードを縦に積む。 */
+@media screen and (min-width: 1360px) and (max-width: 1599px) {
+  .stage--split .features:has(> :nth-child(3)) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media screen and (min-width: 1600px) {
+  .stage--split .features { flex-wrap: nowrap; }
+  .stage--split .features > .feature-card { flex: 1 1 0; }
+  .stage--split .features:has(> :nth-child(3)) > .feature-card { padding: 12px; column-gap: 9px; }
+  .stage--split .features:has(> :nth-child(3)) > .feature-card > .ic { width: 32px; height: 32px; padding: 6px; }
+  .stage--split .table-wrap :is(th, td) { padding: 12px 16px; font-size: 1.06rem; }
+}
+@media screen and (max-width: 860px) {
+  .steps--cards, .steps--pipe.is-wrapped { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .steps--pipe.is-wrapped > .step-row::after { display: none; }
+}
+@media (max-width: 640px) {
+  .hero { display: block; padding: 16px; }
+  .hero h1 { margin-top: 14px; font-size: 1.4rem; }
+  .steps--sheet, .steps--index { grid-template-columns: minmax(0, 1fr); }
+  .steps--cards[style*="--n: 3"] { grid-template-columns: minmax(0, 1fr); }
+  .section-card { padding: 18px 16px; }
+  .section-label { font-size: 1.25rem; }
+  .section-phase { display: table; margin: 0 0 4px; }
+  .lead-line { font-size: 1.08rem; }
+  .steps--pipe, .steps--pipe.is-wrapped { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .steps--pipe > .step-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 9px 12px; }
+  .steps--pipe.is-unnumbered > .step-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .steps--pipe .step-num, .steps--pipe.is-file .step-detail { margin: 0; }
+  .steps--pipe > .step-row:not(:last-child)::after, .steps--pipe.is-wrapped > .step-row:nth-child(4n):not(:last-child)::after { display: block; top: auto; right: auto; bottom: -10px; left: 50%; width: 7px; height: 7px; transform: translateX(-50%) rotate(135deg); }
+  .steps--doc > .step-row { grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; }
+  .features { flex-direction: column; }
+  .features > .feature-card { flex: none; }
+  .table--compare thead th:first-child { width: 5.5em; }
+  :is(.table--compare, .table--map) :is(th, td) { padding: 9px 8px; font-size: 0.92rem; }
+  .glossary-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
 a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible,
 textarea:focus-visible {
   outline: 3px solid var(--pop-primary-deep);
@@ -631,14 +932,31 @@ textarea:focus-visible {
      柱も紙では成立しない (100vh の柱が 1 ページ目を占領する) ので、
      段組みを解いて目次を先頭の帯へ戻す。 */
   .page-shell { display: block; }
+  .stage--split .stage-side > .asset { max-width: 370px; }
   .pop-header--sidebar { height: auto; border-right: none; box-shadow: none; }
   /* 紙に「本文へ移動」は届かない。焦点を持てない媒体では消す。 */
   .skip-to-main, .skip-to-main:focus { display: none; }
   /* 逆に案内リンクの URL は紙でだけ要る。押せないので文字列が唯一の手掛かり。 */
   .nav-link-url { display: inline; color: var(--ink-muted); font-size: 88%; }
-  .navbar { flex-wrap: wrap; overflow-x: visible; }
-  .pop-header--sidebar .navbar { flex-direction: row; flex-wrap: wrap; max-height: none; overflow: visible; }
-  .pop-header--sidebar .nav-chip { width: auto; max-width: 16em; }
+  .pop-header--sidebar .navbar { flex-direction: row; flex-wrap: wrap; overflow: visible; }
+  .pop-header--sidebar .nav-chip { width: auto; }
+  .nav-group { display: none; }
+  /* 紙に現在地は無い。塗りを戻す。 */
+  .pop-header .nav-chip[aria-current="true"] { background: #fff; border-color: var(--line); color: var(--ink); }
+  .nav-chip[aria-current="true"] .nav-chip-num { background: var(--ac); color: #fff; }
+  /* 閉じたままの詳しい情報は紙に出さない (ボタンも)。紙でも要る分は開いてから刷る。 */
+  .more:not([open]), .more > .fold-button { display: none; }
+  .folds { display: contents; }
+  .section-card { padding: 18px 20px; box-shadow: none; animation: none; }
+  .stage > .asset > .asset-img { max-height: 330px; }
+  .steps--cards, .steps--pipe.is-wrapped { gap: 9px; }
+  .step-row { padding: 9px; }
+  .steps--pipe.is-tight { gap: 13px; }
+  .steps--pipe.is-tight > .step-row:not(:last-child)::after { right: -11px; width: 7px; height: 7px; }
+  .steps--pipe.is-tight .step-label { font-size: 0.875rem; }
+  .features { flex-wrap: nowrap; }
+  .features > .feature-card { flex: 1 1 0; min-width: 0; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .toolbar { position: static; }
   .lightbox { display: none; }
   .diagram-tools, .diagram-dialog { display: none; }
@@ -923,7 +1241,7 @@ textarea:focus-visible {
   <path d="M 430 217 L 426 211 L 434 211 Z" fill="var(--pop-primary-deep, #2273b8)" aria-hidden="true" />
   <rect x="243" y="219" width="372" height="62" rx="8" fill="var(--pop-primary-soft, #d9edfe)" stroke="var(--pop-primary-deep, #2273b8)" stroke-width="1" />
   <text x="430" y="246" fill="var(--ink, #1b2733)" font-size="16" text-anchor="middle" font-weight="600">優先する1案を決める</text>
-</svg></div><div class="diagram-tools" data-hb-part-role="aux"><span class="diagram-hint">図がはみ出す場合は、図の中を横にスクロールできます</span><button type="button" class="diagram-expand" hidden>図を拡大</button></div></figure><div class="accordion"><details class="fold" data-hb-key="i0" data-hb-summary="この表現に渡すデータ" data-hb-body="levels[{label}] 2-6, direction:narrowing|widening|equal。面積は数量ではない" data-hb-open="false"><summary><span class="fold-mark" aria-hidden="true"></span><span class="fold-title">この表現に渡すデータ</span></summary><div class="fold-body"><p class="fold-line">levels[{label}] 2-6, direction:narrowing|widening|equal。面積は数量ではない</p></div></details></div></section><section class="section-card" id="html-steps" data-hb-gallery-medium="html"><h2>短い手順を順番に読む</h2><p class="gallery-medium">HTML/CSSの既存部品で描画</p><div class="gallery-html-example"><ol data-hb-part="B03" data-hb-part-id="html-steps" class="steps" data-hb-entries="rows"><li class="step-row" data-hb-key="prepare" data-hb-text="目的を決める" data-hb-sub="誰に何を伝えるか"><span class="step-num num">1</span><span class="step-label">目的を決める</span><span class="step-detail">誰に何を伝えるか</span></li><li class="step-row" data-hb-key="try" data-hb-text="小さく試す" data-hb-sub="一つの題材で確かめる"><span class="step-num num">2</span><span class="step-label">小さく試す</span><span class="step-detail">一つの題材で確かめる</span></li><li class="step-row" data-hb-key="review" data-hb-text="結果を見る" data-hb-sub="次の改善を選ぶ"><span class="step-num num">3</span><span class="step-label">結果を見る</span><span class="step-detail">次の改善を選ぶ</span></li></ol></div><p>行ごとに操作と短い補足を持つ。番号の並びで順序を示す。</p></section><section class="section-card" id="html-features" data-hb-gallery-medium="html"><h2>独立した要点を並べる</h2><p class="gallery-medium">HTML/CSSの既存部品で描画</p><div class="gallery-html-example"><div data-hb-part="B07" data-hb-part-id="html-features" class="features" data-hb-entries="cards"><div class="feature-card" data-hb-key="i0" data-hb-title="相手を決める" data-hb-body="読む人の前提を揃える"><h4 class="card-title">相手を決める</h4><p class="card-body">読む人の前提を揃える</p></div><div class="feature-card" data-hb-key="i1" data-hb-title="結論を絞る" data-hb-body="持ち帰ることを一つ選ぶ"><h4 class="card-title">結論を絞る</h4><p class="card-body">持ち帰ることを一つ選ぶ</p></div><div class="feature-card" data-hb-key="i2" data-hb-title="根拠を添える" data-hb-body="確かめ方を残す"><h4 class="card-title">根拠を添える</h4><p class="card-body">確かめ方を残す</p></div></div></div><p>カードごとに一つの要点と短い補足を持つ。無関係な項目を線でつながない。</p></section><section class="section-card" id="html-table" data-hb-gallery-medium="html"><h2>同じ観点で比べる</h2><p class="gallery-medium">HTML/CSSの既存部品で描画</p><div class="gallery-html-example"><div data-hb-part="B05" data-hb-part-id="html-table" class="table-wrap" tabindex="0" role="region" aria-label="図解例の比較表（横スクロール対応）" style="--table-min-width: 480px" data-hb-entries="rows"><table><thead><tr><th scope="col"></th><th scope="col" data-hb-field="columns">会議</th><th scope="col" data-hb-field="columns">共有メモ</th></tr></thead><tbody><tr data-hb-key="r0" data-hb-header="向く場面"><th scope="row" data-hb-field="header">向く場面</th><td data-hb-field="cells">その場で相談</td><td data-hb-field="cells">後から確認</td></tr><tr data-hb-key="r1" data-hb-header="残すもの"><th scope="row" data-hb-field="header">残すもの</th><td data-hb-field="cells">話した結論</td><td data-hb-field="cells">説明の記録</td></tr></tbody></table><p class="table-scroll-hint" data-hb-part-role="aux">表の中を横にスクロールできます。</p></div></div><p>各案へ同じ比較軸を当てる。多い列は分割し、見出しを省かない。</p></section><section class="section-card" id="candidates"><h2>関係から表現を探す</h2><p>掲載例は候補集です。文章の主張と関係を先に確かめ、実例で見え方を確認します。</p><p class="candidate-scroll-hint">狭い画面では、この一覧の中を横にスクロールできます。</p><div class="table-wrap candidate-table-scroll" tabindex="0" role="region" aria-label="関係から表現を探す一覧（横スクロール対応）"><table class="candidate-table"><colgroup><col class="candidate-relation"><col class="candidate-forms"><col class="candidate-condition"></colgroup><thead><tr><th scope="col">伝える関係</th><th scope="col">表現の候補</th><th scope="col">選ぶ条件</th></tr></thead><tbody><tr><th scope="row">順序</th><td>ステップ図・工程フロー<div class="candidate-examples"><a href="#flow">申請から承認までの流れ</a><a href="#html-steps">短い手順を順番に読む</a></div></td><td>前後の順序が事実であるとき。選択肢の列挙へ矢印を付けない<p class="candidate-rendering">描画：SVG・HTML/CSS</p></td></tr><tr><th scope="row">条件</th><td>決定木・判断フロー<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>判断ノードと全ての出口条件を明記する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">分配と回収</th><td>分岐型・合流型・並列処理<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>誰に分け何をまとめるか。並列と順次を混同しない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">因果</th><td>因果関係図・問題構造図<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>原因と結果を原文が支持するとき。相関だけなら因果の矢印にしない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">依存</th><td>依存関係図・前提関係図<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>前提から利用先へ向きを統一する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">階層</th><td>ロジックツリー・分類木・WBS・組織図<div class="candidate-examples"><a href="#hierarchy">組織の階層</a></div></td><td>親子の包含関係を示す。時間順や因果と取り違えない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">深い階層</th><td>多段のロジックツリー・マインドマップ<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a><a href="#hierarchy">組織の階層</a></div></td><td>深い木は概要と枝の詳細へ分図する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">反復</th><td>サイクル・PDCA・フィードバック<div class="candidate-examples"><a href="#cycle">改善のサイクル</a></div></td><td>最後から最初へ戻る関係があるときだけ<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">比較</th><td>対比・選択肢比較・メリットと制約<div class="candidate-examples"><a href="#versus">自前で作るか既製品を使うか</a><a href="#compare">案Aと案Bの比較</a><a href="#html-table">同じ観点で比べる</a></div></td><td>全対象に同じ比較軸を当てる<p class="candidate-rendering">描画：SVG・HTML/CSS</p></td></tr><tr><th scope="row">変化</th><td>Before/After・現状と目標<div class="candidate-examples"><a href="#before_after">手作業から自動化へ</a></div></td><td>変化の軸を一致させる<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">位置づけ</th><td>2軸マトリックス・優先順位<div class="candidate-examples"><a href="#matrix">施策の位置づけ</a></div></td><td>軸の意味と高低を定義する。主観位置を実測と見せない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">対応</th><td>アナロジー・対応関係<div class="candidate-examples"><a href="#analogy">倉庫にたとえる</a></div></td><td>たとえが成立する範囲と限界を短く添える<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">受け渡し</th><td>シーケンス・担当間のやり取り<div class="candidate-examples"><a href="#sequence">依頼と結果の受け渡し</a></div></td><td>送り手・受け手・内容・時系列を保持する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">時点</th><td>タイムライン・ロードマップ<div class="candidate-examples"><a href="#timeline">準備から公開までの節目</a></div></td><td>出来事の順序を示す。正確な所要期間を伝えるなら期間図を選ぶ<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">期間と並行</th><td>ガントチャート・日程表<div class="candidate-examples"><a href="#gantt">確認と実装を並行する</a></div></td><td>実日付と期間の重なりを保持する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">担当と工程</th><td>スイムレーン・業務フロー<div class="candidate-examples"><a href="#sequence">依頼と結果の受け渡し</a><a href="#relationship">条件で承認先を分ける</a></div></td><td>担当の受け渡しが中心か、条件分岐が中心かで表現を選ぶ<p class="candidate-rendering">描画：SVG。厳密なレーンが要る場合は専用作図し、図表素材として取り込む</p></td></tr><tr><th scope="row">状態</th><td>状態遷移・ライフサイクル<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>状態と操作を区別し、遷移する条件を示す<p class="candidate-rendering">描画：SVG。自己遷移など内蔵図で保てない記号は専用作図で描く</p></td></tr><tr><th scope="row">構造</th><td>UMLクラス図・ER図・コンポーネント図<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>要素のつながりと、多重度や継承など省けない規約を区別する<p class="candidate-rendering">描画：SVG。箱と線の概略は内蔵図。厳密なUML・ERの規約は専用作図で保持する</p></td></tr><tr><th scope="row">利用関係</th><td>ユースケース・アクター図<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>主体と、主体ができることの関係を示す<p class="candidate-rendering">描画：SVG。厳密なUML記号が必要なら専用作図で保持する</p></td></tr><tr><th scope="row">数値比較</th><td>横棒・順位比較<div class="candidate-examples"><a href="#bar">同じ単位で件数を比べる</a></div></td><td>同じ単位、0起点。順位を主張するときだけ並べ替える<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">時系列数値</th><td>折れ線・推移<div class="candidate-examples"><a href="#line">週ごとの変化を見る</a></div></td><td>根拠のある等間隔系列のみ。欠測を補間で捏造しない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">数値強調</th><td>KPI・ビッグナンバー<div class="candidate-examples"><a href="#bignumber">回答までの時間</a></div></td><td>単位・対象期間・出典を添える<p class="candidate-rendering">描画：HTML/CSS</p></td></tr><tr><th scope="row">絞り込み</th><td>ファネル・選別過程<div class="candidate-examples"><a href="#stages">対象を段階的に絞る</a></div></td><td>段階的な選別を示す。実測の減少量を伝えるなら数量図を選ぶ<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">積み上げ</th><td>ピラミッド・上昇型・成熟段階<div class="candidate-examples"><a href="#stages">対象を段階的に絞る</a></div></td><td>方向を選び、数量比を面積から推測させない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">背景の整理</th><td>背景列挙型・並列列挙・グルーピング<div class="candidate-examples"><a href="#html-features">独立した要点を並べる</a></div></td><td>独立した項目をまとめ、関係のない項目は線で結ばない<p class="candidate-rendering">描画：HTML/CSS</p></td></tr><tr><th scope="row">責任分担</th><td>RACI・役割表<div class="candidate-examples"><a href="#html-table">同じ観点で比べる</a></div></td><td>責任を持つ人と、実際に作業する人を区別する<p class="candidate-rendering">描画：HTML/CSS</p></td></tr><tr><th scope="row">検討の枠組み</th><td>SWOT・3C・4P・PEST・バリューチェーン<div class="candidate-examples"><a href="#compare">案Aと案Bの比較</a><a href="#relationship">条件で承認先を分ける</a><a href="#html-features">独立した要点を並べる</a><a href="#html-table">同じ観点で比べる</a></div></td><td>枠の名前で図を決めず、比較か因果かから選ぶ。表やカードも使う<p class="candidate-rendering">描画：SVG・HTML/CSS</p></td></tr><tr><th scope="row">割合と内訳</th><td>積み上げ棒・円・ドーナツ・ツリーマップ<p class="candidate-no-example">内蔵の実例なし。専用作図で意味を保持します。</p></td><td>合計・分母・単位が判明した実数だけを使う。比較が目的なら棒を優先する<p class="candidate-rendering">描画：専用作図または既存部品の組合せ。内蔵の棒以外は専用作図し、図表素材として取り込む</p></td></tr><tr><th scope="row">相関と分布</th><td>散布図・ヒストグラム・箱ひげ・ヒートマップ<p class="candidate-no-example">内蔵の実例なし。専用作図で意味を保持します。</p></td><td>観測値・軸・集計法が必要。位置づけの概念図で実測図を代用しない<p class="candidate-rendering">描画：専用作図または既存部品の組合せ。専用作図で観測値を描き、図表素材として取り込む</p></td></tr><tr><th scope="row">増減の寄与</th><td>ウォーターフォール・パレート・サンキー<p class="candidate-no-example">内蔵の実例なし。専用作図で意味を保持します。</p></td><td>加減の整合、累積、流量保存を確かめてから使う<p class="candidate-rendering">描画：専用作図または既存部品の組合せ。専用作図し、図表素材として取り込む</p></td></tr><tr><th scope="row">空間と重なり</th><td>ベン図・包含図・ポジショニングマップ<p class="candidate-no-example">内蔵の実例なし。専用作図で意味を保持します。</p></td><td>面積が量を表すかを明示し、必要な重なりの正確さを保つ<p class="candidate-rendering">描画：専用作図または既存部品の組合せ。正確な重なりが必要なら専用作図で描く</p></td></tr><tr><th scope="row">課題の分析</th><td>魚骨図・なぜなぜ・目的手段ツリー<div class="candidate-examples"><a href="#hierarchy">組織の階層</a><a href="#relationship">条件で承認先を分ける</a></div></td><td>根拠のある因果と仮説を区別する。大きい枝は分図<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">体験</th><td>カスタマージャーニー・サービスブループリント<div class="candidate-examples"><a href="#html-table">同じ観点で比べる</a></div></td><td>工程・主体・接点の違いが追える単位へ分ける<p class="candidate-rendering">描画：HTML/CSS。表または専用作図で表す</p></td></tr><tr><th scope="row">未分類</th><td>カタログ外・複合表現<div class="candidate-examples"><a href="#html-steps">短い手順を順番に読む</a><a href="#html-features">独立した要点を並べる</a><a href="#html-table">同じ観点で比べる</a></div></td><td>関係を分解して複数の図や表を組み合わせ、適用範囲と理由を残す<p class="candidate-rendering">描画：HTML/CSS。忠実に表せなければ専用作図を選ぶ。描画済み素材を取り込み、未描画の記法だけで完成としない</p></td></tr></tbody></table></div></section></main></div><script>'use strict';
+</svg></div><div class="diagram-tools" data-hb-part-role="aux"><span class="diagram-hint">図がはみ出す場合は、図の中を横にスクロールできます</span><button type="button" class="diagram-expand" hidden>図を拡大</button></div></figure><div class="accordion"><details class="fold" data-hb-key="i0" data-hb-summary="この表現に渡すデータ" data-hb-body="levels[{label}] 2-6, direction:narrowing|widening|equal。面積は数量ではない" data-hb-open="false"><summary><span class="fold-mark" aria-hidden="true"></span><span class="fold-title">この表現に渡すデータ</span></summary><div class="fold-body"><p class="fold-line">levels[{label}] 2-6, direction:narrowing|widening|equal。面積は数量ではない</p></div></details></div></section><section class="section-card" id="html-steps" data-hb-gallery-medium="html"><h2>短い手順を順番に読む</h2><p class="gallery-medium">HTML/CSSの既存部品で描画</p><div class="gallery-html-example"><ol data-hb-part="B03" data-hb-part-id="html-steps" data-hb-entries="rows" class="steps steps--pipe" style="--n: 3"><li class="step-row" data-hb-key="prepare" data-hb-text="目的を決める" data-hb-sub="誰に何を伝えるか"><span class="step-num num">1</span><span class="step-label">目的を決める</span><span class="step-detail">誰に何を伝えるか</span></li><li class="step-row" data-hb-key="try" data-hb-text="小さく試す" data-hb-sub="一つの題材で確かめる"><span class="step-num num">2</span><span class="step-label">小さく試す</span><span class="step-detail">一つの題材で確かめる</span></li><li class="step-row" data-hb-key="review" data-hb-text="結果を見る" data-hb-sub="次の改善を選ぶ"><span class="step-num num">3</span><span class="step-label">結果を見る</span><span class="step-detail">次の改善を選ぶ</span></li></ol></div><p>行ごとに操作と短い補足を持つ。番号の並びで順序を示す。</p></section><section class="section-card" id="html-features" data-hb-gallery-medium="html"><h2>独立した要点を並べる</h2><p class="gallery-medium">HTML/CSSの既存部品で描画</p><div class="gallery-html-example"><div data-hb-part="B07" data-hb-part-id="html-features" class="features" data-hb-entries="cards"><div class="feature-card" data-hb-key="i0" data-hb-title="相手を決める" data-hb-body="読む人の前提を揃える"><h4 class="card-title">相手を決める</h4><p class="card-body">読む人の前提を揃える</p></div><div class="feature-card" data-hb-key="i1" data-hb-title="結論を絞る" data-hb-body="持ち帰ることを一つ選ぶ"><h4 class="card-title">結論を絞る</h4><p class="card-body">持ち帰ることを一つ選ぶ</p></div><div class="feature-card" data-hb-key="i2" data-hb-title="根拠を添える" data-hb-body="確かめ方を残す"><h4 class="card-title">根拠を添える</h4><p class="card-body">確かめ方を残す</p></div></div></div><p>カードごとに一つの要点と短い補足を持つ。無関係な項目を線でつながない。</p></section><section class="section-card" id="html-table" data-hb-gallery-medium="html"><h2>同じ観点で比べる</h2><p class="gallery-medium">HTML/CSSの既存部品で描画</p><div class="gallery-html-example"><div data-hb-part="B05" data-hb-part-id="html-table" class="table-wrap" tabindex="0" role="region" aria-label="図解例の比較表（横スクロール対応）" style="--table-min-width: 480px" data-hb-entries="rows"><table><thead><tr><th scope="col"></th><th scope="col" data-hb-field="columns">会議</th><th scope="col" data-hb-field="columns">共有メモ</th></tr></thead><tbody><tr data-hb-key="r0" data-hb-header="向く場面"><th scope="row" data-hb-field="header">向く場面</th><td data-hb-field="cells">その場で相談</td><td data-hb-field="cells">後から確認</td></tr><tr data-hb-key="r1" data-hb-header="残すもの"><th scope="row" data-hb-field="header">残すもの</th><td data-hb-field="cells">話した結論</td><td data-hb-field="cells">説明の記録</td></tr></tbody></table><p class="table-scroll-hint" data-hb-part-role="aux">表の中を横にスクロールできます。</p></div></div><p>各案へ同じ比較軸を当てる。多い列は分割し、見出しを省かない。</p></section><section class="section-card" id="candidates"><h2>関係から表現を探す</h2><p>掲載例は候補集です。文章の主張と関係を先に確かめ、実例で見え方を確認します。</p><p class="candidate-scroll-hint">狭い画面では、この一覧の中を横にスクロールできます。</p><div class="table-wrap candidate-table-scroll" tabindex="0" role="region" aria-label="関係から表現を探す一覧（横スクロール対応）"><table class="candidate-table"><colgroup><col class="candidate-relation"><col class="candidate-forms"><col class="candidate-condition"></colgroup><thead><tr><th scope="col">伝える関係</th><th scope="col">表現の候補</th><th scope="col">選ぶ条件</th></tr></thead><tbody><tr><th scope="row">順序</th><td>ステップ図・工程フロー<div class="candidate-examples"><a href="#flow">申請から承認までの流れ</a><a href="#html-steps">短い手順を順番に読む</a></div></td><td>前後の順序が事実であるとき。選択肢の列挙へ矢印を付けない<p class="candidate-rendering">描画：SVG・HTML/CSS</p></td></tr><tr><th scope="row">条件</th><td>決定木・判断フロー<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>判断ノードと全ての出口条件を明記する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">分配と回収</th><td>分岐型・合流型・並列処理<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>誰に分け何をまとめるか。並列と順次を混同しない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">因果</th><td>因果関係図・問題構造図<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>原因と結果を原文が支持するとき。相関だけなら因果の矢印にしない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">依存</th><td>依存関係図・前提関係図<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>前提から利用先へ向きを統一する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">階層</th><td>ロジックツリー・分類木・WBS・組織図<div class="candidate-examples"><a href="#hierarchy">組織の階層</a></div></td><td>親子の包含関係を示す。時間順や因果と取り違えない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">深い階層</th><td>多段のロジックツリー・マインドマップ<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a><a href="#hierarchy">組織の階層</a></div></td><td>深い木は概要と枝の詳細へ分図する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">反復</th><td>サイクル・PDCA・フィードバック<div class="candidate-examples"><a href="#cycle">改善のサイクル</a></div></td><td>最後から最初へ戻る関係があるときだけ<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">比較</th><td>対比・選択肢比較・メリットと制約<div class="candidate-examples"><a href="#versus">自前で作るか既製品を使うか</a><a href="#compare">案Aと案Bの比較</a><a href="#html-table">同じ観点で比べる</a></div></td><td>全対象に同じ比較軸を当てる<p class="candidate-rendering">描画：SVG・HTML/CSS</p></td></tr><tr><th scope="row">変化</th><td>Before/After・現状と目標<div class="candidate-examples"><a href="#before_after">手作業から自動化へ</a></div></td><td>変化の軸を一致させる<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">位置づけ</th><td>2軸マトリックス・優先順位<div class="candidate-examples"><a href="#matrix">施策の位置づけ</a></div></td><td>軸の意味と高低を定義する。主観位置を実測と見せない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">対応</th><td>アナロジー・対応関係<div class="candidate-examples"><a href="#analogy">倉庫にたとえる</a></div></td><td>たとえが成立する範囲と限界を短く添える<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">受け渡し</th><td>シーケンス・担当間のやり取り<div class="candidate-examples"><a href="#sequence">依頼と結果の受け渡し</a></div></td><td>送り手・受け手・内容・時系列を保持する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">時点</th><td>タイムライン・ロードマップ<div class="candidate-examples"><a href="#timeline">準備から公開までの節目</a></div></td><td>出来事の順序を示す。正確な所要期間を伝えるなら期間図を選ぶ<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">期間と並行</th><td>ガントチャート・日程表<div class="candidate-examples"><a href="#gantt">確認と実装を並行する</a></div></td><td>実日付と期間の重なりを保持する<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">担当と工程</th><td>スイムレーン・業務フロー<div class="candidate-examples"><a href="#sequence">依頼と結果の受け渡し</a><a href="#relationship">条件で承認先を分ける</a></div></td><td>担当の受け渡しが中心か、条件分岐が中心かで表現を選ぶ<p class="candidate-rendering">描画：SVG。厳密なレーンが要る場合は専用作図し、図表素材として取り込む</p></td></tr><tr><th scope="row">状態</th><td>状態遷移・ライフサイクル<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>状態と操作を区別し、遷移する条件を示す<p class="candidate-rendering">描画：SVG。自己遷移など内蔵図で保てない記号は専用作図で描く</p></td></tr><tr><th scope="row">構造</th><td>UMLクラス図・ER図・コンポーネント図<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>要素のつながりと、多重度や継承など省けない規約を区別する<p class="candidate-rendering">描画：SVG。箱と線の概略は内蔵図。厳密なUML・ERの規約は専用作図で保持する</p></td></tr><tr><th scope="row">利用関係</th><td>ユースケース・アクター図<div class="candidate-examples"><a href="#relationship">条件で承認先を分ける</a></div></td><td>主体と、主体ができることの関係を示す<p class="candidate-rendering">描画：SVG。厳密なUML記号が必要なら専用作図で保持する</p></td></tr><tr><th scope="row">数値比較</th><td>横棒・順位比較<div class="candidate-examples"><a href="#bar">同じ単位で件数を比べる</a></div></td><td>同じ単位、0起点。順位を主張するときだけ並べ替える<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">時系列数値</th><td>折れ線・推移<div class="candidate-examples"><a href="#line">週ごとの変化を見る</a></div></td><td>根拠のある等間隔系列のみ。欠測を補間で捏造しない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">数値強調</th><td>KPI・ビッグナンバー<div class="candidate-examples"><a href="#bignumber">回答までの時間</a></div></td><td>単位・対象期間・出典を添える<p class="candidate-rendering">描画：HTML/CSS</p></td></tr><tr><th scope="row">絞り込み</th><td>ファネル・選別過程<div class="candidate-examples"><a href="#stages">対象を段階的に絞る</a></div></td><td>段階的な選別を示す。実測の減少量を伝えるなら数量図を選ぶ<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">積み上げ</th><td>ピラミッド・上昇型・成熟段階<div class="candidate-examples"><a href="#stages">対象を段階的に絞る</a></div></td><td>方向を選び、数量比を面積から推測させない<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">背景の整理</th><td>背景列挙型・並列列挙・グルーピング<div class="candidate-examples"><a href="#html-features">独立した要点を並べる</a></div></td><td>独立した項目をまとめ、関係のない項目は線で結ばない<p class="candidate-rendering">描画：HTML/CSS</p></td></tr><tr><th scope="row">責任分担</th><td>RACI・役割表<div class="candidate-examples"><a href="#html-table">同じ観点で比べる</a></div></td><td>責任を持つ人と、実際に作業する人を区別する<p class="candidate-rendering">描画：HTML/CSS</p></td></tr><tr><th scope="row">検討の枠組み</th><td>SWOT・3C・4P・PEST・バリューチェーン<div class="candidate-examples"><a href="#compare">案Aと案Bの比較</a><a href="#relationship">条件で承認先を分ける</a><a href="#html-features">独立した要点を並べる</a><a href="#html-table">同じ観点で比べる</a></div></td><td>枠の名前で図を決めず、比較か因果かから選ぶ。表やカードも使う<p class="candidate-rendering">描画：SVG・HTML/CSS</p></td></tr><tr><th scope="row">割合と内訳</th><td>積み上げ棒・円・ドーナツ・ツリーマップ<p class="candidate-no-example">内蔵の実例なし。専用作図で意味を保持します。</p></td><td>合計・分母・単位が判明した実数だけを使う。比較が目的なら棒を優先する<p class="candidate-rendering">描画：専用作図または既存部品の組合せ。内蔵の棒以外は専用作図し、図表素材として取り込む</p></td></tr><tr><th scope="row">相関と分布</th><td>散布図・ヒストグラム・箱ひげ・ヒートマップ<p class="candidate-no-example">内蔵の実例なし。専用作図で意味を保持します。</p></td><td>観測値・軸・集計法が必要。位置づけの概念図で実測図を代用しない<p class="candidate-rendering">描画：専用作図または既存部品の組合せ。専用作図で観測値を描き、図表素材として取り込む</p></td></tr><tr><th scope="row">増減の寄与</th><td>ウォーターフォール・パレート・サンキー<p class="candidate-no-example">内蔵の実例なし。専用作図で意味を保持します。</p></td><td>加減の整合、累積、流量保存を確かめてから使う<p class="candidate-rendering">描画：専用作図または既存部品の組合せ。専用作図し、図表素材として取り込む</p></td></tr><tr><th scope="row">空間と重なり</th><td>ベン図・包含図・ポジショニングマップ<p class="candidate-no-example">内蔵の実例なし。専用作図で意味を保持します。</p></td><td>面積が量を表すかを明示し、必要な重なりの正確さを保つ<p class="candidate-rendering">描画：専用作図または既存部品の組合せ。正確な重なりが必要なら専用作図で描く</p></td></tr><tr><th scope="row">課題の分析</th><td>魚骨図・なぜなぜ・目的手段ツリー<div class="candidate-examples"><a href="#hierarchy">組織の階層</a><a href="#relationship">条件で承認先を分ける</a></div></td><td>根拠のある因果と仮説を区別する。大きい枝は分図<p class="candidate-rendering">描画：SVG</p></td></tr><tr><th scope="row">体験</th><td>カスタマージャーニー・サービスブループリント<div class="candidate-examples"><a href="#html-table">同じ観点で比べる</a></div></td><td>工程・主体・接点の違いが追える単位へ分ける<p class="candidate-rendering">描画：HTML/CSS。表または専用作図で表す</p></td></tr><tr><th scope="row">未分類</th><td>カタログ外・複合表現<div class="candidate-examples"><a href="#html-steps">短い手順を順番に読む</a><a href="#html-features">独立した要点を並べる</a><a href="#html-table">同じ観点で比べる</a></div></td><td>関係を分解して複数の図や表を組み合わせ、適用範囲と理由を残す<p class="candidate-rendering">描画：HTML/CSS。忠実に表せなければ専用作図を選ぶ。描画済み素材を取り込み、未描画の記法だけで完成としない</p></td></tr></tbody></table></div></section></main></div><script>'use strict';
 (function () {
   var STORE_PREFIX = 'handout:';
   var SLUG = document.documentElement.getAttribute('data-hb-subject-slug') || '';
@@ -980,10 +1298,14 @@ textarea:focus-visible {
         var chip = byId[entry.target.id];
         if (!chip) { return; }
         chip.setAttribute('aria-current', 'true');
-        // 節が多いと現在地の札が柱の外へ出る。柱の中だけを送り、
-        // ページ本体は動かさない (読んでいる位置が飛ぶのを避ける)。
+        // 節が多いと現在地の札が目次の外へ出る。目次の中だけを送り (帯は横、
+        // 柱は縦)、ページ本体は動かさない (読んでいる位置が飛ぶのを避ける)。
         var box = chip.parentNode;
-        if (!box || box.scrollHeight <= box.clientHeight) { return; }
+        if (!box) { return; }
+        if (box.scrollWidth > box.clientWidth) {
+          box.scrollLeft = chip.offsetLeft - box.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2;
+        }
+        if (box.scrollHeight <= box.clientHeight) { return; }
         var top = chip.offsetTop - box.offsetTop;
         if (top < box.scrollTop) { box.scrollTop = top; }
         else if (top + chip.offsetHeight > box.scrollTop + box.clientHeight) {
@@ -1061,10 +1383,52 @@ textarea:focus-visible {
         // 画面から消える — 保存したはずの物が最初の描画で失われる。
         var stored = window.localStorage.getItem(key);
         if (stored !== null) { field.value = stored; }
+        // 書いたメモが閉じたボタンの中に隠れたままにならないようにする。
+        var fold = field.closest('details.memo');
+        if (fold && field.value) { fold.open = true; }
       } catch (err) { /* noop */ }
       field.addEventListener('input', function () {
         try { window.localStorage.setItem(key, field.value); } catch (err) { /* noop */ }
       });
+    });
+  }
+
+  function flashLabel(button, message) {
+    var label = button.getAttribute('data-label') || button.textContent;
+    button.setAttribute('data-label', label);
+    button.textContent = message;
+    window.setTimeout(function () { button.textContent = label; }, 1600);
+  }
+
+  // 配った HTML を直接開くと clipboard API は使えない。選択コピーへ切り替える。
+  function copyText(text, button) {
+    function bySelection() {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      var done = false;
+      try { done = document.execCommand('copy'); } catch (err) { done = false; }
+      document.body.removeChild(area);
+      flashLabel(button, done ? 'コピーしました' : 'コピーできませんでした');
+    }
+    if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        flashLabel(button, 'コピーしました');
+      }, bySelection);
+    } else { bySelection(); }
+  }
+
+  function wirePromptCopy() {
+    Array.prototype.forEach.call(document.querySelectorAll('.prompt-copy'), function (button) {
+      var part = button.closest('[data-hb-part]');
+      var body = part && part.querySelector('pre');
+      if (body) {
+        button.addEventListener('click', function () { copyText(body.textContent, button); });
+      }
     });
   }
 
@@ -1129,10 +1493,7 @@ textarea:focus-visible {
     }
     if (copyBtn) {
       copyBtn.addEventListener('click', function () {
-        var text = collectMemo();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text);
-        }
+        copyText(collectMemo(), copyBtn);
       });
     }
     if (saveBtn) {
@@ -1247,6 +1608,7 @@ textarea:focus-visible {
     wireCheckboxes();
     wireMemo();
     wireMemoActions();
+    wirePromptCopy();
     wireLightbox();
     wireDiagramViews();
     wireFoldPrint();

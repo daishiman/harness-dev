@@ -89,7 +89,7 @@ CLI の例では、`PLUGIN_ROOT` を使うプラグインの絶対パス（例: 
 | 挑戦宣言と企画の保存先 | `05_Project/UBM/挑戦宣言/` |
 | 日次ジャーナルの保存先 | `02_Configs/Daily/{YYYY-MM-DD}.md` |
 | デイリーノートの埋め込み参照の更新 | `02_Configs/Templates/Daily.md` |
-| ナレッジ差分検知のソース | `05_Project/UBM/` 配下の `.md`。利用者自身の記録を置く `目標設定/` と `挑戦宣言/` は検知しない（除外の正本は `skills/run-ubm-knowledge-sync/scripts/detect-knowledge-updates.py` の `EXCLUDED_SUBDIRS`） |
+| ナレッジ差分検知のソース | `05_Project/UBM/` 配下の `.md`。利用者自身の記録と生成物・検証用コピーの置き場は検知しない（除外するフォルダの正本は `skills/run-ubm-knowledge-sync/scripts/detect-knowledge-updates.py` の `EXCLUDED_SUBDIRS`） |
 
 シェルの設定ファイルに `export` を追記します（パスは自分の vault に合わせる）:
 
@@ -222,9 +222,9 @@ python3 "${PLUGIN_ROOT:?absolute plugin root required}"/scripts/consult-harness-
 
 | 段階 | 責務 | 実行体 |
 |---|---|---|
-| Phase0-init | 種別（`yearly`/`quarterly`/`monthly`/`weekly`）と実行日を確定 | 本スキル / `AskUserQuestion` |
+| Phase0-init | 種別（`yearly`/`quarterly`/`monthly`/`weekly`）・目標期間・実行日を確定 | 本スキル / `AskUserQuestion` |
 | Phase1-2-collect | 過去目標・合宿情報・ナレッジ・ジャーナルを並列収集 | `info-collector` サブエージェント |
-| Phase2b-review | 振り返り時に既存目標を再評価（検査項目は `agents/goal-reviewer.md` の「レビューフレームワーク（13項目 + 北原視点）」節が正本。件数・内訳は本 README に書かず、その節を見てください） | `goal-reviewer` サブエージェント |
+| Phase2b-review | 見直しを求められたときに既存目標を再評価（起動条件の正本はスキルの `SKILL.md`「見直し（Phase2b-review）の起動条件」節。検査項目は `agents/goal-reviewer.md` の「レビューフレームワーク（13項目 + 北原視点）」節が正本。件数・内訳は本 README に書かず、その節を見てください） | `goal-reviewer` サブエージェント |
 | Phase3-dialogue | step1〜5 対話（現状振り返り→ギャップ→目標→行動計画→最終確認） | `phase3-coordinator` + 責務プロンプト `prompts/R1-R5` |
 | Phase4-format | テンプレート整形 + コンテンツ品質チェック（項目は `agents/output-formatter.md` の品質チェックリスト節が正本） | `output-formatter` サブエージェント |
 | Phase5-validate | `validate-goal-output.py` で **公式21ブロック**を決定論検証（修復は決定論ゲートの修復上限まで。正本 `skills/run-ubm-goal-setting/references/validation-gates.md`） | スクリプト |

@@ -513,6 +513,12 @@ class Validator:
     )
     RECOVERY_FORM = "`- {前回の項目名}：{起点}→{到達点}（今回の行動目標「{今回の項目名}」で実行）`"
 
+    # 今期は挽回しないと利用者が決めた未達。理由を必ず書く。
+    RECOVERY_SKIP_RX = re.compile(
+        r"^(?:[*-] |・)(?P<prev>[^：:]+?)[：:]\s*今回は挽回しない（理由[：:](?P<reason>.*)）\s*$"
+    )
+    RECOVERY_SKIP_FORM = "`- {前回の項目名}：今回は挽回しない（理由：{理由}）`"
+
     def check_recovery_lines(self) -> None:
         """「…未達を挽回するための行動」の対応行を検査する（4層・月報は提出用と管理用の両方）。
 
@@ -541,9 +547,17 @@ class Validator:
                     if len(content) > 1:
                         self.fail(f"挽回の対応行: {heading} の `- {text}` はほかの行と並べられません")
                     continue
+                skip = self.RECOVERY_SKIP_RX.match(line)
+                if skip is not None:
+                    if not skip["reason"].strip():
+                        self.fail(f"挽回の対応行: 挽回しない理由が空です: {line}")
+                    if deadline_in_text.search(skip["prev"] + skip["reason"]):
+                        self.fail(f"挽回の対応行: 期日は今回の行動目標の側にだけ書きます（挽回行には書かない）: {line}")
+                    continue
                 m = self.RECOVERY_LINE_RX.match(line)
                 if m is None:
                     self.fail(f"挽回の対応行: {heading} の行は {self.RECOVERY_FORM} か `- なし` か "
+                              f"{self.RECOVERY_SKIP_FORM} か "
                               f"`- {INITIAL_MARKER}` で書いてください: {line}")
                     continue
                 # 「判断期日の確認」のような語は期日ではない。`期日` ＋トークンの形だけを見る。

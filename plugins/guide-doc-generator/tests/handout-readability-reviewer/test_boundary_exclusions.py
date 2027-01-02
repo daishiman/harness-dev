@@ -78,7 +78,7 @@ class TestSemanticCounterparts(H.AgentContractTestCase):
             "lead-line: 存在ではなく抽象を 1 行で言い切れているか",
         )
 
-    def test_decision_line_semantic_side(self):
+    def test_judgment_axis_semantic_side(self):
         self.assert_mentions_any(
             ("次の選択を助ける", "意思決定を助ける", "その場で選択できる問い"),
             "decision-line: 存在ではなく読者の次の選択を助けるか",

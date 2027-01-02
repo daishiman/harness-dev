@@ -14,7 +14,7 @@
       "parallel": false,
       "actor": "detect-knowledge-updates.py",
       "input": "UBM_VAULT_ROOT/05_Project/UBM と knowledge/registry.json",
-      "output": "目標設定と挑戦宣言の記録（05_Project/UBM の 目標設定/・挑戦宣言/）を検知の段階で除いた、NEW/MODIFIED のソース一覧",
+      "output": "利用者自身の記録と生成物・検証用コピー（スクリプトの EXCLUDED_SUBDIRS）を検知の段階で除いた、NEW/MODIFIED のソース一覧と、登録簿にあるのに vault に無い MISSING の一覧（知らせるだけで、抽出の入力にも自動削除の対象にもしない）",
       "gate": "registry とのハッシュ照合を最後まで終える。vault が無い場合は差分0件のレポートを出す",
       "command": "python3 scripts/detect-knowledge-updates.py --registry ../../knowledge/registry.json --sources $UBM_VAULT_ROOT/05_Project/UBM",
       "fatal_exit_codes": [
@@ -34,10 +34,10 @@
       ],
       "parallel": false,
       "actor": "run-ubm-knowledge-sync（バッチの制御）+ knowledge-extractor",
-      "condition": "dry_run == false かつ NEW/MODIFIED のソース数 > 0",
-      "input": "NEW/MODIFIED のソース一覧、knowledge/schema.json、knowledge/router.json。target_files は検知出力、NEW/MODIFIED に応じ mode=new/update、明示 --all 時だけ full。plugin_root/source_root は親が解決した絶対パス",
+      "condition": "dry_run == false かつ NEW/MODIFIED のうち、SKILL.md の「取り込むファイルの選択」で取り込むと決まった行が1件以上",
+      "input": "「取り込むファイルの選択」を終えた NEW/MODIFIED の行、knowledge/schema.json、knowledge/router.json。target_files は検知出力のうち選択を終えた行だけ（値は書き換えない）、NEW/MODIFIED に応じ mode=new/update、明示 --all 時だけ full。plugin_root/source_root は親が解決した絶対パス",
       "output": "更新したナレッジ JSON・router.json・registry.json・sync-log.jsonl",
-      "gate": "最大20件のバッチの中で、ソースを1件ずつ処理する。ソースごとにナレッジを書き、router を再集計し、冪等キー（idempotency key）付きの sync-log を1件追記し、最後に registry へ (file_path,file_hash,status=processed) を唯一の commit point として記録する。commit していないソースを残したまま次へ進まない",
+      "gate": "抽出の前に「取り込むファイルの選択」を終え、選ばれなかった行は渡さず飛ばしたパスとして報告する。最大20件のバッチの中で、ソースを1件ずつ処理する。ソースごとにナレッジを書き、router を再集計し、冪等キー（idempotency key）付きの sync-log を1件追記し、最後に registry へ (file_path,file_hash,status=processed) を唯一の commit point として記録する。commit していないソースを残したまま次へ進まない（利用者が了承せず見送ったソースだけは例外で、飛ばしたパスとして報告し、残りは続ける）。正式保存の manifest は registry.json を最後に置く。knowledge-extractor が「要確認」を返したら、消えるエントリの一覧に利用者の了承を得るまで保存しない",
       "resourceIds": [
         "../../agents/knowledge-extractor.md",
         "../../knowledge/schema.json",
@@ -56,10 +56,9 @@
       "condition": "dry_run == false",
       "input": "knowledge/*.json",
       "output": "分割のしきい値のレポート",
-      "gate": "どのナレッジ JSON も、500行の上限（ハードガード）を超えていない",
+      "gate": "どのナレッジ JSON も、500行の上限（ハードガード）を超えていない。終了コード 1（超過あり）は失敗ではなく、knowledge-extractor を mode=split と split_files で起動して分割し、終了コード 0 になるまで検査をやり直す",
       "command": "python3 scripts/check-knowledge-split.py --dir ../../knowledge",
       "fatal_exit_codes": [
-        1,
         2
       ],
       "resourceIds": [
@@ -76,7 +75,7 @@
       ],
       "parallel": false,
       "actor": "knowledge-relation-extractor",
-      "condition": "dry_run == false かつ NEW/MODIFIED のソース数 > 0",
+      "condition": "dry_run == false かつ（NEW/MODIFIED のうち取り込んだソースがある、または前回の Phase5 が未完了、または knowledge-graph.json の nodes と knowledge/*.json のエントリの ID の集合が不一致）",
       "input": "分割の検査を終えて確定した knowledge/*.json のエントリ。relation-extractor へ plugin_root と knowledge_dir=plugin_root/knowledge を渡す",
       "output": "knowledge-relation-extractor（読み取り専用）が、向きのある辺の候補を JSON で返す。呼び出し側はそれを eval-log にファイルとして書き出し、validate-knowledge-graph.py --merge-relations が正規のキー (source_id,target_id,relation_type) で knowledge/knowledge-relations.json へ冪等に統合する（既存の辺は残す。先に書いたものを優先する first-write-wins）。書き込む前に候補の全体を検証し、正規の関係ファイル、作り直したグラフの順に書く。途中で書き込みが止まっても、同じ候補で再実行すれば収束する（2つのファイルにまたがる不可分性は主張しない）",
       "gate": "validate-knowledge-graph.py が終了コード 0。辺の source_id/target_id が実在するエントリを指し、自己ループ（self-loop）が無く、depends_on のグラフが非循環で、各辺が evidence>=1・0..1 の confidence・review_status を持つ。related の関連は向きを持たず、循環の検査から外す",
@@ -101,8 +100,8 @@
       "parallel": false,
       "actor": "run-ubm-knowledge-sync",
       "input": "検知・抽出・split-check・graph-sync の結果",
-      "output": "NEW/MODIFIED の件数・格納先・分割の対応・グラフの検証・dry-run かどうか・残るリスク",
-      "gate": "レポートに、件数・変更したパス・飛ばしたパスとその理由・グラフの状態・dry-run かどうか・いずれかのゲートが不合格だったときの次の対応を含む",
+      "output": "NEW/MODIFIED/MISSING の件数・格納先・分割の対応・グラフの検証・dry-run かどうか・残るリスク",
+      "gate": "レポートに、NEW/MODIFIED/MISSING の件数・変更したパス・飛ばしたパスとその理由・グラフの状態・dry-run かどうか・いずれかのゲートが不合格だったときの次の対応を含む",
       "resourceIds": [
         "SKILL.md"
       ]

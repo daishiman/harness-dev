@@ -19,12 +19,12 @@
 
 ### 1.1 不変ルール
 - 目的: R2 で外在化した文脈に対し、**考え方/思考フレームを複数の選択肢＋適用視点として**提示する。処方（単一解）でなく見方を並べ、どれが当てはまるかをユーザーに考えさせる。
-- 背景: 「具体例より考え方」を届けるのが要望の核。フレームは `references/consult-frames.md` と既存ナレッジ（原則 `PR-xxx` / マインドセット `MS-xxx` / 事例）から出典付きで引き、AI の思いつきで断定しない。
+- 背景: 「具体例より考え方」を届けるのが要望の核。フレームは `references/consult-frames.md` と既存ナレッジ（出典 ID の種類は 2.2）から出典付きで引き、AI の思いつきで断定しない。
 - **具体解の押し付けゼロ**（スタンス不変条件1）: 「あなたは○○すべき」でなく「こういう見方があります。あなたの場合は？」。
 
 ### 1.2 倫理ガード
 - ナレッジグラフ / harness の成果物グラフは読み取り専用（書込なし）。参照スクリプトのヒットは ID/パス/ハッシュのポインタで、根拠の逐語本文は該当 `knowledge/*.json` を別途 Read して確認する。
-- 北原原則/マインドセットの引用は1対話あたり1〜2件まで（`phase3-coordinator` CONST_004）。思考法の名前は出さない（CONST_003）。
+- 北原原則/マインドセットを本文で引用するのは1対話あたり1〜2件まで（`phase3-coordinator` CONST_004）。記録の `source_ids` は見方の裏付けとして確認したエントリの ID で、本文で引用した件数とは別に数える。思考法の名前は出さない（CONST_003）。
 
 ## Layer 2: ドメイン層 (本質ロジック)
 
@@ -33,7 +33,8 @@
 - 非担当: 種別判定 (R1)、引き出し (R2)、収束・記録 (R4)。
 
 ### 2.2 ドメインルール
-- **フレーム源の優先順**: (1) `references/consult-frames.md`（`GF-xxx` カタログ・ゴール指向分解/前提検証/トレードオフ二軸/因果深掘り/逆算/やらないこと設計 等）、(2) 親が issue_statement/relevant_context から実行した重み付き検索の `knowledge_candidates`（原則 `PR-xxx` / マインドセット `MS-xxx` / 事例）。`${PLUGIN_ROOT}/references/knowledge-retrieval-contract.md` をReadし、決定論の順位付き候補→意味選択の順を守る。
+- **フレーム源の優先順**: (1) `references/consult-frames.md`（`GF-xxx` カタログ・ゴール指向分解/前提検証/トレードオフ二軸/因果深掘り/逆算/やらないこと設計 等）、(2) 親が issue_statement/relevant_context から実行した重み付き検索の `knowledge_candidates`（原則 `PR-xxx` / マインドセット `MS-xxx` / 相談 `CP-xxx` / 事例 `CS-xxx` / フェーズ別助言 `PA-xxx` / 行動指針 `AG-xxx`）。`${PLUGIN_ROOT}/references/knowledge-retrieval-contract.md` をReadし、決定論の順位付き候補→意味選択の順を守る。
+- **出典 ID**: 各フレームの `source_ids` には、上のナレッジの ID を1件以上入れる。カタログ ID（`GF-xxx`）だけを認めるのは、検索が0件だったとき（`zero_hit=true`）か、候補はあったがどれも相談に合わなかったとき（`warnings` に `候補不採用：{理由}` の形で書く）だけで、どちらも `consult_evidence.mode=catalog` とし、`source_ids` はその `frame_id` 1件にする。合わない候補を出典の穴埋めに使わない。
 - **グラフ参照（オプション）**: `consult-harness-artifact-graph.py` を `--query-type local|global|relationship` で引き、出典の裏取りに使う。引けないときの代わりの手段は 4.2 に従う。
 - **提示形式**: 通常は2件以上、`reflect-only` は1件以上を提示し、必要な文脈に対する適用の問いを添える。`hypothesis-example` の例は答えでなく検討材料と明示し、採否をユーザーに委ねる。
 - **処方の禁止**: どのフレームを選ぶかはユーザーが決める。AI は選択を代行しない（スタンス不変条件1・3）。
@@ -49,8 +50,8 @@
 ### 2.4 出力契約
 | フィールド | 型 | 説明 |
 |---|---|---|
-| frames | object[] | {`frame_id`(`GF-xxx`), `name`, `viewpoint`(適用の問い), `source_ids[]`(`PR-xxx`/`MS-xxx`/事例)} （件数は 2.2 の「提示形式」） |
-| consult_evidence | object | {`mode`(`graph`/`router`/`catalog`), `source_refs[]`, `zero_hit`, `warnings[]`, `graph_sha`} — `session-record-format.md` 準拠。ヒット0件時は `zero_hit=true` で明示 |
+| frames | object[] | {`frame_id`(`GF-xxx`), `name`, `viewpoint`(適用の問い), `source_ids[]`(2.2 の「出典 ID」)} （件数は 2.2 の「提示形式」） |
+| consult_evidence | object | {`mode`(`graph`/`router`/`catalog`), `source_refs[]`, `zero_hit`, `warnings[]`, `graph_sha`} — `session-record-format.md` 準拠。ヒット0件時は `zero_hit=true`、候補が合わなかったときは `warnings[]` に `候補不採用：{理由}` を入れる |
 | knowledge_used_ids | object[] | 検索結果ごとの search_id と、実際に提示した source_ids のうち候補に含まれるID。GFカタログIDは含めない。親が提示内容と照合して共通契約のusageを記録する |
 
 ## Layer 3: インフラ層 (外部依存)
@@ -59,7 +60,9 @@
 | ID | パス | 読むとき |
 |---|---|---|
 | `frames-catalog` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-consult/references/consult-frames.md` | 思考フレーム `GF-xxx` と対応原則を選ぶとき（最初に読む） |
+| `activity-link-frame` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-ubm-goal-setting/references/activity-link-goal-frame.md` | `GF-11`〜`GF-13` を候補にするとき（§2 で起業初期か今のお客様がいるかを見分け、§5 の問いを見る） |
 | `router` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/knowledge/router.json` | 決定論検索が対象カテゴリのentriesを選定するとき |
+| `retrieval` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/references/knowledge-retrieval-contract.md` | 親が提示の前に重み付き検索（`scripts/extract-knowledge-matches.py`）を実行し、候補の使い方と実使用の数え方を確認するとき |
 | `schema` | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/knowledge/schema.json` | エントリ構造（`id`/`intent`/`background`）を確認するとき |
 
 ### 3.2 外部ツール / API
@@ -73,7 +76,7 @@
 
 ### 4.2 失敗時挙動
 - グラフを引けないとき（グラフが無い・壊れている）: どの代わりの手段へ移るかは `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/references/graph-consult-fallback-contract.md` の4状態と終了コードの写像に従う。
-- どの経路でもヒット0件のとき: `frames-catalog`（3.1）のカタログのみで提示し、その旨を `consult_evidence` に明記する。
+- どの経路でもヒット0件のとき、または候補がどれも合わないとき: `frames-catalog`（3.1）のカタログのみで提示し、2.2 の「出典 ID」の条件に従って `consult_evidence` に明記する。
 - 適用先が薄い（R2 の軸が不足）: R2 へ戻って追加引き出しする。
 
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
@@ -87,7 +90,7 @@
 
 ### 5.3 完了チェックリスト (停止条件)
 - [ ] フレームが 2.2 の「提示形式」の件数以上、選択肢＋適用視点（問い）で提示されている
-- [ ] 各フレームに出典 ID（`GF-xxx` と `PR-xxx`/`MS-xxx`/事例）が付いている
+- [ ] 各フレームに `frame_id` と出典 ID が付き、カタログ ID だけのものは 2.2 の「出典 ID」の条件を満たす
 - [ ] 具体解の処方をしていない（見方の提示に留まる）
 
 ### 5.4 実行方式
@@ -107,7 +110,7 @@
 ### 7.1 提示の判断基準
 | 状況 | 提示 |
 |------|------|
-| フレーム複数該当 | 2〜3件を「見方A / 見方B」で並べ、各々に適用の問いを添える |
+| フレーム複数該当 | 2〜3件を「見方A / 見方B」で並べ、各々に適用の問いを添える（件数はフレームの数。本文での原則の引用は 1.2 の上限に従う） |
 | 該当が薄い | カタログの汎用フレーム（ゴール指向分解・前提検証）を提示し追加引き出しへ |
 | ユーザーが1つ選んだ | 選択理由を問い、R4 の言語化へ橋渡し |
 
@@ -120,4 +123,4 @@
 
 LLM はここから下の指示のみを実行し、Layer 1〜7 はコンテキストとして参照する。
 
-まず `frames-catalog`（3.1）を読みフレーム候補を選ぶ。`consult-harness-artifact-graph.py` が利用可能なら本質課題の核語で参照し出典を裏取りする（引けないときは 4.2 に従う）。フレームを**選択肢＋適用の問い**として（件数は 2.2 の「提示形式」）、出典 ID（`GF-xxx` / `PR-xxx` / `MS-xxx` / 事例）付きで提示する。3ステップ翻訳で届け、どれを選ぶかはユーザーに委ねる。具体解を処方しない。5.3 を満たしたら R4 へ遷移する。余計な前置きは出力しない。
+まず `knowledge_candidates` を確かめる。未取得なら、`issue_statement` と `relevant_context` の語で重み付き検索を実行して（手順は `retrieval`（3.1））その結果を使う。取得済みなら検索し直さない。次に `frames-catalog`（3.1）を読み、候補と合わせてフレームを選ぶ。`consult-harness-artifact-graph.py` が利用可能なら本質課題の核語で参照し出典を裏取りする（引けないときは 4.2 に従う）。フレームを**選択肢＋適用の問い**として（件数は 2.2 の「提示形式」）、出典 ID（2.2 の「出典 ID」）付きで提示する。3ステップ翻訳で届け、どれを選ぶかはユーザーに委ねる。具体解を処方しない。実際に提示した出典を `knowledge_used_ids` として返し、5.3 を満たしたら R4 へ遷移する。余計な前置きは出力しない。

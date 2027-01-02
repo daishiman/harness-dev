@@ -14,27 +14,35 @@ STATUS = NEW      → mode: "new"（新規ファイル：registry.json に未登
 STATUS = MODIFIED → mode: "update"（更新ファイル：ハッシュ変化あり）
 ```
 
-入力の `mode` が `new` / `update` / `full` のどれでもないときは、推測で補わずに処理を始めず、親へ返す。
+入力の `mode` が `new` / `update` / `full` / `split` のどれでもないときは、推測で補わずに処理を始めず、親へ返す。
 
-利用者自身の記録（`05_Project/UBM/目標設定/`・`05_Project/UBM/挑戦宣言/`）は、`detect-knowledge-updates.py` が検知の段階で除くので、この入力には現れない。除外の正本は同スクリプトの `EXCLUDED_SUBDIRS` で、このエージェントの側で行を除く手順は持たない。
+**前回の分割の残りを先に確かめる（`split` 以外の `mode` で、何かを変える前に毎回）。** 一時 `knowledge_dir` を Bash の `ls` で見て、名前が `router.json` の `categories` のキーで始まる JSON（`{カテゴリ}.json`・`{カテゴリ}-*.json`）のうち、`categories[*].files` に無いものを探す。1つでもあれば、前回の分割の保存が途中で止まっている。抽出も削除も始めず、そのファイル名を `unregistered_files` として親へ返す。親はそれを `split_files` にして `mode: "split"` で起動し、正式保存してから元の `mode` をやり直す。先に更新すると、登録の無いファイルのエントリを見落とすうえ、後から登録したときに消したはずのエントリが戻る。
+
+利用者自身の記録の置き場と生成物・検証用コピーは `detect-knowledge-updates.py` が検知の段階で除き（正本は同スクリプトの `EXCLUDED_SUBDIRS`）、原本と利用者の記録が混ざる置き場の行は、親が利用者に選んでもらってから渡す（正本は `skills/run-ubm-knowledge-sync/SKILL.md` の「取り込むファイルの選択」）。このエージェントの側で行を除く手順は持たない。
 
 **`mode` 別の完全実行フロー（必ずこの順序で実行）:**
 
 ```
 mode: "new"
+  → Rule F の `mode: "new"`（前回の残りが無いことを確かめる。残っていれば Step U-1〜U-4）
   → Step 1（読み込み）→ Step 2（抽出）→ Step 3（格納）→ Step 4（更新）→ Step 5（DB同期）
 
 mode: "update"
-  → Rule F Step U-1（registry.json 確認）
-  → Rule F Step U-2（既存エントリ全削除・3ケース分岐）
-  → Rule F Step U-3（Step 1→2→3 を実行）
-  → Rule F Step U-4（registry.json 更新）
+  → Rule F Step U-1（登録簿の ID と source.file の両方から、消す候補を集める）
+  → Rule F Step U-2（他のソースの裏付けを確かめてから消す）
+  → Rule F Step U-3（Step 1→2→3 を実行。重複チェックと related の直しを含む）
+  → Rule F Step U-4（件数の突き合わせと確定。「要確認」なら一覧を付けて親へ返す）
   → Step 5（DB同期）
   ※ Step 3 単独を実行してはいけない。必ず Rule F Step U-1〜U-4 を完結させること
 
 mode: "full"
-  → Rule F Step F-1〜F-3（全リセット）
-  → 全ファイルを mode: "new" として順次処理
+  → Rule F Step F-1（target_files を登録済み／未登録に分ける。一括で空にしない）
+  → Rule F Step F-2（登録済みは Step U-1〜U-4）→ Step F-3（未登録は mode: "new"）
+  → Rule F Step F-4（target_files に無い登録行は変えずに残し、warnings で返す）
+  → Step 5（DB同期）
+
+mode: "split"
+  → Rule F Step S-0〜S-4（split_files だけを分割する。Step 1・2・5 と、registry.json・sync-log.jsonl の更新はしない）
 ```
 
 **ハッシュ変化なし（検知の出力に含まれないファイル）は処理しない。**
@@ -71,8 +79,8 @@ YouTube議事録は2-9万文字と大型。以下の戦略で効率的に処理�
 ## Step 3: JSONファイルへの格納
 
 **`mode: "update"` の場合の前提確認**:
-Rule F の Step U-1〜U-2（対象ファイルの既存エントリ全削除）が完了していることを確認。
-削除完了後は重複チェック（手順2）は不要。削除が済んでいない場合は必ず先に実行すること。
+Rule F の Step U-1〜U-2（対象ファイル由来のエントリの削除）が完了していることを確認。済んでいない場合は必ず先に実行すること。
+削除のあとも、残したエントリと他ソースのエントリに対する重複チェック（手順2）は必ず行う。
 
 **格納先ファイルの決定 → Rule A に従う**（毎回必ず実行）:
 
@@ -84,7 +92,7 @@ Rule A を実行:
 ```
 
 1. 格納先ファイルが存在しない場合は `schema.json` に準拠した構造で新規作成
-2. 重複チェック: 同じ `content` のエントリが既にある場合は、新しいエントリを足さない。既存エントリはそのまま残し、その `source` も書き換えない（`source` は `file` と `type` を持つ単一の object で、2つ目のソースを足す欄は無い）。足さなかった件数は出力サマリーの抽出件数に「重複で見送り」として書く
+2. 重複チェック: 同じ `content` のエントリが既にある場合は、新しいエントリを足さない。既存エントリはそのまま残し、その `source` も書き換えない（`source` は `file` と `type` を持つ単一の object で、2つ目のソースを足す欄は無い）。足さなかった件数は出力サマリーの抽出件数に「重複で見送り」として書き、対応する既存エントリの ID は登録簿の `duplicate_entry_ids` に残す
 3. エントリの `id` を **Rule C（ID採番アルゴリズム）** に従って採番
 4. `entries` 配列に新エントリを追加し `entry_count` を更新して Write で保存
 5. `router.json` を **Rule D（更新順序）** に従って更新
@@ -148,27 +156,29 @@ python3 "${PLUGIN_ROOT}/skills/run-ubm-knowledge-sync/scripts/validate-knowledge
 
 2. `knowledge/sync-log.jsonl` に実行ログを**追記**（上書き禁止・永続ログ）:
 
-   `idempotency_key = sha256(mode + "|" + source_file + "|" + file_hash)` を各行に必須記録する。追記前に既存行を読み、同じキーがあれば追記しない。これにより `registry.json` の確定より前の再実行でログが重複しない。
+   `idempotency_key = sha256(mode + "|" + source_file + "|" + file_hash)` を各行に必須記録する。追記前に既存行を読み、同じキーがあれば追記しない。同じキーの行があるのに登録簿が未確定で、しかもその行がそのソースの最後の行なら、途中で止まった回の行なので、行は増やさず `added`・`deleted`・`warnings` を今回の結果に合わせる。同じキーの行より後に、そのソースの別の行があるなら、内容が前の版に戻った場合で、古い行は確定済みなので、書き換えも追記もせず、今回の結果を出力サマリーの `warnings` で親へ返す。これにより `registry.json` の確定より前の再実行でログが重複しない。
 
    **通常ログ（正常完了）:**
    ```json
    {"timestamp":"YYYY-MM-DDTHH:MM:SS","idempotency_key":"sha256:<hex>","file_hash":"<md5>","mode":"new|update|full","source_file":"ファイルパス","added":["PR-013","CP-007"],"deleted":[],"warnings":[],"categories_updated":["principles","consultation"]}
    ```
 
-   **警告ログ（異常あり・処理は続行）:**
+   **警告ログ（異常あり）:**
    ```json
-   {"timestamp":"YYYY-MM-DDTHH:MM:SS","idempotency_key":"sha256:<hex>","file_hash":"<md5>","mode":"update","source_file":"ファイルパス","added":["PR-015"],"deleted":["PR-010"],"warnings":["ID PR-011: not found in any knowledge file (already deleted?)","Case C: 残存エントリ2件を修復削除した"],"categories_updated":["principles"]}
+   {"timestamp":"YYYY-MM-DDTHH:MM:SS","idempotency_key":"sha256:<hex>","file_hash":"<md5>","mode":"update","source_file":"ファイルパス","added":["PR-015"],"deleted":["PR-010"],"warnings":["ID PR-011: not found in any knowledge file (already deleted?)","残した: PR-012（他の登録行も挙げている）","件数不一致: 登録簿 3, 出典 2, 削除 1"],"categories_updated":["principles"]}
    ```
 
    - ファイルが存在しない場合は新規作成（1行目から追記）
    - 1回の実行でファイルが複数ある場合は、ソースごとに一意なキーで1行ずつ追記
-   - `warnings` が空 `[]` の場合は正常完了。`warnings` があっても処理は続行する
+   - `warnings` が空 `[]` の場合は正常完了。`warnings` があってもそのソースの下書きは作り終える。正式保存の前に利用者の了承が要るかは、Rule F Step U-4 の「要確認」で決める
+   - 初期の行は `idempotency_key` と `file_hash` を持たない旧形式。履歴なので書き換えず、重複の判定は `idempotency_key` を持つ行だけで行う
 
    **`warnings` フィールドの記録ルール:**
    | 状況 | `warnings` に記録する内容 |
    |------|----------------------|
    | Case A で ID が見つからなかった | `"ID {id}: not found in any knowledge file"` |
-   | Case A で削除件数 ≠ `extracted_entry_ids.length` | `"削除件数不一致: expected {N}, actual {M}"` |
+   | 候補のうち、他のソースの裏付けがあって残した（Step U-2） | `"残した: {id}（{理由}）"` |
+   | 件数が合わない（Step U-4 の「不一致」） | `"件数不一致: 登録簿 {N}, 出典 {M}, 削除 {K}"` |
    | Case C で残存エントリが発見された | `"Case C: {N}件の残存エントリを修復削除した"` |
    | `total_entries` の再集計で不整合を修正した | `"total_entries 不整合を修正: {old} → {new}"` |
 
@@ -179,9 +189,10 @@ python3 "${PLUGIN_ROOT}/skills/run-ubm-knowledge-sync/scripts/validate-knowledge
    - `file_hash`: MD5ハッシュ。`target_files` の行（`detect-knowledge-updates.py` の出力）の `file_hash` をそのまま書く（計算し直さない）
    - `status`: `"processed"`
    - `processed_date`: 現在日時（`YYYY-MM-DDTHH:MM:SS` 形式）
-   - `entries_extracted`: 抽出件数
+   - `entries_extracted`: 今回追加したエントリの件数（`extracted_entry_ids` の長さ。重複で見送った分は含めない）
    - `extracted_entry_ids`: 今回追加したエントリIDの配列（例: `["PR-013", "CP-007", "AG-005"]`）
-   - `deleted_entry_ids`: 今回削除したエントリIDの配列（`mode: "new"` の場合は `[]`）
+   - `duplicate_entry_ids`: 重複で見送ったときに対応する既存エントリIDと、`update` で消さずに残したエントリID（Rule F Step U-4）の配列（どちらも無ければ `[]`）。後で他のソースを更新するとき、この ID が消えるのを防ぐ裏付けになる
+   - `deleted_entry_ids`: このソースの更新で削除したエントリIDの配列。前の値に今回の分を足す（削除したことが無ければ `[]`）
    - `target_categories`: エントリを格納したカテゴリ一覧
 
    **なぜこのログが必要か**: LLMの実行内容はセッションをまたいで記憶されない。`registry.json`は「最新状態」のみ保持するが、`sync-log.jsonl`は「実行の全履歴」を保持する。更新ミス・重複・矛盾を後から検証するためにこのログは不可欠。

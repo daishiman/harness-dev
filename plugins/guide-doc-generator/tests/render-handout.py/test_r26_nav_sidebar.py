@@ -114,6 +114,12 @@ class SidebarIsAlwaysVisible(unittest.TestCase):
         self.assertLess(header, html_text.index('<main class="wrap"'),
                         "DOM 順は 目次 → 本文")
 
+    def test_body_fills_the_screen_even_with_little_content(self):
+        """本文は中身の量に関係なく残り幅いっぱいに広がる。上限は 2000px。"""
+        _, html_text, _ = render()
+        self.assertRegex(
+            html_text, r"(?m)^\.wrap\s*\{[^}]*(?<!-)width\s*:\s*100%[^}]*max-width\s*:\s*2000px")
+
     def test_body_is_not_pushed_down_by_the_nav(self):
         """柱は本文の上に被らない。被り量 (--nav-h) は 0 で、帯へ戻す幅でだけ復活する。"""
         _, html_text, _ = render()
@@ -148,6 +154,15 @@ class IndexIsLeftAligned(unittest.TestCase):
         rule = re.search(r"\.pop-header--sidebar \.navbar \{([^}]*)\}", html_text)
         self.assertIsNotNone(rule)
         self.assertRegex(rule.group(1), r"flex-direction\s*:\s*column")
+
+    def test_phase_names_do_not_shrink_in_the_band(self):
+        """段の名前が縮むと 1 字ずつ折れ、狭い画面の帯で札が丸く膨らむ。"""
+        _, html_text, _ = render()
+        wide = html_text.index("@media (min-width:")
+        rule = re.search(r"\n\.nav-group \{([^}]*)\}", html_text[:wide])
+        self.assertIsNotNone(rule, "幅を問わない .nav-group の規則が無い")
+        self.assertRegex(rule.group(1), r"white-space\s*:\s*nowrap")
+        self.assertRegex(rule.group(1), r"flex\s*:\s*0 0 auto")
 
 
 class IndexContentIsUnchanged(unittest.TestCase):

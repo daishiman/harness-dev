@@ -89,7 +89,7 @@ Step 1〜4 の詳しい手順（読むファイル・データ整形・品質チ
 - **vault_root**: 親が検証した UBM_VAULT_ROOT の絶対パス（必須）
 - **goal_type**: `weekly` / `monthly` / `quarterly` / `yearly` のいずれか（`bimonthly` を受け取った場合は `quarterly` として扱う＝後方互換の別名）
 - **target_period**: start_date〜end_dateの形式
-- **interview_data**: Phase 3のヒアリングで収集した全データ（構造化テキスト）。基本情報、前回実績、目標値、行動目標（`actions[]`。組み立ては `${PLUGIN_ROOT}/references/agent-output-formatter-steps.md` の Step 2）、やらないこと、判断基準、文脈フィールド（今期売上目標/累計実績・事業/グリッドパートナー数・アカデミー/壁打ちのスナップショット・前期間行動レビュー・前回のやらないことの守れた／守れなかった（`prev_not_doing_check`、週報・月報））、`projects`（プロジェクト別タスク 2階層まで。要否は `output-formats.md` の「共通部品F 層別差分表」）、`habit_check`（`weekly` のみ: 3原則のチェック項目）、`principles`（`monthly` のみ: 北原さんの原則で今月特に守ること。data-contract #38）を含む
+- **interview_data**: Phase 3のヒアリングで収集した全データ（構造化テキスト）。基本情報、前回実績、目標値、行動目標（`actions[]`。組み立ては `${PLUGIN_ROOT}/references/agent-output-formatter-steps.md` の Step 2）、やらないこと、判断基準、文脈フィールド（今期売上目標/累計実績・事業/グリッドパートナー数・アカデミー/壁打ちのスナップショット・前期間行動レビュー・前回のやらないことの守れた／守れなかった（`prev_not_doing_check`、週報・月報））、`projects`（プロジェクト別タスク 2階層まで。要否は `output-formats.md` の「共通部品F 層別差分表」）、`habit_check`（`weekly` のみ: 3原則のチェック項目）、`principles`（`monthly` のみ: 北原さんの原則で今月特に守ること。data-contract #38）、`goal_purpose`（目的＝誰のため・なんのため。無ければ null。data-contract #39）を含む
 - **past_data**: `info-collector` の構造化サマリー。「1年層の到達点」に値と出所（挑戦宣言・1年目標の絶対パス）を含む。`yearly` で挑戦宣言を読むときは、このパスだけを使う
 - **peer_paths**: info-collector が対象期間と同じ期から選んだ yearly/quarterly/monthly/weekly の絶対パスと期間。欠けた層は null と理由。入力解決の正本は validation-gates.md。1年層の引数への渡し方は `skills/run-ubm-goal-setting/references/validation-gates.md` の「IN3 の1年層の引数」
 
@@ -112,7 +112,7 @@ Step 1〜4 の詳しい手順（読むファイル・データ整形・品質チ
 2. 行動目標に精神論の NG 語（`${PLUGIN_ROOT}/references/action-language-policy.json` の `goal_exact_phrases`）が含まれていない
 3. 「やらないこと」が3つ以上設定されている（出力先は `output-formats.md` の「共通部品F 層別差分表」）
 4. 判断基準がはい/いいえで判定可能
-5. 売上目標を1つ置いたうえで、成果と行動が関係構築を軸にしている
+5. 売上目標を1つ置いたうえで、成果と行動が関係構築を軸にしている。`goal_purpose` があるときは、その目的が冒頭の1文か成果グループ見出しに残っている（null のときは推測で書き足さない）
 6. 数値が `output-formats.md` の「数値ルール」どおり（全角数字なし・差分に +/-）
 7. 売上貢献の合計が【今週/今月/今期/今年の売上目標】に届き、全ての成果目標に支える行動目標が1件以上ある。成果目標に実行完了型の動詞が無い（判定は正本「成果目標と行動目標の区別」）。件数・文字数は正本「簡潔な記述の共通原則」「シンプルさの上限」の期間別の値を当て、背景・理由の自動追記や細分化で分量を増やさない
 8. **目標・実績・差分セクションの表禁止ルール（厳守）**
@@ -283,3 +283,11 @@ Step 2〜4 は前のステップの結果に依存するため順次実行する
 - 親へ返すもの: 「インターフェース」の「出力」のとおり（下書きの絶対パスと SHA256、`{vault_root}/05_Project/UBM/目標設定/` の下の正式保存予定先1件、決定論ゲートの各行の rc の値と実行引数、`--no-yearly` を渡したときの `[未照合]` の件数、目標のサマリー3行以内）。
 - 親が続けること: manifest の作成・ユーザー確認・中央guard execute による正式保存と、final_path での保存後ゲート（`references/guarded-publication-contract.md` と validation-gates.md）。
 - 止まるとき: 必須入力の欠け、修復上限まで直しても rc が 0 にならない行、1年層の到達点が決まらないか挑戦宣言と食い違うときは、正式保存予定先へ進めず、理由・残った rc・食い違う値と出所を親へ返す。
+
+## HTMLの派生表示の引き継ぎ
+
+書き手の範囲はMarkdownの検証済み一時下書き1本のまま維持する。親は`skills/run-ubm-goal-setting/references/html-output-contract.md`に従い、期間別HTML・目次・履歴インデックス・共通資産を機械生成し、正式保存のmanifestへ追加する。書き手はHTMLのために内容を要約せず、正式HTMLへの直接保存もしない。
+
+## 本文の読みやすさ
+
+説明文の改行は `skills/run-ubm-goal-setting/references/output-formats.md` の「本文の改行」に従う。句点ごとの改行で長い文章を区切り、成果目標の2行（共通部品B）・行動の1行（共通部品A）の書式や表・コード・URLを崩さない。

@@ -2,9 +2,9 @@
   "target": {
     "plugin": "ubm-goal-setting",
     "skill": "run-ubm-knowledge-sync",
-    "skill_md_sha256": "d258833d712b00ee07eaf9a5406de19186665157be3299ee02cd600eb419111f",
-    "reviewed_skill_md_sha256": "d258833d712b00ee07eaf9a5406de19186665157be3299ee02cd600eb419111f",
-    "skill_dir_digest": "9de234931b5be6670a12dd568b6648b962ce2323876f4b08e9ac418c0935557f"
+    "skill_md_sha256": "ad218b0ab7306dbb8697383e1433b7389c5552250b9953844bd9b71d5902a09a",
+    "reviewed_skill_md_sha256": "ad218b0ab7306dbb8697383e1433b7389c5552250b9953844bd9b71d5902a09a",
+    "skill_dir_digest": "987e57c5133c98551635c145ac1945e33c61e9553385282c3cea83aa88aa9ca8"
   },
   "review_kind": "rubric",
   "verdict": "PASS",
@@ -16,7 +16,7 @@
     "smell": 0
   },
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2027-01-02T06:05:16Z",
+  "reviewed_at": "2027-01-02T07:33:30Z",
   "iterations": 1,
   "human_review_required": false,
   "feedback_loop": {
@@ -26,8 +26,9 @@
       "OUT1"
     ],
     "positive_feedback": [
-      "追加 7 件は、近い既存エントリとの違いを detail に書き、related でつないでいる。",
-      "関係の根拠 16 件（8 辺）が、すべて起点か行き先のエントリに逐語で実在する。"
+      "検知から外すフォルダの正本が、検知スクリプトの定数1か所にある",
+      "資料の種別は検知の値をそのまま使い、担当ごとに付け直さない",
+      "消えた資料は知らせるだけで、ナレッジを自動で消さない"
     ],
     "negative_feedback": [],
     "iteration": 1,
@@ -35,5 +36,5 @@
     "hook_trigger": "manual",
     "next_action": "none"
   },
-  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 23/25) と LLM 判定 2 件 (BD-004, KL-002) から生成した。"
+  "notes": "render-findings-score が機械採点 (score 100/threshold 80, sha256:22667118c1e69ad91f3c8e766ec314951f9b79e6eb5df446b5a50a82690f4ce9, scored 19/21) と LLM 判定 2 件 (BD-004, KL-002) から生成した。 評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）。評価者はスクリプトを実行していないので、テストは親が別に実行した（ubm-goal-setting の全件 1468 passed）。"
 }

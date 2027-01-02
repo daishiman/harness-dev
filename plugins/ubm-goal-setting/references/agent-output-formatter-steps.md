@@ -21,6 +21,7 @@
 
 1. interview_dataから各セクションの値を抽出
 2. past_dataから前回目標・実績を `output-formats.md` の「共通部品D 前回ブロック」のとおり転記する。週報・月報の `{{prev_not_doing_check}}` は interview_data の `prev_not_doing_check`（data-contract #37）から書き、null（初回）は同節の初回マーカーにする。月報の `{{principles}}` は interview_data の `principles`（data-contract #38）から1要素1行で書く
+   - interview_data の `goal_purpose`（data-contract #39）があれば、冒頭の1文か成果グループ見出しにその内容を残す。見出しは増やさない。`null` なら目的を作らず、書かれていないことを親へ返す
    - 月報・期報の【今(月|期)の最重要数字】に置く `今(月|期)の売上目標：{金額}` の1行は、【今(月|期)の売上目標】の値をそのまま写す（期報は節を置く場合だけ。`validate-goal-output.py` が一致を照合する。書き方は `output-formats.md` の月報の【今月の最重要数字】の注記と期報の読み替え規則）
 3. 行動目標は interview_data の `actions[]`（data-contract #14）から組み立てる。要素ごとに `- [ ] {item_name}：{what}　期日{deadline_token}` を作り、`outcome_group` ごとのグループ見出し（`### → `）の下に置く。グループと行の並び・日付索引・月報の提出用（射影）は `output-formats.md` の「共通部品A 行動行」に従う
 4. 数値ルール適用: 全角→半角変換、差分に+/-付与
