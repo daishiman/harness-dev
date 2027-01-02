@@ -4,22 +4,22 @@
     "skill": "run-plugin-dev-plan",
     "skill_md_sha256": "d1067617249e0ae07e42b47a1865cc24b970b7b864fc01a9ad64c60678ccad88",
     "reviewed_skill_md_sha256": "d1067617249e0ae07e42b47a1865cc24b970b7b864fc01a9ad64c60678ccad88",
-    "skill_dir_digest": "68d8d9037598b38c3bfe9f6c21c64515a49a7d140f8edf20da8618995cca1af8"
+    "skill_dir_digest": "dd80a4927310f4d619196243c516574b8d9ab3779b2bdd43ecbdd86ae219fca1"
   },
   "review_kind": "elegance",
   "verdict": "PASS",
   "reviewer": "elegant-initial-draft-evaluator",
-  "reviewed_at": "2027-01-02T04:54:57Z",
-  "iterations": 1,
+  "reviewed_at": "2027-01-02T13:25:11Z",
+  "iterations": 2,
   "human_review_required": false,
   "findings_summary": {
     "contradiction": 0,
     "omission": 0,
-    "inconsistency": 0,
+    "inconsistency": 2,
     "dependency_break": 0,
     "smell": 0
   },
-  "notes": "0.1.49（harness-creator の会議メモスキル追加に伴うスキル一覧の更新と、R3 の条件付き成果物の番号の訂正）の内容レビュー。前回の軽い指摘（R3 の番号）の解消を確かめた。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）で、判定は静的な照合による。スクリプトとテストは親が別に実行した（963 passed・2 skipped）。評価者は R1・R2・R4 の prompt、schemas/、examples/、他の references の全文は読んでいない。",
+  "notes": "0.1.50（共通仕様書 harness-coverage-spec.md の説明追加に伴う固定値の更新と、反映表の会議メモスキルの説明の訂正）の内容レビュー。1回目の指摘（反映表 128 行目の「読み取り専用」、仕様書の ref 以外への限定と計算例）を直し、2回目で解消を確かめた。評価者は harness-creator:elegant-initial-draft-evaluator（Read/Glob/Grep のみ。変更を書いた担当とは別の context）で、判定は静的な照合による。固定値の照合とテストは親が別に実行した（984 passed・2 skipped）。計画を実際に生成する確認は行っていない。評価者は R1・R2 の prompt、purpose-driven-requirements.md、task-graph-contract.md、resource-map.yaml、schemas/ と一部の scripts・tests を読んでいない。low 3件のうち CHANGELOG の言い回しは直し、残る2件（以前からある記述）は未対応。",
   "feedback_loop": {
     "loop_scope": "both",
     "criteria_evaluated": [
@@ -29,14 +29,15 @@
       "OUT2"
     ],
     "positive_feedback": [
-      "R3-emit-specs.md の条件の番号・一覧・生成条件がそろい、必須の task-graph.json を条件付きと読む余地が無くなった",
-      "harness-creator-spec-reflection.md の3か所の本数・表・実体が23件で一致し、除外にも理由がある",
-      "test_matrix_doc_integrity.py が、スキルの列挙漏れと、消えたスキルの残りの両方を検出できる"
+      "固定値の更新・対象行（C1・G6）の見直し・CHANGELOG の記録が同じ変更に揃い、台帳の運用規則を守っている",
+      "反映表が要点だけを引用する形なので、上流に説明が増えても要件の行を書き換えずに済んでいる",
+      "反映表の会議メモスキルの説明が、スキルの実際の動作と一致した"
     ],
     "negative_feedback": [
-      "[low / smell] references/harness-creator-spec-reflection.md:128 の「会議メモを読み取り専用で要約する」は、何も書き込まないスキルと読まれる余地がある（実際は --out で要約ファイルを書く）。除外の判断には影響しない。"
+      "[low / inconsistency] references/harness-creator-spec-reflection.md:46 と :97 が .coveragerc を「未確認: repo root に未配置」と書くが、repo root に実在し Makefile も使っている。",
+      "[low / inconsistency] references/harness-creator-spec-reflection.md:47（C4 行）が「完了チェックリスト」「R1 に coverage 携帯必須」の出典を run-build-skill/SKILL.md とするが、同ファイルに該当する記述がない。80% の要件は C1・C2 が別に支えるので計画の要件は緩まない。"
     ],
-    "iteration": 1,
+    "iteration": 2,
     "iteration_limit": 3,
     "hook_trigger": "manual",
     "next_action": "none"

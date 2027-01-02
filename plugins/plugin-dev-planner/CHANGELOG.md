@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## 0.1.50 — 2027-01-02
+
+- 共通仕様書 `harness-coverage-spec.md` に点数の尺度とレビュー待ちの余裕の説明が加わったので、引用する反映表の2行 (C1・G6) を見直し、固定した sha256 を更新した。2行の内容は変わらない。
+- 仕様反映表の `run-meeting-notes-summarize` の説明を、決定事項と宿題を表にまとめる (元のメモは変更しない) 実際の動作に合わせた。
+
 ## 0.1.49 — 2027-01-02
 
 - 仕様反映表の harness-creator スキル一覧に `run-meeting-notes-summarize` を足し、本数を 23 に直した。R3 の出力指示で、plugin-plan のときだけ出す成果物の番号が 4 (常に必須の task-graph.json) になっていたのを 5 (envelope-draft/plugin.json) に直した。

@@ -44,8 +44,8 @@
     },
     {
       "path": "installers/doc/harness-coverage-spec.md",
-      "sha256": "cecc2b56735f4ea5016f1c6ea0f14229205a3db94c148b57a9cba366fb464d17",
-      "verified_at": "2026-12-12",
+      "sha256": "005b916a0a052ae0646dc7d18d1e4c28419dabab7a247d1d3a1c5ce8de6e26c8",
+      "verified_at": "2027-01-02",
       "matrix_rows": [
         "C1",
         "G6"

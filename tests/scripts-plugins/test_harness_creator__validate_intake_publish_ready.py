@@ -8,6 +8,7 @@ file-based で検査し、fail-closed する。本テストは canonical_page_id
 notion_target update モード整合 / PASS) について exit code と出力を検証する。
 ネットワーク・Keychain・Notion API には一切触れない。
 """
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -91,17 +92,26 @@ def _write_evidence(
     url=f"https://www.notion.so/page-{PAGE_HEX}",
     intake=None,
     omit=(),
+    digest=True,
 ):
-    """4 証跡ファイルを out に書く。omit に名前を入れるとそのファイルを書かない。"""
+    """4 証跡ファイルを out に書く。omit に名前を入れるとそのファイルを書かない。
+
+    digest=True (既定) なら、pipeline と同じく result と log に書いた intake.json の SHA-256 を入れる。"""
     out.mkdir(parents=True, exist_ok=True)
     if result is None:
         result = {"page_id": PAGE_HEX}
     if intake is None:
         intake = {"hint": "demo"}
+    intake_text = json.dumps(intake)
+    log = {"status": log_status, "page_id": PAGE_HEX}
+    if digest:
+        sha = hashlib.sha256(intake_text.encode("utf-8")).hexdigest()
+        result = {"published_input_sha256": sha, **result}
+        log.update(published_input_sha256=sha, intake_sha256=sha)
     files = {
-        "intake.json": json.dumps(intake),
+        "intake.json": intake_text,
         "notion-publish-result.json": json.dumps(result),
-        "notion-log.json": json.dumps({"status": log_status, "page_id": PAGE_HEX}),
+        "notion-log.json": json.dumps(log),
         "notion-url.txt": url,
     }
     for name, content in files.items():
@@ -240,6 +250,24 @@ def test_main_intake_target_update_mismatch_returns_2(tmp_path):
     proc = _run(out)
     assert proc.returncode == 2
     assert "does not match publish result" in proc.stderr
+
+
+def test_main_legacy_evidence_without_digest_requires_republish(tmp_path):
+    # digest を記録する前の証跡は既定で止める (fail-closed)。戻り方は同じページへの公開し直し。
+    out = tmp_path / "out"
+    _write_evidence(out, digest=False)
+    proc = _run(out)
+    assert proc.returncode == 2
+    assert "no intake.json SHA-256" in proc.stderr and "re-publish" in proc.stderr
+
+
+def test_main_intake_changed_after_publish_returns_2(tmp_path):
+    out = tmp_path / "out"
+    _write_evidence(out)
+    (out / "intake.json").write_text(json.dumps({"hint": "changed"}), encoding="utf-8")
+    proc = _run(out)
+    assert proc.returncode == 2
+    assert "intake.json changed after publish" in proc.stderr
 
 
 def test_main_intake_target_update_without_page_id_returns_2(tmp_path):
