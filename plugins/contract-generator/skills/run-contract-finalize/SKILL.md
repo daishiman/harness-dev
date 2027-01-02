@@ -65,7 +65,7 @@ runtime_root_policy: host-skill-path
 - PDFは法務承認済書式を維持(黄色除去のみ)。条文は改変しない。
 - Service Account 鍵（Drive・Sheets）と Slack Bot Token は Keychain に保存し、平文で出力しない。[セットアップ](../../README.md)を参照。機微情報の扱いは [R1 の 4.3](prompts/R1-approve-and-finalize.md#43-セキュリティ) に従う。
 - 状態は台帳(単一真実源)で引き継ぐ。スキル間結合は台帳ステータス列のみ。
-- 任意の poll を使う場合の承認検知は台帳 `Slack_メッセージTS` を突合キーに `reactions.get`/`conversations.replies` を読む。
+- 任意の poll を使う場合の承認検知は台帳 `Slack_メッセージTS` を突合キーに `reactions.get`/`conversations.replies` を読む。`conversations.replies` は、確定時に元スレッドの共有済み PDF を照合するときにも読む。
 
 ## Pre-choice usable artifact execution
 
@@ -81,7 +81,7 @@ Purpose & Output Contractの最小の実成果物またはremote mutation previe
 - Slack トークンを取得できなければ、未投稿の状態で停止する。認証設定を直してから同じ行と承認値で再実行する。
 - 元の実行が止まったことを確かめ、利用者が元スレッドの同じ PDF の共有を確認したら、同じ種別・行・承認値に `--confirm-slack-posted <PDF_ID>` を添え、承認を receipt flow に通して台帳更新を再開する。元スレッドにその PDF が投稿されていないことを利用者が確かめた場合は、同じ方法で `--confirm-slack-not-posted <PDF_ID>` を渡し、次の通常の確定で同じ PDF を共有する。スレッドを確認できない間は保留を続ける。
 - 台帳への完了記録が確定した後に PDF ID の予約を削除する。共有済み PDF の予約だけが残った場合は、同じ種別・行を指定した `--cleanup-completed` を receipt flow に通す。PDF の共有証跡と予約のファイル ID が一致するときに掃除できる。プレビューで「旧版で完了」と表示されたら、台帳リンクと保存先を照合済みの提出用 PDF を利用者に渡して終了する。PDF に承認値が保存されていればプレビューに表示する。共有証跡がない旧版 PDF の予約は保留する。
-- 確定中は台帳の行メタデータで同じ下書きの確定を一件に絞り、その行への書き戻しに使う。中断後は一行を指定して `finalize.py --type <種別> --row <行> --recover-lock --dry-run` を実行する。`recoverable` が返り、元の実行が止まっていることと PDF・通知スレッドの状態を確認したら、表示された `--approval-sha256` と同じ行を指定して解除を receipt flow に通す。解除操作は PDF 発行も Slack 送信も行わない。
+- 確定中は台帳の行メタデータで同じ下書きの確定を一件に絞り、その行への書き戻しに使う。中断後は一行を指定して `finalize.py --type <種別> --row <行> --recover-lock --dry-run` を実行する。`active` が返ったら解除せず、確定の開始から 1 時間たった後に再確認する。`recoverable` が返り、元の実行が止まっていることと PDF・通知スレッドの状態を確認したら、表示された `--approval-sha256` と同じ行を指定して解除を receipt flow に通す。解除操作は PDF 発行も Slack 送信も行わない。
 
 ## Post-choice selected improvement execution
 

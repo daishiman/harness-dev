@@ -57,7 +57,8 @@
 | blueprint schema | `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/schemas/system-blueprint.schema.json` | top-level shape 正本 |
 
 ### 3.2 外部ツール / API
-- ファイル Read のみ (blueprint.json / sink-status.json / verdict receipt / own_context 文書)。network なし・書込なし。
+- 照合: `doc-emit.py --verify-draft <blueprint_dir> --with-blueprint` (読み取り専用。起動の形は 2 層の検証ルールと同じ)。
+- そのほかはファイル Read のみ (verdict receipt / own_context 文書)。network なし・書込なし。
 - 対象システムの公開 URL へは一切アクセスしない。
 
 ## Layer 4: 共通ポリシー層
@@ -75,7 +76,7 @@
 ## Layer 5: エージェント層 (ゴール駆動の実行主体)
 
 ### 5.1 担当 agent
-- LLM 主体 (ファイル Read + 検証 + 構造化)。外部 script 起動なし。
+- LLM 主体 (ファイル Read + 検証 + 構造化)。起動する script は draft を照合する `doc-emit.py --verify-draft` だけ。
 
 ### 5.2 ゴール定義
 - 目的: C02 PASS 済 blueprint を fail-closed に受理し、自社コンテキストを推奨導出の接地先へ構造化する。

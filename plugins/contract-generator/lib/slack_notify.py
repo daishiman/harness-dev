@@ -134,7 +134,7 @@ def build_draft_message(row, type_label, doc_url, ledger_url, no):
     """下書き通知の本文を組み立てる。
 
     この通知は「お知らせ」であり発火条件ではない。PDF確定の発火条件は
-    Claude Code 上で finalize を実行すること(pull 型)。Slack のリアクション/返信は
+    利用者がエージェントとの会話で finalize を明示的に指示すること(pull 型)。Slack のリアクション/返信は
     承認ゲートではないため、文言でも Slack を発火条件として案内しない。
     """
     name = row.get("乙氏名・名称") or row.get("乙法人名・名称") or "(乙名未設定)"
@@ -144,6 +144,6 @@ def build_draft_message(row, type_label, doc_url, ledger_url, no):
         f"• Docs(黄色=AI記入箇所・要確認): {doc_url}\n"
         f"• 管理台帳: {ledger_url}\n"
         "内容をご確認ください(このメッセージはお知らせです)。\n"
-        "問題なければ Claude Code で「確定して(PDF発行)」と指示すると、"
+        "問題なければ、お使いの AI エージェントの会話で「確定して(PDF発行)」と指示すると、"
         "提出用PDF(黄色除去版)を生成しこのスレッドへ共有します。"
     )

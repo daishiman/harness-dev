@@ -63,10 +63,17 @@ runtime_root_policy: host-skill-path
 
 公開しようとする intake が `info-collector-agent` ページ (Notion page_id=35195d6503b781788e31f59b4e05e705) と同じ section 粒度を保っているかを、`references/canonical-page-snapshot.json` との JSON 構造比較で決定論的に判定する fidelity ガード。Notion API は呼ばない。
 
-- 呼び出し元: 公開 pipeline (`scripts/intake_publish_pipeline.py`。`run-notion-intake-publish` が起動する)。render の後・quality_gate の前に `validate-notion-fidelity.py output/<hint>/intake.json --out-dir output/<hint>` を走らせ、exit 0 (pass) 以外は warn も含めて exit 2 で止め、Notion への変更へ進ませない。
-- 入力: intake の JSON (pipeline では `output/<hint>/intake.json`) と `references/canonical-page-snapshot.json` (plugin root の `references/section_canonical_map.json` からの派生物)
-- 出力: `fidelity-report.json` (`sections[].present/granularity_score/missing_slots/excess_slots`、`overall_score`、`verdict ∈ {pass, warn, fail}`) と、人が読む `fidelity-report.md`。出力先の既定は入力 JSON と同じ directory。
-- exit: pass=0 / warn=1 / fail=2 / 引数の誤りや入力の不在=64。fail でも JSON と MD を書き出す (fail-fast ≠ silent-fail)。
+- 呼び出し元: 公開 pipeline (`scripts/intake_publish_pipeline.py`。`run-notion-intake-publish` が起動する)。render の後・quality_gate の前に `validate-notion-fidelity.py <入力> --out-dir output/<hint> --blocks output/<hint>/notion-blocks.json` を走らせ、exit 0 (pass) 以外は warn も含めて exit 2 で止め、Notion への変更へ進ませない。
+- 入力: 次のどれかの JSON と、`references/canonical-page-snapshot.json` (plugin root の `references/section_canonical_map.json` からの派生物)。
+
+  | 入力 | 判定の中身 |
+  |---|---|
+  | `publication` を持つ `output/<hint>/intake.json` (Phase 9 の公開写し) | 粒度は採点しない。本文・図・`--blocks` が Phase 9 の内容と一致するかだけを見る |
+  | `legacy_publication` を持つ `output/<hint>/intake.json` (旧形式の公開写し) | 中の `legacy_context` を 12 section で採点し、本文と `--blocks` の一致も見る |
+  | `output/<hint>/context.json` (公開写しを持たない intake) | 12 section で採点する |
+
+- 出力: `fidelity-report.json` (`sections[]`、`overall_score`、`verdict ∈ {pass, warn, fail}`。`sections[]` は採点したとき 12 件、`publication` の照合では `phase9_publication` の 1 件) と、人が読む `fidelity-report.md`。出力先の既定は入力 JSON と同じ directory。
+- exit: pass=0 / warn=1 / fail=2 / 引数の誤りや入力の不在=64。fail でも JSON と MD を書き出す (fail-fast ≠ silent-fail)。例外は同梱スキーマの不備による exit 2 で、stderr に「同梱スキーマの不備」を出し、report は書かない (前回の report が残っていても今回の結果ではない)。
 
 ## Key Rules
 
@@ -89,7 +96,7 @@ runtime_root_policy: host-skill-path
 
 ### 完了チェックリスト (Checklist)
 
-- [ ] `validate-notion-fidelity.py` が exit 0/1/2 のどれかで終わり、出力先に `fidelity-report.json` と `fidelity-report.md` がある (fail でも両方ある)
+- [ ] `validate-notion-fidelity.py` が exit 0/1/2 のどれかで終わり (同梱スキーマの不備を除く)、出力先に `fidelity-report.json` と `fidelity-report.md` がある (fail でも両方ある)
 - [ ] `fidelity-report.json` が `schemas/output.schema.json` に合う
 - [ ] verdict が `references/fidelity-check-rules.md` の閾値と合い、exit code と 1 対 1 に対応する
 - [ ] `section_canonical_map.json` を変えたときは snapshot を作り直してある
@@ -105,13 +112,15 @@ runtime_root_policy: host-skill-path
 
 ```bash
 # 手で確かめるとき。公開 pipeline は同じ引数で自動的に走らせる。
+# 公開写しを持たない intake では、intake.json を context.json に替える。
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-notion-fidelity-evaluator/scripts/validate-notion-fidelity.py" \
-  "output/<hint>/intake.json" --out-dir "output/<hint>"
-# exit 0 = pass / 1 = warn / 2 = fail / 64 = 引数の誤りや入力の不在
+  "output/<hint>/intake.json" --out-dir "output/<hint>" --blocks "output/<hint>/notion-blocks.json"
+# exit 0 = pass / 1 = warn / 2 = fail または同梱スキーマの不備 / 64 = 引数の誤りや入力の不在
 
-# score だけを見るとき (canonical を変えた後の追従確認など)
+# score だけを見るとき (canonical を変えた後の追従確認など)。公開写しの intake.json には使えない。
+# 入力が無くても 0.0 を出して exit 0 になるので、先に context.json があることを確かめる。
 python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/assign-notion-fidelity-evaluator/scripts/extract-granularity-score.py" \
-  "output/<hint>/intake.json"
+  "output/<hint>/context.json"
 ```
 
 ### 保守作業: snapshot の作り直し

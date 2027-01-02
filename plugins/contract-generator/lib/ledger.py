@@ -72,14 +72,14 @@ STATUS_VALUES = ["", "未作成", "draft", "approved", "completed"]
 
 # phase → select_target_rows の status_filter(状態遷移知識の正本)。engine等はこれを参照する。
 # None(legacy)=従来の completed以外。各 phase は次に処理すべき入力状態の集合。
-# 既定運用は pull 型: 発火条件は「Claude Code での finalize 実行」のみ。Slack承認は必須ゲートではない。
-# そのため finalize は draft 行を直接受理する(= Claude Code 実行が人間の承認ゲート)。
+# 既定運用は pull 型: 発火条件は、利用者が会話で finalize を明示的に指示した実行のみ。Slack承認は必須ゲートではない。
+# そのため finalize は draft 行を直接受理する(= 明示指示が人間の承認ゲート)。
 # "approved" も残し、任意で poll(Slack承認)を挟む二者承認フローにも後方互換。
 _PHASE_STATUS_FILTER = {
     None: None,
     "draft": {"", "未作成"},
     "poll": {"draft"},          # 任意: Slack ✅/OK を承認記録として approved 化(必須ではない)
-    "finalize": {"draft", "approved"},  # draft を直接確定可(Claude Code 実行が発火条件)
+    "finalize": {"draft", "approved"},  # draft を直接確定可(明示指示が発火条件)
 }
 
 

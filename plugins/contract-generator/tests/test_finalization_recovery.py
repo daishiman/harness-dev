@@ -745,3 +745,20 @@ def test_missing_pdf_metadata_keeps_http_404_when_body_read_fails(contract_lib, 
     monkeypatch.setattr(config_auth.urllib.request, "urlopen", Mock(side_effect=error))
     assert ledger._pdf_metadata_at("token", "book", 42) is None
     assert body.closed
+
+
+def test_stale_preview_keeps_goal_seek_open(contract_lib, tmp_path):
+    """プレビューが古くなった行は未完として残し、全対象完了と記録しない。"""
+    goal_seek_log = importlib.import_module("goal_seek_log")
+    note = "確認後に下書きが変わりました。プレビューをやり直してください"
+    goal_seek_log.record_iteration(
+        "run-contract-finalize",
+        [{"row": 2, "type": "individual", "status": "stale-preview", "note": note}],
+        tmp_path, False,
+    )
+    progress = json.loads((tmp_path / "run-contract-finalize-progress.json").read_text(encoding="utf-8"))
+    entry = json.loads((tmp_path / "run-contract-finalize-intermediate.jsonl").read_text(encoding="utf-8"))
+    assert progress["remaining"] == 1
+    assert note in entry["merged_directive_for_next"]
+    assert "stale-preview=1" in entry["current_goal_snapshot"]
+    assert entry["drift_signal"] != "aligned"

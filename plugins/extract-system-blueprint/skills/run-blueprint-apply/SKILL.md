@@ -9,7 +9,7 @@ allowed-tools:
   - Read
   - Write
   - Bash(python3 *)
-  - Task
+  - Agent
 kind: run
 prefix: run
 effect: local-artifact
@@ -113,7 +113,7 @@ Purpose & Output Contractの最小の実成果物をmain contextで作成する�
 
 ## ゴールシーク実行
 
-> 本 skill は固定手順ではなく、下記ゴールへ向けて完了チェックリストの未達項目を埋める手順を都度生成して反復する。正本は harness-creator plugin の `plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md` (出典表記。本 plugin には同梱しない)。
+> 本 skill は固定手順ではなく、下記ゴールへ向けて完了チェックリストの未達項目を埋める手順を都度生成して反復する。正本は harness-creator plugin の `plugins/harness-creator/skills/run-skill-feedback/references/goal-seek-paradigm.md` (出典表記)。本 plugin はその byte 一致の写しを `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-skill-feedback/references/goal-seek-paradigm.md` に同梱しており、実行時はこの写しを読む。
 
 ### ゴール (Goal)
 
@@ -144,7 +144,7 @@ blueprint は対象の忠実記述で完結し「自社ならどれを採用/回
 ### ゴールシーク配線
 
 - **goal-spec**: 持たない。プロジェクトで共有される `eval-log/goal-spec.json` は読まない (同じ path には抽出や別の依頼のゴールが書かれるので、読むとゴールの基準が 2 つになる)。`original_goal` は上記ゴール文の原文とし、progress の `spec_ref` は `inferred` にする。
-- 周回状態と中間成果物は **project root (`${CLAUDE_PROJECT_DIR:-$PWD}`) 直下**の `eval-log/run-blueprint-apply-intermediate.jsonl` へ追記する (下の検証の `ESB_RUNTIME_ROOT` から組んだ絶対 path で書く)。最初の周回の前に、`original_goal` (上記ゴール文の原文) の UTF-8 の `hashlib.sha256` を progress の `original_goal_hash` へ固定し、以後書き換えない。各周回末に 1 行を追記し、行は `schemas/goal-seek-loop.schema.json` の `intermediate_artifacts[]` のキー (`iteration` を 0 から 1 ずつ増やす、不変アンカー `original_goal`、`current_goal_snapshot`、`delta_from_original`、次周回の必須入力 `merged_directive_for_next`、`drift_signal`) を持つ。直前の `merged_directive_for_next` を次周回 Step2 の必須入力とする (集約化ドリフト圧縮)。周回サマリは同じ schema 準拠の `eval-log/run-blueprint-apply-progress.json` に残し、その `iteration` は最後に追記した行の `iteration` とそろえる。
+- 周回状態と中間成果物は **project root (`${CLAUDE_PROJECT_DIR:-$PWD}`) 直下**の `eval-log/run-blueprint-apply-intermediate.jsonl` へ追記する (下の検証の `ESB_RUNTIME_ROOT` から組んだ絶対 path で書く)。最初の周回の前に、`original_goal` (上記ゴール文の原文) の UTF-8 の `hashlib.sha256` を progress の `original_goal_hash` へ固定し、以後書き換えない。各周回末に 1 行を追記し、行は plugin 直下の `${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/schemas/goal-seek-loop.schema.json` の `intermediate_artifacts[]` のキー (`iteration` を 0 から 1 ずつ増やす、不変アンカー `original_goal`、`current_goal_snapshot`、`delta_from_original`、次周回の必須入力 `merged_directive_for_next`、`drift_signal`) を持つ。直前の `merged_directive_for_next` を次周回 Step2 の必須入力とする (集約化ドリフト圧縮)。周回サマリは同じ schema 準拠の `eval-log/run-blueprint-apply-progress.json` に残し、その `iteration` は最後に追記した行の `iteration` とそろえる。
 - worker への委譲は責務単位で固定する: 重い突合・3 分類導出は独立 context の worker に任せ、fact/inference と自社コンテキストの突合結果を recommendations JSON として成果物ディレクトリへ直接書き出す (応答長起因の無言欠落を排除)。親へは最終成果物パスと要約のみ返す。
 
 ### ゴールシーク検証

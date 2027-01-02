@@ -543,6 +543,23 @@ def test_p5_append_check_requires_valid_hook_evidence(tmp_path: Path, status: st
     assert "exit_hook 証跡不足" in missing_hook.stderr
 
 
+@pytest.mark.parametrize(("status", "expected"), [("SKIP", 1), ("PASS", 0)])
+def test_p5_append_check_rejects_skip_right_after_fail(tmp_path: Path, status: str, expected: int):
+    """FAIL した P5 を SKIP で飛ばす追記は、trace に書く前に止める。やり直しの PASS は通す。"""
+    phases = json.loads(INTAKE_MANIFEST.read_text(encoding="utf-8"))["phases"]
+    phase = next(phase for phase in phases if phase["id"] == "P5-excavation")
+    eval_log = tmp_path / "eval-log"
+    record = _phase_record(eval_log, phase, attempt=2, status=status)
+    failed = {key: value for key, value in record.items() if key != "exit_hook"}
+    failed.update(attempt=1, status="FAIL", exit_code=2, handoff_path=None, handoff_sha256=None,
+                  error="delegate exit 2")
+    trace_path = eval_log / "intake-trace.json"
+    trace_path.write_text(json.dumps({"topic_hint": TOPIC_HINT, "phases": [failed]}), encoding="utf-8")
+    result = _check_attempt_exit_code(record, trace_path)
+    assert result.returncode == expected, result.stderr
+    assert ("FAIL の直後に同じ phase を SKIP" in result.stderr) == (status == "SKIP")
+
+
 @pytest.mark.parametrize("status", ["PASS", "SKIP"])
 def test_p5_append_check_binds_snapshot_to_downstream_input(tmp_path: Path, status: str):
     phases = json.loads(INTAKE_MANIFEST.read_text(encoding="utf-8"))["phases"]

@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
+from jsonschema import Draft7Validator, Draft202012Validator
 
 from conftest import INTERVIEW, SCRIPTS, publication_copy, run_script, write_phase_artifacts, write_request
 
@@ -103,6 +103,10 @@ def test_phase_artifacts_render_and_handoff_to_notion_without_later_phases(tmp_p
     fidelity = PLUGIN_ROOT / "skills/assign-notion-fidelity-evaluator/scripts/validate-notion-fidelity.py"
     subprocess.run([sys.executable, str(fidelity), str(tmp_path / "intake.json"),
                     "--blocks", str(rendered)], check=True)
+    report_schema = json.loads((fidelity.parents[1] / "schemas/output.schema.json").read_text(encoding="utf-8"))
+    report = json.loads((tmp_path / "fidelity-report.json").read_text(encoding="utf-8"))
+    Draft7Validator(report_schema).validate(report)
+    assert (report["verdict"], len(report["sections"])) == ("pass", 1)
     intake_path = tmp_path / "intake.json"
     intact = intake_path.read_bytes()
     db = "12345678-1234-1234-1234-123456789abc"
@@ -116,7 +120,10 @@ def test_phase_artifacts_render_and_handoff_to_notion_without_later_phases(tmp_p
     subprocess.run([sys.executable, str(SCRIPTS / "render_notion_page.py"),
                     "--ctx", str(intake_path), "--out", str(rendered)], check=True)
     rejected = subprocess.run([sys.executable, str(fidelity), str(intake_path), "--blocks", str(rendered)], check=False)
-    assert rejected.returncode != 0
+    assert rejected.returncode == 2
+    report = json.loads((tmp_path / "fidelity-report.json").read_text(encoding="utf-8"))
+    Draft7Validator(report_schema).validate(report)
+    assert (report["verdict"], report["forced_fail"], len(report["sections"][0]["warnings"])) == ("fail", True, 1)
     intake_path.write_bytes(intact)
 
     # 既に検査済みの出力があっても、入力が欠けた試行は FAIL に戻る。

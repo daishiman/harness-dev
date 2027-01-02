@@ -88,7 +88,7 @@
 - 上位概念が確定 (U1-U3 非空 + ユーザー合意) するまで往復。各周回で未確定要素を最小化する。
 
 ### 4.3 観測
-- `set-foundation` の exit 0 と保存した `requirements_foundation.confirmed=true` を確認する。R1 が matrix を作成した直後に `validate-coverage-matrix.py --require-foundation` を実行する。
+- `set-foundation` の exit 0 と保存した `requirements_foundation.confirmed=true` を確認する。R1 が matrix を作成した直後に `validate-coverage-matrix.py --matrix "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json" --require-foundation` を実行する。
 
 ### 4.4 セキュリティ
 - 秘匿情報を requirements_foundation に格納しない。

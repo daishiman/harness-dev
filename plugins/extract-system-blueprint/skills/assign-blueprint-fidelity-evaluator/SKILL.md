@@ -69,7 +69,7 @@ C01 draft (中身は下の「入力」) を入力に、生成者と同一 contex
 
 **入力**: C01 draft ディレクトリ (`--draft-dir`)。`blueprint.json` (正本抽出。低負荷 policy の証跡 `request_ledger` を含む) / 章別 md / 5 種 Mermaid / (取得された場合) 画面別 screenshot PNG・layout/overlay/annotated SVG / `design-tokens.json` / `site-coverage-manifest.json` / `sink-status.json` (draft_hash 保持) を含む。
 **出力**:
-- `$ESB_VERDICT_DIR/<draft_hash>.verdict.json` (`ESB_VERDICT_DIR` は Runtime root contract で設定した absolute path) … `verdict ∈ {PASS, FAIL}` + `draft_hash` + `findings[]` (該当箇所 loc + 理由 + severity) + `observation_completeness` + `load_policy_result` + `gate_results` + `recount` + `reconstruction`。
+- `$ESB_VERDICT_DIR/<draft_hash>.verdict.json` (`ESB_VERDICT_DIR` は Runtime root contract で設定した absolute path) … `verdict ∈ {PASS, FAIL}` + `draft_hash` + `findings[]` (該当箇所 loc + 理由 + severity) + `fail_reasons[]` (FAIL のとき 1 件以上、PASS のとき空) + `observation_completeness` + `load_policy_result` + `gate_results` + `recount` + `reconstruction`。
 - 標準出力に verdict サマリ (日本語本文・JSON キー/enum は原文)。
 - 書込範囲 (`effect: local-artifact`): 上の receipt 1 本だけ。draft-dir・plugin・対象 origin へは書かない。同じ draft_hash の receipt が既にあれば上書きせず、`emit-verdict.py` が exit 2 で止める。
 
@@ -156,7 +156,7 @@ JSON
 
 1. **draft_hash の出所**: C11 の `--verify-draft` が現行の Markdown、blueprint、design tokens、被覆台帳と観測画面の layout・overlay・スクリーンショット・annotated スクリーンショットの実体を `sink-status.json` の hash と照合する。不一致のときの扱いは Gotcha 3 に従う。
 2. **共有ゲートだけで PASS にしない**: C10/C11 が exit0 でも、非共有 recount が孤児を検出したら FAIL。common-mode 誤り (両者同一バグ) を破るのが再計数の唯一の目的。
-3. **改変禁止と検出**: blueprint/draft の変更禁止と、検証失敗や hash 不一致時の停止手順は [R1-evaluate.md の Layer 4.1](prompts/R1-evaluate.md#41-失敗時挙動) の C11 の行に従う。
+3. **改変禁止と検出**: blueprint/draft の変更禁止は [R1-evaluate.md の Layer 1.1](prompts/R1-evaluate.md#11-不変ルール) に、検証失敗や hash 不一致時の停止は [Layer 4.1](prompts/R1-evaluate.md#41-失敗時挙動) の `--verify-draft` (P0・P4) の行に従う。
 4. **FAIL の扱い**: verdict と findings を発行した時点で評価を終える。差し戻しの扱いは「ハンドオフ」を参照する。
 5. **中間ファイルを作らない**: 書き込むのは `ESB_VERDICT_DIR` の verdict receipt だけで、assessment は `emit-verdict.py` へ標準入力で渡す。draft-dir にも一時ディレクトリにも書かない。
 6. **schema の役割分担**: `../../schemas/system-blueprint.schema.json` と `../../schemas/fact-inference-confidence.schema.json` は plugin 直下に同梱された入力側の契約で、CL-1 の top-level 必須項目はこの schema の `required` を正本とする。verdict receipt の出力正本は本 skill の `schemas/verdict.schema.json`。

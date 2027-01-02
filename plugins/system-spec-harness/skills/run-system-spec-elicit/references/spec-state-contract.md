@@ -8,7 +8,7 @@
 
 - **暗黙前提の禁止**: 「cwd 直下」「repo root 直下」「配下を rglob で探索」などの位置前提を各 component が独自に持ってはならない。位置は本節の正本パスに一意固定する。
 - **判定ソースの一意性**: C11 保護 hook は、一致する生成証跡の `paths.spec_state` を章の判定に使う。証跡の無い既定の場所の章は上記の正本で判定する。別の場所を探して補わない。
-- **正本の書換防御**: C01 が管理する上記の正本への直接書換 (Write/Edit/Bash) は hook が遮断し、根拠付き R4-reopen を単一 writer で実行する。compile の `--spec` に渡す別の入力ファイルの管理は呼び出し側が担う。
+- **正本の書換防御**: C01 が管理する上記の正本への直接書換 (Write/Edit/Bash) は hook が遮断し、根拠付き R4-reopen を単一 writer で実行する。compile の `--spec` に渡す別の入力ファイルの管理は呼び出し側が担う。ただし compile 済みで束ね記録 (`<spec-state>.compiled-docsets.json`) がある spec-state は、確定セルを含む間、別の場所にあっても hook が直接書換を止めるので、更新は `apply-spec-transition.py` で行う。
 
 ## 形状
 

@@ -40,6 +40,9 @@ R1-approve-and-finalize の正本。読み取り専用の起動定義は [contra
 |---|---|---|---|
 | --type | enum(individual/corporate/all) | no | 対象シート(argparse default=all。省略時は個人/法人両方) |
 | --row | int | no | 特定台帳行のみ確定 |
+| --dry-run | flag | no | 書き込まずに、確定する行・遷移の予定・承認値を表示する |
+| --approval-sha256 | SHA-256 | 書き込むときは yes | プレビューが返した承認値。確認した内容と実行内容を結びつける。`--cleanup-completed` では PDF に保存された承認値を使うので指定しない |
+| --recover-lock / --cleanup-completed / --confirm-slack-posted PDF_ID / --confirm-slack-not-posted PDF_ID | 復旧用 | no | 同時に指定できるのは一つ。使う場面は [SKILL.md の Gotchas](../SKILL.md#gotchas) に従う |
 | 台帳行 | dict | yes | draft 行は Slack_メッセージTS を持つ |
 
 ### 2.4 出力契約
@@ -60,7 +63,7 @@ R1-approve-and-finalize の正本。読み取り専用の起動定義は [contra
 
 ### 3.2 外部ツール / API
 - 解決済みの絶対パスを文字列として指定し、読み取り専用の `python3 "<FINALIZE_ABSOLUTE_PATH>" --type <t> [--row N] --dry-run` を単一コマンドで起動する。候補の種別、行番号、下書きリンク、文書版、`approval_sha256` を確認する。確定用 argv は `--type individual|corporate --row N --approval-sha256 DIGEST` でこの一行に限定し、receipt flow に渡す。
-- Slack API: `reactions.get` / `conversations.replies`(承認検知) / `chat.postMessage`(PDF URL 再共有)。
+- Slack API: `reactions.get`(承認検知) / `conversations.replies`(承認検知と、確定時の共有済み PDF の照合) / `chat.postMessage`(PDF URL 再共有)。
 - 台帳列: ステータス / Slack_メッセージTS / 承認者 / 承認日時 / PDF_URL / 更新日時。
 
 ## Layer 4: 共通ポリシー層

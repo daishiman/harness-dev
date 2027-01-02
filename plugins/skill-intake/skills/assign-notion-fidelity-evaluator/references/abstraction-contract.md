@@ -19,7 +19,7 @@
 
 ## 量産チェックリスト
 
-- [ ] `SKILL.md` Abstraction Variables 表が更新されている
+- [ ] `SKILL.md` の Key Rules 4 (閾値) と本書の「テンプレ変数」の既定値が新値と一致している
 - [ ] `references/fidelity-check-rules.md` の閾値表が新値と一致している
-- [ ] `prompts/R2.md` の評価基準 layer に新閾値が反映されている
+- [ ] `prompts/R2.md` の2.2 ドメインルール・2.3 入力契約の既定値・7.2 の出力例に新閾値が反映されている
 - [ ] snapshot が再生成されている (`canonical-page-snapshot.json` の `generated_at` が新しい)

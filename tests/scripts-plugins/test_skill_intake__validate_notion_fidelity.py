@@ -419,6 +419,23 @@ def test_main_pass(tmp_path, capsys):
     assert (out_dir / "fidelity-report.md").exists()
 
 
+def test_scored_report_matches_output_schema_only_with_all_sections(tmp_path):
+    """採点の報告は 12 section そろって出力契約に適合する。途中で止まった採点結果は適合しない。"""
+    from jsonschema import Draft7Validator
+
+    schema = json.loads((SCRIPT.parent.parent / "schemas/output.schema.json").read_text(encoding="utf-8"))
+    context = {"executive_summary": "x" * 50}
+    (tmp_path / "context.json").write_text(json.dumps(context), encoding="utf-8")
+    out_dir = tmp_path / "out"
+    assert VNF.main([str(tmp_path / "context.json"), "--out-dir", str(out_dir)]) == 2
+    report = json.loads((out_dir / "fidelity-report.json").read_text(encoding="utf-8"))
+    validator = Draft7Validator(schema)
+    validator.validate(report)
+    assert any(section["present"] for section in report["sections"])
+    for count in (0, 1, 11):
+        assert not validator.is_valid({**report, "sections": report["sections"][:count]}), count
+
+
 def test_default_thresholds_match_references_and_r2(tmp_path):
     ctx, snap = _write_inputs(tmp_path, {}, [_section("0_executive_summary")])
     out_dir = tmp_path / "out"

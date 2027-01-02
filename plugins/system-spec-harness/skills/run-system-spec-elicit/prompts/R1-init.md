@@ -76,7 +76,7 @@
 ### 5.2 ゴール定義
 - 目的: 後続ヒアリングが依拠できる、必須行が全存在した初期マトリクスを再現性高く用意する。
 - 背景: カテゴリを prompt へ直書きすると SSOT が二重化する。taxonomy を唯一の正本にする。
-- 達成ゴール: 全カテゴリ×6 platform が `未収集` で全存在し、`validate-coverage-matrix.py --require-foundation` (loop) が exit0。
+- 達成ゴール: 全カテゴリ×6 platform が `未収集` で全存在し、`validate-coverage-matrix.py --matrix "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json" --require-foundation` (loop) が exit0。
 
 ### 5.3 完了チェックリスト (停止条件)
 - [ ] stateのカテゴリ/platform集合がtaxonomy正本と一致する
@@ -107,4 +107,4 @@
 
 ## 出力指示
 
-matrix 作成済みなら既存 state から再開する。R0 確定済みで matrix が空の場合は C04 taxonomy を Read し、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-elicit/scripts/apply-spec-transition.py" init --taxonomy <taxonomy_path> --state "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json" --out "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json"` を実行して初期マトリクスを生成する。`validate-coverage-matrix.py --require-foundation` (loop) が exit0 になることを確認する。余計な前置き・思考過程出力は禁止。
+matrix 作成済みなら既存 state から再開する。R0 確定済みで matrix が空の場合は C04 taxonomy を Read し、`python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/skills/run-system-spec-elicit/scripts/apply-spec-transition.py" init --taxonomy <taxonomy_path> --state "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json" --out "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json"` を実行して初期マトリクスを生成する。`validate-coverage-matrix.py --matrix "${CLAUDE_PROJECT_DIR:-$PWD}/system-spec/spec-state.json" --require-foundation` (loop) が exit0 になることを確認する。余計な前置き・思考過程出力は禁止。
