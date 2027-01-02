@@ -136,17 +136,6 @@ def test_skip_jobs_is_reported_not_silently_dropped(workflows):
     assert dict(skipped)["pr.yml:heavy: tests"] == "CI_CHECKS_SKIP_JOBS で利用者が除外した"
 
 
-def test_hook_retirement_is_exported_once_as_a_blocking_governance_step():
-    steps, _ = MOD.build_steps(WORKFLOWS)
-    script_name = "scripts/validate-hook-retirement.py"
-    [retirement] = [step for step in steps if script_name in step.body]
-
-    assert retirement.label.startswith("governance-check.yml:governance-validation: ")
-    assert retirement.mode == "hard"
-    assert retirement.body == f'python3 -I {script_name} --base "origin/${{GITHUB_BASE_REF:-main}}"'
-    assert script_name not in (ROOT / "scripts" / "run-ci-checks.sh").read_text(encoding="utf-8")
-
-
 def test_render_step_header_and_cd(workflows):
     steps, _ = MOD.build_steps(workflows)
     text = MOD.render_step(next(s for s in steps if s.label == "pr.yml:lint: plain"))

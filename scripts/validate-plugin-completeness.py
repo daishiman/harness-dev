@@ -51,7 +51,6 @@ import argparse
 import json
 import pathlib
 import re
-import runpy
 import shlex
 import sys
 
@@ -67,9 +66,6 @@ MARKETPLACE_JSON = ROOT / ".claude-plugin" / "marketplace.json"
 # fail-closed で再配布を阻止する多層防御。配布化する正当な決定が出た場合のみ本集合から外す。
 NEVER_DISTRIBUTE = frozenset({"harness-creator", "prompt-creator", "plugin-dev-planner"})
 RUNTIME_PROVIDER = "skill-governance-adapters"
-is_retired_hook = runpy.run_path(
-    str(pathlib.Path(__file__).with_name("validate-hook-retirement.py"))
-)["is_retired_hook"]
 
 
 def load_bundle_members() -> set[str]:
@@ -202,24 +198,17 @@ def wired_hook_scripts(plugin_dir: pathlib.Path, manifest: object) -> set[str]:
                         not relative.startswith("hooks/")
                         and target.is_relative_to(root)
                         and target.is_file()
-                        and not is_retired_hook(plugin_dir / relative, plugin_dir)
                     ):
                         names.add(target.name)
     return names
 
 
 def collect(plugin_dir: pathlib.Path) -> dict:
-    hook_paths = {
-        path for path in plugin_dir.glob("hooks/*")
-        if path.is_file() and path.suffix in {".sh", ".py"}
-    }
-    retired_hooks = {path for path in hook_paths if is_retired_hook(path, plugin_dir)}
     out = {
         "skills": sorted(p.parent.name for p in plugin_dir.glob("skills/*/SKILL.md")),
         "agents": sorted(p.name for p in plugin_dir.glob("agents/*.md")),
         "commands": sorted(p.name for p in plugin_dir.glob("commands/*.md")),
-        "hooks": sorted(path.name for path in hook_paths - retired_hooks),
-        "retired_hooks": sorted(path.name for path in retired_hooks),
+        "hooks": sorted(p.name for p in plugin_dir.glob("hooks/*") if p.suffix in {".sh", ".py"}),
         "scripts": sorted(p.name for p in plugin_dir.rglob("scripts/**/*.py")),
         "config": sorted(p.name for p in plugin_dir.glob("config/*.json")),
     }
@@ -316,17 +305,10 @@ def validate(
                     )
                 declared = set(declared_raw)
                 missing_entry_points = declared - actual
-                retired_entry_points = (
-                    missing_entry_points.intersection(data.get("retired_hooks", [])) if kind == "hooks" else set()
-                )
-                if retired_entry_points:
-                    errs.append(
-                        f"{plugin_name}: package-contract declares retired hooks: {sorted(retired_entry_points)}"
-                    )
-                if missing_entry_points - retired_entry_points:
+                if missing_entry_points:
                     errs.append(
                         f"{plugin_name}: package-contract declares {kind} not on disk: "
-                        f"{sorted(missing_entry_points - retired_entry_points)}"
+                        f"{sorted(missing_entry_points)}"
                     )
                 undeclared_entry_points = actual - declared
                 if undeclared_entry_points:
@@ -363,10 +345,8 @@ def validate(
                 for token in tokens:
                     if "CLAUDE_PLUGIN_ROOT" in token and "/hooks/" in token:
                         declared_hooks.add(token.split("/hooks/", 1)[1])
-    retired = declared_hooks.intersection(data.get("retired_hooks", []))
-    if retired:
-        errs.append(f"{plugin_name}: manifest declares retired hooks: {sorted(retired)}")
-    missing = declared_hooks - set(data["hooks"]) - retired
+    on_disk_hooks = set(data["hooks"])
+    missing = declared_hooks - on_disk_hooks
     if missing:
         errs.append(f"{plugin_name}: manifest declares hooks not on disk: {sorted(missing)}")
 

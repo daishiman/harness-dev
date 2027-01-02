@@ -734,34 +734,7 @@ def test_pkg_006_unregistered_hook(tmp_path):
     (p / "hooks" / "orphan.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
     fs = MOD.check_pkg_006(p)
     assert len(fs) == 1
-    assert "未登録" in fs[0]["evidence"]
     assert "orphan.py" in fs[0]["suggested_fix"]
-
-
-@pytest.mark.parametrize("name, shebang", [("old.py", ""), ("old.sh", "#!/bin/sh\n")])
-def test_pkg_006_unregistered_retired_hook_passes(tmp_path, name, shebang):
-    p = _plugin(tmp_path)
-    (p / "hooks").mkdir()
-    body = "cat >/dev/null\nexit 0\n" if name.endswith(".sh") else "import sys\n\nsys.stdin.buffer.read()\n"
-    (p / "hooks" / name).write_text(
-        shebang + "# retired-hook: since=2025-01-02 replaced_by=none\n" + body,
-        encoding="utf-8",
-    )
-    assert MOD.check_pkg_006(p) == []
-
-
-@pytest.mark.parametrize("entry", ["old.py", "hooks/old.py"])
-def test_pkg_006_registered_retired_hook_fails(tmp_path, entry):
-    p = _plugin(tmp_path)
-    retired = p / "hooks" / "old.py"
-    retired.parent.mkdir()
-    retired.write_text("# retired-hook: since=2025-01-02 replaced_by=none\nimport sys\n\nsys.stdin.buffer.read()\n", encoding="utf-8")
-    _write_package_contract(p, {"package_mode": "bundle", "entry_points": {"hooks": [entry]}})
-
-    fs = MOD.check_pkg_006(p)
-    assert len(fs) == 1
-    assert fs[0]["location"] == str(retired)
-    assert "退役済み" in fs[0]["evidence"]
 
 
 def test_pkg_006_registered_via_plugin_json_hooks(tmp_path):
@@ -879,48 +852,6 @@ def test_pkg_006_entry_point_resolves_to_script_wired_from_hooks_json(tmp_path):
     (p / "scripts" / "guard.py").unlink()
     fs = MOD.check_pkg_006(p)
     assert fs and {f["pkg_id"] for f in fs} == {"PKG-006"}
-
-
-def test_pkg_006_contract_basename_resolves_to_active_replacement(tmp_path):
-    p = _plugin(tmp_path)
-    retired = p / "hooks" / "guard.py"
-    retired.parent.mkdir()
-    retired.write_text(
-        "# retired-hook: since=2025-01-02 replaced_by=scripts/guard.py\n"
-        + MOD.PYTHON_FORWARD.format(relative='"../scripts/guard.py"'),
-        encoding="utf-8",
-    )
-    active = p / "scripts" / "guard.py"
-    active.parent.mkdir()
-    active.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
-    hook_file = p / "hooks" / "hooks.json"
-    hook_file.write_text(
-        _hooks_json('python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/guard.py"'),
-        encoding="utf-8",
-    )
-    contract = {"package_mode": "bundle", "entry_points": {"hooks": ["guard.py"]}}
-    _write_package_contract(p, contract)
-    assert MOD.check_pkg_006(p) == []
-
-    # 現行の移動先も登録されていても、旧パスの明示的な登録は失敗する。
-    contract["entry_points"]["hooks"].append("hooks/guard.py")
-    _write_package_contract(p, contract)
-    fs = MOD.check_pkg_006(p)
-    assert len(fs) == 1
-    assert fs[0]["location"] == str(retired)
-    assert "退役済み" in fs[0]["evidence"]
-
-    contract["entry_points"]["hooks"].pop()
-    _write_package_contract(p, contract)
-    hook_file.write_text(
-        _hooks_json('python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/guard.py"'),
-        encoding="utf-8",
-    )
-    fs = MOD.check_pkg_006(p)
-    assert len(fs) == 1
-    assert fs[0]["location"] == str(retired)
-    assert "hooks/hooks.json" in fs[0]["evidence"]
-
 
 def test_pkg_006_registered_via_settings(tmp_path):
     p = _plugin(tmp_path)

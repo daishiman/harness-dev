@@ -698,27 +698,6 @@ def test_lint_allows_cross_plugin_edge_only_in_explicit_external_contract(tmp_pa
     assert findings == []
 
 
-def test_external_required_hook_must_be_active(tmp_path):
-    comp = _build_external_dependency_fixture(tmp_path)
-    comp.write_text(comp.read_text(encoding="utf-8").replace(
-        "required_entry_points: [run-shared]", "required_entry_points: [required.py]",
-    ), encoding="utf-8")
-    owner = comp.parent.parent / "shared-plugin"
-    package_contract = owner / "references" / "package-contract.json"
-    contract = json.loads(package_contract.read_text(encoding="utf-8"))
-    contract["entry_points"]["hooks"] = ["required.py"]
-    package_contract.write_text(json.dumps(contract), encoding="utf-8")
-    hook = owner / "hooks" / "required.py"
-    hook.parent.mkdir()
-    hook.write_text("# active hook\n", encoding="utf-8")
-    assert MOD.lint_composition(comp)[0] == []
-
-    hook.write_text("# retired-hook: since=2025-01-02 replaced_by=none\nimport sys\n\nsys.stdin.buffer.read()\n", encoding="utf-8")
-    findings, _, err = MOD.lint_composition(comp)
-    assert err is None
-    assert findings == [f"{comp}: external required entry point is unresolved: shared-plugin.required.py"]
-
-
 @pytest.mark.parametrize(
     ("mutation", "expected"),
     [
@@ -766,44 +745,6 @@ def test_public_surface_inventory_is_bidirectional(tmp_path):
     assert any("composition omits skill surface: skills/run-extra" in f for f in findings)
 
 
-def test_retired_hooks_are_excluded_from_public_surfaces(tmp_path):
-    comp = build_plugin(tmp_path, VALID_COMPOSITION, VALID_PLUGIN_JSON)
-    hook_dir = tmp_path / "hooks"
-    hook_dir.mkdir(exist_ok=True)
-    (hook_dir / "retired.sh").write_text(
-        "#!/bin/sh\n# retired-hook: since=2025-01-02 replaced_by=none\ncat >/dev/null\nexit 0\n", encoding="utf-8",
-    )
-    assert MOD.lint_composition(comp)[0] == []
-
-    (hook_dir / "unregistered.py").write_text(
-        "# active hook\n# regular comment\n# retired-hook: since=2025-01-02 replaced_by=none\n",
-        encoding="utf-8",
-    )
-    findings, _, err = MOD.lint_composition(comp)
-    assert err is None
-    assert any(f.endswith("composition omits hook surface: hooks/unregistered.py") for f in findings)
-    assert all("retired.sh" not in f for f in findings)
-
-
-def test_retired_script_referenced_by_hook_config_is_not_in_public_surfaces(tmp_path):
-    plugin = tmp_path / "example"
-    (plugin / "scripts").mkdir(parents=True)
-    (plugin / "hooks").mkdir()
-    spec = {"hooks": {"PreToolUse": [{"hooks": [
-        {"type": "command", "command": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/old.py"}
-    ]}]}}
-    (plugin / "hooks" / "hooks.json").write_text(json.dumps(spec), encoding="utf-8")
-    script = plugin / "scripts" / "old.py"
-    script.write_text("print('active')\n", encoding="utf-8")
-    manifest = MOD._resolve_hook_manifest({}, plugin)
-    assert MOD._wired_hook_scripts(plugin, manifest) == {"scripts/old.py"}
-
-    script.write_text(
-        "# retired-hook: since=2025-01-02 replaced_by=none\nimport sys\n\nsys.stdin.buffer.read()\n",
-        encoding="utf-8",
-    )
-    assert MOD._wired_hook_scripts(plugin, manifest) == set()
-
 
 def test_hook_wired_from_scripts_is_a_public_hook_surface(tmp_path):
     # hooks.json が scripts/ の実体を直接呼ぶ hook も、composition の hook ref に対応づく。
@@ -821,13 +762,6 @@ def test_hook_wired_from_scripts_is_a_public_hook_surface(tmp_path):
     comp = build_plugin(tmp_path, composition, plugin_json)
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "guard.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
-    (tmp_path / "hooks").mkdir(exist_ok=True)
-    (tmp_path / "hooks" / "guard.py").write_text(
-        "#!/usr/bin/env python3\n"
-        "# retired-hook: since=2025-01-02 replaced_by=scripts/guard.py\n"
-        + MOD.PYTHON_FORWARD.format(relative='"../scripts/guard.py"'),
-        encoding="utf-8",
-    )
 
     findings, _, err = MOD.lint_composition(comp)
     assert err is None

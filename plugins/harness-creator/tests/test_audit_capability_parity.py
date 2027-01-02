@@ -314,46 +314,6 @@ def test_composition_is_required_and_matches_public_surfaces(tmp_path):
 
 
 
-def test_retired_hooks_are_excluded_from_capability_parity(tmp_path):
-    mod = load_module()
-    plugin = make_plugin(tmp_path, with_command=False)
-    hook_dir = plugin / "hooks"
-    hook_dir.mkdir()
-    (hook_dir / "retired.py").write_text(
-        "# retired-hook: since=2025-01-02 replaced_by=none\nimport sys\n\nsys.stdin.buffer.read()\n", encoding="utf-8",
-    )
-    assert mod.audit_plugin(tmp_path, plugin)["verdict"] == "PASS"
-
-    (hook_dir / "unregistered.sh").write_text(
-        "#!/bin/bash\n# retired-hook: since=2025-13-45 replaced_by=none\ncat >/dev/null\nexit 0\n",
-        encoding="utf-8",
-    )
-    report = mod.audit_plugin(tmp_path, plugin)
-    assert report["verdict"] == "FAIL"
-    assert codes(report) == {"entry_point_inventory_drift", "composition_surface_drift"}
-    assert all("unregistered.sh" in item["message"] for item in report["violations"])
-
-
-def test_retired_script_referenced_by_hook_config_is_not_in_capability_inventory(tmp_path):
-    mod = load_module()
-    plugin = make_plugin(tmp_path, with_command=False)
-    script = plugin / "scripts" / "old.py"
-    script.parent.mkdir()
-    write_json(plugin / "hooks" / "hooks.json", {
-        "hooks": {"PreToolUse": [{"hooks": [
-            {"type": "command", "command": "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/old.py"}
-        ]}]},
-    })
-    script.write_text("print('active')\n", encoding="utf-8")
-    assert "old.py" in mod._surface_names(plugin, "hooks")
-
-    script.write_text(
-        "# retired-hook: since=2025-01-02 replaced_by=none\nimport sys\n\nsys.stdin.buffer.read()\n",
-        encoding="utf-8",
-    )
-    assert "old.py" not in mod._surface_names(plugin, "hooks")
-
-
 def test_hook_wired_from_scripts_counts_as_hook_entry_point(tmp_path):
     # CLI と hook で共用する script は、hooks/ に別名を置かず hooks.json から直接呼ぶ
     # (symlink の別名は Grok の local install が落とし、Antigravity の変換が拒む)。
@@ -366,12 +326,6 @@ def test_hook_wired_from_scripts_counts_as_hook_entry_point(tmp_path):
         {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
             {"type": "command", "command": 'python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/guard.py" pretool'}
         ]}]}},
-    )
-    (plugin / "hooks" / "guard.py").write_text(
-        "#!/usr/bin/env python3\n"
-        "# retired-hook: since=2025-01-02 replaced_by=scripts/guard.py\n"
-        + mod.PYTHON_FORWARD.format(relative='"../scripts/guard.py"'),
-        encoding="utf-8",
     )
     composition = plugin / "plugin-composition.yaml"
     composition.write_text(

@@ -50,12 +50,11 @@ import argparse
 import ast
 import hashlib
 import json
-import posixpath
 import os
 import re
 import shlex
 import sys
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 def _default_plugins_root() -> Path:
@@ -105,7 +104,6 @@ def now_iso() -> str:
 _YAML_QUOTE_OR_COMMENT = re.compile(r"""'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|(?<!\S)#.*$""")
 # hook command が plugin root 経由で hooks/ の外を指す token (例: "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/x.py")。
 _WIRED_HOOK_SCRIPT = re.compile(r"PLUGIN_ROOT[^/\s\"']*/(?P<path>[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.(?:py|sh))")
-# 単独配布でも使えるようここに置き、リポジトリの退役検査の MARKER との一致をテストする。
 
 
 def _strip_yaml_comment(value: str) -> str:
@@ -595,106 +593,18 @@ def check_pkg_005(plugin_dir: Path) -> list[dict]:
     return findings
 
 
-# BEGIN hook-retirement parser
-from datetime import timedelta
-
-RETIREMENT_ZONE = timezone(timedelta(hours=14))
-SCRIPT_PATH = re.compile(r"(?:[\w.-]+/)*[\w.-]+\.(?:py|sh)", re.ASCII)
-MARKER = re.compile(r"# retired-hook: since=(\d{4}-\d{2}-\d{2}) replaced_by=(\S+)")
-PYTHON_DRAIN = """import sys
-
-if __name__ == "__main__":
-    sys.stdin.buffer.read()
-"""
-PYTHON_FORWARD = """import os
-import subprocess
-import sys
-from pathlib import Path
-
-if __name__ == "__main__":
-    target = (Path(__file__).resolve().parent / {relative}).resolve()
-    argv = [sys.executable, "-I", str(target), *sys.argv[1:]]
-    if sys.platform == "win32":
-        raise SystemExit(subprocess.run(argv, check=False).returncode)
-    os.execv(sys.executable, argv)
-"""
-SHELL_DRAIN = "cat >/dev/null\nexit 0\n"
-SHELL_FORWARD = 'exec "$(dirname -- "$0")"/{relative} "$@"\n'
-
-
-def retirement_date(now: datetime) -> date:
-    """UTC+14 の日付を上限にして、どの地域の当日も受け付ける。"""
-    return now.astimezone(RETIREMENT_ZONE).date()
-
-
-def valid_script(path: str) -> bool:
-    return SCRIPT_PATH.fullmatch(path) is not None and not {".", ".."}.intersection(path.split("/"))
-
-
-def parse_tombstone(path: str, source: str, today: date) -> tuple[date, str]:
-    """リポジトリ相対パスを受け取り、退役日・転送先の形式・本体を照合する。"""
-    parts = path.split("/", 2)
-    if len(parts) != 3 or parts[0] != "plugins" or not valid_script(parts[2]):
-        raise ValueError("退役ファイルにはプラグイン内の .py または .sh のパスが必要です")
-    local = parts[2]
-    if source.startswith("\ufeff"):
-        raise ValueError("退役ファイルの先頭の UTF-8 BOM を外してください")
-    shell = local.endswith(".sh")
-    shebang = "#!/bin/sh\n" if shell else "#!/usr/bin/env python3\n"
-    content = source.removeprefix(shebang)
-    if shell and content == source:
-        raise ValueError("退役するシェルスクリプトに #!/bin/sh がありません")
-    header, _, body = content.partition("\n")
-    match = MARKER.fullmatch(header)
-    if not match:
-        raise ValueError("冒頭に '# retired-hook: since=YYYY-MM-DD replaced_by=<相対パス|none>' が必要です")
-    since = date.fromisoformat(match[1])
-    if since > today:
-        raise ValueError("退役日が検査日より後です")
-    target = match[2]
-    if target == "none":
-        expected = SHELL_DRAIN if shell else PYTHON_DRAIN
-    else:
-        suffix = ".sh" if shell else ".py"
-        if not valid_script(target) or target == local or not target.endswith(suffix):
-            raise ValueError("replaced_by は同じプラグインの同じ種類のスクリプトを指してください")
-        relative = posixpath.relpath(target, posixpath.dirname(local))
-        expected = (
-            SHELL_FORWARD.format(relative=shlex.quote(relative))
-            if shell else PYTHON_FORWARD.format(relative=json.dumps(relative))
-        )
-    if body != expected:
-        raise ValueError("退役ファイルの処理が退役契約の雛形と一致しません")
-    return since, target
-
-
-def is_retired_hook(path: Path, plugin_dir: Path, *, today: date | None = None) -> bool:
-    """正規の退役ファイルだけを現役フックの列挙から外す。"""
-    try:
-        if path.suffix not in {".py", ".sh"} or path.is_symlink():
-            return False
-        local = path.relative_to(plugin_dir).as_posix()
-        source = path.read_bytes().decode("utf-8")
-        parse_tombstone(f"plugins/{plugin_dir.name}/{local}", source, today or retirement_date(datetime.now(timezone.utc)))
-    except (OSError, ValueError):
-        return False
-    return True
-# END hook-retirement parser
-
-
 def check_pkg_006(plugin_dir: Path) -> list[dict]:
-    """hook の登録と実体を両方向で突き合わせる。解決したパスは拡張子まで含めて比べる。
+    """hook の登録と実体を両方向で突き合わせる。名前は拡張子まで含めて完全一致で比べる。
 
     登録元: hooks/hooks.json (plugin.json に hooks キーが無くても Claude Code が読む既定の場所)・
     plugin.json の hooks (object ならその中身、文字列か文字列の配列なら指す hooks file)・package
     contract と plugin.json の entry_points.hooks・settings/*.json の hooks。
-    (1) hooks/ 直下の現役 *.py / *.sh が、どの登録元にも登録されていない。
+    (1) hooks/ 直下の *.py / *.sh が、どの登録元にも登録されていない。
     (2) 登録だけあって実体が無い。command は `${CLAUDE_PLUGIN_ROOT}/hooks/...` のように plugin root
     から hooks/ を指す token だけを見る (`~/.claude/hooks/` や `.git/hooks/` は plugin の外なので見ない)。
     CLI と hook で 1 本の script を共用するときは command が plugin root から scripts/ などの実体を
     直接指す (hooks/ に symlink の別名を置くと Grok の local install は落とし、Antigravity の変換は
-    拒む)。hooks/ に現役の同名ファイルが無いときは、entry_points.hooks のファイル名をそこへ解決する。
-    (3) 退役規約を満たすファイルが登録されている。
+    拒む)。その実体も hook の入口として登録し、entry_points.hooks の同じ名前はそこへ解決する。
     hooks file が JSON の object として読めないときも fail にする (Claude Code はその hook を読めない)。
     """
     findings: list[dict] = []
@@ -704,9 +614,9 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
         {p for p in hooks_dir.glob("*") if (p.is_file() or p.is_symlink()) and p.suffix in {".py", ".sh"}}
         if hooks_dir.is_dir() else set()
     )
-    # plugin 内で解決した path → (最初の登録元, 登録された文字列)
-    registered: dict[Path, tuple[str, str]] = {}
-    entry_point_names: list[tuple[str, str]] = []
+    registered: set[str] = set()
+    # (登録元, 登録された文字列, plugin 内で解決した path)
+    referenced: list[tuple[str, str, Path]] = []
     # hook command が hooks/ の外から直接呼ぶ script (名前 → path)
     wired_elsewhere: dict[str, Path] = {}
 
@@ -722,20 +632,18 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
         except (OSError, RuntimeError):
             return False
 
-    def register(source: str, value: str, target: Path) -> None:
-        registered.setdefault(Path(os.path.normpath(target)), (source, value))
+    def register_hook_name(value: str) -> None:
+        registered.add(Path(value).name)
 
     def register_entry_point(source: str, value: str) -> None:
+        register_hook_name(value)
         if "/" in value:
-            register(source, value, plugin_dir / value)
-            return
-        target = hooks_dir / value
-        if value in wired_elsewhere and (
-            not target.exists()
-            or (inside_plugin(target) and target.is_file() and is_retired_hook(target, plugin_dir))
-        ):
+            target = plugin_dir / value
+        elif not (hooks_dir / value).exists() and value in wired_elsewhere:
             target = wired_elsewhere[value]
-        register(source, value, target)
+        else:
+            target = hooks_dir / value
+        referenced.append((source, value, target))
 
     def register_hook_commands(source: str, hooks: object, location: Path) -> None:
         """Claude/Codex hook map に含まれる command entrypoint を登録する。"""
@@ -774,17 +682,16 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
                         wired = _WIRED_HOOK_SCRIPT.search(token)
                         if wired and not wired.group("path").startswith("hooks/"):
                             target = plugin_dir / wired.group("path")
+                            register_hook_name(target.name)
                             wired_elsewhere[target.name] = target
-                            register(source, token, target)
+                            referenced.append((source, token, target))
                             continue
                         if "/hooks/" not in token:
                             continue
                         prefix, rest = token.split("/hooks/", 1)
-                        if rest and prefix in {
-                            "", ".", "${CLAUDE_PLUGIN_ROOT}", "$CLAUDE_PLUGIN_ROOT",
-                            "${PLUGIN_ROOT}", "$PLUGIN_ROOT", "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}",
-                        }:
-                            register(source, token, hooks_dir / rest)
+                        if rest and prefix in {"", ".", "${CLAUDE_PLUGIN_ROOT}", "$CLAUDE_PLUGIN_ROOT", "${PLUGIN_ROOT}", "$PLUGIN_ROOT"}:
+                            register_hook_name(token)
+                            referenced.append((source, token, hooks_dir / rest))
 
     read_hook_files: set[Path] = set()
 
@@ -844,7 +751,7 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
         entry_points = data.get("entry_points", {})
         if isinstance(entry_points, dict):
             for hook_name in _str_list(entry_points.get("hooks")):
-                entry_point_names.append(("plugin.json entry_points.hooks", hook_name))
+                register_entry_point("plugin.json entry_points.hooks", hook_name)
 
     # Harness-only entrypoint 台帳の正本は package-contract sidecar。
     # 公式 Claude plugin manifest に entry_points を混在させない。
@@ -853,9 +760,9 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
         entry_points = contract.get("entry_points", {})
         if isinstance(entry_points, dict):
             for hook_name in _str_list(entry_points.get("hooks")):
-                entry_point_names.append(("package-contract entry_points.hooks", hook_name))
+                register_entry_point("package-contract entry_points.hooks", hook_name)
     if settings_dir.is_dir():
-        for cfg in sorted(settings_dir.glob("*.json")):
+        for cfg in settings_dir.glob("*.json"):
             data = _load_json_object(cfg)
             if data is None:
                 continue
@@ -865,33 +772,36 @@ def check_pkg_006(plugin_dir: Path) -> list[dict]:
                 for event_hooks in hooks.values():
                     for h in event_hooks if isinstance(event_hooks, list) else []:
                         cmd = h.get("command") if isinstance(h, dict) else None
-                        if (isinstance(cmd, str) and "/" not in cmd and len(cmd.split()) == 1
-                                and hooks_dir / cmd in actual_hooks):
-                            register(f"settings/{cfg.name}", cmd, hooks_dir / cmd)
+                        if isinstance(cmd, str) and cmd and "/" not in cmd and len(cmd.split()) == 1:
+                            register_hook_name(cmd)
             register_hook_commands(f"settings/{cfg.name}", hooks, cfg)
-    for source, value in entry_point_names:
-        register_entry_point(source, value)
-
-    for hook in sorted(actual_hooks | registered.keys()):
-        registration = registered.get(hook)
-        source, value = registration or ("hooks/", hook.name)
-        idx = len(findings) + 1
+    idx = len(findings) + 1
+    for hook in sorted(actual_hooks):
+        referenced.append(("hooks/", hook.name, hook))
         if not inside_plugin(hook) or not hook.is_file():
-            findings.append(make_finding(
-                "PKG-006", idx, str(hook),
-                f"{source} に登録された hook の実体が plugin の中に無い: {value}",
-                suggested_fix="登録を実在する hooks/ のファイルに直すか、登録を外す"))
-        elif is_retired_hook(hook, plugin_dir):
-            if registration:
-                findings.append(make_finding(
-                    "PKG-006", idx, str(hook),
-                    f"{source} が退役済み hook を登録している: {value}",
-                    suggested_fix="現行の hook 設定・契約から退役ファイルの登録を外す"))
-        elif not registration and not is_import_only_support_module(hook):
+            continue
+        if is_import_only_support_module(hook):
+            continue
+        if hook.name not in registered:
             findings.append(make_finding(
                 "PKG-006", idx, str(hook),
                 "hook ファイル実体は存在するが plugin hook 契約に未登録",
                 suggested_fix=f"hooks/hooks.json または package contract に {hook.name} を追加"))
+            idx += 1
+    seen: set[str] = set()
+    for source, value, target in referenced:
+        normalized = os.path.normpath(target)
+        if normalized in seen:
+            continue
+        seen.add(normalized)
+        inside = inside_plugin(Path(normalized))
+        if inside and Path(normalized).is_file():
+            continue
+        findings.append(make_finding(
+            "PKG-006", idx, normalized,
+            f"{source} に登録された hook の実体が plugin の中に無い: {value}",
+            suggested_fix="登録を実在する hooks/ のファイルに直すか、登録を外す"))
+        idx += 1
     return findings
 
 

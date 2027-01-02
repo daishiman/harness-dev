@@ -80,68 +80,6 @@
       "script": "lint-script-frontmatter.py",
       "owner_plugin": "skill-governance-lint",
       "script_path": "plugins/skill-governance-lint/scripts/lint-script-frontmatter.py",
-      "ci_scope": {
-        "description": "--repo は plugins/ 配下の追跡済みファイルと Git が無視しない未追跡ファイルを調べる。各プラグインの起動設定、実行欄、正規の退役フックの転送先から求めた Python とそのローカル import を検査する。起動候補を分類し、起動の形をした参照は原文の位置で照合する。未解決の台帳に新しい項目が増えたときと、台帳に解消済みの項目が残ったときは差分を表示して失敗する。",
-        "exclude_directories": {
-          "tests": "テストとテスト用の入力は製品の実行面と別に pytest で検証する。実行される経路にあるものは除外しない。",
-          "vendor": "他の配布元から同梱するファイルは配布元の形式を保つ。除外は vendored_third_party にファイル単位で宣言し SHA-256 が一致する第三者の同梱物に限る。第三者の同梱物は import で利用し、直接起動は違反とする。lint-vendored-ssot に登録した写しはヘッダーを検査し、ほかの Python は違反とする。版の更新時は requirements.txt と台帳を同時に更新し、lint-script-frontmatter.py --vendor-digests --check で実ファイルと照合する。"
-        },
-        "vendored_third_party": {
-          "Jinja2": {
-            "version": "3.1.6",
-            "reason": "pip install なしで skill-intake を起動するための PyPI 配布物。 版の固定は plugins/skill-intake/vendor/requirements.txt。",
-            "files": {
-              "plugins/skill-intake/vendor/python/jinja2/__init__.py": "c717a93bd8bb0c7b2a910ae004476e2ed7e8cf6402b93ebf81b2f85d237585b5",
-              "plugins/skill-intake/vendor/python/jinja2/_identifier.py": "ff361cb4d2b346a964fe6bab4cd973ae3bb514524bed56bf223aaa77b8a2da55",
-              "plugins/skill-intake/vendor/python/jinja2/async_utils.py": "bcaf8f76cba8ace3275929c4913de25094489139d880ed93e8c9c6c43807239a",
-              "plugins/skill-intake/vendor/python/jinja2/bccache.py": "821d2ab3daee9675e8d0f857e634c9cb6507cc8f3016743ade8fefc3b9e1cd18",
-              "plugins/skill-intake/vendor/python/jinja2/compiler.py": "f51a42425e57f3c0479652623ec1cf876f791e1d2e029bf0149350baeb542de3",
-              "plugins/skill-intake/vendor/python/jinja2/constants.py": "18ca05c9d045fe476969128fa0ce5c97932f8aab9544b57266d7e9e7ed7a8e0d",
-              "plugins/skill-intake/vendor/python/jinja2/debug.py": "0a71ea0831ddf81546bed8bff19b13a259d7361037102b18fba9ffda9c14f07c",
-              "plugins/skill-intake/vendor/python/jinja2/defaults.py": "6e805c4b0efc87e969db461b697489b2a900236b8dfe60ff4ed0b27697aae705",
-              "plugins/skill-intake/vendor/python/jinja2/environment.py": "f6786b3fb0a1f8d6c65f4d30bf2af8cb2fae84d1ead8e09ceb48201ab9e2fdf9",
-              "plugins/skill-intake/vendor/python/jinja2/exceptions.py": "8a81de1eb5b009635a5d7d629c798755b96f73885a3bb017b230a9dc67d6bf1d",
-              "plugins/skill-intake/vendor/python/jinja2/ext.py": "e4f1797877e1f265c02315c71d1076c576d7a218bca44de71d23b16baeae4bb1",
-              "plugins/skill-intake/vendor/python/jinja2/filters.py": "3d0fc481df67f634a0b671906321782b98f69d8c21508ba584f9f28a691dafe9",
-              "plugins/skill-intake/vendor/python/jinja2/idtracking.py": "fa5979948a7bde930bdc4ad46222098fbb5d996c5c1ff2250efdf203f862658a",
-              "plugins/skill-intake/vendor/python/jinja2/lexer.py": "2d88988a8e9bafe4dea7d9cf72ea565ec3c4b6396ec37a75994fa534155151f9",
-              "plugins/skill-intake/vendor/python/jinja2/loaders.py": "c08ae7c63bdc6ea8795705b6f0d4a47e8b620eaf2a342c4839215b1948922c1e",
-              "plugins/skill-intake/vendor/python/jinja2/meta.py": "3930cf91a16f5361e0bf1fba6a4cfbd79e05f012166919af25c045bf0a291f0c",
-              "plugins/skill-intake/vendor/python/jinja2/nativetypes.py": "ec620600b54981dc8bf34a1925d4146947f04ade6ada549265b5edd1d35ffcce",
-              "plugins/skill-intake/vendor/python/jinja2/nodes.py": "9b50eecdcafaaa1648f0943a57226050d8a78c07f96d0ce28d29839ccb2f531f",
-              "plugins/skill-intake/vendor/python/jinja2/optimizer.py": "ac99c246543ba59b04126321b100e00bfa4ac831f13f94cf4bacd53c6b2072ef",
-              "plugins/skill-intake/vendor/python/jinja2/parser.py": "94b385cb7b0498773921a1074621f5b1056721dda6a14433872789653b5d637d",
-              "plugins/skill-intake/vendor/python/jinja2/runtime.py": "80393e1af76b8895ea82c19b1e0adc2933f4629eb33d7ce1ceb2290851f78c05",
-              "plugins/skill-intake/vendor/python/jinja2/sandbox.py": "330d9a8ad958d88f256bb15885c5f6606f41b5461c2e70f41a1ddddbd7035ab6",
-              "plugins/skill-intake/vendor/python/jinja2/tests.py": "54bb018551675a0f8fc52073d4c8519cd5a03f5a2f5e4de778ed452d031e0bd4",
-              "plugins/skill-intake/vendor/python/jinja2/utils.py": "ad1a77a3d7bb64a4b87f2ad645b10bc8b729b8655315c9e8a1a39ad6ac7f1489",
-              "plugins/skill-intake/vendor/python/jinja2/visitor.py": "11c9cbd4f2307ffe1154238cc6c44db91f005c76d2d6a7c074c384da780a273e"
-            }
-          },
-          "MarkupSafe": {
-            "version": "3.0.3",
-            "reason": "Jinja2 が使う PyPI 配布物の pure-Python 部分。 版の固定は plugins/skill-intake/vendor/requirements.txt。",
-            "files": {
-              "plugins/skill-intake/vendor/python/markupsafe/__init__.py": "bb57cb70d0b1d0ff04ecb4facf73977fa8a99d29a09ba69e7e77b9cbe77ba38d",
-              "plugins/skill-intake/vendor/python/markupsafe/_native.py": "8522ecf099b3e5aa9acae7a780927791d4f93f0369056a4aae6412762a67742f"
-            }
-          },
-          "typing_extensions": {
-            "version": "4.15.0",
-            "reason": "Jinja2 が使う PyPI 配布物。 版の固定は plugins/skill-intake/vendor/requirements.txt。",
-            "files": {
-              "plugins/skill-intake/vendor/python/typing_extensions.py": "433d11d170d3a24d2eb065ebc1bfe848cea7e3d7ce68567ab52bea2d4c2f7ed8"
-            }
-          }
-        },
-        "file_exemptions": {
-          "canonical": [
-            "EXEMPT_NAMES",
-            "EXEMPT_DIRECTORIES"
-          ],
-          "description": "通常の探索で除外するファイル名とキャッシュディレクトリは、検査器のこの 2 つの定数が正本。--repo は起動またはローカル import で到達する __init__.py やテスト用 Python も確認し、vendor は台帳に従う。正規の退役ファイルは転送先を検査する。"
-        }
-      },
       "contexts": [
         "generated",
         "ci"

@@ -99,19 +99,6 @@ def test_classify_violation_disallowed_verb():
     assert "emit" in reason
 
 
-def test_only_a_valid_retired_plugin_hook_keeps_its_legacy_name(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(MOD, "REPO_ROOT", tmp_path)
-    source = ROOT / "plugins/harness-creator/scripts/antigravity-hooks.py"
-    hook = Path("plugins/fixture/scripts") / source.name
-    hook.parent.mkdir(parents=True)
-    hook.write_bytes(source.read_bytes())
-    assert MOD.classify(hook)[0] == "EXCEPTION"
-    with hook.open("a", encoding="utf-8") as script:
-        script.write("print('outside the retirement contract')\n")
-    assert MOD.classify(hook)[0] == "VIOLATION"
-
-
 # ── 動詞リスト: 28章 §4.1 が正本。写しと寄せた別名を固定する ─────────────────
 DOC_28 = ROOT / "installers" / "doc" / "ClaudeCodeスキルの設計書" / "28-script-execution-model.md"
 CONVENTIONS = ROOT / "installers" / "harness-creator-kit" / "CONVENTIONS.md"

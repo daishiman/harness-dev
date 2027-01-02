@@ -94,16 +94,12 @@ catalog（`ref-pkg-contract` の `pkg-id-catalog.yaml`）が各 PKG ID の対象
 | PKG-003 | `check_pkg_003` | 同じ plugins root の別 plugin と skill 名・agent 名が重なる。symlink で配った skill・agent は数えない。`run-skill-feedback` の配布コピーは中身が一致すれば衝突にしない（一致の判定では `__pycache__`・`.pyc`/`.pyo`・`.pytest_cache`・`.DS_Store` を除く） |
 | PKG-004 | `check_pkg_004` | 自前 skill（symlink でない）の frontmatter が読めない、または `name`/`description`/`kind` が欠落か空値。`responsibility_refs`/`schema_refs`/`manifest` の欠落か空値は P1。該当する資産を持たない場合は `completeness_exempt` に `prompts`/`schemas`/`manifest` の理由をそれぞれ宣言する |
 | PKG-005 | `check_pkg_005` | `agents/*.md` の frontmatter `name` が無いか、ファイル名（拡張子を除く）と違う。自前 skill の `subagent_refs`（block 形式でも flow 形式 `[a, b]` でもよい。`x` はファイル名から拡張子を除いた参照名。パスで指定する場合も同じ定義を指す）が指す `agents/<name>.md` が無い |
-| PKG-006 | `check_pkg_006` | `hooks/` 直下の現役 `*.py`/`*.sh` が未登録。登録先が plugin の外を指す、実体が無い、または退役済み。登録に使う hooks file が plugin 内に無いか、JSON object として読めない |
+| PKG-006 | `check_pkg_006` | `hooks/` 直下の `*.py`/`*.sh` がどこにも登録されていない（名前は拡張子まで含めて完全一致で比べる。`guard` の登録は `guard.py` を満たさない。helper とみなした `.py` は数えない。helper 判定の正本は `validate-plugin-package.py` の `is_import_only_support_module`）。逆に、`hooks/hooks.json`（`plugin.json` に `hooks` キーが無くても Claude Code が読む既定の場所）、`plugin.json` の `hooks`（object ならその中身、文字列か文字列の配列なら指す hooks file の中身）、package contract と `plugin.json` の `entry_points.hooks`、`settings/*.json` の hook command のうち `${CLAUDE_PLUGIN_ROOT}/hooks/…` か `./hooks/…` を指すものに実体が無い、または plugin の外を指す。`plugin.json` の `hooks` が指す file が plugin の中に無い。hooks file が JSON の object として読めない |
 | PKG-007 | `check_pkg_007` | catalog が定める対象の実在・配布内への解決・実行属性を検査する。`script_refs` は通常の YAML の文字列 path リスト。実行規則の正本はこの関数 |
 | PKG-008 | `check_pkg_008` | `settings/*.json` が JSON として読めない、最上位が object でない、`$schema` が無い（P1） |
 | PKG-014 | `check_pkg_014` | `kind` / combinator 宣言と goal-seek / feedback runtime 設定・本文配線が不一致 |
 
 各検査は `scripts/validate-plugin-package.py --check pkg-<id> --plugin <name>` 単独実行可能。B からは sub-process でまとめて呼ばれる。
-
-PKG-006 は、既定の `hooks/hooks.json`、`plugin.json` の `hooks`（object、または hooks file のパスやその配列）、package contract と `plugin.json` の `entry_points.hooks`、`settings/*.json` から登録を読み、拡張子まで含むパスで照合する。import 専用の helper は `is_import_only_support_module` で判定する。`entry_points.hooks` をファイル名だけで指定した場合、`hooks/` に現役の同名ファイルが無ければ、hook command が指す `scripts/` などの同名ファイルに解決する。
-
-退役印の位置、shebang、退役日、転送先の形式、本文が退役規約を満たすフックを現役一覧から外す。保持期間と転送先の実在はリポジトリの退役検査が確認する。
 
 ### 評価者が読んで判定する条件
 

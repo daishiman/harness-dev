@@ -59,9 +59,6 @@ def _copy_contract_repo(tmp_path: pathlib.Path) -> pathlib.Path:
             skill_target = target / skill.relative_to(plugin)
             skill_target.parent.mkdir(parents=True)
             shutil.copy2(skill, skill_target)
-            prompts = skill.parent / "prompts"
-            if prompts.is_dir():
-                shutil.copytree(prompts, skill_target.parent / "prompts")
         shutil.copy2(plugin / "artifact-delivery.json", target / "artifact-delivery.json")
 
     external = {
@@ -236,13 +233,6 @@ def test_real_repository_all_manifest_plugins_are_green_and_dynamic():
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "23 plugins" in result.stdout
-
-
-def test_write_projections_accepts_unmodified_contract_copy(tmp_path):
-    mod = _load_generator()
-    repo = _copy_contract_repo(tmp_path)
-
-    assert mod.write_projections(repo) == len(_manifest_plugins(repo))
 
 
 def test_temp_twenty_first_manifest_without_projection_fails_closed(tmp_path):
@@ -494,32 +484,23 @@ def test_structured_marker_without_canonical_cli_wiring_fails_closed(tmp_path):
         mod.write_projections(repo)
 
 
-@pytest.fixture
-def external_cli_skill(tmp_path):
+def test_external_skill_auto_approval_or_direct_mutation_example_fails_closed(tmp_path):
     mod = _load_generator()
-    skill = _add_external_skill(
-        tmp_path,
-        _external_skill_text(
-            mod.POST_CHOICE_HEADING_JA,
-            runtime_root=mod._canonical_runtime_root_block("ja", has_prompts=False),
-            blocks=(mod._canonical_external_guard_block("ja"),),
-        ),
+    repo = _copy_contract_repo(tmp_path)
+    skill = next(
+        path
+        for path in (repo / "plugins").glob("*/skills/*/SKILL.md")
+        if (yaml.safe_load(path.read_text().split("---", 2)[1]) or {}).get("effect")
+        == "external-mutation"
     )
-    policy = mod.load_policy(ROOT)
-    frontmatter = mod._frontmatter(skill)
-    mod._external_guard_contract(skill, frontmatter, policy)
-    return mod, skill, frontmatter, policy
-
-
-def test_external_skill_auto_approval_or_direct_mutation_example_fails_closed(external_cli_skill):
-    mod, skill, frontmatter, policy = external_cli_skill
+    text = skill.read_text(encoding="utf-8")
     skill.write_text(
-        skill.read_text(encoding="utf-8")
+        text
         + "\n```bash\npython3 mutate_remote.py --really-write-remote --auto-approve\n```\n",
         encoding="utf-8",
     )
     with pytest.raises(mod.ContractError, match="direct mutation|auto-approval"):
-        mod._external_guard_contract(skill, frontmatter, policy)
+        mod.write_projections(repo)
 
 
 @pytest.mark.parametrize(
@@ -531,14 +512,21 @@ def test_external_skill_auto_approval_or_direct_mutation_example_fails_closed(ex
         "python3 intake_publish_pipeline.py --intake intake.json --manifest manifest.json",
     ],
 )
-def test_canonical_block_cannot_authorize_direct_mutation_imperative(external_cli_skill, command):
-    mod, skill, frontmatter, policy = external_cli_skill
+def test_canonical_block_cannot_authorize_direct_mutation_imperative(tmp_path, command):
+    mod = _load_generator()
+    repo = _copy_contract_repo(tmp_path)
+    skill = next(
+        path
+        for path in (repo / "plugins").glob("*/skills/*/SKILL.md")
+        if (yaml.safe_load(path.read_text().split("---", 2)[1]) or {}).get("effect")
+        == "external-mutation"
+    )
     skill.write_text(
         skill.read_text(encoding="utf-8") + f"\n```bash\n{command}\n```\n",
         encoding="utf-8",
     )
     with pytest.raises(mod.ContractError, match="direct mutation CLI"):
-        mod._external_guard_contract(skill, frontmatter, policy)
+        mod.write_projections(repo)
 
 
 _EXTERNAL_GUARD_FRONTMATTER = (
@@ -1183,9 +1171,22 @@ def _projection_snapshot(repo: pathlib.Path) -> dict[pathlib.Path, bytes]:
     return {path: path.read_bytes() for path in (repo / "plugins").glob(f"*/{PROJECTION_FILE}")}
 
 
+def _copy_checkable_repo(tmp_path: pathlib.Path) -> pathlib.Path:
+    """_copy_contract_repo に、実 repo の skill の prompts/ dir (有無だけ) を足した fixture。
+
+    runtime root の管理ブロックは prompts/ の有無で正規形が変わる。prompts/ を持たない fixture では
+    prompts/ を持つ skill がそれだけで drift になり、--check の rc 0 を前提にした再現ができない。
+    """
+    repo = _copy_contract_repo(tmp_path)
+    for prompts in (ROOT / "plugins").glob("*/skills/*/prompts"):
+        if prompts.is_dir() and (repo / prompts.relative_to(ROOT)).parent.is_dir():
+            (repo / prompts.relative_to(ROOT)).mkdir()
+    return repo
+
+
 def test_write_on_clean_fixture_keeps_every_projection_byte_identical(tmp_path):
     # 正常経路の出力 (投影の byte) は修正の前後で変えない。
-    repo = _copy_contract_repo(tmp_path)
+    repo = _copy_checkable_repo(tmp_path)
     before = _projection_snapshot(repo)
     result = _run_generator(repo, "--write")
     assert result.returncode == 0, result.stderr
@@ -1196,7 +1197,7 @@ def test_write_on_clean_fixture_keeps_every_projection_byte_identical(tmp_path):
 def test_write_refuses_symlinked_projection_and_check_fails(tmp_path):
     # [中] 再現: 投影を repo の外の 3 byte の file への symlink にして --write → rc 0 で外の file が
     # 7583 byte に書き換わり、続く --check も rc 0 だった。
-    repo = _copy_contract_repo(tmp_path / "fixture")
+    repo = _copy_checkable_repo(tmp_path / "fixture")
     assert _run_generator(repo, "--check").returncode == 0
     projection = _projection(repo, "harness-creator")
     correct = projection.read_bytes()
@@ -1231,7 +1232,7 @@ def test_write_refuses_symlinked_projection_and_check_fails(tmp_path):
 
 def test_write_and_migration_refuse_files_behind_symlinked_directory(tmp_path):
     # [中] 途中の dir が symlink でも、書き込みは repo の外へ出る。
-    repo = _copy_contract_repo(tmp_path / "fixture")
+    repo = _copy_checkable_repo(tmp_path / "fixture")
     plugin = repo / "plugins" / "harness-creator"
     outside = tmp_path / "outside-plugin"
     shutil.move(str(plugin), str(outside))
@@ -1259,7 +1260,7 @@ def test_english_skill_without_runtime_root_section_fails_check(tmp_path):
     # [中] 再現: 英語の run-contract-finalize から "## Runtime root contract" 節を丸ごと消しても
     # --check が rc 0 だった (日本語の skill にしか管理ブロックを求めていなかった)。
     mod = _load_generator()
-    repo = _copy_contract_repo(tmp_path)
+    repo = _copy_checkable_repo(tmp_path)
     skill = repo / _FIRST_EXTERNAL_SKILL
     text = skill.read_text(encoding="utf-8")
     assert mod._skill_language(text) == "en"

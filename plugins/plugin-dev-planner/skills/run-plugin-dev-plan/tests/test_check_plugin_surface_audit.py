@@ -99,24 +99,6 @@ def test_audit_rejects_plan_ready_missing_surface(tmp_path, plugin_surface_audit
     ]) == 1
 
 
-def test_retired_hook_cannot_satisfy_plan_ready_check(tmp_path, plugin_surface_audit):
-    plugin = _plan_ready_plugin(tmp_path / "plugins")
-    hook = plugin / "hooks" / "hook-sample.py"
-    hook.write_text("# retired-hook: since=2025-01-02 replaced_by=none\nimport sys\n\nsys.stdin.buffer.read()\n", encoding="utf-8")
-
-    report, errors = plugin_surface_audit.audit(plugin.parent, strict_manifest=True, expect_plan_ready={plugin.name})
-    assert report["plugins"][0]["surfaces"]["hooks"] == []
-    assert errors == ["planner: plan-ready surface missing: hooks"]
-
-    hook.write_text(
-        "# retired-hook: since=2025-01-02 replaced_by=none\nprint('active hook')\n",
-        encoding="utf-8",
-    )
-    report, errors = plugin_surface_audit.audit(plugin.parent, strict_manifest=True, expect_plan_ready={plugin.name})
-    assert report["plugins"][0]["surfaces"]["hooks"] == ["hooks/hook-sample.py"]
-    assert errors == []
-
-
 # tests/<skill>/scripts/.. を遡って実 plugins/ root を解決する。CI 機構B は skill
 # ディレクトリを cwd にして pytest を走らせるため、相対 "plugins" は解決できない
 # ([[feedback_verify_ci_run_tests_from_ci_cwd]])。__file__ 起点で cwd 非依存にする。
